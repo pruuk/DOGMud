@@ -39,6 +39,18 @@ func salvageScoreWithMutations(char *characters.Character, base float64) float64
 // that crossing. Named so the provenance is not lost again.
 const spoiledPotionBonusSkill = 13
 
+// MiscData keys the multi-round corpse salvage uses to carry the corpse's
+// identity from the `salvage` command (usercommands) to the completing tick
+// (hooks). Both sides use these, so a typo cannot compile. Values are ints, to
+// avoid type-assertion trouble if MiscData ever round-trips through YAML.
+const (
+	// SalvageCorpseRoundKey holds rooms.Corpse.RoundCreated.
+	SalvageCorpseRoundKey = "salvage_corpse_round_created"
+	// SalvageCorpseSerialKey holds rooms.Corpse.Serial, the corpse's identity
+	// (D16); the round alone cannot tell two same-round twins apart.
+	SalvageCorpseSerialKey = "salvage_corpse_serial"
+)
+
 // SalvageOptions identifies the salvage target.
 //
 //   - TargetCorpse: salvage an eligible corpse in the room. Default

@@ -47,10 +47,12 @@ func TestFindCorpseIndex_TheIdFormNamesOneCorpseThroughARemoval(t *testing.T) {
 // corpse and never falls through to a name match (decision A12); a corpse
 // gone to dust is gone for the id form too.
 //
-// The viewer is below full sight (detailsCorpseRoom's, in the dark), where any
-// text that is close to the word "corpse" would otherwise match the newest
-// corpse: a nil viewer takes the by-name path, where these forms match
-// nothing whether or not the id form is read first.
+// The viewer is below full sight (detailsCorpseRoom's, in the dark), so this
+// covers the serial lookup there: a valid id form finds its corpse and the
+// bad forms find nothing. It cannot catch a bad form falling through to a
+// name match, since no "corpse!..." text prefix-matches the word "corpse";
+// TestFindCorpseIndex_ABadIdFormNeverFallsThroughToAFullSightName is the
+// fall-through test.
 func TestFindCorpseIndex_TheIdFormIsOnlyThisRoomsAndNeverAName(t *testing.T) {
 	here, viewer := detailsCorpseRoom(t)
 	here.Corpses = nil

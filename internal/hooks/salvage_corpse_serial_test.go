@@ -3,6 +3,7 @@ package hooks
 import (
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
@@ -16,7 +17,7 @@ const (
 	salvageSerialRoomId  = 7370
 	salvageSerialUserId  = 7371
 	salvageSerialMobId   = 98371
-	salvageSerialStashed = "salvage_corpse_serial"
+	salvageSerialStashed = actions.SalvageCorpseSerialKey
 )
 
 // D16: the multi-round salvage activity carries the corpse's serial, so the
@@ -50,7 +51,7 @@ func TestResolveCorpseSalvage_TheStashedSerialNamesTheSecondTwin(t *testing.T) {
 	room.AddCorpse(twin)
 	first, second := room.Corpses[0], room.Corpses[1]
 
-	user.Character.SetMiscData("salvage_corpse_round_created", int(second.RoundCreated))
+	user.Character.SetMiscData(actions.SalvageCorpseRoundKey, int(second.RoundCreated))
 	user.Character.SetMiscData(salvageSerialStashed, int(second.Serial))
 	resolveCorpseSalvage(user, "98371")
 
