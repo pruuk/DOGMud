@@ -6736,6 +6736,8 @@ Plan 3a-2 builds what a player sees. From the spec's 3a and section 15, these we
 - **P24**: what the interim shows for buttons whose data comes later (Hint and Look around before 3b, the corpse trigger and dropped buffs before 3g, Taunt before 3e), and what the client shows in the prompt and dialogue states, whose top is empty until 3f.
 - **P28**: guard additions (rotation, an item crossing a page boundary, a blinded player, a corpse below full sight, container contents, an invisible creature, the late-Level and state-change races; the finger-down patch device-checked on #834).
 - **Guards 7 and 8** (touch targets and client behaviour, jstests).
+- **From the Task 2 review (2026-11-27):** `look` skips a mob whose `Character.RoomId` differs from the room (`roomdetails.go:270, 285`), while `aimFigures`, and so `VisibleHere`, does not; `look` also moves charmed mobs to the end and lists the viewer's pet. If Interact's cell order should mirror `look`, 3a-2 settles both, and fixes the stale-room gap in `aimFigures` for every caller.
+- **From the Task 1 review (2026-11-27):** salvage and the AI companion now name corpses by serial; 3a-2's Salvage and Loot buttons send `corpse!<serial>`.
 
 ---
 
