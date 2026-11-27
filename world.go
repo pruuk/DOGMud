@@ -1069,6 +1069,12 @@ func (w *World) processInput(userId int, inputText string, flags events.EventFla
 		defer queueInputDone(userId, seq)
 	}
 
+	// A touch press (#779, P1): once its line has been handled, a level that
+	// stays open is rebuilt from what the command left (modules/gmcp).
+	if flags.Has(events.CmdButton) {
+		defer events.AddToQueue(events.ButtonLineDone{UserId: userId})
+	}
+
 	// A typed line at a page stop goes to the pager first (#842): Enter shows
 	// the next page and q stops; both end here. Any other line has dropped the
 	// rest of the reply and goes on to the menu or the command below.
