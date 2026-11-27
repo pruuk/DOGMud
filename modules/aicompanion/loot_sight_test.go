@@ -44,10 +44,11 @@ func companionLootLines(t *testing.T, dark bool) []string {
 
 	corpse := rooms.Corpse{MobId: 12, RoundCreated: 5, Loot: rooms.Container{Gold: 7}}
 	corpse.Character.Name = "Deadric"
-	room.Corpses = []rooms.Corpse{corpse}
+	room.Corpses = nil
+	room.AddCorpse(corpse)
 	events.DrainQueuedMessagesForTest(other.UserId)
 
-	if _, err := mobCompanionLoot(corpseRef(&room.Corpses[0]), her, room); err != nil {
+	if _, err := mobCompanionLoot(room.Corpses[0].ShorthandId(), her, room); err != nil {
 		t.Fatal(err)
 	}
 	if room.Corpses[0].Loot.Gold != 0 {
