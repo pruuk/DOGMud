@@ -1833,12 +1833,12 @@ var shortcutCells = []string{CellShortcut1, CellShortcut2}
 // ShortcutKinds is the closed list of shortcut providers (R16, guard 6):
 // combat moves, the contextual slots, dropped buffs, Hint, Wake and Cancel.
 var ShortcutKinds = map[string]bool{
-	`combat-move`:  true,
-	`contextual`:   true,
+	`combat-move`:       true,
+	`contextual`:        true,
 	`dropped-condition`: true,
-	`hint`:         true,
-	`wake`:         true,
-	`cancel`:       true,
+	`hint`:              true,
+	`wake`:              true,
+	`cancel`:            true,
 }
 
 func isShortcutCell(slot string) bool { return slices.Contains(shortcutCells, slot) }
