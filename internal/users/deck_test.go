@@ -40,4 +40,6 @@ func TestStoreReportedDeck_Clamps(t *testing.T) {
 	got = connections.GetClientSettings(id).Deck
 	require.Equal(t, MaxDeckRows, got.Rows)
 	require.Equal(t, 0, got.CellChars)
+	StoreReportedDeck(id, connections.DeckReport{Rows: 2, Cols: 0})
+	require.Equal(t, 1, connections.GetClientSettings(id).Deck.Cols, "zero columns clamp up to 1")
 }

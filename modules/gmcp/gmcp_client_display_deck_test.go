@@ -13,7 +13,7 @@ func TestReportedDeck(t *testing.T) {
 	d, ok := reportedDeck([]byte(`{"cols":40,"deck":{"rows":2,"cols":6,"reserved":[11],"touch":true,"cellChars":6}}`))
 	require.True(t, ok)
 	require.Equal(t, connections.DeckReport{Rows: 2, Cols: 6, Reserved: []int{11}, Touch: true, CellChars: 6}, d)
-	for _, bad := range []string{`{}`, `{"deck":null}`, `{"deck":{"rows":2}}`, `{"deck":{"rows":2.5,"cols":6}}`,
+	for _, bad := range []string{`{}`, `{"deck":null}`, `{"deck":{"rows":2}}`, `{"deck":{"cols":6}}`, `{"deck":{"rows":2.5,"cols":6}}`,
 		`{"deck":{"rows":"2","cols":6}}`, `{"deck":{"rows":2,"cols":6,"reserved":[1.5]}}`, `not json`} {
 		_, ok := reportedDeck([]byte(bad))
 		require.False(t, ok, bad)
@@ -29,7 +29,9 @@ func TestClientDisplay_StoresTheDeckOnAWebsocket(t *testing.T) {
 }
 
 func TestClientDisplay_IgnoresADeckFromANonWebsocket(t *testing.T) {
-	const id uint64 = 97211 // never registered: not a websocket
+	const id uint64 = 97211 // registered, but a telnet connection
+	connections.RegisterTestConnection(id)
+	t.Cleanup(func() { connections.UnregisterTestConnection(id) })
 	reportCols(id, `{"deck":{"rows":2,"cols":6,"touch":true}}`)
 	require.False(t, connections.GetClientSettings(id).Deck.Reported)
 }
