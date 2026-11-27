@@ -46,15 +46,47 @@ func TestFindCorpseIndex_TheIdFormNamesOneCorpseThroughARemoval(t *testing.T) {
 // A serial from another room is not here; a bad or zero serial names no
 // corpse and never falls through to a name match (decision A12); a corpse
 // gone to dust is gone for the id form too.
+//
+// The viewer is below full sight (detailsCorpseRoom's, in the dark), where any
+// text that is close to the word "corpse" would otherwise match the newest
+// corpse: a nil viewer takes the by-name path, where these forms match
+// nothing whether or not the id form is read first.
 func TestFindCorpseIndex_TheIdFormIsOnlyThisRoomsAndNeverAName(t *testing.T) {
-	here, there := &Room{RoomId: 9003}, &Room{RoomId: 9004}
+	here, viewer := detailsCorpseRoom(t)
+	here.Corpses = nil
 	here.AddCorpse(skeletonCorpse())
+	there := &Room{RoomId: 9004}
 	there.AddCorpse(skeletonCorpse())
-	require.Equal(t, -1, here.FindCorpseIndex(there.Corpses[0].ShorthandId(), nil))
+
+	require.Equal(t, 0, here.FindCorpseIndex("corpse", viewer.Character), "precondition: the word finds the corpse")
+	require.Equal(t, 0, here.FindCorpseIndex(here.Corpses[0].ShorthandId(), viewer.Character))
+	require.Equal(t, -1, here.FindCorpseIndex(there.Corpses[0].ShorthandId(), viewer.Character))
 	for _, bad := range []string{"corpse!", "corpse!0", "corpse!x", "corpse!-3", "corpse!1.5"} {
-		require.Equal(t, -1, here.FindCorpseIndex(bad, nil), bad)
+		require.Equal(t, -1, here.FindCorpseIndex(bad, viewer.Character), bad)
 	}
 	ref := here.Corpses[0].ShorthandId()
 	here.Corpses[0].Prunable = true
-	require.Equal(t, -1, here.FindCorpseIndex(ref, nil))
+	require.Equal(t, -1, here.FindCorpseIndex(ref, viewer.Character))
+}
+
+// Below full sight a name matches by prefix of the word "corpse", so no text
+// starting "corpse!" can match there by accident. At full sight a corpse
+// whose own stem is "corpse!x" would match the text "corpse!x" by name; the
+// id form must still claim it first and name nothing (decision A12).
+func TestFindCorpseIndex_ABadIdFormNeverFallsThroughToAFullSightName(t *testing.T) {
+	r := &Room{RoomId: 9006}
+	odd := Corpse{MobId: 1, Character: characters.Character{Name: "corpse!x"}}
+	r.AddCorpse(odd)
+	require.Equal(t, 0, r.FindCorpseIndex("corpse", nil), "precondition: this corpse answers to a name search")
+	for _, bad := range []string{"corpse!x", "corpse!"} {
+		require.Equal(t, -1, r.FindCorpseIndex(bad, nil), bad)
+	}
+}
+
+// Serial 0 means unnumbered (a corpse built without AddCorpse). No id form
+// names it, so "corpse!0" finds nothing even though a corpse has Serial 0.
+func TestFindCorpseIndex_SerialZeroNamesNothing(t *testing.T) {
+	r := &Room{RoomId: 9005}
+	r.Corpses = []Corpse{{}}
+	require.Equal(t, -1, r.FindCorpseIndex("corpse!0", nil))
 }
