@@ -16,8 +16,8 @@ import (
 )
 
 // visibleFixture is room 9740 with a viewer, another player (Keshv), a
-// creature (Gate Guard), a pebble on the floor, a guard's corpse, a chest and
-// a hidden cache. lamp 60 is clear sight, 30 shapes, 0 none (the same lamp
+// creature (Gate Guard), a pebble and a fixed wall sconce on the floor, a
+// guard's corpse, a chest, an ash urn and a hidden cache. lamp 60 is clear sight, 30 shapes, 0 none (the same lamp
 // levels the gmcp sight fixture uses).
 func visibleFixture(t *testing.T, lamp int) (*users.UserRecord, *rooms.Room) {
 	t.Helper()
@@ -25,12 +25,13 @@ func visibleFixture(t *testing.T, lamp int) (*users.UserRecord, *rooms.Room) {
 	t.Cleanup(rooms.SeedBiomesForTest(map[string]*rooms.BiomeInfo{"default": {BiomeId: "default"}}))
 	t.Cleanup(items.SeedItemsForTest(map[int]*items.ItemSpec{
 		999961: {ItemId: 999961, Name: "Grey Pebble", Type: items.Object},
+		999962: {ItemId: 999962, Name: "Wall Sconce", Type: items.Object, Fixture: items.FixtureLight},
 	}))
 	zero := 0.0
 	room := &rooms.Room{RoomId: 9740, Zone: "VisibleZone", Biome: "default", SkyLight: &zero,
 		Title: "Yard", Description: "A packed earth yard.",
-		Items:      []items.Item{items.New(999961)},
-		Containers: map[string]rooms.Container{"chest": {}, "cache": {Hidden: true}}}
+		Items:      []items.Item{items.New(999961), items.New(999962)},
+		Containers: map[string]rooms.Container{"chest": {}, "ash urn": {}, "cache": {Hidden: true}}}
 	if lamp > 0 {
 		room.Lamp = rooms.LampPtr(lamp)
 	}
@@ -75,14 +76,15 @@ func refsOf(v Visible) []string {
 
 // D18 at clear sight: players (not the viewer), then creatures, then floor
 // items, corpses and the containers the viewer can see, each by its id form,
-// named, at SightFull. The hidden cache is left out, as look leaves it out.
+// named, at SightFull. The hidden cache and the fixed sconce are left out, as
+// look leaves them out, and containers come sorted by name.
 func TestVisibleHere_ListsWhatLookShowsAtClearSight(t *testing.T) {
 	viewer, room := visibleFixture(t, 60)
 	require.Equal(t, messaging.SightFull, messaging.ParticipantSight(viewer.Character, room), "premise")
 	v := VisibleHere(viewer, room)
 	require.Equal(t, messaging.SightFull, v.Sight)
 	pebble, corpse := room.Items[0].ShorthandId(), room.Corpses[0].ShorthandId()
-	require.Equal(t, []string{"@9743", "#741", pebble, corpse, "chest"}, refsOf(v))
+	require.Equal(t, []string{"@9743", "#741", pebble, corpse, "ash urn", "chest"}, refsOf(v))
 	want := map[string]VisibleThing{
 		"@9743": {Kind: VisiblePlayer, Ref: "@9743", Name: "Keshv", Sight: messaging.SightFull},
 		"#741":  {Kind: VisibleCreature, Ref: "#741", Name: "Gate Guard", Sight: messaging.SightFull},
@@ -117,6 +119,16 @@ func TestVisibleHere_ShapesNameNoOne(t *testing.T) {
 	}
 	corpse, _ := v.Find(room.Corpses[0].ShorthandId())
 	require.Equal(t, room.Corpses[0].NameAt(messaging.SightShapes), corpse.Name)
+	// look lists the floor and the containers by name at shapes, so they
+	// are named: a later Get or Open asks for SightFull and gets it.
+	pebble, ok := v.Find(room.Items[0].ShorthandId())
+	require.True(t, ok)
+	require.Equal(t, messaging.SightFull, pebble.Sight)
+	require.True(t, v.Sees(pebble.Ref, messaging.SightFull))
+	chest, ok := v.Find("chest")
+	require.True(t, ok)
+	require.Equal(t, messaging.SightFull, chest.Sight)
+	require.True(t, v.Sees("chest", messaging.SightFull))
 }
 
 // Guard 5's base: the dark shows nothing at all.

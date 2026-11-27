@@ -34,7 +34,9 @@ type VisibleThing struct {
 	// player or creature is messaging.UnseenNoun and a corpse its hidden name.
 	Name string
 	// Sight is how well the viewer makes it out: messaging.SightFull (named)
-	// or messaging.SightShapes (a shape).
+	// or messaging.SightShapes (a shape). Only a player, a creature or a
+	// corpse can be a shape. Floor items and containers are always
+	// SightFull, because look names them whenever the room is not dark.
 	Sight messaging.SightDecision
 }
 
@@ -67,8 +69,9 @@ func (v Visible) Sees(ref string, need messaging.SightDecision) bool {
 // that already decide it and a copy of neither: the light rule look reads
 // (messaging.ParticipantSight; the dark shows nothing) and aimFigures' hiding
 // rule (Character.Perceives) for players and creatures, with look's own
-// ground rules for the rest (a valid item that is not a fixture,
-// Room.ContainerVisibleTo, a corpse Corpse.Listed by Corpse.NameAt). A nil viewer or room
+// ground rules for the rest: floor items that are valid and not fixtures,
+// containers the viewer can see (Room.ContainerVisibleTo), and corpses that
+// look lists (Corpse.Listed), named as Corpse.NameAt names them. A nil viewer or room
 // sees nothing.
 func VisibleHere(viewer *users.UserRecord, room *rooms.Room) Visible {
 	if viewer == nil || viewer.Character == nil || room == nil {
@@ -87,7 +90,7 @@ func VisibleHere(viewer *users.UserRecord, room *rooms.Room) Visible {
 		if !it.IsValid() || it.IsFixture() {
 			continue
 		}
-		v.Things = append(v.Things, VisibleThing{Kind: VisibleItem, Ref: it.ShorthandId(), Name: it.DisplayNameFor(viewer.UserId), Sight: sight})
+		v.Things = append(v.Things, VisibleThing{Kind: VisibleItem, Ref: it.ShorthandId(), Name: it.DisplayNameFor(viewer.UserId), Sight: messaging.SightFull})
 	}
 	for _, c := range room.Corpses {
 		if !c.Listed() {
@@ -99,7 +102,7 @@ func VisibleHere(viewer *users.UserRecord, room *rooms.Room) Visible {
 		if !room.ContainerVisibleTo(viewer.Character, name) {
 			continue
 		}
-		v.Things = append(v.Things, VisibleThing{Kind: VisibleContainer, Ref: name, Name: name, Sight: sight})
+		v.Things = append(v.Things, VisibleThing{Kind: VisibleContainer, Ref: name, Name: name, Sight: messaging.SightFull})
 	}
 	return v
 }
