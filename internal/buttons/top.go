@@ -115,7 +115,9 @@ func providerButton(ctx *Context, slot string) (Button, bool) {
 // its label.
 func Signature(top Top) string {
 	var b strings.Builder
-	b.WriteString(top.State)
+	// Every string is quoted: provider text may hold the separators, and a
+	// quoted string cannot run into its neighbour.
+	b.WriteString(strconv.Quote(top.State))
 	flag := func(on bool) {
 		if on {
 			b.WriteByte('1')
@@ -125,12 +127,12 @@ func Signature(top Top) string {
 	}
 	for _, btn := range top.Top {
 		b.WriteString("\n")
-		b.WriteString(btn.Id)
+		b.WriteString(strconv.Quote(btn.Id))
 		b.WriteByte('|')
 		b.WriteString(strconv.Itoa(btn.Cell))
 		for _, s := range []string{btn.Label, btn.Aria, btn.Icon, btn.Kind, btn.Home} {
 			b.WriteByte('|')
-			b.WriteString(s)
+			b.WriteString(strconv.Quote(s))
 		}
 		b.WriteByte('|')
 		flag(btn.Dim)

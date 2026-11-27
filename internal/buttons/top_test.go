@@ -158,14 +158,45 @@ func TestBuildTop_AShortcutsIdFollowsItsContent(t *testing.T) {
 // The signature changes with any field the client draws.
 func TestSignature_ChangesWithWhatTheClientDraws(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
-	dim := false
 	t.Cleanup(RegisterForTest(FuncProvider{SlotName: RoleAttack,
-		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Attack", Dim: dim}, true }}))
-	before := Signature(BuildTop(ctxFor(viewer, room, upright)))
-	dim = true
-	require.NotEqual(t, before, Signature(BuildTop(ctxFor(viewer, room, upright))))
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Attack"}, true }}))
+	base := BuildTop(ctxFor(viewer, room, upright))
+	require.NotEmpty(t, base.Top, "premise")
+	before := Signature(base)
+	flips := map[string]func(b *Button){
+		"Id":        func(b *Button) { b.Id += "x" },
+		"Cell":      func(b *Button) { b.Cell++ },
+		"Label":     func(b *Button) { b.Label += "x" },
+		"Aria":      func(b *Button) { b.Aria += "x" },
+		"Icon":      func(b *Button) { b.Icon += "x" },
+		"Kind":      func(b *Button) { b.Kind += "x" },
+		"Home":      func(b *Button) { b.Home += "x" },
+		"Dim":       func(b *Button) { b.Dim = !b.Dim },
+		"Long":      func(b *Button) { b.Long = !b.Long },
+		"Opens":     func(b *Button) { b.Opens = !b.Opens },
+		"LongOpens": func(b *Button) { b.LongOpens = !b.LongOpens },
+	}
+	for name, flip := range flips {
+		changed := Top{State: base.State, Top: append([]Button(nil), base.Top...)}
+		flip(&changed.Top[0])
+		require.NotEqual(t, before, Signature(changed), "flipping %s", name)
+	}
+	state := base
+	state.State = StateAsleep
+	require.NotEqual(t, before, Signature(state), "the state is drawn")
 	reset := BuildTop(ctxFor(viewer, room, upright))
 	sig := Signature(reset)
 	reset.Reset = true
 	require.Equal(t, sig, Signature(reset), "reset is not content")
+}
+
+// Provider text may hold any character: two buttons whose fields only differ
+// in where a separator sits must not share a signature.
+func TestSignature_FieldBoundariesAreUnambiguous(t *testing.T) {
+	a := Top{State: StateFree, Top: []Button{{Id: "b1", Label: "a|b", Aria: "c"}}}
+	b := Top{State: StateFree, Top: []Button{{Id: "b1", Label: "a", Aria: "b|c"}}}
+	require.NotEqual(t, Signature(a), Signature(b), "label a|b, aria c")
+	c := Top{State: StateFree, Top: []Button{{Id: "b1", Label: "a\nb1"}, {Id: "z"}}}
+	d := Top{State: StateFree, Top: []Button{{Id: "b1", Label: "a"}, {Id: "b1"}, {Id: "z"}}}
+	require.NotEqual(t, Signature(c), Signature(d), "a newline in a label")
 }
