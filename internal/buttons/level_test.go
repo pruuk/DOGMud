@@ -367,3 +367,92 @@ func TestLevels_TheServerRefusesAFourthLevelWhateverTheProviderBuilds(t *testing
 	}
 	require.True(t, Open(ctx, l.Level.Items[0].Id, 4, false).Reset, "a fourth level is refused")
 }
+
+// A noted press belongs to the level it was made in: a later level (here a
+// non-stay one) is never rebuilt for it.
+func TestLevels_AStayNoteDoesNotCarryToTheNextLevel(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(lookProbe(true)))
+	t.Cleanup(RegisterForTest(castProbe(false)))
+	ctx := ctxFor(viewer, room, upright)
+	lv := Open(ctx, RoleId(viewer.UserId, RoleInteract), 1, false).Level
+	pressed := Press(ctx.Fresh(), lv.Items[0].Id, false)
+	require.True(t, pressed.OK)
+	require.True(t, pressed.Stay)
+	NoteStay(viewer.UserId)
+	require.False(t, Open(ctx, RoleId(viewer.UserId, RoleCast), 2, true).Reset)
+	_, ok := RefreshStay(ctx.Fresh())
+	require.False(t, ok, "Cast's level was not the noted one, and does not stay")
+}
+
+// Several noted presses in one stay level each get a refresh.
+func TestLevels_EachNotedStayPressRefreshesOnce(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(lookProbe(true)))
+	ctx := ctxFor(viewer, room, upright)
+	Open(ctx, RoleId(viewer.UserId, RoleInteract), 5, false)
+	NoteStay(viewer.UserId)
+	NoteStay(viewer.UserId)
+	for i := range 2 {
+		res, ok := RefreshStay(ctx.Fresh())
+		require.True(t, ok, "refresh %d", i)
+		require.Equal(t, 5, res.Level.Seq)
+	}
+	_, ok := RefreshStay(ctx.Fresh())
+	require.False(t, ok)
+}
+
+// An item with no object (a spell, a recipe) is checked against the room it
+// was built in.
+func TestLevels_AnItemWithNoObjectGoesStaleOnARoomChange(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(FuncProvider{
+		SlotName: RoleCast,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Cast", Opens: true}, true },
+		LevelFunc: func(*Context, Descriptor) (LevelFace, bool) {
+			return LevelFace{Items: []Item{{Label: "Sparks", Line: "cast sparks"}}}, true
+		},
+	}))
+	ctx := ctxFor(viewer, room, upright)
+	spell := Open(ctx, RoleId(viewer.UserId, RoleCast), 1, false).Level.Items[0]
+	require.True(t, Press(ctx.Fresh(), spell.Id, false).OK, "premise")
+	elsewhere := ctxFor(viewer, rooms.LoadRoom(fixtureNext), upright)
+	require.False(t, Press(elsewhere, spell.Id, false).OK, "a room change")
+}
+
+// A level opens from a shortcut's content; Back, a deeper Open and a stay
+// rebuild are stale once the shortcut shows other content.
+func TestLevels_AShortcutsLevelsGoStaleWhenItsContentChanges(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	key := "ward"
+	t.Cleanup(RegisterForTest(FuncProvider{
+		SlotName: CellShortcut1, KindName: "contextual",
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Ward", Opens: true, Key: key}, true },
+		LevelFunc: func(_ *Context, d Descriptor) (LevelFace, bool) {
+			return LevelFace{Stay: true, Items: []Item{{Label: "More", Opens: true, Sub: fmt.Sprint(len(d.Path))}}}, true
+		},
+	}))
+	open := func() (*Context, OpenResult) {
+		key = "ward"
+		ctx := ctxFor(viewer, room, sideways)
+		id := cellsOf(BuildTop(ctx))[12].Id
+		return ctx, Open(ctx, id, 1, false)
+	}
+	ctx, l1 := open()
+	require.False(t, l1.Reset, "premise")
+	key = "bless"
+	require.True(t, Open(ctx.Fresh(), l1.Level.Items[0].Id, 2, false).Reset, "a deeper Open")
+
+	ctx, l1 = open()
+	l2 := Open(ctx, l1.Level.Items[0].Id, 2, false)
+	require.False(t, l2.Reset, "premise")
+	key = "bless"
+	require.True(t, Open(ctx.Fresh(), l2.Level.Back.Id, 3, false).Reset, "Back")
+
+	ctx, _ = open()
+	NoteStay(viewer.UserId)
+	key = "bless"
+	res, ok := RefreshStay(ctx.Fresh())
+	require.True(t, ok)
+	require.True(t, res.Reset, "a stay rebuild")
+}

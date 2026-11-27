@@ -30,16 +30,17 @@ func Walk(ctx *Context, visit func(Visit)) {
 			root, home = lookup(uid, b.Id).slot, b.Home
 		}
 		id := b.Id
+		key := lookup(uid, id).key
 		visit(Visit{Root: root, RootHome: home, Button: b,
 			Press: func(long bool) PressResult { return pressTop(ctx.Fresh(), id, long) }})
 		if b.Kind != KindCommand {
 			continue
 		}
 		if b.Opens {
-			walkLevel(ctx, Descriptor{Slot: root, Titles: []string{b.Label}}, root, home, id, visit)
+			walkLevel(ctx, Descriptor{Slot: root, Key: key, Titles: []string{b.Label}}, root, home, id, visit)
 		}
 		if b.LongOpens {
-			walkLevel(ctx, Descriptor{Slot: root, Long: true, Titles: []string{b.Label}}, root, home, id, visit)
+			walkLevel(ctx, Descriptor{Slot: root, Key: key, Long: true, Titles: []string{b.Label}}, root, home, id, visit)
 		}
 	}
 	ExpireLevel(uid)

@@ -12,17 +12,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// sightLines walks the deck and returns every line the levels' items run,
-// pressed as the client would press them.
-func sightLines(ctx *Context) []string {
+// sightLines walks the deck and returns every line the levels' built items
+// run: a button the level draws, so one that was never built is absent even
+// before a press could refuse it (spec section 11). Every built item's press
+// must also be good, so a drawn button is never stale.
+func sightLines(t *testing.T, ctx *Context) []string {
+	t.Helper()
 	lines := []string{}
 	Walk(ctx, func(v Visit) {
 		if v.Item == nil || v.Item.Opens {
 			return
 		}
-		if res := v.Press(false); res.OK {
-			lines = append(lines, res.Line)
-		}
+		lines = append(lines, v.Item.Line)
+		require.True(t, v.Press(false).OK, "a built item %q presses", v.Item.Line)
 	})
 	return lines
 }
@@ -62,7 +64,7 @@ func TestSightGuard_WhatCannotBeSeenYieldsNoButton(t *testing.T) {
 				tc.setup(t, viewer, room)
 			}
 			pebble := room.Items[0].ShorthandId()
-			lines := sightLines(ctxFor(viewer, room, upright))
+			lines := sightLines(t, ctxFor(viewer, room, upright))
 			for _, l := range tc.absent {
 				require.NotContains(t, lines, strings.ReplaceAll(l, "{pebble}", pebble))
 			}
@@ -92,7 +94,7 @@ func TestSightGuard_AHiddenExitLightsNoButton(t *testing.T) {
 func TestSightGuard_CanFail(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
 	t.Cleanup(RegisterForTest(lookProbe(false)))
-	lines := sightLines(ctxFor(viewer, room, upright))
+	lines := sightLines(t, ctxFor(viewer, room, upright))
 	for _, l := range []string{"look #761", "talk #761", "look @9763", "talk @9763", "look " + room.Items[0].ShorthandId()} {
 		require.Contains(t, lines, l)
 	}

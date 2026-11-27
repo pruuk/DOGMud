@@ -35,7 +35,7 @@ func Open(ctx *Context, id string, seq int, long bool) OpenResult {
 		if !ok || (long && !face.LongOpens) || (!long && !face.Opens) {
 			return resetResult()
 		}
-		d = Descriptor{Slot: e.slot, Long: long, Titles: []string{face.Label}}
+		d = Descriptor{Slot: e.slot, Key: e.key, Long: long, Titles: []string{face.Label}}
 	case entryItem:
 		if !levelCurrent(ctx, e.level) || !e.item.Opens || !itemSeen(ctx, e.item) {
 			return resetResult()
@@ -103,10 +103,20 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 	if p == nil {
 		return resetResult()
 	}
+	if d.Key != `` {
+		// A shortcut's levels belong to the content the cell showed when the
+		// chain was opened.
+		if _, ok := currentFace(ctx, entry{kind: entryShortcut, slot: d.Slot, key: d.Key}); !ok {
+			return resetResult()
+		}
+	}
 	lf, ok := p.Level(ctx, d)
 	if !ok {
 		return resetResult()
 	}
+	// A level never draws an item whose object is not here or not seen well
+	// enough for its action (spec section 11).
+	lf.Items = slices.DeleteFunc(slices.Clone(lf.Items), func(it Item) bool { return !itemSeen(ctx, it) })
 	out := Level{Seq: seq, Parent: parent, Items: []Button{}, Stay: lf.Stay, State: ctx.State, Room: ctx.Room.RoomId}
 	mu.Lock()
 	defer mu.Unlock()
@@ -147,6 +157,7 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 	}
 	h.cellMemo[d.key()] = memo
 	h.level = lv
+	h.stays, h.stayLevel = 0, nil // a noted press belongs to the level it was made in
 	slices.SortFunc(out.Items, func(a, b Button) int { return a.Cell - b.Cell })
 	out.More = last+1 > ownedCells(ctx.Deck, out.Back != nil)
 	return OpenResult{Level: out}
@@ -264,7 +275,7 @@ func ExpireLevel(userId int) bool {
 	}
 	open := h.level != nil
 	h.level = nil
-	h.stays = 0
+	h.stays, h.stayLevel = 0, nil
 	clear(h.cellMemo)
 	return open
 }
@@ -286,6 +297,9 @@ func NoteStay(userId int) {
 	mu.Lock()
 	defer mu.Unlock()
 	if h := heldBy[userId]; h != nil && h.level != nil && h.level.stay {
+		if h.stayLevel != h.level {
+			h.stayLevel, h.stays = h.level, 0
+		}
 		h.stays++
 	}
 }
@@ -298,19 +312,29 @@ func RefreshStay(ctx *Context) (OpenResult, bool) {
 	uid := ctx.User.UserId
 	mu.Lock()
 	h := heldBy[uid]
-	if h == nil || h.level == nil || h.stays == 0 {
+	if h == nil || h.level == nil || !h.level.stay || h.stayLevel != h.level || h.stays == 0 {
 		if h != nil {
-			h.stays = 0
+			h.stays, h.stayLevel = 0, nil
 		}
 		mu.Unlock()
 		return OpenResult{}, false
 	}
 	h.stays--
+	left := h.stays
 	lv := h.level
 	mu.Unlock()
 	if lv.roomId != ctx.Room.RoomId || lv.state != ctx.State {
 		ExpireLevel(uid)
 		return resetResult(), true
 	}
-	return buildLevel(ctx, lv.desc, lv.seq, lv.parent), true
+	res := buildLevel(ctx, lv.desc, lv.seq, lv.parent)
+	if !res.Reset && left > 0 {
+		// The rebuilt level is the same level for the presses still waiting.
+		mu.Lock()
+		if h := heldBy[uid]; h != nil && h.level != nil && h.level.stay {
+			h.stayLevel, h.stays = h.level, left
+		}
+		mu.Unlock()
+	}
+	return res, true
 }

@@ -60,7 +60,10 @@ type LevelFace struct {
 // name where it goes. Back rebuilds a parent from its descriptor with the
 // data of the moment (section 6).
 type Descriptor struct {
-	Slot   string
+	Slot string
+	// Key is the content key of the shortcut cell that opened the chain, ""
+	// for a role. A rebuild is stale once the cell shows other content.
+	Key    string
 	Long   bool
 	Path   []string
 	Titles []string
@@ -72,13 +75,13 @@ func (d Descriptor) depth() int { return len(d.Path) + 1 }
 // child is the descriptor of the level under d that step opens, titled for
 // Back.
 func (d Descriptor) child(step, title string) Descriptor {
-	return Descriptor{Slot: d.Slot, Long: d.Long,
+	return Descriptor{Slot: d.Slot, Key: d.Key, Long: d.Long,
 		Path: append(slices.Clone(d.Path), step), Titles: append(slices.Clone(d.Titles), title)}
 }
 
 // parent is the descriptor of the level above d; d must have a non-empty Path.
 func (d Descriptor) parent() Descriptor {
-	return Descriptor{Slot: d.Slot, Long: d.Long,
+	return Descriptor{Slot: d.Slot, Key: d.Key, Long: d.Long,
 		Path: slices.Clone(d.Path[:len(d.Path)-1]), Titles: slices.Clone(d.Titles[:len(d.Titles)-1])}
 }
 

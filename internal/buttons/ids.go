@@ -18,7 +18,10 @@ type held struct {
 	level     *openLevel
 	cellMemo  map[string]map[string]int
 	menu      *menuIssue
+	// stays counts the presses noted in stayLevel, the stay level they were
+	// made in; a count never carries to another level.
 	stays     int
+	stayLevel *openLevel
 }
 
 // shortcutIssue is the id a shortcut cell's content was given.
