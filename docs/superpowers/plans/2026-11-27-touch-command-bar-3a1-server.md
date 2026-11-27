@@ -1835,7 +1835,7 @@ var shortcutCells = []string{CellShortcut1, CellShortcut2}
 var ShortcutKinds = map[string]bool{
 	`combat-move`:  true,
 	`contextual`:   true,
-	`dropped-buff`: true,
+	`dropped-condition`: true,
 	`hint`:         true,
 	`wake`:         true,
 	`cancel`:       true,
@@ -5317,7 +5317,7 @@ func TestButtons_OneHomeGuardCanFail(t *testing.T) {
 // Guard 6, shortcuts: the closed list of shortcut providers (R16), and no
 // registered provider outside it.
 func TestButtons_ShortcutKindsAreTheClosedList(t *testing.T) {
-	require.Equal(t, map[string]bool{"combat-move": true, "contextual": true, "dropped-buff": true,
+	require.Equal(t, map[string]bool{"combat-move": true, "contextual": true, "dropped-condition": true,
 		"hint": true, "wake": true, "cancel": true}, buttons.ShortcutKinds)
 	for slot, p := range buttons.Providers() {
 		if p.Kind() != `` {

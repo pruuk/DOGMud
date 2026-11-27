@@ -41,7 +41,7 @@ var shortcutCells = []string{CellShortcut1, CellShortcut2}
 var ShortcutKinds = map[string]bool{
 	`combat-move`:  true,
 	`contextual`:   true,
-	`dropped-buff`: true,
+	`dropped-condition`: true,
 	`hint`:         true,
 	`wake`:         true,
 	`cancel`:       true,
