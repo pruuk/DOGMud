@@ -1,0 +1,225 @@
+package gmcp
+
+import (
+	"strconv"
+	"sync"
+
+	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/connections"
+	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/mudlog"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/users"
+)
+
+// Char.Buttons and Char.Button.Level (#779, touch arc spec 3, section 6).
+//
+// Only a deck connection gets them: a web client that reported, in
+// Client.Display, a showing deck of a shape the layouts know
+// (buttons.GridOf). Telnet, Mudlet and the AI port get nothing new.
+//
+// Char.Buttons is the top level. As Room.Info's exits are
+// (gmcp.RoomExitsWatch.go), it is checked once a round: the module builds it
+// (buttons.BuildTop) and sends it only when its signature differs from the
+// last one sent to that player, so idle rounds send nothing (guard 9). It is
+// also sent at once, with reset, when an open level expires: a state change
+// (seen by the round check), a room change, a new deck (P2, P7, D40), and a
+// stale press (gmcp.ButtonPress.go). Char.Button.Level answers an Open
+// (openButton) and, for a level that stays open, each press once its line
+// has run (events.ButtonLineDone, P1).
+//
+// A provider is code other plans register, and a shortcut provider that
+// shows a face with no Key panics in buttons.ShortcutId on purpose. Every
+// per-player build here runs under containButtons, so one player's provider
+// cannot take the round down for everyone.
+
+// init registers the listeners for the Char.Buttons watcher and its resets.
+func init() {
+	events.RegisterListener(events.NewRound{}, buttonsWatchHandler)
+	events.RegisterListener(GMCPButtonsUpdate{}, buttonsUpdateHandler)
+	events.RegisterListener(events.RoomChange{}, buttonsRoomChangeHandler)
+	events.RegisterListener(events.PlayerDespawn{}, buttonsDespawnHandler)
+	events.RegisterListener(events.ButtonLineDone{}, buttonLineDoneHandler)
+}
+
+// GMCPButtonsUpdate asks for a player's Char.Buttons now; Reset sends it
+// whether or not it changed, with reset set.
+type GMCPButtonsUpdate struct {
+	UserId int
+	Reset  bool
+}
+
+// Type names the event for the listener registry.
+func (g GMCPButtonsUpdate) Type() string { return `GMCPButtonsUpdate` }
+
+// UniqueID merges the updates queued for one player; a reset keys apart, so
+// a plain update queued first cannot swallow it.
+func (g GMCPButtonsUpdate) UniqueID() string {
+	if g.Reset {
+		return `GMCPButtonsUpdate-reset-` + strconv.Itoa(g.UserId)
+	}
+	return `GMCPButtonsUpdate-` + strconv.Itoa(g.UserId)
+}
+
+// lastSentButtons is the buttons.Signature of the Char.Buttons last sent to
+// each player, by user id. Guarded by lastSentButtonsMu.
+var lastSentButtons = map[int]string{}
+
+// lastSentButtonsMu guards lastSentButtons.
+var lastSentButtonsMu sync.Mutex
+
+// forgetSentButtons drops a player's record, so the next check sends.
+func forgetSentButtons(userId int) {
+	lastSentButtonsMu.Lock()
+	delete(lastSentButtons, userId)
+	lastSentButtonsMu.Unlock()
+}
+
+// containButtons runs f for one player and contains a panic from it: a
+// provider's, or the deliberate one buttons.ShortcutId raises for a face with
+// no Key. The panic is logged with the user id and that player is skipped.
+func containButtons(userId int, f func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			mudlog.Error("gmcp.Buttons", "userId", userId, "panic", r, "skipped", "this player, this time")
+		}
+	}()
+	f()
+}
+
+// deckConnection reports whether connectionId is a web client whose deck
+// shows in a shape the layouts know.
+func deckConnection(connectionId uint64) bool {
+	return isGMCPEnabled(connectionId) && isWebClientConnection(connectionId) &&
+		buttons.GridOf(connections.GetClientSettings(connectionId).Deck) != buttons.GridNone
+}
+
+// sendButtons builds u's top level and queues Char.Buttons when it differs
+// from the last one sent, or always with reset set. It reports whether it
+// queued one.
+func sendButtons(u *users.UserRecord, reset bool) bool {
+	if u == nil || u.Character == nil || !deckConnection(u.ConnectionId()) {
+		return false
+	}
+	room := rooms.LoadRoom(u.Character.RoomId)
+	if room == nil {
+		return false
+	}
+	top := buttons.BuildTop(buttons.NewContext(u, room))
+	sig := buttons.Signature(top)
+	lastSentButtonsMu.Lock()
+	last, sent := lastSentButtons[u.UserId]
+	if !reset && sent && last == sig {
+		lastSentButtonsMu.Unlock()
+		return false
+	}
+	lastSentButtons[u.UserId] = sig
+	lastSentButtonsMu.Unlock()
+	top.Reset = reset
+	events.AddToQueue(GMCPOut{UserId: u.UserId, Module: `Char.Buttons`, Payload: top})
+	return true
+}
+
+// sendLevel queues a Char.Button.Level, or Char.Buttons with reset when the
+// level asked for no longer applies (P3, P4).
+func sendLevel(u *users.UserRecord, res buttons.OpenResult) {
+	if res.Reset {
+		sendButtons(u, true)
+		return
+	}
+	events.AddToQueue(GMCPOut{UserId: u.UserId, Module: `Char.Button.Level`, Payload: res.Level})
+}
+
+// buttonsWatchHandler runs each round: for each deck connection, a level
+// whose state has gone is expired and the top sent with reset (P2);
+// otherwise the top is sent if it changed.
+func buttonsWatchHandler(e events.Event) events.ListenerReturn {
+	if _, ok := e.(events.NewRound); !ok {
+		return events.Continue
+	}
+	for _, u := range users.GetAllActiveUsers() {
+		if u.UserId == 0 || u.Character == nil || !deckConnection(u.ConnectionId()) {
+			continue
+		}
+		containButtons(u.UserId, func() {
+			if st, open := buttons.OpenLevelState(u.UserId); open && st != buttons.StateOf(u) {
+				buttons.ExpireLevel(u.UserId)
+				sendButtons(u, true)
+				return
+			}
+			sendButtons(u, false)
+		})
+	}
+	return events.Continue
+}
+
+// buttonsUpdateHandler sends a queued update.
+func buttonsUpdateHandler(e events.Event) events.ListenerReturn {
+	evt, ok := e.(GMCPButtonsUpdate)
+	if !ok {
+		return events.Cancel
+	}
+	containButtons(evt.UserId, func() {
+		sendButtons(users.GetByUserId(evt.UserId), evt.Reset)
+	})
+	return events.Continue
+}
+
+// buttonsRoomChangeHandler expires a player's open level when they change
+// rooms by any road (a move, follow, flee, summon, respawn) and asks for the
+// top with reset (P2).
+func buttonsRoomChangeHandler(e events.Event) events.ListenerReturn {
+	evt, ok := e.(events.RoomChange)
+	if !ok || evt.UserId < 1 || evt.MobInstanceId > 0 {
+		return events.Continue
+	}
+	if buttons.ExpireLevel(evt.UserId) {
+		events.AddToQueue(GMCPButtonsUpdate{UserId: evt.UserId, Reset: true})
+	}
+	return events.Continue
+}
+
+// buttonsDespawnHandler forgets the last Char.Buttons sent to a player who
+// left (the Room module's despawn handler forgets their ids).
+func buttonsDespawnHandler(e events.Event) events.ListenerReturn {
+	if evt, ok := e.(events.PlayerDespawn); ok && evt.UserId > 0 {
+		forgetSentButtons(evt.UserId)
+	}
+	return events.Continue
+}
+
+// buttonsDeckChanged answers a new deck report (a rotation, a reconnect,
+// the controls turned on or off): the open level goes and the top is sent
+// again, with reset, for the new grid (P7, D40).
+func buttonsDeckChanged(connectionId uint64) {
+	uid := userIdForConnection(connectionId)
+	if uid <= 0 {
+		return
+	}
+	buttons.ExpireLevel(uid)
+	forgetSentButtons(uid)
+	events.AddToQueue(GMCPButtonsUpdate{UserId: uid, Reset: true})
+}
+
+// buttonLineDoneHandler rebuilds a stay level once one of its presses has
+// run (P1).
+func buttonLineDoneHandler(e events.Event) events.ListenerReturn {
+	evt, ok := e.(events.ButtonLineDone)
+	if !ok {
+		return events.Cancel
+	}
+	u := users.GetByUserId(evt.UserId)
+	if u == nil || u.Character == nil || !deckConnection(u.ConnectionId()) {
+		return events.Continue
+	}
+	room := rooms.LoadRoom(u.Character.RoomId)
+	if room == nil {
+		return events.Continue
+	}
+	containButtons(evt.UserId, func() {
+		if res, ok := buttons.RefreshStay(buttons.NewContext(u, room)); ok {
+			sendLevel(u, res)
+		}
+	})
+	return events.Continue
+}

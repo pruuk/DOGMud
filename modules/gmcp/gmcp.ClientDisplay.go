@@ -58,8 +58,8 @@ func clientDisplayHandler(e events.Event) events.ListenerReturn {
 		users.StoreReportedRows(evt.ConnectionId, rows)
 	}
 	deck, hasDeck := reportedDeck(evt.Payload)
-	if hasDeck {
-		users.StoreReportedDeck(evt.ConnectionId, deck)
+	if hasDeck && users.StoreReportedDeck(evt.ConnectionId, deck) {
+		buttonsDeckChanged(evt.ConnectionId)
 	}
 	cols, ok := reportedCols(evt.Payload)
 	if !ok {
