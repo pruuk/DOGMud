@@ -1008,6 +1008,8 @@ func TestRoom_AddCorpse(t *testing.T) {
 	}
 	r.AddCorpse(corpse)
 	assert.Len(t, r.Corpses, 1, "Expected exactly one corpse after adding")
+	assert.NotZero(t, r.Corpses[0].Serial, "AddCorpse numbers the corpse (D16)")
+	corpse.Serial = r.Corpses[0].Serial
 	assert.Equal(t, corpse, r.Corpses[0], "Expected the added corpse to match")
 }
 
