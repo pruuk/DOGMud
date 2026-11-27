@@ -1,0 +1,214 @@
+package buttons
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/GoMudEngine/GoMud/internal/messaging"
+)
+
+// MaxDepth is the deepest level under a top-level button (R10: three
+// levels, counted from the button pressed).
+const MaxDepth = 3
+
+// Face is what a role or shortcut cell shows now.
+type Face struct {
+	Label     string
+	Aria      string // the screen reader's words; Label when empty
+	Icon      string
+	Dim       bool // never from per-round busy state (P19)
+	Long      bool // the corner mark: a long press does more
+	Opens     bool // a tap opens a level
+	LongOpens bool // a long press opens a level; else it runs Line(ctx, true)
+	// Key names a shortcut's content (the buff, the potion, the move); new
+	// content gets a new id (ShortcutId). Ignored for a role.
+	Key string
+}
+
+// Item is one button of a level, bound to the one object it names.
+type Item struct {
+	// Key keeps the item's cell across rebuilds (Ref when empty, then Label).
+	Key   string
+	Label string
+	Aria  string // Label when empty
+	Icon  string
+	Dim   bool
+	Home  string // HomeFixed when empty; HomeShortcut for a brought-forward item (P11)
+	// Ref is the object the item names (an actions.VisibleThing's Ref),
+	// checked present and seen at Need when it is pressed; "" names no room
+	// object (a spell, a recipe).
+	Ref  string
+	Need messaging.SightDecision // SightFull: named only (Talk); SightShapes: a shape will do
+	Line string                  // the typed line a press runs
+	// Opens makes a tap open the deeper level named by Sub.
+	Opens bool
+	Sub   string
+}
+
+// LevelFace is what a provider builds for one level.
+type LevelFace struct {
+	Items []Item
+	Stay  bool // a press keeps the level open, rebuilt after its line ran (P1)
+}
+
+// Descriptor names one level: the slot whose button opened the chain,
+// whether that was a long press, and the item steps below it. Titles holds
+// the label of each button that opened a level in the chain, so Back can
+// name where it goes. Back rebuilds a parent from its descriptor with the
+// data of the moment (section 6).
+type Descriptor struct {
+	Slot   string
+	Long   bool
+	Path   []string
+	Titles []string
+}
+
+func (d Descriptor) depth() int { return len(d.Path) + 1 }
+
+func (d Descriptor) child(step, title string) Descriptor {
+	return Descriptor{Slot: d.Slot, Long: d.Long,
+		Path: append(slices.Clone(d.Path), step), Titles: append(slices.Clone(d.Titles), title)}
+}
+
+func (d Descriptor) parent() Descriptor {
+	return Descriptor{Slot: d.Slot, Long: d.Long,
+		Path: slices.Clone(d.Path[:len(d.Path)-1]), Titles: slices.Clone(d.Titles[:len(d.Titles)-1])}
+}
+
+// key names the level for the cell memory (decision A7).
+func (d Descriptor) key() string {
+	press := `tap`
+	if d.Long {
+		press = `long`
+	}
+	return d.Slot + "\x1f" + press + "\x1f" + strings.Join(d.Path, "\x1f")
+}
+
+// Provider fills one top-level slot: a role (Kind "") or a shortcut cell
+// (Kind from ShortcutKinds). Later plans register them (Interact in 3a-2,
+// Attack in 3c and so on); 3a-1 registers none.
+type Provider interface {
+	Slot() string
+	Kind() string
+	// Face is what the cell shows now; ok false leaves it blank.
+	Face(ctx *Context) (Face, bool)
+	// Line is the typed line a press on the cell runs (long for a long
+	// press), resolved at press time; ok false refuses the press as stale.
+	Line(ctx *Context, long bool) (string, bool)
+	// Level builds the level d names; ok false means it no longer applies.
+	Level(ctx *Context, d Descriptor) (LevelFace, bool)
+}
+
+// FuncProvider is a Provider built from functions: a nil function shows
+// nothing, runs nothing or opens nothing. The guards' probes use it, and so
+// may a small provider.
+type FuncProvider struct {
+	SlotName  string
+	KindName  string
+	FaceFunc  func(*Context) (Face, bool)
+	LineFunc  func(*Context, bool) (string, bool)
+	LevelFunc func(*Context, Descriptor) (LevelFace, bool)
+}
+
+func (f FuncProvider) Slot() string { return f.SlotName }
+func (f FuncProvider) Kind() string { return f.KindName }
+
+func (f FuncProvider) Face(ctx *Context) (Face, bool) {
+	if f.FaceFunc == nil {
+		return Face{}, false
+	}
+	return f.FaceFunc(ctx)
+}
+
+func (f FuncProvider) Line(ctx *Context, long bool) (string, bool) {
+	if f.LineFunc == nil {
+		return ``, false
+	}
+	return f.LineFunc(ctx, long)
+}
+
+func (f FuncProvider) Level(ctx *Context, d Descriptor) (LevelFace, bool) {
+	if f.LevelFunc == nil {
+		return LevelFace{}, false
+	}
+	return f.LevelFunc(ctx, d)
+}
+
+var (
+	providersMu sync.RWMutex
+	// providers is the registered provider of each slot. Guarded by providersMu.
+	providers = map[string]Provider{}
+)
+
+// Register adds p for its slot, at init. A role with a kind, a shortcut cell
+// with a kind not in ShortcutKinds, any other slot, or a second provider for
+// one slot panics: a wiring mistake must stop the boot.
+func Register(p Provider) {
+	if err := checkProvider(p); err != nil {
+		panic(err)
+	}
+	providersMu.Lock()
+	defer providersMu.Unlock()
+	if _, taken := providers[p.Slot()]; taken {
+		panic(fmt.Sprintf("buttons: a second provider for %q", p.Slot()))
+	}
+	providers[p.Slot()] = p
+}
+
+// RegisterForTest puts p in its slot, replacing any provider there, and
+// returns the cleanup that puts back what was there. It checks p as
+// Register does. FOR TEST USE ONLY.
+func RegisterForTest(p Provider) func() {
+	if err := checkProvider(p); err != nil {
+		panic(err)
+	}
+	providersMu.Lock()
+	prev, had := providers[p.Slot()]
+	providers[p.Slot()] = p
+	providersMu.Unlock()
+	return func() {
+		providersMu.Lock()
+		defer providersMu.Unlock()
+		if had {
+			providers[p.Slot()] = prev
+		} else {
+			delete(providers, p.Slot())
+		}
+	}
+}
+
+// Providers is a copy of the registry by slot, for the guards.
+func Providers() map[string]Provider {
+	providersMu.RLock()
+	defer providersMu.RUnlock()
+	out := make(map[string]Provider, len(providers))
+	for slot, p := range providers {
+		out[slot] = p
+	}
+	return out
+}
+
+func providerFor(slot string) Provider {
+	providersMu.RLock()
+	defer providersMu.RUnlock()
+	return providers[slot]
+}
+
+func checkProvider(p Provider) error {
+	slot, kind := p.Slot(), p.Kind()
+	switch {
+	case slices.Contains(Roles, slot):
+		if kind != `` {
+			return fmt.Errorf("buttons: the %s role takes no shortcut kind, got %q", slot, kind)
+		}
+	case isShortcutCell(slot):
+		if !ShortcutKinds[kind] {
+			return fmt.Errorf("buttons: shortcut cell %s needs a kind from ShortcutKinds, got %q", slot, kind)
+		}
+	default:
+		return fmt.Errorf("buttons: %q is not a role or a shortcut cell", slot)
+	}
+	return nil
+}

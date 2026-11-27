@@ -1,0 +1,83 @@
+package buttons
+
+import (
+	"regexp"
+	"testing"
+
+	"github.com/GoMudEngine/GoMud/internal/menu"
+	"github.com/GoMudEngine/GoMud/internal/prompt"
+	"github.com/stretchr/testify/require"
+)
+
+var issuedIdShape = regexp.MustCompile(`^b[0-9a-f]{8}$`)
+
+// Section 6: a fixed button's role id stays for the session, is opaque, and
+// is the player's own.
+func TestRoleId_StableOpaqueAndPerPlayer(t *testing.T) {
+	t.Cleanup(func() { Forget(1); Forget(2) })
+	a := RoleId(1, RoleInteract)
+	require.Regexp(t, issuedIdShape, a)
+	require.Equal(t, a, RoleId(1, RoleInteract), "a role keeps its id")
+	require.NotEqual(t, a, RoleId(1, RoleAttack), "each role has its own id")
+	require.NotEqual(t, a, RoleId(2, RoleInteract), "each player has their own ids")
+	require.True(t, IsButtonId(a))
+	for _, notOurs := range []string{"m1", "x0123abcd", "b0123abc", "bxyz12345", "", "b0123abcde"} {
+		require.False(t, IsButtonId(notOurs), notOurs)
+	}
+}
+
+// Section 6 (BAR round 4 C1): a shortcut cell's id names its content. The
+// same content keeps it; new content gets a new id, and the old one is
+// stale, never run as the new content; an emptied cell's id is stale.
+func TestShortcutId_ChangesWithItsContent(t *testing.T) {
+	t.Cleanup(func() { Forget(1) })
+	potion := ShortcutId(1, CellShortcut1, "quaff !30001:aaa")
+	require.Equal(t, potion, ShortcutId(1, CellShortcut1, "quaff !30001:aaa"))
+	taunt := ShortcutId(1, CellShortcut1, "taunt")
+	require.NotEqual(t, potion, taunt)
+	require.Equal(t, entryNone, lookup(1, potion).kind, "the old content's id is stale")
+	require.Equal(t, entryShortcut, lookup(1, taunt).kind)
+	dropShortcut(1, CellShortcut1)
+	require.Equal(t, entryNone, lookup(1, taunt).kind, "an emptied cell's id is stale")
+}
+
+// Guard 1, the dialogue and prompt half (section 6, P29): ids are bound to
+// the question's menu object. AskMenu reuses the question for the same
+// heading and builds a new menu each time, so a question-1 press is refused
+// at question 2 even though the answer's text is the same.
+func TestMenuIds_BoundToTheMenuObject(t *testing.T) {
+	t.Cleanup(func() { Forget(1) })
+	p := &prompt.Prompt{}
+	q1 := p.AskMenu(menu.Confirm("Sell the sword?", "Yes", "No"))
+	m1 := q1.Menu
+	ids1 := IssueMenu(1, m1, []string{"1", "2"})
+	require.Len(t, ids1, 2)
+	owner, answer, ok := ResolveMenu(1, ids1[0])
+	require.True(t, ok)
+	require.Same(t, m1, owner.(*menu.Menu))
+	require.Equal(t, "1", answer)
+
+	q2 := p.AskMenu(menu.Confirm("Sell the sword?", "Yes", "No"))
+	require.Same(t, q1, q2, "premise: the same heading reuses the question")
+	require.NotSame(t, m1, q2.Menu, "premise: and builds a new menu")
+	ids2 := IssueMenu(1, q2.Menu, []string{"1", "2"})
+	require.NotEqual(t, ids1[0], ids2[0], "the same answer text gets a new id")
+	_, _, ok = ResolveMenu(1, ids1[0])
+	require.False(t, ok, "a question-1 press is refused at question 2")
+	owner, answer, ok = ResolveMenu(1, ids2[0])
+	require.True(t, ok)
+	require.Same(t, q2.Menu, owner.(*menu.Menu))
+	require.Equal(t, "1", answer)
+	_, _, ok = ResolveMenu(2, ids2[0])
+	require.False(t, ok, "another player's ids are not this player's")
+}
+
+func TestForget_DropsEveryKindOfId(t *testing.T) {
+	role := RoleId(1, RoleCast)
+	short := ShortcutId(1, CellShortcut2, "hint")
+	asked := IssueMenu(1, &menu.Menu{}, []string{"1"})
+	Forget(1)
+	for _, id := range []string{role, short, asked[0]} {
+		require.Equal(t, entryNone, lookup(1, id).kind, id)
+	}
+}
