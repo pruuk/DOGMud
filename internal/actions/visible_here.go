@@ -15,10 +15,15 @@ import (
 type VisibleKind string
 
 const (
-	VisiblePlayer    VisibleKind = `player`
-	VisibleCreature  VisibleKind = `creature`
-	VisibleItem      VisibleKind = `item`
-	VisibleCorpse    VisibleKind = `corpse`
+	// VisiblePlayer is another player.
+	VisiblePlayer VisibleKind = `player`
+	// VisibleCreature is a mob.
+	VisibleCreature VisibleKind = `creature`
+	// VisibleItem is an item on the floor.
+	VisibleItem VisibleKind = `item`
+	// VisibleCorpse is a corpse.
+	VisibleCorpse VisibleKind = `corpse`
+	// VisibleContainer is a container.
 	VisibleContainer VisibleKind = `container`
 )
 

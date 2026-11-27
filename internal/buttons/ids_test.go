@@ -68,8 +68,22 @@ func TestMenuIds_BoundToTheMenuObject(t *testing.T) {
 	require.True(t, ok)
 	require.Same(t, q2.Menu, owner.(*menu.Menu))
 	require.Equal(t, "1", answer)
+	t.Cleanup(func() { Forget(2) })
+	theirs := IssueMenu(2, q2.Menu, []string{"1", "2"})
 	_, _, ok = ResolveMenu(2, ids2[0])
-	require.False(t, ok, "another player's ids are not this player's")
+	require.False(t, ok, "another player's ids are not this player's, even with a menu of their own")
+	_, _, ok = ResolveMenu(2, theirs[0])
+	require.True(t, ok, "premise: player 2's own ids resolve for player 2")
+	_, _, ok = ResolveMenu(1, theirs[0])
+	require.False(t, ok, "and not for player 1")
+}
+
+// An empty content key names nothing: it is a wiring mistake, so it panics
+// like Register, and issues no id.
+func TestShortcutId_RefusesAnEmptyKey(t *testing.T) {
+	t.Cleanup(func() { Forget(1) })
+	require.Panics(t, func() { ShortcutId(1, CellShortcut1, ``) })
+	require.NotPanics(t, func() { ShortcutId(1, CellShortcut1, `hint`) })
 }
 
 func TestForget_DropsEveryKindOfId(t *testing.T) {

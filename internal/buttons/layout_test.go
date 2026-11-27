@@ -61,7 +61,8 @@ func TestCellShown_WhatEachStateShows(t *testing.T) {
 	}{
 		{StateFree, CellNorth, true}, {StateFree, CellOtherExits, true}, {StateFree, RoleInteract, true}, {StateFree, CellShortcut1, true},
 		{StateAsleep, CellNorth, true}, {StateAsleep, CellOtherExits, false}, {StateAsleep, RoleMore, true},
-		{StateCombat, CellNorth, false}, {StateCombat, CellOtherExits, false}, {StateCombat, RoleAttack, true}, {StateCombat, CellShortcut1, false},
+		{StateCombat, CellNorth, false}, {StateCombat, CellOtherExits, false}, {StateCombat, RoleAttack, true}, {StateCombat, CellShortcut1, true},
+		{StateAsleep, CellShortcut2, true}, {StatePrompt, CellShortcut1, false}, {StateDialogue, CellShortcut2, false},
 		{StatePrompt, RoleInteract, false}, {StatePrompt, CellNorth, false},
 		{StateDialogue, RoleInteract, false}, {StateDialogue, CellNorth, false},
 		{StateFree, "flee", false},

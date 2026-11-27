@@ -33,3 +33,31 @@ func TestStateOf_DialogueAndPrompt(t *testing.T) {
 	require.Equal(t, StatePrompt, StateOf(other))
 	require.Equal(t, StateFree, StateOf(nil))
 }
+
+// D25's order is prompt, then dialogue, then a fight, then sleep: each
+// outranks the ones after it.
+func TestStateOf_OrderOfPromptDialogueAndFight(t *testing.T) {
+	openTalk := func(u *users.UserRecord) {
+		t.Helper()
+		_, opened := u.OpenMenu(menu.Menu{Heading: "Talk with the guard",
+			Entries: []menu.Entry{{Id: "rumours", Label: "Rumours"}}, Leave: "Leave"}, menu.Session{})
+		require.True(t, opened, "premise: the talk menu opened")
+	}
+	// A prompt and a menu never coexist through the users API (StartPrompt
+	// closes the menu, OpenMenu refuses while a prompt is open), and OpenMenu
+	// refuses in a fight; so the menu opens first and the fight starts after.
+	t.Run("a menu outranks a fight", func(t *testing.T) {
+		viewer, _ := deckFixture(t, 60)
+		openTalk(viewer)
+		startFight(t, viewer)
+		require.True(t, viewer.HasOpenMenu(), "premise: the menu survived the fight starting")
+		require.Equal(t, StateDialogue, StateOf(viewer))
+	})
+	t.Run("a prompt outranks a fight", func(t *testing.T) {
+		viewer, _ := deckFixture(t, 60)
+		startFight(t, viewer)
+		viewer.StartPrompt("mail", "Decker")
+		require.NotNil(t, viewer.GetPrompt(), "premise: the prompt opened")
+		require.Equal(t, StatePrompt, StateOf(viewer))
+	})
+}

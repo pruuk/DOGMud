@@ -47,6 +47,7 @@ var ShortcutKinds = map[string]bool{
 	`cancel`:       true,
 }
 
+// isShortcutCell reports whether slot is a cell a shortcut provider may fill.
 func isShortcutCell(slot string) bool { return slices.Contains(shortcutCells, slot) }
 
 // Grid is the deck shape a client reported.
@@ -123,8 +124,9 @@ func CellIndex(d connections.DeckReport, name string) (int, bool) {
 // cellShown reports whether state shows the named cell (D25; decision A1):
 // the T moves in the free and asleep states (a move wakes and walks, D31);
 // the other-exits cell is free only (asleep it is Wake's, D26); the roles
-// stay in a fight; the shortcut cells are free and asleep only in 3a-1; a
-// prompt and a talk show none of these (plan 3f fills them).
+// stay in a fight; the shortcut cells show in every state but a prompt and a
+// talk, because a dropped buff's shortcut stays in combat (spec section 5);
+// a prompt and a talk show none of these (plan 3f fills them).
 func cellShown(state, cell string) bool {
 	switch cell {
 	case CellUp, CellNorth, CellDown, CellWest, CellSouth, CellEast:
@@ -134,7 +136,7 @@ func cellShown(state, cell string) bool {
 	case RoleTarget, RoleInteract, RoleAttack, RoleCast, RoleMore:
 		return state == StateFree || state == StateAsleep || state == StateCombat
 	case CellShortcut1, CellShortcut2:
-		return state == StateFree || state == StateAsleep
+		return state == StateFree || state == StateAsleep || state == StateCombat
 	}
 	return false
 }

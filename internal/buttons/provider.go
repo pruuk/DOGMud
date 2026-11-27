@@ -2,6 +2,7 @@ package buttons
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -65,13 +66,17 @@ type Descriptor struct {
 	Titles []string
 }
 
+// depth is how many levels deep d is, counted from the button pressed.
 func (d Descriptor) depth() int { return len(d.Path) + 1 }
 
+// child is the descriptor of the level under d that step opens, titled for
+// Back.
 func (d Descriptor) child(step, title string) Descriptor {
 	return Descriptor{Slot: d.Slot, Long: d.Long,
 		Path: append(slices.Clone(d.Path), step), Titles: append(slices.Clone(d.Titles), title)}
 }
 
+// parent is the descriptor of the level above d; d must have a non-empty Path.
 func (d Descriptor) parent() Descriptor {
 	return Descriptor{Slot: d.Slot, Long: d.Long,
 		Path: slices.Clone(d.Path[:len(d.Path)-1]), Titles: slices.Clone(d.Titles[:len(d.Titles)-1])}
@@ -112,9 +117,13 @@ type FuncProvider struct {
 	LevelFunc func(*Context, Descriptor) (LevelFace, bool)
 }
 
+// Slot is the slot the provider fills.
 func (f FuncProvider) Slot() string { return f.SlotName }
+
+// Kind is the shortcut kind, empty for a role.
 func (f FuncProvider) Kind() string { return f.KindName }
 
+// Face calls FaceFunc; with none it shows nothing.
 func (f FuncProvider) Face(ctx *Context) (Face, bool) {
 	if f.FaceFunc == nil {
 		return Face{}, false
@@ -122,6 +131,7 @@ func (f FuncProvider) Face(ctx *Context) (Face, bool) {
 	return f.FaceFunc(ctx)
 }
 
+// Line calls LineFunc; with none it refuses the press.
 func (f FuncProvider) Line(ctx *Context, long bool) (string, bool) {
 	if f.LineFunc == nil {
 		return ``, false
@@ -129,6 +139,7 @@ func (f FuncProvider) Line(ctx *Context, long bool) (string, bool) {
 	return f.LineFunc(ctx, long)
 }
 
+// Level calls LevelFunc; with none it opens nothing.
 func (f FuncProvider) Level(ctx *Context, d Descriptor) (LevelFace, bool) {
 	if f.LevelFunc == nil {
 		return LevelFace{}, false
@@ -137,6 +148,7 @@ func (f FuncProvider) Level(ctx *Context, d Descriptor) (LevelFace, bool) {
 }
 
 var (
+	// providersMu guards providers.
 	providersMu sync.RWMutex
 	// providers is the registered provider of each slot. Guarded by providersMu.
 	providers = map[string]Provider{}
@@ -184,18 +196,18 @@ func Providers() map[string]Provider {
 	providersMu.RLock()
 	defer providersMu.RUnlock()
 	out := make(map[string]Provider, len(providers))
-	for slot, p := range providers {
-		out[slot] = p
-	}
+	maps.Copy(out, providers)
 	return out
 }
 
+// providerFor is the provider registered for slot, nil when there is none.
 func providerFor(slot string) Provider {
 	providersMu.RLock()
 	defer providersMu.RUnlock()
 	return providers[slot]
 }
 
+// checkProvider is the closed-list check Register and RegisterForTest share.
 func checkProvider(p Provider) error {
 	slot, kind := p.Slot(), p.Kind()
 	switch {

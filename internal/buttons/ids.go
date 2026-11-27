@@ -1,6 +1,7 @@
 package buttons
 
 import (
+	"fmt"
 	"regexp"
 
 	"github.com/GoMudEngine/GoMud/internal/util"
@@ -35,7 +36,8 @@ type menuIssue struct {
 // openLevel is the one level a player's client may show: the room and state
 // it was built in, its descriptor, the seq and id it was opened with, its
 // Back id and its items by id. It expires as a whole on a room change, a
-// state change or another Open (section 6).
+// state change or another Open (section 6). It is immutable once stored:
+// never change one in place, store a new one (see lookup).
 type openLevel struct {
 	roomId int
 	state  string
@@ -124,15 +126,20 @@ func RoleId(userId int, role string) string {
 
 // ShortcutId returns the id of the content key a shortcut cell shows. The
 // same key keeps its id; new content gets a new id and the old one is stale,
-// so a press on it is never run as the new content (BAR round 4 C1).
+// so a press on it is never run as the new content (BAR round 4 C1). The new
+// id is drawn while the old record is still held, so it can never equal the
+// id it replaces. An empty key names no content and panics, as Register does
+// for a wiring mistake: a cell with nothing to show calls dropShortcut.
 func ShortcutId(userId int, cell, key string) string {
+	if key == `` {
+		panic(fmt.Sprintf("buttons: shortcut cell %q given an empty content key", cell))
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	h := heldFor(userId)
 	if s, ok := h.shortcuts[cell]; ok && s.key == key {
 		return s.id
 	}
-	delete(h.shortcuts, cell)
 	id := newButtonId(h)
 	h.shortcuts[cell] = shortcutIssue{id: id, key: key}
 	return id
@@ -158,13 +165,20 @@ func IssueMenu(userId int, owner any, answers []string) []string {
 	defer mu.Unlock()
 	h := heldFor(userId)
 	next := &menuIssue{owner: owner, byId: map[string]string{}}
-	h.menu = next
 	ids := make([]string, len(answers))
 	for i, answer := range answers {
+		// h still holds the menu being replaced, so no new id equals an old one.
 		id := newButtonId(h)
+		for {
+			if _, twin := next.byId[id]; !twin {
+				break
+			}
+			id = newButtonId(h)
+		}
 		next.byId[id] = answer
 		ids[i] = id
 	}
+	h.menu = next
 	return ids
 }
 
@@ -188,11 +202,17 @@ func ResolveMenu(userId int, id string) (owner any, answer string, ok bool) {
 type entryKind int
 
 const (
+	// entryNone is an id never issued to this player or no longer held.
 	entryNone entryKind = iota
+	// entryRole is a fixed button's session id.
 	entryRole
+	// entryShortcut is a shortcut cell's content id.
 	entryShortcut
+	// entryItem is an item of the open level.
 	entryItem
+	// entryBack is the open level's Back button.
 	entryBack
+	// entryMenu is an answer of the open menu or prompt question.
 	entryMenu
 )
 
@@ -206,7 +226,10 @@ type entry struct {
 }
 
 // lookup finds what id was issued to userId as; entryNone for an id never
-// issued to this player or no longer held.
+// issued to this player or no longer held. Its entry holds the open level by
+// pointer and is read after mu is released. That is safe because of one
+// invariant: an openLevel is never mutated once stored in held.level (a
+// rebuild stores a new one), and its maps are only read.
 func lookup(userId int, id string) entry {
 	mu.Lock()
 	defer mu.Unlock()
