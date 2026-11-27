@@ -1,0 +1,99 @@
+package buttons
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/stretchr/testify/require"
+)
+
+// sightLines walks the deck and returns every line the levels' items run,
+// pressed as the client would press them.
+func sightLines(ctx *Context) []string {
+	lines := []string{}
+	Walk(ctx, func(v Visit) {
+		if v.Item == nil || v.Item.Opens {
+			return
+		}
+		if res := v.Press(false); res.OK {
+			lines = append(lines, res.Line)
+		}
+	})
+	return lines
+}
+
+// Guard 5 (spec section 11): what the player cannot see yields no button.
+// "{pebble}" stands for the floor pebble's id form.
+func TestSightGuard_WhatCannotBeSeenYieldsNoButton(t *testing.T) {
+	for name, tc := range map[string]struct {
+		lamp    int
+		setup   func(t *testing.T, viewer *users.UserRecord, room *rooms.Room)
+		absent  []string
+		present []string
+	}{
+		"a hidden creature": {lamp: 60, setup: func(t *testing.T, _ *users.UserRecord, _ *rooms.Room) {
+			conceal(t, &mobs.GetInstance(fixtureGuard).Character)
+		}, absent: []string{"look #761", "talk #761"}, present: []string{"look @9763"}},
+		"a creature in the dark": {lamp: 0, absent: []string{"look #761", "talk #761", "look @9763"}},
+		"a sneaking player": {lamp: 60, setup: func(t *testing.T, _ *users.UserRecord, _ *rooms.Room) {
+			conceal(t, users.GetByUserId(fixtureOther).Character)
+		}, absent: []string{"look @9763", "talk @9763"}, present: []string{"look #761"}},
+		"a shadowing player": {lamp: 60, setup: func(t *testing.T, viewer *users.UserRecord, _ *rooms.Room) {
+			other := users.GetByUserId(fixtureOther)
+			conceal(t, other.Character)
+			other.Character.SetMiscData("shadow-target-user", viewer.UserId)
+		}, absent: []string{"look @9763", "talk @9763"}},
+		"an unseen item": {lamp: 0, absent: []string{"look {pebble}"}},
+		"a merchant in the dark": {lamp: 0, setup: func(t *testing.T, viewer *users.UserRecord, room *rooms.Room) {
+			mobs.GetInstance(fixtureGuard).Character.Shop = characters.Shop{{ItemId: pebbleId, Quantity: 1}}
+			require.True(t, actions.MerchantHere(room, viewer.UserId), "premise: MerchantHere ignores light")
+		}, absent: []string{"look #761", "talk #761"}},
+		"an NPC seen as a shape": {lamp: 30, absent: []string{"talk #761"}, present: []string{"look #761"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			viewer, room := deckFixture(t, tc.lamp)
+			t.Cleanup(RegisterForTest(lookProbe(false)))
+			if tc.setup != nil {
+				tc.setup(t, viewer, room)
+			}
+			pebble := room.Items[0].ShorthandId()
+			lines := sightLines(ctxFor(viewer, room, upright))
+			for _, l := range tc.absent {
+				require.NotContains(t, lines, strings.ReplaceAll(l, "{pebble}", pebble))
+			}
+			for _, l := range tc.present {
+				require.Contains(t, lines, strings.ReplaceAll(l, "{pebble}", pebble))
+			}
+		})
+	}
+}
+
+// Guard 5, exits: an unfound secret exit lights no movement button; found,
+// it does.
+func TestSightGuard_AHiddenExitLightsNoButton(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	cells := cellsOf(BuildTop(ctxFor(viewer, room, upright)))
+	require.True(t, cells[6].Dim, "secret west unfound")
+	require.True(t, cells[3].Dim, "secret trapdoor unfound")
+	viewer.Character.LearnSecretExit(fixtureRoom, "west")
+	viewer.Character.LearnSecretExit(fixtureRoom, "trapdoor")
+	cells = cellsOf(BuildTop(ctxFor(viewer, room, upright)))
+	require.False(t, cells[6].Dim)
+	require.False(t, cells[3].Dim)
+}
+
+// Guard 5 can fail: lit, with nothing hidden, the same walk finds every line
+// the cases above leave out.
+func TestSightGuard_CanFail(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(lookProbe(false)))
+	lines := sightLines(ctxFor(viewer, room, upright))
+	for _, l := range []string{"look #761", "talk #761", "look @9763", "talk @9763", "look " + room.Items[0].ShorthandId()} {
+		require.Contains(t, lines, l)
+	}
+}

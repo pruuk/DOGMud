@@ -1,0 +1,316 @@
+package buttons
+
+import (
+	"slices"
+
+	"github.com/GoMudEngine/GoMud/internal/connections"
+)
+
+// OpenResult answers one Char.Button.Open: a Level to send, or Reset when
+// the level asked for no longer applies, so the client goes back to the top
+// level (P2 to P4).
+type OpenResult struct {
+	Level Level
+	Reset bool
+}
+
+// resetResult is the answer for a level that no longer applies.
+func resetResult() OpenResult { return OpenResult{Reset: true} }
+
+// Open answers Char.Button.Open {id, seq, long} for ctx (spec section 6): a
+// tap on a button that opens, a long press on one that opens on a long
+// press, an item that opens a deeper level, or Back. The level it builds
+// replaces the player's open level ("another Open"). An id that is not
+// current, a button that does not open that way, a level past MaxDepth or a
+// level its provider no longer builds answers Reset.
+func Open(ctx *Context, id string, seq int, long bool) OpenResult {
+	if ctx == nil || ctx.User == nil || ctx.Room == nil {
+		return resetResult()
+	}
+	e := lookup(ctx.User.UserId, id)
+	var d Descriptor
+	switch e.kind {
+	case entryRole, entryShortcut:
+		face, ok := currentFace(ctx, e)
+		if !ok || (long && !face.LongOpens) || (!long && !face.Opens) {
+			return resetResult()
+		}
+		d = Descriptor{Slot: e.slot, Long: long, Titles: []string{face.Label}}
+	case entryItem:
+		if !levelCurrent(ctx, e.level) || !e.item.Opens || !itemSeen(ctx, e.item) {
+			return resetResult()
+		}
+		d = e.level.desc.child(e.item.Sub, e.item.Label)
+	case entryBack:
+		if !levelCurrent(ctx, e.level) || len(e.level.desc.Path) == 0 {
+			return resetResult()
+		}
+		d = e.level.desc.parent()
+	default:
+		return resetResult()
+	}
+	if d.depth() > MaxDepth {
+		return resetResult()
+	}
+	return buildLevel(ctx, d, seq, id)
+}
+
+// currentFace is what the cell e was issued for shows now. ok is false when
+// the state does not show the cell (decision A22), no provider fills it, it
+// shows nothing, or (a shortcut) it shows other content than e was issued
+// for.
+func currentFace(ctx *Context, e entry) (Face, bool) {
+	if !cellShown(ctx.State, e.slot) {
+		return Face{}, false
+	}
+	p := providerFor(e.slot)
+	if p == nil {
+		return Face{}, false
+	}
+	face, ok := p.Face(ctx)
+	if !ok || (e.kind == entryShortcut && face.Key != e.key) {
+		return Face{}, false
+	}
+	return face, true
+}
+
+// levelCurrent reports whether lv is still the player's open level and ctx
+// is in the room and state it was built in. lv's fields are read without mu:
+// an openLevel is never mutated once stored (see lookup).
+func levelCurrent(ctx *Context, lv *openLevel) bool {
+	if lv == nil {
+		return false
+	}
+	mu.Lock()
+	h := heldBy[ctx.User.UserId]
+	same := h != nil && h.level == lv
+	mu.Unlock()
+	return same && lv.roomId == ctx.Room.RoomId && lv.state == ctx.State
+}
+
+// itemSeen is the press-time object check (section 6): the item's object is
+// still here and seen at the sight its action needs.
+func itemSeen(ctx *Context, it Item) bool {
+	return it.Ref == `` || ctx.Visible().Sees(it.Ref, it.Need)
+}
+
+// buildLevel asks d's provider for the level and issues its ids, replacing
+// the player's open level with a new openLevel, fully built before it is
+// stored (the invariant on lookup). Items keep the cells they had in this
+// level before (decision A7).
+func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
+	p := providerFor(d.Slot)
+	if p == nil {
+		return resetResult()
+	}
+	lf, ok := p.Level(ctx, d)
+	if !ok {
+		return resetResult()
+	}
+	out := Level{Seq: seq, Parent: parent, Items: []Button{}, Stay: lf.Stay, State: ctx.State, Room: ctx.Room.RoomId}
+	mu.Lock()
+	defer mu.Unlock()
+	h := heldFor(ctx.User.UserId)
+	lv := &openLevel{roomId: ctx.Room.RoomId, state: ctx.State, desc: d, seq: seq, parent: parent, stay: lf.Stay, items: map[string]Item{}}
+	// h still holds the level being replaced, so no new id equals an old one;
+	// freshId also keeps the new ids apart from each other.
+	freshId := func() string {
+		for {
+			id := newButtonId(h)
+			if _, twin := lv.items[id]; !twin && id != lv.backId {
+				return id
+			}
+		}
+	}
+	if d.depth() >= 2 {
+		lv.backId = freshId()
+		title := d.Titles[len(d.Titles)-2]
+		out.Back = &Button{Id: lv.backId, Label: title, Aria: `Back to ` + title, Kind: KindBack, Home: HomeFixed}
+	}
+	cells := assignCells(h.cellMemo[d.key()], lf.Items)
+	memo := map[string]int{}
+	last := -1
+	for i, it := range lf.Items {
+		id := freshId()
+		lv.items[id] = it
+		memo[itemKey(it)] = cells[i]
+		last = max(last, cells[i])
+		b := Button{Id: id, Cell: cells[i], Label: it.Label, Aria: it.Aria, Icon: it.Icon, Kind: KindCommand,
+			Home: it.Home, Dim: it.Dim, Opens: it.Opens}
+		if b.Aria == `` {
+			b.Aria = b.Label
+		}
+		if b.Home == `` {
+			b.Home = HomeFixed
+		}
+		out.Items = append(out.Items, b)
+	}
+	h.cellMemo[d.key()] = memo
+	h.level = lv
+	slices.SortFunc(out.Items, func(a, b Button) int { return a.Cell - b.Cell })
+	out.More = last+1 > ownedCells(ctx.Deck, out.Back != nil)
+	return OpenResult{Level: out}
+}
+
+// assignCells gives each item its cell, its place in the level's list: an
+// item this level showed before keeps its cell, and the others take the
+// lowest free cells in the provider's order, so one creature arriving or
+// leaving moves no other item (guard 4).
+func assignCells(memo map[string]int, items []Item) []int {
+	cells := make([]int, len(items))
+	used := map[int]bool{}
+	for i, it := range items {
+		cells[i] = -1
+		if c, ok := memo[itemKey(it)]; ok && !used[c] {
+			cells[i] = c
+			used[c] = true
+		}
+	}
+	next := 0
+	for i := range items {
+		if cells[i] >= 0 {
+			continue
+		}
+		for used[next] {
+			next++
+		}
+		cells[i] = next
+		used[next] = true
+	}
+	return cells
+}
+
+// itemKey is what keeps an item's cell across rebuilds.
+func itemKey(it Item) string {
+	if it.Key != `` {
+		return it.Key
+	}
+	if it.Ref != `` {
+		return it.Ref
+	}
+	return it.Label
+}
+
+// ownedCells is how many cells a level owns on d: every cell but the
+// reserved ones and Back's.
+func ownedCells(d connections.DeckReport, hasBack bool) int {
+	n := d.Rows*d.Cols - len(d.Reserved)
+	if hasBack {
+		n--
+	}
+	return max(n, 1)
+}
+
+// PressResult is a press resolved: the line to queue, whether the id was
+// current, and whether its level stays open (P1).
+type PressResult struct {
+	Line string
+	OK   bool
+	Stay bool
+}
+
+// Press resolves Char.Button.Press {id, long} for a role, shortcut or level
+// item (movement ids are Resolve's). A role or shortcut resolves its line at
+// press time through its provider; a shortcut whose content changed is stale
+// (BAR round 4 C1); a level item is checked against its level (still the
+// open one, same room and state) and its object (here, seen at its Need). A
+// long press on a button without the long mark is a tap; a press on a button
+// that opens a level is stale (decision A20). A menu id is stale until plan
+// 3f wires it (A9).
+func Press(ctx *Context, id string, long bool) PressResult {
+	if ctx == nil || ctx.User == nil || ctx.Room == nil {
+		return PressResult{}
+	}
+	e := lookup(ctx.User.UserId, id)
+	switch e.kind {
+	case entryRole, entryShortcut:
+		face, ok := currentFace(ctx, e)
+		if !ok {
+			return PressResult{}
+		}
+		if long && !face.Long && !face.LongOpens {
+			long = false
+		}
+		if (!long && face.Opens) || (long && face.LongOpens) {
+			return PressResult{}
+		}
+		p := providerFor(e.slot)
+		if p == nil {
+			return PressResult{}
+		}
+		line, ok := p.Line(ctx, long)
+		if !ok || line == `` {
+			return PressResult{}
+		}
+		return PressResult{Line: line, OK: true}
+	case entryItem:
+		if !levelCurrent(ctx, e.level) || e.item.Opens || e.item.Line == `` || !itemSeen(ctx, e.item) {
+			return PressResult{}
+		}
+		return PressResult{Line: e.item.Line, OK: true, Stay: e.level.stay}
+	}
+	return PressResult{}
+}
+
+// ExpireLevel drops userId's open level (a room change, a state change, a
+// new deck) and the cells its levels kept, and reports whether one was open,
+// so the caller can send Char.Buttons {reset: true} (P2).
+func ExpireLevel(userId int) bool {
+	mu.Lock()
+	defer mu.Unlock()
+	h := heldBy[userId]
+	if h == nil {
+		return false
+	}
+	open := h.level != nil
+	h.level = nil
+	h.stays = 0
+	clear(h.cellMemo)
+	return open
+}
+
+// OpenLevelState is the state userId's open level was built in, and whether
+// one is open; the watcher expires a level whose state has gone.
+func OpenLevelState(userId int) (string, bool) {
+	mu.Lock()
+	defer mu.Unlock()
+	h := heldBy[userId]
+	if h == nil || h.level == nil {
+		return ``, false
+	}
+	return h.level.state, true
+}
+
+// NoteStay records that a press in the open stay level was queued (P1).
+func NoteStay(userId int) {
+	mu.Lock()
+	defer mu.Unlock()
+	if h := heldBy[userId]; h != nil && h.level != nil && h.level.stay {
+		h.stays++
+	}
+}
+
+// RefreshStay rebuilds the open stay level once one of its noted presses has
+// run (events.ButtonLineDone), with the seq and parent it was opened with
+// (P1). ok is false when no noted press is waiting. A level whose room or
+// state has gone is expired and answers Reset.
+func RefreshStay(ctx *Context) (OpenResult, bool) {
+	uid := ctx.User.UserId
+	mu.Lock()
+	h := heldBy[uid]
+	if h == nil || h.level == nil || h.stays == 0 {
+		if h != nil {
+			h.stays = 0
+		}
+		mu.Unlock()
+		return OpenResult{}, false
+	}
+	h.stays--
+	lv := h.level
+	mu.Unlock()
+	if lv.roomId != ctx.Room.RoomId || lv.state != ctx.State {
+		ExpireLevel(uid)
+		return resetResult(), true
+	}
+	return buildLevel(ctx, lv.desc, lv.seq, lv.parent), true
+}

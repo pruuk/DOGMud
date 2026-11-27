@@ -1,0 +1,84 @@
+package buttons
+
+// RootT names the movement cells' one tree for the guards: the six T
+// buttons and the other-exits button are the one home of go.
+const RootT = `T`
+
+// Visit is one button Walk found.
+type Visit struct {
+	Root     string // the top-level slot it hangs from; RootT for movement
+	RootHome string // that top-level button's home
+	Depth    int    // 0 for a top-level button, else its level's depth
+	Button   Button
+	Level    *Level // the level it sits in; nil at the top
+	Item     *Item  // the level item behind it; nil at the top
+	// Press presses it against the world as it is now (a fresh context).
+	// Valid only during the visit.
+	Press func(long bool) PressResult
+}
+
+// Walk visits every button ctx's deck offers: each top-level button, then,
+// through the levels its tap and its long press open, every item to
+// MaxDepth (an item at MaxDepth that would open a fourth level is visited
+// and not followed). It is for the guards: it replaces the player's open
+// level as it goes and leaves none open.
+func Walk(ctx *Context, visit func(Visit)) {
+	uid := ctx.User.UserId
+	for _, b := range BuildTop(ctx).Top {
+		root, home := RootT, HomeFixed
+		if b.Kind == KindCommand {
+			root, home = lookup(uid, b.Id).slot, b.Home
+		}
+		id := b.Id
+		visit(Visit{Root: root, RootHome: home, Button: b,
+			Press: func(long bool) PressResult { return pressTop(ctx.Fresh(), id, long) }})
+		if b.Kind != KindCommand {
+			continue
+		}
+		if b.Opens {
+			walkLevel(ctx, Descriptor{Slot: root, Titles: []string{b.Label}}, root, home, id, visit)
+		}
+		if b.LongOpens {
+			walkLevel(ctx, Descriptor{Slot: root, Long: true, Titles: []string{b.Label}}, root, home, id, visit)
+		}
+	}
+	ExpireLevel(uid)
+}
+
+// walkLevel visits the level d names: its pressable items first, while it is
+// the open level, then the levels its opening items lead to.
+func walkLevel(ctx *Context, d Descriptor, root, home, parent string, visit func(Visit)) {
+	res := buildLevel(ctx, d, 0, parent)
+	if res.Reset {
+		return
+	}
+	lv := res.Level
+	var deeper []Item
+	for _, b := range lv.Items {
+		it := lookup(ctx.User.UserId, b.Id).item
+		v := Visit{Root: root, RootHome: home, Depth: d.depth(), Button: b, Level: &lv, Item: &it}
+		id := b.Id
+		if b.Opens {
+			v.Press = func(bool) PressResult { return PressResult{} }
+			deeper = append(deeper, it)
+		} else {
+			v.Press = func(long bool) PressResult { return Press(ctx.Fresh(), id, long) }
+		}
+		visit(v)
+	}
+	if d.depth() >= MaxDepth {
+		return
+	}
+	for _, it := range deeper {
+		walkLevel(ctx, d.child(it.Sub, it.Label), root, home, parent, visit)
+	}
+}
+
+// pressTop presses a top-level button: a movement id as Room.Info's buttons
+// do (Resolve), anything else through Press.
+func pressTop(ctx *Context, id string, long bool) PressResult {
+	if line, ok := Resolve(ctx.User.UserId, ctx.Room.RoomId, id); ok {
+		return PressResult{Line: line, OK: true}
+	}
+	return Press(ctx, id, long)
+}

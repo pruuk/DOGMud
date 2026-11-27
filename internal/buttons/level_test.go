@@ -1,0 +1,369 @@
+package buttons
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/items"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/awareness"
+	"github.com/stretchr/testify/require"
+)
+
+func conceal(t *testing.T, c *characters.Character) {
+	t.Helper()
+	if c.Awareness == nil {
+		c.Awareness = awareness.NewMachine()
+	}
+	r := state.TransitionReason{Trigger: "buttons_test"}
+	require.NoError(t, c.Awareness.TransitionToConcealing(awareness.ConcealingData{}, r))
+	c.Awareness.ResolveConcealment(true, r)
+	require.True(t, c.IsHidden(), "premise: hidden")
+}
+
+// lookProbe stands in for Interact (3a-2 builds the real one): its level
+// lists "look <ref>" for each thing VisibleHere finds (a shape will do) and,
+// for a player or a creature, "talk <ref>", which needs the name (D18).
+func lookProbe(stay bool) FuncProvider {
+	return FuncProvider{
+		SlotName: RoleInteract,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Interact", Opens: true}, true },
+		LevelFunc: func(ctx *Context, d Descriptor) (LevelFace, bool) {
+			lf := LevelFace{Stay: stay}
+			for _, th := range ctx.Visible().Things {
+				lf.Items = append(lf.Items, Item{Key: "look " + th.Ref, Label: th.Name, Ref: th.Ref,
+					Need: messaging.SightShapes, Line: "look " + th.Ref})
+				if th.Kind == actions.VisibleCreature || th.Kind == actions.VisiblePlayer {
+					lf.Items = append(lf.Items, Item{Key: "talk " + th.Ref, Label: "Talk: " + th.Name, Ref: th.Ref,
+						Need: messaging.SightFull, Line: "talk " + th.Ref})
+				}
+			}
+			return lf, true
+		},
+	}
+}
+
+// castProbe offers three levels under Cast's long press, as plan 3e will:
+// schools, a school's spells, a spell's targets. With deepOpens the last
+// level also offers an item that would open a fourth.
+func castProbe(deepOpens bool) FuncProvider {
+	return FuncProvider{
+		SlotName: RoleCast,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Cast", Long: true, LongOpens: true}, true },
+		LineFunc: func(_ *Context, long bool) (string, bool) { return "cast sparks", !long },
+		LevelFunc: func(_ *Context, d Descriptor) (LevelFace, bool) {
+			switch len(d.Path) {
+			case 0:
+				return LevelFace{Items: []Item{{Label: "Elemental", Opens: true, Sub: "elemental"}}}, true
+			case 1:
+				return LevelFace{Items: []Item{{Label: "Sparks", Opens: true, Sub: "sparks"}}}, true
+			case 2:
+				out := []Item{{Label: "Gate Guard", Ref: "#761", Need: messaging.SightShapes, Line: "cast sparks #761"}}
+				if deepOpens {
+					out = append(out, Item{Label: "Deeper", Opens: true, Sub: "deeper"})
+				}
+				return LevelFace{Items: out}, true
+			}
+			return LevelFace{}, false
+		},
+	}
+}
+
+// linesOf presses every item of lv (a press changes nothing) and maps each
+// line to its button.
+func linesOf(t *testing.T, ctx *Context, lv Level) map[string]Button {
+	t.Helper()
+	out := map[string]Button{}
+	for _, b := range lv.Items {
+		if res := Press(ctx.Fresh(), b.Id, false); res.OK {
+			out[res.Line] = b
+		}
+	}
+	return out
+}
+
+func addGuard(t *testing.T, room *rooms.Room, id int) {
+	t.Helper()
+	m := &mobs.Mob{MobId: 1, InstanceId: id, Zone: "DeckZone"}
+	m.Character.Name = "Gate Guard"
+	m.Character.RoomId = room.RoomId
+	mobs.SetInstanceForTest(id, m)
+	t.Cleanup(func() { mobs.SetInstanceForTest(id, nil) })
+	room.AddMob(id)
+}
+
+// shapeViolations is guard 4 (menu shape) over Walk: no level past three,
+// nothing at the third that opens a fourth, Back from the second level on
+// and never on the first (P4).
+func shapeViolations(ctx *Context) []string {
+	var out []string
+	Walk(ctx, func(v Visit) {
+		if v.Level == nil {
+			return
+		}
+		name := fmt.Sprintf("%s at depth %d: %s", v.Root, v.Depth, v.Button.Label)
+		if v.Depth > MaxDepth {
+			out = append(out, name+" is past three levels")
+		}
+		if v.Depth == MaxDepth && v.Button.Opens {
+			out = append(out, name+" opens a fourth level")
+		}
+		if v.Depth >= 2 && v.Level.Back == nil {
+			out = append(out, name+" has no Back")
+		}
+		if v.Depth == 1 && v.Level.Back != nil {
+			out = append(out, name+": the first level's Back is the client's")
+		}
+	})
+	return out
+}
+
+// Guard 4 and R10: three levels at most; Back from the second level names
+// where it goes, and rebuilds its parent with the Back's seq.
+func TestLevels_AtMostThreeDeepWithBackFromTheSecond(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(castProbe(false)))
+	require.Empty(t, shapeViolations(ctxFor(viewer, room, upright)))
+
+	ctx := ctxFor(viewer, room, upright)
+	cast := RoleId(viewer.UserId, RoleCast)
+	require.True(t, Open(ctx, cast, 1, false).Reset, "Cast's tap opens nothing")
+	l1 := Open(ctx, cast, 1, true)
+	require.False(t, l1.Reset)
+	require.Nil(t, l1.Level.Back)
+	require.Equal(t, cast, l1.Level.Parent)
+	require.Equal(t, StateFree, l1.Level.State)
+	require.Equal(t, fixtureRoom, l1.Level.Room)
+	l2 := Open(ctx, l1.Level.Items[0].Id, 2, false)
+	require.NotNil(t, l2.Level.Back)
+	require.Equal(t, "Cast", l2.Level.Back.Label)
+	require.Equal(t, "Back to Cast", l2.Level.Back.Aria)
+	require.Equal(t, KindBack, l2.Level.Back.Kind)
+	l3 := Open(ctx, l2.Level.Items[0].Id, 3, false)
+	require.Equal(t, "Elemental", l3.Level.Back.Label)
+	back := Open(ctx, l3.Level.Back.Id, 4, false)
+	require.False(t, back.Reset)
+	require.Equal(t, 4, back.Level.Seq)
+	require.Equal(t, "Sparks", back.Level.Items[0].Label, "Back rebuilds the parent")
+}
+
+// Guard 4 can fail: an item at the third level that would open a fourth is
+// reported, and the server refuses to open it.
+func TestLevels_ShapeGuardCanFail(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(castProbe(true)))
+	require.Contains(t, shapeViolations(ctxFor(viewer, room, upright)), "cast at depth 3: Deeper opens a fourth level")
+	ctx := ctxFor(viewer, room, upright)
+	l1 := Open(ctx, RoleId(viewer.UserId, RoleCast), 1, true)
+	l2 := Open(ctx, l1.Level.Items[0].Id, 2, false)
+	l3 := Open(ctx, l2.Level.Items[0].Id, 3, false)
+	var deeper string
+	for _, b := range l3.Level.Items {
+		if b.Label == "Deeper" {
+			deeper = b.Id
+		}
+	}
+	require.True(t, Open(ctx, deeper, 4, false).Reset)
+}
+
+// Guard 4 and A7: an item keeps its cell when a creature leaves or arrives;
+// a newcomer takes a freed cell.
+func TestLevels_ItemsKeepTheirCellsWhenACreatureComesOrGoes(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	addGuard(t, room, 762)
+	addGuard(t, room, 763)
+	t.Cleanup(RegisterForTest(lookProbe(false)))
+	interact := RoleId(viewer.UserId, RoleInteract)
+	open := func(seq int) map[string]Button {
+		ctx := ctxFor(viewer, room, upright)
+		res := Open(ctx, interact, seq, false)
+		require.False(t, res.Reset)
+		return linesOf(t, ctx, res.Level)
+	}
+	first := open(1)
+	require.Contains(t, first, "look #762")
+	room.RemoveMob(762)
+	second := open(2)
+	require.NotContains(t, second, "look #762")
+	for line, b := range second {
+		require.Equal(t, first[line].Cell, b.Cell, "%s keeps its cell when a guard leaves", line)
+	}
+	addGuard(t, room, 764)
+	third := open(3)
+	freed := []int{first["look #762"].Cell, first["talk #762"].Cell}
+	require.Contains(t, freed, third["look #764"].Cell, "a newcomer takes a freed cell")
+	require.Contains(t, freed, third["talk #764"].Cell)
+	for line, b := range second {
+		require.Equal(t, b.Cell, third[line].Cell, "%s keeps its cell when a guard arrives", line)
+	}
+}
+
+// P1: a press in a stay level is answered, once its line has run, by the
+// same level rebuilt with the seq and parent it was opened with; one
+// refresh per noted press; the other items keep their cells.
+func TestLevels_AStayPressRefreshesTheLevelWithItsSeq(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	room.AddItem(items.New(pebbleId), false)
+	room.AddItem(items.New(pebbleId), false)
+	t.Cleanup(RegisterForTest(lookProbe(true)))
+	ctx := ctxFor(viewer, room, upright)
+	interact := RoleId(viewer.UserId, RoleInteract)
+	lv := Open(ctx, interact, 9, false).Level
+	require.True(t, lv.Stay)
+	lines := linesOf(t, ctx, lv)
+	taken := room.Items[0]
+	line := "look " + taken.ShorthandId()
+	res := Press(ctx.Fresh(), lines[line].Id, false)
+	require.True(t, res.OK)
+	require.True(t, res.Stay)
+	require.Equal(t, line, res.Line)
+	NoteStay(viewer.UserId)
+	room.RemoveItem(taken, false) // the line ran
+
+	refreshed, ok := RefreshStay(ctx.Fresh())
+	require.True(t, ok)
+	require.False(t, refreshed.Reset)
+	require.Equal(t, 9, refreshed.Level.Seq)
+	require.Equal(t, interact, refreshed.Level.Parent)
+	again := linesOf(t, ctx, refreshed.Level)
+	require.NotContains(t, again, line)
+	require.Len(t, again, len(lines)-1)
+	for l, b := range again {
+		require.Equal(t, lines[l].Cell, b.Cell, l)
+	}
+	_, ok = RefreshStay(ctx.Fresh())
+	require.False(t, ok, "one refresh per noted press")
+}
+
+// Section 6: a level item is checked at press time; a creature that hid
+// since the level was built is stale.
+func TestLevels_APressChecksItsObjectAtPressTime(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(lookProbe(false)))
+	ctx := ctxFor(viewer, room, upright)
+	talk := linesOf(t, ctx, Open(ctx, RoleId(viewer.UserId, RoleInteract), 1, false).Level)["talk #761"]
+	require.True(t, Press(ctx.Fresh(), talk.Id, false).OK, "premise")
+	conceal(t, &mobs.GetInstance(fixtureGuard).Character)
+	require.False(t, Press(ctx.Fresh(), talk.Id, false).OK)
+}
+
+// Section 6: a level expires as a whole on another Open, a room change or a
+// state change.
+func TestLevels_ExpireOnAnotherOpenARoomChangeOrAStateChange(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(lookProbe(false)))
+	t.Cleanup(RegisterForTest(castProbe(false)))
+	interact := RoleId(viewer.UserId, RoleInteract)
+	ctx := ctxFor(viewer, room, upright)
+	look := linesOf(t, ctx, Open(ctx, interact, 1, false).Level)["look #761"]
+	Open(ctx, RoleId(viewer.UserId, RoleCast), 2, true)
+	require.False(t, Press(ctx.Fresh(), look.Id, false).OK, "another Open")
+
+	look = linesOf(t, ctx, Open(ctx, interact, 3, false).Level)["look #761"]
+	elsewhere := ctxFor(viewer, rooms.LoadRoom(fixtureNext), upright)
+	require.False(t, Press(elsewhere, look.Id, false).OK, "a room change")
+
+	startFight(t, viewer)
+	require.False(t, Press(ctx.Fresh(), look.Id, false).OK, "a state change")
+	st, open := OpenLevelState(viewer.UserId)
+	require.True(t, open)
+	require.Equal(t, StateFree, st, "the level remembers the state it was built in")
+	require.True(t, ExpireLevel(viewer.UserId))
+	require.False(t, ExpireLevel(viewer.UserId), "nothing left to expire")
+}
+
+// P4: Back from a parent that no longer applies answers reset.
+func TestLevels_BackFromAParentThatNoLongerAppliesResets(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	school := true
+	t.Cleanup(RegisterForTest(FuncProvider{
+		SlotName: RoleCast,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Cast", Opens: true}, true },
+		LevelFunc: func(_ *Context, d Descriptor) (LevelFace, bool) {
+			if len(d.Path) == 0 {
+				return LevelFace{Items: []Item{{Label: "Elemental", Opens: true, Sub: "elemental"}}}, school
+			}
+			return LevelFace{Items: []Item{{Label: "Sparks", Line: "cast sparks"}}}, true
+		},
+	}))
+	ctx := ctxFor(viewer, room, upright)
+	l1 := Open(ctx, RoleId(viewer.UserId, RoleCast), 1, false)
+	l2 := Open(ctx, l1.Level.Items[0].Id, 2, false)
+	require.NotNil(t, l2.Level.Back)
+	school = false
+	require.True(t, Open(ctx.Fresh(), l2.Level.Back.Id, 3, false).Reset)
+}
+
+// A6: more is set when the list runs past the cells the level owns.
+func TestLevels_MoreWhenTheListRunsPastTheDeck(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	n := 12
+	t.Cleanup(RegisterForTest(FuncProvider{
+		SlotName: RoleMore,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "More", Opens: true}, true },
+		LevelFunc: func(*Context, Descriptor) (LevelFace, bool) {
+			lf := LevelFace{}
+			for i := range n {
+				lf.Items = append(lf.Items, Item{Key: fmt.Sprint(i), Label: fmt.Sprint(i), Line: "help"})
+			}
+			return lf, true
+		},
+	}))
+	more := RoleId(viewer.UserId, RoleMore)
+	require.False(t, Open(ctxFor(viewer, room, upright), more, 1, false).Level.More, "12 items fill 12 cells")
+	n = 13
+	require.True(t, Open(ctxFor(viewer, room, upright), more, 2, false).Level.More)
+	require.False(t, Open(ctxFor(viewer, room, sideways), more, 3, false).Level.More, "sideways owns 14 cells (Menu is the client's)")
+}
+
+// A20 and A22: what Open and Press refuse.
+func TestOpenAndPress_RefuseWhatTheyMust(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(FuncProvider{SlotName: RoleAttack,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Attack"}, true },
+		LineFunc: func(_ *Context, long bool) (string, bool) {
+			if long {
+				return "kick #761", true
+			}
+			return "attack #761", true
+		}}))
+	t.Cleanup(RegisterForTest(castProbe(false)))
+	ctx := ctxFor(viewer, room, upright)
+	attack, cast := RoleId(viewer.UserId, RoleAttack), RoleId(viewer.UserId, RoleCast)
+	require.True(t, Open(ctx, "b00000000", 1, false).Reset, "an id never issued")
+	require.True(t, Open(ctx, attack, 1, false).Reset, "Attack opens nothing")
+	require.Equal(t, "attack #761", Press(ctx, attack, false).Line)
+	require.Equal(t, "attack #761", Press(ctx, attack, true).Line, "a long press on a button without long is a tap")
+	require.Equal(t, "cast sparks", Press(ctx, cast, false).Line)
+	require.False(t, Press(ctx, cast, true).OK, "a long press that opens a level is opened, never pressed")
+	require.False(t, Press(ctx, "m1", false).OK, "movement ids are Resolve's")
+	viewer.StartPrompt("mail", "Keshd")
+	inPrompt := ctxFor(viewer, room, upright)
+	require.Equal(t, StatePrompt, inPrompt.State)
+	require.False(t, Press(inPrompt, attack, false).OK, "the prompt state shows no Attack")
+	require.True(t, Open(inPrompt, cast, 2, true).Reset)
+}
+
+// R10: the server refuses a fourth level itself, whatever a provider builds.
+func TestLevels_TheServerRefusesAFourthLevelWhateverTheProviderBuilds(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(FuncProvider{
+		SlotName: RoleCast,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Cast", Opens: true}, true },
+		LevelFunc: func(_ *Context, d Descriptor) (LevelFace, bool) {
+			return LevelFace{Items: []Item{{Label: "Deeper", Opens: true, Sub: fmt.Sprint(len(d.Path))}}}, true
+		},
+	}))
+	ctx := ctxFor(viewer, room, upright)
+	l := Open(ctx, RoleId(viewer.UserId, RoleCast), 1, false)
+	for depth := 2; depth <= MaxDepth; depth++ {
+		l = Open(ctx, l.Level.Items[0].Id, depth, false)
+		require.False(t, l.Reset, "depth %d", depth)
+	}
+	require.True(t, Open(ctx, l.Level.Items[0].Id, 4, false).Reset, "a fourth level is refused")
+}
