@@ -83,6 +83,24 @@ func TestFindCorpseIndex_ABadIdFormNeverFallsThroughToAFullSightName(t *testing.
 	}
 }
 
+// D16: RemoveCorpse with a numbered corpse removes that corpse, not the first
+// twin sharing its mob, user, name and round.
+func TestRemoveCorpse_ASerialRemovesTheSecondSameRoundTwin(t *testing.T) {
+	r := &Room{RoomId: 9007}
+	twin := Corpse{MobId: 1, RoundCreated: 3, Character: characters.Character{Name: "Skeleton"}}
+	r.AddCorpse(twin)
+	r.AddCorpse(twin)
+	first, second := r.Corpses[0], r.Corpses[1]
+	require.True(t, r.RemoveCorpse(second))
+	require.Len(t, r.Corpses, 1)
+	require.Equal(t, first.Serial, r.Corpses[0].Serial)
+	require.False(t, r.RemoveCorpse(second), "a removed serial names nothing")
+	// An unnumbered corpse keeps the old key.
+	twin.Serial = 0
+	require.True(t, r.RemoveCorpse(twin))
+	require.Empty(t, r.Corpses)
+}
+
 // Serial 0 means unnumbered (a corpse built without AddCorpse). No id form
 // names it, so "corpse!0" finds nothing even though a corpse has Serial 0.
 func TestFindCorpseIndex_SerialZeroNamesNothing(t *testing.T) {

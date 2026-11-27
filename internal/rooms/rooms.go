@@ -167,7 +167,21 @@ func (r *Room) AddCorpse(c Corpse) {
 	r.Corpses = append(r.Corpses, c)
 }
 
+// RemoveCorpse removes the corpse c names. A numbered c (Serial non-zero)
+// names one corpse by its serial, which two same-round twins do not share
+// (D16); an unnumbered c is matched by the older key below.
 func (r *Room) RemoveCorpse(c Corpse) bool {
+	if c.Serial != 0 {
+		// Not corpseIndexBySerial: that skips prunable corpses, and removal
+		// never did.
+		for idx, corpse := range r.Corpses {
+			if corpse.Serial == c.Serial {
+				r.Corpses = append(r.Corpses[:idx], r.Corpses[idx+1:]...)
+				return true
+			}
+		}
+		return false
+	}
 	for idx, corpse := range r.Corpses {
 		if corpse.MobId != c.MobId {
 			continue

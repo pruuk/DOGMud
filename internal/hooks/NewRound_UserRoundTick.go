@@ -716,6 +716,10 @@ func resolveCorpseSalvage(user *users.UserRecord, mobIdStr string) {
 	// Pull stashed corpse identity (existing logic).
 	roundCreatedInt, _ := user.Character.GetMiscData("salvage_corpse_round_created").(int)
 	user.Character.SetMiscData("salvage_corpse_round_created", nil)
+	// The serial names the corpse alone; mobid + roundCreated cannot tell two
+	// same-round twins apart (D16). 0 (nothing stashed) keeps the old pair.
+	serialInt, _ := user.Character.GetMiscData("salvage_corpse_serial").(int)
+	user.Character.SetMiscData("salvage_corpse_serial", nil)
 
 	actor := &actions.UserActor{
 		User: user,
@@ -725,5 +729,6 @@ func resolveCorpseSalvage(user *users.UserRecord, mobIdStr string) {
 		TargetCorpse:             true,
 		TargetCorpseMobId:        mobId,
 		TargetCorpseRoundCreated: uint64(roundCreatedInt),
+		TargetCorpseSerial:       uint64(serialInt),
 	})
 }

@@ -45,7 +45,8 @@ const spoiledPotionBonusSkill = 13
 //     mode is "first eligible". When TargetCorpseMobId is also set
 //     (non-zero), filter for the specific corpse with that MobId +
 //     RoundCreated (used by the player path, which started the
-//     activity against a specific corpse).
+//     activity against a specific corpse). A non-zero TargetCorpseSerial
+//     names the corpse alone and wins over that pair.
 //   - TargetItemUuid: salvage a specific item from actor inventory
 //     by UUID. Used by the player path (resolved on the final
 //     activity tick from SalvagingData.ItemUuid).
@@ -58,6 +59,7 @@ type SalvageOptions struct {
 	TargetCorpse             bool
 	TargetCorpseMobId        int    // 0 = first eligible; non-zero = specific corpse
 	TargetCorpseRoundCreated uint64 // disambiguator paired with TargetCorpseMobId
+	TargetCorpseSerial       uint64 // rooms.Corpse.Serial; non-zero names the corpse alone (D16)
 	TargetItemUuid           string
 	SpoiledPotion            bool
 }
@@ -128,7 +130,14 @@ func salvageCorpse(actor Actor, room *rooms.Room, opts SalvageOptions, score flo
 			continue
 		}
 		// Specific-corpse filter (player path).
-		if opts.TargetCorpseMobId != 0 {
+		// A serial names one corpse alone (D16); the MobId + RoundCreated
+		// pair cannot tell two same-round twins apart, so it is the key only
+		// for an unnumbered target (serial 0).
+		if opts.TargetCorpseSerial != 0 {
+			if c.Serial != opts.TargetCorpseSerial {
+				continue
+			}
+		} else if opts.TargetCorpseMobId != 0 {
 			if c.MobId != opts.TargetCorpseMobId ||
 				c.RoundCreated != opts.TargetCorpseRoundCreated {
 				continue

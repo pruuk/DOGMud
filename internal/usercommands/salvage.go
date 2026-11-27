@@ -206,6 +206,9 @@ func startCorpseSalvage(user *users.UserRecord, room *rooms.Room, corpse rooms.C
 		user.Character.MiscData = map[string]any{}
 	}
 	user.Character.SetMiscData("salvage_corpse_round_created", int(corpse.RoundCreated))
+	// The serial is the corpse's identity; the pair above only tells apart
+	// corpses of different rounds (D16). An int, for the same reason.
+	user.Character.SetMiscData("salvage_corpse_serial", int(corpse.Serial))
 
 	// Named by the salvager's sight (#428 review), as loot names it.
 	user.SendText(messaging.CategoryCraft, fmt.Sprintf(
