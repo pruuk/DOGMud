@@ -68,7 +68,7 @@ func (v Visible) Sees(ref string, need messaging.SightDecision) bool {
 // (messaging.ParticipantSight; the dark shows nothing) and aimFigures' hiding
 // rule (Character.Perceives) for players and creatures, with look's own
 // ground rules for the rest (a valid item that is not a fixture,
-// Room.ContainerVisibleTo, a corpse by Corpse.NameAt). A nil viewer or room
+// Room.ContainerVisibleTo, a corpse Corpse.Listed by Corpse.NameAt). A nil viewer or room
 // sees nothing.
 func VisibleHere(viewer *users.UserRecord, room *rooms.Room) Visible {
 	if viewer == nil || viewer.Character == nil || room == nil {
@@ -90,7 +90,7 @@ func VisibleHere(viewer *users.UserRecord, room *rooms.Room) Visible {
 		v.Things = append(v.Things, VisibleThing{Kind: VisibleItem, Ref: it.ShorthandId(), Name: it.DisplayNameFor(viewer.UserId), Sight: sight})
 	}
 	for _, c := range room.Corpses {
-		if c.Prunable || (c.MobId == 0 && c.UserId == 0) {
+		if !c.Listed() {
 			continue
 		}
 		v.Things = append(v.Things, VisibleThing{Kind: VisibleCorpse, Ref: c.ShorthandId(), Name: c.NameAt(sight), Sight: sight})

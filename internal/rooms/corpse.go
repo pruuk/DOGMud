@@ -188,6 +188,13 @@ func (c Corpse) ObservedName() string {
 	return `corpse of ` + items.MidSentenceName(c.Character.Name)
 }
 
+// Listed reports whether look's ground listing (and anything built on it,
+// such as actions.VisibleHere) shows this corpse at all: it is not prunable
+// and it is a mob's or a player's.
+func (c Corpse) Listed() bool {
+	return !c.Prunable && (c.MobId > 0 || c.UserId > 0)
+}
+
 // NameAt is what a reader at sight d calls this corpse in a line written for
 // that reader alone (their own look, loot or get line). Clear sight reads
 // DisplayName. Below it every corpse, mob or player, special or not, reads
