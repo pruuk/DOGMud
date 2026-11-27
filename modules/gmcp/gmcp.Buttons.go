@@ -1,6 +1,8 @@
 package gmcp
 
 import (
+	"fmt"
+	"runtime/debug"
 	"strconv"
 	"sync"
 
@@ -38,6 +40,7 @@ func init() {
 	events.RegisterListener(events.NewRound{}, buttonsWatchHandler)
 	events.RegisterListener(GMCPButtonsUpdate{}, buttonsUpdateHandler)
 	events.RegisterListener(events.RoomChange{}, buttonsRoomChangeHandler)
+	events.RegisterListener(events.PlayerSpawn{}, buttonsPlayerSpawnHandler)
 	events.RegisterListener(events.PlayerDespawn{}, buttonsDespawnHandler)
 	events.RegisterListener(events.ButtonLineDone{}, buttonLineDoneHandler)
 }
@@ -75,16 +78,69 @@ func forgetSentButtons(userId int) {
 	lastSentButtonsMu.Unlock()
 }
 
+// lastButtonsFailure is the panic text last logged for each player, so a
+// provider that fails every round is logged once, not every round. Guarded by
+// lastButtonsFailureMu.
+var lastButtonsFailure = map[int]string{}
+
+// lastButtonsFailureMu guards lastButtonsFailure.
+var lastButtonsFailureMu sync.Mutex
+
+// buttonsFailureNew records a failure for userId and reports whether it
+// differs from the one last recorded, so the caller logs it.
+func buttonsFailureNew(userId int, what string) bool {
+	lastButtonsFailureMu.Lock()
+	defer lastButtonsFailureMu.Unlock()
+	if last, seen := lastButtonsFailure[userId]; seen && last == what {
+		return false
+	}
+	lastButtonsFailure[userId] = what
+	return true
+}
+
+// buttonsFailureOK forgets userId's recorded failure after a good run.
+func buttonsFailureOK(userId int) {
+	lastButtonsFailureMu.Lock()
+	delete(lastButtonsFailure, userId)
+	lastButtonsFailureMu.Unlock()
+}
+
 // containButtons runs f for one player and contains a panic from it: a
 // provider's, or the deliberate one buttons.ShortcutId raises for a face with
-// no Key. The panic is logged with the user id and that player is skipped.
+// no Key. The panic is logged with the user id and a stack, once per change
+// of failure, and that player is skipped.
 func containButtons(userId int, f func()) {
+	failed := true
 	defer func() {
-		if r := recover(); r != nil {
-			mudlog.Error("gmcp.Buttons", "userId", userId, "panic", r, "skipped", "this player, this time")
+		r := recover()
+		if r == nil {
+			if !failed {
+				buttonsFailureOK(userId)
+			}
+			return
+		}
+		if buttonsFailureNew(userId, fmt.Sprint(r)) {
+			mudlog.Error("gmcp.Buttons", "userId", userId, "panic", r, "skipped", "this player, this time",
+				"stack", string(debug.Stack()))
 		}
 	}()
 	f()
+	failed = false
+}
+
+// buttonsPlayerSpawnHandler answers a login or a reclaimed session: the new
+// connection holds no level and has been sent nothing, but the user record
+// and its last-sent signature survive a reconnect, and the client's
+// Client.Display came before login (user id 0). So the open level goes and
+// the next round sends the top again.
+func buttonsPlayerSpawnHandler(e events.Event) events.ListenerReturn {
+	evt, ok := e.(events.PlayerSpawn)
+	if !ok || evt.UserId == 0 {
+		return events.Continue
+	}
+	buttons.ExpireLevel(evt.UserId)
+	forgetSentButtons(evt.UserId)
+	return events.Continue
 }
 
 // deckConnection reports whether connectionId is a web client whose deck
@@ -184,6 +240,7 @@ func buttonsRoomChangeHandler(e events.Event) events.ListenerReturn {
 func buttonsDespawnHandler(e events.Event) events.ListenerReturn {
 	if evt, ok := e.(events.PlayerDespawn); ok && evt.UserId > 0 {
 		forgetSentButtons(evt.UserId)
+		buttonsFailureOK(evt.UserId)
 	}
 	return events.Continue
 }

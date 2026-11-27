@@ -48,6 +48,7 @@ func drainButtonEvents() {
 	for _, kind := range []string{`GMCPOut`, `GMCPButtonsUpdate`, `GMCPRoomUpdate`, `Message`, `Input`} {
 		events.DrainQueuedByTypeForTest(kind)
 	}
+	events.DrainQueuedRoomExitsChangedForTest(0)
 }
 
 // drainFrames drains every queued GMCPOut and returns userId's payloads by
@@ -239,7 +240,16 @@ func TestButtonsWatch_AProviderPanicSkipsThatPlayerOnly(t *testing.T) {
 			return buttons.Face{Label: "Good", Key: "good"}, true
 		}}))
 	require.NotPanics(t, func() { watchRounds(1) })
-	require.Empty(t, drainFrames(viewer.UserId)[`Char.Buttons`], "the player whose provider panicked is skipped")
+	// One drain of the same round, both players: a recover around the whole
+	// loop would also have skipped whoever came after the panic.
+	byUser := map[int]int{}
+	for _, e := range events.DrainQueuedByTypeForTest(`GMCPOut`) {
+		if o, ok := e.(GMCPOut); ok && o.Module == `Char.Buttons` {
+			byUser[o.UserId]++
+		}
+	}
+	require.Zero(t, byUser[viewer.UserId], "the player whose provider panicked is skipped")
+	require.Equal(t, 1, byUser[kesh.UserId], "the other player is sent theirs in that same round")
 	drainButtonEvents()
 	watchRounds(1)
 	require.Empty(t, drainFrames(viewer.UserId)[`Char.Buttons`], "and again next round, still without taking anyone down")
@@ -248,6 +258,42 @@ func TestButtonsWatch_AProviderPanicSkipsThatPlayerOnly(t *testing.T) {
 	forgetSentButtons(kesh.UserId)
 	watchRounds(1)
 	require.Len(t, drainFrames(kesh.UserId)[`Char.Buttons`], 1, "the other player is still sent theirs")
+}
+
+// A reconnect reuses the user record and its last-sent signature, and the
+// client's Client.Display came before login (user id 0), so only the spawn
+// can make the fresh client be sent the top again.
+func TestButtonsSpawn_ResendsTheTopToAReturningClient(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	watchRounds(1)
+	require.Len(t, drainFrames(viewer.UserId)[`Char.Buttons`], 1)
+	watchRounds(1)
+	require.Empty(t, drainFrames(viewer.UserId)[`Char.Buttons`], "premise: unchanged, so nothing is sent")
+	buttonsPlayerSpawnHandler(events.PlayerSpawn{UserId: viewer.UserId, ConnectionId: viewer.ConnectionId()})
+	watchRounds(1)
+	require.Len(t, drainFrames(viewer.UserId)[`Char.Buttons`], 1, "the new connection is sent the top")
+}
+
+// A spawn also drops an open level: the new client does not hold it.
+func TestButtonsSpawn_ExpiresAnOpenLevel(t *testing.T) {
+	viewer, room := deckViewer(t, 60)
+	t.Cleanup(buttons.RegisterForTest(interactOpens(false)))
+	buttons.Open(buttons.NewContext(viewer, room), buttons.RoleId(viewer.UserId, buttons.RoleInteract), 1, false)
+	buttonsPlayerSpawnHandler(events.PlayerSpawn{UserId: viewer.UserId})
+	_, open := buttons.OpenLevelState(viewer.UserId)
+	require.False(t, open)
+}
+
+// A provider that keeps panicking is logged once for that failure, not every
+// round, and again when it fails differently or has worked in between.
+func TestButtonsFailure_LogsOncePerChange(t *testing.T) {
+	const uid = 99001
+	t.Cleanup(func() { buttonsFailureOK(uid) })
+	require.True(t, buttonsFailureNew(uid, "boom"), "the first failure is logged")
+	require.False(t, buttonsFailureNew(uid, "boom"), "the same failure again is not")
+	require.True(t, buttonsFailureNew(uid, "other"), "a different one is")
+	buttonsFailureOK(uid)
+	require.True(t, buttonsFailureNew(uid, "other"), "after a good round it is logged again")
 }
 
 // The web client reads these field names (section 6).
