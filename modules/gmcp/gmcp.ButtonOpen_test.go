@@ -114,7 +114,7 @@ func TestOpenButton_APanicStaysLoggedAcrossOtherSuccesses(t *testing.T) {
 			return buttons.LevelFace{}, true
 		}}))
 	interact := buttons.RoleId(viewer.UserId, buttons.RoleInteract)
-	site := buttonsSiteOpen(interact)
+	site := buttonsSiteOpen(viewer.UserId, interact)
 	openButton(viewer, interact, 1, false)
 	require.Len(t, drainFrames(viewer.UserId)[`Char.Buttons`], 1, "premise: the Open panicked and answered reset")
 	require.False(t, buttonsFailureNew(viewer.UserId, site, "level provider"), "the reset does not clear the Open's record")
@@ -145,8 +145,45 @@ func TestOpenButton_APanicInTheFallbackResetIsRecorded(t *testing.T) {
 	got := lastButtonsFailure[viewer.UserId][buttonsSiteOpenReset]
 	lastButtonsFailureMu.Unlock()
 	require.Contains(t, got, "empty content key", "the fallback's panic is recorded at its own site")
-	require.False(t, buttonsFailureNew(viewer.UserId, buttonsSiteOpen(interact), "level provider"),
+	require.False(t, buttonsFailureNew(viewer.UserId, buttonsSiteOpen(viewer.UserId, interact), "level provider"),
 		"and the Open's own record stands")
+}
+
+// Review (#779): a level item's id is new on every build (decision A7), so a
+// broken level reached through an item (Interact > Open) is logged once and
+// leaves one record however often the player reopens Interact and taps Open
+// again: its Open site is named by buttons.Site, not by the id.
+func TestOpenButton_ABrokenLevelUnderAnItemIsLoggedOnceAcrossRebuilds(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	t.Cleanup(func() { buttonsFailureForget(viewer.UserId) })
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleInteract,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Interact", Opens: true}, true },
+		LevelFunc: func(_ *buttons.Context, d buttons.Descriptor) (buttons.LevelFace, bool) {
+			if len(d.Path) > 0 {
+				panic("level provider")
+			}
+			return buttons.LevelFace{Items: []buttons.Item{{Label: "Open", Opens: true, Sub: "open"}}}, true
+		}}))
+	interact := buttons.RoleId(viewer.UserId, buttons.RoleInteract)
+	tapOpen := func(seq int) (id, site string) {
+		openButton(viewer, interact, seq, false)
+		levels := drainFrames(viewer.UserId)[`Char.Button.Level`]
+		require.Len(t, levels, 1, "premise: Interact opened")
+		id = levels[0].(buttons.Level).Items[0].Id
+		site = buttonsSiteOpen(viewer.UserId, id)
+		openButton(viewer, id, seq+1, false)
+		require.Len(t, drainFrames(viewer.UserId)[`Char.Buttons`], 1, "premise: the Open panicked and answered reset")
+		return id, site
+	}
+	firstId, firstSite := tapOpen(1)
+	secondId, secondSite := tapOpen(3)
+	require.NotEqual(t, firstId, secondId, "premise: reopening Interact issued the item a new id")
+	require.Equal(t, firstSite, secondSite, "the item keeps its Open site across rebuilds")
+	require.False(t, buttonsFailureNew(viewer.UserId, secondSite, "level provider"), "the second panic was not new")
+	lastButtonsFailureMu.Lock()
+	n := len(lastButtonsFailure[viewer.UserId])
+	lastButtonsFailureMu.Unlock()
+	require.Equal(t, 1, n, "one record, not one per tap")
 }
 
 // Review (#779): a broken line provider is logged once, not once per tap. A
@@ -162,7 +199,7 @@ func TestPressButton_APanicStaysLoggedAcrossTheResetUpdate(t *testing.T) {
 	require.False(t, pressButton(viewer, attack))
 	require.Equal(t, 1, runQueuedButtonUpdates(), "premise: the stale press queued a reset update")
 	require.Len(t, drainFrames(viewer.UserId)[`Char.Buttons`], 1, "premise: the update ran and sent")
-	require.False(t, buttonsFailureNew(viewer.UserId, buttonsSitePress(attack), "line provider"),
+	require.False(t, buttonsFailureNew(viewer.UserId, buttonsSitePress(viewer.UserId, attack), "line provider"),
 		"the reset update does not clear the press's record")
 }
 

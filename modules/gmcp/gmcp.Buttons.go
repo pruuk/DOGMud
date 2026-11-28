@@ -95,11 +95,27 @@ const (
 	buttonsSiteOpenReset = `open reset`
 )
 
-// buttonsSiteOpen is the site of an Open of button id.
-func buttonsSiteOpen(id string) string { return `open ` + id }
+// buttonsSiteOpen is the site of userId's Open of button id, named by
+// buttons.Site so a level item or Back, whose id is new on every build, keeps
+// one site: a broken level reached through an item is logged once, and it
+// leaves one record, however often its parent is rebuilt and the item tapped.
+// It is taken before the Open runs, while id is still held. An id not held
+// shares one "stale" site.
+func buttonsSiteOpen(userId int, id string) string { return `open ` + buttonsSiteOf(userId, id) }
 
-// buttonsSitePress is the site of a press of button id.
-func buttonsSitePress(id string) string { return `press ` + id }
+// buttonsSitePress is the site of userId's press of button id, named as
+// buttonsSiteOpen names an Open. Only a role's or a shortcut's press runs a
+// provider (its Line); a level item's press runs its stored line and calls
+// no provider (buttons.Press), so its site never records a failure.
+func buttonsSitePress(userId int, id string) string { return `press ` + buttonsSiteOf(userId, id) }
+
+// buttonsSiteOf is buttons.Site, or "stale" for an id userId does not hold.
+func buttonsSiteOf(userId int, id string) string {
+	if s := buttons.Site(userId, id); s != `` {
+		return s
+	}
+	return `stale`
+}
 
 // lastButtonsFailure is the panic text last logged for each player at each
 // site (user id, then site), so a provider that fails every round or every

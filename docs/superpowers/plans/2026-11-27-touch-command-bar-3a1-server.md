@@ -6240,6 +6240,11 @@ package's one mutex.
   pointer, such as `prompt.Question.Menu`, P29); issuing replaces the last
   menu's ids. Plan 3f wires them into `world.processInput`; until then a
   press on one is stale.
+- `Site(userId, id)`: names the button an id stands for in a form that
+  outlives the id (a role by slot, a shortcut by cell and content, a level
+  item by its level's descriptor and item key, Back by its level's
+  descriptor), "" for an id not held. Level ids are new on every build, so
+  `modules/gmcp` keys its provider failure record by this, not by the id.
 
 ## Layouts and state (`layout.go`, `state.go`)
 

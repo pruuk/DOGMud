@@ -57,7 +57,10 @@ func pressButtonAs(u *users.UserRecord, id string, long bool) bool {
 	stay := false
 	if !ok {
 		if room := rooms.LoadRoom(u.Character.RoomId); room != nil {
-			containButtons(u.UserId, buttonsSitePress(id), func() {
+			// Only a role's or a shortcut's press runs a provider, and their
+			// ids are stable; a level item's press calls none. The site is
+			// still named by buttons.Site, as an Open's is.
+			containButtons(u.UserId, buttonsSitePress(u.UserId, id), func() {
 				res := buttons.Press(buttons.NewContext(u, room), id, long)
 				line, ok, stay = res.Line, res.OK, res.Stay
 			})
@@ -110,7 +113,7 @@ func openButton(u *users.UserRecord, id string, seq int, long bool) {
 	// logs once, whatever succeeds in between (the round watcher, a queued
 	// update, another button).
 	answered := false
-	containButtons(u.UserId, buttonsSiteOpen(id), func() {
+	containButtons(u.UserId, buttonsSiteOpen(u.UserId, id), func() {
 		sendLevel(u, buttons.Open(buttons.NewContext(u, room), id, seq, long))
 		answered = true
 	})

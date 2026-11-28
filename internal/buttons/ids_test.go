@@ -95,3 +95,33 @@ func TestForget_DropsEveryKindOfId(t *testing.T) {
 		require.Equal(t, entryNone, lookup(1, id).kind, id)
 	}
 }
+
+// Review (#779): a level item's id and Back's are new on every build
+// (decision A7), but Site names the same button the same way across
+// rebuilds, so a record kept per button (gmcp's failure record) stays one
+// record. Different buttons have different sites; an id not held has none.
+func TestSite_OutlivesTheIdsOfARebuiltLevel(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(castProbe(false)))
+	ctx := ctxFor(viewer, room, upright)
+	uid := viewer.UserId
+	cast := RoleId(uid, RoleCast)
+	require.Equal(t, `role `+RoleCast, Site(uid, cast))
+	openSecond := func(seq int) (item, back string) {
+		l1 := Open(ctx, cast, seq, true)
+		l2 := Open(ctx, l1.Level.Items[0].Id, seq+1, false)
+		require.NotNil(t, l2.Level.Back, "premise: the second level has Back")
+		return l2.Level.Items[0].Id, l2.Level.Back.Id
+	}
+	item1, back1 := openSecond(1)
+	itemSite, backSite := Site(uid, item1), Site(uid, back1)
+	require.NotEmpty(t, itemSite)
+	require.NotEqual(t, itemSite, backSite, "each button has its own site")
+	item2, back2 := openSecond(3)
+	require.NotEqual(t, item1, item2, "premise: the rebuild issued new ids")
+	require.NotEqual(t, back1, back2, "premise: the rebuild issued new ids")
+	require.Equal(t, itemSite, Site(uid, item2), "an item keeps its site across rebuilds")
+	require.Equal(t, backSite, Site(uid, back2), "Back keeps its site across rebuilds")
+	require.Empty(t, Site(uid, item1), "a stale id has no site")
+	require.Empty(t, Site(uid, "b00000000"), "an id never issued has no site")
+}

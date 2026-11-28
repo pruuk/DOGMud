@@ -301,11 +301,11 @@ func TestButtonsFailure_LogsOncePerChange(t *testing.T) {
 func TestButtonsFailure_ASuccessClearsOnlyItsOwnSite(t *testing.T) {
 	const uid = 99002
 	t.Cleanup(func() { buttonsFailureForget(uid) })
-	open := buttonsSiteOpen("b0000abcd")
+	const open = `open role interact`
 	require.True(t, buttonsFailureNew(uid, open, "boom"))
 	require.True(t, buttonsFailureNew(uid, buttonsSiteTop, "boom"), "the same text at another site is its own failure")
 	buttonsFailureOK(uid, buttonsSiteTop)
-	buttonsFailureOK(uid, buttonsSiteOpen("b0000ffff"))
+	buttonsFailureOK(uid, `open role attack`)
 	require.False(t, buttonsFailureNew(uid, open, "boom"), "a success elsewhere leaves this site's record")
 	buttonsDespawnHandler(events.PlayerDespawn{UserId: uid})
 	require.True(t, buttonsFailureNew(uid, open, "boom"), "a despawn forgets every site")

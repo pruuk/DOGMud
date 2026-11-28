@@ -3,6 +3,7 @@ package buttons
 import (
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
@@ -227,6 +228,35 @@ type entry struct {
 	level *openLevel // entryItem, entryBack: the level it belongs to
 	item  Item       // entryItem
 }
+
+// Site names the button id is to userId in a form that outlives the id, for
+// a caller that keeps a record per button (gmcp's provider failure record).
+// A role is named by its slot and a shortcut by its cell and content, as
+// their ids are; a level item by its level's descriptor and its item key,
+// and Back by its level's descriptor, because their ids are new on every
+// build (decision A7 keeps an item's cell, not its id). An answer of the
+// open menu is "menu". An id userId does not hold has no site, "": nothing
+// it names can run a provider.
+func Site(userId int, id string) string {
+	e := lookup(userId, id)
+	switch e.kind {
+	case entryRole:
+		return `role ` + e.slot
+	case entryShortcut:
+		return `shortcut ` + e.slot + ` ` + e.key
+	case entryItem:
+		return `item ` + siteLevel(e.level.desc) + ` > ` + itemKey(e.item)
+	case entryBack:
+		return `back ` + siteLevel(e.level.desc)
+	case entryMenu:
+		return `menu`
+	}
+	return ``
+}
+
+// siteLevel is d's cell-memory key (Descriptor.key) made printable for a
+// log line: its separators read " > ".
+func siteLevel(d Descriptor) string { return strings.ReplaceAll(d.key(), "\x1f", ` > `) }
 
 // lookup finds what id was issued to userId as; entryNone for an id never
 // issued to this player or no longer held. Its entry holds the open level by
