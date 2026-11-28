@@ -118,6 +118,11 @@ type Provider interface {
 	Face(ctx *Context) (Face, bool)
 	// Line is the typed line a press on the cell runs (long for a long
 	// press), resolved at press time; ok false refuses the press as stale.
+	// Line owes the press-time object check itself (spec section 6): the
+	// object its line names is still here and seen at the sight the action
+	// needs (ctx.Visible().Sees), else ok false. Press checks a level item's
+	// object (Item.Ref at Item.Need) but trusts a role's or a shortcut's
+	// line: it has no Ref to check.
 	Line(ctx *Context, long bool) (string, bool)
 	// Level builds the level d names; ok false means it no longer applies.
 	Level(ctx *Context, d Descriptor) (LevelFace, bool)

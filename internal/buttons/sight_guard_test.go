@@ -6,6 +6,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
@@ -70,6 +71,55 @@ func TestSightGuard_WhatCannotBeSeenYieldsNoButton(t *testing.T) {
 			}
 			for _, l := range tc.present {
 				require.Contains(t, lines, strings.ReplaceAll(l, "{pebble}", pebble))
+			}
+		})
+	}
+}
+
+// blindProbe stands in for a provider that does not ask ctx.Visible(): its
+// level offers "look <ref>" and "talk <ref>" for each ref it is given,
+// whether or not the player sees it.
+func blindProbe(refs ...string) FuncProvider {
+	return FuncProvider{
+		SlotName: RoleInteract,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Interact", Opens: true}, true },
+		LevelFunc: func(*Context, Descriptor) (LevelFace, bool) {
+			lf := LevelFace{}
+			for _, ref := range refs {
+				lf.Items = append(lf.Items,
+					Item{Key: "look " + ref, Label: ref, Ref: ref, Need: messaging.SightShapes, Line: "look " + ref},
+					Item{Key: "talk " + ref, Label: "Talk: " + ref, Ref: ref, Need: messaging.SightFull, Line: "talk " + ref})
+			}
+			return lf, true
+		},
+	}
+}
+
+// Guard 5, the framework's own filter (review, #779): a provider that offers
+// a hidden creature's ref built directly, never read from ctx.Visible(),
+// still draws no button for it; buildLevel drops what the player does not
+// see. The sneaking player's case shows the same for a player's ref.
+func TestSightGuard_TheLevelDropsAnOfferedRefThePlayerCannotSee(t *testing.T) {
+	for name, tc := range map[string]struct {
+		hide    func(t *testing.T)
+		absent  []string
+		present []string
+	}{
+		"a hidden creature": {hide: func(t *testing.T) { conceal(t, &mobs.GetInstance(fixtureGuard).Character) },
+			absent: []string{"look #761", "talk #761"}, present: []string{"look @9763", "talk @9763"}},
+		"a sneaking player": {hide: func(t *testing.T) { conceal(t, users.GetByUserId(fixtureOther).Character) },
+			absent: []string{"look @9763", "talk @9763"}, present: []string{"look #761", "talk #761"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			viewer, room := deckFixture(t, 60)
+			t.Cleanup(RegisterForTest(blindProbe("#761", "@9763")))
+			tc.hide(t)
+			lines := sightLines(t, ctxFor(viewer, room, upright))
+			for _, l := range tc.absent {
+				require.NotContains(t, lines, l)
+			}
+			for _, l := range tc.present {
+				require.Contains(t, lines, l)
 			}
 		})
 	}
