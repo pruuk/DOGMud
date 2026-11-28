@@ -95,7 +95,7 @@ Read with Grep, `sed -n` in chunks under 400 lines and the codegraph index, at t
 
 ## Decisions taken without asking
 
-Numbered A1 to A25 so they never collide with the spec's D numbers.
+Numbered A1 to A26 so they never collide with the spec's D numbers.
 
 | # | Decision | Why | If wrong |
 |---|---|---|---|
@@ -124,6 +124,7 @@ Numbered A1 to A25 so they never collide with the spec's D numbers.
 | A23 | `VisibleHere` lists floor items (not the viewer's stash) and containers sorted by name | `look`'s ground listing order is map order for containers; a stable order keeps cells | Add the stash for Get |
 | A24 | `Char.Button.Open` spends nothing from the AI port's command budget: only a deck connection is answered, and the AI port has no deck | It runs no command | Count it like a Try |
 | A25 | `pressButton(u, id)` stays the tap; `pressButtonAs(u, id, long)` carries the long flag | Keeps the 10 test call sites | Rename every call site |
+| A26 | Guard 9's timing check (Task 11) skips in a `-race` build and runs in its own CI step without `-race` ("Buttons cost timing" in `.github/actions/codegen-and-test/action.yml`), as `internal/combat`'s statistical sweeps do. The bound stays 2.0 and the send-count checks still run under `-race` | CI's main test step runs `-race -coverprofile`; under it the measured ratio was 2.66, 2.08, 2.35 (best 2.08, over the bound), while without `-race` it is 1.66 to 1.88. The race detector instruments the two measured paths unevenly, so under it the guard measures the detector, not the build production ships | Run it under `-race` with its own bound, or report the ratio without failing |
 
 ---
 
