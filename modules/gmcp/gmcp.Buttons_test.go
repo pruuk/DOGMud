@@ -2,6 +2,8 @@ package gmcp
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
@@ -294,6 +296,26 @@ func TestButtonsFailure_LogsOncePerChange(t *testing.T) {
 	require.True(t, buttonsFailureNew(uid, buttonsSiteTop, "other"), "a different one is")
 	buttonsFailureOK(uid, buttonsSiteTop)
 	require.True(t, buttonsFailureNew(uid, buttonsSiteTop, "other"), "after a good round it is logged again")
+}
+
+// Review (#779): a panic whose text carries a changing number (a round
+// counter, an id) is the same failure each time, so the round watcher logs
+// it once; a panic value of another type is a different failure.
+func TestButtonsFailure_ANumberInThePanicTextIsTheSameFailure(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	t.Cleanup(func() { buttonsFailureForget(viewer.UserId) })
+	round := 0
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleAttack,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) {
+			round++
+			panic(fmt.Sprintf("attack face broke in round %d", round))
+		}}))
+	watchRounds(2)
+	require.Equal(t, 2, round, "premise: the provider panicked each round")
+	require.False(t, buttonsFailureNew(viewer.UserId, buttonsSiteTop, "attack face broke in round 31"),
+		"the same failure with another number is not new")
+	require.True(t, buttonsFailureNew(viewer.UserId, buttonsSiteTop, errors.New("attack face broke in round 31")),
+		"a panic value of another type is")
 }
 
 // The record is kept per site: a success at one site does not re-arm another

@@ -313,7 +313,8 @@ func NoteStay(userId int) {
 }
 
 // RefreshStay rebuilds the open stay level once one of its noted presses has
-// run (events.ButtonLineDone), with the seq and parent it was opened with
+// run (events.ButtonLineDone, queued only for a line carrying
+// events.CmdButtonStay), with the seq and parent it was opened with
 // (P1). ok is false when no noted press is waiting. A level whose room or
 // state has gone is expired and answers Reset.
 func RefreshStay(ctx *Context) (OpenResult, bool) {

@@ -7,6 +7,8 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
 )
@@ -43,6 +45,7 @@ func TestOpenButton_SendsALevelEchoingItsSeq(t *testing.T) {
 func TestOpenButton_AStaleIdResets(t *testing.T) {
 	viewer, _ := deckViewer(t, 60)
 	openButton(viewer, "b00000000", 1, false)
+	require.Equal(t, 1, runQueuedButtonUpdates(), "the reset goes through the merged update")
 	frames := drainFrames(viewer.UserId)
 	require.Empty(t, frames[`Char.Button.Level`])
 	require.Len(t, frames[`Char.Buttons`], 1)
@@ -84,6 +87,7 @@ func TestOpenAndPress_AProviderPanicIsContained(t *testing.T) {
 	attack := buttons.RoleId(viewer.UserId, buttons.RoleAttack)
 	boom = true
 	require.NotPanics(t, func() { openButton(viewer, interact, 1, false) })
+	require.Equal(t, 1, runQueuedButtonUpdates())
 	frames := drainFrames(viewer.UserId)
 	require.Empty(t, frames[`Char.Button.Level`])
 	require.Len(t, frames[`Char.Buttons`], 1, "a contained panic still answers")
@@ -116,6 +120,7 @@ func TestOpenButton_APanicStaysLoggedAcrossOtherSuccesses(t *testing.T) {
 	interact := buttons.RoleId(viewer.UserId, buttons.RoleInteract)
 	site := buttonsSiteOpen(viewer.UserId, interact)
 	openButton(viewer, interact, 1, false)
+	runQueuedButtonUpdates()
 	require.Len(t, drainFrames(viewer.UserId)[`Char.Buttons`], 1, "premise: the Open panicked and answered reset")
 	require.False(t, buttonsFailureNew(viewer.UserId, site, "level provider"), "the reset does not clear the Open's record")
 	watchRounds(1)
@@ -126,7 +131,8 @@ func TestOpenButton_APanicStaysLoggedAcrossOtherSuccesses(t *testing.T) {
 }
 
 // Review (#779): when the reset an Open falls back to panics too (a broken
-// top), that panic is contained and recorded at its own site, not swallowed.
+// top), that panic is contained and recorded at the top site, where the
+// merged reset update builds it, not swallowed; the Open's own record stands.
 func TestOpenButton_APanicInTheFallbackResetIsRecorded(t *testing.T) {
 	viewer, _ := deckViewer(t, 60)
 	t.Cleanup(func() { buttonsFailureForget(viewer.UserId) })
@@ -140,11 +146,12 @@ func TestOpenButton_APanicInTheFallbackResetIsRecorded(t *testing.T) {
 	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.CellShortcut1, KindName: `contextual`,
 		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Bad"}, true }})) // no Key
 	require.NotPanics(t, func() { openButton(viewer, interact, 1, false) })
+	require.NotPanics(t, func() { require.Equal(t, 1, runQueuedButtonUpdates()) })
 	require.Empty(t, drainFrames(viewer.UserId), "premise: the top build panicked too, so nothing went out")
 	lastButtonsFailureMu.Lock()
-	got := lastButtonsFailure[viewer.UserId][buttonsSiteOpenReset]
+	got := lastButtonsFailure[viewer.UserId][buttonsSiteTop]
 	lastButtonsFailureMu.Unlock()
-	require.Contains(t, got, "empty content key", "the fallback's panic is recorded at its own site")
+	require.Contains(t, got, "empty content key", "the fallback's panic is recorded at the top site")
 	require.False(t, buttonsFailureNew(viewer.UserId, buttonsSiteOpen(viewer.UserId, interact), "level provider"),
 		"and the Open's own record stands")
 }
@@ -172,6 +179,7 @@ func TestOpenButton_ABrokenLevelUnderAnItemIsLoggedOnceAcrossRebuilds(t *testing
 		id = levels[0].(buttons.Level).Items[0].Id
 		site = buttonsSiteOpen(viewer.UserId, id)
 		openButton(viewer, id, seq+1, false)
+		runQueuedButtonUpdates()
 		require.Len(t, drainFrames(viewer.UserId)[`Char.Buttons`], 1, "premise: the Open panicked and answered reset")
 		return id, site
 	}
@@ -298,6 +306,37 @@ func TestButtonLineDone_RebuildsAStayLevelWithItsSeq(t *testing.T) {
 	require.Empty(t, drainFrames(viewer.UserId)[`Char.Button.Level`], "one answer per press")
 }
 
+// Review (#779, P1): only a stay level's own press is marked to refresh it
+// (events.CmdButtonStay), so world.processInput queues ButtonLineDone after
+// that press's line and never after a movement or role press queued ahead of
+// it, which would rebuild the level before the item's line had run.
+func TestPressButton_OnlyAStayPressIsMarkedToRefresh(t *testing.T) {
+	if util.GetTurnCount() == 0 {
+		util.IncrementTurnCount()
+	}
+	viewer, room := deckViewer(t, 60)
+	t.Cleanup(buttons.RegisterForTest(interactOpens(true)))
+	t.Cleanup(buttons.RegisterForTest(attackProbe()))
+	moves := buttons.MovementIds(viewer.UserId, room, rooms.KnownExits(room, viewer.Character))
+	require.NotEmpty(t, moves, "premise: the fixture room has an exit")
+	openButton(viewer, buttons.RoleId(viewer.UserId, buttons.RoleInteract), 5, false)
+	lv := drainFrames(viewer.UserId)[`Char.Button.Level`][0].(buttons.Level)
+	var move string
+	for _, id := range moves {
+		move = id
+		break
+	}
+	require.True(t, pressButton(viewer, move), "premise: the movement press queued")
+	require.True(t, pressButton(viewer, buttons.RoleId(viewer.UserId, buttons.RoleAttack)), "premise: the role press queued")
+	require.True(t, pressButton(viewer, lv.Items[0].Id), "premise: the stay item press queued")
+	got := queuedInputs(viewer.UserId)
+	require.Len(t, got, 3)
+	require.False(t, got[0].Flags.Has(events.CmdButtonStay), "a movement press does not refresh the level")
+	require.False(t, got[1].Flags.Has(events.CmdButtonStay), "a role press does not refresh the level")
+	require.True(t, got[2].Flags.Has(events.CmdButtonStay), "the stay press does")
+	require.True(t, got[2].Flags.Has(events.CmdButton))
+}
+
 // HandleIAC runs on the connection goroutine: Char.Button.Open is queued for
 // MainWorker as a GMCPCharOp with a copied payload.
 func TestHandleIAC_ButtonOpenIsQueuedForMainWorker(t *testing.T) {
@@ -357,7 +396,84 @@ func TestHandleCharOp_OpenCarriesLong(t *testing.T) {
 	require.Equal(t, 9, frames[`Char.Button.Level`][0].(buttons.Level).Seq)
 	gmcpModule.handleCharOp(GMCPCharOp{ConnectionId: viewer.ConnectionId(), Command: `Char.Button.Open`,
 		Payload: []byte(`{"id":"` + attack + `","seq":10}`)})
+	runQueuedButtonUpdates()
 	frames = drainFrames(viewer.UserId)
 	require.Empty(t, frames[`Char.Button.Level`])
 	require.Len(t, frames[`Char.Buttons`], 1)
+}
+
+// Review (#779): an Open whose id is not current is answered through the
+// merged reset update, so a burst of them in one pass builds the top once and
+// sends one Char.Buttons, which answers every one of them (P3).
+func TestOpenButton_ABurstOfStaleOpensBuildsTheTopOnce(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	builds := 0
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleAttack,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) {
+			builds++
+			return buttons.Face{Label: "Attack"}, true
+		},
+		LineFunc: func(*buttons.Context, bool) (string, bool) { return "attack #721", true }}))
+	sendButtons(viewer, true)
+	perBuild := builds
+	require.Positive(t, perBuild, "premise: a top build asks the Attack provider")
+	drainFrames(viewer.UserId)
+	builds = 0
+	for seq := 1; seq <= 5; seq++ {
+		openButton(viewer, "b0000000"+string(rune('0'+seq)), seq, false)
+	}
+	require.Equal(t, 1, runQueuedButtonUpdates(), "the resets merged into one update")
+	require.Equal(t, perBuild, builds, "the top was built once for the burst")
+	frames := drainFrames(viewer.UserId)
+	require.Empty(t, frames[`Char.Button.Level`])
+	require.Len(t, frames[`Char.Buttons`], 1, "one frame answers the burst")
+	require.True(t, frames[`Char.Buttons`][0].(buttons.Top).Reset)
+}
+
+// Review (#779): a reset update expires the open level as it goes out, so a
+// level opened after the reset was queued, in the same pass, is not left held
+// behind a client the reset sent to the top.
+func TestButtonsUpdate_AResetExpiresALevelOpenedWhileItWaited(t *testing.T) {
+	viewer, room := deckViewer(t, 60)
+	t.Cleanup(buttons.RegisterForTest(interactOpens(false)))
+	openButton(viewer, "b00000000", 1, false)
+	openButton(viewer, buttons.RoleId(viewer.UserId, buttons.RoleInteract), 2, false)
+	lv := drainFrames(viewer.UserId)[`Char.Button.Level`]
+	require.Len(t, lv, 1, "premise: the second Open built a level")
+	item := lv[0].(buttons.Level).Items[0].Id
+	require.True(t, buttons.Press(buttons.NewContext(viewer, room), item, false).OK, "premise: its item is current")
+	require.Equal(t, 1, runQueuedButtonUpdates())
+	require.True(t, drainFrames(viewer.UserId)[`Char.Buttons`][0].(buttons.Top).Reset)
+	require.False(t, buttons.Press(buttons.NewContext(viewer, room), item, false).OK, "the reset expired it")
+}
+
+// Review (#779): a reset sends the client to the top, so the server's open
+// level goes with it. After a stale press or an Open answered reset, the old
+// level's item presses stale and a stay refresh still waiting sends no Level.
+func TestReset_ExpiresTheOpenLevel(t *testing.T) {
+	for name, reset := range map[string]func(*users.UserRecord){
+		"a stale press": func(u *users.UserRecord) { require.False(t, pressButton(u, "b00000000")) },
+		"a stale Open":  func(u *users.UserRecord) { openButton(u, "b00000000", 9, false) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			if util.GetTurnCount() == 0 {
+				util.IncrementTurnCount()
+			}
+			viewer, room := deckViewer(t, 60)
+			t.Cleanup(buttons.RegisterForTest(interactOpens(true)))
+			openButton(viewer, buttons.RoleId(viewer.UserId, buttons.RoleInteract), 5, false)
+			lv := drainFrames(viewer.UserId)[`Char.Button.Level`][0].(buttons.Level)
+			require.NotEmpty(t, lv.Items)
+			item := lv.Items[0].Id
+			require.True(t, pressButton(viewer, item), "premise: the stay item pressed and was noted")
+			queuedInputs(viewer.UserId)
+
+			reset(viewer)
+			require.False(t, buttons.Press(buttons.NewContext(viewer, room), item, false).OK,
+				"the old level's item is stale at once")
+			buttonLineDoneHandler(events.ButtonLineDone{UserId: viewer.UserId})
+			require.Empty(t, drainFrames(viewer.UserId)[`Char.Button.Level`], "no Level for an expired level")
+			events.DrainQueuedMessagesForTest(viewer.UserId)
+		})
+	}
 }

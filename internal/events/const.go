@@ -52,4 +52,10 @@ const (
 	// counts and waits as any client command does, but a button is never an
 	// answer, so world.processInput drops it while a prompt is open (D13).
 	CmdButton EventFlag = 0b10_00000000
+
+	// A touch press in a level that stays open (#779, P1), set only by
+	// modules/gmcp pressButtonAs, always with CmdButton. world.processInput
+	// queues ButtonLineDone once such a line has run, so the level is
+	// rebuilt after its own press and never after another button's line.
+	CmdButtonStay EventFlag = 0b100_00000000
 )

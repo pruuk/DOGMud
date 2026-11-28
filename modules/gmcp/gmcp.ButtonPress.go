@@ -25,9 +25,10 @@ func pressButton(u *users.UserRecord, id string) bool {
 // typing: the same parser, and a menu or a page stop treats it as typing. It
 // also carries events.CmdButton, so world.processInput drops it if a prompt
 // has opened by the time it runs, TryCommand skips the player's aliases for
-// it, and processInput queues events.ButtonLineDone once it has run; a
-// press in a level that stays open is noted (buttons.NoteStay), so that
-// level is rebuilt then (P1).
+// it. A press in a level that stays open also carries events.CmdButtonStay
+// and is noted (buttons.NoteStay); processInput queues
+// events.ButtonLineDone once that line has run, so the level is rebuilt
+// after its own press (P1), never after a movement or role press's line.
 //
 // A press is a command from the player's client (events.CmdFromClient), as a
 // typed line and a Char.Action.Try are: it counts against the player's
@@ -70,7 +71,11 @@ func pressButtonAs(u *users.UserRecord, id string, long bool) bool {
 		stalePress(u)
 		return false
 	}
-	queued := u.CommandFlagged(line, events.CmdTyped|events.CmdFromClient|events.CmdButton)
+	flags := events.CmdTyped | events.CmdFromClient | events.CmdButton
+	if stay {
+		flags |= events.CmdButtonStay
+	}
+	queued := u.CommandFlagged(line, flags)
 	if queued && stay {
 		buttons.NoteStay(u.UserId)
 	}
@@ -81,15 +86,26 @@ func pressButtonAs(u *users.UserRecord, id string, long bool) bool {
 // events.RoomExitsChanged so Room.Info goes out again and the next movement
 // press is current; that event merges per player while queued, and a stale
 // press that finds one already waiting adds no second line, so a run of
-// stale presses reads one line and builds Room.Info once. A deck connection
-// also gets Char.Buttons with reset (section 6); that update merges per
-// player while queued.
+// stale presses reads one line and builds Room.Info once. The deck is reset
+// (answerReset).
 func stalePress(u *users.UserRecord) {
 	refresh := events.RoomExitsChanged{UserId: u.UserId}
 	if !events.IsQueued(refresh) {
 		refusal.StaleButton(u)
 	}
 	events.AddToQueue(refresh)
+	answerReset(u)
+}
+
+// answerReset sends u's client back to the top level (section 6: a stale
+// press, an Open the server cannot answer with a level). The open level
+// expires now, so its ids are stale and a stay refresh still waiting finds
+// no level (buttons.RefreshStay). A deck connection gets Char.Buttons with
+// reset through GMCPButtonsUpdate, which merges per player while queued: a
+// run of stale presses or Opens in one pass builds the top once and sends
+// one frame, and that frame answers each of them.
+func answerReset(u *users.UserRecord) {
+	buttons.ExpireLevel(u.UserId)
 	if deckConnection(u.ConnectionId()) {
 		events.AddToQueue(GMCPButtonsUpdate{UserId: u.UserId, Reset: true})
 	}
@@ -97,9 +113,18 @@ func stalePress(u *users.UserRecord) {
 
 // openButton answers Char.Button.Open {id, seq, long} (#779, section 6) with a
 // Char.Button.Level echoing seq, or Char.Buttons with reset when the level
-// asked for no longer applies, so every Open is answered (P3, P4). Only a
-// deck connection is answered (decision A24). A provider that panics while
-// the level builds is contained (containButtons) and answers reset.
+// asked for no longer applies, so every Open is answered (P3, P4). The reset
+// goes through answerReset's merged update and carries no seq, as it never
+// did: reset sends the client to the top level whatever Open it was waiting
+// on. Only a deck connection is answered (decision A24). A provider that
+// panics while the level builds is contained (containButtons) and answers
+// reset.
+//
+// An Open has no per-round budget. A current one asks one provider for one
+// level, whose items are bounded by what the room holds, and replaces the
+// level held before, so the ids a player holds do not grow; that is the work
+// of the other unbudgeted Char.* ops. The top build, which asks every
+// provider, runs only through the merged reset update.
 func openButton(u *users.UserRecord, id string, seq int, long bool) {
 	if !deckConnection(u.ConnectionId()) {
 		return
@@ -108,29 +133,17 @@ func openButton(u *users.UserRecord, id string, seq int, long bool) {
 	if room == nil {
 		return
 	}
-	// The build and the send run at this button's Open site, and only a
-	// success there clears its record: a broken button tapped again and again
-	// logs once, whatever succeeds in between (the round watcher, a queued
-	// update, another button).
+	// The build runs at this button's Open site, and only a success there
+	// clears its record: a broken button tapped again and again logs once,
+	// whatever succeeds in between (the round watcher, a queued update,
+	// another button). The reset after a panic is the merged update, so the
+	// top it builds runs at the top site (buttonsUpdateHandler).
 	answered := false
 	containButtons(u.UserId, buttonsSiteOpen(u.UserId, id), func() {
 		sendLevel(u, buttons.Open(buttons.NewContext(u, room), id, seq, long))
 		answered = true
 	})
 	if !answered {
-		resetAfterPanic(u)
+		answerReset(u)
 	}
-}
-
-// resetAfterPanic is openButton's fallback when a provider panicked: the
-// client still gets Char.Buttons with reset. A panic here too (a broken top)
-// is contained and logged once at its own site, buttonsSiteOpenReset; a
-// success clears nothing, so the Open's record stands.
-func resetAfterPanic(u *users.UserRecord) {
-	defer func() {
-		if r := recover(); r != nil {
-			logButtonsPanic(u.UserId, buttonsSiteOpenReset, r)
-		}
-	}()
-	sendButtons(u, true)
 }

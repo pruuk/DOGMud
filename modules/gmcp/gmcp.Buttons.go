@@ -2,6 +2,7 @@ package gmcp
 
 import (
 	"fmt"
+	"regexp"
 	"runtime/debug"
 	"strconv"
 	"sync"
@@ -24,11 +25,13 @@ import (
 // (gmcp.RoomExitsWatch.go), it is checked once a round: the module builds it
 // (buttons.BuildTop) and sends it only when its signature differs from the
 // last one sent to that player, so idle rounds send nothing (guard 9). It is
-// also sent at once, with reset, when an open level expires: a state change
-// (seen by the round check), a room change, a new deck (P2, P7, D40), and a
-// stale press (gmcp.ButtonPress.go). Char.Button.Level answers an Open
-// (openButton) and, for a level that stays open, each press once its line
-// has run (events.ButtonLineDone, P1).
+// also sent with reset when an open level expires: a state change (seen by
+// the round check, sent at once), and through the merged GMCPButtonsUpdate a
+// room change, a new deck (P2, P7, D40), a stale press and an Open the server
+// cannot answer with a level (answerReset, gmcp.ButtonPress.go); a reset
+// update expires the open level again as it goes out. Char.Button.Level
+// answers an Open (openButton) and, for a level that stays open, each of its
+// presses once that press's line has run (events.ButtonLineDone, P1).
 //
 // A provider is code other plans register, and a shortcut provider that
 // shows a face with no Key panics in buttons.ShortcutId on purpose. Every
@@ -81,18 +84,16 @@ func forgetSentButtons(userId int) {
 
 // The sites a provider runs at, for containButtons and the failure record. A
 // site names one thing that can break: the top build, a stay level's rebuild,
-// one button's Open or press (buttonsSiteOpen, buttonsSitePress), and the
-// reset an Open falls back to after a panic. A success clears only its own
-// site, so a broken button stays logged once however often the round watcher,
-// a queued update or another button succeeds.
+// and one button's Open or press (buttonsSiteOpen, buttonsSitePress). A
+// success clears only its own site, so a broken button stays logged once
+// however often the round watcher, a queued update or another button
+// succeeds.
 const (
-	// buttonsSiteTop is the top build: the round watcher and a queued update.
+	// buttonsSiteTop is the top build: the round watcher and a queued update,
+	// including the reset that answers a stale press or Open (answerReset).
 	buttonsSiteTop = `top`
 	// buttonsSiteStay is a stay level rebuilt after its press ran.
 	buttonsSiteStay = `stay refresh`
-	// buttonsSiteOpenReset is the Char.Buttons reset that answers an Open whose
-	// build panicked (resetAfterPanic). It is logged, never cleared.
-	buttonsSiteOpenReset = `open reset`
 )
 
 // buttonsSiteOpen is the site of userId's Open of button id, named by
@@ -117,17 +118,30 @@ func buttonsSiteOf(userId int, id string) string {
 	return `stale`
 }
 
-// lastButtonsFailure is the panic text last logged for each player at each
-// site (user id, then site), so a provider that fails every round or every
-// tap is logged once, not each time. Guarded by lastButtonsFailureMu.
+// lastButtonsFailure is the failure (buttonsFailureKey) last logged for each
+// player at each site (user id, then site), so a provider that fails every
+// round or every tap is logged once, not each time. Guarded by
+// lastButtonsFailureMu.
 var lastButtonsFailure = map[int]map[string]string{}
 
 // lastButtonsFailureMu guards lastButtonsFailure.
 var lastButtonsFailureMu sync.Mutex
 
-// buttonsFailureNew records a failure for userId at site and reports whether
-// it differs from the one last recorded there, so the caller logs it.
-func buttonsFailureNew(userId int, site, what string) bool {
+// buttonsFailureDigits is a run of digits in a panic's text.
+var buttonsFailureDigits = regexp.MustCompile(`[0-9]+`)
+
+// buttonsFailureKey is what tells one failure from another: the panic
+// value's type and its text with every run of digits made one "#", so a
+// panic that names a round, a count or an id is the same failure each time.
+func buttonsFailureKey(r any) string {
+	return fmt.Sprintf("%T: %s", r, buttonsFailureDigits.ReplaceAllString(fmt.Sprint(r), `#`))
+}
+
+// buttonsFailureNew records the failure r for userId at site and reports
+// whether it differs (buttonsFailureKey) from the one last recorded there, so
+// the caller logs it.
+func buttonsFailureNew(userId int, site string, r any) bool {
+	what := buttonsFailureKey(r)
 	lastButtonsFailureMu.Lock()
 	defer lastButtonsFailureMu.Unlock()
 	bySite := lastButtonsFailure[userId]
@@ -166,9 +180,9 @@ func buttonsFailureForget(userId int) {
 }
 
 // logButtonsPanic logs a contained panic r for userId at site, with a stack,
-// when it differs from the failure last recorded there.
+// when it differs from the failure last recorded there (buttonsFailureNew).
 func logButtonsPanic(userId int, site string, r any) {
-	if buttonsFailureNew(userId, site, fmt.Sprint(r)) {
+	if buttonsFailureNew(userId, site, r) {
 		mudlog.Error("gmcp.Buttons", "userId", userId, "site", site, "panic", r,
 			"skipped", "this player, this time", "stack", string(debug.Stack()))
 	}
@@ -243,11 +257,11 @@ func sendButtons(u *users.UserRecord, reset bool) bool {
 	return true
 }
 
-// sendLevel queues a Char.Button.Level, or Char.Buttons with reset when the
-// level asked for no longer applies (P3, P4).
+// sendLevel queues a Char.Button.Level, or resets the deck (answerReset) when
+// the level asked for no longer applies (P3, P4).
 func sendLevel(u *users.UserRecord, res buttons.OpenResult) {
 	if res.Reset {
-		sendButtons(u, true)
+		answerReset(u)
 		return
 	}
 	events.AddToQueue(GMCPOut{UserId: u.UserId, Module: `Char.Button.Level`, Payload: res.Level})
@@ -276,11 +290,17 @@ func buttonsWatchHandler(e events.Event) events.ListenerReturn {
 	return events.Continue
 }
 
-// buttonsUpdateHandler sends a queued update.
+// buttonsUpdateHandler sends a queued update. A reset sends the client to the
+// top level, so the open level expires as it goes out too: a level opened
+// after the reset was queued (in the same pass) is not left held behind a
+// client showing the top.
 func buttonsUpdateHandler(e events.Event) events.ListenerReturn {
 	evt, ok := e.(GMCPButtonsUpdate)
 	if !ok {
 		return events.Cancel
+	}
+	if evt.Reset {
+		buttons.ExpireLevel(evt.UserId)
 	}
 	containButtons(evt.UserId, buttonsSiteTop, func() {
 		sendButtons(users.GetByUserId(evt.UserId), evt.Reset)

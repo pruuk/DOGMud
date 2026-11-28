@@ -1069,9 +1069,11 @@ func (w *World) processInput(userId int, inputText string, flags events.EventFla
 		defer queueInputDone(userId, seq)
 	}
 
-	// A touch press (#779, P1): once its line has been handled, a level that
-	// stays open is rebuilt from what the command left (modules/gmcp).
-	if flags.Has(events.CmdButton) {
+	// A touch press in a level that stays open (#779, P1): once its line has
+	// been handled, the level is rebuilt from what the command left
+	// (modules/gmcp). Only that press's line refreshes it; another button's
+	// line queued ahead of it does not.
+	if flags.Has(events.CmdButtonStay) {
 		defer events.AddToQueue(events.ButtonLineDone{UserId: userId})
 	}
 
@@ -1111,7 +1113,12 @@ func (w *World) processInput(userId int, inputText string, flags events.EventFla
 		return
 	}
 
-	// A touch button is never an answer (#781, D13). pressButton refuses a
+	// A touch press's line reaches RouteMenuInput above as typing does: if a
+	// line queued ahead of the press opened a game menu, the press's line
+	// goes to that menu (a line the menu does not recognise closes it and
+	// runs below as a command). Plan 3f adds the check that a menu press
+	// names the menu now open (touch arc spec 3, section 6). A touch press
+	// never answers a prompt question (#781, D13). pressButton refuses a
 	// press while a prompt is open, but a line queued ahead of the press may
 	// have opened one since; the press is dropped without a word. The
 	// deferred InputDone above still fires, and the press's place in the
