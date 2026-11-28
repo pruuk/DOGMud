@@ -33,7 +33,8 @@ import (
 // A provider is code other plans register, and a shortcut provider that
 // shows a face with no Key panics in buttons.ShortcutId on purpose. Every
 // per-player build here runs under containButtons, so one player's provider
-// cannot take the round down for everyone.
+// cannot take the round down for everyone, and its panic is logged once per
+// change of failure at its site.
 
 // init registers the listeners for the Char.Buttons watcher and its resets.
 func init() {
@@ -78,51 +79,101 @@ func forgetSentButtons(userId int) {
 	lastSentButtonsMu.Unlock()
 }
 
-// lastButtonsFailure is the panic text last logged for each player, so a
-// provider that fails every round is logged once, not every round. Guarded by
-// lastButtonsFailureMu.
-var lastButtonsFailure = map[int]string{}
+// The sites a provider runs at, for containButtons and the failure record. A
+// site names one thing that can break: the top build, a stay level's rebuild,
+// one button's Open or press (buttonsSiteOpen, buttonsSitePress), and the
+// reset an Open falls back to after a panic. A success clears only its own
+// site, so a broken button stays logged once however often the round watcher,
+// a queued update or another button succeeds.
+const (
+	// buttonsSiteTop is the top build: the round watcher and a queued update.
+	buttonsSiteTop = `top`
+	// buttonsSiteStay is a stay level rebuilt after its press ran.
+	buttonsSiteStay = `stay refresh`
+	// buttonsSiteOpenReset is the Char.Buttons reset that answers an Open whose
+	// build panicked (resetAfterPanic). It is logged, never cleared.
+	buttonsSiteOpenReset = `open reset`
+)
+
+// buttonsSiteOpen is the site of an Open of button id.
+func buttonsSiteOpen(id string) string { return `open ` + id }
+
+// buttonsSitePress is the site of a press of button id.
+func buttonsSitePress(id string) string { return `press ` + id }
+
+// lastButtonsFailure is the panic text last logged for each player at each
+// site (user id, then site), so a provider that fails every round or every
+// tap is logged once, not each time. Guarded by lastButtonsFailureMu.
+var lastButtonsFailure = map[int]map[string]string{}
 
 // lastButtonsFailureMu guards lastButtonsFailure.
 var lastButtonsFailureMu sync.Mutex
 
-// buttonsFailureNew records a failure for userId and reports whether it
-// differs from the one last recorded, so the caller logs it.
-func buttonsFailureNew(userId int, what string) bool {
+// buttonsFailureNew records a failure for userId at site and reports whether
+// it differs from the one last recorded there, so the caller logs it.
+func buttonsFailureNew(userId int, site, what string) bool {
 	lastButtonsFailureMu.Lock()
 	defer lastButtonsFailureMu.Unlock()
-	if last, seen := lastButtonsFailure[userId]; seen && last == what {
+	bySite := lastButtonsFailure[userId]
+	if last, seen := bySite[site]; seen && last == what {
 		return false
 	}
-	lastButtonsFailure[userId] = what
+	if bySite == nil {
+		bySite = map[string]string{}
+		lastButtonsFailure[userId] = bySite
+	}
+	bySite[site] = what
 	return true
 }
 
-// buttonsFailureOK forgets userId's recorded failure after a good run.
-func buttonsFailureOK(userId int) {
+// buttonsFailureOK forgets userId's recorded failure at site after a good run
+// there; the player's other sites keep theirs.
+func buttonsFailureOK(userId int, site string) {
+	lastButtonsFailureMu.Lock()
+	defer lastButtonsFailureMu.Unlock()
+	bySite := lastButtonsFailure[userId]
+	if _, seen := bySite[site]; !seen {
+		return
+	}
+	delete(bySite, site)
+	if len(bySite) == 0 {
+		delete(lastButtonsFailure, userId)
+	}
+}
+
+// buttonsFailureForget forgets every failure recorded for userId, at every
+// site (a despawn).
+func buttonsFailureForget(userId int) {
 	lastButtonsFailureMu.Lock()
 	delete(lastButtonsFailure, userId)
 	lastButtonsFailureMu.Unlock()
 }
 
-// containButtons runs f for one player and contains a panic from it: a
-// provider's, or the deliberate one buttons.ShortcutId raises for a face with
-// no Key. The panic is logged with the user id and a stack, once per change
-// of failure, and that player is skipped.
-func containButtons(userId int, f func()) {
+// logButtonsPanic logs a contained panic r for userId at site, with a stack,
+// when it differs from the failure last recorded there.
+func logButtonsPanic(userId int, site string, r any) {
+	if buttonsFailureNew(userId, site, fmt.Sprint(r)) {
+		mudlog.Error("gmcp.Buttons", "userId", userId, "site", site, "panic", r,
+			"skipped", "this player, this time", "stack", string(debug.Stack()))
+	}
+}
+
+// containButtons runs f for one player at site and contains a panic from it:
+// a provider's, or the deliberate one buttons.ShortcutId raises for a face
+// with no Key. The panic is logged with the user id, the site and a stack,
+// once per change of failure at that site, and that player is skipped. A run
+// that finishes clears that site's record only.
+func containButtons(userId int, site string, f func()) {
 	failed := true
 	defer func() {
 		r := recover()
 		if r == nil {
 			if !failed {
-				buttonsFailureOK(userId)
+				buttonsFailureOK(userId, site)
 			}
 			return
 		}
-		if buttonsFailureNew(userId, fmt.Sprint(r)) {
-			mudlog.Error("gmcp.Buttons", "userId", userId, "panic", r, "skipped", "this player, this time",
-				"stack", string(debug.Stack()))
-		}
+		logButtonsPanic(userId, site, r)
 	}()
 	f()
 	failed = false
@@ -197,7 +248,7 @@ func buttonsWatchHandler(e events.Event) events.ListenerReturn {
 		if u.UserId == 0 || u.Character == nil || !deckConnection(u.ConnectionId()) {
 			continue
 		}
-		containButtons(u.UserId, func() {
+		containButtons(u.UserId, buttonsSiteTop, func() {
 			if st, open := buttons.OpenLevelState(u.UserId); open && st != buttons.StateOf(u) {
 				buttons.ExpireLevel(u.UserId)
 				sendButtons(u, true)
@@ -215,7 +266,7 @@ func buttonsUpdateHandler(e events.Event) events.ListenerReturn {
 	if !ok {
 		return events.Cancel
 	}
-	containButtons(evt.UserId, func() {
+	containButtons(evt.UserId, buttonsSiteTop, func() {
 		sendButtons(users.GetByUserId(evt.UserId), evt.Reset)
 	})
 	return events.Continue
@@ -236,11 +287,12 @@ func buttonsRoomChangeHandler(e events.Event) events.ListenerReturn {
 }
 
 // buttonsDespawnHandler forgets the last Char.Buttons sent to a player who
-// left (the Room module's despawn handler forgets their ids).
+// left, and their failure record at every site (the Room module's despawn
+// handler forgets their ids).
 func buttonsDespawnHandler(e events.Event) events.ListenerReturn {
 	if evt, ok := e.(events.PlayerDespawn); ok && evt.UserId > 0 {
 		forgetSentButtons(evt.UserId)
-		buttonsFailureOK(evt.UserId)
+		buttonsFailureForget(evt.UserId)
 	}
 	return events.Continue
 }
@@ -273,7 +325,7 @@ func buttonLineDoneHandler(e events.Event) events.ListenerReturn {
 	if room == nil {
 		return events.Continue
 	}
-	containButtons(evt.UserId, func() {
+	containButtons(evt.UserId, buttonsSiteStay, func() {
 		if res, ok := buttons.RefreshStay(buttons.NewContext(u, room)); ok {
 			sendLevel(u, res)
 		}

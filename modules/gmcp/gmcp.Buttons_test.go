@@ -288,12 +288,27 @@ func TestButtonsSpawn_ExpiresAnOpenLevel(t *testing.T) {
 // round, and again when it fails differently or has worked in between.
 func TestButtonsFailure_LogsOncePerChange(t *testing.T) {
 	const uid = 99001
-	t.Cleanup(func() { buttonsFailureOK(uid) })
-	require.True(t, buttonsFailureNew(uid, "boom"), "the first failure is logged")
-	require.False(t, buttonsFailureNew(uid, "boom"), "the same failure again is not")
-	require.True(t, buttonsFailureNew(uid, "other"), "a different one is")
-	buttonsFailureOK(uid)
-	require.True(t, buttonsFailureNew(uid, "other"), "after a good round it is logged again")
+	t.Cleanup(func() { buttonsFailureForget(uid) })
+	require.True(t, buttonsFailureNew(uid, buttonsSiteTop, "boom"), "the first failure is logged")
+	require.False(t, buttonsFailureNew(uid, buttonsSiteTop, "boom"), "the same failure again is not")
+	require.True(t, buttonsFailureNew(uid, buttonsSiteTop, "other"), "a different one is")
+	buttonsFailureOK(uid, buttonsSiteTop)
+	require.True(t, buttonsFailureNew(uid, buttonsSiteTop, "other"), "after a good round it is logged again")
+}
+
+// The record is kept per site: a success at one site does not re-arm another
+// site's failure, and a despawn forgets every site.
+func TestButtonsFailure_ASuccessClearsOnlyItsOwnSite(t *testing.T) {
+	const uid = 99002
+	t.Cleanup(func() { buttonsFailureForget(uid) })
+	open := buttonsSiteOpen("b0000abcd")
+	require.True(t, buttonsFailureNew(uid, open, "boom"))
+	require.True(t, buttonsFailureNew(uid, buttonsSiteTop, "boom"), "the same text at another site is its own failure")
+	buttonsFailureOK(uid, buttonsSiteTop)
+	buttonsFailureOK(uid, buttonsSiteOpen("b0000ffff"))
+	require.False(t, buttonsFailureNew(uid, open, "boom"), "a success elsewhere leaves this site's record")
+	buttonsDespawnHandler(events.PlayerDespawn{UserId: uid})
+	require.True(t, buttonsFailureNew(uid, open, "boom"), "a despawn forgets every site")
 }
 
 // The web client reads these field names (section 6).

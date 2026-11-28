@@ -62,6 +62,7 @@ func TestOpenButton_OnlyADeckConnectionIsAnswered(t *testing.T) {
 // MainWorker down: the Open resets, the press is stale.
 func TestOpenAndPress_AProviderPanicIsContained(t *testing.T) {
 	viewer, _ := deckViewer(t, 60)
+	t.Cleanup(func() { buttonsFailureForget(viewer.UserId) })
 	boom := false
 	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleInteract,
 		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Interact", Opens: true}, true },
@@ -94,6 +95,75 @@ func TestOpenAndPress_AProviderPanicIsContained(t *testing.T) {
 	require.Len(t, msgs, 1)
 	require.Contains(t, msgs[0], refusal.StaleButtonLine)
 	require.Equal(t, 1, runQueuedButtonUpdates())
+}
+
+// Review (#779): a broken level provider is logged once, not once per tap.
+// Its record survives the reset the Open falls back to, a round of the
+// watcher, another button's good Open, and the next tap on it.
+func TestOpenButton_APanicStaysLoggedAcrossOtherSuccesses(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	t.Cleanup(func() { buttonsFailureForget(viewer.UserId) })
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleInteract,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Interact", Opens: true}, true },
+		LevelFunc: func(*buttons.Context, buttons.Descriptor) (buttons.LevelFace, bool) {
+			panic("level provider")
+		}}))
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleAttack,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Attack", Opens: true}, true },
+		LevelFunc: func(*buttons.Context, buttons.Descriptor) (buttons.LevelFace, bool) {
+			return buttons.LevelFace{}, true
+		}}))
+	interact := buttons.RoleId(viewer.UserId, buttons.RoleInteract)
+	site := buttonsSiteOpen(interact)
+	openButton(viewer, interact, 1, false)
+	require.Len(t, drainFrames(viewer.UserId)[`Char.Buttons`], 1, "premise: the Open panicked and answered reset")
+	require.False(t, buttonsFailureNew(viewer.UserId, site, "level provider"), "the reset does not clear the Open's record")
+	watchRounds(1)
+	require.False(t, buttonsFailureNew(viewer.UserId, site, "level provider"), "nor does a round of the watcher")
+	openButton(viewer, buttons.RoleId(viewer.UserId, buttons.RoleAttack), 2, false)
+	require.Len(t, drainFrames(viewer.UserId)[`Char.Button.Level`], 1, "premise: the other button opened")
+	require.False(t, buttonsFailureNew(viewer.UserId, site, "level provider"), "nor does another button's good Open")
+}
+
+// Review (#779): when the reset an Open falls back to panics too (a broken
+// top), that panic is contained and recorded at its own site, not swallowed.
+func TestOpenButton_APanicInTheFallbackResetIsRecorded(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	t.Cleanup(func() { buttonsFailureForget(viewer.UserId) })
+	connections.UpdateClientSettings(viewer.ConnectionId(), func(cs *connections.ClientSettings) { cs.Deck = sidewaysDeck })
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleInteract,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Interact", Opens: true}, true },
+		LevelFunc: func(*buttons.Context, buttons.Descriptor) (buttons.LevelFace, bool) {
+			panic("level provider")
+		}}))
+	interact := buttons.RoleId(viewer.UserId, buttons.RoleInteract)
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.CellShortcut1, KindName: `contextual`,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Bad"}, true }})) // no Key
+	require.NotPanics(t, func() { openButton(viewer, interact, 1, false) })
+	require.Empty(t, drainFrames(viewer.UserId), "premise: the top build panicked too, so nothing went out")
+	lastButtonsFailureMu.Lock()
+	got := lastButtonsFailure[viewer.UserId][buttonsSiteOpenReset]
+	lastButtonsFailureMu.Unlock()
+	require.Contains(t, got, "empty content key", "the fallback's panic is recorded at its own site")
+	require.False(t, buttonsFailureNew(viewer.UserId, buttonsSiteOpen(interact), "level provider"),
+		"and the Open's own record stands")
+}
+
+// Review (#779): a broken line provider is logged once, not once per tap. A
+// stale press queues a reset update; running it succeeds and must not clear
+// the press's record.
+func TestPressButton_APanicStaysLoggedAcrossTheResetUpdate(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	t.Cleanup(func() { buttonsFailureForget(viewer.UserId) })
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleAttack,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Attack"}, true },
+		LineFunc: func(*buttons.Context, bool) (string, bool) { panic("line provider") }}))
+	attack := buttons.RoleId(viewer.UserId, buttons.RoleAttack)
+	require.False(t, pressButton(viewer, attack))
+	require.Equal(t, 1, runQueuedButtonUpdates(), "premise: the stale press queued a reset update")
+	require.Len(t, drainFrames(viewer.UserId)[`Char.Buttons`], 1, "premise: the update ran and sent")
+	require.False(t, buttonsFailureNew(viewer.UserId, buttonsSitePress(attack), "line provider"),
+		"the reset update does not clear the press's record")
 }
 
 // Section 6: a role's press runs its provider's line as typed input marked

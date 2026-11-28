@@ -41,7 +41,8 @@ func pressButton(u *users.UserRecord, id string) bool {
 // An id that is not current is refused as stale (stalePress), with one line
 // that never repeats the id, so a crafted, foreign or old id all read the
 // same. A provider that panics while the press resolves is contained
-// (containButtons) and the press is stale.
+// (containButtons, at that button's press site, so it is logged once however
+// often it is tapped) and the press is stale.
 //
 // While a prompt is open a press does nothing: a prompt takes the next typed
 // line as its answer, and a button is never an answer (D13; prompt buttons
@@ -56,7 +57,7 @@ func pressButtonAs(u *users.UserRecord, id string, long bool) bool {
 	stay := false
 	if !ok {
 		if room := rooms.LoadRoom(u.Character.RoomId); room != nil {
-			containButtons(u.UserId, func() {
+			containButtons(u.UserId, buttonsSitePress(id), func() {
 				res := buttons.Press(buttons.NewContext(u, room), id, long)
 				line, ok, stay = res.Line, res.OK, res.Stay
 			})
@@ -104,11 +105,12 @@ func openButton(u *users.UserRecord, id string, seq int, long bool) {
 	if room == nil {
 		return
 	}
-	// One containButtons for the build and the send: a second, succeeding
-	// call would clear the failure the first recorded, and a broken button
-	// tapped again and again would log a stack every tap.
+	// The build and the send run at this button's Open site, and only a
+	// success there clears its record: a broken button tapped again and again
+	// logs once, whatever succeeds in between (the round watcher, a queued
+	// update, another button).
 	answered := false
-	containButtons(u.UserId, func() {
+	containButtons(u.UserId, buttonsSiteOpen(id), func() {
 		sendLevel(u, buttons.Open(buttons.NewContext(u, room), id, seq, long))
 		answered = true
 	})
@@ -118,10 +120,14 @@ func openButton(u *users.UserRecord, id string, seq int, long bool) {
 }
 
 // resetAfterPanic is openButton's fallback when a provider panicked: the
-// client still gets Char.Buttons with reset. The panic was logged by
-// containButtons; this call does not use it, so it cannot clear that record,
-// and a failure here (the same provider again) is swallowed.
+// client still gets Char.Buttons with reset. A panic here too (a broken top)
+// is contained and logged once at its own site, buttonsSiteOpenReset; a
+// success clears nothing, so the Open's record stands.
 func resetAfterPanic(u *users.UserRecord) {
-	defer func() { _ = recover() }()
+	defer func() {
+		if r := recover(); r != nil {
+			logButtonsPanic(u.UserId, buttonsSiteOpenReset, r)
+		}
+	}()
 	sendButtons(u, true)
 }
