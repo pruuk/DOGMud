@@ -71,6 +71,18 @@ runs:
       shell: bash
       run: go test -run "^(TestMeleeParityDamagePerSwing|TestMeleePredictionMatchesCombat)$" -timeout 300s ./internal/combat/
 
+    # #779 guard 9: the Char.Buttons round build must cost at most twice the
+    # Room.Info watcher's check, measured with testing.Benchmark as a ratio
+    # (about 1.7 without -race, 2026-11-28). The race detector slows the two
+    # sides by different factors (best of three 2.08 under -race with
+    # coverage, in the compose.test.yml container), so a -race build skips it
+    # (skipTimingUnderRace in modules/gmcp) and it runs here instead, without
+    # -race and without coverage. A test that calls that helper must be named
+    # in this pattern, or it runs nowhere in CI.
+    - name: Buttons cost timing
+      shell: bash
+      run: go test -run "^TestButtonsWatch_TheRoundBuildCostsAtMostTwiceTheRoomInfoCheck$" -count=1 -timeout 300s ./modules/gmcp/
+
     # internal/guards was the slowest package in the -race run (354s on a PR,
     # 451s on master, 2026-11-11) and has no production code (doc.go plus
     # tests), so it adds nothing to coverage.out. Its tests scan source and

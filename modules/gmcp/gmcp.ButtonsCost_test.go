@@ -48,8 +48,9 @@ func TestButtonsWatch_TheSendBoundCanFail(t *testing.T) {
 // provider that reads VisibleHere as Attack's dim will (D20), costs at most
 // twice the Room.Info watcher's check. Best of three runs. roomExitsDue only
 // reads the last sent record, so each iteration of the check is the same
-// work.
+// work. A -race build skips it (skipTimingUnderRace); CI runs it without.
 func TestButtonsWatch_TheRoundBuildCostsAtMostTwiceTheRoomInfoCheck(t *testing.T) {
+	skipTimingUnderRace(t)
 	viewer, room := deckViewer(t, 60)
 	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleAttack,
 		FaceFunc: func(ctx *buttons.Context) (buttons.Face, bool) {
