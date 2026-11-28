@@ -104,9 +104,24 @@ func openButton(u *users.UserRecord, id string, seq int, long bool) {
 	if room == nil {
 		return
 	}
-	res := buttons.OpenResult{Reset: true}
+	// One containButtons for the build and the send: a second, succeeding
+	// call would clear the failure the first recorded, and a broken button
+	// tapped again and again would log a stack every tap.
+	answered := false
 	containButtons(u.UserId, func() {
-		res = buttons.Open(buttons.NewContext(u, room), id, seq, long)
+		sendLevel(u, buttons.Open(buttons.NewContext(u, room), id, seq, long))
+		answered = true
 	})
-	containButtons(u.UserId, func() { sendLevel(u, res) })
+	if !answered {
+		resetAfterPanic(u)
+	}
+}
+
+// resetAfterPanic is openButton's fallback when a provider panicked: the
+// client still gets Char.Buttons with reset. The panic was logged by
+// containButtons; this call does not use it, so it cannot clear that record,
+// and a failure here (the same provider again) is swallowed.
+func resetAfterPanic(u *users.UserRecord) {
+	defer func() { _ = recover() }()
+	sendButtons(u, true)
 }

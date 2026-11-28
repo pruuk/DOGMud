@@ -83,9 +83,17 @@ func TestOpenAndPress_AProviderPanicIsContained(t *testing.T) {
 	attack := buttons.RoleId(viewer.UserId, buttons.RoleAttack)
 	boom = true
 	require.NotPanics(t, func() { openButton(viewer, interact, 1, false) })
-	require.Empty(t, drainFrames(viewer.UserId)[`Char.Button.Level`])
+	frames := drainFrames(viewer.UserId)
+	require.Empty(t, frames[`Char.Button.Level`])
+	require.Len(t, frames[`Char.Buttons`], 1, "a contained panic still answers")
+	require.True(t, frames[`Char.Buttons`][0].(buttons.Top).Reset)
+	events.DrainQueuedMessagesForTest(viewer.UserId)
 	require.NotPanics(t, func() { require.False(t, pressButton(viewer, attack)) })
 	require.Empty(t, queuedInputs(viewer.UserId))
+	msgs := events.DrainQueuedMessagesForTest(viewer.UserId)
+	require.Len(t, msgs, 1)
+	require.Contains(t, msgs[0], refusal.StaleButtonLine)
+	require.Equal(t, 1, runQueuedButtonUpdates())
 }
 
 // Section 6: a role's press runs its provider's line as typed input marked
@@ -220,4 +228,29 @@ func TestHandleCharOp_PressCarriesLongAndOpenCarriesSeq(t *testing.T) {
 	frames := drainFrames(viewer.UserId)[`Char.Button.Level`]
 	require.Len(t, frames, 1)
 	require.Equal(t, 8, frames[0].(buttons.Level).Seq)
+}
+
+// Char.Button.Open's long flag reaches buttons.Open: a long press opens the
+// level of a button that opens on a long press, and a tap on it is a reset.
+func TestHandleCharOp_OpenCarriesLong(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleAttack,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) {
+			return buttons.Face{Label: "Attack", LongOpens: true}, true
+		},
+		LineFunc: func(*buttons.Context, bool) (string, bool) { return "attack #721", true },
+		LevelFunc: func(*buttons.Context, buttons.Descriptor) (buttons.LevelFace, bool) {
+			return buttons.LevelFace{}, true
+		}}))
+	attack := buttons.RoleId(viewer.UserId, buttons.RoleAttack)
+	gmcpModule.handleCharOp(GMCPCharOp{ConnectionId: viewer.ConnectionId(), Command: `Char.Button.Open`,
+		Payload: []byte(`{"id":"` + attack + `","seq":9,"long":true}`)})
+	frames := drainFrames(viewer.UserId)
+	require.Len(t, frames[`Char.Button.Level`], 1)
+	require.Equal(t, 9, frames[`Char.Button.Level`][0].(buttons.Level).Seq)
+	gmcpModule.handleCharOp(GMCPCharOp{ConnectionId: viewer.ConnectionId(), Command: `Char.Button.Open`,
+		Payload: []byte(`{"id":"` + attack + `","seq":10}`)})
+	frames = drainFrames(viewer.UserId)
+	require.Empty(t, frames[`Char.Button.Level`])
+	require.Len(t, frames[`Char.Buttons`], 1)
 }
