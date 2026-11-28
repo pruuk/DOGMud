@@ -618,6 +618,18 @@ func GetPluginRegistry() pluginRegistry {
 	return registry
 }
 
+// PendingUserCommands returns every registered plugin's user commands, the
+// ones Load puts into the command registry, without registering them. A
+// guard that must see every module's commands reads it (touch arc guard 2);
+// registering them in a test binary would change what other guards see.
+func PendingUserCommands() map[string]usercommands.CommandAccess {
+	out := map[string]usercommands.CommandAccess{}
+	for _, p := range registry {
+		maps.Copy(out, p.Callbacks.userCommands)
+	}
+	return out
+}
+
 func OnNetConnect(n NetConnection) {
 
 	for _, p := range registry {

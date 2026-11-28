@@ -1,0 +1,454 @@
+# Touch arc spec 3 (#779), section 7.5 and guard 2: every player command the
+# server registers, modules included, and where it lives on the touch deck.
+# Each row has exactly one of:
+#   home:  the button tree that is its one home (R16), with plan: naming the
+#          touch plan that builds it while that plan is not in
+#          docs/superpowers/plans/completed/ ("pending plan 3x");
+#   panel: the step 4 panel plan (4a to 4e) whose item actions home it (D33);
+#   typed: why it stays typed only.
+# Admin commands are typed only by rule and are not listed. A two-word verb
+# is a subcommand form whose place differs from its verb's. Held by
+# internal/guards/touch_coverage_guard_test.go; touch plan 3a-1 decisions
+# A14 and A15 explain the choices the spec did not make.
+commands:
+  - verb: achievements
+    home: "More > Character > Achievements"
+    plan: "3b"
+  - verb: afk
+    typed: "away status with an optional free-text message"
+  - verb: alias
+    typed: "alias and macros (spec 7.5)"
+  - verb: appraise
+    home: "Interact > Shop > Appraise"
+    plan: "3a-2"
+  - verb: ask
+    typed: "free-text chat with your bonded companion"
+  - verb: assess
+    home: "Interact > Corpse > Assess"
+    plan: "3a-2"
+  - verb: assist
+    home: "More > People > Assist"
+    plan: "3b"
+  - verb: attack
+    home: "Attack"
+    plan: "3c"
+  - verb: auction
+    typed: "bids are amounts (R13)"
+  - verb: bank
+    home: "Interact > Bank"
+    plan: "3a-2"
+  - verb: bank deposit
+    typed: "an amount (R13)"
+  - verb: bank withdraw
+    typed: "an amount (R13)"
+  - verb: bash
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: biome
+    typed: "a reference line about the biome; Look shows the room"
+  - verb: bounty
+    home: "More > Character > Bounties"
+    plan: "3b"
+  - verb: break
+    home: "Attack > Break off"
+    plan: "3c"
+  - verb: bug
+    typed: "bug, report, suggest and petition take free text (spec 7.5)"
+  - verb: buy
+    home: "Interact > Shop > Buy"
+    plan: "3a-2"
+  - verb: cancel
+    home: "Attack > Cancel"
+    plan: "3c"
+  - verb: cast
+    home: "Cast"
+    plan: "3e"
+  - verb: channels
+    typed: "say and the channels (spec 7.5)"
+  - verb: character
+    typed: "works only in the special rooms that say so"
+  - verb: chat
+    typed: "say and the channels (spec 7.5)"
+  - verb: checkclient
+    typed: "a client check for Mudlet; the web client does not use it"
+  - verb: cocoon
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: companion
+    home: "More > People > Companions and Pets"
+    plan: "3b"
+  - verb: companion-ai
+    typed: "AI companion module, off by default; free text to a companion"
+  - verb: companion-ask
+    typed: "AI companion module, off by default; free text to a companion"
+  - verb: companion-boundary
+    typed: "AI companion module, off by default; free text to a companion"
+  - verb: companion-court
+    typed: "AI companion module, off by default; free text to a companion"
+  - verb: companion-part
+    typed: "AI companion module, off by default; free text to a companion"
+  - verb: companion-stay
+    typed: "AI companion module, off by default; free text to a companion"
+  - verb: companion-unstick
+    typed: "AI companion module, off by default; free text to a companion"
+  - verb: companions
+    home: "More > People > Companions and Pets"
+    plan: "3b"
+  - verb: conditions
+    panel: "4d"
+  - verb: consider
+    home: "Interact > Consider"
+    plan: "3a-2"
+  - verb: cooldowns
+    home: "More > Character > Cooldowns"
+    plan: "3b"
+  - verb: craft
+    home: "Interact > Craft"
+    plan: "3a-2"
+  - verb: default
+    typed: "a typed shortcut for a room's usual action; the deck offers each action itself"
+  - verb: defuse
+    home: "Interact > Open (a trapped exit or container)"
+    plan: "3a-2"
+  - verb: deletecharacter
+    typed: "spec 7.5"
+  - verb: discord
+    typed: "a link to the community, shown on request"
+  - verb: disenchant
+    home: "Interact > Craft (at an enchanting circle)"
+    plan: "3a-2"
+  - verb: dismiss
+    home: "More > People > Companions and Pets"
+    plan: "3b"
+  - verb: drain
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: drink
+    home: "More > Recover > Eat or drink"
+    plan: "3b"
+  - verb: drop
+    panel: "4b"
+  - verb: eat
+    home: "More > Recover > Eat or drink"
+    plan: "3b"
+  - verb: emote
+    typed: "free text (spec 7.5)"
+  - verb: equip
+    panel: "4b"
+  - verb: fine
+    typed: "jail only; the jail text names it"
+  - verb: fire
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: flee
+    home: "Combat: Flee"
+    plan: "3c"
+  - verb: follow
+    home: "More > People > Follow"
+    plan: "3b"
+  - verb: forage
+    home: "Interact > Forage"
+    plan: "3a-2"
+  - verb: gc
+    typed: "guild chat; guild is typed only (spec 7.5)"
+  - verb: gearup
+    panel: "4b"
+  - verb: get
+    home: "Interact > Get"
+    plan: "3a-2"
+  - verb: give
+    home: "Interact > Give"
+    plan: "3a-2"
+  - verb: go
+    home: "the T (movement buttons)"
+  - verb: gore
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: grapple
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: guild
+    typed: "spec 7.5"
+  - verb: help
+    home: "More > Help > Help"
+    plan: "3b"
+  - verb: hint
+    home: "More > Help > Hint"
+    plan: "3b"
+  - verb: history
+    typed: "an event log, rarely read"
+  - verb: hood
+    home: "More > Stealth > Hood"
+    plan: "3b"
+  - verb: inbox
+    typed: "mail and inbox (spec 7.5)"
+  - verb: inventory
+    panel: "4b"
+  - verb: keyring
+    panel: "4b"
+  - verb: kick
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: killstats
+    home: "More > Character > Kill stats"
+    plan: "3b"
+  - verb: knee
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: leaderboard
+    typed: "a reference table, rarely read"
+  - verb: list
+    home: "Interact > Shop > List"
+    plan: "3a-2"
+  - verb: lock
+    home: "Interact > Open > Lock (an unlocked door you hold the key to; owner 2026-11-27)"
+    plan: "3a-2"
+  - verb: look
+    home: "Interact > Look"
+    plan: "3a-2"
+  - verb: loot
+    home: "Interact > Loot"
+    plan: "3a-2"
+  - verb: loot pass
+    typed: "spec 7.5"
+  - verb: macros
+    typed: "alias and macros (spec 7.5)"
+  - verb: mail
+    typed: "mail and inbox (spec 7.5)"
+  - verb: map
+    typed: "the Map tab shows the map"
+  - verb: maul
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: motd
+    typed: "the message of the day shows at login"
+  - verb: mudletmap
+    typed: "Mudlet only"
+  - verb: mudletui
+    typed: "Mudlet only"
+  - verb: mutations
+    home: "More > Character > Mutations"
+    plan: "3b"
+  - verb: newbie
+    typed: "say and the channels (spec 7.5)"
+  - verb: noop
+    typed: "does nothing"
+  - verb: offer
+    home: "Interact > Shop > Offer"
+    plan: "3a-2"
+  - verb: online
+    home: "More > People > Who's online"
+    plan: "3b"
+  - verb: party
+    home: "More > People"
+    plan: "3b"
+  - verb: party accept
+    home: "More > People > Accept"
+    plan: "3b"
+  - verb: party autoattack
+    home: "More > People > Auto-assist"
+    plan: "3b"
+  - verb: party chat
+    typed: "say and the channels (spec 7.5)"
+  - verb: party invite
+    home: "More > People > Invite"
+    plan: "3b"
+  - verb: party leave
+    home: "More > People > Leave party"
+    plan: "3b"
+  - verb: party say
+    typed: "say and the channels (spec 7.5)"
+  - verb: password
+    typed: "spec 7.5"
+  - verb: payfine
+    typed: "jail only; the jail text names it"
+  - verb: pet
+    home: "More > People > Companions and Pets"
+    plan: "3b"
+  - verb: petition
+    typed: "bug, report, suggest and petition take free text (spec 7.5)"
+  - verb: pets
+    home: "More > People > Companions and Pets"
+    plan: "3b"
+  - verb: picklock
+    home: "Interact > Open > Pick lock"
+    plan: "3a-2"
+  - verb: plant
+    home: "Interact > Plant"
+    plan: "3a-2"
+  - verb: portalstake
+    typed: "hidden; only the portal stake prompt runs it"
+  - verb: pounce
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: print
+    typed: "spec 7.5"
+  - verb: printline
+    typed: "a layout ruler"
+  - verb: put
+    panel: "4b"
+  - verb: pvp
+    typed: "spec 7.5"
+  - verb: quaff
+    home: "More > Recover > Quaff"
+    plan: "3b"
+  - verb: quests
+    panel: "4c"
+  - verb: quit
+    typed: "spec 7.5"
+  - verb: rake
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: rally
+    home: "Cast > Rhetoric"
+    plan: "3e"
+  - verb: read
+    panel: "4b"
+  - verb: reload
+    typed: "an admin data reload; a player who types it is pointed at fire"
+  - verb: remove
+    panel: "4b"
+  - verb: rename
+    typed: "a new name is typed, then confirmed"
+  - verb: rep
+    typed: "bug, report, suggest and petition take free text (spec 7.5)"
+  - verb: reply
+    typed: "whisper and reply (spec 7.5); Comms replies by tap in plan 4a"
+  - verb: report
+    typed: "bug, report, suggest and petition take free text (spec 7.5)"
+  - verb: rest
+    home: "More > Recover > Rest"
+    plan: "3b"
+  - verb: salvage
+    home: "Interact > Corpse > Salvage"
+    plan: "3a-2"
+  - verb: save
+    typed: "spec 7.5"
+  - verb: say
+    typed: "say and the channels (spec 7.5)"
+  - verb: scan
+    home: "Interact > Look (long) > Look around > Scan"
+    plan: "3b"
+  - verb: search
+    home: "Interact > Search"
+    plan: "3a-2"
+  - verb: sell
+    home: "Interact > Shop > Sell"
+    plan: "3a-2"
+  - verb: set
+    typed: "spec 7.5"
+  - verb: setdesc
+    typed: "spec 7.5"
+  - verb: sethome
+    typed: "a setting with named choices, rarely changed"
+  - verb: shadow
+    home: "More > Stealth > Shadow"
+    plan: "3b"
+  - verb: share
+    typed: "an amount of gold (R13)"
+  - verb: shout
+    typed: "say and the channels (spec 7.5)"
+  - verb: show
+    typed: "showing an item to someone is rare and social"
+  - verb: sit
+    home: "More > Recover > Rest"
+    plan: "3b"
+  - verb: skills
+    home: "More > Character > Skills"
+    plan: "3b"
+  - verb: sleep
+    home: "More > Recover > Sleep"
+    plan: "3b"
+  - verb: sneak
+    home: "More > Stealth > Sneak"
+    plan: "3b"
+  - verb: sort
+    typed: "spec 7.5"
+  - verb: spells
+    typed: "Cast's own levels list the spells you know"
+  - verb: stand
+    home: "More > Recover > Stand"
+    plan: "3b"
+  - verb: start
+    typed: "account creation only"
+  - verb: stash
+    panel: "4b"
+  - verb: status
+    home: "More > Character > Status"
+    plan: "3b"
+  - verb: steal
+    home: "Interact > Steal"
+    plan: "3a-2"
+  - verb: stomp
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: storage
+    home: "Interact > Storage"
+    plan: "3a-2"
+  - verb: stow
+    home: "Interact > Storage > Stow"
+    plan: "3a-2"
+  - verb: suggest
+    typed: "bug, report, suggest and petition take free text (spec 7.5)"
+  - verb: suicide
+    typed: "spec 7.5"
+  - verb: tailsweep
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: talk
+    home: "Interact > Talk"
+    plan: "3a-2"
+  - verb: target
+    home: "Attack (in a fight the pick switches the target, D20)"
+    plan: "3c"
+  - verb: taunt
+    home: "Cast > Rhetoric"
+    plan: "3e"
+  - verb: throttle
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: throw
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: time
+    typed: "a reference line, rarely needed"
+  - verb: title
+    typed: "spec 7.5"
+  - verb: track
+    home: "Interact > Look (long) > Look around > Track"
+    plan: "3b"
+  - verb: track stop
+    typed: "P25: Track is bare; stopping is typed"
+  - verb: trade
+    typed: "say and the channels (spec 7.5)"
+  - verb: trash
+    panel: "4b"
+  - verb: trip
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: tutorial
+    home: "More > Help > Tutorial"
+    plan: "3b"
+  - verb: unhood
+    home: "More > Stealth > Unhood"
+    plan: "3b"
+  - verb: unlock
+    home: "Interact > Open (your key)"
+    plan: "3a-2"
+  - verb: use
+    panel: "4b"
+  - verb: venom-coat
+    home: "Attack > special moves"
+    plan: "3c"
+  - verb: wake
+    home: "More > Recover (posture row, P10)"
+    plan: "3b"
+  - verb: warcry
+    home: "Cast > Rhetoric"
+    plan: "3e"
+  - verb: weather
+    typed: "a reference line, rarely needed"
+  - verb: whisper
+    typed: "whisper and reply (spec 7.5); Comms replies by tap in plan 4a"
+  - verb: zombieact
+    typed: "the server's own command; never typed"

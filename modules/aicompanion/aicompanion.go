@@ -576,19 +576,48 @@ func (m *AICompanionModule) drivesBonded(mobId int) bool {
 	return ok
 }
 
+// playerCommand is one player command the module registers when switched on.
+type playerCommand struct {
+	name     string
+	fn       usercommands.UserCommand
+	inCombat bool
+}
+
+// playerCommands is the one list registerCommands registers and
+// PlayerCommandNames names.
+func (m *AICompanionModule) playerCommands() []playerCommand {
+	return []playerCommand{
+		{`companion-unstick`, m.cmdUnstick, true},
+		{`companion-part`, m.cmdPart, true},
+		{`companion-court`, m.cmdCourt, false},
+		{`companion-boundary`, m.cmdBoundary, true},
+		{`companion-ask`, m.cmdAskFor, false},
+		{`companion-stay`, m.cmdStay, true},
+		{`companion-ai`, m.cmdAI, true},
+	}
+}
+
+// PlayerCommandNames names the player commands the module registers when it
+// is switched on. It registers them from onLoad, not at init, so a test
+// binary's command registry lacks them; the touch coverage guard reads them
+// here (touch plan 3a-1, decision A16).
+func PlayerCommandNames() []string {
+	names := []string{}
+	for _, c := range (&AICompanionModule{}).playerCommands() {
+		names = append(names, c.name)
+	}
+	return names
+}
+
 // registerCommands puts the player and companion commands into the live
 // registries. Called from onLoad, after the config is read, so nothing is
 // registered on a server that never switches the module on.
 // usercommands.RegisterCommand is used directly rather than the plugin
 // helper because only it can say a command is allowed in combat.
 func (m *AICompanionModule) registerCommands() {
-	usercommands.RegisterCommand(`companion-unstick`, m.cmdUnstick, false, true, false)
-	usercommands.RegisterCommand(`companion-part`, m.cmdPart, false, true, false)
-	usercommands.RegisterCommand(`companion-court`, m.cmdCourt, false, false, false)
-	usercommands.RegisterCommand(`companion-boundary`, m.cmdBoundary, false, true, false)
-	usercommands.RegisterCommand(`companion-ask`, m.cmdAskFor, false, false, false)
-	usercommands.RegisterCommand(`companion-stay`, m.cmdStay, false, true, false)
-	usercommands.RegisterCommand(`companion-ai`, m.cmdAI, false, true, false)
+	for _, c := range m.playerCommands() {
+		usercommands.RegisterCommand(c.name, c.fn, false, c.inCombat, false)
+	}
 
 	// mobcommands.RegisterCommand, not plug.AddMobCommand: the plugin
 	// helper only fills a map that plugins.Load copies into the registry
