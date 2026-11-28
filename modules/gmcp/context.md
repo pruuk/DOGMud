@@ -663,6 +663,7 @@ does nothing. `pressButton` resolves the id with `buttons.Resolve` (a fixed id
 only in the room it was issued for, to the player it was issued to) and queues
 the line as typed input
 (`CommandFlagged(line, events.CmdTyped|events.CmdFromClient|events.CmdButton)`,
+plus `events.CmdButtonStay` for a stay level's item since 3a-1,
 the current turn) through the same per-user input queue as typing, so it obeys
 everything typing does: combat, conditions, quest gates, dark marks, and a
 menu or page stop treats it as typing. It is a command from the client, as a
@@ -695,8 +696,11 @@ not a movement id resolves through `buttons.Press` (`pressButtonAs`): a
 role through its provider, a shortcut only while it shows the content its id
 was issued for, a level item only while its level is open in the same room
 and state and its object is still seen. A press in a level that stays open
-is noted (`buttons.NoteStay`). A stale id of any kind also sends a deck
-connection `Char.Buttons` with reset (`stalePress`).
+is noted (`buttons.NoteStay`) and its line carries `events.CmdButtonStay`,
+the only flag that makes `world.processInput` queue `events.ButtonLineDone`.
+A stale id of any kind resets the deck (`stalePress`, `answerReset`): the
+open level expires at once and a deck connection gets `Char.Buttons` with
+reset through the merged `GMCPButtonsUpdate`.
 
 ## Char.Buttons and Char.Button.Level (`gmcp.Buttons.go`, `gmcp.ButtonPress.go`, #779)
 
@@ -708,18 +712,25 @@ Mudlet and the AI port get nothing new.
 - `Char.Buttons {state, top, reset}` is `buttons.BuildTop`. A once-a-round
   check (`buttonsWatchHandler`) sends it only when `buttons.Signature`
   differs from the last one sent (`lastSentButtons`), so idle rounds send
-  nothing. It goes out at once with `reset` when an open level expires: a
-  state change (the round check), a room change (`buttonsRoomChangeHandler`),
-  a new deck (`buttonsDeckChanged`) or a stale press. `GMCPButtonsUpdate{UserId,
-  Reset}` is the queued request; a reset keys apart from a plain update.
+  nothing. It goes out with `reset` when an open level expires: a state
+  change (the round check, at once), and through the queued
+  `GMCPButtonsUpdate{UserId, Reset}` a room change
+  (`buttonsRoomChangeHandler`), a new deck (`buttonsDeckChanged`), a stale
+  press or an Open answered reset (`answerReset`). A reset keys apart from a
+  plain update and merges per player while queued, so a run of stale presses
+  or Opens in one pass builds the top once and sends one frame;
+  `buttonsUpdateHandler` expires the open level again as a reset goes out.
 - `Char.Button.Open {id, seq, long}` is on the MainWorker list
   (`GMCPCharOp`); `openButton` answers every one, with a
   `Char.Button.Level {seq, parent, back, items, more, stay, state, room}`
-  echoing `seq` or with `Char.Buttons` reset (`sendLevel`). It spends nothing
-  from the AI port's budget.
+  echoing `seq` or with `Char.Buttons` reset (`sendLevel`, `answerReset`; a
+  reset carries no `seq`, it sends the client to the top whatever Open it
+  waited on). It spends nothing from the AI port's budget and has no budget
+  of its own: a current Open asks one provider for one level and replaces
+  the level held before; only the merged reset builds the whole top.
 - A `stay` level is rebuilt, with its first `seq`, when
-  `events.ButtonLineDone` says a noted press has run
-  (`buttonLineDoneHandler`, P1).
+  `events.ButtonLineDone` says a noted press's line has run
+  (`buttonLineDoneHandler`, P1); only a `CmdButtonStay` line queues it.
 - `buttonsPlayerSpawnHandler` drops the open level and the last-sent record
   on a login or reclaimed session; `forgetSentButtons` and
   `buttonsFailureForget` on despawn (`buttonsDespawnHandler`).
@@ -728,15 +739,17 @@ Mudlet and the AI port get nothing new.
   recovers a panic (a provider's, or `buttons.ShortcutId`'s deliberate one
   for a face with no `Key`, or `checkItem`'s for a bad level item), logs it
   with the user id, the site and a stack, and skips that player this time.
-  `lastButtonsFailure` holds the panic text last logged for each user and
-  site (`buttonsFailureNew` says whether a failure is new, `buttonsFailureOK`
-  clears one site after a good run there, `buttonsFailureForget` clears the
-  player), so a button that fails every round or every tap logs once. The
-  sites: `top` (the round watcher and a queued update), `stay refresh`,
-  `open <button>` and `press <button>` (named by `buttons.Site`, so a level
-  item or Back, whose id is new on every build, keeps one site; an id not
-  held shares `stale`), and `open reset`, the reset an Open falls back to
-  after a panic (`resetAfterPanic`), which is logged and never cleared.
+  `lastButtonsFailure` holds the failure last logged for each user and site,
+  keyed by `buttonsFailureKey` (the panic value's type and its text with
+  each run of digits made `#`, so a panic naming a round or an id is one
+  failure) (`buttonsFailureNew` says whether a failure is new,
+  `buttonsFailureOK` clears one site after a good run there,
+  `buttonsFailureForget` clears the player), so a button that fails every
+  round or every tap logs once. The sites: `top` (the round watcher and a
+  queued update, including the reset an Open falls back to after a panic),
+  `stay refresh`, and `open <button>` and `press <button>` (named by
+  `buttons.Site`, so a level item or Back, whose id is new on every build,
+  keeps one site; an id not held shares `stale`).
 - **Guard 9 (cost), `gmcp.ButtonsCost_test.go`, owner ruling 2026-11-28:** at
   most three `Char.Buttons` sends in ten fixture fight rounds (a dim that
   follows per-round busy state fails it; a can-fail case plants one);

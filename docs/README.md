@@ -231,7 +231,7 @@ than reading an old result:
 | [`../internal/usercommands/salvage_corpse_serial_test.go`](../internal/usercommands/salvage_corpse_serial_test.go) | #779 D16: `salvage corpse!<serial>` among same-round twins begins that corpse's salvage |
 | [`../modules/aicompanion/loot_serial_test.go`](../modules/aicompanion/loot_serial_test.go) | #779 D16: the companion names a corpse by `ShorthandId`, so same-round twins stay apart |
 | [`../internal/users/deck.go`](../internal/users/deck.go) | #779: `StoreReportedDeck`, the touch deck a web client reports, cleaned and stored per connection; tests in `deck_test.go` |
-| [`../internal/events/buttons.go`](../internal/events/buttons.go) | #779 P1: `events.ButtonLineDone`, queued after a touch press has run |
+| [`../internal/events/buttons.go`](../internal/events/buttons.go) | #779 P1: `events.ButtonLineDone`, queued after a stay level's touch press (`CmdButtonStay`) has run |
 | [`../world_button_line_done_test.go`](../world_button_line_done_test.go) | #779 P1: `processInput` defers `ButtonLineDone` for a press, before any return |
 | [`../internal/usercommands/button_alias_test.go`](../internal/usercommands/button_alias_test.go) | #779: a touch press skips the player's aliases; `isKnownButtonLine` |
 | [`../internal/usercommands/button_home_guard_test.go`](../internal/usercommands/button_home_guard_test.go) | #779 guard 6: each command under exactly one fixed button's tree; the closed list of shortcut kinds |

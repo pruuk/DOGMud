@@ -78,6 +78,13 @@ The `Provider` interface (`Slot`, `Kind`, `Face`, `Line`, `Level`) fills one
 slot: a role (no kind) or a shortcut cell (a kind from `ShortcutKinds`).
 `Register` at init panics on a wiring mistake; `RegisterForTest` returns its
 cleanup; `Providers` lists them; `FuncProvider` builds one from functions.
+**`Line` owes the press-time object check (spec section 6).** A role's or a
+shortcut's press runs its provider's `Line` and `Press` queues what it
+returns: the framework checks a level item's object (`Item.Ref` at
+`Item.Need`) but has no ref to check for a role or a shortcut. So a
+provider's `Line` must itself confirm that the object its line names is
+still here and seen at the sight the action needs (`ctx.Visible().Sees`),
+and answer ok false otherwise, which `Press` turns into a stale press.
 `Face` is what a cell shows (a shortcut's `Key` names its content; `Dim`
 never reads per-round busy state, P19); `LevelFace{Items, Stay}` is a level;
 `Item` is one level button bound to `Ref` at `Need` (`messaging.SightFull`
@@ -121,10 +128,16 @@ content).
   seen at its `Need`). A long press on a button without `long` is a tap; a
   press on a button that opens is stale.
 - `ExpireLevel`, `OpenLevelState`: a room, state or deck change drops the
-  level and its cells; the caller sends `reset` (P2).
+  level and its cells; the caller sends `reset` (P2). `modules/gmcp` also
+  expires the level whenever it answers `reset` (a stale press, an Open
+  answered `Reset`), so the old level's ids go stale and a waiting stay
+  refresh finds no level.
 - `NoteStay`, `RefreshStay`: a press in a `stay` level is noted when queued
-  and the level is rebuilt, with its first `seq` and `parent`, once the
-  line has run (`events.ButtonLineDone`, P1).
+  and the level is rebuilt, with its first `seq` and `parent`, once that
+  press's line has run (`events.ButtonLineDone`, P1). Only a stay press's
+  line carries `events.CmdButtonStay`, and only such a line queues
+  `ButtonLineDone`, so a movement or role press queued ahead of it cannot
+  spend the refresh.
 - `Walk(ctx, visit)`: every button with its root tree (`RootT` for
   movement), level and item, and a `Press` against a fresh context; for the
   guards.
@@ -148,7 +161,9 @@ forgets everything.
 (`Char.Buttons` watcher, resets, deck change, `stay` refresh),
 `gmcp.ButtonPress.go` (presses and `Char.Button.Open`);
 `internal/usercommands/go.go` (dark marks). Guards: this package's
-`level_test.go` (guard 4) and `sight_guard_test.go` (guard 5),
+`level_test.go` (guard 4) and `sight_guard_test.go` (guard 5, including
+`blindProbe`, which offers refs not read from `ctx.Visible()`, so the
+level's own sight filter is what drops them),
 `internal/usercommands/button_roundtrip_test.go` (guard 1),
 `button_home_guard_test.go` (guard 6), `modules/gmcp/gmcp.ButtonsCost_test.go`
 (guard 9).

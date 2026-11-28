@@ -6748,6 +6748,9 @@ Plan 3a-2 builds what a player sees. From the spec's 3a and section 15, these we
 - **Guards 7 and 8** (touch targets and client behaviour, jstests).
 - **From the Task 2 review (2026-11-27):** `look` skips a mob whose `Character.RoomId` differs from the room (`roomdetails.go:270, 285`), while `aimFigures`, and so `VisibleHere`, does not; `look` also moves charmed mobs to the end and lists the viewer's pet. If Interact's cell order should mirror `look`, 3a-2 settles both, and fixes the stale-room gap in `aimFigures` for every caller.
 - **From the Task 1 review (2026-11-27):** salvage and the AI companion now name corpses by serial; 3a-2's Salvage and Loot buttons send `corpse!<serial>`.
+- **From the final review (2026-11-28), the press-time object check:** `buttons.Press` checks a level item's object (`Item.Ref` at `Item.Need`) but trusts a role's or a shortcut's `Provider.Line`, which has no ref to check (`internal/buttons/level.go`, the `entryRole, entryShortcut` case). The Provider contract (its `Line` doc comment and `internal/buttons/context.md`) says `Line` owes the check itself (spec section 6: "resolve their line at press time with the press-time object check"). Interact and every role or shortcut provider owe it, and a guard should probe it: a provider whose line names an object that has left or gone unseen since the face was built must answer stale.
+- **From the final review (2026-11-28), `Level.More` and the client's Back:** `More` counts only the server's Back (`ownedCells`, `internal/buttons/level.go`). On a first level the client-local Back (P4) also takes a cell (spec section 7; 2b's `touchdeck.js:276` computes `var more = model.others.length > room - 1`), so 12 items on a 12-cell upright deck say `more: false` though they need 13 cells. 3a-2 settles whether the server counts the client's Back or the client recomputes `more`; `TestLevels_MoreWhenTheListRunsPastTheDeck` pins today's rule.
+- **For plan 3f, from the final review (2026-11-28):** a touch press's line reaches `RouteMenuInput` as typing does, so if a line queued ahead of the press opened a game menu, the press goes to that menu (an unrecognised line closes it and runs as a command). Section 6's menu-object check (`events.Input` carrying the menu object, checked before `RouteMenuInput`) is 3f's; the comment in `world.processInput` says so.
 
 ---
 
@@ -6796,6 +6799,6 @@ Gaps, said plainly: guard 4's "paging keeps Leave's cell" belongs to 3f's talk l
 
 ## Open questions for the owner
 
-1. **The typed-only calls the spec did not make** (decision A14). The coverage table makes `lock`, `show`, `sethome`, `share`, `history`, `biome`, `map`, `motd`, `spells` and the AI companion's seven commands typed only, and gives `offer` a Shop item and `defuse` a place under Open. Each is one row in `internal/buttons/coverage.yaml`; do any of these need a button?
+1. **The typed-only calls the spec did not make** (decision A14). The coverage table makes `show`, `sethome`, `share`, `history`, `biome`, `map`, `motd`, `spells` and the AI companion's seven commands typed only, and gives `offer` a Shop item and `defuse` a place under Open. Each is one row in `internal/buttons/coverage.yaml`; do any of these need a button?
 2. **What `Char.Buttons` holds before any provider exists** (decision A1): the movement cells only, and nothing in a fight, a prompt or a talk. The alternative is to send the five fixed buttons as dimmed placeholders now. Nothing reaches a player either way until 3a-2. Keep A1?
 

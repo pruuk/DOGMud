@@ -364,10 +364,11 @@ shaped like `DrainQueuedNpcMarkersChangedForTest`.
 ### Button Line Done Event (#779)
 
 `buttons.go` holds `ButtonLineDone{UserId}`: `world.processInput` defers it
-for every line carrying `CmdButton`, on every return, so it is queued once
-the press has been handled. `modules/gmcp` rebuilds a touch level that stays
-open (`stay`) from what the command left (touch arc spec 3, P1). Default
-priority.
+for every line carrying `CmdButtonStay` (a press in a level that stays open),
+on every return, so it is queued once that press has been handled.
+`modules/gmcp` rebuilds the level (`stay`) from what the command left (touch
+arc spec 3, P1). Another button's line queues none, so it cannot spend the
+refresh a stay press waits for. Default priority.
 
 ### Talk Next-Offer Event (#375 phase 2)
 
@@ -442,11 +443,14 @@ const (
     CmdFromClient              EventFlag = 0b10000000  // A command the player's client sent: counts against MaxPendingInputs, one per tick (pending_inputs.go)
     CmdMacroPiece              EventFlag = 0b1_00000000 // A piece of a macro: never expands a macro itself, so no macro can call itself
     CmdButton                  EventFlag = 0b10_00000000 // A touch button press (with CmdTyped and CmdFromClient); never answers a prompt (#781, D13)
+    CmdButtonStay              EventFlag = 0b100_00000000 // A touch press in a level that stays open (with CmdButton); its line queues ButtonLineDone (#779, P1)
 )
 ```
 
 `CmdButton` is set only by `modules/gmcp` `pressButton`; `world.processInput`
-drops a `CmdButton` line silently while a prompt is open.
+drops a `CmdButton` line silently while a prompt is open. `CmdButtonStay` is
+set only by `modules/gmcp` `pressButtonAs` for a stay level's item; the
+engine's requeue of a step (`go.go`) strips it with `CmdButton`.
 
 ### Flag Usage
 ```go
