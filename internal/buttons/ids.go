@@ -3,7 +3,7 @@ package buttons
 import (
 	"fmt"
 	"regexp"
-	"strings"
+	"strconv"
 
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
@@ -245,18 +245,14 @@ func Site(userId int, id string) string {
 	case entryShortcut:
 		return `shortcut ` + e.slot + ` ` + e.key
 	case entryItem:
-		return `item ` + siteLevel(e.level.desc) + ` > ` + itemKey(e.item)
+		return `item ` + e.level.desc.key() + ` > ` + strconv.Quote(itemKey(e.item))
 	case entryBack:
-		return `back ` + siteLevel(e.level.desc)
+		return `back ` + e.level.desc.key()
 	case entryMenu:
 		return `menu`
 	}
 	return ``
 }
-
-// siteLevel is d's cell-memory key (Descriptor.key) made printable for a
-// log line: its separators read " > ".
-func siteLevel(d Descriptor) string { return strings.ReplaceAll(d.key(), "\x1f", ` > `) }
 
 // lookup finds what id was issued to userId as; entryNone for an id never
 // issued to this player or no longer held. Its entry holds the open level by

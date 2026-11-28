@@ -124,4 +124,19 @@ func TestSite_OutlivesTheIdsOfARebuiltLevel(t *testing.T) {
 	require.Equal(t, backSite, Site(uid, back2), "Back keeps its site across rebuilds")
 	require.Empty(t, Site(uid, item1), "a stale id has no site")
 	require.Empty(t, Site(uid, "b00000000"), "an id never issued has no site")
+
+	// The same item key in two levels is two buttons: the site names the
+	// level as well as the key.
+	t.Cleanup(RegisterForTest(FuncProvider{
+		SlotName: RoleMore,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "More", Opens: true}, true },
+		LevelFunc: func(_ *Context, d Descriptor) (LevelFace, bool) {
+			return LevelFace{Items: []Item{{Key: "same", Label: "Same", Opens: true, Sub: "next"}}}, len(d.Path) < 2
+		},
+	}))
+	top := Open(ctx, RoleId(uid, RoleMore), 5, false)
+	topSite := Site(uid, top.Level.Items[0].Id)
+	deeper := Open(ctx, top.Level.Items[0].Id, 6, false)
+	require.NotEmpty(t, deeper.Level.Items, "premise: the deeper level has its item")
+	require.NotEqual(t, topSite, Site(uid, deeper.Level.Items[0].Id), "one item key in two levels has two sites")
 }

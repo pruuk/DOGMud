@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -91,13 +92,20 @@ func (d Descriptor) parent() Descriptor {
 		Path: slices.Clone(d.Path[:len(d.Path)-1]), Titles: slices.Clone(d.Titles[:len(d.Titles)-1])}
 }
 
-// key names the level for the cell memory (decision A7).
+// key names the level for the cell memory (decision A7) and for Site, so it
+// is readable in a log line. Two levels share a key only when they share
+// slot, shortcut content, press and path: each string is quoted, so an empty
+// step or one holding the separator still counts. Titles only name Back.
 func (d Descriptor) key() string {
 	press := `tap`
 	if d.Long {
 		press = `long`
 	}
-	return d.Slot + "\x1f" + press + "\x1f" + strings.Join(d.Path, "\x1f")
+	parts := []string{strconv.Quote(d.Slot), strconv.Quote(d.Key), press}
+	for _, step := range d.Path {
+		parts = append(parts, strconv.Quote(step))
+	}
+	return strings.Join(parts, ` > `)
 }
 
 // Provider fills one top-level slot: a role (Kind "") or a shortcut cell

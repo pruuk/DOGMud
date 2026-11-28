@@ -43,3 +43,18 @@ func TestFuncProvider_NilFunctionsDoNothing(t *testing.T) {
 	_, ok = p.Level(nil, Descriptor{})
 	require.False(t, ok)
 }
+
+// Review (#779): a descriptor's key names one level. The level a shortcut
+// cell opens under one content is not the level it opens under another, and
+// a path of one empty step is one level deeper than no path, so neither
+// pair shares cell memory or a site.
+func TestDescriptorKey_NamesOneLevel(t *testing.T) {
+	require.NotEqual(t, Descriptor{Slot: RoleCast}.key(), Descriptor{Slot: RoleCast, Path: []string{""}}.key(),
+		"no path and a path of one empty step")
+	require.NotEqual(t, Descriptor{Slot: CellShortcut1, Key: "potion:12"}.key(), Descriptor{Slot: CellShortcut1, Key: "potion:13"}.key(),
+		"one shortcut cell under two contents")
+	require.NotEqual(t, Descriptor{Slot: RoleCast, Path: []string{"a\x1fb"}}.key(), Descriptor{Slot: RoleCast, Path: []string{"a", "b"}}.key(),
+		"a step holding the separator")
+	require.Equal(t, Descriptor{Slot: RoleCast, Path: []string{"elemental"}, Titles: []string{"Cast"}}.key(),
+		Descriptor{Slot: RoleCast, Path: []string{"elemental"}, Titles: []string{"Spells"}}.key(), "a title only names Back, not the level")
+}
