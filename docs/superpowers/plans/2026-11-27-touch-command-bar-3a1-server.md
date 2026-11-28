@@ -6266,7 +6266,11 @@ lists them; `FuncProvider` builds one from functions. `Face` is what a cell
 shows (a shortcut's `Key` names its content; `Dim` never reads per-round
 busy state, P19); `LevelFace{Items, Stay}` is a level; `Item` is one level
 button bound to `Ref` at `Need` (`messaging.SightFull` for a named-only
-action such as Talk). `Descriptor{Slot, Long, Path, Titles}` names a level;
+action such as Talk); an item brought forward (`Home` shortcut, P11) names
+its `Kind` from `ShortcutKinds` (D7's Hint item is `hint`), any other item
+names none, and a level breaking that panics as it builds (`checkItem`, a
+provider bug that gmcp's `containButtons` contains; `Kind` is never sent).
+`Descriptor{Slot, Long, Path, Titles}` names a level;
 `MaxDepth` is 3 (R10). `Context{User, Room, State, Deck}` reads sight and
 `actions.VisibleHere` once per build; `NewContext` takes the deck from the
 player's connection; `Fresh` re-reads state with nothing cached.

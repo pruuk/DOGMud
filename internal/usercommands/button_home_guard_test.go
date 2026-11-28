@@ -35,8 +35,12 @@ func commandOfLine(user *users.UserRecord, room *rooms.Room, line string) string
 }
 
 // homeRoots walks the deck and maps each command a fixed button runs to the
-// top-level trees it is reached from. Shortcut items and shortcut cells are
-// skipped wherever they sit (P11).
+// top-level trees it is reached from. Shortcut cells, and shortcut items
+// wherever they sit (P11), are skipped; a shortcut item only when it names a
+// kind from the closed list (buildLevel already panics on one that does not;
+// this keeps the guard from trusting that alone). A button that opens a
+// level is still pressed: Press refuses its tap, and its long press may run
+// a line.
 func homeRoots(ctx *buttons.Context) map[string]map[string]bool {
 	roots := map[string]map[string]bool{}
 	add := func(line, root string) {
@@ -47,7 +51,10 @@ func homeRoots(ctx *buttons.Context) map[string]map[string]bool {
 		roots[cmd][root] = true
 	}
 	buttons.Walk(ctx, func(v buttons.Visit) {
-		if v.RootHome == buttons.HomeShortcut || v.Button.Home == buttons.HomeShortcut || v.Button.Opens {
+		if v.RootHome == buttons.HomeShortcut {
+			return
+		}
+		if v.Item != nil && v.Item.Home == buttons.HomeShortcut && buttons.ShortcutKinds[v.Item.Kind] {
 			return
 		}
 		if res := v.Press(false); res.OK {
@@ -103,14 +110,50 @@ func TestButtons_OneHomeGuardCanFail(t *testing.T) {
 	require.Equal(t, []string{"look is reachable under attack and interact"}, oneHomeViolations(homeRoots(ctx)))
 }
 
-// Guard 6, shortcuts: the closed list of shortcut providers (R16), and no
-// registered provider outside it.
+// Guard 6 can fail through a long press: a top-level button that opens a
+// level on a tap and runs a line on a long press is counted.
+func TestButtons_OneHomeGuardCountsALongPressOnAnOpeningButton(t *testing.T) {
+	cleanup := seedAllRegistries()
+	defer cleanup()
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	t.Cleanup(buttons.RegisterForTest(lookAtEverything()))
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleAttack,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) {
+			return buttons.Face{Label: "Attack", Opens: true, Long: true}, true
+		},
+		LineFunc: func(_ *buttons.Context, long bool) (string, bool) { return "look #100", long }}))
+	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck}
+	require.Equal(t, []string{"look is reachable under attack and interact"}, oneHomeViolations(homeRoots(ctx)))
+}
+
+// Guard 6 can fail through a shortcut item: an Interact item marked
+// shortcut that names no kind from the closed list cannot hide Attack's
+// command (it is refused as the level builds).
+func TestButtons_OneHomeGuardRefusesAShortcutItemWithNoKind(t *testing.T) {
+	cleanup := seedAllRegistries()
+	defer cleanup()
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	interact := lookAtEverything()
+	looks := interact.LevelFunc
+	interact.LevelFunc = func(ctx *buttons.Context, d buttons.Descriptor) (buttons.LevelFace, bool) {
+		lf, ok := looks(ctx, d)
+		lf.Items = append(lf.Items, buttons.Item{Label: "Attack", Home: buttons.HomeShortcut, Line: "attack #100"})
+		return lf, ok
+	}
+	t.Cleanup(buttons.RegisterForTest(interact))
+	t.Cleanup(buttons.RegisterForTest(attackProbe("attack #100")))
+	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck}
+	require.PanicsWithError(t,
+		`buttons: interact level item "Attack" is a shortcut and needs a kind from ShortcutKinds, got ""`,
+		func() { homeRoots(ctx) })
+}
+
+// Guard 6, shortcuts: the closed list of shortcut providers (R16). Register
+// and RegisterForTest refuse a provider outside it (checkProvider), and a
+// level refuses a shortcut item outside it as it builds (checkItem).
 func TestButtons_ShortcutKindsAreTheClosedList(t *testing.T) {
 	require.Equal(t, map[string]bool{"combat-move": true, "contextual": true, "dropped-condition": true,
 		"hint": true, "wake": true, "cancel": true}, buttons.ShortcutKinds)
-	for slot, p := range buttons.Providers() {
-		if p.Kind() != `` {
-			require.True(t, buttons.ShortcutKinds[p.Kind()], slot)
-		}
-	}
 }

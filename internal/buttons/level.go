@@ -97,7 +97,8 @@ func itemSeen(ctx *Context, it Item) bool {
 // buildLevel asks d's provider for the level and issues its ids, replacing
 // the player's open level with a new openLevel, fully built before it is
 // stored (the invariant on lookup). Items keep the cells they had in this
-// level before (decision A7).
+// level before (decision A7). An item failing checkItem panics: a provider
+// bug, contained per player by the caller (gmcp's containButtons).
 func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 	p := providerFor(d.Slot)
 	if p == nil {
@@ -113,6 +114,13 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 	lf, ok := p.Level(ctx, d)
 	if !ok {
 		return resetResult()
+	}
+	// Every item is checked, seen or not, so a bad one cannot hide behind
+	// the room's contents.
+	for _, it := range lf.Items {
+		if err := checkItem(d.Slot, it); err != nil {
+			panic(err)
+		}
 	}
 	// A level never draws an item whose object is not here or not seen well
 	// enough for its action (spec section 11).

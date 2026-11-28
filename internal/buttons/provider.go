@@ -37,6 +37,12 @@ type Item struct {
 	Icon  string
 	Dim   bool
 	Home  string // HomeFixed when empty; HomeShortcut for a brought-forward item (P11)
+	// Kind names the shortcut provider a brought-forward item stands for
+	// (D7: Hint as Interact's last item is "hint"). Required when Home is
+	// HomeShortcut and then from ShortcutKinds; empty on any other item. It
+	// is never sent (the spec's Button object has no field for it). A level
+	// breaking either rule panics as it builds (checkItem).
+	Kind string
 	// Ref is the object the item names (an actions.VisibleThing's Ref),
 	// checked present and seen at Need when it is pressed; "" names no room
 	// object (a spell, a recipe).
@@ -208,6 +214,27 @@ func providerFor(slot string) Provider {
 	providersMu.RLock()
 	defer providersMu.RUnlock()
 	return providers[slot]
+}
+
+// checkItem is the closed-list check for one level item (R16, guard 6): a
+// shortcut item names a kind from ShortcutKinds, any other item names none,
+// and its home is fixed, shortcut or empty (fixed). An item breaking it is a
+// provider bug, so buildLevel panics, as ShortcutId does for a face with no
+// Key; gmcp's containButtons contains it per player.
+func checkItem(slot string, it Item) error {
+	switch it.Home {
+	case HomeShortcut:
+		if !ShortcutKinds[it.Kind] {
+			return fmt.Errorf("buttons: %s level item %q is a shortcut and needs a kind from ShortcutKinds, got %q", slot, it.Label, it.Kind)
+		}
+	case ``, HomeFixed:
+		if it.Kind != `` {
+			return fmt.Errorf("buttons: %s level item %q is not a shortcut and takes no kind, got %q", slot, it.Label, it.Kind)
+		}
+	default:
+		return fmt.Errorf("buttons: %s level item %q has home %q, not fixed or shortcut", slot, it.Label, it.Home)
+	}
+	return nil
 }
 
 // checkProvider is the closed-list check Register and RegisterForTest share.

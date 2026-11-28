@@ -456,3 +456,33 @@ func TestLevels_AShortcutsLevelsGoStaleWhenItsContentChanges(t *testing.T) {
 	require.True(t, ok)
 	require.True(t, res.Reset, "a stay rebuild")
 }
+
+// R16, guard 6: a level item brought forward as a shortcut names a kind from
+// the closed list, any other item names none, and a home is fixed or
+// shortcut. A level breaking it panics as it builds, seen or not.
+func TestLevels_AShortcutItemNamesAKindFromTheClosedList(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	var items []Item
+	t.Cleanup(RegisterForTest(FuncProvider{
+		SlotName:  RoleInteract,
+		FaceFunc:  func(*Context) (Face, bool) { return Face{Label: "Interact", Opens: true}, true },
+		LevelFunc: func(*Context, Descriptor) (LevelFace, bool) { return LevelFace{Items: items}, true },
+	}))
+	open := func(it Item) OpenResult {
+		items = []Item{it}
+		ctx := ctxFor(viewer, room, upright)
+		return Open(ctx, RoleId(viewer.UserId, RoleInteract), 1, false)
+	}
+	require.False(t, open(Item{Label: "Hint", Home: HomeShortcut, Kind: "hint", Line: "hint"}).Reset, "D7's Hint item")
+	require.False(t, open(Item{Label: "Look", Line: "look"}).Reset, "a fixed item with no kind")
+	require.False(t, open(Item{Label: "Look", Home: HomeFixed, Line: "look"}).Reset, "a fixed item with no kind")
+	require.PanicsWithError(t, `buttons: interact level item "Attack" is a shortcut and needs a kind from ShortcutKinds, got ""`,
+		func() { open(Item{Label: "Attack", Home: HomeShortcut, Line: "attack #100"}) }, "no kind")
+	require.Panics(t, func() { open(Item{Label: "Attack", Home: HomeShortcut, Kind: "potion", Line: "attack #100"}) },
+		"a kind outside the list")
+	require.Panics(t, func() {
+		open(Item{Label: "Attack", Home: HomeShortcut, Ref: "#999999", Need: messaging.SightShapes, Line: "attack #999999"})
+	}, "an item not seen is checked too")
+	require.Panics(t, func() { open(Item{Label: "Look", Kind: "hint", Line: "look"}) }, "a kind on a fixed item")
+	require.Panics(t, func() { open(Item{Label: "Look", Home: "pinned", Line: "look"}) }, "a home outside fixed and shortcut")
+}
