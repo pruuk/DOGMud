@@ -409,6 +409,11 @@ Roadmap and phase plan: `docs/aicompanion/`.
   `APIFramework` sets none. The module
   ships no data-overlay: a plugin overlay overwrites `_datafiles/config.yaml`
   rather than filling in behind it. See docs/aicompanion/settings.md.
+- **Player commands** (`aicompanion.go`): `playerCommands` is the one list of
+  the seven `companion-*` commands, which `registerCommands` registers from
+  `onLoad` when the module is on; `PlayerCommandNames()` names them without
+  registering, for the touch coverage guard (`internal/guards`) and the help
+  completeness scan (`internal/usercommands`).
 
 ## Locking
 

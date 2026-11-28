@@ -569,7 +569,7 @@ payload schema and push triggers — this table is the map, not the schema.
 | `gmcp.Char.go` | `Char` | Vitals, stats, status — the core player feed. `Char.Info` carries `account`, `name`, `class`, `race` and `screenreader` (the account's screen reader setting, always sent, false included, so the web client on every device follows it). `userSettingChangedHandler` re-pushes `Char.Info` on `UserSettingChanged{Name: "screenreader"}` |
 | `gmcp.Automation.go` | `Char.Automation` | Triggers, macros, aliases, the action queue |
 | `gmcp.Room.go` | `Room` | Current room: description, exits, occupants |
-| `gmcp.ClientDisplay.go` | `Client.Display` (inbound) | A web client's `{"cols": n}`. Websocket only, whole numbers only, clamped to `users.MinWrapWidth`..`users.MaxAutoWrapWidth`, written to `Display.ScreenWidth` only when it changes, through `users.StoreReportedCols` (shared with the `/ws?cols=` value read on connect). The web client sends it (`static/js/displayreport.js`) on connect, again on a reconnect, and after a column or row change has held for 250ms. The payload also carries `rows` (whole number), stored for websocket connections through `users.StoreReportedRows` (clamped to `pager.MinSize`..`pager.MaxSize`, written to `Display.ScreenHeight` only when it differs); a payload without `rows` keeps the stored height. The payload may also carry `screenreader` (bool), stored on `ClientSettings.ScreenReader` for websockets only through `users.StoreReportedScreenReader`; it is kept as it was when absent or not a bool. The client (`static/js/screenreader.js`) sends it with every width report, and alone when the player types the phrase |
+| `gmcp.ClientDisplay.go` | `Client.Display` (inbound) | A web client's `{"cols": n}`. Websocket only, whole numbers only, clamped to `users.MinWrapWidth`..`users.MaxAutoWrapWidth`, written to `Display.ScreenWidth` only when it changes, through `users.StoreReportedCols` (shared with the `/ws?cols=` value read on connect). The web client sends it (`static/js/displayreport.js`) on connect, again on a reconnect, and after a column or row change has held for 250ms. The payload also carries `rows` (whole number), stored for websocket connections through `users.StoreReportedRows` (clamped to `pager.MinSize`..`pager.MaxSize`, written to `Display.ScreenHeight` only when it differs); a payload without `rows` keeps the stored height. The payload may also carry `screenreader` (bool), stored on `ClientSettings.ScreenReader` for websockets only through `users.StoreReportedScreenReader`; it is kept as it was when absent or not a bool. The client (`static/js/screenreader.js`) sends it with every width report, and alone when the player types the phrase. It may also carry `deck {rows, cols, reserved, touch, cellChars}` (#779), stored per connection through `users.StoreReportedDeck` (cleaned and clamped, written only on a change); a change expires any open level and sends `Char.Buttons` with reset for the new grid (`buttonsDeckChanged`) |
 | `gmcp.Zone.go` | `Zone` | The `Zone.Map` snapshot the web mapper draws, plus `party` and `full`; sent as a diff (see "Zone.Map is sent as a diff") |
 | `gmcp.ZoneDiff.go` | (none) | `zoneDiff`, the pure decision of what `Zone.Map` to send, and `roomFingerprint` |
 | `gmcp.CharVitalsWatch.go` | `Char.Vitals` | The once-a-round on-change check that keeps `Char.Vitals` current (see "When Char.Vitals is sent") |
@@ -589,7 +589,8 @@ payload schema and push triggers — this table is the map, not the schema.
 | `gmcp.Build.go` | `Build` | The admin web building tools' data feed. The whole builder is off (owner 2026-10-28, #375 phase 6 postponed until more big arcs land): `refuseWebBuilder` refuses every `Build.*` message in `handleBuildOp` before dispatch. The handlers stay for its return; the two doors in `buildQuestUpdate` are dormant until then: the loop door (`questDeps.loopWorld`, `loopVerdict`) and the destination check boot runs (`questDeps.destinations`, `destinationVerdict`; each refuses only the findings the save adds and warns about the quest's own standing ones) |
 | `gmcp.Delete_refs.go` | `Build` | The boot doors' checks for `Build.Room.Delete`, `Build.Item.Delete` and `Build.Mob.Delete`: `questRefsWithoutRoom` / `questRefsWithoutItem` / `questRefsWithoutMob` run the quest loop with the id gone and `dialogueRefsWithoutItem` the dialogue door, each returning only what the delete adds. `roomQuestRefs` backs `buildDeps.questRefs` (the room delete refuses, naming each quest and where); `itemQuestRefs` backs `refIterators.questRefs` in the item reference scan, which no longer walks quest rewards itself; `mobQuestRefs` backs `mobRefIterators.questRefs` in the mob scan, which no longer walks quest triggers itself (and covers a step `destination:` block's `mob`) |
 | `gmcp.CharOp.go` | — | `GMCPCharOp` + `handleCharOp`: inbound state-touching `Char.*` ops, deferred to MainWorker |
-| `gmcp.ButtonPress.go` | `Char.Button.Press` (inbound) | `pressButton`: a touch button id run as typed input; see "Char.Button.Press" above |
+| `gmcp.ButtonPress.go` | `Char.Button.Press`, `Char.Button.Open` (inbound) | `pressButton` / `pressButtonAs`: a touch button id (and long flag) run as typed input; `openButton`: a level; see "Char.Button.Press" and "Char.Buttons" |
+| `gmcp.Buttons.go` | `Char.Buttons`, `Char.Button.Level` | The touch deck's top level, sent on change to deck connections, and levels; see "Char.Buttons" |
 | `gmcp.Relay.go` | `Companion.Relay.*` | The companion key relay: installs `companionai.SetRelaySender`, forwards inbound relay messages to `companionai.RelayInbound` |
 | `gmcp.Game.go` | `Game` | Game-level metadata |
 | `gmcp.World.go` | `World` | World-level state (weather, time) |
@@ -688,6 +689,67 @@ input slot was already freed as the queue popped it; tests in
 has no free-text case, so an `AcceptText` menu takes free text only as a
 prompt question. Guard 1 (round trip) for movement ids, destination included,
 is `internal/usercommands/button_roundtrip_test.go`.
+
+Since touch plan 3a-1 (#779) the payload may carry `long`, and an id that is
+not a movement id resolves through `buttons.Press` (`pressButtonAs`): a
+role through its provider, a shortcut only while it shows the content its id
+was issued for, a level item only while its level is open in the same room
+and state and its object is still seen. A press in a level that stays open
+is noted (`buttons.NoteStay`). A stale id of any kind also sends a deck
+connection `Char.Buttons` with reset (`stalePress`).
+
+## Char.Buttons and Char.Button.Level (`gmcp.Buttons.go`, `gmcp.ButtonPress.go`, #779)
+
+The touch deck's protocol, server side (touch arc spec 3, section 6). Only a
+deck connection gets these (`deckConnection`): a web client whose
+`Client.Display` deck shows in a shape `buttons.GridOf` knows. Telnet,
+Mudlet and the AI port get nothing new.
+
+- `Char.Buttons {state, top, reset}` is `buttons.BuildTop`. A once-a-round
+  check (`buttonsWatchHandler`) sends it only when `buttons.Signature`
+  differs from the last one sent (`lastSentButtons`), so idle rounds send
+  nothing. It goes out at once with `reset` when an open level expires: a
+  state change (the round check), a room change (`buttonsRoomChangeHandler`),
+  a new deck (`buttonsDeckChanged`) or a stale press. `GMCPButtonsUpdate{UserId,
+  Reset}` is the queued request; a reset keys apart from a plain update.
+- `Char.Button.Open {id, seq, long}` is on the MainWorker list
+  (`GMCPCharOp`); `openButton` answers every one, with a
+  `Char.Button.Level {seq, parent, back, items, more, stay, state, room}`
+  echoing `seq` or with `Char.Buttons` reset (`sendLevel`). It spends nothing
+  from the AI port's budget.
+- A `stay` level is rebuilt, with its first `seq`, when
+  `events.ButtonLineDone` says a noted press has run
+  (`buttonLineDoneHandler`, P1).
+- `buttonsPlayerSpawnHandler` drops the open level and the last-sent record
+  on a login or reclaimed session; `forgetSentButtons` and
+  `buttonsFailureForget` on despawn (`buttonsDespawnHandler`).
+- **Provider failures are contained per player and per site.** Every call
+  into a provider runs inside `containButtons(userId, site, f)`, which
+  recovers a panic (a provider's, or `buttons.ShortcutId`'s deliberate one
+  for a face with no `Key`, or `checkItem`'s for a bad level item), logs it
+  with the user id, the site and a stack, and skips that player this time.
+  `lastButtonsFailure` holds the panic text last logged for each user and
+  site (`buttonsFailureNew` says whether a failure is new, `buttonsFailureOK`
+  clears one site after a good run there, `buttonsFailureForget` clears the
+  player), so a button that fails every round or every tap logs once. The
+  sites: `top` (the round watcher and a queued update), `stay refresh`,
+  `open <button>` and `press <button>` (named by `buttons.Site`, so a level
+  item or Back, whose id is new on every build, keeps one site; an id not
+  held shares `stale`), and `open reset`, the reset an Open falls back to
+  after a panic (`resetAfterPanic`), which is logged and never cleared.
+- **Guard 9 (cost), `gmcp.ButtonsCost_test.go`, owner ruling 2026-11-28:** at
+  most three `Char.Buttons` sends in ten fixture fight rounds (a dim that
+  follows per-round busy state fails it; a can-fail case plants one);
+  the per-round build allocates at most twice the `Room.Info` check's
+  allocations and bytes (runs everywhere, `-race` included); and takes at
+  most four times its time, best of three. The time test calls
+  `skipTimingUnderRace` (`timing_race_skip_test.go`), which skips under
+  `-race`, so CI runs it in the "Buttons cost timing" step of
+  `.github/actions/codegen-and-test/action.yml`, without `-race`; a test that
+  calls the helper must be named in that step's pattern.
+- No production provider is registered yet: with none, `Char.Buttons`
+  carries the T and the other-exits cell in the free state, the T asleep,
+  and nothing in a fight, a prompt or a talk.
 
 ## Char.Input.Done: a typed line is finished (`gmcp.InputDone.go`, web client plan 6)
 

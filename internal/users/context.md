@@ -720,6 +720,12 @@ splash at (80 when the value is missing or bad).
 client's row count: clamped to `pager.MinSize`..`pager.MaxSize`, stored in
 `Display.ScreenHeight` only when it differs. Telnet heights come from NAWS.
 
+`StoreReportedDeck(id, deck) bool` (`deck.go`, #779) stores a web client's
+touch deck (`connections.DeckReport`) on its connection: rows clamped to
+1..`MaxDeckRows`, columns to 1..`MaxDeckCols`, characters per cell line to
+0..`MaxCellChars`, reserved cells kept once when on the grid, sorted. It
+writes and reports true only when the deck changed.
+
 Before login there is no user, so `LoginWrapWidth(id) int` gives the width
 from the connection: a websocket's stored `Display.ScreenWidth`, clamped to
 30..80 again, or 80 when it stored none; every other connection 80, whatever

@@ -921,6 +921,16 @@ strand a word on its own line (#430). A line for one actor alone wraps at
   `internal/guards` registers every lookup as viewer or plain, with the reason.
 - **`FindAttackTarget(rest, room, userId, mobId, viewer)`**: the named branch
   and the `*`, `*mob`, `*user` pools skip what `viewer` does not perceive.
+- **`VisibleHere(viewer, room) Visible`** (`visible_here.go`, #779 D18): what
+  a player can see in a room, built from `messaging.ParticipantSight` (the
+  light rule `look` reads; the dark shows nothing) and `aimFigures`' hiding
+  rule, with `look`'s ground rules for items (valid, not a fixture),
+  containers (`ContainerVisibleTo`, sorted by name) and corpses (`Listed`,
+  named by `NameAt`). Each `VisibleThing{Kind, Ref, Name, Sight}` carries its
+  id form (`@N`, `#N`, `!<ItemId>:<uuid>`, `corpse!<serial>`, a container's
+  name) and whether it is named (`SightFull`) or a shape. `Visible.Find(ref)`
+  and `Visible.Sees(ref, need)`; the touch buttons check each level item with
+  it at press time.
 - **`AimBySight(viewer, selfUserId, room, name, verb) (string, string)`**
   (`sight_aim.go`, #454): the one rule for a creature name a player types.
   Clear sight admits the name as typed; shapes only admits the aim word

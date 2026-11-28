@@ -116,11 +116,23 @@ type ClientSettings struct {
     MTTSReported      bool           // A telnet client answered MTTS
     TermTypeReplies   int            // Count of terminal type replies so far
     TermTypeLast      string         // Latest terminal type reply; a repeat ends the MTTS cycle
+    NAWSReported      bool           // A telnet client sent its window size by NAWS
+    Deck              DeckReport     // The touch deck a web client reported (#779)
 }
 
 type DisplaySettings struct {
     ScreenWidth  uint32 // Terminal width (default: 80)
     ScreenHeight uint32 // Terminal height (default: 24)
+}
+
+// DeckReport is Client.Display's deck; DeckReport.Equal compares two.
+type DeckReport struct {
+    Reported  bool  // a deck was reported on this connection
+    Rows      int   // grid rows
+    Cols      int   // grid columns
+    Reserved  []int // cells the client keeps (row-major, 0-based), sorted
+    Touch     bool  // the touch controls are showing
+    CellChars int   // characters on one cell line; 0 when not said
 }
 ```
 

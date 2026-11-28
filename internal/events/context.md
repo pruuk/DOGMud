@@ -361,6 +361,14 @@ queue keeps the first of a merged pair, and a mark must not swallow a find.
 `DrainQueuedRoomExitsChangedForTest(userId)` (same file) is the test drain,
 shaped like `DrainQueuedNpcMarkersChangedForTest`.
 
+### Button Line Done Event (#779)
+
+`buttons.go` holds `ButtonLineDone{UserId}`: `world.processInput` defers it
+for every line carrying `CmdButton`, on every return, so it is queued once
+the press has been handled. `modules/gmcp` rebuilds a touch level that stays
+open (`stay`) from what the command left (touch arc spec 3, P1). Default
+priority.
+
 ### Talk Next-Offer Event (#375 phase 2)
 
 `TalkNextOffer{UserId, MobInstanceId, FinalToken}` (`eventtypes.go`) brings the
