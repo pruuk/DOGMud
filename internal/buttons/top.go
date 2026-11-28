@@ -7,8 +7,9 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 )
 
-// tCells are the T's six cells, named by their directions.
-var tCells = []string{CellUp, CellNorth, CellDown, CellWest, CellSouth, CellEast}
+// tCells are the T's six cells, named by their directions. It is an array,
+// so len(tCells) is a constant that sizes moveButtons' per-cell flags.
+var tCells = [...]string{CellUp, CellNorth, CellDown, CellWest, CellSouth, CellEast}
 
 // topCap is the most buttons a top can hold: the T, the other-exits cell,
 // the roles and the shortcut cells. BuildTop sizes its slice to it once.
@@ -54,10 +55,10 @@ func BuildTop(ctx *Context) Top {
 func moveButtons(ctx *Context, out []Button) []Button {
 	known := rooms.KnownExitsAt(ctx.Room, ctx.User.Character, ctx.Sight())
 	deck, _ := rooms.ForDeck(known, ctx.User.UserId)
-	var ways [6]bool // indexed as tCells
+	var ways [len(tCells)]bool // indexed as tCells
 	others := false
 	for _, ke := range deck.Exits {
-		if i := slices.Index(tCells, ke.Name); i >= 0 {
+		if i := slices.Index(tCells[:], ke.Name); i >= 0 {
 			ways[i] = true
 		} else {
 			others = true
