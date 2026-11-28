@@ -195,7 +195,7 @@ Levels own every cell but the reserved ones; More sits in the last cell the leve
 | Input queue full | Open, Back, More, Menu live; Press refused (spec 2c) |
 | Finger down during an update | cells patch in place (D12) |
 
-**Cost.** Per player per round, for deck connections only: the state, `SpecialMoveReady`, four `MoveAvailable` checks, the dropped-buff record, a party and companion scan, a carried-potion scan, Hint eligibility, and a `VisibleHere` scan for Attack's dim (D20). Guard 9 times it against the `Room.Info` watcher (F7) and fails above twice its cost.
+**Cost.** Per player per round, for deck connections only: the state, `SpecialMoveReady`, four `MoveAvailable` checks, the dropped-buff record, a party and companion scan, a carried-potion scan, Hint eligibility, and a `VisibleHere` scan for Attack's dim (D20). Guard 9 measures it against the `Room.Info` watcher's check (F7): it fails if the build allocates more than twice what the check does (count or bytes per op), or takes more than four times its time (owner 2026-11-28).
 
 ## 7. Menus by button
 
@@ -287,7 +287,7 @@ Each with a can-fail case, in CI:
 6. **One home** (R16): each command function, after alias expansion, is reachable under exactly one top-level `fixed` button's tree (leaves of one tree may repeat it); `shortcut` is accepted only from the closed list of shortcut providers (combat moves, contextual slots, dropped buffs, Hint, Wake, Cancel).
 7. **Touch targets**: the size matrix plus 800x304 and 780x304 sideways (D37), counting the rule and borders; generated labels: the server sends a short label that fits its cell at the client's text size (two lines, then an ellipsis, full text in `aria`), and a data-wide check covers every spell, recipe, item and NPC name.
 8. **Client behaviour** (jstests): every row of section 6's table, plus tap, long press, stale reset, the keyboard rule and the combat default.
-9. **Cost**: no `Char.Buttons` across idle rounds; in a fixture fight at most one send per change of state or dim, bounded per ten rounds; the per-round build timed (section 6).
+9. **Cost**: no `Char.Buttons` across idle rounds; in a fixture fight at most one send per change of state or dim, bounded per ten rounds; the per-round build allocates (count and bytes) at most twice the `Room.Info` check and takes at most four times its time (owner 2026-11-28; section 6).
 
 ## 12. Scenarios checked
 
