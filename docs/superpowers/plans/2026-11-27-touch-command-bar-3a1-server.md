@@ -6141,7 +6141,7 @@ commands:
     typed: "the server's own command; never typed"
 ```
 
-(176 rows: 166 player verbs, 10 subcommand forms; 37 pending 3b, 25 pending 3a-2, 22 pending 3c, 4 pending 3e, 1 built home, 13 panel, 74 typed only.)
+(176 rows: 166 player verbs, 10 subcommand forms; 37 pending 3b, 26 pending 3a-2, 22 pending 3c, 4 pending 3e, 1 built home, 13 panel, 73 typed only.)
 
 - [ ] **Step 6: Run the tests**
 
