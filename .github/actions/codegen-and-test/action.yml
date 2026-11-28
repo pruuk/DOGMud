@@ -71,17 +71,21 @@ runs:
       shell: bash
       run: go test -run "^(TestMeleeParityDamagePerSwing|TestMeleePredictionMatchesCombat)$" -timeout 300s ./internal/combat/
 
-    # #779 guard 9: the Char.Buttons round build must cost at most twice the
-    # Room.Info watcher's check, measured with testing.Benchmark as a ratio
-    # (about 1.7 without -race, 2026-11-28). The race detector slows the two
-    # sides by different factors (best of three 2.08 under -race with
-    # coverage, in the compose.test.yml container), so a -race build skips it
-    # (skipTimingUnderRace in modules/gmcp) and it runs here instead, without
-    # -race and without coverage. A test that calls that helper must be named
-    # in this pattern, or it runs nowhere in CI.
+    # #779 guard 9, owner ruling 2026-11-28: the Char.Buttons round build
+    # fails on allocations (count and bytes) above twice the Room.Info
+    # watcher's check, and on time only above four times it. Allocations are
+    # deterministic and run in the -race step below like any test (ratios
+    # 1.00 to 1.03 count, 1.21 bytes under -race with coverage in the
+    # compose.test.yml container). Time on a shared runner is not
+    # deterministic (1.47 to 3.15 over five samples on one loaded box), and
+    # the race detector slows the two sides by different factors, so a -race
+    # build skips the time check (skipTimingUnderRace in modules/gmcp) and it
+    # runs here instead, without -race and without coverage. A test that
+    # calls that helper must be named in this pattern, or it runs nowhere in
+    # CI.
     - name: Buttons cost timing
       shell: bash
-      run: go test -run "^TestButtonsWatch_TheRoundBuildCostsAtMostTwiceTheRoomInfoCheck$" -count=1 -timeout 300s ./modules/gmcp/
+      run: go test -run "^TestButtonsWatch_TheRoundBuildTakesAtMostFourTimesTheRoomInfoCheck$" -count=1 -timeout 300s ./modules/gmcp/
 
     # internal/guards was the slowest package in the -race run (354s on a PR,
     # 451s on master, 2026-11-11) and has no production code (doc.go plus
