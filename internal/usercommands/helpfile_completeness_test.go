@@ -130,12 +130,26 @@ func TestHelpFileCompleteness_Commands(t *testing.T) {
 //
 //	plug.AddUserCommand(`name`, handler, allowWhenDowned, isAdminOnly)
 //	usercommands.RegisterCommand(`name`, handler, disabledWhenDowned, allowedInCombat, isAdminOnly)
+//
+// moduleComputedNameCall matches either call when the name is not a string
+// literal, as when a module registers from a table of its own. The scan
+// cannot read such a name, so that module must list its names in
+// ModulePlayerCommandNames.
 var (
 	moduleUserCommandCall = regexp.MustCompile(
 		"AddUserCommand\\(\\s*[`\"]([^`\"]+)[`\"]\\s*,\\s*[^,]+,\\s*(?:true|false)\\s*,\\s*(true|false)\\s*\\)")
 	moduleRegisterCommandCall = regexp.MustCompile(
 		"usercommands\\.RegisterCommand\\(\\s*[`\"]([^`\"]+)[`\"]\\s*,\\s*[^,]+,\\s*(?:true|false)\\s*,\\s*(?:true|false)\\s*,\\s*(true|false)\\s*\\)")
+	moduleComputedNameCall = regexp.MustCompile(
+		"(?:AddUserCommand|usercommands\\.RegisterCommand)\\(\\s*[^`\"\\s]")
 )
+
+// ModulePlayerCommandNames maps a module that registers player commands from
+// a table to the function naming them, the same table it registers from. A
+// module imports usercommands, so only the external test package can import
+// it; helpfile_completeness_ext_test.go fills this map from its init, which
+// runs before any test.
+var ModulePlayerCommandNames = map[string]func() []string{}
 
 // TestHelpFileCompleteness_ModuleCommands is TestHelpFileCompleteness_Commands
 // for the commands modules register (#362). Those reach userCommands only when
@@ -152,6 +166,7 @@ func TestHelpFileCompleteness_ModuleCommands(t *testing.T) {
 		admin        bool
 	}
 	var found []moduleCommand
+	computed := map[string]bool{} // modules that register a command by a computed name
 	err := util.WalkDirTolerant(modulesDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -174,14 +189,37 @@ func TestHelpFileCompleteness_ModuleCommands(t *testing.T) {
 		for _, m := range moduleRegisterCommandCall.FindAllStringSubmatch(string(src), -1) {
 			found = append(found, moduleCommand{name: m[1], module: module, admin: m[2] == "true"})
 		}
+		if moduleComputedNameCall.MatchString(string(src)) {
+			computed[module] = true
+		}
 		return nil
 	})
 	if err != nil {
 		t.Fatalf("walking %s: %v", modulesDir, err)
 	}
 
+	// A table registers player commands only (each such call passes false
+	// for isAdminOnly), so its names are checked as player commands.
+	for module := range computed {
+		names, ok := ModulePlayerCommandNames[module]
+		if !ok {
+			t.Errorf("module %s registers a command by a computed name the scan cannot read; "+
+				"add its name list to ModulePlayerCommandNames in helpfile_completeness_ext_test.go", module)
+			continue
+		}
+		for _, name := range names() {
+			found = append(found, moduleCommand{name: name, module: module})
+		}
+	}
+
+	// The literal pattern for a direct registration has no live call to
+	// find, so it is proven on a sample line.
+	if m := moduleRegisterCommandCall.FindStringSubmatch("usercommands.RegisterCommand(`probe`, probe, false, true, false)"); m == nil || m[1] != "probe" {
+		t.Fatalf("the direct registration pattern no longer matches a direct registration")
+	}
+
 	// The scan must be able to find what is there: one plugin-helper
-	// command, one admin one, and one direct registration.
+	// command, one admin one, and one registered from a module's table.
 	seen := map[string]bool{}
 	for _, c := range found {
 		seen[c.name] = true

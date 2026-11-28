@@ -69,9 +69,13 @@ func handlerName(e ast.Expr) string {
 
 // registrations returns the admin and player handler names a package
 // registers: userCommands map entries {Func, _, _, adminOnly}, and
-// AddUserCommand(name, fn, _, adminOnly) / RegisterCommand(name, fn, _, _, adminOnly) calls.
+// AddUserCommand(name, fn, _, adminOnly) / RegisterCommand(name, fn, _, _, adminOnly) calls,
+// including a RegisterCommand whose handler is a field of the rows of a table
+// it ranges over (the AI companion's playerCommands).
 func registrations(p pkgSrc) (admin, player map[string]bool) {
 	admin, player = map[string]bool{}, map[string]bool{}
+	fields := structFields(p)
+	var tables []tableRow
 	mark := func(fn ast.Expr, flag ast.Expr) {
 		name := handlerName(fn)
 		if name == `` {
@@ -110,6 +114,38 @@ func registrations(p pkgSrc) (admin, player map[string]bool) {
 				case `RegisterCommand`:
 					if len(v.Args) == 5 {
 						mark(v.Args[1], v.Args[4])
+						tables = append(tables, tableRows(fields, v.Args[1], v.Args[4])...)
+					}
+				}
+			}
+			return true
+		})
+	}
+	// The rows of every table a registration ranges over.
+	for _, f := range p.files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			cl, ok := n.(*ast.CompositeLit)
+			if !ok {
+				return true
+			}
+			for _, tr := range tables {
+				if id, ok := cl.Type.(*ast.Ident); ok && id.Name == tr.typ {
+					if h := rowField(cl, fields[tr.typ], tr.idx); h != nil {
+						mark(h, tr.flag)
+					}
+				}
+				at, ok := cl.Type.(*ast.ArrayType)
+				if !ok {
+					continue
+				}
+				if id, ok := at.Elt.(*ast.Ident); !ok || id.Name != tr.typ {
+					continue
+				}
+				for _, el := range cl.Elts {
+					if row, ok := el.(*ast.CompositeLit); ok && row.Type == nil {
+						if h := rowField(row, fields[tr.typ], tr.idx); h != nil {
+							mark(h, tr.flag)
+						}
 					}
 				}
 			}
@@ -117,6 +153,78 @@ func registrations(p pkgSrc) (admin, player map[string]bool) {
 		})
 	}
 	return admin, player
+}
+
+// tableRow is a struct type whose rows a registration reads its handler
+// from: RegisterCommand(c.name, c.fn, ...) in a loop over []playerCommand.
+type tableRow struct {
+	typ  string
+	idx  int // the handler field's position
+	flag ast.Expr
+}
+
+// structFields maps each struct type a package declares to its field names
+// in order.
+func structFields(p pkgSrc) map[string][]string {
+	fields := map[string][]string{}
+	for _, f := range p.files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			ts, ok := n.(*ast.TypeSpec)
+			if !ok {
+				return true
+			}
+			st, ok := ts.Type.(*ast.StructType)
+			if !ok {
+				return true
+			}
+			var names []string
+			for _, fl := range st.Fields.List {
+				if len(fl.Names) == 0 {
+					names = append(names, ``) // embedded
+				}
+				for _, nm := range fl.Names {
+					names = append(names, nm.Name)
+				}
+			}
+			fields[ts.Name.Name] = names
+			return true
+		})
+	}
+	return fields
+}
+
+// tableRows is the struct types a handler argument such as c.fn could be a
+// field of.
+func tableRows(fields map[string][]string, fn, flag ast.Expr) []tableRow {
+	sel, ok := fn.(*ast.SelectorExpr)
+	if !ok {
+		return nil
+	}
+	var rows []tableRow
+	for typ, names := range fields {
+		for i, nm := range names {
+			if nm == sel.Sel.Name {
+				rows = append(rows, tableRow{typ: typ, idx: i, flag: flag})
+			}
+		}
+	}
+	return rows
+}
+
+// rowField is a row's value for field idx, positional or keyed.
+func rowField(row *ast.CompositeLit, names []string, idx int) ast.Expr {
+	for i, el := range row.Elts {
+		if kv, ok := el.(*ast.KeyValueExpr); ok {
+			if k, ok := kv.Key.(*ast.Ident); ok && k.Name == names[idx] {
+				return kv.Value
+			}
+			continue
+		}
+		if i == idx && len(row.Elts) == len(names) {
+			return el
+		}
+	}
+	return nil
 }
 
 // funcIndex maps a function or method name to its declarations.
