@@ -13,6 +13,15 @@ package main.
 
 ## What lives here
 
+- **Touch coverage** (`touch_coverage_guard_test.go`, #779 guard 2): every
+  registered player command, modules included (read through
+  `plugins.PendingUserCommands` and `aicompanion.PlayerCommandNames`, never
+  registered), has exactly one row in `internal/buttons/coverage.yaml`: a
+  home (with its pending touch plan, which fails once that plan's file is in
+  `plans/completed`), a step 4 panel, or a typed-only reason. A can-fail test
+  plants each fault. The admin-category guard's `registrations()` also reads
+  a `RegisterCommand` whose handler is a field of a table's rows (the AI
+  companion's `playerCommands`).
 - **Source-scan guards.** Walk every non-test Go file under `internal/` and
   `modules/` (some walk the whole repo) with `go/ast`, `go/scanner` or a
   regexp, and fail on a forbidden call, a second copy of a shared body, or a

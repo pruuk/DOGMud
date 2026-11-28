@@ -3,7 +3,9 @@ package rooms
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/gametime"
@@ -17,6 +19,41 @@ import (
 // the word "corpse", so the word a player reads is a word that reaches the
 // corpse (2026-10-17 pre-deploy playtest).
 const RemainsWord = `remains`
+
+// CorpseRefPrefix starts a corpse's id form, "corpse!<serial>" (touch arc
+// spec 3, D16 and D17): the line a touch button sends names one corpse by its
+// serial, never by a name that sight hides or a slice index that shifts when
+// another corpse is removed.
+const CorpseRefPrefix = `corpse!`
+
+// corpseSerials numbers corpses for the id form. Corpses are never saved
+// (Room.Corpses is yaml "-"), so a counter for the life of the process is
+// enough: a serial never repeats while a corpse holding it can exist.
+var corpseSerials atomic.Uint64
+
+// ShorthandId is the corpse's id form, "corpse!<serial>", as an item's is
+// "!<ItemId>:<uuid>". An unnumbered corpse (Serial 0) has none.
+func (c Corpse) ShorthandId() string {
+	if c.Serial == 0 {
+		return ``
+	}
+	return CorpseRefPrefix + strconv.FormatUint(c.Serial, 10)
+}
+
+// parseCorpseRef reads the id form. isRef is true for any text that starts
+// with CorpseRefPrefix, so a bad or zero serial names no corpse instead of
+// falling through to a name match.
+func parseCorpseRef(searchName string) (serial uint64, isRef bool) {
+	s := strings.ToLower(strings.TrimSpace(searchName))
+	if !strings.HasPrefix(s, CorpseRefPrefix) {
+		return 0, false
+	}
+	n, err := strconv.ParseUint(s[len(CorpseRefPrefix):], 10, 64)
+	if err != nil {
+		return 0, true
+	}
+	return n, true
+}
 
 // corpseSearchName rewrites each whole word RemainsWord in searchName to
 // "corpse", keeping a count (`2.remains`, `remains#2`, `all.remains`). Any
@@ -73,6 +110,13 @@ type Corpse struct {
 	// again every cooldown was a progression farm. Same shape as
 	// OwnerUserIds: a short per-corpse list of user ids.
 	AssessedBy []int
+
+	// Serial numbers this corpse for the touch buttons' id form (D16):
+	// AddCorpse sets it from corpseSerials, so it never repeats while the
+	// server runs and a corpse removed by slice index never shifts another's.
+	// Never saved, as Room.Corpses is not. 0 means unnumbered (a corpse a
+	// test built without AddCorpse), which no id form names.
+	Serial uint64
 }
 
 // WasAssessedBy reports whether userId has already assessed this corpse.
@@ -142,6 +186,13 @@ func (c Corpse) ObservedName() string {
 		return c.CorpseName
 	}
 	return `corpse of ` + items.MidSentenceName(c.Character.Name)
+}
+
+// Listed reports whether look's ground listing (and anything built on it,
+// such as actions.VisibleHere) shows this corpse at all: it is not prunable
+// and it is a mob's or a player's.
+func (c Corpse) Listed() bool {
+	return !c.Prunable && (c.MobId > 0 || c.UserId > 0)
 }
 
 // NameAt is what a reader at sight d calls this corpse in a line written for

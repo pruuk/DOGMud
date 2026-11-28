@@ -198,14 +198,18 @@ func startCorpseSalvage(user *users.UserRecord, room *rooms.Room, corpse rooms.C
 		return true, nil
 	}
 
-	// Stash corpse identity for the resolver. mobid + roundCreated
-	// uniquely identifies the corpse within the room. Store as int to
+	// Stash corpse identity for the resolver. The corpse's serial identifies
+	// it within the room; mobid + roundCreated no longer does, as two corpses
+	// of one mob made in the same round share both (D16). Store as int to
 	// avoid type-assertion issues if MiscData ever round-trips through
 	// YAML (uint64 can come back coerced).
 	if user.Character.MiscData == nil {
 		user.Character.MiscData = map[string]any{}
 	}
-	user.Character.SetMiscData("salvage_corpse_round_created", int(corpse.RoundCreated))
+	user.Character.SetMiscData(actions.SalvageCorpseRoundKey, int(corpse.RoundCreated))
+	// The serial is the corpse's identity; the pair above only tells apart
+	// corpses of different rounds (D16). An int, for the same reason.
+	user.Character.SetMiscData(actions.SalvageCorpseSerialKey, int(corpse.Serial))
 
 	// Named by the salvager's sight (#428 review), as loot names it.
 	user.SendText(messaging.CategoryCraft, fmt.Sprintf(

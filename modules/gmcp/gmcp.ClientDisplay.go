@@ -37,7 +37,9 @@ func (g GMCPClientDisplay) Type() string { return `GMCPClientDisplay` }
 // connection, so a phone never changes the player's desktop or saved setting.
 // It also stores the screenreader flag the client sends (the player typed
 // screen reader on or off, or the device remembers it). It also stores the row
-// count the client sends.
+// count the client sends, and the touch deck (touch arc spec 3, section 6):
+// its grid, the cells the client keeps, whether the controls show, and the
+// characters that fit on one cell line (P18).
 func clientDisplayHandler(e events.Event) events.ListenerReturn {
 	evt, ok := e.(GMCPClientDisplay)
 	if !ok {
@@ -55,9 +57,13 @@ func clientDisplayHandler(e events.Event) events.ListenerReturn {
 	if hasRows {
 		users.StoreReportedRows(evt.ConnectionId, rows)
 	}
+	deck, hasDeck := reportedDeck(evt.Payload)
+	if hasDeck && users.StoreReportedDeck(evt.ConnectionId, deck) {
+		buttonsDeckChanged(evt.ConnectionId)
+	}
 	cols, ok := reportedCols(evt.Payload)
 	if !ok {
-		if (!hasSR && !hasRows) || hasColsKey(evt.Payload) {
+		if (!hasSR && !hasRows && !hasDeck) || hasColsKey(evt.Payload) {
 			mudlog.Debug("gmcp.ClientDisplay", "connectionId", evt.ConnectionId, "ignored", "payload is not a whole column count")
 		}
 		return events.Continue
@@ -87,6 +93,28 @@ func reportedRows(payload []byte) (int, bool) {
 		return 0, false
 	}
 	return *decoded.Rows, true
+}
+
+// reportedDeck reads {"deck": {"rows", "cols", "reserved", "touch",
+// "cellChars"}} (#779). rows and cols must be whole numbers; a deck without
+// them, or any field of the wrong type, is refused whole and the stored deck
+// is kept. users.StoreReportedDeck cleans what it stores.
+func reportedDeck(payload []byte) (connections.DeckReport, bool) {
+	var decoded struct {
+		Deck *struct {
+			Rows      *int  `json:"rows"`
+			Cols      *int  `json:"cols"`
+			Reserved  []int `json:"reserved"`
+			Touch     bool  `json:"touch"`
+			CellChars int   `json:"cellChars"`
+		} `json:"deck"`
+	}
+	if err := json.Unmarshal(payload, &decoded); err != nil || decoded.Deck == nil ||
+		decoded.Deck.Rows == nil || decoded.Deck.Cols == nil {
+		return connections.DeckReport{}, false
+	}
+	d := decoded.Deck
+	return connections.DeckReport{Rows: *d.Rows, Cols: *d.Cols, Reserved: d.Reserved, Touch: d.Touch, CellChars: d.CellChars}, true
 }
 
 // reportedScreenReader reads {"screenreader": bool}. A missing key, a null,

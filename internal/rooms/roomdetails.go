@@ -382,7 +382,7 @@ func GetDetails(r *Room, user *users.UserRecord, tinymap ...[]string) RoomTempla
 	playerCorpses := map[string]int{}
 
 	for _, c := range r.Corpses {
-		if c.Prunable {
+		if !c.Listed() {
 			continue
 		}
 
@@ -394,9 +394,7 @@ func GetDetails(r *Room, user *users.UserRecord, tinymap ...[]string) RoomTempla
 		// player's read alike. None: no corpses listed.
 		switch sight {
 		case messaging.SightShapes:
-			if c.MobId > 0 || c.UserId > 0 {
-				details.VisibleCorpses = append(details.VisibleCorpses, c.NameAt(messaging.SightShapes))
-			}
+			details.VisibleCorpses = append(details.VisibleCorpses, c.NameAt(messaging.SightShapes))
 			continue
 		case messaging.SightNone:
 			continue

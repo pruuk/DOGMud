@@ -449,6 +449,20 @@ except light for a screen reader user.
   emit `events.AutomationChanged{UserId}` after every macro or alias
   change so the `gmcp.Automation` module immediately re-pushes
   `Char.Automation` and the web automation panel stays in sync.
+- **Touch presses skip player aliases** (#779): `commandAliasFor(user,
+  flags)` is the alias lookup `TryCommand` expands with; a line carrying
+  `events.CmdButton` gets none, so a player's alias named like a button's
+  verb never runs from a tap (system aliases still apply).
+  `isKnownButtonLine` is the guards' twin of `isKnownCommandLine`; both call
+  `knownLine`. Guards 1 and 6 of the touch arc live in
+  `button_roundtrip_test.go` and `button_home_guard_test.go`.
+- **Module commands in the help-file completeness scan:** a module that
+  registers its player commands from a table (the AI companion) is read
+  through `ModulePlayerCommandNames`, which
+  `helpfile_completeness_ext_test.go` fills from
+  `aicompanion.PlayerCommandNames` (an external test package, since the
+  module imports `usercommands`); `moduleComputedNameCall` spots a
+  registration whose name is not a string literal and demands such an entry.
 
 #### **Interaction verbs: look and search (`usercommands.go`, `skill.search.go`; #375 phase 3a)**
 Look and search are the only two verbs that work on a room feature (owner

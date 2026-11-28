@@ -173,12 +173,17 @@ func buildScene(mob *mobs.Mob, owner *users.UserRecord, p *Profile, mind *Mind, 
 			if c.Prunable {
 				continue
 			}
+			// An unnumbered corpse (no AddCorpse) has no id form to name it by.
+			ref := c.ShorthandId()
+			if ref == `` {
+				continue
+			}
 			name := c.CorpseName
 			if name == `` {
 				name = `the body of ` + c.Character.Name
 			}
-			add(thing{Kind: `corpse`, Name: name, Class: `a body`, CorpseRef: corpseRef(c),
-				Key: `corpse:` + corpseRef(c), Score: 0.35})
+			add(thing{Kind: `corpse`, Name: name, Class: `a body`, CorpseRef: ref,
+				Key: `corpse:` + ref, Score: 0.35})
 		}
 
 		// Containers, unhidden.

@@ -118,6 +118,7 @@ func (p *Plugin) AddMobCommand(command string, handlerFunc mobcommands.MobComman
 func (p *Plugin) AttachFileSystem(f embed.FS) error
 
 func Load(dataFilesPath string)
+func PendingUserCommands() map[string]usercommands.CommandAccess // every plugin's user commands, unregistered (the touch coverage guard)
 func GetPluginRegistry() pluginRegistry
 func (p pluginRegistry) GetExportedFunction(funcName string) (any, bool)
 func ReadFile(dfPath string) ([]byte, error)

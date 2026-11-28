@@ -365,7 +365,7 @@ func TryCommand(cmd string, rest string, userId int, flags events.EventFlag) (bo
 		// not the alias. Shared with the client action-readiness probe
 		// (internal/actions.ActionReadiness) via actions.ExpandAliases so the
 		// two paths cannot drift apart on which verb a command resolves to.
-		cmd, rest = actions.ExpandAliases(cmd, rest, user.TryCommandAlias)
+		cmd, rest = actions.ExpandAliases(cmd, rest, commandAliasFor(user, flags))
 		alias := cmd
 
 		skipScript := flags.Has(events.CmdSkipScripts)
@@ -659,16 +659,40 @@ func fallbackRoute(user *users.UserRecord, room *rooms.Room, cmd string) command
 	return routeUnknown
 }
 
+// commandAliasFor is the player-alias lookup TryCommand expands a line with:
+// the player's own aliases, except for a line a touch button sent
+// (events.CmdButton), which runs as the server built it (touch arc spec 3,
+// section 6: a player's alias named like a button's verb never runs from a
+// tap). System aliases apply either way (actions.ExpandAliases).
+func commandAliasFor(user *users.UserRecord, flags events.EventFlag) func(string) string {
+	if flags.Has(events.CmdButton) {
+		return nil
+	}
+	return user.TryCommandAlias
+}
+
 // isKnownCommandLine reports whether TryCommand would run line as typed:
 // split as the input loop splits it (SplitInput), aliases expanded, then a
 // registered command the player may run, an emote, a known spell, an exit
 // or a compass direction. Room-tree and quest intercepts are not counted.
 func isKnownCommandLine(user *users.UserRecord, room *rooms.Room, line string) bool {
+	return knownLine(user, room, line, 0)
+}
+
+// isKnownButtonLine is isKnownCommandLine for a line a touch button sends:
+// TryCommand runs it with events.CmdButton, so the player's aliases are not
+// expanded (guards 1 and 6 of the touch arc).
+func isKnownButtonLine(user *users.UserRecord, room *rooms.Room, line string) bool {
+	return knownLine(user, room, line, events.CmdButton)
+}
+
+// knownLine is the check behind both, with the alias rule flags give.
+func knownLine(user *users.UserRecord, room *rooms.Room, line string, flags events.EventFlag) bool {
 	verb, rest := SplitInput(strings.TrimSpace(line))
 	if verb == `` {
 		return false
 	}
-	cmd, _ := actions.ExpandAliases(verb, rest, user.TryCommandAlias)
+	cmd, _ := actions.ExpandAliases(verb, rest, commandAliasFor(user, flags))
 	if info, ok := userCommands[cmd]; ok && cmd != behaviortree.PortalStakeCommand {
 		if !info.AdminOnly || mayRunAdminCommand(user, cmd) {
 			return true

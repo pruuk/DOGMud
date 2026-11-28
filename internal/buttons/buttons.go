@@ -5,8 +5,13 @@
 // would have typed. Movement is the first slice: the six directions of the
 // inverted T have fixed ids, the same in every room; every other exit gets an
 // id issued to one player for one room. Dark marks, the directions a player
-// tried in the dark, live here too (darkmarks.go). All state is in memory and
-// per session: nothing here is living state.
+// tried in the dark, live here too (darkmarks.go). Touch arc spec 3 (#779)
+// grows it to every button: role ids for the five fixed buttons, shortcut
+// content ids, level ids bound to an object and a room, and menu ids bound
+// to a menu object (ids.go); the top level on the client's grid (layout.go,
+// top.go); levels and presses (level.go, walk.go); and the provider registry
+// later plans fill (provider.go). All state is in memory and per session:
+// nothing here is living state.
 package buttons
 
 import (
@@ -48,7 +53,7 @@ type issued struct {
 }
 
 var (
-	// mu guards issuedTo and marksOf (darkmarks.go).
+	// mu guards issuedTo, marksOf (darkmarks.go) and heldBy (ids.go).
 	mu sync.Mutex
 	// issuedTo is each player's per-room ids, by user id. Guarded by mu.
 	issuedTo = map[int]*issued{}
@@ -151,10 +156,12 @@ func Resolve(userId, roomId int, id string) (line string, ok bool) {
 	return `go ` + name, true
 }
 
-// Forget drops every id and dark mark held for userId (they left the game).
+// Forget drops every id, open level and dark mark held for userId (they
+// left the game).
 func Forget(userId int) {
 	mu.Lock()
 	defer mu.Unlock()
 	delete(issuedTo, userId)
 	delete(marksOf, userId)
+	delete(heldBy, userId)
 }

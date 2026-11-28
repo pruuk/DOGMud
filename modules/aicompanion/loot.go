@@ -38,21 +38,6 @@ const (
 	cmdCompanionFollow  = `companion-follow`
 )
 
-// corpseRef encodes a corpse's identity for companion-loot.
-func corpseRef(c *rooms.Corpse) string {
-	return fmt.Sprintf(`%d:%d:%d`, c.MobId, c.UserId, c.RoundCreated)
-}
-
-// findCorpseByRef returns the index of the corpse with this identity.
-func findCorpseByRef(room *rooms.Room, ref string) int {
-	for i := range room.Corpses {
-		if !room.Corpses[i].Prunable && corpseRef(&room.Corpses[i]) == ref {
-			return i
-		}
-	}
-	return -1
-}
-
 // mobCompanionLoot is the companion-loot mob command.
 func mobCompanionLoot(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 	if !module.cfg.Enabled {
@@ -62,7 +47,14 @@ func mobCompanionLoot(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error
 	if ownerId == 0 || room == nil {
 		return true, nil
 	}
-	idx := findCorpseByRef(room, strings.TrimSpace(rest))
+	// The corpse is named by its id form (rooms.Corpse.ShorthandId), never by
+	// a name: with a nil viewer FindCorpseIndex would otherwise take any text
+	// as a name search.
+	ref := strings.TrimSpace(rest)
+	if !strings.HasPrefix(ref, rooms.CorpseRefPrefix) {
+		return true, nil
+	}
+	idx := room.FindCorpseIndex(ref, nil)
 	if idx < 0 {
 		return true, nil
 	}

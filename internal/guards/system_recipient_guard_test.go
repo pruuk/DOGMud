@@ -148,3 +148,40 @@ func TestSystemRecipientGuardCanFail(t *testing.T) {
 		t.Fatalf(`want hits at lines 5, 6 and 7 (the room parameter is not the acting player), got %v`, hits)
 	}
 }
+
+// A module that registers from a table of rows (RegisterCommand(c.name,
+// c.fn, ...) in a loop) names its handlers in the rows, not the call. The
+// guard reads them there, positional or keyed.
+func TestSystemRecipientGuardReadsATable(t *testing.T) {
+	src := "package p\n" +
+		"type playerCommand struct { name string; fn usercommands.UserCommand; inCombat bool }\n" +
+		"func (m *M) playerCommands() []playerCommand {\n" +
+		"  return []playerCommand{{`companion-stay`, m.cmdStay, true}, {name: `companion-ask`, fn: m.cmdAsk}}\n" +
+		"}\n" +
+		"func (m *M) register() { for _, c := range m.playerCommands() { usercommands.RegisterCommand(c.name, c.fn, false, c.inCombat, false) } }\n" +
+		"func (m *M) cmdStay(rest string, user *users.UserRecord) {\n" +
+		"  if t := users.GetByUserId(9); t != nil { t.SendText(messaging.CategorySystem, `stay`) }\n" +
+		"}\n" +
+		"func (m *M) cmdAsk(rest string, user *users.UserRecord) {\n" +
+		"  if t := users.GetByUserId(9); t != nil { t.SendText(messaging.CategorySystem, `ask`) }\n" +
+		"}\n"
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, `probe.go`, src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hits := systemRecipientHits(pkgSrc{files: map[string]*ast.File{`probe.go`: f}, fset: fset})
+	if len(hits) != 2 || !strings.Contains(hits[0], `probe.go:11`) || !strings.Contains(hits[1], `probe.go:8`) {
+		t.Fatalf(`want hits at lines 8 and 11 (both table rows are handlers), got %v`, hits)
+	}
+}
+
+// The AI companion's live table is read: its seven player handlers are roots.
+func TestRegistrationsReadTheCompanionTable(t *testing.T) {
+	_, player := registrations(parsePkg(t, repoRoot(t), `modules/aicompanion`))
+	for _, h := range []string{`cmdUnstick`, `cmdPart`, `cmdCourt`, `cmdBoundary`, `cmdAskFor`, `cmdStay`, `cmdAI`} {
+		if !player[h] {
+			t.Errorf(`the registry reader does not see the companion handler %s`, h)
+		}
+	}
+}

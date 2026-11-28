@@ -30,6 +30,35 @@ type ClientSettings struct {
 	// NAWS. NAWS then owns the screen size: the one-off ANSI cursor report
 	// asked for at connect fills it only when NAWS has not (#915).
 	NAWSReported bool
+	// Deck is the touch deck a web client reported in Client.Display (touch
+	// arc spec 3, section 6): its grid and the cells it keeps. Zero until
+	// reported; users.StoreReportedDeck writes it.
+	Deck DeckReport
+}
+
+// DeckReport is a web client's touch deck as Client.Display reports it
+// (touch arc spec 3, section 6, and P18).
+type DeckReport struct {
+	Reported  bool  // a deck was reported on this connection
+	Rows      int   // grid rows
+	Cols      int   // grid columns
+	Reserved  []int // cells the client keeps for itself (row-major, 0-based), sorted
+	Touch     bool  // the touch controls are showing
+	CellChars int   // characters that fit on one line of a cell; 0 when not said
+}
+
+// Equal reports whether d and o describe the same deck.
+func (d DeckReport) Equal(o DeckReport) bool {
+	if d.Reported != o.Reported || d.Rows != o.Rows || d.Cols != o.Cols ||
+		d.Touch != o.Touch || d.CellChars != o.CellChars || len(d.Reserved) != len(o.Reserved) {
+		return false
+	}
+	for i := range d.Reserved {
+		if d.Reserved[i] != o.Reserved[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func (c ClientSettings) IsMsp() bool {

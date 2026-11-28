@@ -161,11 +161,27 @@ func (r *Room) IsEphemeral() bool {
 	return r.RoomId >= ephemeralRoomIdMinimum
 }
 
+// AddCorpse lays c in the room and gives it the next serial (D16).
 func (r *Room) AddCorpse(c Corpse) {
+	c.Serial = corpseSerials.Add(1)
 	r.Corpses = append(r.Corpses, c)
 }
 
+// RemoveCorpse removes the corpse c names. A numbered c (Serial non-zero)
+// names one corpse by its serial, which two same-round twins do not share
+// (D16); an unnumbered c is matched by the older key below.
 func (r *Room) RemoveCorpse(c Corpse) bool {
+	if c.Serial != 0 {
+		// Not corpseIndexBySerial: that skips prunable corpses, and removal
+		// never did.
+		for idx, corpse := range r.Corpses {
+			if corpse.Serial == c.Serial {
+				r.Corpses = append(r.Corpses[:idx], r.Corpses[idx+1:]...)
+				return true
+			}
+		}
+		return false
+	}
 	for idx, corpse := range r.Corpses {
 		if corpse.MobId != c.MobId {
 			continue
@@ -1716,7 +1732,15 @@ func (r *Room) FindCorpse(searchName string, viewer *characters.Character) (Corp
 // countable ("2.corpse"). A nil viewer (a system lookup, a test) matches by
 // name as clear sight does. At every sight the word the corpse line shows,
 // RemainsWord, stands for "corpse" (`look remains`, `2.remains`).
+//
+// The id form a touch button sends, "corpse!<serial>" (D16), is read first:
+// it names one corpse in this room or none, at every sight, as the word
+// "corpse" answers below clear sight (decision A12 of plan 3a-1).
 func (r *Room) FindCorpseIndex(searchName string, viewer *characters.Character) int {
+
+	if serial, isRef := parseCorpseRef(searchName); isRef {
+		return r.corpseIndexBySerial(serial)
+	}
 
 	searchName = corpseSearchName(searchName)
 
@@ -1788,6 +1812,20 @@ func (r *Room) FindCorpseIndex(searchName string, viewer *characters.Character) 
 		return mobCorpseLookup[closeMobMatch]
 	}
 
+	return -1
+}
+
+// corpseIndexBySerial is the index of the non-prunable corpse numbered
+// serial, or -1. Serial 0 numbers nothing.
+func (r *Room) corpseIndexBySerial(serial uint64) int {
+	if serial == 0 {
+		return -1
+	}
+	for idx, c := range r.Corpses {
+		if !c.Prunable && c.Serial == serial {
+			return idx
+		}
+	}
 	return -1
 }
 
