@@ -127,14 +127,19 @@ var lastButtonsFailure = map[int]map[string]string{}
 // lastButtonsFailureMu guards lastButtonsFailure.
 var lastButtonsFailureMu sync.Mutex
 
+// buttonsFailureHex is a hex address (0xc000a1b2) in a panic's text.
+var buttonsFailureHex = regexp.MustCompile(`0x[0-9a-fA-F]+`)
+
 // buttonsFailureDigits is a run of digits in a panic's text.
 var buttonsFailureDigits = regexp.MustCompile(`[0-9]+`)
 
 // buttonsFailureKey is what tells one failure from another: the panic
-// value's type and its text with every run of digits made one "#", so a
-// panic that names a round, a count or an id is the same failure each time.
+// value's type and its text with every hex address and then every run of
+// digits made one "#", so a panic that names a round, a count, an id or an
+// address is the same failure each time.
 func buttonsFailureKey(r any) string {
-	return fmt.Sprintf("%T: %s", r, buttonsFailureDigits.ReplaceAllString(fmt.Sprint(r), `#`))
+	text := buttonsFailureHex.ReplaceAllString(fmt.Sprint(r), `#`)
+	return fmt.Sprintf("%T: %s", r, buttonsFailureDigits.ReplaceAllString(text, `#`))
 }
 
 // buttonsFailureNew records the failure r for userId at site and reports

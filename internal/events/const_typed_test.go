@@ -18,6 +18,17 @@ func TestCmdTyped_IsADistinctBit(t *testing.T) {
 	}
 }
 
+func TestCmdButtonStay_IsADistinctBit(t *testing.T) {
+	for _, f := range []EventFlag{CmdSkipScripts, CmdSecretly, CmdIsRequeue, CmdBlockInput, CmdUnBlockInput, CmdFollowStep, CmdTyped, CmdButton} {
+		if f&CmdButtonStay != 0 {
+			t.Fatalf("CmdButtonStay overlaps flag %b", f)
+		}
+	}
+	if CmdButton.Has(CmdButtonStay) {
+		t.Fatal("a button press must not read as a stay press")
+	}
+}
+
 func TestCmdButton_IsADistinctBit(t *testing.T) {
 	for _, f := range []EventFlag{CmdSkipScripts, CmdSecretly, CmdIsRequeue, CmdBlockInput, CmdUnBlockInput, CmdFollowStep, CmdTyped} {
 		if f&CmdButton != 0 {

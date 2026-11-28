@@ -318,6 +318,18 @@ func TestButtonsFailure_ANumberInThePanicTextIsTheSameFailure(t *testing.T) {
 		"a panic value of another type is")
 }
 
+// A hex address in the panic text (a pointer, a nil dereference's address)
+// changes every run and must not make a new failure.
+func TestButtonsFailure_AChangingHexAddressIsTheSameFailure(t *testing.T) {
+	const uid = 99003
+	t.Cleanup(func() { buttonsFailureForget(uid) })
+	require.True(t, buttonsFailureNew(uid, buttonsSiteTop, "bad pointer at 0xc000a1b2 in face"))
+	require.False(t, buttonsFailureNew(uid, buttonsSiteTop, "bad pointer at 0xc000ffd0 in face"),
+		"another address is the same failure")
+	require.True(t, buttonsFailureNew(uid, buttonsSiteTop, "bad pointer at 0xc000a1b2 in line"),
+		"other words are not")
+}
+
 // The record is kept per site: a success at one site does not re-arm another
 // site's failure, and a despawn forgets every site.
 func TestButtonsFailure_ASuccessClearsOnlyItsOwnSite(t *testing.T) {

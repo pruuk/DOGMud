@@ -40,7 +40,9 @@ type menuIssue struct {
 // openLevel is the one level a player's client may show: the room and state
 // it was built in, its descriptor, the seq and id it was opened with, its
 // Back id and its items by id. It expires as a whole on a room change, a
-// state change or another Open (section 6). It is immutable once stored:
+// state change or another Open (section 6), and also on a deck change
+// (buttonsDeckChanged) and on any reset answer (answerReset), after which
+// the client shows the top. It is immutable once stored:
 // never change one in place, store a new one (see lookup).
 type openLevel struct {
 	roomId int

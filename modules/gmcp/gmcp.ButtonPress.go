@@ -124,7 +124,8 @@ func answerReset(u *users.UserRecord) {
 // level, whose items are bounded by what the room holds, and replaces the
 // level held before, so the ids a player holds do not grow; that is the work
 // of the other unbudgeted Char.* ops. The top build, which asks every
-// provider, runs only through the merged reset update.
+// provider, runs from an Open only through the merged reset update (the
+// round watcher builds it every round too).
 func openButton(u *users.UserRecord, id string, seq int, long bool) {
 	if !deckConnection(u.ConnectionId()) {
 		return

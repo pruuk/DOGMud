@@ -1,6 +1,7 @@
 package gmcp
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
@@ -331,10 +332,19 @@ func TestPressButton_OnlyAStayPressIsMarkedToRefresh(t *testing.T) {
 	require.True(t, pressButton(viewer, lv.Items[0].Id), "premise: the stay item press queued")
 	got := queuedInputs(viewer.UserId)
 	require.Len(t, got, 3)
-	require.False(t, got[0].Flags.Has(events.CmdButtonStay), "a movement press does not refresh the level")
-	require.False(t, got[1].Flags.Has(events.CmdButtonStay), "a role press does not refresh the level")
-	require.True(t, got[2].Flags.Has(events.CmdButtonStay), "the stay press does")
-	require.True(t, got[2].Flags.Has(events.CmdButton))
+	// The drain returns heap order, not delivery order: match by line. The
+	// stay item's line is "look <ref>" (interactOpens); the others are not.
+	stay := 0
+	for _, in := range got {
+		if strings.HasPrefix(in.InputText, "look ") {
+			stay++
+			require.True(t, in.Flags.Has(events.CmdButtonStay), "the stay press does: %q", in.InputText)
+			require.True(t, in.Flags.Has(events.CmdButton))
+			continue
+		}
+		require.False(t, in.Flags.Has(events.CmdButtonStay), "a movement or role press does not refresh the level: %q", in.InputText)
+	}
+	require.Equal(t, 1, stay, "exactly one press is the stay item's")
 }
 
 // HandleIAC runs on the connection goroutine: Char.Button.Open is queued for
