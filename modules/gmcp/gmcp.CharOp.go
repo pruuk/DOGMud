@@ -160,10 +160,12 @@ func (g *GMCPModule) handleCharOp(e events.Event) events.ListenerReturn {
 		}
 
 	case `Char.Button.Press`:
-		// A touch button (#781): the id only, never a command. A payload
-		// that is not {"id": "<string>"} does nothing.
+		// A touch button (#781, #779): the id and whether it was a long
+		// press, never a command. A payload that does not decode does
+		// nothing.
 		var req struct {
-			Id string `json:"id"`
+			Id   string `json:"id"`
+			Long bool   `json:"long"`
 		}
 		if err := json.Unmarshal(evt.Payload, &req); err != nil {
 			break
@@ -183,7 +185,30 @@ func (g *GMCPModule) handleCharOp(e events.Event) events.ListenerReturn {
 		if cd := connections.Get(evt.ConnectionId); cd != nil && cd.AIRateLimited() {
 			break
 		}
-		pressButton(u, req.Id)
+		pressButtonAs(u, req.Id, req.Long)
+
+	case `Char.Button.Open`:
+		// A touch level (#779): the id, the client's seq and whether it was
+		// a long press. It runs no command, so it spends nothing from the
+		// AI port's budget (decision A24). A payload that does not decode
+		// does nothing.
+		var req struct {
+			Id   string `json:"id"`
+			Seq  int    `json:"seq"`
+			Long bool   `json:"long"`
+		}
+		if err := json.Unmarshal(evt.Payload, &req); err != nil {
+			break
+		}
+		uid := userIdForConnection(evt.ConnectionId)
+		if uid <= 0 {
+			break
+		}
+		u := users.GetByUserId(uid)
+		if u == nil {
+			break
+		}
+		openButton(u, req.Id, req.Seq, req.Long)
 
 	case `Char.Quests.Focus`:
 		var req struct {

@@ -1,0 +1,223 @@
+package gmcp
+
+import (
+	"testing"
+
+	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/connections"
+	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/refusal"
+	"github.com/GoMudEngine/GoMud/internal/util"
+	"github.com/stretchr/testify/require"
+)
+
+func attackProbe() buttons.FuncProvider {
+	return buttons.FuncProvider{SlotName: buttons.RoleAttack,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Attack", Long: true}, true },
+		LineFunc: func(_ *buttons.Context, long bool) (string, bool) {
+			if long {
+				return "kick #721", true
+			}
+			return "attack #721", true
+		}}
+}
+
+// Section 6: an Open is answered by a Char.Button.Level echoing its seq,
+// carrying the state and room (P2).
+func TestOpenButton_SendsALevelEchoingItsSeq(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	t.Cleanup(buttons.RegisterForTest(interactOpens(false)))
+	interact := buttons.RoleId(viewer.UserId, buttons.RoleInteract)
+	openButton(viewer, interact, 42, false)
+	frames := drainFrames(viewer.UserId)
+	require.Len(t, frames[`Char.Button.Level`], 1)
+	lv := frames[`Char.Button.Level`][0].(buttons.Level)
+	require.Equal(t, 42, lv.Seq)
+	require.Equal(t, interact, lv.Parent)
+	require.Equal(t, buttons.StateFree, lv.State)
+	require.Equal(t, 9720, lv.Room)
+	require.NotEmpty(t, lv.Items)
+}
+
+// P3 and P4: an Open the server cannot answer with a level answers reset.
+func TestOpenButton_AStaleIdResets(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	openButton(viewer, "b00000000", 1, false)
+	frames := drainFrames(viewer.UserId)
+	require.Empty(t, frames[`Char.Button.Level`])
+	require.Len(t, frames[`Char.Buttons`], 1)
+	require.True(t, frames[`Char.Buttons`][0].(buttons.Top).Reset)
+}
+
+// A connection with no deck is not answered (decision A24).
+func TestOpenButton_OnlyADeckConnectionIsAnswered(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	t.Cleanup(buttons.RegisterForTest(interactOpens(false)))
+	connections.UpdateClientSettings(viewer.ConnectionId(), func(cs *connections.ClientSettings) { cs.Deck = connections.DeckReport{} })
+	openButton(viewer, buttons.RoleId(viewer.UserId, buttons.RoleInteract), 1, false)
+	require.Empty(t, drainFrames(viewer.UserId))
+}
+
+// A provider that panics while an Open or a press runs cannot take the
+// MainWorker down: the Open resets, the press is stale.
+func TestOpenAndPress_AProviderPanicIsContained(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	boom := false
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleInteract,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Interact", Opens: true}, true },
+		LevelFunc: func(*buttons.Context, buttons.Descriptor) (buttons.LevelFace, bool) {
+			if boom {
+				panic("level provider")
+			}
+			return buttons.LevelFace{}, true
+		}}))
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleAttack,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Attack"}, true },
+		LineFunc: func(*buttons.Context, bool) (string, bool) {
+			if boom {
+				panic("line provider")
+			}
+			return "attack #721", true
+		}}))
+	interact := buttons.RoleId(viewer.UserId, buttons.RoleInteract)
+	attack := buttons.RoleId(viewer.UserId, buttons.RoleAttack)
+	boom = true
+	require.NotPanics(t, func() { openButton(viewer, interact, 1, false) })
+	require.Empty(t, drainFrames(viewer.UserId)[`Char.Button.Level`])
+	require.NotPanics(t, func() { require.False(t, pressButton(viewer, attack)) })
+	require.Empty(t, queuedInputs(viewer.UserId))
+}
+
+// Section 6: a role's press runs its provider's line as typed input marked
+// a button; a long press runs the long line; a level item runs its line; an
+// id from another player is stale, with one line and a reset.
+func TestPressButton_RolesLongPressesAndLevelItemsQueueTheirLines(t *testing.T) {
+	if util.GetTurnCount() == 0 {
+		util.IncrementTurnCount()
+	}
+	viewer, room := deckViewer(t, 60)
+	t.Cleanup(buttons.RegisterForTest(attackProbe()))
+	t.Cleanup(buttons.RegisterForTest(interactOpens(false)))
+	attack := buttons.RoleId(viewer.UserId, buttons.RoleAttack)
+	require.True(t, pressButton(viewer, attack))
+	require.True(t, pressButtonAs(viewer, attack, true))
+	openButton(viewer, buttons.RoleId(viewer.UserId, buttons.RoleInteract), 1, false)
+	lv := drainFrames(viewer.UserId)[`Char.Button.Level`][0].(buttons.Level)
+	var lookWight string
+	for _, b := range lv.Items {
+		if res := buttons.Press(buttons.NewContext(viewer, room), b.Id, false); res.Line == "look #721" {
+			lookWight = b.Id
+		}
+	}
+	require.NotEmpty(t, lookWight)
+	require.True(t, pressButton(viewer, lookWight))
+	got := queuedInputs(viewer.UserId)
+	require.Len(t, got, 3)
+	require.Equal(t, []string{"attack #721", "kick #721", "look #721"}, []string{got[0].InputText, got[1].InputText, got[2].InputText})
+	for _, in := range got {
+		require.True(t, in.Flags.Has(events.CmdButton))
+		require.True(t, in.Flags.Has(events.CmdTyped))
+		require.True(t, in.Flags.Has(events.CmdFromClient))
+	}
+
+	kesh := buttons.RoleId(9723, buttons.RoleAttack)
+	t.Cleanup(func() { buttons.Forget(9723) })
+	require.False(t, pressButton(viewer, kesh))
+	require.Empty(t, queuedInputs(viewer.UserId))
+	msgs := events.DrainQueuedMessagesForTest(viewer.UserId)
+	require.Len(t, msgs, 1)
+	require.Contains(t, msgs[0], refusal.StaleButtonLine)
+	require.Equal(t, 1, runQueuedButtonUpdates(), "a stale press resets a deck")
+}
+
+// Section 6 (BAR round 4 C1): a press on a shortcut whose content changed is
+// stale and never runs as the new content.
+func TestPressButton_AShortcutWhoseContentChangedIsStale(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	connections.UpdateClientSettings(viewer.ConnectionId(), func(cs *connections.ClientSettings) {
+		cs.Deck = connections.DeckReport{Reported: true, Rows: 5, Cols: 3, Reserved: []int{14}, Touch: true}
+	})
+	key := "hint"
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.CellShortcut1, KindName: "hint",
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Hint", Key: key}, true },
+		LineFunc: func(*buttons.Context, bool) (string, bool) { return key, true }}))
+	watchRounds(1)
+	top := drainFrames(viewer.UserId)[`Char.Buttons`][0].(buttons.Top)
+	var hint string
+	for _, b := range top.Top {
+		if b.Cell == 12 {
+			hint = b.Id
+		}
+	}
+	require.NotEmpty(t, hint)
+	key = "hint now"
+	require.False(t, pressButton(viewer, hint))
+	require.Empty(t, queuedInputs(viewer.UserId))
+}
+
+// P1: a press in a stay level is answered, after its line has run
+// (ButtonLineDone), by the level rebuilt with the Open's seq; one answer per
+// press.
+func TestButtonLineDone_RebuildsAStayLevelWithItsSeq(t *testing.T) {
+	viewer, room := deckViewer(t, 60)
+	t.Cleanup(buttons.RegisterForTest(interactOpens(true)))
+	openButton(viewer, buttons.RoleId(viewer.UserId, buttons.RoleInteract), 5, false)
+	lv := drainFrames(viewer.UserId)[`Char.Button.Level`][0].(buttons.Level)
+	pebble := room.Items[0]
+	var take string
+	for _, b := range lv.Items {
+		if res := buttons.Press(buttons.NewContext(viewer, room), b.Id, false); res.Line == "look "+pebble.ShorthandId() {
+			take = b.Id
+		}
+	}
+	require.True(t, pressButton(viewer, take))
+	queuedInputs(viewer.UserId)
+	room.RemoveItem(pebble, false) // the line ran
+	buttonLineDoneHandler(events.ButtonLineDone{UserId: viewer.UserId})
+	frames := drainFrames(viewer.UserId)[`Char.Button.Level`]
+	require.Len(t, frames, 1)
+	again := frames[0].(buttons.Level)
+	require.Equal(t, 5, again.Seq)
+	require.Len(t, again.Items, len(lv.Items)-1)
+	buttonLineDoneHandler(events.ButtonLineDone{UserId: viewer.UserId})
+	require.Empty(t, drainFrames(viewer.UserId)[`Char.Button.Level`], "one answer per press")
+}
+
+// HandleIAC runs on the connection goroutine: Char.Button.Open is queued for
+// MainWorker as a GMCPCharOp with a copied payload.
+func TestHandleIAC_ButtonOpenIsQueuedForMainWorker(t *testing.T) {
+	events.DrainQueuedByTypeForTest(`GMCPCharOp`)
+	t.Cleanup(func() { events.DrainQueuedByTypeForTest(`GMCPCharOp`) })
+	frame := gmcpFrame(`Char.Button.Open {"id":"b0123abcd","seq":3,"long":true}`)
+	require.True(t, gmcpModule.HandleIAC(97203, frame))
+	for i := range frame {
+		frame[i] = 'x'
+	}
+	queued := events.DrainQueuedByTypeForTest(`GMCPCharOp`)
+	require.Len(t, queued, 1)
+	op := queued[0].(GMCPCharOp)
+	require.Equal(t, `Char.Button.Open`, op.Command)
+	require.Equal(t, `{"id":"b0123abcd","seq":3,"long":true}`, string(op.Payload))
+}
+
+// handleCharOp decodes Char.Button.Press's long flag and Char.Button.Open's
+// seq.
+func TestHandleCharOp_PressCarriesLongAndOpenCarriesSeq(t *testing.T) {
+	if util.GetTurnCount() == 0 {
+		util.IncrementTurnCount()
+	}
+	viewer, _ := deckViewer(t, 60)
+	t.Cleanup(buttons.RegisterForTest(attackProbe()))
+	t.Cleanup(buttons.RegisterForTest(interactOpens(false)))
+	attack := buttons.RoleId(viewer.UserId, buttons.RoleAttack)
+	gmcpModule.handleCharOp(GMCPCharOp{ConnectionId: viewer.ConnectionId(), Command: `Char.Button.Press`,
+		Payload: []byte(`{"id":"` + attack + `","long":true}`)})
+	got := queuedInputs(viewer.UserId)
+	require.Len(t, got, 1)
+	require.Equal(t, "kick #721", got[0].InputText)
+	gmcpModule.handleCharOp(GMCPCharOp{ConnectionId: viewer.ConnectionId(), Command: `Char.Button.Open`,
+		Payload: []byte(`{"id":"` + buttons.RoleId(viewer.UserId, buttons.RoleInteract) + `","seq":8}`)})
+	frames := drainFrames(viewer.UserId)[`Char.Button.Level`]
+	require.Len(t, frames, 1)
+	require.Equal(t, 8, frames[0].(buttons.Level).Seq)
+}
