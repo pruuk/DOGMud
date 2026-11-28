@@ -253,8 +253,21 @@ func TestButtons_EveryInteractItemRoundTripsToTheObjectItShowed(t *testing.T) {
 		for _, msg := range events.DrainQueuedMessagesForTest(user.UserId) {
 			require.NotContains(t, msg, refusal.NotHereThingLine, l.line)
 			require.NotContains(t, msg, refusal.NotHereCreatureLine, l.line)
+			require.False(t, isRefused(msg), "%s was refused: %q", l.line, msg)
 		}
 	}
+}
+
+// isRefused reports whether a queued line is a refusal: every refusal rides
+// CategoryRefusal (Failed rides CategoryError), and the pipeline styles a
+// line with its category's colour.
+func isRefused(msg string) bool {
+	for _, cat := range []messaging.Category{messaging.CategoryRefusal, messaging.CategoryError} {
+		if strings.Contains(msg, `<ansi fg="`+cat.String()+`">`) {
+			return true
+		}
+	}
+	return false
 }
 
 // Guard 1 can fail: a line naming an object that is not here is caught by
@@ -267,6 +280,29 @@ func TestButtons_EveryKindRoundTripCanFail(t *testing.T) {
 	_, mid := room.FindByNameSeenBy(user.Character, "#999")
 	require.Zero(t, mid)
 	require.Equal(t, -1, room.FindCorpseIndex(rooms.CorpseRefPrefix+"999999", user.Character))
-	_, found := room.FindOnFloor("!10001:00000000-0000-0000-0000-000000000000", false)
-	require.False(t, found)
+	// A floor ref naming another sword (same item id, its own uuid) finds
+	// nothing beside this one. The ref must carry a uuid that parses: one
+	// that does not falls back to matching the item id alone.
+	sword, elsewhere := items.New(10001), items.New(10001)
+	room.AddItem(sword, false)
+	t.Cleanup(func() { room.RemoveItem(sword, false) })
+	_, found := room.FindOnFloor(sword.ShorthandId(), false)
+	require.True(t, found, "premise: the sword's own ref finds it")
+	require.NotEqual(t, sword.UUID, elsewhere.UUID, "premise: another uuid")
+	_, found = room.FindOnFloor(elsewhere.ShorthandId(), false)
+	require.False(t, found, elsewhere.ShorthandId())
+	// A refusal other than the two not-here lines is caught by the styling.
+	events.DrainQueuedMessagesForTest(user.UserId)
+	handled, err := TryCommand("drop", "zzyzx", user.UserId, events.CmdTyped|events.CmdButton)
+	require.NoError(t, err)
+	require.True(t, handled)
+	msgs := events.DrainQueuedMessagesForTest(user.UserId)
+	require.NotEmpty(t, msgs, "premise: drop answered")
+	refused := false
+	for _, msg := range msgs {
+		require.NotContains(t, msg, refusal.NotHereThingLine, "premise: another refusal")
+		require.NotContains(t, msg, refusal.NotHereCreatureLine, "premise: another refusal")
+		refused = refused || isRefused(msg)
+	}
+	require.True(t, refused, "%q", msgs)
 }
