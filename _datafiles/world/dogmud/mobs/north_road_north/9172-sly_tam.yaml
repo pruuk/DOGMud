@@ -21,7 +21,7 @@ idlecommands:
     perfectly bland.'
   - ''
   - 'emote fakes a wide yawn and stretches, hand passing briefly over
-    a neighboring stool.'
+    the lid of the nearest cask.'
   - 'emote turns to examine the ceiling with apparent fascination, one
     hand hanging loose at his side.'
   - ''
@@ -30,7 +30,7 @@ character:
   name: Sly Tam
   description: |
     A slight man in a shabby brown coat with too many pockets, Tam
-    works the Lake and Ladle's common room with the patience of
+    works out of the Lake and Ladle's cellar with the patience of
     someone who is very good at waiting. He has a warm, easy smile
     he deploys at frequent intervals, and he always seems to be
     heading somewhere just past you. His hands are his tell, if

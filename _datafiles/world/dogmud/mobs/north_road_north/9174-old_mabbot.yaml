@@ -5,7 +5,7 @@ non_combatant: true
 charm_immune: true
 statpool: 30
 hostile: false
-maxwander: 4
+maxwander: 2
 groups:
   - humanoid
   - traveller

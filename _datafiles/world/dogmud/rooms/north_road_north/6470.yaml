@@ -1,0 +1,44 @@
+roomid: 6470
+zone: North Road North
+title: The Lake & Ladle, Cellar
+description: >
+  Cool air rises to meet you at the foot of the stair, smelling of damp
+  stone, spilled ale and old apples. The cellar runs under the whole common
+  room, low enough that a tall traveler has to stoop, and the voices above
+  come through the boards as a steady murmur. Ale
+  <ansi fg="itemname">casks</ansi> stand in a double row along one wall. In
+  the far corner someone has laid a plank across two empty barrels to make a
+  <ansi fg="itemname">counter</ansi>, and a tin
+  <ansi fg="itemname">lantern</ansi> hangs from the beam above it. Whoever
+  trades down here keeps the <ansi fg="itemname">stair</ansi> in view.
+biome: interior
+coord:
+  x: -17
+  y: 11
+  z: -1
+exits:
+  up:
+    roomid: 5378
+nouns:
+  casks: Squat oak casks of house ale, each chalked on its head with the day
+    it was tapped. The near ones sound hollow when knocked. The ones at the
+    back are still full, and the floor under them is dark where they weep.
+  counter: A rough plank laid across two empty barrels. Its top is clean in
+    a room where nothing else is, and a folded cloth at one end covers
+    whatever was set out on it last.
+  lantern: A tin lantern with smoked glass, hung low over the counter. It
+    lights the plank and the hands above it, and the corners stay dark.
+  stair: Steep wooden steps climb through a square opening into the noise
+    and warmth of the common room.
+idlemessages:
+- Footsteps cross the boards overhead, and a little dust sifts down through
+  the gaps.
+- A cask settles with a soft creak somewhere at the back of the cellar.
+- A burst of laughter from the common room rolls down the stair, softened by
+  the boards.
+spawninfo:
+  - mobid: 9172
+    respawnrate: "12 real minutes"
+x: -7
+y: -6
+z: -1

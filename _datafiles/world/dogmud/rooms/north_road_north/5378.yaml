@@ -18,7 +18,9 @@ description: >
   over banked coals on an iron arm; the innkeeper works her
   <ansi fg="itemname">counter</ansi> just beside it, moving
   through the evening's orders with the efficiency of long
-  habit. A broad <ansi fg="itemname">notice board</ansi> hangs
+  habit. Past the end of the counter a steep wooden
+  <ansi fg="itemname">stair</ansi> drops through an open trapdoor
+  to the cellar. A broad <ansi fg="itemname">notice board</ansi> hangs
   beside the outer door, dense with traveler notices and a
   week-old market sheet from Thornwall. Under the newest sheets the
   corner of a torn <ansi fg="itemname">page</ansi> still shows, pinned
@@ -33,6 +35,8 @@ coord:
 exits:
   west:
     roomid: 5377
+  down:
+    roomid: 6470
 nouns:
   page: The corner of a torn page shows beneath the newer sheets on the
     notice board, its pin rusted into the cedar. The ink is faded and
@@ -60,6 +64,9 @@ nouns:
     foot-traffic, and a line of wet boots has been set along
     the mantel's edge to dry. The heat coming off the stones
     is the best argument for staying the night.
+  stair: Steep wooden steps drop through an open trapdoor past the end
+    of the counter. Cool air comes up from below, smelling of damp stone
+    and ale casks, and a lantern glows somewhere in the cellar.
   counter: The serving-counter runs the width of the room's far
     end, plank-top and ale-dark, its surface worn to a silky
     smoothness by decades of elbows and cup-bottoms. Clay cups
@@ -94,7 +101,5 @@ idlemessages:
 spawninfo:
   - mobid: 9171
     respawnrate: "15 real minutes"
-  - mobid: 9172
-    respawnrate: "12 real minutes"
 x: -7
 y: -6
