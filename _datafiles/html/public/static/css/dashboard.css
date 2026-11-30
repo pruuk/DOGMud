@@ -2147,14 +2147,16 @@ html:has(#dashboard[data-bars="folded"]) #dash-tabbar { display: none !important
    frees. The page also ignores their clicks (setInputQueueFull). */
 body.input-queue-full .auto-chip,
 body.input-queue-full .auto-row,
-body.input-queue-full .deck-grid > :not(.deck-menu) {
+body.input-queue-full .deck-grid > :not(.deck-menu):not(.deck-opens):not(.deck-back):not(.deck-page) {
   opacity: 0.45;
   filter: grayscale(1);
   cursor: not-allowed;
 }
-/* Menu keeps its slot in every state and sends nothing (D3), so the grey-out
-   is per cell, never on the grid (a child cannot undo its parent's opacity). */
-body.input-queue-full .deck-grid > :not(.deck-menu) { pointer-events: none; }
+/* Menu keeps its slot in every state and sends nothing (D3), and a button
+   that opens a level, Back and More run no command (spec 3 section 6), so
+   the grey-out is per cell, never on the grid (a child cannot undo its
+   parent's opacity). */
+body.input-queue-full .deck-grid > :not(.deck-menu):not(.deck-opens):not(.deck-back):not(.deck-page) { pointer-events: none; }
 
 /* ── Action queue UI — queued/pending trigger rows, badges, status bar ──── */
 

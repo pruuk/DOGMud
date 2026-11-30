@@ -104,10 +104,13 @@ check('a deck press while the queue is full sends nothing', sendPress('m1') === 
 frame({ depth: 0, full: false });
 log = [];
 var sent = sendPress('m1');
-check('a deck press sends only its id as Char.Button.Press, then leaves "Leaving..." and scrolls to the newest output',
-    sent === true && JSON.stringify(log) === JSON.stringify(['gmcp Char.Button.Press {"id":"m1"}', 'state connected', 'scroll']), JSON.stringify(log));
+check('a deck press sends its id and long false as Char.Button.Press, then leaves "Leaving..." and scrolls to the newest output',
+    sent === true && JSON.stringify(log) === JSON.stringify(['gmcp Char.Button.Press {"id":"m1","long":false}', 'state connected', 'scroll']), JSON.stringify(log));
+log = [];
+sendPress('b00000010', true);
+check('a long press says so (plan 3a-2)', log[0] === 'gmcp Char.Button.Press {"id":"b00000010","long":true}', JSON.stringify(log));
 probe.open = false; probe.leavingGame = true; log = [];
-check('a press on a closed socket changes nothing on the page', sendPress('m1') === false && JSON.stringify(log) === JSON.stringify(['gmcp Char.Button.Press {"id":"m1"}']), JSON.stringify(log));
+check('a press on a closed socket changes nothing on the page', sendPress('m1') === false && JSON.stringify(log) === JSON.stringify(['gmcp Char.Button.Press {"id":"m1","long":false}']), JSON.stringify(log));
 var sendData = extract('function SendData(', 'function SendGMCP(');
 check('SendData runs the same after-send code', /playerActed\(dataToSend === 'quit'\);/.test(sendData) && !/scrollToBottom/.test(sendData) && !/setSessionState/.test(sendData), sendData);
 

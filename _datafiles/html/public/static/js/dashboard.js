@@ -164,7 +164,16 @@
     _moves: null,
     _movesNum: null,
     _deckMode: "",
-    _deckState: { level: "top", page: 0, guardUntil: 0 },
+    // The deck's protocol state (touchdeck.js deckStart, plan 3a-2).
+    _deckState: { level: "top", page: 0, guardUntil: 0, stayUntil: 0, top: null, srv: null, pending: null, seq: 0 },
+    // A finger is down on a grid (D12), the server's queue is full (spec
+    // 2c), and the shape last drawn, to see a rotation (P7).
+    _fingerDown: false,
+    // The cell the finger went down on ({which, i, cell}): the press sends
+    // that cell's id, never what a patch drew there since (review I3).
+    _fingerCell: null,
+    _queueFull: false,
+    _deckShapeKey: "",
     // What each grid last drew (cells, their JSON, the level): the deck in
     // the slot, and the Map tab's buttons (plan 2c), which share
     // _deckState, the model and the senders (D2).
@@ -287,6 +296,15 @@
           var b = e.target && e.target.closest ? e.target.closest("button[data-cell]") : null;
           if (b && !b.disabled) deckOwner._deckTap(Number(b.getAttribute("data-cell")), g[1]);
         });
+        // While a finger is down a redraw patches in place (D12), and the
+        // cell under it is remembered so the press names what the finger
+        // went down on (review I3).
+        g[0].addEventListener("touchstart", function (e) {
+          var b = e.target && e.target.closest ? e.target.closest("button[data-cell]") : null;
+          deckOwner._deckFingerDown(b ? Number(b.getAttribute("data-cell")) : -1, g[1]);
+        }, { passive: true });
+        g[0].addEventListener("touchend", function () { deckOwner._fingerDown = false; }, { passive: true });
+        g[0].addEventListener("touchcancel", function () { deckOwner._deckFingerUp(); }, { passive: true });
       });
 
       // Apply the first mode, from the page's game width (pageGameWidth).
@@ -770,7 +788,7 @@
       if (inView !== this._gridInView) {
         this._gridInView = inView;
         if (this._deckState.page !== 0) {
-          this._deckState = { level: this._deckState.level, page: 0, guardUntil: this._deckState.guardUntil };
+          this._deckState = TD.stateWith(this._deckState, { page: 0 });
         }
       }
 
@@ -792,9 +810,17 @@
       // The buttons (plan 2b): touchdeck.js lays the last Room.Info out in
       // this shape and draws it, again only when a cell changes.
       var model = TD.moves(this._moves, this._deckMode);
+      // A rotation (P7): back to the top; the server resets for the new
+      // grid too, on the new report.
+      var shapeKey = s.rows + "x" + s.cols + (s.menu ? "m" : "");
+      if (this._deckShapeKey && shapeKey !== this._deckShapeKey && this._deckState.level !== "top") {
+        this._deckState = TD.stateWith(this._deckState, { level: "top", page: 0, srv: null, pending: null });
+      }
+      this._deckShapeKey = shapeKey;
       var st = this._deckState, bars = this._barsShown;
-      var cells = TD.cells(model, s, st.level, st.page);
+      var cells = TD.deckCells(model, s, st);
       deck.classList.toggle("deck-dark", model.dark);
+      deck.classList.toggle("deck-dead", this._deckMode === "dead");
       this._drawDeck(deck, this._deckMemo, cells, active);
       // Whether Menu is open is set on its button in place, never through the
       // cells: a change of cells rebuilds every button, and a rebuild while a
@@ -815,7 +841,10 @@
       var ms = TD.mapShape(s, sideways);
       this._sizeDeck(mapDeck, ms);
       mapDeck.classList.toggle("deck-dark", model.dark);
-      this._drawDeck(mapDeck, this._mapMemo, TD.cells(model, ms, st.level, st.page), active);
+      // The Map tab shows the T while a server level is open: it has no
+      // role cells (plan 3a-2 decision B23; P11: the same move ids).
+      var mapLevel = st.level === "srv" ? "top" : st.level;
+      this._drawDeck(mapDeck, this._mapMemo, TD.cells(model, ms, mapLevel, mapLevel === st.level ? st.page : 0), active);
     },
 
     // A grid's size from its shape (touchdeck.js shape or mapShape).
@@ -840,6 +869,11 @@
       memo.sig = sig;
       memo.cells = cells;
       memo.level = this._deckState.level;
+      if (this._fingerDown && el.childElementCount === cells.length) {
+        // D12: a finger is down; keep every button's element.
+        TD.patch(el, cells, document);
+        return;
+      }
       TD.render(el, cells, document);
       if (had !== null) {
         var to = el.children[TD.focusAfter(cells, Number(had), levelWas, this._deckState.level)];
@@ -891,10 +925,9 @@
       var TD = window.TouchDeck;
       if (!TD) return;
       var num = info ? info.num : null;
-      var level = TD.levelAfter(this._deckState.level, this._movesNum, num, TD.moves(info, this._deckMode));
-      if (level !== this._deckState.level) {
-        this._deckState = { level: level, page: 0, guardUntil: this._deckState.guardUntil };
-      }
+      // A room change leaves any level through toTop, with its 500 ms hold
+      // (touchdeck.js roomIn; review I4).
+      this._deckState = TD.roomIn(this._deckState, this._movesNum, num, TD.moves(info, this._deckMode), this._now());
       this._moves = info;
       this._movesNum = num;
       this.applyDeck();
@@ -908,16 +941,80 @@
       this.applyDeck();
     },
 
+    // The clock the deck's holds and timeouts read (a test replaces it).
+    _now: function () { return Date.now(); },
+
+    // A finger went down on cell i of a grid (-1: not on a button).
+    _deckFingerDown: function (i, which) {
+      var memo = which === "map" ? this._mapMemo : this._deckMemo;
+      this._fingerDown = true;
+      this._fingerCell = i >= 0 && memo.cells && memo.cells[i] ? { which: which, i: i, cell: memo.cells[i] } : null;
+    },
+
+    // The touch was cancelled (a scroll, the system took it): no press comes.
+    _deckFingerUp: function () {
+      this._fingerDown = false;
+      this._fingerCell = null;
+    },
+
+    // Char.Buttons arrived, or null when the connection closed (plan 3a-2).
+    setButtons: function (msg) {
+      var TD = window.TouchDeck;
+      if (!TD) return;
+      this._deckState = TD.buttonsIn(this._deckState, msg, this._now());
+      this.applyDeck();
+    },
+
+    // Char.Button.Level arrived: taken only if it answers the Open waiting,
+    // in this room and state (touchdeck.js levelIn).
+    setLevel: function (lv) {
+      var TD = window.TouchDeck;
+      if (!TD) return;
+      this._deckState = TD.levelIn(this._deckState, lv, this._movesNum, this._now());
+      this.applyDeck();
+    },
+
+    // A long press on a deck button (longpress.js, D12).
+    deckLongPress: function (el) {
+      if (!el || !el.getAttribute) return;
+      var which = el.parentNode === this._mapDeck ? "map" : "deck";
+      this._deckTap(Number(el.getAttribute("data-cell")), which, true);
+    },
+
+    // The server's queue is full, or has room (Char.Input.Queue).
+    setDeckQueueFull: function (full) {
+      this._queueFull = !!full;
+    },
+
     // A tap on cell i of a grid: "deck" (the slot) or "map" (the Map tab's
     // buttons, plan 2c). touchdeck.js tap decides what it does.
-    _deckTap: function (i, which) {
+    // long: a long press (deckLongPress, plan 3a-2).
+    _deckTap: function (i, which, long) {
       var TD = window.TouchDeck;
       var memo = which === "map" ? this._mapMemo : this._deckMemo;
       var c = memo.cells[i];
+      // The finger went down on this cell: press what it showed then. A
+      // patch since (D12) may have drawn another button here; its old id
+      // reaches the server, which refuses it as stale and resets, so the
+      // press never runs a button the player did not touch (review I3).
+      var f = this._fingerCell;
+      this._fingerCell = null;
+      if (f && f.which === which && f.i === i && f.cell) c = f.cell;
       if (!TD || !c) return;
-      var r = TD.tap(this._deckState, c, Date.now());
-      this._deckState = { level: r.level, page: r.page, guardUntil: r.guardUntil };
-      if (r.send && this._deckPress) this._deckPress(r.send);
+      var now = this._now();
+      var r = TD.tap(this._deckState, c, now, !!long, { queueFull: this._queueFull, dead: this._deckMode === "dead" });
+      this._deckState = TD.afterTap(this._deckState, r);
+      if (r.open && this._deckOpen) {
+        this._deckOpen(r.open);
+        // An Open with no Level in time heals (P3): openTimedOut sends the
+        // deck to the top only if that Open is still the one outstanding.
+        var self = this;
+        setTimeout(function () {
+          self._deckState = TD.openTimedOut(self._deckState, self._now());
+          self.applyDeck();
+        }, TD.OPEN_TIMEOUT_MS);
+      }
+      if (r.send && this._deckPress) this._deckPress(r.send, r.long);
       if (r.typed && this._deckType) this._deckType(r.typed);
       if (r.menu) { this._showBars(!this._barsShown); return; }
       // A tap on any other deck button is a pick: the bars Menu brought back

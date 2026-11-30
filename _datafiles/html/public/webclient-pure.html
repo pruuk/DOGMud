@@ -331,7 +331,7 @@
              the open tab (dashboard.js moves #dash-drawer in). Hidden while
              it holds neither. -->
         <div id="touch-slot" hidden>
-          <div id="touch-deck" class="deck-grid" role="group" aria-label="Movement"></div>
+          <div id="touch-deck" class="deck-grid" role="group" aria-label="Touch controls"></div>
         </div>
 
         <section class="dash-panel" id="panel-cmd" data-panel="cmd">
@@ -1211,6 +1211,18 @@
                 var q = ((GMCPStructs["Char"] || {}).Input || {}).Queue || {};
                 setInputQueueFull(q.full === true);
             },
+            // The touch deck's top level (touch arc spec 3, plan 3a-2): the
+            // state and the server's buttons for the grid this client
+            // reported. Event-only: never part of the Char node.
+            "Char.Buttons": function() {
+                var b = (GMCPStructs["Char"] || {}).Buttons;
+                if (window.Dashboard && Dashboard.setButtons) Dashboard.setButtons(b || null);
+            },
+            // A level the deck asked for (Char.Button.Open), echoing its seq.
+            "Char.Button.Level": function() {
+                var lv = (((GMCPStructs["Char"] || {}).Button) || {}).Level;
+                if (window.Dashboard && Dashboard.setLevel) Dashboard.setLevel(lv || null);
+            },
             "Char.Mutation": function() {
                 var m = (GMCPStructs["Char"] || {}).Mutation;
                 if (m && m.name) { mutationRevealEnqueue(m); }
@@ -2064,6 +2076,7 @@
         function setInputQueueFull(full) {
             inputQueueFull = full === true;
             if (document.body) document.body.classList.toggle("input-queue-full", inputQueueFull);
+            if (window.Dashboard && Dashboard.setDeckQueueFull) Dashboard.setDeckQueueFull(inputQueueFull);
         }
 
         // Queue an action that would have fired immediately (a tick, or a
@@ -3292,6 +3305,9 @@
                 // The server starts every connection at 80 columns. After the
                 // token, so a copyover reconnect reads the token first.
                 displayReport.connected(term.cols, term.rows);
+                // The touch deck's report goes again on every new socket,
+                // before any Char.Buttons (touch arc spec 3, D40).
+                if (window.Dashboard && Dashboard.deckConnected) Dashboard.deckConnected();
                 reconnectAttempts = 0;
 
                 // A new connection is a new login: the relay glue waits for
@@ -3456,6 +3472,7 @@
                 stopAutomation(); // nothing fires at the login prompts (#375)
                 setInputQueueFull(false); // the next connection's queue starts empty
                 if (window.Dashboard && Dashboard.setMoves) Dashboard.setMoves(null); // no buttons until the next Room.Info (plan 2b)
+                if (window.Dashboard && Dashboard.setButtons) Dashboard.setButtons(null); // nor the server's (plan 3a-2)
                 // Logged out: hide the companion key button and its form.
                 if (companionGlue) { companionGlue.disconnected(); }
 
@@ -3672,11 +3689,23 @@
         // rows: the deck's grey-out is only CSS, and Enter, Space or a screen
         // reader still activate a button. Once sent it is a player action
         // like a typed command (playerActed).
-        function sendButtonPress(id) {
+        // long: a long press (touch arc spec 3, plan 3a-2).
+        function sendButtonPress(id, long) {
             if (inputQueueFull) return false;
-            if (!SendGMCP("Char.Button.Press", { id: id })) return false;
+            if (!SendGMCP("Char.Button.Press", { id: id, long: !!long })) return false;
             playerActed(false);
             return true;
+        }
+
+        // A touch deck Open (plan 3a-2): asks the server for a level. It runs
+        // no command, so a full queue does not stop it (spec 2c).
+        function sendButtonOpen(o) {
+            return SendGMCP("Char.Button.Open", { id: o.id, seq: o.seq, long: !!o.long });
+        }
+
+        // The touch deck's report (touch arc spec 3, section 6).
+        function sendDeckReport(rep) {
+            return SendGMCP("Client.Display", { deck: rep });
         }
 
         function printNetStats() {
@@ -4053,7 +4082,11 @@
             // (owner ruling 2026-11-26: the client writes no text of its own
             // for the deck, and wraps none).
             if (window.Dashboard && Dashboard.setDeckSender) {
-                Dashboard.setDeckSender(sendButtonPress, playerSend);
+                Dashboard.setDeckSender(sendButtonPress, playerSend, sendButtonOpen, sendDeckReport);
+            }
+            // A long press on a server button with the corner mark (D12).
+            if (window.LongPress && window.Dashboard && Dashboard.deckLongPress) {
+                window.LongPress.attach(document, '.deck-grid button[data-long]', function (x, y, el) { Dashboard.deckLongPress(el); });
             }
 
             // 6) Play in Browser already said yes, so join straight away. Join
