@@ -45,7 +45,7 @@ commands:
     home: "Attack > special moves"
     plan: "3c"
   - verb: biome
-    typed: "a reference line about the biome; Look shows the room"
+    typed: "a reference line about the biome; Look shows the room (owner 2026-11-28)"
   - verb: bounty
     home: "More > Character > Bounties"
     plan: "3b"
@@ -78,19 +78,19 @@ commands:
     home: "More > People > Companions and Pets"
     plan: "3b"
   - verb: companion-ai
-    typed: "AI companion module, off by default; free text to a companion"
+    typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companion-ask
-    typed: "AI companion module, off by default; free text to a companion"
+    typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companion-boundary
-    typed: "AI companion module, off by default; free text to a companion"
+    typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companion-court
-    typed: "AI companion module, off by default; free text to a companion"
+    typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companion-part
-    typed: "AI companion module, off by default; free text to a companion"
+    typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companion-stay
-    typed: "AI companion module, off by default; free text to a companion"
+    typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companion-unstick
-    typed: "AI companion module, off by default; free text to a companion"
+    typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companions
     home: "More > People > Companions and Pets"
     plan: "3b"
@@ -176,7 +176,7 @@ commands:
     home: "More > Help > Hint"
     plan: "3b"
   - verb: history
-    typed: "an event log, rarely read"
+    typed: "an event log, rarely read (owner 2026-11-28)"
   - verb: hood
     home: "More > Stealth > Hood"
     plan: "3b"
@@ -216,12 +216,12 @@ commands:
   - verb: mail
     typed: "mail and inbox (spec 7.5)"
   - verb: map
-    typed: "the Map tab shows the map"
+    typed: "the Map tab shows the map (owner 2026-11-28)"
   - verb: maul
     home: "Attack > special moves"
     plan: "3c"
   - verb: motd
-    typed: "the message of the day shows at login"
+    typed: "the message of the day shows at login (owner 2026-11-28)"
   - verb: mudletmap
     typed: "Mudlet only"
   - verb: mudletui
@@ -340,16 +340,16 @@ commands:
   - verb: setdesc
     typed: "spec 7.5"
   - verb: sethome
-    typed: "a setting with named choices, rarely changed"
+    typed: "a setting with named choices, rarely changed (owner 2026-11-28)"
   - verb: shadow
     home: "More > Stealth > Shadow"
     plan: "3b"
   - verb: share
-    typed: "an amount of gold (R13)"
+    typed: "an amount of gold (R13; owner 2026-11-28)"
   - verb: shout
     typed: "say and the channels (spec 7.5)"
   - verb: show
-    typed: "showing an item to someone is rare and social"
+    typed: "showing an item to someone is rare and social (owner 2026-11-28)"
   - verb: sit
     home: "More > Recover > Rest"
     plan: "3b"
@@ -365,7 +365,7 @@ commands:
   - verb: sort
     typed: "spec 7.5"
   - verb: spells
-    typed: "Cast's own levels list the spells you know"
+    typed: "Cast's own levels list the spells you know (owner 2026-11-28)"
   - verb: stand
     home: "More > Recover > Stand"
     plan: "3b"
