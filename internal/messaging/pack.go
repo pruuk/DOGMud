@@ -33,7 +33,16 @@ import (
 // The narrow forms built in Go (internal/usercommands, scan) lay out with
 // it; the two-line table form uses PackUnitsKeepIndent.
 func PackUnits(units []string, first, rest, width int, names ...string) []string {
-	return pack(units, first, rest, width, true, func(unit string) bool { return slices.Contains(names, unit) })
+	return pack(units, first, rest, width, true, false, func(unit string) bool { return slices.Contains(names, unit) })
+}
+
+// PackUnitsHyphenated is PackUnits where a word broken at the edge ends
+// each piece but the last in a hyphen, inside the width ("Inter-" "act"),
+// as the touch deck draws a label too long for its cell (#779 P18). A
+// hyphen goes only where it fits: a piece already filling its line (a wide
+// character at the edge, a one-column line) breaks without one.
+func PackUnitsHyphenated(units []string, first, rest, width int, names ...string) []string {
+	return pack(units, first, rest, width, true, true, func(unit string) bool { return slices.Contains(names, unit) })
 }
 
 // PackUnitsKeepIndent is PackUnits for a layout where a column left of the
@@ -45,13 +54,15 @@ func PackUnits(units []string, first, rest, width int, names ...string) []string
 // detail pieces that long are character names (auction history's Seller
 // and Buyer), the accepted exception of ruling 8.
 func PackUnitsKeepIndent(units []string, first, rest, width int) []string {
-	return pack(units, first, rest, width, false, func(string) bool { return true })
+	return pack(units, first, rest, width, false, false, func(string) bool { return true })
 }
 
-// pack is PackUnits and PackUnitsKeepIndent: pullLeft says whether a
-// spaceless piece that fits the line but not its indent is pulled left, and
-// isName whether a unit's pieces may never be broken inside a word.
-func pack(units []string, first, rest, width int, pullLeft bool, isName func(string) bool) []string {
+// pack is PackUnits, PackUnitsHyphenated and PackUnitsKeepIndent: pullLeft
+// says whether a spaceless piece that fits the line but not its indent is
+// pulled left, hyphen whether a word broken at the edge ends each piece but
+// the last in a hyphen, and isName whether a unit's pieces may never be
+// broken inside a word.
+func pack(units []string, first, rest, width int, pullLeft, hyphen bool, isName func(string) bool) []string {
 	lines := []string{}
 	line, used := strings.Repeat(" ", first), first
 	empty := true
@@ -112,7 +123,7 @@ func pack(units []string, first, rest, width int, pullLeft bool, isName func(str
 				if !empty {
 					newLine()
 				}
-				for i, piece := range breakWord(part, width-used, width-rest) {
+				for i, piece := range breakWord(part, width-used, width-rest, hyphen) {
 					if i > 0 {
 						newLine()
 					}
@@ -134,9 +145,26 @@ func pack(units []string, first, rest, width int, pullLeft bool, isName func(str
 // firstWidth columns wide, the rest restWidth, the last what is left. Each
 // piece closes the colour spans open at its end and the next reopens them
 // (WrapAnsi does that at the line breaks put between the pieces).
-func breakWord(word string, firstWidth, restWidth int) []string {
+//
+// With hyphen, a piece the word continues past ends in "-" inside its
+// width: the break comes one column early, unless the rest of the word fits
+// the piece whole; a piece already full (a wide character at the edge, a
+// one-column width) breaks without a hyphen.
+func breakWord(word string, firstWidth, restWidth int, hyphen bool) []string {
 	var b strings.Builder
 	cols, limit := 0, max(1, firstWidth)
+	left := 0 // the word's columns not yet written, for hyphen
+	if hyphen {
+		for i := 0; i < len(word); {
+			if n := ansiTagLen(word[i:]); n > 0 {
+				i += n
+				continue
+			}
+			r, size := utf8.DecodeRuneInString(word[i:])
+			left += runeColumns(r)
+			i += size
+		}
+	}
 	for i := 0; i < len(word); {
 		if n := ansiTagLen(word[i:]); n > 0 {
 			b.WriteString(word[i : i+n])
@@ -145,10 +173,20 @@ func breakWord(word string, firstWidth, restWidth int) []string {
 		}
 		r, size := utf8.DecodeRuneInString(word[i:])
 		w := runeColumns(r)
-		if cols > 0 && cols+w > limit {
+		switch {
+		case !hyphen:
+			if cols > 0 && cols+w > limit {
+				b.WriteByte('\n')
+				cols, limit = 0, max(1, restWidth)
+			}
+		case cols > 0 && cols+left > limit && cols+w > limit-1:
+			if cols+1 <= limit {
+				b.WriteByte('-')
+			}
 			b.WriteByte('\n')
 			cols, limit = 0, max(1, restWidth)
 		}
+		left -= w
 		b.WriteString(word[i : i+size])
 		cols += w
 		i += size

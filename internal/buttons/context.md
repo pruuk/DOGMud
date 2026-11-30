@@ -145,9 +145,11 @@ content).
 ## Labels (`label.go`)
 
 `ShortLabel(label, cellChars)` fits a label to two lines of the client's
-cell (P18, `Deck.CellChars`): a word longer than a line takes a hyphen, the
-lines are wrapped by `messaging.WrapAnsi`, a cut ends in an ellipsis, and a
-trailing ` #N` is kept whole so twins stay apart. `cellChars` 0 sends the
+cell (P18, `Deck.CellChars`): the lines are laid out by
+`messaging.PackUnitsHyphenated` (a word longer than a line breaks with a
+hyphen), a cut is made by display columns (`runewidth.Truncate`) and ends in
+an ellipsis, and a trailing ` #N` is kept whole so twins stay apart. The
+package has no word loop of its own (guard `TestNoNewWordWrapper`). `cellChars` 0 sends the
 label whole. Faces, items and Back send it; aria keeps the full text. In a
 built level two items never show the same label: `distinctLabels` numbers a
 clash by place in cell order (B5), and the aria takes the same number. A

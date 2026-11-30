@@ -8,6 +8,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/util"
+	"github.com/mattn/go-runewidth"
 )
 
 // labelLines is how many lines a deck label may take (guard 7: two lines,
@@ -28,10 +29,12 @@ var labelOrdinal = regexp.MustCompile(`^(.*\S) (#\d+)$`)
 // still runs past the second line ends in an ellipsis. A trailing " #N" is
 // kept whole at the end of the last line and the name before it is what is
 // cut, so twins stay distinct (review I1); a cell too narrow for the ordinal
-// and one other character treats it as ordinary text. Lines are wrapped by
-// messaging.WrapAnsi, the server's one wrapper, and measured by
-// util.VisibleWidth. cellChars 0 (not reported) returns the label as it is,
-// and the client ellipsizes (P18's fallback).
+// and one other character treats it as ordinary text. Lines are laid out by
+// messaging.PackUnitsHyphenated (the server's one wrapper and word breaker),
+// measured by util.VisibleWidth and cut by display columns
+// (runewidth.Truncate), so wide characters never run over. cellChars 0 (not
+// reported) returns the label as it is, and the client ellipsizes (P18's
+// fallback).
 func ShortLabel(label string, cellChars int) string {
 	if cellChars <= 0 {
 		return label
@@ -44,7 +47,8 @@ func ShortLabel(label string, cellChars int) string {
 	if m := labelOrdinal.FindStringSubmatch(label); m != nil && util.VisibleWidth(m[2])+2 <= cellChars {
 		name, tail = m[1], ` `+m[2]
 	}
-	lines := labelWrap(name, cellChars)
+	// Lines may run past two; the cut below takes the first two.
+	lines := messaging.PackUnitsHyphenated(strings.Fields(name), 0, 0, cellChars)
 	if tail != `` && len(lines) == 1 {
 		return lines[0] + "\n" + tail[1:]
 	}
@@ -52,36 +56,9 @@ func ShortLabel(label string, cellChars int) string {
 		lines[len(lines)-1] += tail
 		return strings.Join(lines, "\n")
 	}
-	room := cellChars - util.VisibleWidth(tail) - 1 // one cell for the ellipsis
-	last := []rune(lines[labelLines-1])
-	if len(last) > room {
-		last = last[:room]
-	}
-	return lines[0] + "\n" + strings.TrimRight(string(last), ` -`) + labelEllipsis + tail
-}
-
-// labelWrap is text's lines at cellChars, wrapped by messaging.WrapAnsi once
-// labelHyphenate has split each word longer than a line; it may return more
-// than two lines.
-func labelWrap(text string, cellChars int) []string {
-	return strings.Split(messaging.WrapAnsi(labelHyphenate(text, cellChars), cellChars), "\n")
-}
-
-// labelHyphenate splits each word of text longer than cellChars into pieces
-// that end in a hyphen, as the approved mockup draws "Inter-" "act", and
-// joins the words with single spaces. It breaks no line: WrapAnsi never
-// splits a word longer than the line (F59), and this is the one job it adds.
-func labelHyphenate(text string, cellChars int) string {
-	words := []string{}
-	for w := range strings.FieldsSeq(text) {
-		for cellChars > 1 && util.VisibleWidth(w) > cellChars {
-			r := []rune(w)
-			words = append(words, string(r[:cellChars-1])+`-`)
-			w = string(r[cellChars-1:])
-		}
-		words = append(words, w)
-	}
-	return strings.Join(words, ` `)
+	room := cellChars - util.VisibleWidth(tail) - 1 // one column for the ellipsis
+	last := runewidth.Truncate(lines[labelLines-1], room, ``)
+	return lines[0] + "\n" + strings.TrimRight(last, ` -`) + labelEllipsis + tail
 }
 
 // distinctLabels is each item's label as one built level sends it (short)

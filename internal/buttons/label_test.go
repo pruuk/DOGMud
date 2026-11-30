@@ -49,7 +49,9 @@ func TestShortLabel_TwinsStayDistinct(t *testing.T) {
 // Every line ShortLabel makes is at most cellChars wide and there are at
 // most two, for any label and any cell from 2 to 12.
 func TestShortLabel_NeverRunsOver(t *testing.T) {
-	labels := []string{"Bloodstone Amulet of the Tidebound Warden", "x", "Aaaaaaaaaaaaaaaaaaaaaaaaaaa", "Give Rusty Sword to Ana", "Gate Guard #12", "Aaaaaaaaaaaaaa #3"}
+	labels := []string{"Bloodstone Amulet of the Tidebound Warden", "x", "Aaaaaaaaaaaaaaaaaaaaaaaaaaa", "Give Rusty Sword to Ana", "Gate Guard #12", "Aaaaaaaaaaaaaa #3",
+		// Wide characters take two columns each: cut by columns, not runes.
+		"漢字漢字漢字漢字漢字漢字", "漢字 漢字漢字 漢字漢字漢字", "漢字漢字 #2"}
 	for cc := 2; cc <= 12; cc++ {
 		for _, l := range labels {
 			lines := strings.Split(ShortLabel(l, cc), "\n")
