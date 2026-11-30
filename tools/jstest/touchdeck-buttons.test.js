@@ -260,5 +260,26 @@ var before = deckEl.children[0];
 TD.patch(deckEl, [{ kind: 'srv', id: 'b2', label: 'Talk', aria: 'Talk to Ana' }, { kind: 'page' }], fakeDoc);
 check('D12: the button under the finger is the same element', deckEl.children[0] === before, true);
 check('it is drawn with the new content (the press is Task 18\'s)', [deckEl.children[0].getAttribute('aria-label'), deckEl.children[0].getAttribute('data-long')], ['Talk to Ana', null]);
+check('the patched button wears the new content\'s classes, not the old', deckEl.children[0].className, 'deck-btn brass deck-srv');
+
+// D31: a held T takes no tap; a patch to a live button lets it press again.
+var heldEl = new El('div');
+TD.render(heldEl, [prompt[6]], fakeDoc);
+var heldBtn = heldEl.children[0];
+check('a held T is drawn disabled', [heldBtn.disabled, /deck-held/.test(heldBtn.className)], [true, true]);
+TD.patch(heldEl, [free[5]], fakeDoc);
+check('a patch from the held T to a live button: same element, enabled, its classes',
+    [heldEl.children[0] === heldBtn, heldEl.children[0].disabled, heldEl.children[0].className],
+    [true, false, 'deck-btn brass deck-srv deck-opens']);
+
+// A server icon this client does not know draws no icon: the label alone,
+// never a broken deck.
+var oddEl = new El('div');
+var oddDrawn = (function () {
+    try { TD.render(oddEl, [{ kind: 'srv', id: 'b3', label: 'Pray', icon: 'no-such-icon' }], fakeDoc); return oddEl.children[0]; }
+    catch (e) { return { threw: String(e) }; }
+}());
+check('an unknown icon name draws the label alone',
+    oddDrawn.children ? oddDrawn.children.map(function (k) { return k.className; }) : oddDrawn, ['deck-label']);
 
 process.exit(failures ? 1 : 0);

@@ -414,8 +414,10 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
   font-size: 8px;
   line-height: 1;
 }
-/* The Open waiting for its level: drawn pressed. */
-.deck-pending { filter: brightness(0.85); }
+/* The Open waiting for its level: drawn pressed, under the finger too
+   (outranks .brass:hover, sticky on a phone after a tap). */
+.deck-btn.deck-pending,
+.deck-btn.deck-pending:hover { filter: brightness(0.85); }
 /* Under a prompt the T waits (D31). */
 .deck-held { opacity: 0.22; }
 /* While the player is dead nothing presses until respawn (P6). */

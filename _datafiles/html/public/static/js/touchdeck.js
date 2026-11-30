@@ -451,7 +451,10 @@
         return svg;
     }
 
+    // A named deck icon, or null for a name this client does not draw (a
+    // server icon newer than the client): its button shows the label alone.
     function svgIcon(doc, name, cls) {
+        if (!own(ICONS, name)) return null;
         var d = ICONS[name];
         return lineIcon(doc, d.box, d.paths, cls);
     }
@@ -555,7 +558,8 @@
             b.setAttribute('data-cell', String(i));
             b.setAttribute('aria-label', ariaOf(c));
             if (disabledOf(c)) b.disabled = true;
-            if (c.icon) b.appendChild(svgIcon(doc, c.icon, 'deck-icon'));
+            var icon = c.icon ? svgIcon(doc, c.icon, 'deck-icon') : null;
+            if (icon) b.appendChild(icon);
             if (c.arrow) {
                 b.appendChild(textEl(doc, 'deck-arrow', c.arrow));
                 b.appendChild(textEl(doc, 'deck-letter', c.label));

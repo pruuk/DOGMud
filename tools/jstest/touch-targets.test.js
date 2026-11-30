@@ -219,6 +219,28 @@ check('the edge check can fail: a 2px border leaves no room for six characters a
     check('"' + label + '" fits its ' + TD.SMALL_BTN + 'px button with the small spacing',
         fits(label.length, tight, TD.SMALL_BTN, 2 * edgeOf('.deck-more')));
 });
+// The Open waiting for its level is drawn pressed even under the finger:
+// its filter outranks .brass:hover's (gomud.css), sticky on a phone after
+// a tap. Specificity as ids, classes and pseudo-classes, elements ignored.
+function specificity(sel) {
+    var s = sel.replace(/::[\w-]+/g, '');
+    return 100 * (s.match(/#[\w-]+/g) || []).length + (s.match(/\.[\w-]+|:[\w-]+/g) || []).length;
+}
+var hoverFilter = /filter:/.test(ruleOf(gomud, '.brass:hover')) ? specificity('.brass:hover') : NaN;
+var pendingSels = [];
+css.replace(/([^{}]+)\{([^}]*)\}/g, function (all, sels, body) {
+    if (!/filter:/.test(body)) return all;
+    sels.replace(/\/\*[\s\S]*?\*\//g, '').split(',').forEach(function (x) {
+        x = x.trim();
+        if (/\.deck-pending\b/.test(x) && /:hover\b/.test(x)) pendingSels.push(x);
+    });
+    return all;
+});
+check('.brass:hover sets a filter (the rule the pending press must beat)', hoverFilter > 0);
+check('a pending press keeps its filter under hover (' + pendingSels.join(', ') + ' over .brass:hover)',
+    pendingSels.some(function (x) { return specificity(x) > hoverFilter; }));
+check('the specificity check can fail: .deck-pending alone loses to .brass:hover',
+    !(specificity('.deck-pending') > hoverFilter));
 check('Back and More have no space before or after the arrow (Malia, S21 check)',
     [TD.BACK_LABEL, TD.MORE_LABEL].every(function (l) { return l.indexOf(' ') === -1; }));
 
