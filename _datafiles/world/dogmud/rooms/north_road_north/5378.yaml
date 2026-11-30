@@ -25,9 +25,7 @@ description: >
   week-old market sheet from Thornwall. Under the newest sheets the
   corner of a torn <ansi fg="itemname">page</ansi> still shows, pinned
   there by someone with no more use for it.
-biome: farmland
-skylight: 0.15
-lamp: 50
+biome: interior
 coord:
   x: -17
   y: 11
