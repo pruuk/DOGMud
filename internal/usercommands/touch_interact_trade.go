@@ -44,6 +44,25 @@ type merchant struct {
 	user      *users.UserRecord
 }
 
+// merchantsHere lists the merchants in room other than the player selfUserId,
+// in the order a typed buy tries them (actions.Buy: merchant players, then
+// mobs, each in room order). The guards read it too, so the deck's rule and
+// the guard's are one lookup.
+func merchantsHere(room *rooms.Room, selfUserId int) []merchant {
+	all := []merchant{}
+	for _, id := range room.GetPlayers(rooms.FindMerchant) {
+		if u := users.GetByUserId(id); u != nil && id != selfUserId {
+			all = append(all, merchant{ref: fmt.Sprintf(`@%d`, id), user: u})
+		}
+	}
+	for _, id := range room.GetMobs(rooms.FindMerchant) {
+		if m := mobs.GetInstance(id); m != nil {
+			all = append(all, merchant{ref: fmt.Sprintf(`#%d`, id), mob: m})
+		}
+	}
+	return all
+}
+
 // dealer is the merchant a typed buy tries first (actions.Buy: merchant
 // players, then mobs, each in room order; buy.go:366-367, 421, 441). ok is
 // false when there is none, or when any merchant here is not seen clearly
@@ -53,17 +72,7 @@ type merchant struct {
 // production writes a player's Character.Shop), so this is the room's one
 // merchant mob.
 func (s *interactScan) dealer() (merchant, bool) {
-	all := []merchant{}
-	for _, id := range s.room.GetPlayers(rooms.FindMerchant) {
-		if u := users.GetByUserId(id); u != nil && id != s.user.UserId {
-			all = append(all, merchant{ref: fmt.Sprintf(`@%d`, id), user: u})
-		}
-	}
-	for _, id := range s.room.GetMobs(rooms.FindMerchant) {
-		if m := mobs.GetInstance(id); m != nil {
-			all = append(all, merchant{ref: fmt.Sprintf(`#%d`, id), mob: m})
-		}
-	}
+	all := merchantsHere(s.room, s.user.UserId)
 	if len(all) == 0 {
 		return merchant{}, false
 	}

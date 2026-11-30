@@ -23,6 +23,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/awareness"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
 )
 
@@ -92,11 +93,14 @@ var touchScenes = []touchScene{
 		orig := r.Containers
 		t.Cleanup(func() { r.Containers = orig })
 		r.Containers = map[string]rooms.Container{"iron chest": {Lock: gamelock.Lock{Difficulty: 5}}}
+		// A locked exit too, so a lock with no Ref (an exit's) is resolved.
+		r.Exits["east"] = exit.RoomExit{RoomId: 2, Lock: gamelock.Lock{Difficulty: 5}}
+		t.Cleanup(func() { delete(r.Exits, "east") })
 		carry(t, u, items.New(10001))
 		// Pick lock and Defuse show only with the tools their commands need (M3).
 		carry(t, u, items.Item{ItemId: 90001, Spec: &items.ItemSpec{ItemId: 90001, Name: "lockpicks", Type: items.Lockpicks}})
 		carry(t, u, items.Item{ItemId: 90002, Spec: &items.ItemSpec{ItemId: 90002, Name: "Basic Disarm Kit", Type: items.Object}})
-	}, offers: []string{`picklock "iron chest"`, "defuse iron chest", "steal #100", "plant !", "give !"}},
+	}, offers: []string{`picklock "iron chest"`, "defuse iron chest", "picklock east", "defuse east", "steal #100", "plant !", "give !"}},
 	{name: "a forage biome", setup: func(t *testing.T, _ *users.UserRecord, r *rooms.Room) {
 		t.Cleanup(rooms.SeedBiomesForTest(map[string]*rooms.BiomeInfo{"forest": {BiomeId: "forest"}}))
 		orig := r.Biome
@@ -168,11 +172,13 @@ func forgeRecipe(t *testing.T, u *users.UserRecord) {
 	u.Character.KnownRecipes = map[string]int{"t-bar": 1}
 }
 
-// pressedLine is one pressable button Walk found and what its press gave.
+// pressedLine is one pressable button Walk found and what its press gave:
+// the object it is bound to (ref), its key (a carried item's, a recipe's or
+// a Buy row's request, where the line's object is not a room ref) and aria.
 type pressedLine struct {
-	ref, line string
-	dim       bool
-	depth     int
+	ref, key, aria, line string
+	dim                  bool
+	depth                int
 }
 
 // walkScene walks sc's deck and presses every item, returning the lines. The
@@ -205,31 +211,130 @@ func walkScene(t *testing.T, sc touchScene, user *users.UserRecord, room *rooms.
 		}
 		res := v.Press(false)
 		require.True(t, res.OK, "%s: %q must press", sc.name, v.Item.Line)
-		out = append(out, pressedLine{ref: v.Item.Ref, line: res.Line, dim: v.Item.Dim, depth: v.Depth})
+		out = append(out, pressedLine{ref: v.Item.Ref, key: v.Item.Key, aria: v.Item.Aria, line: res.Line, dim: v.Item.Dim, depth: v.Depth})
 	})
 	return out
 }
 
-// namesRef reports whether line names ref as one of its words (a quoted
-// two-word name counts as named).
+// namesRef reports whether line names ref as a whole word after the verb (a
+// quoted two-word name counts as named), so "#10" does not match "#100".
 func namesRef(line, ref string) bool {
 	if ref == `` {
 		return true
 	}
-	return strings.Contains(line, ` `+ref) || strings.Contains(line, ` "`+ref+`"`)
+	return regexp.MustCompile(` (` + regexp.QuoteMeta(ref) + `|"` + regexp.QuoteMeta(ref) + `")( |$)`).MatchString(line)
 }
 
 // buysFromTheOneMerchant is decision B11's one line that does not name the
 // object its button is bound to: a Buy row is bound to the dealer (so it is
 // stale once the dealer is not seen clearly) and runs "buy <row>", which
 // deals with the room's merchant as typing does (owner ruling R23). It holds
-// only for a buy line bound to the room's only merchant, a mob, with no
-// merchant player here.
-func buysFromTheOneMerchant(room *rooms.Room, l pressedLine) bool {
-	verb, _ := SplitInput(l.line)
-	mobs := room.GetMobs(rooms.FindMerchant)
-	return verb == `buy` && len(mobs) == 1 && len(room.GetPlayers(rooms.FindMerchant)) == 0 &&
-		l.ref == `#`+strconv.Itoa(mobs[0])
+// only for a buy line whose request is the row the button showed (its key),
+// bound to the room's only merchant, a mob: the deck's own list
+// (merchantsHere), so with a second merchant or a merchant player here it
+// does not hold.
+func buysFromTheOneMerchant(user *users.UserRecord, room *rooms.Room, l pressedLine) bool {
+	verb, rest := SplitInput(l.line)
+	ms := merchantsHere(room, user.UserId)
+	return verb == `buy` && rest == l.key && len(ms) == 1 && ms[0].mob != nil && ms[0].ref == l.ref
+}
+
+// resolveHere is the canonical ref of what word finds in room as the
+// commands' own lookups find it (D17): a player "@N" or creature "#N"
+// (FindByNameSeenBy), a corpse (FindCorpseIndex), a floor item
+// (FindOnFloor), else a container by name (FindVisibleContainerByName),
+// else a known exit by name (FindKnownExitByName). "" when it finds nothing
+// or both a player and a creature.
+func resolveHere(user *users.UserRecord, room *rooms.Room, word string) string {
+	switch {
+	case strings.HasPrefix(word, `@`) || strings.HasPrefix(word, `#`):
+		pid, mid := room.FindByNameSeenBy(user.Character, word)
+		switch {
+		case pid > 0 && mid == 0:
+			return `@` + strconv.Itoa(pid)
+		case mid > 0 && pid == 0:
+			return `#` + strconv.Itoa(mid)
+		}
+		return ``
+	case strings.HasPrefix(word, rooms.CorpseRefPrefix):
+		if idx := room.FindCorpseIndex(word, user.Character); idx >= 0 {
+			return room.Corpses[idx].ShorthandId()
+		}
+		return ``
+	case strings.HasPrefix(word, `!`):
+		if itm, ok := room.FindOnFloor(word, false); ok {
+			return itm.ShorthandId()
+		}
+		return ``
+	}
+	if c := room.FindVisibleContainerByName(user.Character, word); c != `` {
+		return c
+	}
+	name, _ := room.FindKnownExitByName(user.Character, word)
+	return name
+}
+
+// carriedRef is the ref of the carried item word finds (FindItem, the
+// finder give, plant, sell, appraise, offer and disenchant use), or "".
+func carriedRef(user *users.UserRecord, word string) string {
+	if itm, _, ok := user.Character.FindItem(word); ok {
+		return itm.ShorthandId()
+	}
+	return ``
+}
+
+// requireResolves is guard 1's D17 half: the object of a pressed line, found
+// by the commands' own lookups, is exactly the one the button showed. A
+// verb this does not know fails, so a new action cannot pass unchecked.
+func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l pressedLine) {
+	t.Helper()
+	verb, rest := SplitInput(l.line)
+	words := util.SplitButRespectQuotes(rest)
+	switch verb {
+	// Lines with no object: the room itself, the player's own bank, storage
+	// and pack, the room's forage and search, the merchant's whole list, and
+	// every floor item at once. Nothing to resolve.
+	case `search`, `forage`, `bank`, `storage`, `stow`, `list`:
+		require.Empty(t, rest, "%q: a no-object line carries no object", l.line)
+	case `look`, `get`:
+		if (verb == `look` && rest == ``) || (verb == `get` && rest == `all`) {
+			return
+		}
+		require.Equal(t, l.ref, resolveHere(user, room, rest), "%q must find what its button showed", l.line)
+	case `talk`, `consider`, `steal`, `loot`, `assess`, `salvage`:
+		require.Equal(t, l.ref, resolveHere(user, room, rest), "%q must find what its button showed", l.line)
+	case `unlock`, `lock`, `picklock`, `defuse`:
+		// One word (quoted when it holds a space) for the first three, the
+		// whole phrase for defuse (B15). An exit lock has no Ref; its aria
+		// names it.
+		name := rest
+		if verb != `defuse` {
+			require.Len(t, words, 1, "%q: one lock name", l.line)
+			name = words[0]
+		}
+		require.Equal(t, name, resolveHere(user, room, name), "%q must find its lock", l.line)
+		if l.ref != `` {
+			require.Equal(t, l.ref, name, "%q must find what its button showed", l.line)
+		}
+		require.Contains(t, l.aria, `the `+name, "%q: its aria must name the lock", l.line)
+	case `give`, `plant`:
+		require.Len(t, words, 2, "%q: an item and a person", l.line)
+		require.Equal(t, words[0], carriedRef(user, words[0]), "%q must find the carried item it names", l.line)
+		require.Equal(t, l.ref, resolveHere(user, room, words[1]), "%q must find whom its button showed", l.line)
+		if verb == `plant` {
+			require.Equal(t, l.key, words[0], "%q must plant the item its button showed", l.line)
+		}
+	case `sell`, `appraise`, `offer`, `disenchant`:
+		require.Equal(t, l.key, carriedRef(user, rest), "%q must find the carried item its button showed", l.line)
+	case `craft`:
+		r := crafting.FindRecipeByName(rest)
+		require.NotNil(t, r, "%q must find a recipe", l.line)
+		require.Equal(t, l.key, r.RecipeId, "%q must find the recipe its button showed", l.line)
+	case `buy`:
+		require.True(t, buysFromTheOneMerchant(user, room, l), "%q must buy the row its button showed from the room's one merchant", l.line)
+	default:
+		t.Fatalf("%q: guard 1 does not know how %s finds its object; teach requireResolves", l.line, verb)
+	}
 }
 
 // runLine runs line as a button line and returns the queued messages.
@@ -259,13 +364,16 @@ func TestTouchGuard_EveryInteractButtonRoundTrips(t *testing.T) {
 			}
 			lines := walkScene(t, sc, user, room)
 			require.NotEmpty(t, lines, "premise: the scene offers buttons")
+			for _, l := range lines {
+				require.True(t, isKnownButtonLine(user, room, l.line), "%q must be a line the parser accepts", l.line)
+				requireResolves(t, user, room, l)
+				if verb, _ := SplitInput(l.line); verb != `buy` {
+					require.True(t, namesRef(l.line, l.ref), "%q must name %q", l.line, l.ref)
+				}
+			}
 			for _, want := range append(append([]string{}, sc.offers...), sc.succeed...) {
 				require.True(t, slices.ContainsFunc(lines, func(l pressedLine) bool { return strings.HasPrefix(l.line, want) }),
 					"%s: premise: a button runs %q", sc.name, want)
-			}
-			for _, l := range lines {
-				require.True(t, isKnownButtonLine(user, room, l.line), "%q must be a line the parser accepts", l.line)
-				require.True(t, namesRef(l.line, l.ref) || buysFromTheOneMerchant(room, l), "%q must name %q", l.line, l.ref)
 			}
 			for _, want := range sc.succeed {
 				found := false
@@ -680,9 +788,35 @@ func TestTouchGuard_ProvidersCheckTheirObjectAtPressTime(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	require.NotEmpty(t, buttons.Providers(), "premise: the real Interact is registered")
-	hide := func(string) { room.RemoveMob(100) }
-	bad, _ := lineViolations(t, interactCtx(user, room), hide)
+	bad, _ := lineViolations(t, interactCtx(user, room), hideRef(t, room))
 	require.Empty(t, bad)
+}
+
+// hideRef removes from room the object a ref names, by the ref: a creature,
+// a player, a corpse or a floor item. A ref of any other form fails the
+// test, so a new form cannot be hidden by removing the wrong thing.
+func hideRef(t *testing.T, room *rooms.Room) func(ref string) {
+	return func(ref string) {
+		t.Helper()
+		switch {
+		case strings.HasPrefix(ref, `#`):
+			id, err := strconv.Atoi(ref[1:])
+			require.NoError(t, err, ref)
+			room.RemoveMob(id)
+		case strings.HasPrefix(ref, `@`):
+			id, err := strconv.Atoi(ref[1:])
+			require.NoError(t, err, ref)
+			room.RemovePlayer(id)
+		case strings.HasPrefix(ref, rooms.CorpseRefPrefix):
+			removeCorpseByIndex(room, ref)
+		case strings.HasPrefix(ref, `!`):
+			itm, ok := room.FindOnFloor(ref, false)
+			require.True(t, ok, ref)
+			room.RemoveItem(itm, false)
+		default:
+			t.Fatalf("hideRef: no way to hide %q", ref)
+		}
+	}
 }
 
 // The Line guard can fail: a provider that attacks #100 whatever is there.
@@ -690,8 +824,52 @@ func TestTouchGuard_TheLineGuardCanFail(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	t.Cleanup(buttons.RegisterForTest(attackProbe("attack #100")))
-	hide := func(string) { room.RemoveMob(100) }
-	bad, checked := lineViolations(t, interactCtx(user, room), hide)
+	bad, checked := lineViolations(t, interactCtx(user, room), hideRef(t, room))
 	require.Equal(t, 1, checked, "premise: the probe's one ref was checked")
+	require.Empty(t, room.GetMobs(), "premise: the Skeleton the probe named is gone")
 	require.NotEmpty(t, bad)
+}
+
+// namesRef matches whole words only: "#10" is not named by "#100".
+func TestTouchGuard_NamesRefMatchesWholeWords(t *testing.T) {
+	require.True(t, namesRef(`look #10`, `#10`))
+	require.False(t, namesRef(`look #100`, `#10`))
+	require.True(t, namesRef(`give !1:a #10`, `#10`))
+	require.False(t, namesRef(`give !1:a #100`, `#10`))
+	require.True(t, namesRef(`picklock "iron chest"`, `iron chest`))
+	require.True(t, namesRef(`defuse iron chest`, `iron chest`))
+	require.False(t, namesRef(`defuse iron chestnut`, `iron chest`))
+}
+
+// The Buy exemption can fail: it holds for the shop scene's Buy row, and not
+// for a line carrying another row's request, a second merchant mob, or a
+// merchant player here.
+func TestTouchGuard_TheBuyExemptionCanFail(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	sc := sceneNamed(t, "a shop")
+	sc.setup(t, user, room)
+	var buy pressedLine
+	for _, l := range walkScene(t, sc, user, room) {
+		if strings.HasPrefix(l.line, `buy `) {
+			buy = l
+		}
+	}
+	require.NotEmpty(t, buy.line, "premise: the shop has a Buy row")
+	require.True(t, buysFromTheOneMerchant(user, room, buy), "premise: the row holds")
+
+	other := buy
+	other.line = `buy Something Else`
+	require.False(t, buysFromTheOneMerchant(user, room, other), "a line carrying another row's request")
+
+	shopkeeper(t, room, 103, "Bea")
+	require.False(t, buysFromTheOneMerchant(user, room, buy), "two merchant mobs")
+	room.RemoveMob(103)
+	require.True(t, buysFromTheOneMerchant(user, room, buy), "premise: one merchant again")
+
+	bob := users.GetByUserId(2)
+	bob.Character.Shop = characters.Shop{{ItemId: 10001, Quantity: 1}}
+	t.Cleanup(func() { bob.Character.Shop = nil })
+	require.False(t, buysFromTheOneMerchant(user, room, buy), "a merchant player here")
 }
