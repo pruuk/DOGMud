@@ -4,7 +4,10 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/dialogue"
+	"github.com/GoMudEngine/GoMud/internal/gamelock"
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -171,4 +174,90 @@ func addSkeleton(t *testing.T, room *rooms.Room, id int) {
 	mobs.SetInstanceForTest(id, m)
 	room.AddMob(id)
 	t.Cleanup(func() { room.RemoveMob(id); mobs.SetInstanceForTest(id, nil) })
+}
+
+// 7.1: one floor item is taken at once; several open a stay level with All.
+func TestInteract_GetTakesOneAtOnceOrPicksWithAll(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	a, b := items.New(10001), items.New(10001)
+	room.AddItem(a, false)
+	t.Cleanup(func() { room.RemoveItem(a, false); room.RemoveItem(b, false) })
+	it := interactItems(t, user, room)
+	require.Equal(t, "get "+a.ShorthandId(), it["get"].Line)
+	room.AddItem(b, false)
+	require.True(t, interactItems(t, user, room)["get"].Opens)
+	lf, ok := interactProvider{}.Level(interactCtx(user, room), buttons.Descriptor{Slot: buttons.RoleInteract, Path: []string{"get"}})
+	require.True(t, ok)
+	require.True(t, lf.Stay, "Get's pick stays open (7.1)")
+	got := interactItems(t, user, room, "get")
+	require.Equal(t, "get "+b.ShorthandId(), got[b.ShorthandId()].Line)
+	require.Equal(t, "get all", got["all"].Line)
+}
+
+// D1: Loot shows for a creature corpse you may loot that holds something;
+// Corpse opens Assess and Salvage; a player corpse gets Assess only; in a
+// fight Corpse is Assess only (D24).
+func TestInteract_LootAndCorpse(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	orig := room.Corpses
+	t.Cleanup(func() { room.Corpses = orig })
+	room.AddCorpse(rooms.Corpse{MobId: 1, Character: characters.Character{Name: "Skeleton"}, Loot: rooms.Container{Gold: 5}})
+	ref := room.Corpses[len(room.Corpses)-1].ShorthandId()
+	it := interactItems(t, user, room)
+	require.Equal(t, "loot "+ref, it["loot"].Line)
+	require.True(t, it["corpse"].Opens)
+	acts := interactItems(t, user, room, "corpse")
+	require.Equal(t, "assess "+ref, acts["assess"].Line)
+	require.Equal(t, "salvage "+ref, acts["salvage"].Line)
+	require.True(t, acts["salvage"].Dim, "Salvage dims while the corpse holds loot (B20)")
+
+	room.Corpses[len(room.Corpses)-1].Loot = rooms.Container{}
+	_, hasLoot := interactItems(t, user, room)["loot"]
+	require.False(t, hasLoot, "an empty corpse has no Loot (D1)")
+
+	room.AddCorpse(rooms.Corpse{UserId: 2, Character: characters.Character{Name: "Bobrick"}, Loot: rooms.Container{Gold: 5}})
+	pc := room.Corpses[len(room.Corpses)-1].ShorthandId()
+	_, hasLoot = interactItems(t, user, room)["loot"]
+	require.False(t, hasLoot, "a player corpse seen clearly has no Loot, though it holds gold and no one owns it (D1)")
+	acts = interactItems(t, user, room, "corpse", pc)
+	require.Contains(t, acts, "assess")
+	require.NotContains(t, acts, "salvage", "a player corpse: Assess only (D1)")
+
+	fight(t, user)
+	acts = interactItems(t, user, room, "corpse", ref)
+	require.NotContains(t, acts, "salvage", "a fight: Assess only (D24)")
+}
+
+// P13: an unlocked container opens Look in and its contents (stay); a
+// locked one has no Container row.
+func TestInteract_Container(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	orig := room.Containers
+	t.Cleanup(func() { room.Containers = orig })
+	sword := items.New(10001)
+	room.Containers = map[string]rooms.Container{"chest": {Items: []items.Item{sword}}}
+	it := interactItems(t, user, room)
+	require.Equal(t, "Chest", it["container"].Label)
+	in := interactItems(t, user, room, "container")
+	require.Equal(t, "look in chest", in["look in"].Line)
+	require.Equal(t, "get "+sword.ShorthandId()+" from chest", in[sword.ShorthandId()].Line)
+	require.Equal(t, "chest", in[sword.ShorthandId()].Ref, "bound to the container")
+	ctx := interactCtx(user, room)
+	require.True(t, in[sword.ShorthandId()].Holds(ctx), "and to the item: it is there")
+	room.Containers = map[string]rooms.Container{"chest": {}}
+	require.False(t, in[sword.ShorthandId()].Holds(ctx), "taken since the build: the press is stale (M9)")
+
+	room.Containers = map[string]rooms.Container{"chest": {Lock: gamelock.Lock{Difficulty: 5}, Items: []items.Item{sword}}}
+	require.NotContains(t, interactItems(t, user, room), "container", "a locked container is Open's")
+
+	// Review M6: two containers open a pick, named in the same case as the
+	// one-container row.
+	room.Containers = map[string]rooms.Container{"chest": {}, "barrel": {}}
+	require.Equal(t, "Containers", interactItems(t, user, room)["container"].Label)
+	pick := interactItems(t, user, room, "container")
+	require.Equal(t, "Chest", pick["chest"].Label)
+	require.Equal(t, "Barrel", pick["barrel"].Label)
 }

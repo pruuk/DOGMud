@@ -85,6 +85,10 @@ var interactActions = []interactAction{
 	{key: `talk`, item: talkItem, level: talkLevel},
 	{key: `consider`, combat: true, item: considerItem, level: considerLevel},
 	{key: `search`, combat: true, item: searchItem},
+	{key: `get`, combat: true, item: getItem, level: getLevel},
+	{key: `loot`, combat: true, item: lootItem, level: lootLevel},
+	{key: `corpse`, combat: true, item: corpseItem, level: corpseLevel},
+	{key: `container`, item: containerItem, level: containerLevel},
 }
 
 // interactScan is one build's view of the room: the player, the room,
