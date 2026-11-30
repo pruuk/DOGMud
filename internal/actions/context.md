@@ -934,7 +934,8 @@ strand a word on its own line (#430). A line for one actor alone wraps at
   here whose `Character.RoomId` is another room, as `look`'s roster does.
 - **`VisibleLabels(viewer, room, v) map[string]string`** (`visible_labels.go`,
   #779 D19): the touch deck's label for each ref in `v`. A creature at clear
-  sight is its name with `look`'s ` #N` from `rooms.Room.PerceivedMobOrdinals`
+  sight is its name title-cased as `look` renders it (`casing.Title`), with
+  `look`'s ` #N` from `rooms.Room.PerceivedMobOrdinals`
   (a hidden twin is never counted); two listed corpses of one name are
   numbered in serial order; a player or creature at shapes is `Figure`,
   numbered in `aimFigures`' order when several. Built when a level is built,

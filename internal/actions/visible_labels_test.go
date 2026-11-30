@@ -46,6 +46,19 @@ func TestVisibleLabels_NumberTwinsAsLookDoes(t *testing.T) {
 	require.Regexp(t, ` #2$`, labels[c1])
 }
 
+// D19: a creature's label is look's own form of its name, title-cased as
+// FormattedName.String renders a mob, numbered or not.
+func TestVisibleLabels_TitleCaseAsLookDoes(t *testing.T) {
+	viewer, room := labelsFixture(t, 60)
+	mobs.GetInstance(743).Character.Name = "rat"
+	mobs.GetInstance(741).Character.Name = "gate guard"
+	mobs.GetInstance(742).Character.Name = "gate guard"
+	labels := VisibleLabels(viewer, room, VisibleHere(viewer, room))
+	require.Equal(t, "Rat", labels["#743"])
+	require.Equal(t, "Gate Guard #1", labels["#741"])
+	require.Equal(t, "Gate Guard #2", labels["#742"])
+}
+
 // D19: a hidden twin is not counted, so the guard the viewer sees is not
 // numbered and its label does not reveal that a second one is here.
 func TestVisibleLabels_AHiddenTwinIsNotCounted(t *testing.T) {

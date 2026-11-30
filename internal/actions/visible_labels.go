@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/GoMudEngine/GoMud/internal/casing"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
@@ -14,7 +15,8 @@ import (
 const figureLabel = `Figure`
 
 // VisibleLabels names each thing in v the way the touch deck labels it
-// (spec 3, D19), by ref: a creature at clear sight by its name with look's
+// (spec 3, D19), by ref: a creature at clear sight by its name title-cased
+// as look renders it (casing.Title), with look's
 // " #N" when another perceived creature here shares it
 // (rooms.Room.PerceivedMobOrdinals); a corpse with " #N" by serial order
 // when another listed corpse shares its name; a figure at shapes as
@@ -47,8 +49,10 @@ func VisibleLabels(viewer *users.UserRecord, room *rooms.Room, v Visible) map[st
 				label = fmt.Sprintf(`%s #%d`, figureLabel, figure)
 			}
 		case th.Kind == VisibleCreature:
+			// look's own form: FormattedName.String title-cases a mob name.
+			label = casing.Title(th.Name)
 			if id, _, ok := FigureRef(th.Ref); ok && ordinals[id] > 0 {
-				label = fmt.Sprintf(`%s #%d`, th.Name, ordinals[id])
+				label = fmt.Sprintf(`%s #%d`, label, ordinals[id])
 			}
 		case th.Kind == VisibleCorpse && corpseNames[th.Name] > 1:
 			corpseSeen[th.Name]++

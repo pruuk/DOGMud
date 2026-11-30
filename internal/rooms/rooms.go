@@ -2432,22 +2432,26 @@ func (r *Room) findMobByName(viewer *characters.Character, searchName string, fi
 // mob viewer does not perceive, so a hidden twin is never counted, unlike
 // GetMobDuplicateIndex. Unique names are absent from the map.
 func (r *Room) PerceivedMobOrdinals(viewer *characters.Character) map[int]int {
+	type perceived struct {
+		id   int // the room's listing id, the key the roster reads
+		name string
+	}
 	count := map[string]int{}
-	seen := []*mobs.Mob{}
+	seen := []perceived{}
 	for _, id := range r.mobs {
 		m := mobs.GetInstance(id)
 		if m == nil || m.Character.RoomId != r.RoomId || !viewer.Perceives(&m.Character) {
 			continue
 		}
 		count[m.Character.Name]++
-		seen = append(seen, m)
+		seen = append(seen, perceived{id, m.Character.Name})
 	}
 	out := map[int]int{}
 	next := map[string]int{}
-	for _, m := range seen {
-		if count[m.Character.Name] > 1 {
-			next[m.Character.Name]++
-			out[m.InstanceId] = next[m.Character.Name]
+	for _, p := range seen {
+		if count[p.name] > 1 {
+			next[p.name]++
+			out[p.id] = next[p.name]
 		}
 	}
 	return out
