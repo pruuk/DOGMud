@@ -90,6 +90,8 @@ Built by three read-only passes and re-checked by four BAR reviewers.
 | R19 | The sideways phone's side column grows to 5 rows by 3, so it holds the same buttons as upright. |
 | R20 | The owner approves this spec's menu mockups directly, as part of the spec review; Malia checks each plan on her S21 (this replaces, for step 3, the roadmap's "Malia approves a menu spec's mockup before the spec is approved"). |
 | R21 | Every trigger, whether built in the Automation panel or created by a long press, fires through one queue and one set of server-side gates: it waits while a prompt or menu is open, while the player is asleep, busy, or the command is not ready. One set of helpers, no second path for the new kinds (owner, 2026-11-27). |
+| R22 | While asleep, Interact is hidden (its cell empty). Typed play shows a sleeper nothing, and the deck must not let a sleeper read who is in the room. The layout hides the cell, so no provider can leak it (owner, 2026-11-28; plan 3a-2). |
+| R23 | No room holds two merchants. Content is fixed rather than building per-merchant shop machinery: Shop acts on the room's one merchant as typing does, and a content guard fails any room whose spawn list holds two shop mobs. The one such room, the Lake & Ladle's common room (5378), gives Sly Tam a cellar of his own (owner, 2026-11-28; plan 3a-2). |
 
 ## 4. Decisions taken without asking
 
