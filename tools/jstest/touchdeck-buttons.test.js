@@ -88,9 +88,20 @@ check('M12: Back works during the stay wait, and ends it', [backOut.level, backO
 check('M12: Menu works during the stay wait', TD.tap(waiting, { kind: 'menu' }, T0 + 2050, false, {}).menu, true);
 var refreshed = TD.levelIn(TD.afterTap(stayLv, stayPress), lv(1, { stay: true, items: [] }), 5243, T0 + 2100);
 check('P1: the refresh with the first seq is taken', [refreshed.level, refreshed.srv.items.length], ['srv', 0]);
+// P1's refresh is only the open stay level's own: its seq, its parent, and
+// a level that stays; it keeps the page the player is on.
+var stayOpen = TD.stateWith(stayLv, { page: 1 });
+var paged = TD.levelIn(stayOpen, lv(1, { stay: true }), 5243, T0 + 2100);
+check('P1: the refresh keeps the page', [paged.level, paged.page, paged.guardUntil], ['srv', 1, T0 + 2100 + TD.DOUBLE_TAP_MS]);
+check('P1: a Level with the seq but another parent is dropped',
+    TD.levelIn(stayOpen, lv(1, { stay: true, parent: 'b00000009', items: [] }), 5243, T0 + 2100), stayOpen);
+var plainOpen = TD.stateWith(st2, { page: 1 });
+check('P1: a level that does not stay takes no refresh',
+    TD.levelIn(plainOpen, lv(1, { items: [] }), 5243, T0 + 2100), plainOpen);
 check('M2: the refresh ends the wait with its own hold', [refreshed.guardUntil, refreshed.stayUntil], [T0 + 2100 + TD.DOUBLE_TAP_MS, 0]);
+var resetWait = TD.buttonsIn(TD.afterTap(stayLv, stayPress), { state: 'free', top: [], reset: true }, T0 + 2100);
 check('M2: a stale press answered by a reset ends the wait too',
-    TD.buttonsIn(TD.afterTap(stayLv, stayPress), { state: 'free', top: [], reset: true }, T0 + 2100).guardUntil, T0 + 2100 + TD.DOUBLE_TAP_MS);
+    [resetWait.guardUntil, resetWait.stayUntil], [T0 + 2100 + TD.DOUBLE_TAP_MS, 0]);
 
 check('a long press on a button without the mark is a tap', TD.tap(st0, INTERACT, T0 + 600, true, {}).open.long, false);
 var longBtn = { kind: 'srv', id: 'b00000002', long: true, longOpens: true };
@@ -103,6 +114,37 @@ check('P6: under mode dead nothing presses', TD.tap(st2, look, T0 + 2000, false,
 var cancelled = TD.afterTap(st1, TD.tap(st1, { kind: 'srv', id: 'b00000003' }, T0 + 700, false, {}));
 check('P3: another press cancels the Open', cancelled.pending, null);
 check('then its Level is dropped', TD.levelIn(cancelled, lv(1), 5243, T0 + 800).level, 'top');
+// P3 for every cell a press can land on while the Open waits: each acting
+// press clears it, so the late Level is dropped. st1 holds the Open from
+// the top level; the exits list's cells are pressed from an exits state
+// that holds the same Open.
+var exitsOpen = TD.stateWith(st1, { level: 'exits' });
+[
+    ['a move', st1, { kind: 'move', id: 'e1', lit: true }],
+    ['a dark move', st1, { kind: 'move', id: 'e1', dark: true }],
+    ['the other exits', st1, { kind: 'other', lit: true }],
+    ['the Dark tile', st1, { kind: 'dark' }],
+    ['an exit in the list', exitsOpen, { kind: 'exit', id: 'e2' }],
+    ['More exits', exitsOpen, { kind: 'more' }],
+    ['the list\'s Back', exitsOpen, { kind: 'back', id: '' }],
+    ['More choices', st1, { kind: 'page' }]
+].forEach(function (row) {
+    var after = TD.afterTap(row[1], TD.tap(row[1], row[2], T0 + 700, false, {}));
+    check('P3: ' + row[0] + ' cancels the Open', [after.pending, TD.levelIn(after, lv(1), 5243, T0 + 800).srv], [null, null]);
+});
+// A tap that does nothing is no press, and Menu only folds the bars: the
+// Open stands and its Level is still taken.
+[
+    ['an unlit move', { kind: 'move', id: 'e1', lit: false }],
+    ['an unlit other exits', { kind: 'other', lit: false }],
+    ['an empty slot', { kind: 'empty' }],
+    ['Menu', { kind: 'menu' }]
+].forEach(function (row) {
+    var after = TD.afterTap(st1, TD.tap(st1, row[1], T0 + 700, false, {}));
+    check('P3: ' + row[0] + ' keeps the Open', [after.pending && after.pending.seq, TD.levelIn(after, lv(1), 5243, T0 + 800).level], [1, 'srv']);
+});
+check('P3: a press refused with the queue full keeps the Open',
+    (TD.afterTap(st1, TD.tap(st1, { kind: 'srv', id: 'b00000003' }, T0 + 700, false, { queueFull: true })).pending || {}).seq, 1);
 
 check('a Back at the first level is the client\'s own', TD.tap(st2, { kind: 'back', id: '' }, T0 + 2000, false, {}).level, 'top');
 check('a Back from the second level asks the server', TD.tap(st2, { kind: 'back', id: 'b00000020' }, T0 + 2000, false, {}).open.id, 'b00000020');

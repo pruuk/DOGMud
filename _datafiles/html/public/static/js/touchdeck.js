@@ -350,6 +350,11 @@
             r.open = { id: id, seq: r.seq, long: !!lng };
             r.pending = { id: id, seq: r.seq, at: now };
         }
+        // P3: any press other than the pending one cancels the Open, so its
+        // late Level never replaces what the press did. A tap that does
+        // nothing (an unlit move, an empty slot, a refused press) is no
+        // press; Menu only folds the bars, so the Open stands.
+        function pressed() { r.pending = null; }
         switch (c.kind) {
         case 'srv':
             if (long && !c.long) long = false;
@@ -357,7 +362,7 @@
             if (o.queueFull) break;
             r.send = c.id;
             r.long = !!long;
-            r.pending = null;                       // P3: another press cancels the Open
+            pressed();
             if (st.level === 'srv' && !(r.srv && r.srv.stay)) {
                 r.level = 'top'; r.page = 0; r.srv = null; r.guardUntil = now + DOUBLE_TAP_MS;
             } else if (st.level === 'srv') {
@@ -372,17 +377,19 @@
         case 'page':
             r.page = (st.page || 0) + 1;
             r.guardUntil = now + DOUBLE_TAP_MS;
+            pressed();
             break;
         case 'move':
-            if ((c.lit || c.dark) && c.id) r.send = c.id;
+            if ((c.lit || c.dark) && c.id) { r.send = c.id; pressed(); }
             break;
         case 'exit':
             if (!c.id) break;
             r.send = c.id;
             r.guardUntil = now + DOUBLE_TAP_MS;
+            pressed();
             break;
         case 'other':
-            if (c.lit) { r.level = 'exits'; r.page = 0; r.guardUntil = now + DOUBLE_TAP_MS; }
+            if (c.lit) { r.level = 'exits'; r.page = 0; r.guardUntil = now + DOUBLE_TAP_MS; pressed(); }
             break;
         case 'back':
             // From a server level's second level, the server's Back (P4);
@@ -391,13 +398,14 @@
             r.level = 'top';
             r.page = 0;
             r.srv = null;
-            r.pending = null;
+            pressed();
             r.stayUntil = 0;
             r.guardUntil = now + DOUBLE_TAP_MS;
             break;
         case 'more':
             r.page = (st.page || 0) + 1;
             r.guardUntil = now + DOUBLE_TAP_MS;
+            pressed();
             break;
         case 'menu':
             // The bars (#938): dashboard.js shows or folds them. No hold
@@ -406,6 +414,7 @@
             break;
         case 'dark':
             r.typed = DARK_COMMAND;
+            pressed();
             break;
         }
         return r;
