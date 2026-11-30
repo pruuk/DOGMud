@@ -553,6 +553,34 @@
         return !!(settingsOpen || confirmOpen);
     }
 
+    // ---- The server's buttons (touch arc spec 3, plan 3a-2, #779) -------
+    // Spec docs/superpowers/specs/2026-11-27-touch-command-bar-design.md,
+    // section 6; approved mockup final-review.html (R20). The server builds
+    // every button for the grid this client reports (deckReport): the top
+    // level in Char.Buttons, a level in Char.Button.Level when asked
+    // (Char.Button.Open). The client lays them out and sends back only ids.
+
+    // Characters that fit one line of a button btn px wide (P18):
+    // JetBrains Mono's letters are 0.6em of labelPx, plus spacing, inside a
+    // 1px edge each side (touch-targets.test.js measures the same way).
+    function cellCharsFor(btn, labelPx, spacing) {
+        if (!(labelPx > 0)) return 0;
+        return Math.max(0, Math.floor((btn - 2) / (0.6 * labelPx + (spacing || 0))));
+    }
+
+    // The deck report (Client.Display deck, section 6): the grid, the cells
+    // the client keeps (the sideways Menu), whether the controls show (the
+    // setting, never the moment: a keyboard or a tab does not change it,
+    // plan 3a-2 decision B24) and the characters a cell line holds.
+    function deckReport(s, touch, cellChars) {
+        return {
+            rows: s.rows, cols: s.cols,
+            reserved: s.menu ? [s.rows * s.cols - 1] : [],
+            touch: !!touch,
+            cellChars: cellChars
+        };
+    }
+
     return {
         KEY: KEY, AUTOMATIC_SHOWS: AUTOMATIC_SHOWS,
         readPref: readPref, writePref: writePref, deckOn: deckOn,
@@ -562,6 +590,7 @@
         cells: cells, levelAfter: levelAfter, tap: tap, DOUBLE_TAP_MS: DOUBLE_TAP_MS,
         render: render, lineIcon: lineIcon, focusAfter: focusAfter, BACK_LABEL: BACK_LABEL, MORE_LABEL: MORE_LABEL,
         mapShape: mapShape, barsState: barsState, barsStayAfterPick: barsStayAfterPick,
+        cellCharsFor: cellCharsFor, deckReport: deckReport,
         BTN: BTN, GAP: GAP, SMALL_BTN: SMALL_BTN, SMALL_GAP: SMALL_GAP, PAD: PAD, SIDE_EDGES: SIDE_EDGES, SMALL_SPACING: SMALL_SPACING
     };
 }));

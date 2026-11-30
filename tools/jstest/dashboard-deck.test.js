@@ -418,4 +418,21 @@ check('every tab draws one line icon: a 24 box SVG, hidden from screen readers, 
     }));
 check('dashboard.js keeps no stroke-path loop of its own', /createElementNS/.test(SRC), false);
 
+// --- the deck report (plan 3a-2, D40) ----------------------------------------
+
+var reports = [];
+D.setDeckSender(function (id) { pressed.push(id); }, function (line) { typed.push(line); }, null,
+    function (rep) { reports.push(rep); return true; });
+D.deckConnected();
+check('a new connection reports the deck at once', reports, [{ rows: 2, cols: 6, reserved: [], touch: true, cellChars: 6 }]);
+D.applyDeck();
+check('the same deck is not reported twice', reports.length, 1);
+col.clientWidth = 330;
+D.applyDeck();
+check('(the deck drew 44px buttons)', deck.classList.contains('deck-small'), true);
+check('44px buttons still fit six characters: no new report', reports.length, 1);
+col.clientWidth = 346;
+D.deckConnected();
+check('a reconnect reports again (D40)', reports.length, 2);
+
 process.exit(failures ? 1 : 0);

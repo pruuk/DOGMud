@@ -174,6 +174,11 @@
     _gridInView: "deck", // "map" while the Map tab's buttons show, else "deck"
     // The sideways bars (#938, plan 2c): whether Menu brought them back.
     _barsShown: false,
+    // The deck report (touch arc spec 3, plan 3a-2): the sender, the JSON
+    // last sent, and the last shape drawn (reported with touch off too).
+    _deckReport: null,
+    _deckReported: "",
+    _lastShape: null,
 
     // folds: the deck shows Menu now (a sideways phone with the deck on).
     // Sets data-bars on #dashboard (never on the root, which the keyboard
@@ -748,6 +753,7 @@
       }
       slot.classList.toggle("deck-on", on);
       if (!on) {
+        this._reportDeck(TD.deckReport(this._lastShape || { rows: 2, cols: 6, menu: false }, false, 0));
         if (this._mapDeck) this._mapDeck.hidden = true;
         this._gridInView = "deck";
         this._setBars(false);
@@ -775,6 +781,9 @@
       var boxW = (col ? col.clientWidth : window.innerWidth) - 2;   // the slot's side borders
       var boxH = col ? col.clientHeight : window.innerHeight;
       var s = TD.shape(boxW, boxH, phone && !sideways, sideways);
+      this._lastShape = s;
+      this._reportDeck(TD.deckReport(s, true,
+        TD.cellCharsFor(s.button, this._labelPx(), s.button < TD.BTN ? TD.SMALL_SPACING : 0)));
       this._sizeDeck(deck, s);
       // The deck's height with its 2px top rule: a short tab keeps it.
       slot.style.setProperty("--deck-h", (s.height + 2) + "px");
@@ -841,9 +850,39 @@
     // The page hands over how the deck sends (plan 2b): press(id) sends a
     // Char.Button.Press, type(line) sends a command as if typed (the Dark
     // tile's look).
-    setDeckSender: function (press, type) {
+    // open(o) sends a Char.Button.Open (plan 3a-2) and report(rep) a
+    // Client.Display deck report; both optional.
+    setDeckSender: function (press, type, open, report) {
       this._deckPress = press;
       this._deckType = type;
+      this._deckOpen = open || null;
+      this._deckReport = report || null;
+    },
+
+    // Sends the deck report when it changed since the last one sent (D40).
+    _reportDeck: function (rep) {
+      if (!this._deckReport) return;
+      var j = JSON.stringify(rep);
+      if (j === this._deckReported) return;
+      if (this._deckReport(rep) !== false) this._deckReported = j;
+    },
+
+    // A new socket: the server starts the connection with no deck, so the
+    // report goes again at once, before any Char.Buttons can come (D40).
+    deckConnected: function () {
+      this._deckReported = "";
+      this.applyDeck();
+    },
+
+    // --deck-label in px, read once (12 when the page cannot say).
+    _labelPx: function () {
+      if (this._labelPxRead) return this._labelPxRead;
+      var px = 0;
+      try {
+        px = parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue("--deck-label"));
+      } catch (e) { px = 0; }
+      this._labelPxRead = px > 0 ? px : 12;
+      return this._labelPxRead;
     },
 
     // A Room.Info arrived, or null when the connection closed. After a move
