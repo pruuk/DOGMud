@@ -48,11 +48,14 @@ function problems(s, boxW, boxH) {
     var big = s.button >= TD.BTN && s.gap >= TD.GAP;
     var small = s.button >= TD.SMALL_BTN && s.gap >= TD.SMALL_GAP;
     // D37: the side column's fit counts the deck's 2px rule and the slot's
-    // two 1px borders.
-    var bigFits = s.side ? span(s.rows, TD.BTN, TD.GAP) + TD.SIDE_EDGES <= boxH : span(s.cols, TD.BTN, TD.GAP) <= boxW;
+    // two 1px borders. A missing export would make every comparison below
+    // false (NaN) and pass, so it is a problem of its own.
+    var edges = s.side ? TD.SIDE_EDGES : 0;
+    if (!Number.isFinite(edges)) { out.push('TD.SIDE_EDGES is not a number'); return out; }
+    var bigFits = s.side ? span(s.rows, TD.BTN, TD.GAP) + edges <= boxH : span(s.cols, TD.BTN, TD.GAP) <= boxW;
     if (!big && !(small && !bigFits)) out.push(s.button + 'px buttons with ' + s.gap + 'px gaps');
     if (!s.side && s.width > boxW) out.push(s.width + 'px wide in a ' + boxW + 'px box');
-    if (s.side && s.height + TD.SIDE_EDGES > boxH) out.push((s.height + TD.SIDE_EDGES) + 'px tall in a ' + boxH + 'px box');
+    if (s.side && s.height + edges > boxH) out.push((s.height + edges) + 'px tall in a ' + boxH + 'px box');
     return out;
 }
 
@@ -104,13 +107,24 @@ check('the guard fails 44px where 48px fits',
     problems({ rows: 2, cols: 6, button: 44, gap: 5, side: false, width: 305, height: 109 }, 346, 600).length > 0);
 check('the guard fails a deck wider than its box',
     problems({ rows: 2, cols: 6, button: 48, gap: 8, side: false, width: 344, height: 120 }, 300, 600).length > 0);
+check('the guard fails a side column taller than its box with the edges',
+    problems({ rows: 5, cols: 3, button: 48, gap: 8, side: true, width: 160, height: 288 }, 0, 291).length > 0);
+
+// TD.SIDE_EDGES is the stylesheet's: the deck's top rule (#touch-deck) plus
+// the sideways slot's two borders (the sideways media block's #touch-slot).
+var deckRuleTop = Number((/#touch-deck \{[^}]*border-top:\s*(\d+)px/.exec(css) || [])[1]);
+var sideBorder = Number((/> #touch-slot \{[^}]*border-width:\s*(\d+)px/.exec(css) || [])[1]);
+check('TD.SIDE_EDGES is the deck\'s rule plus the sideways slot\'s two borders (' +
+      deckRuleTop + ' + 2 x ' + sideBorder + ')',
+    deckRuleTop > 0 && sideBorder > 0 && deckRuleTop + 2 * sideBorder === TD.SIDE_EDGES);
 
 check('MAP_TOP is the space dashboard.css puts above the Map tab buttons',
     new RegExp('> #map-deck \\{[^}]*padding-top: ' + MAP_TOP + 'px').test(css));
 check('MAP_RIGHT is the space dashboard.css puts right of the Map tab buttons',
     new RegExp('> #map-deck \\{[^}]*padding-right: ' + MAP_RIGHT + 'px').test(css));
-check('MAP_CARD_MIN is the floor dashboard.css gives the Map card',
-    new RegExp('#dash-drawer:has\\(#panel-map\\) \\{ --drawer-cap: max\\(80px, 45vh, ' + MAP_CARD_MIN + 'px\\)').test(css));
+// Both lines: the 45vh one and the 45dvh one under @supports.
+check('MAP_CARD_MIN is the floor dashboard.css gives the Map card (vh and dvh)',
+    (css.match(new RegExp('#dash-drawer:has\\(#panel-map\\) \\{ --drawer-cap: max\\(80px, 45d?vh, ' + MAP_CARD_MIN + 'px\\)', 'g')) || []).length === 2);
 check('the Map guard fails three rows in a sideways card',
     TD.mapShape(TD.shape(0, 300, true, true), false).height > Math.floor(0.45 * 360) - CARD_CUT - MAP_TITLE);
 
