@@ -303,7 +303,7 @@
           var b = e.target && e.target.closest ? e.target.closest("button[data-cell]") : null;
           deckOwner._deckFingerDown(b ? Number(b.getAttribute("data-cell")) : -1, g[1]);
         }, { passive: true });
-        g[0].addEventListener("touchend", function () { deckOwner._fingerDown = false; }, { passive: true });
+        g[0].addEventListener("touchend", function () { deckOwner._deckFingerEnd(); }, { passive: true });
         g[0].addEventListener("touchcancel", function () { deckOwner._deckFingerUp(); }, { passive: true });
       });
 
@@ -942,13 +942,35 @@
     },
 
     // The clock the deck's holds and timeouts read (a test replaces it).
-    _now: function () { return Date.now(); },
+    // A monotonic clock where the browser has one, so a wall clock step
+    // (a time sync, a manual change) never strands the Open timeout or a
+    // hold; Date.now only where performance.now is missing.
+    _now: function () {
+      var p = window.performance;
+      return p && typeof p.now === "function" ? p.now() : Date.now();
+    },
+
+    // How long after the finger lifts its click may still use the cell it
+    // went down on. A browser fires the click at once; a touch that ended
+    // with no click (slid off, a disabled button) leaves a record that a
+    // later keyboard or mouse click must not use (review of Task 18).
+    FINGER_CLICK_MS: 1000,
 
     // A finger went down on cell i of a grid (-1: not on a button).
     _deckFingerDown: function (i, which) {
       var memo = which === "map" ? this._mapMemo : this._deckMemo;
       this._fingerDown = true;
       this._fingerCell = i >= 0 && memo.cells && memo.cells[i] ? { which: which, i: i, cell: memo.cells[i] } : null;
+    },
+
+    // The finger lifted: a redraw rebuilds again, and the cell it went down
+    // on is kept only for the click that follows at once (FINGER_CLICK_MS).
+    _deckFingerEnd: function () {
+      this._fingerDown = false;
+      if (this._fingerCell) {
+        var f = this._fingerCell;
+        this._fingerCell = { which: f.which, i: f.i, cell: f.cell, endedAt: this._now() };
+      }
     },
 
     // The touch was cancelled (a scroll, the system took it): no press comes.
@@ -997,11 +1019,15 @@
       // patch since (D12) may have drawn another button here; its old id
       // reaches the server, which refuses it as stale and resets, so the
       // press never runs a button the player did not touch (review I3).
+      // A record whose finger lifted too long ago is from a touch that
+      // never clicked; this tap is a keyboard's or a mouse's (review of
+      // Task 18).
+      var now = this._now();
       var f = this._fingerCell;
       this._fingerCell = null;
-      if (f && f.which === which && f.i === i && f.cell) c = f.cell;
+      var fresh = f && (f.endedAt === undefined || now - f.endedAt <= this.FINGER_CLICK_MS);
+      if (fresh && f.which === which && f.i === i && f.cell) c = f.cell;
       if (!TD || !c) return;
-      var now = this._now();
       var r = TD.tap(this._deckState, c, now, !!long, { queueFull: this._queueFull, dead: this._deckMode === "dead" });
       this._deckState = TD.afterTap(this._deckState, r);
       if (r.open && this._deckOpen) {

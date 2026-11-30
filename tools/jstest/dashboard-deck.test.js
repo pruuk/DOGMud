@@ -411,6 +411,15 @@ D.applyDeck();
 var opens = [], presses = [];
 D.setDeckSender(function (id, long) { presses.push([id, !!long]); }, function (line) { typed.push(line); },
     function (o) { opens.push(o); return true; }, function () { return true; });
+// The page's own clock is monotonic where the browser has one, so a wall
+// clock step cannot strand the Open timeout (review of Task 18); Date.now
+// only where performance.now is missing.
+var realNow = D._now;
+win.performance = { now: function () { return 42.5; } };
+check('the deck clock reads performance.now', realNow.call(D), 42.5);
+delete win.performance;
+var fallback = realNow.call(D);
+check('and falls back to Date.now without it', typeof fallback === 'number' && isFinite(fallback) && Math.abs(fallback - Date.now()) < 5000, true);
 var clock = 100000;
 D._now = function () { return clock; };
 D.setMoves(tower);
@@ -499,6 +508,29 @@ var kept = deck.children.slice();
 D._deckFingerDown(5, 'deck');
 D.setButtons({ state: 'free', reset: false, top: [{ id: 'b00000002', cell: 5, label: 'Inter-\nact', aria: 'Interact', kind: 'command', home: 'fixed', opens: true }] });
 check('D12: a redraw with a finger down keeps each button element', deck.children.every(function (c, i) { return c === kept[i]; }), true);
+
+// The finger lifts (touchend): the click that follows at once still presses
+// what the finger went down on (b00000001, patched to b00000002 since).
+clock += 600;   // past the reset's hold
+D._deckFingerEnd();
+check('a lifted finger ends the patching', D._fingerDown, false);
+clock += 50;
+D._deckTap(5, 'deck');
+check('the click right after the finger lifts presses what it went down on', opens[opens.length - 1].id, 'b00000001');
+clock += TD.OPEN_TIMEOUT_MS;
+flushTimers();
+// A touch that ended with no click (slid off, a disabled button) leaves its
+// record; a keyboard or mouse click later presses what the cell shows now
+// (review of Task 18).
+clock += 600;
+D._deckFingerDown(5, 'deck');
+D.setButtons({ state: 'free', reset: false, top: [{ id: 'b00000003', cell: 5, label: 'Inter-\nact', aria: 'Interact', kind: 'command', home: 'fixed', opens: true }] });
+D._deckFingerEnd();
+clock += D.FINGER_CLICK_MS + 1;
+D._deckTap(5, 'deck');
+check('a click long after the finger lifted presses the cell as it is now', opens[opens.length - 1].id, 'b00000003');
+clock += TD.OPEN_TIMEOUT_MS;
+flushTimers();
 D._deckFingerUp();
 D.setButtons(null);
 

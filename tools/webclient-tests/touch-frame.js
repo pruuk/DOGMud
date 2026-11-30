@@ -105,7 +105,36 @@ check(roomAt > 0 && movesAt > roomAt && movesAt < coordsAt, 'Room.Info reaches t
 check(/Dashboard\.setDeckSender\(sendButtonPress, playerSend, sendButtonOpen, sendDeckReport\)/.test(html), 'a deck button sends through sendButtonPress (its id as Char.Button.Press; webclient-input-queue.test.js runs it), the Dark tile types look through playerSend, the typed command path, an Open goes through sendButtonOpen and the deck report through sendDeckReport (plan 3a-2)');
 check(/function sendButtonPress\(id, long\) \{[\s\S]{0,400}SendGMCP\("Char\.Button\.Press", \{ id: id, long: !!long \}\)/.test(html), 'sendButtonPress sends the id and whether it was a long press, nothing else (plan 3a-2)');
 check(/function sendButtonOpen\(o\) \{[\s\S]{0,200}SendGMCP\("Char\.Button\.Open", \{ id: o\.id, seq: o\.seq, long: !!o\.long \}\)/.test(html), 'sendButtonOpen sends the id, the seq and the long flag as Char.Button.Open (plan 3a-2)');
-check(/"Commands": function\(\) \{[^}]*syncDeckMode\(\);/.test(html) && /"Commands\.State": function\(\) \{\s*checkDeathClearsQueue\(\);\s*syncDeckMode\(\);/.test(html), 'Commands.State\'s mode reaches the deck');
+// The body of the block that opens at the first "{" after marker, by brace
+// count ('' when the marker is missing). The page's handlers hold no braces
+// in strings, so a plain count is enough.
+function blockAfter(src, marker) {
+  const at = src.indexOf(marker);
+  if (at < 0) return '';
+  const open = src.indexOf('{', at + marker.length - 1);
+  let depth = 0;
+  for (let i = open; i < src.length; i++) {
+    if (src[i] === '{') depth++;
+    else if (src[i] === '}' && --depth === 0) return src.slice(open + 1, i);
+  }
+  return '';
+}
+// Plan 3a-2: the server's buttons. An Open runs no command, so a full queue
+// never stops it (spec 2c): sendButtonOpen must not read inputQueueFull.
+const openBody = blockAfter(html, 'function sendButtonOpen(o) {');
+check(openBody !== '' && !/inputQueueFull/.test(openBody), 'sendButtonOpen never reads inputQueueFull: an Open goes with the queue full (plan 3a-2, spec 2c)');
+const reportBody = blockAfter(html, 'function sendDeckReport(rep) {');
+check(/^\s*return SendGMCP\("Client\.Display", \{ deck: rep \}\);\s*$/.test(reportBody), 'sendDeckReport sends the report as Client.Display {deck: rep} and nothing else (plan 3a-2)');
+const buttonsBody = blockAfter(html, '"Char.Buttons": function() {');
+check(/\(GMCPStructs\["Char"\] \|\| \{\}\)\.Buttons;/.test(buttonsBody) && /Dashboard\.setButtons\(b \|\| null\)/.test(buttonsBody), 'Char.Buttons reaches Dashboard.setButtons (plan 3a-2)');
+const levelBody = blockAfter(html, '"Char.Button.Level": function() {');
+check(/\(\(\(GMCPStructs\["Char"\] \|\| \{\}\)\.Button\) \|\| \{\}\)\.Level;/.test(levelBody) && /Dashboard\.setLevel\(lv \|\| null\)/.test(levelBody), 'Char.Button.Level reaches Dashboard.setLevel (plan 3a-2)');
+const onopenBody = blockAfter(html, 'socket.onopen = function() {');
+check(/if \(window\.Dashboard && Dashboard\.deckConnected\) Dashboard\.deckConnected\(\);/.test(onopenBody), 'every new socket reports the deck again (Dashboard.deckConnected in onopen, D40)');
+const oncloseBody = blockAfter(html, 'socket.onclose = function(event) {');
+check(/if \(window\.Dashboard && Dashboard\.setButtons\) Dashboard\.setButtons\(null\);/.test(oncloseBody), 'a closed socket forgets the server\'s buttons (setButtons(null) in onclose, plan 3a-2)');
+check(/window\.LongPress\.attach\(document, '\.deck-grid button\[data-long\]', function \(x, y, el\) \{ Dashboard\.deckLongPress\(el\); \}\);/.test(html), 'a long press reaches the deck only on a button with the long mark (data-long, D12)');
+check(/"Commands": function\(\) \{[^}]*syncDeckMode\(\);/.test(html) &&/"Commands\.State": function\(\) \{\s*checkDeathClearsQueue\(\);\s*syncDeckMode\(\);/.test(html), 'Commands.State\'s mode reaches the deck');
 check(/socket\.onclose = function\(event\) \{[\s\S]{0,300}if \(window\.Dashboard && Dashboard\.setMoves\) Dashboard\.setMoves\(null\);/.test(html), 'a closed connection clears the buttons');
 check(/TD\.deckCells\(model, s, st\)/.test(dash) && /TD\.cells\(model, ms, mapLevel, /.test(dash) && /TD\.render\(el, cells, document\)/.test(dash), 'applyDeck draws the cells touchdeck.js lays out, in both grids: the deck with the server\'s buttons and levels (deckCells), the Map tab with the T only (plan 3a-2, B23)');
 check(/closest\("button\[data-cell\]"\)/.test(dash), 'one click handler serves every deck button');
