@@ -830,16 +830,19 @@ func BuyChoices(buyer Actor, shopMob *mobs.Mob, shopUser *users.UserRecord) []Bu
 
 // choicesNamed turns catalogue names into choices: a second row of one name
 // asks by position, "2.name", as Buy selects (util.FindMatchIndexIn), and is
-// labelled "name #2", an ordinal ShortLabel keeps whole (review I1).
+// labelled "name #2", an ordinal ShortLabel keeps whole (review I1). Names
+// are counted as Buy's match compares them (util.NormalizeForMatch: case and
+// apostrophes ignored), so "Healers Root" after "Healer's Root" is a twin.
 func choicesNamed(names []string) []BuyChoice {
 	out := make([]BuyChoice, 0, len(names))
 	seen := map[string]int{}
 	for _, n := range names {
-		seen[n]++
+		key := util.NormalizeForMatch(n)
+		seen[key]++
 		label, req := n, n
-		if seen[n] > 1 {
-			label = fmt.Sprintf(`%s #%d`, n, seen[n])
-			req = fmt.Sprintf(`%d.%s`, seen[n], n)
+		if seen[key] > 1 {
+			label = fmt.Sprintf(`%s #%d`, n, seen[key])
+			req = fmt.Sprintf(`%d.%s`, seen[key], n)
 		}
 		out = append(out, BuyChoice{Label: label, Request: req})
 	}

@@ -7,6 +7,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/baubles"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/shops"
+	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
 )
 
@@ -19,6 +20,23 @@ func TestChoicesNamed_TellsTwinRowsApartByPosition(t *testing.T) {
 		{Label: "Rusty Pot", Request: "Rusty Pot"},
 		{Label: "Trinket #2", Request: "2.Trinket"},
 	}, choicesNamed([]string{"Trinket", "Rusty Pot", "Trinket"}))
+}
+
+// B12 (review): Buy's match ignores case and apostrophes
+// (util.NormalizeForMatch), so two names that differ only there are twins to
+// it, and the second must ask by position or its press buys the first.
+func TestChoicesNamed_TwinsAsBuyMatchesThem(t *testing.T) {
+	names := []string{"Healer's Root", "Healers Root", "healers root"}
+	choices := choicesNamed(names)
+	require.Equal(t, []BuyChoice{
+		{Label: "Healer's Root", Request: "Healer's Root"},
+		{Label: "Healers Root #2", Request: "2.Healers Root"},
+		{Label: "healers root #3", Request: "3.healers root"},
+	}, choices)
+	for i, c := range choices {
+		pick, _ := util.FindMatchIndexIn(c.Request, names...)
+		require.Equal(t, i, pick, "the request %q selects its own row, as Buy selects", c.Request)
+	}
 }
 
 // B12 (fact review): a shelf over its cap is trimmed by Buy before it

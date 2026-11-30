@@ -2118,7 +2118,9 @@ above. `sellOneToMerchant` hands it to `sellBaubleToMerchant`, and
   Buy trims it (`shelfChoiceNames`), or `buildLegacyCatalog(...).allNames()`
   for a legacy shop or merchant player. It changes nothing (no restock, no
   trim of the living shop). A second row of one name gets `Request`
-  `2.name` and `Label` `name #2` (`choicesNamed`).
+  `2.name` and `Label` `name #2` (`choicesNamed`); names are compared as
+  Buy's match compares them (`util.NormalizeForMatch`), so `Healers Root`
+  after `Healer's Root` is a twin.
 - `BaubleOfferFrom(item, mob)` is the same offer for one merchant, without
   the purse check; `offer` and `appraise` say `QuoteSale` instead, which
   adds it. `mobs.GetSellPrice` returns 0 for any bauble.
