@@ -5,11 +5,13 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/dialogue"
 	"github.com/GoMudEngine/GoMud/internal/gamelock"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/mutations"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/state"
@@ -366,4 +368,128 @@ func TestInteract_StealAndPlant(t *testing.T) {
 	require.Equal(t, "steal #100", interactItems(t, user, room, "steal")["#100"].Line)
 	require.True(t, interactItems(t, user, room, "plant")["#100"].Opens)
 	require.Equal(t, "plant "+sword.ShorthandId()+" #100", interactItems(t, user, room, "plant", "#100")[sword.ShorthandId()].Line)
+}
+
+// shopkeeper puts a merchant mob named name in room as instance id, selling
+// item 10001.
+func shopkeeper(t *testing.T, room *rooms.Room, id int, name string) *mobs.Mob {
+	t.Helper()
+	m := &mobs.Mob{MobId: 2, InstanceId: id, HomeRoomId: room.RoomId, Zone: "TestZone"}
+	m.Character.Name = name
+	m.Character.RoomId = room.RoomId
+	m.Character.Shop = characters.Shop{{ItemId: 10001, Quantity: 3}}
+	mobs.SetInstanceForTest(id, m)
+	room.AddMob(id)
+	t.Cleanup(func() { room.RemoveMob(id); mobs.SetInstanceForTest(id, nil) })
+	return m
+}
+
+// R23, B11, B13: Shop shows with the room's merchant (no room holds two,
+// owner ruling R23, held by the content guard of Task 9) and acts on that
+// merchant as typing does: Buy lines name no merchant. Sell sits in the top
+// row (D36); item buttons hold only while the item is carried (M9).
+func TestInteract_Shop(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	sword := items.New(10001)
+	user.Character.StoreItem(sword)
+	t.Cleanup(func() { user.Character.RemoveItem(sword) })
+	require.NotContains(t, interactItems(t, user, room), "shop")
+	shopkeeper(t, room, 102, "Ana")
+	require.Contains(t, interactItems(t, user, room), "shop")
+	require.Equal(t, []string{"list", "sell", "buy", "appraise", "offer"}, keysOf(t, user, room, "shop"))
+	shop := interactItems(t, user, room, "shop")
+	require.Equal(t, "Buy", shop["buy"].Label)
+	require.Equal(t, "#102", shop["buy"].Ref, "bound to the merchant, seen clearly at the press")
+	buy := interactItems(t, user, room, "shop", "buy")
+	require.Len(t, buy, 1)
+	for _, it := range buy {
+		require.Equal(t, "buy Iron Sword", it.Line, "as typed: buy deals with the room's merchant")
+	}
+	sell := interactItems(t, user, room, "shop", "sell")[sword.ShorthandId()]
+	require.Equal(t, "sell "+sword.ShorthandId(), sell.Line)
+	ctx := interactCtx(user, room)
+	require.True(t, sell.Holds(ctx))
+	user.Character.RemoveItem(sword)
+	require.False(t, sell.Holds(ctx), "sold or dropped since the build: stale (M9)")
+	user.Character.StoreItem(sword)
+}
+
+// Review C2 (R23 section): MerchantHere ignores light and perception
+// (internal/actions/shop_sight.go:33-46), so Shop also needs every merchant
+// here seen clearly (Visible.Sees at SightFull). A hidden merchant yields no
+// Shop, so the deck never shows that a merchant hides here.
+func TestInteract_AHiddenMerchantYieldsNoShop(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	ana := shopkeeper(t, room, 102, "Ana")
+	require.Contains(t, interactItems(t, user, room), "shop", "premise: seen, Shop")
+	hideForAmbushTest(t, &ana.Character)
+	require.NotContains(t, interactItems(t, user, room), "shop", "hidden: no Shop")
+}
+
+// P25, B16: Bank's tap runs bank; Storage opens List and Stow; neither in a
+// fight.
+func TestInteract_BankAndStorage(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { room.IsBank, room.IsStorage = false, false })
+	room.IsBank, room.IsStorage = true, true
+	it := interactItems(t, user, room)
+	require.Equal(t, "bank", it["bank"].Line)
+	st := interactItems(t, user, room, "storage")
+	require.Equal(t, "storage", st["list"].Line)
+	require.Equal(t, "stow", st["stow"].Line)
+	fight(t, user)
+	require.NotContains(t, interactItems(t, user, room), "bank")
+}
+
+// D14, P14, B17: at a forge Craft opens the known recipes the station allows,
+// dimmed when materials are missing; with Walking Chrysalis and no station
+// it shows too; craft lines carry no slot.
+func TestInteract_Craft(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	crafting.RegisterRecipeForTest(&crafting.RecipeSpec{RecipeId: "t-bar", Name: "Test Bar", Skill: "smithing", Station: "forge",
+		Ingredients: []crafting.RecipeIngredient{{ItemTag: "ore", Quantity: 1}}, Output: crafting.RecipeOutput{ItemId: 10001, Quantity: 1}})
+	t.Cleanup(func() { crafting.UnregisterRecipeForTest("t-bar") })
+	origRecipes, origMutations := user.Character.KnownRecipes, user.Character.Mutations
+	t.Cleanup(func() { user.Character.KnownRecipes, user.Character.Mutations = origRecipes, origMutations })
+	user.Character.KnownRecipes = map[string]int{"t-bar": 1}
+	require.NotContains(t, interactItems(t, user, room), "craft", "no station")
+	room.Station = "forge"
+	t.Cleanup(func() { room.Station = "" })
+	rec := interactItems(t, user, room, "craft")
+	require.Equal(t, "craft Test Bar", rec["t-bar"].Line)
+	require.True(t, rec["t-bar"].Dim, "no ore: dimmed (P6 presses and is refused as typed)")
+	ctx := interactCtx(user, room)
+	require.True(t, rec["t-bar"].Holds(ctx), "known, lit, not locked: the press may run")
+
+	// M3: craft's own sight gate (actions.TooDarkToCraft): blinded, no Craft,
+	// and a recipe button built before the blinding is stale (M9).
+	origPerception := user.Character.Perception
+	blindForSpeechTest(t, user)
+	require.NotContains(t, interactItems(t, user, room), "craft", "too dark to craft: no Craft")
+	require.False(t, rec["t-bar"].Holds(interactCtx(user, room)), "blinded since the build: stale")
+	user.Character.Perception = origPerception
+
+	room.Station = ""
+	t.Cleanup(mutations.SeedMutationsForTest(map[string]*mutations.MutationSpec{
+		"walking-chrysalis": {Pros: []mutations.MutationEffect{{Type: "flag", Target: "portable-workshop"}}}}))
+	user.Character.Mutations = map[string]int{"walking-chrysalis": 1}
+	require.Contains(t, interactItems(t, user, room), "craft", "Walking Chrysalis crafts anywhere (D14)")
+}
+
+// 7.1: Forage shows in a foraging biome while off cooldown.
+func TestInteract_Forage(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	require.NotContains(t, interactItems(t, user, room), "forage")
+	t.Cleanup(rooms.SeedBiomesForTest(map[string]*rooms.BiomeInfo{"forest": {BiomeId: "forest"}}))
+	origBiome := room.Biome
+	t.Cleanup(func() { room.Biome = origBiome })
+	room.Biome = "forest"
+	require.Equal(t, "forage", interactItems(t, user, room)["forage"].Line)
+	user.Character.TryCooldown("forage", "6 rounds")
+	require.NotContains(t, interactItems(t, user, room), "forage", "cooling down")
 }

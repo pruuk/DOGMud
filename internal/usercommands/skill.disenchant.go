@@ -14,6 +14,10 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/users"
 )
 
+// enchantingCircle is the station disenchant needs, read here and by the
+// touch deck's Craft level (plan 3a-2).
+const enchantingCircle = `enchanting_circle`
+
 // Disenchant handles the `disenchant <item>` command (Stage 31.6).
 // Strips a Chrysalis enchantment from an item at an enchanting circle.
 func Disenchant(rest string, user *users.UserRecord, room *rooms.Room, flags events.EventFlag) (bool, error) {
@@ -25,7 +29,7 @@ func Disenchant(rest string, user *users.UserRecord, room *rooms.Room, flags eve
 	}
 
 	// Must be at an enchanting circle
-	if room.Station != "enchanting_circle" {
+	if room.Station != enchantingCircle {
 		user.SendText(messaging.CategoryRefusal, `<ansi fg="red">You need to be at an enchanting circle to strip an enchantment.</ansi>`)
 		return true, nil
 	}

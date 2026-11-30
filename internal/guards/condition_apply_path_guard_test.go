@@ -135,7 +135,7 @@ var conditionApplyPathAllowlist = map[string]string{
 	"internal/usercommands/rally.go|123":    "former combat condition (warcry/rally): silent-start record, the shout narrates; must apply synchronously so the fan-out and the same-round combat read it",
 
 	// ── former combat condition: enchant withdrawal ─────────────────────────
-	"internal/usercommands/skill.disenchant.go|71": "former combat condition (withdrawal): the disenchant command narrates; must apply synchronously so Validate clamps the pool now",
+	"internal/usercommands/skill.disenchant.go|75": "former combat condition (withdrawal): the disenchant command narrates; must apply synchronously so Validate clamps the pool now",
 
 	// ── mob holders: no client, so no line could reach anyone ───────────────
 	"internal/usercommands/character.go|437":         "the holder is a MOB (m.Character), and condition 99 is a perma-gear pin, not something a player reads",

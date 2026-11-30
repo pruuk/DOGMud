@@ -91,6 +91,11 @@ var interactActions = []interactAction{
 	{key: `container`, item: containerItem, level: containerLevel},
 	{key: `open`, item: openItem, level: openLevel},
 	{key: `give`, item: giveRowItem, level: giveLevel},
+	{key: `shop`, item: shopItem, level: shopLevel},
+	{key: `bank`, item: bankItem},
+	{key: `storage`, item: storageItem, level: storageLevel},
+	{key: `craft`, item: craftItem, level: craftLevel},
+	{key: `forage`, item: forageItem},
 	{key: `steal`, item: stealItem, level: stealLevel},
 	{key: `plant`, item: plantItem, level: plantLevel},
 }

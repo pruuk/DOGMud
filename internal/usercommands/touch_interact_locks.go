@@ -150,8 +150,9 @@ type carriedItem struct{ ref, name string }
 
 // carried lists the backpack (Character.Items), where give, plant, sell,
 // appraise and offer look for an ordinary item (give's potion hand-in for a
-// topic goes through Talk, and sell also looks in the potion bandolier). An
-// item with no spec is skipped, as the
+// topic goes through Talk, and sell also looks in the potion bandolier);
+// Disenchant's pick filters it (enchanted). An item with no spec is
+// skipped, as the
 // container's level skips one (containerContents): it has no name to show.
 func (s *interactScan) carried() []carriedItem {
 	out := []carriedItem{}

@@ -83,7 +83,7 @@ var finderViewSites = map[string]finderViewSite{
 	"internal/usercommands/look.go|lookAtFloorItem":                                {2, "what the looker reads about an item on the floor (moved out of Look in lighting 5e so a fixture named in full beats a room noun); the room lines beside it keep DisplayName"},
 	"internal/usercommands/look.go|lookRoom":                                       {2, "the looker's own view of the room's floor and their own stash"},
 	"internal/usercommands/touch_interact_floor.go|interactScan.containerContents": {1, "the player's own touch buttons for a container's contents (label and aria), sent to that player alone; it carries no send"},
-	"internal/usercommands/touch_interact_locks.go|interactScan.carried":           {1, "the player's own backpack names for their Give and Plant touch buttons (label, aria, and the Back the item's button titles), sent to that player alone; it carries no send"},
+	"internal/usercommands/touch_interact_locks.go|interactScan.carried":           {1, "the player's own backpack names for their Give, Plant, Sell, Appraise, Offer and Disenchant touch buttons (label, aria, and the Back the item's button titles), sent to that player alone; it carries no send"},
 	"modules/gmcp/gmcp.Char.go|GMCPCharModule.GetCharNode":                         {1, "the player's own Char.Inventory backpack"},
 	"modules/gmcp/gmcp.Char.go|buildBandolierContainer":                            {1, "the player's own bandolier payload (GetCharNode passes user.UserId)"},
 	"modules/gmcp/gmcp.Char.go|buildComponentBagContainer":                         {1, "the player's own component bag payload (GetCharNode passes user.UserId)"},
