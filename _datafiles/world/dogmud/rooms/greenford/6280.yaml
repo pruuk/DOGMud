@@ -14,9 +14,7 @@ description: >
   is busy; it is always busy this time of year. The
   millstone and the grain sacks tell different parts of
   the same story.
-biome: water
-skylight: 0.15
-lamp: 50
+biome: interior
 coord: {x: 21, y: -73, z: 0}
 exits:
   east: {roomid: 6279}

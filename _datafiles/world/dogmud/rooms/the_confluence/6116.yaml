@@ -10,9 +10,7 @@ description: >
   two barrels, kept clean and well-stocked. Dockers and barge-crew
   use this place; the conversation is trade talk and river gossip,
   low and comfortable.
-biome: water
-skylight: 0.15
-lamp: 50
+biome: interior
 coord: {x: -6, y: -57, z: 0}
 exits:
   north: {roomid: 6115}

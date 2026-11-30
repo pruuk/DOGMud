@@ -11,9 +11,7 @@ description: >
   his bottles in careful rows. The ceiling beams are dark with
   years of smoke. It is the kind of room that has absorbed a
   great many conversations and remembers none of them.
-biome: farmland
-skylight: 0.15
-lamp: 50
+biome: interior
 coord:
   x: -18
   y: -11

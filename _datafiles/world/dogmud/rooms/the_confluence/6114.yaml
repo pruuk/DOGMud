@@ -9,9 +9,7 @@ description: >
   The smell is the chandlery smell: linseed, tar, the dry-dust
   of rope fiber, undercut by the river outside. A wide counter
   across the middle keeps the stock from the customers.
-biome: water
-skylight: 0.15
-lamp: 50
+biome: interior
 coord: {x: -6, y: -55, z: 0}
 exits:
   north: {roomid: 6113}

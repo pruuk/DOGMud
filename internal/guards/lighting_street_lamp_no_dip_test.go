@@ -1,7 +1,9 @@
 package guards
 
 import (
+	"fmt"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/configs"
@@ -151,28 +153,63 @@ func TestShadedStreetLampRoomsCarryTheirOwnLamp(t *testing.T) {
 
 	ids := rooms.GetAllRoomIds()
 	sort.Ints(ids)
-	shaded := 0
+	list := []*rooms.Room{}
 	for _, id := range ids {
-		r := rooms.LoadRoom(id)
-		if r == nil || r.SkyLight == nil {
-			continue
+		if r := rooms.LoadRoom(id); r != nil {
+			list = append(list, r)
 		}
+	}
+	walked, bad := shadedStreetLampRoomsWithoutALamp(list, fraction)
+	// The walk must reach street-lamp rooms, or it tested nothing. No shaded
+	// one ships since #973 (2026-11-30) moved the Travelers' Inn, 6252, to
+	// interior; the _CanFail test below keeps the check itself honest.
+	if walked == 0 {
+		t.Fatalf("walked no street-lamp room; the guard tested nothing")
+	}
+	for _, msg := range bad {
+		t.Error(msg)
+	}
+}
+
+// shadedStreetLampRoomsWithoutALamp walks list and returns how many rooms sit
+// in a street-lamp biome and a message for each one whose own skylight is
+// below fraction with no lamp of its own.
+func shadedStreetLampRoomsWithoutALamp(list []*rooms.Room, fraction float64) (walked int, bad []string) {
+	for _, r := range list {
 		b := r.GetBiome()
 		if b == nil || !b.StreetLamp || b.Lamp == nil {
 			continue
 		}
-		if *r.SkyLight >= fraction {
+		walked++
+		if r.SkyLight == nil || *r.SkyLight >= fraction || r.Lamp != nil {
 			continue
 		}
-		shaded++
-		if r.Lamp == nil {
-			t.Errorf("room %d (%s) is in street-lamp biome %s with skylight %v, below the street-lamp fraction %v, but has no lamp of its own",
-				r.RoomId, r.Title, b.BiomeId, *r.SkyLight, fraction)
-		}
+		bad = append(bad, fmt.Sprintf("room %d (%s) is in street-lamp biome %s with skylight %v, below the street-lamp fraction %v, but has no lamp of its own",
+			r.RoomId, r.Title, b.BiomeId, *r.SkyLight, fraction))
 	}
-	// At least one shaded room ships today (the Travelers' Inn, 6252); if
-	// none is found the walk tested nothing.
-	if shaded == 0 {
-		t.Fatalf("found no shaded street-lamp room; the guard tested nothing")
+	return walked, bad
+}
+
+// The check can fail: a backstreet room shaded below the fraction with no
+// lamp is named; the same room with a lamp, or unshaded, is not.
+func TestShadedStreetLampRoomsCarryTheirOwnLamp_CanFail(t *testing.T) {
+	mudlog.SetupLogger(nil, `LOW`, ``, false)
+	configs.SetConfigForTest(t, configs.GetConfig())
+	if err := configs.ReloadConfigForTest(t); err != nil {
+		t.Fatalf("ReloadConfig: %v", err)
+	}
+	rooms.LoadBiomeDataFiles()
+	fraction := gametime.StreetLampSkyFraction()
+	if fraction >= 1 {
+		t.Fatalf("registered street-lamp sky fraction is %v; no street-lamp biome loaded", fraction)
+	}
+	shade, lamp := fraction/2, 40
+	walked, bad := shadedStreetLampRoomsWithoutALamp([]*rooms.Room{
+		{RoomId: 1, Title: "Dark Eaves", Biome: `city_backstreet`, SkyLight: &shade},
+		{RoomId: 2, Title: "Lit Eaves", Biome: `city_backstreet`, SkyLight: &shade, Lamp: &lamp},
+		{RoomId: 3, Title: "Open Lane", Biome: `city_backstreet`},
+	}, fraction)
+	if walked != 3 || len(bad) != 1 || !strings.HasPrefix(bad[0], "room 1 ") {
+		t.Errorf("want 3 walked and only room 1 named, got %d %v", walked, bad)
 	}
 }

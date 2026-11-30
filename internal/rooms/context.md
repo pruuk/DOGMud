@@ -489,23 +489,26 @@ YAML keys are `skylight` and `lamp`:
   rather than new code, since the existing sky-tracking math already reads
   it as shapes by day and dark at night.
 
-  **Shop rooms inside buildings (merchants slice, 2026-09-30).** Eleven
-  shops sit in inns, taverns, mills, a smithy, a chandlery and a trading
-  post whose rooms are authored with an outdoor biome, so the lighting 5b
-  shop sight gate refused their keepers at night. Each carries both
-  overrides at the `interior` biome's values, `skylight: 0.15` and
-  `lamp: 50`, with `biome:` left alone because the biome also drives
-  weather, map symbol and movement cost: 423, 424 (`watchers_crossing`),
-  4045 (`north_road`), 5245 (`pothole_coulee`), 5378 (`north_road_north`),
-  5448, 5449 (`kingsbarrow_vale`), 6114, 6116, 6252 (`the_confluence`) and
-  6280 (`greenford`). Street and stall keepers carry an Oil Lantern
-  instead, which is mob content, not a room override. The guard
-  `shop_night_trade_guard_test.go` (internal/guards) asserts every shop keeper can trade at
-  night while awake, so a new dark shop fails the build. #708 (2026-11-16)
-  gave Amber Valley's two indoor rooms the same pair, since neither keeper
-  runs a shop the guard would catch: 6061 The Golden Bough (Hesper Vane,
-  quest 72's giver, was too dark to talk to at dawn) and 6062 The General
-  Store (Goss Harrow).
+  **Shop rooms inside buildings (merchants slice, 2026-09-30; #973,
+  2026-11-30).** The merchants slice found eleven shops in inns, taverns,
+  mills, a smithy, a chandlery and a trading post authored with an outdoor
+  biome, so the lighting 5b shop sight gate refused their keepers at night,
+  and gave each room the `interior` biome's light as overrides
+  (`skylight: 0.15`, `lamp: 50`) while leaving `biome:` alone; #708 did the
+  same for Amber Valley's 6061 and 6062. That left them printing outdoor
+  weather and the season line by the hearth (and the quayside rooms on
+  `water` cost a swim to cross). Owner ruling 2026-11-30 (#973): a room
+  inside a building takes no weather. So all twelve outdoor-biome ones are
+  now `biome: interior` with no overrides: 423, 424 (`watchers_crossing`),
+  4045 (`north_road`), 5378 (`north_road_north`), 5448, 5449
+  (`kingsbarrow_vale`), 6061, 6062 (`amber_valley`), 6114, 6116, 6252
+  (`the_confluence`) and 6280 (`greenford`). The guard
+  `indoor_rooms_take_no_weather_test.go` fails any room lit at or below
+  interior's sky on a biome that is not indoor. Street and stall keepers
+  carry an Oil Lantern instead, which is mob content, not a room override.
+  The guard `shop_night_trade_guard_test.go` (internal/guards) asserts
+  every shop keeper can trade at night while awake, so a new dark shop
+  fails the build.
 
   `fort`'s old granularity gap, sharing one sky fraction between
   an open yard and a buried vault, is gone: plan 3c-1 moved fort's open

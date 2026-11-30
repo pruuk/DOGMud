@@ -1,5 +1,11 @@
 # DOGMud Patch Notes
 
+## 2026-11-30: Shelter indoors
+
+- Twelve inns, shops and mills no longer show the weather or the season inside: the Crossing Inn and its trading post, both common rooms on the North Road, the Sheaf and Sickle, the Golden Bough, the General Store, the Chandlery, the Quayside Tavern, the Travelers' Inn and both watermills. Their light is unchanged.
+- Walking into the Quayside Tavern, the Chandlery, the Watermill in Greenford, the Crossing Inn or its trading post no longer costs the stamina of wading through water.
+- On the touch buttons, Consider now reads "Cons" so it fits on one line. Screen readers still say Consider.
+
 ## 2026-11-28: Interact by touch
 
 - On a phone or tablet, the Interact button above the command box now works. Tap it to see what you can do here: look, talk, consider, search, take, loot, open a lock, give, shop, bank, craft, forage and more. Each choice shows only where it makes sense.

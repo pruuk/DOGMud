@@ -209,7 +209,7 @@ Each tree is at most three levels from its button (R10). Back sits top left and 
 |---|---|---|---|---|
 | Look | always | yes | the room | long: what is here, and Look around (Scan, Track) |
 | Talk | an NPC you see clearly | no | one: `talk #<id>` | several: pick |
-| Consider | a creature you can see | yes | one: at once | several: pick |
+| Consider (the button reads "Cons" so it fits one line; the aria says Consider, owner 2026-11-30) | a creature you can see | yes | one: at once | several: pick |
 | Search | always | yes | `search` | |
 | Get | items you can see on the floor | yes | one: takes it | several: pick (`stay`), and All |
 | Loot | D1 | yes | one: loots | several: pick |
