@@ -53,6 +53,16 @@ FakeEl.prototype.removeChild = function (c) {
 };
 FakeEl.prototype.contains = function (el) { for (var e = el; e; e = e.parentNode) if (e === this) return true; return false; };
 FakeEl.prototype.setAttribute = function (k, v) { this.attrs[k] = String(v); };
+FakeEl.prototype.removeAttribute = function (k) { delete this.attrs[k]; };
+// TD.patch swaps a button whose tag changed (plan 3a-2).
+FakeEl.prototype.replaceChild = function (nu, old) {
+    var i = this.children.indexOf(old);
+    if (nu.parentNode) nu.parentNode.removeChild(nu);
+    this.children[i] = nu;
+    nu.parentNode = this;
+    old.parentNode = null;
+    return old;
+};
 FakeEl.prototype.getAttribute = function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; };
 FakeEl.prototype.addEventListener = function () {};
 Object.defineProperty(FakeEl.prototype, 'firstChild', { get: function () { return this.children[0] || null; } });
@@ -293,7 +303,7 @@ D._drawerActive = null;
 D.setMoves(tower);
 check('sideways with the deck on: the bars fold', dash.dataset.bars, 'folded');
 var menuAt = D._deckMemo.cells.findIndex(function (c) { return c.kind === 'menu'; });
-check('Menu is the side column\'s last slot', menuAt, 11);
+check('Menu is the side column\'s last slot (fifteen cells, R19)', menuAt, 14);
 D._deckState.guardUntil = 0;   // Back's hold from the Map section above
 // The page's own Settings Escape handler (webclient-pure.html), registered
 // BEFORE the bars' listeners, in the bubble phase, closing Settings.
@@ -389,6 +399,141 @@ win.localStorage = { getItem: function () { return 'never'; }, setItem: function
 D.applyDeck();
 check('Touch controls on Never: no deck, no Menu, the bars as always (D4)', [dash.dataset.bars, D._barsShown], [undefined, false]);
 win.localStorage = { getItem: function () { return 'always'; }, setItem: function () {} };
+// --- the server's buttons, wired (plan 3a-2) ---------------------------------
+
+// The cases below are upright (Interact is cell 5 of the 2x6 grid); the
+// section above left the phone sideways.
+win.screen = { width: 360, height: 800 };
+sandbox.screen = win.screen;
+win.ViewportFit.isSidewaysPhone = function () { return false; };
+D.applyDeck();
+
+var opens = [], presses = [];
+D.setDeckSender(function (id, long) { presses.push([id, !!long]); }, function (line) { typed.push(line); },
+    function (o) { opens.push(o); return true; }, function () { return true; });
+// The page's own clock is monotonic where the browser has one, so a wall
+// clock step cannot strand the Open timeout (review of Task 18); Date.now
+// only where performance.now is missing.
+var realNow = D._now;
+win.performance = { now: function () { return 42.5; } };
+check('the deck clock reads performance.now', realNow.call(D), 42.5);
+delete win.performance;
+var fallback = realNow.call(D);
+check('and falls back to Date.now without it', typeof fallback === 'number' && isFinite(fallback) && Math.abs(fallback - Date.now()) < 5000, true);
+var clock = 100000;
+D._now = function () { return clock; };
+D.setMoves(tower);
+D.setButtons({ state: 'free', reset: false, top: [{ id: 'b00000001', cell: 5, label: 'Inter-\nact', aria: 'Interact', kind: 'command', home: 'fixed', opens: true }] });
+check('Char.Buttons draws Interact in its cell', D._deckMemo.cells[5].kind, 'srv');
+clock += 600;
+D._deckTap(5, 'deck');
+check('a tap on Interact sends an Open', opens, [{ id: 'b00000001', seq: 1, long: false }]);
+D._deckTap(5, 'deck');
+check('one Open outstanding', opens.length, 1);
+D.setLevel({ seq: 1, parent: 'b00000001', back: null, items: [{ id: 'b00000010', cell: 0, label: 'Look', aria: 'Look', kind: 'command', home: 'fixed' }],
+    more: false, stay: false, state: 'free', room: 5243 });
+check('the Level replaces the deck', [D._deckState.level, D._deckMemo.cells[1].label], ['srv', 'Look']);
+clock += 600;
+D._deckTap(1, 'deck');
+check('an item press sends its id, a tap', presses, [['b00000010', false]]);
+check('and the deck goes back to the top', D._deckState.level, 'top');
+
+clock += 600;
+D._deckTap(5, 'deck');
+clock += TD.OPEN_TIMEOUT_MS;
+flushTimers();
+check('no Level within 2 s: back to the top', [D._deckState.level, D._deckState.pending], ['top', null]);
+
+D.setDeckQueueFull(true);
+clock += 600;
+D._deckTap(5, 'deck');
+check('with the queue full an Open still goes', opens.length, 3);
+D.setDeckQueueFull(false);
+clock += TD.OPEN_TIMEOUT_MS;
+flushTimers();
+
+// A stay level with Look in its first item cell (cell 1, after Back).
+function openStay(items) {
+    clock += 600;
+    D._deckTap(5, 'deck');
+    var seq = opens[opens.length - 1].seq;
+    D.setLevel({ seq: seq, parent: 'b00000001', back: null, items: items, more: false, stay: true, state: 'free', room: 5243 });
+    return seq;
+}
+
+// Review I3, D12: the finger went down on Look; before it came up a
+// refresh patched that cell to Talk. The press sends Look's id, which the
+// server refuses as stale, never Talk's.
+var sseq = openStay([{ id: 'b00000010', cell: 0, label: 'Look', aria: 'Look', kind: 'command', home: 'fixed' }]);
+check('premise: the stay level is open with Look in cell 1', [D._deckState.level, D._deckMemo.cells[1].id], ['srv', 'b00000010']);
+D._deckFingerDown(1, 'deck');
+clock += 600;
+D.setLevel({ seq: sseq, parent: 'b00000001', back: null, items: [{ id: 'b00000011', cell: 0, label: 'Talk', aria: 'Talk', kind: 'command', home: 'fixed' }],
+    more: false, stay: true, state: 'free', room: 5243 });
+check('premise: the refresh drew Talk there', D._deckMemo.cells[1].id, 'b00000011');
+clock += 600;
+D._deckTap(1, 'deck');
+check('I3: the press names what the finger went down on', presses[presses.length - 1], ['b00000010', false]);
+check('I3: the finger record is used once', D._fingerCell, null);
+
+// Review I8, P7: a rotation with a level open goes back to the top and
+// clears the Open outstanding. The shape switches as the section above does
+// it (win.screen and win.ViewportFit.isSidewaysPhone); flip it the other
+// way here and restore.
+D._deckFingerUp();
+// The server's answer to that stale press: a reset to the top.
+D.setButtons({ state: 'free', reset: true, top: [{ id: 'b00000001', cell: 5, label: 'Inter-\nact', aria: 'Interact', kind: 'command', home: 'fixed', opens: true }] });
+openStay([{ id: 'b00000012', cell: 0, label: 'Talk', aria: 'Talk', kind: 'command', home: 'fixed', opens: true }]);
+clock += 600;
+D._deckTap(1, 'deck');
+check('premise: an Open is outstanding inside the level', [D._deckState.level, !!D._deckState.pending], ['srv', true]);
+var wasSideways = win.ViewportFit.isSidewaysPhone;
+win.ViewportFit.isSidewaysPhone = function () { return !wasSideways(); };
+win.screen = { width: win.screen.height, height: win.screen.width };
+sandbox.screen = win.screen;
+D.applyDeck();
+check('I8: a rotation goes back to the top with no Open outstanding', [D._deckState.level, D._deckState.pending], ['top', null]);
+win.ViewportFit.isSidewaysPhone = wasSideways;
+win.screen = { width: win.screen.height, height: win.screen.width };
+sandbox.screen = win.screen;
+D.applyDeck();
+
+D.setButtons(null);
+check('a closed connection forgets the buttons', D._deckState.top, null);
+
+// The finger-down patch (D12) keeps every element: TD.patch, through the
+// fake DOM's replaceChild and removeAttribute.
+D.setButtons({ state: 'free', reset: true, top: [{ id: 'b00000001', cell: 5, label: 'Inter-\nact', aria: 'Interact', kind: 'command', home: 'fixed', opens: true }] });
+var kept = deck.children.slice();
+D._deckFingerDown(5, 'deck');
+D.setButtons({ state: 'free', reset: false, top: [{ id: 'b00000002', cell: 5, label: 'Inter-\nact', aria: 'Interact', kind: 'command', home: 'fixed', opens: true }] });
+check('D12: a redraw with a finger down keeps each button element', deck.children.every(function (c, i) { return c === kept[i]; }), true);
+
+// The finger lifts (touchend): the click that follows at once still presses
+// what the finger went down on (b00000001, patched to b00000002 since).
+clock += 600;   // past the reset's hold
+D._deckFingerEnd();
+check('a lifted finger ends the patching', D._fingerDown, false);
+clock += 50;
+D._deckTap(5, 'deck');
+check('the click right after the finger lifts presses what it went down on', opens[opens.length - 1].id, 'b00000001');
+clock += TD.OPEN_TIMEOUT_MS;
+flushTimers();
+// A touch that ended with no click (slid off, a disabled button) leaves its
+// record; a keyboard or mouse click later presses what the cell shows now
+// (review of Task 18).
+clock += 600;
+D._deckFingerDown(5, 'deck');
+D.setButtons({ state: 'free', reset: false, top: [{ id: 'b00000003', cell: 5, label: 'Inter-\nact', aria: 'Interact', kind: 'command', home: 'fixed', opens: true }] });
+D._deckFingerEnd();
+clock += D.FINGER_CLICK_MS + 1;
+D._deckTap(5, 'deck');
+check('a click long after the finger lifted presses the cell as it is now', opens[opens.length - 1].id, 'b00000003');
+clock += TD.OPEN_TIMEOUT_MS;
+flushTimers();
+D._deckFingerUp();
+D.setButtons(null);
+
 delete win.ViewportFit;
 win.screen = undefined;
 D.setMoves(null);
@@ -417,5 +562,56 @@ check('every tab draws one line icon: a 24 box SVG, hidden from screen readers, 
         return [1, 'svg', 'http://www.w3.org/2000/svg', '0 0 24 24', 'true', 'false', true, want[t.dataset.panel]];
     }));
 check('dashboard.js keeps no stroke-path loop of its own', /createElementNS/.test(SRC), false);
+
+// --- the deck report (plan 3a-2, D40) ----------------------------------------
+
+var reports = [];
+D.setDeckSender(function (id) { pressed.push(id); }, function (line) { typed.push(line); }, null,
+    function (rep) { reports.push(rep); return true; });
+D.deckConnected();
+check('a new connection reports the deck at once', reports, [{ rows: 2, cols: 6, reserved: [], touch: true, cellChars: 6 }]);
+D.applyDeck();
+check('the same deck is not reported twice', reports.length, 1);
+col.clientWidth = 330;
+D.applyDeck();
+check('(the deck drew 44px buttons)', deck.classList.contains('deck-small'), true);
+check('44px buttons still fit six characters: no new report', reports.length, 1);
+col.clientWidth = 346;
+D.deckConnected();
+check('a reconnect reports again (D40)', reports.length, 2);
+
+// cellChars follows the page's --deck-label (P18): at 8px a 48px button
+// holds floor(46 / 4.8) = 9 characters, never the 12px fallback's 6.
+win.getComputedStyle = function () {
+    return { getPropertyValue: function (k) { return k === '--deck-label' ? ' 8px' : ''; } };
+};
+D._labelPxRead = 0;
+D.deckConnected();
+check('cellChars comes from --deck-label', reports[reports.length - 1].cellChars, 9);
+delete win.getComputedStyle;
+D._labelPxRead = 0;
+D.deckConnected();
+check('(back to the 12px fallback)', reports[reports.length - 1].cellChars, 6);
+
+// The controls switched off are reported too: the last shape, touch off.
+win.localStorage = { getItem: function () { return 'never'; }, setItem: function () {} };
+var before = reports.length;
+D.applyDeck();
+check('Touch controls on Never reports the deck off',
+    [reports.length - before, reports[reports.length - 1]],
+    [1, { rows: 2, cols: 6, reserved: [], touch: false, cellChars: 0 }]);
+win.localStorage = { getItem: function () { return 'always'; }, setItem: function () {} };
+D.applyDeck();
+check('on again reports the deck on', reports[reports.length - 1].touch, true);
+
+// A send that failed (the sender returned false) is not remembered, so the
+// same report goes again on the next pass.
+var refused = [];
+D.setDeckSender(function (id) { pressed.push(id); }, function (line) { typed.push(line); }, null,
+    function (rep) { refused.push(rep); return false; });
+D.deckConnected();
+D.applyDeck();
+check('a refused report is sent again', refused.length, 2);
+D.setDeckSender(function (id) { pressed.push(id); }, function (line) { typed.push(line); });
 
 process.exit(failures ? 1 : 0);

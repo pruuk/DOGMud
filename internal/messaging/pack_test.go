@@ -63,6 +63,49 @@ func TestPackUnitsLetsALegacyNameOverrunAtItsIndent(t *testing.T) {
 	assert.Equal(t, []string{"  [WOMG]", "    " + name, "    Leader"}, got)
 }
 
+// PackUnitsHyphenated breaks a word wider than the line as PackUnits does,
+// but each piece but the last ends in a hyphen inside the width (the touch
+// deck's "Inter-" "act", #779 P18); colour survives, a word that fits is
+// never touched, and the following words still pack onto the last piece's
+// line.
+func TestPackUnitsHyphenatedEndsEachBreakInAHyphen(t *testing.T) {
+	assert.Equal(t, []string{"Inter-", "act"}, PackUnitsHyphenated([]string{"Interact"}, 0, 0, 6))
+	assert.Equal(t, []string{"Consi-", "der"}, PackUnitsHyphenated([]string{"Consider"}, 0, 0, 6))
+	assert.Equal(t, []string{"Rusty", "Iron", "Sword"}, PackUnitsHyphenated([]string{"Rusty", "Iron", "Sword"}, 0, 0, 6))
+	assert.Equal(t, []string{"Aaaaa-", "aaaaa-", "aaa ok"}, PackUnitsHyphenated([]string{"Aaaaaaaaaaaaa", "ok"}, 0, 0, 6))
+	assert.Equal(t, []string{"Aaaaa-", "aaaaaa"}, PackUnitsHyphenated([]string{"Aaaaaaaaaaa"}, 0, 0, 6), "the last piece fills its line with no hyphen")
+
+	got := PackUnitsHyphenated([]string{`<ansi fg="red">Interact</ansi>`}, 0, 0, 6)
+	assert.Equal(t, []string{"Inter-", "act"}, packPlain(got))
+	for _, line := range got {
+		assert.Equal(t, strings.Count(line, "<ansi"), strings.Count(line, "</ansi>"), "unbalanced: %q", line)
+	}
+}
+
+// A hyphenated break never runs past the width, wide characters included: a
+// hyphen goes only where it fits, and a one-column line takes none.
+func TestPackUnitsHyphenatedNeverRunsOver(t *testing.T) {
+	for _, word := range []string{"漢字漢字漢字漢字", "Aaaaaaaaaaaaaaaaaaaaaa", "a漢b字c漢d字e"} {
+		for width := 1; width <= 8; width++ {
+			for _, line := range PackUnitsHyphenated([]string{word, "x"}, 0, 0, width) {
+				w := 0
+				for _, r := range line {
+					w += runeColumns(r)
+				}
+				if strings.ContainsRune(line, '漢') || strings.ContainsRune(line, '字') {
+					// A wide rune alone on a one-column line is the only
+					// way past the edge, and no word breaker can avoid it.
+					if width == 1 {
+						continue
+					}
+				}
+				require.LessOrEqual(t, w, width, "%q at %d: %q", word, width, line)
+			}
+		}
+	}
+	assert.Equal(t, []string{"漢字-", "漢字-", "漢字-", "漢字"}, PackUnitsHyphenated([]string{"漢字漢字漢字漢字"}, 0, 0, 5))
+}
+
 // PackUnitsKeepIndent never pulls a piece left of its indent, and never
 // breaks a word: in the two-line table form column 0 starts the next item.
 func TestPackUnitsKeepIndentNeverPullsLeft(t *testing.T) {

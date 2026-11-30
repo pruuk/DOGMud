@@ -27,7 +27,12 @@ global.document = { body: { classList: { toggle: function (c, on) { if (on) clas
 global.GMCPStructs = { Char: {} };
 
 // Markers avoid line endings, which differ by checkout.
-var SET_END = 'classList.toggle("input-queue-full", inputQueueFull);';
+// The setter runs whole, through its forward to the touch deck (plan 3a-2),
+// so the deck's own queue state is the page's.
+var deckFull = [];
+global.Dashboard = { setDeckQueueFull: function (f) { deckFull.push(f); } };
+global.window = { Dashboard: global.Dashboard };
+var SET_END = 'Dashboard.setDeckQueueFull(inputQueueFull);';
 var setter = extract('function setInputQueueFull(', SET_END) + SET_END + '\n}\n';
 var HANDLER_END = 'setInputQueueFull(q.full === true);';
 var handler = extract('"Char.Input.Queue": function() {', HANDLER_END)
@@ -43,6 +48,8 @@ check('a full frame greys the controls', classes['input-queue-full'] === true, J
 
 frame({ depth: 9, full: false });
 check('a free frame clears it', full() === false && !classes['input-queue-full'], JSON.stringify(classes));
+check('each frame reaches the touch deck (Dashboard.setDeckQueueFull, plan 3a-2)',
+    JSON.stringify(deckFull) === JSON.stringify([true, false]), JSON.stringify(deckFull));
 
 frame({ depth: 10, full: true });
 frame({});
@@ -71,6 +78,29 @@ check('a closed socket clears the full state', onclose.indexOf('setInputQueueFul
 var gridRules = css.split('}').filter(function (r) { return /body\.input-queue-full \.deck-grid/.test(r); }).join('}');
 check('the deck grey-out skips Menu', /\.deck-grid\s*>\s*:not\(\.deck-menu\)/.test(gridRules), gridRules);
 check('no rule greys the whole grid', !/body\.input-queue-full \.deck-grid\s*[,{]/.test(gridRules), gridRules);
+
+// The cells touchdeck.js tap lets through with the queue full (spec 3
+// section 6: they run no command) stay live in the stylesheet too: neither
+// grey nor unclickable. Each kind is tapped with queueFull to prove tap
+// acts on it, then both deck rules must skip its class.
+var TD = require(path.join(ROOT, 'static', 'js', 'touchdeck.js'));
+var LIVE = [
+    ['deck-menu', { kind: 'menu' }, function (r) { return r.menu; }],
+    ['deck-opens', { kind: 'srv', id: 'b1', opens: true }, function (r) { return !!r.open; }],
+    ['deck-back', { kind: 'back', id: '' }, function (r) { return r.level === 'top'; }],
+    ['deck-more', { kind: 'more' }, function (r) { return r.page === 1; }],
+    ['deck-page', { kind: 'page' }, function (r) { return r.page === 1; }]
+];
+var deckRules = css.split('}').filter(function (r) { return /body\.input-queue-full \.deck-grid > /.test(r); })
+    .map(function (r) { return (r.match(/body\.input-queue-full \.deck-grid > [^{,]*/) || [''])[0]; });
+check('(two deck rules: the grey-out and the click block)', deckRules.length === 2, JSON.stringify(deckRules));
+LIVE.forEach(function (l) {
+    var st = { level: 'exits', page: 0, guardUntil: 0, stayUntil: 0, top: null, srv: null, pending: null, seq: 0 };
+    var acts = l[2](TD.tap(st, l[1], 1000, false, { queueFull: true }));
+    check('with the queue full tap acts on ' + l[0] + ', and the stylesheet keeps it live',
+        acts && deckRules.length === 2 && deckRules.every(function (r) { return r.indexOf(':not(.' + l[0] + ')') >= 0; }),
+        l[0] + ' acts=' + acts + ' ' + JSON.stringify(deckRules));
+});
 
 // A touch deck press (plan 2b) is a player action like a typed command: it
 // sends nothing while the queue is full (the deck's grey-out is only CSS, so
@@ -104,10 +134,13 @@ check('a deck press while the queue is full sends nothing', sendPress('m1') === 
 frame({ depth: 0, full: false });
 log = [];
 var sent = sendPress('m1');
-check('a deck press sends only its id as Char.Button.Press, then leaves "Leaving..." and scrolls to the newest output',
-    sent === true && JSON.stringify(log) === JSON.stringify(['gmcp Char.Button.Press {"id":"m1"}', 'state connected', 'scroll']), JSON.stringify(log));
+check('a deck press sends its id and long false as Char.Button.Press, then leaves "Leaving..." and scrolls to the newest output',
+    sent === true && JSON.stringify(log) === JSON.stringify(['gmcp Char.Button.Press {"id":"m1","long":false}', 'state connected', 'scroll']), JSON.stringify(log));
+log = [];
+sendPress('b00000010', true);
+check('a long press says so (plan 3a-2)', log[0] === 'gmcp Char.Button.Press {"id":"b00000010","long":true}', JSON.stringify(log));
 probe.open = false; probe.leavingGame = true; log = [];
-check('a press on a closed socket changes nothing on the page', sendPress('m1') === false && JSON.stringify(log) === JSON.stringify(['gmcp Char.Button.Press {"id":"m1"}']), JSON.stringify(log));
+check('a press on a closed socket changes nothing on the page', sendPress('m1') === false && JSON.stringify(log) === JSON.stringify(['gmcp Char.Button.Press {"id":"m1","long":false}']), JSON.stringify(log));
 var sendData = extract('function SendData(', 'function SendGMCP(');
 check('SendData runs the same after-send code', /playerActed\(dataToSend === 'quit'\);/.test(sendData) && !/scrollToBottom/.test(sendData) && !/setSessionState/.test(sendData), sendData);
 

@@ -353,17 +353,36 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
   border: 1px solid var(--deck-darktile-edge);
   color: var(--deck-darktile-text);
 }
+/* Back and More (2b's list and a level's More choices) wear a heavy square
+   edge, a shortcut the game brings forward a heavy dotted one (mockup .ctx).
+   Each keeps .brass's 1px border, so a label has the 42px inside a 44px
+   cell that cellCharsFor counts (P18); the heavier edge is a ring over that
+   border and 1px past it, taking no label width (touch-targets.test.js). */
 .deck-back,
-.deck-more {
+.deck-more,
+.deck-page { border-radius: 2px; }
+.deck-back::before,
+.deck-more::before,
+.deck-page::before,
+.deck-shortcut::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
   border: 2px solid var(--brass-border);
-  border-radius: 2px;
+  border-radius: 3px;
+  pointer-events: none;
 }
+.deck-shortcut { border-color: transparent; }
+.deck-shortcut::before { border-style: dotted; border-radius: 7px; }
 .deck-arrow { font-size: var(--title); line-height: 1; }
 .deck-letter,
 .deck-name { font-size: var(--deck-label); line-height: 1.1; }
 .deck-name { white-space: nowrap; }
-/* At 44px six letters (43.2px at 12px) would touch the 1px edges. */
-.deck-grid.deck-small .deck-name { letter-spacing: -0.5px; }
+/* At 44px six letters (43.2px at 12px) would touch the 1px edges. A server
+   label takes the same spacing: the client reports six characters a line
+   at 44px counting it (touchdeck.js cellCharsFor, SMALL_SPACING). */
+.deck-grid.deck-small .deck-name,
+.deck-grid.deck-small .deck-label { letter-spacing: -0.5px; }
 .deck-icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 /* The padlock in the button's own text colour: 8.19 to 12.69 on brass,
    5.19 on a pitch-dark tile. */
@@ -372,6 +391,37 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
 /* Menu, the side column's last button on a sideways phone (#938): three
    lines over its word, the site brass like every lit deck button. */
 .deck-menu { gap: 2px; }
+/* The server's buttons (touch arc spec 3, plan 3a-2; approved mockup
+   final-review.html). The server fits the label to two lines (P18); the
+   client cuts what still runs over. */
+.deck-label {
+  font-size: var(--deck-label);
+  line-height: 1.1;
+  white-space: pre-line;
+  text-align: center;
+  overflow: hidden;
+  max-height: calc(2.2 * var(--deck-label));
+}
+/* Not ready, still pressable (P6): the mockup's .45, lighter than "no
+   exit that way". */
+.deck-srv.deck-dim { opacity: 0.45; }
+/* A long press does more: the corner mark (mockup .sub::after). */
+.deck-long::after {
+  content: "\25E2";
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  font-size: var(--deck-label);
+  line-height: 1;
+}
+/* The Open waiting for its level: drawn pressed, under the finger too
+   (outranks .brass:hover, sticky on a phone after a tap). */
+.deck-btn.deck-pending,
+.deck-btn.deck-pending:hover { filter: brightness(0.85); }
+/* Under a prompt the T waits (D31). */
+.deck-held { opacity: 0.22; }
+/* While the player is dead nothing presses until respawn (P6). */
+.deck-grid.deck-dead > .deck-btn:not(.deck-menu) { opacity: 0.22; pointer-events: none; }
 /* The Map tab's buttons (plan 2c, mockup frame 7): a column beside the
    map, which keeps the rest of the card's width (and its 320 by 300 shape,
    so a narrower map is also shorter). Only while they show. The other
@@ -1441,9 +1491,12 @@ html.layout-column.keyboard-open #dash-drawer {
      is open the player is looking at the map. Every other tab keeps 30%;
      with the keyboard up the Map keeps the keyboard rule, and in column
      layout the card sits beside the game and keeps its own cap. */
-  html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-map) { --drawer-cap: max(80px, 45vh); }
+  /* Never below 156px: the Map tab's two rows of 48px buttons, the 8px
+     above them, the title bar and the cut (touch-targets.test.js
+     MAP_CARD_MIN), so a sideways phone 304px tall still fits them (B35). */
+  html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-map) { --drawer-cap: max(80px, 45vh, 156px); }
   @supports (height: 1dvh) {
-    html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-map) { --drawer-cap: max(80px, 45dvh); }
+    html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-map) { --drawer-cap: max(80px, 45dvh, 156px); }
   }
 }
 /* Sideways only: the tab name pill under the game tabs goes too (the
@@ -1462,8 +1515,8 @@ html.layout-column.keyboard-open #dash-drawer {
   html:not(.fullscreen-on) .chat-fs-hint { display: block; }
 }
 /* A phone on its side with the deck on: the deck is a side column beside
-   the game text and the command box (roadmap, Devices; four rows of three,
-   touchdeck.js shape). No divider beside it. A tab still opens under the
+   the game text and the command box (roadmap, Devices; five rows of three,
+   R19, touchdeck.js shape). No divider beside it. A tab still opens under the
    game text. */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   #dashboard[data-mode="phone"] #dash-col-center:has(> #touch-slot[data-shows="deck"]) {
@@ -1481,6 +1534,10 @@ html.layout-column.keyboard-open #dash-drawer {
     margin-top: 0;
     border-width: 1px;
     border-radius: 6px;
+    /* D37: five rows of 44px need 260px with the rule and borders; on a
+       shorter screen the column scrolls rather than shrink its buttons. */
+    max-height: 100%;
+    overflow-y: auto;
   }
   #dashboard[data-mode="phone"] #touch-slot[data-shows="deck"]::after { display: none; }
 }
@@ -2090,14 +2147,16 @@ html:has(#dashboard[data-bars="folded"]) #dash-tabbar { display: none !important
    frees. The page also ignores their clicks (setInputQueueFull). */
 body.input-queue-full .auto-chip,
 body.input-queue-full .auto-row,
-body.input-queue-full .deck-grid > :not(.deck-menu) {
+body.input-queue-full .deck-grid > :not(.deck-menu):not(.deck-opens):not(.deck-back):not(.deck-more):not(.deck-page) {
   opacity: 0.45;
   filter: grayscale(1);
   cursor: not-allowed;
 }
-/* Menu keeps its slot in every state and sends nothing (D3), so the grey-out
-   is per cell, never on the grid (a child cannot undo its parent's opacity). */
-body.input-queue-full .deck-grid > :not(.deck-menu) { pointer-events: none; }
+/* Menu keeps its slot in every state and sends nothing (D3), and a button
+   that opens a level, Back, More exits and More choices run no command (spec
+   3 section 6; touchdeck.js tap lets them through), so the grey-out is per
+   cell, never on the grid (a child cannot undo its parent's opacity). */
+body.input-queue-full .deck-grid > :not(.deck-menu):not(.deck-opens):not(.deck-back):not(.deck-more):not(.deck-page) { pointer-events: none; }
 
 /* ── Action queue UI — queued/pending trigger rows, badges, status bar ──── */
 

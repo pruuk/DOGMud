@@ -1305,6 +1305,7 @@ room 6466 biome=interior light=50
 room 6467 biome=ether light=60
 room 6468 biome=cave light=0
 room 6469 biome=cave light=0
+room 6470 biome=interior light=50
 == midwinter-dawn (round 319725)
 room 139 biome=land light=34
 room 140 biome=land light=34
@@ -2612,6 +2613,7 @@ room 6466 biome=interior light=50
 room 6467 biome=ether light=60
 room 6468 biome=cave light=0
 room 6469 biome=cave light=0
+room 6470 biome=interior light=50
 == midwinter-noon (round 319950)
 room 139 biome=land light=63
 room 140 biome=land light=63
@@ -3919,6 +3921,7 @@ room 6466 biome=interior light=54
 room 6467 biome=ether light=60
 room 6468 biome=cave light=0
 room 6469 biome=cave light=0
+room 6470 biome=interior light=54
 == midwinter-dusk (round 320175)
 room 139 biome=land light=31
 room 140 biome=land light=31
@@ -5226,6 +5229,7 @@ room 6466 biome=interior light=50
 room 6467 biome=ether light=60
 room 6468 biome=cave light=0
 room 6469 biome=cave light=0
+room 6470 biome=interior light=50
 == equinox-midnight (round 72000)
 room 139 biome=land light=21
 room 140 biome=land light=21
@@ -6533,6 +6537,7 @@ room 6466 biome=interior light=50
 room 6467 biome=ether light=60
 room 6468 biome=cave light=0
 room 6469 biome=cave light=0
+room 6470 biome=interior light=50
 == equinox-dawn (round 72225)
 room 139 biome=land light=22
 room 140 biome=land light=22
@@ -7840,6 +7845,7 @@ room 6466 biome=interior light=50
 room 6467 biome=ether light=60
 room 6468 biome=cave light=0
 room 6469 biome=cave light=0
+room 6470 biome=interior light=50
 == equinox-noon (round 72450)
 room 139 biome=land light=70
 room 140 biome=land light=70
@@ -9147,6 +9153,7 @@ room 6466 biome=interior light=57
 room 6467 biome=ether light=60
 room 6468 biome=cave light=0
 room 6469 biome=cave light=0
+room 6470 biome=interior light=57
 == equinox-dusk (round 72675)
 room 139 biome=land light=26
 room 140 biome=land light=26
@@ -10454,6 +10461,7 @@ room 6466 biome=interior light=50
 room 6467 biome=ether light=60
 room 6468 biome=cave light=0
 room 6469 biome=cave light=0
+room 6470 biome=interior light=50
 == midsummer-midnight (round 153900)
 room 139 biome=land light=31
 room 140 biome=land light=31
@@ -11761,6 +11769,7 @@ room 6466 biome=interior light=50
 room 6467 biome=ether light=60
 room 6468 biome=cave light=0
 room 6469 biome=cave light=0
+room 6470 biome=interior light=50
 == midsummer-dawn (round 154125)
 room 139 biome=land light=61
 room 140 biome=land light=61
@@ -13068,6 +13077,7 @@ room 6466 biome=interior light=54
 room 6467 biome=ether light=60
 room 6468 biome=cave light=0
 room 6469 biome=cave light=0
+room 6470 biome=interior light=54
 == midsummer-noon (round 154350)
 room 139 biome=land light=74
 room 140 biome=land light=74
@@ -14375,6 +14385,7 @@ room 6466 biome=interior light=59
 room 6467 biome=ether light=60
 room 6468 biome=cave light=0
 room 6469 biome=cave light=0
+room 6470 biome=interior light=59
 == midsummer-dusk (round 154575)
 room 139 biome=land light=61
 room 140 biome=land light=61
@@ -15682,3 +15693,4 @@ room 6466 biome=interior light=54
 room 6467 biome=ether light=60
 room 6468 biome=cave light=0
 room 6469 biome=cave light=0
+room 6470 biome=interior light=54

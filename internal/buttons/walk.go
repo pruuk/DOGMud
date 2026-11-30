@@ -1,5 +1,7 @@
 package buttons
 
+import "slices"
+
 // RootT names the movement cells' one tree for the guards: the six T
 // buttons and the other-exits button are the one home of go.
 const RootT = `T`
@@ -12,16 +14,20 @@ type Visit struct {
 	Button   Button
 	Level    *Level // the level it sits in; nil at the top
 	Item     *Item  // the level item behind it; nil at the top
+	// Path is the steps (each opening item's Sub) from the top-level
+	// button to the level it sits in, as its Descriptor holds them; nil at
+	// the top. A guard reads what an item was chosen under from it.
+	Path []string
 	// Press presses it against the world as it is now (a fresh context).
 	// Valid only during the visit.
 	Press func(long bool) PressResult
 }
 
-// Walk visits every button ctx's deck offers: each top-level button, then,
-// through the levels its tap and its long press open, every item to
-// MaxDepth (an item at MaxDepth that would open a fourth level is visited
-// and not followed). It is for the guards: it replaces the player's open
-// level as it goes and leaves none open.
+// Walk visits every button ctx's deck offers: each top-level button, then
+// every item of the levels a tap or a long press opens, on a top-level
+// button or on an item, down to MaxDepth. An item at MaxDepth that would
+// open a fourth level is visited and not followed. It is for the guards: it
+// replaces the player's open level as it goes and leaves none open.
 func Walk(ctx *Context, visit func(Visit)) {
 	uid := ctx.User.UserId
 	for _, b := range BuildTop(ctx).Top {
@@ -54,24 +60,28 @@ func walkLevel(ctx *Context, d Descriptor, root, home, parent string, visit func
 		return
 	}
 	lv := res.Level
-	var deeper []Item
+	type step struct{ sub, title string }
+	var deeper []step
 	for _, b := range lv.Items {
 		it := lookup(ctx.User.UserId, b.Id).item
-		v := Visit{Root: root, RootHome: home, Depth: d.depth(), Button: b, Level: &lv, Item: &it}
+		v := Visit{Root: root, RootHome: home, Depth: d.depth(), Button: b, Level: &lv, Item: &it, Path: slices.Clone(d.Path)}
 		id := b.Id
-		if b.Opens {
+		if it.Opens {
 			v.Press = func(bool) PressResult { return PressResult{} }
-			deeper = append(deeper, it)
+			deeper = append(deeper, step{it.Sub, it.Label})
 		} else {
 			v.Press = func(long bool) PressResult { return Press(ctx.Fresh(), id, long) }
+		}
+		if it.LongSub != `` {
+			deeper = append(deeper, step{it.LongSub, it.Label})
 		}
 		visit(v)
 	}
 	if d.depth() >= MaxDepth {
 		return
 	}
-	for _, it := range deeper {
-		walkLevel(ctx, d.child(it.Sub, it.Label), root, home, parent, visit)
+	for _, s := range deeper {
+		walkLevel(ctx, d.child(s.sub, s.title), root, home, parent, visit)
 	}
 }
 

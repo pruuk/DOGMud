@@ -115,9 +115,12 @@ func TestButtonsWatch_SendsOnceThenOnlyOnChange(t *testing.T) {
 	require.NotEmpty(t, top.Top, "the movement cells (decision A1)")
 	watchRounds(10)
 	require.Empty(t, drainFrames(viewer.UserId)[`Char.Buttons`], "no Char.Buttons across idle rounds")
-	t.Cleanup(buttons.RegisterForTest(interactOpens(false)))
+	// Interact is registered at init (plan 3a-2), so a new face is shown
+	// with Target, which no provider fills yet.
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleTarget,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Target", Opens: true}, true }}))
 	watchRounds(1)
-	require.Len(t, drainFrames(viewer.UserId)[`Char.Buttons`], 1, "Interact appearing is a change")
+	require.Len(t, drainFrames(viewer.UserId)[`Char.Buttons`], 1, "Target appearing is a change")
 }
 
 // Section 6: only a web client connection that reported a showing deck of a

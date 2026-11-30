@@ -930,7 +930,20 @@ strand a word on its own line (#430). A line for one actor alone wraps at
   id form (`@N`, `#N`, `!<ItemId>:<uuid>`, `corpse!<serial>`, a container's
   name) and whether it is named (`SightFull`) or a shape. `Visible.Find(ref)`
   and `Visible.Sees(ref, need)`; the touch buttons check each level item with
-  it at press time.
+  it at press time. `aimFigures` (and so `VisibleHere`) skips a mob listed
+  here whose `Character.RoomId` is another room, as `look`'s roster does.
+- **`VisibleLabels(viewer, room, v) map[string]string`** (`visible_labels.go`,
+  #779 D19): the touch deck's label for each ref in `v`. A creature at clear
+  sight is its name title-cased as `look` renders it (`casing.Title`), with
+  `look`'s ` #N` from `rooms.Room.PerceivedMobOrdinals`
+  (a hidden twin is never counted); two listed corpses of one name are
+  numbered in serial order; a player or creature at shapes is `Figure`,
+  numbered in `aimFigures`' order when several. Built when a level is built,
+  never per round. `FigureRef(ref) (id, player, ok)` is the one parse of an
+  `@N` or `#N` figure ref (`aimIdForm` and `figureThing` call it).
+  `VisibleThing.Shape()` reports a figure made out only as a shape (the
+  `Figure` case above); the deck's Interact keys such an item's cell by its
+  label, never its ref (B40).
 - **`AimBySight(viewer, selfUserId, room, name, verb) (string, string)`**
   (`sight_aim.go`, #454): the one rule for a creature name a player types.
   Clear sight admits the name as typed; shapes only admits the aim word
@@ -1334,6 +1347,11 @@ comments.
 ### Defuse
 
 **Function:** `Defuse(actor, opts) DefuseResult`
+
+**Rank gate:** Skullduggery rank `DefuseMinRank` (3) or more; the touch
+deck's Open level reads the same constant (plan 3a-2 B22), and
+`FindDisarmKit(char) (items.Item, bool)`, defuse's own kit test, as its Defuse
+gate.
 
 Disarms a trap on a room container or exit. Optionally consumes a disarm kit
 from the actor's backpack if `opts.UseKit` is true.
@@ -1803,8 +1821,9 @@ Single forage attempt in the current room's biome. Gated by biome availability
 and shared cooldown.
 
 **Mechanics:**
-- **Biome check:** Actor must have forager profile data for the room's biome.
-  Returns Failure if biome not found in profile (wrong terrain type).
+- **Biome check:** `ForageableBiome(room)` (the room's biome has an entry in
+  `forager.ForageYields`); the touch deck's Forage button reads the same
+  function (plan 3a-2 B19). Returns Failure otherwise (wrong terrain type).
 - **Cooldown:** Shares the `forage` key (6 rounds, config:
   `ForageActionCooldown`).
 - **Item discovery:** On success, generates item based on biome's forage table.
@@ -2094,6 +2113,19 @@ above. `sellOneToMerchant` hands it to `sellBaubleToMerchant`, and
   bauble in the buyer's own view (`NameFor`, `DisplayNameFor` on the
   buyer's line), trims the listed cap lazily, rolls back with
   `RestoreAffixedStock`, and calls `baubles.MarkBought` on a buyback.
+- `inventoryCatalog(buyer, shopInv, now)` builds the rows a living-economy
+  shop sells (stock, then the shelf in list order) with their match names;
+  `tryPurchaseFromInventory` selects from it by position. The shelf cap is
+  read once, in `shelfCap()`.
+- **`BuyChoices(buyer, shopMob, shopUser) []BuyChoice`** (`buy.go`, plan 3a-2
+  B12) names what a merchant sells for the touch deck, from the catalogue Buy
+  matches: `inventoryCatalog` on a copy of the shelf trimmed to its cap as
+  Buy trims it (`shelfChoiceNames`), or `buildLegacyCatalog(...).allNames()`
+  for a legacy shop or merchant player. It changes nothing (no restock, no
+  trim of the living shop). A second row of one name gets `Request`
+  `2.name` and `Label` `name #2` (`choicesNamed`); names are compared as
+  Buy's match compares them (`util.NormalizeForMatch`), so `Healers Root`
+  after `Healer's Root` is a twin.
 - `BaubleOfferFrom(item, mob)` is the same offer for one merchant, without
   the purse check; `offer` and `appraise` say `QuoteSale` instead, which
   adds it. `mobs.GetSellPrice` returns 0 for any bauble.

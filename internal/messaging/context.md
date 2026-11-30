@@ -620,6 +620,14 @@ Functions:
   the breakable units, so a forgotten unit breaks and stays on the screen.
   No trailing empty line. The Go-built narrow forms (`internal/usercommands`,
   scan in `internal/actions`) use it.
+- `PackUnitsHyphenated(units []string, first, rest, width int, names ...string) []string`
+  (#779 P18): PackUnits where a word broken at the edge ends each piece but
+  the last in a hyphen inside the width ("Inter-" "act"); the break comes
+  one column early unless the rest of the word fits the piece, and a piece
+  already full (a wide character at the edge, a one-column line) takes no
+  hyphen. `internal/buttons.ShortLabel` fits touch deck labels with it.
+  PackUnits and PackUnitsKeepIndent are unchanged (`breakWord`'s `hyphen`
+  is false for them).
 - `PackUnitsKeepIndent(units []string, first, rest, width int) []string`:
   PackUnits for the two-line table form
   (`templates.TemplateTable.DetailLines`), where column 0 starts the next
@@ -748,7 +756,7 @@ The package is the pipeline, one stage per file, plus the fan-out (`trio.go`):
 | `hidenames.go` | `HideNames`, `NameHider`, `HideSpeakerNames` (sight gates slice 5b): replacing specific names in bare prose, longest-first, whole-word |
 | `hidenames_tagged.go` | Identity-tag-aware name replacement `HideNames` and `Anonymize` share, including the trailing adjective span |
 | `wrap.go` | `WrapAnsi`, ANSI-aware folding of lines wider than a caller-supplied width measured in display columns; a line that fits is copied byte for byte; called by the pipeline for the categories `shouldWrap` admits, and directly by `motd.go` for its box-bordered banner; and `WrapPrompt`, which keeps a prompt's trailing `": "` on its last line (the login prompts) |
-| `pack.go` | `PackUnits`, `PackUnitsKeepIndent` (plan 3b-3): lines that break only between whole units, for the narrow screen forms and the two-line table form |
+| `pack.go` | `PackUnits`, `PackUnitsKeepIndent` (plan 3b-3), `PackUnitsHyphenated` (#779 P18): lines that break only between whole units, for the narrow screen forms, the two-line table form and the touch deck's labels |
 | `predicates.go` | `ParticipantSight` (the optics primitive) plus `CanSeeClearly`/`CanSeeShapes`/`CanSeeSightImpairedOnly`, the one-line attention policies built on it; `SeesThroughExit` and `FixedLight` (lighting plan 5c); `SensesHeatThroughExit` (lighting plan 6) |
 | `window.go` | `SightThroughWindow`, the pure window-model function `ParticipantSight` calls, `clampShift`, `ExitThroughWindow` (lighting plan 5c), `LightTrimTarget` (lighting plan 5a, reparameterized in 5b to take `dazzleAbove` instead of reading the now-retired `windowDazzleEdge` constant), `DarknessTrimTarget` (lighting plan 5d), plus its two remaining unexported constants (`windowShiftCap`, `windowFloor`) |
 | `band.go` | `Band`, `BandThroughWindow`, `LightBand` (lighting plan 3d): the band-grained twin of `SightDecision`/`SightThroughWindow`/`ParticipantSight`, adding the dazzled tier for `internal/lightnotice` |

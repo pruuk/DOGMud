@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/ansitags"
 )
 
 // MaxDepth is the deepest level under a top-level button (R10: three
@@ -53,6 +54,17 @@ type Item struct {
 	// Opens makes a tap open the deeper level named by Sub.
 	Opens bool
 	Sub   string
+	// LongSub makes a long press open the deeper level it names (spec 7.1:
+	// Look's "what is here", Craft's recipes); the button then carries the
+	// corner mark. An item never both opens on a tap and has a LongSub
+	// (checkItem). On a screen reader connection buildLevel folds it (D30):
+	// its tap opens this level, whose first item is the item's own tap.
+	LongSub string
+	// Holds is the press-time check for an object Visible does not list (a
+	// carried item, a container's content, a recipe): nil means none. Press
+	// and Open refuse the item, as stale, when it reports false. It reads
+	// the fresh ctx it is given, never state captured at build (B31).
+	Holds func(*Context) bool
 }
 
 // LevelFace is what a provider builds for one level.
@@ -169,6 +181,51 @@ func (f FuncProvider) Level(ctx *Context, d Descriptor) (LevelFace, bool) {
 	return f.LevelFunc(ctx, d)
 }
 
+// plainLabels is how every provider is held (Register, RegisterForTest): it
+// hands on the provider's faces and levels with each Label and Aria as plain
+// text. A name read from the game can carry colour tags (an item's display
+// name, a corpse's hidden name, Corpse.NameAt), which the client would show
+// raw. Every label and aria buttons sends, and every Back title and
+// ShortLabel fit made from one, starts here, so no provider can send a tag.
+type plainLabels struct {
+	Provider
+}
+
+// Face is the provider's face, its text plain.
+func (p plainLabels) Face(ctx *Context) (Face, bool) {
+	f, ok := p.Provider.Face(ctx)
+	f.Label, f.Aria = plainText(f.Label), plainText(f.Aria)
+	return f, ok
+}
+
+// Level is the provider's level, each item's text plain. The provider's
+// slice is copied before an item changes, so data it keeps is never edited.
+func (p plainLabels) Level(ctx *Context, d Descriptor) (LevelFace, bool) {
+	lf, ok := p.Provider.Level(ctx, d)
+	copied := false
+	for i, it := range lf.Items {
+		label, aria := plainText(it.Label), plainText(it.Aria)
+		if label == it.Label && aria == it.Aria {
+			continue
+		}
+		if !copied {
+			lf.Items, copied = slices.Clone(lf.Items), true
+		}
+		lf.Items[i].Label, lf.Items[i].Aria = label, aria
+	}
+	return lf, ok
+}
+
+// plainText is s without its ansitags markup, through the codebase's own
+// stripper (ansitags.Parse with StripTags). Text with no tag is returned as
+// it is, so the per-round top build allocates nothing for it (guard 9).
+func plainText(s string) string {
+	if !strings.Contains(s, `<`) {
+		return s
+	}
+	return ansitags.Parse(s, ansitags.StripTags)
+}
+
 var (
 	// providersMu guards providers.
 	providersMu sync.RWMutex
@@ -188,7 +245,7 @@ func Register(p Provider) {
 	if _, taken := providers[p.Slot()]; taken {
 		panic(fmt.Sprintf("buttons: a second provider for %q", p.Slot()))
 	}
-	providers[p.Slot()] = p
+	providers[p.Slot()] = plainLabels{p}
 }
 
 // RegisterForTest puts p in its slot, replacing any provider there, and
@@ -200,7 +257,7 @@ func RegisterForTest(p Provider) func() {
 	}
 	providersMu.Lock()
 	prev, had := providers[p.Slot()]
-	providers[p.Slot()] = p
+	providers[p.Slot()] = plainLabels{p}
 	providersMu.Unlock()
 	return func() {
 		providersMu.Lock()
@@ -233,8 +290,15 @@ func providerFor(slot string) Provider {
 // shortcut item names a kind from ShortcutKinds, any other item names none,
 // and its home is fixed, shortcut or empty (fixed). An item breaking it is a
 // provider bug, so buildLevel panics, as ShortcutId does for a face with no
-// Key; gmcp's containButtons contains it per player.
+// Key; gmcp's containButtons contains it per player. It also refuses an item
+// that opens both ways (B2) or names a fold step.
 func checkItem(slot string, it Item) error {
+	if it.Opens && it.LongSub != `` {
+		return fmt.Errorf("buttons: %s level item %q opens on a tap and on a long press; give it one", slot, it.Label)
+	}
+	if strings.HasPrefix(it.Sub, foldStep) || strings.HasPrefix(it.LongSub, foldStep) {
+		return fmt.Errorf("buttons: %s level item %q names a step starting %q, which buttons keeps for folded levels", slot, it.Label, foldStep)
+	}
 	switch it.Home {
 	case HomeShortcut:
 		if !ShortcutKinds[it.Kind] {

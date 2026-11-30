@@ -276,8 +276,11 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 				continue
 			}
 
-			itemNames = append(itemNames, item.Name())
-			itemNamesFormatted = append(itemNamesFormatted, fmt.Sprintf(`<ansi fg="itemname">%s</ansi>`, item.DisplayName()))
+			// As the looker sees it (a finder reads their own bauble, as
+			// the touch deck's Take buttons name it); ItemNames measures
+			// the line breaks, so it reads the same name.
+			itemNames = append(itemNames, item.NameFor(user.UserId))
+			itemNamesFormatted = append(itemNamesFormatted, fmt.Sprintf(`<ansi fg="itemname">%s</ansi>`, item.DisplayNameFor(user.UserId)))
 		}
 
 		if len(container.Recipes) > 0 {

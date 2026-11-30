@@ -85,8 +85,14 @@ func StoreAddressScreenReader(id connections.ConnectionId, raw string) bool {
 // Client.Display (modules/gmcp). The report belongs to the connection; login
 // decides what it means for the account. The caller checks that the
 // connection is a websocket.
-func StoreReportedScreenReader(id connections.ConnectionId, on bool) {
+//
+// It reports whether the stored value changed, so the touch deck can fold
+// or unfold its levels (touch arc spec 3, D30).
+func StoreReportedScreenReader(id connections.ConnectionId, on bool) bool {
+	changed := false
 	connections.UpdateClientSettings(id, func(cs *connections.ClientSettings) {
+		changed = cs.ScreenReader != on
 		cs.ScreenReader = on
 	})
+	return changed
 }

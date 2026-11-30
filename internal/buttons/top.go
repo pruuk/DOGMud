@@ -3,6 +3,7 @@ package buttons
 import (
 	"slices"
 	"strconv"
+	"sync"
 
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 )
@@ -88,6 +89,37 @@ func moveButtons(ctx *Context, out []Button) []Button {
 	return out
 }
 
+// shortMemo is one slot's last label fitted to a cell: the label, the cell
+// width it was fitted to, and ShortLabel's answer.
+type shortMemo struct {
+	label     string
+	cellChars int
+	short     string
+}
+
+var (
+	// shortMemosMu guards shortMemos (a sibling of providersMu).
+	shortMemosMu sync.Mutex
+	// shortMemos is each slot's last fitted face label. A face label rarely
+	// changes between rounds, and ShortLabel's regexp and word breaker would
+	// otherwise run for every deck player each round (guard 9, cost).
+	// Guarded by shortMemosMu.
+	shortMemos = map[string]shortMemo{}
+)
+
+// shortFaceLabel is ShortLabel(label, cellChars) for slot's face, reusing the
+// slot's last answer when the label and the cell width are the same.
+func shortFaceLabel(slot, label string, cellChars int) string {
+	shortMemosMu.Lock()
+	defer shortMemosMu.Unlock()
+	if m, ok := shortMemos[slot]; ok && m.label == label && m.cellChars == cellChars {
+		return m.short
+	}
+	short := ShortLabel(label, cellChars)
+	shortMemos[slot] = shortMemo{label: label, cellChars: cellChars, short: short}
+	return short
+}
+
 // providerButton is the button slot's provider shows now, under the slot's
 // role id or its content's shortcut id; ok false when the grid has no such
 // cell, the state does not show it, no provider fills it or it shows
@@ -108,10 +140,11 @@ func providerButton(ctx *Context, slot string) (Button, bool) {
 		}
 		return Button{}, false
 	}
-	b := Button{Cell: idx, Label: face.Label, Aria: face.Aria, Icon: face.Icon, Kind: KindCommand, Home: HomeFixed,
-		Dim: face.Dim, Long: face.Long || face.LongOpens, Opens: face.Opens, LongOpens: face.LongOpens}
+	b := Button{Cell: idx, Label: shortFaceLabel(slot, face.Label, ctx.Deck.CellChars), Aria: face.Aria, Icon: face.Icon,
+		Kind: KindCommand, Home: HomeFixed, Dim: face.Dim, Long: face.Long || face.LongOpens, Opens: face.Opens,
+		LongOpens: face.LongOpens}
 	if b.Aria == `` {
-		b.Aria = b.Label
+		b.Aria = face.Label // the full text (P18)
 	}
 	if shortcut {
 		b.Home = HomeShortcut

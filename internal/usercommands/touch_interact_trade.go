@@ -1,0 +1,289 @@
+package usercommands
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/crafting"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/mutations"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/users"
+)
+
+// Interact's trade and work rows (spec 7.1, D14, D36, P14, P16, P25): Shop,
+// Bank, Storage, Craft, Forage.
+
+// shopShown is Shop's rule (P16; plan 3a-2 decisions B11, B13): someone
+// here deals, every dealer here is seen clearly (review C2: MerchantHere
+// ignores light and perception, so a hidden merchant must not make Shop
+// appear), the player can make out the goods, and the shop is not shut,
+// where a keeper asleep in their own shop counts as open because the verb
+// wakes them (shopOpenFor). It sends nothing, unlike
+// actions.RefuseIfShopClosed.
+func (s *interactScan) shopShown() bool {
+	if !actions.MerchantHere(s.room, s.user.UserId) || actions.ShopSightRefusal(s.user.Character, s.room) {
+		return false
+	}
+	if _, ok := s.dealer(); !ok {
+		return false
+	}
+	return actions.ShopClosedForSleep(s.room) == nil || len(sleepingKeepers(s.room)) > 0
+}
+
+// merchant is the dealer typed shop verbs deal with: a mob ("#<id>") or a
+// merchant player ("@<id>").
+type merchant struct {
+	ref, name string
+	mob       *mobs.Mob
+	user      *users.UserRecord
+}
+
+// merchantsHere lists the merchants in room other than the player selfUserId,
+// in the order a typed buy tries them (actions.Buy: merchant players, then
+// mobs, each in room order). The guards read it too, so the deck's rule and
+// the guard's are one lookup.
+func merchantsHere(room *rooms.Room, selfUserId int) []merchant {
+	all := []merchant{}
+	for _, id := range room.GetPlayers(rooms.FindMerchant) {
+		if u := users.GetByUserId(id); u != nil && id != selfUserId {
+			all = append(all, merchant{ref: fmt.Sprintf(`@%d`, id), user: u})
+		}
+	}
+	for _, id := range room.GetMobs(rooms.FindMerchant) {
+		if m := mobs.GetInstance(id); m != nil {
+			all = append(all, merchant{ref: fmt.Sprintf(`#%d`, id), mob: m})
+		}
+	}
+	return all
+}
+
+// dealer is the merchant a typed buy tries first (actions.Buy: merchant
+// players, then mobs, each in room order; buy.go:366-367, 421, 441). ok is
+// false when there is none, or when any merchant here is not seen clearly
+// (Visible.Sees at SightFull), so the deck never shows a dealer the player
+// cannot see. No room spawns two merchants (owner ruling R23, held by the
+// content guard of Task 9), and no player can run a shop (nothing in
+// production writes a player's Character.Shop), so this is the room's one
+// merchant mob.
+func (s *interactScan) dealer() (merchant, bool) {
+	all := merchantsHere(s.room, s.user.UserId)
+	if len(all) == 0 {
+		return merchant{}, false
+	}
+	for _, m := range all {
+		if !s.seen.Sees(m.ref, messaging.SightFull) {
+			return merchant{}, false
+		}
+	}
+	all[0].name = s.label(all[0].ref)
+	return all[0], true
+}
+
+// shopItem opens the shop level.
+func shopItem(s *interactScan) (buttons.Item, bool) {
+	if !s.shopShown() {
+		return buttons.Item{}, false
+	}
+	return buttons.Item{Label: `Shop`, Opens: true, Sub: `shop`}, true
+}
+
+// shopLevel is List, Sell (top row, D36), Buy, Appraise and Offer; then the
+// dealer's stock or the items to sell, appraise or offer. Every row acts on
+// the room's merchant as typing does (owner ruling R23: one merchant a
+// room), so no line names a merchant. Offer shows only with a merchant mob
+// here, offer's own gate (offer.go:40). Each carried item is bound to the pack (carries,
+// B31); each Buy row to the dealer (Ref, seen clearly).
+func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
+	d, ok := s.dealer()
+	if !ok || !s.shopShown() {
+		return buttons.LevelFace{}, false
+	}
+	carried := s.carried()
+	offers := len(s.room.GetMobs(rooms.FindMerchant)) > 0
+	if len(rest) == 0 {
+		lf := buttons.LevelFace{Items: []buttons.Item{{Key: `list`, Label: `List`, Aria: `List what is for sale`, Line: `list`}}}
+		if len(carried) > 0 {
+			lf.Items = append(lf.Items, buttons.Item{Key: `sell`, Label: `Sell`, Opens: true, Sub: `sell`})
+		}
+		lf.Items = append(lf.Items, buttons.Item{Key: `buy`, Label: `Buy`, Aria: `Buy from ` + d.name, Ref: d.ref,
+			Need: messaging.SightFull, Opens: true, Sub: `buy`})
+		if len(carried) > 0 {
+			lf.Items = append(lf.Items, buttons.Item{Key: `appraise`, Label: `Appraise`, Opens: true, Sub: `appraise`})
+			if offers {
+				lf.Items = append(lf.Items, buttons.Item{Key: `offer`, Label: `Offer`, Opens: true, Sub: `offer`})
+			}
+		}
+		return lf, true
+	}
+	if len(rest) != 1 {
+		return buttons.LevelFace{}, false
+	}
+	switch step := rest[0]; {
+	case step == `sell` || step == `appraise` || (step == `offer` && offers):
+		verb := map[string]string{`sell`: `Sell`, `appraise`: `Appraise`, `offer`: `Offer`}[step]
+		lf := buttons.LevelFace{}
+		for _, c := range carried {
+			lf.Items = append(lf.Items, buttons.Item{Key: c.ref, Label: c.name, Aria: verb + ` ` + c.name, Holds: carries(c.ref),
+				Line: step + ` ` + c.ref})
+		}
+		return lf, len(lf.Items) > 0
+	case step == `buy`:
+		// The buyer is the deck's own viewer: BuyChoices labels a shelf
+		// bauble by its finder-only name for the buyer passed in, and these
+		// buttons go to that viewer alone.
+		lf := buttons.LevelFace{}
+		for _, c := range actions.BuyChoices(&actions.UserActor{User: s.user, Room: s.room}, d.mob, d.user) {
+			lf.Items = append(lf.Items, buttons.Item{Key: c.Request, Label: c.Label, Aria: `Buy ` + c.Label + ` from ` + d.name,
+				Ref: d.ref, Need: messaging.SightFull, Line: `buy ` + c.Request})
+		}
+		return lf, true
+	}
+	return buttons.LevelFace{}, false
+}
+
+// bankItem shows the balance at a bank (P25).
+func bankItem(s *interactScan) (buttons.Item, bool) {
+	if !s.room.IsBank {
+		return buttons.Item{}, false
+	}
+	return buttons.Item{Label: `Bank`, Aria: `Your bank balance`, Line: `bank`}, true
+}
+
+// storageItem opens List and Stow at a storage room (B16).
+func storageItem(s *interactScan) (buttons.Item, bool) {
+	if !s.room.IsStorage {
+		return buttons.Item{}, false
+	}
+	return buttons.Item{Label: `Storage`, Opens: true, Sub: `storage`}, true
+}
+
+// storageLevel is List and Stow.
+func storageLevel(_ *interactScan, rest []string) (buttons.LevelFace, bool) {
+	if len(rest) != 0 {
+		return buttons.LevelFace{}, false
+	}
+	return buttons.LevelFace{Items: []buttons.Item{
+		{Key: `list`, Label: `List`, Aria: `List your storage`, Line: `storage`},
+		{Key: `stow`, Label: `Stow`, Aria: `Put your crafting materials in storage`, Line: `stow`},
+	}}, true
+}
+
+// recipeItems are the known recipes this room lets the player make
+// (classifyRecipe not "locked"), grouped by skill, dimmed when materials are
+// missing; lines carry no enchant slot (P14: typed craft picks one).
+func (s *interactScan) recipeItems() []buttons.Item {
+	type recipe struct {
+		r       *crafting.RecipeSpec
+		missing bool
+	}
+	rs := []recipe{}
+	for id, r := range crafting.GetAll() {
+		if !s.user.Character.HasRecipe(id) {
+			continue
+		}
+		switch classifyRecipe(s.user, s.room, r) {
+		case `ready`:
+			rs = append(rs, recipe{r: r})
+		case `missing`:
+			rs = append(rs, recipe{r: r, missing: true})
+		}
+	}
+	slices.SortFunc(rs, func(a, b recipe) int {
+		return cmp.Or(strings.Compare(a.r.Skill, b.r.Skill), strings.Compare(a.r.Name, b.r.Name))
+	})
+	items := make([]buttons.Item, 0, len(rs))
+	for _, x := range rs {
+		aria := `Craft ` + x.r.Name
+		if x.missing {
+			aria += ` (you lack the materials)`
+		}
+		items = append(items, buttons.Item{Key: x.r.RecipeId, Label: x.r.Name, Aria: aria, Dim: x.missing,
+			Holds: recipeHolds(x.r.RecipeId), Line: `craft ` + x.r.Name})
+	}
+	return items
+}
+
+// recipeHolds is the press-time check for a recipe button (B31, review M9):
+// the presser still knows it, can see to work (actions.TooDarkToCraft) and
+// classifyRecipe does not lock it here (a station left, a skill lost).
+// Missing materials still press, and craft refuses as typed (P6).
+func recipeHolds(id string) func(*buttons.Context) bool {
+	return func(ctx *buttons.Context) bool {
+		r := crafting.GetRecipe(id)
+		return r != nil && ctx.User.Character.HasRecipe(id) &&
+			!actions.TooDarkToCraft(&actions.UserActor{User: ctx.User, Room: ctx.Room}) &&
+			classifyRecipe(ctx.User, ctx.Room, r) != `locked`
+	}
+}
+
+// enchanted are the carried items holding an enchantment disenchant strips,
+// named as carried names them (one place reads the backpack's names).
+func (s *interactScan) enchanted() []carriedItem {
+	refs := map[string]bool{}
+	for i := range s.user.Character.Items {
+		if it := &s.user.Character.Items[i]; it.HasChrysalisEnchantment() {
+			refs[it.ShorthandId()] = true
+		}
+	}
+	out := []carriedItem{}
+	for _, c := range s.carried() {
+		if refs[c.ref] {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// craftItem opens the recipes at a station, or anywhere with Walking
+// Chrysalis (D14), while the player can see to work (actions.TooDarkToCraft,
+// craft's own sight gate, usercommands/craft.go:84; review M3). Its tap
+// repeats the last craft once plan 3e stores it; until then the tap opens
+// the recipes and it has no long mark (P24).
+func craftItem(s *interactScan) (buttons.Item, bool) {
+	if s.room.Station == `` && !mutations.HasPortableWorkshop(s.user.Character.Mutations) {
+		return buttons.Item{}, false
+	}
+	if actions.TooDarkToCraft(&actions.UserActor{User: s.user, Room: s.room}) {
+		return buttons.Item{}, false
+	}
+	if len(s.recipeItems()) == 0 && (s.room.Station != enchantingCircle || len(s.enchanted()) == 0) {
+		return buttons.Item{}, false
+	}
+	return buttons.Item{Label: `Craft`, Opens: true, Sub: `craft`}, true
+}
+
+// craftLevel is the recipes, with Disenchant first at an enchanting circle
+// (P12), and Disenchant's items.
+func craftLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
+	switch {
+	case len(rest) == 0:
+		lf := buttons.LevelFace{}
+		if s.room.Station == enchantingCircle && len(s.enchanted()) > 0 {
+			lf.Items = append(lf.Items, buttons.Item{Key: `disenchant`, Label: `Disenchant`, Opens: true, Sub: `disenchant`})
+		}
+		lf.Items = append(lf.Items, s.recipeItems()...)
+		return lf, true
+	case len(rest) == 1 && rest[0] == `disenchant` && s.room.Station == enchantingCircle:
+		lf := buttons.LevelFace{}
+		for _, c := range s.enchanted() {
+			lf.Items = append(lf.Items, buttons.Item{Key: c.ref, Label: c.name, Aria: `Strip the enchantment from ` + c.name,
+				Holds: carries(c.ref), Line: `disenchant ` + c.ref})
+		}
+		return lf, true
+	}
+	return buttons.LevelFace{}, false
+}
+
+// forageItem forages in a foraging biome while off cooldown (7.1).
+func forageItem(s *interactScan) (buttons.Item, bool) {
+	if !actions.ForageableBiome(s.room) || !s.user.Character.CooldownReady(`forage`) {
+		return buttons.Item{}, false
+	}
+	return buttons.Item{Label: `Forage`, Aria: `Forage for something useful`, Line: `forage`}, true
+}

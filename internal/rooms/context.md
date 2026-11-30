@@ -114,7 +114,11 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   every creature `viewer` does not perceive (`characters.Character.Perceives`)
   before matching, so a hidden creature cannot be named and does not count
   toward `2.name`. `FindByName` is the unfiltered form for staff tools and mob
-  callers. A listed player or mob carries one posture suffix: `(asleep)` for
+  callers. `PerceivedMobOrdinals(viewer) map[int]int` numbers twins among the
+  mobs `viewer` perceives that stand here, in room order (#779 D19); `look`'s
+  roster and the touch deck's labels both read it. `GetMobDuplicateIndex`
+  counts every mob, hidden ones included (combat and narration lines call it).
+  A listed player or mob carries one posture suffix: `(asleep)` for
   the Sleeping flag, else `(sitting)` for `position.Sitting` (#637).
   Nobody arrives seated: `MoveToRoom` (every player move) and `AddMob` (every
   mob room entry) call `Character.StandForMove`, which stands a sitter

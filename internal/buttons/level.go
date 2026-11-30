@@ -37,10 +37,20 @@ func Open(ctx *Context, id string, seq int, long bool) OpenResult {
 		}
 		d = Descriptor{Slot: e.slot, Key: e.key, Long: long, Titles: []string{face.Label}}
 	case entryItem:
-		if !levelCurrent(ctx, e.level) || !e.item.Opens || !itemSeen(ctx, e.item) {
+		if !levelCurrent(ctx, e.level) || !itemSeen(ctx, e.item) {
 			return resetResult()
 		}
-		d = e.level.desc.child(e.item.Sub, e.item.Label)
+		if long && e.item.LongSub == `` {
+			long = false // a long press on an item without the mark is a tap (A20)
+		}
+		switch {
+		case long:
+			d = e.level.desc.child(e.item.LongSub, e.item.Label)
+		case e.item.Opens:
+			d = e.level.desc.child(e.item.Sub, e.item.Label)
+		default:
+			return resetResult()
+		}
 	case entryBack:
 		if !levelCurrent(ctx, e.level) || len(e.level.desc.Path) == 0 {
 			return resetResult()
@@ -89,9 +99,13 @@ func levelCurrent(ctx *Context, lv *openLevel) bool {
 }
 
 // itemSeen is the press-time object check (section 6): the item's object is
-// still here and seen at the sight its action needs.
+// still here and seen at the sight its action needs, and an object Visible
+// does not list still holds (Item.Holds, B31).
 func itemSeen(ctx *Context, it Item) bool {
-	return it.Ref == `` || ctx.Visible().Sees(it.Ref, it.Need)
+	if it.Ref != `` && !ctx.Visible().Sees(it.Ref, it.Need) {
+		return false
+	}
+	return it.Holds == nil || it.Holds(ctx)
 }
 
 // buildLevel asks d's provider for the level and issues its ids, replacing
@@ -111,7 +125,11 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 			return resetResult()
 		}
 	}
-	lf, ok := p.Level(ctx, d)
+	tap, ok := foldedTap(ctx, p, d)
+	if !ok {
+		return resetResult()
+	}
+	lf, ok := p.Level(ctx, cleanPath(d))
 	if !ok {
 		return resetResult()
 	}
@@ -124,7 +142,15 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 	}
 	// A level never draws an item whose object is not here or not seen well
 	// enough for its action (spec section 11).
+	if tap != nil {
+		lf.Items = append([]Item{*tap}, lf.Items...)
+	}
 	lf.Items = slices.DeleteFunc(slices.Clone(lf.Items), func(it Item) bool { return !itemSeen(ctx, it) })
+	if ctx.ScreenReader {
+		for i := range lf.Items {
+			lf.Items[i] = foldItem(lf.Items[i])
+		}
+	}
 	out := Level{Seq: seq, Parent: parent, Items: []Button{}, Stay: lf.Stay, State: ctx.State, Room: ctx.Room.RoomId}
 	mu.Lock()
 	defer mu.Unlock()
@@ -143,9 +169,10 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 	if d.depth() >= 2 {
 		lv.backId = freshId()
 		title := d.Titles[len(d.Titles)-2]
-		out.Back = &Button{Id: lv.backId, Label: title, Aria: `Back to ` + title, Kind: KindBack, Home: HomeFixed}
+		out.Back = &Button{Id: lv.backId, Label: ShortLabel(title, ctx.Deck.CellChars), Aria: `Back to ` + title, Kind: KindBack, Home: HomeFixed}
 	}
 	cells := assignCells(h.cellMemo[d.key()], lf.Items)
+	labels, fullLabels := distinctLabels(lf.Items, cells, ctx.Deck.CellChars)
 	memo := map[string]int{}
 	last := -1
 	for i, it := range lf.Items {
@@ -153,10 +180,14 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 		lv.items[id] = it
 		memo[itemKey(it)] = cells[i]
 		last = max(last, cells[i])
-		b := Button{Id: id, Cell: cells[i], Label: it.Label, Aria: it.Aria, Icon: it.Icon, Kind: KindCommand,
-			Home: it.Home, Dim: it.Dim, Opens: it.Opens}
+		b := Button{Id: id, Cell: cells[i], Label: labels[i], Aria: it.Aria, Icon: it.Icon,
+			Kind: KindCommand, Home: it.Home, Dim: it.Dim, Opens: it.Opens, Long: it.LongSub != ``, LongOpens: it.LongSub != ``}
 		if b.Aria == `` {
-			b.Aria = b.Label
+			b.Aria = fullLabels[i] // the full text (P18), numbered as the label is (B5)
+		} else if fullLabels[i] != it.Label {
+			// An item with its own aria that clashed takes the same number
+			// (B5): fullLabels[i] is Label + " #N", so its tail is the number.
+			b.Aria += fullLabels[i][len(it.Label):]
 		}
 		if b.Home == `` {
 			b.Home = HomeFixed
@@ -167,7 +198,7 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 	h.level = lv
 	h.stays, h.stayLevel = 0, nil // a noted press belongs to the level it was made in
 	slices.SortFunc(out.Items, func(a, b Button) int { return a.Cell - b.Cell })
-	out.More = last+1 > ownedCells(ctx.Deck, out.Back != nil)
+	out.More = last+1 > ownedCells(ctx.Deck)
 	return OpenResult{Level: out}
 }
 
@@ -210,14 +241,12 @@ func itemKey(it Item) string {
 	return it.Label
 }
 
-// ownedCells is how many cells a level owns on d: every cell but the
-// reserved ones and Back's.
-func ownedCells(d connections.DeckReport, hasBack bool) int {
-	n := d.Rows*d.Cols - len(d.Reserved)
-	if hasBack {
-		n--
-	}
-	return max(n, 1)
+// ownedCells is how many cells a level's items may take on d: every cell
+// but the reserved ones and Back's. Every level has a Back in its first
+// cell, the server's from the second level and the client's own on the
+// first (P4), so the client's paging and More agree (plan 3a-2 decision B6).
+func ownedCells(d connections.DeckReport) int {
+	return max(d.Rows*d.Cols-len(d.Reserved)-1, 1)
 }
 
 // PressResult is a press resolved: the line to queue, whether the id was
@@ -263,7 +292,12 @@ func Press(ctx *Context, id string, long bool) PressResult {
 		}
 		return PressResult{Line: line, OK: true}
 	case entryItem:
-		if !levelCurrent(ctx, e.level) || e.item.Opens || e.item.Line == `` || !itemSeen(ctx, e.item) {
+		if long && e.item.LongSub == `` {
+			long = false // a long press without the mark is a tap (A20)
+		}
+		// A long press on an item with LongSub opens its level, so a Press
+		// for it is stale, as a press on an opening button is.
+		if long || !levelCurrent(ctx, e.level) || e.item.Opens || e.item.Line == `` || !itemSeen(ctx, e.item) {
 			return PressResult{}
 		}
 		return PressResult{Line: e.item.Line, OK: true, Stay: e.level.stay}

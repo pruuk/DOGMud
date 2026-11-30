@@ -20,12 +20,10 @@ commands:
     typed: "alias and macros (spec 7.5)"
   - verb: appraise
     home: "Interact > Shop > Appraise"
-    plan: "3a-2"
   - verb: ask
     typed: "free-text chat with your bonded companion"
   - verb: assess
     home: "Interact > Corpse > Assess"
-    plan: "3a-2"
   - verb: assist
     home: "More > People > Assist"
     plan: "3b"
@@ -36,7 +34,6 @@ commands:
     typed: "bids are amounts (R13)"
   - verb: bank
     home: "Interact > Bank"
-    plan: "3a-2"
   - verb: bank deposit
     typed: "an amount (R13)"
   - verb: bank withdraw
@@ -45,7 +42,7 @@ commands:
     home: "Attack > special moves"
     plan: "3c"
   - verb: biome
-    typed: "a reference line about the biome; Look shows the room"
+    typed: "a reference line about the biome; Look shows the room (owner 2026-11-28)"
   - verb: bounty
     home: "More > Character > Bounties"
     plan: "3b"
@@ -55,8 +52,7 @@ commands:
   - verb: bug
     typed: "bug, report, suggest and petition take free text (spec 7.5)"
   - verb: buy
-    home: "Interact > Shop > Buy"
-    plan: "3a-2"
+    home: "Interact > Shop > Buy (the room's one merchant, owner 2026-11-28)"
   - verb: cancel
     home: "Attack > Cancel"
     plan: "3c"
@@ -78,19 +74,19 @@ commands:
     home: "More > People > Companions and Pets"
     plan: "3b"
   - verb: companion-ai
-    typed: "AI companion module, off by default; free text to a companion"
+    typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companion-ask
-    typed: "AI companion module, off by default; free text to a companion"
+    typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companion-boundary
-    typed: "AI companion module, off by default; free text to a companion"
+    typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companion-court
-    typed: "AI companion module, off by default; free text to a companion"
+    typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companion-part
-    typed: "AI companion module, off by default; free text to a companion"
+    typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companion-stay
-    typed: "AI companion module, off by default; free text to a companion"
+    typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companion-unstick
-    typed: "AI companion module, off by default; free text to a companion"
+    typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companions
     home: "More > People > Companions and Pets"
     plan: "3b"
@@ -98,25 +94,21 @@ commands:
     panel: "4d"
   - verb: consider
     home: "Interact > Consider"
-    plan: "3a-2"
   - verb: cooldowns
     home: "More > Character > Cooldowns"
     plan: "3b"
   - verb: craft
     home: "Interact > Craft"
-    plan: "3a-2"
   - verb: default
     typed: "a typed shortcut for a room's usual action; the deck offers each action itself"
   - verb: defuse
-    home: "Interact > Open (a trapped exit or container)"
-    plan: "3a-2"
+    home: "Interact > Open > Defuse (Skullduggery 3 and a disarm kit, on any locked lock)"
   - verb: deletecharacter
     typed: "spec 7.5"
   - verb: discord
     typed: "a link to the community, shown on request"
   - verb: disenchant
-    home: "Interact > Craft (at an enchanting circle)"
-    plan: "3a-2"
+    home: "Interact > Craft > Disenchant (at an enchanting circle)"
   - verb: dismiss
     home: "More > People > Companions and Pets"
     plan: "3b"
@@ -148,17 +140,14 @@ commands:
     plan: "3b"
   - verb: forage
     home: "Interact > Forage"
-    plan: "3a-2"
   - verb: gc
     typed: "guild chat; guild is typed only (spec 7.5)"
   - verb: gearup
     panel: "4b"
   - verb: get
-    home: "Interact > Get"
-    plan: "3a-2"
+    home: "Interact > Get (and a container's contents)"
   - verb: give
     home: "Interact > Give"
-    plan: "3a-2"
   - verb: go
     home: "the T (movement buttons)"
   - verb: gore
@@ -176,7 +165,7 @@ commands:
     home: "More > Help > Hint"
     plan: "3b"
   - verb: history
-    typed: "an event log, rarely read"
+    typed: "an event log, rarely read (owner 2026-11-28)"
   - verb: hood
     home: "More > Stealth > Hood"
     plan: "3b"
@@ -199,16 +188,12 @@ commands:
     typed: "a reference table, rarely read"
   - verb: list
     home: "Interact > Shop > List"
-    plan: "3a-2"
   - verb: lock
     home: "Interact > Open > Lock (an unlocked door you hold the key to; owner 2026-11-27)"
-    plan: "3a-2"
   - verb: look
     home: "Interact > Look"
-    plan: "3a-2"
   - verb: loot
     home: "Interact > Loot"
-    plan: "3a-2"
   - verb: loot pass
     typed: "spec 7.5"
   - verb: macros
@@ -216,12 +201,12 @@ commands:
   - verb: mail
     typed: "mail and inbox (spec 7.5)"
   - verb: map
-    typed: "the Map tab shows the map"
+    typed: "the Map tab shows the map (owner 2026-11-28)"
   - verb: maul
     home: "Attack > special moves"
     plan: "3c"
   - verb: motd
-    typed: "the message of the day shows at login"
+    typed: "the message of the day shows at login (owner 2026-11-28)"
   - verb: mudletmap
     typed: "Mudlet only"
   - verb: mudletui
@@ -235,7 +220,6 @@ commands:
     typed: "does nothing"
   - verb: offer
     home: "Interact > Shop > Offer"
-    plan: "3a-2"
   - verb: online
     home: "More > People > Who's online"
     plan: "3b"
@@ -271,11 +255,9 @@ commands:
     home: "More > People > Companions and Pets"
     plan: "3b"
   - verb: picklock
-    home: "Interact > Open > Pick lock"
-    plan: "3a-2"
+    home: "Interact > Open > Pick lock (with lockpicks)"
   - verb: plant
     home: "Interact > Plant"
-    plan: "3a-2"
   - verb: portalstake
     typed: "hidden; only the portal stake prompt runs it"
   - verb: pounce
@@ -321,7 +303,6 @@ commands:
     plan: "3b"
   - verb: salvage
     home: "Interact > Corpse > Salvage"
-    plan: "3a-2"
   - verb: save
     typed: "spec 7.5"
   - verb: say
@@ -331,25 +312,23 @@ commands:
     plan: "3b"
   - verb: search
     home: "Interact > Search"
-    plan: "3a-2"
   - verb: sell
     home: "Interact > Shop > Sell"
-    plan: "3a-2"
   - verb: set
     typed: "spec 7.5"
   - verb: setdesc
     typed: "spec 7.5"
   - verb: sethome
-    typed: "a setting with named choices, rarely changed"
+    typed: "a setting with named choices, rarely changed (owner 2026-11-28)"
   - verb: shadow
     home: "More > Stealth > Shadow"
     plan: "3b"
   - verb: share
-    typed: "an amount of gold (R13)"
+    typed: "an amount of gold (R13; owner 2026-11-28)"
   - verb: shout
     typed: "say and the channels (spec 7.5)"
   - verb: show
-    typed: "showing an item to someone is rare and social"
+    typed: "showing an item to someone is rare and social (owner 2026-11-28)"
   - verb: sit
     home: "More > Recover > Rest"
     plan: "3b"
@@ -365,7 +344,7 @@ commands:
   - verb: sort
     typed: "spec 7.5"
   - verb: spells
-    typed: "Cast's own levels list the spells you know"
+    typed: "Cast's own levels list the spells you know (owner 2026-11-28)"
   - verb: stand
     home: "More > Recover > Stand"
     plan: "3b"
@@ -378,16 +357,13 @@ commands:
     plan: "3b"
   - verb: steal
     home: "Interact > Steal"
-    plan: "3a-2"
   - verb: stomp
     home: "Attack > special moves"
     plan: "3c"
   - verb: storage
-    home: "Interact > Storage"
-    plan: "3a-2"
+    home: "Interact > Storage > List"
   - verb: stow
     home: "Interact > Storage > Stow"
-    plan: "3a-2"
   - verb: suggest
     typed: "bug, report, suggest and petition take free text (spec 7.5)"
   - verb: suicide
@@ -397,7 +373,6 @@ commands:
     plan: "3c"
   - verb: talk
     home: "Interact > Talk"
-    plan: "3a-2"
   - verb: target
     home: "Attack (in a fight the pick switches the target, D20)"
     plan: "3c"
@@ -433,8 +408,7 @@ commands:
     home: "More > Stealth > Unhood"
     plan: "3b"
   - verb: unlock
-    home: "Interact > Open (your key)"
-    plan: "3a-2"
+    home: "Interact > Open > Unlock (your key)"
   - verb: use
     panel: "4b"
   - verb: venom-coat

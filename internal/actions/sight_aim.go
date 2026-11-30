@@ -2,7 +2,6 @@ package actions
 
 import (
 	"fmt"
-	"strconv"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
@@ -145,15 +144,13 @@ func aimShapeIndex(name string) int {
 // form a shape is rewritten to. FindByNameSeenBy still applies the viewer's
 // Perceives to it, so it reaches exactly the figures a shape reaches.
 func aimIdForm(name string) bool {
-	if len(name) < 2 || (name[0] != '@' && name[0] != '#') {
-		return false
-	}
-	n, err := strconv.Atoi(name[1:])
-	return err == nil && n > 0
+	_, _, ok := FigureRef(name)
+	return ok
 }
 
 // aimFigures lists what the viewer makes out as shapes: the other players
-// they perceive, in room order, then the mobs they perceive, in room order.
+// they perceive, in room order, then the mobs they perceive that stand in
+// this room, in room order.
 // Each is a name FindByName resolves: "@<userId>" or "#<mobInstanceId>".
 func aimFigures(viewer *characters.Character, selfUserId int, room *rooms.Room) []string {
 	figures := []string{}
@@ -166,7 +163,10 @@ func aimFigures(viewer *characters.Character, selfUserId int, room *rooms.Room) 
 		}
 	}
 	for _, mid := range room.GetMobs() {
-		if m := mobs.GetInstance(mid); m != nil && viewer.Perceives(&m.Character) {
+		// A mob listed here whose own room is elsewhere is a stale listing:
+		// look's roster never shows it, so no aim names it either (plan
+		// 3a-2 decision B7).
+		if m := mobs.GetInstance(mid); m != nil && m.Character.RoomId == room.RoomId && viewer.Perceives(&m.Character) {
 			figures = append(figures, fmt.Sprintf(`#%d`, mid))
 		}
 	}

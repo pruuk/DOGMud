@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/connections"
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/stretchr/testify/require"
 )
 
@@ -34,4 +35,36 @@ func TestClientDisplay_IgnoresADeckFromANonWebsocket(t *testing.T) {
 	t.Cleanup(func() { connections.UnregisterTestConnection(id) })
 	reportCols(id, `{"deck":{"rows":2,"cols":6,"touch":true}}`)
 	require.False(t, connections.GetClientSettings(id).Deck.Reported)
+}
+
+// D30, B4: turning the screen reader on or off folds or unfolds every level,
+// so the deck resets as for a new deck; the same report again changes
+// nothing.
+func TestClientDisplay_AScreenReaderChangeResetsTheDeck(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	report := func(on bool) {
+		payload := []byte(`{"screenreader":false}`)
+		if on {
+			payload = []byte(`{"screenreader":true}`)
+		}
+		clientDisplayHandler(GMCPClientDisplay{ConnectionId: viewer.ConnectionId(), Payload: payload})
+	}
+	report(true)
+	require.Equal(t, 1, runQueuedButtonUpdates(), "a change resets")
+	report(true)
+	require.Zero(t, runQueuedButtonUpdates(), "the same report again resets nothing")
+}
+
+// D30, B4 (review I6): the fold reads the connection's report OR the
+// account's setting, so `set screenreader on|off` (which fires
+// UserSettingChanged "screenreader", internal/usercommands/set.go:253 and
+// internal/users/screenreader.go:60) resets the deck too; another setting
+// does not.
+func TestButtons_TheScreenReaderSettingResetsTheDeck(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	viewer.ScreenReader = true
+	buttonsSettingChangedHandler(events.UserSettingChanged{UserId: viewer.UserId, Name: `screenreader`})
+	require.Equal(t, 1, runQueuedButtonUpdates(), "the account setting changed: reset")
+	buttonsSettingChangedHandler(events.UserSettingChanged{UserId: viewer.UserId, Name: `combatverbosity`})
+	require.Zero(t, runQueuedButtonUpdates(), "another setting resets nothing")
 }

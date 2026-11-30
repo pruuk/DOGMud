@@ -6,7 +6,6 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/events"
-	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -41,13 +40,7 @@ func Lock(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 		}
 
 		lockId := fmt.Sprintf(`%d-%s`, room.RoomId, containerName)
-		hasKey, _ := user.Character.HasKey(lockId, container.Lock)
-
-		var backpackKeyItm items.Item = items.Item{}
-		var hasBackpackKey bool = false
-		if !hasKey {
-			backpackKeyItm, hasBackpackKey = user.Character.FindKeyInBackpack(lockId)
-		}
+		hasKey, backpackKeyItm, hasBackpackKey := keyFor(user.Character, lockId, container.Lock)
 
 		if hasKey {
 			container.Lock.SetLocked()
@@ -97,13 +90,7 @@ func Lock(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 		}
 
 		lockId := fmt.Sprintf(`%d-%s`, room.RoomId, exitName)
-		hasKey, _ := user.Character.HasKey(lockId, exitInfo.Lock)
-
-		var backpackKeyItm items.Item = items.Item{}
-		var hasBackpackKey bool = false
-		if !hasKey {
-			backpackKeyItm, hasBackpackKey = user.Character.FindKeyInBackpack(lockId)
-		}
+		hasKey, backpackKeyItm, hasBackpackKey := keyFor(user.Character, lockId, exitInfo.Lock)
 
 		if hasKey {
 			exitInfo.Lock.SetLocked()

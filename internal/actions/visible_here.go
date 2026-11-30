@@ -3,7 +3,6 @@ package actions
 import (
 	"maps"
 	"slices"
-	"strconv"
 
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
@@ -116,8 +115,8 @@ func VisibleHere(viewer *users.UserRecord, room *rooms.Room) Visible {
 // sight, a figure below it.
 func figureThing(ref string, sight messaging.SightDecision) VisibleThing {
 	th := VisibleThing{Ref: ref, Sight: sight, Name: messaging.UnseenNoun(sight)}
-	id, _ := strconv.Atoi(ref[1:])
-	if ref[0] == '@' {
+	id, player, _ := FigureRef(ref)
+	if player {
 		th.Kind = VisiblePlayer
 		if u := users.GetByUserId(id); u != nil && sight == messaging.SightFull {
 			th.Name = u.Character.Name

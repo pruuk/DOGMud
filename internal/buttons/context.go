@@ -16,21 +16,27 @@ type Context struct {
 	Room  *rooms.Room
 	State string
 	Deck  connections.DeckReport
+	// ScreenReader is true when the connection's Client.Display report says
+	// a screen reader runs, or the account's screen reader setting is on
+	// (D30, B4): no long press, so long levels fold into their tap's level.
+	ScreenReader bool
 
 	sight   *messaging.SightDecision
 	visible *actions.Visible
 }
 
-// NewContext is u's context in room, on the deck u's connection reported.
+// NewContext is u's context in room, on the deck u's connection reported,
+// folded for a screen reader by the report or the account setting.
 func NewContext(u *users.UserRecord, room *rooms.Room) *Context {
-	return &Context{User: u, Room: room, State: StateOf(u), Deck: connections.GetClientSettings(u.ConnectionId()).Deck}
+	cs := connections.GetClientSettings(u.ConnectionId())
+	return &Context{User: u, Room: room, State: StateOf(u), Deck: cs.Deck, ScreenReader: cs.ScreenReader || u.ScreenReader}
 }
 
 // Fresh is a new context for the same player, room and deck, with the state
 // read again and nothing cached: a press is checked against the world as it
 // is now, not as the level was built.
 func (c *Context) Fresh() *Context {
-	return &Context{User: c.User, Room: c.Room, State: StateOf(c.User), Deck: c.Deck}
+	return &Context{User: c.User, Room: c.Room, State: StateOf(c.User), Deck: c.Deck, ScreenReader: c.ScreenReader}
 }
 
 // Sight is messaging.ParticipantSight for the player in the room.

@@ -90,6 +90,8 @@ Built by three read-only passes and re-checked by four BAR reviewers.
 | R19 | The sideways phone's side column grows to 5 rows by 3, so it holds the same buttons as upright. |
 | R20 | The owner approves this spec's menu mockups directly, as part of the spec review; Malia checks each plan on her S21 (this replaces, for step 3, the roadmap's "Malia approves a menu spec's mockup before the spec is approved"). |
 | R21 | Every trigger, whether built in the Automation panel or created by a long press, fires through one queue and one set of server-side gates: it waits while a prompt or menu is open, while the player is asleep, busy, or the command is not ready. One set of helpers, no second path for the new kinds (owner, 2026-11-27). |
+| R22 | While asleep, Interact is hidden (its cell empty). Typed play shows a sleeper nothing, and the deck must not let a sleeper read who is in the room. The layout hides the cell, so no provider can leak it (owner, 2026-11-28; plan 3a-2). |
+| R23 | No room holds two merchants. Content is fixed rather than building per-merchant shop machinery: Shop acts on the room's one merchant as typing does, and a content guard fails any room whose spawn list holds two shop mobs. The one such room, the Lake & Ladle's common room (5378), gives Sly Tam a cellar of his own (owner, 2026-11-28; plan 3a-2). |
 
 ## 4. Decisions taken without asking
 
@@ -248,6 +250,7 @@ On a wide deck More holds only the groups not brought up, and goes when all are.
 - Talk list and cards as section 5. Accept on a card is a word; numbers elsewhere (D30 gives screen readers the words).
 - D29 keeps the card text. Plan 3f greps the playtest harness and goals for card text it might read anyway.
 - Prompt buttons per section 6. A long prompt list pages like the talk list (More cycles; any leave entry keeps a fixed cell).
+- **The pager's stop** (#976, owner 2026-11-30). While a long reply's pages wait ("Page 1 of 3: Enter, q to stop", `RoutePagerInput`), the deck shows a pager state: Next page (an empty line) and Stop (`q`), the stop line's text as the level's label. A press binds to the stop it was issued for, as prompt presses bind to their menu object (P29), so a stale Next never pages a later reply. Any other press ends the paging as a typed line does today; telnet unchanged. Plan 3f reads `internal/users/userrecord.pager.go` and the `processInput` order (F5) before designing it.
 
 ## 9. Contextual buttons
 
@@ -305,7 +308,7 @@ Craft moves from More to Interact (D14); Target's Slot adds shields and a Person
 | 3c | Attack (7.2), `MoveAvailable` (D11), the combat state (D9, D10), Health's Y and the Map per state (D31) | Fighting by touch |
 | 3d | Target (7.4, D15, D32) | Picking a target |
 | 3e | Cast (7.3), last action (D22); guard 3 | Casting by touch |
-| 3f | Dialogue and prompts (section 8), the menu generation, the card alias (D29) | Talking and answering |
+| 3f | Dialogue and prompts (section 8), the menu generation, the card alias (D29), the pager's stop (#976) | Talking and answering |
 | 3g | Triggers end to end (10.3), `ConditionsEnded` (D4), `SpellId` (D5), dropped buffs (D6), `Char.Event`, the two sources, Hood in the panel (10.4) | Auto-renew and the corpse trigger |
 
 Order: 3a, 3f, 3c, 3e, 3d, 3b, 3g. The owner may reorder.

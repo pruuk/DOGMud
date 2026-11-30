@@ -70,7 +70,9 @@ shape). `CellIndex(deck, name)` places a named cell (`CellUp` .. `CellEast`,
 `CellOtherExits`, the five roles, `CellShortcut1`, `CellShortcut2` sideways
 only) row-major, 0-based, never on a reserved cell. `StateOf(u)` picks the
 state in D25's order: prompt, dialogue (a game menu), combat, asleep, free.
-`ShortcutKinds` is the closed list of shortcut providers.
+`ShortcutKinds` is the closed list of shortcut providers. `cellShown` says
+which states show a cell; the Interact role's cell is empty asleep, since
+typed play shows a sleeper nothing of the room (owner ruling R22).
 
 ## Providers (`provider.go`, `context.go`)
 
@@ -78,6 +80,11 @@ The `Provider` interface (`Slot`, `Kind`, `Face`, `Line`, `Level`) fills one
 slot: a role (no kind) or a shortcut cell (a kind from `ShortcutKinds`).
 `Register` at init panics on a wiring mistake; `RegisterForTest` returns its
 cleanup; `Providers` lists them; `FuncProvider` builds one from functions.
+Both hold the provider as `plainLabels`, which strips colour tags from every
+face's and level item's `Label` and `Aria` (`plainText`, through
+`ansitags.Parse` with `StripTags`), so a game name with markup (an item's
+quest star or adjectives, `Corpse.NameAt` at shapes) reaches the client,
+`ShortLabel` and every Back title as plain text.
 **`Line` owes the press-time object check (spec section 6).** A role's or a
 shortcut's press runs its provider's `Line` and `Press` queues what it
 returns: the framework checks a level item's object (`Item.Ref` at
@@ -97,9 +104,28 @@ level: `Key` is the content key of the shortcut cell that opened the chain
 (empty for a role), `Titles` only names where Back goes. Its `key()` quotes
 the slot, `Key` and each path step and joins them with ` > `, so two levels
 share it only when slot, content, press and path are the same. `MaxDepth` is
-3 (R10). `Context{User, Room, State, Deck}` reads sight (`Sight`) and
-`actions.VisibleHere` (`Visible`) once per build; `NewContext` takes the deck
-from the player's connection; `Fresh` re-reads state with nothing cached.
+3 (R10). `Context{User, Room, State, Deck, ScreenReader}` reads sight
+(`Sight`) and `actions.VisibleHere` (`Visible`) once per build; `NewContext`
+takes the deck and the screen reader flag from the player's connection (the
+connection's report or the account setting); `Fresh` re-reads state with
+nothing cached.
+
+`Item.LongSub` (B2) makes a long press open the deeper level it names; the
+button carries the corner mark, and an item never both opens on a tap and has
+one (`checkItem`). `Item.Holds` (B31) is the press-time check for an object
+`Visible` does not list (a carried item, a container's content, a recipe):
+`Press` and `Open` refuse the item as stale when it reports false.
+
+**The screen reader fold (`fold.go`, D30).** A screen reader client has no
+long press, so `buildLevel` runs each item through `foldItem`: an item with a
+`LongSub` opens that level on a tap, through a path step starting `foldStep`
+(`fold:`). Providers never see it: `cleanPath` strips every folded step from
+the descriptor before a provider reads it, and `checkItem` refuses a `Sub` or
+`LongSub` that starts with it. `foldedTap` finds the item a folded step
+stands for, read from the parent level as the provider built it.
+`ownedCells(deck)` is how many cells a level's items may take: every cell but
+the reserved ones and Back's, since every level has a Back in its first cell
+(B6), so the client's paging and More agree.
 
 ## The top level (`top.go`)
 
@@ -139,8 +165,22 @@ content).
   `ButtonLineDone`, so a movement or role press queued ahead of it cannot
   spend the refresh.
 - `Walk(ctx, visit)`: every button with its root tree (`RootT` for
-  movement), level and item, and a `Press` against a fresh context; for the
-  guards.
+  movement), level and item, the `Path` of steps to its level, and a
+  `Press` against a fresh context; for the guards.
+
+## Labels (`label.go`)
+
+`ShortLabel(label, cellChars)` fits a label to two lines of the client's
+cell (P18, `Deck.CellChars`): the lines are laid out by
+`messaging.PackUnitsHyphenated` (a word longer than a line breaks with a
+hyphen), a cut is made by display columns (`runewidth.Truncate`) and ends in
+an ellipsis, and a trailing ` #N` is kept whole so twins stay apart. The
+package has no word loop of its own (guard `TestNoNewWordWrapper`). `cellChars` 0 sends the
+label whole. Faces, items and Back send it; aria keeps the full text. In a
+built level two items never show the same label: `distinctLabels` numbers a
+clash by place in cell order (B5), and the aria takes the same number. A
+screen reader change (the connection's report or the account setting)
+resets the deck in `modules/gmcp`, since the fold (D30) changes every level.
 
 ## The coverage table (`coverage.yaml`)
 
@@ -160,7 +200,8 @@ forgets everything.
 `Forget` on despawn), `gmcp.RoomExitsWatch.go`, `gmcp.Buttons.go`
 (`Char.Buttons` watcher, resets, deck change, `stay` refresh),
 `gmcp.ButtonPress.go` (presses and `Char.Button.Open`);
-`internal/usercommands/go.go` (dark marks). Guards: this package's
+`internal/usercommands/go.go` (dark marks); Interact, the first production
+provider, in `internal/usercommands/touch_interact*.go`. Guards: this package's
 `level_test.go` (guard 4) and `sight_guard_test.go` (guard 5, including
 `blindProbe`, which offers refs not read from `ctx.Visible()`, so the
 level's own sight filter is what drops them),

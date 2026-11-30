@@ -64,7 +64,15 @@
 
     // Sizes (roadmap fat-finger rules; spec ruling 3 for the small size).
     var BTN = 48, GAP = 8, SMALL_BTN = 44, SMALL_GAP = 5, PAD = 8;
-    var ROWS = 2, PHONE_COLS = 6, SIDE_ROWS = 4, SIDE_COLS = 3;
+    // R19: the sideways side column is five rows of three, the upright
+    // phone's buttons plus row 5 (two shortcut cells and Menu).
+    var ROWS = 2, PHONE_COLS = 6, SIDE_ROWS = 5, SIDE_COLS = 3;
+    // D37: the side column's fit counts the deck's 2px top rule and the
+    // slot's two 1px borders (dashboard.css), which the fit once left out.
+    var SIDE_EDGES = 4;
+    // The small size's letter spacing (dashboard.css .deck-grid.deck-small
+    // .deck-name); touch-targets.test.js checks the two agree.
+    var SMALL_SPACING = -0.5;
 
     // The length n buttons take in a line, with the deck's padding.
     function span(n, btn, gap) { return n * btn + (n - 1) * gap + 2 * PAD; }
@@ -82,11 +90,13 @@
     // The deck's shape for the room it has. boxW, boxH: that room in CSS px,
     // inside the slot's side borders. phone: an upright phone (six columns,
     // so a button keeps its slot on every phone). sideways: a phone on its
-    // side (a side column beside the game, four rows of three, whose last
-    // slot is Menu: the session bar and tab bar fold away there, #938).
+    // side (a side column beside the game, five rows of three (R19), whose
+    // last slot is Menu: the session bar and tab bar fold away there, #938).
     function shape(boxW, boxH, phone, sideways) {
         if (sideways) {
-            var tall = span(SIDE_ROWS, BTN, GAP) <= boxH;
+            // 48px with 8px gaps where they fit, else 44px with 5px (D37);
+            // never smaller: below that the column scrolls (dashboard.css).
+            var tall = span(SIDE_ROWS, BTN, GAP) + SIDE_EDGES <= boxH;
             return make(SIDE_ROWS, SIDE_COLS, tall ? BTN : SMALL_BTN, tall ? GAP : SMALL_GAP, true, true);
         }
         var fit = Math.floor((boxW - 2 * PAD + GAP) / (BTN + GAP));
@@ -263,7 +273,8 @@
     // slot only when the list does not fit; on the side column that is the
     // slot before Menu). page: which page of the list.
     // kind: 'empty', 'move', 'other', 'dark', 'back', 'exit', 'more' or
-    // 'menu' (the side column's last slot, when s.menu).
+    // 'menu' (the side column's last slot, when s.menu). The server's
+    // buttons add 'srv' and a level's 'page' (deckCells, levelCells).
     function cells(model, s, level, page) {
         var n = s.rows * s.cols, room = s.menu ? n - 1 : n, out = [], i;
         for (i = 0; i < n; i++) out.push({ kind: 'empty' });
@@ -307,7 +318,9 @@
     // the dark, or once the room has no other exits; otherwise as it was,
     // so a door unlocking while the list is open keeps it open.
     function levelAfter(level, lastNum, num, model) {
-        if (level !== 'exits' || lastNum !== num) return 'top';
+        if (lastNum !== num) return 'top';
+        if (level === 'srv') return 'srv';          // the server resets it when it expires (P2)
+        if (level !== 'exits') return 'top';
         if (!model.ready || model.dark || !model.others.length) return 'top';
         return 'exits';
     }
@@ -317,29 +330,84 @@
     // typed (a command to send as if typed, or '') and menu (true: show or
     // fold the bars, #938). A tap before guardUntil is ignored
     // (DOUBLE_TAP_MS).
-    function tap(st, c, now) {
-        var r = { level: st.level, page: st.page, guardUntil: st.guardUntil || 0, send: '', typed: '', menu: false };
-        if (!c || now < r.guardUntil) return r;
+    // long: a long press (plan 3a-2; a long press on a button without the
+    // mark is a tap). o: { queueFull, dead }: with the server's queue full
+    // an Open, Back, More and Menu still work and a press is refused (spec
+    // 2c); under mode dead nothing but Menu does (P6). Server buttons add
+    // open ({id, seq, long} for Char.Button.Open), long (the press's), and
+    // the srv, pending and seq of the state (afterTap).
+    function tap(st, c, now, long, o) {
+        var r = { level: st.level, page: st.page, guardUntil: st.guardUntil || 0, send: '', typed: '', menu: false,
+                  open: null, long: false, srv: own(st, 'srv') ? st.srv : null,
+                  pending: own(st, 'pending') ? st.pending : null, seq: st.seq || 0, stayUntil: st.stayUntil || 0 };
+        o = o || {};
+        // The stay wait (review M2) holds the cells a refresh may move; Menu
+        // and Back never move, so they skip it (review M12).
+        var waits = now < r.stayUntil && c && c.kind !== 'menu' && c.kind !== 'back';
+        if (!c || now < r.guardUntil || waits || (o.dead && c.kind !== 'menu')) return r;
+        function openIt(id, lng) {
+            if (r.pending) return;                  // one Open outstanding (section 6)
+            r.seq += 1;
+            r.open = { id: id, seq: r.seq, long: !!lng };
+            r.pending = { id: id, seq: r.seq, at: now };
+        }
+        // P3: any press other than the pending one stops waiting for the
+        // Open, so its Level, when it comes, matches nothing and is dropped
+        // (levelIn). The server has already handled the Open by then (it
+        // reads messages in order) and its new level replaced the one this
+        // press was drawn from, so a press on an item of that older level is
+        // refused as stale and answered with a reset; a role, shortcut or
+        // move keeps its id across levels and runs. A tap that does nothing
+        // (an unlit move, an empty slot, a refused press) is no press; Menu
+        // only folds the bars, so the Open stands.
+        function pressed() { r.pending = null; }
         switch (c.kind) {
+        case 'srv':
+            if (long && !c.long) long = false;
+            if ((!long && c.opens) || (long && c.longOpens)) { openIt(c.id, long); break; }
+            if (o.queueFull) break;
+            r.send = c.id;
+            r.long = !!long;
+            pressed();
+            if (st.level === 'srv' && !(r.srv && r.srv.stay)) {
+                r.level = 'top'; r.page = 0; r.srv = null; r.guardUntil = now + DOUBLE_TAP_MS;
+            } else if (st.level === 'srv') {
+                // A stay level: hold every tap but Menu and Back until the
+                // server's refresh (P1) or a reset arrives, each of which
+                // clears the wait and sets its own hold; at most
+                // OPEN_TIMEOUT_MS if neither comes (review M2), so a second
+                // tap never lands on a cell the refresh is moving.
+                r.stayUntil = now + OPEN_TIMEOUT_MS;
+            }
+            break;
         case 'move':
-            if ((c.lit || c.dark) && c.id) r.send = c.id;
+            if ((c.lit || c.dark) && c.id) { r.send = c.id; pressed(); }
             break;
         case 'exit':
             if (!c.id) break;
             r.send = c.id;
             r.guardUntil = now + DOUBLE_TAP_MS;
+            pressed();
             break;
         case 'other':
-            if (c.lit) { r.level = 'exits'; r.page = 0; r.guardUntil = now + DOUBLE_TAP_MS; }
+            if (c.lit) { r.level = 'exits'; r.page = 0; r.guardUntil = now + DOUBLE_TAP_MS; pressed(); }
             break;
         case 'back':
+            // From a server level's second level, the server's Back (P4);
+            // from the first, or from 2b's exits list, the client's own.
+            if (c.id) { openIt(c.id, false); break; }
             r.level = 'top';
             r.page = 0;
+            r.srv = null;
+            pressed();
+            r.stayUntil = 0;
             r.guardUntil = now + DOUBLE_TAP_MS;
             break;
-        case 'more':
+        case 'more':    // 2b's exits list (More exits)
+        case 'page':    // a server level (More choices, levelCells)
             r.page = (st.page || 0) + 1;
             r.guardUntil = now + DOUBLE_TAP_MS;
+            pressed();
             break;
         case 'menu':
             // The bars (#938): dashboard.js shows or folds them. No hold
@@ -348,6 +416,7 @@
             break;
         case 'dark':
             r.typed = DARK_COMMAND;
+            pressed();
             break;
         }
         return r;
@@ -387,7 +456,10 @@
         return svg;
     }
 
+    // A named deck icon, or null for a name this client does not draw (a
+    // server icon newer than the client): its button shows the label alone.
     function svgIcon(doc, name, cls) {
+        if (!own(ICONS, name)) return null;
         var d = ICONS[name];
         return lineIcon(doc, d.box, d.paths, cls);
     }
@@ -425,7 +497,19 @@
             k.push('deck-more');
         } else if (c.kind === 'menu') {
             k.push('deck-menu');
+        } else if (c.kind === 'srv') {
+            // The server's buttons (plan 3a-2): dimmed still presses (P6);
+            // a shortcut's dotted edge and the long mark as the mockup.
+            k.push('deck-srv');
+            if (c.dim) k.push('deck-dim');
+            if (c.home === 'shortcut') k.push('deck-shortcut');
+            if (c.long) k.push('deck-long');
+            if (c.opens || c.longOpens) k.push('deck-opens');
+            if (c.pending) k.push('deck-pending');
+        } else if (c.kind === 'page') {
+            k.push('deck-page');
         }
+        if (c.held) k.push('deck-held');
         return k.join(' ');
     }
 
@@ -440,8 +524,10 @@
         case 'other': return c.lit ? 'Other exits' : 'No other exits';
         case 'exit': return 'Go ' + (c.arrow ? c.name : c.label) + (c.own ? ' (yours)' : '') + (c.locked ? ' (locked)' : '');
         case 'dark': return 'Too dark to see the exits';
-        case 'back': return 'Back to the directions';
+        case 'back': return c.aria || 'Back to the directions';
         case 'more': return 'More exits';
+        case 'page': return 'More choices';
+        case 'srv': return c.aria || c.label;
         case 'menu': return 'Menu';
         }
         return '';
@@ -451,7 +537,7 @@
     // would send nothing), and the exits button with no other exits take no
     // tap. In the dark all six arrows do (ruling 4).
     function disabledOf(c) {
-        return (c.kind === 'move' && ((!c.lit && !c.dark) || !c.id)) || (c.kind === 'other' && !c.lit);
+        return (c.kind === 'move' && ((!c.lit && !c.dark) || !c.id)) || (c.kind === 'other' && !c.lit) || !!c.held;
     }
 
     // Back's and More's words; touch-targets.test.js checks they fit their
@@ -477,7 +563,8 @@
             b.setAttribute('data-cell', String(i));
             b.setAttribute('aria-label', ariaOf(c));
             if (disabledOf(c)) b.disabled = true;
-            if (c.icon) b.appendChild(svgIcon(doc, c.icon, 'deck-icon'));
+            var icon = c.icon ? svgIcon(doc, c.icon, 'deck-icon') : null;
+            if (icon) b.appendChild(icon);
             if (c.arrow) {
                 b.appendChild(textEl(doc, 'deck-arrow', c.arrow));
                 b.appendChild(textEl(doc, 'deck-letter', c.label));
@@ -492,8 +579,12 @@
                 b.appendChild(textEl(doc, 'deck-name', 'Dark'));
             } else if (c.kind === 'back') {
                 b.appendChild(textEl(doc, 'deck-name', BACK_LABEL));
-            } else if (c.kind === 'more') {
+            } else if (c.kind === 'more' || c.kind === 'page') {
                 b.appendChild(textEl(doc, 'deck-name', MORE_LABEL));
+            } else if (c.kind === 'srv') {
+                // The server's short label, up to two lines (P18).
+                if (c.long) b.setAttribute('data-long', '1');
+                b.appendChild(textEl(doc, 'deck-label', c.label));
             } else if (c.kind === 'menu') {
                 b.appendChild(svgIcon(doc, 'menu', 'deck-icon'));
                 b.appendChild(textEl(doc, 'deck-name', 'Menu'));
@@ -543,6 +634,190 @@
         return !!(settingsOpen || confirmOpen);
     }
 
+    // ---- The server's buttons (touch arc spec 3, plan 3a-2, #779) -------
+    // Spec docs/superpowers/specs/2026-11-27-touch-command-bar-design.md,
+    // section 6; approved mockup final-review.html (R20). The server builds
+    // every button for the grid this client reports (deckReport): the top
+    // level in Char.Buttons, a level in Char.Button.Level when asked
+    // (Char.Button.Open). The client lays them out and sends back only ids.
+
+    // Characters that fit one line of a button btn px wide (P18):
+    // JetBrains Mono's letters are 0.6em of labelPx, plus spacing, inside a
+    // 1px edge each side (touch-targets.test.js measures the same way).
+    function cellCharsFor(btn, labelPx, spacing) {
+        if (!(labelPx > 0)) return 0;
+        return Math.max(0, Math.floor((btn - 2) / (0.6 * labelPx + (spacing || 0))));
+    }
+
+    // The deck report (Client.Display deck, section 6): the grid, the cells
+    // the client keeps (the sideways Menu), whether the controls show (the
+    // setting, never the moment: a keyboard or a tab does not change it,
+    // plan 3a-2 decision B24) and the characters a cell line holds.
+    function deckReport(s, touch, cellChars) {
+        return {
+            rows: s.rows, cols: s.cols,
+            reserved: s.menu ? [s.rows * s.cols - 1] : [],
+            touch: !!touch,
+            cellChars: cellChars
+        };
+    }
+
+    // Section 6: an Open with no Level after this long sends the deck back
+    // to the top (P3). A protocol limit, not a balance number (plan 3a-2
+    // decision B28).
+    var OPEN_TIMEOUT_MS = 2000;
+
+    // The deck's state: level 'top', 'exits' (2b's client list) or 'srv'
+    // (a server Level, in srv); page; guardUntil (the hold); stayUntil (the
+    // wait after a press in a stay level, which Menu and Back skip, review
+    // M12); top (the last Char.Buttons); pending ({id, seq, at}: the one
+    // Open outstanding); seq (the last Open's number).
+    function deckStart() {
+        return { level: 'top', page: 0, guardUntil: 0, stayUntil: 0, top: null, srv: null, pending: null, seq: 0 };
+    }
+
+    // st with the fields of over replaced; st itself is never changed.
+    function stateWith(st, over) {
+        var r = {}, k;
+        for (k in st) if (own(st, k)) r[k] = st[k];
+        for (k in over) if (own(over, k)) r[k] = over[k];
+        return r;
+    }
+
+    // Back to the top level: a deck replacement, so every cell holds.
+    function toTop(st, now) {
+        return stateWith(st, { level: 'top', page: 0, srv: null, pending: null, guardUntil: now + DOUBLE_TAP_MS, stayUntil: 0 });
+    }
+
+    // Char.Buttons arrived (null: the connection closed). A reset or a new
+    // state goes to the top; otherwise an open level stays (section 6).
+    function buttonsIn(st, msg, now) {
+        if (!msg) return stateWith(toTop(st, now), { top: null });
+        if (msg.reset || !st.top || st.top.state !== msg.state) return stateWith(toTop(st, now), { top: msg });
+        return stateWith(st, { top: msg });
+    }
+
+    // A Level arrived. Taken when it answers the Open outstanding (its seq)
+    // or refreshes the open stay level (its first seq and parent, P1), and
+    // only while the deck is in the state and room it was built for (P2);
+    // a mismatched one sends the deck to the top, anything else is dropped.
+    function levelIn(st, lv, roomNum, now) {
+        if (!lv || !st.top) return st;
+        var answers = !!st.pending && lv.seq === st.pending.seq;
+        var refresh = !st.pending && st.level === 'srv' && !!st.srv && st.srv.stay &&
+            lv.seq === st.srv.seq && lv.parent === st.srv.parent;
+        if (!answers && !refresh) return st;
+        if (lv.state !== st.top.state || lv.room !== roomNum) return toTop(st, now);
+        return stateWith(st, { level: 'srv', srv: lv, page: refresh ? st.page : 0, pending: null, guardUntil: now + DOUBLE_TAP_MS, stayUntil: 0 });
+    }
+
+    // The Open outstanding had no Level in time (P3): back to the top; a
+    // Level for it that comes later matches nothing and is dropped.
+    function openTimedOut(st, now) {
+        if (!st.pending || now - st.pending.at < OPEN_TIMEOUT_MS) return st;
+        return toTop(st, now);
+    }
+
+    // The state after a tap's result r.
+    function afterTap(st, r) {
+        return stateWith(st, { level: r.level, page: r.page, guardUntil: r.guardUntil, stayUntil: r.stayUntil, srv: r.srv, pending: r.pending, seq: r.seq });
+    }
+
+    // A Room.Info arrived for room num (lastNum the room before): levelAfter
+    // decides the level, and leaving any level for the top is a deck
+    // replacement, so it goes through toTop and its 500 ms hold, clearing
+    // the srv level and an Open in flight (review I4). Every caller that
+    // reacts to a room change (dashboard.js setMoves) uses this, never
+    // stateWith with levelAfter's answer.
+    function roomIn(st, lastNum, num, model, now) {
+        var level = levelAfter(st.level, lastNum, num, model);
+        if (level === st.level) return st;
+        return level === 'top' ? toTop(st, now) : stateWith(st, { level: level });
+    }
+
+    // A server button as a deck cell.
+    function srvCell(b, pending) {
+        return {
+            kind: 'srv', id: b.id, label: b.label || '', aria: b.aria || b.label || '', icon: b.icon || '',
+            dim: !!b.dim, long: !!b.long, opens: !!b.opens, longOpens: !!b.longOpens, home: b.home || 'fixed',
+            pending: !!pending && pending.id === b.id
+        };
+    }
+
+    // A server level on the deck (P4, P5): Back in the first cell (the
+    // server's from the second level, the client's own on the first), the
+    // items laid by their list cell onto pages of the cells the level owns
+    // (every cell but Back's and the reserved Menu), More last on a page
+    // when the list runs past one (the server's More counts the same, plan
+    // 3a-2 decision B6); Menu keeps the sideways column's last cell.
+    function levelCells(lv, s, page, pending) {
+        var n = s.rows * s.cols, out = [], slots = [], i;
+        for (i = 0; i < n; i++) out.push({ kind: 'empty' });
+        for (i = 1; i < n; i++) if (!(s.menu && i === n - 1)) slots.push(i);
+        if (s.menu) out[n - 1] = { kind: 'menu' };
+        out[0] = lv.back ? { kind: 'back', id: lv.back.id, aria: lv.back.aria || 'Back' }
+                         : { kind: 'back', id: '', aria: 'Back to the main buttons' };
+        var list = lv.items || [], last = -1;
+        list.forEach(function (b) { if (b.cell > last) last = b.cell; });
+        var more = last + 1 > slots.length;
+        var per = more ? slots.length - 1 : slots.length;
+        var pages = Math.max(1, Math.ceil((last + 1) / per));
+        var p = (((page || 0) % pages) + pages) % pages;
+        list.forEach(function (b) {
+            if (b.cell >= p * per && b.cell < (p + 1) * per) out[slots[b.cell - p * per]] = srvCell(b, pending);
+        });
+        if (more) out[slots[slots.length - 1]] = { kind: 'page' };
+        return out;
+    }
+
+    // The deck's cells with the server's buttons: an open server level is
+    // drawn whole; at the top, 2b's T and exits cells from Room.Info (plan
+    // 3a-1 decision A2) as the state shows them, then Char.Buttons' role and
+    // shortcut buttons in their cells (plan 3a-2 decisions B23, B27). Before
+    // any Char.Buttons it is 2b's deck.
+    function deckCells(model, s, st) {
+        if (st.level === 'srv' && st.srv) return levelCells(st.srv, s, st.page, st.pending);
+        var out = cells(model, s, st.level === 'srv' ? 'top' : st.level, st.page);
+        var top = st.top;
+        if (!top || st.level === 'exits') return out;
+        out.forEach(function (c, i) {
+            if (c.kind === 'move') {
+                if (top.state === 'prompt') out[i] = stateWith(c, { held: true });     // D31
+                if (top.state === 'combat') out[i] = stateWith(c, { combat: true });   // 2b's dim until plan 3c
+            } else if ((c.kind === 'other' || c.kind === 'dark') && top.state !== 'free') {
+                out[i] = { kind: 'empty' };   // asleep it is Wake's (3b); the server sends it only when free
+            }
+        });
+        (top.top || []).forEach(function (b) {
+            if (b.kind !== 'command' || b.cell < 0 || b.cell >= out.length || out[b.cell].kind === 'menu') return;
+            out[b.cell] = srvCell(b, st.pending);
+        });
+        return out;
+    }
+
+    // Draws list into deck keeping each button's element where the kind of
+    // element is unchanged (D12: a finger down on a button must not lose it
+    // to a rebuild). A list of another length is drawn afresh.
+    function patch(deck, list, doc) {
+        if (deck.children.length !== list.length) { render(deck, list, doc); return; }
+        var fresh = doc.createElement('div');
+        render(fresh, list, doc);
+        var made = Array.prototype.slice.call(fresh.children);
+        var have = Array.prototype.slice.call(deck.children);
+        made.forEach(function (nu, i) {
+            var old = have[i];
+            if (old.tagName !== nu.tagName) { deck.replaceChild(nu, old); return; }
+            old.className = nu.className;
+            ['aria-label', 'data-cell', 'data-long', 'aria-controls', 'aria-expanded'].forEach(function (k) {
+                var v = nu.getAttribute(k);
+                if (v === null) old.removeAttribute(k); else old.setAttribute(k, v);
+            });
+            old.disabled = nu.disabled;
+            while (old.firstChild) old.removeChild(old.firstChild);
+            while (nu.firstChild) { var ch = nu.firstChild; nu.removeChild(ch); old.appendChild(ch); }
+        });
+    }
+
     return {
         KEY: KEY, AUTOMATIC_SHOWS: AUTOMATIC_SHOWS,
         readPref: readPref, writePref: writePref, deckOn: deckOn,
@@ -552,6 +827,10 @@
         cells: cells, levelAfter: levelAfter, tap: tap, DOUBLE_TAP_MS: DOUBLE_TAP_MS,
         render: render, lineIcon: lineIcon, focusAfter: focusAfter, BACK_LABEL: BACK_LABEL, MORE_LABEL: MORE_LABEL,
         mapShape: mapShape, barsState: barsState, barsStayAfterPick: barsStayAfterPick,
-        BTN: BTN, GAP: GAP, SMALL_BTN: SMALL_BTN, SMALL_GAP: SMALL_GAP, PAD: PAD
+        cellCharsFor: cellCharsFor, deckReport: deckReport,
+        OPEN_TIMEOUT_MS: OPEN_TIMEOUT_MS, deckStart: deckStart, stateWith: stateWith, buttonsIn: buttonsIn, levelIn: levelIn,
+        openTimedOut: openTimedOut, afterTap: afterTap, roomIn: roomIn,
+        levelCells: levelCells, deckCells: deckCells, patch: patch,
+        BTN: BTN, GAP: GAP, SMALL_BTN: SMALL_BTN, SMALL_GAP: SMALL_GAP, PAD: PAD, SIDE_EDGES: SIDE_EDGES, SMALL_SPACING: SMALL_SPACING
     };
 }));

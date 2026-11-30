@@ -66,6 +66,7 @@ func TestCellShown_WhatEachStateShows(t *testing.T) {
 		{StatePrompt, RoleInteract, false}, {StatePrompt, CellNorth, false},
 		{StateDialogue, RoleInteract, false}, {StateDialogue, CellNorth, false},
 		{StateFree, "flee", false},
+		{StateAsleep, RoleInteract, false}, {StateCombat, RoleInteract, true},
 	} {
 		require.Equal(t, tc.want, cellShown(tc.state, tc.cell), "%s in %s", tc.cell, tc.state)
 	}

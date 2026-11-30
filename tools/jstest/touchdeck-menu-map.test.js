@@ -50,38 +50,26 @@ check('the Map tab takes the small size with a small deck (D11)',
 
 // --- Menu in the side column (D3) ------------------------------------------
 
+function fill(n, k) { var a = []; for (var i = 0; i < n; i++) a.push(k); return a; }
 var top = TD.cells(TD.moves(tower, ''), SIDE, 'top', 0);
-check('frame 9: the T, the exits button under it, Menu bottom right',
-    kinds(top), ['up', 'north', 'down', 'west', 'south', 'east', 'other', 'empty', 'empty', 'empty', 'empty', 'menu']);
+check('R19: the T, the exits button under it, Menu bottom right of fifteen',
+    kinds(top), ['up', 'north', 'down', 'west', 'south', 'east', 'other'].concat(fill(7, 'empty'), ['menu']));
 check('before the first Room.Info only Menu shows',
-    kinds(TD.cells(TD.moves(null, ''), SIDE, 'top', 0)), ['empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'menu']);
+    kinds(TD.cells(TD.moves(null, ''), SIDE, 'top', 0)), fill(14, 'empty').concat(['menu']));
 check('in the dark Menu stays',
-    kinds(TD.cells(TD.moves(room({}, { dark: true }), ''), SIDE, 'top', 0))[11], 'menu');
+    kinds(TD.cells(TD.moves(room({}, { dark: true }), ''), SIDE, 'top', 0))[14], 'menu');
 check('upright, no Menu anywhere', kinds(TD.cells(TD.moves(tower, ''), PHONE, 'top', 0)).indexOf('menu'), -1);
 
-// The exits list in the side column: 11 slots, Back first, Menu kept last.
-var many = {};
-'abcdefghijkl'.split('').forEach(function (ch, i) { many['door' + ch] = e('named', 'x' + i); });
-var big = TD.moves(room(many), '');
-var page0 = kinds(TD.cells(big, SIDE, 'exits', 0));
-check('a long list: Back, nine exits, More, Menu', page0,
-    ['back', 'exit', 'exit', 'exit', 'exit', 'exit', 'exit', 'exit', 'exit', 'exit', 'more', 'menu']);
-var page1 = kinds(TD.cells(big, SIDE, 'exits', 1));
-check('page two: Back, the last three, More, Menu', page1,
-    ['back', 'exit', 'exit', 'exit', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'more', 'menu']);
-var ten = {};
-'abcdefghij'.split('').forEach(function (ch, i) { ten['door' + ch] = e('named', 'x' + i); });
-check('ten exits fit: no More', kinds(TD.cells(TD.moves(room(ten), ''), SIDE, 'exits', 0)),
-    ['back', 'exit', 'exit', 'exit', 'exit', 'exit', 'exit', 'exit', 'exit', 'exit', 'exit', 'menu']);
-var eleven = {};
-'abcdefghijk'.split('').forEach(function (ch, i) { eleven['door' + ch] = e('named', 'x' + i); });
-var m11 = TD.moves(room(eleven), '');
-check('eleven exits overflow the side column: Back, nine exits, More in slot 10, Menu in 11',
-    kinds(TD.cells(m11, SIDE, 'exits', 0)),
-    ['back', 'exit', 'exit', 'exit', 'exit', 'exit', 'exit', 'exit', 'exit', 'exit', 'more', 'menu']);
-check('eleven exits, page two: the remaining two',
-    kinds(TD.cells(m11, SIDE, 'exits', 1)),
-    ['back', 'exit', 'exit', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'more', 'menu']);
+// The exits list in the side column: 14 slots, Back first, Menu kept last.
+function doors(letters) { var o = {}; letters.split('').forEach(function (ch, i) { o['door' + ch] = e('named', 'x' + i); }); return o; }
+check('thirteen exits fit: Back, thirteen, Menu',
+    kinds(TD.cells(TD.moves(room(doors('abcdefghijklm')), ''), SIDE, 'exits', 0)), ['back'].concat(fill(13, 'exit'), ['menu']));
+var m14 = TD.moves(room(doors('abcdefghijklmn')), '');
+check('fourteen exits overflow: Back, twelve, More, Menu',
+    kinds(TD.cells(m14, SIDE, 'exits', 0)), ['back'].concat(fill(12, 'exit'), ['more', 'menu']));
+check('fourteen exits, page two: the last two, More, Menu',
+    kinds(TD.cells(m14, SIDE, 'exits', 1)), ['back', 'exit', 'exit'].concat(fill(10, 'empty'), ['more', 'menu']));
+var big = TD.moves(room(doors('abcdefghijkl')), '');
 check('the upright deck keeps More in its last slot (plan 2b)',
     kinds(TD.cells(big, PHONE, 'exits', 0)).slice(-1), ['more']);
 

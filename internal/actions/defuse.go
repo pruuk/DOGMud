@@ -7,6 +7,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/combat"
 	"github.com/GoMudEngine/GoMud/internal/contest"
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -50,11 +51,27 @@ type defuseLockTarget struct {
 	lockDifficulty int
 }
 
+// DefuseMinRank is the Skullduggery rank a defuse needs: the one statement,
+// read by Defuse and by the touch deck's Open level (plan 3a-2 decision
+// B22).
+const DefuseMinRank = 3
+
+// FindDisarmKit is defuse's kit test (and the touch deck's Defuse gate):
+// the first backpack item whose name holds "disarm kit".
+func FindDisarmKit(char *characters.Character) (items.Item, bool) {
+	for _, itm := range char.GetAllBackpackItems() {
+		if strings.Contains(strings.ToLower(itm.GetSpec().Name), "disarm kit") {
+			return itm, true
+		}
+	}
+	return items.Item{}, false
+}
+
 // Defuse attempts to disarm a trap on a room exit or container lock.
 //
 // A disarm kit is REQUIRED and is consumed regardless of outcome (matching
 // source behavior). No cooldown is applied — the source command has none.
-// Skullduggery rank 3 is the minimum.
+// Skullduggery rank DefuseMinRank is the minimum.
 func Defuse(actor Actor, opts DefuseOptions) DefuseResult {
 	char := actor.GetCharacter()
 
@@ -63,7 +80,7 @@ func Defuse(actor Actor, opts DefuseOptions) DefuseResult {
 	if skillLevel < 1 {
 		return DefuseResult{Reason: "not advanced enough"}
 	}
-	if skillLevel < 3 {
+	if skillLevel < DefuseMinRank {
 		actor.SendText(messaging.CategoryRefusal, "You aren't advanced enough at skullduggery for that.")
 		return DefuseResult{Reason: "not advanced enough"}
 	}
@@ -105,14 +122,10 @@ func Defuse(actor Actor, opts DefuseOptions) DefuseResult {
 	kitBonus := 0
 	kitFound := false
 
-	for _, itm := range char.GetAllBackpackItems() {
-		spec := itm.GetSpec()
-		if strings.Contains(strings.ToLower(spec.Name), "disarm kit") {
-			kitBonus = itm.StatMod("defuse_bonus")
-			char.UseItem(itm)
-			kitFound = true
-			break
-		}
+	if itm, ok := FindDisarmKit(char); ok {
+		kitBonus = itm.StatMod("defuse_bonus")
+		char.UseItem(itm)
+		kitFound = true
 	}
 
 	if !kitFound {

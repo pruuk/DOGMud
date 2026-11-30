@@ -720,6 +720,13 @@ Mudlet and the AI port get nothing new.
   plain update and merges per player while queued, so a run of stale presses
   or Opens in one pass builds the top once and sends one frame;
   `buttonsUpdateHandler` expires the open level again as a reset goes out.
+- A screen reader change resets the deck like a deck change, because the
+  fold (`internal/buttons/fold.go`, D30) changes every level: by the
+  connection's report (`Client.Display` in `gmcp.ClientDisplay.go`, when
+  `users.StoreReportedScreenReader` says it changed) or by the account
+  setting (`buttonsSettingChangedHandler`, on `UserSettingChanged` named
+  `screenreader`). Interact registers through the `internal/usercommands`
+  import.
 - `Char.Button.Open {id, seq, long}` is on the MainWorker list
   (`GMCPCharOp`); `openButton` answers every one, with a
   `Char.Button.Level {seq, parent, back, items, more, stay, state, room}`

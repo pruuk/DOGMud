@@ -192,3 +192,49 @@ func TestTouchCoverage_CanFail(t *testing.T) {
 	require.Equal(t, []string{`"look" is a registered player command with no row: give it a home, a panel, or a typed-only reason`},
 		checkTouchCoverage(nil, map[string]bool{`look`: true}, nil))
 }
+
+// touchOwnerTypedOnly are the verbs the owner ruled typed only on
+// 2026-11-28 (touch plan 3a-1's open question 1): their rows must stay
+// typed and cite the ruling, so a later plan cannot quietly give them a
+// button.
+var touchOwnerTypedOnly = []string{`show`, `sethome`, `share`, `history`, `biome`, `map`, `motd`, `spells`,
+	`companion-ai`, `companion-ask`, `companion-boundary`, `companion-court`, `companion-part`,
+	`companion-stay`, `companion-unstick`}
+
+// ownerTypedProblems names each ruled verb whose row is missing, is not
+// typed, or does not cite the ruling.
+func ownerTypedProblems(rows []touchCoverageRow, verbs []string) []string {
+	byVerb := map[string]touchCoverageRow{}
+	for _, r := range rows {
+		byVerb[strings.TrimSpace(r.Verb)] = r
+	}
+	var problems []string
+	for _, v := range verbs {
+		r, ok := byVerb[v]
+		switch {
+		case !ok:
+			problems = append(problems, fmt.Sprintf(`%q has no row`, v))
+		case r.Typed == ``:
+			problems = append(problems, fmt.Sprintf(`%q must stay typed only (owner 2026-11-28)`, v))
+		case !strings.Contains(r.Typed, `owner 2026-11-28`):
+			problems = append(problems, fmt.Sprintf(`%q: its reason must cite "owner 2026-11-28"`, v))
+		}
+	}
+	return problems
+}
+
+// The owner's ruling holds: each verb stays typed and cites it.
+func TestTouchCoverage_OwnerTypedOnlyRowsHold(t *testing.T) {
+	require.Empty(t, ownerTypedProblems(loadTouchCoverage(t), touchOwnerTypedOnly))
+}
+
+// The ruling check can fail: a home, a reason without the ruling and a
+// missing row are each named.
+func TestTouchCoverage_OwnerTypedOnlyCanFail(t *testing.T) {
+	rows := []touchCoverageRow{{Verb: `show`, Home: `More > People`, Plan: `3b`}, {Verb: `map`, Typed: `the Map tab`}}
+	require.Equal(t, []string{
+		`"show" must stay typed only (owner 2026-11-28)`,
+		`"map": its reason must cite "owner 2026-11-28"`,
+		`"motd" has no row`,
+	}, ownerTypedProblems(rows, []string{`show`, `map`, `motd`}))
+}
