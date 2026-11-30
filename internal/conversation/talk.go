@@ -37,9 +37,9 @@ func Talk(user *users.UserRecord, room *rooms.Room, mob *mobs.Mob) {
 		`<ansi fg="username">%s</ansi> approaches <ansi fg="mobname">%s</ansi> for a conversation.`,
 		user.Character.Name, mob.Character.Name), user.UserId)
 
-	df := dialogue.Load(int(mob.MobId), mob.Zone)
-	// Charmed NPCs offer no topics (the marker skips them too).
-	if df == nil || mob.Character.IsCharmed() {
+	df := TopicsFor(mob)
+	// No file, or charmed: no topics (the marker and the deck agree).
+	if df == nil {
 		mob.Command(`emote nods.`)
 		return
 	}
