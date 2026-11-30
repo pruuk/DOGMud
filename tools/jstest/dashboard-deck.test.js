@@ -435,4 +435,38 @@ col.clientWidth = 346;
 D.deckConnected();
 check('a reconnect reports again (D40)', reports.length, 2);
 
+// cellChars follows the page's --deck-label (P18): at 8px a 48px button
+// holds floor(46 / 4.8) = 9 characters, never the 12px fallback's 6.
+win.getComputedStyle = function () {
+    return { getPropertyValue: function (k) { return k === '--deck-label' ? ' 8px' : ''; } };
+};
+D._labelPxRead = 0;
+D.deckConnected();
+check('cellChars comes from --deck-label', reports[reports.length - 1].cellChars, 9);
+delete win.getComputedStyle;
+D._labelPxRead = 0;
+D.deckConnected();
+check('(back to the 12px fallback)', reports[reports.length - 1].cellChars, 6);
+
+// The controls switched off are reported too: the last shape, touch off.
+win.localStorage = { getItem: function () { return 'never'; }, setItem: function () {} };
+var before = reports.length;
+D.applyDeck();
+check('Touch controls on Never reports the deck off',
+    [reports.length - before, reports[reports.length - 1]],
+    [1, { rows: 2, cols: 6, reserved: [], touch: false, cellChars: 0 }]);
+win.localStorage = { getItem: function () { return 'always'; }, setItem: function () {} };
+D.applyDeck();
+check('on again reports the deck on', reports[reports.length - 1].touch, true);
+
+// A send that failed (the sender returned false) is not remembered, so the
+// same report goes again on the next pass.
+var refused = [];
+D.setDeckSender(function (id) { pressed.push(id); }, function (line) { typed.push(line); }, null,
+    function (rep) { refused.push(rep); return false; });
+D.deckConnected();
+D.applyDeck();
+check('a refused report is sent again', refused.length, 2);
+D.setDeckSender(function (id) { pressed.push(id); }, function (line) { typed.push(line); });
+
 process.exit(failures ? 1 : 0);
