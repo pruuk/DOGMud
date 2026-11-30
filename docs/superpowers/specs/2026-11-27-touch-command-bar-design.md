@@ -250,6 +250,7 @@ On a wide deck More holds only the groups not brought up, and goes when all are.
 - Talk list and cards as section 5. Accept on a card is a word; numbers elsewhere (D30 gives screen readers the words).
 - D29 keeps the card text. Plan 3f greps the playtest harness and goals for card text it might read anyway.
 - Prompt buttons per section 6. A long prompt list pages like the talk list (More cycles; any leave entry keeps a fixed cell).
+- **The pager's stop** (#976, owner 2026-11-30). While a long reply's pages wait ("Page 1 of 3: Enter, q to stop", `RoutePagerInput`), the deck shows a pager state: Next page (an empty line) and Stop (`q`), the stop line's text as the level's label. A press binds to the stop it was issued for, as prompt presses bind to their menu object (P29), so a stale Next never pages a later reply. Any other press ends the paging as a typed line does today; telnet unchanged. Plan 3f reads `internal/users/userrecord.pager.go` and the `processInput` order (F5) before designing it.
 
 ## 9. Contextual buttons
 
@@ -307,7 +308,7 @@ Craft moves from More to Interact (D14); Target's Slot adds shields and a Person
 | 3c | Attack (7.2), `MoveAvailable` (D11), the combat state (D9, D10), Health's Y and the Map per state (D31) | Fighting by touch |
 | 3d | Target (7.4, D15, D32) | Picking a target |
 | 3e | Cast (7.3), last action (D22); guard 3 | Casting by touch |
-| 3f | Dialogue and prompts (section 8), the menu generation, the card alias (D29) | Talking and answering |
+| 3f | Dialogue and prompts (section 8), the menu generation, the card alias (D29), the pager's stop (#976) | Talking and answering |
 | 3g | Triggers end to end (10.3), `ConditionsEnded` (D4), `SpellId` (D5), dropped buffs (D6), `Char.Event`, the two sources, Hood in the panel (10.4) | Auto-renew and the corpse trigger |
 
 Order: 3a, 3f, 3c, 3e, 3d, 3b, 3g. The owner may reorder.
