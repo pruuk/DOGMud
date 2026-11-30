@@ -1,12 +1,10 @@
 package usercommands
 
 import (
-	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
-	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
@@ -15,7 +13,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
-	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
 
@@ -133,9 +130,10 @@ func TestButtons_RoundTripGuardCanFail(t *testing.T) {
 // uprightDeck is the upright phone's report.
 var uprightDeck = connections.DeckReport{Reported: true, Rows: 2, Cols: 6, Reserved: []int{}, Touch: true}
 
-// lookAtEverything stands in for Interact in guards 1 and 6 (no production
-// provider exists in plan 3a-1): its level lists "look <ref>" for every thing
-// the player can see, bound to it at shapes (look reads a shape).
+// lookAtEverything is a stand-in Interact for the guard 6 can-fail test; the
+// real provider (touch_interact.go) is what guards 1, 4, 5 and 6 walk. Its
+// level lists "look <ref>" for every thing the player can see, bound to it
+// at shapes (look reads a shape).
 func lookAtEverything() buttons.FuncProvider {
 	return buttons.FuncProvider{SlotName: buttons.RoleInteract,
 		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Interact", Opens: true}, true },
@@ -162,98 +160,6 @@ func removeCorpseByIndex(room *rooms.Room, ref string) {
 		if c.ShorthandId() == ref {
 			room.Corpses = append(room.Corpses[:idx], room.Corpses[idx+1:]...)
 			return
-		}
-	}
-}
-
-// requireNames checks that line is "look <ref>" and that the parser's own
-// lookups take ref to exactly the object it names (D17).
-func requireNames(t *testing.T, user *users.UserRecord, room *rooms.Room, ref, line string) {
-	t.Helper()
-	verb, rest := SplitInput(line)
-	require.Equal(t, "look", verb, line)
-	require.Equal(t, ref, rest, "%q must carry the id form of what the button showed", line)
-	switch {
-	case strings.HasPrefix(ref, "@"):
-		id, _ := strconv.Atoi(ref[1:])
-		uid, _ := room.FindByNameSeenBy(user.Character, ref)
-		require.Equal(t, id, uid, ref)
-	case strings.HasPrefix(ref, "#"):
-		id, _ := strconv.Atoi(ref[1:])
-		_, mid := room.FindByNameSeenBy(user.Character, ref)
-		require.Equal(t, id, mid, ref)
-	case strings.HasPrefix(ref, "!"):
-		itm, ok := room.FindOnFloor(ref, false)
-		require.True(t, ok, ref)
-		require.Equal(t, ref, itm.ShorthandId())
-	case strings.HasPrefix(ref, rooms.CorpseRefPrefix):
-		idx := room.FindCorpseIndex(ref, user.Character)
-		require.GreaterOrEqual(t, idx, 0, ref)
-		require.Equal(t, ref, room.Corpses[idx].ShorthandId())
-	default:
-		require.Equal(t, ref, room.FindVisibleContainerByName(user.Character, ref))
-	}
-}
-
-// Guard 1, every kind (#779, spec section 11, P20). In a room holding a
-// player, a creature, a floor item, two same-stem corpses (the older removed
-// by index after the level was built) and a container, every item the
-// Interact probe offers resolves through the real press path to a line the
-// parser accepts (as a button line: no player aliases) that names exactly
-// the object the button showed; the removed corpse's button is stale; and
-// each line run through TryCommand finds its object.
-func TestButtons_EveryInteractItemRoundTripsToTheObjectItShowed(t *testing.T) {
-	cleanup := seedAllRegistries()
-	defer cleanup()
-	user, room := getTestUserAndRoom(t)
-	t.Cleanup(func() { buttons.Forget(user.UserId) })
-	sword := items.New(10001)
-	room.AddItem(sword, false)
-	origCorpses, origContainers := room.Corpses, room.Containers
-	t.Cleanup(func() {
-		room.RemoveItem(sword, false)
-		room.Corpses, room.Containers = origCorpses, origContainers
-	})
-	room.AddCorpse(rooms.Corpse{MobId: 1, Character: characters.Character{Name: "Skeleton"}})
-	room.AddCorpse(rooms.Corpse{MobId: 1, Character: characters.Character{Name: "Skeleton"}})
-	gone := room.Corpses[len(room.Corpses)-2].ShorthandId()
-	room.Containers = map[string]rooms.Container{"chest": {}}
-	t.Cleanup(buttons.RegisterForTest(lookAtEverything()))
-
-	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck}
-	type issued struct{ ref, line string }
-	var lines []issued
-	sawGone := false
-	buttons.Walk(ctx, func(v buttons.Visit) {
-		if v.Item == nil || v.Item.Opens {
-			return
-		}
-		if v.Item.Ref == gone {
-			sawGone = true
-			removeCorpseByIndex(room, gone)
-			require.False(t, v.Press(false).OK, "a corpse removed since the level was built is stale")
-			return
-		}
-		res := v.Press(false)
-		require.True(t, res.OK, "%s must press", v.Item.Ref)
-		lines = append(lines, issued{v.Item.Ref, res.Line})
-	})
-	require.True(t, sawGone, "premise: the removed corpse had a button")
-	require.Len(t, lines, 5, "Bobrick, the skeleton, the sword, the other corpse and the chest")
-	for _, l := range lines {
-		require.True(t, isKnownButtonLine(user, room, l.line), "%q must be a line the parser accepts", l.line)
-		requireNames(t, user, room, l.ref, l.line)
-	}
-	for _, l := range lines {
-		events.DrainQueuedMessagesForTest(user.UserId)
-		verb, rest := SplitInput(l.line)
-		handled, err := TryCommand(verb, rest, user.UserId, events.CmdTyped|events.CmdButton)
-		require.NoError(t, err, l.line)
-		require.True(t, handled, l.line)
-		for _, msg := range events.DrainQueuedMessagesForTest(user.UserId) {
-			require.NotContains(t, msg, refusal.NotHereThingLine, l.line)
-			require.NotContains(t, msg, refusal.NotHereCreatureLine, l.line)
-			require.False(t, isRefused(msg), "%s was refused: %q", l.line, msg)
 		}
 	}
 }

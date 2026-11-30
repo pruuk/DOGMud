@@ -88,7 +88,6 @@ func TestButtons_EachCommandHasOneHome(t *testing.T) {
 	defer cleanup()
 	user, room := getTestUserAndRoom(t)
 	t.Cleanup(func() { buttons.Forget(user.UserId) })
-	t.Cleanup(buttons.RegisterForTest(lookAtEverything()))
 	t.Cleanup(buttons.RegisterForTest(attackProbe("attack #100")))
 	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck}
 	roots := homeRoots(ctx)
@@ -104,7 +103,6 @@ func TestButtons_OneHomeGuardCanFail(t *testing.T) {
 	defer cleanup()
 	user, room := getTestUserAndRoom(t)
 	t.Cleanup(func() { buttons.Forget(user.UserId) })
-	t.Cleanup(buttons.RegisterForTest(lookAtEverything()))
 	t.Cleanup(buttons.RegisterForTest(attackProbe("look #100")))
 	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck}
 	require.Equal(t, []string{"look is reachable under attack and interact"}, oneHomeViolations(homeRoots(ctx)))
@@ -117,7 +115,6 @@ func TestButtons_OneHomeGuardCountsALongPressOnAnOpeningButton(t *testing.T) {
 	defer cleanup()
 	user, room := getTestUserAndRoom(t)
 	t.Cleanup(func() { buttons.Forget(user.UserId) })
-	t.Cleanup(buttons.RegisterForTest(lookAtEverything()))
 	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleAttack,
 		FaceFunc: func(*buttons.Context) (buttons.Face, bool) {
 			return buttons.Face{Label: "Attack", Opens: true, Long: true}, true

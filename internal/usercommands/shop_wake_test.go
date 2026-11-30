@@ -8,8 +8,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
-	"github.com/GoMudEngine/GoMud/internal/state"
-	"github.com/GoMudEngine/GoMud/internal/state/awareness"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
@@ -46,14 +44,7 @@ func shopScene(t *testing.T) (*rooms.Room, *mobs.Mob, *users.UserRecord) {
 
 func hideForTest(t *testing.T, u *users.UserRecord) {
 	t.Helper()
-	c := u.Character
-	c.Awareness = awareness.NewMachine()
-	reason := state.TransitionReason{Trigger: "shop_wake_test"}
-	if err := c.Awareness.TransitionToConcealing(awareness.ConcealingData{}, reason); err != nil {
-		t.Fatalf("concealing: %v", err)
-	}
-	c.Awareness.ResolveConcealment(true, reason)
-	require.True(t, c.IsHidden(), "fixture is not hidden")
+	concealChar(t, u.Character)
 }
 
 // Spec: a customer walking in wakes a sleeping shopkeeper.
