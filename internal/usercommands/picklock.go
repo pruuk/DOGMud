@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/gamelock"
 	"github.com/GoMudEngine/GoMud/internal/items"
@@ -31,13 +32,7 @@ func Picklock(rest string, user *users.UserRecord, room *rooms.Room, flags event
 		return true, nil
 	}
 
-	lockpickItm := items.Item{}
-	for _, itm := range user.Character.GetAllBackpackItems() {
-		if itm.GetSpec().Type == items.Lockpicks {
-			lockpickItm = itm
-			break
-		}
-	}
+	lockpickItm, _ := findLockpicks(user.Character)
 
 	if lockpickItm.ItemId < 1 {
 		user.SendText(messaging.CategoryRefusal, `You need <ansi fg="item">lockpicks</ansi> to pick a lock.`)
@@ -447,4 +442,15 @@ func notifyLockQuest(user *users.UserRecord, room *rooms.Room, command string, c
 		target = questengine.NoTarget().WithNoun(exitName)
 	}
 	questengine.NotifyCommand(user, room.RoomId, command, target)
+}
+
+// findLockpicks is picklock's lockpick test (and the touch deck's Pick
+// lock gate): the first backpack item of type lockpicks.
+func findLockpicks(c *characters.Character) (items.Item, bool) {
+	for _, itm := range c.GetAllBackpackItems() {
+		if itm.GetSpec().Type == items.Lockpicks {
+			return itm, true
+		}
+	}
+	return items.Item{}, false
 }

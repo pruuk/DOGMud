@@ -7,6 +7,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/combat"
 	"github.com/GoMudEngine/GoMud/internal/contest"
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -54,6 +55,17 @@ type defuseLockTarget struct {
 // read by Defuse and by the touch deck's Open level (plan 3a-2 decision
 // B22).
 const DefuseMinRank = 3
+
+// FindDisarmKit is defuse's kit test (and the touch deck's Defuse gate):
+// the first backpack item whose name holds "disarm kit".
+func FindDisarmKit(char *characters.Character) (items.Item, bool) {
+	for _, itm := range char.GetAllBackpackItems() {
+		if strings.Contains(strings.ToLower(itm.GetSpec().Name), "disarm kit") {
+			return itm, true
+		}
+	}
+	return items.Item{}, false
+}
 
 // Defuse attempts to disarm a trap on a room exit or container lock.
 //
@@ -110,14 +122,10 @@ func Defuse(actor Actor, opts DefuseOptions) DefuseResult {
 	kitBonus := 0
 	kitFound := false
 
-	for _, itm := range char.GetAllBackpackItems() {
-		spec := itm.GetSpec()
-		if strings.Contains(strings.ToLower(spec.Name), "disarm kit") {
-			kitBonus = itm.StatMod("defuse_bonus")
-			char.UseItem(itm)
-			kitFound = true
-			break
-		}
+	if itm, ok := FindDisarmKit(char); ok {
+		kitBonus = itm.StatMod("defuse_bonus")
+		char.UseItem(itm)
+		kitFound = true
 	}
 
 	if !kitFound {

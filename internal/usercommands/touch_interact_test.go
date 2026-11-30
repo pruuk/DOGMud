@@ -11,6 +11,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
 	"github.com/GoMudEngine/GoMud/internal/users"
@@ -275,4 +276,94 @@ func TestInteract_ContainerSkipsAnInvalidItem(t *testing.T) {
 	in := interactItems(t, user, room, "container")
 	require.Contains(t, in, sword.ShorthandId())
 	require.NotContains(t, in, ghost.ShorthandId(), "an invalid item gets no Take row")
+}
+
+// P25, B14, B15: Open shows with a key, or Skullduggery 1 and lockpicks; a
+// key held for one lock unlocks at once; a thief with lockpicks picks;
+// Defuse needs rank 3 and a disarm kit and shows on any locked lock; each
+// gate is the command's own (review M3); two-word names are quoted for
+// unlock and picklock only.
+func TestInteract_Open(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	orig, origItems := room.Containers, user.Character.Items
+	t.Cleanup(func() { room.Containers, user.Character.Items = orig, origItems })
+	user.Character.Items = nil
+	room.Containers = map[string]rooms.Container{"iron chest": {Lock: gamelock.Lock{Difficulty: 5}}}
+	require.NotContains(t, interactItems(t, user, room), "open", "no key, no Skullduggery: no Open (P25)")
+
+	user.Character.SetKey("key-1-iron chest", "1")
+	t.Cleanup(func() { user.Character.SetKey("key-1-iron chest", "") })
+	it := interactItems(t, user, room)
+	require.Equal(t, `unlock "iron chest"`, it["open"].Line, "one key, one lock: at once")
+
+	user.Character.SetSkill(string(skills.Skullduggery), 3)
+	t.Cleanup(func() { user.Character.SetSkill(string(skills.Skullduggery), 0) })
+	require.Equal(t, `unlock "iron chest"`, interactItems(t, user, room)["open"].Line,
+		"rank 3 with no lockpicks and no kit: picklock and defuse would refuse, so still only Unlock")
+
+	picks := items.Item{ItemId: 90001, Spec: &items.ItemSpec{ItemId: 90001, Name: "lockpicks", Type: items.Lockpicks}}
+	kit := items.Item{ItemId: 90002, Spec: &items.ItemSpec{ItemId: 90002, Name: "Basic Disarm Kit", Type: items.Object}}
+	user.Character.Items = []items.Item{picks, kit}
+	require.True(t, interactItems(t, user, room)["open"].Opens, "several actions: a level")
+	acts := interactItems(t, user, room, "open")
+	require.Equal(t, []string{"unlock", "picklock", "defuse"}, keysOf(t, user, room, "open"), "one lock: its actions at once")
+	require.Equal(t, `unlock "iron chest"`, acts["unlock"].Line)
+	require.Equal(t, `picklock "iron chest"`, acts["picklock"].Line)
+	require.Equal(t, `defuse iron chest`, acts["defuse"].Line, "defuse reads the whole phrase")
+	require.Equal(t, "iron chest", acts["unlock"].Ref)
+	require.Equal(t, "Pick lock", acts["picklock"].Label, "the verb alone on the button (B5)")
+	require.Equal(t, "Pick the lock on the iron chest", acts["picklock"].Aria)
+
+	// Two locks: the lock first, then its actions (the Corpse pattern, B5).
+	room.Containers["strongbox"] = rooms.Container{Lock: gamelock.Lock{Difficulty: 5}}
+	require.Equal(t, []string{"iron chest", "strongbox"}, keysOf(t, user, room, "open"))
+	pick := interactItems(t, user, room, "open")
+	require.Equal(t, "Iron chest", pick["iron chest"].Label)
+	require.True(t, pick["strongbox"].Opens)
+	box := interactItems(t, user, room, "open", "strongbox")
+	require.Equal(t, `picklock strongbox`, box["picklock"].Line)
+	require.NotContains(t, box, "unlock", "the key is the iron chest's")
+}
+
+// 7.1: Give picks an item, then whom, each labelled by name with the full
+// sentence in aria (B21); never in a fight.
+func TestInteract_Give(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	sword := items.New(10001)
+	user.Character.StoreItem(sword)
+	t.Cleanup(func() { user.Character.RemoveItem(sword) })
+	require.True(t, interactItems(t, user, room)["give"].Opens)
+	what := interactItems(t, user, room, "give")
+	require.True(t, what[sword.ShorthandId()].Opens)
+	whom := interactItems(t, user, room, "give", sword.ShorthandId())
+	require.Equal(t, "give "+sword.ShorthandId()+" #100", whom["#100"].Line)
+	require.Equal(t, "give "+sword.ShorthandId()+" @2", whom["@2"].Line)
+	require.Contains(t, whom["#100"].Aria, "Give ")
+	require.Contains(t, whom["#100"].Aria, " to Skeleton")
+	require.Equal(t, "Skeleton", whom["#100"].Label, "the person's name on the button (B21)")
+	ctx := interactCtx(user, room)
+	require.True(t, whom["#100"].Holds(ctx), "the item is still carried")
+	user.Character.RemoveItem(sword)
+	require.False(t, whom["#100"].Holds(ctx), "gone from the pack: the press is stale (M9)")
+	user.Character.StoreItem(sword)
+	fight(t, user)
+	require.NotContains(t, interactItems(t, user, room), "give")
+}
+
+// 7.1: Steal and Plant need Skullduggery 1; Steal picks a creature, Plant a
+// creature then an item.
+func TestInteract_StealAndPlant(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	sword := items.New(10001)
+	user.Character.StoreItem(sword)
+	t.Cleanup(func() { user.Character.RemoveItem(sword) })
+	require.NotContains(t, interactItems(t, user, room), "steal")
+	user.Character.SetSkill(string(skills.Skullduggery), 1)
+	t.Cleanup(func() { user.Character.SetSkill(string(skills.Skullduggery), 0) })
+	require.Equal(t, "steal #100", interactItems(t, user, room, "steal")["#100"].Line)
+	require.True(t, interactItems(t, user, room, "plant")["#100"].Opens)
+	require.Equal(t, "plant "+sword.ShorthandId()+" #100", interactItems(t, user, room, "plant", "#100")[sword.ShorthandId()].Line)
 }

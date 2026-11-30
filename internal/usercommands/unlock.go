@@ -5,7 +5,9 @@ import (
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/gamelock"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
@@ -37,13 +39,7 @@ func Unlock(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 		}
 
 		lockId := fmt.Sprintf(`%d-%s`, room.RoomId, containerName)
-		hasKey, _ := user.Character.HasKey(lockId, container.Lock)
-
-		var backpackKeyItm items.Item = items.Item{}
-		var hasBackpackKey bool = false
-		if !hasKey {
-			backpackKeyItm, hasBackpackKey = user.Character.FindKeyInBackpack(lockId)
-		}
+		hasKey, backpackKeyItm, hasBackpackKey := keyFor(user.Character, lockId, container.Lock)
 
 		if hasKey {
 			container.Lock.SetUnlocked()
@@ -95,13 +91,7 @@ func Unlock(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 		}
 
 		lockId := fmt.Sprintf(`%d-%s`, room.RoomId, exitName)
-		hasKey, _ := user.Character.HasKey(lockId, exitInfo.Lock)
-
-		var backpackKeyItm items.Item = items.Item{}
-		var hasBackpackKey bool = false
-		if !hasKey {
-			backpackKeyItm, hasBackpackKey = user.Character.FindKeyInBackpack(lockId)
-		}
+		hasKey, backpackKeyItm, hasBackpackKey := keyFor(user.Character, lockId, exitInfo.Lock)
 
 		if hasKey {
 			exitInfo.Lock.SetUnlocked()
@@ -151,4 +141,15 @@ func Unlock(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 	refusal.NotHereThing(user)
 	return true, nil
 
+}
+
+// keyFor is the one key test unlock and lock make (and the touch deck's
+// Open reads): onRing when the key ring holds lockId's key; otherwise the
+// first key for it in the backpack, inBackpack true.
+func keyFor(c *characters.Character, lockId string, lock gamelock.Lock) (onRing bool, backpackKey items.Item, inBackpack bool) {
+	if onRing, _ = c.HasKey(lockId, lock); onRing {
+		return true, items.Item{}, false
+	}
+	backpackKey, inBackpack = c.FindKeyInBackpack(lockId)
+	return false, backpackKey, inBackpack
 }
