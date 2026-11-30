@@ -1,5 +1,16 @@
 # DOGMud Patch Notes
 
+## 2026-11-28: Interact by touch
+
+- On a phone or tablet, the Interact button above the command box now works. Tap it to see what you can do here: look, talk, consider, search, take, loot, open a lock, give, shop, bank, craft, forage and more. Each choice shows only where it makes sense.
+- When there is only one thing to act on, the choice acts at once: with one person here who has something to say, Talk starts the conversation.
+- A small corner mark means a long press does more. Press and hold Look to look at one thing in the room.
+- With your phone on its side, the buttons beside the game now come in five rows, so you get the same buttons as upright.
+- Screen reader users get every choice by tapping, with no long press needed.
+- Conversations and lock picking still need a typed answer for now.
+- Sly Tam no longer works the Lake & Ladle's common room. Look for him in the cellar below it: the stair is at the end of the counter.
+- Old Mabbot the peddler no longer walks into the Lake & Ladle's common room. He still wanders the road and the yard outside the inn.
+
 ## 2026-11-27: Walk from the Map, and more room sideways
 
 - On a phone, the Map tab now has the same walking buttons as the buttons above the command box, beside the map. The exits button opens the room's other ways out there too, and the map stays in view.

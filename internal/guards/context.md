@@ -109,6 +109,11 @@ package main.
 - **CI guard.** `ci_run_patterns_guard_test.go` checks every `go test -run`
   pattern in the CI action, the workflows and the Makefile names a real test
   in the package it targets.
+- **Touch deck guards** (#779 plan 3a-2). `one_merchant_a_room_guard_test.go`
+  holds owner ruling R23: no room's spawn list holds two shop mobs, and no
+  merchant's wandering reaches another merchant's room (`maxwander + 1`
+  exits, within its zone). `touch_label_guard_test.go` is guard 7's label
+  half.
 
 A guard that walks or globs must prove its input is not empty (a floor on
 files scanned, or a probe it must find), so a broken path fails instead of

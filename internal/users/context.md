@@ -746,7 +746,9 @@ may not have a user (the goodbye as it leaves): the logged-in user's
   record (before login publishes it, or on MainWorker).
 - `StoreAddressScreenReader` records the websocket address's `sr=1` on the
   connection; `StoreReportedScreenReader` writes a web client's report
-  (shared with `Client.Display` in `modules/gmcp`).
+  (shared with `Client.Display` in `modules/gmcp`) and reports whether the
+  stored value changed, so the touch deck can fold or unfold its levels
+  (#779, D30).
 
 ### Game menu session (#375 phase 0)
 

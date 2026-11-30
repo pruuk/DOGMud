@@ -70,7 +70,9 @@ shape). `CellIndex(deck, name)` places a named cell (`CellUp` .. `CellEast`,
 `CellOtherExits`, the five roles, `CellShortcut1`, `CellShortcut2` sideways
 only) row-major, 0-based, never on a reserved cell. `StateOf(u)` picks the
 state in D25's order: prompt, dialogue (a game menu), combat, asleep, free.
-`ShortcutKinds` is the closed list of shortcut providers.
+`ShortcutKinds` is the closed list of shortcut providers. `cellShown` says
+which states show a cell; the Interact role's cell is empty asleep, since
+typed play shows a sleeper nothing of the room (owner ruling R22).
 
 ## Providers (`provider.go`, `context.go`)
 
@@ -97,9 +99,28 @@ level: `Key` is the content key of the shortcut cell that opened the chain
 (empty for a role), `Titles` only names where Back goes. Its `key()` quotes
 the slot, `Key` and each path step and joins them with ` > `, so two levels
 share it only when slot, content, press and path are the same. `MaxDepth` is
-3 (R10). `Context{User, Room, State, Deck}` reads sight (`Sight`) and
-`actions.VisibleHere` (`Visible`) once per build; `NewContext` takes the deck
-from the player's connection; `Fresh` re-reads state with nothing cached.
+3 (R10). `Context{User, Room, State, Deck, ScreenReader}` reads sight
+(`Sight`) and `actions.VisibleHere` (`Visible`) once per build; `NewContext`
+takes the deck and the screen reader flag from the player's connection (the
+connection's report or the account setting); `Fresh` re-reads state with
+nothing cached.
+
+`Item.LongSub` (B2) makes a long press open the deeper level it names; the
+button carries the corner mark, and an item never both opens on a tap and has
+one (`checkItem`). `Item.Holds` (B31) is the press-time check for an object
+`Visible` does not list (a carried item, a container's content, a recipe):
+`Press` and `Open` refuse the item as stale when it reports false.
+
+**The screen reader fold (`fold.go`, D30).** A screen reader client has no
+long press, so `buildLevel` runs each item through `foldItem`: an item with a
+`LongSub` opens that level on a tap, through a path step starting `foldStep`
+(`fold:`). Providers never see it: `cleanPath` strips every folded step from
+the descriptor before a provider reads it, and `checkItem` refuses a `Sub` or
+`LongSub` that starts with it. `foldedTap` finds the item a folded step
+stands for, read from the parent level as the provider built it.
+`ownedCells(deck)` is how many cells a level's items may take: every cell but
+the reserved ones and Back's, since every level has a Back in its first cell
+(B6), so the client's paging and More agree.
 
 ## The top level (`top.go`)
 
@@ -174,7 +195,8 @@ forgets everything.
 `Forget` on despawn), `gmcp.RoomExitsWatch.go`, `gmcp.Buttons.go`
 (`Char.Buttons` watcher, resets, deck change, `stay` refresh),
 `gmcp.ButtonPress.go` (presses and `Char.Button.Open`);
-`internal/usercommands/go.go` (dark marks). Guards: this package's
+`internal/usercommands/go.go` (dark marks); Interact, the first production
+provider, in `internal/usercommands/touch_interact*.go`. Guards: this package's
 `level_test.go` (guard 4) and `sight_guard_test.go` (guard 5, including
 `blindProbe`, which offers refs not read from `ctx.Visible()`, so the
 level's own sight filter is what drops them),

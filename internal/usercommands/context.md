@@ -1243,3 +1243,34 @@ and `get all <name>` that only matches a fixture says it is fixed in place.
 
 `go.go`'s player-arrival conversation boost starts a conversation only if
 `ambient.AllHaveBudget(destRoom)`: every player present can hear it out.
+
+## The touch deck's Interact (`touch_interact*.go`, #779)
+
+`interactProvider` fills the `buttons.RoleInteract` role and is the deck's
+first production provider; `init` registers it. Its face is always "Interact"
+and opens the action level. It lives beside the commands its lines run, so it
+reads their own rules (`canLootCorpse`, `sleepingKeepers`, `classifyRecipe`)
+and keeps no copy (plan 3a-2 B1). Every line names its object by id (D17) and
+every item that names a room object is bound to it (`Item.Ref`), so
+`buttons.Press` checks it against the room at the press.
+
+`interactActions` lists the rows in spec order: look, talk, consider, search,
+get, loot, corpse, container, open, give, shop, bank, storage, craft, forage,
+steal, plant. Each row's `item` says whether its button shows (one thing to
+act on acts at once, several open a pick level) and its `level` builds the
+level below. A fight shows only the rows with `combat` true (D24). One
+`interactScan` per build holds the player, the room, what they see and the
+labels (`actions.VisibleLabels`).
+
+| File | Rows and helpers |
+|---|---|
+| `touch_interact.go` | the provider, `interactActions`, `interactScan` and its `pick`, `oneOrPick`, `pickLevel`; look (`lookThings`: Look's long level, shown only when something is listed), talk (`talkThings`, via `conversation.TopicsFor`), consider (`considerThings`: every figure below clear sight, B40), search |
+| `touch_interact_floor.go` | get, loot, corpse and container: `floorThings`, `corpseThings`, `lootThings`, `creatureCorpse` (below clear sight every corpse reads alike and gets a creature corpse's rows, B41), `lootable`, `containerContents`, `inContainer` (the press-time check for a container's content) |
+| `touch_interact_locks.go` | open, give, steal and plant: `lockTargets`, `holdsKey` (over `keyFor`, the test unlock and lock use), `lockActions` (Unlock, Pick lock with `findLockpicks`, Lock, Defuse with `actions.DefuseMinRank` and `actions.FindDisarmKit`), `actionableLocks` (Open lists the lock first, then its verbs), `quoteName`, `carried`, `carries`, `recipients`, `thief`, `marks` |
+| `touch_interact_trade.go` | shop, bank, storage, craft and forage: `shopShown` (sends nothing, unlike `actions.RefuseIfShopClosed`), `merchantsHere`, `dealer` (the room's one merchant mob, owner ruling R23; none when any merchant here is not clearly seen), `recipeItems`, `recipeHolds`, `enchanted`, `enchantingCircle`, `actions.ForageableBiome` |
+
+Asleep, Interact's cell is empty (owner ruling R22). The guards that run the
+real provider are in `touch_interact_guard_test.go`: guard 1 (every button's
+line resolves its object and runs), guard 4 (depth and Back), guard 5 (what
+cannot be seen yields no button) and the label half of guard 7 (no two items
+of one level read alike).

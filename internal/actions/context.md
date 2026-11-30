@@ -1346,7 +1346,9 @@ comments.
 **Function:** `Defuse(actor, opts) DefuseResult`
 
 **Rank gate:** Skullduggery rank `DefuseMinRank` (3) or more; the touch
-deck's Open level reads the same constant (plan 3a-2 B22).
+deck's Open level reads the same constant (plan 3a-2 B22), and
+`FindDisarmKit(char) (items.Item, bool)`, defuse's own kit test, as its Defuse
+gate.
 
 Disarms a trap on a room container or exit. Optionally consumes a disarm kit
 from the actor's backpack if `opts.UseKit` is true.
