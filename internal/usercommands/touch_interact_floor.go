@@ -212,6 +212,11 @@ func (s *interactScan) containerContents(name string) (buttons.LevelFace, bool) 
 	lf := buttons.LevelFace{Stay: true, Items: []buttons.Item{{Key: `look in`, Label: `Look in`, Aria: `Look in the ` + name,
 		Ref: name, Need: messaging.SightFull, Line: `look in ` + name}}}
 	for i := range c.Items {
+		// Typed `look in` skips an item with no spec (and clears it,
+		// look.go); a build only skips, since it never changes the room.
+		if !c.Items[i].IsValid() {
+			continue
+		}
 		ref := c.Items[i].ShorthandId()
 		itemName := c.Items[i].DisplayNameFor(s.user.UserId)
 		lf.Items = append(lf.Items, buttons.Item{Key: ref, Label: itemName, Aria: `Take ` + itemName + ` from the ` + name,

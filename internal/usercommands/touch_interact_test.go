@@ -261,3 +261,18 @@ func TestInteract_Container(t *testing.T) {
 	require.Equal(t, "Chest", pick["chest"].Label)
 	require.Equal(t, "Barrel", pick["barrel"].Label)
 }
+
+// An item with no spec is not there to take: typed `look in` skips it (and
+// clears it, look.go), so the container's level offers no Take for it.
+func TestInteract_ContainerSkipsAnInvalidItem(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	orig := room.Containers
+	t.Cleanup(func() { room.Containers = orig })
+	sword, ghost := items.New(10001), items.Item{ItemId: 99999999}
+	require.False(t, ghost.IsValid(), "premise: no spec")
+	room.Containers = map[string]rooms.Container{"chest": {Items: []items.Item{sword, ghost}}}
+	in := interactItems(t, user, room, "container")
+	require.Contains(t, in, sword.ShorthandId())
+	require.NotContains(t, in, ghost.ShorthandId(), "an invalid item gets no Take row")
+}

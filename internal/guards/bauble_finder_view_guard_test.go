@@ -79,7 +79,7 @@ var finderViewSites = map[string]finderViewSite{
 	"internal/usercommands/appraise.go|appraiseBauble":                             {4, "the appraisal, sent to the player who asked for it (user.SendText); the room line names no item"},
 	"internal/usercommands/inventory.go|Inventory":                                 {2, "the player's own inventory listing"},
 	"internal/usercommands/list.go|buildShelfRows":                                 {1, "the lister's own shop listing; renderShopTable sends it to that user alone"},
-	"internal/usercommands/look.go|Look":                                           {3, "what the looker reads about an item they carry, by sight or by touch in the dark (#218); the room lines beside them keep DisplayName"},
+	"internal/usercommands/look.go|Look":                                           {5, "what the looker reads about an item they carry, by sight or by touch in the dark (#218), and the names in `look in <container>`'s Inside box (NameFor sizes its line breaks, DisplayNameFor is shown), all sent by user.SendText to the looker alone; the room lines beside them keep DisplayName"},
 	"internal/usercommands/look.go|lookAtFloorItem":                                {2, "what the looker reads about an item on the floor (moved out of Look in lighting 5e so a fixture named in full beats a room noun); the room lines beside it keep DisplayName"},
 	"internal/usercommands/look.go|lookRoom":                                       {2, "the looker's own view of the room's floor and their own stash"},
 	"internal/usercommands/touch_interact_floor.go|interactScan.containerContents": {1, "the player's own touch buttons for a container's contents (label and aria), sent to that player alone; it carries no send"},
