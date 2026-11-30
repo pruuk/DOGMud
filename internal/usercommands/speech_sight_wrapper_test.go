@@ -45,8 +45,12 @@ func speechWrapperScene(t *testing.T) (*users.UserRecord, *users.UserRecord, *ro
 	return alice, bob, room
 }
 
+// blindForSpeechTest blinds u, and puts u's own perception back when the
+// test ends (u is often the shared test user 1).
 func blindForSpeechTest(t *testing.T, u *users.UserRecord) {
 	t.Helper()
+	orig := u.Character.Perception
+	t.Cleanup(func() { u.Character.Perception = orig })
 	u.Character.Perception = characters.New().Perception
 	require.NoError(t, u.Character.Perception.TransitionTo(perception.Blinded, state.TransitionReason{Trigger: "test"}))
 }

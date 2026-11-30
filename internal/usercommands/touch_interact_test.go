@@ -465,19 +465,47 @@ func TestInteract_Craft(t *testing.T) {
 	ctx := interactCtx(user, room)
 	require.True(t, rec["t-bar"].Holds(ctx), "known, lit, not locked: the press may run")
 
-	// M3: craft's own sight gate (actions.TooDarkToCraft): blinded, no Craft,
-	// and a recipe button built before the blinding is stale (M9).
-	origPerception := user.Character.Perception
-	blindForSpeechTest(t, user)
-	require.NotContains(t, interactItems(t, user, room), "craft", "too dark to craft: no Craft")
-	require.False(t, rec["t-bar"].Holds(interactCtx(user, room)), "blinded since the build: stale")
-	user.Character.Perception = origPerception
-
 	room.Station = ""
 	t.Cleanup(mutations.SeedMutationsForTest(map[string]*mutations.MutationSpec{
 		"walking-chrysalis": {Pros: []mutations.MutationEffect{{Type: "flag", Target: "portable-workshop"}}}}))
 	user.Character.Mutations = map[string]int{"walking-chrysalis": 1}
 	require.Contains(t, interactItems(t, user, room), "craft", "Walking Chrysalis crafts anywhere (D14)")
+
+	// M3: craft's own sight gate (actions.TooDarkToCraft): blinded, no Craft
+	// even with Walking Chrysalis, and a recipe button built before the
+	// blinding is stale (M9). blindForSpeechTest restores the sight.
+	blindForSpeechTest(t, user)
+	require.NotContains(t, interactItems(t, user, room), "craft", "too dark to craft: no Craft")
+	require.False(t, rec["t-bar"].Holds(interactCtx(user, room)), "blinded since the build: stale")
+}
+
+// P12, D14: at an enchanting circle Craft shows for an enchanted item alone
+// (no recipe known), opens Disenchant, and Disenchant's item buttons run
+// disenchant on the item and hold only while it is carried (M9).
+func TestInteract_CraftDisenchant(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	origRecipes := user.Character.KnownRecipes
+	t.Cleanup(func() { user.Character.KnownRecipes = origRecipes })
+	user.Character.KnownRecipes = map[string]int{}
+	room.Station = enchantingCircle
+	t.Cleanup(func() { room.Station = "" })
+	require.NotContains(t, interactItems(t, user, room), "craft", "no recipe, nothing enchanted: no Craft")
+
+	sword := items.New(10001)
+	sword.EnchantType = "fire"
+	require.True(t, user.Character.StoreItem(sword))
+	t.Cleanup(func() { user.Character.RemoveItem(sword) })
+	require.Contains(t, interactItems(t, user, room), "craft", "an enchanted item alone shows Craft")
+	require.Equal(t, []string{"disenchant"}, keysOf(t, user, room, "craft"))
+	pick := interactItems(t, user, room, "craft", "disenchant")
+	require.Len(t, pick, 1)
+	it := pick[sword.ShorthandId()]
+	require.Equal(t, "disenchant "+sword.ShorthandId(), it.Line)
+	ctx := interactCtx(user, room)
+	require.True(t, it.Holds(ctx), "still carried")
+	user.Character.RemoveItem(sword)
+	require.False(t, it.Holds(ctx), "gone from the pack: the press is stale (M9)")
 }
 
 // 7.1: Forage shows in a foraging biome while off cooldown.
