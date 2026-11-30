@@ -64,7 +64,15 @@
 
     // Sizes (roadmap fat-finger rules; spec ruling 3 for the small size).
     var BTN = 48, GAP = 8, SMALL_BTN = 44, SMALL_GAP = 5, PAD = 8;
-    var ROWS = 2, PHONE_COLS = 6, SIDE_ROWS = 4, SIDE_COLS = 3;
+    // R19: the sideways side column is five rows of three, the upright
+    // phone's buttons plus row 5 (two shortcut cells and Menu).
+    var ROWS = 2, PHONE_COLS = 6, SIDE_ROWS = 5, SIDE_COLS = 3;
+    // D37: the side column's fit counts the deck's 2px top rule and the
+    // slot's two 1px borders (dashboard.css), which the fit once left out.
+    var SIDE_EDGES = 4;
+    // The small size's letter spacing (dashboard.css .deck-grid.deck-small
+    // .deck-name); touch-targets.test.js checks the two agree.
+    var SMALL_SPACING = -0.5;
 
     // The length n buttons take in a line, with the deck's padding.
     function span(n, btn, gap) { return n * btn + (n - 1) * gap + 2 * PAD; }
@@ -82,11 +90,13 @@
     // The deck's shape for the room it has. boxW, boxH: that room in CSS px,
     // inside the slot's side borders. phone: an upright phone (six columns,
     // so a button keeps its slot on every phone). sideways: a phone on its
-    // side (a side column beside the game, four rows of three, whose last
-    // slot is Menu: the session bar and tab bar fold away there, #938).
+    // side (a side column beside the game, five rows of three (R19), whose
+    // last slot is Menu: the session bar and tab bar fold away there, #938).
     function shape(boxW, boxH, phone, sideways) {
         if (sideways) {
-            var tall = span(SIDE_ROWS, BTN, GAP) <= boxH;
+            // 48px with 8px gaps where they fit, else 44px with 5px (D37);
+            // never smaller: below that the column scrolls (dashboard.css).
+            var tall = span(SIDE_ROWS, BTN, GAP) + SIDE_EDGES <= boxH;
             return make(SIDE_ROWS, SIDE_COLS, tall ? BTN : SMALL_BTN, tall ? GAP : SMALL_GAP, true, true);
         }
         var fit = Math.floor((boxW - 2 * PAD + GAP) / (BTN + GAP));
@@ -552,6 +562,6 @@
         cells: cells, levelAfter: levelAfter, tap: tap, DOUBLE_TAP_MS: DOUBLE_TAP_MS,
         render: render, lineIcon: lineIcon, focusAfter: focusAfter, BACK_LABEL: BACK_LABEL, MORE_LABEL: MORE_LABEL,
         mapShape: mapShape, barsState: barsState, barsStayAfterPick: barsStayAfterPick,
-        BTN: BTN, GAP: GAP, SMALL_BTN: SMALL_BTN, SMALL_GAP: SMALL_GAP, PAD: PAD
+        BTN: BTN, GAP: GAP, SMALL_BTN: SMALL_BTN, SMALL_GAP: SMALL_GAP, PAD: PAD, SIDE_EDGES: SIDE_EDGES, SMALL_SPACING: SMALL_SPACING
     };
 }));

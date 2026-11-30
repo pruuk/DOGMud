@@ -34,6 +34,10 @@ var CARD_CUT = 2;
 var MAP_TOP = 8;      // the space above the Map tab's buttons (dashboard.css #map-deck padding-top)
 var MAP_RIGHT = 8;    // the space right of them, to the card's border (padding-right)
 var MAP_MIN = 120;    // the narrowest the map may get beside its buttons
+// The Map card never drops below the Map tab's two rows at 48px, plus the
+// space above them, its title bar and the cut (dashboard.css, the phone
+// block's #dash-drawer:has(#panel-map) cap): 2*48 + 8 + 8 + 42 + 2.
+var MAP_CARD_MIN = 156;
 var GAME_W = LayoutPick.GAME_W_DEFAULT;   // the game column outside phone mode
 
 function span(n, b, g) { return n * b + (n - 1) * g + 2 * TD.PAD; }
@@ -43,10 +47,12 @@ function problems(s, boxW, boxH) {
     var out = [];
     var big = s.button >= TD.BTN && s.gap >= TD.GAP;
     var small = s.button >= TD.SMALL_BTN && s.gap >= TD.SMALL_GAP;
-    var bigFits = s.side ? span(s.rows, TD.BTN, TD.GAP) <= boxH : span(s.cols, TD.BTN, TD.GAP) <= boxW;
+    // D37: the side column's fit counts the deck's 2px rule and the slot's
+    // two 1px borders.
+    var bigFits = s.side ? span(s.rows, TD.BTN, TD.GAP) + TD.SIDE_EDGES <= boxH : span(s.cols, TD.BTN, TD.GAP) <= boxW;
     if (!big && !(small && !bigFits)) out.push(s.button + 'px buttons with ' + s.gap + 'px gaps');
     if (!s.side && s.width > boxW) out.push(s.width + 'px wide in a ' + boxW + 'px box');
-    if (s.side && s.height > boxH) out.push(s.height + 'px tall in a ' + boxH + 'px box');
+    if (s.side && s.height + TD.SIDE_EDGES > boxH) out.push((s.height + TD.SIDE_EDGES) + 'px tall in a ' + boxH + 'px box');
     return out;
 }
 
@@ -57,6 +63,8 @@ var MATRIX = [
     ['Pixel 8', 412, 915],
     ['WCAG reflow width', 320, 640],
     ['phone on its side', 800, 360],
+    ['phone on its side, 304px tall', 800, 304],
+    ['Samsung on its side with Chrome bars (F41)', 780, 304],
     ['iPad upright', 820, 1180],
     ['iPad sideways', 1180, 820],
     ['open foldable', 690, 840],
@@ -81,7 +89,7 @@ MATRIX.forEach(function (m) {
     // no padding, so the upright column is 160px.
     if (phone) {
         var ms = TD.mapShape(s, sideways);
-        var cardBody = Math.floor(0.45 * h) - CARD_CUT - MAP_TITLE;
+        var cardBody = Math.max(Math.floor(0.45 * h), MAP_CARD_MIN) - CARD_CUT - MAP_TITLE;
         var mp = problems(ms, ms.width, cardBody);
         if (ms.height + MAP_TOP > cardBody) mp.push((ms.height + MAP_TOP) + 'px tall in a ' + cardBody + 'px Map card');
         if (ms.width + MAP_RIGHT > boxW - MAP_MIN) mp.push('leaves the map ' + (boxW - ms.width - MAP_RIGHT) + 'px');
@@ -101,6 +109,8 @@ check('MAP_TOP is the space dashboard.css puts above the Map tab buttons',
     new RegExp('> #map-deck \\{[^}]*padding-top: ' + MAP_TOP + 'px').test(css));
 check('MAP_RIGHT is the space dashboard.css puts right of the Map tab buttons',
     new RegExp('> #map-deck \\{[^}]*padding-right: ' + MAP_RIGHT + 'px').test(css));
+check('MAP_CARD_MIN is the floor dashboard.css gives the Map card',
+    new RegExp('#dash-drawer:has\\(#panel-map\\) \\{ --drawer-cap: max\\(80px, 45vh, ' + MAP_CARD_MIN + 'px\\)').test(css));
 check('the Map guard fails three rows in a sideways card',
     TD.mapShape(TD.shape(0, 300, true, true), false).height > Math.floor(0.45 * 360) - CARD_CUT - MAP_TITLE);
 
@@ -125,6 +135,7 @@ check('a deck button sets no size of its own', btnRule !== '' && !/(^|[;{\s])(wi
 var gomud = fs.readFileSync(path.join(js, '..', 'css', 'gomud.css'), 'utf8');
 var labelPx = Number((/--deck-label:\s*(\d+)px;/.exec(gomud) || [])[1]);
 var tight = Number((/\.deck-grid\.deck-small \.deck-name \{[^}]*letter-spacing:\s*(-?[\d.]+)px/.exec(css) || [])[1]);
+check('touchdeck.js SMALL_SPACING is the stylesheet\'s small letter spacing', TD.SMALL_SPACING === tight);
 var heavyEdge = Number((/\.deck-back,\s*\.deck-more \{[^}]*border:\s*(\d+)px solid/.exec(css) || [])[1]);
 var LETTER = 0.6 * labelPx, EDGES = 2, HEAVY_EDGES = 2 * heavyEdge;
 // Whether a label of n letters, with spacing px between letters, fits

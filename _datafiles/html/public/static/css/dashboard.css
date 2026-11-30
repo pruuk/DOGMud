@@ -1441,9 +1441,12 @@ html.layout-column.keyboard-open #dash-drawer {
      is open the player is looking at the map. Every other tab keeps 30%;
      with the keyboard up the Map keeps the keyboard rule, and in column
      layout the card sits beside the game and keeps its own cap. */
-  html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-map) { --drawer-cap: max(80px, 45vh); }
+  /* Never below 156px: the Map tab's two rows of 48px buttons, the 8px
+     above them, the title bar and the cut (touch-targets.test.js
+     MAP_CARD_MIN), so a sideways phone 304px tall still fits them (B35). */
+  html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-map) { --drawer-cap: max(80px, 45vh, 156px); }
   @supports (height: 1dvh) {
-    html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-map) { --drawer-cap: max(80px, 45dvh); }
+    html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-map) { --drawer-cap: max(80px, 45dvh, 156px); }
   }
 }
 /* Sideways only: the tab name pill under the game tabs goes too (the
@@ -1462,8 +1465,8 @@ html.layout-column.keyboard-open #dash-drawer {
   html:not(.fullscreen-on) .chat-fs-hint { display: block; }
 }
 /* A phone on its side with the deck on: the deck is a side column beside
-   the game text and the command box (roadmap, Devices; four rows of three,
-   touchdeck.js shape). No divider beside it. A tab still opens under the
+   the game text and the command box (roadmap, Devices; five rows of three,
+   R19, touchdeck.js shape). No divider beside it. A tab still opens under the
    game text. */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   #dashboard[data-mode="phone"] #dash-col-center:has(> #touch-slot[data-shows="deck"]) {
@@ -1481,6 +1484,10 @@ html.layout-column.keyboard-open #dash-drawer {
     margin-top: 0;
     border-width: 1px;
     border-radius: 6px;
+    /* D37: five rows of 44px need 260px with the rule and borders; on a
+       shorter screen the column scrolls rather than shrink its buttons. */
+    max-height: 100%;
+    overflow-y: auto;
   }
   #dashboard[data-mode="phone"] #touch-slot[data-shows="deck"]::after { display: none; }
 }

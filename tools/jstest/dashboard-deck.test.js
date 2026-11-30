@@ -293,7 +293,7 @@ D._drawerActive = null;
 D.setMoves(tower);
 check('sideways with the deck on: the bars fold', dash.dataset.bars, 'folded');
 var menuAt = D._deckMemo.cells.findIndex(function (c) { return c.kind === 'menu'; });
-check('Menu is the side column\'s last slot', menuAt, 11);
+check('Menu is the side column\'s last slot (fifteen cells, R19)', menuAt, 14);
 D._deckState.guardUntil = 0;   // Back's hold from the Map section above
 // The page's own Settings Escape handler (webclient-pure.html), registered
 // BEFORE the bars' listeners, in the bubble phase, closing Settings.

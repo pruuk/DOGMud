@@ -68,11 +68,16 @@ check('an open foldable: 11 columns', TD.shape(676, 800, false, false).cols, 11)
 check('a laptop game column: 13 columns', TD.shape(788, 600, false, false).cols, 13);
 var narrow = TD.shape(320, 600, false, false);
 check('a narrow box that is not a phone falls back to the phone grid', [narrow.cols, narrow.button], [6, 44]);
-var side = TD.shape(0, 232, true, true);
-check('a phone on its side: a side column, four rows of three', [side.rows, side.cols, side.side], [4, 3, true]);
-check('a phone on its side with 232px: 48px', side.button, 48);
-var sideShort = TD.shape(0, 220, true, true);
-check('a phone on its side with 220px: 44px and it fits', [sideShort.button, sideShort.height <= 220], [44, true]);
+// R19, D37: five rows of three; the fit counts the deck's 2px rule and the
+// slot's two 1px borders (TD.SIDE_EDGES).
+var side = TD.shape(0, 292, true, true);
+check('a phone on its side: a side column, five rows of three', [side.rows, side.cols, side.side], [5, 3, true]);
+check('a phone on its side with 292px (a Samsung at 780x304): 48px, flush', side.button, 48);
+check('292px is exactly 48px with its edges', side.height + TD.SIDE_EDGES, 292);
+var sideShort = TD.shape(0, 280, true, true);
+check('a phone on its side with 280px: 44px and it fits', [sideShort.button, sideShort.height + TD.SIDE_EDGES <= 280], [44, true]);
+var sideTiny = TD.shape(0, 250, true, true);
+check('below 260px the buttons stay 44px (the column scrolls, D37)', sideTiny.button, 44);
 check('an upright deck is not a side column', p360.side, false);
 
 // What the slot under the game text shows.
