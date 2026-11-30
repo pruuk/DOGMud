@@ -262,27 +262,17 @@ func GetDetails(r *Room, user *users.UserRecord, tinymap ...[]string) RoomTempla
 	// rewrite after the loop.
 	sight := messaging.ParticipantSight(user.Character, r)
 
-	// Count visible mob names for duplicate detection
-	mobNameCount := map[string]int{}
-	for _, mobInstanceId := range r.mobs {
-		if mob := mobs.GetInstance(mobInstanceId); mob != nil {
-			// Defense-in-depth: a stale listing (mob moved away via schedule/
-			// patrol but still listed here) must never render as a ghost.
-			if mob.Character.RoomId != r.RoomId {
-				continue
-			}
-			if !user.Character.Perceives(&mob.Character) {
-				continue
-			}
-			mobNameCount[mob.Character.Name]++
-		}
-	}
-	mobNameIndex := map[string]int{}
+	// Duplicate names are numbered among the mobs this viewer perceives, the
+	// one count the touch deck's labels share (Room.PerceivedMobOrdinals,
+	// D19).
+	mobOrdinals := r.PerceivedMobOrdinals(user.Character)
 
 	for idx, mobInstanceId := range r.mobs {
 		if mob := mobs.GetInstance(mobInstanceId); mob != nil {
 
-			// Defense-in-depth: skip stale listings (see count loop above).
+			// Defense-in-depth: a stale listing (mob moved away via schedule/
+			// patrol but still listed here) must never render as a ghost.
+			// PerceivedMobOrdinals skips the same mobs, so the numbering holds.
 			if mob.Character.RoomId != r.RoomId {
 				continue
 			}
@@ -306,9 +296,8 @@ func GetDetails(r *Room, user *users.UserRecord, tinymap ...[]string) RoomTempla
 			}
 
 			// Assign duplicate index when multiple mobs share the same name
-			if mobNameCount[mob.Character.Name] > 1 {
-				mobNameIndex[mob.Character.Name]++
-				mobName.DuplicateIndex = mobNameIndex[mob.Character.Name]
+			if n := mobOrdinals[mobInstanceId]; n > 0 {
+				mobName.DuplicateIndex = n
 			}
 
 			if NpcMarker != nil && sight == messaging.SightFull {

@@ -930,7 +930,16 @@ strand a word on its own line (#430). A line for one actor alone wraps at
   id form (`@N`, `#N`, `!<ItemId>:<uuid>`, `corpse!<serial>`, a container's
   name) and whether it is named (`SightFull`) or a shape. `Visible.Find(ref)`
   and `Visible.Sees(ref, need)`; the touch buttons check each level item with
-  it at press time.
+  it at press time. `aimFigures` (and so `VisibleHere`) skips a mob listed
+  here whose `Character.RoomId` is another room, as `look`'s roster does.
+- **`VisibleLabels(viewer, room, v) map[string]string`** (`visible_labels.go`,
+  #779 D19): the touch deck's label for each ref in `v`. A creature at clear
+  sight is its name with `look`'s ` #N` from `rooms.Room.PerceivedMobOrdinals`
+  (a hidden twin is never counted); two listed corpses of one name are
+  numbered in serial order; a player or creature at shapes is `Figure`,
+  numbered in `aimFigures`' order when several. Built when a level is built,
+  never per round. `FigureRef(ref) (id, player, ok)` is the one parse of an
+  `@N` or `#N` figure ref (`aimIdForm` and `figureThing` call it).
 - **`AimBySight(viewer, selfUserId, room, name, verb) (string, string)`**
   (`sight_aim.go`, #454): the one rule for a creature name a player types.
   Clear sight admits the name as typed; shapes only admits the aim word

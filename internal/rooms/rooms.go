@@ -2424,6 +2424,35 @@ func (r *Room) findMobByName(viewer *characters.Character, searchName string, fi
 
 }
 
+// PerceivedMobOrdinals numbers the mobs viewer perceives in r whose name
+// another perceived mob here shares, as look's roster numbers them (touch
+// arc spec 3, D19): mob instance id to its 1-based place among the
+// perceived mobs of its name, in room order. A mob listed here whose
+// Character.RoomId is another room (a stale listing) is skipped, as is any
+// mob viewer does not perceive, so a hidden twin is never counted, unlike
+// GetMobDuplicateIndex. Unique names are absent from the map.
+func (r *Room) PerceivedMobOrdinals(viewer *characters.Character) map[int]int {
+	count := map[string]int{}
+	seen := []*mobs.Mob{}
+	for _, id := range r.mobs {
+		m := mobs.GetInstance(id)
+		if m == nil || m.Character.RoomId != r.RoomId || !viewer.Perceives(&m.Character) {
+			continue
+		}
+		count[m.Character.Name]++
+		seen = append(seen, m)
+	}
+	out := map[int]int{}
+	next := map[string]int{}
+	for _, m := range seen {
+		if count[m.Character.Name] > 1 {
+			next[m.Character.Name]++
+			out[m.InstanceId] = next[m.Character.Name]
+		}
+	}
+	return out
+}
+
 // GetMobDuplicateIndex returns the 1-based duplicate index for a mob in this
 // room, or 0 if no other mob shares the same name. The ordering matches
 // findMobByName() so that the visual index corresponds to the #N targeting.
