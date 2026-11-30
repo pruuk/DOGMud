@@ -273,7 +273,8 @@
     // slot only when the list does not fit; on the side column that is the
     // slot before Menu). page: which page of the list.
     // kind: 'empty', 'move', 'other', 'dark', 'back', 'exit', 'more' or
-    // 'menu' (the side column's last slot, when s.menu).
+    // 'menu' (the side column's last slot, when s.menu). The server's
+    // buttons add 'srv' and a level's 'page' (deckCells, levelCells).
     function cells(model, s, level, page) {
         var n = s.rows * s.cols, room = s.menu ? n - 1 : n, out = [], i;
         for (i = 0; i < n; i++) out.push({ kind: 'empty' });
@@ -374,11 +375,6 @@
                 r.stayUntil = now + OPEN_TIMEOUT_MS;
             }
             break;
-        case 'page':
-            r.page = (st.page || 0) + 1;
-            r.guardUntil = now + DOUBLE_TAP_MS;
-            pressed();
-            break;
         case 'move':
             if ((c.lit || c.dark) && c.id) { r.send = c.id; pressed(); }
             break;
@@ -402,7 +398,8 @@
             r.stayUntil = 0;
             r.guardUntil = now + DOUBLE_TAP_MS;
             break;
-        case 'more':
+        case 'more':    // 2b's exits list (More exits)
+        case 'page':    // a server level (More choices, levelCells)
             r.page = (st.page || 0) + 1;
             r.guardUntil = now + DOUBLE_TAP_MS;
             pressed();
@@ -492,7 +489,19 @@
             k.push('deck-more');
         } else if (c.kind === 'menu') {
             k.push('deck-menu');
+        } else if (c.kind === 'srv') {
+            // The server's buttons (plan 3a-2): dimmed still presses (P6);
+            // a shortcut's dotted edge and the long mark as the mockup.
+            k.push('deck-srv');
+            if (c.dim) k.push('deck-dim');
+            if (c.home === 'shortcut') k.push('deck-shortcut');
+            if (c.long) k.push('deck-long');
+            if (c.opens || c.longOpens) k.push('deck-opens');
+            if (c.pending) k.push('deck-pending');
+        } else if (c.kind === 'page') {
+            k.push('deck-page');
         }
+        if (c.held) k.push('deck-held');
         return k.join(' ');
     }
 
@@ -507,8 +516,10 @@
         case 'other': return c.lit ? 'Other exits' : 'No other exits';
         case 'exit': return 'Go ' + (c.arrow ? c.name : c.label) + (c.own ? ' (yours)' : '') + (c.locked ? ' (locked)' : '');
         case 'dark': return 'Too dark to see the exits';
-        case 'back': return 'Back to the directions';
+        case 'back': return c.aria || 'Back to the directions';
         case 'more': return 'More exits';
+        case 'page': return 'More choices';
+        case 'srv': return c.aria || c.label;
         case 'menu': return 'Menu';
         }
         return '';
@@ -518,7 +529,7 @@
     // would send nothing), and the exits button with no other exits take no
     // tap. In the dark all six arrows do (ruling 4).
     function disabledOf(c) {
-        return (c.kind === 'move' && ((!c.lit && !c.dark) || !c.id)) || (c.kind === 'other' && !c.lit);
+        return (c.kind === 'move' && ((!c.lit && !c.dark) || !c.id)) || (c.kind === 'other' && !c.lit) || !!c.held;
     }
 
     // Back's and More's words; touch-targets.test.js checks they fit their
@@ -559,8 +570,12 @@
                 b.appendChild(textEl(doc, 'deck-name', 'Dark'));
             } else if (c.kind === 'back') {
                 b.appendChild(textEl(doc, 'deck-name', BACK_LABEL));
-            } else if (c.kind === 'more') {
+            } else if (c.kind === 'more' || c.kind === 'page') {
                 b.appendChild(textEl(doc, 'deck-name', MORE_LABEL));
+            } else if (c.kind === 'srv') {
+                // The server's short label, up to two lines (P18).
+                if (c.long) b.setAttribute('data-long', '1');
+                b.appendChild(textEl(doc, 'deck-label', c.label));
             } else if (c.kind === 'menu') {
                 b.appendChild(svgIcon(doc, 'menu', 'deck-icon'));
                 b.appendChild(textEl(doc, 'deck-name', 'Menu'));
@@ -711,6 +726,89 @@
         return level === 'top' ? toTop(st, now) : stateWith(st, { level: level });
     }
 
+    // A server button as a deck cell.
+    function srvCell(b, pending) {
+        return {
+            kind: 'srv', id: b.id, label: b.label || '', aria: b.aria || b.label || '', icon: b.icon || '',
+            dim: !!b.dim, long: !!b.long, opens: !!b.opens, longOpens: !!b.longOpens, home: b.home || 'fixed',
+            pending: !!pending && pending.id === b.id
+        };
+    }
+
+    // A server level on the deck (P4, P5): Back in the first cell (the
+    // server's from the second level, the client's own on the first), the
+    // items laid by their list cell onto pages of the cells the level owns
+    // (every cell but Back's and the reserved Menu), More last on a page
+    // when the list runs past one (the server's More counts the same, plan
+    // 3a-2 decision B6); Menu keeps the sideways column's last cell.
+    function levelCells(lv, s, page, pending) {
+        var n = s.rows * s.cols, out = [], slots = [], i;
+        for (i = 0; i < n; i++) out.push({ kind: 'empty' });
+        for (i = 1; i < n; i++) if (!(s.menu && i === n - 1)) slots.push(i);
+        if (s.menu) out[n - 1] = { kind: 'menu' };
+        out[0] = lv.back ? { kind: 'back', id: lv.back.id, aria: lv.back.aria || 'Back' }
+                         : { kind: 'back', id: '', aria: 'Back to the main buttons' };
+        var list = lv.items || [], last = -1;
+        list.forEach(function (b) { if (b.cell > last) last = b.cell; });
+        var more = last + 1 > slots.length;
+        var per = more ? slots.length - 1 : slots.length;
+        var pages = Math.max(1, Math.ceil((last + 1) / per));
+        var p = (((page || 0) % pages) + pages) % pages;
+        list.forEach(function (b) {
+            if (b.cell >= p * per && b.cell < (p + 1) * per) out[slots[b.cell - p * per]] = srvCell(b, pending);
+        });
+        if (more) out[slots[slots.length - 1]] = { kind: 'page' };
+        return out;
+    }
+
+    // The deck's cells with the server's buttons: an open server level is
+    // drawn whole; at the top, 2b's T and exits cells from Room.Info (plan
+    // 3a-1 decision A2) as the state shows them, then Char.Buttons' role and
+    // shortcut buttons in their cells (plan 3a-2 decisions B23, B27). Before
+    // any Char.Buttons it is 2b's deck.
+    function deckCells(model, s, st) {
+        if (st.level === 'srv' && st.srv) return levelCells(st.srv, s, st.page, st.pending);
+        var out = cells(model, s, st.level === 'srv' ? 'top' : st.level, st.page);
+        var top = st.top;
+        if (!top || st.level === 'exits') return out;
+        out.forEach(function (c, i) {
+            if (c.kind === 'move') {
+                if (top.state === 'prompt') out[i] = stateWith(c, { held: true });     // D31
+                if (top.state === 'combat') out[i] = stateWith(c, { combat: true });   // 2b's dim until plan 3c
+            } else if ((c.kind === 'other' || c.kind === 'dark') && top.state !== 'free') {
+                out[i] = { kind: 'empty' };   // asleep it is Wake's (3b); the server sends it only when free
+            }
+        });
+        (top.top || []).forEach(function (b) {
+            if (b.kind !== 'command' || b.cell < 0 || b.cell >= out.length || out[b.cell].kind === 'menu') return;
+            out[b.cell] = srvCell(b, st.pending);
+        });
+        return out;
+    }
+
+    // Draws list into deck keeping each button's element where the kind of
+    // element is unchanged (D12: a finger down on a button must not lose it
+    // to a rebuild). A list of another length is drawn afresh.
+    function patch(deck, list, doc) {
+        if (deck.children.length !== list.length) { render(deck, list, doc); return; }
+        var fresh = doc.createElement('div');
+        render(fresh, list, doc);
+        var made = Array.prototype.slice.call(fresh.children);
+        var have = Array.prototype.slice.call(deck.children);
+        made.forEach(function (nu, i) {
+            var old = have[i];
+            if (old.tagName !== nu.tagName) { deck.replaceChild(nu, old); return; }
+            old.className = nu.className;
+            ['aria-label', 'data-cell', 'data-long', 'aria-controls', 'aria-expanded'].forEach(function (k) {
+                var v = nu.getAttribute(k);
+                if (v === null) old.removeAttribute(k); else old.setAttribute(k, v);
+            });
+            old.disabled = nu.disabled;
+            while (old.firstChild) old.removeChild(old.firstChild);
+            while (nu.firstChild) { var ch = nu.firstChild; nu.removeChild(ch); old.appendChild(ch); }
+        });
+    }
+
     return {
         KEY: KEY, AUTOMATIC_SHOWS: AUTOMATIC_SHOWS,
         readPref: readPref, writePref: writePref, deckOn: deckOn,
@@ -723,6 +821,7 @@
         cellCharsFor: cellCharsFor, deckReport: deckReport,
         OPEN_TIMEOUT_MS: OPEN_TIMEOUT_MS, deckStart: deckStart, stateWith: stateWith, buttonsIn: buttonsIn, levelIn: levelIn,
         openTimedOut: openTimedOut, afterTap: afterTap, roomIn: roomIn,
+        levelCells: levelCells, deckCells: deckCells, patch: patch,
         BTN: BTN, GAP: GAP, SMALL_BTN: SMALL_BTN, SMALL_GAP: SMALL_GAP, PAD: PAD, SIDE_EDGES: SIDE_EDGES, SMALL_SPACING: SMALL_SPACING
     };
 }));

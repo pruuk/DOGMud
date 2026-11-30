@@ -143,32 +143,83 @@ check('a deck button is styled', btnRule !== '');
 check('a deck button sets no size of its own', btnRule !== '' && !/(^|[;{\s])(width|height|min-width|min-height)\s*:/.test(btnRule));
 
 // Owner ruling 18: the longest exit name fits its button at both sizes.
-// JetBrains Mono's letters are 0.6em wide; a named button has a 1px edge
-// each side, Back and More a 2px one (dashboard.css .deck-back, .deck-more).
-// Task 11 of plan 2b measures it in the browser too.
+// JetBrains Mono's letters are 0.6em wide; every deck button keeps .brass's
+// 1px edge, and the heavy edges (Back, More, a shortcut) are drawn outside
+// it, taking no label width (plan 3a-2 Task 17). Task 11 of plan 2b
+// measures it in the browser too.
 var gomud = fs.readFileSync(path.join(js, '..', 'css', 'gomud.css'), 'utf8');
 var labelPx = Number((/--deck-label:\s*(\d+)px;/.exec(gomud) || [])[1]);
-var tight = Number((/\.deck-grid\.deck-small \.deck-name \{[^}]*letter-spacing:\s*(-?[\d.]+)px/.exec(css) || [])[1]);
+// The bodies of every top-level rule in sheet whose selector list holds
+// sel exactly, joined in sheet order, or '' when none does.
+function ruleOf(sheet, sel) {
+    var re = /([^{}]+)\{([^}]*)\}/g, m, out = [];
+    while ((m = re.exec(sheet))) {
+        var sels = m[1].replace(/\/\*[\s\S]*?\*\//g, '').split(',').map(function (x) { return x.trim(); });
+        if (sels.indexOf(sel) !== -1) out.push(m[2]);
+    }
+    return out.join(';');
+}
+// The last match's first group in body (the declaration that wins), as a
+// number, or NaN when nothing matches.
+function lastOf(body, re) {
+    var g = new RegExp(re.source, 'g'), m, v;
+    while ((m = g.exec(body))) v = m[1];
+    return Number(v);
+}
+function pxIn(body, re) { return lastOf(body, re); }
+var SPACING = /letter-spacing:\s*(-?[\d.]+)px/;
+var tight = pxIn(ruleOf(css, '.deck-grid.deck-small .deck-name'), SPACING);
 check('touchdeck.js SMALL_SPACING is the stylesheet\'s small letter spacing', TD.SMALL_SPACING === tight);
-var heavyEdge = Number((/\.deck-back,\s*\.deck-more \{[^}]*border:\s*(\d+)px solid/.exec(css) || [])[1]);
-var LETTER = 0.6 * labelPx, EDGES = 2, HEAVY_EDGES = 2 * heavyEdge;
+// P18: at 44px the client reports the characters cellCharsFor counts with
+// SMALL_SPACING, so the server's labels are drawn with it too.
+check('a server label takes the small spacing at 44px (cellCharsFor counts it)',
+    TD.SMALL_SPACING === pxIn(ruleOf(css, '.deck-grid.deck-small .deck-label'), SPACING));
+// The 1px edge each side a label sits inside: .brass's border, which no
+// deck kind a label can sit in may widen.
+var brassEdge = pxIn(ruleOf(gomud, '.brass'), /border:\s*(\d+)px/);
+check('.brass\'s edge is read', brassEdge > 0);
+function edgeOf(sel) {
+    var w = pxIn(ruleOf(css, sel), /border(?:-width)?:\s*(\d+)px/);
+    return isNaN(w) ? brassEdge : w;
+}
+var LETTER = 0.6 * labelPx, EDGES = 2 * brassEdge;
 // Whether a label of n letters, with spacing px between letters, fits
 // inside a button btn px wide with edges px of border in all.
-function fits(n, spacing, btn, edges) { return !isNaN(spacing) && n * (LETTER + spacing) <= btn - edges; }
+function fits(n, spacing, btn, edges) { return !isNaN(spacing) && !isNaN(edges) && n * (LETTER + spacing) <= btn - edges; }
 check('the deck name size is read from --deck-label', labelPx > 0);
-check('the Back and More edge is read', heavyEdge > 0);
 check('a ' + TD.NAME_LETTERS + '-letter name fits a ' + TD.BTN + 'px button', fits(TD.NAME_LETTERS, 0, TD.BTN, EDGES));
 check('a ' + TD.NAME_LETTERS + '-letter name fits a ' + TD.SMALL_BTN + 'px button with the small spacing',
     fits(TD.NAME_LETTERS, tight, TD.SMALL_BTN, EDGES));
 check('the fit check can fail: seven letters do not fit at the small size', !fits(7, tight, TD.SMALL_BTN, EDGES));
+// Every kind of button a server label or Back and More sit in: the
+// server's plain button, its shortcut, the Back of a level, More.
+var LABELLED = ['.deck-srv', '.deck-shortcut', '.deck-back', '.deck-more', '.deck-page'];
+LABELLED.forEach(function (sel) {
+    var edges = 2 * edgeOf(sel);
+    check(sel + ' keeps a ' + brassEdge + 'px edge in layout', edges === EDGES);
+    check('six characters (cellChars at 44px) fit ' + sel + ' at ' + TD.SMALL_BTN + 'px with the small spacing',
+        fits(TD.cellCharsFor(TD.SMALL_BTN, labelPx, TD.SMALL_SPACING), tight, TD.SMALL_BTN, edges) &&
+        TD.cellCharsFor(TD.SMALL_BTN, labelPx, TD.SMALL_SPACING) === 6);
+});
+check('the edge check can fail: a 2px border leaves no room for six characters at 44px',
+    !fits(6, tight, TD.SMALL_BTN, 2 * pxIn('border: 2px dotted', /border(?:-width)?:\s*(\d+)px/)));
+// The heavier edges are still drawn, outside the 1px one: Back, More and
+// More choices solid, a shortcut dotted (mockup .ctx).
+[['.deck-back::before', 'solid'], ['.deck-more::before', 'solid'], ['.deck-page::before', 'solid'], ['.deck-shortcut::before', 'dotted']]
+    .forEach(function (row) {
+        var body = ruleOf(css, row[0]);
+        var styles = body.match(/border(?:-style)?:[^;]*?\b(solid|dotted|dashed)\b/g) || [];
+        var style = (/(solid|dotted|dashed)/.exec(styles[styles.length - 1] || '') || [])[1];
+        check(row[0] + ' draws a 2px ' + row[1] + ' edge outside the button',
+            /position:\s*absolute/.test(body) && /inset:\s*-2px/.test(body) &&
+            pxIn(body, /border(?:-width)?:\s*(\d+)px/) === 2 && style === row[1]);
+    });
 [TD.BACK_LABEL, TD.MORE_LABEL].forEach(function (label) {
-    check('"' + label + '" fits its heavy-edged ' + TD.BTN + 'px button', fits(label.length, 0, TD.BTN, HEAVY_EDGES));
-    check('"' + label + '" fits its heavy-edged ' + TD.SMALL_BTN + 'px button with the small spacing',
-        fits(label.length, tight, TD.SMALL_BTN, HEAVY_EDGES));
+    check('"' + label + '" fits its ' + TD.BTN + 'px button', fits(label.length, 0, TD.BTN, 2 * edgeOf('.deck-back')));
+    check('"' + label + '" fits its ' + TD.SMALL_BTN + 'px button with the small spacing',
+        fits(label.length, tight, TD.SMALL_BTN, 2 * edgeOf('.deck-more')));
 });
 check('Back and More have no space before or after the arrow (Malia, S21 check)',
     [TD.BACK_LABEL, TD.MORE_LABEL].every(function (l) { return l.indexOf(' ') === -1; }));
-check('the heavy fit check can fail: six characters do not fit a heavy-edged small button',
-    !fits(6, tight, TD.SMALL_BTN, HEAVY_EDGES));
 
 process.exit(failures ? 1 : 0);

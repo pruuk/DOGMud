@@ -173,4 +173,92 @@ check('keyboard up, sideways: the report is the same though the buttons shrink t
 check('the keyboard check can fail: turning the phone does change the report',
     JSON.stringify(reportAt(346, 600, true, false)) === JSON.stringify(reportAt(0, 292, true, true)), false);
 
+// --- server cells (P4, P5, P8, P11) -------------------------------------------
+
+var MOVES = { north: 'm1', south: 'm2', east: 'm3', west: 'm4', up: 'm5', down: 'm6' };
+function room(v2) { return { num: 5243, dark: false, exitsv2: v2, moves: MOVES, darkmarks: {} }; }
+function ex(kind, id) { return { num: 1, dx: 0, dy: 0, dz: 0, details: [], kind: kind, id: id }; }
+var tower = TD.moves(room({ west: ex('compass', 'm4'), shrine: ex('named', 'x1') }), '');
+function kinds(list) { return list.map(function (c) { return c.kind === 'move' ? c.dir : c.kind; }); }
+
+var free = TD.deckCells(tower, PHONE, st0);
+check('the top: 2b\'s T and exits, Interact in cell 5, empty role cells',
+    kinds(free), ['up', 'north', 'down', 'other', 'empty', 'srv', 'west', 'south', 'east', 'empty', 'empty', 'empty']);
+check('the server\'s button keeps its label lines and aria', [free[5].label, free[5].aria, free[5].opens], ['Inter-\nact', 'Interact', true]);
+check('before any Char.Buttons the deck is 2b\'s', kinds(TD.deckCells(tower, PHONE, TD.deckStart()))[5], 'empty');
+var asleep = TD.deckCells(tower, PHONE, TD.buttonsIn(TD.deckStart(), { state: 'asleep', top: TOP.top, reset: false }, 0));
+check('asleep: no other-exits cell (Wake is plan 3b\'s)', asleep[3].kind, 'empty');
+var prompt = TD.deckCells(tower, PHONE, TD.buttonsIn(TD.deckStart(), { state: 'prompt', top: [], reset: false }, 0));
+check('a prompt: the T held (D31)', prompt[6].held, true);
+var combat = TD.deckCells(tower, PHONE, TD.buttonsIn(TD.deckStart(), { state: 'combat', top: TOP.top, reset: false }, 0));
+check('combat: the T dimmed, the roles live (the combat default)', [combat[6].combat, combat[5].kind], [true, 'srv']);
+
+var sideTop = { state: 'free', reset: false, top: [
+    { id: 'b00000001', cell: 8, label: 'Inter-\nact', kind: 'command', home: 'fixed', opens: true },
+    { id: 'b00000009', cell: 12, label: 'Hint', kind: 'command', home: 'shortcut' }] };
+var side = TD.deckCells(tower, SIDE, TD.buttonsIn(TD.deckStart(), sideTop, 0));
+check('P8: sideways row 5\'s shortcut cell, dotted', [side[12].kind, side[12].home], ['srv', 'shortcut']);
+check('sideways Menu keeps the last cell', side[14].kind, 'menu');
+
+function items(n) { var a = []; for (var i = 0; i < n; i++) a.push({ id: 'b' + (100 + i), cell: i, label: 'i' + i, kind: 'command', home: 'fixed' }); return a; }
+var eleven = TD.levelCells({ seq: 1, back: null, items: items(11) }, PHONE, 0);
+check('P4: a first level\'s Back is the client\'s, cell 0', [eleven[0].kind, eleven[0].id], ['back', '']);
+check('eleven items fill the eleven cells beside Back: no More', kinds(eleven).indexOf('page'), -1);
+var twelve = items(12);
+var p0 = TD.levelCells({ seq: 1, back: null, items: twelve }, PHONE, 0);
+check('P5: twelve items: Back, ten, More', kinds(p0), ['back'].concat(Array(10).fill('srv'), ['page']));
+var p1 = TD.levelCells({ seq: 1, back: null, items: twelve }, PHONE, 1);
+check('page two: Back, the last two, empty, More', kinds(p1), ['back', 'srv', 'srv'].concat(Array(8).fill('empty'), ['page']));
+check('the page cycles back to one', kinds(TD.levelCells({ seq: 1, back: null, items: twelve }, PHONE, 2))[1], 'srv');
+var gap = twelve.filter(function (b) { return b.cell !== 3; });
+var g1 = TD.levelCells({ seq: 1, back: null, items: gap }, PHONE, 1);
+check('P28: an item leaving keeps the others in their cells across the page boundary', g1[1].id, 'b110');
+var srvBack = TD.levelCells({ seq: 1, back: { id: 'b00000020', label: 'Inter-\nact', aria: 'Back to Interact' }, items: items(2) }, PHONE, 0);
+check('a second level\'s Back is the server\'s', [srvBack[0].id, srvBack[0].aria], ['b00000020', 'Back to Interact']);
+var sideLevel = TD.levelCells({ seq: 1, back: null, items: items(14) }, SIDE, 0);
+check('sideways level: Menu last, More beside it (spec section 5)', [sideLevel[14].kind, sideLevel[13].kind], ['menu', 'page']);
+var lvl = TD.deckCells(tower, PHONE, st2);
+check('an open level is drawn instead of the top', [lvl[0].kind, lvl[1].label], ['back', 'Look']);
+check('P11: the Map tab\'s T sends the deck\'s own ids',
+    TD.cells(tower, TD.mapShape(PHONE, false), 'top', 0).filter(function (c) { return c.kind === 'move'; }).map(function (c) { return c.id; }),
+    free.filter(function (c) { return c.kind === 'move'; }).map(function (c) { return c.id; }));
+// More choices (a server level's page cell) and More exits (2b's list) turn
+// the page the same way, one hold after.
+check('More choices and More exits both turn the page with a hold',
+    [TD.tap(st2, { kind: 'page' }, T0 + 2000, false, {}), TD.tap(exitsOpen, { kind: 'more' }, T0 + 2000, false, {})]
+        .map(function (r) { return [r.page, r.guardUntil]; }),
+    [[1, T0 + 2000 + TD.DOUBLE_TAP_MS], [1, T0 + 2000 + TD.DOUBLE_TAP_MS]]);
+
+// --- drawing ---------------------------------------------------------------------
+
+function El(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.attrs = {}; this.className = ''; this.textContent = ''; this.disabled = false; }
+El.prototype.appendChild = function (c) { this.children.push(c); c.parentNode = this; return c; };
+El.prototype.removeChild = function (c) { this.children.splice(this.children.indexOf(c), 1); return c; };
+El.prototype.replaceChild = function (n, o) { this.children[this.children.indexOf(o)] = n; n.parentNode = this; return o; };
+El.prototype.setAttribute = function (k, v) { this.attrs[k] = String(v); };
+El.prototype.getAttribute = function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; };
+El.prototype.removeAttribute = function (k) { delete this.attrs[k]; };
+Object.defineProperty(El.prototype, 'firstChild', { get: function () { return this.children[0] || null; } });
+var fakeDoc = { createElement: function (t) { return new El(t); }, createElementNS: function (ns, t) { return new El(t); } };
+
+var deckEl = new El('div');
+var longCell = { kind: 'srv', id: 'b1', label: 'Look', aria: 'Look around the room', long: true, longOpens: true, dim: true, home: 'shortcut' };
+TD.render(deckEl, [longCell, { kind: 'page' }], fakeDoc);
+var drawn = deckEl.children[0];
+check('a server button: its aria, the long attribute, its classes', [drawn.getAttribute('aria-label'), drawn.getAttribute('data-long'),
+    /deck-srv/.test(drawn.className), /deck-long/.test(drawn.className), /deck-shortcut/.test(drawn.className), /deck-dim/.test(drawn.className), drawn.disabled],
+    ['Look around the room', '1', true, true, true, true, false]);
+check('its label in one element of up to two lines', [drawn.children[0].className, drawn.children[0].textContent], ['deck-label', 'Look']);
+check('the page cell says More', [deckEl.children[1].getAttribute('aria-label'), deckEl.children[1].children[0].textContent], ['More choices', TD.MORE_LABEL]);
+
+// D12: a finger down patches the cells in place: each button keeps its
+// element, so the touch is not lost, and shows the new content. What the
+// press then sends is the id the finger went down on, recorded at
+// touchstart (dashboard.js _deckFingerDown, Task 18, review I3), never the
+// patched content's: the patch only draws.
+var before = deckEl.children[0];
+TD.patch(deckEl, [{ kind: 'srv', id: 'b2', label: 'Talk', aria: 'Talk to Ana' }, { kind: 'page' }], fakeDoc);
+check('D12: the button under the finger is the same element', deckEl.children[0] === before, true);
+check('it is drawn with the new content (the press is Task 18\'s)', [deckEl.children[0].getAttribute('aria-label'), deckEl.children[0].getAttribute('data-long')], ['Talk to Ana', null]);
+
 process.exit(failures ? 1 : 0);
