@@ -314,11 +314,17 @@ func TestLevels_MoreWhenTheListRunsPastTheDeck(t *testing.T) {
 			return lf, true
 		},
 	}))
+	// Every level has a Back in its first cell, the client's own on a first
+	// level (P4, plan 3a-2 decision B6), so an upright level owns 11 cells.
 	more := RoleId(viewer.UserId, RoleMore)
-	require.False(t, Open(ctxFor(viewer, room, upright), more, 1, false).Level.More, "12 items fill 12 cells")
-	n = 13
+	n = 11
+	require.False(t, Open(ctxFor(viewer, room, upright), more, 1, false).Level.More, "11 items fill the 11 cells beside Back")
+	n = 12
 	require.True(t, Open(ctxFor(viewer, room, upright), more, 2, false).Level.More)
-	require.False(t, Open(ctxFor(viewer, room, sideways), more, 3, false).Level.More, "sideways owns 14 cells (Menu is the client's)")
+	n = 13
+	require.False(t, Open(ctxFor(viewer, room, sideways), more, 3, false).Level.More, "sideways owns 13 cells (Menu is the client's, Back takes one)")
+	n = 14
+	require.True(t, Open(ctxFor(viewer, room, sideways), more, 4, false).Level.More)
 }
 
 // A20 and A22: what Open and Press refuse.

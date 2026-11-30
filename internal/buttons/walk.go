@@ -18,8 +18,8 @@ type Visit struct {
 }
 
 // Walk visits every button ctx's deck offers: each top-level button, then,
-// through the levels its tap and its long press open, every item to
-// MaxDepth (an item at MaxDepth that would open a fourth level is visited
+// through the levels its tap and its long press open, and an item's tap and
+// long press, every item to MaxDepth (an item at MaxDepth that would open a fourth level is visited
 // and not followed). It is for the guards: it replaces the player's open
 // level as it goes and leaves none open.
 func Walk(ctx *Context, visit func(Visit)) {
@@ -54,24 +54,28 @@ func walkLevel(ctx *Context, d Descriptor, root, home, parent string, visit func
 		return
 	}
 	lv := res.Level
-	var deeper []Item
+	type step struct{ sub, title string }
+	var deeper []step
 	for _, b := range lv.Items {
 		it := lookup(ctx.User.UserId, b.Id).item
 		v := Visit{Root: root, RootHome: home, Depth: d.depth(), Button: b, Level: &lv, Item: &it}
 		id := b.Id
-		if b.Opens {
+		if it.Opens {
 			v.Press = func(bool) PressResult { return PressResult{} }
-			deeper = append(deeper, it)
+			deeper = append(deeper, step{it.Sub, it.Label})
 		} else {
 			v.Press = func(long bool) PressResult { return Press(ctx.Fresh(), id, long) }
+		}
+		if it.LongSub != `` {
+			deeper = append(deeper, step{it.LongSub, it.Label})
 		}
 		visit(v)
 	}
 	if d.depth() >= MaxDepth {
 		return
 	}
-	for _, it := range deeper {
-		walkLevel(ctx, d.child(it.Sub, it.Label), root, home, parent, visit)
+	for _, s := range deeper {
+		walkLevel(ctx, d.child(s.sub, s.title), root, home, parent, visit)
 	}
 }
 

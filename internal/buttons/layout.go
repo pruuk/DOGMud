@@ -124,7 +124,8 @@ func CellIndex(d connections.DeckReport, name string) (int, bool) {
 // cellShown reports whether state shows the named cell (D25; decision A1):
 // the T moves in the free and asleep states (a move wakes and walks, D31);
 // the other-exits cell is free only (asleep it is Wake's, D26); the roles
-// stay in a fight; the shortcut cells show in every state but a prompt and a
+// stay in a fight; Interact is hidden asleep (R22), the other roles are not;
+// the shortcut cells show in every state but a prompt and a
 // talk, because a dropped buff's shortcut stays in combat (spec section 5);
 // a prompt and a talk show none of these (plan 3f fills them).
 func cellShown(state, cell string) bool {
@@ -133,7 +134,11 @@ func cellShown(state, cell string) bool {
 		return state == StateFree || state == StateAsleep
 	case CellOtherExits:
 		return state == StateFree
-	case RoleTarget, RoleInteract, RoleAttack, RoleCast, RoleMore:
+	case RoleInteract:
+		// Asleep, Interact's cell is empty: typed play shows a sleeper
+		// nothing of the room, so neither does the deck (owner ruling R22).
+		return state == StateFree || state == StateCombat
+	case RoleTarget, RoleAttack, RoleCast, RoleMore:
 		return state == StateFree || state == StateAsleep || state == StateCombat
 	case CellShortcut1, CellShortcut2:
 		return state == StateFree || state == StateAsleep || state == StateCombat

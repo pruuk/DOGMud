@@ -69,6 +69,7 @@ func TestBuildTop_TheDarkKeepsTheTLive(t *testing.T) {
 func TestBuildTop_EachStateShowsItsCells(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
 	t.Cleanup(RegisterForTest(probe(RoleAttack, Face{Label: "Attack"}, "attack #761")))
+	t.Cleanup(RegisterForTest(lookProbe(false)))
 
 	putToSleep(t, viewer)
 	top := BuildTop(ctxFor(viewer, room, upright))
@@ -77,13 +78,16 @@ func TestBuildTop_EachStateShowsItsCells(t *testing.T) {
 	require.Contains(t, cells, 1, "the T stays while asleep")
 	require.NotContains(t, cells, 3, "the other-exits cell is Wake's (D26)")
 	require.Contains(t, cells, 9, "the roles stay")
+	require.NotContains(t, cells, 5, "Interact's cell is empty asleep (R22)")
 
 	fighter := users.GetByUserId(fixtureOther)
 	startFight(t, fighter)
 	top = BuildTop(ctxFor(fighter, room, upright))
 	require.Equal(t, StateCombat, top.State)
-	require.Len(t, top.Top, 1, "only Attack: the T and other exits give way")
-	require.Equal(t, 9, top.Top[0].Cell)
+	require.Len(t, top.Top, 2, "Attack and Interact: the T and other exits give way")
+	fight := cellsOf(top)
+	require.Contains(t, fight, 9, "Attack")
+	require.Contains(t, fight, 5, "Interact stays in a fight (D24)")
 }
 
 func TestBuildTop_APromptAndATalkShowNothingYet(t *testing.T) {
