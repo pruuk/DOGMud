@@ -164,13 +164,29 @@ func lineFor(verb string) func(string) string {
 	return func(ref string) string { return verb + ` ` + ref }
 }
 
+// cellKey is the key that keeps th's item in its cell across rebuilds
+// (buttons' cell memo): its ref, so a named thing stays put as others come
+// and go (guard 4), but for a figure made out only as a shape its label.
+// Shapes are numbered players first (aimFigures' order), so a cell kept per
+// ref would relabel when a player arrived and not when a creature did,
+// telling which newcomer is a player; keyed by label, the cell holding
+// "Figure #N" always holds it, whatever arrives. The item's Ref, Need and
+// Line still bind the press to the figure typing "@N" or "#N" reaches
+// (decision B40).
+func (s *interactScan) cellKey(th actions.VisibleThing) string {
+	if th.Shape() {
+		return s.label(th.Ref)
+	}
+	return th.Ref
+}
+
 // pick is one item per thing: its label, an aria of verb and label, its
 // line, bound to it at need.
 func (s *interactScan) pick(things []actions.VisibleThing, need messaging.SightDecision, verb string, line func(string) string) []buttons.Item {
 	items := make([]buttons.Item, 0, len(things))
 	for _, th := range things {
 		l := s.label(th.Ref)
-		items = append(items, buttons.Item{Key: th.Ref, Label: l, Aria: verb + ` ` + l, Ref: th.Ref, Need: need, Line: line(th.Ref)})
+		items = append(items, buttons.Item{Key: s.cellKey(th), Label: l, Aria: verb + ` ` + l, Ref: th.Ref, Need: need, Line: line(th.Ref)})
 	}
 	return items
 }
@@ -268,7 +284,7 @@ func lookLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	lf := buttons.LevelFace{}
 	for _, lt := range things {
 		l := s.label(lt.th.Ref)
-		lf.Items = append(lf.Items, buttons.Item{Key: lt.th.Ref, Label: l, Aria: `Look at ` + l, Ref: lt.th.Ref, Need: lt.need, Line: `look ` + lt.th.Ref})
+		lf.Items = append(lf.Items, buttons.Item{Key: s.cellKey(lt.th), Label: l, Aria: `Look at ` + l, Ref: lt.th.Ref, Need: lt.need, Line: `look ` + lt.th.Ref})
 	}
 	return lf, true
 }

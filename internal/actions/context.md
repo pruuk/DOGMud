@@ -941,6 +941,9 @@ strand a word on its own line (#430). A line for one actor alone wraps at
   numbered in `aimFigures`' order when several. Built when a level is built,
   never per round. `FigureRef(ref) (id, player, ok)` is the one parse of an
   `@N` or `#N` figure ref (`aimIdForm` and `figureThing` call it).
+  `VisibleThing.Shape()` reports a figure made out only as a shape (the
+  `Figure` case above); the deck's Interact keys such an item's cell by its
+  label, never its ref (B40).
 - **`AimBySight(viewer, selfUserId, room, name, verb) (string, string)`**
   (`sight_aim.go`, #454): the one rule for a creature name a player types.
   Clear sight admits the name as typed; shapes only admits the aim word

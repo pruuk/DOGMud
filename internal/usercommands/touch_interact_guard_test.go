@@ -761,6 +761,101 @@ func TestTouchGuard_ConsiderAtShapesDoesNotTellAPlayerFromACreature(t *testing.T
 	require.ElementsMatch(t, []string{"Figure #1", "Consider Figure #1", "Figure #2", "Consider Figure #2"}, words)
 }
 
+// pickCellsAcrossAnArrival sets the room up, opens Interact and then the
+// pick named label at shapes, lets arrive add something to the room, opens
+// both again (the cell memo survives reopening in the same room), and
+// returns every (cell, label, aria) the client received, in order.
+func pickCellsAcrossAnArrival(t *testing.T, label string, setup, arrive func(t *testing.T, room *rooms.Room)) []string {
+	t.Helper()
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	if setup != nil {
+		setup(t, room)
+	}
+	setLamp(t, user, room, 30, messaging.SightShapes)
+	ctx := interactCtx(user, room)
+	got := []string{}
+	open := func(seq int) {
+		top := buttons.Open(ctx.Fresh(), buttons.RoleId(user.UserId, buttons.RoleInteract), seq, false).Level
+		var id string
+		for _, b := range top.Items {
+			if b.Label == label {
+				id = b.Id
+			}
+		}
+		require.NotEmpty(t, id, "premise: %s opens a pick", label)
+		for _, b := range buttons.Open(ctx.Fresh(), id, seq+1, false).Level.Items {
+			got = append(got, strconv.Itoa(b.Cell)+" "+b.Label+" / "+b.Aria)
+		}
+		got = append(got, "--")
+	}
+	open(1)
+	arrive(t, room)
+	open(3)
+	return got
+}
+
+// addPlayer seats a third player, Cordelia (user 3), in room.
+func addPlayer(t *testing.T, room *rooms.Room) {
+	t.Helper()
+	u3 := users.NewTestUser(3, "cora", "Cordelia", 1003)
+	u3.Character.RoomId = room.RoomId
+	t.Cleanup(users.SeedUsersForTest(map[int]*users.UserRecord{1: users.GetByUserId(1), 2: users.GetByUserId(2), 3: u3}))
+	room.AddPlayer(3)
+	t.Cleanup(func() { room.RemovePlayer(3) })
+}
+
+// Guard 5, decision B40, across rebuilds: at shapes Consider lists Bobrick
+// and the Skeleton; then a creature arrives in one case and a player in the
+// other. aimFigures lists players before creatures, so a cell kept per ref
+// would relabel when a player arrives ("Figure #2" becoming "#3") and not
+// when a creature does, telling which newcomer is a player. Every cell the
+// client sees must read the same in both cases.
+func TestTouchGuard_ConsiderAtShapesKeepsNoCellPerFigure(t *testing.T) {
+	var creature, player []string
+	t.Run("a creature arrives", func(t *testing.T) {
+		creature = pickCellsAcrossAnArrival(t, "Consider", nil, func(t *testing.T, room *rooms.Room) { addSkeleton(t, room, 101) })
+	})
+	t.Run("a player arrives", func(t *testing.T) {
+		player = pickCellsAcrossAnArrival(t, "Consider", nil, addPlayer)
+	})
+	require.Len(t, creature, 2+1+3+1, "premise: two figures, then three")
+	require.Equal(t, creature, player, "the cells do not tell a player from a creature")
+}
+
+// layCorpse returns a hook laying c in the room, put back afterwards.
+func layCorpse(c rooms.Corpse) func(t *testing.T, room *rooms.Room) {
+	return func(t *testing.T, room *rooms.Room) {
+		orig := room.Corpses
+		t.Cleanup(func() { room.Corpses = orig })
+		room.AddCorpse(c)
+	}
+}
+
+// Guard 5, decision B41, across rebuilds: at shapes Loot lists a player's
+// corpse and a creature's; then a creature's corpse is laid in one case and
+// a player's in the other. Corpses keep their cells per ref, which is safe
+// because both kinds are listed in the order they were laid (Room.AddCorpse
+// appends) and named alike (Corpse.NameAt); this holds it so.
+func TestTouchGuard_LootAtShapesKeepsNoCellThatTellsWhoseCorpse(t *testing.T) {
+	two := func(t *testing.T, room *rooms.Room) {
+		layCorpse(rooms.Corpse{UserId: 2, Character: characters.Character{Name: "Bobrick"}, Loot: rooms.Container{Gold: 5}})(t, room)
+		layCorpse(rooms.Corpse{MobId: 1, Character: characters.Character{Name: "Skeleton"}, Loot: rooms.Container{Gold: 5}})(t, room)
+	}
+	var creature, player []string
+	t.Run("a creature's corpse is laid", func(t *testing.T) {
+		creature = pickCellsAcrossAnArrival(t, "Loot", two,
+			layCorpse(rooms.Corpse{MobId: 1, Character: characters.Character{Name: "Rat"}, Loot: rooms.Container{Gold: 5}}))
+	})
+	t.Run("a player's corpse is laid", func(t *testing.T) {
+		player = pickCellsAcrossAnArrival(t, "Loot", two,
+			layCorpse(rooms.Corpse{UserId: 2, Character: characters.Character{Name: "Bobrick"}, Loot: rooms.Container{Gold: 5}}))
+	})
+	require.Len(t, creature, 2+1+3+1, "premise: two corpses, then three")
+	require.Equal(t, creature, player, "the cells do not tell whose corpse arrived")
+}
+
 // Guard 5, decision B41 (review M1): below full sight a creature's corpse and
 // a player's corpse show the same rows (Loot, Assess, Salvage), so the deck
 // does not tell whose corpse it is; at clear sight the player's corpse has

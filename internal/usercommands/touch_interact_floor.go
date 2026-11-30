@@ -124,7 +124,7 @@ func corpseLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 		lf := buttons.LevelFace{}
 		for _, th := range things {
 			l := s.label(th.Ref)
-			lf.Items = append(lf.Items, buttons.Item{Key: th.Ref, Label: l, Aria: `The ` + l, Ref: th.Ref,
+			lf.Items = append(lf.Items, buttons.Item{Key: s.cellKey(th), Label: l, Aria: `The ` + l, Ref: th.Ref,
 				Need: messaging.SightShapes, Opens: true, Sub: th.Ref})
 		}
 		return lf, true

@@ -32,7 +32,7 @@ func VisibleLabels(viewer *users.UserRecord, room *rooms.Room, v Visible) map[st
 	figures, corpseNames := 0, map[string]int{}
 	for _, th := range v.Things {
 		switch {
-		case isFigure(th) && th.Sight != messaging.SightFull:
+		case th.Shape():
 			figures++
 		case th.Kind == VisibleCorpse:
 			corpseNames[th.Name]++
@@ -42,7 +42,7 @@ func VisibleLabels(viewer *users.UserRecord, room *rooms.Room, v Visible) map[st
 	for _, th := range v.Things {
 		label := th.Name
 		switch {
-		case isFigure(th) && th.Sight != messaging.SightFull:
+		case th.Shape():
 			figure++
 			label = figureLabel
 			if figures > 1 {
@@ -67,6 +67,13 @@ func VisibleLabels(viewer *users.UserRecord, room *rooms.Room, v Visible) map[st
 // creature.
 func isFigure(th VisibleThing) bool {
 	return th.Kind == VisibleCreature || th.Kind == VisiblePlayer
+}
+
+// Shape reports whether th is a figure made out only as a shape, which
+// VisibleLabels names "Figure" in one numbering for players and creatures
+// alike (plan 3a-2 decision B40).
+func (th VisibleThing) Shape() bool {
+	return isFigure(th) && th.Sight != messaging.SightFull
 }
 
 // FigureRef reads one of aimFigures' refs, "#<mob instance id>" or

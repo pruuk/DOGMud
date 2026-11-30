@@ -351,10 +351,15 @@
             r.open = { id: id, seq: r.seq, long: !!lng };
             r.pending = { id: id, seq: r.seq, at: now };
         }
-        // P3: any press other than the pending one cancels the Open, so its
-        // late Level never replaces what the press did. A tap that does
-        // nothing (an unlit move, an empty slot, a refused press) is no
-        // press; Menu only folds the bars, so the Open stands.
+        // P3: any press other than the pending one stops waiting for the
+        // Open, so its Level, when it comes, matches nothing and is dropped
+        // (levelIn). The server has already handled the Open by then (it
+        // reads messages in order) and its new level replaced the one this
+        // press was drawn from, so a press on an item of that older level is
+        // refused as stale and answered with a reset; a role, shortcut or
+        // move keeps its id across levels and runs. A tap that does nothing
+        // (an unlit move, an empty slot, a refused press) is no press; Menu
+        // only folds the bars, so the Open stands.
         function pressed() { r.pending = null; }
         switch (c.kind) {
         case 'srv':

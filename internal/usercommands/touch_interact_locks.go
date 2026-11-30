@@ -226,7 +226,7 @@ func giveLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 		lf := buttons.LevelFace{}
 		for _, th := range s.recipients() {
 			l := s.label(th.Ref)
-			lf.Items = append(lf.Items, buttons.Item{Key: th.Ref, Label: l, Aria: `Give ` + c.name + ` to ` + l, Ref: th.Ref,
+			lf.Items = append(lf.Items, buttons.Item{Key: s.cellKey(th), Label: l, Aria: `Give ` + c.name + ` to ` + l, Ref: th.Ref,
 				Need: messaging.SightFull, Holds: carries(c.ref), Line: `give ` + c.ref + ` ` + th.Ref})
 		}
 		return lf, true
@@ -272,7 +272,7 @@ func plantLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 		lf := buttons.LevelFace{}
 		for _, th := range s.marks() {
 			l := s.label(th.Ref)
-			lf.Items = append(lf.Items, buttons.Item{Key: th.Ref, Label: l, Aria: `Plant something on ` + l, Ref: th.Ref,
+			lf.Items = append(lf.Items, buttons.Item{Key: s.cellKey(th), Label: l, Aria: `Plant something on ` + l, Ref: th.Ref,
 				Need: messaging.SightFull, Opens: true, Sub: th.Ref})
 		}
 		return lf, true
