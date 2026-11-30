@@ -334,9 +334,14 @@ func (s *interactScan) considerThings() []actions.VisibleThing {
 	return out
 }
 
-// considerItem: one creature at once, several pick.
+// considerItem: one creature at once, several pick. The button reads "Cons"
+// so it fits one line (owner 2026-11-30); a screen reader hears "Consider".
 func considerItem(s *interactScan) (buttons.Item, bool) {
-	return s.oneOrPick(`consider`, `Consider`, `Consider`, s.considerThings(), messaging.SightShapes, lineFor(`consider`))
+	it, ok := s.oneOrPick(`consider`, `Cons`, `Consider`, s.considerThings(), messaging.SightShapes, lineFor(`consider`))
+	if ok && it.Aria == `` {
+		it.Aria = `Consider`
+	}
+	return it, ok
 }
 
 // considerLevel picks what to consider.

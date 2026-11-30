@@ -815,10 +815,10 @@ func addPlayer(t *testing.T, room *rooms.Room) {
 func TestTouchGuard_ConsiderAtShapesKeepsNoCellPerFigure(t *testing.T) {
 	var creature, player []string
 	t.Run("a creature arrives", func(t *testing.T) {
-		creature = pickCellsAcrossAnArrival(t, "Consider", nil, func(t *testing.T, room *rooms.Room) { addSkeleton(t, room, 101) })
+		creature = pickCellsAcrossAnArrival(t, "Cons", nil, func(t *testing.T, room *rooms.Room) { addSkeleton(t, room, 101) })
 	})
 	t.Run("a player arrives", func(t *testing.T) {
-		player = pickCellsAcrossAnArrival(t, "Consider", nil, addPlayer)
+		player = pickCellsAcrossAnArrival(t, "Cons", nil, addPlayer)
 	})
 	require.Len(t, creature, 2+1+3+1, "premise: two figures, then three")
 	require.Equal(t, creature, player, "the cells do not tell a player from a creature")

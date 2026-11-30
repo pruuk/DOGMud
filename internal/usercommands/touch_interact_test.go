@@ -158,6 +158,23 @@ func TestInteract_TwoCreaturesOpenAPickLevel(t *testing.T) {
 	require.Equal(t, "Talk to Skeleton #2", pick["#101"].Aria)
 }
 
+// Owner 2026-11-30: Consider's button reads "Cons" so it fits one line,
+// and a screen reader still hears the whole word, with one creature (it
+// acts at once) and with two (it opens a pick).
+func TestInteract_ConsiderReadsConsAndSaysConsider(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	one := interactItems(t, user, room)["consider"]
+	require.Equal(t, "Cons", one.Label)
+	require.Equal(t, "consider #100", one.Line, "premise: one creature acts at once")
+	require.Contains(t, one.Aria, "Consider")
+	addSkeleton(t, room, 101)
+	two := interactItems(t, user, room)["consider"]
+	require.True(t, two.Opens, "premise: two creatures open a pick")
+	require.Equal(t, "Cons", two.Label)
+	require.Equal(t, "Consider", two.Aria)
+}
+
 // The face is the same in every state that shows Interact, and reads
 // nothing per round.
 func TestInteract_TheFaceOpensTheLevel(t *testing.T) {
