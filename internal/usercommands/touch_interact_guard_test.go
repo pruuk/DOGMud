@@ -96,11 +96,41 @@ var touchScenes = []touchScene{
 		// A locked exit too, so a lock with no Ref (an exit's) is resolved.
 		r.Exits["east"] = exit.RoomExit{RoomId: 2, Lock: gamelock.Lock{Difficulty: 5}}
 		t.Cleanup(func() { delete(r.Exits, "east") })
+		// Two swords, so Give and Plant each pick between two items and a
+		// line naming the wrong one is caught.
+		carry(t, u, items.New(10001))
 		carry(t, u, items.New(10001))
 		// Pick lock and Defuse show only with the tools their commands need (M3).
 		carry(t, u, items.Item{ItemId: 90001, Spec: &items.ItemSpec{ItemId: 90001, Name: "lockpicks", Type: items.Lockpicks}})
 		carry(t, u, items.Item{ItemId: 90002, Spec: &items.ItemSpec{ItemId: 90002, Name: "Basic Disarm Kit", Type: items.Object}})
 	}, offers: []string{`picklock "iron chest"`, "defuse iron chest", "picklock east", "defuse east", "steal #100", "plant !", "give !"}},
+	// A key holder: a locked chest and an opened exit, each with its key on
+	// the ring, so Open offers Unlock on one and Lock on the other.
+	{name: "a key holder", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+		orig := r.Containers
+		t.Cleanup(func() { r.Containers = orig })
+		r.Containers = map[string]rooms.Container{"iron chest": {Lock: gamelock.Lock{Difficulty: 5}}}
+		// Opened in a round still ahead: gametime is not seeded in unit
+		// tests, so a lock opened at the current round reads relocked at
+		// once (get_container_test.go's note).
+		opened := gamelock.Lock{Difficulty: 5, UnlockedRound: util.GetRoundCount() + 1000}
+		require.False(t, opened.IsLocked(), "premise: the exit's lock reads open")
+		r.Exits["east"] = exit.RoomExit{RoomId: 2, Lock: opened}
+		t.Cleanup(func() { delete(r.Exits, "east") })
+		for _, k := range []string{"key-1-iron chest", "key-1-east"} {
+			u.Character.SetKey(k, "1")
+		}
+		t.Cleanup(func() { u.Character.SetKey("key-1-iron chest", ""); u.Character.SetKey("key-1-east", "") })
+	}, offers: []string{`unlock "iron chest"`, "lock east"}},
+	// An enchanting circle with an enchanted item carried: Craft offers
+	// Disenchant (P12).
+	{name: "an enchanting circle", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+		r.Station = enchantingCircle
+		t.Cleanup(func() { r.Station = "" })
+		sword := items.New(10001)
+		sword.EnchantType = "fire"
+		carry(t, u, sword)
+	}, offers: []string{"disenchant !"}},
 	{name: "a forage biome", setup: func(t *testing.T, _ *users.UserRecord, r *rooms.Room) {
 		t.Cleanup(rooms.SeedBiomesForTest(map[string]*rooms.BiomeInfo{"forest": {BiomeId: "forest"}}))
 		orig := r.Biome
@@ -177,6 +207,7 @@ func forgeRecipe(t *testing.T, u *users.UserRecord) {
 // a Buy row's request, where the line's object is not a room ref) and aria.
 type pressedLine struct {
 	ref, key, aria, line string
+	path                 []string // the steps to its level (Visit.Path)
 	dim                  bool
 	depth                int
 }
@@ -211,7 +242,7 @@ func walkScene(t *testing.T, sc touchScene, user *users.UserRecord, room *rooms.
 		}
 		res := v.Press(false)
 		require.True(t, res.OK, "%s: %q must press", sc.name, v.Item.Line)
-		out = append(out, pressedLine{ref: v.Item.Ref, key: v.Item.Key, aria: v.Item.Aria, line: res.Line, dim: v.Item.Dim, depth: v.Depth})
+		out = append(out, pressedLine{ref: v.Item.Ref, key: v.Item.Key, aria: v.Item.Aria, line: res.Line, path: v.Path, dim: v.Item.Dim, depth: v.Depth})
 	})
 	return out
 }
@@ -323,6 +354,10 @@ func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l p
 		require.Equal(t, l.ref, resolveHere(user, room, words[1]), "%q must find whom its button showed", l.line)
 		if verb == `plant` {
 			require.Equal(t, l.key, words[0], "%q must plant the item its button showed", l.line)
+		} else {
+			// Give's item is chosen on the level above: the path is
+			// ["give", <item ref>] (giveLevel's Sub is the item's ref).
+			require.Equal(t, []string{`give`, words[0]}, l.path, "%q must give the item its button was chosen under", l.line)
 		}
 	case `sell`, `appraise`, `offer`, `disenchant`:
 		require.Equal(t, l.key, carriedRef(user, rest), "%q must find the carried item its button showed", l.line)

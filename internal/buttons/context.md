@@ -139,8 +139,8 @@ content).
   `ButtonLineDone`, so a movement or role press queued ahead of it cannot
   spend the refresh.
 - `Walk(ctx, visit)`: every button with its root tree (`RootT` for
-  movement), level and item, and a `Press` against a fresh context; for the
-  guards.
+  movement), level and item, the `Path` of steps to its level, and a
+  `Press` against a fresh context; for the guards.
 
 ## Labels (`label.go`)
 

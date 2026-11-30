@@ -1,5 +1,7 @@
 package buttons
 
+import "slices"
+
 // RootT names the movement cells' one tree for the guards: the six T
 // buttons and the other-exits button are the one home of go.
 const RootT = `T`
@@ -12,6 +14,10 @@ type Visit struct {
 	Button   Button
 	Level    *Level // the level it sits in; nil at the top
 	Item     *Item  // the level item behind it; nil at the top
+	// Path is the steps (each opening item's Sub) from the top-level
+	// button to the level it sits in, as its Descriptor holds them; nil at
+	// the top. A guard reads what an item was chosen under from it.
+	Path []string
 	// Press presses it against the world as it is now (a fresh context).
 	// Valid only during the visit.
 	Press func(long bool) PressResult
@@ -58,7 +64,7 @@ func walkLevel(ctx *Context, d Descriptor, root, home, parent string, visit func
 	var deeper []step
 	for _, b := range lv.Items {
 		it := lookup(ctx.User.UserId, b.Id).item
-		v := Visit{Root: root, RootHome: home, Depth: d.depth(), Button: b, Level: &lv, Item: &it}
+		v := Visit{Root: root, RootHome: home, Depth: d.depth(), Button: b, Level: &lv, Item: &it, Path: slices.Clone(d.Path)}
 		id := b.Id
 		if it.Opens {
 			v.Press = func(bool) PressResult { return PressResult{} }
