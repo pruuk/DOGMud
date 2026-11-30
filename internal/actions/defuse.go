@@ -50,11 +50,16 @@ type defuseLockTarget struct {
 	lockDifficulty int
 }
 
+// DefuseMinRank is the Skullduggery rank a defuse needs: the one statement,
+// read by Defuse and by the touch deck's Open level (plan 3a-2 decision
+// B22).
+const DefuseMinRank = 3
+
 // Defuse attempts to disarm a trap on a room exit or container lock.
 //
 // A disarm kit is REQUIRED and is consumed regardless of outcome (matching
 // source behavior). No cooldown is applied — the source command has none.
-// Skullduggery rank 3 is the minimum.
+// Skullduggery rank DefuseMinRank is the minimum.
 func Defuse(actor Actor, opts DefuseOptions) DefuseResult {
 	char := actor.GetCharacter()
 
@@ -63,7 +68,7 @@ func Defuse(actor Actor, opts DefuseOptions) DefuseResult {
 	if skillLevel < 1 {
 		return DefuseResult{Reason: "not advanced enough"}
 	}
-	if skillLevel < 3 {
+	if skillLevel < DefuseMinRank {
 		actor.SendText(messaging.CategoryRefusal, "You aren't advanced enough at skullduggery for that.")
 		return DefuseResult{Reason: "not advanced enough"}
 	}

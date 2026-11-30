@@ -2,8 +2,10 @@ package actions
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/GoMudEngine/GoMud/internal/acquire"
 	"github.com/GoMudEngine/GoMud/internal/baubles"
@@ -535,14 +537,12 @@ func tryPurchaseLegacy(buyer Actor, request string, shopMob *mobs.Mob, shopUser 
 // ShopInventory-backed mob merchant. Condition/merc/pet purchases are
 // NOT handled here — ShopInventory only carries items.
 func tryPurchaseFromInventory(buyer Actor, request string, shopMob *mobs.Mob, shopInv *shops.ShopInventory) BuyResult {
-	cfg := shops.PricingConfigFromBalance()
-
 	// The shelf cap is enforced lazily (baubles slice D): a hold that ended
 	// since the last trade can push the listed entries over it. The trim is
 	// saved before returning unless a purchase below saves the shop anyway.
 	now := shops.ShelfNow()
 	shopSaved := false
-	if shopInv.EnforceAffixedCap(int(configs.GetBalanceConfig().ShopAffixedStockCap), now) > 0 {
+	if shopInv.EnforceAffixedCap(shelfCap(), now) > 0 {
 		defer func() {
 			if !shopSaved {
 				if err := shops.SaveShop(shopInv.Zone, shopInv.MobId, shopInv.RoomId); err != nil {
@@ -552,82 +552,8 @@ func tryPurchaseFromInventory(buyer Actor, request string, shopMob *mobs.Mob, sh
 		}()
 	}
 
-	type invEntry struct {
-		entry      *shops.StockEntry
-		item       items.Item
-		price      int
-		affixedIdx int // index into shopInv.AffixedStock, or -1 for base-ItemId stock
-	}
-
-	var available []invEntry
-	var itemNames []string
-	var itemNamesFancy []string
-
+	available, itemNames, itemNamesFancy := inventoryCatalog(buyer, shopInv, now)
 	char := buyer.GetCharacter()
-	// Balance numbers come from config.yaml, never a Go literal: the buy-side
-	// bartering cap is Balance.BarterMaxDiscount (sell.go reads BarterMaxBonus
-	// instead, see sellOneToMerchant).
-	barterMaxDiscount := float64(configs.GetBalanceConfig().BarterMaxDiscount)
-
-	for i := range shopInv.Stock {
-		entry := &shopInv.Stock[i]
-		if entry.Current <= 0 {
-			continue
-		}
-		itm := items.New(entry.ItemId)
-		if itm.ItemId == 0 {
-			continue
-		}
-		spec := itm.GetSpec()
-		restock := shops.PricingBaseline(entry, cfg)
-		basePrice := shops.CalcSellPrice(spec.Value, entry.Current, restock, cfg)
-
-		// Bartering discount, works symmetrically for both buyer types. A
-		// dazzled buyer bargains worse (lighting plan 5b): barterDiscount
-		// folds SightMult into the same BarterMaxDiscount-at-skill-50 cap.
-		if discount := barterDiscount(char, buyer.GetRoom(), barterMaxDiscount); discount > 0 {
-			basePrice = shops.ApplyBarterSellDiscount(basePrice, discount)
-		}
-
-		available = append(available, invEntry{
-			entry:      entry,
-			item:       itm,
-			price:      basePrice,
-			affixedIdx: -1,
-		})
-		itemNames = append(itemNames, spec.Name)
-		itemNamesFancy = append(itemNamesFancy, itm.DisplayName())
-	}
-
-	// The secondhand shelf (Stage 3; baubles slice D): bought-back affixed
-	// gear and baubles, in ListedIndexes order, the order list shows, each at
-	// its stored relist price less any barter. A held entry (a bauble still
-	// hot when shelved) is not offered, so no name, no match and no "Any
-	// interest" line can reach it. affixedIdx is the raw AffixedStock index,
-	// not the row's position among the listed ones.
-	for _, idx := range shopInv.ListedIndexes(now) {
-		e := &shopInv.AffixedStock[idx]
-		name := e.Item.GetSpec().Name
-		if e.Item.IsBauble() {
-			// The buyer's own view, the one list showed them (owner ruling
-			// 4): a finder-only bauble is Trinket to everyone but its finder,
-			// so only its finder's own name holds its hidden words and nobody
-			// else can confirm them by typing. A mob buyer (user 0) gets the
-			// generic view.
-			name = e.Item.NameFor(buyer.GetUserId())
-		}
-		price := e.Price
-		if discount := barterDiscount(char, buyer.GetRoom(), barterMaxDiscount); discount > 0 {
-			price = shops.ApplyBarterSellDiscount(price, discount)
-		}
-		available = append(available, invEntry{
-			item:       e.Item,
-			price:      price,
-			affixedIdx: idx,
-		})
-		itemNames = append(itemNames, name)
-		itemNamesFancy = append(itemNamesFancy, e.Item.DisplayName())
-	}
 
 	// Select by position, not by name (baubles slice D): two rows can share
 	// a name (two shelved trinkets), and `buy 2.trinket` must take the second.
@@ -766,6 +692,158 @@ func tryPurchaseFromInventory(buyer Actor, request string, shopMob *mobs.Mob, sh
 		matched.price, tradeInString)
 
 	return BuyResult{Success: true, Purchased: 1, SaleType: "item", ItemId: matched.entry.ItemId}
+}
+
+// inventoryEntry is one row a ShopInventory shop sells: base stock (entry
+// set, affixedIdx -1) or a shelf row (affixedIdx its raw AffixedStock
+// index).
+type inventoryEntry struct {
+	entry      *shops.StockEntry
+	item       items.Item
+	price      int
+	affixedIdx int // index into shopInv.AffixedStock, or -1 for base-ItemId stock
+}
+
+// inventoryCatalog is every row shopInv sells buyer now, in the order Buy
+// counts them (stock, then the shelf in list order), with each row's name
+// for matching and its display name. tryPurchaseFromInventory selects from
+// it by position; BuyChoices names its rows for the touch deck, so a
+// button's line names exactly a row Buy finds (plan 3a-2 decision B12).
+func inventoryCatalog(buyer Actor, shopInv *shops.ShopInventory, now time.Time) (available []inventoryEntry, itemNames, itemNamesFancy []string) {
+	cfg := shops.PricingConfigFromBalance()
+	char := buyer.GetCharacter()
+	// Balance numbers come from config.yaml, never a Go literal: the buy-side
+	// bartering cap is Balance.BarterMaxDiscount (sell.go reads BarterMaxBonus
+	// instead, see sellOneToMerchant).
+	barterMaxDiscount := float64(configs.GetBalanceConfig().BarterMaxDiscount)
+
+	for i := range shopInv.Stock {
+		entry := &shopInv.Stock[i]
+		if entry.Current <= 0 {
+			continue
+		}
+		itm := items.New(entry.ItemId)
+		if itm.ItemId == 0 {
+			continue
+		}
+		spec := itm.GetSpec()
+		restock := shops.PricingBaseline(entry, cfg)
+		basePrice := shops.CalcSellPrice(spec.Value, entry.Current, restock, cfg)
+
+		// Bartering discount, works symmetrically for both buyer types. A
+		// dazzled buyer bargains worse (lighting plan 5b): barterDiscount
+		// folds SightMult into the same BarterMaxDiscount-at-skill-50 cap.
+		if discount := barterDiscount(char, buyer.GetRoom(), barterMaxDiscount); discount > 0 {
+			basePrice = shops.ApplyBarterSellDiscount(basePrice, discount)
+		}
+
+		available = append(available, inventoryEntry{
+			entry:      entry,
+			item:       itm,
+			price:      basePrice,
+			affixedIdx: -1,
+		})
+		itemNames = append(itemNames, spec.Name)
+		itemNamesFancy = append(itemNamesFancy, itm.DisplayName())
+	}
+
+	// The secondhand shelf (Stage 3; baubles slice D): bought-back affixed
+	// gear and baubles, in ListedIndexes order, the order list shows, each at
+	// its stored relist price less any barter. A held entry (a bauble still
+	// hot when shelved) is not offered, so no name, no match and no "Any
+	// interest" line can reach it. affixedIdx is the raw AffixedStock index,
+	// not the row's position among the listed ones.
+	for _, idx := range shopInv.ListedIndexes(now) {
+		e := &shopInv.AffixedStock[idx]
+		name := e.Item.GetSpec().Name
+		if e.Item.IsBauble() {
+			// The buyer's own view, the one list showed them (owner ruling
+			// 4): a finder-only bauble is Trinket to everyone but its finder,
+			// so only its finder's own name holds its hidden words and nobody
+			// else can confirm them by typing. A mob buyer (user 0) gets the
+			// generic view.
+			name = e.Item.NameFor(buyer.GetUserId())
+		}
+		price := e.Price
+		if discount := barterDiscount(char, buyer.GetRoom(), barterMaxDiscount); discount > 0 {
+			price = shops.ApplyBarterSellDiscount(price, discount)
+		}
+		available = append(available, inventoryEntry{
+			item:       e.Item,
+			price:      price,
+			affixedIdx: idx,
+		})
+		itemNames = append(itemNames, name)
+		itemNamesFancy = append(itemNamesFancy, e.Item.DisplayName())
+	}
+	return available, itemNames, itemNamesFancy
+}
+
+// BuyChoice is one row a merchant sells, as a touch button offers it (spec
+// 3, 7.1 and D17): Label is what the buyer reads, Request the name a buy
+// line asks for it by.
+type BuyChoice struct {
+	Label   string
+	Request string
+}
+
+// shelfCap is the secondhand shelf's cap, read by Buy's lazy trim and by
+// BuyChoices' count (one statement of where the cap comes from).
+func shelfCap() int {
+	return int(configs.GetBalanceConfig().ShopAffixedStockCap)
+}
+
+// shelfChoiceNames is inventoryCatalog's names for shopInv as Buy will see
+// them: Buy trims a shelf over its cap before it selects by position
+// (tryPurchaseFromInventory's EnforceAffixedCap), so the count runs on a copy
+// trimmed the same way. The copy's AffixedStock is its own slice, because
+// EnforceAffixedCap deletes in place; the living shop is unchanged.
+func shelfChoiceNames(buyer Actor, shopInv *shops.ShopInventory, now time.Time) []string {
+	view := *shopInv
+	view.AffixedStock = slices.Clone(shopInv.AffixedStock)
+	view.EnforceAffixedCap(shelfCap(), now)
+	_, names, _ := inventoryCatalog(buyer, &view, now)
+	return names
+}
+
+// BuyChoices lists what shopMob, or the merchant player shopUser, sells
+// buyer now, from the catalogue Buy matches against: inventoryCatalog for a
+// mob with a ShopInventory (on a shelf trimmed to its cap as Buy trims it),
+// buildLegacyCatalog over the in-stock shop otherwise (the branch Buy
+// takes). It changes nothing: no restock, and the trim is on a copy.
+func BuyChoices(buyer Actor, shopMob *mobs.Mob, shopUser *users.UserRecord) []BuyChoice {
+	var names []string
+	switch {
+	case shopMob != nil:
+		if shopInv := shops.GetShopInventory(shopMob.Zone, int(shopMob.MobId), shopMob.HomeRoomId); shopInv != nil {
+			names = shelfChoiceNames(buyer, shopInv, shops.ShelfNow())
+		} else {
+			cat := buildLegacyCatalog(shopMob.Character.Shop.GetInstock())
+			names = cat.allNames()
+		}
+	case shopUser != nil:
+		cat := buildLegacyCatalog(shopUser.Character.Shop.GetInstock())
+		names = cat.allNames()
+	}
+	return choicesNamed(names)
+}
+
+// choicesNamed turns catalogue names into choices: a second row of one name
+// asks by position, "2.name", as Buy selects (util.FindMatchIndexIn), and is
+// labelled "name #2", an ordinal ShortLabel keeps whole (review I1).
+func choicesNamed(names []string) []BuyChoice {
+	out := make([]BuyChoice, 0, len(names))
+	seen := map[string]int{}
+	for _, n := range names {
+		seen[n]++
+		label, req := n, n
+		if seen[n] > 1 {
+			label = fmt.Sprintf(`%s #%d`, n, seen[n])
+			req = fmt.Sprintf(`%d.%s`, seen[n], n)
+		}
+		out = append(out, BuyChoice{Label: label, Request: req})
+	}
+	return out
 }
 
 // executePurchaseItem lands a purchased item in the buyer's

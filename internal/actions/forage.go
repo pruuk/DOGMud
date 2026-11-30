@@ -11,6 +11,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mutations"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 )
 
@@ -52,7 +53,7 @@ func Forage(actor Actor, opts ForageOptions) ForageResult {
 	}
 
 	biome := room.GetBiome()
-	if _, ok := forager.ForageYields[biome.BiomeId]; !ok {
+	if !ForageableBiome(room) {
 		if actor.IsPlayer() {
 			actor.SendText(messaging.CategoryRefusal,
 				`There is nothing here worth foraging. Try an outdoor area.`)
@@ -183,4 +184,15 @@ func currentWeatherType(zone string) string {
 	}
 	wtype, _ := wx["type"].(string)
 	return wtype
+}
+
+// ForageableBiome reports whether room's biome yields anything to forage
+// (forager.ForageYields): the one statement of forage's biome rule, read by
+// Forage and by the touch deck's Forage button (plan 3a-2 decision B19).
+func ForageableBiome(room *rooms.Room) bool {
+	if room == nil {
+		return false
+	}
+	_, ok := forager.ForageYields[room.GetBiome().BiomeId]
+	return ok
 }

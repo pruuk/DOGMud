@@ -1345,6 +1345,9 @@ comments.
 
 **Function:** `Defuse(actor, opts) DefuseResult`
 
+**Rank gate:** Skullduggery rank `DefuseMinRank` (3) or more; the touch
+deck's Open level reads the same constant (plan 3a-2 B22).
+
 Disarms a trap on a room container or exit. Optionally consumes a disarm kit
 from the actor's backpack if `opts.UseKit` is true.
 
@@ -1813,8 +1816,9 @@ Single forage attempt in the current room's biome. Gated by biome availability
 and shared cooldown.
 
 **Mechanics:**
-- **Biome check:** Actor must have forager profile data for the room's biome.
-  Returns Failure if biome not found in profile (wrong terrain type).
+- **Biome check:** `ForageableBiome(room)` (the room's biome has an entry in
+  `forager.ForageYields`); the touch deck's Forage button reads the same
+  function (plan 3a-2 B19). Returns Failure otherwise (wrong terrain type).
 - **Cooldown:** Shares the `forage` key (6 rounds, config:
   `ForageActionCooldown`).
 - **Item discovery:** On success, generates item based on biome's forage table.
@@ -2104,6 +2108,17 @@ above. `sellOneToMerchant` hands it to `sellBaubleToMerchant`, and
   bauble in the buyer's own view (`NameFor`, `DisplayNameFor` on the
   buyer's line), trims the listed cap lazily, rolls back with
   `RestoreAffixedStock`, and calls `baubles.MarkBought` on a buyback.
+- `inventoryCatalog(buyer, shopInv, now)` builds the rows a living-economy
+  shop sells (stock, then the shelf in list order) with their match names;
+  `tryPurchaseFromInventory` selects from it by position. The shelf cap is
+  read once, in `shelfCap()`.
+- **`BuyChoices(buyer, shopMob, shopUser) []BuyChoice`** (`buy.go`, plan 3a-2
+  B12) names what a merchant sells for the touch deck, from the catalogue Buy
+  matches: `inventoryCatalog` on a copy of the shelf trimmed to its cap as
+  Buy trims it (`shelfChoiceNames`), or `buildLegacyCatalog(...).allNames()`
+  for a legacy shop or merchant player. It changes nothing (no restock, no
+  trim of the living shop). A second row of one name gets `Request`
+  `2.name` and `Label` `name #2` (`choicesNamed`).
 - `BaubleOfferFrom(item, mob)` is the same offer for one merchant, without
   the purse check; `offer` and `appraise` say `QuoteSale` instead, which
   adds it. `mobs.GetSellPrice` returns 0 for any bauble.
