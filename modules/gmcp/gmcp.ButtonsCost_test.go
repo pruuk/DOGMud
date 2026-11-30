@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/stretchr/testify/require"
 )
@@ -44,8 +45,8 @@ func TestButtonsWatch_TheSendBoundCanFail(t *testing.T) {
 	require.Greater(t, fightSends(t, busy), 3)
 }
 
-// costSides sets up guard 9's fixture: a provider that reads VisibleHere as
-// Attack's dim will (D20) and a closed interact menu. It returns the
+// costSides sets up guard 9's fixture: the real Interact and a provider that
+// reads VisibleHere as Attack's dim will (D20). It returns the
 // Room.Info watcher's check and the per-round Char.Buttons build as one-op
 // closures. roomExitsDue only reads the last sent record, so each call of
 // the check is the same work.
@@ -56,7 +57,11 @@ func costSides(t *testing.T) (check, build func()) {
 		FaceFunc: func(ctx *buttons.Context) (buttons.Face, bool) {
 			return buttons.Face{Label: "Attack", Dim: len(ctx.Visible().Things) == 0}, true
 		}}))
-	t.Cleanup(buttons.RegisterForTest(interactOpens(false)))
+	// The real Interact (registered at init, plan 3a-2) on a deck that
+	// reports six characters a cell line, so every face label is shortened
+	// each round as the client's would be (owner 2026-11-28: allocations at
+	// 2x, time at 4x).
+	connections.UpdateClientSettings(viewer.ConnectionId(), func(cs *connections.ClientSettings) { cs.Deck.CellChars = 6 })
 	check = func() { roomExitsDue(viewer) }
 	build = func() {
 		_ = buttons.Signature(buttons.BuildTop(buttons.NewContext(viewer, room)))

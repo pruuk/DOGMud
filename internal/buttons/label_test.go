@@ -123,3 +123,29 @@ func TestLevels_TwoItemsNeverShowTheSameLabel(t *testing.T) {
 		"Lamp":          "Lamp",
 	}, got)
 }
+
+// Guard 9's memo: a face label fitted for a slot is ShortLabel's answer
+// whatever the slot fitted last, so a new label, a new cell width, a label
+// fitted for another slot and a return to an earlier label each read fresh.
+func TestShortFaceLabel_MatchesShortLabelAcrossChanges(t *testing.T) {
+	t.Cleanup(func() {
+		shortMemosMu.Lock()
+		defer shortMemosMu.Unlock()
+		delete(shortMemos, `memo-a`)
+		delete(shortMemos, `memo-b`)
+	})
+	for _, c := range []struct {
+		slot, label string
+		cells       int
+	}{
+		{`memo-a`, `Interact`, 6},
+		{`memo-a`, `Interact`, 6},
+		{`memo-a`, `Interact`, 8},
+		{`memo-a`, `Pick lock`, 8},
+		{`memo-b`, `Containers`, 6},
+		{`memo-a`, `Interact`, 6},
+		{`memo-a`, `Interact`, 0},
+	} {
+		require.Equal(t, ShortLabel(c.label, c.cells), shortFaceLabel(c.slot, c.label, c.cells), "%+v", c)
+	}
+}
