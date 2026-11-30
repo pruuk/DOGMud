@@ -411,7 +411,7 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
   position: absolute;
   right: 2px;
   bottom: 0;
-  font-size: 8px;
+  font-size: var(--deck-label);
   line-height: 1;
 }
 /* The Open waiting for its level: drawn pressed, under the finger too
