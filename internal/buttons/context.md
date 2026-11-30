@@ -80,6 +80,11 @@ The `Provider` interface (`Slot`, `Kind`, `Face`, `Line`, `Level`) fills one
 slot: a role (no kind) or a shortcut cell (a kind from `ShortcutKinds`).
 `Register` at init panics on a wiring mistake; `RegisterForTest` returns its
 cleanup; `Providers` lists them; `FuncProvider` builds one from functions.
+Both hold the provider as `plainLabels`, which strips colour tags from every
+face's and level item's `Label` and `Aria` (`plainText`, through
+`ansitags.Parse` with `StripTags`), so a game name with markup (an item's
+quest star or adjectives, `Corpse.NameAt` at shapes) reaches the client,
+`ShortLabel` and every Back title as plain text.
 **`Line` owes the press-time object check (spec section 6).** A role's or a
 shortcut's press runs its provider's `Line` and `Press` queues what it
 returns: the framework checks a level item's object (`Item.Ref` at

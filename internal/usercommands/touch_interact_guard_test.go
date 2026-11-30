@@ -856,6 +856,23 @@ func TestTouchGuard_LootAtShapesKeepsNoCellThatTellsWhoseCorpse(t *testing.T) {
 	require.Equal(t, creature, player, "the cells do not tell whose corpse arrived")
 }
 
+// At shapes a corpse's name (Corpse.NameAt) carries the combat-anon colour
+// tag; its buttons reach the client as plain text.
+func TestTouchGuard_ACorpseAtShapesIsLabelledInPlainText(t *testing.T) {
+	got := pickCellsAcrossAnArrival(t, "Loot", func(t *testing.T, room *rooms.Room) {
+		layCorpse(rooms.Corpse{UserId: 2, Character: characters.Character{Name: "Bobrick"}, Loot: rooms.Container{Gold: 5}})(t, room)
+		layCorpse(rooms.Corpse{MobId: 1, Character: characters.Character{Name: "Skeleton"}, Loot: rooms.Container{Gold: 5}})(t, room)
+	}, func(*testing.T, *rooms.Room) {})
+	require.Equal(t, []string{
+		"0 corpse of a figure #1 / Loot corpse of a figure #1",
+		"1 corpse of a figure #2 / Loot corpse of a figure #2",
+		"--",
+		"0 corpse of a figure #1 / Loot corpse of a figure #1",
+		"1 corpse of a figure #2 / Loot corpse of a figure #2",
+		"--",
+	}, got)
+}
+
 // Guard 5, decision B41 (review M1): below full sight a creature's corpse and
 // a player's corpse show the same rows (Loot, Assess, Salvage), so the deck
 // does not tell whose corpse it is; at clear sight the player's corpse has

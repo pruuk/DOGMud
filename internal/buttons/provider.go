@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/ansitags"
 )
 
 // MaxDepth is the deepest level under a top-level button (R10: three
@@ -180,6 +181,51 @@ func (f FuncProvider) Level(ctx *Context, d Descriptor) (LevelFace, bool) {
 	return f.LevelFunc(ctx, d)
 }
 
+// plainLabels is how every provider is held (Register, RegisterForTest): it
+// hands on the provider's faces and levels with each Label and Aria as plain
+// text. A name read from the game can carry colour tags (an item's display
+// name, a corpse's hidden name, Corpse.NameAt), which the client would show
+// raw. Every label and aria buttons sends, and every Back title and
+// ShortLabel fit made from one, starts here, so no provider can send a tag.
+type plainLabels struct {
+	Provider
+}
+
+// Face is the provider's face, its text plain.
+func (p plainLabels) Face(ctx *Context) (Face, bool) {
+	f, ok := p.Provider.Face(ctx)
+	f.Label, f.Aria = plainText(f.Label), plainText(f.Aria)
+	return f, ok
+}
+
+// Level is the provider's level, each item's text plain. The provider's
+// slice is copied before an item changes, so data it keeps is never edited.
+func (p plainLabels) Level(ctx *Context, d Descriptor) (LevelFace, bool) {
+	lf, ok := p.Provider.Level(ctx, d)
+	copied := false
+	for i, it := range lf.Items {
+		label, aria := plainText(it.Label), plainText(it.Aria)
+		if label == it.Label && aria == it.Aria {
+			continue
+		}
+		if !copied {
+			lf.Items, copied = slices.Clone(lf.Items), true
+		}
+		lf.Items[i].Label, lf.Items[i].Aria = label, aria
+	}
+	return lf, ok
+}
+
+// plainText is s without its ansitags markup, through the codebase's own
+// stripper (ansitags.Parse with StripTags). Text with no tag is returned as
+// it is, so the per-round top build allocates nothing for it (guard 9).
+func plainText(s string) string {
+	if !strings.Contains(s, `<`) {
+		return s
+	}
+	return ansitags.Parse(s, ansitags.StripTags)
+}
+
 var (
 	// providersMu guards providers.
 	providersMu sync.RWMutex
@@ -199,7 +245,7 @@ func Register(p Provider) {
 	if _, taken := providers[p.Slot()]; taken {
 		panic(fmt.Sprintf("buttons: a second provider for %q", p.Slot()))
 	}
-	providers[p.Slot()] = p
+	providers[p.Slot()] = plainLabels{p}
 }
 
 // RegisterForTest puts p in its slot, replacing any provider there, and
@@ -211,7 +257,7 @@ func RegisterForTest(p Provider) func() {
 	}
 	providersMu.Lock()
 	prev, had := providers[p.Slot()]
-	providers[p.Slot()] = p
+	providers[p.Slot()] = plainLabels{p}
 	providersMu.Unlock()
 	return func() {
 		providersMu.Lock()

@@ -149,3 +149,71 @@ func TestShortFaceLabel_MatchesShortLabelAcrossChanges(t *testing.T) {
 		require.Equal(t, ShortLabel(c.label, c.cells), shortFaceLabel(c.slot, c.label, c.cells), "%+v", c)
 	}
 }
+
+// taggedProbe is an Interact whose face, level items and arias carry colour
+// tags, as a name read from the game can (an item's display name, a
+// corpse's hidden name).
+func taggedProbe() FuncProvider {
+	return FuncProvider{
+		SlotName: RoleInteract,
+		FaceFunc: func(*Context) (Face, bool) {
+			return Face{Label: `<ansi fg="red">Interact</ansi>`, Opens: true}, true
+		},
+		LevelFunc: func(_ *Context, d Descriptor) (LevelFace, bool) {
+			switch len(d.Path) {
+			case 0:
+				return LevelFace{Items: []Item{
+					{Key: `rat`, Label: `<ansi fg="mob-corpse">rat corpse</ansi>`, Opens: true, Sub: `rat`},
+					{Key: `sword`, Label: `<ansi fg="item">long sword</ansi>`, Aria: `Take the <ansi fg="item">long sword</ansi>`, Line: `get sword`},
+				}}, true
+			case 1:
+				return LevelFace{Items: []Item{{Key: `assess`, Label: `Assess`, Opens: true, Sub: `assess`}}}, true
+			case 2:
+				return LevelFace{Items: []Item{{Key: `look`, Label: `Look`, Line: `assess rat`}}}, true
+			}
+			return LevelFace{}, false
+		},
+	}
+}
+
+// Every label and aria reaches the client as plain text, whichever
+// provider made it: the face on the top (fitted to the cell from its plain
+// text), a level's items, an item's own aria and the Back a deeper level
+// names after its parent.
+func TestButtons_LabelsAndAriasReachTheClientWithoutTags(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(taggedProbe()))
+	deck := upright
+	deck.CellChars = 6
+	ctx := ctxFor(viewer, room, deck)
+	var words []string
+	var interact Button
+	for _, b := range BuildTop(ctx).Top {
+		words = append(words, b.Label, b.Aria)
+		if b.Id == RoleId(viewer.UserId, RoleInteract) {
+			interact = b
+		}
+	}
+	require.NotEmpty(t, interact.Id, "premise: the probe's face is on the top")
+	require.Equal(t, "Interact", interact.Aria)
+	require.Equal(t, "Inter-\nact", interact.Label, "fitted from the plain text")
+	l1 := Open(ctx, interact.Id, 1, false)
+	require.False(t, l1.Reset)
+	byAria := map[string]Button{}
+	for _, b := range l1.Level.Items {
+		words = append(words, b.Label, b.Aria)
+		byAria[b.Aria] = b
+	}
+	require.Contains(t, byAria, "rat corpse")
+	require.Contains(t, byAria, "Take the long sword")
+	l2 := Open(ctx, byAria["rat corpse"].Id, 2, false)
+	require.NotNil(t, l2.Level.Back)
+	require.Equal(t, "Back to Interact", l2.Level.Back.Aria, "the face's title")
+	l3 := Open(ctx, l2.Level.Items[0].Id, 3, false)
+	require.NotNil(t, l3.Level.Back)
+	require.Equal(t, "Back to rat corpse", l3.Level.Back.Aria, "an item's title")
+	words = append(words, l2.Level.Back.Label, l2.Level.Back.Aria, l3.Level.Back.Label, l3.Level.Back.Aria)
+	for _, w := range words {
+		require.NotContains(t, w, "<", "a tag reached the client: %q", w)
+	}
+}
