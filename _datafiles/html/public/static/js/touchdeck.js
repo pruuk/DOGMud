@@ -317,7 +317,9 @@
     // the dark, or once the room has no other exits; otherwise as it was,
     // so a door unlocking while the list is open keeps it open.
     function levelAfter(level, lastNum, num, model) {
-        if (level !== 'exits' || lastNum !== num) return 'top';
+        if (lastNum !== num) return 'top';
+        if (level === 'srv') return 'srv';          // the server resets it when it expires (P2)
+        if (level !== 'exits') return 'top';
         if (!model.ready || model.dark || !model.others.length) return 'top';
         return 'exits';
     }
@@ -327,10 +329,50 @@
     // typed (a command to send as if typed, or '') and menu (true: show or
     // fold the bars, #938). A tap before guardUntil is ignored
     // (DOUBLE_TAP_MS).
-    function tap(st, c, now) {
-        var r = { level: st.level, page: st.page, guardUntil: st.guardUntil || 0, send: '', typed: '', menu: false };
-        if (!c || now < r.guardUntil) return r;
+    // long: a long press (plan 3a-2; a long press on a button without the
+    // mark is a tap). o: { queueFull, dead }: with the server's queue full
+    // an Open, Back, More and Menu still work and a press is refused (spec
+    // 2c); under mode dead nothing but Menu does (P6). Server buttons add
+    // open ({id, seq, long} for Char.Button.Open), long (the press's), and
+    // the srv, pending and seq of the state (afterTap).
+    function tap(st, c, now, long, o) {
+        var r = { level: st.level, page: st.page, guardUntil: st.guardUntil || 0, send: '', typed: '', menu: false,
+                  open: null, long: false, srv: own(st, 'srv') ? st.srv : null,
+                  pending: own(st, 'pending') ? st.pending : null, seq: st.seq || 0, stayUntil: st.stayUntil || 0 };
+        o = o || {};
+        // The stay wait (review M2) holds the cells a refresh may move; Menu
+        // and Back never move, so they skip it (review M12).
+        var waits = now < r.stayUntil && c && c.kind !== 'menu' && c.kind !== 'back';
+        if (!c || now < r.guardUntil || waits || (o.dead && c.kind !== 'menu')) return r;
+        function openIt(id, lng) {
+            if (r.pending) return;                  // one Open outstanding (section 6)
+            r.seq += 1;
+            r.open = { id: id, seq: r.seq, long: !!lng };
+            r.pending = { id: id, seq: r.seq, at: now };
+        }
         switch (c.kind) {
+        case 'srv':
+            if (long && !c.long) long = false;
+            if ((!long && c.opens) || (long && c.longOpens)) { openIt(c.id, long); break; }
+            if (o.queueFull) break;
+            r.send = c.id;
+            r.long = !!long;
+            r.pending = null;                       // P3: another press cancels the Open
+            if (st.level === 'srv' && !(r.srv && r.srv.stay)) {
+                r.level = 'top'; r.page = 0; r.srv = null; r.guardUntil = now + DOUBLE_TAP_MS;
+            } else if (st.level === 'srv') {
+                // A stay level: hold every tap but Menu and Back until the
+                // server's refresh (P1) or a reset arrives, each of which
+                // clears the wait and sets its own hold; at most
+                // OPEN_TIMEOUT_MS if neither comes (review M2), so a second
+                // tap never lands on a cell the refresh is moving.
+                r.stayUntil = now + OPEN_TIMEOUT_MS;
+            }
+            break;
+        case 'page':
+            r.page = (st.page || 0) + 1;
+            r.guardUntil = now + DOUBLE_TAP_MS;
+            break;
         case 'move':
             if ((c.lit || c.dark) && c.id) r.send = c.id;
             break;
@@ -343,8 +385,14 @@
             if (c.lit) { r.level = 'exits'; r.page = 0; r.guardUntil = now + DOUBLE_TAP_MS; }
             break;
         case 'back':
+            // From a server level's second level, the server's Back (P4);
+            // from the first, or from 2b's exits list, the client's own.
+            if (c.id) { openIt(c.id, false); break; }
             r.level = 'top';
             r.page = 0;
+            r.srv = null;
+            r.pending = null;
+            r.stayUntil = 0;
             r.guardUntil = now + DOUBLE_TAP_MS;
             break;
         case 'more':
@@ -581,6 +629,79 @@
         };
     }
 
+    // Section 6: an Open with no Level after this long sends the deck back
+    // to the top (P3). A protocol limit, not a balance number (plan 3a-2
+    // decision B28).
+    var OPEN_TIMEOUT_MS = 2000;
+
+    // The deck's state: level 'top', 'exits' (2b's client list) or 'srv'
+    // (a server Level, in srv); page; guardUntil (the hold); stayUntil (the
+    // wait after a press in a stay level, which Menu and Back skip, review
+    // M12); top (the last Char.Buttons); pending ({id, seq, at}: the one
+    // Open outstanding); seq (the last Open's number).
+    function deckStart() {
+        return { level: 'top', page: 0, guardUntil: 0, stayUntil: 0, top: null, srv: null, pending: null, seq: 0 };
+    }
+
+    // st with the fields of over replaced; st itself is never changed.
+    function stateWith(st, over) {
+        var r = {}, k;
+        for (k in st) if (own(st, k)) r[k] = st[k];
+        for (k in over) if (own(over, k)) r[k] = over[k];
+        return r;
+    }
+
+    // Back to the top level: a deck replacement, so every cell holds.
+    function toTop(st, now) {
+        return stateWith(st, { level: 'top', page: 0, srv: null, pending: null, guardUntil: now + DOUBLE_TAP_MS, stayUntil: 0 });
+    }
+
+    // Char.Buttons arrived (null: the connection closed). A reset or a new
+    // state goes to the top; otherwise an open level stays (section 6).
+    function buttonsIn(st, msg, now) {
+        if (!msg) return stateWith(toTop(st, now), { top: null });
+        if (msg.reset || !st.top || st.top.state !== msg.state) return stateWith(toTop(st, now), { top: msg });
+        return stateWith(st, { top: msg });
+    }
+
+    // A Level arrived. Taken when it answers the Open outstanding (its seq)
+    // or refreshes the open stay level (its first seq and parent, P1), and
+    // only while the deck is in the state and room it was built for (P2);
+    // a mismatched one sends the deck to the top, anything else is dropped.
+    function levelIn(st, lv, roomNum, now) {
+        if (!lv || !st.top) return st;
+        var answers = !!st.pending && lv.seq === st.pending.seq;
+        var refresh = !st.pending && st.level === 'srv' && !!st.srv && st.srv.stay &&
+            lv.seq === st.srv.seq && lv.parent === st.srv.parent;
+        if (!answers && !refresh) return st;
+        if (lv.state !== st.top.state || lv.room !== roomNum) return toTop(st, now);
+        return stateWith(st, { level: 'srv', srv: lv, page: refresh ? st.page : 0, pending: null, guardUntil: now + DOUBLE_TAP_MS, stayUntil: 0 });
+    }
+
+    // The Open outstanding had no Level in time (P3): back to the top; a
+    // Level for it that comes later matches nothing and is dropped.
+    function openTimedOut(st, now) {
+        if (!st.pending || now - st.pending.at < OPEN_TIMEOUT_MS) return st;
+        return toTop(st, now);
+    }
+
+    // The state after a tap's result r.
+    function afterTap(st, r) {
+        return stateWith(st, { level: r.level, page: r.page, guardUntil: r.guardUntil, stayUntil: r.stayUntil, srv: r.srv, pending: r.pending, seq: r.seq });
+    }
+
+    // A Room.Info arrived for room num (lastNum the room before): levelAfter
+    // decides the level, and leaving any level for the top is a deck
+    // replacement, so it goes through toTop and its 500 ms hold, clearing
+    // the srv level and an Open in flight (review I4). Every caller that
+    // reacts to a room change (dashboard.js setMoves) uses this, never
+    // stateWith with levelAfter's answer.
+    function roomIn(st, lastNum, num, model, now) {
+        var level = levelAfter(st.level, lastNum, num, model);
+        if (level === st.level) return st;
+        return level === 'top' ? toTop(st, now) : stateWith(st, { level: level });
+    }
+
     return {
         KEY: KEY, AUTOMATIC_SHOWS: AUTOMATIC_SHOWS,
         readPref: readPref, writePref: writePref, deckOn: deckOn,
@@ -591,6 +712,8 @@
         render: render, lineIcon: lineIcon, focusAfter: focusAfter, BACK_LABEL: BACK_LABEL, MORE_LABEL: MORE_LABEL,
         mapShape: mapShape, barsState: barsState, barsStayAfterPick: barsStayAfterPick,
         cellCharsFor: cellCharsFor, deckReport: deckReport,
+        OPEN_TIMEOUT_MS: OPEN_TIMEOUT_MS, deckStart: deckStart, stateWith: stateWith, buttonsIn: buttonsIn, levelIn: levelIn,
+        openTimedOut: openTimedOut, afterTap: afterTap, roomIn: roomIn,
         BTN: BTN, GAP: GAP, SMALL_BTN: SMALL_BTN, SMALL_GAP: SMALL_GAP, PAD: PAD, SIDE_EDGES: SIDE_EDGES, SMALL_SPACING: SMALL_SPACING
     };
 }));

@@ -186,7 +186,8 @@ check('More turns the page', TD.tap({ level: 'exits', page: 0, guardUntil: 0 }, 
 // line (actions.NoSightLine).
 check('the Dark tile types look', [TD.tap(st, dk[3], 1000).typed, TD.tap(st, dk[3], 1000).send], ['look', '']);
 check('the deck carries no line of its own', TD.DARK_LINE, undefined);
-check('an empty slot does nothing', TD.tap(st, top[4], 1000), { level: 'top', page: 0, guardUntil: 0, send: '', typed: '', menu: false });
+check('an empty slot does nothing', TD.tap(st, top[4], 1000),
+    { level: 'top', page: 0, guardUntil: 0, send: '', typed: '', menu: false, open: null, long: false, srv: null, pending: null, seq: 0, stayUntil: 0 });
 
 // Plan 2b D11: a tap that changes the level, the page or the room puts a
 // different button under the finger, so the second tap of a double tap
