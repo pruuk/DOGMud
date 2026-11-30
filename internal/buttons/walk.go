@@ -17,11 +17,11 @@ type Visit struct {
 	Press func(long bool) PressResult
 }
 
-// Walk visits every button ctx's deck offers: each top-level button, then,
-// through the levels its tap and its long press open, and an item's tap and
-// long press, every item to MaxDepth (an item at MaxDepth that would open a fourth level is visited
-// and not followed). It is for the guards: it replaces the player's open
-// level as it goes and leaves none open.
+// Walk visits every button ctx's deck offers: each top-level button, then
+// every item of the levels a tap or a long press opens, on a top-level
+// button or on an item, down to MaxDepth. An item at MaxDepth that would
+// open a fourth level is visited and not followed. It is for the guards: it
+// replaces the player's open level as it goes and leaves none open.
 func Walk(ctx *Context, visit func(Visit)) {
 	uid := ctx.User.UserId
 	for _, b := range BuildTop(ctx).Top {

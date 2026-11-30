@@ -138,3 +138,33 @@ func TestLevels_HoldsGatesThePressAndTheOpen(t *testing.T) {
 	require.False(t, Press(ctx.Fresh(), lv.Items[0].Id, false).OK, "gone since the build: stale")
 	require.True(t, Open(ctx.Fresh(), lv.Items[1].Id, 3, false).Reset, "an item that opens is refused the same way")
 }
+
+// B31 with D30: the tap a screen reader fold puts first in the long level
+// keeps its item's Holds, so a press after the object left is stale there
+// too.
+func TestLevels_AFoldedTapKeepsItsHolds(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	ctx := ctxFor(viewer, room, upright)
+	ctx.ScreenReader = true
+	held := true
+	t.Cleanup(RegisterForTest(FuncProvider{SlotName: RoleInteract,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Interact", Opens: true}, true },
+		LevelFunc: func(_ *Context, d Descriptor) (LevelFace, bool) {
+			if len(d.Path) == 1 && d.Path[0] == "offers" {
+				return LevelFace{Items: []Item{{Key: "list", Label: "List", Line: "list"}}}, true
+			}
+			hold := func(*Context) bool { return held }
+			return LevelFace{Items: []Item{
+				{Key: "sell", Label: "Sell", Line: "sell !1:x", LongSub: "offers", Holds: hold},
+			}}, true
+		}}))
+	first := Open(ctx, RoleId(viewer.UserId, RoleInteract), 1, false).Level
+	sell := itemByKey(t, ctx, first, "sell")
+	require.True(t, sell.Opens, "premise: folded, the tap opens the long level")
+	folded := Open(ctx.Fresh(), sell.Id, 2, false).Level
+	require.Len(t, folded.Items, 2, "premise: the folded tap, then List")
+	tap := folded.Items[0]
+	require.Equal(t, "Sell", tap.Label)
+	held = false
+	require.False(t, Press(ctx.Fresh(), tap.Id, false).OK, "gone since the build: the folded tap is stale")
+}
