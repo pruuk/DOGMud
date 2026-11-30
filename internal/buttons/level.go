@@ -169,9 +169,10 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 	if d.depth() >= 2 {
 		lv.backId = freshId()
 		title := d.Titles[len(d.Titles)-2]
-		out.Back = &Button{Id: lv.backId, Label: title, Aria: `Back to ` + title, Kind: KindBack, Home: HomeFixed}
+		out.Back = &Button{Id: lv.backId, Label: ShortLabel(title, ctx.Deck.CellChars), Aria: `Back to ` + title, Kind: KindBack, Home: HomeFixed}
 	}
 	cells := assignCells(h.cellMemo[d.key()], lf.Items)
+	labels, fullLabels := distinctLabels(lf.Items, cells, ctx.Deck.CellChars)
 	memo := map[string]int{}
 	last := -1
 	for i, it := range lf.Items {
@@ -179,10 +180,14 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 		lv.items[id] = it
 		memo[itemKey(it)] = cells[i]
 		last = max(last, cells[i])
-		b := Button{Id: id, Cell: cells[i], Label: it.Label, Aria: it.Aria, Icon: it.Icon, Kind: KindCommand,
-			Home: it.Home, Dim: it.Dim, Opens: it.Opens, Long: it.LongSub != ``, LongOpens: it.LongSub != ``}
+		b := Button{Id: id, Cell: cells[i], Label: labels[i], Aria: it.Aria, Icon: it.Icon,
+			Kind: KindCommand, Home: it.Home, Dim: it.Dim, Opens: it.Opens, Long: it.LongSub != ``, LongOpens: it.LongSub != ``}
 		if b.Aria == `` {
-			b.Aria = b.Label
+			b.Aria = fullLabels[i] // the full text (P18), numbered as the label is (B5)
+		} else if fullLabels[i] != it.Label {
+			// An item with its own aria that clashed takes the same number
+			// (B5): fullLabels[i] is Label + " #N", so its tail is the number.
+			b.Aria += fullLabels[i][len(it.Label):]
 		}
 		if b.Home == `` {
 			b.Home = HomeFixed

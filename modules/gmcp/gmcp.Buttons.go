@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"runtime/debug"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
@@ -47,6 +48,7 @@ func init() {
 	events.RegisterListener(events.PlayerSpawn{}, buttonsPlayerSpawnHandler)
 	events.RegisterListener(events.PlayerDespawn{}, buttonsDespawnHandler)
 	events.RegisterListener(events.ButtonLineDone{}, buttonLineDoneHandler)
+	events.RegisterListener(events.UserSettingChanged{}, buttonsSettingChangedHandler)
 }
 
 // GMCPButtonsUpdate asks for a player's Char.Buttons now; Reset sends it
@@ -349,6 +351,22 @@ func buttonsDeckChanged(connectionId uint64) {
 	buttons.ExpireLevel(uid)
 	forgetSentButtons(uid)
 	events.AddToQueue(GMCPButtonsUpdate{UserId: uid, Reset: true})
+}
+
+// buttonsSettingChangedHandler resets the deck when a player's screen reader
+// setting changes (set screenreader, or turned on at login or creation): the
+// fold reads the setting as well as the connection's report (D30, B4).
+func buttonsSettingChangedHandler(e events.Event) events.ListenerReturn {
+	evt, ok := e.(events.UserSettingChanged)
+	if !ok || evt.UserId == 0 || !strings.EqualFold(evt.Name, `screenreader`) {
+		return events.Continue
+	}
+	u := users.GetByUserId(evt.UserId)
+	if u == nil || !deckConnection(u.ConnectionId()) {
+		return events.Continue
+	}
+	buttonsDeckChanged(u.ConnectionId())
+	return events.Continue
 }
 
 // buttonLineDoneHandler rebuilds a stay level once one of its presses has

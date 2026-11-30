@@ -142,6 +142,18 @@ content).
   movement), level and item, and a `Press` against a fresh context; for the
   guards.
 
+## Labels (`label.go`)
+
+`ShortLabel(label, cellChars)` fits a label to two lines of the client's
+cell (P18, `Deck.CellChars`): a word longer than a line takes a hyphen, the
+lines are wrapped by `messaging.WrapAnsi`, a cut ends in an ellipsis, and a
+trailing ` #N` is kept whole so twins stay apart. `cellChars` 0 sends the
+label whole. Faces, items and Back send it; aria keeps the full text. In a
+built level two items never show the same label: `distinctLabels` numbers a
+clash by place in cell order (B5), and the aria takes the same number. A
+screen reader change (the connection's report or the account setting)
+resets the deck in `modules/gmcp`, since the fold (D30) changes every level.
+
 ## The coverage table (`coverage.yaml`)
 
 Spec 7.5 and guard 2: every registered player verb, modules included, with

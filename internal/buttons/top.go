@@ -108,10 +108,11 @@ func providerButton(ctx *Context, slot string) (Button, bool) {
 		}
 		return Button{}, false
 	}
-	b := Button{Cell: idx, Label: face.Label, Aria: face.Aria, Icon: face.Icon, Kind: KindCommand, Home: HomeFixed,
-		Dim: face.Dim, Long: face.Long || face.LongOpens, Opens: face.Opens, LongOpens: face.LongOpens}
+	b := Button{Cell: idx, Label: ShortLabel(face.Label, ctx.Deck.CellChars), Aria: face.Aria, Icon: face.Icon,
+		Kind: KindCommand, Home: HomeFixed, Dim: face.Dim, Long: face.Long || face.LongOpens, Opens: face.Opens,
+		LongOpens: face.LongOpens}
 	if b.Aria == `` {
-		b.Aria = b.Label
+		b.Aria = face.Label // the full text (P18)
 	}
 	if shortcut {
 		b.Home = HomeShortcut

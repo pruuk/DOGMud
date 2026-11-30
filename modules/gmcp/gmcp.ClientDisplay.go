@@ -50,8 +50,10 @@ func clientDisplayHandler(e events.Event) events.ListenerReturn {
 		return events.Continue
 	}
 	sr, hasSR := reportedScreenReader(evt.Payload)
-	if hasSR {
-		users.StoreReportedScreenReader(evt.ConnectionId, sr)
+	if hasSR && users.StoreReportedScreenReader(evt.ConnectionId, sr) {
+		// A screen reader turned on or off folds or unfolds every level
+		// (D30), so the deck starts again as for a new deck.
+		buttonsDeckChanged(evt.ConnectionId)
 	}
 	rows, hasRows := reportedRows(evt.Payload)
 	if hasRows {
