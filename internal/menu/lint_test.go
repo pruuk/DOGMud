@@ -132,6 +132,15 @@ func TestLintLabels_HiddenEntries(t *testing.T) {
 	}
 }
 
+// Resolve matches ids case-insensitively, so two hidden ids differing only
+// in case are a duplicate: the second could never be chosen.
+func TestLintLabels_HiddenIdsDuplicateIgnoringCase(t *testing.T) {
+	m := Menu{Entries: []Entry{{Id: "a", Label: "One"}, {Id: "bye", Hidden: true}, {Id: "BYE", Hidden: true}}}
+	if probs := LintLabels(m); !hasProblem(probs, "hidden entry (BYE): duplicate id") {
+		t.Errorf("hidden ids bye and BYE: %v", probs)
+	}
+}
+
 // Resolve matches a hidden entry's id in the same pass as the visible
 // entries' labels, ids and aliases, and before the Leave label, so a hidden
 // id that equals any of those words (in any case) would take over what that

@@ -386,7 +386,8 @@ func (u *UserRecord) RouteMenuInput(line string, typed bool) bool {
 	case menu.Empty:
 		// Enter answers nothing (owner ruling 2026-11-30: Enter never leaves
 		// a talk). Every game menu sets NoEnter (internal/conversation), so
-		// this is a stray Enter after the last page: consume it, send nothing.
+		// this is any Enter that reaches the menu while no pages wait:
+		// consume it, send nothing.
 		return true
 	default:
 		// Announced (owner ruling 2026-10-30, #690): menu.InterruptLine names

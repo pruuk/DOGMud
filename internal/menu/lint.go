@@ -64,6 +64,7 @@ func LintLabels(m Menu) []string {
 	}
 	// A hidden entry is never rendered, but its exact id is typed like any
 	// other (Resolve), so it must not repeat an id (plan 3f, D29).
+	seenHidden := map[string]bool{}
 	for _, e := range m.HiddenEntries() {
 		if e.Id == "" {
 			continue
@@ -73,10 +74,15 @@ func LintLabels(m Menu) []string {
 			// entry could never be chosen (Entry.Hidden).
 			probs = append(probs, fmt.Sprintf("hidden entry (%s): id is all digits, which Resolve reads as a number", e.Id))
 		}
-		if seenID[e.Id] {
+		// Resolve matches ids case-insensitively, so hidden ids differing
+		// only in case collide: the later one could never be chosen. A
+		// visible id differing only in case is reported as its word below.
+		low := strings.ToLower(e.Id)
+		if seenID[e.Id] || seenHidden[low] {
 			probs = append(probs, fmt.Sprintf("hidden entry (%s): duplicate id", e.Id))
 		}
 		seenID[e.Id] = true
+		seenHidden[low] = true
 		// Resolve matches a hidden id in the same pass as the visible
 		// entries' labels, ids and aliases, and before the Leave label, all
 		// case-insensitively, so a hidden id equal to one of those words
