@@ -30,6 +30,7 @@ type pagerState struct {
 	// the reply's last game menu (pager.Cut, C86), -1 when it holds none
 	// (plan 3f option A).
 	list int
+	stop *PageStop // the stop line now showing; a new one per page shown (plan 3f, C6)
 	// skip is what q skips to while page list is still ahead (pager.SkipTo:
 	// pager.SkipTopics or pager.SkipChoices), "" when the reply holds no menu.
 	skip string
@@ -37,6 +38,27 @@ type pagerState struct {
 	// the menu's own pages, C42), so the next Enter shows the menu again
 	// once (takeListCut, RouteMenuInput; C87). A new reply clears it.
 	listCut bool
+}
+
+// pagerStopWord is the typed line that drops the waiting pages, or, while a
+// talk's list or card lies on a later page, skips to it (Task 2A); the
+// deck's Stop, Topics and Choices send it (plan 3f, C14, C71).
+const pagerStopWord = `q`
+
+// restopLocked gives the page now showing a new stop (plan 3f, C6): one
+// PageStop per page shown, so a touch press bound to an earlier page's stop
+// is refused (world.processInput) and a double tap of Next pages once. Its
+// SkipTo is skipToLocked as the page is shown: the deck offers Topics or
+// Choices in place of Stop (ruling 4, C71). nil when no pages wait. The
+// caller holds sessionMu and has just changed the pages or the page
+// showing; each caller defers it after its own "nothing waits" return, so a
+// call that changes nothing keeps the stop.
+func (u *UserRecord) restopLocked() {
+	if len(u.pager.pages) == 0 {
+		u.pager.stop = nil
+		return
+	}
+	u.pager.stop = &PageStop{Page: u.pager.next, Of: len(u.pager.pages), SkipTo: u.skipToLocked()}
 }
 
 // HoldReply keeps one message of the reply being built. text is what
@@ -82,6 +104,7 @@ func (u *UserRecord) EndReply() string {
 		return ``
 	}
 	u.clearPagesLocked()
+	defer u.restopLocked()
 	if off || fighting || asking {
 		return text
 	}
@@ -256,6 +279,7 @@ func (u *UserRecord) RoutePagerInput(line string) (out string, consumed bool) {
 	if len(u.pager.pages) == 0 {
 		return ``, false
 	}
+	defer u.restopLocked()
 	trimmed := strings.TrimSpace(line)
 	if trimmed == `` {
 		page := u.pager.pages[u.pager.next]
@@ -265,7 +289,7 @@ func (u *UserRecord) RoutePagerInput(line string) (out string, consumed bool) {
 		}
 		return pager.Join(page), true
 	}
-	if strings.EqualFold(trimmed, `q`) && u.skipToLocked() != `` {
+	if strings.EqualFold(trimmed, pagerStopWord) && u.skipToLocked() != `` {
 		page := u.pager.pages[u.pager.list]
 		u.pager.next = u.pager.list + 1
 		if u.pager.next >= len(u.pager.pages) {
@@ -273,7 +297,7 @@ func (u *UserRecord) RoutePagerInput(line string) (out string, consumed bool) {
 		}
 		return pager.Join(page), true
 	}
-	isQ := strings.EqualFold(trimmed, `q`)
+	isQ := strings.EqualFold(trimmed, pagerStopWord)
 	hadList := u.pager.list >= 0
 	u.clearPagesLocked()
 	// q on a menu's own pages cut the menu short: the next Enter shows it
@@ -294,6 +318,7 @@ func (u *UserRecord) FlushPagesInCombat() string {
 	if len(u.pager.pages) == 0 {
 		return ``
 	}
+	defer u.restopLocked()
 	var rest []string
 	for _, p := range u.pager.pages[u.pager.next:] {
 		rest = append(rest, p...)
