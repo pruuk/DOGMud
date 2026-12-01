@@ -782,12 +782,6 @@
         };
     }
 
-    // A server level on the deck (P4, P5): Back in the first cell (the
-    // server's from the second level, the client's own on the first), the
-    // items laid by their list cell onto pages of the cells the level owns
-    // (every cell but Back's and the reserved Menu), More last on a page
-    // when the list runs past one (the server's More counts the same, plan
-    // 3a-2 decision B6); Menu keeps the sideways column's last cell.
     // The cells a level or a choice list owns on grid s: every cell empty
     // but Menu, kept in the sideways column's last cell, and slots, every
     // cell but the first (Back's) and Menu's, in order.
@@ -811,6 +805,12 @@
         return { more: more, per: per, pages: pages, p: (((page || 0) % pages) + pages) % pages };
     }
 
+    // A server level on the deck (P4, P5): Back in the first cell (the
+    // server's from the second level, the client's own on the first), the
+    // items laid by their list cell onto pages of the cells the level owns
+    // (every cell but Back's and the reserved Menu), More last on a page
+    // when the list runs past one (the server's More counts the same, plan
+    // 3a-2 decision B6); Menu keeps the sideways column's last cell.
     function levelCells(lv, s, page, pending) {
         var f = levelFrame(s), out = f.out, slots = f.slots;
         out[0] = lv.back ? { kind: 'back', id: lv.back.id, aria: lv.back.aria || 'Back' }
