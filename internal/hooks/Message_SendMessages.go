@@ -36,7 +36,10 @@ func Message_SendMessage(e events.Event) events.ListenerReturn {
 				// #842: part of the reply to this player's typed line. Held
 				// until the line's InputDone (Pager_ReplyEnd), which sends it
 				// whole or a page at a time.
-				user.HoldReply(textOut)
+				// A game menu's units and card flag travel with it
+				// (events.Message), so the pager never splits an entry and
+				// its stop line names what q skips to (plan 3f option A).
+				user.HoldReply(textOut, message.Units, message.Card)
 			} else {
 				// No paging in combat (owner ruling 2026-11-18): a fight that
 				// started while pages wait sends them before its first line.

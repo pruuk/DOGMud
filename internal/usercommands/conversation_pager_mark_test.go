@@ -8,6 +8,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/conversation"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/pager"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
@@ -59,7 +60,7 @@ func pageTalk(t *testing.T, user *users.UserRecord, mob *mobs.Mob) string {
 	conversation.Talk(user, mustRoom(t, user), mob)
 	events.CloseReply(user.UserId)
 	for _, m := range events.DrainQueuedMessageEventsForTest(user.UserId) {
-		user.HoldReply(m.Text)
+		user.HoldReply(m.Text, m.Units, m.Card)
 	}
 	return user.EndReply()
 }
@@ -89,4 +90,37 @@ func TestTalk_AFullyShownTalkStaysOpen(t *testing.T) {
 	require.True(t, user.RouteMenuInput("", true), "and the menu consumes it")
 	require.True(t, user.HasOpenMenu(), "the talk stays open")
 	require.Empty(t, events.DrainQueuedMessagesForTest(user.UserId), "nothing is sent")
+}
+
+// Plan 3f option A: talk's list reaches the pager with its keep-together
+// units (users.OpenMenu, menu.RenderParts): a unit per entry, Leave
+// included, adding up to the list's lines, and it is no card. Every other
+// line of the reply is free text.
+func TestTalk_TheListCarriesItsUnits(t *testing.T) {
+	user, mob, cleanup := fixtureWith(t, crierYAML())
+	t.Cleanup(cleanup)
+	events.DrainAllQueuedEventsForTest()
+	t.Cleanup(func() { events.DrainAllQueuedEventsForTest() })
+
+	events.OpenReply(user.UserId)
+	conversation.Talk(user, mustRoom(t, user), mob)
+	events.CloseReply(user.UserId)
+
+	lists := 0
+	for _, m := range events.DrainQueuedMessageEventsForTest(user.UserId) {
+		if m.Units == nil {
+			require.NotContains(t, m.Text, "Talking with", "only the menu carries units")
+			continue
+		}
+		lists++
+		require.Contains(t, m.Text, "Topic number 20")
+		require.Len(t, m.Units, 21, "20 topics and Leave")
+		require.False(t, m.Card, "a talk list is no card")
+		sum := 0
+		for _, n := range m.Units {
+			sum += n
+		}
+		require.Len(t, pager.Lines(m.Text), sum)
+	}
+	require.Equal(t, 1, lists)
 }

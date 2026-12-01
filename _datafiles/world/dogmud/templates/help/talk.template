@@ -21,6 +21,12 @@ light first.
   does nothing. Typing any other command also ends the conversation, and
   the game carries out that command.
 
+  When an answer is long, it stops at the end of each screen. Press Enter
+  to see more, or type q to skip ahead to the list. Once the list is on
+  your screen, q skips the rest of the list instead. When nothing is
+  waiting, q opens your quest log and ends the conversation. If q cut a
+  long list short, press Enter once to see the whole list again.
+
   Some people have only a few words for you. Then no list appears.
 
 <ansi fg="yellow">Quests: </ansi>

@@ -77,14 +77,14 @@ func TestPromptCols_MeasuresTheLastLine(t *testing.T) {
 func TestCommandPromptBody_WrapsTheStopLineBetweenWords(t *testing.T) {
 	u := pagerUser(t, 10)
 	for _, l := range numbered(25) {
-		u.HoldReply(l)
+		u.HoldReply(l, nil, false)
 	}
 	u.EndReply()
 	require.True(t, u.PagesWaiting())
 
 	u.LineWidth = 20
 	prompt := u.CommandPromptBody()
-	requireWrappedBetweenWords(t, prompt, pager.StopLine(1, 3), 20)
+	requireWrappedBetweenWords(t, prompt, pager.StopLine(1, 3, ""), 20)
 	require.True(t, strings.HasSuffix(prompt, "stop "), "the cursor stays after the stop line: %q", prompt)
 }
 

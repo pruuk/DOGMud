@@ -234,6 +234,16 @@ type Message struct {
 	// for UserId while their typed line was being handled, so it is part of
 	// that line's reply and may be paged (#842, OpenReply).
 	Reply bool
+	// Units is set only on a game menu's text (users.OpenMenu, plan 3f
+	// option A): the line counts, in order, of the stretches the pager keeps
+	// on one page (menu.RenderParts), adding up to the text's lines. nil for
+	// every other message.
+	Units []int
+	// Card is set with Units when the menu is a card: it has an entry for
+	// the touch deck's back slot (menu.Entry.Back; an offer's or a sale's
+	// Accept and Leave, C55). The pager's stop line then says q skips to
+	// the choices, not the topics (C71).
+	Card bool
 }
 
 func (m Message) Type() string { return `Message` }

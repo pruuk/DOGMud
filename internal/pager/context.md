@@ -19,34 +19,62 @@ a line the client wraps counts for each row it fills.
 - `Size(reported, width, wrapWidth, setting int, screenReader bool) (int, bool)`:
   the page size in rows and whether paging is on. `setting` is
   `UserRecord.PageSize`: `SettingOff` (-1) turns paging off, a positive
-  number is the size, 0 follows the screen. With no setting a screen reader
-  account gets `ScreenReaderSize` (20); everyone else gets the reported
-  height less the rows the stop line fills as drawn, less 1 for the prompt.
-  `Size` clamps the result to `MinSize` (10) .. `MaxSize` (200) in every
-  "on" case. `MinSize`..`MaxSize` is also the range `set pagesize` accepts.
+  number is the size (clamped to `MinSize` (10) .. `MaxSize` (200), the
+  range `set pagesize` accepts), 0 follows the screen. With no setting a
+  screen reader account gets `ScreenReaderSize` (20). Following the screen
+  a page is the reported height (read as at least `MinScreenRows`, 4) less
+  the rows the stop line fills as drawn, less 1 for the prompt, at least 1
+  and at most `MaxSize`. There is no 10-row floor there (plan 3f C44): the
+  sideways S21 reports 9 rows and gets 7-row pages, where a floor made each
+  page taller than the screen. `Size` measures the "q to stop" line; a
+  reply with a list reserves its longer line (`Pages`), a row more under 35
+  columns (C73).
 - The stop line's rows (unexported `stopRows`): `StopLine` word wrapped at
   `wrapWidth` by `messaging.WrapPrompt`, as `users.CommandPromptBody` wraps
   every prompt, each wrapped line counting its `Rows` at `width`. So a word
   wrap that needs a row more than the columns alone, a wrap narrower than
   the screen (`set linewidth`) and a wrap wider than it (the 30-column floor
   on a narrower telnet screen) are all counted as drawn.
-- `Pages(lines, width, wrapWidth, reported, setting, screenReader) [][]string`:
+- `Part{Lines []string; Units []int; Card bool}`: one stretch of a reply.
+  `Units` is a game menu's keep-together units (`menu.RenderParts`, carried
+  by `events.Message.Units`): the line counts, in order, of the stretches
+  that must share a page. nil is free text. `Card` marks a card
+  (`events.Message.Card`). `IsList()` is true when the units are each a
+  line or more and add up to the lines; any other part is cut as free text
+  (C45).
+- `SkipTo(parts) string`: what q skips to in such a reply: "" with no list,
+  `SkipChoices` ("choices") when the last list is a card, else `SkipTopics`
+  ("topics") (C71).
+- `Pages(parts, width, wrapWidth, reported, setting, screenReader) ([][]string, int)`:
   `Size` then `Cut`, cut again with more rows reserved when the reply's own
-  stop line ("page 10 of 12") fills more rows than "page 1 of 1". nil when
-  paging is off. `internal/users` calls this.
+  stop line ("page 10 of 12", with its skip word) fills more rows than
+  "page 1 of 1". Returns `Cut`'s list index too. nil and -1 when paging is
+  off. `internal/users` calls this.
 - `Lines(text) []string`: sent text as screen lines; the final line break
   does not add an empty line.
-- `Cut(lines, size, width) [][]string`: pages of at most `size` rows, each
-  line counting its `Rows`; a line taller than a page gets one of its own;
-  no page starts with a blank line (leading blanks are dropped, page 1
+- `Cut(parts, size, width) ([][]string, int)`: pages of at most `size` rows,
+  each line counting its `Rows`, and the index of the page showing the
+  first entry of the reply's last list, the page the unit holding that entry
+  ends on (a talk list's first unit; a card's last, its choices), so q
+  lands on the choices (C86, C98; -1 when none). One cutter for every reply
+  (plan 3f C39).
+  Free text fills pages line by line, a line taller than a page getting one
+  of its own, exactly as before plan 3f. A list that does not fit the rows
+  left on a page already holding lines starts its own page; one that fits
+  sits under them. A list taller than a page breaks only between its units;
+  a unit taller than a page starts a new page and is cut by rows there. No
+  page starts with a blank line (leading blanks are dropped, page 1
   included).
 - `Join(page) string`: the text to send for a page, ending with a colour
   reset so a colour left open does not reach the stop line.
-- `StopLine(page, of) string`: the prompt while pages wait, "Page 1 of 3:
-  Enter, q to stop " (one trailing space, where the cursor sits; 32 columns
-  at page 10 of 12, so one row down to a 33-column phone). No line break of
-  its own, so clients treat it as a prompt; `users.CommandPromptBody` word
-  wraps it like any prompt.
+- `StopLine(page, of int, skipTo string) string`: the prompt while pages
+  wait, "Page 1 of 3: Enter, q to stop " with `skipTo` "" (32 columns at
+  page 10 of 12, one row down to a 33-column phone), or, while the page
+  showing a reply's list's first entry is still ahead, "Page 1 of 3: Enter, q for topics "
+  or "... q for choices " (35 and 36, one row on the S21's 38): q then
+  skips to that page (`users.RoutePagerInput`, C71). One trailing space,
+  where the cursor sits. No line break of its own, so clients treat it as a
+  prompt; `users.CommandPromptBody` word wraps it like any prompt.
 
 The caller supplies the widths: `width` is `UserRecord.PagerWidth` (a web
 client's reported columns, a telnet client's NAWS width, else `WrapWidth`)

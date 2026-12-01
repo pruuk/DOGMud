@@ -414,3 +414,88 @@ func TestRender_NoEnterChangesOnlyTheFooter(t *testing.T) {
 	custom := Menu{Entries: []Entry{{Id: "a", Label: "A"}}, Leave: "Leave", Footer: "Pick one.", NoEnter: true}
 	require.True(t, strings.HasSuffix(plain(renderAt80(custom)), "\n\nPick one."), "a Footer of its own still wins")
 }
+
+// Plan 3f option A: RenderParts's text is Render's, and its units cover
+// every line, for every menu shape this file draws, at every width.
+func TestRenderParts_UnitsCoverEveryLine(t *testing.T) {
+	body := Confirm("Cull the Wash", "Accept", "Leave")
+	body.Body = []string{
+		"Garve has asked you to thin out the bandits in the wash again: a bandit scout first, then a bandit squatter.",
+		"Reward: 6 gold, and training in weapon combat.",
+	}
+	noEnter := talkMenu()
+	noEnter.NoEnter = true
+	cols := Menu{Columns: 2, Entries: []Entry{{Id: "a", Label: "alpha"}, {Id: "b", Label: "beta"}, {Id: "c", Label: "gamma"}}}
+	long := Menu{Entries: []Entry{
+		{Id: "a", Label: "Who are you?"},
+		{Id: "c", Label: "How do I get to the Drill Yard?", Detail: strings.Repeat("word ", 30)},
+	}}
+	twelve := Menu{Heading: "Talking with Toke", Leave: "Leave", NoEnter: true}
+	for i := range 12 {
+		twelve.Entries = append(twelve.Entries, Entry{Id: string(rune('a' + i)), Label: "How do I get to the far side of the coulee?"})
+	}
+	custom := Menu{Entries: []Entry{{Id: "a", Label: "Accept"}}, Footer: "Choose carefully, because the choice you make here is final."}
+	for _, m := range []Menu{talkMenu(), noEnter, body, deckCard(), cols, {Heading: "Nothing here."}, long, twelve, custom} {
+		for _, width := range []int{30, 36, 38, 59, 80} {
+			text, units := RenderParts(m, width)
+			require.Equal(t, Render(m, width), text, "%q at %d", m.Heading, width)
+			sum := 0
+			for _, n := range units {
+				require.Positive(t, n, "%q at %d: an empty unit", m.Heading, width)
+				sum += n
+			}
+			require.Equal(t, len(strings.Split(text, "\n")), sum, "%q at %d", m.Heading, width)
+		}
+	}
+}
+
+// C98: a card (a menu with a back-slot entry) has two units, its heading
+// and body, then all its choices with the footer, so Accept and Leave never
+// split across pages. A card with no heading or body is one unit.
+func TestRenderParts_ACardKeepsItsChoicesTogether(t *testing.T) {
+	body := []string{"Thin out the bandits in the wash: a scout, then a squatter.", "Reward: 6 gold, and training in weapon combat."}
+	plainConfirm := Confirm("Cull the Wash", "Accept", "Leave")
+	plainConfirm.Body = body
+	_, units := RenderParts(plainConfirm, 59)
+	require.Equal(t, []int{6, 3}, units, "premise: a Confirm with no Back entry is no card and keeps C46")
+
+	card := Confirm("Cull the Wash", "Accept", "Leave")
+	card.Body = body
+	card.Entries[1].Back = true
+	card.NoEnter = true
+	require.True(t, card.IsCard())
+	require.False(t, talkMenu().IsCard())
+	text, units := RenderParts(card, 59)
+	require.Equal(t, Render(card, 59), text)
+	require.Equal(t, []int{5, 4}, units, "heading, blank, two body lines, blank; Accept, Leave, blank, footer")
+
+	bare := Menu{Entries: []Entry{{Id: "yes", Label: "Accept"}, {Id: "no", Label: "Leave", Back: true}}}
+	_, units = RenderParts(bare, 80)
+	require.Equal(t, []int{4}, units, "a card with no heading or body is one unit")
+}
+
+// C46: the heading and body travel with the first entry, each further entry
+// is a unit of its own, and the footer travels with the last entry. A
+// two-column menu, or one with no entries, is one unit. (A card: C98,
+// above.)
+func TestRenderParts_HeadingWithTheFirstEntryFooterWithTheLast(t *testing.T) {
+	_, units := RenderParts(talkMenu(), 80)
+	require.Equal(t, []int{4, 1, 1, 3}, units, "heading, blank, feud and its detail; pass; carve; Leave, blank, footer")
+
+	body := Confirm("Cull the Wash", "Accept", "Leave")
+	body.Body = []string{
+		"Garve has asked you to thin out the bandits in the wash again: a bandit scout first, then a bandit squatter.",
+		"Reward: 6 gold, and training in weapon combat.",
+	}
+	_, units = RenderParts(body, 80)
+	require.Equal(t, []int{7, 3}, units, "heading, blank, three body lines, blank, Accept; Leave, blank, footer")
+
+	_, units = RenderParts(Menu{Heading: "Nothing here."}, 80)
+	require.Equal(t, []int{3}, units, "no entries: heading, blank, footer")
+
+	_, units = RenderParts(Menu{Columns: 2, Entries: []Entry{{Id: "a", Label: "alpha"}, {Id: "b", Label: "beta"}, {Id: "c", Label: "gamma"}}}, 80)
+	require.Equal(t, []int{4}, units, "two columns: two rows, blank, footer")
+
+	_, units = RenderParts(Menu{Entries: []Entry{{Id: "c", Label: "How do I get to the Drill Yard?"}}}, 36)
+	require.Equal(t, []int{4}, units, "one entry: its two label lines, blank, footer")
+}

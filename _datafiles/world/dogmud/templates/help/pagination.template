@@ -12,6 +12,11 @@ screen. The last line then says which page you are on, for example
   any command        Your command runs, and the rest is skipped.
 ::
 
+In a conversation, the last line can say "Page 1 of 3: Enter, q for topics".
+There, q skips the rest of the answer and shows the list of things you can
+say. After a quest or a sale is offered, the last line can say
+"Page 1 of 3: Enter, q for choices", and q skips ahead to Accept and Leave.
+
 <ansi fg="yellow">Turn it on or off:</ansi>
 
 ::rows
@@ -20,7 +25,8 @@ screen. The last line then says which page you are on, for example
                      This is the default.
   <ansi fg="command">set pagesize off</ansi>   Never stop. Everything shows at once.
   <ansi fg="command">set pagesize 30</ansi>    Stop every 30 lines. Any number from
-                     10 to 200 works.
+                     10 to 200 works. On a short screen,
+                     auto can make pages under 10 lines.
 ::
 
 With a screen reader, <ansi fg="command">auto</ansi> stops every 20 lines.

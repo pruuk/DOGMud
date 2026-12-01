@@ -67,7 +67,8 @@ There are a handful of settings you can adjust with this command, including:
   <ansi fg="command">set pagesize <number|off|auto></ansi>  How many lines a long answer shows before it
                                   stops and waits for Enter. <ansi fg="command">auto</ansi> follows your
                                   screen, <ansi fg="command">off</ansi> never stops. While stopped, Enter
-                                  shows more, <ansi fg="command">q</ansi> stops, any other command runs.
+                                  shows more, <ansi fg="command">q</ansi> stops (in a talk, <ansi fg="command">q</ansi> skips ahead
+                                  to your choices), any other command runs.
                                   See <ansi fg="command">help pagination</ansi>.
 ::
 

@@ -111,3 +111,36 @@ func TestPager_EnterAtAStopKeepsThePagesWhenChatArrives(t *testing.T) {
 	require.Eventually(t, func() bool { return strings.Contains(screen.bytes(), "Bob says hi") },
 		time.Second, 10*time.Millisecond, "screen %q", screen.bytes())
 }
+
+// Plan 3f option A: Message_SendMessage hands a menu's units to the pager.
+// Hunter Delk's 3-entry list (the live run, run-up3.log:576-583, where its
+// footer stood alone on page 2) moves whole to page 2, and the stop line
+// names the topics.
+func TestPager_AMenusUnitsReachThePager(t *testing.T) {
+	_, screen := pagerFixture(t)
+	replyOf(8)
+	Message_SendMessage(events.Message{UserId: 1, Reply: true, Units: []int{4, 1, 3},
+		Text: "Talking with Hunter Delk\n\n  1. [*] How do I rest and cook in the\n         field?\n" +
+			"  2.     What happened to your hands?\n  3.     Leave\n\nType a number.\n"})
+	Pager_ReplyEnd(events.InputDone{UserId: 1})
+	RedrawPrompt_SendRedraw(events.RedrawPrompt{UserId: 1})
+	require.Eventually(t, func() bool {
+		s := lf(screen)
+		return strings.Contains(s, "reply 8\n") && strings.Contains(visibleLastLine(s), "Page 1 of 2: Enter, q for topics")
+	}, time.Second, 10*time.Millisecond, "screen %q", screen.bytes())
+	require.NotContains(t, lf(screen), "Talking with Hunter Delk", "the list waits, whole, on page 2")
+}
+
+// C71: a card's Card flag reaches the pager too: the stop line names the
+// choices.
+func TestPager_ACardsFlagReachesThePager(t *testing.T) {
+	_, screen := pagerFixture(t)
+	replyOf(8)
+	Message_SendMessage(events.Message{UserId: 1, Reply: true, Units: []int{2, 4}, Card: true,
+		Text: "Find Your Footing\n\n  1.     Accept\n  2.     Leave\n\nType a number.\n"})
+	Pager_ReplyEnd(events.InputDone{UserId: 1})
+	RedrawPrompt_SendRedraw(events.RedrawPrompt{UserId: 1})
+	require.Eventually(t, func() bool {
+		return strings.Contains(visibleLastLine(lf(screen)), "Page 1 of 2: Enter, q for choices")
+	}, time.Second, 10*time.Millisecond, "screen %q", screen.bytes())
+}

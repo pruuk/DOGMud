@@ -6,6 +6,7 @@ package menu
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -140,8 +141,25 @@ func (m Menu) HiddenEntries() []Entry {
 
 // Render draws the menu for a reader width columns wide (their
 // UserRecord.WrapWidth). Callers send it on messaging.CategoryScreen (player
-// menus) or CategoryAdmin (builders).
+// menus) or CategoryAdmin (builders). It is RenderParts's text.
 func Render(m Menu, width int) string {
+	text, _ := RenderParts(m, width)
+	return text
+}
+
+// RenderParts draws the menu as Render does and returns its keep-together
+// units with it: the line counts, in order, of the stretches a pager must
+// not split (touch arc plan 3f, option A; decision C46). The first unit is
+// the heading, the body and the first entry, with every line between them;
+// each further entry is a unit of its own (its label lines and its Detail
+// lines); the last entry's unit also takes the blank line and the footer. A
+// card (IsCard) has two units instead: its heading and body, then every
+// entry with the blank line and the footer, so its choices (Accept and
+// Leave) never split across pages (C98). A two-column menu, or one with no
+// entries, is one unit, and so is a card with no heading or body. The units
+// add up to the text's line count. users.OpenMenu sends the units with the
+// text (events.Message.Units).
+func RenderParts(m Menu, width int) (string, []int) {
 	var b strings.Builder
 	if m.Heading != "" {
 		b.WriteString(strings.Join(wrapLines(m.Heading, width), "\n"))
@@ -157,6 +175,8 @@ func Render(m Menu, width int) string {
 		b.WriteString("\n")
 	}
 	entries := m.all()
+	before := strings.Count(b.String(), "\n") // the heading's and body's lines
+	var ends []int                            // the line breaks written once each entry is drawn
 	if len(entries) > 0 {
 		if m.Columns == 2 {
 			renderColumns(&b, entries)
@@ -164,12 +184,49 @@ func Render(m Menu, width int) string {
 			numW := len(strconv.Itoa(len(entries)))
 			for i, e := range entries {
 				renderEntry(&b, i+1, numW, e, width)
+				ends = append(ends, strings.Count(b.String(), "\n"))
 			}
 		}
 		b.WriteString("\n")
 	}
 	b.WriteString(strings.Join(wrapLines(footer(m), width), "\n"))
-	return b.String()
+	text := b.String()
+	total := strings.Count(text, "\n") + 1
+	if m.IsCard() && len(ends) > 0 {
+		// A card's choices travel together (C98).
+		if before == 0 {
+			return text, []int{total}
+		}
+		return text, []int{before, total - before}
+	}
+	return text, menuUnits(ends, total)
+}
+
+// IsCard reports whether m is a card: it has an entry for the touch deck's
+// back slot (an offer's or a sale's Accept and Leave,
+// conversation.cardMenu). RenderParts keeps a card's choices on one page,
+// and the pager's q skips to them (plan 3f C71, C98).
+func (m Menu) IsCard() bool {
+	return slices.ContainsFunc(m.Entries, func(e Entry) bool { return e.Back })
+}
+
+// menuUnits is RenderParts's units for a text of total lines, given the
+// line breaks written once each entry was drawn (ends, empty for a
+// two-column menu or one with no entries): entry 1's unit runs from the
+// top, each further entry's from the entry before it, and the last takes
+// the rest (the blank line and the footer).
+func menuUnits(ends []int, total int) []int {
+	if len(ends) == 0 {
+		return []int{total}
+	}
+	units := make([]int, len(ends))
+	prev := 0
+	for i, end := range ends {
+		units[i] = end - prev
+		prev = end
+	}
+	units[len(units)-1] += total - prev
+	return units
 }
 
 func numberText(n, numW int) string {
