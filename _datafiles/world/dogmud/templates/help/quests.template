@@ -18,7 +18,7 @@ a reward when you finish.
 
   To take a quest, type <ansi fg="command">talk</ansi> <ansi fg="cyan"><name></ansi> and choose the <ansi fg="yellow">[!]</ansi> line from
   the numbered list. They tell you what they want. Then choose <ansi fg="yellow">Accept</ansi>
-  to take the quest, or <ansi fg="yellow">Leave</ansi> to say no for now.
+  to take the quest, <ansi fg="yellow">Topics</ansi> to say no for now, or <ansi fg="yellow">Leave</ansi> to end the talk.
 
   To finish a quest, talk to the person marked <ansi fg="yellow">[?]</ansi> and choose the
   <ansi fg="yellow">[?]</ansi> line. Some steps in the middle of a quest work the same way,

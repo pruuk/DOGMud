@@ -195,7 +195,7 @@ func session(user *users.UserRecord, mob *mobs.Mob, onChoose func(menu.Entry)) m
 		TopicNames: []string{mob.Character.Name},
 		StillValid: func() bool { _, _, ok := present(user, inst); return ok },
 		OnChoose:   onChoose,
-		// The talk menu and the Accept / Leave card come after the lines of
+		// The talk menu and the Accept / Topics / Leave card come after the lines of
 		// the choice that opened them, quest banners and rewards included.
 		ShowLast:      true,
 		MobInstanceId: inst,
@@ -236,7 +236,7 @@ func choose(user *users.UserRecord, mobInstanceId int, key string) {
 }
 
 // resolve runs an eligible topic, the one path for a menu choice and for a
-// give (R8): an offer pitches and shows its Accept / Leave card (R6), and
+// give (R8): an offer pitches and shows its Accept / Topics / Leave card (R6), and
 // takes nothing until Accept; any other topic plays and the menu is
 // re-shown, except a behavior topic whose effects landed, which closes it.
 func resolve(user *users.UserRecord, room *rooms.Room, mob *mobs.Mob, df *dialogue.DialogueFile, t *dialogue.Topic, ps *dialogue.PlayerState, buf *lineBuffer) {
