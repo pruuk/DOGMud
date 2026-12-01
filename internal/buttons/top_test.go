@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/connections"
-	"github.com/GoMudEngine/GoMud/internal/menu"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
@@ -90,17 +89,6 @@ func TestBuildTop_EachStateShowsItsCells(t *testing.T) {
 	require.Contains(t, fight, 5, "Interact stays in a fight (D24)")
 }
 
-func TestBuildTop_APromptAndATalkShowNothingYet(t *testing.T) {
-	viewer, room := deckFixture(t, 60)
-	t.Cleanup(RegisterForTest(probe(RoleAttack, Face{Label: "Attack"}, "attack #761")))
-	_, opened := viewer.OpenMenu(menu.Menu{Heading: "Talk with the guard",
-		Entries: []menu.Entry{{Id: "rumours", Label: "Rumours"}}, Leave: "Leave"}, menu.Session{})
-	require.True(t, opened)
-	top := BuildTop(ctxFor(viewer, room, upright))
-	require.Equal(t, StateDialogue, top.State)
-	require.Empty(t, top.Top)
-}
-
 // The sideways phone (R19): the same buttons, rows of three, row 5's
 // shortcut cells; a reserved cell is never used.
 func TestBuildTop_TheSidewaysPhone(t *testing.T) {
@@ -179,6 +167,7 @@ func TestSignature_ChangesWithWhatTheClientDraws(t *testing.T) {
 		"Long":      func(b *Button) { b.Long = !b.Long },
 		"Opens":     func(b *Button) { b.Opens = !b.Opens },
 		"LongOpens": func(b *Button) { b.LongOpens = !b.LongOpens },
+		"Pin":       func(b *Button) { b.Pin = !b.Pin },
 	}
 	for name, flip := range flips {
 		changed := Top{State: base.State, Top: append([]Button(nil), base.Top...)}
@@ -188,6 +177,9 @@ func TestSignature_ChangesWithWhatTheClientDraws(t *testing.T) {
 	state := base
 	state.State = StateAsleep
 	require.NotEqual(t, before, Signature(state), "the state is drawn")
+	noted := base
+	noted.Note = "Type your answer"
+	require.NotEqual(t, before, Signature(noted), "the note is drawn")
 	reset := BuildTop(ctxFor(viewer, room, upright))
 	sig := Signature(reset)
 	reset.Reset = true

@@ -125,9 +125,10 @@ func CellIndex(d connections.DeckReport, name string) (int, bool) {
 // the T moves in the free and asleep states (a move wakes and walks, D31);
 // the other-exits cell is free only (asleep it is Wake's, D26); the roles
 // stay in a fight; Interact is hidden asleep (R22), the other roles are not;
-// the shortcut cells show in every state but a prompt and a
-// talk, because a dropped buff's shortcut stays in combat (spec section 5);
-// a prompt and a talk show none of these (plan 3f fills them).
+// the shortcut cells show in every state but the choice states, because a
+// dropped condition's shortcut stays in combat (spec section 5); the choice
+// states (prompt, pages, dialogue) show none of these cells, their top is
+// choiceTop's.
 func cellShown(state, cell string) bool {
 	switch cell {
 	case CellUp, CellNorth, CellDown, CellWest, CellSouth, CellEast:

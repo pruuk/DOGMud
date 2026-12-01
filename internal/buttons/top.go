@@ -27,15 +27,19 @@ var goArias, noWayArias = func() (map[string]string, map[string]string) {
 }()
 
 // BuildTop builds ctx's top level, the Char.Buttons payload (spec sections 5
-// and 6), on the client's grid: the T and the other-exits button in the
-// states that move, then each role and shortcut cell a provider fills.
-// With no provider registered only the movement cells show (decision A1 of
-// plan 3a-1). No room, no deck or a grid the layouts do not know gives an
-// empty top.
+// and 6), on the client's grid. In a choice state (prompt, pages, dialogue)
+// it is the player's answers (choiceTop, plan 3f). Otherwise it is the T and
+// the other-exits button in the states that move, then each role and
+// shortcut cell a provider fills; with no provider registered only the
+// movement cells show (decision A1 of plan 3a-1). No room, no deck or a grid
+// the layouts do not know gives an empty top.
 func BuildTop(ctx *Context) Top {
 	top := Top{State: ctx.State, Top: []Button{}}
 	if ctx.Room == nil || GridOf(ctx.Deck) == GridNone {
 		return top
+	}
+	if isChoiceState(ctx.State) {
+		return choiceTop(ctx)
 	}
 	top.Top = moveButtons(ctx, make([]Button, 0, topCap))
 	for _, slot := range slices.Concat(Roles, shortcutCells) {
@@ -155,7 +159,8 @@ func providerButton(ctx *Context, slot string) (Button, bool) {
 	return b, true
 }
 
-// Signature is top's content as one comparable string, reset left out: the
+// Signature is top's content as one comparable string (the note and each
+// button's pin included), reset left out: the
 // watcher sends Char.Buttons only when it changes. It keeps the ids, where
 // the spec says content without ids (decision A3): at the top an id changes
 // only with its content, so dropping them would hide new content that kept
@@ -167,6 +172,8 @@ func Signature(top Top) string {
 	// every deck player each round (guard 9, cost).
 	b := make([]byte, 0, 16+96*len(top.Top))
 	b = strconv.AppendQuote(b, top.State)
+	b = append(b, '|')
+	b = strconv.AppendQuote(b, top.Note)
 	flag := func(on bool) {
 		if on {
 			b = append(b, '1')
@@ -188,6 +195,7 @@ func Signature(top Top) string {
 		flag(btn.Long)
 		flag(btn.Opens)
 		flag(btn.LongOpens)
+		flag(btn.Pin)
 	}
 	return string(b)
 }

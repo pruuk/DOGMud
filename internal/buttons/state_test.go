@@ -61,3 +61,14 @@ func TestStateOf_OrderOfPromptDialogueAndFight(t *testing.T) {
 		require.Equal(t, StatePrompt, StateOf(viewer))
 	})
 }
+
+// C1: pages waiting outrank an open talk, as processInput reads the pager
+// before the menu (E26).
+func TestStateOf_PagesOutrankATalk(t *testing.T) {
+	viewer, _ := deckFixture(t, 60)
+	openFor(t, viewer, talkList())
+	require.Equal(t, StateDialogue, StateOf(viewer), "premise")
+	viewer.PageSize = 10
+	longReply(t, viewer, 25)
+	require.Equal(t, StatePages, StateOf(viewer))
+}
