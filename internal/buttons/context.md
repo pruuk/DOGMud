@@ -31,11 +31,18 @@ the T directions tried in the dark (ruling 4); `Room.Info` sends them.
 ## Wire shapes (`protocol.go`)
 
 `Button{id, cell, label, aria, icon, kind, home, dim, long, opens,
-longOpens}`, `Top{state, top, reset}` (`Char.Buttons`) and `Level{seq,
-parent, back, items, more, stay, state, room}` (`Char.Button.Level`). States
-`StatePrompt`, `StateDialogue`, `StateCombat`, `StateAsleep`, `StateFree`;
-kinds `KindMove`, `KindCommand`, `KindOtherExits`, `KindBack`, `KindMore`
-(the client's paging); homes `HomeFixed`, `HomeShortcut`.
+longOpens, pin}`, `Top{state, top, reset, note}` (`Char.Buttons`) and
+`Level{seq, parent, back, items, more, stay, state, room}`
+(`Char.Button.Level`). States `StatePrompt`, `StatePages`, `StateDialogue`,
+`StateCombat`, `StateAsleep`, `StateFree`; kinds `KindMove`, `KindCommand`,
+`KindOtherExits`, `KindBack`, `KindMore` (the client's paging); homes
+`HomeFixed`, `HomeShortcut`. Plan 3f added `Button.Pin` (json `pin`: a
+choice that keeps one cell while the client pages a choice list, a menu's
+or a card's Leave) and `Top.Note` (json `note`, omitted when empty: "Type
+your answer" over a greyed deck, "Page N of M" at a page stop); `Signature`
+quotes both. On the top of a choice state a button's `cell` is its place in
+the list (cell 0 the back slot), as in a level; in the other states it is
+its place on the grid.
 
 ## Every other id (`ids.go`)
 
@@ -53,8 +60,13 @@ package's one mutex.
 - `IssueMenu(userId, owner, answers)` and `ResolveMenu(userId, id)`: ids for
   one menu or prompt question, bound to its object by identity (pass the
   pointer, such as `prompt.Question.Menu`, P29); issuing replaces the last
-  menu's ids. Plan 3f wires them into `world.processInput`; until then a
-  press on one is stale.
+  menu's ids. `choiceTop` (below) issues them when it builds a choice state
+  for a new owner (`users.UserRecord.AnswerOwner`) and reuses them while the
+  owner is the same (plan 3f C10, C26), keeping the built top in the
+  `menuIssue` (`choiceBuilt`). A press on one is resolved by
+  `modules/gmcp` (`ResolveMenu` before its prompt gate), which queues the
+  line with its owner; `world.processInput` checks the owner again before
+  routing the line (C8, C9). `Press` and `Walk` never press one (C30).
 - `Site(userId, id)`: names the button an id stands for in a form that
   outlives the id (a role by slot, a shortcut by cell and content key, a
   level item by its level's descriptor key and its item key, Back by its
@@ -69,7 +81,12 @@ package's one mutex.
 shape). `CellIndex(deck, name)` places a named cell (`CellUp` .. `CellEast`,
 `CellOtherExits`, the five roles, `CellShortcut1`, `CellShortcut2` sideways
 only) row-major, 0-based, never on a reserved cell. `StateOf(u)` picks the
-state in D25's order: prompt, dialogue (a game menu), combat, asleep, free.
+state in this order (D25, plan 3f C1): prompt (any open prompt, asked or
+not), pages (`users.UserRecord.AnswerKind() == ChoicePages`: a long reply's
+pages wait), dialogue (a game menu), combat, asleep, free. Pages come before
+the menu because `world.processInput` gives a typed line to the pager first
+(`TestStateOf_PagesOutrankATalk`). A fight closes an open talk, so the deck
+goes from dialogue to combat (owner ruling 3).
 `ShortcutKinds` is the closed list of shortcut providers. `cellShown` says
 which states show a cell; the Interact role's cell is empty asleep, since
 typed play shows a sleeper nothing of the room (owner ruling R22).
@@ -129,13 +146,57 @@ the reserved ones and Back's, since every level has a Back in its first cell
 
 ## The top level (`top.go`)
 
-`BuildTop(ctx)`: the T (fixed ids, dim with no known deck exit that way,
-never in the dark) and the other-exits cell (a role id, dim with no other
-exit) in the states that move, then each role and shortcut cell a provider
-fills. With no provider only the movement cells show. `Room.Info` stays the
+`BuildTop(ctx)`: in a choice state (prompt, pages, dialogue) the player's
+answers (`choiceTop`, below; the returned `Top` slice is the one cached for
+the owner, so callers treat it as read-only). Otherwise the T (fixed ids,
+dim with no known deck exit that way, never in the dark) and the
+other-exits cell (a role id, dim with no other exit) in the states that
+move, then each role and shortcut cell a provider fills; `cellShown` hides
+every one of these cells in the choice states. With no provider only the
+movement cells show. `Room.Info` stays the
 source of the T's states and of the other-exits list. `Signature(top)` is
 what the watcher compares; it keeps the ids (an id changes only with its
 content).
+
+## Choice states (`choices.go`, plan 3f)
+
+`choiceTop(ctx)` is the top in the prompt, pages and dialogue states (touch
+arc spec 3 sections 5, 6 and 8): the answers to what the player's next
+typed line would answer (`users.UserRecord.ChoiceView`). Each button's line
+is what typing would send (C7), and its id comes from `IssueMenu` for the
+owner (`choiceIds`), so `menu.Resolve`, `prompt.Question.Answer` and the
+pager answer a press as they answer typing. While the owner, the state and
+`Deck.CellChars` are the same, the built top is returned from the
+`menuIssue` (`heldChoice`) and nothing is rebuilt (C25, guard 9); a new
+cell width re-fits the words and keeps the ids (C26). When the next line
+would answer something of another state (a prompt with nothing asked and
+pages behind it, C35, C85) the top is empty. `isChoiceState`,
+`choiceStateOf`.
+
+`buildChoice(v, state, cellChars)` lays it out:
+
+- A menu (the talk list, a card, a prompt question's menu): a `Back` choice
+  in cell 0 as `KindBack` (a card's Topics), the other choices from cell 1
+  in their order, then the pinned ones (`isPinned`: a menu's Leave entry or
+  a hidden entry such as a card's farewell), each with `Pin` set (C2, C3).
+- Labels (`choiceButton`, owner ruling 1): a card (a menu with a back-slot
+  choice, C55) shows every choice as its words (Accept, Topics, the hidden
+  farewell's Leave, `choiceText`: the `DeckLabel` when set); a pinned Leave
+  keeps its word (C41); every other choice shows its number led by its
+  marker's sign (`markerSigns`: `!`, `?`, `*`, `x`, C27). Words go through
+  `ShortLabel`. The aria is always the words, numbered when the choice has
+  a number, with the marker said (`markerArias`: "a quest offered", "a
+  quest to hand in", "worth asking", "selected"; C29). A dim (heard) choice
+  is drawn dim and still presses (C5).
+- A free-text question: no buttons and the note "Type your answer"
+  (`noteTypeYourAnswer`, D28, C13).
+- A page stop: Next (line "", aria "Next page") in cell 1 and, by
+  `PageStop.SkipTo`, Topics (aria "Skip to the topics") while a talk list
+  lies ahead, Choices (aria "Skip to the choices") while a card lies ahead
+  (C71), else Stop (aria "Stop reading") in cell 2, the second always with
+  line `q` (`pageArias`); the note is the stop line's "Page N of M" (C14).
+
+Tests: `choices_test.go` (`TestChoiceTop_*`), `state_test.go`.
 
 ## Levels and presses (`level.go`, `walk.go`)
 
@@ -207,4 +268,8 @@ provider, in `internal/usercommands/touch_interact*.go`. Guards: this package's
 level's own sight filter is what drops them),
 `internal/usercommands/button_roundtrip_test.go` (guard 1),
 `button_home_guard_test.go` (guard 6), `modules/gmcp/gmcp.ButtonsCost_test.go`
-(guard 9).
+(guard 9, with the choice states' idle rounds),
+`internal/usercommands/touch_choices_guard_test.go` (guard 1's choice
+fixtures: a talk list of 14 topics, a card, a two-question prompt, a stale
+Next; a talk's answer paging with Next and Topics or Choices; a fight
+closing a talk on the deck).

@@ -65,6 +65,17 @@ Built by three read-only passes and re-checked by four BAR reviewers.
 | F42 | `config.yaml` has no Touch section | `_datafiles/config.yaml` top-level sections |
 | F43 | Some shield and heal spells share one condition each (#338) | issue #338 |
 
+**Corrections from plan 3f (2026-11-30, read on master `c774d4c88`; re-read 2026-12-01 on `2c6bb45c3`).** The rows above stand as written; where plan 3f read the code differently:
+
+| Fact | Now |
+|---|---|
+| F4 | The gates are `gmcp.ButtonPress.go:53-56` (in `pressButtonAs`) and `world.go:1127-1129` |
+| F5 | `processInput` is `world.go:1051-1133`; the order is pager, `OpenReply`, `RouteMenuInput`, the button drop, `RoutePromptInput` |
+| F12 | The talk list re-opens at `talk.go:356` and `:370`; a granted offer redraws through `queueRedraw`; a behaviour offer closes the card |
+| F14 | `AskMenu`/`AskConfirm` are at `prompt.go:138-165`; the 40 (23 admin, 17 player) still hold |
+| Section 6 | `Char.Button.Level` also carries `state` and `room`; the client pages a level's More itself (no Open) |
+| D31 | The Map tab's T was live under a prompt (`dashboard.js:844-847`); plan 3f holds it |
+
 ## 3. Owner rulings (brainstorm 2026-11-27)
 
 | # | Ruling |
@@ -247,10 +258,21 @@ On a wide deck More holds only the groups not brought up, and goes when all are.
 **Coverage.** Plan 3a's first task writes the coverage table (guard 2): every registered player verb and its subcommand forms, with its home, "panel (plan 4x)" (D33), "typed only: reason", or "pending plan 3x". Typed only already decided: mail and inbox, say and the channels, whisper and reply (Comms replies by tap in plan 4a counts as their panel), emote, title, setdesc, password, pvp, alias and macros, guild, bug, report, suggest, petition, sort, print, amounts (R13), `loot pass`, looting a player corpse (D1), quit, suicide, deletecharacter, set, save, and the admin commands.
 
 ## 8. Dialogue and prompts (plan 3f)
-- Talk list and cards as section 5. Accept on a card is a word; numbers elsewhere (D30 gives screen readers the words).
-- D29 keeps the card text. Plan 3f greps the playtest harness and goals for card text it might read anyway.
-- Prompt buttons per section 6. A long prompt list pages like the talk list (More cycles; any leave entry keeps a fixed cell).
-- **The pager's stop** (#976, owner 2026-11-30). While a long reply's pages wait ("Page 1 of 3: Enter, q to stop", `RoutePagerInput`), the deck shows a pager state: Next page (an empty line) and Stop (`q`), the stop line's text as the level's label. A press binds to the stop it was issued for, as prompt presses bind to their menu object (P29), so a stale Next never pages a later reply. Any other press ends the paging as a typed line does today; telnet unchanged. Plan 3f reads `internal/users/userrecord.pager.go` and the `processInput` order (F5) before designing it.
+Built by plan 3f (`docs/superpowers/plans/2026-11-30-touch-command-bar-3f-dialogue-prompts.md`, its decisions C1 to C46 and later, and the owner's five rulings of 2026-11-30).
+
+- **Three choice states**, drawn from `Char.Buttons.top` and never from a level (no Open): prompt, pages (a state between prompt and dialogue, C1) and dialogue. The choices replace the T on the deck in all three. Each choice's `cell` is its place in the list from 1; a `kind: back` choice (the card's Topics) takes the first cell, which is otherwise empty, so the numbers never move when a card opens. Entries marked `pin` (a menu's Leave, the card's Leave) sit right after the last choice when the list fits, and in the cell before More on every page when it does not (guard 4). The client pages the list with the same page split as a level, and More cycles.
+- **Labels** (owner ruling 1, 2026-11-30): a card shows Accept, Topics and Leave as words; a pinned Leave keeps its word (C41); every other choice shows its number with its marker's sign (`!1`, `?2`, `*3`, `x4`); aria always carries the words (D30). A heard topic is dim and still presses (C5).
+- **Cards** (R3, D29, C12): Topics, Accept and Leave. `menu.Entry` gains `Hidden`, `Back` and `DeckLabel`; each card adds a hidden `farewell` entry (the deck's Leave, which ends the talk silently) and marks its `no` entry as the back choice, drawn "Topics" in Back's heavy edge with a corner ‹ ("‹Topics" is one character more than a cell line holds). The card's text is unchanged byte for byte except its footer (below).
+- **Enter** (owner ruling 5): Enter only turns pages. A talk list and both cards are `NoEnter`: Enter answers nothing there, and leaving takes Leave. Their footer reads "Type a number." (a telnet change the owner approved). Prompt menus keep Enter for their default.
+- **Free text** (D28, C13; owner ruling 2): the deck greys with "Type your answer" (`Top.note`). No Cancel: no free-text question carries a leave response.
+- **The pager's stop** (#976, owner 2026-11-30; C14): Next (an empty line) and Stop (`q`), with "Page N of M" as the note. Any other press ends the paging as a typed line does.
+- **A talk's answer paging** (owner ruling 4, option A): pages break only inside the NPC's answer; the topic list (heading, entries, footer) is never split: it sits under the last answer page when it fits the room left, else starts a page of its own; a list taller than a page pages between whole entries. A game menu's text travels with its keep-together units (`menu.RenderParts`, `events.Message.Units`) and the one cutter (`pager.Cut`) keeps them; a card's entries and footer are one unit, so Accept and Leave never split (C98). While the page showing the list's first entry is still ahead the stop line reads "q for topics" and `q` shows that page (C86); the deck shows Next and Topics. Before a card (Accept and Leave) the stop line reads "q for choices" and the deck's button reads Choices (C71). After `q` cuts a list short on its own pages, the next Enter shows the list again, once (C87). Pages follow the real screen with no 10-row floor (`pager.MinScreenRows`), so a sideways phone (9 rows) gets pages of 7 whose first row stays on screen.
+- **A fight** (owner ruling 3): a fight closes an open talk ("You break off your talk with X as the fight begins") and the deck shows the combat state at once; a talk button still on screen is refused as stale.
+- **Binding** (P29; C6 to C10): every choice id is issued by `buttons.IssueMenu` for one owner (the open game menu, the question's menu object or the free-text question itself, or the page stop now showing), and re-issued only when the owner changes. A press carries its owner in `events.Input.Owner`; `processInput` refuses a press whose owner is no longer open before any routing, so a late tap never answers a later question or pages a later reply. A press sends what typing would (C7), so every existing rule runs unchanged.
+- **Re-sending** (C11): the deck goes again after every input and on `MenuChanged`; a new set of choices holds the deck 500 ms and a choice press waits for it (C19, C20).
+- **The Map tab** (D31, C15): under a prompt its T holds; while pages wait or a talk is open it stays live.
+- **Interim (P24, C16):** P17's prompt half waits for plan 3c's Flee: a prompt opened in a fight shows its choices and the Map tab's T held until then; typed `flee` still closes a non-modal prompt and runs.
+- The playtest harness reads no card text (plan 3f E50); its goals are prose, and the one text change (the `NoEnter` footer) is read by no harness code.
 
 ## 9. Contextual buttons
 

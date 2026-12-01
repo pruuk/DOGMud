@@ -26,7 +26,10 @@ a line the client wraps counts for each row it fills.
   the rows the stop line fills as drawn, less 1 for the prompt, at least 1
   and at most `MaxSize`. There is no 10-row floor there (plan 3f C44): the
   sideways S21 reports 9 rows and gets 7-row pages, where a floor made each
-  page taller than the screen. `Size` measures the "q to stop" line; a
+  page taller than the screen. `MinScreenRows` is also the floor
+  `users.StoreReportedRows` clamps a web client's reported height to (a
+  telnet NAWS height is stored as sent and read here as at least
+  `MinScreenRows`). `Size` measures the "q to stop" line; a
   reply with a list reserves its longer line (`Pages`), a row more under 35
   columns (C73).
 - The stop line's rows (unexported `stopRows`): `StopLine` word wrapped at
@@ -64,7 +67,15 @@ a line the client wraps counts for each row it fills.
   sits under them. A list taller than a page breaks only between its units;
   a unit taller than a page starts a new page and is cut by rows there. No
   page starts with a blank line (leading blanks are dropped, page 1
-  included).
+  included). Pinned by `TestCut`,
+  `TestCut_AListThatDoesNotFitTheRowsLeftStartsItsOwnPage`,
+  `TestCut_AUnitTallerThanAPageIsCutByRows`,
+  `TestCut_TheSkipLandsOnTheFirstEntry`,
+  `TestCut_ListIsWhereTheLastListStarts`,
+  `TestCut_UnitsThatDoNotAddUpAreFreeText`, and on the live talk fixtures
+  (Toke upright and sideways, Delk) by `TestPages_TokeUprightNeverSplitsAnEntry`,
+  `TestPages_DelksListIsNeverSplit` and
+  `TestPages_TokeSidewaysFitsTheNineRowScreen`.
 - `Join(page) string`: the text to send for a page, ending with a colour
   reset so a colour left open does not reach the stop line.
 - `StopLine(page, of int, skipTo string) string`: the prompt while pages

@@ -18,7 +18,7 @@ package owns everything that needs a user, a room or a mob.
 | `companion.go` | `CompanionTopic(user, mob, what)`: resolves the owner's `companion-ask` words to one eligible info topic key (key, or the one label holding every word; never an offer, a hand-in or a `behavior` topic) plus the info labels for the refusal line; `AskForOwner(ownerId, mobInstanceId, key, authorized)`: plays that info topic as the owner choosing it, with no owner line and no menu; this package's `init` installs it as the companion NPC asker (`companionai.SetNpcAsker`), so the module's `sayto` reaches it through `companionai.AskNpc`; `modules/aicompanion` imports this package (as `talkflow`) only for `CompanionTopic` |
 | `card.go` | `offerCardBody(t, q, names, lastRun)` is `cardBody` with the offer topic's `objective` (tier 1) replacing the first line; `cardBody(q, names, lastRun)`: the offer card's body (phase 2 spec 3, 4.3), the first step's description, `"Reward: " + quests.RewardSummary`, and for a repeatable the repeat line (the last-time line when `lastRun`); `talk.go`'s `offerCard` sets it as the card's `Body` with `cardNames(character)`, which is `questworld.Names()` plus `SkillMet` from the character's skill levels, so a repeat run's card leaves out training already met |
 | `nextoffer.go` | `queueRedraw` brings the talk back after any choice that granted a quest token, on the event queue behind the grant: `events.TalkNextOffer` after a hand-in, `events.TalkMenuAgain` after anything else (an accepted offer). `HandleTalkNextOffer` (registered in `internal/hooks/hooks.go`) computes `nextOffers` once the final token has landed and pitches the one offer gated on it as if chosen (phase 2 spec 4.1), else re-shows the talk menu; `HandleTalkMenuAgain` re-shows the menu. Both say and open nothing while a menu gate holds or a prompt is open, so an offer waits in the talk menu with its `[!]` |
-| `talk.go` | `Talk(user, room, mob)`: the approach line, opener and breadcrumbs, then the private talk menu (refused first with `TalkSightLine` when the player cannot see the NPC by name, `seesByName`); info and hand-in choices (player line, handover line, NPC reply; a choice that granted a quest token then has the talk menu redrawn from the event queue by `queueRedraw`, `nextoffer.go`), the offer pitch and its Accept / Leave card, and `player_topic` for `behavior` topics (a behavior topic whose effects landed closes the menu instead of re-showing it, R18) |
+| `talk.go` | `Talk(user, room, mob)`: the approach line, opener and breadcrumbs, then the private talk menu (refused first with `TalkSightLine` when the player cannot see the NPC by name, `seesByName`); info and hand-in choices (player line, handover line, NPC reply; a choice that granted a quest token then has the talk menu redrawn from the event queue by `queueRedraw`, `nextoffer.go`), the offer pitch and its Accept / Leave card, and `player_topic` for `behavior` topics (a behavior topic whose effects landed closes the menu instead of re-showing it, R18). `cardMenu(label)` builds both cards (`offerCard`, `saleCard`): `menu.Confirm(label, "Accept", "Leave")` with `NoEnter`, entry `no` marked `Back` with `DeckLabel: "Topics"`, and a hidden `farewell` entry (`cardFarewell`, `DeckLabel: "Leave"`), the touch deck's Leave (plan 3f, below) |
 
 ## Sales
 
@@ -98,6 +98,30 @@ same learned line `GameBridge.LearnRecipe` prints.
   (shown after the choice's lines, quest banner and rewards included) and
   `Session.MobInstanceId` (the menu closes, with a line, the moment the NPC
   leaves the room or dies).
+- Enter never leaves a talk (owner ruling 2026-11-30): the talk list
+  (`dialogue.DialogueFile.Menu`) and both cards are `menu.Menu.NoEnter`, so
+  Enter answers nothing there and the footer reads "Type a number."; the
+  cards set it too (plan 3f C40), so a stray Enter after the last page never
+  declines an offer. Leaving takes Leave. `cardMenu` keeps `Confirm`'s
+  `Default: "no"`, which `NoEnter` makes unused. Pinned by
+  `TestGameMenusSetNoEnter` and `TestOpenMenuCallersAreOnlyTalkGo`
+  (`noenter_guard_test.go`).
+- The touch deck's Leave on a card (touch arc spec 3 R3, D29): each card
+  carries the hidden `farewell` entry, and both cards' choose handlers
+  return on it without re-opening the list, so the talk ends silently, as
+  Leave on the talk list does (`users.choose` has already closed the card).
+  A typed `farewell` on telnet does the same, as any entry's exact `Id`
+  does. The text still reads `1. Accept` / `2. Leave`; entry 2 is drawn on
+  the deck as Topics in the back slot, since it returns to the list.
+  `TestCardMenu_ConfirmsTextWithTheNoEnterFooterAndTheDeckFields` here;
+  `TestOffer_CardFarewellEndsTheTalkSilently` and
+  `TestSale_CardFarewellEndsTheTalkAndChargesNothing` in
+  `internal/usercommands`.
+- A fight closes an open talk at once ("You break off your talk with X as
+  the fight begins", the busy push through `users`' `menuGate`), and the
+  deck then shows the fight (owner ruling 3, 2026-11-30;
+  `TestTouchGuard_AFightClosesTheTalkOnTheDeckToo` in
+  `internal/usercommands`).
 - During a choice the PlayerState callbacks' private lines (delivery, gold
   received or paid, refusals) are buffered (`talkState`, `lineBuffer`) and
   flushed after the handover line and before the NPC reply, also when Apply

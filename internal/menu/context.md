@@ -12,7 +12,7 @@ send the text. Part of the quest-arc phase 0 work (#375).
 
 | File | What it holds |
 |---|---|
-| `menu.go` | `Entry`, `Menu`, the `Marker*` constants, `Render`, column layout; all word wrapping (heading, body, labels, details, footer) goes through `messaging.WrapAnsi` |
+| `menu.go` | `Entry`, `Menu`, the `Marker*` constants, `Render`, `RenderParts`, `Menu.Numbered`, `Menu.HiddenEntries`, `Menu.IsCard`, column layout; all word wrapping (heading, body, labels, details, footer) goes through `messaging.WrapAnsi` |
 | `resolve.go` | `ResultKind`, `Result`, `Resolve`, `Confirm` |
 | `lines.go` | `CloseReason`, `InterruptLine`, `FollowLines` |
 | `lint.go` | `LintLabels` |
@@ -31,6 +31,17 @@ send the text. Part of the quest-arc phase 0 work (#375).
 - `Detail`: optional second line, indented under the label.
 - `Dim`: render grey (heard info, small talk).
 - `Aliases`: extra exact words that pick this entry ("y", "n").
+- `Hidden` (plan 3f, touch arc spec 3 D29): the entry is not rendered, not
+  numbered and not counted by the footer; `Resolve` matches it only by its
+  `Id` (case-insensitive), never its label, an alias or a prefix. The touch
+  deck shows it as a button, so a card offers the deck's Leave while its
+  text stays as it was. `LintLabels` refuses an all-digit hidden `Id`, one
+  that repeats another id or takes a visible entry's word, and a `Default`
+  naming a hidden entry.
+- `Back`: the touch deck draws the entry in its back slot (a card's
+  Topics). The text is unchanged.
+- `DeckLabel`: the deck's word for the entry when it differs from `Label`
+  (`""` uses `Label`). The text never shows it.
 
 `Menu` is a heading, entries and an optional final Leave entry:
 
@@ -49,12 +60,45 @@ send the text. Part of the quest-arc phase 0 work (#375).
   mode `Detail` is not shown.
 - `Prefix`: a unique label prefix resolves (builders only).
 - `AcceptText`: an unmatched line resolves as `Text` (free-text builders).
+- `NoEnter` (plan 3f, owner ruling 2026-11-30): Enter answers nothing.
+  `Resolve` returns `Empty` for a blank line before `Default` and `Leave`
+  are read, and the computed footer is "Type a number.". The talk list
+  (`dialogue.DialogueFile.Menu`) and both cards (`conversation.cardMenu`)
+  set it, so Enter never leaves a talk or declines an offer. Prompt menus
+  never set it.
+
+Read-only views of a menu for the touch deck (plan 3f): `Numbered()` is the
+entries as `Render` numbers them (hidden ones left out, the Leave entry last
+with an empty `Id`); `HiddenEntries()` is the hidden ones in order;
+`IsCard()` is true when an entry has `Back` set (an offer's or a sale's
+card). Pinned by `TestNumbered_ListsWhatTheTextNumbersThenLeave`.
 
 ## Render
 
 `Render(m, width)` draws for a reader `width` columns wide, always
 `UserRecord.WrapWidth()` in production. Callers send the result on
 `messaging.CategoryScreen` (player menus) or `CategoryAdmin` (builders).
+It is the text of `RenderParts`, the one renderer.
+
+`RenderParts(m, width) (string, []int)` returns the same text and its
+keep-together units: the line counts, in order, of the stretches the pager
+must not split (plan 3f option A, C46). The heading, the body and the first
+entry, with every line between them, are unit 1; each further entry (its
+wrapped label and `Detail` lines) is one unit; the last entry's unit also
+takes the blank line and the footer. A card (`IsCard`) has two units
+instead, its heading and body, then every entry with the blank line and the
+footer, so Accept and Leave never split (C98); a card with no heading or
+body is one unit. A `Columns: 2` menu, or one with no entries, is one unit.
+The units add up to the text's lines (`TestRenderParts_UnitsCoverEveryLine`,
+`TestRenderParts_HeadingWithTheFirstEntryFooterWithTheLast`,
+`TestRenderParts_ACardKeepsItsChoicesTogether`). `users.OpenMenu` sends the
+units with the text (`events.Message.Units`).
+
+A hidden entry, `Back` and `DeckLabel` change neither the text nor the
+numbers (`TestRender_HiddenBackAndDeckLabelLeaveTheTextAlone`,
+`TestRender_DeckFieldsLeaveTheTelnetBytesAlone`), so a card's telnet text is
+byte for byte what it was except the `NoEnter` footer
+(`TestRender_NoEnterChangesOnlyTheFooterOnTheTelnetPort`).
 
 - Each line is a 2-space margin, the right-aligned number, a 4-wide marker
   column, then the label. Numbers are padded to the width of the largest.
@@ -73,8 +117,10 @@ send the text. Part of the quest-arc phase 0 work (#375).
   `TestRender_DimLineIsDimmerOnTheTelnetPort`.
 - `Columns: 2` places entries in two 39-wide cells; labels are cut to fit and
   `Detail` is dropped.
-- The footer is `Footer` when set; otherwise "Type a number, or press Enter
-  for N." when `Default` names an entry; otherwise "Type a number, or press
+- The footer is `Footer` when set; otherwise "Type a number." on a `NoEnter`
+  menu (a telnet change the owner approved, 2026-11-30); otherwise "Type a
+  number, or press Enter for N." when `Default` names an entry (N counts
+  only the visible entries); otherwise "Type a number, or press
   Enter to leave." when `Leave` is set; otherwise "Type a number." It wraps
   to the width given to `Render`, as `Body` and `Detail` do.
 
@@ -93,7 +139,16 @@ with a `Kind`, and `Entry`, `Matches` or `Text` where they apply.
 `ResultKind` values: `NotAnAnswer` (a game menu closes and the line runs as a
 command), `Chosen`, `Leave` (the Leave entry, or Enter on a menu with Leave and
 no Default), `NoSuchNumber`, `Ambiguous` (several prefix matches, `Matches`
-set), `Empty` (Enter with no Default and no Leave), `Text`.
+set), `Empty` (Enter on a `NoEnter` menu, or with no Default and no Leave),
+`Text`.
+
+- With `NoEnter` set a blank line is `Empty` before `Default` and `Leave`
+  are read (`TestResolve_NoEnterAnswersNothingOnEnter`). Prompt menus never
+  set it, so `AskMenu` and `AskConfirm` keep "press Enter for N" and Enter
+  picks their `Default` or `Leave`.
+- Numbers count only the visible entries; a hidden entry answers only its
+  `Id` (`TestResolve_NumbersSkipAHiddenEntry`,
+  `TestResolve_AHiddenEntryIsMatchedOnlyByItsId`).
 
 ## Confirm
 

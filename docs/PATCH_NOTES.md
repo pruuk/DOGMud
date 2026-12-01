@@ -1,5 +1,19 @@
 # DOGMud Patch Notes
 
+## 2026-12-01: Talking and answering by touch
+
+- On a phone or tablet, talking to someone turns the buttons above the command box into the conversation's choices. Each topic shows its number. A ! marks a quest on offer, a ? marks a quest to hand in, and a * marks a topic worth asking about. Topics you have already heard look dimmer.
+- Leave ends the conversation from any page of topics. When there are more topics than fit, More shows the rest.
+- When someone offers a quest or a sale, the buttons read Topics, Accept and Leave. Topics takes you back to the list, and Leave ends the talk.
+- A question with choices, such as picking a lock or the question about how much of Gaius you already know, shows its answers as numbered buttons. A question that wants words greys the buttons and asks you to type your answer.
+- When a long reply waits for you to read on, Next shows the next page and Stop ends it.
+- In a conversation, a topic is never cut between two pages. A long answer comes first, page by page. When the list of topics does not fit under the end of the answer, it starts on a page of its own. Type q, or tap Topics, to go straight to the list.
+- When an offer runs past one page, type q, or tap Choices, to go straight to Accept and Leave.
+- If you stop a long list of topics part way with q, press Enter to see the whole list again.
+- Pressing Enter in a conversation shows the next page. It no longer ends the conversation or turns down an offer. To end it, choose Leave.
+- Pages fit your screen, also with your phone on its side, so the top of each page stays in view.
+- Typing a number to choose works as before.
+
 ## 2026-11-30: Shelter indoors
 
 - Twelve inns, shops and mills no longer show the weather or the season inside: the Crossing Inn and its trading post, both common rooms on the North Road, the Sheaf and Sickle, the Golden Bough, the General Store, the Chandlery, the Quayside Tavern, the Travelers' Inn and both watermills. Their light is unchanged.
@@ -13,7 +27,6 @@
 - A small corner mark means a long press does more. Press and hold Look to look at one thing in the room.
 - With your phone on its side, the buttons beside the game now come in five rows, so you get the same buttons as upright.
 - Screen reader users get every choice by tapping, with no long press needed.
-- Conversations and lock picking still need a typed answer for now.
 - Sly Tam no longer works the Lake & Ladle's common room. Look for him in the cellar below it: the stair is at the end of the counter.
 - Old Mabbot the peddler no longer walks into the Lake & Ladle's common room. He still wanders the road and the yard outside the inn.
 

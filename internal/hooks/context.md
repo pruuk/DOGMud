@@ -2663,7 +2663,14 @@ so nothing in `hooks` hides a speaker's name itself.
 
 - `Message_SendMessage` holds a `Message` with `Reply` set (#842) on the
   user (`HoldReply`) instead of sending it; any other message first sends the
-  pages still waiting if the player is in combat (`FlushPagesInCombat`).
+  pages still waiting if the player is in combat (`FlushPagesInCombat`). A
+  reply message is held with its units and whether it is a card,
+  `HoldReply(textOut, message.Units, message.Card)` (plan 3f option A), so
+  the pager never splits a game menu's entry and its stop line names what q
+  skips to. `AnsiParse` and `StripCharsForScreenReaders` keep every line
+  break, so the units still count the lines held
+  (`TestPager_AMenusUnitsReachThePager`,
+  `TestPager_ACardsFlagReachesThePager`, `pager_reply_test.go`).
 - `Pager_ReplyEnd` (`InputDone`): sends `UserRecord.EndReply()`: the whole
   reply, or its first page with the stop line as the next prompt. It does
   not close the reply window; `events.ProcessEvents` closed it as it popped
