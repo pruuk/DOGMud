@@ -132,8 +132,12 @@ the action ("Yes, disband it" / "No, keep it"); otherwise pass "Yes" and "No".
 `LintLabels(m)` returns one problem string per breach of the rules a machine
 can check: empty label, label over 50 characters, `Detail` over 70, an em or
 en dash in a label or detail, an "Ask:" or "Task:" prefix, a duplicate label,
-a duplicate `Id`, and a `Default` that names no entry. The Leave label is
-linted like any other entry. Phase 1 wires it into the dialogue validator.
+a duplicate `Id`, and a `Default` that names no entry or a hidden one. The
+Leave label is linted like any other entry. A hidden entry's `Id` must not be
+all digits, repeat another id, or equal (in any case) the Leave label or a
+visible entry's label, id or alias: `Resolve` matches it in the same pass as
+those words, so it would take one over (plan 3f). Phase 1 wires it into the
+dialogue validator.
 
 ## Menu language conventions
 

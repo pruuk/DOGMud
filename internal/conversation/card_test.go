@@ -121,4 +121,7 @@ func TestCardMenu_ConfirmsTextWithTheNoEnterFooterAndTheDeckFields(t *testing.T)
 	require.True(t, n[1].Back, "the text's Leave returns to the topics: the deck's back slot")
 	require.Equal(t, "Topics", n[1].DeckLabel)
 	require.Equal(t, []menu.Entry{{Id: cardFarewell, Hidden: true, DeckLabel: "Leave"}}, card.HiddenEntries())
+	// farewell takes no word a player types on the card: not Accept, Leave,
+	// yes, no, y or n (menu.LintLabels).
+	require.Empty(t, menu.LintLabels(card))
 }

@@ -131,3 +131,34 @@ func TestLintLabels_HiddenEntries(t *testing.T) {
 		t.Errorf("a hidden entry with an all-digit id: %v", probs)
 	}
 }
+
+// Resolve matches a hidden entry's id in the same pass as the visible
+// entries' labels, ids and aliases, and before the Leave label, so a hidden
+// id that equals any of those words (in any case) would take over what that
+// word types, or be taken over by it. Each is refused.
+func TestLintLabels_HiddenIdMustNotTakeATypedWord(t *testing.T) {
+	cases := []struct {
+		name string
+		m    Menu
+		want string
+	}{
+		{"the Leave label", Menu{Entries: []Entry{{Id: "a", Label: "One"}, {Id: "LEAVE", Hidden: true}}, Leave: "Leave"},
+			`hidden entry (LEAVE): id is the Leave label "Leave"`},
+		{"a visible alias", Menu{Entries: []Entry{{Id: "h", Hidden: true}, {Id: "yes", Label: "Accept", Aliases: []string{"y", "H"}}}},
+			`hidden entry (h): id is entry "yes"'s word "H"`},
+		{"a visible label", Menu{Entries: []Entry{{Id: "accept", Hidden: true}, {Id: "yes", Label: "Accept"}}},
+			`hidden entry (accept): id is entry "yes"'s word "Accept"`},
+		{"a visible id in another case", Menu{Entries: []Entry{{Id: "yes", Label: "Accept"}, {Id: "Yes", Hidden: true}}},
+			`hidden entry (Yes): id is entry "yes"'s word "yes"`},
+	}
+	for _, c := range cases {
+		if probs := LintLabels(c.m); !hasProblem(probs, c.want) {
+			t.Errorf("%s: want %q, got %v", c.name, c.want, probs)
+		}
+	}
+	// An exact repeat of a visible id is reported once, as a duplicate.
+	dup := LintLabels(Menu{Entries: []Entry{{Id: "a", Label: "One"}, {Id: "a", Hidden: true}}})
+	if len(dup) != 1 || !hasProblem(dup, "hidden entry (a): duplicate id") {
+		t.Errorf("an exact repeat: %v", dup)
+	}
+}

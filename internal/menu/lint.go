@@ -19,7 +19,9 @@ var dashes = string(rune(0x2013)) + string(rune(0x2014))
 // length, no em or en dashes, no "Ask:" / "Task:" prefix, no duplicate
 // labels or ids, and a Default that names a real entry the text shows (not
 // a Hidden one). The Leave label is linted like any other; a Hidden entry
-// has no label to lint, but its id must not repeat another's. Phase 1 wires
+// has no label to lint, but its id must not repeat another's, nor equal
+// (in any case) the Leave label or a visible entry's label, id or alias,
+// since a typed word would then pick the wrong entry. Phase 1 wires
 // it into the dialogue validator.
 func LintLabels(m Menu) []string {
 	var probs []string
@@ -75,6 +77,25 @@ func LintLabels(m Menu) []string {
 			probs = append(probs, fmt.Sprintf("hidden entry (%s): duplicate id", e.Id))
 		}
 		seenID[e.Id] = true
+		// Resolve matches a hidden id in the same pass as the visible
+		// entries' labels, ids and aliases, and before the Leave label, all
+		// case-insensitively, so a hidden id equal to one of those words
+		// would take over what that word types, or lose it to the word.
+		if m.Leave != "" && strings.EqualFold(e.Id, m.Leave) {
+			probs = append(probs, fmt.Sprintf("hidden entry (%s): id is the Leave label %q", e.Id, m.Leave))
+		}
+		for _, v := range m.visible() {
+			words := append([]string{v.Label}, v.Aliases...)
+			if v.Id != e.Id {
+				// An exact repeat is the duplicate id reported above.
+				words = append(words, v.Id)
+			}
+			for _, w := range words {
+				if w != "" && strings.EqualFold(e.Id, w) {
+					probs = append(probs, fmt.Sprintf("hidden entry (%s): id is entry %q's word %q", e.Id, v.Id, w))
+				}
+			}
+		}
 	}
 	// A leave alias is checked first, so one that matches an entry's id or
 	// alias would hide that entry.
