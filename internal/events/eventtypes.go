@@ -179,6 +179,12 @@ type Input struct {
 	// connection has sent, the same count the client keeps (plan 6, R7).
 	// 0 for telnet and for lines the game queues itself.
 	Seq uint64
+	// Owner is what a touch choice press answers (plan 3f, C8): the open
+	// game menu, a prompt question's menu or the question, or a page stop,
+	// as users.UserRecord.AnswerOwner returned it when the press's id was
+	// issued. world.processInput refuses the press when that is no longer
+	// what the player's next line would answer. nil for every other line.
+	Owner any
 }
 
 func (i Input) Type() string { return `Input` }

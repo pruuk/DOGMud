@@ -153,7 +153,7 @@ func (w *World) HandleInputEvents(e events.Event) events.ListenerReturn {
 		}
 
 		w.noteClientInputRan(input, turnCt)
-		w.processInput(input.UserId, input.InputText, input.Flags, input.Seq)
+		w.processInput(input.UserId, input.InputText, input.Flags, input.Seq, input.Owner)
 
 		return events.Continue
 	}
@@ -197,7 +197,7 @@ func (w *World) HandleInputEvents(e events.Event) events.ListenerReturn {
 	}
 
 	w.noteClientInputRan(input, turnCt)
-	w.processInput(input.UserId, input.InputText, input.Flags, input.Seq)
+	w.processInput(input.UserId, input.InputText, input.Flags, input.Seq, input.Owner)
 
 	w.userInputEventTracker[input.UserId] = struct{}{}
 
@@ -1048,7 +1048,11 @@ func queueInputDone(userId int, seq uint64) {
 	events.AddToQueue(events.InputDone{UserId: userId, Seq: seq}, events.InputDonePriority)
 }
 
-func (w *World) processInput(userId int, inputText string, flags events.EventFlag, seq uint64) {
+// processInput handles one player's line: the pager, a game menu, a prompt
+// question, then the command or macro. seq is the web client's line number
+// (0 otherwise); owner is what a touch choice press answers (plan 3f, C8),
+// nil for every other line.
+func (w *World) processInput(userId int, inputText string, flags events.EventFlag, seq uint64, owner any) {
 
 	user := users.GetByUserId(userId)
 	if user == nil { // Something went wrong. User not found.
@@ -1075,6 +1079,19 @@ func (w *World) processInput(userId int, inputText string, flags events.EventFla
 	// line queued ahead of it does not.
 	if flags.Has(events.CmdButtonStay) {
 		defer events.AddToQueue(events.ButtonLineDone{UserId: userId})
+	}
+
+	// A touch choice press (plan 3f, C8) answers only what it was issued
+	// for: the open game menu, the prompt question's menu or question, or
+	// the page stop it showed (users.AnswerOwner). A line queued ahead of it
+	// may have answered, replaced or closed that, so it is checked here,
+	// where the line is routed, before the pager: a late Next never pages a
+	// later page, and a question-1 press never answers question 2. A refused
+	// press is answered as stale (events.ButtonStale, modules/gmcp); its
+	// InputDone above still fires.
+	if owner != nil && owner != user.AnswerOwner() {
+		events.AddToQueue(events.ButtonStale{UserId: userId})
+		return
 	}
 
 	// A typed line at a page stop goes to the pager first (#842): Enter shows
@@ -1113,18 +1130,18 @@ func (w *World) processInput(userId int, inputText string, flags events.EventFla
 		return
 	}
 
-	// A touch press's line reaches RouteMenuInput above as typing does: if a
-	// line queued ahead of the press opened a game menu, the press's line
-	// goes to that menu (a line the menu does not recognise closes it and
-	// runs below as a command). Plan 3f adds the check that a menu press
-	// names the menu now open (touch arc spec 3, section 6). A touch press
-	// never answers a prompt question (#781, D13). pressButton refuses a
-	// press while a prompt is open, but a line queued ahead of the press may
-	// have opened one since; the press is dropped without a word. The
-	// deferred InputDone above still fires, and the press's place in the
-	// player's pending inputs was freed when the queue popped it
+	// Any other touch press's line reaches RouteMenuInput above as typing
+	// does: if a line queued ahead of the press opened a game menu, the
+	// line goes to that menu (a line the menu does not recognise closes it
+	// and runs below as a command). Such a press never answers a prompt
+	// question (#781, D13, narrowed by R5 to presses with no owner):
+	// pressButton refuses one while a prompt is open, but a line queued ahead
+	// of it may have opened one since, so it is dropped without a word. A
+	// choice press whose owner matched above is the question's own answer and
+	// goes on. The deferred InputDone above still fires, and the press's
+	// place in the player's pending inputs was freed when the queue popped it
 	// (events.CmdFromClient), so a dropped press holds no slot.
-	if flags.Has(events.CmdButton) && user.GetPrompt() != nil {
+	if flags.Has(events.CmdButton) && owner == nil && user.GetPrompt() != nil {
 		return
 	}
 

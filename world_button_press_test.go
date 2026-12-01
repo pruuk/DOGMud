@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/configs"
@@ -34,7 +35,7 @@ func runInputNoWorld(userId int, line string, flags events.EventFlag) (reachedCo
 			reachedCommand = true
 		}
 	}()
-	(&World{}).processInput(userId, line, flags, 0)
+	(&World{}).processInput(userId, line, flags, 0, nil)
 	return false
 }
 
@@ -134,4 +135,107 @@ func TestRouteMenuInput_AnAcceptTextGameMenuTakesNoFreeText(t *testing.T) {
 	require.False(t, u.RouteMenuInput("north", true), "the line runs as a command")
 	require.False(t, chosen)
 	require.False(t, u.HasOpenMenu(), "the menu closed")
+}
+
+// runPressNoWorld is runInputNoWorld for a touch choice press bound to owner
+// (plan 3f, C8).
+func runPressNoWorld(userId int, line string, owner any) (reachedCommand bool) {
+	defer func() {
+		if recover() != nil {
+			reachedCommand = true
+		}
+	}()
+	(&World{}).processInput(userId, line, events.CmdTyped|events.CmdFromClient|events.CmdButton, 0, owner)
+	return false
+}
+
+// Section 6, C8: a press answers only the menu it was issued for. The talk
+// list shown again is a new menu (E15), so a press issued for the list as it
+// was is refused as stale before any routing: nothing chosen, the line never
+// runs as a command, its InputDone still fires. A press for the list now
+// open answers it.
+func TestProcessInput_AMenuPressAnswersOnlyTheMenuItWasIssuedFor(t *testing.T) {
+	u := pressUser(t, 984320)
+	var chosen []string
+	m := menu.Menu{Heading: "Talking with Kael", Leave: "Leave", Entries: []menu.Entry{{Id: "a", Label: "Alpha"}, {Id: "b", Label: "Beta"}}}
+	s := menu.Session{OnChoose: func(e menu.Entry) { chosen = append(chosen, e.Id) }}
+	_, ok := u.OpenMenu(m, s)
+	require.True(t, ok)
+	old := u.AnswerOwner()
+	_, ok = u.OpenMenu(m, s)
+	require.True(t, ok)
+	events.DrainAllQueuedEventsForTest()
+
+	require.False(t, runPressNoWorld(u.UserId, "2", old), "a stale press never runs as a command")
+	require.Empty(t, chosen, "and never answers the list now open")
+	require.True(t, u.HasOpenMenu())
+	require.Len(t, events.DrainQueuedByTypeForTest(`ButtonStale`), 1, "answered as stale")
+	require.Len(t, events.DrainQueuedByTypeForTest(`InputDone`), 1, "the line is still marked done")
+
+	runPressNoWorld(u.UserId, "2", u.AnswerOwner())
+	require.Equal(t, []string{"b"}, chosen)
+	require.Empty(t, events.DrainQueuedByTypeForTest(`ButtonStale`))
+}
+
+// R5, C8: a press bound to its question's menu passes the button drop and
+// answers it, as the typed number would. (The answered prompt then runs its
+// command, which with no world panics or finishes the prompt; either way the
+// answer is recorded first, so only the question is asserted.)
+func TestProcessInput_APressBoundToItsQuestionAnswersIt(t *testing.T) {
+	u := pressUser(t, 984323)
+	p, ok := u.StartPrompt("zzanswer", "")
+	require.True(t, ok)
+	q := p.AskMenu(menu.Confirm("First?", "Yes", "No"))
+	runPressNoWorld(u.UserId, "1", u.AnswerOwner())
+	require.True(t, q.Done, "a press bound to its question passes the button drop")
+	require.Equal(t, "yes", q.Response)
+}
+
+// Guard 1's prompt half at the routing (C8): once the handler has asked
+// question 2, a press issued for question 1 is refused before any routing,
+// and a press issued for question 2 answers it.
+func TestProcessInput_AQuestionOnePressIsRefusedAtQuestionTwo(t *testing.T) {
+	u := pressUser(t, 984321)
+	p, ok := u.StartPrompt("zzanswer", "")
+	require.True(t, ok)
+	q1 := p.AskMenu(menu.Confirm("First?", "Yes", "No"))
+	first := u.AnswerOwner()
+	q1.Answer("1") // answered as the typed line would, then the handler asks on
+	q2 := p.AskMenu(menu.Confirm("Second?", "Yes", "No"))
+	events.DrainAllQueuedEventsForTest()
+
+	require.False(t, runPressNoWorld(u.UserId, "1", first), "a stale press never runs as a command")
+	require.False(t, q2.Done, "a question-1 press never answers question 2")
+	require.Len(t, events.DrainQueuedByTypeForTest(`ButtonStale`), 1)
+
+	runPressNoWorld(u.UserId, "2", u.AnswerOwner())
+	require.True(t, q2.Done)
+	require.Equal(t, "no", q2.Response)
+}
+
+// Section 8 (#976): a Next press pages once. A second tap of the same Next,
+// issued for page 1's stop, is refused while page 2's stop shows; Stop
+// bound to the stop showing drops the rest.
+func TestProcessInput_AStaleNextNeverPagesALaterPage(t *testing.T) {
+	u := pressUser(t, 984322)
+	u.PageSize = 10
+	for i := range 25 {
+		u.HoldReply(fmt.Sprintf("line %d\n", i+1), nil, false)
+	}
+	u.EndReply()
+	s1 := u.PageStopView()
+	require.NotNil(t, s1, "premise: page 1 of 3 waits")
+
+	runPressNoWorld(u.UserId, "", s1)
+	require.NotNil(t, u.PageStopView(), "Next left a page waiting")
+	require.Equal(t, 2, u.PageStopView().Page, "Next showed page 2")
+
+	events.DrainAllQueuedEventsForTest()
+	require.False(t, runPressNoWorld(u.UserId, "", s1))
+	require.NotNil(t, u.PageStopView(), "the same Next pages once: page 3 still waits")
+	require.Equal(t, 2, u.PageStopView().Page, "the same Next pages once")
+	require.Len(t, events.DrainQueuedByTypeForTest(`ButtonStale`), 1)
+
+	runPressNoWorld(u.UserId, "q", u.AnswerOwner())
+	require.False(t, u.PagesWaiting(), "Stop dropped the rest")
 }

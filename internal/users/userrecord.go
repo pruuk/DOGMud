@@ -477,7 +477,22 @@ func (u *UserRecord) InputBlocked() bool {
 // whether it was queued: a command carrying events.CmdFromClient is refused
 // while the player's pending inputs are at the cap (events.TryAddToQueue).
 func (u *UserRecord) CommandFlagged(inputTxt string, flagData events.EventFlag, waitSeconds ...float64) bool {
+	return u.queueFlagged(inputTxt, flagData, nil, waitSeconds)
+}
 
+// CommandAnswer queues line, a touch choice press's answer, as
+// CommandFlagged does with no wait, bound to owner (events.Input.Owner): the
+// AnswerOwner the press's id was issued for, so world.processInput can
+// refuse it once that is no longer open (plan 3f, C8). It reports whether it
+// was queued.
+func (u *UserRecord) CommandAnswer(line string, flags events.EventFlag, owner any) bool {
+	return u.queueFlagged(line, flags, owner, nil)
+}
+
+// queueFlagged is CommandFlagged and CommandAnswer: it blocks input when the
+// flags ask, and queues the line with its flags and owner through the
+// pending-input cap.
+func (u *UserRecord) queueFlagged(inputTxt string, flagData events.EventFlag, owner any, waitSeconds []float64) bool {
 	readyTurn := commandReadyTurn(waitSeconds)
 
 	if flagData&events.CmdBlockInput == events.CmdBlockInput {
@@ -489,8 +504,8 @@ func (u *UserRecord) CommandFlagged(inputTxt string, flagData events.EventFlag, 
 		InputText: inputTxt,
 		ReadyTurn: readyTurn,
 		Flags:     flagData,
+		Owner:     owner,
 	})
-
 }
 
 // QueueCondition queues a condition the producer has filled in, stamping this

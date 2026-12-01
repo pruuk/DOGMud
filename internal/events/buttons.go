@@ -12,3 +12,15 @@ type ButtonLineDone struct {
 
 // Type names the event for the listener registry.
 func (b ButtonLineDone) Type() string { return `ButtonLineDone` }
+
+// ButtonStale is queued when a touch choice press reaches
+// world.processInput after what it answered has gone (plan 3f, C8): a line
+// queued ahead of it answered, replaced or closed the menu, the question or
+// the page stop it was issued for. modules/gmcp answers it as a stale press:
+// the stale-button line and the deck back at its top.
+type ButtonStale struct {
+	UserId int
+}
+
+// Type names the event for the listener registry.
+func (b ButtonStale) Type() string { return `ButtonStale` }

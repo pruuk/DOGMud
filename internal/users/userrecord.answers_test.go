@@ -317,3 +317,24 @@ func TestAnswerOwner_FollowsProcessInputsOrder(t *testing.T) {
 	u.ClearPrompt()
 	require.Equal(t, ChoicePages, u.AnswerKind())
 }
+
+// C8: CommandAnswer queues the press's line as CommandFlagged does, carrying
+// its owner; every other queued line carries none.
+func TestCommandAnswer_QueuesTheLineWithItsOwner(t *testing.T) {
+	events.DrainAllQueuedEventsForTest()
+	t.Cleanup(func() { events.DrainAllQueuedEventsForTest() })
+	u := NewTestUser(1, "alice", "Aliceia", 0)
+	owner := &PageStop{Page: 1, Of: 2}
+	require.True(t, u.CommandAnswer("2", events.CmdTyped|events.CmdButton, owner))
+	got := events.DrainQueuedByTypeForTest(`Input`)
+	require.Len(t, got, 1)
+	in := got[0].(events.Input)
+	require.Equal(t, "2", in.InputText)
+	require.Equal(t, events.CmdTyped|events.CmdButton, in.Flags)
+	require.True(t, in.Owner == any(owner))
+
+	require.True(t, u.CommandFlagged("look", events.CmdTyped))
+	got = events.DrainQueuedByTypeForTest(`Input`)
+	require.Len(t, got, 1)
+	require.Nil(t, got[0].(events.Input).Owner)
+}
