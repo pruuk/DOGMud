@@ -18,7 +18,9 @@
 //   moves / cells / levelAfter / tap / render / focusAfter  moving by touch (plan 2b)
 //   lineIcon              a stroke-path icon (the deck and dashboard.js's tab bar)
 //   mapShape / barsState / barsStayAfterPick  the Map tab's buttons and the sideways bars (plan 2c)
-// Tested by tools/jstest/touchdeck.test.js, touchdeck-moves.test.js, touchdeck-menu-map.test.js and touch-targets.test.js.
+//   choiceCells / mapCells  the prompt, pages and dialogue states, and the Map tab per state (plan 3f)
+// Tested by tools/jstest/touchdeck.test.js, touchdeck-moves.test.js, touchdeck-menu-map.test.js,
+// touchdeck-buttons.test.js, touchdeck-choices.test.js and touch-targets.test.js.
 
 (function (root, factory) {
     var api = factory();
@@ -344,7 +346,10 @@
         // The stay wait (review M2) holds the cells a refresh may move; Menu
         // and Back never move, so they skip it (review M12).
         var waits = now < r.stayUntil && c && c.kind !== 'menu' && c.kind !== 'back';
-        if (!c || now < r.guardUntil || waits || (o.dead && c.kind !== 'menu')) return r;
+        // A held cell (the Map tab's T under a prompt, D31) takes no tap even
+        // if a click reaches it: the Dark tile's look would answer the
+        // question as text (plan 3f C24).
+        if (!c || c.held || now < r.guardUntil || waits || (o.dead && c.kind !== 'menu')) return r;
         function openIt(id, lng) {
             if (r.pending) return;                  // one Open outstanding (section 6)
             r.seq += 1;
@@ -377,6 +382,14 @@
                 // clears the wait and sets its own hold; at most
                 // OPEN_TIMEOUT_MS if neither comes (review M2), so a second
                 // tap never lands on a cell the refresh is moving.
+                r.stayUntil = now + OPEN_TIMEOUT_MS;
+            } else if (c.choice) {
+                // Plan 3f C19: a choice changes what the deck shows (the
+                // card, the next question, the next page, a talk's list), so
+                // every tap but Menu and Back waits for that deck, as a stay
+                // press does; the new deck's hold (buttonsIn) ends the wait,
+                // at most OPEN_TIMEOUT_MS when nothing new comes. One tap,
+                // one answer.
                 r.stayUntil = now + OPEN_TIMEOUT_MS;
             }
             break;
@@ -506,6 +519,10 @@
             if (c.long) k.push('deck-long');
             if (c.opens || c.longOpens) k.push('deck-opens');
             if (c.pending) k.push('deck-pending');
+            // A card's Topics (plan 3f, D29): Back's ring on a press, never
+            // .deck-back, which a full queue leaves live (C21). A page stop's
+            // Topics (owner ruling 4) is a plain choice and has no ring.
+            if (c.backShape) k.push('deck-choice-back');
         } else if (c.kind === 'page') {
             k.push('deck-page');
         }
@@ -554,7 +571,18 @@
         while (deck.firstChild) deck.removeChild(deck.firstChild);
         list.forEach(function (c, i) {
             if (c.kind === 'empty') {
-                deck.appendChild(textEl(doc, 'deck-slot', ''));
+                // A held slot greys with the deck under a free-text question (D28).
+                deck.appendChild(textEl(doc, c.held ? 'deck-slot deck-held' : 'deck-slot', ''));
+                return;
+            }
+            if (c.kind === 'note') {
+                // The deck's note (plan 3f C13, C14, C22): words across span
+                // cells, never a button, so it carries no data-cell.
+                var note = doc.createElement('p');
+                note.className = 'deck-note';
+                note.textContent = c.text;
+                note.style.setProperty('grid-column', 'span ' + c.span);
+                deck.appendChild(note);
                 return;
             }
             var b = doc.createElement('button');
@@ -606,7 +634,7 @@
     // otherwise the same cell while it is still a live button, else the
     // first live button. -1 when the deck has none.
     function focusAfter(list, cell, levelWas, level) {
-        function live(i) { var c = list[i]; return !!c && c.kind !== 'empty' && !disabledOf(c); }
+        function live(i) { var c = list[i]; return !!c && c.kind !== 'empty' && c.kind !== 'note' && !disabledOf(c); }
         var i, want = cell;
         if (levelWas !== level) {
             var kind = level === 'exits' ? 'back' : 'other';
@@ -690,10 +718,20 @@
     }
 
     // Char.Buttons arrived (null: the connection closed). A reset or a new
-    // state goes to the top; otherwise an open level stays (section 6).
+    // state goes to the top; otherwise an open level stays (section 6). In
+    // a choice state another set of choices is a deck replacement too (plan
+    // 3f C20): the card over the talk list, the next question and the next
+    // page each hold every cell and end a choice's wait, so a quick second
+    // tap on "1" never accepts the card it opened. A list re-shown with as
+    // many choices (a heard topic now dim) keeps its page; any other starts
+    // at page one.
     function buttonsIn(st, msg, now) {
         if (!msg) return stateWith(toTop(st, now), { top: null });
         if (msg.reset || !st.top || st.top.state !== msg.state) return stateWith(toTop(st, now), { top: msg });
+        if (choiceState(msg) && choiceKey(st.top) !== choiceKey(msg)) {
+            var page = splitChoices(st.top).list.length === splitChoices(msg).list.length ? st.page : 0;
+            return stateWith(toTop(st, now), { top: msg, page: page });
+        }
         return stateWith(st, { top: msg });
     }
 
@@ -750,39 +788,152 @@
     // (every cell but Back's and the reserved Menu), More last on a page
     // when the list runs past one (the server's More counts the same, plan
     // 3a-2 decision B6); Menu keeps the sideways column's last cell.
-    function levelCells(lv, s, page, pending) {
+    // The cells a level or a choice list owns on grid s: every cell empty
+    // but Menu, kept in the sideways column's last cell, and slots, every
+    // cell but the first (Back's) and Menu's, in order.
+    function levelFrame(s) {
         var n = s.rows * s.cols, out = [], slots = [], i;
         for (i = 0; i < n; i++) out.push({ kind: 'empty' });
         for (i = 1; i < n; i++) if (!(s.menu && i === n - 1)) slots.push(i);
         if (s.menu) out[n - 1] = { kind: 'menu' };
+        return { out: out, slots: slots };
+    }
+
+    // How count items page over owned slots with pins of them kept in place
+    // on every page (plan 3f C3): one page when the items and pins fit;
+    // otherwise More takes the last slot, the pins the slots before it and
+    // per items the rest. p is page wrapped into the pages, so More cycles.
+    // The one page split: levelCells and choiceCells both page through it.
+    function pageSplit(count, owned, pins, page) {
+        var more = count + pins > owned;
+        var per = Math.max(1, owned - pins - (more ? 1 : 0));
+        var pages = Math.max(1, Math.ceil(count / per));
+        return { more: more, per: per, pages: pages, p: (((page || 0) % pages) + pages) % pages };
+    }
+
+    function levelCells(lv, s, page, pending) {
+        var f = levelFrame(s), out = f.out, slots = f.slots;
         out[0] = lv.back ? { kind: 'back', id: lv.back.id, aria: lv.back.aria || 'Back' }
                          : { kind: 'back', id: '', aria: 'Back to the main buttons' };
         var list = lv.items || [], last = -1;
         list.forEach(function (b) { if (b.cell > last) last = b.cell; });
-        var more = last + 1 > slots.length;
-        var per = more ? slots.length - 1 : slots.length;
-        var pages = Math.max(1, Math.ceil((last + 1) / per));
-        var p = (((page || 0) % pages) + pages) % pages;
+        var g = pageSplit(last + 1, slots.length, 0, page);
         list.forEach(function (b) {
-            if (b.cell >= p * per && b.cell < (p + 1) * per) out[slots[b.cell - p * per]] = srvCell(b, pending);
+            if (b.cell >= g.p * g.per && b.cell < (g.p + 1) * g.per) out[slots[b.cell - g.p * g.per]] = srvCell(b, pending);
         });
-        if (more) out[slots[slots.length - 1]] = { kind: 'page' };
+        if (g.more) out[slots[slots.length - 1]] = { kind: 'page' };
         return out;
     }
 
-    // The deck's cells with the server's buttons: an open server level is
-    // drawn whole; at the top, 2b's T and exits cells from Room.Info (plan
-    // 3a-1 decision A2) as the state shows them, then Char.Buttons' role and
-    // shortcut buttons in their cells (plan 3a-2 decisions B23, B27). Before
-    // any Char.Buttons it is 2b's deck.
+    // ---- The choice states (plan 3f, touch arc spec 3 section 8) ---------
+    // A prompt question's answers, a long reply's Next and Stop (or Next and
+    // Topics, or Choices for a card, while a talk's reply pages: owner ruling
+    // 4, C71), a talk's topics or a card come in Char.Buttons' top, never as
+    // a level: no Open and no level ids (C2). The server sends every choice
+    // with its place in the list (cell from 1), its label as the deck shows
+    // it (the server picks number or words, owner ruling 1; the client never
+    // re-fits it), a kind back choice for the first cell (the card's Topics)
+    // and pinned entries (a menu's or a card's Leave); the client lays them
+    // out and pages them as it pages a level.
+    var CHOICE_STATES = { prompt: true, pages: true, dialogue: true };
+
+    // Whether a Char.Buttons message is in a choice state.
+    function choiceState(top) { return !!top && own(CHOICE_STATES, top.state); }
+
+    // A choice message's buttons by role: back (the first kind back
+    // choice, or null), list (the commands that page, in cell order; a gap
+    // closes up, C23) and pins (the commands kept in one cell, C3).
+    function splitChoices(top) {
+        var r = { back: null, list: [], pins: [] };
+        (top.top || []).forEach(function (b) {
+            if (b.kind === 'back') { if (!r.back) r.back = b; return; }
+            if (b.kind !== 'command') return;
+            (b.pin ? r.pins : r.list).push(b);
+        });
+        r.list.sort(function (a, b) { return a.cell - b.cell; });
+        return r;
+    }
+
+    // What makes one choice deck another (C20): its ids, which the server
+    // issues anew for each menu, question or page (C10), and its note.
+    function choiceKey(top) {
+        return (top.top || []).map(function (b) { return b.id; }).join(' ') + '|' + (top.note || '');
+    }
+
+    // A choice as a deck cell: a server cell (so a full queue and mode
+    // dead refuse it as a press) marked as a choice; back draws Back's ring.
+    function choiceCell(b, back) {
+        return stateWith(srvCell(b, null), { choice: true, backShape: !!back });
+    }
+
+    // The note (C13, C14, C22) in the empty cells after the last button,
+    // to the end of that row, as one cell spanning them; the list is then
+    // shorter than the grid by span - 1, and render, the taps and
+    // focusAfter all index the list. No empty cell after the last button:
+    // no note (the game text says the same).
+    function withNote(out, cols, text) {
+        var last = -1, i, span = 0;
+        for (i = 0; i < out.length; i++) if (out[i].kind !== 'empty' && out[i].kind !== 'menu') last = i;
+        var start = last + 1;
+        while (start + span < out.length && out[start + span].kind === 'empty' && (span === 0 || (start + span) % cols !== 0)) span++;
+        if (!span) return out;
+        var r = out.slice();
+        r.splice(start, span, { kind: 'note', text: text, span: span });
+        return r;
+    }
+
+    // A choice state on grid s at page: the back choice in the first cell
+    // (else that cell stays empty, the mockup's empty Back slot), the list
+    // from the second cell, each pinned entry right after the last choice
+    // when the list fits one page and in the cell before More on every page
+    // when it does not (guard 4), More in the last cell the list owns, Menu
+    // kept. With no buttons at all (a free-text question, D28) every empty
+    // cell is held, greying the deck; the note goes after the buttons.
+    function choiceCells(top, s, page) {
+        var f = levelFrame(s), out = f.out, slots = f.slots, c = splitChoices(top);
+        if (c.back) out[0] = choiceCell(c.back, true);
+        var g = pageSplit(c.list.length, slots.length, c.pins.length, page);
+        c.list.slice(g.p * g.per, (g.p + 1) * g.per).forEach(function (b, k) { out[slots[k]] = choiceCell(b, false); });
+        var at = g.more ? slots.length - 1 - c.pins.length : c.list.length;
+        c.pins.forEach(function (b, k) { out[slots[at + k]] = choiceCell(b, false); });
+        if (g.more) out[slots[slots.length - 1]] = { kind: 'page' };
+        if (!c.back && !c.list.length && !c.pins.length) {
+            out = out.map(function (x) { return x.kind === 'empty' ? { kind: 'empty', held: true } : x; });
+        }
+        return top.note ? withNote(out, s.cols, top.note) : out;
+    }
+
+    // The Map tab's cells (plan 2c; D31, plan 3f C15): 2b's T and exits
+    // from Room.Info, never a server level or the choices (plan 3a-2
+    // decision B23). Under a prompt the arrows, the exits button and the
+    // Dark tile hold (the server refuses a press until the question is
+    // answered); while pages wait or a talk is open they stay live (a move
+    // ends the paging or breaks off the talk, as typing does). The page of
+    // 2b's exits list is the deck's only while the level is shared.
+    function mapCells(model, ms, st) {
+        var level = st.level === 'srv' ? 'top' : st.level;
+        var out = cells(model, ms, level, level === st.level ? st.page : 0);
+        if (!st.top || st.top.state !== 'prompt') return out;
+        return out.map(function (c) {
+            return c.kind === 'move' || c.kind === 'other' || c.kind === 'dark' ? stateWith(c, { held: true }) : c;
+        });
+    }
+
+    // The deck's cells with the server's buttons: a choice state (prompt,
+    // pages, dialogue) is drawn from its choices alone, which replace the T
+    // (plan 3f C2, C15); an open server level is drawn whole; at the top,
+    // 2b's T and exits cells from Room.Info (plan 3a-1 decision A2) as the
+    // state shows them, then Char.Buttons' role and shortcut buttons in
+    // their cells (plan 3a-2 decisions B23, B27). Before any Char.Buttons it
+    // is 2b's deck.
     function deckCells(model, s, st) {
+        if (choiceState(st.top)) return choiceCells(st.top, s, st.page);
         if (st.level === 'srv' && st.srv) return levelCells(st.srv, s, st.page, st.pending);
         var out = cells(model, s, st.level === 'srv' ? 'top' : st.level, st.page);
         var top = st.top;
         if (!top || st.level === 'exits') return out;
         out.forEach(function (c, i) {
             if (c.kind === 'move') {
-                if (top.state === 'prompt') out[i] = stateWith(c, { held: true });     // D31
                 if (top.state === 'combat') out[i] = stateWith(c, { combat: true });   // 2b's dim until plan 3c
             } else if ((c.kind === 'other' || c.kind === 'dark') && top.state !== 'free') {
                 out[i] = { kind: 'empty' };   // asleep it is Wake's (3b); the server sends it only when free
@@ -806,7 +957,9 @@
         var have = Array.prototype.slice.call(deck.children);
         made.forEach(function (nu, i) {
             var old = have[i];
-            if (old.tagName !== nu.tagName) { deck.replaceChild(nu, old); return; }
+            // A note is words, never under a finger: it is swapped whole, so
+            // its span (a style this patch does not copy) is always its own.
+            if (old.tagName !== nu.tagName || /^p$/i.test(nu.tagName)) { deck.replaceChild(nu, old); return; }
             old.className = nu.className;
             ['aria-label', 'data-cell', 'data-long', 'aria-controls', 'aria-expanded'].forEach(function (k) {
                 var v = nu.getAttribute(k);
@@ -831,6 +984,7 @@
         OPEN_TIMEOUT_MS: OPEN_TIMEOUT_MS, deckStart: deckStart, stateWith: stateWith, buttonsIn: buttonsIn, levelIn: levelIn,
         openTimedOut: openTimedOut, afterTap: afterTap, roomIn: roomIn,
         levelCells: levelCells, deckCells: deckCells, patch: patch,
+        choiceCells: choiceCells, mapCells: mapCells, choiceState: choiceState,
         BTN: BTN, GAP: GAP, SMALL_BTN: SMALL_BTN, SMALL_GAP: SMALL_GAP, PAD: PAD, SIDE_EDGES: SIDE_EDGES, SMALL_SPACING: SMALL_SPACING
     };
 }));

@@ -360,10 +360,12 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
    border and 1px past it, taking no label width (touch-targets.test.js). */
 .deck-back,
 .deck-more,
-.deck-page { border-radius: 2px; }
+.deck-page,
+.deck-choice-back { border-radius: 2px; }
 .deck-back::before,
 .deck-more::before,
 .deck-page::before,
+.deck-choice-back::before,
 .deck-shortcut::before {
   content: "";
   position: absolute;
@@ -420,6 +422,33 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
 .deck-btn.deck-pending:hover { filter: brightness(0.85); }
 /* Under a prompt the T waits (D31). */
 .deck-held { opacity: 0.22; }
+/* A choice in Back's cell (plan 3f, D29: a card's Topics) wears Back's
+   heavy edge and a corner ‹, but it is a press, so it is not .deck-back
+   and a full queue greys it. The label stays the server's word: "‹Topics"
+   is seven characters, one more than a cell line holds (cellCharsFor). */
+.deck-choice-back::after {
+  content: "\2039";
+  position: absolute;
+  top: 1px;
+  left: 3px;
+  font-size: var(--deck-label);
+  line-height: 1;
+}
+/* The deck's note (plan 3f): a free-text question's "Type your answer"
+   and a long reply's "Page 2 of 3", across the empty cells after the
+   choices to the end of that row (touchdeck.js withNote sets the span).
+   Words, not a button. --vellum on the deck: webclient-colours.test.js. */
+.deck-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--deck-label);
+  line-height: 1.1;
+  text-align: center;
+  color: var(--vellum);
+}
 /* While the player is dead nothing presses until respawn (P6). */
 .deck-grid.deck-dead > .deck-btn:not(.deck-menu) { opacity: 0.22; pointer-events: none; }
 /* The Map tab's buttons (plan 2c, mockup frame 7): a column beside the
