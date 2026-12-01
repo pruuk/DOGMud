@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/hooks"
 	"github.com/GoMudEngine/GoMud/internal/menu"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
@@ -28,6 +30,15 @@ func putOnDeck(t *testing.T, connId uint64, deck connections.DeckReport) {
 	t.Helper()
 	connections.RegisterTestWebsocketConnection(connId)
 	t.Cleanup(func() { connections.UnregisterTestConnection(connId) })
+	reportDeck(t, connId, deck)
+}
+
+// reportDeck gives the registered connection connId the client settings
+// and gmcp cache entry of a web client that reported deck. deckConnection
+// reads only these, so any connection, a writable pipe included, becomes a
+// deck connection.
+func reportDeck(t *testing.T, connId uint64, deck connections.DeckReport) {
+	t.Helper()
 	connections.UpdateClientSettings(connId, func(cs *connections.ClientSettings) { cs.Deck = deck })
 	web := GMCPSettings{GMCPAccepted: true, HelloReceived: true}
 	web.Client.Name = `WebClient`
@@ -564,27 +575,50 @@ func TestButtonsMenuChanged_ChecksTheDeck(t *testing.T) {
 	require.Equal(t, buttons.StateDialogue, tops[0].(buttons.Top).State)
 }
 
-// C11 and the pager (#976): the deck checked after a line sees the pages
-// hooks.Pager_ReplyEnd cut in the same InputDone, whatever order the two
-// listeners were registered in (gmcp at init, hooks later from main.go).
-// The reply is free text, so the stop offers Stop. The hook's stand-in here
-// cuts the reply as the hook does (EndReply) and drops the send: the test
-// websocket connection deckViewer registers has no socket to write page one
-// to, and a write to it panics on the send goroutine.
+// pipeDeckViewer is a player standing in exitsFixture's room on a writable
+// pipe connection (drained by a reader, so the pager's page one has
+// somewhere to go) that reported an upright deck.
+func pipeDeckViewer(t *testing.T) *users.UserRecord {
+	t.Helper()
+	exitsFixture(t, 60)
+	server, client := net.Pipe()
+	cd := connections.Add(server, nil)
+	connId := cd.ConnectionId()
+	t.Cleanup(func() { _ = connections.Remove(connId); _ = client.Close() })
+	go func() {
+		chunk := make([]byte, 4096)
+		for {
+			if _, err := client.Read(chunk); err != nil {
+				return
+			}
+		}
+	}()
+	reportDeck(t, connId, testDeck)
+	u := users.NewTestUser(9731, "pager", "Pager", connId)
+	u.Character.RoomId = 9720
+	t.Cleanup(users.SeedUsersForTest(map[int]*users.UserRecord{9731: u}))
+	t.Cleanup(func() { buttons.Forget(u.UserId) })
+	forgetSentButtons(u.UserId)
+	t.Cleanup(func() { forgetSentButtons(u.UserId) })
+	drainButtonEvents()
+	t.Cleanup(drainButtonEvents)
+	return u
+}
+
+// C11, C36 and the pager (#976): the deck checked after a line sees the
+// pages hooks.Pager_ReplyEnd cut in the same InputDone. The hook is
+// registered here after the gmcp listener and also Last, so it runs after
+// it: the update is queued by the listener and built only once every
+// InputDone listener has returned, never inline. The connection is a
+// writable pipe, so the real hook sends page one. The reply is free text,
+// so the stop offers Stop.
 func TestButtonsInputDone_SeesThePagesCutInTheSamePass(t *testing.T) {
-	viewer, _ := deckViewer(t, 60)
+	viewer := pipeDeckViewer(t)
 	viewer.PageSize = 10
 	restore := events.SwapListenersForTest()
 	defer restore()
 	registerButtonsInputDoneListener()
-	events.RegisterListener(events.InputDone{}, func(e events.Event) events.ListenerReturn {
-		if evt, ok := e.(events.InputDone); ok {
-			if u := users.GetByUserId(evt.UserId); u != nil {
-				u.EndReply()
-			}
-		}
-		return events.Continue
-	})
+	events.RegisterListener(events.InputDone{}, hooks.Pager_ReplyEnd, events.Last)
 	for i := 1; i <= 25; i++ {
 		viewer.HoldReply(fmt.Sprintf("line %d\n", i), nil, false)
 	}

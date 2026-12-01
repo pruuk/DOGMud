@@ -58,8 +58,11 @@ func pressButton(u *users.UserRecord, id string) bool {
 // movement, role, shortcut, level item or answer) is refused as stale, as a
 // stale talk choice is, so the player sees the line and the deck comes back
 // (plan 3f decision C88): an answer of an earlier question, whose ids the
-// next question's replaced, or an item of a level the prompt's opening
-// expired.
+// next question's replaced. An item of a level still held when the prompt
+// opened does nothing, as a T press does, until the deck update that follows
+// the opening (after the line, or on events.MenuChanged) expires the level
+// and resets the deck; after that its id is held as nothing and reads as
+// stale.
 //
 // It reports whether the press was queued.
 func pressButtonAs(u *users.UserRecord, id string, long bool) bool {
