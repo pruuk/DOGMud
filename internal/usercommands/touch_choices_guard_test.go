@@ -122,7 +122,11 @@ func routedBy(user *users.UserRecord, line string) string {
 // message to the player held in queue order with its keep-together units,
 // as hooks.Message_SendMessage holds a reply (Task 2A:
 // HoldReply(AnsiParse(text), Units, Card)), then the line's InputDone
-// (EndReply). It returns page one, what the player reads first.
+// (EndReply). It returns page one, what the player reads first. The real
+// hooks.Message_SendMessage cannot be registered here: internal/hooks
+// imports usercommands (NewRound_DoCombat_helpers.go), so importing it
+// from this package's tests is an import cycle, and this listener copies
+// the hook's hold instead.
 func talkReply(t *testing.T, user *users.UserRecord, line string) string {
 	t.Helper()
 	restore := events.SwapListenersForTest()
