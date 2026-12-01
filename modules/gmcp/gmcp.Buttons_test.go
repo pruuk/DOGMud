@@ -575,6 +575,43 @@ func TestButtonsMenuChanged_ChecksTheDeck(t *testing.T) {
 	require.Equal(t, buttons.StateDialogue, tops[0].(buttons.Top).State)
 }
 
+// Owner ruling 3 (2026-11-30) on the wire: a fight that begins during a talk
+// closes it (the busy push, internal/users init), the close checks the deck
+// at once (C11), and the deck sent is the fight's, with no choice in it; a
+// talk button still on the phone is refused as stale and never queued.
+func TestButtons_AFightClosesTheTalkAndTheDeckShowsTheFight(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	openTestTalk(t, viewer, 3)
+	watchRounds(1)
+	talk := drainFrames(viewer.UserId)[`Char.Buttons`]
+	require.Len(t, talk, 1)
+	require.Equal(t, buttons.StateDialogue, talk[0].(buttons.Top).State, "premise: the deck is the talk's")
+	held := choiceAt(t, talk[0].(buttons.Top), 1).Id
+
+	viewer.Character.WireBusyObservers() // NewTestUser builds no busy wiring
+	startDeckFight(t, viewer)
+	require.False(t, viewer.HasOpenMenu(), "the fight closes the talk")
+	for _, mc := range events.DrainQueuedMenuChangedForTest(viewer.UserId) {
+		events.DoListeners(mc) // as the queue delivers it: init's registration checks the deck
+	}
+	require.Equal(t, 1, runQueuedButtonUpdates(), "the close checks the deck at once")
+	tops := drainFrames(viewer.UserId)[`Char.Buttons`]
+	require.Len(t, tops, 1)
+	fight := tops[0].(buttons.Top)
+	require.Equal(t, buttons.StateCombat, fight.State)
+	for _, b := range fight.Top {
+		_, _, isChoice := buttons.ResolveMenu(viewer.UserId, b.Id)
+		require.False(t, isChoice, "cell %d carries a choice id in a fight", b.Cell)
+	}
+
+	events.DrainQueuedMessagesForTest(viewer.UserId) // the break-off line
+	require.False(t, pressButton(viewer, held), "a talk button pressed after the fight began")
+	require.Empty(t, queuedInputs(viewer.UserId), "never queued")
+	msgs := events.DrainQueuedMessagesForTest(viewer.UserId)
+	require.Len(t, msgs, 1)
+	require.Contains(t, msgs[0], refusal.StaleButtonLine)
+}
+
 // pipeDeckViewer is a player standing in exitsFixture's room on a writable
 // pipe connection (drained by a reader, so the pager's page one has
 // somewhere to go) that reported an upright deck.
