@@ -811,9 +811,11 @@
       // this shape and draws it, again only when a cell changes.
       var model = TD.moves(this._moves, this._deckMode);
       // A rotation (P7): back to the top; the server resets for the new
-      // grid too, on the new report.
+      // grid too, on the new report. In a choice state the list starts at
+      // page one as well (plan 3f C38): the page split follows the grid.
       var shapeKey = s.rows + "x" + s.cols + (s.menu ? "m" : "");
-      if (this._deckShapeKey && shapeKey !== this._deckShapeKey && this._deckState.level !== "top") {
+      if (this._deckShapeKey && shapeKey !== this._deckShapeKey &&
+          (this._deckState.level !== "top" || TD.choiceState(this._deckState.top))) {
         this._deckState = TD.stateWith(this._deckState, { level: "top", page: 0, srv: null, pending: null });
       }
       this._deckShapeKey = shapeKey;
@@ -841,10 +843,11 @@
       var ms = TD.mapShape(s, sideways);
       this._sizeDeck(mapDeck, ms);
       mapDeck.classList.toggle("deck-dark", model.dark);
-      // The Map tab shows the T while a server level is open: it has no
-      // role cells (plan 3a-2 decision B23; P11: the same move ids).
-      var mapLevel = st.level === "srv" ? "top" : st.level;
-      this._drawDeck(mapDeck, this._mapMemo, TD.cells(model, ms, mapLevel, mapLevel === st.level ? st.page : 0), active);
+      // The Map tab shows the T while a server level or a choice state is
+      // open: it has no role cells and no choices (plan 3a-2 decision B23;
+      // P11: the same move ids), and under a prompt its T holds (D31, plan
+      // 3f C15). touchdeck.js mapCells decides both.
+      this._drawDeck(mapDeck, this._mapMemo, TD.mapCells(model, ms, st), active);
     },
 
     // A grid's size from its shape (touchdeck.js shape or mapShape).
