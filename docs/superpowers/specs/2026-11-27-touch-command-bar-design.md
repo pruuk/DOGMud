@@ -70,7 +70,7 @@ Built by three read-only passes and re-checked by four BAR reviewers.
 | Fact | Now |
 |---|---|
 | F4 | The gates are `gmcp.ButtonPress.go:53-56` (in `pressButtonAs`) and `world.go:1127-1129` |
-| F5 | `processInput` is `world.go:1051-1133`; the order is pager, `OpenReply`, `RouteMenuInput`, the button drop, `RoutePromptInput` |
+| F5 | `processInput`'s routing is `world.go:1051-1133`; the order is pager, `OpenReply`, `RouteMenuInput`, the button drop, `RoutePromptInput` |
 | F12 | The talk list re-opens at `talk.go:356` and `:370`; a granted offer redraws through `queueRedraw`; a behaviour offer closes the card |
 | F14 | `AskMenu`/`AskConfirm` are at `prompt.go:138-165`; the 40 (23 admin, 17 player) still hold |
 | Section 6 | `Char.Button.Level` also carries `state` and `room`; the client pages a level's More itself (no Open) |

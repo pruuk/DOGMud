@@ -10,8 +10,8 @@
 - In a conversation, a topic is never cut between two pages. A long answer comes first, page by page. When the list of topics does not fit under the end of the answer, it starts on a page of its own. Type q, or tap Topics, to go straight to the list.
 - When an offer runs past one page, type q, or tap Choices, to go straight to Accept and Leave.
 - If you stop a long list of topics part way with q, press Enter to see the whole list again.
-- Pressing Enter in a conversation shows the next page. It no longer ends the conversation or turns down an offer. To end it, choose Leave.
-- Pages fit your screen, also with your phone on its side, so the top of each page stays in view.
+- When a reply has more pages, Enter shows the next one. In a conversation, Enter no longer ends the conversation or turns down an offer. To end it, choose Leave.
+- Pages fit your screen, even with your phone on its side, so the top of each page stays in view.
 - Typing a number to choose works as before.
 
 ## 2026-11-30: Shelter indoors
