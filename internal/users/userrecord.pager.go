@@ -42,14 +42,14 @@ type pagerState struct {
 
 // pagerStopWord is the typed line that drops the waiting pages, or, while a
 // talk's list or card lies on a later page, skips to it (Task 2A); the
-// deck's Stop, Topics and Choices send it (plan 3f, C14, C71).
+// deck's Stop, Topics and Choose send it (plan 3f, C14, C71, C99).
 const pagerStopWord = `q`
 
 // restopLocked gives the page now showing a new stop (plan 3f, C6): one
 // PageStop per page shown, so a touch press bound to an earlier page's stop
 // is refused (world.processInput) and a double tap of Next pages once. Its
 // SkipTo is skipToLocked as the page is shown: the deck offers Topics or
-// Choices in place of Stop (ruling 4, C71). nil when no pages wait. The
+// Choose in place of Stop (ruling 4, C71, C99). nil when no pages wait. The
 // caller holds sessionMu and has just changed the pages or the page
 // showing; each caller defers it after its own "nothing waits" return, so a
 // call that changes nothing keeps the stop.
@@ -215,9 +215,9 @@ func (u *UserRecord) reportedScreenWidth() (int, bool) {
 // PageRows is the page size in screen rows the pager uses for this reader
 // now, for `set pagesize` to report: the page of a reply without a menu
 // (pager.Size). A reply with a menu reserves the longer "q for topics" or
-// "q for choices" stop line, which takes a second row only on a screen
-// under 35 columns, so there its page is a row shorter (plan 3f C73). 0
-// when paging is off.
+// "q to choose" stop line (C99), which takes a second row only on a screen
+// under 35 or 34 columns, so there its page is a row shorter (plan 3f
+// C73). 0 when paging is off.
 func (u *UserRecord) PageRows() int {
 	n, _ := pager.Size(u.ClientSettings().Display.GetScreenHeight(), u.PagerWidth(), u.WrapWidth(), u.PageSize, u.ScreenReader)
 	return n

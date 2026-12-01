@@ -535,20 +535,20 @@ func TestPager_GarvesAnswerQFromPageTwo(t *testing.T) {
 	require.False(t, u.PagesWaiting())
 }
 
-// C71, C86: on a card q skips to Accept and Leave, so the stop line says
-// "q for choices", and q lands on the page that shows them. Toke's pitch
+// C71, C86, C99: on a card q skips to Accept and Leave, so the stop line
+// says "q to choose", and q lands on the page that shows them. Toke's pitch
 // sideways: 7-row pages; his words fill pages 1 and 2; the card (11 rows)
 // starts page 3 with its heading and body (7 rows), and its choices (4
 // rows) do not fit after them, so page 4 is Accept, Leave and the footer.
-// q on page 1 shows page 4. Read with Enter, page 3 still offers "q for
-// choices", since the choices are still ahead.
+// q on page 1 shows page 4. Read with Enter, page 3 still offers "q to
+// choose", since the choices are still ahead.
 func TestPager_TokesOfferSidewaysQSkipsToTheChoices(t *testing.T) {
 	u := screenUser(t, 18864, 59, 9)
 	holdLive(u, offerFree, offerCard, offerUnits, true)
 	first := u.EndReply()
 	require.Contains(t, first, "Lantern, the inn with the best taps in the coulee. Do it in\n")
 	require.NotContains(t, first, "that order", "page 1 is 7 rows")
-	require.Equal(t, "Page 1 of 4: Enter, q for choices ", u.pagerStopLine(), "a card's skip names the choices")
+	require.Equal(t, "Page 1 of 4: Enter, q to choose ", u.pagerStopLine(), "a card's skip names the choices")
 
 	out, consumed := u.RoutePagerInput("q")
 	require.True(t, consumed)
@@ -560,7 +560,7 @@ func TestPager_TokesOfferSidewaysQSkipsToTheChoices(t *testing.T) {
 	u.RoutePagerInput("")
 	out, _ = u.RoutePagerInput("")
 	require.True(t, strings.HasPrefix(out, "Find Your Footing\n\nCrier Toke wants you"), "page 3 is the card's heading and body: %q", out)
-	require.Equal(t, "Page 3 of 4: Enter, q for choices ", u.pagerStopLine(), "the choices are still ahead")
+	require.Equal(t, "Page 3 of 4: Enter, q to choose ", u.pagerStopLine(), "the choices are still ahead")
 	out, consumed = u.RoutePagerInput("q")
 	require.True(t, consumed)
 	require.True(t, strings.HasPrefix(out, "  1.     Accept\n"), "%q", out)
@@ -809,7 +809,7 @@ func TestPager_ACardsChoicesStayTogetherSideways(t *testing.T) {
 	u.HoldReply(promptSlotsTagRE.ReplaceAllString(text, "")+"\n", units, true)
 
 	u.EndReply()
-	require.Equal(t, "Page 1 of 3: Enter, q for choices ", u.pagerStopLine())
+	require.Equal(t, "Page 1 of 3: Enter, q to choose ", u.pagerStopLine())
 	out, consumed := u.RoutePagerInput("q")
 	require.True(t, consumed)
 	require.True(t, strings.HasPrefix(out, "  1.     Accept\n  2.     Leave\n\nType a number.\n"), "Accept and Leave on one page: %q", out)

@@ -15,7 +15,7 @@ screen. The last line then says which page you are on, for example
 In a conversation, the last line can say "Page 1 of 3: Enter, q for topics".
 There, q skips the rest of the answer and shows the list of things you can
 say. After a quest or a sale is offered, the last line can say
-"Page 1 of 3: Enter, q for choices", and q skips ahead to Accept and Leave.
+"Page 1 of 3: Enter, q to choose", and q skips ahead to Accept and Leave.
 
 <ansi fg="yellow">Turn it on or off:</ansi>
 

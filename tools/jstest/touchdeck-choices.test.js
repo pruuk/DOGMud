@@ -37,8 +37,9 @@ var tower = TD.moves({ num: 5243, dark: false, exitsv2: { west: ex('compass', 'm
 // TestChoiceTop_PagesShowNextAndStop's (Stop is not pinned); the talk's
 // page stop is TestChoiceTop_PagesBeforeTheTopicsShowNextAndTopics's (Topics
 // a plain command in cell 2, its line the pager's q); a card's page stop
-// carries Choices in that cell instead (C71). Check the two Task 5 test
-// names against the revised Task 5 before pasting.
+// carries Choose in that cell instead (C71, C99:
+// TestChoiceTop_PagesBeforeACardShowNextAndChoose). Check the two Task 5
+// test names against the revised Task 5 before pasting.
 function choice(id, cell, label, extra) {
     var b = { id: id, cell: cell, label: label, aria: label, kind: 'command', home: 'fixed', dim: false, pin: false };
     if (extra) Object.keys(extra).forEach(function (k) { b[k] = extra[k]; });
@@ -62,7 +63,7 @@ var PAGES = { state: 'pages', reset: false, note: 'Page 1 of 3', top: [
 var PAGES_TALK = { state: 'pages', reset: false, note: 'Page 1 of 3', top: [
     choice('b4101', 1, 'Next', { aria: 'Next page' }), choice('b4102', 2, 'Topics', { aria: 'Skip to the topics' })] };
 var PAGES_CARD = { state: 'pages', reset: false, note: 'Page 1 of 2', top: [
-    choice('b4201', 1, 'Next', { aria: 'Next page' }), choice('b4202', 2, 'Choices', { aria: 'Skip to the choices' })] };
+    choice('b4201', 1, 'Next', { aria: 'Next page' }), choice('b4202', 2, 'Choose', { aria: 'Skip to the choices' })] };
 
 // The deck holding msg at page, as dashboard.js applyDeck draws it.
 function at(msg, page) { return TD.stateWith(TD.buttonsIn(TD.deckStart(), msg, 0), { page: page || 0 }); }
@@ -149,14 +150,14 @@ check('ruling 4: the list arriving (a state change) holds every cell and ends th
 check('ruling 4: so a quick second tap never lands on topic 2',
     TD.tap(listIn, TD.deckCells(tower, PHONE, listIn)[2], T0 + 1000, false, {}).send, '');
 var pc = draw(PAGES_CARD, PHONE);
-check('C71: a card\'s pitch pages with Next, Choices, then the page count',
-    [labels(pc).slice(0, 3), pc[3]], [['empty', 'Next', 'Choices'], { kind: 'note', text: 'Page 1 of 2', span: 3 }]);
-check('C71: Choices is an ordinary choice too: no Back ring, its words in the aria',
+check('C71, C99: a card\'s pitch pages with Next, Choose, then the page count',
+    [labels(pc).slice(0, 3), pc[3]], [['empty', 'Next', 'Choose'], { kind: 'note', text: 'Page 1 of 2', span: 3 }]);
+check('C71: Choose is an ordinary choice too: no Back ring, its words in the aria',
     [pc[2].kind, pc[2].backShape, pc[2].choice, pc[2].aria], ['srv', false, true, 'Skip to the choices']);
 var pcSt = TD.buttonsIn(TD.deckStart(), PAGES_CARD, T0);
 var toCard = TD.tap(pcSt, TD.deckCells(tower, PHONE, pcSt)[2], T0 + 600, false, {});
 var cardAfterSkip = TD.buttonsIn(TD.afterTap(pcSt, toCard), CARD, T0 + 900);
-check('C71: Choices sends its id; the card arriving holds every cell, so a quick tap never accepts',
+check('C71: Choose sends its id; the card arriving holds every cell, so a quick tap never accepts',
     [toCard.send, TD.tap(cardAfterSkip, TD.deckCells(tower, PHONE, cardAfterSkip)[1], T0 + 1000, false, {}).send], ['b4202', '']);
 
 // --- guard 8: the protocol in a choice state (section 6, C19, C20) -----------

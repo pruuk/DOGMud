@@ -36,9 +36,9 @@ const (
 	// first entry of a reply's talk list is still ahead (plan 3f C71, C86;
 	// SkipTo picks it).
 	SkipTopics = "topics"
-	// SkipChoices is the word StopLine gives q while the page showing a
-	// card's Accept and Leave is still ahead (plan 3f C71, C86; SkipTo picks
-	// it).
+	// SkipChoices is what q skips to while the page showing a card's
+	// Accept and Leave is still ahead (plan 3f C71, C86; SkipTo picks it).
+	// StopLine says it as "q to choose" (owner ruling C99).
 	SkipChoices = "choices"
 	// promptRows is the row a page leaves under the stop line for the
 	// cursor the player types at.
@@ -313,15 +313,19 @@ func Join(page []string) string {
 // StopLine is the prompt shown while pages wait: page is the page just
 // shown (from 1), of the number of pages. Plain words ("1 of 3", never
 // "1/3"), so a screen reader reads it as it is. skipTo is "" for "q to
-// stop", or the word for what q skips to while the page showing a reply's
-// list's first entry is still ahead (SkipTopics, SkipChoices; plan 3f C71,
-// C86). "q to
-// stop" is 32 columns at page 10 of 12, one row down to a 33-column phone;
-// "q for topics" is 35 and "q for choices" 36, one row on the S21's 38. The
-// single trailing space is where the cursor sits.
+// stop", or what q skips to while the page showing a reply's list's first
+// entry is still ahead (plan 3f C71, C86): SkipTopics says "q for topics",
+// SkipChoices "q to choose" (owner ruling C99: the deck's button reads
+// Choose, and the line says what the button says). "q to stop" is 32
+// columns at page 10 of 12, one row down to a 33-column phone; "q to
+// choose" is 34 and "q for topics" 35, one row on the S21's 38. The single
+// trailing space is where the cursor sits.
 func StopLine(page, of int, skipTo string) string {
-	if skipTo == "" {
+	switch skipTo {
+	case "":
 		return fmt.Sprintf("Page %d of %d: Enter, q to stop ", page, of)
+	case SkipChoices:
+		return fmt.Sprintf("Page %d of %d: Enter, q to choose ", page, of)
 	}
 	return fmt.Sprintf("Page %d of %d: Enter, q for %s ", page, of, skipTo)
 }

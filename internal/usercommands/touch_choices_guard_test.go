@@ -401,11 +401,12 @@ func longOfferYAML() string {
 		"    questExcluded: [7-start, 7-end]\n    grantsQuest: 7-start\n"
 }
 
-// Guard 1, C71 with owner ruling 4: an offer whose pitch pages shows Next
-// and Choices, the pager's q said as "Skip to the choices". Choices lands
-// on the page showing the card's Accept (C86), and the card's own choices
-// follow: Accept and Leave both reachable, Topics in the back slot.
-func TestTouchGuard_AnOfferPitchPagesWithNextAndChoices(t *testing.T) {
+// Guard 1, C71 and C99 with owner ruling 4: an offer whose pitch pages
+// shows Next and Choose, the pager's q said as "Skip to the choices".
+// Choose lands on the page showing the card's Accept (C86), and the card's
+// own choices follow: Accept and Leave both reachable, Topics in the back
+// slot.
+func TestTouchGuard_AnOfferPitchPagesWithNextAndChoose(t *testing.T) {
 	user, mob, done := fixtureWith(t, longOfferYAML())
 	t.Cleanup(done)
 	t.Cleanup(func() { buttons.Forget(user.UserId) })
@@ -423,14 +424,14 @@ func TestTouchGuard_AnOfferPitchPagesWithNextAndChoices(t *testing.T) {
 	require.Equal(t, buttons.StatePages, top.State)
 	require.Len(t, top.Top, 2)
 	choices := choiceIn(t, top, 2)
-	require.Equal(t, [2]string{"Choices", "Skip to the choices"}, [2]string{choices.Label, choices.Aria})
+	require.Equal(t, [2]string{"Choose", "Skip to the choices"}, [2]string{choices.Label, choices.Aria})
 
 	line, ok := pressChoice(user, choices.Id)
 	require.True(t, ok)
-	require.Equal(t, `q`, line, "Choices is the pager's q")
+	require.Equal(t, `q`, line, "Choose is the pager's q")
 	who, out := routeChoiceLine(user, line)
 	require.Equal(t, `pager`, who)
-	require.Contains(t, out, "Accept", "Choices lands on the page showing Accept (C86)")
+	require.Contains(t, out, "Accept", "Choose lands on the page showing Accept (C86)")
 	require.Contains(t, out, "Leave")
 	require.False(t, user.PagesWaiting(), "the card's page was the last")
 
@@ -467,7 +468,7 @@ func sidewaysPhone(t *testing.T, user *users.UserRecord) {
 // Guard 1, C98 with C86, sideways: a card with a two-line body is taller
 // than a 7-row page, so it pages between its two units (heading and body,
 // then every entry with the footer) and Accept and Leave never split.
-// Choices skips to the page showing Accept, which shows Leave too; that page
+// Choose skips to the page showing Accept, which shows Leave too; that page
 // is the last, and the deck then shows the card's own choices (Topics,
 // Accept, Leave), not Next and Stop.
 func TestTouchGuard_ASidewaysCardKeepsAcceptAndLeaveOnOnePage(t *testing.T) {
@@ -505,12 +506,12 @@ func TestTouchGuard_ASidewaysCardKeepsAcceptAndLeaveOnOnePage(t *testing.T) {
 	top := choiceDeck(t, user, room)
 	require.Equal(t, buttons.StatePages, top.State)
 	choices := choiceIn(t, top, 2)
-	require.Equal(t, "Choices", choices.Label, "a card lies ahead")
+	require.Equal(t, "Choose", choices.Label, "a card lies ahead")
 	line, ok := pressChoice(user, choices.Id)
 	require.True(t, ok)
 	who, out := routeChoiceLine(user, line)
 	require.Equal(t, `pager`, who)
-	require.Contains(t, out, "Accept", "Choices lands on the page showing Accept (C86)")
+	require.Contains(t, out, "Accept", "Choose lands on the page showing Accept (C86)")
 	require.Contains(t, out, "Leave", "and Leave on the same page (C98)")
 	require.Contains(t, out, "Type a number.", "the footer travels with the entries")
 	require.False(t, user.PagesWaiting(), "the entries' page was the last")

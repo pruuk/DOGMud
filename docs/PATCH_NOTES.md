@@ -8,7 +8,7 @@
 - A question with choices, such as picking a lock or the question about how much of Gaius you already know, shows its answers as numbered buttons. A question that wants words greys the buttons and asks you to type your answer.
 - When a long reply waits for you to read on, Next shows the next page and Stop ends it.
 - In a conversation, a topic is never cut between two pages. A long answer comes first, page by page. When the list of topics does not fit under the end of the answer, it starts on a page of its own. Type q, or tap Topics, to go straight to the list.
-- When an offer runs past one page, type q, or tap Choices, to go straight to Accept and Leave.
+- When an offer runs past one page, type q, or tap Choose, to go straight to Accept and Leave.
 - If you stop a long list of topics part way with q, press Enter to see the whole list again.
 - When a reply has more pages, Enter shows the next one. In a conversation, Enter no longer ends the conversation or turns down an offer. To end it, choose Leave.
 - Pages fit your screen, even with your phone on its side, so the top of each page stays in view.

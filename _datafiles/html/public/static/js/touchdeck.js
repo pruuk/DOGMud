@@ -827,8 +827,8 @@
 
     // ---- The choice states (plan 3f, touch arc spec 3 section 8) ---------
     // A prompt question's answers, a long reply's Next and Stop (or Next and
-    // Topics, or Choices for a card, while a talk's reply pages: owner ruling
-    // 4, C71), a talk's topics or a card come in Char.Buttons' top, never as
+    // Topics, or Choose for a card, while a talk's reply pages: owner ruling
+    // 4, C71, C99), a talk's topics or a card come in Char.Buttons' top, never as
     // a level: no Open and no level ids (C2). The server sends every choice
     // with its place in the list (cell from 1), its label as the deck shows
     // it (the server picks number or words, owner ruling 1; the client never

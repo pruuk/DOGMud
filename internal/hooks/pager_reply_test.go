@@ -131,8 +131,8 @@ func TestPager_AMenusUnitsReachThePager(t *testing.T) {
 	require.NotContains(t, lf(screen), "Talking with Hunter Delk", "the list waits, whole, on page 2")
 }
 
-// C71: a card's Card flag reaches the pager too: the stop line names the
-// choices.
+// C71, C99: a card's Card flag reaches the pager too: the stop line says
+// "q to choose".
 func TestPager_ACardsFlagReachesThePager(t *testing.T) {
 	_, screen := pagerFixture(t)
 	replyOf(8)
@@ -141,6 +141,6 @@ func TestPager_ACardsFlagReachesThePager(t *testing.T) {
 	Pager_ReplyEnd(events.InputDone{UserId: 1})
 	RedrawPrompt_SendRedraw(events.RedrawPrompt{UserId: 1})
 	require.Eventually(t, func() bool {
-		return strings.Contains(visibleLastLine(lf(screen)), "Page 1 of 2: Enter, q for choices")
+		return strings.Contains(visibleLastLine(lf(screen)), "Page 1 of 2: Enter, q to choose")
 	}, time.Second, 10*time.Millisecond, "screen %q", screen.bytes())
 }

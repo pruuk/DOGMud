@@ -35,8 +35,8 @@ const (
 // (from 1) of Of. SkipTo is what the pager's q skips to while the page a
 // talk's list starts on is still ahead: pager.SkipTopics for a topic list,
 // pager.SkipChoices for a card, "" when nothing lies ahead (q drops the
-// rest); the deck offers Topics, Choices or Stop to match (owner ruling 4,
-// decision C71; the pager's skipToLocked as the page was shown). A new
+// rest); the deck offers Topics, Choose or Stop to match (owner ruling 4,
+// decisions C71, C99; the pager's skipToLocked as the page was shown). A new
 // PageStop is made for every page shown, so a touch press bound to one stop
 // never pages a later page or a later reply (section 8; decision C6).
 type PageStop struct {
@@ -48,7 +48,7 @@ type PageStop struct {
 // Choice is one answer the deck can offer. Line is exactly what typing
 // would send for it (plan 3f decision C7): a visible entry's number, a
 // hidden entry's Id, "" for the next page, the pager's stop word for Stop,
-// Topics and Choices. The existing routers (menu.Resolve,
+// Topics and Choose. The existing routers (menu.Resolve,
 // prompt.Question.Answer, RoutePagerInput) then decide a press as they
 // decide typing.
 type Choice struct {
@@ -76,7 +76,7 @@ type ChoiceView struct {
 	Owner any
 	// Choices are a menu's numbered entries in number order (its Leave
 	// entry last), then its hidden entries; a page stop's Next, then Topics
-	// or Choices while a talk's list or card lies ahead (PageStop.SkipTo),
+	// or Choose while a talk's list or card lies ahead (PageStop.SkipTo),
 	// else Stop; none for a free-text question.
 	Choices []Choice
 	Page    int // the page just shown (from 1), for ChoicePages
@@ -141,7 +141,7 @@ func (u *UserRecord) AnswerKind() ChoiceKind {
 // PageStopView is the page stop now waiting for the player, or nil: none
 // waits, or a prompt question is open, which takes the typed line instead
 // (RoutePagerInput). Its SkipTo says whether the deck offers Topics,
-// Choices or Stop.
+// Choose or Stop.
 func (u *UserRecord) PageStopView() *PageStop {
 	if u.questionOpen() {
 		return nil
@@ -194,15 +194,17 @@ func menuChoices(m menu.Menu) []Choice {
 // pageChoices is a page stop's two choices, RoutePagerInput's two consumed
 // lines (plan 3f decisions C14, C71): Next (Enter shows the next page),
 // then the pager's stop word, which is Topics while a topic list lies ahead
-// and Choices while a card does (it skips there, owner ruling 4), and Stop
-// otherwise (it drops the rest).
+// and Choose while a card does (it skips there, owner ruling 4; the word is
+// C99's, as "Choices" split across a 6-letter cell), and Stop otherwise (it
+// drops the rest). Choose keeps the id `choices`, which its aria is keyed
+// by (buttons.pageArias).
 func pageChoices(skipTo string) []Choice {
 	second := Choice{Id: `stop`, Line: pagerStopWord, Label: `Stop`}
 	switch skipTo {
 	case pager.SkipTopics:
 		second = Choice{Id: `topics`, Line: pagerStopWord, Label: `Topics`}
 	case pager.SkipChoices:
-		second = Choice{Id: `choices`, Line: pagerStopWord, Label: `Choices`}
+		second = Choice{Id: `choices`, Line: pagerStopWord, Label: `Choose`}
 	}
 	return []Choice{{Id: `next`, Line: ``, Label: `Next`}, second}
 }

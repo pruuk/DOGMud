@@ -45,7 +45,8 @@ var markerArias = map[string]string{
 }
 
 // pageArias is what a screen reader hears for the page stop's choices, by
-// their ids in users.ChoiceView (C14, ruling 4, C71).
+// their ids in users.ChoiceView (C14, ruling 4, C71). The card's skip,
+// labelled Choose (C99), keeps the id and aria "choices".
 var pageArias = map[string]string{
 	`next`:    `Next page`,
 	`stop`:    `Stop reading`,
@@ -132,8 +133,8 @@ func choiceStateOf(kind users.ChoiceKind) string {
 // buildChoice lays v out for a deck reporting cellChars characters a cell
 // line, without ids; each button's line is its choice's Line, exactly what
 // typing would send (C7). A question that wants typing has no buttons and
-// the note (C13); a page stop has Next and then Topics or Stop in cells 1
-// and 2 and the page as its note (C14, ruling 4); a menu has its back-slot
+// the note (C13); a page stop has Next and then Topics, Choose or Stop in
+// cells 1 and 2 and the page as its note (C14, ruling 4, C99); a menu has its back-slot
 // choice at cell 0, its other choices from cell 1 in their order, then its
 // pinned ones (C2, C3). A menu with a back-slot choice is a card, and a
 // card shows every choice as its words (ruling 1).

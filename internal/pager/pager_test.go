@@ -436,8 +436,8 @@ func TestPart_IsList(t *testing.T) {
 	require.False(t, Part{Units: []int{}}.IsList(), "no lines")
 }
 
-// C71: the stop line's word for q follows the reply's last list: none, a
-// talk list's topics, or a card's choices.
+// C71: what q skips to follows the reply's last list: none, a talk list's
+// topics, or a card's choices (said "q to choose", C99).
 func TestSkipTo(t *testing.T) {
 	talk := Part{Lines: []string{"Talking", "", "1. Bones", "Type a number."}, Units: []int{3, 1}}
 	card := Part{Lines: []string{"Card", "", "1. Accept", "Type a number."}, Units: []int{3, 1}, Card: true}
@@ -532,12 +532,31 @@ func TestPages_ReservesTheSkipStopLineWhenTheReplyHasAList(t *testing.T) {
 	require.Len(t, plain[0], 14, "without a list the stop line is one row")
 }
 
-// C71: while a reply's list is still ahead the stop line names what q skips
-// to; both forms fit one row on the S21 upright (38 columns), even at page
-// 10 of 12.
+// C99: a reply ending on a card reserves the rows of its own stop line,
+// "q to choose", not those of "q for topics": at 32 columns the card's line
+// fits one row where the topics line takes two.
+func TestPages_ACardReservesItsOwnStopLine(t *testing.T) {
+	require.Equal(t, 1, stopRows(StopLine(1, 1, SkipChoices), 32, 32))
+	require.Equal(t, 2, stopRows(StopLine(1, 1, SkipTopics), 32, 32))
+	free := make([]string, 30)
+	for i := range free {
+		free[i] = "x"
+	}
+	card := Part{Lines: []string{"Card", "", "1. Accept", "2. Leave", "", "Type a number."}, Units: []int{2, 4}, Card: true}
+	pages, _ := Pages([]Part{{Lines: free}, card}, 32, 32, 16, 0, false)
+	require.Len(t, pages[0], 14, "16 rows less 1 for the card's stop line, less the prompt row")
+	talk := Part{Lines: card.Lines, Units: card.Units}
+	pages, _ = Pages([]Part{{Lines: free}, talk}, 32, 32, 16, 0, false)
+	require.Len(t, pages[0], 13, "16 rows less 2 for the topics stop line, less the prompt row")
+}
+
+// C71, C99: while a reply's list is still ahead the stop line names what q
+// skips to, "q for topics" before a talk list and "q to choose" before a
+// card; both fit one row on the S21 upright (38 columns), even at page 10
+// of 12.
 func TestStopLine_SkipWords(t *testing.T) {
 	require.Equal(t, "Page 1 of 3: Enter, q for topics ", StopLine(1, 3, SkipTopics))
-	require.Equal(t, "Page 1 of 3: Enter, q for choices ", StopLine(1, 3, SkipChoices))
+	require.Equal(t, "Page 1 of 3: Enter, q to choose ", StopLine(1, 3, SkipChoices))
 	require.Equal(t, 1, stopRows(StopLine(10, 12, SkipTopics), 38, 38))
 	require.Equal(t, 1, stopRows(StopLine(10, 12, SkipChoices), 38, 38))
 }

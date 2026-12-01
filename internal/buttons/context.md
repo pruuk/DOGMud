@@ -192,8 +192,8 @@ pages behind it, C35, C85) the top is empty. `isChoiceState`,
   (`noteTypeYourAnswer`, D28, C13).
 - A page stop: Next (line "", aria "Next page") in cell 1 and, by
   `PageStop.SkipTo`, Topics (aria "Skip to the topics") while a talk list
-  lies ahead, Choices (aria "Skip to the choices") while a card lies ahead
-  (C71), else Stop (aria "Stop reading") in cell 2, the second always with
+  lies ahead, Choose (id `choices`, aria "Skip to the choices") while a
+  card lies ahead (C71, C99), else Stop (aria "Stop reading") in cell 2, the second always with
   line `q` (`pageArias`); the note is the stop line's "Page N of M" (C14).
 
 Tests: `choices_test.go` (`TestChoiceTop_*`), `state_test.go`.
@@ -271,5 +271,5 @@ level's own sight filter is what drops them),
 (guard 9, with the choice states' idle rounds),
 `internal/usercommands/touch_choices_guard_test.go` (guard 1's choice
 fixtures: a talk list of 14 topics, a card, a two-question prompt, a stale
-Next; a talk's answer paging with Next and Topics or Choices; a fight
+Next; a talk's answer paging with Next and Topics or Choose; a fight
 closing a talk on the deck).

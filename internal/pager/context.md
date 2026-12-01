@@ -30,8 +30,9 @@ a line the client wraps counts for each row it fills.
   `users.StoreReportedRows` clamps a web client's reported height to (a
   telnet NAWS height is stored as sent and read here as at least
   `MinScreenRows`). `Size` measures the "q to stop" line; a
-  reply with a list reserves its longer line (`Pages`), a row more under 35
-  columns (C73).
+  reply with a list reserves its own longer line (`Pages`), a row more
+  under 35 columns before a talk list and under 34 before a card (C73, C99;
+  `TestPages_ACardReservesItsOwnStopLine`).
 - The stop line's rows (unexported `stopRows`): `StopLine` word wrapped at
   `wrapWidth` by `messaging.WrapPrompt`, as `users.CommandPromptBody` wraps
   every prompt, each wrapped line counting its `Rows` at `width`. So a word
@@ -47,7 +48,7 @@ a line the client wraps counts for each row it fills.
   (C45).
 - `SkipTo(parts) string`: what q skips to in such a reply: "" with no list,
   `SkipChoices` ("choices") when the last list is a card, else `SkipTopics`
-  ("topics") (C71).
+  ("topics") (C71). `StopLine` says `SkipChoices` as "q to choose" (C99).
 - `Pages(parts, width, wrapWidth, reported, setting, screenReader) ([][]string, int)`:
   `Size` then `Cut`, cut again with more rows reserved when the reply's own
   stop line ("page 10 of 12", with its skip word) fills more rows than
@@ -82,8 +83,10 @@ a line the client wraps counts for each row it fills.
   wait, "Page 1 of 3: Enter, q to stop " with `skipTo` "" (32 columns at
   page 10 of 12, one row down to a 33-column phone), or, while the page
   showing a reply's list's first entry is still ahead, "Page 1 of 3: Enter, q for topics "
-  or "... q for choices " (35 and 36, one row on the S21's 38): q then
-  skips to that page (`users.RoutePagerInput`, C71). One trailing space,
+  before a talk list, or "... q to choose " before a card (C99; 35 and 34,
+  one row on the S21's 38): q then skips to that page
+  (`users.RoutePagerInput`, C71). `Pages` reserves the rows of whichever
+  line the reply shows. One trailing space,
   where the cursor sits. No line break of its own, so clients treat it as a
   prompt; `users.CommandPromptBody` word wraps it like any prompt.
 

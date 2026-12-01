@@ -249,14 +249,14 @@ func TestPageStop_BeforeTheTopicsOffersTopics(t *testing.T) {
 	require.Nil(t, u.PageStopView(), "the list's page was the last")
 }
 
-// C71: before a card the stop offers Choices, the same q, and the text's
-// stop line names the choices.
-func TestPageStop_BeforeACardOffersChoices(t *testing.T) {
+// C71, C99: before a card the stop offers Choose, the same q, and the text's
+// stop line says "q to choose".
+func TestPageStop_BeforeACardOffersChoose(t *testing.T) {
 	u := answersUser(t)
 	cardReply(u)
 	require.Equal(t, &PageStop{Page: 1, Of: 3, SkipTo: pager.SkipChoices}, u.PageStopView())
 	require.Equal(t, pager.StopLine(1, 3, pager.SkipChoices), u.pagerStopLine())
-	require.Equal(t, []Choice{{Id: "next", Label: "Next"}, {Id: "choices", Line: "q", Label: "Choices"}}, u.ChoiceView().Choices)
+	require.Equal(t, []Choice{{Id: "next", Label: "Next"}, {Id: "choices", Line: "q", Label: "Choose"}}, u.ChoiceView().Choices)
 	out, consumed := u.RoutePagerInput(u.ChoiceView().Choices[1].Line)
 	require.True(t, consumed)
 	require.Contains(t, out, "Accept", "q skips to the card")

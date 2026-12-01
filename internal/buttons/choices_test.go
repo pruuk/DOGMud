@@ -223,9 +223,10 @@ func TestChoiceTop_PagesBeforeTheTopicsShowNextAndTopics(t *testing.T) {
 	require.Equal(t, StateDialogue, BuildTop(ctxFor(viewer, room, upright)).State, "the list shown, the talk's choices follow")
 }
 
-// C71: while a card lies on a later page, the deck shows Next and Choices,
-// the same q, said as "Skip to the choices".
-func TestChoiceTop_PagesBeforeACardShowNextAndChoices(t *testing.T) {
+// C71, C99: while a card lies on a later page, the deck shows Next and
+// Choose, the same q, said as "Skip to the choices". On the S21's 6-letter
+// cell Choose stands whole, where "Choices" split as "Choic-" "es".
+func TestChoiceTop_PagesBeforeACardShowNextAndChoose(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
 	openFor(t, viewer, deckCard())
 	viewer.PageSize = 10
@@ -235,11 +236,13 @@ func TestChoiceTop_PagesBeforeACardShowNextAndChoices(t *testing.T) {
 	viewer.HoldReply("The Wolf Hunt\n\nWolves take the north road.\n\n  1. Accept\n  2. Leave\n\nType a number.\n", []int{4, 4}, true)
 	viewer.EndReply()
 	require.True(t, viewer.PagesWaiting(), "premise: the reply pages")
-	top := BuildTop(ctxFor(viewer, room, upright))
+	s21 := upright
+	s21.CellChars = 6
+	top := BuildTop(ctxFor(viewer, room, s21))
 	require.Equal(t, StatePages, top.State)
 	cells := cellsOf(top)
 	require.Len(t, cells, 2)
-	require.Equal(t, [2]string{"Choices", "Skip to the choices"}, [2]string{cells[2].Label, cells[2].Aria})
+	require.Equal(t, [2]string{"Choose", "Skip to the choices"}, [2]string{cells[2].Label, cells[2].Aria})
 	require.Equal(t, map[int]string{1: "", 2: "q"}, answers(t, viewer, top))
 }
 
