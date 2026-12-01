@@ -16,10 +16,10 @@ light first.
 <ansi fg="yellow">Choosing from the list: </ansi>
 
   Type the number of a line and press Enter to say it. They answer, and
-  the list comes back so you can say more. To end the conversation, press
-  Enter without typing anything, or choose <ansi fg="yellow">Leave</ansi>, the last line. Typing
-  any other command also ends the conversation, and the game carries out
-  that command.
+  the list comes back so you can say more. To end the conversation,
+  choose <ansi fg="yellow">Leave</ansi>, the last line. Pressing Enter without typing a number
+  does nothing. Typing any other command also ends the conversation, and
+  the game carries out that command.
 
   Some people have only a few words for you. Then no list appears.
 
@@ -31,8 +31,8 @@ light first.
 
   When you choose a quest from the list, they tell you what they want.
   Then two lines appear: <ansi fg="yellow">1. Accept</ansi> takes the quest, and <ansi fg="yellow">2. Leave</ansi>
-  says no for now. Pressing Enter also means Leave. Either way, the list
-  comes back, and you can ask about the quest again later.
+  says no for now. Either way, the list comes back, and you can ask about
+  the quest again later.
 
   Above those two lines, the quest shows what to do first and what you
   get for it. Sometimes the reward is a surprise, and you only get a

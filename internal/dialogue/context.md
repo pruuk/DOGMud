@@ -46,7 +46,10 @@ longer decodes under the strict loader.
   recipe (nil fails closed). `Eligible` hides a sale only when
   `PlayerState.KnowsRecipe` is true for all its recipes. `TopicMarker` gives a
   sale `[*]` when `SaleReady`, else none. `Menu` lists a sale with the offers and
-  hand-ins, label with the `playerLine` under it, and never dimmed. `Apply`
+  hand-ins, label with the `playerLine` under it, and never dimmed. `Menu`
+  sets `menu.Menu.NoEnter` (plan 3f, owner ruling 2026-11-30): Enter answers
+  nothing in a talk and the footer reads "Type a number."; only Leave ends
+  it. `Apply`
   runs `PlayerState.LearnRecipe` for each recipe after the charge and the other
   paid effects succeed, so a refused charge teaches nothing. `World.RecipeExists`
   (wired to `crafting.GetRecipe`) backs the validator, which also refuses

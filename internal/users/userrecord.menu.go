@@ -348,7 +348,9 @@ func (u *UserRecord) choose(om *openMenu, e menu.Entry) bool {
 // the menu consumed the line. A line the menu does not recognise closes it
 // (menu.CloseOtherCommand), naming the conversation it ended when the menu
 // has a topic, and returns false so the caller runs it as a command. Only
-// typed lines may answer.
+// typed lines may answer. Enter on a menu where it answers nothing
+// (menu.Menu.NoEnter: the talk list and its cards) is consumed and sends
+// nothing; the caller redraws the prompt (world.go processInput).
 func (u *UserRecord) RouteMenuInput(line string, typed bool) bool {
 	if !typed {
 		return false
@@ -382,7 +384,9 @@ func (u *UserRecord) RouteMenuInput(line string, typed bool) bool {
 		u.SendText(messaging.CategoryRefusal, ambiguousLine(res.Matches))
 		return true
 	case menu.Empty:
-		u.SendText(messaging.CategoryScreen, menu.Render(om.m, u.WrapWidth()))
+		// Enter answers nothing (owner ruling 2026-11-30: Enter never leaves
+		// a talk). Every game menu sets NoEnter (internal/conversation), so
+		// this is a stray Enter after the last page: consume it, send nothing.
 		return true
 	default:
 		// Announced (owner ruling 2026-10-30, #690): menu.InterruptLine names

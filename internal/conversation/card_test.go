@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/dialogue"
+	"github.com/GoMudEngine/GoMud/internal/menu"
 	"github.com/GoMudEngine/GoMud/internal/quests"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
@@ -97,4 +98,27 @@ func TestPlayerState_ShelvedReadsTheShelf(t *testing.T) {
 	require.False(t, ps.Shelved(42))
 	require.True(t, user.Character.ShelveQuest(42))
 	require.True(t, ps.Shelved(42))
+}
+
+// D29, ruling 5: both cards' text is menu.Confirm's for every client with
+// one change, the NoEnter footer "Type a number." (C40: Enter answers
+// nothing on a card). The deck reads entry 2 as ‹Topics in its back slot
+// and a hidden farewell entry as its Leave.
+func TestCardMenu_ConfirmsTextWithTheNoEnterFooterAndTheDeckFields(t *testing.T) {
+	card := cardMenu("The Wolf Hunt")
+	for _, width := range []int{36, 80} {
+		want := menu.Confirm("The Wolf Hunt", "Accept", "Leave")
+		want.Footer = "Type a number."
+		require.Equal(t, menu.Render(want, width), menu.Render(card, width), "width %d", width)
+	}
+	require.True(t, card.NoEnter, "Enter answers nothing on a card (C40)")
+	require.Equal(t, menu.Empty, menu.Resolve(card, "").Kind)
+	n := card.Numbered()
+	require.Len(t, n, 2)
+	require.Equal(t, "yes", n[0].Id)
+	require.False(t, n[0].Back)
+	require.Equal(t, "no", n[1].Id)
+	require.True(t, n[1].Back, "the text's Leave returns to the topics: the deck's back slot")
+	require.Equal(t, "Topics", n[1].DeckLabel)
+	require.Equal(t, []menu.Entry{{Id: cardFarewell, Hidden: true, DeckLabel: "Leave"}}, card.HiddenEntries())
 }
