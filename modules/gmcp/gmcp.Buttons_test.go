@@ -9,7 +9,9 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/menu"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
@@ -360,10 +362,263 @@ func TestWireFreeze_ButtonsFieldNames(t *testing.T) {
 	for _, k := range []string{"state", "top", "reset"} {
 		require.Contains(t, keysOf(buttons.Top{}), k)
 	}
-	for _, k := range []string{"id", "cell", "label", "aria", "icon", "kind", "home", "dim", "long", "opens", "longOpens"} {
+	require.Contains(t, keysOf(buttons.Top{Note: "Type your answer"}), "note")
+	require.NotContains(t, keysOf(buttons.Top{}), "note", "no note, no key")
+	for _, k := range []string{"id", "cell", "label", "aria", "icon", "kind", "home", "dim", "long", "opens", "longOpens", "pin"} {
 		require.Contains(t, keysOf(buttons.Button{}), k)
 	}
 	for _, k := range []string{"seq", "parent", "back", "items", "more", "stay", "state", "room"} {
 		require.Contains(t, keysOf(buttons.Level{}), k)
 	}
+}
+
+// openTestTalk opens a talk list of n topics ("Topic number 1" on, ids t1
+// on) with Leave on u, as dialogue builds one, and drains what opening it
+// queued.
+func openTestTalk(t *testing.T, u *users.UserRecord, n int) {
+	t.Helper()
+	m := menu.Menu{Heading: "Talking with the Grave Wight", Leave: "Leave"}
+	for i := 1; i <= n; i++ {
+		m.Entries = append(m.Entries, menu.Entry{Id: fmt.Sprintf("t%d", i), Label: fmt.Sprintf("Topic number %d", i)})
+	}
+	_, opened := u.OpenMenu(m, menu.Session{})
+	require.True(t, opened, "premise: the talk opened")
+	t.Cleanup(func() { u.CloseMenu(menu.CloseLeft) })
+	events.DrainQueuedMenuChangedForTest(u.UserId)
+	events.DrainQueuedMessagesForTest(u.UserId)
+}
+
+// deckTop is u's top built as the watcher builds it, so its ids are held.
+func deckTop(t *testing.T, u *users.UserRecord) buttons.Top {
+	t.Helper()
+	room := rooms.LoadRoom(u.Character.RoomId)
+	require.NotNil(t, room)
+	return buttons.BuildTop(buttons.NewContext(u, room))
+}
+
+// choiceAt is the button top shows in cell.
+func choiceAt(t *testing.T, top buttons.Top, cell int) buttons.Button {
+	t.Helper()
+	for _, b := range top.Top {
+		if b.Cell == cell {
+			return b
+		}
+	}
+	t.Fatalf("nothing in cell %d of %+v", cell, top)
+	return buttons.Button{}
+}
+
+// C9: a choice resolves before the prompt gate and queues the line typing
+// would send, bound to the object it answers.
+func TestPressButton_AChoiceQueuesItsLineWithItsOwner(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	openTestTalk(t, viewer, 3)
+	top := deckTop(t, viewer)
+	require.Equal(t, buttons.StateDialogue, top.State)
+	require.True(t, pressButton(viewer, choiceAt(t, top, 2).Id))
+	got := queuedInputs(viewer.UserId)
+	require.Len(t, got, 1)
+	require.Equal(t, "2", got[0].InputText)
+	require.True(t, got[0].Owner == viewer.AnswerOwner(), "bound to the open talk")
+	for _, f := range []events.EventFlag{events.CmdTyped, events.CmdFromClient, events.CmdButton} {
+		require.True(t, got[0].Flags.Has(f), "flag %d", f)
+	}
+}
+
+// R5: a question's choice answers it; a T press still never does (D13).
+// The choice shows its number and says its words (owner ruling 1, C29).
+func TestPressButton_APromptChoicePassesThePromptGate(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	p, ok := viewer.StartPrompt("guild", "")
+	require.True(t, ok)
+	t.Cleanup(viewer.ClearPrompt)
+	q := p.AskConfirm("Leave the guild?", "Yes", "No")
+	top := deckTop(t, viewer)
+	require.Equal(t, buttons.StatePrompt, top.State)
+	require.Equal(t, [2]string{"1", "1. Yes"}, [2]string{choiceAt(t, top, 1).Label, choiceAt(t, top, 1).Aria})
+	require.True(t, pressButton(viewer, choiceAt(t, top, 1).Id))
+	got := queuedInputs(viewer.UserId)
+	require.Len(t, got, 1)
+	require.Equal(t, "1", got[0].InputText)
+	require.True(t, got[0].Owner == q.Menu, "P29: bound to the question's menu")
+	require.False(t, pressButton(viewer, "m1"), "the T never answers a question")
+	require.Empty(t, queuedInputs(viewer.UserId))
+}
+
+// C9: a choice of a talk shown again since (a new object, E15) is refused
+// at once as stale, and the deck is reset with the new talk's ids.
+func TestPressButton_AChoiceForAnOwnerNoLongerOpenIsStale(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	openTestTalk(t, viewer, 3)
+	old := choiceAt(t, deckTop(t, viewer), 1).Id
+	openTestTalk(t, viewer, 3)
+	require.False(t, pressButton(viewer, old))
+	require.Empty(t, queuedInputs(viewer.UserId), "never queued")
+	msgs := events.DrainQueuedMessagesForTest(viewer.UserId)
+	require.Len(t, msgs, 1)
+	require.Contains(t, msgs[0], refusal.StaleButtonLine)
+	require.Equal(t, 1, runQueuedButtonUpdates(), "the deck is reset")
+	tops := drainFrames(viewer.UserId)[`Char.Buttons`]
+	require.Len(t, tops, 1)
+	require.True(t, tops[0].(buttons.Top).Reset)
+	require.NotEqual(t, old, choiceAt(t, tops[0].(buttons.Top), 1).Id, "the reset carries the talk shown now")
+	_, _, held := buttons.ResolveMenu(viewer.UserId, old)
+	require.False(t, held)
+}
+
+// C88: under a prompt, an answer of an earlier question, whose ids the
+// question asked since replaced (P29, the deck rebuilt), is refused as
+// stale like a stale talk choice: one line, the deck reset, nothing queued.
+// A T press under the prompt stays silent (D13): its id still moves. (A
+// level item's id does not survive a prompt opening, which expires the
+// open level, so under a prompt it reads as stale like the old answer.)
+func TestPressButton_AStalePromptChoiceIsRefusedAsStale(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	p, ok := viewer.StartPrompt("guild", "")
+	require.True(t, ok)
+	t.Cleanup(viewer.ClearPrompt)
+	p.AskConfirm("Leave the guild?", "Yes", "No")
+	old := choiceAt(t, deckTop(t, viewer), 1).Id
+	p.AskConfirm("Leave the guild?", "Yes", "No") // the handler ran again (E22)
+	deckTop(t, viewer)                            // the new question's ids replace the old
+	_, _, held := buttons.ResolveMenu(viewer.UserId, old)
+	require.False(t, held, "premise: the old answer's id is no longer held")
+	events.DrainQueuedMessagesForTest(viewer.UserId)
+	drainButtonEvents()
+
+	require.False(t, pressButton(viewer, old))
+	require.Empty(t, queuedInputs(viewer.UserId), "never queued")
+	msgs := events.DrainQueuedMessagesForTest(viewer.UserId)
+	require.Len(t, msgs, 1, "the stale line")
+	require.Contains(t, msgs[0], refusal.StaleButtonLine)
+	require.Equal(t, 1, runQueuedButtonUpdates(), "the deck is reset")
+	tops := drainFrames(viewer.UserId)[`Char.Buttons`]
+	require.Len(t, tops, 1)
+	require.True(t, tops[0].(buttons.Top).Reset)
+
+	// stalePress prints its line only while no RoomExitsChanged is queued
+	// (gmcp.ButtonPress.go, events.IsQueued), and the stale press above
+	// queued one, so drain it: otherwise a T press refused as stale would be
+	// silent too and the check below could not fail.
+	events.DrainQueuedRoomExitsChangedForTest(viewer.UserId)
+	require.False(t, pressButton(viewer, "m1"))
+	require.Empty(t, events.DrainQueuedMessagesForTest(viewer.UserId), "a T press under a prompt stays silent")
+	require.Zero(t, runQueuedButtonUpdates(), "and resets nothing")
+}
+
+// C8: processInput's refusal of a press whose object closed while it waited
+// (events.ButtonStale) reads as any stale press: one line, the deck reset.
+// The event goes through the registered listeners, as the queue delivers
+// it, so the registration in init is what answers it.
+func TestButtonStale_RefusesAndResetsTheDeck(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	events.DoListeners(events.ButtonStale{UserId: viewer.UserId})
+	msgs := events.DrainQueuedMessagesForTest(viewer.UserId)
+	require.Len(t, msgs, 1)
+	require.Contains(t, msgs[0], refusal.StaleButtonLine)
+	require.Equal(t, 1, runQueuedButtonUpdates())
+	tops := drainFrames(viewer.UserId)[`Char.Buttons`]
+	require.Len(t, tops, 1)
+	require.True(t, tops[0].(buttons.Top).Reset)
+}
+
+// C11: a deck player's deck is checked after each line, a press's line
+// included (no seq), so a talk that opened reaches the client at once; an
+// unchanged deck sends nothing; telnet gets nothing. The first InputDone
+// goes through the registered listeners (gmcp's inputDoneHandler returns at
+// once for seq 0, gmcp.InputDone.go), so init's registration is what
+// checks the deck.
+func TestButtonsInputDone_ChecksTheDeckAfterEveryLine(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	watchRounds(1)
+	drainFrames(viewer.UserId)
+	openTestTalk(t, viewer, 3)
+	events.DoListeners(events.InputDone{UserId: viewer.UserId})
+	require.Equal(t, 1, runQueuedButtonUpdates())
+	tops := drainFrames(viewer.UserId)[`Char.Buttons`]
+	require.Len(t, tops, 1)
+	require.Equal(t, buttons.StateDialogue, tops[0].(buttons.Top).State)
+	require.False(t, tops[0].(buttons.Top).Reset)
+	buttonsInputDoneHandler(events.InputDone{UserId: viewer.UserId, Seq: 4})
+	require.Equal(t, 1, runQueuedButtonUpdates())
+	require.Empty(t, drainFrames(viewer.UserId)[`Char.Buttons`], "unchanged: nothing sent")
+	gmcpModule.cache.Add(viewer.ConnectionId(), GMCPSettings{GMCPAccepted: true, HelloReceived: true})
+	buttonsInputDoneHandler(events.InputDone{UserId: viewer.UserId})
+	require.Zero(t, runQueuedButtonUpdates(), "a telnet GMCP client is not a deck")
+}
+
+// C11: a menu or prompt opening or closing outside a line (a follow, a
+// queued talk event) checks the deck too. The event goes through the
+// registered listeners (gmcp.Menu.go's Char.Menu listener runs too and
+// queues its own frame, under another module), so init's registration is
+// what checks the deck.
+func TestButtonsMenuChanged_ChecksTheDeck(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	watchRounds(1)
+	drainFrames(viewer.UserId)
+	openTestTalk(t, viewer, 3)
+	events.DoListeners(events.MenuChanged{UserId: viewer.UserId, Open: true})
+	require.Equal(t, 1, runQueuedButtonUpdates())
+	tops := drainFrames(viewer.UserId)[`Char.Buttons`]
+	require.Len(t, tops, 1)
+	require.Equal(t, buttons.StateDialogue, tops[0].(buttons.Top).State)
+}
+
+// C11 and the pager (#976): the deck checked after a line sees the pages
+// hooks.Pager_ReplyEnd cut in the same InputDone, whatever order the two
+// listeners were registered in (gmcp at init, hooks later from main.go).
+// The reply is free text, so the stop offers Stop. The hook's stand-in here
+// cuts the reply as the hook does (EndReply) and drops the send: the test
+// websocket connection deckViewer registers has no socket to write page one
+// to, and a write to it panics on the send goroutine.
+func TestButtonsInputDone_SeesThePagesCutInTheSamePass(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	viewer.PageSize = 10
+	restore := events.SwapListenersForTest()
+	defer restore()
+	registerButtonsInputDoneListener()
+	events.RegisterListener(events.InputDone{}, func(e events.Event) events.ListenerReturn {
+		if evt, ok := e.(events.InputDone); ok {
+			if u := users.GetByUserId(evt.UserId); u != nil {
+				u.EndReply()
+			}
+		}
+		return events.Continue
+	})
+	for i := 1; i <= 25; i++ {
+		viewer.HoldReply(fmt.Sprintf("line %d\n", i), nil, false)
+	}
+	events.DoListeners(events.InputDone{UserId: viewer.UserId})
+	require.True(t, viewer.PagesWaiting(), "premise: the pager cut the reply")
+	require.Equal(t, 1, runQueuedButtonUpdates())
+	tops := drainFrames(viewer.UserId)[`Char.Buttons`]
+	require.Len(t, tops, 1)
+	top := tops[0].(buttons.Top)
+	require.Equal(t, buttons.StatePages, top.State)
+	require.Equal(t, "Page 1 of 3", top.Note)
+	require.Len(t, top.Top, 2)
+	require.Equal(t, "Stop", choiceAt(t, top, 2).Label)
+	events.DrainQueuedByTypeForTest(`RedrawPrompt`)
+}
+
+// P2 with C11: a talk opened while a level was open reaches the client once,
+// with reset, and the level expires then, not a round later.
+func TestButtonsUpdate_AStateChangeExpiresTheLevelAtOnce(t *testing.T) {
+	viewer, room := deckViewer(t, 60)
+	t.Cleanup(buttons.RegisterForTest(interactOpens(false)))
+	watchRounds(1)
+	drainFrames(viewer.UserId)
+	res := buttons.Open(buttons.NewContext(viewer, room), buttons.RoleId(viewer.UserId, buttons.RoleInteract), 1, false)
+	require.False(t, res.Reset, "premise: a level is open")
+	openTestTalk(t, viewer, 3)
+	buttonsInputDoneHandler(events.InputDone{UserId: viewer.UserId})
+	require.Equal(t, 1, runQueuedButtonUpdates())
+	tops := drainFrames(viewer.UserId)[`Char.Buttons`]
+	require.Len(t, tops, 1)
+	require.True(t, tops[0].(buttons.Top).Reset)
+	require.Equal(t, buttons.StateDialogue, tops[0].(buttons.Top).State)
+	_, open := buttons.OpenLevelState(viewer.UserId)
+	require.False(t, open)
+	watchRounds(1)
+	require.Empty(t, drainFrames(viewer.UserId)[`Char.Buttons`], "the next round sends nothing more")
 }

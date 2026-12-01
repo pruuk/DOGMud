@@ -122,7 +122,7 @@ func TestPressButton_StaleFloodSendsOneLineAndRoomInfoOnce(t *testing.T) {
 	require.Len(t, events.DrainQueuedRoomExitsChangedForTest(viewer.UserId), 1)
 }
 
-// A press never answers a prompt.
+// A T press never answers a prompt (D13); a choice does (TestPressButton_APromptChoicePassesThePromptGate).
 func TestPressButton_DoesNothingWhileAPromptIsOpen(t *testing.T) {
 	viewer, _ := pressFixture(t)
 	_, ok := viewer.StartPrompt("mail", "Bob")

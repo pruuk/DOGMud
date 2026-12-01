@@ -24,8 +24,12 @@ func pressButton(u *users.UserRecord, id string) bool {
 // typed input at the current turn, through the same per-user input queue as
 // typing: the same parser, and a menu or a page stop treats it as typing. It
 // also carries events.CmdButton, so world.processInput drops it if a prompt
-// has opened by the time it runs, TryCommand skips the player's aliases for
-// it. A press in a level that stays open also carries events.CmdButtonStay
+// has opened by the time it runs, and TryCommand skips the player's aliases
+// for it. A choice press (pressChoice) also carries the object it answers
+// (events.Input.Owner): processInput refuses it as stale when that object
+// is no longer what the player is answering, and otherwise lets it answer
+// an open prompt's question, as the typed line would (plan 3f decision C8).
+// A press in a level that stays open also carries events.CmdButtonStay
 // and is noted (buttons.NoteStay); processInput queues
 // events.ButtonLineDone once that line has run, so the level is rebuilt
 // after its own press (P1), never after a movement or role press's line.
@@ -45,13 +49,27 @@ func pressButton(u *users.UserRecord, id string) bool {
 // (containButtons, at that button's press site, so it is logged once however
 // often it is tapped) and the press is stale.
 //
-// While a prompt is open a press does nothing: a prompt takes the next typed
-// line as its answer, and a button is never an answer (D13; prompt buttons
-// come in plan 3f).
+// A choice (an answer of a talk, a prompt question or a page stop, which
+// buttons.ResolveMenu knows) is resolved first and queued with the object it
+// answers (pressChoice, plan 3f decision C9). While a prompt is open any
+// other press does nothing: a prompt takes a typed line or its own choice as
+// its answer, never a T, role or shortcut press (D13, R5), which does
+// nothing. An id the player holds as nothing at all under a prompt (no
+// movement, role, shortcut, level item or answer) is refused as stale, as a
+// stale talk choice is, so the player sees the line and the deck comes back
+// (plan 3f decision C88): an answer of an earlier question, whose ids the
+// next question's replaced, or an item of a level the prompt's opening
+// expired.
 //
 // It reports whether the press was queued.
 func pressButtonAs(u *users.UserRecord, id string, long bool) bool {
+	if owner, line, ok := buttons.ResolveMenu(u.UserId, id); ok {
+		return pressChoice(u, owner, line)
+	}
 	if u.GetPrompt() != nil {
+		if _, moves := buttons.Resolve(u.UserId, u.Character.RoomId, id); !moves && buttons.Site(u.UserId, id) == `` {
+			stalePress(u)
+		}
 		return false
 	}
 	line, ok := buttons.Resolve(u.UserId, u.Character.RoomId, id)
@@ -80,6 +98,21 @@ func pressButtonAs(u *users.UserRecord, id string, long bool) bool {
 		buttons.NoteStay(u.UserId)
 	}
 	return queued
+}
+
+// pressChoice queues line, the answer a choice the deck showed was issued
+// with, bound to owner, the object it answers (plan 3f decisions C7 to C9).
+// A choice whose owner is no longer what the player is answering is refused
+// at once as any stale press is; world.processInput checks the owner again
+// when the line runs, since a line queued ahead of it may change what is
+// open. A long press on a choice is a tap (A20). The line passes the prompt
+// gates because a choice answers the question it was issued for (R5).
+func pressChoice(u *users.UserRecord, owner any, line string) bool {
+	if owner != u.AnswerOwner() {
+		stalePress(u)
+		return false
+	}
+	return u.CommandAnswer(line, events.CmdTyped|events.CmdFromClient|events.CmdButton, owner)
 }
 
 // stalePress answers a press whose id is not current. The refusal queues

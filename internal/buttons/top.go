@@ -28,7 +28,9 @@ var goArias, noWayArias = func() (map[string]string, map[string]string) {
 
 // BuildTop builds ctx's top level, the Char.Buttons payload (spec sections 5
 // and 6), on the client's grid. In a choice state (prompt, pages, dialogue)
-// it is the player's answers (choiceTop, plan 3f). Otherwise it is the T and
+// it is the player's answers (choiceTop, plan 3f); that top's Top slice is
+// the one cached for the owner, shared by every build, so a caller treats it
+// as read-only and clones a button before changing it. Otherwise it is the T and
 // the other-exits button in the states that move, then each role and
 // shortcut cell a provider fills; with no provider registered only the
 // movement cells show (decision A1 of plan 3a-1). No room, no deck or a grid
