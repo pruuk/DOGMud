@@ -18,7 +18,7 @@ import (
 // after the rest), and its id is bound to the one object the player is
 // answering (users.(*UserRecord).AnswerOwner), so a late press never
 // answers a later question. A press's line is what typing would send: a
-// choice's number, a hidden choice's id, "" for the next page and "q" to
+// choice's number, "" for the next page and "q" to
 // stop or to skip to the topics, so menu.Resolve, prompt.Answer and the
 // pager answer it as they answer typing.
 
@@ -176,27 +176,17 @@ func buildChoice(v users.ChoiceView, state string, cellChars int) *choiceBuilt {
 }
 
 // isPinned reports whether ch keeps one cell while the list pages: a menu's
-// Leave entry, or a hidden entry such as a card's farewell (C2, D29).
-func isPinned(ch users.Choice) bool { return ch.Leave || ch.Hidden }
-
-// choiceText is the words a choice shows on the deck and says to a screen
-// reader: its deck word when it has one (a card's Topics and Leave, D29),
-// else its label.
-func choiceText(ch users.Choice) string {
-	if ch.DeckLabel != `` {
-		return ch.DeckLabel
-	}
-	return ch.Label
-}
+// Leave entry (C2), the talk list's and a card's alike (C100).
+func isPinned(ch users.Choice) bool { return ch.Leave }
 
 // choiceButton is ch's button at cell (owner ruling 1): its words, fitted to
 // the cell by ShortLabel, when word is true (a card's choice, a pinned
 // Leave, C41) or it has no number; else its marker's sign and its number.
-// Its aria is always the deck's words, numbered when it has a number, with
-// its marker said (C29, D30). A dim choice is drawn dim and still presses
-// (C5).
+// Its words are always the text's (ch.Label, C100). Its aria is those
+// words, numbered when it has a number, with its marker said (C29, D30). A
+// dim choice is drawn dim and still presses (C5).
 func choiceButton(ch users.Choice, cell int, word bool, cellChars int) Button {
-	text := choiceText(ch)
+	text := ch.Label
 	label, aria := markerSigns[ch.Marker]+strconv.Itoa(ch.Number), text
 	if ch.Number > 0 {
 		aria = strconv.Itoa(ch.Number) + `. ` + text

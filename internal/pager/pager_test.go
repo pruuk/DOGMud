@@ -24,7 +24,8 @@ func TestSize(t *testing.T) {
 		{"a screen reader without a setting gets the fixed size", 50, 80, 80, 0, true, ScreenReaderSize, true},
 		{"the screen less a one-row stop line and the prompt", 24, 80, 80, 0, false, 22, true},
 		{"a 36-column phone: the stop line fits 1 row", 16, 36, 36, 0, false, 14, true},
-		{"a 30-column phone: the stop line fits 1 row", 16, 30, 30, 0, false, 14, true},
+		{"a 32-column phone: the 32-column stop line fits 1 row", 16, 32, 32, 0, false, 14, true},
+		{"a 30-column phone: the stop line fills 2 rows", 16, 30, 30, 0, false, 13, true},
 		{"a 20-column screen: the stop line fills 2 rows", 16, 20, 20, 0, false, 13, true},
 		{"a 12-column screen: the stop line fills 3 rows", 16, 12, 12, 0, false, 12, true},
 		{"an 80-column screen wrapping at 20 (set linewidth): the stop line is 2 lines", 16, 80, 20, 0, false, 13, true},
@@ -83,17 +84,17 @@ func TestCut_ATallLineGetsItsOwnPage(t *testing.T) {
 	require.Equal(t, [][]string{{"a"}, {tall}, {"b"}}, pages)
 }
 
-// The stop line grows with the page count: at 30 columns "Page 1 of 1" fits
+// The stop line grows with the page count: at 32 columns "Page 1 of 1" fits
 // one row and "Page 10 of 10" needs two, so the pages are cut again for the
 // longer stop line.
 func TestPages_ReservesTheStopLineForThePageCount(t *testing.T) {
-	require.Equal(t, 1, Rows(StopLine(1, 1, ""), 30))
-	require.Equal(t, 2, Rows(StopLine(10, 10, ""), 30))
+	require.Equal(t, 1, Rows(StopLine(1, 1, ""), 32))
+	require.Equal(t, 2, Rows(StopLine(10, 10, ""), 32))
 	lines := make([]string, 180)
 	for i := range lines {
 		lines[i] = "x"
 	}
-	pages, list := Pages([]Part{{Lines: lines}}, 30, 30, 20, 0, false)
+	pages, list := Pages([]Part{{Lines: lines}}, 32, 32, 20, 0, false)
 	require.Equal(t, -1, list)
 	require.Len(t, pages, 11, "17 rows a page once the stop line takes two")
 	for _, p := range pages {
@@ -117,13 +118,13 @@ func TestStopRows_CountsTheWrappedStopLine(t *testing.T) {
 		{"a 33-column phone: one line", 33, 33, 1},
 		{"80 columns: one line", 80, 80, 1},
 		{"a 20-column screen: two lines", 20, 20, 2},
-		// 30 columns over 16 is 2 rows, but no word is split, so it takes 3.
+		// 32 columns over 16 is 2 rows, but no word is split, so it takes 3.
 		{"word wrapping needs a row more than the columns", 16, 16, 3},
 		// set linewidth 20 on an 80-column screen: wrapped to 2 lines of 1 row.
 		{"wrapped narrower than the screen", 80, 20, 2},
 		// Wrapped at the 30-column floor on a 20-column telnet screen: the
-		// one 30-column line fills 2 rows.
-		{"wrapped wider than the screen", 20, 30, 2},
+		// first line, 26 columns, fills 2 rows, and "Stop" one more.
+		{"wrapped wider than the screen", 20, 30, 3},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			require.Equal(t, tt.want, stopRows(StopLine(1, 1, ""), tt.width, tt.wrapWidth))
@@ -167,15 +168,42 @@ func TestJoin(t *testing.T) {
 
 func TestStopLine(t *testing.T) {
 	s := StopLine(1, 3, "")
-	require.Equal(t, "Page 1 of 3: Enter, q to stop ", s)
+	require.Equal(t, "Page 1 of 3: Enter Next, q Stop ", s)
 	require.False(t, strings.HasSuffix(s, "\n"), "the stop line is a prompt, with no line break")
 }
 
-// The stop line fits one row on the 33-column phone, even at page 10 of 12.
-func TestStopLine_FitsOneRowAt33Columns(t *testing.T) {
-	wrapped := messaging.WrapPrompt(StopLine(10, 12, ""), 33)
-	require.NotContains(t, wrapped, "\n")
-	require.Equal(t, 1, stopRows(StopLine(10, 12, ""), 33, 33))
+// C101: the stop line's widths, trailing space included, as the comments
+// on StopLine, Size and PageRows give them: 32 and 34 columns at page 1 of
+// 1, 34 and 36 at page 10 of 12. The Stop line fits one row on a 34-column
+// screen even at page 10 of 12.
+func TestStopLine_Widths(t *testing.T) {
+	for _, tc := range []struct {
+		page, of int
+		skip     string
+		cols     int
+	}{
+		{1, 1, "", 32}, {1, 1, SkipTopics, 34}, {1, 1, SkipChoices, 34},
+		{10, 12, "", 34}, {10, 12, SkipTopics, 36}, {10, 12, SkipChoices, 36},
+	} {
+		require.Len(t, StopLine(tc.page, tc.of, tc.skip), tc.cols, "%d of %d %q", tc.page, tc.of, tc.skip)
+	}
+	require.NotContains(t, messaging.WrapPrompt(StopLine(10, 12, ""), 34), "\n")
+	require.Equal(t, 1, stopRows(StopLine(10, 12, ""), 34, 34))
+}
+
+// C101 (owner 2026-12-01: "The buttons should match the text"): one table
+// holds a stop's words. Each key in the line is followed by its word from
+// StopWords, so the deck's buttons (users.pageChoices) and the telnet line
+// say the same thing.
+func TestStopLine_WordsComeFromTheOneTable(t *testing.T) {
+	for skip, want := range map[string]string{"": "Stop", SkipTopics: "Topics", SkipChoices: "Choose"} {
+		enter, q := StopWords(skip)
+		require.Equal(t, "Next", enter)
+		require.Equal(t, want, q, "%q", skip)
+		require.Equal(t, "Page 1 of 3: Enter "+enter+", q "+q+" ", StopLine(1, 3, skip), "%q", skip)
+	}
+	_, q := StopWords("nowhere")
+	require.Equal(t, "Stop", q, "an unknown skip target reads as Stop")
 }
 
 // liveReply is a talk reply as the S21 drew it in the live run of
@@ -437,7 +465,7 @@ func TestPart_IsList(t *testing.T) {
 }
 
 // C71: what q skips to follows the reply's last list: none, a talk list's
-// topics, or a card's choices (said "q to choose", C99).
+// topics, or a card's choices (said "q Choose", C99, C101).
 func TestSkipTo(t *testing.T) {
 	talk := Part{Lines: []string{"Talking", "", "1. Bones", "Type a number."}, Units: []int{3, 1}}
 	card := Part{Lines: []string{"Card", "", "1. Accept", "Type a number."}, Units: []int{3, 1}, Card: true}
@@ -516,47 +544,46 @@ func TestCut_UnitsThatDoNotAddUpAreFreeText(t *testing.T) {
 	require.Equal(t, -1, at)
 }
 
-// A reply with a list reserves the longer stop line: at 30 columns
-// "q for topics" wraps to two rows where "q to stop" fits one.
+// A reply with a list reserves the longer stop line: at 32 columns
+// "q Topics" wraps to two rows where "q Stop" fits one.
 func TestPages_ReservesTheSkipStopLineWhenTheReplyHasAList(t *testing.T) {
-	require.Equal(t, 1, stopRows(StopLine(1, 1, ""), 30, 30))
-	require.Equal(t, 2, stopRows(StopLine(1, 1, SkipTopics), 30, 30))
-	free := make([]string, 30)
-	for i := range free {
-		free[i] = "x"
-	}
-	list := Part{Lines: []string{"H", "", "1. a", "", "Type a number."}, Units: []int{3, 2}}
-	pages, _ := Pages([]Part{{Lines: free}, list}, 30, 30, 16, 0, false)
-	require.Len(t, pages[0], 13, "16 rows less 2 for the topics stop line, less the prompt row")
-	plain, _ := Pages([]Part{{Lines: free}}, 30, 30, 16, 0, false)
-	require.Len(t, plain[0], 14, "without a list the stop line is one row")
-}
-
-// C99: a reply ending on a card reserves the rows of its own stop line,
-// "q to choose", not those of "q for topics": at 32 columns the card's line
-// fits one row where the topics line takes two.
-func TestPages_ACardReservesItsOwnStopLine(t *testing.T) {
-	require.Equal(t, 1, stopRows(StopLine(1, 1, SkipChoices), 32, 32))
+	require.Equal(t, 1, stopRows(StopLine(1, 1, ""), 32, 32))
 	require.Equal(t, 2, stopRows(StopLine(1, 1, SkipTopics), 32, 32))
 	free := make([]string, 30)
 	for i := range free {
 		free[i] = "x"
 	}
-	card := Part{Lines: []string{"Card", "", "1. Accept", "2. Leave", "", "Type a number."}, Units: []int{2, 4}, Card: true}
-	pages, _ := Pages([]Part{{Lines: free}, card}, 32, 32, 16, 0, false)
-	require.Len(t, pages[0], 14, "16 rows less 1 for the card's stop line, less the prompt row")
-	talk := Part{Lines: card.Lines, Units: card.Units}
-	pages, _ = Pages([]Part{{Lines: free}, talk}, 32, 32, 16, 0, false)
+	list := Part{Lines: []string{"H", "", "1. a", "", "Type a number."}, Units: []int{3, 2}}
+	pages, _ := Pages([]Part{{Lines: free}, list}, 32, 32, 16, 0, false)
 	require.Len(t, pages[0], 13, "16 rows less 2 for the topics stop line, less the prompt row")
+	plain, _ := Pages([]Part{{Lines: free}}, 32, 32, 16, 0, false)
+	require.Len(t, plain[0], 14, "without a list the stop line is one row")
 }
 
-// C71, C99: while a reply's list is still ahead the stop line names what q
-// skips to, "q for topics" before a talk list and "q to choose" before a
+// C99, C101: a reply ending on a card reserves the rows of its own stop
+// line, "q Choose" (as long as "q Topics", both from the one table): at 33
+// columns it takes two rows where "q Stop" fits one.
+func TestPages_ACardReservesItsOwnStopLine(t *testing.T) {
+	require.Equal(t, 2, stopRows(StopLine(1, 1, SkipChoices), 33, 33))
+	require.Equal(t, 1, stopRows(StopLine(1, 1, ""), 33, 33))
+	free := make([]string, 30)
+	for i := range free {
+		free[i] = "x"
+	}
+	card := Part{Lines: []string{"Card", "", "1. Accept", "2. Topics", "3. Leave", "", "Type a number."}, Units: []int{2, 5}, Card: true}
+	pages, _ := Pages([]Part{{Lines: free}, card}, 33, 33, 16, 0, false)
+	require.Len(t, pages[0], 13, "16 rows less 2 for the card's stop line, less the prompt row")
+	plain, _ := Pages([]Part{{Lines: free}}, 33, 33, 16, 0, false)
+	require.Len(t, plain[0], 14, "without a card the stop line is one row")
+}
+
+// C71, C99, C101: while a reply's list is still ahead the stop line names
+// what q skips to, "q Topics" before a talk list and "q Choose" before a
 // card; both fit one row on the S21 upright (38 columns), even at page 10
 // of 12.
 func TestStopLine_SkipWords(t *testing.T) {
-	require.Equal(t, "Page 1 of 3: Enter, q for topics ", StopLine(1, 3, SkipTopics))
-	require.Equal(t, "Page 1 of 3: Enter, q to choose ", StopLine(1, 3, SkipChoices))
+	require.Equal(t, "Page 1 of 3: Enter Next, q Topics ", StopLine(1, 3, SkipTopics))
+	require.Equal(t, "Page 1 of 3: Enter Next, q Choose ", StopLine(1, 3, SkipChoices))
 	require.Equal(t, 1, stopRows(StopLine(10, 12, SkipTopics), 38, 38))
 	require.Equal(t, 1, stopRows(StopLine(10, 12, SkipChoices), 38, 38))
 }

@@ -4,11 +4,12 @@
 
 - On a phone or tablet, talking to someone turns the buttons above the command box into the conversation's choices. Each topic shows its number. A ! marks a quest on offer, a ? marks a quest to hand in, and a * marks a topic worth asking about. Topics you have already heard look dimmer.
 - Leave ends the conversation from any page of topics. When there are more topics than fit, More shows the rest.
-- When someone offers a quest or a sale, the buttons read Topics, Accept and Leave. Topics takes you back to the list, and Leave ends the talk.
+- When someone offers a quest or a sale, the choices read 1. Accept, 2. Topics and 3. Leave, and the buttons use the same words. Topics takes you back to the list, and Leave ends the talk. Typing 2 still takes you back to the list.
+- Leaving a conversation now says so, for example "You end your talk with Dewey.", whether you type Leave or tap it.
 - A question with choices, such as picking a lock or the question about how much of Gaius you already know, shows its answers as numbered buttons. A question that wants words greys the buttons and asks you to type your answer.
-- When a long reply waits for you to read on, Next shows the next page and Stop ends it.
+- When a long reply waits for you to read on, Next shows the next page and Stop ends it. The last line names the same words as the buttons, such as "Page 1 of 3: Enter Next, q Stop".
 - In a conversation, a topic is never cut between two pages. A long answer comes first, page by page. When the list of topics does not fit under the end of the answer, it starts on a page of its own. Type q, or tap Topics, to go straight to the list.
-- When an offer runs past one page, type q, or tap Choose, to go straight to Accept and Leave.
+- When an offer runs past one page, type q, or tap Choose, to go straight to its choices.
 - If you stop a long list of topics part way with q, press Enter to see the whole list again.
 - When a reply has more pages, Enter shows the next one. In a conversation, Enter no longer ends the conversation or turns down an offer. To end it, choose Leave.
 - Pages fit your screen, even with your phone on its side, so the top of each page stays in view.

@@ -328,39 +328,33 @@ func after(user *users.UserRecord, room *rooms.Room, mob *mobs.Mob, df *dialogue
 	}
 }
 
-// cardFarewell is the Id of a card's hidden entry: the touch deck's Leave,
-// which ends the talk (touch arc spec 3 R3, D29).
-const cardFarewell = "farewell"
-
-// cardMenu is the Accept / Leave card an offer or a sale shows under its
-// label. Its text is menu.Confirm's for every client (1 Accept, 2 Leave,
-// and Leave returns to the topics, D29) with one change: Enter answers
-// nothing (NoEnter, owner ruling 2026-11-30), so a stray Enter never
-// declines an offer, and the footer says "Type a number.". Confirm's
-// Default stays as it is; NoEnter is read first, so it is never used. The
-// touch deck reads two more things from it: entry 2 is drawn in the back
-// slot as ‹Topics, since returning to the topics is what it does, and a
-// hidden farewell entry is the deck's Leave, which ends the talk (R3). A
-// typed "farewell" picks it too, as any entry's exact Id does
-// (menu.Resolve).
+// cardMenu is the card an offer or a sale shows under its label: 1 Accept,
+// 2 Topics (back to the talk list), 3 Leave (the menu's own Leave, which
+// ends the talk). Every client reads the same three entries with the same
+// words, and the touch deck draws them as they are, Topics in its back slot
+// (Entry.Back), so there is one set of words to keep (plan 3f C100, owner
+// 2026-12-01). Enter answers nothing (NoEnter, owner ruling 2026-11-30), so
+// a stray Enter never declines an offer, and the footer says "Type a
+// number."; Confirm's Default stays as it is, and NoEnter is read first, so
+// it is never used.
 func cardMenu(label string) menu.Menu {
-	card := menu.Confirm(label, "Accept", "Leave")
+	card := menu.Confirm(label, "Accept", "Topics")
 	card.NoEnter = true
+	card.Leave = "Leave"
 	for i := range card.Entries {
 		if card.Entries[i].Id == "no" {
 			card.Entries[i].Back = true
-			card.Entries[i].DeckLabel = "Topics"
 		}
 	}
-	card.Entries = append(card.Entries, menu.Entry{Id: cardFarewell, Hidden: true, DeckLabel: "Leave"})
 	return card
 }
 
-// offerCard is the private Accept / Leave after an offer's pitch (R6).
-// Enter answers nothing (cardMenu). Accept re-checks eligibility before
-// granting; Accept or Leave brings the talk menu back, and the deck's
-// farewell ends the talk. prefer is the item instance a give named, which
-// Accept takes in place of the first match (zero from the menu).
+// offerCard is the private Accept / Topics / Leave after an offer's pitch
+// (R6). Enter answers nothing (cardMenu). Accept re-checks eligibility
+// before granting; Accept or Topics brings the talk menu back, and Leave
+// ends the talk (it closes the menu without a choice). prefer is the item
+// instance a give named, which Accept takes in place of the first match
+// (zero from the menu).
 func offerCard(user *users.UserRecord, mob *mobs.Mob, t *dialogue.Topic, prefer uuid.UUID) {
 	inst, key := mob.InstanceId, t.Key
 	card := cardMenu(t.Label)
@@ -368,11 +362,6 @@ func offerCard(user *users.UserRecord, mob *mobs.Mob, t *dialogue.Topic, prefer 
 		card.Body = offerCardBody(t, q, cardNames(user.Character), user.Character.LastRepeat(q))
 	}
 	user.OpenMenu(card, session(user, mob, func(e menu.Entry) {
-		if e.Id == cardFarewell {
-			// The deck's Leave: choosing it has already closed the card, so
-			// the talk ends here, silently (R3).
-			return
-		}
 		granted, closes := "", false
 		if e.Id == "yes" {
 			granted, closes = accept(user, inst, key, prefer)
@@ -391,17 +380,14 @@ func offerCard(user *users.UserRecord, mob *mobs.Mob, t *dialogue.Topic, prefer 
 	}))
 }
 
-// saleCard is the private Accept / Leave after a sale's pitch, with its price.
-// Accept or Leave brings the talk menu back; the deck's farewell ends the
+// saleCard is the private Accept / Topics / Leave after a sale's pitch, with
+// its price. Accept or Topics brings the talk menu back; Leave ends the
 // talk; Enter answers nothing (cardMenu).
 func saleCard(user *users.UserRecord, mob *mobs.Mob, t *dialogue.Topic) {
 	inst, key := mob.InstanceId, t.Key
 	card := cardMenu(t.Label)
 	card.Body = []string{fmt.Sprintf("Price: %s gold.", util.FormatNumber(t.ChargesGold))}
 	user.OpenMenu(card, session(user, mob, func(e menu.Entry) {
-		if e.Id == cardFarewell {
-			return // the deck's Leave ends the talk (R3)
-		}
 		if e.Id == "yes" {
 			acceptSale(user, inst, key)
 		}

@@ -564,7 +564,7 @@ clock += 100;
 D.setButtons({ state: 'dialogue', reset: false, top: [
     choice('b5101', 0, 'Topics', { kind: 'back', aria: '2. Topics' }),
     choice('b5102', 1, 'Accept', { aria: '1. Accept' }),
-    choice('b5103', 2, 'Leave', { pin: true, aria: 'Leave' })] });
+    choice('b5103', 2, 'Leave', { pin: true, aria: '3. Leave' })] });
 check('3f: the card replaces the list', labelsNow().slice(0, 3), ['Topics', 'Accept', 'Leave']);
 check('3f: Topics is drawn with Back\'s ring as a press', deck.children[0].className.split(' ').indexOf('deck-choice-back') >= 0, true);
 clock += 100;

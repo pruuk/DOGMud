@@ -1,6 +1,8 @@
 package conversation
 
 import (
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/dialogue"
@@ -100,28 +102,33 @@ func TestPlayerState_ShelvedReadsTheShelf(t *testing.T) {
 	require.True(t, ps.Shelved(42))
 }
 
-// D29, ruling 5: both cards' text is menu.Confirm's for every client with
-// one change, the NoEnter footer "Type a number." (C40: Enter answers
-// nothing on a card). The deck reads entry 2 as ‹Topics in its back slot
-// and a hidden farewell entry as its Leave.
-func TestCardMenu_ConfirmsTextWithTheNoEnterFooterAndTheDeckFields(t *testing.T) {
+// C100 (owner 2026-12-01), ruling 5: both cards' text is three entries for
+// every client, 1 Accept, 2 Topics, 3 Leave, with the NoEnter footer "Type a
+// number." (C40: Enter answers nothing on a card). Topics is the back-slot
+// entry and returns to the topics; Leave is the menu's own Leave, which
+// ends the talk. The deck draws these entries with these words.
+func TestCardMenu_IsAcceptTopicsLeaveWithTheNoEnterFooter(t *testing.T) {
 	card := cardMenu("The Wolf Hunt")
-	for _, width := range []int{36, 80} {
-		want := menu.Confirm("The Wolf Hunt", "Accept", "Leave")
-		want.Footer = "Type a number."
-		require.Equal(t, menu.Render(want, width), menu.Render(card, width), "width %d", width)
-	}
+	require.Equal(t, strings.Join([]string{
+		"The Wolf Hunt",
+		"",
+		"  1.     Accept",
+		"  2.     Topics",
+		"  3.     Leave",
+		"",
+		"Type a number.",
+	}, "\n"), regexp.MustCompile(`</?ansi[^>]*>`).ReplaceAllString(menu.Render(card, 80), ""))
 	require.True(t, card.NoEnter, "Enter answers nothing on a card (C40)")
 	require.Equal(t, menu.Empty, menu.Resolve(card, "").Kind)
 	n := card.Numbered()
-	require.Len(t, n, 2)
+	require.Len(t, n, 3)
 	require.Equal(t, "yes", n[0].Id)
 	require.False(t, n[0].Back)
 	require.Equal(t, "no", n[1].Id)
-	require.True(t, n[1].Back, "the text's Leave returns to the topics: the deck's back slot")
-	require.Equal(t, "Topics", n[1].DeckLabel)
-	require.Equal(t, []menu.Entry{{Id: cardFarewell, Hidden: true, DeckLabel: "Leave"}}, card.HiddenEntries())
-	// farewell takes no word a player types on the card: not Accept, Leave,
-	// yes, no, y or n (menu.LintLabels).
+	require.True(t, n[1].Back, "Topics returns to the topics: the deck's back slot")
+	require.Equal(t, "", n[2].Id)
+	require.Equal(t, "Leave", card.Leave)
+	require.Equal(t, menu.Leave, menu.Resolve(card, "3").Kind)
+	require.Equal(t, menu.Leave, menu.Resolve(card, "leave").Kind)
 	require.Empty(t, menu.LintLabels(card))
 }

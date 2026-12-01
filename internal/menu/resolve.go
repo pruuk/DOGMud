@@ -32,7 +32,6 @@ type Result struct {
 // command, not a choice.
 func Resolve(m Menu, input string) Result {
 	in := strings.TrimSpace(input)
-	vis := m.visible()
 	all := m.all()
 
 	if in == "" {
@@ -71,19 +70,12 @@ func Resolve(m Menu, input string) Result {
 		if m.Leave != "" && n == len(all) {
 			return Result{Kind: Leave}
 		}
-		e := vis[n-1]
+		e := m.Entries[n-1]
 		return Result{Kind: Chosen, Entry: &e}
 	}
 
 	for i := range m.Entries {
 		e := m.Entries[i]
-		if e.Hidden {
-			// A hidden entry answers only its exact Id (D29).
-			if strings.EqualFold(e.Id, in) {
-				return Result{Kind: Chosen, Entry: &e}
-			}
-			continue
-		}
 		if strings.EqualFold(e.Label, in) || strings.EqualFold(e.Id, in) {
 			return Result{Kind: Chosen, Entry: &e}
 		}
@@ -100,7 +92,7 @@ func Resolve(m Menu, input string) Result {
 	if m.Prefix {
 		low := strings.ToLower(in)
 		var matches []Entry
-		for _, e := range vis {
+		for _, e := range m.Entries {
 			if strings.HasPrefix(strings.ToLower(e.Label), low) || strings.HasPrefix(strings.ToLower(e.Id), low) {
 				matches = append(matches, e)
 			}

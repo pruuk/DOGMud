@@ -55,7 +55,7 @@ function talk(n, base) {
 var CARD = { state: 'dialogue', reset: false, top: [
     choice('b2001', 0, 'Topics', { kind: 'back', aria: '2. Topics' }),
     choice('b2002', 1, 'Accept', { aria: '1. Accept' }),
-    choice('b2003', 2, 'Leave', { pin: true, aria: 'Leave' })] };
+    choice('b2003', 2, 'Leave', { pin: true, aria: '3. Leave' })] };
 var YESNO = { state: 'prompt', reset: false, top: [choice('b3001', 1, '1', { aria: '1. Yes' }), choice('b3002', 2, '2', { aria: '2. No' })] };
 var TYPE = { state: 'prompt', reset: false, top: [], note: 'Type your answer' };
 var PAGES = { state: 'pages', reset: false, note: 'Page 1 of 3', top: [
@@ -105,7 +105,7 @@ check('sideways page two: the last three', labels(side1).slice(1, 4), ['12', '13
 check('twelve topics and Leave fill the side column up to Menu, never over it',
     labels(draw(talk(12, 1000), SIDE)).slice(12), ['12', 'Leave', 'menu']);
 
-// --- the card (D29) and a prompt with choices --------------------------------
+// --- the card (C100) and a prompt with choices -------------------------------
 
 var card = draw(CARD, PHONE);
 check('a card: Topics in Back\'s cell, Accept, Leave (the mockup)', labels(card), ['Topics', 'Accept', 'Leave'].concat(E(9)));

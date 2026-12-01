@@ -29,9 +29,10 @@ a line the client wraps counts for each row it fills.
   page taller than the screen. `MinScreenRows` is also the floor
   `users.StoreReportedRows` clamps a web client's reported height to (a
   telnet NAWS height is stored as sent and read here as at least
-  `MinScreenRows`). `Size` measures the "q to stop" line; a
-  reply with a list reserves its own longer line (`Pages`), a row more
-  under 35 columns before a talk list and under 34 before a card (C73, C99;
+  `MinScreenRows`). `Size` measures the "q Stop" line (32 columns
+  at page 1 of 1); a reply with a list reserves its own longer line
+  (`Pages`; "q Topics" and "q Choose" are both 34 columns at page 1 of 1),
+  a row more under 34 columns (C73, C99, C101;
   `TestPages_ACardReservesItsOwnStopLine`).
 - The stop line's rows (unexported `stopRows`): `StopLine` word wrapped at
   `wrapWidth` by `messaging.WrapPrompt`, as `users.CommandPromptBody` wraps
@@ -48,7 +49,7 @@ a line the client wraps counts for each row it fills.
   (C45).
 - `SkipTo(parts) string`: what q skips to in such a reply: "" with no list,
   `SkipChoices` ("choices") when the last list is a card, else `SkipTopics`
-  ("topics") (C71). `StopLine` says `SkipChoices` as "q to choose" (C99).
+  ("topics") (C71). `StopLine` says `SkipChoices` as "q Choose" (C99, C101).
 - `Pages(parts, width, wrapWidth, reported, setting, screenReader) ([][]string, int)`:
   `Size` then `Cut`, cut again with more rows reserved when the reply's own
   stop line ("page 10 of 12", with its skip word) fills more rows than
@@ -79,12 +80,22 @@ a line the client wraps counts for each row it fills.
   `TestPages_TokeSidewaysFitsTheNineRowScreen`.
 - `Join(page) string`: the text to send for a page, ending with a colour
   reset so a colour left open does not reach the stop line.
+- `StopWords(skipTo string) (enter, q string)`: a page stop's two words
+  from the one table (`stopWords`, plan 3f C101, owner 2026-12-01: "The
+  buttons should match the text"): Next for Enter, and for q Stop (skipTo
+  ""), Topics (`SkipTopics`) or Choose (`SkipChoices`); an unknown skipTo
+  reads as "". `StopLine` builds the telnet line from it and
+  `users.pageChoices` labels the deck's buttons from it, so nothing else
+  spells those words (`TestStopLine_WordsComeFromTheOneTable`, and
+  `TestPageChoices_WordsAreTheStopLinesWords` in `internal/users`).
 - `StopLine(page, of int, skipTo string) string`: the prompt while pages
-  wait, "Page 1 of 3: Enter, q to stop " with `skipTo` "" (32 columns at
-  page 10 of 12, one row down to a 33-column phone), or, while the page
-  showing a reply's list's first entry is still ahead, "Page 1 of 3: Enter, q for topics "
-  before a talk list, or "... q to choose " before a card (C99; 35 and 34,
-  one row on the S21's 38): q then skips to that page
+  wait, each key followed by its `StopWords` word: "Page 1 of 3: Enter
+  Next, q Stop " with `skipTo` "", or, while the page showing a reply's
+  list's first entry is still ahead, "Page 1 of 3: Enter Next, q Topics "
+  before a talk list, or "... q Choose " before a card. Widths, trailing
+  space included (`TestStopLine_Widths`): 32 with Stop and 34 with Topics
+  or Choose at page 1 of 1, 34 and 36 at page 10 of 12, so every form is
+  one row on the S21's 38 (C99, C101). q then skips to that page
   (`users.RoutePagerInput`, C71). `Pages` reserves the rows of whichever
   line the reply shows. One trailing space,
   where the cursor sits. No line break of its own, so clients treat it as a

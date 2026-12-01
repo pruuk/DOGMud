@@ -214,10 +214,10 @@ func (u *UserRecord) reportedScreenWidth() (int, bool) {
 
 // PageRows is the page size in screen rows the pager uses for this reader
 // now, for `set pagesize` to report: the page of a reply without a menu
-// (pager.Size). A reply with a menu reserves the longer "q for topics" or
-// "q to choose" stop line (C99), which takes a second row only on a screen
-// under 35 or 34 columns, so there its page is a row shorter (plan 3f
-// C73). 0 when paging is off.
+// (pager.Size). A reply with a menu reserves the longer "q Topics" or "q
+// Choose" stop line (C101: 34 columns at page 1 of 1, two more than "q
+// Stop"), which takes a second row only on a screen under 34 columns, so
+// there its page is a row shorter (plan 3f C73). 0 when paging is off.
 func (u *UserRecord) PageRows() int {
 	n, _ := pager.Size(u.ClientSettings().Display.GetScreenHeight(), u.PagerWidth(), u.WrapWidth(), u.PageSize, u.ScreenReader)
 	return n

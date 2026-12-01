@@ -389,7 +389,10 @@ func (u *UserRecord) RouteMenuInput(line string, typed bool) bool {
 		u.choose(om, *res.Entry)
 		return true
 	case menu.Leave:
-		u.closeMenuWith(om, menu.CloseLeft, false)
+		// Announced: menu.InterruptLine says "You end your talk with X." on
+		// a menu with a topic (the talk list's Leave and a card's alike,
+		// typed or tapped; plan 3f C102), and nothing on one without.
+		u.closeMenuWith(om, menu.CloseLeft, true)
 		return true
 	case menu.NoSuchNumber:
 		u.SendText(messaging.CategoryRefusal, noSuchChoiceLine(line))

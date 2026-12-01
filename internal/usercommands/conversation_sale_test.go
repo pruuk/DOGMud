@@ -200,8 +200,9 @@ func TestSale_AcceptAfterTheNpcLeftTheRoomTakesNothing(t *testing.T) {
 	require.False(t, user.Character.HasRecipe("zz-sale-b"))
 }
 
-// D29, R3: the sale card's farewell ends the talk and charges nothing.
-func TestSale_CardFarewellEndsTheTalkAndChargesNothing(t *testing.T) {
+// C100, C102, R3: the sale card's Leave (3) ends the talk with its line and
+// charges nothing.
+func TestSale_CardLeaveEndsTheTalkAndChargesNothing(t *testing.T) {
 	seedSaleRecipes(t)
 	user, mob, done := fixtureWith(t, saleTalkYAML)
 	t.Cleanup(done)
@@ -212,9 +213,11 @@ func TestSale_CardFarewellEndsTheTalkAndChargesNothing(t *testing.T) {
 	require.Contains(t, drained(1), "Price: 1,500 gold.")
 	drained(2)
 
-	require.True(t, user.RouteMenuInput("farewell", true))
+	require.True(t, user.RouteMenuInput("3", true))
 	require.False(t, user.HasOpenMenu(), "the talk ended")
-	require.Empty(t, drained(1), "silently")
+	mine := drained(1)
+	require.Contains(t, mine, "You end your talk with "+mob.Character.Name+".")
+	require.NotContains(t, mine, "Talking with", "no list")
 	require.Equal(t, 5000, user.Character.Gold, "nothing charged")
 	require.False(t, user.Character.HasRecipe("zz-sale-a"))
 }

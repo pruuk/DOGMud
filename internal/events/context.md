@@ -317,8 +317,8 @@ Two more `Message` fields travel with a reply to the pager (plan 3f option
 A), both set only by `users.sendMenuText` (`OpenMenu` and the re-show of a
 list `q` cut short): `Message.Units`, the keep-together units of a game
 menu's text in lines (`menu.RenderParts`), nil for every other message;
-and `Message.Card`, the menu is a card (an offer's or a sale's Accept and
-Leave), so the stop line says "q to choose" (C99). `hooks.Message_SendMessage`
+and `Message.Card`, the menu is a card (an offer's or a sale's Accept,
+Topics and Leave, C100), so the stop line says "q Choose" (C99, C101). `hooks.Message_SendMessage`
 hands both to `users.HoldReply`.
 
 `EnteringWorld(userId)` (owner ruling 8: the login burst is never paged):

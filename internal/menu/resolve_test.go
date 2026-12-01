@@ -134,36 +134,19 @@ func TestConfirm(t *testing.T) {
 	}
 }
 
-// D29: a hidden entry is matched only by its exact Id, in any case; never by
-// a number, its label, an alias or a prefix. The visible entries and Enter
-// resolve as they do on Confirm's card.
-func TestResolve_AHiddenEntryIsMatchedOnlyByItsId(t *testing.T) {
+// C100: a card's three entries answer by number and by word: Accept and
+// Topics are chosen, and Leave is the menu's own Leave, by 3 or "leave".
+func TestResolve_ACardsThreeEntries(t *testing.T) {
 	m := deckCard()
-	m.Entries[2].Label = "Say goodbye"
-	m.Entries[2].Aliases = []string{"bye"}
-	for in, want := range map[string]string{"1": "yes", "2": "no", "": "no", "leave": "no", "farewell": "farewell", " FAREWELL ": "farewell"} {
+	for in, want := range map[string]string{"1": "yes", "2": "no", "accept": "yes", "topics": "no", " TOPICS ": "no", "y": "yes", "n": "no"} {
 		r := Resolve(m, in)
 		require.Equal(t, Chosen, r.Kind, "%q", in)
 		require.Equal(t, want, r.Entry.Id, "%q", in)
 	}
-	require.Equal(t, NoSuchNumber, Resolve(m, "3").Kind, "a hidden entry has no number")
-	require.Equal(t, NotAnAnswer, Resolve(m, "Say goodbye").Kind, "not by its label")
-	require.Equal(t, NotAnAnswer, Resolve(m, "bye").Kind, "not by its alias")
-
-	pm := Menu{Prefix: true, Entries: []Entry{{Id: "fold", Label: "fold"}, {Id: "farewell", Hidden: true}}}
-	r := Resolve(pm, "f")
-	require.Equal(t, Chosen, r.Kind, "a prefix never reaches a hidden entry")
-	require.Equal(t, "fold", r.Entry.Id)
-}
-
-// Numbers count only what the text shows.
-func TestResolve_NumbersSkipAHiddenEntry(t *testing.T) {
-	m := Menu{Entries: []Entry{{Id: "a", Label: "Alpha"}, {Id: "h", Hidden: true}, {Id: "b", Label: "Beta"}}, Leave: "Leave"}
-	r := Resolve(m, "2")
-	require.Equal(t, Chosen, r.Kind)
-	require.Equal(t, "b", r.Entry.Id)
 	require.Equal(t, Leave, Resolve(m, "3").Kind)
+	require.Equal(t, Leave, Resolve(m, "leave").Kind)
 	require.Equal(t, NoSuchNumber, Resolve(m, "4").Kind)
+	require.Equal(t, NotAnAnswer, Resolve(m, "farewell").Kind, "the card has no hidden entry")
 }
 
 // Ruling 5 (owner 2026-11-30): on a NoEnter menu a blank line is Empty, read
@@ -184,9 +167,10 @@ func TestResolve_NoEnterAnswersNothingOnEnter(t *testing.T) {
 	}
 	require.Equal(t, Leave, Resolve(talk, "4").Kind, "Leave by its number")
 	require.Equal(t, Leave, Resolve(talk, "leave").Kind, "Leave by its word")
-	for in, want := range map[string]string{"1": "yes", "y": "yes", "2": "no", "n": "no", "farewell": "farewell"} {
+	for in, want := range map[string]string{"1": "yes", "y": "yes", "2": "no", "n": "no", "topics": "no"} {
 		r := Resolve(card, in)
 		require.Equal(t, Chosen, r.Kind, "%q", in)
 		require.Equal(t, want, r.Entry.Id, "%q", in)
 	}
+	require.Equal(t, Leave, Resolve(card, "3").Kind, "the card's Leave by its number")
 }

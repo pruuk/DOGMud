@@ -2,7 +2,7 @@
 
 A long answer, such as a help page or a list, stops when it fills your
 screen. The last line then says which page you are on, for example
-"Page 1 of 3: Enter, q to stop".
+"Page 1 of 3: Enter Next, q Stop".
 
 <ansi fg="yellow">While it is stopped:</ansi>
 
@@ -12,10 +12,10 @@ screen. The last line then says which page you are on, for example
   any command        Your command runs, and the rest is skipped.
 ::
 
-In a conversation, the last line can say "Page 1 of 3: Enter, q for topics".
+In a conversation, the last line can say "Page 1 of 3: Enter Next, q Topics".
 There, q skips the rest of the answer and shows the list of things you can
 say. After a quest or a sale is offered, the last line can say
-"Page 1 of 3: Enter, q to choose", and q skips ahead to Accept and Leave.
+"Page 1 of 3: Enter Next, q Choose", and q skips ahead to the choices.
 
 <ansi fg="yellow">Turn it on or off:</ansi>
 

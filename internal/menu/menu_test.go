@@ -330,70 +330,50 @@ func TestRender_NoBodyIsUnchanged(t *testing.T) {
 	}
 }
 
-// deckCard is Confirm's sale card carrying the three deck fields plan 3f
-// adds (conversation.cardMenu): the No entry marked for the deck's back slot
-// with the deck's word Topics, and a hidden farewell entry, the deck's
-// Leave. cardMenu also sets NoEnter (Task 2); deckCard leaves it off so the
-// tests below measure the deck fields alone.
+// deckCard is the card plan 3f builds (conversation.cardMenu, C100):
+// Confirm's Accept and Topics, the Topics entry marked for the deck's back
+// slot, and the menu's own Leave. cardMenu also sets NoEnter; deckCard
+// leaves it off so the tests below measure the card's shape alone.
 func deckCard() Menu {
-	m := Confirm("Secret of X", "Accept", "Leave")
+	m := Confirm("Secret of X", "Accept", "Topics")
 	m.Body = []string{"Price: 1,500 gold."}
 	m.Entries[1].Back = true
-	m.Entries[1].DeckLabel = "Topics"
-	m.Entries = append(m.Entries, Entry{Id: "farewell", Hidden: true, DeckLabel: "Leave"})
+	m.Leave = "Leave"
 	return m
 }
 
-// D29: the deck's fields change no byte of the text. The tagged string at 80
-// is today's card (E13), and at every width the card with a hidden entry, a
-// back-slot entry and a deck label renders exactly as Confirm's card.
-func TestRender_HiddenBackAndDeckLabelLeaveTheTextAlone(t *testing.T) {
-	today := Confirm("Secret of X", "Accept", "Leave")
-	today.Body = []string{"Price: 1,500 gold."}
+// C100: the card's text is its three entries, 1 Accept, 2 Topics, 3 Leave,
+// and Back is structure only: it changes no byte of the text at any width.
+func TestRender_ACardIsItsThreeEntriesAndBackLeavesTheTextAlone(t *testing.T) {
 	want := "Secret of X\n\nPrice: 1,500 gold.\n\n" +
 		"  <ansi fg=\"command\">1.</ansi>     <ansi fg=\"menu-label\">Accept</ansi>\n" +
-		"  <ansi fg=\"command\">2.</ansi>     <ansi fg=\"menu-label\">Leave</ansi>\n\n" +
+		"  <ansi fg=\"command\">2.</ansi>     <ansi fg=\"menu-label\">Topics</ansi>\n" +
+		"  <ansi fg=\"command\">3.</ansi>     <ansi fg=\"menu-label\">Leave</ansi>\n\n" +
 		"Type a number, or press Enter for 2."
-	require.Equal(t, want, Render(today, 80), "premise: the card as it is today")
+	require.Equal(t, want, Render(deckCard(), 80))
+	noBack := deckCard()
+	noBack.Entries[1].Back = false
 	for _, width := range []int{30, 36, 80} {
-		require.Equal(t, Render(today, width), Render(deckCard(), width), "width %d", width)
+		require.Equal(t, Render(noBack, width), Render(deckCard(), width), "width %d", width)
 	}
 }
 
-// A hidden entry between two others takes no number: the entry after it is
-// 2, Leave is 3, and the footer's Enter names the default by its number.
-func TestRender_AHiddenEntryInTheMiddleIsNotNumbered(t *testing.T) {
-	m := Menu{
-		Entries: []Entry{{Id: "a", Label: "Alpha"}, {Id: "h", Label: "Hush", Hidden: true}, {Id: "b", Label: "Beta"}},
-		Default: "b",
-		Leave:   "Leave",
-	}
-	require.Equal(t, strings.Join([]string{
-		`  1.     Alpha`,
-		`  2.     Beta`,
-		`  3.     Leave`,
-		``,
-		`Type a number, or press Enter for 2.`,
-	}, "\n"), plain(renderAt80(m)))
-}
-
-// Numbered is what the text numbers, Leave last with an empty Id (E2);
-// HiddenEntries is the rest.
+// Numbered is what the text numbers, Leave last with an empty Id (E2).
 func TestNumbered_ListsWhatTheTextNumbersThenLeave(t *testing.T) {
 	card := deckCard()
-	ids := []string{}
+	ids, labels := []string{}, []string{}
 	for _, e := range card.Numbered() {
 		ids = append(ids, e.Id)
+		labels = append(labels, e.Label)
 	}
-	require.Equal(t, []string{"yes", "no"}, ids)
+	require.Equal(t, []string{"yes", "no", ""}, ids)
+	require.Equal(t, []string{"Accept", "Topics", "Leave"}, labels)
 	require.True(t, card.Numbered()[1].Back)
-	require.Equal(t, []Entry{{Id: "farewell", Hidden: true, DeckLabel: "Leave"}}, card.HiddenEntries())
 
 	talk := talkMenu()
 	n := talk.Numbered()
 	require.Len(t, n, 4)
 	require.Equal(t, Entry{Label: "Leave"}, n[3], "the Leave entry: its label and an empty Id")
-	require.Empty(t, talk.HiddenEntries())
 }
 
 // Ruling 5 (owner 2026-11-30): on a NoEnter menu the footer says only

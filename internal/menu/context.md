@@ -12,7 +12,7 @@ send the text. Part of the quest-arc phase 0 work (#375).
 
 | File | What it holds |
 |---|---|
-| `menu.go` | `Entry`, `Menu`, the `Marker*` constants, `Render`, `RenderParts`, `Menu.Numbered`, `Menu.HiddenEntries`, `Menu.IsCard`, column layout; all word wrapping (heading, body, labels, details, footer) goes through `messaging.WrapAnsi` |
+| `menu.go` | `Entry`, `Menu`, the `Marker*` constants, `Render`, `RenderParts`, `Menu.Numbered`, `Menu.IsCard`, column layout; all word wrapping (heading, body, labels, details, footer) goes through `messaging.WrapAnsi` |
 | `resolve.go` | `ResultKind`, `Result`, `Resolve`, `Confirm` |
 | `lines.go` | `CloseReason`, `InterruptLine`, `FollowLines` |
 | `lint.go` | `LintLabels` |
@@ -31,17 +31,11 @@ send the text. Part of the quest-arc phase 0 work (#375).
 - `Detail`: optional second line, indented under the label.
 - `Dim`: render grey (heard info, small talk).
 - `Aliases`: extra exact words that pick this entry ("y", "n").
-- `Hidden` (plan 3f, touch arc spec 3 D29): the entry is not rendered, not
-  numbered and not counted by the footer; `Resolve` matches it only by its
-  `Id` (case-insensitive), never its label, an alias or a prefix. The touch
-  deck shows it as a button, so a card offers the deck's Leave while its
-  text stays as it was. `LintLabels` refuses an all-digit hidden `Id`, one
-  that repeats another id or takes a visible entry's word, and a `Default`
-  naming a hidden entry.
 - `Back`: the touch deck draws the entry in its back slot (a card's
-  Topics). The text is unchanged.
-- `DeckLabel`: the deck's word for the entry when it differs from `Label`
-  (`""` uses `Label`). The text never shows it.
+  Topics). It is structure only: the deck's word is `Label`, as the text's
+  is, and the text is unchanged (plan 3f C100, which removed the
+  `Hidden` and `DeckLabel` fields D29 had added: the deck's words are the
+  text's, one set to keep).
 
 `Menu` is a heading, entries and an optional final Leave entry:
 
@@ -68,9 +62,8 @@ send the text. Part of the quest-arc phase 0 work (#375).
   never set it.
 
 Read-only views of a menu for the touch deck (plan 3f): `Numbered()` is the
-entries as `Render` numbers them (hidden ones left out, the Leave entry last
-with an empty `Id`); `HiddenEntries()` is the hidden ones in order;
-`IsCard()` is true when an entry has `Back` set (an offer's or a sale's
+entries as `Render` numbers them, with the text's words (the Leave entry
+last with an empty `Id`); `IsCard()` is true when an entry has `Back` set (an offer's or a sale's
 card). Pinned by `TestNumbered_ListsWhatTheTextNumbersThenLeave`.
 
 ## Render
@@ -87,18 +80,18 @@ entry, with every line between them, are unit 1; each further entry (its
 wrapped label and `Detail` lines) is one unit; the last entry's unit also
 takes the blank line and the footer. A card (`IsCard`) has two units
 instead, its heading and body, then every entry with the blank line and the
-footer, so Accept and Leave never split (C98); a card with no heading or
+footer, so its choices (Accept, Topics, Leave) never split (C98); a card with no heading or
 body is one unit. A `Columns: 2` menu, or one with no entries, is one unit.
 The units add up to the text's lines (`TestRenderParts_UnitsCoverEveryLine`,
 `TestRenderParts_HeadingWithTheFirstEntryFooterWithTheLast`,
 `TestRenderParts_ACardKeepsItsChoicesTogether`). `users.OpenMenu` sends the
 units with the text (`events.Message.Units`).
 
-A hidden entry, `Back` and `DeckLabel` change neither the text nor the
-numbers (`TestRender_HiddenBackAndDeckLabelLeaveTheTextAlone`,
-`TestRender_DeckFieldsLeaveTheTelnetBytesAlone`), so a card's telnet text is
-byte for byte what it was except the `NoEnter` footer
-(`TestRender_NoEnterChangesOnlyTheFooterOnTheTelnetPort`).
+`Back` changes neither the text nor the numbers
+(`TestRender_ACardIsItsThreeEntriesAndBackLeavesTheTextAlone`,
+`TestRender_DeckFieldsLeaveTheTelnetBytesAlone`). A card's text is its
+three entries, `1. Accept`, `2. Topics`, `3. Leave` (C100), with the
+`NoEnter` footer (`TestRender_NoEnterChangesOnlyTheFooterOnTheTelnetPort`).
 
 - Each line is a 2-space margin, the right-aligned number, a 4-wide marker
   column, then the label. Numbers are padded to the width of the largest.
@@ -146,9 +139,9 @@ set), `Empty` (Enter on a `NoEnter` menu, or with no Default and no Leave),
   are read (`TestResolve_NoEnterAnswersNothingOnEnter`). Prompt menus never
   set it, so `AskMenu` and `AskConfirm` keep "press Enter for N" and Enter
   picks their `Default` or `Leave`.
-- Numbers count only the visible entries; a hidden entry answers only its
-  `Id` (`TestResolve_NumbersSkipAHiddenEntry`,
-  `TestResolve_AHiddenEntryIsMatchedOnlyByItsId`).
+- A card's three entries answer by number and by word: 1 or "accept",
+  2 or "topics", and 3 or "leave" is the menu's `Leave`
+  (`TestResolve_ACardsThreeEntries`, C100).
 
 ## Confirm
 
@@ -169,8 +162,11 @@ the action ("Yes, disband it" / "No, keep it"); otherwise pass "Yes" and "No".
   interrupt closes their menu ("You break off your talk with Kael as the fight
   begins."; for `ClosePartnerLeft`, "Your talk with Kael ends because they
   left."; for `CloseOtherCommand`, "You break off your talk with Kael.", owner
-  ruling 2026-10-30, #690), or `""` when the close is silent (their own
-  choice, death, a follow pull, a typed command over a menu with no topic).
+  ruling 2026-10-30, #690; for `CloseLeft`, the player's own Leave, "You
+  end your talk with Kael.", plan 3f C102), or `""` when the close is
+  silent (their own choice, death, a follow pull, a typed command or Leave
+  over a menu with no topic). The only `Session.Topic` in the game is
+  `conversation.session`'s "talk with <name>".
 - `FollowLines(follower, leader, topic)` returns the three lines for a leader
   pulling a follower out of a menu: to the follower, to the leader, to the
   room left behind. Names arrive formatted; the caller hides them per reader.
@@ -187,12 +183,10 @@ the action ("Yes, disband it" / "No, keep it"); otherwise pass "Yes" and "No".
 `LintLabels(m)` returns one problem string per breach of the rules a machine
 can check: empty label, label over 50 characters, `Detail` over 70, an em or
 en dash in a label or detail, an "Ask:" or "Task:" prefix, a duplicate label,
-a duplicate `Id`, and a `Default` that names no entry or a hidden one. The
-Leave label is linted like any other entry. A hidden entry's `Id` must not be
-all digits, repeat another id, or equal (in any case) the Leave label or a
-visible entry's label, id or alias: `Resolve` matches it in the same pass as
-those words, so it would take one over (plan 3f). Phase 1 wires it into the
-dialogue validator.
+a duplicate `Id`, and a `Default` that names no entry. The Leave label is
+linted like any other entry. The card plan 3f builds is clean
+(`TestLintLabels_TheCardIsClean`). Phase 1 wires it into the dialogue
+validator.
 
 ## Menu language conventions
 
@@ -231,8 +225,8 @@ lives in `.claude/skills/dogmud-player-copy/SKILL.md`.
   commands draw theirs here too (`character.go`, `start.go`, `picklock.go`,
   `guild.go`, `mail.go`, `renameself.go`, `deletecharacter.go`), and
   `menu_options.go` builds the option lists that use `MarkerChecked`.
-- `internal/conversation`: the `talk` menu and an offer's Accept / Leave card
-  (`Confirm`), opened through `OpenMenu`, plus the `Close*` reasons that word
+- `internal/conversation`: the `talk` menu and an offer's Accept / Topics /
+  Leave card (`Confirm` plus the menu's own `Leave`), opened through `OpenMenu`, plus the `Close*` reasons that word
   a refused `talk` (quest arc #375 phase 1).
 - `internal/dialogue`: `DialogueFile.Menu` builds the talk menu (markers
   `MarkerQuest`, `MarkerHandIn`, `MarkerInfo`; heard info `Dim`), and

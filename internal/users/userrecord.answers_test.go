@@ -73,20 +73,15 @@ func ownPagesReply(u *UserRecord) {
 	u.EndReply()
 }
 
-// deckCardMenu is the card plan 3f's conversation.cardMenu builds (Task 2):
-// NoEnter, Leave marked as the back slot with the deck word Topics, and the
-// hidden farewell.
+// deckCardMenu is the card plan 3f's conversation.cardMenu builds (C100):
+// NoEnter, 1 Accept, 2 Topics marked as the back slot, 3 the menu's own
+// Leave.
 func deckCardMenu() menu.Menu {
-	card := menu.Confirm("The Wolf Hunt", "Accept", "Leave")
+	card := menu.Confirm("The Wolf Hunt", "Accept", "Topics")
 	card.NoEnter = true
-	card.Entries[1].Back, card.Entries[1].DeckLabel = true, "Topics"
-	return withFarewell(card)
-}
-
-// withFarewell adds the card's hidden farewell entry to m.
-func withFarewell(m menu.Menu) menu.Menu {
-	m.Entries = append(append([]menu.Entry{}, m.Entries...), menu.Entry{Id: "farewell", Hidden: true, DeckLabel: "Leave"})
-	return m
+	card.Leave = "Leave"
+	card.Entries[1].Back = true
+	return card
 }
 
 // Nothing open: no owner, no choices.
@@ -98,7 +93,8 @@ func TestAnswerOwner_NoneWhenNothingWaits(t *testing.T) {
 }
 
 // C6: the open game menu owns; its choices are its numbered entries in
-// number order (Leave last, empty Id), then its hidden entries; a re-shown
+// number order (Leave last, empty Id), worded as the text words them
+// (C100); a re-shown
 // list is a new owner (E15).
 func TestChoiceView_ATalkListAndACard(t *testing.T) {
 	u := answersUser(t)
@@ -126,14 +122,14 @@ func TestChoiceView_ATalkListAndACard(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, []Choice{
 		{Number: 1, Line: "1", Id: "yes", Label: "Accept"},
-		{Number: 2, Line: "2", Id: "no", Label: "Leave", DeckLabel: "Topics", Back: true},
-		{Line: "farewell", Id: "farewell", DeckLabel: "Leave", Hidden: true},
+		{Number: 2, Line: "2", Id: "no", Label: "Topics", Back: true},
+		{Number: 3, Line: "3", Label: "Leave", Leave: true},
 	}, u.ChoiceView().Choices)
 }
 
 // C7: each choice's Line is what typing would send, so through menu.Resolve
 // it picks the entry the choice shows, and the Leave choice leaves; for a
-// talk list, a card with its hidden entry, and a builder menu whose Leave
+// talk list, a card (Accept, Topics, Leave), and a builder menu whose Leave
 // also answers "0".
 func TestChoiceView_EachLineResolvesToItsEntry(t *testing.T) {
 	builder := menu.Menu{Heading: "Edit what?", Leave: "Quit", LeaveAliases: []string{"0"}, Entries: []menu.Entry{
@@ -249,8 +245,26 @@ func TestPageStop_BeforeTheTopicsOffersTopics(t *testing.T) {
 	require.Nil(t, u.PageStopView(), "the list's page was the last")
 }
 
-// C71, C99: before a card the stop offers Choose, the same q, and the text's
-// stop line says "q to choose".
+// C101 (owner 2026-12-01: "The buttons should match the text"): a page
+// stop's button words and the telnet stop line come from the pager's one
+// table. For every skip target, each choice's Label is that table's word
+// and appears in the stop line after its key: Next after Enter, and Stop,
+// Topics or Choose after q.
+func TestPageChoices_WordsAreTheStopLinesWords(t *testing.T) {
+	for _, skip := range []string{"", pager.SkipTopics, pager.SkipChoices} {
+		enter, q := pager.StopWords(skip)
+		choices := pageChoices(skip)
+		require.Len(t, choices, 2)
+		require.Equal(t, enter, choices[0].Label, "%q: Next is the table's word", skip)
+		require.Equal(t, q, choices[1].Label, "%q: the q button is the table's word", skip)
+		line := pager.StopLine(1, 3, skip)
+		require.Contains(t, line, "Enter "+choices[0].Label+",", "%q: %q", skip, line)
+		require.Contains(t, line, "q "+choices[1].Label+" ", "%q: %q", skip, line)
+	}
+}
+
+// C71, C99, C101: before a card the stop offers Choose, the same q, and the
+// text's stop line says "q Choose".
 func TestPageStop_BeforeACardOffersChoose(t *testing.T) {
 	u := answersUser(t)
 	cardReply(u)

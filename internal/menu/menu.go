@@ -42,21 +42,10 @@ type Entry struct {
 	Dim     bool     // rendered grey: heard info, small talk
 	Aliases []string // extra exact words that pick this entry ("y", "n")
 
-	// Hidden leaves the entry out of the text: it is not rendered, not
-	// numbered, not counted by the footer, and it is matched only by its
-	// exact Id (never its label, an alias or a prefix). Its Id must not be
-	// all digits, which Resolve reads as a number first. The touch deck
-	// shows it as a button, so a card can offer the deck's Leave while every
-	// client reads the card's text unchanged (touch arc spec 3, D29). A
-	// menu's Default must not name a hidden entry, since the footer names
-	// the default by its number (LintLabels refuses it).
-	Hidden bool
-	// Back draws the entry in the touch deck's back slot (a card's
-	// ‹Topics). The text is unchanged.
+	// Back draws the entry in the touch deck's back slot (a card's Topics).
+	// It is structure only: the deck's word is Label, as the text's is
+	// (plan 3f C100), and the text is unchanged.
 	Back bool
-	// DeckLabel is the deck's word for the entry when it differs from Label
-	// ("" uses Label). The text never shows it.
-	DeckLabel string
 }
 
 // Menu is a heading, numbered entries, and an optional final Leave entry.
@@ -87,57 +76,22 @@ type Menu struct {
 	LeaveAliases []string
 }
 
-// visible returns the entries the text shows, in order: every entry that
-// is not Hidden. With no hidden entry it returns Entries itself, so such a
-// menu renders and resolves exactly as before.
-func (m Menu) visible() []Entry {
-	hidden := 0
-	for _, e := range m.Entries {
-		if e.Hidden {
-			hidden++
-		}
-	}
-	if hidden == 0 {
+// all returns the entries as numbered, Leave included.
+func (m Menu) all() []Entry {
+	if m.Leave == "" {
 		return m.Entries
 	}
-	out := make([]Entry, 0, len(m.Entries)-hidden)
-	for _, e := range m.Entries {
-		if !e.Hidden {
-			out = append(out, e)
-		}
-	}
-	return out
-}
-
-// all returns the entries as numbered: the visible ones, then Leave.
-func (m Menu) all() []Entry {
-	vis := m.visible()
-	if m.Leave == "" {
-		return vis
-	}
-	out := make([]Entry, 0, len(vis)+1)
-	out = append(out, vis...)
+	out := make([]Entry, 0, len(m.Entries)+1)
+	out = append(out, m.Entries...)
 	return append(out, Entry{Label: m.Leave})
 }
 
 // Numbered is the menu's entries as Render numbers them: entry i is number
 // i+1, and when Leave is set the last is the Leave entry, with an empty Id
-// and Leave as its label. Hidden entries are left out. The touch deck draws
-// a menu's choices from it (plan 3f). The slice may be Entries itself, so
-// the caller must not change it.
+// and Leave as its label. The touch deck draws a menu's choices from it,
+// with the same words the text shows (plan 3f C100). The slice may be
+// Entries itself, so the caller must not change it.
 func (m Menu) Numbered() []Entry { return m.all() }
-
-// HiddenEntries is the menu's Hidden entries in their order, nil when there
-// are none.
-func (m Menu) HiddenEntries() []Entry {
-	var out []Entry
-	for _, e := range m.Entries {
-		if e.Hidden {
-			out = append(out, e)
-		}
-	}
-	return out
-}
 
 // Render draws the menu for a reader width columns wide (their
 // UserRecord.WrapWidth). Callers send it on messaging.CategoryScreen (player
@@ -154,8 +108,8 @@ func Render(m Menu, width int) string {
 // each further entry is a unit of its own (its label lines and its Detail
 // lines); the last entry's unit also takes the blank line and the footer. A
 // card (IsCard) has two units instead: its heading and body, then every
-// entry with the blank line and the footer, so its choices (Accept and
-// Leave) never split across pages (C98). A two-column menu, or one with no
+// entry with the blank line and the footer, so its choices (Accept, Topics
+// and Leave) never split across pages (C98). A two-column menu, or one with no
 // entries, is one unit, and so is a card with no heading or body. The units
 // add up to the text's line count. users.OpenMenu sends the units with the
 // text (events.Message.Units).
@@ -203,7 +157,7 @@ func RenderParts(m Menu, width int) (string, []int) {
 }
 
 // IsCard reports whether m is a card: it has an entry for the touch deck's
-// back slot (an offer's or a sale's Accept and Leave,
+// back slot (an offer's or a sale's Accept, Topics and Leave,
 // conversation.cardMenu). RenderParts keeps a card's choices on one page,
 // and the pager's q skips to them (plan 3f C71, C98).
 func (m Menu) IsCard() bool {
@@ -328,8 +282,7 @@ func footer(m Menu) string {
 		return "Type a number."
 	}
 	if m.Default != "" {
-		// The default's number counts only the entries the text shows.
-		for i, e := range m.visible() {
+		for i, e := range m.Entries {
 			if e.Id == m.Default {
 				return fmt.Sprintf("Type a number, or press Enter for %d.", i+1)
 			}

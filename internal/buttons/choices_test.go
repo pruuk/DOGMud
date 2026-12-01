@@ -2,6 +2,8 @@ package buttons
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/menu"
@@ -28,14 +30,13 @@ func talkList() menu.Menu {
 	}}
 }
 
-// deckCard is the offer card plan 3f's conversation.cardMenu builds (Task
-// 2): Accept, then Leave marked as the back slot with the deck word
-// Topics, then the hidden farewell whose deck word is Leave.
+// deckCard is the offer card plan 3f's conversation.cardMenu builds (C100):
+// 1 Accept, 2 Topics marked as the back slot, 3 the menu's own Leave.
 func deckCard() menu.Menu {
-	card := menu.Confirm("The Wolf Hunt", "Accept", "Leave")
+	card := menu.Confirm("The Wolf Hunt", "Accept", "Topics")
 	card.NoEnter = true
-	card.Entries[1].Back, card.Entries[1].DeckLabel = true, "Topics"
-	card.Entries = append(card.Entries, menu.Entry{Id: "farewell", Hidden: true, DeckLabel: "Leave"})
+	card.Leave = "Leave"
+	card.Entries[1].Back = true
 	return card
 }
 
@@ -100,9 +101,9 @@ func TestChoiceTop_ShortTopicsStillShowTheirNumbers(t *testing.T) {
 	require.Equal(t, []string{"1. Rumours", "2. Work, a quest offered", "3. Leave"}, []string{cells[1].Aria, cells[2].Aria, cells[3].Aria})
 }
 
-// D29, C12, ruling 1: a card draws Topics in the back slot (entry 2),
-// Accept as a word, and the hidden farewell entry as a pinned Leave whose
-// line is its id.
+// C100, ruling 1: a card draws Topics (entry 2) in the back slot, Accept
+// as a word, and its Leave (entry 3) pinned; each press is the number the
+// text shows for it.
 func TestChoiceTop_ACardHasTopicsInTheBackSlotAndAPinnedLeave(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
 	openFor(t, viewer, deckCard())
@@ -111,8 +112,34 @@ func TestChoiceTop_ACardHasTopicsInTheBackSlotAndAPinnedLeave(t *testing.T) {
 	require.Len(t, cells, 3)
 	require.Equal(t, Button{Id: cells[0].Id, Cell: 0, Label: "Topics", Aria: "2. Topics", Kind: KindBack, Home: HomeFixed}, cells[0])
 	require.Equal(t, Button{Id: cells[1].Id, Cell: 1, Label: "Accept", Aria: "1. Accept", Kind: KindCommand, Home: HomeFixed}, cells[1])
-	require.Equal(t, Button{Id: cells[2].Id, Cell: 2, Label: "Leave", Aria: "Leave", Kind: KindCommand, Home: HomeFixed, Pin: true}, cells[2])
-	require.Equal(t, map[int]string{0: "2", 1: "1", 2: "farewell"}, answers(t, viewer, top))
+	require.Equal(t, Button{Id: cells[2].Id, Cell: 2, Label: "Leave", Aria: "3. Leave", Kind: KindCommand, Home: HomeFixed, Pin: true}, cells[2])
+	require.Equal(t, map[int]string{0: "2", 1: "1", 2: "3"}, answers(t, viewer, top))
+}
+
+// C100 (owner 2026-12-01: "The buttons should match the text"): a card's
+// deck words are its text's words, entry for entry. Each numbered line the
+// card's text shows ("2. Topics") is one button whose aria is that line and
+// whose label is that line's words, and there is no button the text lacks.
+func TestChoiceTop_ACardsButtonsAreItsTextsEntries(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	card := deckCard()
+	openFor(t, viewer, card)
+	text := menu.Render(card, 80)
+	byNumber := map[string]Button{}
+	for _, b := range BuildTop(ctxFor(viewer, room, upright)).Top {
+		num, words, ok := strings.Cut(b.Aria, ". ")
+		require.True(t, ok, "every card button is numbered: %q", b.Aria)
+		require.Equal(t, words, b.Label, "the button shows its aria's words")
+		byNumber[num] = b
+	}
+	numbered := card.Numbered()
+	require.Len(t, byNumber, len(numbered), "one button per text entry, no more")
+	for i, e := range numbered {
+		num := strconv.Itoa(i + 1)
+		require.Contains(t, text, `<ansi fg="command">`+num+`.</ansi>     <ansi fg="menu-label">`+e.Label+`</ansi>`,
+			"premise: the text shows entry %s as %q", num, e.Label)
+		require.Equal(t, e.Label, byNumber[num].Label, "entry %s: the deck's word is the text's", num)
+	}
 }
 
 // C25, C26: a word is fitted to the reported cell width (ShortLabel), so a

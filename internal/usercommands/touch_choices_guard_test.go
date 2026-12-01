@@ -184,12 +184,15 @@ func TestTouchGuard_ATalkListOf14TopicsLandsEveryPressOnItsTopic(t *testing.T) {
 	drained(user.UserId)
 	require.Equal(t, `menu`, routedBy(user, line))
 	require.False(t, user.HasOpenMenu())
-	require.NotContains(t, drained(user.UserId), "break off", "Leave ends the talk without a word")
+	out := drained(user.UserId)
+	require.NotContains(t, out, "break off", "Leave is no interrupt")
+	require.Contains(t, out, "You end your talk with", "a tapped Leave says the talk ended (C102)")
 }
 
 // Guard 1: a card. Accept, Topics and Leave each resolve against the card
 // and show as words (ruling 1); Accept takes the quest, Topics shows the
-// list again, Leave ends the talk without a word and grants nothing; the
+// list again, Leave (the card's entry 3, C100) ends the talk with its one
+// line (C102) and grants nothing; the
 // list's "1", pressed late, never accepts the card (BAR round 3 C3).
 func TestTouchGuard_ACardsAcceptTopicsAndLeaveEachResolve(t *testing.T) {
 	for _, tc := range []struct {
@@ -205,9 +208,10 @@ func TestTouchGuard_ACardsAcceptTopicsAndLeaveEachResolve(t *testing.T) {
 			require.Equal(t, "!1", choiceIn(t, choiceDeck(t, user, room), 1).Label, "the list's offer, as before")
 			require.NotContains(t, questTokensFor(user.UserId), "7-start")
 		}},
-		{"Leave", "farewell", func(t *testing.T, user *users.UserRecord, _ *rooms.Room, out string) {
-			require.False(t, user.HasOpenMenu(), "the deck's Leave ends the talk (D29)")
-			require.NotContains(t, out, "break off", "without a word")
+		{"Leave", "3", func(t *testing.T, user *users.UserRecord, _ *rooms.Room, out string) {
+			require.False(t, user.HasOpenMenu(), "the card's Leave ends the talk (C100)")
+			require.NotContains(t, out, "break off", "Leave is no interrupt")
+			require.Equal(t, 1, strings.Count(out, "You end your talk with Skeleton."), "one line says so (C102): %q", out)
 			require.NotContains(t, out, "Talking with", "and without the list")
 			require.NotContains(t, questTokensFor(user.UserId), "7-start")
 		}},
@@ -477,12 +481,12 @@ func TestTouchGuard_ASidewaysCardKeepsAcceptAndLeaveOnOnePage(t *testing.T) {
 	t.Cleanup(func() { buttons.Forget(user.UserId) })
 	sidewaysPhone(t, user)
 
-	// The card conversation.cardMenu builds (Task 2), with a two-line body.
-	card := menu.Confirm("The Wolf Hunt", "Accept", "Leave")
+	// The card conversation.cardMenu builds (C100), with a two-line body.
+	card := menu.Confirm("The Wolf Hunt", "Accept", "Topics")
 	card.NoEnter = true
+	card.Leave = "Leave"
 	card.Body = []string{"Wolves take a lamb each night.", "Bring three pelts to the gate."}
-	card.Entries[1].Back, card.Entries[1].DeckLabel = true, "Topics"
-	card.Entries = append(card.Entries, menu.Entry{Id: "farewell", Hidden: true, DeckLabel: "Leave"})
+	card.Entries[1].Back = true
 	_, opened := user.OpenMenu(card, menu.Session{})
 	require.True(t, opened, "premise: the card is open")
 	t.Cleanup(func() { user.CloseMenu(menu.CloseLeft) })

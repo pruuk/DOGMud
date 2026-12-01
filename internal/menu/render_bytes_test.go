@@ -85,22 +85,22 @@ func telnetBytes(m menu.Menu) string {
 	}))
 }
 
-// D29, plan 3f: a card carrying the deck's fields (a back-slot entry, a deck
-// label, a hidden farewell entry) reaches a telnet player byte for byte as
-// Confirm's card does today, and never names the hidden entry.
+// C100, plan 3f: the deck's one field on a card (Back, the back slot)
+// reaches a telnet player as nothing: the card's bytes are the same with it
+// or without it, and they carry the three words the deck draws.
 func TestRender_DeckFieldsLeaveTheTelnetBytesAlone(t *testing.T) {
 	loadDogmudAliases(t)
-	today := menu.Confirm("Secret of X", "Accept", "Leave")
-	today.Body = []string{"Price: 1,500 gold."}
-	deck := today
-	deck.Entries = append([]menu.Entry{}, today.Entries...)
+	plainCard := menu.Confirm("Secret of X", "Accept", "Topics")
+	plainCard.Body = []string{"Price: 1,500 gold."}
+	plainCard.Leave = "Leave"
+	deck := plainCard
+	deck.Entries = append([]menu.Entry{}, plainCard.Entries...)
 	deck.Entries[1].Back = true
-	deck.Entries[1].DeckLabel = "Topics"
-	deck.Entries = append(deck.Entries, menu.Entry{Id: "farewell", Hidden: true, DeckLabel: "Leave"})
 
-	require.Equal(t, telnetBytes(today), telnetBytes(deck))
-	require.NotContains(t, telnetBytes(deck), "farewell")
-	require.NotContains(t, telnetBytes(deck), "Topics")
+	require.Equal(t, telnetBytes(plainCard), telnetBytes(deck))
+	for _, word := range []string{"Accept", "Topics", "Leave"} {
+		require.Contains(t, telnetBytes(deck), word)
+	}
 }
 
 // Ruling 5, plan 3f: NoEnter changes one thing a telnet player reads, the

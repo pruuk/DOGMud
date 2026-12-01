@@ -33,8 +33,18 @@ var interruptTail = map[CloseReason]string{
 
 // InterruptLine is the one line the player reads when an interrupt closes
 // their menu, or "" when the close is silent (their own choice, death, a
-// follow pull, a typed command closing a menu with no topic).
+// follow pull, a typed command or Leave closing a menu with no topic).
 func InterruptLine(r CloseReason, topic string) string {
+	if r == CloseLeft {
+		// The player chose Leave, typed or tapped (plan 3f C102, owner
+		// 2026-12-01: "There is also no feedback when you press leave"). A
+		// talk's topic is "talk with <name>", so this reads "You end your
+		// talk with Dewey."; a menu with no topic stays silent.
+		if topic == "" {
+			return ""
+		}
+		return "You end your " + topic + "."
+	}
 	if r == CloseOtherCommand {
 		// A typed command closed the menu (owner ruling 2026-10-30, #690):
 		// talk menus number lines by position, so name the conversation the

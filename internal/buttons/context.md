@@ -177,12 +177,13 @@ pages behind it, C35, C85) the top is empty. `isChoiceState`,
 
 - A menu (the talk list, a card, a prompt question's menu): a `Back` choice
   in cell 0 as `KindBack` (a card's Topics), the other choices from cell 1
-  in their order, then the pinned ones (`isPinned`: a menu's Leave entry or
-  a hidden entry such as a card's farewell), each with `Pin` set (C2, C3).
-- Labels (`choiceButton`, owner ruling 1): a card (a menu with a back-slot
-  choice, C55) shows every choice as its words (Accept, Topics, the hidden
-  farewell's Leave, `choiceText`: the `DeckLabel` when set); a pinned Leave
-  keeps its word (C41); every other choice shows its number led by its
+  in their order, then the pinned ones (`isPinned`: a menu's Leave entry,
+  the talk list's and a card's alike), each with `Pin` set (C2, C3).
+- Labels (`choiceButton`, owner ruling 1): a button's words are always
+  the text's (`users.Choice.Label`, plan 3f C100: there is no deck-only
+  word). A card (a menu with a back-slot choice, C55) shows every choice
+  as its words (Topics, Accept, Leave, each pressing its number); a pinned
+  Leave keeps its word (C41); every other choice shows its number led by its
   marker's sign (`markerSigns`: `!`, `?`, `*`, `x`, C27). Words go through
   `ShortLabel`. The aria is always the words, numbered when the choice has
   a number, with the marker said (`markerArias`: "a quest offered", "a
@@ -195,8 +196,12 @@ pages behind it, C35, C85) the top is empty. `isChoiceState`,
   lies ahead, Choose (id `choices`, aria "Skip to the choices") while a
   card lies ahead (C71, C99), else Stop (aria "Stop reading") in cell 2, the second always with
   line `q` (`pageArias`); the note is the stop line's "Page N of M" (C14).
+  The words come from the pager's one table (`pager.StopWords`, through
+  `users.pageChoices`), the stop line's own words (C101).
 
-Tests: `choices_test.go` (`TestChoiceTop_*`), `state_test.go`.
+Tests: `choices_test.go` (`TestChoiceTop_*`; a card's buttons are its
+text's entries, `TestChoiceTop_ACardsButtonsAreItsTextsEntries`),
+`state_test.go`.
 
 ## Levels and presses (`level.go`, `walk.go`)
 

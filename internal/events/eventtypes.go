@@ -247,8 +247,8 @@ type Message struct {
 	Units []int
 	// Card is set with Units when the menu is a card: it has an entry for
 	// the touch deck's back slot (menu.Entry.Back; an offer's or a sale's
-	// Accept and Leave, C55). The pager's stop line then says "q to
-	// choose", not "q for topics" (C71, C99).
+	// Accept, Topics and Leave, C55, C100). The pager's stop line then
+	// says "q Choose", not "q Topics" (C71, C99, C101).
 	Card bool
 }
 

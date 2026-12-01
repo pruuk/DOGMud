@@ -335,7 +335,7 @@ func TestPager_AnOpenQuestionBeatsTheStopLine(t *testing.T) {
 	openQuestion(t, u)
 	prompt := u.CommandPromptBody()
 	require.Contains(t, prompt, "How much gold will you stake?")
-	require.NotContains(t, prompt, "q to stop")
+	require.NotContains(t, prompt, "q Stop")
 
 	out, consumed := u.RoutePagerInput("50")
 	require.False(t, consumed)
@@ -364,7 +364,7 @@ func TestCommandPromptBody_IsTheStopLineWhilePagesWait(t *testing.T) {
 	u.EndReply()
 	require.Contains(t, u.CommandPromptBody(), pager.StopLine(1, 3, ""))
 	u.RoutePagerInput("q")
-	require.NotContains(t, u.CommandPromptBody(), "q to stop")
+	require.NotContains(t, u.CommandPromptBody(), "q Stop")
 }
 
 // screenUser is a web reader whose client reported cols columns and rows
@@ -454,9 +454,10 @@ var garveUnits = []int{3, 1, 1, 2, 2, 3}
 // offerFree, offerCard and offerUnits are Crier Toke's pitch for Find Your
 // Footing and its card on the S21 sideways, 59 columns (run-side.log:286-295,
 // 314-323, 348-351): the player's line, his answer and the hint (14 lines),
-// then the card (11 lines) with the NoEnter footer and a card's two units
-// (C98): heading and body (7), then Accept, Leave, blank and footer (4).
-// Live it was 3 pages of 10 rows, Accept and Leave alone on page 3.
+// then the card with the NoEnter footer and a card's two units (C98):
+// heading and body (7), then Accept, Topics, Leave, blank and footer (5;
+// the card's three entries, C100, where the live run showed Accept and
+// Leave). Live it was 3 pages of 10 rows, Accept and Leave alone on page 3.
 var offerFree = []string{
 	`You say, "Will you show me around the town?"`,
 	`Crier Toke says, "Newly Opened and nowhere to be? Perfect.`,
@@ -483,12 +484,13 @@ var offerCard = []string{
 	`Reward: 20 gold.`,
 	``,
 	`  1.     Accept`,
-	`  2.     Leave`,
+	`  2.     Topics`,
+	`  3.     Leave`,
 	``,
 	`Type a number.`,
 }
 
-var offerUnits = []int{7, 4}
+var offerUnits = []int{7, 5}
 
 // holdLive holds a reply of free lines then a menu with its units, as
 // Message_SendMessage holds a talk's messages; card marks the menu as a
@@ -508,7 +510,7 @@ func TestPager_GarvesAnswerQSkipsToTheTopics(t *testing.T) {
 	first := u.EndReply()
 	require.Contains(t, first, "and more of them up the bend. East of\n")
 	require.NotContains(t, first, "this hollow", "page 1 is 19 rows")
-	require.Equal(t, "Page 1 of 3: Enter, q for topics ", u.pagerStopLine(), "the stop line names the topics")
+	require.Equal(t, "Page 1 of 3: Enter Next, q Topics ", u.pagerStopLine(), "the stop line names the topics")
 
 	out, consumed := u.RoutePagerInput("q")
 	require.True(t, consumed)
@@ -528,31 +530,31 @@ func TestPager_GarvesAnswerQFromPageTwo(t *testing.T) {
 	out, consumed := u.RoutePagerInput("")
 	require.True(t, consumed)
 	require.True(t, strings.HasPrefix(out, "this hollow, a squatter has claimed\n"), "%q", out)
-	require.Equal(t, "Page 2 of 3: Enter, q for topics ", u.pagerStopLine())
+	require.Equal(t, "Page 2 of 3: Enter Next, q Topics ", u.pagerStopLine())
 	out, consumed = u.RoutePagerInput("q")
 	require.True(t, consumed)
 	require.True(t, strings.HasPrefix(out, "do you more good than it does a dead\n"), "%q", out)
 	require.False(t, u.PagesWaiting())
 }
 
-// C71, C86, C99: on a card q skips to Accept and Leave, so the stop line
-// says "q to choose", and q lands on the page that shows them. Toke's pitch
-// sideways: 7-row pages; his words fill pages 1 and 2; the card (11 rows)
-// starts page 3 with its heading and body (7 rows), and its choices (4
-// rows) do not fit after them, so page 4 is Accept, Leave and the footer.
-// q on page 1 shows page 4. Read with Enter, page 3 still offers "q to
-// choose", since the choices are still ahead.
+// C71, C86, C99, C101: on a card q skips to its choices, so the stop line
+// says "q Choose", and q lands on the page that shows them. Toke's pitch
+// sideways: 7-row pages; his words fill pages 1 and 2; the card (12 rows)
+// starts page 3 with its heading and body (7 rows), and its choices (5
+// rows) do not fit after them, so page 4 is Accept, Topics, Leave and the
+// footer. q on page 1 shows page 4. Read with Enter, page 3 still offers
+// "q Choose", since the choices are still ahead.
 func TestPager_TokesOfferSidewaysQSkipsToTheChoices(t *testing.T) {
 	u := screenUser(t, 18864, 59, 9)
 	holdLive(u, offerFree, offerCard, offerUnits, true)
 	first := u.EndReply()
 	require.Contains(t, first, "Lantern, the inn with the best taps in the coulee. Do it in\n")
 	require.NotContains(t, first, "that order", "page 1 is 7 rows")
-	require.Equal(t, "Page 1 of 4: Enter, q to choose ", u.pagerStopLine(), "a card's skip names the choices")
+	require.Equal(t, "Page 1 of 4: Enter Next, q Choose ", u.pagerStopLine(), "a card's skip names the choices")
 
 	out, consumed := u.RoutePagerInput("q")
 	require.True(t, consumed)
-	require.True(t, strings.HasPrefix(out, "  1.     Accept\n  2.     Leave\n\nType a number.\n"), "q shows Accept and Leave: %q", out)
+	require.True(t, strings.HasPrefix(out, "  1.     Accept\n  2.     Topics\n  3.     Leave\n\nType a number.\n"), "q shows the card's choices: %q", out)
 	require.False(t, u.PagesWaiting(), "page 4 was the last")
 
 	holdLive(u, offerFree, offerCard, offerUnits, true)
@@ -560,7 +562,7 @@ func TestPager_TokesOfferSidewaysQSkipsToTheChoices(t *testing.T) {
 	u.RoutePagerInput("")
 	out, _ = u.RoutePagerInput("")
 	require.True(t, strings.HasPrefix(out, "Find Your Footing\n\nCrier Toke wants you"), "page 3 is the card's heading and body: %q", out)
-	require.Equal(t, "Page 3 of 4: Enter, q to choose ", u.pagerStopLine(), "the choices are still ahead")
+	require.Equal(t, "Page 3 of 4: Enter Next, q Choose ", u.pagerStopLine(), "the choices are still ahead")
 	out, consumed = u.RoutePagerInput("q")
 	require.True(t, consumed)
 	require.True(t, strings.HasPrefix(out, "  1.     Accept\n"), "%q", out)
@@ -596,8 +598,9 @@ func TestOpenMenu_SendsTheMenusUnits(t *testing.T) {
 		Leave:   "Leave",
 		NoEnter: true,
 	}
-	card := menu.Confirm("The Wolf Hunt", "Accept", "Leave")
+	card := menu.Confirm("The Wolf Hunt", "Accept", "Topics")
 	card.Entries[1].Back = true
+	card.Leave = "Leave"
 	for _, tc := range []struct {
 		m        menu.Menu
 		showLast bool
@@ -792,26 +795,27 @@ func TestOpenMenu_ForgetsACutList(t *testing.T) {
 	require.Empty(t, events.DrainQueuedMessageEventsForTest(u.UserId), "the new list was never cut")
 }
 
-// C98: a card's choices never split. A card with a 2-line body on the S21
-// sideways (59 columns, 7-row pages) is 9 rows: its heading and body make
-// one page, and Accept, Leave and the footer the next, together. With C46's
-// units (heading, body and Accept; then Leave and the footer) q would show
-// Leave without Accept.
+// C98, C100: a card's choices never split. A card with a 2-line body on the
+// S21 sideways (59 columns, 7-row pages) is 10 rows: its heading and body
+// make one page, and Accept, Topics, Leave and the footer the next,
+// together. With C46's units (heading, body and Accept; then each entry) q
+// would show Leave without Accept.
 func TestPager_ACardsChoicesStayTogetherSideways(t *testing.T) {
 	u := screenUser(t, 18865, 59, 9)
-	card := menu.Confirm("Cull the Wash", "Accept", "Leave")
+	card := menu.Confirm("Cull the Wash", "Accept", "Topics")
 	card.Body = []string{"Thin out the bandits in the wash: a scout, then a squatter.", "Reward: 6 gold, and training in weapon combat."}
 	card.Entries[1].Back = true
+	card.Leave = "Leave"
 	card.NoEnter = true
 	text, units := menu.RenderParts(card, u.WrapWidth())
-	require.Equal(t, []int{5, 4}, units)
+	require.Equal(t, []int{5, 5}, units)
 	u.HoldReply("You say, \"Do you need a hand with the wash?\"\nCaravan Guard Garve says, \"I do.\"\n", nil, false)
 	u.HoldReply(promptSlotsTagRE.ReplaceAllString(text, "")+"\n", units, true)
 
 	u.EndReply()
-	require.Equal(t, "Page 1 of 3: Enter, q to choose ", u.pagerStopLine())
+	require.Equal(t, "Page 1 of 3: Enter Next, q Choose ", u.pagerStopLine())
 	out, consumed := u.RoutePagerInput("q")
 	require.True(t, consumed)
-	require.True(t, strings.HasPrefix(out, "  1.     Accept\n  2.     Leave\n\nType a number.\n"), "Accept and Leave on one page: %q", out)
+	require.True(t, strings.HasPrefix(out, "  1.     Accept\n  2.     Topics\n  3.     Leave\n\nType a number.\n"), "the card's choices on one page: %q", out)
 	require.False(t, u.PagesWaiting())
 }

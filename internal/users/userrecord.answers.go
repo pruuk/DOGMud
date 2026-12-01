@@ -46,22 +46,21 @@ type PageStop struct {
 }
 
 // Choice is one answer the deck can offer. Line is exactly what typing
-// would send for it (plan 3f decision C7): a visible entry's number, a
-// hidden entry's Id, "" for the next page, the pager's stop word for Stop,
-// Topics and Choose. The existing routers (menu.Resolve,
-// prompt.Question.Answer, RoutePagerInput) then decide a press as they
-// decide typing.
+// would send for it (plan 3f decision C7): an entry's number, "" for the
+// next page, the pager's stop word for Stop, Topics and Choose. The
+// existing routers (menu.Resolve, prompt.Question.Answer, RoutePagerInput)
+// then decide a press as they decide typing. Label is the one word source:
+// the text's words for a menu entry, the pager's stop-word table for a page
+// choice (plan 3f C100, C101).
 type Choice struct {
-	Number    int    // the number the text shows; 0 for a hidden entry or a page choice
-	Line      string // what typing would send
-	Id        string // the entry's Id; "" for a menu's Leave entry
-	Label     string // the entry's words in the text
-	DeckLabel string // the deck's word when it differs from Label (menu.Entry.DeckLabel)
-	Marker    string // one of the menu.Marker constants, or ""
-	Dim       bool   // drawn dim (heard info); still answers
-	Back      bool   // drawn in the deck's back slot (a card's Topics)
-	Leave     bool   // the menu's Leave entry, numbered last (menu.Menu.Leave)
-	Hidden    bool   // not in the text (a card's farewell: the deck's Leave)
+	Number int    // the number the text shows; 0 for a page choice
+	Line   string // what typing would send
+	Id     string // the entry's Id; "" for a menu's Leave entry
+	Label  string // the entry's words in the text, which the deck shows too
+	Marker string // one of the menu.Marker constants, or ""
+	Dim    bool   // drawn dim (heard info); still answers
+	Back   bool   // drawn in the deck's back slot (a card's Topics)
+	Leave  bool   // the menu's Leave entry, numbered last (menu.Menu.Leave)
 }
 
 // ChoiceView is what the player's next typed line would answer, for the
@@ -75,7 +74,7 @@ type ChoiceView struct {
 	// is ChoiceNone.
 	Owner any
 	// Choices are a menu's numbered entries in number order (its Leave
-	// entry last), then its hidden entries; a page stop's Next, then Topics
+	// entry last); a page stop's Next, then Topics
 	// or Choose while a talk's list or card lies ahead (PageStop.SkipTo),
 	// else Stop; none for a free-text question.
 	Choices []Choice
@@ -169,42 +168,37 @@ func (u *UserRecord) ChoiceView() ChoiceView {
 }
 
 // menuChoices is m's choices: its numbered entries in number order (the
-// Leave entry last, menu.Menu.Numbered), each answered by its number, then
-// its hidden entries, each answered by its Id.
+// Leave entry last, menu.Menu.Numbered), each answered by its number and
+// worded as the text words it.
 func menuChoices(m menu.Menu) []Choice {
 	numbered := m.Numbered()
-	hidden := m.HiddenEntries()
-	out := make([]Choice, 0, len(numbered)+len(hidden))
+	out := make([]Choice, 0, len(numbered))
 	for i, e := range numbered {
 		n := i + 1
 		out = append(out, Choice{
-			Number: n, Line: strconv.Itoa(n), Id: e.Id, Label: e.Label, DeckLabel: e.DeckLabel,
+			Number: n, Line: strconv.Itoa(n), Id: e.Id, Label: e.Label,
 			Marker: e.Marker, Dim: e.Dim, Back: e.Back, Leave: m.Leave != `` && n == len(numbered),
-		})
-	}
-	for _, e := range hidden {
-		out = append(out, Choice{
-			Line: e.Id, Id: e.Id, Label: e.Label, DeckLabel: e.DeckLabel,
-			Marker: e.Marker, Dim: e.Dim, Back: e.Back, Hidden: true,
 		})
 	}
 	return out
 }
 
 // pageChoices is a page stop's two choices, RoutePagerInput's two consumed
-// lines (plan 3f decisions C14, C71): Next (Enter shows the next page),
-// then the pager's stop word, which is Topics while a topic list lies ahead
-// and Choose while a card does (it skips there, owner ruling 4; the word is
-// C99's, as "Choices" split across a 6-letter cell), and Stop otherwise (it
-// drops the rest). Choose keeps the id `choices`, which its aria is keyed
-// by (buttons.pageArias).
+// lines (plan 3f decisions C14, C71): Enter (shows the next page), then the
+// pager's q, which skips to the topics while a topic list lies ahead and to
+// the choices while a card does (owner ruling 4), and drops the rest
+// otherwise. Their labels are the stop line's words, read from the pager's
+// one table (pager.StopWords, C101): Next, then Topics, Choose or Stop. The
+// ids are fixed per skip target, and the arias are keyed by them
+// (buttons.pageArias): Choose keeps the id `choices`.
 func pageChoices(skipTo string) []Choice {
-	second := Choice{Id: `stop`, Line: pagerStopWord, Label: `Stop`}
+	enter, q := pager.StopWords(skipTo)
+	id := `stop`
 	switch skipTo {
 	case pager.SkipTopics:
-		second = Choice{Id: `topics`, Line: pagerStopWord, Label: `Topics`}
+		id = `topics`
 	case pager.SkipChoices:
-		second = Choice{Id: `choices`, Line: pagerStopWord, Label: `Choose`}
+		id = `choices`
 	}
-	return []Choice{{Id: `next`, Line: ``, Label: `Next`}, second}
+	return []Choice{{Id: `next`, Line: ``, Label: enter}, {Id: id, Line: pagerStopWord, Label: q}}
 }
