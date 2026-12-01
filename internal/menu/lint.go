@@ -17,15 +17,18 @@ var dashes = string(rune(0x2013)) + string(rune(0x2014))
 
 // LintLabels checks the menu language conventions a machine can check:
 // length, no em or en dashes, no "Ask:" / "Task:" prefix, no duplicate
-// labels or ids, and a Default that names a real entry. The Leave label is
-// linted like any other. Phase 1 wires it into the dialogue validator.
+// labels or ids, and a Default that names a real entry the text shows (not
+// a Hidden one). The Leave label is linted like any other; a Hidden entry
+// has no label to lint, but its id must not repeat another's. Phase 1 wires
+// it into the dialogue validator.
 func LintLabels(m Menu) []string {
 	var probs []string
 	seen := map[string]bool{}
 	seenID := map[string]bool{}
-	for i, e := range m.all() {
+	numbered := m.all()
+	for i, e := range numbered {
 		id := e.Id
-		if m.Leave != "" && i == len(m.Entries) {
+		if m.Leave != "" && i == len(numbered)-1 {
 			id = "leave"
 		}
 		where := fmt.Sprintf("entry %d (%s)", i+1, id)
@@ -57,6 +60,22 @@ func LintLabels(m Menu) []string {
 			seenID[e.Id] = true
 		}
 	}
+	// A hidden entry is never rendered, but its exact id is typed like any
+	// other (Resolve), so it must not repeat an id (plan 3f, D29).
+	for _, e := range m.HiddenEntries() {
+		if e.Id == "" {
+			continue
+		}
+		if allDigits(e.Id) {
+			// Resolve reads an all-digit line as a number first, so this
+			// entry could never be chosen (Entry.Hidden).
+			probs = append(probs, fmt.Sprintf("hidden entry (%s): id is all digits, which Resolve reads as a number", e.Id))
+		}
+		if seenID[e.Id] {
+			probs = append(probs, fmt.Sprintf("hidden entry (%s): duplicate id", e.Id))
+		}
+		seenID[e.Id] = true
+	}
 	// A leave alias is checked first, so one that matches an entry's id or
 	// alias would hide that entry.
 	for _, a := range m.LeaveAliases {
@@ -71,15 +90,20 @@ func LintLabels(m Menu) []string {
 		}
 	}
 	if m.Default != "" {
-		found := false
+		found, hidden := false, false
 		for _, e := range m.Entries {
 			if e.Id == m.Default {
-				found = true
+				found, hidden = true, e.Hidden
 				break
 			}
 		}
-		if !found {
+		switch {
+		case !found:
 			probs = append(probs, fmt.Sprintf("default %q names no entry", m.Default))
+		case hidden:
+			// The footer names the default by its number, and a hidden entry
+			// has none (plan 3f).
+			probs = append(probs, fmt.Sprintf("default %q names a hidden entry", m.Default))
 		}
 	}
 	return probs

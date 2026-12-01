@@ -14,7 +14,7 @@ const (
 	Leave                          // the Leave entry, or Enter on a menu with Leave and no Default
 	NoSuchNumber                   // a number outside 1..len
 	Ambiguous                      // a prefix matching several entries (Prefix menus only); Matches is set
-	Empty                          // Enter on a menu with no Default and no Leave
+	Empty                          // Enter on a NoEnter menu, or on a menu with no Default and no Leave
 	Text                           // an unmatched line on an AcceptText menu; Text is set
 )
 
@@ -32,9 +32,15 @@ type Result struct {
 // command, not a choice.
 func Resolve(m Menu, input string) Result {
 	in := strings.TrimSpace(input)
+	vis := m.visible()
 	all := m.all()
 
 	if in == "" {
+		if m.NoEnter {
+			// Enter answers nothing on this menu, read before Default and
+			// Leave (owner ruling 2026-11-30: Enter never leaves a talk).
+			return Result{Kind: Empty}
+		}
 		if m.Default != "" {
 			for i := range m.Entries {
 				if m.Entries[i].Id == m.Default {
@@ -65,12 +71,19 @@ func Resolve(m Menu, input string) Result {
 		if m.Leave != "" && n == len(all) {
 			return Result{Kind: Leave}
 		}
-		e := m.Entries[n-1]
+		e := vis[n-1]
 		return Result{Kind: Chosen, Entry: &e}
 	}
 
 	for i := range m.Entries {
 		e := m.Entries[i]
+		if e.Hidden {
+			// A hidden entry answers only its exact Id (D29).
+			if strings.EqualFold(e.Id, in) {
+				return Result{Kind: Chosen, Entry: &e}
+			}
+			continue
+		}
 		if strings.EqualFold(e.Label, in) || strings.EqualFold(e.Id, in) {
 			return Result{Kind: Chosen, Entry: &e}
 		}
@@ -87,7 +100,7 @@ func Resolve(m Menu, input string) Result {
 	if m.Prefix {
 		low := strings.ToLower(in)
 		var matches []Entry
-		for _, e := range m.Entries {
+		for _, e := range vis {
 			if strings.HasPrefix(strings.ToLower(e.Label), low) || strings.HasPrefix(strings.ToLower(e.Id), low) {
 				matches = append(matches, e)
 			}

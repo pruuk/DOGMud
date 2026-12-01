@@ -101,3 +101,33 @@ func TestLintLabels_ChecksTheLeaveLabel(t *testing.T) {
 		t.Errorf("entry duplicating the leave label: %v", probs)
 	}
 }
+
+// Plan 3f: LintLabels with hidden entries. The Leave entry is still named
+// "leave" when a hidden entry stands before it (it is the last numbered
+// entry, no longer at index len(Entries)); a hidden entry's id is typed like
+// any other, so it must not repeat one; and a Default must name an entry the
+// text shows, since the footer names the default by its number. The card
+// plan 3f builds is clean.
+func TestLintLabels_HiddenEntries(t *testing.T) {
+	if probs := LintLabels(deckCard()); len(probs) != 0 {
+		t.Errorf("the deck's card flagged: %v", probs)
+	}
+	leave := Menu{Entries: []Entry{{Id: "a", Label: "One"}, {Id: "h", Hidden: true}}, Leave: strings.Repeat("x", 51)}
+	if probs := LintLabels(leave); !hasProblem(probs, "entry 2 (leave): label over") {
+		t.Errorf("the Leave entry after a hidden entry: %v", probs)
+	}
+	dupID := Menu{Entries: []Entry{{Id: "a", Label: "One"}, {Id: "a", Hidden: true}}}
+	if probs := LintLabels(dupID); !hasProblem(probs, "hidden entry (a): duplicate id") {
+		t.Errorf("a hidden id repeating a visible one: %v", probs)
+	}
+	hiddenDefault := Menu{Entries: []Entry{{Id: "a", Label: "One"}, {Id: "h", Hidden: true}}, Default: "h"}
+	if probs := LintLabels(hiddenDefault); !hasProblem(probs, `default "h" names a hidden entry`) {
+		t.Errorf("a default naming a hidden entry: %v", probs)
+	}
+	// Resolve reads an all-digit line as a number first, so a hidden entry
+	// with such an id could never be typed (Entry.Hidden's doc forbids it).
+	digits := Menu{Entries: []Entry{{Id: "a", Label: "One"}, {Id: "7", Hidden: true}}}
+	if probs := LintLabels(digits); !hasProblem(probs, "hidden entry (7): id is all digits") {
+		t.Errorf("a hidden entry with an all-digit id: %v", probs)
+	}
+}

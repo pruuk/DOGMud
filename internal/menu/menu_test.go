@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/stretchr/testify/require"
 )
 
 var tagRe = regexp.MustCompile(`<[^>]+>`)
@@ -326,4 +328,89 @@ func TestRender_NoBodyIsUnchanged(t *testing.T) {
 	if renderAt80(m) != before {
 		t.Fatal("a nil Body changed the render")
 	}
+}
+
+// deckCard is Confirm's sale card carrying the three deck fields plan 3f
+// adds (conversation.cardMenu): the No entry marked for the deck's back slot
+// with the deck's word Topics, and a hidden farewell entry, the deck's
+// Leave. cardMenu also sets NoEnter (Task 2); deckCard leaves it off so the
+// tests below measure the deck fields alone.
+func deckCard() Menu {
+	m := Confirm("Secret of X", "Accept", "Leave")
+	m.Body = []string{"Price: 1,500 gold."}
+	m.Entries[1].Back = true
+	m.Entries[1].DeckLabel = "Topics"
+	m.Entries = append(m.Entries, Entry{Id: "farewell", Hidden: true, DeckLabel: "Leave"})
+	return m
+}
+
+// D29: the deck's fields change no byte of the text. The tagged string at 80
+// is today's card (E13), and at every width the card with a hidden entry, a
+// back-slot entry and a deck label renders exactly as Confirm's card.
+func TestRender_HiddenBackAndDeckLabelLeaveTheTextAlone(t *testing.T) {
+	today := Confirm("Secret of X", "Accept", "Leave")
+	today.Body = []string{"Price: 1,500 gold."}
+	want := "Secret of X\n\nPrice: 1,500 gold.\n\n" +
+		"  <ansi fg=\"command\">1.</ansi>     <ansi fg=\"menu-label\">Accept</ansi>\n" +
+		"  <ansi fg=\"command\">2.</ansi>     <ansi fg=\"menu-label\">Leave</ansi>\n\n" +
+		"Type a number, or press Enter for 2."
+	require.Equal(t, want, Render(today, 80), "premise: the card as it is today")
+	for _, width := range []int{30, 36, 80} {
+		require.Equal(t, Render(today, width), Render(deckCard(), width), "width %d", width)
+	}
+}
+
+// A hidden entry between two others takes no number: the entry after it is
+// 2, Leave is 3, and the footer's Enter names the default by its number.
+func TestRender_AHiddenEntryInTheMiddleIsNotNumbered(t *testing.T) {
+	m := Menu{
+		Entries: []Entry{{Id: "a", Label: "Alpha"}, {Id: "h", Label: "Hush", Hidden: true}, {Id: "b", Label: "Beta"}},
+		Default: "b",
+		Leave:   "Leave",
+	}
+	require.Equal(t, strings.Join([]string{
+		`  1.     Alpha`,
+		`  2.     Beta`,
+		`  3.     Leave`,
+		``,
+		`Type a number, or press Enter for 2.`,
+	}, "\n"), plain(renderAt80(m)))
+}
+
+// Numbered is what the text numbers, Leave last with an empty Id (E2);
+// HiddenEntries is the rest.
+func TestNumbered_ListsWhatTheTextNumbersThenLeave(t *testing.T) {
+	card := deckCard()
+	ids := []string{}
+	for _, e := range card.Numbered() {
+		ids = append(ids, e.Id)
+	}
+	require.Equal(t, []string{"yes", "no"}, ids)
+	require.True(t, card.Numbered()[1].Back)
+	require.Equal(t, []Entry{{Id: "farewell", Hidden: true, DeckLabel: "Leave"}}, card.HiddenEntries())
+
+	talk := talkMenu()
+	n := talk.Numbered()
+	require.Len(t, n, 4)
+	require.Equal(t, Entry{Label: "Leave"}, n[3], "the Leave entry: its label and an empty Id")
+	require.Empty(t, talk.HiddenEntries())
+}
+
+// Ruling 5 (owner 2026-11-30): on a NoEnter menu the footer says only
+// "Type a number.", whatever Default and Leave would have said, and that
+// footer is the one change to the text: every other line is today's, at
+// every width. A Footer of the menu's own still wins.
+func TestRender_NoEnterChangesOnlyTheFooter(t *testing.T) {
+	for _, m := range []Menu{talkMenu(), Confirm("Secret of X", "Accept", "Leave"), deckCard()} {
+		require.Contains(t, plain(renderAt80(m)), "press Enter", "premise: today's footer names Enter (%q)", m.Heading)
+		for _, width := range []int{30, 38, 80} {
+			want := m
+			want.Footer = "Type a number."
+			got := m
+			got.NoEnter = true
+			require.Equal(t, Render(want, width), Render(got, width), "%q at %d", m.Heading, width)
+		}
+	}
+	custom := Menu{Entries: []Entry{{Id: "a", Label: "A"}}, Leave: "Leave", Footer: "Pick one.", NoEnter: true}
+	require.True(t, strings.HasSuffix(plain(renderAt80(custom)), "\n\nPick one."), "a Footer of its own still wins")
 }

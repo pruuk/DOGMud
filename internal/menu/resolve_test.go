@@ -1,6 +1,10 @@
 package menu
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
 
 func TestResolve(t *testing.T) {
 	m := talkMenu()
@@ -127,5 +131,62 @@ func TestConfirm(t *testing.T) {
 	}
 	if plain(renderAt80(m)) != "Disband \"Iron Wolves\"? This cannot be undone.\n\n  1.     Yes, disband it\n  2.     No, keep it\n\nType a number, or press Enter for 2." {
 		t.Errorf("confirm render: %q", plain(renderAt80(m)))
+	}
+}
+
+// D29: a hidden entry is matched only by its exact Id, in any case; never by
+// a number, its label, an alias or a prefix. The visible entries and Enter
+// resolve as they do on Confirm's card.
+func TestResolve_AHiddenEntryIsMatchedOnlyByItsId(t *testing.T) {
+	m := deckCard()
+	m.Entries[2].Label = "Say goodbye"
+	m.Entries[2].Aliases = []string{"bye"}
+	for in, want := range map[string]string{"1": "yes", "2": "no", "": "no", "leave": "no", "farewell": "farewell", " FAREWELL ": "farewell"} {
+		r := Resolve(m, in)
+		require.Equal(t, Chosen, r.Kind, "%q", in)
+		require.Equal(t, want, r.Entry.Id, "%q", in)
+	}
+	require.Equal(t, NoSuchNumber, Resolve(m, "3").Kind, "a hidden entry has no number")
+	require.Equal(t, NotAnAnswer, Resolve(m, "Say goodbye").Kind, "not by its label")
+	require.Equal(t, NotAnAnswer, Resolve(m, "bye").Kind, "not by its alias")
+
+	pm := Menu{Prefix: true, Entries: []Entry{{Id: "fold", Label: "fold"}, {Id: "farewell", Hidden: true}}}
+	r := Resolve(pm, "f")
+	require.Equal(t, Chosen, r.Kind, "a prefix never reaches a hidden entry")
+	require.Equal(t, "fold", r.Entry.Id)
+}
+
+// Numbers count only what the text shows.
+func TestResolve_NumbersSkipAHiddenEntry(t *testing.T) {
+	m := Menu{Entries: []Entry{{Id: "a", Label: "Alpha"}, {Id: "h", Hidden: true}, {Id: "b", Label: "Beta"}}, Leave: "Leave"}
+	r := Resolve(m, "2")
+	require.Equal(t, Chosen, r.Kind)
+	require.Equal(t, "b", r.Entry.Id)
+	require.Equal(t, Leave, Resolve(m, "3").Kind)
+	require.Equal(t, NoSuchNumber, Resolve(m, "4").Kind)
+}
+
+// Ruling 5 (owner 2026-11-30): on a NoEnter menu a blank line is Empty, read
+// before Default and Leave, so Enter neither leaves a talk list nor picks a
+// card's default. Every other answer resolves as before.
+func TestResolve_NoEnterAnswersNothingOnEnter(t *testing.T) {
+	require.Equal(t, Leave, Resolve(talkMenu(), "").Kind, "premise: today Enter leaves the talk list")
+	require.Equal(t, "no", Resolve(Confirm("Secret of X", "Accept", "Leave"), "").Entry.Id, "premise: today Enter picks the card's default")
+
+	talk := talkMenu()
+	talk.NoEnter = true
+	card := deckCard()
+	card.NoEnter = true
+	for _, m := range []Menu{talk, card} {
+		for _, in := range []string{"", "   ", "\t"} {
+			require.Equal(t, Empty, Resolve(m, in).Kind, "%q on %q", in, m.Heading)
+		}
+	}
+	require.Equal(t, Leave, Resolve(talk, "4").Kind, "Leave by its number")
+	require.Equal(t, Leave, Resolve(talk, "leave").Kind, "Leave by its word")
+	for in, want := range map[string]string{"1": "yes", "y": "yes", "2": "no", "n": "no", "farewell": "farewell"} {
+		r := Resolve(card, in)
+		require.Equal(t, Chosen, r.Kind, "%q", in)
+		require.Equal(t, want, r.Entry.Id, "%q", in)
 	}
 }

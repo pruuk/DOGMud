@@ -40,6 +40,22 @@ type Entry struct {
 	Detail  string   // optional second line, indented under the label
 	Dim     bool     // rendered grey: heard info, small talk
 	Aliases []string // extra exact words that pick this entry ("y", "n")
+
+	// Hidden leaves the entry out of the text: it is not rendered, not
+	// numbered, not counted by the footer, and it is matched only by its
+	// exact Id (never its label, an alias or a prefix). Its Id must not be
+	// all digits, which Resolve reads as a number first. The touch deck
+	// shows it as a button, so a card can offer the deck's Leave while every
+	// client reads the card's text unchanged (touch arc spec 3, D29). A
+	// menu's Default must not name a hidden entry, since the footer names
+	// the default by its number (LintLabels refuses it).
+	Hidden bool
+	// Back draws the entry in the touch deck's back slot (a card's
+	// ‹Topics). The text is unchanged.
+	Back bool
+	// DeckLabel is the deck's word for the entry when it differs from Label
+	// ("" uses Label). The text never shows it.
+	DeckLabel string
 }
 
 // Menu is a heading, numbered entries, and an optional final Leave entry.
@@ -57,19 +73,69 @@ type Menu struct {
 	Prefix     bool   // a unique label prefix resolves (builders only)
 	AcceptText bool   // an unmatched line resolves as Text (free-text builders)
 
+	// NoEnter makes Enter answer nothing: Resolve returns Empty for a blank
+	// line before Default and Leave are read, and the computed footer is
+	// "Type a number." (a Footer of the menu's own still wins). The talk
+	// list and its cards set it, so a stray Enter after the last page never
+	// ends a talk or declines an offer (owner ruling 2026-11-30). Prompt
+	// menus leave it off: there Enter still picks Default or Leave.
+	NoEnter bool
+
 	// LeaveAliases are extra exact words that pick Leave, checked before
 	// numbers so a builder's "0" can mean done. Ignored when Leave is "".
 	LeaveAliases []string
 }
 
-// all returns the entries as numbered, Leave included.
-func (m Menu) all() []Entry {
-	if m.Leave == "" {
+// visible returns the entries the text shows, in order: every entry that
+// is not Hidden. With no hidden entry it returns Entries itself, so such a
+// menu renders and resolves exactly as before.
+func (m Menu) visible() []Entry {
+	hidden := 0
+	for _, e := range m.Entries {
+		if e.Hidden {
+			hidden++
+		}
+	}
+	if hidden == 0 {
 		return m.Entries
 	}
-	out := make([]Entry, 0, len(m.Entries)+1)
-	out = append(out, m.Entries...)
+	out := make([]Entry, 0, len(m.Entries)-hidden)
+	for _, e := range m.Entries {
+		if !e.Hidden {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// all returns the entries as numbered: the visible ones, then Leave.
+func (m Menu) all() []Entry {
+	vis := m.visible()
+	if m.Leave == "" {
+		return vis
+	}
+	out := make([]Entry, 0, len(vis)+1)
+	out = append(out, vis...)
 	return append(out, Entry{Label: m.Leave})
+}
+
+// Numbered is the menu's entries as Render numbers them: entry i is number
+// i+1, and when Leave is set the last is the Leave entry, with an empty Id
+// and Leave as its label. Hidden entries are left out. The touch deck draws
+// a menu's choices from it (plan 3f). The slice may be Entries itself, so
+// the caller must not change it.
+func (m Menu) Numbered() []Entry { return m.all() }
+
+// HiddenEntries is the menu's Hidden entries in their order, nil when there
+// are none.
+func (m Menu) HiddenEntries() []Entry {
+	var out []Entry
+	for _, e := range m.Entries {
+		if e.Hidden {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // Render draws the menu for a reader width columns wide (their
@@ -199,8 +265,14 @@ func footer(m Menu) string {
 	if m.Footer != "" {
 		return m.Footer
 	}
+	if m.NoEnter {
+		// Enter answers nothing here (Resolve), so the footer names only the
+		// number (owner ruling 2026-11-30).
+		return "Type a number."
+	}
 	if m.Default != "" {
-		for i, e := range m.Entries {
+		// The default's number counts only the entries the text shows.
+		for i, e := range m.visible() {
 			if e.Id == m.Default {
 				return fmt.Sprintf("Type a number, or press Enter for %d.", i+1)
 			}
