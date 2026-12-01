@@ -1048,8 +1048,9 @@ func queueInputDone(userId int, seq uint64) {
 	events.AddToQueue(events.InputDone{UserId: userId, Seq: seq}, events.InputDonePriority)
 }
 
-// processInput handles one player's line: the pager, a game menu, a prompt
-// question, then the command or macro. seq is the web client's line number
+// processInput handles one player's line: the owner check for a touch choice
+// press, the pager, a game menu, a prompt question, then the command or
+// macro. seq is the web client's line number
 // (0 otherwise); owner is what a touch choice press answers (plan 3f, C8),
 // nil for every other line.
 func (w *World) processInput(userId int, inputText string, flags events.EventFlag, seq uint64, owner any) {
