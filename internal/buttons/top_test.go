@@ -172,6 +172,7 @@ func TestSignature_ChangesWithWhatTheClientDraws(t *testing.T) {
 		"Pin":       func(b *Button) { b.Pin = !b.Pin },
 		"Plain":     func(b *Button) { b.Plain = !b.Plain },
 		"Health":    func(b *Button) { b.Health++ },
+		"Flee":      func(b *Button) { b.Flee = !b.Flee },
 	}
 	for name, flip := range flips {
 		changed := Top{State: base.State, Top: append([]Button(nil), base.Top...)}
@@ -263,6 +264,9 @@ func TestBuildTop_TheCombatCellsTakeTheMockupsCells(t *testing.T) {
 			require.Equal(t, HomeShortcut, cells[1].Home)
 			require.True(t, cells[1].Plain, "a special attack is drawn plain (O6, K21)")
 			require.False(t, cells[0].Plain, "Flee is a fixed cell")
+			for _, b := range top.Top {
+				require.Equal(t, b.Id == cells[0].Id, b.Flee, "only Flee is marked Flee (the Map tab finds it by the mark, K17)")
+			}
 			require.False(t, cells[combatPlaces[name][CellContext1]].Plain, "a contextual slot keeps its dotted edge")
 			require.Nil(t, BuildTop(ctxFor(viewer, room, deck)).Side, "in a fight the moves are on the grid (K29)")
 			require.Equal(t, PressResult{Line: "bash", OK: true}, Press(ctxFor(viewer, room, deck), cells[1].Id, false))

@@ -670,7 +670,7 @@ D.setButtons(null);
 // --- a fight, wired (plan 3c, K1, K17, O6) -------------------------------------
 
 var FIGHT = { state: 'combat', reset: false, top: [
-    choice('b00000030', 0, 'Flee', { health: 1 }),
+    choice('b00000030', 0, 'Flee', { health: 1, flee: true }),
     choice('b00000041', 1, 'Bash', { home: 'shortcut', plain: true, dim: true, health: 3 }), choice('b00000042', 2, 'Trip', { home: 'shortcut', plain: true, dim: true, health: 4 }),
     choice('b00000051', 3, 'Taunt', { home: 'shortcut', health: 2 }),
     choice('b00000001', 5, 'Inter-\nact', { aria: 'Interact', opens: true }),

@@ -42,7 +42,7 @@ function btn(id, cell, label, extra) {
 // 2 7, context 3 8; out of a fight Attack 1, the moves 3 to 6.
 function move(id, cell, label, health) { return btn(id, cell, label, { home: 'shortcut', plain: true, dim: true, health: health }); }
 function ctx(id, cell, label, health) { return btn(id, cell, label, { home: 'shortcut', health: health }); }
-var FLEE = btn('b00000030', 0, 'Flee', { health: 1 });
+var FLEE = btn('b00000030', 0, 'Flee', { health: 1, flee: true });
 var INTERACT_UP = btn('b00000001', 5, 'Inter-\nact', { aria: 'Interact', opens: true });
 var INTERACT_SIDE = btn('b00000001', 8, 'Inter-\nact', { aria: 'Interact', opens: true });
 // The approved mockup's fight (final-review.html, S45). Upright: Flee 0,
@@ -124,7 +124,10 @@ check('the other arrows dim and still press (the game refuses them with the figh
      TD.tap(at(COMBAT), mc[3], T0 + 600, false, {}).send],
     [true, 'm4']);
 check('the exits button holds in a fight (the deck has none, K1)', [mc[6].held, TD.tap(at(COMBAT), mc[6], T0 + 600, false, {}).level], [true, 'top']);
-check('Flee on the Map presses its id', TD.tap(at(COMBAT), mc[0], T0 + 600, false, {}).send, 'b00000030');
+var marked = mapAt({ state: 'combat', reset: false, top: [btn('b00000097', 0, 'Not\nFlee'), btn('b00000030', 4, 'Flee', { flee: true })] });
+check('the Map finds Flee by the server\'s mark (Button.Flee), never by its deck cell',
+    [marked[0].kind, marked[0].id], ['srv', 'b00000030']);
+check('Flee on the Map presses its id',TD.tap(at(COMBAT), mc[0], T0 + 600, false, {}).send, 'b00000030');
 var ms2 = mapAt(COMBAT_SIDE, mapSide);
 check('two rows of four (a sideways phone): Flee takes the up arrow\'s cell too', [kinds(ms2)[0], ms2[0].id], ['srv', 'b00000030']);
 var plainQ = mapAt({ state: 'prompt', reset: false, top: [btn('b00003001', 1, '1')] });

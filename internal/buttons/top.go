@@ -198,7 +198,8 @@ func providerButton(ctx *Context, slot string) (Button, bool) {
 // when the grid has no such cell, shown is false, no provider fills it or it
 // shows nothing. An empty shortcut cell's id is dropped. A special attack's
 // cell is drawn plain (plan 3c O6, K21), and every button carries its slot
-// on the Health tab's grid from healthSlots (0 when not there). sideButtons
+// on the Health tab's grid from healthSlots (0 when not there); Flee's slot
+// marks its button Flee, for the Map tab (K17). sideButtons
 // passes shown true for a move cell out of a fight (K29).
 func placedButton(ctx *Context, slot string, shown bool) (Button, bool) {
 	uid := ctx.User.UserId
@@ -218,7 +219,7 @@ func placedButton(ctx *Context, slot string, shown bool) (Button, bool) {
 	}
 	b := Button{Cell: idx, Label: shortFaceLabel(slot, face.Label, ctx.Deck.CellChars), Aria: face.Aria, Icon: face.Icon,
 		Kind: KindCommand, Home: HomeFixed, Dim: face.Dim, Long: face.Long || face.LongOpens, Opens: face.Opens,
-		LongOpens: face.LongOpens, Health: healthSlots[ctx.State][slot]}
+		LongOpens: face.LongOpens, Health: healthSlots[ctx.State][slot], Flee: slot == CellFlee}
 	if b.Aria == `` {
 		b.Aria = face.Label // the full text (P18)
 	}
@@ -233,7 +234,7 @@ func placedButton(ctx *Context, slot string, shown bool) (Button, bool) {
 }
 
 // Signature is top's content as one comparable string (the note, each
-// button's pin, plain and Health slot, and Side included), reset left out: the
+// button's pin, plain, Health slot and Flee mark, and Side included), reset left out: the
 // watcher sends Char.Buttons only when it changes. It keeps the ids, where
 // the spec says content without ids (decision A3): at the top an id changes
 // only with its content, so dropping them would hide new content that kept
@@ -272,6 +273,7 @@ func Signature(top Top) string {
 		flag(btn.Plain)
 		b = append(b, '|')
 		b = strconv.AppendInt(b, int64(btn.Health), 10)
+		flag(btn.Flee)
 	}
 	for _, btn := range top.Top {
 		button(btn)

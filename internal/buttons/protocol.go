@@ -62,6 +62,10 @@ type Button struct {
 	// slot (healthSlots) so the client keeps no copy of the deck's places.
 	// Omitted when 0.
 	Health int `json:"health,omitempty"`
+	// Flee marks the fight's Flee button (CellFlee's), which the web client
+	// also draws in the Map tab's T (plan 3c K17), so the client finds it by
+	// this mark rather than by its cell. Omitted when false.
+	Flee bool `json:"flee,omitempty"`
 }
 
 // Top is the Char.Buttons payload: the state, the top level's buttons,

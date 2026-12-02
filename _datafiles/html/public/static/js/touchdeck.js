@@ -945,15 +945,12 @@
         return st.top.note ? withNote(out, s.cols, st.top.note) : out;
     }
 
-    // The deck's Flee for the Map tab (plan 3c K17): in a fight, the
-    // command in the deck's first cell (CellFlee sits on the up place,
-    // which is cell 0 on every deck grid, K1); null otherwise. The client
-    // never learns Flee's id by name: its cell says which button it is.
-    // No question is open in a fight (O1), so a choice state has none.
+    // The deck's Flee for the Map tab (plan 3c K17): the button the server
+    // marks flee (Button.Flee, sent only in a fight); null when there is
+    // none. The client never works it out from a cell or a name.
     function fleeOf(top) {
-        if (!top || top.state !== 'combat') return null;
         var r = null;
-        (top.top || []).forEach(function (b) { if (!r && b.kind === 'command' && b.cell === 0) r = b; });
+        ((top && top.top) || []).forEach(function (b) { if (!r && b.kind === 'command' && b.flee) r = b; });
         return r;
     }
 

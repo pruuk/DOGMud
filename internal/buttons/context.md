@@ -49,7 +49,10 @@ not shown there). `placedButton` sets it from the one table `healthSlots`
 in `layout.go`, keyed by state (in a fight Flee, the special attacks and the
 contextual slots; free and asleep Attack and the `Top.Side` special
 attacks), and `Signature` quotes it. The client places Health's buttons by
-this field alone and keeps no copy of the deck's places.
+this field alone and keeps no copy of the deck's places. `Button.Flee`
+(json `flee`, omitted when false) marks the fight's Flee (`CellFlee`'s
+button, set by `placedButton`, quoted by `Signature`): the client draws it
+in the Map tab's T by this mark, never by its cell.
 
 ## Every other id (`ids.go`)
 
