@@ -22,6 +22,9 @@ const (
 	troubleRoomId      = 9311
 	troubleGraceId     = 9711 // a test condition carrying NoAggroTarget
 	troubleFaction     = "test_wardens"
+
+	troubleRivalInstance = 312
+	troubleRivalGroup    = "rivals"
 )
 
 // troubleWithOnePlayer runs LookForTrouble for one fresh mob (species Human)
@@ -84,9 +87,32 @@ func troubleWithOnePlayer(t *testing.T, mobSetup func(*mobs.Mob), userSetup func
 	}
 	t.Cleanup(users.SeedUsersForTest(map[int]*users.UserRecord{troubleUserId: u}))
 
+	// A rival mob (group troubleRivalGroup) shares the room. A wolf whose
+	// mobSetup adds Hates: troubleRivalGroup would queue "attack #312" through
+	// LookForTrouble's hated-mob loop, so the non-combatant and charmed cases
+	// can only stay silent if LookForTrouble's own gate holds.
+	rival := &mobs.Mob{
+		MobId:      9312,
+		InstanceId: troubleRivalInstance,
+		HomeRoomId: troubleRoomId,
+		Groups:     []string{troubleRivalGroup},
+		Character: characters.Character{
+			Name:       "Rival",
+			RoomId:     troubleRoomId,
+			Health:     100,
+			Conditions: conditions.New(),
+			Cooldowns:  map[string]int{},
+			SpeciesId:  2,
+		},
+	}
+	mobs.SetInstanceForTest(troubleRivalInstance, rival)
+	t.Cleanup(func() { mobs.SetInstanceForTest(troubleRivalInstance, nil) })
+
 	room := &rooms.Room{RoomId: troubleRoomId, Zone: "TroubleZone", Title: "Ridge"}
 	room.AddPlayer(troubleUserId)
 	t.Cleanup(func() { room.RemovePlayer(troubleUserId) })
+	room.AddMob(troubleRivalInstance)
+	t.Cleanup(func() { room.RemoveMob(troubleRivalInstance) })
 
 	events.DrainQueuedInputsForTest(troubleMobInstance)
 	handled, err := LookForTrouble("", mob, room)
@@ -109,6 +135,8 @@ func TestLookForTrouble_WhichPlayerAMobPicks(t *testing.T) {
 			func(m *mobs.Mob) { m.AutoAggro = true }, nil, picks},
 		{"a mob that hates the player's species picks them",
 			func(m *mobs.Mob) { m.Hates = []string{"elf"} }, nil, picks},
+		{"a mob that hates the rival mob picks the rival (control for the cases below)",
+			func(m *mobs.Mob) { m.Hates = []string{troubleRivalGroup} }, nil, []string{"attack #312"}},
 		{"a mob with no reason leaves them",
 			nil, nil, nil},
 		{"respawn grace hides the player",
@@ -126,10 +154,15 @@ func TestLookForTrouble_WhichPlayerAMobPicks(t *testing.T) {
 			func(m *mobs.Mob) { m.AutoAggro = true },
 			func(u *users.UserRecord) { u.Character.Health = 0 }, nil},
 		{"a non-combatant never picks",
-			func(m *mobs.Mob) { m.AutoAggro = true; m.NonCombatant = true }, nil, nil},
+			func(m *mobs.Mob) {
+				m.AutoAggro = true
+				m.NonCombatant = true
+				m.Hates = []string{troubleRivalGroup}
+			}, nil, nil},
 		{"a charmed mob never picks",
 			func(m *mobs.Mob) {
 				m.AutoAggro = true
+				m.Hates = []string{troubleRivalGroup}
 				m.Character.Charmed = characters.NewCharm(troubleUserId, -1, "")
 			}, nil, nil},
 		{"a mob already fighting picks no one new",

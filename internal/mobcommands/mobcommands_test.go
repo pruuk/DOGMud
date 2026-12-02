@@ -751,11 +751,24 @@ func TestLookForTrouble_SkipsGraceProtectedPlayer(t *testing.T) {
 	require.True(t, u1.Character.HasConditionFlag(conditions.NoAggroTarget),
 		"grace condition must register NoAggroTarget flag")
 
+	// LookForTrouble only queues an attack command, so combat state never
+	// changes here: assert on the queued input.
+	events.DrainQueuedInputsForTest(mob.InstanceId)
 	handled, err := LookForTrouble("", mob, room)
 	require.NoError(t, err)
 	require.True(t, handled)
-	require.False(t, mob.Character.IsInCombat(),
-		"grace-protected player must not cause aggro acquisition")
+	require.Empty(t, events.DrainQueuedInputsForTest(mob.InstanceId),
+		"grace-protected player must not cause an attack to be queued")
+
+	// Control: without the grace the same mob does queue an attack, so the
+	// empty queue above is the grace's doing.
+	u1.Character.RemoveCondition(81)
+	require.False(t, u1.Character.HasConditionFlag(conditions.NoAggroTarget))
+	handled, err = LookForTrouble("", mob, room)
+	require.NoError(t, err)
+	require.True(t, handled)
+	require.Equal(t, []string{"attack @1"}, events.DrainQueuedInputsForTest(mob.InstanceId),
+		"without grace the hostile mob attacks the player")
 }
 
 func TestLookForAid(t *testing.T) {
