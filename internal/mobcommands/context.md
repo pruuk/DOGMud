@@ -213,6 +213,10 @@ The `internal/mobcommands` package implements the AI command system for non-play
 - **Player party awareness**: Sophisticated targeting that considers party dynamics
 - **Charmed mob handling**: Different behaviors for player-controlled NPCs
 - **Escalation prevention**: Boredom counters to prevent endless aggression
+- **One hostility rule**: whether a mob is hostile to a player is
+  `actions.HostileTo`, which `lookfortrouble` calls and the touch deck's
+  Attack reads too (touch plan 3c); `lookfortrouble_players_test.go` pins
+  which players it picks a fight with.
 
 #### **Coordinated Group Behaviors** (`callforhelp.go`)
 - **Range-based assistance**: Configurable help radius for tactical support

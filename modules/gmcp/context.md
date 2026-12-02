@@ -721,8 +721,13 @@ deck connection gets these (`deckConnection`): a web client whose
 `Client.Display` deck shows in a shape `buttons.GridOf` knows. Telnet,
 Mudlet and the AI port get nothing new.
 
-- `Char.Buttons {state, top, reset, note}` is `buttons.BuildTop` (`note`
-  omitted when empty). A once-a-round
+- `Char.Buttons {state, top, side, reset, note}` is `buttons.BuildTop` (`note`
+  and `side` omitted when empty; `side` is the special attack buttons for the
+  Health tab out of a fight, plan 3c). A button also carries `plain` (a
+  special attack drawn without the dotted edge), `health` (its slot on the
+  Health tab grid) and `flee` (the fight's Flee), each omitted when empty.
+  `sendButtons` ends a player's fight record out of a fight even with no deck
+  built. A once-a-round
   check (`buttonsWatchHandler`) sends it only when `buttons.Signature`
   differs from the last one sent (`lastSentButtons`), so idle rounds send
   nothing. It goes out with `reset` when an open level expires: a state
@@ -794,7 +799,8 @@ Mudlet and the AI port get nothing new.
   calls the helper must be named in that step's pattern.
 - What each state carries (`buttons.cellShown`): free and asleep the T, the
   roles and the shortcut cells (the other-exits cell free only, Interact
-  hidden asleep), combat the roles and the shortcut cells, and
+  hidden asleep), combat the roles, Flee, the special attack and contextual
+  cells and `shortcut-2`, and
   prompt, pages and dialogue their choices (`buttons.choiceTop`, with
   `Top.Note` "Type your answer" for a free-text question, whose empty top
   the client draws as the deck before the question, greyed, plan 3f C103,

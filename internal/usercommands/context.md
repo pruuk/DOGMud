@@ -1244,6 +1244,33 @@ and `get all <name>` that only matches a fixture says it is fixed in place.
 `go.go`'s player-arrival conversation boost starts a conversation only if
 `ambient.AllHaveBudget(destRoom)`: every player present can hear it out.
 
+## The touch deck's combat state (`touch_combat*.go`, `touch_attack.go`, #779 plan 3c)
+
+These register providers beside their commands, as Interact does.
+
+- `touch_combat.go`: `fleeProvider` (the `buttons.CellFlee` cell, line
+  `flee`), `moveProvider` (the four special attack cells, kind `combat-move`;
+  `settleMoves` picks them once per fight from `configs.Touch.CombatMoveOrder`
+  and `actions.MoveAvailable`, keeps them in the `buttons.Fight` record, and
+  reads them fresh out of a fight)
+  and `combatTargetRef`, which wraps `state.ActorRef.Ref`, the one formatter
+  of `#N` and `@N` (the form `actions.FigureRef` reads). Out of a fight the
+  move cells fill `Top.Side` and press as Attack's long level does.
+- `touch_combat_context.go`: `contextProvider` (the three contextual cells,
+  kind `contextual`): `planContext` ranks Cancel, Taunt, Assist and a healing
+  potion (`actions.FirstHealingPotion`), and `actingProvider` is Cancel's
+  `buttons.CellActing` out of a fight. `assist` and the Assist slot share
+  `assistMemberNamed`.
+- `touch_attack.go`: `attackProvider` for `buttons.RoleAttack`. Its tap acts
+  on the one hostile creature (`actions.HostileTo`) or opens a pick; a long
+  press opens the special attacks level; a screen reader's pick ends with a
+  "Special attacks" item. In a fight the face opens always and scans nothing
+  (guard 9). `attackScanOf` is the per-build scan, shared through
+  `Context.Memo`.
+- `throw` and the spoiled-grenade check read `items.ItemSpec.IsThrowable`.
+- Every `StartPrompt` caller returns when it gets nil (a fight refuses the
+  question, owner ruling O1; see `internal/guards`).
+
 ## The touch deck's Interact (`touch_interact*.go`, #779)
 
 `interactProvider` fills the `buttons.RoleInteract` role and is the deck's

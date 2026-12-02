@@ -114,6 +114,15 @@ package main.
   merchant's wandering reaches another merchant's room (`maxwander + 1`
   exits, within its zone). `touch_label_guard_test.go` is guard 7's label
   half.
+- **Touch combat guards** (#779 plan 3c). `prompt_nil_check_guard_test.go`
+  (owner ruling O1): `users.StartPrompt` returns nil in a fight, so every
+  call in `internal/` and `modules/` must be assigned to a name, tested for
+  nil and returned on the next statement; a call anywhere else is flagged,
+  and `TestPromptNilCheckProblems_CanFail` proves the check can fail.
+  `touch_combat_move_order_guard_test.go` is spec guard 3's config half: the
+  shipped `Touch.CombatMoveOrder` names only player special moves
+  (`actions.PlayerMoves`), no Rhetoric verb, no repeat and no move that needs
+  an item.
 
 A guard that walks or globs must prove its input is not empty (a floor on
 files scanned, or a probe it must find), so a broken path fails instead of

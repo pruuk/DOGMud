@@ -31,7 +31,8 @@ the T directions tried in the dark (ruling 4); `Room.Info` sends them.
 ## Wire shapes (`protocol.go`)
 
 `Button{id, cell, label, aria, icon, kind, home, dim, long, opens,
-longOpens, pin}`, `Top{state, top, reset, note}` (`Char.Buttons`) and
+longOpens, pin, plain, health, flee}`, `Top{state, top, side, reset, note}`
+(`Char.Buttons`) and
 `Level{seq, parent, back, items, more, stay, state, room}`
 (`Char.Button.Level`). States `StatePrompt`, `StatePages`, `StateDialogue`,
 `StateCombat`, `StateAsleep`, `StateFree`; kinds `KindMove`, `KindCommand`,
@@ -52,7 +53,49 @@ attacks), and `Signature` quotes it. The client places Health's buttons by
 this field alone and keeps no copy of the deck's places. `Button.Flee`
 (json `flee`, omitted when false) marks the fight's Flee (`CellFlee`'s
 button, set by `placedButton`, quoted by `Signature`): the client draws it
-in the Map tab's T by this mark, never by its cell.
+in the Map tab's T by this mark, never by its cell. `Button.Plain` (json
+`plain`, omitted when false): a special attack is drawn without the dotted
+shortcut edge (owner ruling O6); `placedButton` sets it for a cell whose
+`cellKinds` entry is `combat-move`. `Top.Side` (json `side`, omitted when
+empty): out of a fight, free and asleep, the four move cells' buttons for the
+Health tab, built by `sideButtons` and never on the grid (`sideShown` keeps
+`BuildTop` from asking for them, so their ids are not dropped every build);
+`sideShown` also lets `currentFace` press and open them as the deck's (O3,
+K29). `Signature` quotes both. In a fight the Health card takes the Map's
+taller card (45% upright, the Map's 156px floor), sideways its buttons are
+two rows of four, and out of a fight it keeps 30% and its buttons may scroll
+(owner, O8: "1 is fine. We should only need it during combat when the buttons
+are in play"); the client does this, not this package.
+
+## The combat state (`layout.go`, `fight.go`, `top.go`, plan 3c)
+
+- Cells: `CellFlee`, `CellMove1` to `CellMove4`, `CellContext1` to
+  `CellContext3` and `CellActing`, shown by `cellShown` in a fight only
+  (`CellActing`, free only). Places (`uprightPlaces`, `sidewaysPlaces`, K1):
+  Flee on Up's place, the moves on North, Down, West and South, the first
+  two contextual slots on other-exits' place then East's (upright), and
+  sideways East's place, other-exits' place, then row 5's first cell. In a
+  fight the T, the other-exits cell and `shortcut-1` are not shown;
+  `shortcut-2` stays for a dropped condition.
+- Kinds: `cellKinds` gives the move cells `combat-move`, the contextual
+  cells `contextual` and `CellActing` `cancel`; `checkProvider` holds each
+  cell to its kind and Flee to no kind, like a role.
+- `CellActing` takes the other-exits place out of a fight only while Cancel
+  has a face and the room has no other exits, read by `HasOtherExits` (one
+  reading of the exits, with `deckWays`, shared with the other-exits cell).
+- `Fight{Moves, Context, Swapped}` is the fight record (`fight.go`):
+  `FightOf`, `SetFight` and `EndFight`. `BuildTop` and `gmcp.sendButtons`
+  end it at the first build out of a fight (the latter even for a player
+  with no deck), and `Forget` drops it. It is a read then a write, safe
+  because builds and presses run on the main loop.
+- `(*Context).Memo(key, build)` builds a value once per key for one context
+  (`context.go`), so several providers share one scan.
+- `providerButton` is now `placedButton(ctx, slot, shown)` with the grid
+  rule given (`providerButton` calls it); `sideButtons` passes `shown` true.
+- Health slots: `healthSlots` (by state) is the one table of each cell's
+  `Button.Health` (in a fight Flee 1, `CellContext1` 2, the moves 3 to 6,
+  `CellContext2` 7, `CellContext3` 8; free and asleep Attack 1 and the moves
+  3 to 6). Tests: `fight_test.go`, `side_test.go`, `top_test.go`.
 
 ## Every other id (`ids.go`)
 

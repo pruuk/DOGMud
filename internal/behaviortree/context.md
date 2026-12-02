@@ -876,7 +876,9 @@ These actions were added alongside the room behavior tree system:
 **Amount prompt** (`portal_stake.go`, #375 R14). With `zone` set,
 `open_instance_portal` sends the `guidance` text to the player alone and
 opens a non-modal free-text prompt, "How much gold will you stake?", through
-`users.StartPrompt(PortalStakeCommand, "")`. The input loop gives the next
+`users.StartPrompt(PortalStakeCommand, "")` (`startStakePrompt` returns when
+that gives nil, which it does in a fight, owner ruling O1; the talk that
+opens it cannot be open in a fight anyway). The input loop gives the next
 typed line to it and re-runs the hidden user command `portalstake`
 (`usercommands/portalstake.go`, registered in its `init`), which calls
 `AnswerStake`. A whole number (commas and a trailing `gold` or `g`

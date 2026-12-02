@@ -65,12 +65,19 @@ is two rows of six 48px buttons (328 of the S21's 344px).
   (owner and Malia, 2026-11-19: consistency over making Flee prominent),
   and the freed slots hold combat commands. Movement is refused in combat
   anyway.
-- **In combat with Health open (Y):** if the player opens the Health tab
-  during a fight, the tab carries Flee and the combat buttons beside the
-  bars, and that becomes the player's combat default; closing Health during
-  a fight returns to X. Y is not the default because many companions or
-  party members make the Health tab too tall. The choice is stored on the
-  device (browser storage, keyed by account name).
+- **Health's buttons (owner, 2026-12-02, plan 3c O3 to O5):** while the
+  player has the Health tab open on a phone, its buttons are always there,
+  to the right of the bars in four rows of two, and the bars narrow to fit:
+  in a fight Flee, the special attacks and the slots the fight brings
+  forward; out of a fight Attack and the special attacks. The owner: "it is
+  also less confusing if it is just always there, like move buttons on the
+  map. yes to buttons on health panel"; "1. no, you should have to open it.
+  real estate is at a premium on a phone"; "B, we'll live with the narrower
+  bar". Health never opens by itself, and nothing is stored per account.
+  In a fight the Health card takes the Map's taller card (45% upright, the
+  Map's 156px floor) and sideways its buttons are two rows of four; out of
+  a fight it keeps 30% and its buttons may scroll (O8, owner: "1 is fine. We
+  should only need it during combat when the buttons are in play").
 
 **The input bar** stays visible under the deck, with a wider gap and a
 divider between them. Tapping it opens the keyboard.
@@ -159,7 +166,7 @@ wrapping to two (about 30px each).
 | Panel | Direction |
 |---|---|
 | Map | Movement buttons beside the map, map pushed left. No Fit, Center, zoom row on touch (as today); Legend in the title bar |
-| Health | The combat Y variant (bars plus Flee and combat buttons) when opened during a fight |
+| Health | Buttons to the right of the bars whenever the tab is open: in a fight Flee, the special attacks and the contextual slots; out of a fight Attack and the special attacks (plan 3c, owner rulings O3 to O5). In a fight the card takes the Map's taller card, sideways two rows of four; out of a fight it keeps 30% and its buttons may scroll (O8) |
 | Conditions | Each condition is a button; a long press offers contextual trigger, tick and alias options (for example, renew this buff whenever it drops) |
 | Automation | Button-forward: contextual buttons with tap and long-press options. An **Advanced** button opens today's Ticks, Triggers, Macros and Aliases screens. This replaces the small on/off switches, #730's last open item |
 | Inventory and Equipment | Tapping an item shows its actions as buttons inside the panel (Wield, Look, Drop, Sell; Drink, Give); a long press shows the full list and details. Sub-tabs in one scrolling row |
