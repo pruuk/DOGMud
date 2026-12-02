@@ -635,6 +635,22 @@ clock += 600;
 D._deckTap(5, 'deck');
 D._deckTap(0, 'deck');
 check('3f, C103: a tap on a greyed button sends nothing', [presses.length, opens.length], beforeGrey);
+// C103 review: the deck before the question carries the old grid's cells
+// (Interact upright at 5), so a rotation with the question open must not
+// draw it on the new grid, where cell 5 is East's (sideways).
+var wasSidewaysGrey = win.ViewportFit.isSidewaysPhone;
+win.ViewportFit.isSidewaysPhone = function () { return !wasSidewaysGrey(); };
+win.screen = { width: win.screen.height, height: win.screen.width };
+sandbox.screen = win.screen;
+D.applyDeck();
+var rotGrey = D._deckMemo.cells;
+check('3f, C103: rotated under the question, the old grid\'s Interact is not drawn, cell 5 is a greyed arrow',
+    [rotGrey.length > 12, rotGrey.findIndex(function (c) { return c.id === 'b00000004'; }), rotGrey[5].kind, rotGrey[5].held],
+    [true, -1, 'move', true]);
+win.ViewportFit.isSidewaysPhone = wasSidewaysGrey;
+win.screen = { width: win.screen.height, height: win.screen.width };
+sandbox.screen = win.screen;
+D.applyDeck();
 check('3f, C15: a prompt holds the Map tab\'s T and exits button',
     [mapWays().length > 0, mapWays().every(function (c) { return c.held === true; })], [true, true]);
 var beforeMap = presses.length;

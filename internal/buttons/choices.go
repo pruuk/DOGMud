@@ -125,10 +125,10 @@ func choiceStateOf(kind users.ChoiceKind) string {
 // line, without ids; each button's line is its choice's Line, exactly what
 // typing would send (C7). A question that wants typing has no buttons and
 // the note (C13); the client then greys the deck it showed before the
-// question (touchdeck.js greyedCells, C103); a page stop has Next and then Topics, Choose or Stop in
-// cells 1 and 2 and the page as its note (C14, ruling 4, C99); a menu has its back-slot
-// choice at cell 0, its other choices from cell 1 in their order, then its
-// pinned ones (C2, C3). A menu with a back-slot choice is a card, and a
+// question (touchdeck.js greyedCells, C103); a page stop has Next and then
+// Topics, Choose or Stop in cells 1 and 2 and the page as its note (C14,
+// ruling 4, C99); a menu has its back-slot choice at cell 0, its other
+// choices from cell 1 in their order, then its pinned ones (C2, C3). A menu with a back-slot choice is a card, and a
 // card shows every choice as its words (ruling 1).
 func buildChoice(v users.ChoiceView, state string, cellChars int) *choiceBuilt {
 	c := &choiceBuilt{state: state, cellChars: cellChars, buttons: []Button{}}

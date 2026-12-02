@@ -810,13 +810,12 @@
       // The buttons (plan 2b): touchdeck.js lays the last Room.Info out in
       // this shape and draws it, again only when a cell changes.
       var model = TD.moves(this._moves, this._deckMode);
-      // A rotation (P7): back to the top; the server resets for the new
-      // grid too, on the new report. In a choice state the list starts at
-      // page one as well (plan 3f C38): the page split follows the grid.
+      // A rotation (P7): touchdeck.js rotated sends an open level or a
+      // choice list back to the top (plan 3f C38) and drops the deck kept
+      // from before a question, whose cells are the old grid's (C103).
       var shapeKey = s.rows + "x" + s.cols + (s.menu ? "m" : "");
-      if (this._deckShapeKey && shapeKey !== this._deckShapeKey &&
-          (this._deckState.level !== "top" || TD.choiceState(this._deckState.top))) {
-        this._deckState = TD.stateWith(this._deckState, { level: "top", page: 0, srv: null, pending: null });
+      if (this._deckShapeKey && shapeKey !== this._deckShapeKey) {
+        this._deckState = TD.rotated(this._deckState);
       }
       this._deckShapeKey = shapeKey;
       var st = this._deckState, bars = this._barsShown;

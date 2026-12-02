@@ -157,6 +157,11 @@ check('C103: when the question ends the deck is as before, nothing greyed', [kin
 var afterTalk = TD.deckCells(tower, PHONE, TD.buttonsIn(after(FREE, talk(3, 1000)), TYPE, T0 + 2000));
 check('C103: a talk in between is not what greys: the deck before the talk does',
     [kinds(afterTalk).slice(0, 9), afterTalk[5].id, allHeld(afterTalk.slice(0, 9))], [kinds(freeDeck).slice(0, 9), 'r1', true]);
+var turned = TD.deckCells(tower, SIDE, TD.buttonsIn(TD.rotated(typingSt), TD.stateWith(TYPE, { reset: true }), T0 + 2000));
+check('C103: rotated under the question, the upright Interact (cell 5) is not drawn on the side grid, where 5 is East',
+    [turned.findIndex(function (c) { return c.id === 'r1'; }), turned[5].kind, turned[5].held, allHeld(turned.slice(0, 7)), turned[7].kind], [-1, 'move', true, true, 'note']);
+var turnedFree = TD.rotated(TD.buttonsIn(TD.deckStart(), FREE, T0));
+check('C38 kept: a rotation at the top of the free deck changes no level or page', [turnedFree.level, turnedFree.page, turnedFree.top === FREE], ['top', 0, true]);
 var noBefore = draw(TYPE, PHONE);
 check('C103: with no deck before (the page just loaded), the T and the exits button greyed, then the note',
     [kinds(noBefore).slice(0, 4), allHeld(noBefore.slice(0, 9)), noBefore[9].kind], [['move', 'move', 'move', 'other'], true, 'note']);

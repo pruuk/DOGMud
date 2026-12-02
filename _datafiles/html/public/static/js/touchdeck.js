@@ -739,6 +739,19 @@
         return stateWith(st, { top: msg, before: before });
     }
 
+    // The deck's grid changed shape (a rotation, P7). An open level or a
+    // choice list goes back to the top at page one (the page split follows
+    // the grid, plan 3f C38); the server resets for the new grid on the new
+    // report. The deck before a question (C103) is dropped: its cells are
+    // the old grid's, and only the server can lay them out again, which it
+    // does when the question ends; until then the greyed deck is the T and
+    // the exits button alone.
+    function rotated(st) {
+        var r = stateWith(st, { before: null });
+        if (st.level !== 'top' || choiceState(st.top)) r = stateWith(r, { level: 'top', page: 0, srv: null, pending: null });
+        return r;
+    }
+
     // A Level arrived. Taken when it answers the Open outstanding (its seq)
     // or refreshes the open stay level (its first seq and parent, P1), and
     // only while the deck is in the state and room it was built for (P2);
@@ -1005,7 +1018,7 @@
         render: render, lineIcon: lineIcon, focusAfter: focusAfter, BACK_LABEL: BACK_LABEL, MORE_LABEL: MORE_LABEL,
         mapShape: mapShape, barsState: barsState, barsStayAfterPick: barsStayAfterPick,
         cellCharsFor: cellCharsFor, deckReport: deckReport,
-        OPEN_TIMEOUT_MS: OPEN_TIMEOUT_MS, deckStart: deckStart, stateWith: stateWith, buttonsIn: buttonsIn, levelIn: levelIn,
+        OPEN_TIMEOUT_MS: OPEN_TIMEOUT_MS, deckStart: deckStart, stateWith: stateWith, buttonsIn: buttonsIn, rotated: rotated, levelIn: levelIn,
         openTimedOut: openTimedOut, afterTap: afterTap, roomIn: roomIn,
         levelCells: levelCells, deckCells: deckCells, patch: patch,
         choiceCells: choiceCells, mapCells: mapCells, choiceState: choiceState,
