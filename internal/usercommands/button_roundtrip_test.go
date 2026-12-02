@@ -146,7 +146,8 @@ func lookAtEverything() buttons.FuncProvider {
 		}}
 }
 
-// attackProbe stands in for Attack: its tap runs line.
+// attackProbe stands in for Attack in the can-fail tests only (its tap runs
+// line whatever is here); the passing guards walk the real Attack (plan 3c).
 func attackProbe(line string) buttons.FuncProvider {
 	return buttons.FuncProvider{SlotName: buttons.RoleAttack,
 		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Attack"}, true },

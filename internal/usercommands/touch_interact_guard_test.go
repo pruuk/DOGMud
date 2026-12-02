@@ -48,10 +48,23 @@ var touchScenes = []touchScene{
 	{name: "an NPC room", setup: func(t *testing.T, _ *users.UserRecord, _ *rooms.Room) {
 		talkative(t, 100)
 	}, succeed: []string{"look #100", "search", "look"}},
+	// Both Skeletons fight the player (plan 3c): Attack's tap opens the
+	// target pick (K13), its long press Break off; Flee holds the T's first
+	// cell. break runs last: it ends the fight.
 	{name: "a fight with two foes", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
 		addSkeleton(t, r, 101)
 		fight(t, u)
-	}, succeed: []string{"consider #101", "look #101"}},
+		engageFoe(t, u, 100)
+		engageFoe(t, u, 101)
+	}, offers: []string{"flee", "target #101"}, succeed: []string{"consider #101", "look #101", "break"}},
+	// The combat cells' objects (plan 3c): fire names the fight's target
+	// (K8), the potion slot a carried healing potion (K10), Cancel comes
+	// forward while casting (K9). cancel runs first, so the potion is drunk
+	// by a player no longer busy.
+	{name: "a fight with a bow, a potion and a cast", setup: func(t *testing.T, u *users.UserRecord, _ *rooms.Room) {
+		fightKit(t, u)
+		castSpell(t, u)
+	}, offers: []string{"flee", "fire #100", "break"}, succeed: []string{"cancel", "quaff !"}},
 	{name: "a forge", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
 		forgeRecipe(t, u)
 		// The materials, so the recipe is live and craft runs (review M10).
@@ -154,7 +167,12 @@ var touchScenes = []touchScene{
 	// so it has no buttons to round-trip here.
 	// Folded (D30): Look's tap is the first item of its long level, so the
 	// walk reaches "look" and the long level's "look #100" with no long press.
-	{name: "a screen reader in the NPC room", sr: true, offers: []string{"look #100"}, succeed: []string{"look"}},
+	// Attack has no long press either (plan 3c T13): its tap opens the pick,
+	// whose last item, "Special attacks" (O7), opens them; with a bow,
+	// fire picks its target there.
+	{name: "a screen reader in the NPC room", sr: true, setup: func(t *testing.T, u *users.UserRecord, _ *rooms.Room) {
+		holdLoadedBow(t, u)
+	}, offers: []string{"look #100", "attack #100", "fire #100"}, succeed: []string{"look"}},
 }
 
 // putAsleep puts u to sleep with wake_sight_test's sleep condition, seeded
@@ -212,9 +230,13 @@ type pressedLine struct {
 	depth                int
 }
 
-// walkScene walks sc's deck and presses every item, returning the lines. The
-// deck reports six characters a cell line, as the web client does (B24), so
-// every label is shortened as a phone shows it.
+// walkScene walks sc's deck and presses every button under Interact,
+// Attack and the combat cells (plan 3c): each level item, and each
+// top-level button that runs a line, returning the lines. The deck reports
+// six characters a cell line, as the web client does (B24), so every label
+// is shortened as a phone shows it. It holds guard 4's shape on every root:
+// three levels at most, nothing at the third opening a fourth, Back from
+// the second level and never on the first.
 func walkScene(t *testing.T, sc touchScene, user *users.UserRecord, room *rooms.Room) []pressedLine {
 	t.Helper()
 	deck := uprightDeck
@@ -234,10 +256,34 @@ func walkScene(t *testing.T, sc touchScene, user *users.UserRecord, room *rooms.
 				seen[b.Label] = true
 			}
 		}
+		if v.Depth == buttons.MaxDepth && v.Level != nil {
+			require.False(t, v.Button.Opens, "%s: guard 4, nothing at the third level opens a fourth", sc.name)
+		}
+		if v.Depth == 1 && v.Level != nil {
+			require.Nil(t, v.Level.Back, "%s: guard 4, a first level's Back is the client's (P4)", sc.name)
+		}
 		if sc.sr {
 			require.False(t, v.Button.Long, "%s: D30, no long press for a screen reader", sc.name)
 		}
-		if v.Item == nil || v.Item.Opens || v.Root != buttons.RoleInteract {
+		if !isWalkedRoot(v.Root) {
+			return
+		}
+		if v.Item == nil {
+			// A top-level button that runs a line (Attack's tap, a combat
+			// cell; plan 3c), pressed as the deck presses it. One that opens
+			// is walked through its levels. A face whose line refuses (its
+			// object gone or unseen) is skipped here; a scene that needs the
+			// button lists its line in offers.
+			if v.Button.Opens {
+				return
+			}
+			if res := v.Press(false); res.OK {
+				ref, key := topObject(t, user, room, res.Line)
+				out = append(out, pressedLine{ref: ref, key: key, aria: v.Button.Aria, line: res.Line, dim: v.Button.Dim})
+			}
+			return
+		}
+		if v.Item.Opens {
 			return
 		}
 		res := v.Press(false)
@@ -367,8 +413,47 @@ func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l p
 		require.Equal(t, l.key, r.RecipeId, "%q must find the recipe its button showed", l.line)
 	case `buy`:
 		require.True(t, buysFromTheOneMerchant(user, room, l), "%q must buy the row its button showed from the room's one merchant", l.line)
+	// Plan 3c: Attack's and the combat cells' lines. A bare attack is
+	// Attack's dim tap with nothing to attack (P6): no object.
+	case `attack`, `target`:
+		if verb == `attack` && rest == `` {
+			require.Empty(t, l.ref, "%q: a bare attack names nothing", l.line)
+			return
+		}
+		require.Len(t, words, 1, "%q: one creature", l.line)
+		require.NotEmpty(t, l.ref, "%q: its button names a creature", l.line)
+		require.Equal(t, l.ref, resolveHere(user, room, rest), "%q must find what its button showed", l.line)
+	case `quaff`:
+		require.Equal(t, l.key, carriedRef(user, rest), "%q must find the potion its button showed", l.line)
+		itm, _, ok := user.Character.FindItem(rest)
+		require.True(t, ok && actions.IsHealingPotion(itm), "%q: the potion slot offers a healing potion (K10)", l.line)
+	case `flee`, `break`, `cancel`:
+		require.Empty(t, rest, "%q: no object", l.line)
+	case `taunt`, `assist`:
+		// Bare (the foe you fight; the leader), or one creature or player here.
+		if rest != `` {
+			require.Equal(t, l.ref, resolveHere(user, room, rest), "%q must find what its button showed", l.line)
+		}
 	default:
-		t.Fatalf("%q: guard 1 does not know how %s finds its object; teach requireResolves", l.line, verb)
+		mv, ok := actions.PlayerMoveFor(verb)
+		if !ok {
+			t.Fatalf("%q: guard 1 does not know how %s finds its object; teach requireResolves", l.line, verb)
+		}
+		switch mv.Aim {
+		case actions.MoveAimFoe:
+			// Bare in a fight (the game keeps the target, S6); out of one the
+			// pick's creature (D21).
+			if rest != `` {
+				require.Equal(t, l.ref, resolveHere(user, room, rest), "%q must find what its button showed", l.line)
+			}
+		case actions.MoveAimNamed:
+			require.NotEmpty(t, l.ref, "%q: a named move names its target (K8)", l.line)
+			require.Equal(t, l.ref, resolveHere(user, room, rest), "%q must find what its button showed", l.line)
+		case actions.MoveAimItem:
+			require.Equal(t, l.key, carriedRef(user, rest), "%q must find the carried item its button showed", l.line)
+		case actions.MoveAimNone:
+			require.Empty(t, rest, "%q: no object", l.line)
+		}
 	}
 }
 
@@ -928,14 +1013,17 @@ func lineViolations(t *testing.T, ctx *buttons.Context, hide func(ref string)) (
 }
 
 // The Line contract (provider.go): no registered provider runs a line at
-// an object that has gone. 3a-2 registers none that presses (Interact only
-// opens), so this walks no ref today and holds for every later provider the
-// moment it registers; TheLineGuardCanFail proves the walk reaches one.
+// an object that has gone. Out of a fight Attack's tap is the one that
+// presses: with the Skeleton the one hostile creature, it attacks #100.
+// TheLineGuardCanFail proves the walk reaches a probe; the fight's half is
+// TestTouchGuard_ProvidersCheckTheirObjectAtPressTimeInAFight.
 func TestTouchGuard_ProvidersCheckTheirObjectAtPressTime(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
-	require.NotEmpty(t, buttons.Providers(), "premise: the real Interact is registered")
-	bad, _ := lineViolations(t, interactCtx(user, room), hideRef(t, room))
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	require.NotEmpty(t, buttons.Providers(), "premise: the real Interact and Attack are registered")
+	bad, checked := lineViolations(t, interactCtx(user, room), hideRef(t, room))
+	require.Equal(t, 1, checked, "premise: Attack's tap names the Skeleton")
 	require.Empty(t, bad)
 }
 

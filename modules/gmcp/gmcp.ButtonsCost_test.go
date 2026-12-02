@@ -5,10 +5,16 @@ import (
 	"math"
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/conditions"
+	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/menu"
+	"github.com/GoMudEngine/GoMud/internal/species"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
@@ -46,6 +52,97 @@ func TestButtonsWatch_AFightSendsAtMostThreeTimesInTenRounds(t *testing.T) {
 func TestButtonsWatch_TheSendBoundCanFail(t *testing.T) {
 	busy := func(round int) bool { return round%2 == 0 }
 	require.Greater(t, fightSends(t, busy), 3)
+}
+
+// armForFight gives u what guard 9's fight reads into the combat cells
+// (plan 3c), and what its free top reads into Top.Side: a loaded bow, so
+// fire is a move (K5, K8; the fixture seeds no species, so no melee move is
+// available), and a healing potion, so a contextual slot is filled (K10),
+// its condition seeded as actions.IsHealingPotion reads it. It also seeds
+// the viewer's species, with no body parts (so still no melee move), as
+// every real player has one: with none, actions.HostileTo logs an error for
+// each creature on every build, and the cost guard would time the log.
+// (usercommands' fightKit is the same fixture; a test helper cannot cross
+// packages.)
+func armForFight(t *testing.T, u *users.UserRecord) {
+	t.Helper()
+	t.Cleanup(species.SeedSpeciesForTest(map[int]*species.Species{
+		u.Character.SpeciesId: {SpeciesId: u.Character.SpeciesId, Name: "Human", Size: species.Medium}}))
+	t.Cleanup(conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		9301: {ConditionId: 9301, Name: "Test Mending", RoundInterval: 1, TriggerCount: 3, TickPool: "health", TickPercent: 5}}))
+	orig := u.Character.Equipment.Weapon
+	u.Character.Equipment.Weapon = items.Item{ItemId: 999983, UUID: items.NewItemUUID(), Loaded: true,
+		Spec: &items.ItemSpec{ItemId: 999983, Name: "Short Bow", Type: items.Weapon, Subtype: items.Shooting, Hands: 2, AmmoTag: "arrow"}}
+	t.Cleanup(func() { u.Character.Equipment.Weapon = orig })
+	potion := items.Item{ItemId: 999984, UUID: items.NewItemUUID(),
+		Spec: &items.ItemSpec{ItemId: 999984, Name: "Mending Draught", Type: items.Potion, Subtype: items.Drinkable, ConditionIds: []int{9301}}}
+	require.True(t, u.Character.StoreItem(potion), "premise: the potion is carried")
+	t.Cleanup(func() { u.Character.RemoveItem(potion) })
+}
+
+// realFightSends counts the Char.Buttons frames over ten rounds of a fight
+// with the real providers (plan 3c). In round usedAt (0 for never) a move
+// is used: the shared cooldown is written as ClaimSpecialMove writes it, for
+// Balance.SpecialMoveCooldown rounds, and runs down one a round, as the
+// round tick does (Cooldowns.RoundTick).
+func realFightSends(t *testing.T, usedAt int) int {
+	t.Helper()
+	viewer, _ := deckViewer(t, 60)
+	armForFight(t, viewer)
+	startDeckFight(t, viewer)
+	cooldown := int(configs.GetBalanceConfig().SpecialMoveCooldown)
+	require.LessOrEqual(t, cooldown, 6, "premise: the cooldown ends inside ten rounds")
+	sends := 0
+	for round := 1; round <= 10; round++ {
+		if round == usedAt {
+			viewer.Character.Cooldowns = characters.Cooldowns{actions.SpecialMoveCooldownTag: cooldown}
+		}
+		buttonsWatchHandler(events.NewRound{RoundNumber: uint64(round)})
+		sends += len(drainFrames(viewer.UserId)[`Char.Buttons`])
+		viewer.Character.Cooldowns.RoundTick()
+	}
+	return sends
+}
+
+// Guard 9 and P19 with the real providers: a fight in which a move is used
+// once sends three times in ten rounds: the first round, the moves dimming
+// as the shared cooldown starts, the moves coming back (K7).
+func TestButtonsWatch_ARealFightSendsAtMostThreeTimesInTenRounds(t *testing.T) {
+	sends := realFightSends(t, 3)
+	require.LessOrEqual(t, sends, 3)
+	require.Equal(t, 3, sends, "premise: each change of dim is one send")
+}
+
+// Guard 9: idle fight rounds send nothing after the first.
+func TestButtonsWatch_IdleFightRoundsSendNothing(t *testing.T) {
+	require.Equal(t, 1, realFightSends(t, 0))
+}
+
+// fightCostSides is guard 9's fixture in the combat state (plan 3c): a
+// fight with the real Attack, Flee, a move (fire), the contextual slots and
+// the real Interact, on a deck reporting six characters a cell line. The
+// check is costSides's.
+func fightCostSides(t *testing.T) (check, build func()) {
+	t.Helper()
+	viewer, room := deckViewer(t, 60)
+	connections.UpdateClientSettings(viewer.ConnectionId(), func(cs *connections.ClientSettings) { cs.Deck.CellChars = 6 })
+	armForFight(t, viewer)
+	startDeckFight(t, viewer)
+	top := buttons.BuildTop(buttons.NewContext(viewer, room))
+	require.Equal(t, buttons.StateCombat, top.State, "premise")
+	cells := map[int]bool{}
+	for _, b := range top.Top {
+		cells[b.Cell] = true
+	}
+	for _, slot := range []string{buttons.CellFlee, buttons.CellMove1, buttons.CellContext1, buttons.RoleAttack} {
+		idx, ok := buttons.CellIndex(testDeck, slot)
+		require.True(t, ok && cells[idx], "premise: %s shows", slot)
+	}
+	check = func() { roomExitsDue(viewer) }
+	build = func() {
+		_ = buttons.Signature(buttons.BuildTop(buttons.NewContext(viewer, room)))
+	}
+	return check, build
 }
 
 // choiceStates opens each choice state on a deck viewer (plan 3f): a talk
@@ -164,31 +261,34 @@ func TestButtonsWatch_ATalkListsIdleBuildReusesItsHeldTop(t *testing.T) {
 }
 
 // costCases are guard 9's round builds measured against the Room.Info
-// check: the free top with the real Interact, and a talk list (plan 3f).
-// The two cost tests keep their names, so CI's "Buttons cost timing" step
-// (its -run pattern names the timing test) runs both.
+// check: the free top with the real Interact and Attack, a talk list (plan
+// 3f), and a fight with the real combat cells (plan 3c). The two cost tests
+// keep their names, so CI's "Buttons cost timing" step (its -run pattern
+// names the timing test) runs every case.
 var costCases = map[string]func(t *testing.T) (check, build func()){
 	"the free top":      costSides,
 	"a talk list of 14": talkCostSides,
+	"a fight":           fightCostSides,
 }
 
-// costSides sets up guard 9's fixture: the real Interact and a provider that
-// reads VisibleHere as Attack's dim will (D20). It returns the
-// Room.Info watcher's check and the per-round Char.Buttons build as one-op
-// closures. roomExitsDue only reads the last sent record, so each call of
-// the check is the same work.
+// costSides sets up guard 9's fixture: the real Interact and Attack (Attack
+// reads VisibleHere and HostileTo for its tap and dim, D20) and, armed as
+// the fight is (armForFight: a loaded bow, so fire is a move), the special
+// attacks out of a fight in Top.Side with the Attack scan they read (K29,
+// K30). It returns the Room.Info watcher's check and the per-round
+// Char.Buttons build as one-op closures. roomExitsDue only reads the last
+// sent record, so each call of the check is the same work.
 func costSides(t *testing.T) (check, build func()) {
 	t.Helper()
 	viewer, room := deckViewer(t, 60)
-	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleAttack,
-		FaceFunc: func(ctx *buttons.Context) (buttons.Face, bool) {
-			return buttons.Face{Label: "Attack", Dim: len(ctx.Visible().Things) == 0}, true
-		}}))
-	// The real Interact (registered at init, plan 3a-2) on a deck that
-	// reports six characters a cell line, so every face label is shortened
-	// each round as the client's would be (owner 2026-11-28: allocations at
-	// 2x, time at 4x).
+	// A deck that reports six characters a cell line, so every face label is
+	// shortened each round as the client's would be (owner 2026-11-28:
+	// allocations at 2x, time at 4x).
 	connections.UpdateClientSettings(viewer.ConnectionId(), func(cs *connections.ClientSettings) { cs.Deck.CellChars = 6 })
+	armForFight(t, viewer)
+	top := buttons.BuildTop(buttons.NewContext(viewer, room))
+	require.Equal(t, buttons.StateFree, top.State, "premise")
+	require.NotEmpty(t, top.Side, "premise: the free top carries the special attacks in Side")
 	check = func() { roomExitsDue(viewer) }
 	build = func() {
 		_ = buttons.Signature(buttons.BuildTop(buttons.NewContext(viewer, room)))

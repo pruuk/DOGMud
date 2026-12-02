@@ -148,6 +148,16 @@ func (attackProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	if ctx == nil || ctx.User == nil || ctx.Room == nil {
 		return buttons.Face{}, false
 	}
+	if ctx.State == buttons.StateCombat {
+		// In a fight the tap always opens and the moves level lists Break
+		// off (hasMoves), so the face reads nothing from the room and a
+		// fight's round build scans it for nothing (guard 9).
+		f := buttons.Face{Label: `Attack`, Opens: true}
+		if !ctx.ScreenReader {
+			f.Long, f.LongOpens = true, true
+		}
+		return f, true
+	}
 	s := attackScanOf(ctx)
 	if ctx.ScreenReader {
 		opens := s.srTapOpens()
