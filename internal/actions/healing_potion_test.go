@@ -93,3 +93,32 @@ func TestFirstHealingPotion_QuaffsOrder(t *testing.T) {
 	_, ok = FirstHealingPotion(char)
 	assert.False(t, ok, "nothing that heals")
 }
+
+// K10: quaff refuses a potion a worn ambient bandolier already sustains
+// (drink.go), so the deck's potion slot must not offer it.
+func TestFirstHealingPotion_SkipsWhatTheBandolierSustains(t *testing.T) {
+	seedHealingConditions(t)
+	const beltId = 9990
+	t.Cleanup(items.SeedItemsForTest(map[int]*items.ItemSpec{
+		beltId: {ItemId: beltId, Name: "Test Vitalis", Type: items.Belt, Subtype: items.Wearable,
+			IsBandolier: true, BandolierCapacity: 4, AmbientPotions: true},
+	}))
+	sustained := testPotion(9931, items.Potion, items.Drinkable, healTickConditionId)
+	spare := testPotion(9932, items.Potion, items.Drinkable, healRecoveryConditionId)
+
+	char := characters.New()
+	char.Items = []items.Item{spare}
+	char.PotionItems = []items.Item{sustained}
+	char.Equipment.Belt = items.New(beltId)
+	char.SetMiscData(characters.AmbientBandolierMiscKey, []int{healTickConditionId})
+	require.NoError(t, char.AddCondition(healTickConditionId, true))
+	require.True(t, char.BandolierSustainsAny(sustained.GetSpec().ConditionIds), "fixture: the bandolier sustains it")
+
+	got, ok := FirstHealingPotion(char)
+	require.True(t, ok)
+	assert.Equal(t, 9932, got.ItemId, "the sustained potion is skipped for the backpack one")
+
+	char.Items = []items.Item{sustained}
+	_, ok = FirstHealingPotion(char)
+	assert.False(t, ok, "every healing potion is sustained")
+}

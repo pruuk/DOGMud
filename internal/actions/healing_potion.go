@@ -39,11 +39,13 @@ func healsHealth(c *conditions.ConditionSpec) bool {
 
 // FirstHealingPotion returns the first healing potion char carries in
 // quaff's own search order, the bandolier and then the backpack
-// (actions.Quaff), and whether there is one.
+// (actions.Quaff), and whether there is one. It skips a potion quaff would
+// refuse because a worn ambient bandolier already sustains its effect
+// (Character.BandolierSustainsAny, drink.go), so the slot never offers one.
 func FirstHealingPotion(char *characters.Character) (items.Item, bool) {
 	for _, pool := range [][]items.Item{char.PotionItems, char.Items} {
 		for _, it := range pool {
-			if IsHealingPotion(it) {
+			if IsHealingPotion(it) && !char.BandolierSustainsAny(it.GetSpec().ConditionIds) {
 				return it, true
 			}
 		}
