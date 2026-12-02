@@ -1388,7 +1388,7 @@ html.layout-column.keyboard-open #dash-drawer {
 /* On a phone the tab card lives in the touch slot (dashboard.js
    _placeDrawer), so it is part of the game column's stack: the game text
    above it shrinks and stays on its newest line. It keeps its caps
-   (--drawer-cap: 30%, the Map 45%, 30% of what is visible with the keyboard
+   (--drawer-cap: 30%, the Map and Health in a fight 45%, 30% of what is visible with the keyboard
    up) and every #dash-drawer rule inside it. Column and slim keep the
    floating card above. */
 #touch-slot #dash-drawer {
@@ -1534,9 +1534,17 @@ html.layout-column.keyboard-open #dash-drawer {
      layout the card sits beside the game and keeps its own cap. */
   /* Never below 156px: the Map tab's two rows of 48px buttons, the 8px
      above them, the title bar and the cut (touch-targets.test.js
-     MAP_CARD_MIN), so a sideways phone 304px tall still fits them (B35). */
+     MAP_CARD_MIN), so a sideways phone 304px tall still fits them (B35).
+     The Health card shares this cap in a fight (owner ruling O8,
+     2026-12-02: "We should only need it during combat when the buttons are
+     in play"): dashboard.js applyDeck sets deck-fight on the card from
+     Char.Buttons' state. Its buttons fit the same body: four rows of two
+     upright, two rows of four (112px) sideways. Out of a fight it keeps
+     30%, and its buttons may scroll. */
+  html:not(.layout-column):not(.keyboard-open) #dash-drawer.deck-fight:has(#panel-vitals),
   html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-map) { --drawer-cap: max(80px, 45vh, 156px); }
   @supports (height: 1dvh) {
+    html:not(.layout-column):not(.keyboard-open) #dash-drawer.deck-fight:has(#panel-vitals),
     html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-map) { --drawer-cap: max(80px, 45dvh, 156px); }
   }
 }

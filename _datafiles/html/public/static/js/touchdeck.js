@@ -1024,9 +1024,18 @@
     // deck's ids (P11), tapped and long pressed through the deck's path
     // (dashboard.js _deckTap, grid "vitals").
 
-    // The Health tab's grid: four rows of two at the deck's button size
-    // (one size rule, guard 6): 2 * 48 + 8 + 2 * 8 = 120px wide at 48px.
-    function healthShape(deck) { return make(4, 2, deck.button, deck.gap, false, false); }
+    // The Health tab's grid at the deck's button size (one size rule, guard
+    // 6). Upright: four rows of two, 2 * 48 + 8 + 2 * 8 = 120px wide at
+    // 48px. Sideways (owner ruling O8, 2026-12-02): two rows of four, as
+    // the Map tab's grid (mapShape), with a 4px pad, so its 2 * 48 + 8 +
+    // 2 * 4 = 112px fit the Map's card floor in a fight (dashboard.css, the
+    // phone block's #dash-drawer cap; touch-targets.test.js MAP_CARD_MIN).
+    // The slots (Button.Health 1 to 8) are laid row by row either way.
+    var HEALTH_SIDE_PAD = 4;
+    function healthShape(deck, sideways) {
+        return sideways ? make(2, 4, deck.button, deck.gap, false, false, HEALTH_SIDE_PAD)
+                        : make(4, 2, deck.button, deck.gap, false, false);
+    }
 
     // The Health tab's cells for the deck's state st, laid on hs
     // (healthShape). A server level open (Attack's pick, a special attack's

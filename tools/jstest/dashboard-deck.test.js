@@ -709,6 +709,11 @@ D.setButtons(null);
 var vitalsDeck = new FakeEl('div');
 vitalsDeck.hidden = true;
 D._vitalsDeck = vitalsDeck;
+// The tab card (#dash-drawer): in a fight it takes deck-fight, which gives
+// the Health card the Map's taller cap (owner ruling O8, dashboard.css).
+var drawer3c = new FakeEl('div');
+D._drawer = drawer3c;
+function fightCard() { return drawer3c.classList.contains('deck-fight'); }
 function healthLabels() { return D._vitalsMemo.cells.map(function (c) { return c.kind === 'srv' ? c.label : c.kind; }); }
 var FREE3c = { state: 'free', reset: false, top: [
     choice('b00000001', 5, 'Inter-\nact', { aria: 'Interact', opens: true }),
@@ -726,6 +731,7 @@ D.applyDeck();
 check('3c, O3, O5: Health open out of a fight: Attack and the special attacks, four rows of two at the deck\'s size',
     [vitalsDeck.hidden, healthLabels(), vitalsDeck.style.getPropertyValue('--deck-cols'), vitalsDeck.style.getPropertyValue('--deck-btn')],
     [false, ['Attack', 'empty', 'Bash', 'Trip', 'Venom\ncoat', 'empty', 'empty', 'empty'], '2', '48px']);
+check('O8: out of a fight the card keeps the 30% cap (no deck-fight)', fightCard(), false);
 clock += 600;
 var beforeH = presses.length;
 D._deckTap(4, 'vitals');
@@ -747,6 +753,21 @@ clock += 600;
 D.setButtons(FIGHT);
 check('3c, O3: in a fight Health shows Flee, the special attacks and the contextual slots',
     healthLabels(), ['Flee', 'Taunt', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'Re-\nnew', 'empty']);
+check('O8: Char.Buttons in state combat: the card takes deck-fight (the Map\'s taller cap)', fightCard(), true);
+// Sideways (O8): two rows of four, the slots laid row by row.
+var wasSidewaysO8 = win.ViewportFit.isSidewaysPhone;
+win.ViewportFit.isSidewaysPhone = function () { return true; };
+win.screen = { width: 800, height: 360 };
+sandbox.screen = win.screen;
+D.applyDeck();
+check('O8: sideways, Health is two rows of four, Flee, context 1 and moves 1 and 2 on the first',
+    [vitalsDeck.style.getPropertyValue('--deck-cols'), vitalsDeck.style.getPropertyValue('--deck-pad'), healthLabels()],
+    ['4', '4px', ['Flee', 'Taunt', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'Re-\nnew', 'empty']]);
+win.ViewportFit.isSidewaysPhone = wasSidewaysO8;
+win.screen = { width: 360, height: 800 };
+sandbox.screen = win.screen;
+D.applyDeck();
+check('O8: upright again, four rows of two', vitalsDeck.style.getPropertyValue('--deck-cols'), '2');
 check('3c: the same ids as the deck (P11)', D._vitalsMemo.cells.slice(0, 7).map(function (c) { return c.id; }),
     [0, 3, 1, 2, 6, 7, 8].map(function (i) { return D._deckMemo.cells[i].id; }));
 clock += 600;
@@ -773,9 +794,20 @@ var store3c = win.localStorage;
 win.localStorage = { getItem: function () { return 'never'; }, setItem: function () {} };
 D.applyDeck();
 check('3c: touch controls Never: no buttons on Health', vitalsDeck.hidden, true);
+check('O8: touch controls Never: the card drops deck-fight', fightCard(), false);
 win.localStorage = store3c;
 D.applyDeck();
 check('3c: touch controls back on: they show again', vitalsDeck.hidden, false);
+check('O8: touch controls back on in the fight: deck-fight again', fightCard(), true);
+clock += 600;
+D.setButtons(FREE3c);
+check('O8: Char.Buttons in any other state: the card drops deck-fight', fightCard(), false);
+clock += 600;
+D.setButtons(FIGHT);
+D.setButtons(null);
+check('O8: disconnected (Char.Buttons null): the card drops deck-fight', fightCard(), false);
+clock += 600;
+D.setButtons(FIGHT);
 ['column', 'slim', 'wide'].forEach(function (m) {
     D.mode = m;
     D.applyDeck();
@@ -787,6 +819,7 @@ D.applyDeck();
 check('3c: Health closed: hidden', vitalsDeck.hidden, true);
 D.setButtons(null);
 D._vitalsDeck = null;
+D._drawer = null;
 
 delete win.ViewportFit;
 win.screen = undefined;

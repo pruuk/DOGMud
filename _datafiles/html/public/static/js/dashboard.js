@@ -775,6 +775,13 @@
         this._scrollChatToNewest(document.getElementById("panel-" + this._drawerActive));
       }
       slot.classList.toggle("deck-on", on);
+      // In a fight the Health card takes the Map card's taller cap (owner
+      // ruling O8, 2026-12-02; dashboard.css, #dash-drawer.deck-fight). The
+      // client learns the fight from the server's Char.Buttons state, never
+      // decides it: any other state, no Char.Buttons (a closed connection
+      // sends null) or touch controls off drops it.
+      var top = this._deckState.top;
+      if (this._drawer) this._drawer.classList.toggle("deck-fight", on && !!top && top.state === "combat");
       if (!on) {
         this._reportDeck(TD.deckReport(this._lastShape || { rows: 2, cols: 6, menu: false }, false, 0));
         if (this._mapDeck) this._mapDeck.hidden = true;
@@ -849,7 +856,7 @@
       if (vitalsDeck) {
         vitalsDeck.hidden = !showHealth;
         if (showHealth) {
-          var hs = TD.healthShape(s);
+          var hs = TD.healthShape(s, sideways);
           this._sizeDeck(vitalsDeck, hs);
           vitalsDeck.classList.toggle("deck-dead", this._deckMode === "dead");
           this._drawDeck(vitalsDeck, this._vitalsMemo, TD.healthCells(st, hs), active);

@@ -140,14 +140,24 @@ check('asleep: the Map\'s T live, no Flee', [kinds(sleepMap)[0], sleepMap.some(f
 
 // --- the Health tab's buttons (plan 3c, O3 to O5) --------------------------------
 
-var HS = TD.healthShape(PHONE);
+var HS = TD.healthShape(PHONE, false);
 check('Health: four rows of two at the deck\'s size, 120px wide (2 * 48 + 8 + 2 * 8)',
     [HS.rows, HS.cols, HS.button, HS.gap, HS.width], [4, 2, 48, 8, 120]);
-check('Health: 44px when the deck is small', TD.healthShape(TD.shape(330, 600, true, false)).button, 44);
+check('Health: 44px when the deck is small', TD.healthShape(TD.shape(330, 600, true, false), false).button, 44);
+// Sideways (owner ruling O8, 2026-12-02): two rows of four, as the Map
+// tab's grid, 112px tall (2 * 48 + 8 + 2 * 4), so they fit the Map's card
+// floor (touch-targets.test.js MAP_CARD_MIN).
+var HSS = TD.healthShape(SIDE, true);
+check('Health sideways (O8): two rows of four at the deck\'s size, 112px tall (2 * 48 + 8 + 2 * 4)',
+    [HSS.rows, HSS.cols, HSS.button, HSS.gap, HSS.pad, HSS.height], [2, 4, 48, 8, 4, 112]);
 check('Health in a fight, upright: [Flee, context 1], [move 1, move 2], [move 3, move 4], [context 2, context 3]',
     labels(TD.healthCells(at(COMBAT), HS)), ['Flee', 'Taunt', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'Re-\nnew', 'empty']);
 check('Health in a fight, sideways: Potion (row 5\'s first cell) is the third contextual slot',
-    labels(TD.healthCells(at(COMBAT_SIDE), TD.healthShape(SIDE))), ['Flee', 'Taunt', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'Re-\nnew', 'Potion']);
+    labels(TD.healthCells(at(COMBAT_SIDE), HSS)), ['Flee', 'Taunt', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'Re-\nnew', 'Potion']);
+var sideRows = TD.healthCells(at(COMBAT_SIDE), HSS);
+check('Health in a fight, sideways (O8): the slots laid row by row, [Flee, context 1, move 1, move 2] over [move 3, move 4, context 2, context 3]',
+    [labels(sideRows.slice(0, HSS.cols)), labels(sideRows.slice(HSS.cols))],
+    [['Flee', 'Taunt', 'Bash', 'Trip'], ['Kick', 'Grap-\nple', 'Re-\nnew', 'Potion']]);
 check('Health: each button sits at the slot the server names (Button.Health), never at a place the client works out from its deck cell',
     labels(TD.healthCells(at({ state: 'combat', reset: false, top: [btn('b00000099', 11, 'Odd', { health: 2 }), btn('b00000098', 0, 'No\nslot')] }), HS)),
     ['empty', 'Odd', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty']);
@@ -171,7 +181,7 @@ var hf = TD.healthCells(at(FREE_SIDE), HS);
 check('Health out of a fight: [Attack, empty], the special attacks from Top.Side, [empty, empty]',
     labels(hf), ['Attack', 'empty', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'empty', 'empty']);
 check('Health out of a fight, sideways: the same places from the side column\'s cells',
-    labels(TD.healthCells(at({ state: 'free', reset: false, top: [INTERACT_SIDE, ATTACK], side: side([1, 2, 3, 4]) }), TD.healthShape(SIDE))),
+    labels(TD.healthCells(at({ state: 'free', reset: false, top: [INTERACT_SIDE, ATTACK], side: side([1, 2, 3, 4]) }), HSS)),
     ['Attack', 'empty', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'empty', 'empty']);
 check('Health out of a fight: a special attack not sent leaves its place empty',
     labels(TD.healthCells(at({ state: 'free', reset: false, top: [ATTACK], side: [side([1, 2, 6, 7])[0], side([1, 2, 6, 7])[2]] }), HS)),
