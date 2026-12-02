@@ -8,6 +8,8 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
 
@@ -314,4 +316,73 @@ func TestAttack_AScreenReaderReachesTheMovesByTap(t *testing.T) {
 	require.True(t, moves.Opens)
 	require.Contains(t, attackKeys(t, ctx, false, "moves"), "kick")
 	require.Equal(t, "bash #100", byKey(attackLevel(t, ctx, false, "moves", "bash"))["#100"].Line)
+}
+
+// O3, K29, K30: out of a fight the four move cells ride in Top.Side, and
+// each presses or opens as Attack's long level offers the same move; in a
+// fight Side is nil and the cells are on the grid.
+func TestAttack_ASideSpecialAttackIsTheLongLevelsMove(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	armedFighter(t, user)
+	moveOrder(t, testMoveOrder...)
+	require.Len(t, buttons.BuildTop(interactCtx(user, room)).Side, 4, "the four a fight would settle")
+	checked, opened := requireSideIsLongLevel(t, user, room)
+	require.Equal(t, 4, checked)
+	require.Positive(t, opened, "premise: a melee move opens its pick at #100")
+	fight(t, user)
+	require.Nil(t, buttons.BuildTop(interactCtx(user, room)).Side, "in a fight the moves are on the grid")
+}
+
+// requireSideIsLongLevel holds each Top.Side button to the item Attack's
+// long level offers for the same move (K30): drawn plain, it presses to the
+// same line or opens the same items. It returns how many Side buttons it
+// checked and how many of them opened. Task 10's guard runs it on every
+// guard scene, since buttons.Walk never visits Side.
+func requireSideIsLongLevel(t *testing.T, user *users.UserRecord, room *rooms.Room) (checked, opened int) {
+	t.Helper()
+	side := buttons.BuildTop(interactCtx(user, room)).Side
+	if len(side) == 0 {
+		return 0, 0
+	}
+	long := map[string]buttons.Item{}
+	for _, it := range attackLevel(t, interactCtx(user, room), true) {
+		long[it.Label] = it
+	}
+	for i, b := range side {
+		checked++
+		it, ok := long[b.Aria]
+		require.True(t, ok, "%s is on Attack's long level", b.Aria)
+		require.Equal(t, it.Opens, b.Opens, "%s opens as the long level's does", b.Aria)
+		require.True(t, b.Plain)
+		if !it.Opens {
+			require.Equal(t, buttons.PressResult{Line: it.Line, OK: true}, buttons.Press(interactCtx(user, room), b.Id, false))
+			continue
+		}
+		opened++
+		want := attackLevel(t, interactCtx(user, room), true, it.Key)
+		got := buttons.Open(interactCtx(user, room), b.Id, i+1, false)
+		require.False(t, got.Reset, "%s opens", b.Aria)
+		require.Len(t, got.Level.Items, len(want))
+		for j := range want {
+			require.Equal(t, want[j].Label, got.Level.Items[j].Label)
+		}
+	}
+	return checked, opened
+}
+
+// K30: Attack's face and the move cells read one scan a build.
+func TestAttack_OneScanABuild(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	armedFighter(t, user)
+	moveOrder(t, testMoveOrder...)
+	ctx := interactCtx(user, room)
+	_, _ = attackProvider{}.Face(ctx)
+	s := attackScanOf(ctx)
+	_, _ = moveProvider{slot: 0}.Face(ctx)
+	require.Same(t, s, attackScanOf(ctx), "the move cells read Attack's scan")
+	require.NotSame(t, s, attackScanOf(ctx.Fresh()), "a press reads the room as it is")
 }

@@ -83,6 +83,16 @@ func newAttackScan(ctx *buttons.Context) *attackScan {
 	return s
 }
 
+// attackScanMemo is the build memo key of Attack's scan (K30).
+const attackScanMemo = `attack-scan`
+
+// attackScanOf is ctx's Attack scan, built once per context (K30): Attack's
+// face and the move cells out of a fight read the same one, so a round scans
+// the room for them once (guard 9). A press's fresh context scans again.
+func attackScanOf(ctx *buttons.Context) *attackScan {
+	return ctx.Memo(attackScanMemo, func() any { return newAttackScan(ctx) }).(*attackScan)
+}
+
 // foes counts the figures here fighting the player or hostile to them (K13,
 // P26): the hostile creatures, and any other listed figure in the player's
 // Attackers.
@@ -137,7 +147,7 @@ func (attackProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	if ctx == nil || ctx.User == nil || ctx.Room == nil {
 		return buttons.Face{}, false
 	}
-	s := newAttackScan(ctx)
+	s := attackScanOf(ctx)
 	if ctx.ScreenReader {
 		opens := s.srTapOpens()
 		return buttons.Face{Label: `Attack`, Opens: opens, Dim: !opens}, true

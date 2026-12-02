@@ -91,21 +91,33 @@ func (p moveProvider) move(ctx *buttons.Context) (actions.PlayerMove, bool) {
 
 // Face is the move's word, keyed by its verb, so a new move gets a new id
 // (ShortcutId). All four dim while the special-move timer runs (K7); the
-// timer is not per-round busy state (P19).
+// timer is not per-round busy state (P19). Out of a fight (Top.Side, K30)
+// it opens when Attack's long level would open the same move.
 func (p moveProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	m, ok := p.move(ctx)
 	if !ok {
 		return buttons.Face{}, false
 	}
-	return buttons.Face{Label: m.Label, Key: m.Verb, Dim: !actions.SpecialMoveReady(ctx.User.Character)}, true
+	dim := !actions.SpecialMoveReady(ctx.User.Character)
+	f := buttons.Face{Label: m.Label, Key: m.Verb, Dim: dim}
+	if !fighting(ctx) {
+		f.Opens = attackScanOf(ctx).moveItem(m, dim).Opens
+	}
+	return f, true
 }
 
-// Line is the move as typed (K8): bare for a move aimed at the foe or at
-// nothing, and fire at the combat target, checked at the press.
+// Line is the move as typed (K8): in a fight bare for a move aimed at the
+// foe or at nothing, and fire at the combat target, checked at the press.
+// Out of a fight it is Attack's long level's line for the move (K30), and
+// nothing when that item opens.
 func (p moveProvider) Line(ctx *buttons.Context, _ bool) (string, bool) {
 	m, ok := p.move(ctx)
 	if !ok {
 		return ``, false
+	}
+	if !fighting(ctx) {
+		it := attackScanOf(ctx).moveItem(m, false)
+		return it.Line, !it.Opens && it.Line != ``
 	}
 	if m.Aim == actions.MoveAimNamed {
 		return foeLine(ctx, m.Verb)
@@ -113,9 +125,18 @@ func (p moveProvider) Line(ctx *buttons.Context, _ bool) (string, bool) {
 	return m.Verb, true
 }
 
-// Level opens nothing.
-func (moveProvider) Level(*buttons.Context, buttons.Descriptor) (buttons.LevelFace, bool) {
-	return buttons.LevelFace{}, false
+// Level is, out of a fight, the level Attack's long level opens for the
+// same move (K30: the target pick, or throw's throwables, though throw is
+// never a move cell); in a fight a move cell opens nothing.
+func (p moveProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (buttons.LevelFace, bool) {
+	if fighting(ctx) || len(d.Path) > 0 {
+		return buttons.LevelFace{}, false
+	}
+	m, ok := p.move(ctx)
+	if !ok {
+		return buttons.LevelFace{}, false
+	}
+	return attackScanOf(ctx).moveLevel(m.Verb)
 }
 
 // settledMoves is the fight's moves (K6), read once per build (K20).
@@ -126,11 +147,15 @@ func settledMoves(ctx *buttons.Context) []string {
 // settleMoves reads the moves settled in the fight record, or, on the first
 // build in a fight, picks them now and settles them there. A settled list is
 // never nil, so an empty one means "none", not "not yet". Out of a fight it
-// is nil.
+// is the moves a fight would settle now, read fresh each build and never
+// stored (Top.Side, K29).
 func settleMoves(ctx *buttons.Context) []string {
 	u := ctx.User
-	if u == nil || u.Character == nil || !u.Character.IsInCombat() {
+	if u == nil || u.Character == nil {
 		return nil
+	}
+	if !u.Character.IsInCombat() {
+		return pickMoves(actions.NewUserActorInRoom(u, ctx.Room))
 	}
 	f, _ := buttons.FightOf(u.UserId)
 	if f.Moves != nil {
