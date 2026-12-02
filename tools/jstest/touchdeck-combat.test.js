@@ -1,0 +1,135 @@
+// touchdeck-combat.test.js: the deck in a fight (touch arc spec 3, plan
+// 3c, #779): the combat top drawn from Char.Buttons alone (K1), the
+// special attacks drawn plain (O6, K21) and the Map tab per state (K17).
+// Pure functions of touchdeck.js.
+//
+// Run:  node tools/jstest/touchdeck-combat.test.js
+'use strict';
+
+var path = require('path');
+var TD = require(path.join(__dirname, '..', '..', '_datafiles', 'html', 'public', 'static', 'js', 'touchdeck.js'));
+
+var failures = 0;
+function check(name, got, want) {
+    var g = JSON.stringify(got), w = JSON.stringify(want);
+    // A value that never arrived (undefined) never passes.
+    if (g !== undefined && g === w) { console.log('ok   ' + name); return; }
+    failures++;
+    console.log('FAIL ' + name + '\n  got ' + g + ', want ' + w);
+}
+
+var PHONE = TD.shape(344, 600, true, false);   // 2 by 6 at 48px
+var SIDE = TD.shape(0, 300, true, true);       // 5 by 3, Menu in cell 14
+var T0 = 10000;
+var MOVES = { north: 'm1', south: 'm2', east: 'm3', west: 'm4', up: 'm5', down: 'm6' };
+function ex(kind, id) { return { num: 1, dx: 0, dy: 0, dz: 0, details: [], kind: kind, id: id }; }
+var tower = TD.moves({ num: 5243, dark: false, exitsv2: { west: ex('compass', 'm4'), shrine: ex('named', 'x1') }, moves: MOVES, darkmarks: {} }, '');
+var pitch = TD.moves({ num: 6418, dark: true, exitsv2: {}, moves: MOVES, darkmarks: {} }, '');
+
+// A button as Char.Buttons sends it (internal/buttons Button). Its id is
+// the server's and opaque to the client.
+function btn(id, cell, label, extra) {
+    var b = { id: id, cell: cell, label: label, aria: label, icon: '', kind: 'command', home: 'fixed',
+              dim: false, long: false, opens: false, longOpens: false, pin: false };
+    if (extra) Object.keys(extra).forEach(function (k) { b[k] = extra[k]; });
+    return b;
+}
+// A special attack (K2: a shortcut, home shortcut kept, drawn plain, O6
+// and K21; dimmed while the shared cooldown runs, K7) and a contextual
+// cell (a shortcut with the dotted edge).
+function move(id, cell, label) { return btn(id, cell, label, { home: 'shortcut', plain: true, dim: true }); }
+function ctx(id, cell, label) { return btn(id, cell, label, { home: 'shortcut' }); }
+var FLEE = btn('b00000030', 0, 'Flee');
+var INTERACT_UP = btn('b00000001', 5, 'Inter-\nact', { aria: 'Interact', opens: true });
+var INTERACT_SIDE = btn('b00000001', 8, 'Inter-\nact', { aria: 'Interact', opens: true });
+// The approved mockup's fight (final-review.html, S45). Upright: Flee 0,
+// moves 1, 2, 6, 7, Taunt 3, Renew 8.
+var COMBAT = { state: 'combat', reset: false, top: [FLEE,
+    move('b00000041', 1, 'Bash'), move('b00000042', 2, 'Trip'), ctx('b00000051', 3, 'Taunt'), INTERACT_UP,
+    move('b00000043', 6, 'Kick'), move('b00000044', 7, 'Grap-\nple'), ctx('b00000052', 8, 'Re-\nnew')] };
+// Sideways: Flee 0, moves 1 to 4, Taunt 5, Renew 6, Potion 12 (row 5's first cell).
+var COMBAT_SIDE = { state: 'combat', reset: false, top: [FLEE,
+    move('b00000041', 1, 'Bash'), move('b00000042', 2, 'Trip'), move('b00000043', 3, 'Kick'), move('b00000044', 4, 'Grap-\nple'),
+    ctx('b00000051', 5, 'Taunt'), ctx('b00000052', 6, 'Re-\nnew'), INTERACT_SIDE, ctx('b00000053', 12, 'Potion')] };
+var FREE = { state: 'free', reset: false, top: [INTERACT_UP] };
+
+// The deck holding msg at page, as dashboard.js applyDeck draws it.
+function at(msg, page) { return TD.stateWith(TD.buttonsIn(TD.deckStart(), msg, T0), { page: page || 0 }); }
+function draw(msg, s, model) { return TD.deckCells(model || tower, s, at(msg)); }
+function labels(list) { return list.map(function (c) { return c.kind === 'srv' ? c.label : c.kind; }); }
+function kinds(list) { return list.map(function (c) { return c.kind === 'move' ? c.dir : c.kind; }); }
+function E(n) { return Array(n).fill('empty'); }
+
+// --- the combat top (K1) -----------------------------------------------------
+
+check('upright: Flee, four moves and two contextual cells take the T and the exits cell (the mockup)',
+    labels(draw(COMBAT, PHONE)), ['Flee', 'Bash', 'Trip', 'Taunt', 'empty', 'Inter-\nact', 'Kick', 'Grap-\nple', 'Re-\nnew', 'empty', 'empty', 'empty']);
+check('sideways: Flee, four moves, Taunt and Renew, Potion in row 5, Menu kept',
+    labels(draw(COMBAT_SIDE, SIDE)),
+    ['Flee', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'Taunt', 'Re-\nnew', 'empty', 'Inter-\nact', 'empty', 'empty', 'empty', 'Potion', 'empty', 'menu']);
+check('a place the server leaves empty in a fight stays empty: no dimmed arrow, no exits button',
+    kinds(draw({ state: 'combat', reset: false, top: [FLEE, INTERACT_UP] }, PHONE)),
+    ['srv', 'empty', 'empty', 'empty', 'empty', 'srv', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty']);
+check('a pitch-dark fight: no dark arrow and no Dark tile either',
+    kinds(draw({ state: 'combat', reset: false, top: [FLEE] }, PHONE, pitch)).filter(function (k) { return k !== 'empty' && k !== 'srv'; }), []);
+var c = draw(COMBAT, PHONE);
+check('the cells keep the server\'s fields: Flee fixed and live, a move a dimmed plain shortcut, Taunt a live dotted shortcut',
+    [[c[0].home, c[0].dim, c[0].plain], [c[1].home, c[1].dim, c[1].plain], [c[3].home, c[3].dim, c[3].plain]],
+    [['fixed', false, false], ['shortcut', true, true], ['shortcut', false, false]]);
+var cst = at(COMBAT);
+check('Flee presses its id', TD.tap(cst, c[0], T0 + 600, false, {}).send, 'b00000030');
+check('a dimmed move still presses (P6: the game says it is not ready)', TD.tap(cst, c[1], T0 + 600, false, {}).send, 'b00000041');
+check('mode dead: Flee does not press (P6)', TD.tap(cst, c[0], T0 + 600, false, { dead: true }).send, '');
+check('before any Char.Buttons a fight (Commands.State) still dims 2b\'s T, as before',
+    TD.deckCells(TD.moves({ num: 5243, dark: false, exitsv2: { west: ex('compass', 'm4') }, moves: MOVES, darkmarks: {} }, 'combat'), PHONE, TD.deckStart())[6].combat, true);
+check('out of a fight the T is 2b\'s, as before', kinds(draw(FREE, PHONE)).slice(0, 4), ['up', 'north', 'down', 'other']);
+
+// --- drawing -----------------------------------------------------------------
+
+function El(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.attrs = {}; this.className = ''; this.textContent = ''; this.disabled = false; }
+El.prototype.appendChild = function (k) { this.children.push(k); k.parentNode = this; return k; };
+El.prototype.removeChild = function (k) { this.children.splice(this.children.indexOf(k), 1); return k; };
+El.prototype.replaceChild = function (n, o) { this.children[this.children.indexOf(o)] = n; n.parentNode = this; return o; };
+El.prototype.setAttribute = function (k, v) { this.attrs[k] = String(v); };
+El.prototype.getAttribute = function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; };
+El.prototype.removeAttribute = function (k) { delete this.attrs[k]; };
+Object.defineProperty(El.prototype, 'firstChild', { get: function () { return this.children[0] || null; } });
+var fakeDoc = { createElement: function (t) { return new El(t); }, createElementNS: function (ns, t) { return new El(t); } };
+function cls(el) { return el.className.split(' '); }
+
+var deckEl = new El('div');
+TD.render(deckEl, c, fakeDoc);
+var fleeEl = deckEl.children[0], bashEl = deckEl.children[1], tauntEl = deckEl.children[3];
+check('Flee: a plain server button, no dotted ring, no corner mark, not dim',
+    [cls(fleeEl).indexOf('deck-srv') >= 0, cls(fleeEl).indexOf('deck-shortcut'), cls(fleeEl).indexOf('deck-long'), cls(fleeEl).indexOf('deck-dim'), fleeEl.disabled],
+    [true, -1, -1, -1, false]);
+check('a special attack: dimmed, drawn plain with no dotted ring (O6), still a live button',
+    [cls(bashEl).indexOf('deck-dim') >= 0, cls(bashEl).indexOf('deck-shortcut'), bashEl.disabled], [true, -1, false]);
+check('a contextual slot keeps the shortcut\'s dotted ring (Taunt)',
+    [cls(tauntEl).indexOf('deck-srv') >= 0, cls(tauntEl).indexOf('deck-shortcut') >= 0], [true, true]);
+check('an empty place in a fight is a slot, not a button', [deckEl.children[4].tagName, deckEl.children[4].className], ['SPAN', 'deck-slot']);
+
+// --- the Map tab per state (K17, D31) ----------------------------------------
+
+var mapS = TD.mapShape(PHONE, false), mapSide = TD.mapShape(PHONE, true);
+function mapAt(msg, ms) { return TD.mapCells(tower, ms || mapS, at(msg)); }
+var mc = mapAt(COMBAT);
+check('in a fight the Map\'s T gives its first cell to the deck\'s Flee, same id (P11)',
+    [kinds(mc), mc[0].id], [['srv', 'north', 'down', 'west', 'south', 'east', 'other', 'empty', 'empty'], 'b00000030']);
+check('the other arrows dim and still press (the game refuses them with the fight\'s line, S35)',
+    [mc.filter(function (x) { return x.kind === 'move'; }).every(function (x) { return x.combat === true && !x.held; }),
+     TD.tap(at(COMBAT), mc[3], T0 + 600, false, {}).send],
+    [true, 'm4']);
+check('the exits button holds in a fight (the deck has none, K1)', [mc[6].held, TD.tap(at(COMBAT), mc[6], T0 + 600, false, {}).level], [true, 'top']);
+check('Flee on the Map presses its id', TD.tap(at(COMBAT), mc[0], T0 + 600, false, {}).send, 'b00000030');
+var ms2 = mapAt(COMBAT_SIDE, mapSide);
+check('two rows of four (a sideways phone): Flee takes the up arrow\'s cell too', [kinds(ms2)[0], ms2[0].id], ['srv', 'b00000030']);
+var plainQ = mapAt({ state: 'prompt', reset: false, top: [btn('b00003001', 1, '1')] });
+check('a question outside a fight: the up arrow, held, as before', [plainQ[0].kind, plainQ[0].held], ['move', true]);
+check('free: no Flee on the Map', kinds(mapAt(FREE))[0], 'up');
+var talkMap = mapAt({ state: 'dialogue', reset: false, top: [btn('b00005001', 1, '1')] });
+check('a talk: the Map\'s T live, no Flee', [kinds(talkMap)[0], talkMap.some(function (x) { return !!x.held; })], ['up', false]);
+var sleepMap = mapAt({ state: 'asleep', reset: false, top: [INTERACT_UP] });
+check('asleep: the Map\'s T live, no Flee', [kinds(sleepMap)[0], sleepMap.some(function (x) { return !!x.held; })], ['up', false]);
+
+process.exit(failures ? 1 : 0);

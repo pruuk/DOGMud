@@ -842,10 +842,13 @@
       var ms = TD.mapShape(s, sideways);
       this._sizeDeck(mapDeck, ms);
       mapDeck.classList.toggle("deck-dark", model.dark);
+      // Dead, nothing presses but Menu, as on the deck (P6).
+      mapDeck.classList.toggle("deck-dead", this._deckMode === "dead");
       // The Map tab shows the T while a server level or a choice state is
       // open: it has no role cells and no choices (plan 3a-2 decision B23;
-      // P11: the same move ids), and under a prompt its T holds (D31, plan
-      // 3f C15). touchdeck.js mapCells decides both.
+      // P11: the same move ids); under a prompt its T holds (D31, plan 3f
+      // C15); in a fight its first cell is the deck's Flee (plan 3c K17).
+      // touchdeck.js mapCells decides all three.
       this._drawDeck(mapDeck, this._mapMemo, TD.mapCells(model, ms, st), active);
     },
 

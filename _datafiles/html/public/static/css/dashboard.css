@@ -328,9 +328,11 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
 .deck-btn:focus-visible { outline: 2px solid var(--vellum); outline-offset: 1px; }  /* 9.70 on the deck */
 /* The edges read on the brass: --brass-border 7.55 and 4.87 on its stops. */
 .deck-other { border: 2px dashed var(--brass-border); }
-/* No exit that way, or in a fight (refused anyway; Flee comes with plan
-   3d). Inactive controls: WCAG asks no contrast of them; a lit button's
-   darker stop stands 3.83 apart from a dim button's lighter one. */
+/* No exit that way, or a move in a fight (refused anyway): 2b's T before
+   Char.Buttons names the fight, and the Map tab's T beside Flee (plan 3c
+   K17); on the deck the fight's own buttons take the T's places. Inactive
+   controls: WCAG asks no contrast of them; a lit button's darker stop
+   stands 3.83 apart from a dim button's lighter one. */
 .deck-dim,
 .deck-combat { opacity: 0.22; }
 .deck-blind {

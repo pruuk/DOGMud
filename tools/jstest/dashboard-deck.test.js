@@ -667,6 +667,43 @@ D._drawerActive = null;
 D.applyDeck();
 D.setButtons(null);
 
+// --- a fight, wired (plan 3c, K1, K17, O6) -------------------------------------
+
+var FIGHT = { state: 'combat', reset: false, top: [
+    choice('b00000030', 0, 'Flee'),
+    choice('b00000041', 1, 'Bash', { home: 'shortcut', plain: true, dim: true }), choice('b00000042', 2, 'Trip', { home: 'shortcut', plain: true, dim: true }),
+    choice('b00000051', 3, 'Taunt', { home: 'shortcut' }),
+    choice('b00000001', 5, 'Inter-\nact', { aria: 'Interact', opens: true }),
+    choice('b00000043', 6, 'Kick', { home: 'shortcut', plain: true, dim: true }), choice('b00000044', 7, 'Grap-\nple', { home: 'shortcut', plain: true, dim: true }),
+    choice('b00000052', 8, 'Re-\nnew', { home: 'shortcut' })] };
+D._drawerActive = null;
+D.setMoves(tower);
+clock += 600;
+D.setButtons(FIGHT);
+check('3c: a fight draws the server\'s cells on the deck, no arrow left',
+    labelsNow(), ['Flee', 'Bash', 'Trip', 'Taunt', 'empty', 'Inter-\nact', 'Kick', 'Grap-\nple', 'Re-\nnew', 'empty', 'empty', 'empty']);
+check('3c: a dimmed special attack is drawn dim and plain (O6) and stays a live button',
+    [deck.children[1].className.split(' ').indexOf('deck-dim') >= 0, deck.children[1].className.split(' ').indexOf('deck-shortcut'), deck.children[1].disabled],
+    [true, -1, false]);
+clock += 600;
+var before3c = presses.length;
+D._deckTap(1, 'deck');
+check('3c: and presses its id', presses.slice(before3c), [['b00000041', false]]);
+D._drawerActive = 'map';
+D.applyDeck();
+check('3c, K17: the Map tab\'s first cell is the deck\'s Flee', [D._mapMemo.cells[0].kind, D._mapMemo.cells[0].id], ['srv', 'b00000030']);
+clock += 600;
+D._deckTap(0, 'map');
+check('3c, K17: Flee on the Map tab presses the same id', presses[presses.length - 1], ['b00000030', false]);
+D.setDeckMode('dead');
+check('3c: dead, the Map tab\'s grid takes deck-dead as the deck does',
+    [deck.classList.contains('deck-dead'), mapDeck.classList.contains('deck-dead')], [true, true]);
+D.setDeckMode('');
+check('3c: and drops it on respawn', mapDeck.classList.contains('deck-dead'), false);
+D._drawerActive = null;
+D.applyDeck();
+D.setButtons(null);
+
 delete win.ViewportFit;
 win.screen = undefined;
 D.setMoves(null);
