@@ -23,6 +23,9 @@ type held struct {
 	// made in; a count never carries to another level.
 	stays     int
 	stayLevel *openLevel
+	// fight is the fight the deck settled its combat cells for (plan 3c
+	// K19), nil out of a fight; BuildTop ends it.
+	fight *Fight
 }
 
 // shortcutIssue is the id a shortcut cell's content was given.
@@ -119,9 +122,9 @@ func newButtonId(h *held) string {
 	}
 }
 
-// RoleId returns the session id of a fixed button (one of Roles, or
-// CellOtherExits) for userId, issuing it the first time. A role id resolves
-// its line at press time, through its provider (section 6).
+// RoleId returns the session id of a fixed button (one of Roles,
+// CellOtherExits or CellFlee) for userId, issuing it the first time. A role
+// id resolves its line at press time, through its provider (section 6).
 func RoleId(userId int, role string) string {
 	mu.Lock()
 	defer mu.Unlock()

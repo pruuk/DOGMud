@@ -20,6 +20,42 @@ const (
 	CellShortcut2  = `shortcut-2`
 )
 
+// The combat state's cells (plan 3c K1, K2), on the T's and the
+// other-exits cell's places as the approved mockup draws them: Flee on up,
+// the four special moves on north, down, west and south, the first two
+// contextual slots on other-exits and east in row-major order, and on the
+// sideways phone the third on row 5's first cell. Shown in a fight only
+// (cellShown). Flee is a fixed cell, like a role; the others are shortcut
+// cells (cellKinds), so new content gets a new id.
+const (
+	CellFlee     = `flee`
+	CellMove1    = `move-1`
+	CellMove2    = `move-2`
+	CellMove3    = `move-3`
+	CellMove4    = `move-4`
+	CellContext1 = `context-1`
+	CellContext2 = `context-2`
+	CellContext3 = `context-3`
+	// CellActing is Cancel brought forward while the player acts out of a
+	// fight (K11): the other-exits cell's place, in the free state. While
+	// its provider shows a face the other-exits button yields the cell
+	// (BuildTop).
+	CellActing = `acting`
+)
+
+// combatCells are the combat state's cells in deck order: Flee, the moves,
+// the contextual slots (K1).
+var combatCells = []string{CellFlee, CellMove1, CellMove2, CellMove3, CellMove4, CellContext1, CellContext2, CellContext3}
+
+// cellKinds is the one shortcut kind each named shortcut cell outside row 5
+// takes (K2, K11): the moves combat-move, the contextual slots contextual,
+// the acting cell cancel. Row 5's cells take any kind from ShortcutKinds.
+var cellKinds = map[string]string{
+	CellMove1: `combat-move`, CellMove2: `combat-move`, CellMove3: `combat-move`, CellMove4: `combat-move`,
+	CellContext1: `contextual`, CellContext2: `contextual`, CellContext3: `contextual`,
+	CellActing: `cancel`,
+}
+
 // The five fixed buttons (roadmap open question 1; R16).
 const (
 	RoleTarget   = `target`
@@ -47,8 +83,11 @@ var ShortcutKinds = map[string]bool{
 	`cancel`:            true,
 }
 
-// isShortcutCell reports whether slot is a cell a shortcut provider may fill.
-func isShortcutCell(slot string) bool { return slices.Contains(shortcutCells, slot) }
+// isShortcutCell reports whether slot is a cell a shortcut provider may
+// fill: row 5's two, a combat move or contextual cell, or the acting cell.
+func isShortcutCell(slot string) bool {
+	return slices.Contains(shortcutCells, slot) || cellKinds[slot] != ``
+}
 
 // Grid is the deck shape a client reported.
 type Grid int
@@ -80,21 +119,33 @@ type place struct{ row, col int }
 
 // uprightPlaces is section 5's upright phone, also the first six columns of
 // a wide deck: row 1 Up, North, Down, other exits, Target, Interact; row 2
-// West, South, East, Attack, Cast, More.
+// West, South, East, Attack, Cast, More. In a fight (plan 3c K1, the
+// approved mockup) Flee takes Up's place, the moves North, Down, West and
+// South, the contextual slots other exits then East; the acting cell is
+// other exits' place (K11).
 var uprightPlaces = map[string]place{
 	CellUp: {0, 0}, CellNorth: {0, 1}, CellDown: {0, 2}, CellOtherExits: {0, 3}, RoleTarget: {0, 4}, RoleInteract: {0, 5},
 	CellWest: {1, 0}, CellSouth: {1, 1}, CellEast: {1, 2}, RoleAttack: {1, 3}, RoleCast: {1, 4}, RoleMore: {1, 5},
+	CellFlee: {0, 0}, CellMove1: {0, 1}, CellMove2: {0, 2}, CellMove3: {1, 0}, CellMove4: {1, 1},
+	CellContext1: {0, 3}, CellContext2: {1, 2},
+	CellActing: {0, 3},
 }
 
 // sidewaysPlaces is section 5's sideways phone (R19): rows 1 and 2 the T,
 // row 3 other exits, Target, Interact; row 4 Attack, Cast, More; row 5 two
-// shortcut cells and the client's Menu.
+// shortcut cells and the client's Menu. In a fight (K1) Flee takes Up's
+// place, the moves North, Down, West and South, the contextual slots East,
+// then other exits, then row 5's first cell; the acting cell is other
+// exits' place (K11).
 var sidewaysPlaces = map[string]place{
 	CellUp: {0, 0}, CellNorth: {0, 1}, CellDown: {0, 2},
 	CellWest: {1, 0}, CellSouth: {1, 1}, CellEast: {1, 2},
 	CellOtherExits: {2, 0}, RoleTarget: {2, 1}, RoleInteract: {2, 2},
 	RoleAttack: {3, 0}, RoleCast: {3, 1}, RoleMore: {3, 2},
 	CellShortcut1: {4, 0}, CellShortcut2: {4, 1},
+	CellFlee: {0, 0}, CellMove1: {0, 1}, CellMove2: {0, 2}, CellMove3: {1, 0}, CellMove4: {1, 1},
+	CellContext1: {1, 2}, CellContext2: {2, 0}, CellContext3: {4, 0},
+	CellActing: {2, 0},
 }
 
 // CellIndex is the cell the named cell takes on d's grid (row-major,
@@ -125,15 +176,17 @@ func CellIndex(d connections.DeckReport, name string) (int, bool) {
 // the T moves in the free and asleep states (a move wakes and walks, D31);
 // the other-exits cell is free only (asleep it is Wake's, D26); the roles
 // stay in a fight; Interact is hidden asleep (R22), the other roles are not;
-// the shortcut cells show in every state but the choice states, because a
-// dropped condition's shortcut stays in combat (spec section 5); the choice
-// states (prompt, pages, dialogue) show none of these cells, their top is
-// choiceTop's.
+// shortcut-1 shows free and asleep (in a fight its cell is the third
+// contextual slot's, plan 3c K1); shortcut-2 shows free, asleep and in a
+// fight, because a dropped condition's shortcut stays in combat (spec
+// section 5); the combat cells show in a fight only; Cancel's acting cell
+// shows free only (K11); the choice states (prompt, pages, dialogue) show
+// none of these cells, their top is choiceTop's.
 func cellShown(state, cell string) bool {
 	switch cell {
 	case CellUp, CellNorth, CellDown, CellWest, CellSouth, CellEast:
 		return state == StateFree || state == StateAsleep
-	case CellOtherExits:
+	case CellOtherExits, CellActing:
 		return state == StateFree
 	case RoleInteract:
 		// Asleep, Interact's cell is empty: typed play shows a sleeper
@@ -141,8 +194,23 @@ func cellShown(state, cell string) bool {
 		return state == StateFree || state == StateCombat
 	case RoleTarget, RoleAttack, RoleCast, RoleMore:
 		return state == StateFree || state == StateAsleep || state == StateCombat
-	case CellShortcut1, CellShortcut2:
+	case CellShortcut1:
+		return state == StateFree || state == StateAsleep
+	case CellShortcut2:
 		return state == StateFree || state == StateAsleep || state == StateCombat
+	case CellFlee, CellMove1, CellMove2, CellMove3, CellMove4, CellContext1, CellContext2, CellContext3:
+		return state == StateCombat
 	}
 	return false
+}
+
+// sideCells are the cells whose buttons Top.Side carries out of a fight
+// (plan 3c O3, K29): the four special attacks, in cell order.
+var sideCells = [...]string{CellMove1, CellMove2, CellMove3, CellMove4}
+
+// sideShown reports whether state sends cell in Top.Side instead of on the
+// grid: a move cell in the free and asleep states, where Attack shows out of
+// a fight (K29). It never overlaps cellShown.
+func sideShown(state, cell string) bool {
+	return (state == StateFree || state == StateAsleep) && slices.Contains(sideCells[:], cell)
 }

@@ -23,6 +23,8 @@ type Context struct {
 
 	sight   *messaging.SightDecision
 	visible *actions.Visible
+	// memo holds what Memo built for this context, by key.
+	memo map[string]any
 }
 
 // NewContext is u's context in room, on the deck u's connection reported,
@@ -58,4 +60,20 @@ func (c *Context) Visible() actions.Visible {
 		c.visible = &v
 	}
 	return *c.visible
+}
+
+// Memo is what build returns, built once per key for this context (plan 3c
+// K20): the combat cells' providers each read the one combat plan of a
+// build, so a round computes it once (guard 9). Fresh starts with nothing
+// built, so a press reads the world as it is now.
+func (c *Context) Memo(key string, build func() any) any {
+	if v, ok := c.memo[key]; ok {
+		return v
+	}
+	v := build()
+	if c.memo == nil {
+		c.memo = map[string]any{}
+	}
+	c.memo[key] = v
+	return v
 }

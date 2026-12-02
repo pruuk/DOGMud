@@ -95,10 +95,14 @@ func watchRounds(n int) {
 	}
 }
 
+// startDeckFight puts u in a fight with mob 721, and ends the deck's fight
+// record for u when the test ends (plan 3c K19: the record lasts until a
+// build out of a fight or Forget, so it must not reach the next test).
 func startDeckFight(t *testing.T, u *users.UserRecord) {
 	t.Helper()
 	require.NoError(t, u.Character.CombatPhase.TransitionToEngaging(
 		combatphase.EngagingData{Target: state.ActorRef{MobInstanceId: 721}}, state.TransitionReason{}))
+	t.Cleanup(func() { buttons.EndFight(u.UserId) })
 }
 
 // interactOpens is a test Interact: its level lists "look <ref>" for each
@@ -378,6 +382,10 @@ func TestWireFreeze_ButtonsFieldNames(t *testing.T) {
 	for _, k := range []string{"id", "cell", "label", "aria", "icon", "kind", "home", "dim", "long", "opens", "longOpens", "pin"} {
 		require.Contains(t, keysOf(buttons.Button{}), k)
 	}
+	require.Contains(t, keysOf(buttons.Button{Plain: true}), "plain", "plan 3c O6, K21")
+	require.NotContains(t, keysOf(buttons.Button{}), "plain", "a button drawn as before sends no key")
+	require.Contains(t, keysOf(buttons.Top{Side: []buttons.Button{{Id: "x"}}}), "side", "plan 3c O3, K29")
+	require.NotContains(t, keysOf(buttons.Top{}), "side", "a top with nothing beside it sends no key")
 	for _, k := range []string{"seq", "parent", "back", "items", "more", "stay", "state", "room"} {
 		require.Contains(t, keysOf(buttons.Level{}), k)
 	}

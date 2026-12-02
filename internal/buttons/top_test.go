@@ -1,9 +1,11 @@
 package buttons
 
 import (
+	"maps"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/connections"
+	"github.com/GoMudEngine/GoMud/internal/exit"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
@@ -168,6 +170,7 @@ func TestSignature_ChangesWithWhatTheClientDraws(t *testing.T) {
 		"Opens":     func(b *Button) { b.Opens = !b.Opens },
 		"LongOpens": func(b *Button) { b.LongOpens = !b.LongOpens },
 		"Pin":       func(b *Button) { b.Pin = !b.Pin },
+		"Plain":     func(b *Button) { b.Plain = !b.Plain },
 	}
 	for name, flip := range flips {
 		changed := Top{State: base.State, Top: append([]Button(nil), base.Top...)}
@@ -180,6 +183,9 @@ func TestSignature_ChangesWithWhatTheClientDraws(t *testing.T) {
 	noted := base
 	noted.Note = "Type your answer"
 	require.NotEqual(t, before, Signature(noted), "the note is drawn")
+	sided := base
+	sided.Side = []Button{{Id: "x", Label: "Bash"}}
+	require.NotEqual(t, before, Signature(sided), "Side is drawn, on the Health tab (plan 3c O3)")
 	reset := BuildTop(ctxFor(viewer, room, upright))
 	sig := Signature(reset)
 	reset.Reset = true
@@ -195,4 +201,138 @@ func TestSignature_FieldBoundariesAreUnambiguous(t *testing.T) {
 	c := Top{State: StateFree, Top: []Button{{Id: "b1", Label: "a\nb1"}, {Id: "z"}}}
 	d := Top{State: StateFree, Top: []Button{{Id: "b1", Label: "a"}, {Id: "b1"}, {Id: "z"}}}
 	require.NotEqual(t, Signature(c), Signature(d), "a newline in a label")
+}
+
+// kindProbe is a shortcut provider for slot, of kind, that shows label
+// (its content key too) and runs line.
+func kindProbe(slot, kind, label, line string) FuncProvider {
+	return FuncProvider{SlotName: slot, KindName: kind,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: label, Key: label}, true },
+		LineFunc: func(*Context, bool) (string, bool) { return line, line != `` }}
+}
+
+// combatProbes fills every combat cell and both row 5 cells with a probe
+// labelled with its cell's name.
+func combatProbes(t *testing.T) {
+	t.Helper()
+	t.Cleanup(RegisterForTest(probe(CellFlee, Face{Label: CellFlee}, "flee")))
+	for _, c := range []string{CellMove1, CellMove2, CellMove3, CellMove4} {
+		t.Cleanup(RegisterForTest(kindProbe(c, `combat-move`, c, "bash")))
+	}
+	for _, c := range []string{CellContext1, CellContext2, CellContext3} {
+		t.Cleanup(RegisterForTest(kindProbe(c, `contextual`, c, "taunt")))
+	}
+	t.Cleanup(RegisterForTest(kindProbe(CellShortcut1, `hint`, CellShortcut1, "hint")))
+	t.Cleanup(RegisterForTest(kindProbe(CellShortcut2, `dropped-condition`, CellShortcut2, "cast ward")))
+}
+
+// cellsByLabel is each button of top's cell, by its label.
+func cellsByLabel(top Top) map[string]int {
+	out := map[string]int{}
+	for _, b := range top.Top {
+		out[b.Label] = b.Cell
+	}
+	return out
+}
+
+// K1, K2, S45: in a fight the top is the approved mockup's, cell for cell,
+// on both grids: Flee, the four moves, the contextual slots, the roles and
+// sideways shortcut-2; the T, the other-exits cell and shortcut-1 give way.
+// Flee carries a session id like a role; a move is a shortcut whose id is
+// its content's.
+func TestBuildTop_TheCombatCellsTakeTheMockupsCells(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	combatProbes(t)
+	t.Cleanup(RegisterForTest(probe(RoleAttack, Face{Label: "Attack"}, "attack #761")))
+	startFight(t, viewer)
+	for name, deck := range map[string]connections.DeckReport{"upright": upright, "sideways": sideways} {
+		t.Run(name, func(t *testing.T) {
+			want := map[string]int{"Attack": 9}
+			maps.Copy(want, combatPlaces[name])
+			if name == "sideways" {
+				want[CellShortcut2] = 13
+			}
+			top := BuildTop(ctxFor(viewer, room, deck))
+			require.Equal(t, StateCombat, top.State)
+			require.Equal(t, want, cellsByLabel(top), "only the combat cells, the roles and shortcut-2")
+			cells := cellsOf(top)
+			require.Equal(t, RoleId(viewer.UserId, CellFlee), cells[0].Id, "Flee is a fixed cell (K2)")
+			require.Equal(t, HomeFixed, cells[0].Home)
+			require.Equal(t, ShortcutId(viewer.UserId, CellMove1, CellMove1), cells[1].Id, "a move's id is its content's (K2)")
+			require.Equal(t, HomeShortcut, cells[1].Home)
+			require.True(t, cells[1].Plain, "a special attack is drawn plain (O6, K21)")
+			require.False(t, cells[0].Plain, "Flee is a fixed cell")
+			require.False(t, cells[combatPlaces[name][CellContext1]].Plain, "a contextual slot keeps its dotted edge")
+			require.Nil(t, BuildTop(ctxFor(viewer, room, deck)).Side, "in a fight the moves are on the grid (K29)")
+			require.Equal(t, PressResult{Line: "bash", OK: true}, Press(ctxFor(viewer, room, deck), cells[1].Id, false))
+		})
+	}
+}
+
+// K1: out of a fight no combat cell shows, free or asleep; shortcut-1
+// shows in both, and the other-exits button when free.
+func TestBuildTop_TheCombatCellsShowOnlyInAFight(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	combatProbes(t)
+	free := BuildTop(ctxFor(viewer, room, sideways))
+	require.Equal(t, KindOtherExits, cellsOf(free)[6].Kind)
+	labels := cellsByLabel(free)
+	require.Equal(t, 12, labels[CellShortcut1])
+	for _, c := range combatCells {
+		require.NotContains(t, labels, c, "%s while free", c)
+	}
+	putToSleep(t, viewer)
+	asleep := cellsByLabel(BuildTop(ctxFor(viewer, room, sideways)))
+	require.Equal(t, 12, asleep[CellShortcut1])
+	for _, c := range combatCells {
+		require.NotContains(t, asleep, c, "%s while asleep", c)
+	}
+}
+
+// K11's cell: Cancel's acting cell shares the other-exits cell's place in
+// the free state. While its provider shows a face the other-exits button
+// yields the cell; once it shows none the other-exits button is back with
+// its session id. Both grids.
+func TestBuildTop_TheActingCellTakesTheOtherExitsPlaceWhileItShows(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	showing := true
+	t.Cleanup(RegisterForTest(FuncProvider{SlotName: CellActing, KindName: `cancel`,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Cancel", Key: "cancel"}, showing },
+		LineFunc: func(*Context, bool) (string, bool) { return "cancel", true }}))
+	for name, tc := range map[string]struct {
+		deck connections.DeckReport
+		cell int
+	}{"upright": {upright, 3}, "sideways": {sideways, 6}} {
+		t.Run(name, func(t *testing.T) {
+			showing = true
+			top := BuildTop(ctxFor(viewer, room, tc.deck))
+			acting := cellsOf(top)[tc.cell]
+			require.Equal(t, "Cancel", acting.Label)
+			require.Equal(t, HomeShortcut, acting.Home)
+			require.Equal(t, ShortcutId(viewer.UserId, CellActing, "cancel"), acting.Id)
+			for _, b := range top.Top {
+				require.NotEqual(t, KindOtherExits, b.Kind, "the other-exits button yields its cell")
+			}
+			require.Equal(t, PressResult{Line: "cancel", OK: true}, Press(ctxFor(viewer, room, tc.deck), acting.Id, false))
+
+			showing = false
+			back := cellsOf(BuildTop(ctxFor(viewer, room, tc.deck)))[tc.cell]
+			require.Equal(t, KindOtherExits, back.Kind, "no face: the other-exits button is back")
+			require.Equal(t, RoleId(viewer.UserId, CellOtherExits), back.Id)
+		})
+	}
+}
+
+// K11: HasOtherExits is the other-exits button's own reading of the room
+// (deckWays), which Cancel's acting provider (Task 7) reads. The fixture's
+// one known exit is north, a T exit; the unfound secret west exit and
+// trapdoor are not known; a portal is another exit.
+func TestHasOtherExits_ReadsWhatTheOtherExitsButtonReads(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	require.False(t, HasOtherExits(ctxFor(viewer, room, upright)))
+	require.True(t, cellsOf(BuildTop(ctxFor(viewer, room, upright)))[3].Dim, "premise: the other-exits button agrees")
+	room.Exits["portal"] = exit.RoomExit{RoomId: fixtureNext}
+	t.Cleanup(func() { delete(room.Exits, "portal") })
+	require.True(t, HasOtherExits(ctxFor(viewer, room, upright)))
+	require.False(t, cellsOf(BuildTop(ctxFor(viewer, room, upright)))[3].Dim, "and lights with it")
 }

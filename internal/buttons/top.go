@@ -12,9 +12,16 @@ import (
 // so len(tCells) is a constant that sizes moveButtons' per-cell flags.
 var tCells = [...]string{CellUp, CellNorth, CellDown, CellWest, CellSouth, CellEast}
 
-// topCap is the most buttons a top can hold: the T, the other-exits cell,
-// the roles and the shortcut cells. BuildTop sizes its slice to it once.
-var topCap = len(tCells) + 1 + len(Roles) + len(shortcutCells)
+// topSlots are the provider cells BuildTop asks, in order: the roles, row
+// 5's shortcut cells, then the combat cells (plan 3c K1). Cancel's acting
+// cell is asked apart, first, since it decides whether the other-exits
+// button shows (K11).
+var topSlots = slices.Concat(Roles, shortcutCells, combatCells)
+
+// topCap is the most buttons a top can hold: the T, the other-exits cell (or
+// the acting cell in its place) and every provider cell. BuildTop sizes its
+// slice to it once.
+var topCap = len(tCells) + 1 + len(topSlots)
 
 // goArias and noWayArias are each T cell's aria when it leads somewhere and
 // when it does not, built once rather than on every build.
@@ -27,15 +34,21 @@ var goArias, noWayArias = func() (map[string]string, map[string]string) {
 }()
 
 // BuildTop builds ctx's top level, the Char.Buttons payload (spec sections 5
-// and 6), on the client's grid. In a choice state (prompt, pages, dialogue)
-// it is the player's answers (choiceTop, plan 3f); that top's Top slice is
-// the one cached for the owner, shared by every build, so a caller treats it
-// as read-only and clones a button before changing it. Otherwise it is the T and
-// the other-exits button in the states that move, then each role and
-// shortcut cell a provider fills; with no provider registered only the
-// movement cells show (decision A1 of plan 3a-1). No room, no deck or a grid
-// the layouts do not know gives an empty top.
+// and 6), on the client's grid. It first ends the player's fight record
+// when they are out of a fight (plan 3c K19). In a choice state (prompt,
+// pages, dialogue) it is the player's answers (choiceTop, plan 3f); that
+// top's Top slice is the one cached for the owner, shared by every build, so
+// a caller treats it as read-only and clones a button before changing it.
+// Otherwise it is the T and the other-exits button in the states that move
+// (Cancel's acting cell in the other-exits cell's place while its provider
+// shows a face, K11), then each role, shortcut and combat cell a provider
+// fills; with no provider registered only the movement cells show (decision
+// A1 of plan 3a-1). No room, no deck or a grid the layouts do not know gives
+// an empty top.
 func BuildTop(ctx *Context) Top {
+	if ctx.User != nil && (ctx.User.Character == nil || !ctx.User.Character.IsInCombat()) {
+		EndFight(ctx.User.UserId)
+	}
 	top := Top{State: ctx.State, Top: []Button{}}
 	if ctx.Room == nil || GridOf(ctx.Deck) == GridNone {
 		return top
@@ -43,47 +56,68 @@ func BuildTop(ctx *Context) Top {
 	if isChoiceState(ctx.State) {
 		return choiceTop(ctx)
 	}
-	top.Top = moveButtons(ctx, make([]Button, 0, topCap))
-	for _, slot := range slices.Concat(Roles, shortcutCells) {
+	acting, actingShows := providerButton(ctx, CellActing)
+	top.Top = moveButtons(ctx, make([]Button, 0, topCap), !actingShows)
+	if actingShows {
+		top.Top = append(top.Top, acting)
+	}
+	for _, slot := range topSlots {
+		if sideShown(ctx.State, slot) {
+			continue // sideButtons builds it: asked here, its id would be dropped every build (K29)
+		}
 		if b, ok := providerButton(ctx, slot); ok {
 			top.Top = append(top.Top, b)
 		}
 	}
 	slices.SortFunc(top.Top, func(a, b Button) int { return a.Cell - b.Cell })
+	top.Side = sideButtons(ctx)
 	return top
+}
+
+// sideButtons are Top.Side (plan 3c O3, K29): in a state that sends the
+// move cells beside the deck, each one's button as the grid would draw it
+// in a fight. Nil in any other state, and when no move cell shows anything,
+// so a top with nothing beside it allocates nothing more (guard 9); the
+// first button found sizes the slice for all four, so it grows only once.
+func sideButtons(ctx *Context) []Button {
+	var side []Button
+	for _, slot := range sideCells {
+		if !sideShown(ctx.State, slot) {
+			return nil
+		}
+		if b, ok := placedButton(ctx, slot, true); ok {
+			if side == nil {
+				side = make([]Button, 0, len(sideCells))
+			}
+			side = append(side, b)
+		}
+	}
+	return side
 }
 
 // moveButtons are the T's cells and the other-exits cell (decision A2):
 // each T cell carries its fixed id and is dim when no known deck exit goes
 // that way (never in the dark, which offers every fixed id); the other-exits
 // cell is dim when the room has no other known deck exit. Room.Info stays
-// the source of their states and of the other-exits list. The buttons are
-// appended to out, which is returned.
-func moveButtons(ctx *Context, out []Button) []Button {
-	known := rooms.KnownExitsAt(ctx.Room, ctx.User.Character, ctx.Sight())
-	deck, _ := rooms.ForDeck(known, ctx.User.UserId)
-	var ways [len(tCells)]bool // indexed as tCells
-	others := false
-	for _, ke := range deck.Exits {
-		if i := slices.Index(tCells[:], ke.Name); i >= 0 {
-			ways[i] = true
-		} else {
-			others = true
-		}
-	}
+// the source of their states and of the other-exits list (deckWays). The
+// buttons are appended to out, which is returned; the other-exits button
+// only when otherExits is true (false while Cancel's acting cell holds its
+// place, plan 3c K11).
+func moveButtons(ctx *Context, out []Button, otherExits bool) []Button {
+	ways, others, dark := deckWays(ctx)
 	for i, dir := range tCells {
 		idx, ok := CellIndex(ctx.Deck, dir)
 		if !ok || !cellShown(ctx.State, dir) {
 			continue
 		}
 		b := Button{Id: fixedIds[dir], Cell: idx, Label: dir, Aria: goArias[dir], Kind: KindMove, Home: HomeFixed}
-		if !known.Dark && !ways[i] {
+		if !dark && !ways[i] {
 			b.Dim = true
 			b.Aria = noWayArias[dir]
 		}
 		out = append(out, b)
 	}
-	if idx, ok := CellIndex(ctx.Deck, CellOtherExits); ok && cellShown(ctx.State, CellOtherExits) {
+	if idx, ok := CellIndex(ctx.Deck, CellOtherExits); ok && otherExits && cellShown(ctx.State, CellOtherExits) {
 		b := Button{Id: RoleId(ctx.User.UserId, CellOtherExits), Cell: idx, Label: `Other exits`, Aria: `Other exits`,
 			Kind: KindOtherExits, Home: HomeFixed}
 		if !others {
@@ -93,6 +127,33 @@ func moveButtons(ctx *Context, out []Button) []Button {
 		out = append(out, b)
 	}
 	return out
+}
+
+// deckWays reads the room's known deck exits once for ctx's player
+// (Room.Info stays their source): which T directions they take, indexed as
+// tCells; whether another known deck exit leaves (the other-exits cell's);
+// and whether the room is dark to the player (the dark offers every fixed
+// id).
+func deckWays(ctx *Context) (ways [len(tCells)]bool, others, dark bool) {
+	known := rooms.KnownExitsAt(ctx.Room, ctx.User.Character, ctx.Sight())
+	deck, _ := rooms.ForDeck(known, ctx.User.UserId)
+	for _, ke := range deck.Exits {
+		if i := slices.Index(tCells[:], ke.Name); i >= 0 {
+			ways[i] = true
+		} else {
+			others = true
+		}
+	}
+	return ways, others, known.Dark
+}
+
+// HasOtherExits reports whether ctx's room has a known deck exit off the T
+// for the player: what the other-exits button offers, and what Cancel's
+// acting cell gives way to (plan 3c K11; usercommands' acting provider
+// reads it).
+func HasOtherExits(ctx *Context) bool {
+	_, others, _ := deckWays(ctx)
+	return others
 }
 
 // shortMemo is one slot's last label fitted to a cell: the label, the cell
@@ -126,17 +187,25 @@ func shortFaceLabel(slot, label string, cellChars int) string {
 	return short
 }
 
-// providerButton is the button slot's provider shows now, under the slot's
-// role id or its content's shortcut id; ok false when the grid has no such
-// cell, the state does not show it, no provider fills it or it shows
-// nothing. An empty shortcut cell's id is dropped.
+// providerButton is the button slot's provider shows now on the grid: see
+// placedButton, with the state's grid rule (cellShown).
 func providerButton(ctx *Context, slot string) (Button, bool) {
+	return placedButton(ctx, slot, cellShown(ctx.State, slot))
+}
+
+// placedButton is the button slot's provider shows now, under the slot's
+// role id or its content's shortcut id, at the slot's grid cell; ok false
+// when the grid has no such cell, shown is false, no provider fills it or it
+// shows nothing. An empty shortcut cell's id is dropped. A special attack's
+// cell is drawn plain (plan 3c O6, K21). sideButtons passes shown true for
+// a move cell out of a fight (K29).
+func placedButton(ctx *Context, slot string, shown bool) (Button, bool) {
 	uid := ctx.User.UserId
 	shortcut := isShortcutCell(slot)
 	idx, placed := CellIndex(ctx.Deck, slot)
 	p := providerFor(slot)
 	var face Face
-	ok := placed && p != nil && cellShown(ctx.State, slot)
+	ok := placed && p != nil && shown
 	if ok {
 		face, ok = p.Face(ctx)
 	}
@@ -155,14 +224,15 @@ func providerButton(ctx *Context, slot string) (Button, bool) {
 	if shortcut {
 		b.Home = HomeShortcut
 		b.Id = ShortcutId(uid, slot, face.Key)
+		b.Plain = cellKinds[slot] == `combat-move`
 	} else {
 		b.Id = RoleId(uid, slot)
 	}
 	return b, true
 }
 
-// Signature is top's content as one comparable string (the note and each
-// button's pin included), reset left out: the
+// Signature is top's content as one comparable string (the note, each
+// button's pin and plain, and Side included), reset left out: the
 // watcher sends Char.Buttons only when it changes. It keeps the ids, where
 // the spec says content without ids (decision A3): at the top an id changes
 // only with its content, so dropping them would hide new content that kept
@@ -172,7 +242,7 @@ func Signature(top Top) string {
 	// quoted string cannot run into its neighbour. The quotes are appended
 	// into one buffer, sized up front, because the watcher builds this for
 	// every deck player each round (guard 9, cost).
-	b := make([]byte, 0, 16+96*len(top.Top))
+	b := make([]byte, 0, 16+96*(len(top.Top)+len(top.Side)))
 	b = strconv.AppendQuote(b, top.State)
 	b = append(b, '|')
 	b = strconv.AppendQuote(b, top.Note)
@@ -183,7 +253,7 @@ func Signature(top Top) string {
 			b = append(b, '0')
 		}
 	}
-	for _, btn := range top.Top {
+	button := func(btn Button) {
 		b = append(b, '\n')
 		b = strconv.AppendQuote(b, btn.Id)
 		b = append(b, '|')
@@ -198,6 +268,16 @@ func Signature(top Top) string {
 		flag(btn.Opens)
 		flag(btn.LongOpens)
 		flag(btn.Pin)
+		flag(btn.Plain)
+	}
+	for _, btn := range top.Top {
+		button(btn)
+	}
+	if len(top.Side) > 0 {
+		b = append(b, "\nside"...) // no button line starts with s: each starts with a quote
+		for _, btn := range top.Side {
+			button(btn)
+		}
 	}
 	return string(b)
 }
