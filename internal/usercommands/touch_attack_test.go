@@ -1,0 +1,317 @@
+package usercommands
+
+import (
+	"testing"
+
+	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/stretchr/testify/require"
+)
+
+// attackLevel is Attack's level on ctx: the tap's (long false) or the long
+// press's, at path.
+func attackLevel(t *testing.T, ctx *buttons.Context, long bool, path ...string) []buttons.Item {
+	t.Helper()
+	lf, ok := attackProvider{}.Level(ctx, buttons.Descriptor{Slot: buttons.RoleAttack, Long: long, Path: path})
+	require.True(t, ok, "the level at %v builds", path)
+	return lf.Items
+}
+
+// attackKeys are a level's item keys in its order.
+func attackKeys(t *testing.T, ctx *buttons.Context, long bool, path ...string) []string {
+	t.Helper()
+	keys := []string{}
+	for _, it := range attackLevel(t, ctx, long, path...) {
+		keys = append(keys, it.Key)
+	}
+	return keys
+}
+
+// byKey and byRef index a level's items by key and by bound ref.
+func byKey(items []buttons.Item) map[string]buttons.Item {
+	out := map[string]buttons.Item{}
+	for _, it := range items {
+		out[it.Key] = it
+	}
+	return out
+}
+
+func byRef(items []buttons.Item) map[string]buttons.Item {
+	out := map[string]buttons.Item{}
+	for _, it := range items {
+		out[it.Ref] = it
+	}
+	return out
+}
+
+// makeHostile sets mob id to attack players on sight, as the Skeleton does.
+func makeHostile(t *testing.T, id int, on bool) {
+	t.Helper()
+	m := mobs.GetInstance(id)
+	require.NotNil(t, m)
+	orig := m.AutoAggro
+	m.AutoAggro = on
+	t.Cleanup(func() { m.AutoAggro = orig })
+}
+
+// K13, D20: with exactly one creature here hostile to the player, a tap
+// attacks it. The long press always opens the moves.
+func TestAttack_OneHostileCreatureIsAttackedOnATap(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	require.True(t, actions.HostileTo(mobs.GetInstance(100), user), "premise: the Skeleton attacks on sight")
+	face, ok := attackProvider{}.Face(interactCtx(user, room))
+	require.True(t, ok)
+	require.Equal(t, "Attack", face.Label)
+	require.False(t, face.Opens, "one hostile: the tap acts")
+	require.True(t, face.Long)
+	require.True(t, face.LongOpens)
+	require.False(t, face.Dim)
+	line, ok := attackProvider{}.Line(interactCtx(user, room), false)
+	require.True(t, ok)
+	require.Equal(t, "attack #100", line)
+}
+
+// K13: two hostile creatures open the pick, each named as look names it.
+func TestAttack_TwoHostilesOpenThePick(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	addSkeleton(t, room, 101)
+	makeHostile(t, 101, true)
+	face, _ := attackProvider{}.Face(interactCtx(user, room))
+	require.True(t, face.Opens)
+	_, pressable := attackProvider{}.Line(interactCtx(user, room), false)
+	require.False(t, pressable, "the tap opens, it runs nothing")
+	pick := byKey(attackLevel(t, interactCtx(user, room), false))
+	require.Equal(t, "attack #101", pick["#101"].Line)
+	require.Equal(t, "Skeleton #2", pick["#101"].Label)
+	require.Equal(t, "Attack Skeleton #2", pick["#101"].Aria)
+	require.Equal(t, messaging.SightShapes, pick["#101"].Need, "attack's id form reaches a shape")
+}
+
+// K15, D20: a creature that is not hostile (a shopkeeper) is in the pick,
+// after the hostile ones, and never the tap's target.
+func TestAttack_AShopkeeperIsPickedButNeverTapped(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	shopkeeper(t, room, 102, "Ana")
+	line, ok := attackProvider{}.Line(interactCtx(user, room), false)
+	require.True(t, ok)
+	require.Equal(t, "attack #100", line, "the tap still attacks the one hostile creature")
+	require.Equal(t, []string{"#100", "#102"}, attackKeys(t, interactCtx(user, room), false))
+}
+
+// K15: hostile creatures lead the pick whatever the room's order.
+func TestAttack_HostileCreaturesLeadThePick(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	makeHostile(t, 100, false)
+	addSkeleton(t, room, 101)
+	makeHostile(t, 101, true)
+	require.Equal(t, []string{"#101", "#100"}, attackKeys(t, interactCtx(user, room), false))
+	line, _ := attackProvider{}.Line(interactCtx(user, room), false)
+	require.Equal(t, "attack #101", line)
+}
+
+// K15, S14, R1: at full sight a companion and a creature players may not
+// attack are never listed; nor is a player (PvP stays typed). (Below full
+// sight every figure is listed: TestAttack_AShapeIsListedByItsShapeLabel.)
+func TestAttack_NeverListsACompanionAnImmuneCreatureOrAPlayer(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	skel := mobs.GetInstance(100)
+	skel.Character.Charm(2, 10, "")
+	t.Cleanup(func() { skel.Character.Charmed = nil })
+	addSkeleton(t, room, 101)
+	mobs.GetInstance(101).PlayerAttackImmune = true
+	shopkeeper(t, room, 102, "Ana")
+	require.Equal(t, []string{"#102"}, attackKeys(t, interactCtx(user, room), false))
+}
+
+// K13: dim when nothing here can be attacked; the tap still presses and is
+// refused as typed (P6).
+func TestAttack_DimWithNothingToAttack(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	skel := mobs.GetInstance(100)
+	skel.Character.Charm(2, 10, "")
+	t.Cleanup(func() { skel.Character.Charmed = nil })
+	face, _ := attackProvider{}.Face(interactCtx(user, room))
+	require.True(t, face.Dim, "Bobrick is here, and a player never counts")
+	require.False(t, face.Opens)
+	line, ok := attackProvider{}.Line(interactCtx(user, room), false)
+	require.True(t, ok)
+	require.Equal(t, "attack", line)
+}
+
+// K13: the long level lists the moves this character can do in
+// Touch.CombatMoveOrder's order, then the moves the order leaves out; Break
+// off only in a fight, Cancel only while acting; the moves dim while the
+// timer runs.
+func TestAttack_TheLongLevelListsTheMovesThenBreakOffAndCancel(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	armedFighter(t, user)
+	moveOrder(t, "grapple", "kick", "bash", "trip")
+	require.Equal(t, []string{"grapple", "kick", "bash", "trip"}, attackKeys(t, interactCtx(user, room), true))
+	fight(t, user)
+	require.Equal(t, []string{"grapple", "kick", "bash", "trip", "break"}, attackKeys(t, interactCtx(user, room), true))
+	brk := byKey(attackLevel(t, interactCtx(user, room), true))["break"]
+	require.Equal(t, "Break off", brk.Label)
+	require.Equal(t, "break", brk.Line)
+	castSpell(t, user)
+	require.Equal(t, []string{"grapple", "kick", "bash", "trip", "break", "cancel"}, attackKeys(t, interactCtx(user, room), true))
+	orig := user.Character.Cooldowns
+	user.Character.Cooldowns = characters.Cooldowns{actions.SpecialMoveCooldownTag: 2}
+	t.Cleanup(func() { user.Character.Cooldowns = orig })
+	lvl := byKey(attackLevel(t, interactCtx(user, room), true))
+	require.True(t, lvl["kick"].Dim)
+	require.False(t, lvl["break"].Dim)
+	require.False(t, lvl["cancel"].Dim)
+
+	moveOrder(t, "kick")
+	keys := attackKeys(t, interactCtx(user, room), true)
+	require.Equal(t, "kick", keys[0])
+	require.ElementsMatch(t, []string{"kick", "bash", "trip", "grapple", "break", "cancel"}, keys,
+		"a move the order leaves out still lists")
+}
+
+// K13, S6: out of a fight an aimed move opens a pick of what it may be aimed
+// at; in a fight it runs bare and keeps the target.
+func TestAttack_AMoveOutOfAFightPicksItsTarget(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	armedFighter(t, user)
+	moveOrder(t, testMoveOrder...)
+	bash := byKey(attackLevel(t, interactCtx(user, room), true))["bash"]
+	require.True(t, bash.Opens)
+	require.Equal(t, "bash", bash.Sub)
+	pick := byKey(attackLevel(t, interactCtx(user, room), true, "bash"))
+	require.Equal(t, "bash #100", pick["#100"].Line)
+	fight(t, user)
+	bash = byKey(attackLevel(t, interactCtx(user, room), true))["bash"]
+	require.False(t, bash.Opens)
+	require.Equal(t, "bash", bash.Line)
+}
+
+// K8, S7: in a fight fire names the combat target and is bound to it at full
+// sight.
+func TestAttack_FireInAFightNamesTheTarget(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	armedFighter(t, user)
+	holdLoadedBow(t, user)
+	moveOrder(t, testMoveOrder...)
+	fight(t, user)
+	fire := byKey(attackLevel(t, interactCtx(user, room), true))["fire"]
+	require.Equal(t, "fire #100", fire.Line)
+	require.Equal(t, "#100", fire.Ref)
+	require.Equal(t, messaging.SightFull, fire.Need)
+}
+
+// K8, S8: throw opens a pick of the throwables carried, each line naming its
+// item and bound to it while carried.
+func TestAttack_ThrowPicksAThrowable(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	moveOrder(t, testMoveOrder...)
+	flask := throwableFlask(t, user)
+	ctx := interactCtx(user, room)
+	throw := byKey(attackLevel(t, ctx, true))["throw"]
+	require.True(t, throw.Opens)
+	require.Equal(t, "throw", throw.Sub)
+	it := byKey(attackLevel(t, ctx, true, "throw"))[flask.ShorthandId()]
+	require.Equal(t, "throw "+flask.ShorthandId(), it.Line)
+	require.NotNil(t, it.Holds)
+	require.True(t, it.Holds(ctx))
+	user.Character.RemoveItem(flask)
+	require.False(t, it.Holds(ctx.Fresh()), "no longer carried: stale")
+}
+
+// K13, P26: in a fight with one foe the tap opens the moves; with several it
+// opens the pick, which switches targets.
+func TestAttack_InAFightOneFoeOpensTheMovesAndSeveralThePick(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	fight(t, user)
+	face, _ := attackProvider{}.Face(interactCtx(user, room))
+	require.True(t, face.Opens)
+	require.Contains(t, attackKeys(t, interactCtx(user, room), false), "break", "one foe: the moves")
+	addSkeleton(t, room, 101)
+	makeHostile(t, 101, true)
+	pick := byKey(attackLevel(t, interactCtx(user, room), false))
+	require.Equal(t, "target #101", pick["#101"].Line)
+	require.Equal(t, "target #100", pick["#100"].Line)
+}
+
+// Plan 3c K15 and plan 3a-2 B40: below full sight every figure is listed
+// by its shape label, in VisibleLabels' one numbering, a player too (Bobrick
+// is Figure #1, the Skeleton Figure #2, Ana Figure #3), each line the ref
+// typing would send and bound at shapes; Task 10's
+// TestTouchGuard_AttackAtShapesDoesNotTellAPlayerFromACreature holds the
+// same labels against Consider's. A shape is never the tap's target, though
+// the Skeleton is hostile: the tap opens the pick.
+func TestAttack_AShapeIsListedByItsShapeLabel(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	shopkeeper(t, room, 102, "Ana")
+	setLamp(t, user, room, 30, messaging.SightShapes)
+	pick := byRef(attackLevel(t, interactCtx(user, room), false))
+	require.Len(t, pick, 3)
+	require.Equal(t, "Figure #1", pick["@2"].Label, "a player is listed at shapes, as Consider lists one (B40)")
+	require.Equal(t, "attack @2", pick["@2"].Line)
+	require.Equal(t, "Figure #2", pick["#100"].Label)
+	require.Equal(t, "attack #100", pick["#100"].Line)
+	require.Equal(t, "Figure #3", pick["#102"].Label)
+	for ref, it := range pick {
+		require.Equal(t, messaging.SightShapes, it.Need, ref)
+		require.Equal(t, "Attack "+it.Label, it.Aria, "%s: the aria names no one", ref)
+	}
+	face, _ := attackProvider{}.Face(interactCtx(user, room))
+	require.True(t, face.Opens, "a shape is never the tap's target")
+	_, acts := attackProvider{}.Line(interactCtx(user, room), false)
+	require.False(t, acts)
+}
+
+// D30, T13: a screen reader has no long press, so Attack has no corner
+// mark, its tap opens, and its tap level ends with the "Special attacks"
+// item (O7; path step moves), which opens the long level. Task 10's screen
+// reader scene walks the same path.
+func TestAttack_AScreenReaderReachesTheMovesByTap(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	armedFighter(t, user)
+	moveOrder(t, testMoveOrder...)
+	ctx := interactCtx(user, room)
+	ctx.ScreenReader = true
+	face, _ := attackProvider{}.Face(ctx)
+	require.False(t, face.Long)
+	require.False(t, face.LongOpens)
+	require.True(t, face.Opens)
+	_, acts := attackProvider{}.Line(ctx, false)
+	require.False(t, acts, "the tap opens, even with one hostile creature")
+	keys := attackKeys(t, ctx, false)
+	require.Equal(t, []string{"#100", "moves"}, keys)
+	moves := byKey(attackLevel(t, ctx, false))["moves"]
+	require.Equal(t, "Special attacks", moves.Label, "the player's words (O7)")
+	require.Equal(t, "Special attacks", moves.Aria)
+	require.True(t, moves.Opens)
+	require.Contains(t, attackKeys(t, ctx, false, "moves"), "kick")
+	require.Equal(t, "bash #100", byKey(attackLevel(t, ctx, false, "moves", "bash"))["#100"].Line)
+}
