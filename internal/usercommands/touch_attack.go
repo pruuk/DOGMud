@@ -140,7 +140,8 @@ func (s *attackScan) srTapOpens() bool {
 // Face (K13): out of a fight, dim with nothing to attack (the tap then runs
 // a bare attack, refused as typed, P6), a tap that acts with one hostile
 // creature, else a tap that opens the pick; in a fight the tap always opens.
-// The long press always opens the moves. A screen reader has no long press
+// The long press opens the moves when that level lists something (hasMoves),
+// else the face carries none. A screen reader has no long press
 // (D30): there the face carries none, and the tap opens whenever its level
 // lists something, that level ending with the moves.
 func (attackProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
@@ -152,7 +153,8 @@ func (attackProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 		opens := s.srTapOpens()
 		return buttons.Face{Label: `Attack`, Opens: opens, Dim: !opens}, true
 	}
-	f := buttons.Face{Label: `Attack`, Opens: true, Long: true, LongOpens: true}
+	long := s.hasMoves()
+	f := buttons.Face{Label: `Attack`, Opens: true, Long: long, LongOpens: long}
 	switch {
 	case s.combat:
 	case len(s.targets) == 0:
@@ -191,7 +193,7 @@ func (attackProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (buttons
 	if ctx == nil || ctx.User == nil || ctx.Room == nil {
 		return buttons.LevelFace{}, false
 	}
-	s := newAttackScan(ctx)
+	s := attackScanOf(ctx)
 	path := d.Path
 	if !d.Long && len(path) > 0 && path[0] == movesStep && ctx.ScreenReader {
 		return s.movesOrMove(path[1:])

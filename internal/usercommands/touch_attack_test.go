@@ -65,6 +65,7 @@ func TestAttack_OneHostileCreatureIsAttackedOnATap(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	forgetDeck(t, user)
+	armedFighter(t, user)
 	require.True(t, actions.HostileTo(mobs.GetInstance(100), user), "premise: the Skeleton attacks on sight")
 	face, ok := attackProvider{}.Face(interactCtx(user, room))
 	require.True(t, ok)
@@ -153,6 +154,28 @@ func TestAttack_DimWithNothingToAttack(t *testing.T) {
 	line, ok := attackProvider{}.Line(interactCtx(user, room), false)
 	require.True(t, ok)
 	require.Equal(t, "attack", line)
+}
+
+// K13: a long press needs a level to open. seedAllRegistries' human has no
+// body parts, so out of a fight and not acting it can do no move: the long
+// level lists nothing, and the face offers no long press. An armed fighter
+// has moves, so its face does.
+func TestAttack_NoLongPressWhenTheMovesLevelListsNothing(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	_, listed := attackProvider{}.Level(interactCtx(user, room), buttons.Descriptor{Slot: buttons.RoleAttack, Long: true})
+	require.False(t, listed, "premise: the moves level lists nothing")
+	face, ok := attackProvider{}.Face(interactCtx(user, room))
+	require.True(t, ok)
+	require.Equal(t, "Attack", face.Label)
+	require.False(t, face.Long)
+	require.False(t, face.LongOpens)
+	armedFighter(t, user)
+	face, ok = attackProvider{}.Face(interactCtx(user, room))
+	require.True(t, ok)
+	require.True(t, face.Long)
+	require.True(t, face.LongOpens)
 }
 
 // K13: the long level lists the moves this character can do in
