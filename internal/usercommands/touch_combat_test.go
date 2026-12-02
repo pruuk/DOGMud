@@ -6,12 +6,18 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/connections"
+	"github.com/GoMudEngine/GoMud/internal/exit"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/species"
+	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/activity"
 	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
@@ -330,4 +336,256 @@ func TestCombat_FireGoesStaleBelowFullSight(t *testing.T) {
 	res := buttons.Press(interactCtx(user, room), top[buttons.CellMove2].Id, false)
 	require.True(t, res.OK)
 	require.Equal(t, "bash", res.Line)
+}
+
+// contextCellNames are the contextual cells in slot order.
+var contextCellNames = []string{buttons.CellContext1, buttons.CellContext2, buttons.CellContext3}
+
+// testMendingId is healingPotion's condition: a health tick with a
+// positive percent, what K10 reads as healing.
+const testMendingId = 9302
+
+// slotLabels are the first n contextual cells' labels, "" for an empty one.
+func slotLabels(top map[string]buttons.Button, n int) []string {
+	out := make([]string, n)
+	for i, c := range contextCellNames[:n] {
+		out[i] = top[c].Label
+	}
+	return out
+}
+
+// castSpell starts a cast of Sparks for user, as cancel_spell_test.go does;
+// its cleanup stops it.
+func castSpell(t *testing.T, user *users.UserRecord) {
+	t.Helper()
+	if user.Character.Activity == nil {
+		user.Character.Activity = activity.NewMachine()
+	}
+	require.NoError(t, user.Character.Activity.TransitionToCasting(
+		activity.CastingData{SpellId: "sparks", ConvictionSpent: 3, FoldsNeeded: 4},
+		state.TransitionReason{Trigger: activity.TriggerCastBegin}))
+	t.Cleanup(func() { stopCasting(user) })
+	require.True(t, user.Character.IsActing(), "premise: casting")
+}
+
+// stopCasting ends user's cast.
+func stopCasting(user *users.UserRecord) {
+	_ = user.Character.Activity.TransitionToFree(state.TransitionReason{Trigger: "test-cleanup"})
+}
+
+// foeHeldBy puts mob mobId in a fight aimed at ref.
+func foeHeldBy(t *testing.T, mobId int, ref state.ActorRef) {
+	t.Helper()
+	m := mobs.GetInstance(mobId)
+	require.NotNil(t, m)
+	orig := m.Character.CombatPhase
+	m.Character.CombatPhase = combatphase.NewMachine()
+	require.NoError(t, m.Character.CombatPhase.TransitionToEngaging(combatphase.EngagingData{Target: ref}, state.TransitionReason{}))
+	t.Cleanup(func() { m.Character.CombatPhase = orig })
+}
+
+// engageMob puts u in an engaged fight with mob mobId (EngagedTarget reads
+// only the Engaged phase, so the round tick advances it).
+func engageMob(t *testing.T, u *users.UserRecord, mobId int) {
+	t.Helper()
+	m := combatphase.NewMachine()
+	require.NoError(t, m.TransitionToEngaging(combatphase.EngagingData{Target: state.ActorRef{MobInstanceId: mobId}}, state.TransitionReason{}))
+	m.OnRoundTick()
+	u.Character.CombatPhase = m
+	t.Cleanup(func() { u.Character.CombatPhase = combatphase.NewMachine() })
+	require.Equal(t, mobId, u.Character.EngagedTarget().MobInstanceId, "premise: engaged")
+}
+
+// healingPotion is a drinkable potion named name whose condition ticks
+// health back (K10, S22), not yet carried. It adds its condition to the
+// registry seedAllRegistries built (conditions 100 and 101 and the shipped
+// records) rather than replacing it: conditions has no add-one helper, and
+// SeedConditionsForTest swaps the whole map, so the map is rebuilt from
+// GetAllConditionIds and GetConditionSpec with the potion's condition added,
+// and the cleanup puts the previous map back (seedAllRegistries' own, whose
+// cleanup then runs on it as before).
+func healingPotion(t *testing.T, name string) items.Item {
+	t.Helper()
+	specs := map[int]*conditions.ConditionSpec{}
+	for _, id := range conditions.GetAllConditionIds() {
+		specs[id] = conditions.GetConditionSpec(id)
+	}
+	require.NotNil(t, specs[101], "premise: seedAllRegistries' conditions are seeded")
+	specs[testMendingId] = &conditions.ConditionSpec{ConditionId: testMendingId, Name: "Test Mending", RoundInterval: 1,
+		TriggerCount: 3, TickPool: "health", TickPercent: 5}
+	restore := conditions.SeedConditionsForTest(specs)
+	t.Cleanup(func() {
+		restore()
+		if conditions.GetConditionSpec(101) == nil {
+			t.Error("healingPotion's cleanup lost seedAllRegistries' conditions")
+		}
+	})
+	require.NotNil(t, conditions.GetConditionSpec(101), "premise: seedAllRegistries' conditions are still there")
+	p := items.Item{ItemId: 90030, Spec: &items.ItemSpec{ItemId: 90030, Name: name, Type: items.Potion,
+		Subtype: items.Drinkable, ConditionIds: []int{testMendingId}}}
+	p.Validate()
+	require.True(t, actions.IsHealingPotion(p), "premise: K10 reads it as healing")
+	return p
+}
+
+// K9: the slots fill in rank order, Cancel while casting, then Taunt while
+// someone else holds the player's foe, then a healing potion. Sideways has
+// three slots; upright two, so the potion is left out there.
+func TestCombat_ContextualSlotsFillInRankOrder(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	fight(t, user)
+	foeHeldBy(t, 100, state.ActorRef{UserId: 2})
+	carry(t, user, healingPotion(t, "Small Red Potion"))
+	castSpell(t, user)
+	side := topByCell(t, user, room, sidewaysTestDeck, combatCellNames...)
+	require.Equal(t, []string{"Cancel", "Taunt", "Potion"}, slotLabels(side, 3))
+	buttons.EndFight(user.UserId)
+	up := topByCell(t, user, room, uprightDeck, combatCellNames...)
+	require.Equal(t, []string{"Cancel", "Taunt"}, slotLabels(up, 2))
+	res := buttons.Press(interactCtx(user, room), up[buttons.CellContext2].Id, false)
+	require.True(t, res.OK)
+	require.Equal(t, "taunt", res.Line, "a bare taunt keeps the target (S6)")
+}
+
+// K9: a slot keeps its content while it still applies. When the foe turns on
+// the player Taunt goes, and the potion stays in contextual 2 with its id.
+func TestCombat_ASlotKeepsItsContent(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	fight(t, user)
+	foeHeldBy(t, 100, state.ActorRef{UserId: 2})
+	carry(t, user, healingPotion(t, "Small Red Potion"))
+	top := topByCell(t, user, room, uprightDeck, combatCellNames...)
+	require.Equal(t, []string{"Taunt", "Potion"}, slotLabels(top, 2))
+	potion := top[buttons.CellContext2].Id
+	foeHeldBy(t, 100, state.ActorRef{UserId: user.UserId})
+	top = topByCell(t, user, room, uprightDeck, combatCellNames...)
+	require.Equal(t, []string{"", "Potion"}, slotLabels(top, 2), "the potion keeps its slot")
+	require.Equal(t, potion, top[buttons.CellContext2].Id, "same content, same id")
+}
+
+// P27: once per fight, a higher-ranked candidate left out takes contextual 2.
+// Casting brings Cancel in over the potion; when the cast ends the potion
+// returns; a second cast in the same fight does not swap again.
+func TestCombat_OneSwapAFight(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	fight(t, user)
+	foeHeldBy(t, 100, state.ActorRef{UserId: 2})
+	carry(t, user, healingPotion(t, "Small Red Potion"))
+	require.Equal(t, []string{"Taunt", "Potion"}, slotLabels(topByCell(t, user, room, uprightDeck, combatCellNames...), 2))
+	castSpell(t, user)
+	require.Equal(t, []string{"Taunt", "Cancel"}, slotLabels(topByCell(t, user, room, uprightDeck, combatCellNames...), 2),
+		"Cancel outranks the potion and takes contextual 2")
+	f, _ := buttons.FightOf(user.UserId)
+	require.True(t, f.Swapped)
+	stopCasting(user)
+	require.Equal(t, []string{"Taunt", "Potion"}, slotLabels(topByCell(t, user, room, uprightDeck, combatCellNames...), 2),
+		"the cast ended: the potion comes back")
+	castSpell(t, user)
+	require.Equal(t, []string{"Taunt", "Potion"}, slotLabels(topByCell(t, user, room, uprightDeck, combatCellNames...), 2),
+		"the swap is spent for this fight")
+}
+
+// K9, R12, S20: Assist shows only with party auto-attack off, while a member
+// here fights a foe the player is not fighting; its line names the member,
+// and assist resolves that name back to them.
+func TestCombat_AssistOnlyWithAutoAttackOff(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	bob := users.GetByUserId(2)
+	p := parties.New(user.UserId)
+	require.NotNil(t, p)
+	require.True(t, p.InvitePlayer(bob.UserId))
+	require.True(t, p.AcceptInvite(bob.UserId))
+	addSkeleton(t, room, 101)
+	fight(t, user)
+	engageMob(t, bob, 101)
+	require.Equal(t, []string{"", ""}, slotLabels(topByCell(t, user, room, uprightDeck, combatCellNames...), 2),
+		"auto-attack on (the default): no Assist")
+	user.Character.SetSetting("autoattack", "off")
+	t.Cleanup(func() { user.Character.SetSetting("autoattack", "") })
+	top := topByCell(t, user, room, uprightDeck, combatCellNames...)
+	require.Equal(t, []string{"Assist", ""}, slotLabels(top, 2))
+	require.Equal(t, "Assist Bobrick", top[buttons.CellContext1].Aria)
+	res := buttons.Press(interactCtx(user, room), top[buttons.CellContext1].Id, false)
+	require.True(t, res.OK)
+	require.Equal(t, "assist Bobrick", res.Line)
+	engageMob(t, bob, 100)
+	require.Equal(t, []string{"", ""}, slotLabels(topByCell(t, user, room, uprightDeck, combatCellNames...), 2),
+		"Bobrick fights the player's own foe: nothing to assist")
+}
+
+// K10, S23: the potion slot offers the first healing potion in quaff's own
+// order (the bandolier, then the backpack) and quaffs that one item; once it
+// is gone the press is stale and the slot offers the next potion.
+func TestCombat_ThePotionSlotQuaffsTheItemItShows(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	fight(t, user)
+	carry(t, user, healingPotion(t, "Small Red Potion"))
+	belt := healingPotion(t, "Healing Salve")
+	orig := user.Character.PotionItems
+	user.Character.PotionItems = []items.Item{belt}
+	t.Cleanup(func() { user.Character.PotionItems = orig })
+	top := topByCell(t, user, room, uprightDeck, combatCellNames...)
+	slot := top[buttons.CellContext1]
+	require.Equal(t, "Potion", slot.Label)
+	require.Equal(t, "Quaff Healing Salve", slot.Aria, "the bandolier first")
+	res := buttons.Press(interactCtx(user, room), slot.Id, false)
+	require.True(t, res.OK)
+	require.Equal(t, "quaff "+belt.ShorthandId(), res.Line)
+	user.Character.PotionItems = nil
+	require.False(t, buttons.Press(interactCtx(user, room), slot.Id, false).OK, "that potion is gone: stale")
+	next := topByCell(t, user, room, uprightDeck, combatCellNames...)[buttons.CellContext1]
+	require.Equal(t, "Quaff Small Red Potion", next.Aria)
+	require.NotEqual(t, slot.Id, next.Id, "new content, new id")
+}
+
+// K11: out of a fight, Cancel takes the other-exits cell while acting only
+// when the room has no other exit, so nothing is hidden; the cell holds one
+// button either way. In a fight the contextual Cancel stands in.
+func TestCombat_CancelTakesTheOtherExitsCellOnlyWithNoOtherExit(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	idx, ok := buttons.CellIndex(uprightDeck, buttons.CellActing)
+	require.True(t, ok)
+	other, _ := buttons.CellIndex(uprightDeck, buttons.CellOtherExits)
+	require.Equal(t, other, idx, "premise: one place")
+	at := func() []buttons.Button {
+		out := []buttons.Button{}
+		for _, b := range buttons.BuildTop(interactCtx(user, room)).Top {
+			if b.Cell == idx {
+				out = append(out, b)
+			}
+		}
+		return out
+	}
+	got := at()
+	require.Len(t, got, 1)
+	require.Equal(t, "Other exits", got[0].Label, "not acting")
+	castSpell(t, user)
+	got = at()
+	require.Len(t, got, 1, "one button in the cell")
+	require.Equal(t, "Cancel", got[0].Label, "only north leads out, and the T shows it")
+	res := buttons.Press(interactCtx(user, room), got[0].Id, false)
+	require.True(t, res.OK)
+	require.Equal(t, "cancel", res.Line)
+	room.Exits["portal"] = exit.RoomExit{RoomId: 2}
+	got = at()
+	require.Len(t, got, 1)
+	require.Equal(t, "Other exits", got[0].Label, "an other exit keeps its cell")
+	require.False(t, got[0].Dim)
+	delete(room.Exits, "portal")
+	fight(t, user)
+	buttons.BuildTop(interactCtx(user, room))
+	f, _ := buttons.FightOf(user.UserId)
+	require.Equal(t, "cancel", f.Context[0], "in a fight the contextual Cancel ranks first")
 }
