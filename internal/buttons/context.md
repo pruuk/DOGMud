@@ -42,7 +42,14 @@ or a card's Leave) and `Top.Note` (json `note`, omitted when empty: "Type
 your answer" over a greyed deck, "Page N of M" at a page stop); `Signature`
 quotes both. On the top of a choice state a button's `cell` is its place in
 the list (cell 0 the back slot), as in a level; in the other states it is
-its place on the grid.
+its place on the grid. Plan 3c added `Button.Health` (json `health`,
+omitted when 0): the button's slot on the web client's Health tab grid
+beside the bars (four rows of two, counted from 1 in reading order; 0 is
+not shown there). `placedButton` sets it from the one table `healthSlots`
+in `layout.go`, keyed by state (in a fight Flee, the special attacks and the
+contextual slots; free and asleep Attack and the `Top.Side` special
+attacks), and `Signature` quotes it. The client places Health's buttons by
+this field alone and keeps no copy of the deck's places.
 
 ## Every other id (`ids.go`)
 

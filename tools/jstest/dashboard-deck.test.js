@@ -670,12 +670,12 @@ D.setButtons(null);
 // --- a fight, wired (plan 3c, K1, K17, O6) -------------------------------------
 
 var FIGHT = { state: 'combat', reset: false, top: [
-    choice('b00000030', 0, 'Flee'),
-    choice('b00000041', 1, 'Bash', { home: 'shortcut', plain: true, dim: true }), choice('b00000042', 2, 'Trip', { home: 'shortcut', plain: true, dim: true }),
-    choice('b00000051', 3, 'Taunt', { home: 'shortcut' }),
+    choice('b00000030', 0, 'Flee', { health: 1 }),
+    choice('b00000041', 1, 'Bash', { home: 'shortcut', plain: true, dim: true, health: 3 }), choice('b00000042', 2, 'Trip', { home: 'shortcut', plain: true, dim: true, health: 4 }),
+    choice('b00000051', 3, 'Taunt', { home: 'shortcut', health: 2 }),
     choice('b00000001', 5, 'Inter-\nact', { aria: 'Interact', opens: true }),
-    choice('b00000043', 6, 'Kick', { home: 'shortcut', plain: true, dim: true }), choice('b00000044', 7, 'Grap-\nple', { home: 'shortcut', plain: true, dim: true }),
-    choice('b00000052', 8, 'Re-\nnew', { home: 'shortcut' })] };
+    choice('b00000043', 6, 'Kick', { home: 'shortcut', plain: true, dim: true, health: 5 }), choice('b00000044', 7, 'Grap-\nple', { home: 'shortcut', plain: true, dim: true, health: 6 }),
+    choice('b00000052', 8, 'Re-\nnew', { home: 'shortcut', health: 7 })] };
 D._drawerActive = null;
 D.setMoves(tower);
 clock += 600;
@@ -712,10 +712,10 @@ D._vitalsDeck = vitalsDeck;
 function healthLabels() { return D._vitalsMemo.cells.map(function (c) { return c.kind === 'srv' ? c.label : c.kind; }); }
 var FREE3c = { state: 'free', reset: false, top: [
     choice('b00000001', 5, 'Inter-\nact', { aria: 'Interact', opens: true }),
-    choice('b00000002', 9, 'Attack', { long: true, opens: true, longOpens: true })], side: [
-    choice('b00000061', 1, 'Bash', { home: 'shortcut', plain: true, opens: true }),
-    choice('b00000062', 2, 'Trip', { home: 'shortcut', plain: true, opens: true }),
-    choice('b00000063', 6, 'Venom\ncoat', { home: 'shortcut', plain: true })] };
+    choice('b00000002', 9, 'Attack', { long: true, opens: true, longOpens: true, health: 1 })], side: [
+    choice('b00000061', 1, 'Bash', { home: 'shortcut', plain: true, opens: true, health: 3 }),
+    choice('b00000062', 2, 'Trip', { home: 'shortcut', plain: true, opens: true, health: 4 }),
+    choice('b00000063', 6, 'Venom\ncoat', { home: 'shortcut', plain: true, health: 5 })] };
 D._drawerActive = null;
 D.setMoves(tower);
 clock += 600;

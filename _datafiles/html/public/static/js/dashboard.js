@@ -852,7 +852,7 @@
           var hs = TD.healthShape(s);
           this._sizeDeck(vitalsDeck, hs);
           vitalsDeck.classList.toggle("deck-dead", this._deckMode === "dead");
-          this._drawDeck(vitalsDeck, this._vitalsMemo, TD.healthCells(st, s, hs), active);
+          this._drawDeck(vitalsDeck, this._vitalsMemo, TD.healthCells(st, hs), active);
         }
       }
 

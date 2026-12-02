@@ -36,21 +36,24 @@ function btn(id, cell, label, extra) {
 }
 // A special attack (K2: a shortcut, home shortcut kept, drawn plain, O6
 // and K21; dimmed while the shared cooldown runs, K7) and a contextual
-// cell (a shortcut with the dotted edge).
-function move(id, cell, label) { return btn(id, cell, label, { home: 'shortcut', plain: true, dim: true }); }
-function ctx(id, cell, label) { return btn(id, cell, label, { home: 'shortcut' }); }
-var FLEE = btn('b00000030', 0, 'Flee');
+// cell (a shortcut with the dotted edge). health is the button's slot on
+// the Health tab's grid, as the server names it (Button.Health, layout.go
+// healthSlots): in a fight Flee 1, context 1 2, the moves 3 to 6, context
+// 2 7, context 3 8; out of a fight Attack 1, the moves 3 to 6.
+function move(id, cell, label, health) { return btn(id, cell, label, { home: 'shortcut', plain: true, dim: true, health: health }); }
+function ctx(id, cell, label, health) { return btn(id, cell, label, { home: 'shortcut', health: health }); }
+var FLEE = btn('b00000030', 0, 'Flee', { health: 1 });
 var INTERACT_UP = btn('b00000001', 5, 'Inter-\nact', { aria: 'Interact', opens: true });
 var INTERACT_SIDE = btn('b00000001', 8, 'Inter-\nact', { aria: 'Interact', opens: true });
 // The approved mockup's fight (final-review.html, S45). Upright: Flee 0,
 // moves 1, 2, 6, 7, Taunt 3, Renew 8.
 var COMBAT = { state: 'combat', reset: false, top: [FLEE,
-    move('b00000041', 1, 'Bash'), move('b00000042', 2, 'Trip'), ctx('b00000051', 3, 'Taunt'), INTERACT_UP,
-    move('b00000043', 6, 'Kick'), move('b00000044', 7, 'Grap-\nple'), ctx('b00000052', 8, 'Re-\nnew')] };
+    move('b00000041', 1, 'Bash', 3), move('b00000042', 2, 'Trip', 4), ctx('b00000051', 3, 'Taunt', 2), INTERACT_UP,
+    move('b00000043', 6, 'Kick', 5), move('b00000044', 7, 'Grap-\nple', 6), ctx('b00000052', 8, 'Re-\nnew', 7)] };
 // Sideways: Flee 0, moves 1 to 4, Taunt 5, Renew 6, Potion 12 (row 5's first cell).
 var COMBAT_SIDE = { state: 'combat', reset: false, top: [FLEE,
-    move('b00000041', 1, 'Bash'), move('b00000042', 2, 'Trip'), move('b00000043', 3, 'Kick'), move('b00000044', 4, 'Grap-\nple'),
-    ctx('b00000051', 5, 'Taunt'), ctx('b00000052', 6, 'Re-\nnew'), INTERACT_SIDE, ctx('b00000053', 12, 'Potion')] };
+    move('b00000041', 1, 'Bash', 3), move('b00000042', 2, 'Trip', 4), move('b00000043', 3, 'Kick', 5), move('b00000044', 4, 'Grap-\nple', 6),
+    ctx('b00000051', 5, 'Taunt', 2), ctx('b00000052', 6, 'Re-\nnew', 7), INTERACT_SIDE, ctx('b00000053', 12, 'Potion', 8)] };
 var FREE = { state: 'free', reset: false, top: [INTERACT_UP] };
 
 // The deck holding msg at page, as dashboard.js applyDeck draws it.
@@ -139,36 +142,39 @@ check('Health: four rows of two at the deck\'s size, 120px wide (2 * 48 + 8 + 2 
     [HS.rows, HS.cols, HS.button, HS.gap, HS.width], [4, 2, 48, 8, 120]);
 check('Health: 44px when the deck is small', TD.healthShape(TD.shape(330, 600, true, false)).button, 44);
 check('Health in a fight, upright: [Flee, context 1], [move 1, move 2], [move 3, move 4], [context 2, context 3]',
-    labels(TD.healthCells(at(COMBAT), PHONE, HS)), ['Flee', 'Taunt', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'Re-\nnew', 'empty']);
+    labels(TD.healthCells(at(COMBAT), HS)), ['Flee', 'Taunt', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'Re-\nnew', 'empty']);
 check('Health in a fight, sideways: Potion (row 5\'s first cell) is the third contextual slot',
-    labels(TD.healthCells(at(COMBAT_SIDE), SIDE, TD.healthShape(SIDE))), ['Flee', 'Taunt', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'Re-\nnew', 'Potion']);
-var noTaunt = { state: 'combat', reset: false, top: COMBAT.top.filter(function (b) { return b.cell !== 3; }) };
+    labels(TD.healthCells(at(COMBAT_SIDE), TD.healthShape(SIDE))), ['Flee', 'Taunt', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'Re-\nnew', 'Potion']);
+check('Health: each button sits at the slot the server names (Button.Health), never at a place the client works out from its deck cell',
+    labels(TD.healthCells(at({ state: 'combat', reset: false, top: [btn('b00000099', 11, 'Odd', { health: 2 }), btn('b00000098', 0, 'No\nslot')] }), HS)),
+    ['empty', 'Odd', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty']);
+var noTaunt ={ state: 'combat', reset: false, top: COMBAT.top.filter(function (b) { return b.cell !== 3; }) };
 check('Health: a slot the server leaves empty keeps the others in their places',
-    labels(TD.healthCells(at(noTaunt), PHONE, HS)), ['Flee', 'empty', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'Re-\nnew', 'empty']);
+    labels(TD.healthCells(at(noTaunt), HS)), ['Flee', 'empty', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'Re-\nnew', 'empty']);
 check('Health in a fight: the deck\'s ids (P11), never a role (Interact stays on the deck)',
-    TD.healthCells(at(COMBAT), PHONE, HS).slice(0, 7).map(function (x) { return x.id; }),
+    TD.healthCells(at(COMBAT), HS).slice(0, 7).map(function (x) { return x.id; }),
     [0, 3, 1, 2, 6, 7, 8].map(function (i) { return draw(COMBAT, PHONE)[i].id; }));
-// Out of a fight: Attack from the top (its role place, cell 9 on both
-// grids), the special attacks from Top.Side, each at its move cell's place.
-var ATTACK = btn('b00000002', 9, 'Attack', { long: true, opens: true, longOpens: true });
+// Out of a fight: Attack from the top (Health slot 1), the special attacks
+// from Top.Side (slots 3 to 6), each at its slot whatever its deck cell.
+var ATTACK = btn('b00000002', 9, 'Attack', { long: true, opens: true, longOpens: true, health: 1 });
 function side(cells) {
-    return [move('b00000061', cells[0], 'Bash'), move('b00000062', cells[1], 'Trip'),
-            move('b00000063', cells[2], 'Kick'), move('b00000064', cells[3], 'Grap-\nple')].map(function (b) {
+    return [move('b00000061', cells[0], 'Bash', 3), move('b00000062', cells[1], 'Trip', 4),
+            move('b00000063', cells[2], 'Kick', 5), move('b00000064', cells[3], 'Grap-\nple', 6)].map(function (b) {
         return TD.stateWith(b, { dim: false, opens: true });
     });
 }
 var FREE_SIDE = { state: 'free', reset: false, top: [INTERACT_UP, ATTACK], side: side([1, 2, 6, 7]) };
-var hf = TD.healthCells(at(FREE_SIDE), PHONE, HS);
+var hf = TD.healthCells(at(FREE_SIDE), HS);
 check('Health out of a fight: [Attack, empty], the special attacks from Top.Side, [empty, empty]',
     labels(hf), ['Attack', 'empty', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'empty', 'empty']);
 check('Health out of a fight, sideways: the same places from the side column\'s cells',
-    labels(TD.healthCells(at({ state: 'free', reset: false, top: [INTERACT_SIDE, ATTACK], side: side([1, 2, 3, 4]) }), SIDE, TD.healthShape(SIDE))),
+    labels(TD.healthCells(at({ state: 'free', reset: false, top: [INTERACT_SIDE, ATTACK], side: side([1, 2, 3, 4]) }), TD.healthShape(SIDE))),
     ['Attack', 'empty', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'empty', 'empty']);
 check('Health out of a fight: a special attack not sent leaves its place empty',
-    labels(TD.healthCells(at({ state: 'free', reset: false, top: [ATTACK], side: [side([1, 2, 6, 7])[0], side([1, 2, 6, 7])[2]] }), PHONE, HS)),
+    labels(TD.healthCells(at({ state: 'free', reset: false, top: [ATTACK], side: [side([1, 2, 6, 7])[0], side([1, 2, 6, 7])[2]] }), HS)),
     ['Attack', 'empty', 'Bash', 'empty', 'Kick', 'empty', 'empty', 'empty']);
 check('Health asleep: Attack and the special attacks as when free',
-    labels(TD.healthCells(at({ state: 'asleep', reset: false, top: [ATTACK], side: side([1, 2, 6, 7]) }), PHONE, HS)).slice(0, 4),
+    labels(TD.healthCells(at({ state: 'asleep', reset: false, top: [ATTACK], side: side([1, 2, 6, 7]) }), HS)).slice(0, 4),
     ['Attack', 'empty', 'Bash', 'Trip']);
 var hst = at(FREE_SIDE);
 check('Health: a special attack opens its pick as the deck\'s would (same id), and is drawn plain',
@@ -177,9 +183,9 @@ check('Health: Attack\'s long press opens its long level (same id)', TD.tap(hst,
 var pick = TD.stateWith(hst, { level: 'srv', srv: { seq: 1, state: 'free', room: 5243, back: null,
     items: [btn('b00007001', 0, 'Straw\nEffigy'), btn('b00007002', 1, 'Rat')] } });
 check('Health: an open level (Attack\'s pick) is drawn whole on Health\'s grid, Back first',
-    labels(TD.healthCells(pick, PHONE, HS)), ['back', 'Straw\nEffigy', 'Rat', 'empty', 'empty', 'empty', 'empty', 'empty']);
+    labels(TD.healthCells(pick, HS)), ['back', 'Straw\nEffigy', 'Rat', 'empty', 'empty', 'empty', 'empty', 'empty']);
 check('Health: a question (never in a fight, O1) or no Char.Buttons yet: eight empty slots',
-    [labels(TD.healthCells(at({ state: 'prompt', reset: false, top: [btn('b00003001', 1, '1')] }), PHONE, HS)), labels(TD.healthCells(TD.deckStart(), PHONE, HS))],
+    [labels(TD.healthCells(at({ state: 'prompt', reset: false, top: [btn('b00003001', 1, '1')] }), HS)), labels(TD.healthCells(TD.deckStart(), HS))],
     [E(8), E(8)]);
 
 process.exit(failures ? 1 : 0);

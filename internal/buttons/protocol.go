@@ -56,6 +56,12 @@ type Button struct {
 	// bringing it forward for the moment (plan 3c O6, K21). Home stays
 	// shortcut. Omitted when false.
 	Plain bool `json:"plain,omitempty"`
+	// Health is the button's slot on the Health tab's grid beside the bars
+	// (four rows of two, counted from 1 in reading order), or 0 when the
+	// Health tab does not show it (plan 3c O3 to O5). The server names the
+	// slot (healthSlots) so the client keeps no copy of the deck's places.
+	// Omitted when 0.
+	Health int `json:"health,omitempty"`
 }
 
 // Top is the Char.Buttons payload: the state, the top level's buttons,

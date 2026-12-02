@@ -204,6 +204,25 @@ func cellShown(state, cell string) bool {
 	return false
 }
 
+// healthOutOfAFight is the Health tab's grid out of a fight: Attack first,
+// the special attacks (Top.Side) on rows 2 and 3.
+var healthOutOfAFight = map[string]int{RoleAttack: 1, CellMove1: 3, CellMove2: 4, CellMove3: 5, CellMove4: 6}
+
+// healthSlots is the one table of where each cell's button sits on the
+// Health tab's grid beside the bars, by state (plan 3c O3 to O5, layout B
+// of the owner's mockup): four rows of two, counted from 1 in reading
+// order. In a fight [Flee, context 1], the four special attacks, [context
+// 2, context 3]; free and asleep, Attack and the special attacks. A cell
+// not listed, and every other state, is not on the Health tab (0). The
+// client places each button by its Button.Health and keeps no copy of the
+// deck's places (owner UNIFY rule).
+var healthSlots = map[string]map[string]int{
+	StateCombat: {CellFlee: 1, CellContext1: 2, CellMove1: 3, CellMove2: 4, CellMove3: 5, CellMove4: 6,
+		CellContext2: 7, CellContext3: 8},
+	StateFree:   healthOutOfAFight,
+	StateAsleep: healthOutOfAFight,
+}
+
 // sideCells are the cells whose buttons Top.Side carries out of a fight
 // (plan 3c O3, K29): the four special attacks, in cell order.
 var sideCells = [...]string{CellMove1, CellMove2, CellMove3, CellMove4}

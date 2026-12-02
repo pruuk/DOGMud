@@ -171,6 +171,7 @@ func TestSignature_ChangesWithWhatTheClientDraws(t *testing.T) {
 		"LongOpens": func(b *Button) { b.LongOpens = !b.LongOpens },
 		"Pin":       func(b *Button) { b.Pin = !b.Pin },
 		"Plain":     func(b *Button) { b.Plain = !b.Plain },
+		"Health":    func(b *Button) { b.Health++ },
 	}
 	for name, flip := range flips {
 		changed := Top{State: base.State, Top: append([]Button(nil), base.Top...)}

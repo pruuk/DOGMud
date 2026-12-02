@@ -1,6 +1,7 @@
 package buttons
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/connections"
@@ -42,6 +43,69 @@ func TestBuildTop_SideIsNilInAFightAndWithNoProvider(t *testing.T) {
 	combatProbes(t)
 	startFight(t, viewer)
 	require.Nil(t, BuildTop(ctxFor(viewer, room, upright)).Side, "in a fight the moves are on the grid")
+}
+
+// healthByLabel is each button's Health slot, by its label, over the top
+// and Side.
+func healthByLabel(top Top) map[string]int {
+	out := map[string]int{}
+	for _, b := range slices.Concat(top.Top, top.Side) {
+		out[b.Label] = b.Health
+	}
+	return out
+}
+
+// The server names each button's place on the Health tab's grid (four rows
+// of two, 1-based; 0 is not shown there), so the client holds no copy of the
+// deck's places (owner UNIFY rule). In a fight: [Flee, context 1], the four
+// special attacks, [context 2, context 3]; the upright deck has no third
+// contextual slot. Out of a fight, free and asleep: Attack first, the
+// special attacks (in Side) in the same four places. Every other button
+// says 0. Both grids give the same slots.
+func TestBuildTop_EachButtonNamesItsHealthSlot(t *testing.T) {
+	// want is each label's Health slot; a label in upNone has no cell
+	// upright (row 5 and the third contextual slot are sideways only).
+	check := func(t *testing.T, top Top, want map[string]int, upright bool, upNone ...string) {
+		t.Helper()
+		got := healthByLabel(top)
+		for label, slot := range want {
+			if upright && slices.Contains(upNone, label) {
+				require.NotContains(t, got, label, "no such cell upright")
+				continue
+			}
+			require.Contains(t, got, label)
+			require.Equal(t, slot, got[label], "%s", label)
+		}
+	}
+	probes := func(t *testing.T) {
+		combatProbes(t)
+		t.Cleanup(RegisterForTest(probe(RoleAttack, Face{Label: "Attack"}, "attack")))
+		t.Cleanup(RegisterForTest(probe(RoleCast, Face{Label: "Cast"}, "cast")))
+	}
+	decks := map[string]connections.DeckReport{"upright": upright, "sideways": sideways}
+	out := map[string]int{"Attack": 1, CellMove1: 3, CellMove2: 4, CellMove3: 5, CellMove4: 6,
+		"Cast": 0, CellShortcut1: 0, CellShortcut2: 0, CellUp: 0, CellNorth: 0, `Other exits`: 0}
+
+	t.Run("out of a fight", func(t *testing.T) {
+		viewer, room := deckFixture(t, 60)
+		probes(t)
+		for name, deck := range decks {
+			check(t, BuildTop(ctxFor(viewer, room, deck)), out, name == "upright", CellShortcut1, CellShortcut2)
+		}
+		putToSleep(t, viewer)
+		check(t, BuildTop(ctxFor(viewer, room, upright)),
+			map[string]int{"Attack": 1, CellMove1: 3, CellMove2: 4, CellMove3: 5, CellMove4: 6}, true)
+	})
+	t.Run("in a fight", func(t *testing.T) {
+		viewer, room := deckFixture(t, 60)
+		probes(t)
+		startFight(t, viewer)
+		fight := map[string]int{CellFlee: 1, CellContext1: 2, CellMove1: 3, CellMove2: 4, CellMove3: 5, CellMove4: 6,
+			CellContext2: 7, CellContext3: 8, "Attack": 0, "Cast": 0, CellShortcut2: 0}
+		for name, deck := range decks {
+			check(t, BuildTop(ctxFor(viewer, room, deck)), fight, name == "upright", CellContext3, CellShortcut2)
+		}
+	})
 }
 
 // K29: a Side id holds from build to build (the grid loop must not drop it),

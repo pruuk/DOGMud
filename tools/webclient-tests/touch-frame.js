@@ -135,7 +135,7 @@ check(/<div id="vitals-bars"><\/div><div id="vitals-deck" class="deck-grid" role
 check(/#panel-vitals \.dash-panel-body:has\(> #vitals-deck:not\(\[hidden\]\)\) \{ display: flex;/.test(css) &&
       /> #vitals-bars \{ flex: 1 1 auto; min-width: 0; \}/.test(css) && /#vitals-deck \{ flex: 0 0 auto;/.test(css),
       'while Health\'s buttons show they sit to the right of the bars, which narrow to fit (layout B, O5)');
-check(/TD\.healthCells\(st, s, hs\)/.test(dash), 'applyDeck draws Health\'s buttons from touchdeck.js healthCells (plan 3c)');
+check(/TD\.healthCells\(st, hs\)/.test(dash), 'applyDeck draws Health\'s buttons from touchdeck.js healthCells (plan 3c)');
 const oncloseBody = blockAfter(html, 'socket.onclose = function(event) {');
 check(/if \(window\.Dashboard && Dashboard\.setButtons\) Dashboard\.setButtons\(null\);/.test(oncloseBody), 'a closed socket forgets the server\'s buttons (setButtons(null) in onclose, plan 3a-2)');
 check(/window\.LongPress\.attach\(document, '\.deck-grid button\[data-long\]', function \(x, y, el\) \{ Dashboard\.deckLongPress\(el\); \}\);/.test(html), 'a long press reaches the deck only on a button with the long mark (data-long, D12)');

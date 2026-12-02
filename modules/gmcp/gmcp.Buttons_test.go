@@ -384,6 +384,8 @@ func TestWireFreeze_ButtonsFieldNames(t *testing.T) {
 	}
 	require.Contains(t, keysOf(buttons.Button{Plain: true}), "plain", "plan 3c O6, K21")
 	require.NotContains(t, keysOf(buttons.Button{}), "plain", "a button drawn as before sends no key")
+	require.Contains(t, keysOf(buttons.Button{Health: 1}), "health", "the Health tab's slot (plan 3c, owner UNIFY rule)")
+	require.NotContains(t, keysOf(buttons.Button{}), "health", "a button not on the Health tab sends no key")
 	require.Contains(t, keysOf(buttons.Top{Side: []buttons.Button{{Id: "x"}}}), "side", "plan 3c O3, K29")
 	require.NotContains(t, keysOf(buttons.Top{}), "side", "a top with nothing beside it sends no key")
 	for _, k := range []string{"seq", "parent", "back", "items", "more", "stay", "state", "room"} {
