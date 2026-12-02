@@ -44,8 +44,10 @@ func TestStateOf_OrderOfPromptDialogueAndFight(t *testing.T) {
 		require.True(t, opened, "premise: the talk menu opened")
 	}
 	// A prompt and a menu never coexist through the users API (StartPrompt
-	// closes the menu, OpenMenu refuses while a prompt is open), and OpenMenu
-	// refuses in a fight; so the menu opens first and the fight starts after.
+	// closes the menu, OpenMenu refuses while a prompt is open), and neither
+	// opens in a fight (OpenMenu's gate; StartPrompt's, plan 3c O1); so each
+	// opens first and the fight starts after. The fixture wires no busy
+	// observer, so nothing drops them here: these pin StateOf's order only.
 	t.Run("a menu outranks a fight", func(t *testing.T) {
 		viewer, _ := deckFixture(t, 60)
 		openTalk(viewer)
@@ -55,10 +57,18 @@ func TestStateOf_OrderOfPromptDialogueAndFight(t *testing.T) {
 	})
 	t.Run("a prompt outranks a fight", func(t *testing.T) {
 		viewer, _ := deckFixture(t, 60)
-		startFight(t, viewer)
 		viewer.StartPrompt("mail", "Decker")
-		require.NotNil(t, viewer.GetPrompt(), "premise: the prompt opened")
+		t.Cleanup(viewer.ClearPrompt)
+		startFight(t, viewer)
+		require.NotNil(t, viewer.GetPrompt(), "premise: the prompt is open")
 		require.Equal(t, StatePrompt, StateOf(viewer))
+	})
+	t.Run("no question opens in a fight (plan 3c O1)", func(t *testing.T) {
+		viewer, _ := deckFixture(t, 60)
+		startFight(t, viewer)
+		p, _ := viewer.StartPrompt("mail", "Decker")
+		require.Nil(t, p)
+		require.Equal(t, StateCombat, StateOf(viewer))
 	})
 }
 

@@ -31,6 +31,9 @@ func Start(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 	// question and forced an extra prompt redraw, re-printing the whole
 	// multi-line question. The question is self-explanatory on its own.)
 	cmdPrompt, _ := user.StartPrompt(`start`, rest)
+	if cmdPrompt == nil {
+		return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 
 	if user.Character.SpeciesId == 0 {
 		// All players are human in Delusions of Grandeur
@@ -130,6 +133,9 @@ func Start(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 			// fresh prompt so answering again does not announce it twice.
 			user.ClearPrompt()
 			fresh, _ := user.StartPrompt(`start`, rest)
+			if fresh == nil {
+				return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+			}
 			fresh.Store(`entered`, true)
 			return Start(rest, user, room, flags)
 		}

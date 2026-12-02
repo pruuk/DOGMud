@@ -101,6 +101,9 @@ func Mail(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	}
 
 	cmdPrompt, isNew := user.StartPrompt(`mail`, rest)
+	if cmdPrompt == nil {
+		return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 	cmdPrompt.NonModal = true
 	cmdPrompt.SetAsideLine = `You set your unsent mail aside.`
 

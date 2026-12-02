@@ -620,6 +620,47 @@ func TestButtons_AFightClosesTheTalkAndTheDeckShowsTheFight(t *testing.T) {
 	require.Contains(t, msgs[0], refusal.StaleButtonLine)
 }
 
+// Plan 3c O1 on the wire: a fight that begins under a question drops it,
+// modal too (the busy push, internal/users init), the drop checks the deck
+// at once, and the deck sent is the fight's, with no choice in it; a choice
+// still on the phone is refused as stale and never queued.
+func TestButtons_AFightDropsTheQuestionAndTheDeckShowsTheFight(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	p, ok := viewer.StartPrompt("guild", "disband") // modal: before O1 a fight left it open
+	require.True(t, ok)
+	t.Cleanup(viewer.ClearPrompt)
+	p.AskConfirm("Disband the guild?", "Yes", "No")
+	asked := deckTop(t, viewer)
+	require.Equal(t, buttons.StatePrompt, asked.State, "premise: the deck is the question's")
+	held := choiceAt(t, asked, 1).Id
+
+	viewer.Character.WireBusyObservers() // NewTestUser builds no busy wiring
+	events.DrainQueuedMessagesForTest(viewer.UserId)
+	startDeckFight(t, viewer)
+	require.Nil(t, viewer.GetPrompt(), "the fight drops the question")
+	msgs := events.DrainQueuedMessagesForTest(viewer.UserId)
+	require.Len(t, msgs, 1)
+	require.Contains(t, msgs[0], "You break off as the fight begins.")
+	for _, mc := range events.DrainQueuedMenuChangedForTest(viewer.UserId) {
+		events.DoListeners(mc) // as the queue delivers it: init's registration checks the deck
+	}
+	require.Equal(t, 1, runQueuedButtonUpdates(), "the drop checks the deck at once")
+	tops := drainFrames(viewer.UserId)[`Char.Buttons`]
+	require.Len(t, tops, 1)
+	fight := tops[0].(buttons.Top)
+	require.Equal(t, buttons.StateCombat, fight.State)
+	for _, b := range fight.Top {
+		_, _, isChoice := buttons.ResolveMenu(viewer.UserId, b.Id)
+		require.False(t, isChoice, "cell %d carries a choice id in a fight", b.Cell)
+	}
+
+	require.False(t, pressButton(viewer, held), "a choice pressed after the fight began")
+	require.Empty(t, queuedInputs(viewer.UserId), "never queued")
+	msgs = events.DrainQueuedMessagesForTest(viewer.UserId)
+	require.Len(t, msgs, 1)
+	require.Contains(t, msgs[0], refusal.StaleButtonLine)
+}
+
 // pipeDeckViewer is a player standing in exitsFixture's room on a writable
 // pipe connection (drained by a reader, so the pager's page one has
 // somewhere to go) that reported an upright deck.

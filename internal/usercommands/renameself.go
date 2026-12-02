@@ -49,6 +49,9 @@ func RenameSelf(rest string, user *users.UserRecord, room *rooms.Room, flags eve
 	}
 
 	cmdPrompt, _ := user.StartPrompt(`rename`, rest)
+	if cmdPrompt == nil {
+		return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 	cmdPrompt.NonModal = true
 
 	days := cooldownHours / 24

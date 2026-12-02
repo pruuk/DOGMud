@@ -173,6 +173,9 @@ func Picklock(rest string, user *users.UserRecord, room *rooms.Room, flags event
 
 	// Get if already exists, otherwise create new
 	cmdPrompt, isNew := user.StartPrompt(`picklock`, rest)
+	if cmdPrompt == nil {
+		return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 	cmdPrompt.NonModal = true
 
 	if isNew {

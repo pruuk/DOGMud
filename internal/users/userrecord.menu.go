@@ -209,33 +209,47 @@ func (u *UserRecord) currentMenu() *openMenu {
 	return u.activeMenu
 }
 
-// clearNonModalPromptLocked clears the open prompt only if it is non-modal
-// and r is a new interrupt for it, and returns the prompt it cleared (nil
-// when none). A rule that already held when the prompt opened (OpenedUnder)
-// is not new: mail opened while resting survives the next push while the
-// player still rests. The caller holds sessionMu and signals.
-func (u *UserRecord) clearNonModalPromptLocked(r menu.CloseReason) *prompt.Prompt {
+// clearPromptForRuleLocked clears the open prompt r closes and returns it
+// (nil when none). A fight closes any prompt, modal too (plan 3c O1, K26:
+// no question in a fight). Any other rule closes only a non-modal prompt,
+// and only when r is new to it: a rule that already held when the prompt
+// opened (OpenedUnder) is not new, so mail opened while resting survives
+// the next push while the player still rests. The caller holds sessionMu
+// and signals.
+func (u *UserRecord) clearPromptForRuleLocked(r menu.CloseReason) *prompt.Prompt {
 	p := u.activePrompt
-	if p == nil || !p.NonModal {
+	if p == nil {
 		return nil
 	}
-	if r != menu.CloseNone && r == p.OpenedUnder {
-		return nil
+	if r != menu.CloseCombat {
+		if !p.NonModal {
+			return nil
+		}
+		if r != menu.CloseNone && r == p.OpenedUnder {
+			return nil
+		}
+	}
+	// A masked question dropped while the player may be typing its answer:
+	// the next typed line is set aside unsent (plan 3c K31). inputMasked is
+	// what the client was last told, so a menu hiding the question counts
+	// as unmasked, as inputMaskedLocked reads it.
+	if u.inputMasked {
+		u.secretLineAside = true
 	}
 	u.activePrompt = nil
 	return p
 }
 
-// takeMenuAndNonModalPrompt removes the open game menu and any non-modal
-// prompt r closes, in one critical section, signalling once, and returns
-// what it took.
-func (u *UserRecord) takeMenuAndNonModalPrompt(r menu.CloseReason) (om *openMenu, cleared *prompt.Prompt) {
+// takeMenuAndPromptForRule removes the open game menu and any prompt r
+// closes (clearPromptForRuleLocked), in one critical section, signalling
+// once, and returns what it took.
+func (u *UserRecord) takeMenuAndPromptForRule(r menu.CloseReason) (om *openMenu, cleared *prompt.Prompt) {
 	u.sessionMu.Lock()
 	defer u.sessionMu.Unlock()
 	wasOpen := u.menuOrPromptOpenLocked()
 	om = u.activeMenu
 	u.activeMenu = nil
-	cleared = u.clearNonModalPromptLocked(r)
+	cleared = u.clearPromptForRuleLocked(r)
 	u.signalMenuStateLocked(wasOpen)
 	return om, cleared
 }
@@ -268,7 +282,7 @@ func (u *UserRecord) CloseMenu(r menu.CloseReason) {
 // topic, its names, and whether anything was open. The caller speaks the
 // three follow lines (actions.BreakOffMenuToFollow).
 func (u *UserRecord) CloseMenuForFollow() (topic string, names []string, had bool) {
-	om, cleared := u.takeMenuAndNonModalPrompt(menu.CloseFollow)
+	om, cleared := u.takeMenuAndPromptForRule(menu.CloseFollow)
 	u.SyncTextMask() // the prompt may be gone (#868)
 	u.sayPromptSetAside(cleared)
 	if om != nil {
@@ -279,8 +293,8 @@ func (u *UserRecord) CloseMenuForFollow() (topic string, names []string, had boo
 }
 
 // CheckMenuInterrupts closes the open game menu when an interrupt rule
-// holds, and any non-modal prompt when the rule is new to it (see
-// clearNonModalPromptLocked). Pushed by the busy observers, the condition
+// holds, and any prompt the rule closes (see clearPromptForRuleLocked: a
+// fight closes every prompt). Pushed by the busy observers, the condition
 // hook, and called on every choice.
 func (u *UserRecord) CheckMenuInterrupts() {
 	// Hot path: nothing open means nothing to close or lower.
@@ -321,8 +335,8 @@ func (u *UserRecord) takeRoomBoundPrompt() bool {
 }
 
 func (u *UserRecord) closeForRule(r menu.CloseReason) {
-	om, cleared := u.takeMenuAndNonModalPrompt(r)
-	u.SyncTextMask() // a non-modal prompt may be gone (#868)
+	om, cleared := u.takeMenuAndPromptForRule(r)
+	u.SyncTextMask() // a prompt may be gone (#868): a fight drops a masked password question too
 	if om != nil {
 		u.afterMenuClosed(om, r, true)
 	}

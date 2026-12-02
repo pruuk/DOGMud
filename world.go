@@ -1082,6 +1082,16 @@ func (w *World) processInput(userId int, inputText string, flags events.EventFla
 		defer events.AddToQueue(events.ButtonLineDone{UserId: userId})
 	}
 
+	// Plan 3c K31: a fight dropped a masked question (a password) while the
+	// player may have been typing its answer. The next line typed by hand
+	// is set aside unsent before the pager, a menu, a prompt or a command
+	// reads it (`.` is say), so a secret never runs; DiscardSecretLine says
+	// why. A button press ends the set-aside and goes on.
+	if typed && user.DiscardSecretLine(!flags.Has(events.CmdButton)) {
+		sendPrompt(user)
+		return
+	}
+
 	// A touch choice press (plan 3f, C8) answers only what it was issued
 	// for: the open game menu, the prompt question's menu or question, or
 	// the page stop it showed (users.AnswerOwner). A line queued ahead of it

@@ -1,6 +1,31 @@
 package users
 
-import "github.com/GoMudEngine/GoMud/internal/connections"
+import (
+	"github.com/GoMudEngine/GoMud/internal/connections"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
+)
+
+// SecretLineAsideLine is what the player reads when a line typed under a
+// masked question a fight dropped is set aside unsent (plan 3c K31).
+const SecretLineAsideLine = `You set that aside; nothing was sent.`
+
+// DiscardSecretLine takes the one-shot flag a dropped masked question set
+// (clearPromptForRuleLocked, plan 3c K31) and reports whether the line in
+// hand must be dropped unsent: only when the flag was set and byHand (a
+// typed line, not a button press; a press takes the flag and goes on). It
+// says SecretLineAsideLine when it drops one. World goroutine; the caller
+// must not hold sessionMu.
+func (u *UserRecord) DiscardSecretLine(byHand bool) bool {
+	u.sessionMu.Lock()
+	was := u.secretLineAside
+	u.secretLineAside = false
+	u.sessionMu.Unlock()
+	if !was || !byHand {
+		return false
+	}
+	u.SendText(messaging.CategorySystem, SecretLineAsideLine)
+	return true
+}
 
 // inputMaskedLocked reads the prompt itself, so it may run only on the world
 // goroutine (the one that writes the prompt) with sessionMu held.
@@ -13,7 +38,8 @@ func (u *UserRecord) inputMaskedLocked() bool {
 
 // InputMasked reports whether the player's next line answers a secret
 // question, such as a password (#868): the echo shows * and the line stays
-// out of input history.
+// out of input history. It is also true while a line typed under a dropped
+// masked question waits to be set aside (plan 3c K31).
 //
 // It is called from the connection goroutine, which must never read prompt
 // internals (the world goroutine writes them without a lock). So it returns
@@ -55,8 +81,12 @@ func (u *UserRecord) SyncTextMask() {
 	u.sessionMu.Lock()
 	if u.textMaskConn != connId { // a new connection starts unmasked
 		u.textMaskConn, u.textMaskSent = connId, false
+		u.secretLineAside = false // and with nothing set aside (K31)
 	}
-	masked := u.inputMaskedLocked()
+	// A line set aside after a masked question dropped stays masked until
+	// it arrives (K31): the web field stays a password field, telnet's echo
+	// stays *, and the line stays out of input history.
+	masked := u.inputMaskedLocked() || u.secretLineAside
 	u.inputMasked = masked
 	changed := masked != u.textMaskSent
 	u.textMaskSent = masked

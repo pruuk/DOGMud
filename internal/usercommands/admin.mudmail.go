@@ -32,6 +32,9 @@ func Mudmail(rest string, user *users.UserRecord, room *rooms.Room, flags events
 
 	// Get if already exists, otherwise create new
 	cmdPrompt, isNew := user.StartPrompt(`mudmail`, rest)
+	if cmdPrompt == nil {
+		return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 	if isNew {
 		user.SendText(messaging.CategoryAdmin, fmt.Sprintf(`Starting a new mud mail...%s`, term.CRLFStr))
 	}

@@ -304,6 +304,9 @@ func server_Config(_ string, user *users.UserRecord, room *rooms.Room, flags eve
 
 	// Get if already exists, otherwise create new
 	cmdPrompt, isNew := user.StartPrompt(`server config`, "")
+	if cmdPrompt == nil {
+		return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 
 	if isNew {
 		user.SendBlankLine(messaging.CategoryAdmin)

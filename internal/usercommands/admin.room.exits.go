@@ -64,6 +64,9 @@ func room_Edit_Exits(rest string, user *users.UserRecord, room *rooms.Room, flag
 	currentlyEditing := ExitEdit{}
 
 	cmdPrompt, _ := user.StartPrompt(`room edit exits`, rest)
+	if cmdPrompt == nil {
+		return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 	cmdPrompt.RoomBound = true // edits this room; a move cancels it (#375)
 
 	question := cmdPrompt.AskMenu(exitMenu(exitOptions))

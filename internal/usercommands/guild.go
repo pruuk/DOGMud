@@ -155,6 +155,9 @@ func guildCreate(user *users.UserRecord, remainder, rest string) {
 	cost := int(configs.GetBalanceConfig().GuildFoundingCost)
 
 	cmdPrompt, _ := user.StartPrompt(`guild`, rest)
+	if cmdPrompt == nil {
+		return // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 	cmdPrompt.NonModal = true
 	q := cmdPrompt.AskConfirm(fmt.Sprintf(`Found "%s" [%s] for %s gold from your bank?`, name, strings.ToUpper(tag), util.FormatNumber(cost)), `Yes, found it`, `No`)
 	if !q.Done {
@@ -227,6 +230,9 @@ func guildLeave(user *users.UserRecord, rest string) {
 		}
 		// Sole-member leader: leaving disbands.
 		cmdPrompt, _ := user.StartPrompt(`guild`, rest)
+		if cmdPrompt == nil {
+			return // refused in a fight; StartPrompt said why (plan 3c O1)
+		}
 		cmdPrompt.NonModal = true
 		q := cmdPrompt.AskConfirm(`You are the only member. Leaving will disband the guild. Proceed?`, `Yes, disband it`, `No, stay`)
 		if !q.Done {
@@ -263,6 +269,9 @@ func guildDisband(user *users.UserRecord, rest string) {
 		return
 	}
 	cmdPrompt, _ := user.StartPrompt(`guild`, rest)
+	if cmdPrompt == nil {
+		return // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 	cmdPrompt.NonModal = true
 	q := cmdPrompt.AskConfirm(fmt.Sprintf(`Disband "%s"? This cannot be undone.`, g.Name), `Yes, disband it`, `No, keep it`)
 	if !q.Done {
@@ -466,6 +475,9 @@ func guildTransfer(user *users.UserRecord, remainder, rest string) {
 	}
 	name := memberName(g, targetId)
 	cmdPrompt, _ := user.StartPrompt(`guild`, rest)
+	if cmdPrompt == nil {
+		return // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 	cmdPrompt.NonModal = true
 	q := cmdPrompt.AskConfirm(fmt.Sprintf(`Hand leadership of %s to %s?`, g.Name, name), `Yes, hand it over`, `No, keep it`)
 	if !q.Done {

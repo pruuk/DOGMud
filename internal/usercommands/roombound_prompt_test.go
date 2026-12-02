@@ -24,7 +24,14 @@ func TestRoomEditPromptsAreRoomBound(t *testing.T) {
 				continue
 			}
 			found++
-			if i+1 >= len(lines) || !strings.Contains(lines[i+1], ".RoomBound = true") {
+			// The nil test every StartPrompt caller makes (plan 3c O1,
+			// guards/prompt_nil_check_guard_test.go) comes first: three
+			// lines, then RoomBound.
+			next := i + 1
+			if next < len(lines) && strings.Contains(lines[next], "== nil {") {
+				next += 3
+			}
+			if next >= len(lines) || !strings.Contains(lines[next], ".RoomBound = true") {
 				t.Errorf("%s:%d: StartPrompt is not followed by RoomBound = true", f, i+1)
 			}
 		}

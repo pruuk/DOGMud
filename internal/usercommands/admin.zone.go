@@ -110,6 +110,9 @@ func zone_Edit(rest string, user *users.UserRecord, room *rooms.Room, flags even
 	}
 
 	cmdPrompt, _ := user.StartPrompt(`zone edit`, rest)
+	if cmdPrompt == nil {
+		return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 	cmdPrompt.RoomBound = true // edits this room's zone; a move cancels it (#375)
 
 	selectedMutatorList := []string{}
