@@ -74,9 +74,10 @@ is two rows of six 48px buttons (328 of the S21's 344px).
   map. yes to buttons on health panel"; "1. no, you should have to open it.
   real estate is at a premium on a phone"; "B, we'll live with the narrower
   bar". Health never opens by itself, and nothing is stored per account.
-  In a fight the Health card takes the Map's taller card (45% upright, the
-  Map's 156px floor) and sideways its buttons are two rows of four; out of
-  a fight it keeps 30% and its buttons may scroll (O8, owner: "1 is fine. We
+  Sideways the buttons are two rows of four, in a fight or out of one. In a
+  fight the Health card takes the Map's taller card (45% upright, the
+  Map's 156px floor); out of a fight it keeps 30% and its buttons may
+  scroll (O8, owner: "1 is fine. We
   should only need it during combat when the buttons are in play").
 
 **The input bar** stays visible under the deck, with a wider gap and a
@@ -166,7 +167,7 @@ wrapping to two (about 30px each).
 | Panel | Direction |
 |---|---|
 | Map | Movement buttons beside the map, map pushed left. No Fit, Center, zoom row on touch (as today); Legend in the title bar |
-| Health | Buttons to the right of the bars whenever the tab is open: in a fight Flee, the special attacks and the contextual slots; out of a fight Attack and the special attacks (plan 3c, owner rulings O3 to O5). In a fight the card takes the Map's taller card, sideways two rows of four; out of a fight it keeps 30% and its buttons may scroll (O8) |
+| Health | Buttons to the right of the bars whenever the tab is open: in a fight Flee, the special attacks and the contextual slots; out of a fight Attack and the special attacks (plan 3c, owner rulings O3 to O5). Sideways the buttons are two rows of four, in a fight or out of one. In a fight the card takes the Map's taller card; out of a fight it keeps 30% and its buttons may scroll (O8) |
 | Conditions | Each condition is a button; a long press offers contextual trigger, tick and alias options (for example, renew this buff whenever it drops) |
 | Automation | Button-forward: contextual buttons with tap and long-press options. An **Advanced** button opens today's Ticks, Triggers, Macros and Aliases screens. This replaces the small on/off switches, #730's last open item |
 | Inventory and Equipment | Tapping an item shows its actions as buttons inside the panel (Wield, Look, Drop, Sell; Drink, Give); a long press shows the full list and details. Sub-tabs in one scrolling row |

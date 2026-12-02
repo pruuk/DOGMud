@@ -61,10 +61,11 @@ empty): out of a fight, free and asleep, the four move cells' buttons for the
 Health tab, built by `sideButtons` and never on the grid (`sideShown` keeps
 `BuildTop` from asking for them, so their ids are not dropped every build);
 `sideShown` also lets `currentFace` press and open them as the deck's (O3,
-K29). `Signature` quotes both. In a fight the Health card takes the Map's
-taller card (45% upright, the Map's 156px floor), sideways its buttons are
-two rows of four, and out of a fight it keeps 30% and its buttons may scroll
-(owner, O8: "1 is fine. We should only need it during combat when the buttons
+K29). `Signature` quotes both. The Health grid is four rows of two upright
+and two rows of four sideways, in a fight or out of one (`healthShape`
+ignores state). In a fight the Health card takes the Map's taller card (45%
+upright, the Map's 156px floor), and out of a fight it keeps 30% and its
+buttons may scroll (owner, O8: "1 is fine. We should only need it during combat when the buttons
 are in play"); the client does this, not this package.
 
 ## The combat state (`layout.go`, `fight.go`, `top.go`, plan 3c)
@@ -326,7 +327,10 @@ forgets everything.
 (`Char.Buttons` watcher, resets, deck change, `stay` refresh),
 `gmcp.ButtonPress.go` (presses and `Char.Button.Open`);
 `internal/usercommands/go.go` (dark marks); Interact, the first production
-provider, in `internal/usercommands/touch_interact*.go`. Guards: this package's
+provider, in `internal/usercommands/touch_interact*.go`; the combat providers
+(Flee, the special attacks, the contextual slots, Cancel and Attack) in
+`internal/usercommands/touch_combat.go`, `touch_combat_context.go` and
+`touch_attack.go`, held by the guard test `touch_combat_guard_test.go`. Guards: this package's
 `level_test.go` (guard 4) and `sight_guard_test.go` (guard 5, including
 `blindProbe`, which offers refs not read from `ctx.Visible()`, so the
 level's own sight filter is what drops them),
