@@ -418,6 +418,7 @@ func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l p
 	case `attack`, `target`:
 		if verb == `attack` && rest == `` {
 			require.Empty(t, l.ref, "%q: a bare attack names nothing", l.line)
+			require.True(t, l.dim, "%q: a bare attack comes only from a dim Attack", l.line)
 			return
 		}
 		require.Len(t, words, 1, "%q: one creature", l.line)

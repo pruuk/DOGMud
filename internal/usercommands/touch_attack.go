@@ -138,7 +138,8 @@ func (s *attackScan) srTapOpens() bool {
 }
 
 // Face (K13): out of a fight, dim with nothing to attack (the tap then runs
-// a bare attack, refused as typed, P6), a tap that acts with one hostile
+// a bare attack, which runs as typed and picks only a foe already fighting
+// you or your party, P6), a tap that acts with one hostile
 // creature, else a tap that opens the pick; in a fight the tap always opens.
 // The long press opens the moves when that level lists something (hasMoves),
 // else the face carries none. A screen reader has no long press

@@ -80,7 +80,8 @@ func calmMob(t *testing.T, user *users.UserRecord, id int) {
 // target, R1); a fire cell names the fight's target in the form the cell
 // sends it (combatTargetRef, K8); the potion slot names the first healing
 // potion in quaff's order (actions.FirstHealingPotion, K10), as its key.
-// A bare attack (Attack dim with nothing to attack, refused as typed, P6)
+// A bare attack (Attack dim with nothing to attack; it runs as typed and
+// picks only a foe already fighting you or your party, P6)
 // and any other top-level line name nothing.
 func topObject(t *testing.T, user *users.UserRecord, room *rooms.Room, line string) (ref, key string) {
 	t.Helper()

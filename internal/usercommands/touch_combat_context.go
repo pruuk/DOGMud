@@ -288,6 +288,10 @@ func potionCandidate(ctx *buttons.Context) (contextual, bool) {
 	return contextual{key: `potion:` + it.UUID.String(), label: `Potion`,
 		aria: `Quaff ` + it.DisplayNameFor(ctx.User.UserId),
 		line: func(ctx *buttons.Context) (string, bool) {
+			// Defence in depth: a press rebuilds the plan from a fresh
+			// context, so a potion no longer carried drops from the plan
+			// first and this cannot fire today; it guards a future memo
+			// that outlives one build.
 			if !holds(ctx) {
 				return ``, false
 			}
