@@ -65,6 +65,13 @@ var touchScenes = []touchScene{
 		fightKit(t, u)
 		castSpell(t, u)
 	}, offers: []string{"flee", "fire #100", "break"}, succeed: []string{"cancel", "quaff !"}},
+	// Nothing to attack (plan 3c, P6): out of a fight with no creature here,
+	// Attack is dim and its tap runs a bare attack, which requireResolves
+	// holds to come only from a dim Attack.
+	{name: "an empty room", setup: func(t *testing.T, _ *users.UserRecord, r *rooms.Room) {
+		r.RemoveMob(100)
+		t.Cleanup(func() { r.AddMob(100) })
+	}, offers: []string{"attack"}},
 	{name: "a forge", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
 		forgeRecipe(t, u)
 		// The materials, so the recipe is live and craft runs (review M10).
