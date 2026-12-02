@@ -2,7 +2,6 @@ package usercommands
 
 import (
 	"slices"
-	"strconv"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
@@ -173,15 +172,10 @@ func foeLine(ctx *buttons.Context, verb string) (string, bool) {
 	return verb + ` ` + ref, true
 }
 
-// combatTargetRef is a combat target as the ref a typed line names it by,
-// "#<mob instance id>" or "@<user id>" (the form actions.FigureRef reads);
-// ok false for no target.
+// combatTargetRef wraps state.ActorRef.Ref: a combat target as the ref a typed
+// line names it by, "#<mob instance id>" or "@<user id>" (the form
+// actions.FigureRef reads); ok false for no target.
 func combatTargetRef(t state.ActorRef) (string, bool) {
-	switch {
-	case t.MobInstanceId > 0:
-		return `#` + strconv.Itoa(t.MobInstanceId), true
-	case t.UserId > 0:
-		return `@` + strconv.Itoa(t.UserId), true
-	}
-	return ``, false
+	ref := t.Ref()
+	return ref, ref != ``
 }

@@ -196,6 +196,8 @@ func TestCombat_MovesStayPutWhenGearChangesMidFight(t *testing.T) {
 	armedFighter(t, user)
 	fight(t, user)
 	before := topByCell(t, user, room, uprightDeck, moveCellNames...)
+	require.Equal(t, []string{moveLabel(t, "bash"), moveLabel(t, "trip"), moveLabel(t, "kick"), moveLabel(t, "grapple")},
+		moveLabels(before), "premise: the buckler settles bash")
 	user.Character.Equipment.Offhand = items.Item{}
 	require.False(t, user.Character.HasShield(), "premise: no shield now")
 	after := topByCell(t, user, room, uprightDeck, moveCellNames...)
