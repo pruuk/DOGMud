@@ -47,10 +47,15 @@ func StoreReportedCols(id connections.ConnectionId, cols int) int {
 }
 
 // StoreReportedRows stores a web client's reported row count as the
-// connection's screen height, clamped to pager.MinSize..pager.MaxSize, and
-// written only when it differs (#842). Telnet heights come from NAWS instead.
+// connection's screen height, clamped to pager.MinScreenRows..pager.MaxSize,
+// and written only when it differs (#842). The height is stored as reported:
+// a page that follows the screen is this height less the stop line and the
+// prompt, so the sideways phone's 9 rows give 7-row pages, where a floor of
+// pager.MinSize made every page taller than the screen (plan 3f C44).
+// Telnet heights come from NAWS instead; pager.Size reads one under
+// pager.MinScreenRows as pager.MinScreenRows.
 func StoreReportedRows(id connections.ConnectionId, rows int) int {
-	height := min(max(rows, pager.MinSize), pager.MaxSize)
+	height := min(max(rows, pager.MinScreenRows), pager.MaxSize)
 	connections.UpdateClientSettings(id, func(cs *connections.ClientSettings) {
 		if cs.Display.GetScreenHeight() != height {
 			cs.Display.ScreenHeight = uint32(height)

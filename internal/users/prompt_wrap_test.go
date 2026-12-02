@@ -68,7 +68,7 @@ func TestCommandPromptBody_WrapsTheFightPromptBetweenWords(t *testing.T) {
 // are counted by the connection from the line breaks it writes.
 func TestPromptCols_MeasuresTheLastLine(t *testing.T) {
 	require.Equal(t, 6, PromptCols(`<ansi fg="red">HP:100</ansi>`))
-	require.Equal(t, 10, PromptCols("Page 1 of 3: Enter,\n<ansi fg=\"red\">q to stop </ansi>"))
+	require.Equal(t, 7, PromptCols("Page 1 of 3: Enter Next,\n<ansi fg=\"red\">q Stop </ansi>"))
 	require.Equal(t, 2, PromptCols("first line\r\nab"+term.TelnetGoAhead.String()))
 }
 
@@ -77,15 +77,15 @@ func TestPromptCols_MeasuresTheLastLine(t *testing.T) {
 func TestCommandPromptBody_WrapsTheStopLineBetweenWords(t *testing.T) {
 	u := pagerUser(t, 10)
 	for _, l := range numbered(25) {
-		u.HoldReply(l)
+		u.HoldReply(l, nil, false)
 	}
 	u.EndReply()
 	require.True(t, u.PagesWaiting())
 
 	u.LineWidth = 20
 	prompt := u.CommandPromptBody()
-	requireWrappedBetweenWords(t, prompt, pager.StopLine(1, 3), 20)
-	require.True(t, strings.HasSuffix(prompt, "stop "), "the cursor stays after the stop line: %q", prompt)
+	requireWrappedBetweenWords(t, prompt, pager.StopLine(1, 3, ""), 20)
+	require.True(t, strings.HasSuffix(prompt, "Stop "), "the cursor stays after the stop line: %q", prompt)
 }
 
 // A connection on the AI port (AI players and the playtest harness) has no

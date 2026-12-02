@@ -1,6 +1,7 @@
 package dialogue
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/menu"
@@ -342,4 +343,19 @@ topics:
 	require.Equal(t, menu.MarkerInfo, df.TopicMarker(df.FindTopic("directions"), ps), "the objective topic is lit though heard")
 	require.Equal(t, "", df.TopicMarker(df.FindTopic("weather"), ps), "another heard topic stays unmarked")
 	require.Equal(t, menu.MarkerInfo, df.Marker(ps), "the NPC's marker shows the objective")
+}
+
+// Owner ruling 2026-11-30: Enter never leaves a talk. The talk list sets
+// NoEnter, so Enter answers nothing and the footer says only "Type a
+// number.", also for an NPC with no dialogue file.
+func TestMenu_EnterNeverLeavesTheTalk(t *testing.T) {
+	df, f := loadFixture(t, menuFixtureYAML), newFake()
+	f.gold = 5
+	m := df.Menu("Hunter Bram", f.ps())
+	require.True(t, m.NoEnter)
+	require.Equal(t, menu.Empty, menu.Resolve(m, "").Kind, "Enter answers nothing")
+	require.Equal(t, menu.Leave, menu.Resolve(m, "leave").Kind, "Leave still leaves")
+	require.True(t, strings.HasSuffix(menu.Render(m, 80), "\n\nType a number."), "%q", menu.Render(m, 80))
+	var none *DialogueFile
+	require.True(t, none.Menu("Hunter Bram", f.ps()).NoEnter)
 }

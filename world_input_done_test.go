@@ -61,19 +61,19 @@ func TestQueueInputDone_PopsAfterTheCommandsText(t *testing.T) {
 
 // processInput needs a running world, so its wiring is held by its source:
 // every typed line, telnet included, defers the done marker at the top, and
-// both callers pass the event's number.
+// both callers pass the event's number (and, plan 3f C8, its owner).
 func TestProcessInput_DefersTheDoneMarker(t *testing.T) {
 	src, err := os.ReadFile("world.go")
 	require.NoError(t, err)
 	s := string(src)
 	require.Regexp(t, regexp.MustCompile(
-		`func \(w \*World\) processInput\(userId int, inputText string, flags events\.EventFlag, seq uint64\) \{`), s)
+		`func \(w \*World\) processInput\(userId int, inputText string, flags events\.EventFlag, seq uint64, owner any\) \{`), s)
 	require.Regexp(t, regexp.MustCompile(
 		`typed := flags\.Has\(events\.CmdTyped\)\s+`+
 			`(//[^\n]*\n\s*)*`+
 			`if typed \{\s+(//[^\n]*\n\s*)*defer queueInputDone\(userId, seq\)\s+\}`), s)
-	require.Equal(t, 2, len(regexp.MustCompile(`w\.processInput\(input\.UserId, input\.InputText, [^\n]*, input\.Seq\)`).FindAllString(s, -1)),
-		"both callers pass input.Seq")
+	require.Equal(t, 2, len(regexp.MustCompile(`w\.processInput\(input\.UserId, input\.InputText, [^\n]*, input\.Seq, input\.Owner\)`).FindAllString(s, -1)),
+		"both callers pass input.Seq and input.Owner")
 }
 
 // #842: a line the pager takes (Enter or q at a stop) opens no reply window,

@@ -197,8 +197,10 @@ func (df *DialogueFile) Breadcrumbs(ps *PlayerState) []string {
 
 // Menu builds the talk menu: eligible offers and hand-ins first, then
 // eligible info topics, each group in authored order. Heard info is Dim.
+// Enter answers nothing (NoEnter): only Leave ends a talk (owner ruling
+// 2026-11-30).
 func (df *DialogueFile) Menu(npcName string, ps *PlayerState) menu.Menu {
-	m := menu.Menu{Heading: "Talking with " + npcName, Leave: "Leave"}
+	m := menu.Menu{Heading: "Talking with " + npcName, Leave: "Leave", NoEnter: true}
 	if df == nil {
 		return m
 	}

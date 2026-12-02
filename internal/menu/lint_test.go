@@ -101,3 +101,10 @@ func TestLintLabels_ChecksTheLeaveLabel(t *testing.T) {
 		t.Errorf("entry duplicating the leave label: %v", probs)
 	}
 }
+
+// Plan 3f C100: the card plan 3f builds (Accept, Topics, Leave) is clean.
+func TestLintLabels_TheCardIsClean(t *testing.T) {
+	if probs := LintLabels(deckCard()); len(probs) != 0 {
+		t.Errorf("the deck's card flagged: %v", probs)
+	}
+}

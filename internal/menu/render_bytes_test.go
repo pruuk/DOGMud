@@ -10,6 +10,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/menu"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/ansitags"
+	"github.com/stretchr/testify/require"
 )
 
 var sgrFg = regexp.MustCompile("\x1b\\[38;5;(\\d+)m")
@@ -35,14 +36,7 @@ func fgBefore(t *testing.T, out, label string) string {
 // different, darker colour than an unheard one. The playtest found both in
 // the screen colour (grey), so Dim showed nothing (#375 phase 1).
 func TestRender_DimLineIsDimmerOnTheTelnetPort(t *testing.T) {
-	_, here, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("runtime.Caller failed")
-	}
-	aliases := filepath.Join(filepath.Dir(here), "..", "..", "_datafiles", "world", "dogmud", "ansi-aliases.yaml")
-	if err := ansitags.LoadAliases(aliases); err != nil {
-		t.Fatalf("load aliases: %v", err)
-	}
+	loadDogmudAliases(t)
 	m := menu.Menu{
 		Heading: "Talking with Kael",
 		Entries: []menu.Entry{
@@ -66,5 +60,77 @@ func TestRender_DimLineIsDimmerOnTheTelnetPort(t *testing.T) {
 		if dim != "8" {
 			t.Errorf("%s: heard line colour %s, want the grey 8", cat, dim)
 		}
+	}
+}
+
+// loadDogmudAliases loads DOGMud's colour aliases, so tagged text turns into
+// the bytes a telnet player receives.
+func loadDogmudAliases(t *testing.T) {
+	t.Helper()
+	_, here, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller failed")
+	}
+	aliases := filepath.Join(filepath.Dir(here), "..", "..", "_datafiles", "world", "dogmud", "ansi-aliases.yaml")
+	if err := ansitags.LoadAliases(aliases); err != nil {
+		t.Fatalf("load aliases: %v", err)
+	}
+}
+
+// telnetBytes is m as a telnet player at 80 columns receives it on the
+// screen category, the category every card rides (users.OpenMenu).
+func telnetBytes(m menu.Menu) string {
+	return ansitags.Parse(messaging.RenderForRecipient(messaging.RenderInput{
+		Category: messaging.CategoryScreen, Text: menu.Render(m, 80), Channel: messaging.ChannelAudio, LineWidth: 80,
+	}))
+}
+
+// C100, plan 3f: the deck's one field on a card (Back, the back slot)
+// reaches a telnet player as nothing: the card's bytes are the same with it
+// or without it, and they carry the three words the deck draws.
+func TestRender_DeckFieldsLeaveTheTelnetBytesAlone(t *testing.T) {
+	loadDogmudAliases(t)
+	plainCard := menu.Confirm("Secret of X", "Accept", "Topics")
+	plainCard.Body = []string{"Price: 1,500 gold."}
+	plainCard.Leave = "Leave"
+	deck := plainCard
+	deck.Entries = append([]menu.Entry{}, plainCard.Entries...)
+	deck.Entries[1].Back = true
+
+	require.Equal(t, telnetBytes(plainCard), telnetBytes(deck))
+	for _, word := range []string{"Accept", "Topics", "Leave"} {
+		require.Contains(t, telnetBytes(deck), word)
+	}
+}
+
+// Ruling 5, plan 3f: NoEnter changes one thing a telnet player reads, the
+// footer, which becomes "Type a number." (the telnet change the owner
+// approved 2026-11-30). Every other byte of the card and of the talk list
+// is today's.
+func TestRender_NoEnterChangesOnlyTheFooterOnTheTelnetPort(t *testing.T) {
+	loadDogmudAliases(t)
+	card := menu.Confirm("Secret of X", "Accept", "Leave")
+	card.Body = []string{"Price: 1,500 gold."}
+	talk := menu.Menu{
+		Heading: "Talking with Kael",
+		Entries: []menu.Entry{
+			{Id: "feud", Marker: menu.MarkerQuest, Label: "The Feud at the Well", Detail: "Do you want help settling the feud?"},
+			{Id: "pass", Label: "How do I reach the high pass?"},
+		},
+		Leave: "Leave",
+	}
+	for _, tc := range []struct {
+		name   string
+		m      menu.Menu
+		footer string
+	}{
+		{"card", card, "Type a number, or press Enter for 2."},
+		{"talk list", talk, "Type a number, or press Enter to leave."},
+	} {
+		before := telnetBytes(tc.m)
+		require.Contains(t, before, tc.footer, "%s: premise, today's footer", tc.name)
+		noEnter := tc.m
+		noEnter.NoEnter = true
+		require.Equal(t, strings.Replace(before, tc.footer, "Type a number.", 1), telnetBytes(noEnter), tc.name)
 	}
 }

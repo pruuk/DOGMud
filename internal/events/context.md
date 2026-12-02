@@ -206,6 +206,8 @@ type Input struct {
     InputText     string
     ReadyTurn     uint64
     Flags         EventFlag
+    Seq           uint64 // a web client's line number, 0 otherwise (plan 6)
+    Owner         any    // what a touch choice press answers, nil otherwise (plan 3f)
 }
 ```
 
@@ -246,6 +248,13 @@ text or opens a menu (highest today 50) and below the prompt redraw at 100.
 `TestInputDonePriority_NothingElseQueuesAtOrAbove` (`world_input_done_guard_test.go`)
 fails if anything else queues at or above it. `modules/gmcp` pushes it as
 `Char.Input.Done`. It never carries the line's text (spec 2026-11-14, R7).
+
+`Input.Owner any` (plan 3f, C8) is the object a touch choice press answers
+(the open game menu, a prompt question's menu or the question, or a page
+stop), set only by `users.UserRecord.CommandAnswer`; nil for every other
+line. `world.processInput` refuses the press, before the pager, when it is
+no longer `users.UserRecord.AnswerOwner()`, and queues `ButtonStale` (below);
+the line's `InputDone` still fires.
 
 ### Pending client commands (`pending_inputs.go`, owner rulings 2026-11-25)
 
@@ -303,6 +312,14 @@ typed line the pager did not take (Enter or q at a page stop opens none).
 `qLock` and before any listener runs, through `closeReplyLocked`, so nothing
 queued after the pop is marked. `CloseReply` stays exported for tests. A
 `Message{RoomId}` is never marked. No sender sets `Reply` itself.
+
+Two more `Message` fields travel with a reply to the pager (plan 3f option
+A), both set only by `users.sendMenuText` (`OpenMenu` and the re-show of a
+list `q` cut short): `Message.Units`, the keep-together units of a game
+menu's text in lines (`menu.RenderParts`), nil for every other message;
+and `Message.Card`, the menu is a card (an offer's or a sale's Accept,
+Topics and Leave, C100), so the stop line says "q Choose" (C99, C101). `hooks.Message_SendMessage`
+hands both to `users.HoldReply`.
 
 `EnteringWorld(userId)` (owner ruling 8: the login burst is never paged):
 `world.enterWorld` calls it between passes for every login and reconnect.
@@ -369,6 +386,15 @@ on every return, so it is queued once that press has been handled.
 `modules/gmcp` rebuilds the level (`stay`) from what the command left (touch
 arc spec 3, P1). Another button's line queues none, so it cannot spend the
 refresh a stay press waits for. Default priority.
+
+### Button Stale Event (plan 3f)
+
+`buttons.go` also holds `ButtonStale{UserId}`: `world.processInput` queues it
+when a touch choice press reaches it after what it answered has gone (its
+`Input.Owner` is no longer the player's `AnswerOwner()`: a line queued ahead
+of it answered, replaced or closed the menu, the question or the page stop).
+`modules/gmcp` answers it as a stale press (`refusal.StaleButton` and the
+deck reset). Default priority.
 
 ### Talk Next-Offer Event (#375 phase 2)
 

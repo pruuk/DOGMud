@@ -165,7 +165,7 @@
     _movesNum: null,
     _deckMode: "",
     // The deck's protocol state (touchdeck.js deckStart, plan 3a-2).
-    _deckState: { level: "top", page: 0, guardUntil: 0, stayUntil: 0, top: null, srv: null, pending: null, seq: 0 },
+    _deckState: { level: "top", page: 0, guardUntil: 0, stayUntil: 0, top: null, before: null, srv: null, pending: null, seq: 0 },
     // A finger is down on a grid (D12), the server's queue is full (spec
     // 2c), and the shape last drawn, to see a rotation (P7).
     _fingerDown: false,
@@ -810,11 +810,12 @@
       // The buttons (plan 2b): touchdeck.js lays the last Room.Info out in
       // this shape and draws it, again only when a cell changes.
       var model = TD.moves(this._moves, this._deckMode);
-      // A rotation (P7): back to the top; the server resets for the new
-      // grid too, on the new report.
+      // A rotation (P7): touchdeck.js rotated sends an open level or a
+      // choice list back to the top (plan 3f C38) and drops the deck kept
+      // from before a question, whose cells are the old grid's (C103).
       var shapeKey = s.rows + "x" + s.cols + (s.menu ? "m" : "");
-      if (this._deckShapeKey && shapeKey !== this._deckShapeKey && this._deckState.level !== "top") {
-        this._deckState = TD.stateWith(this._deckState, { level: "top", page: 0, srv: null, pending: null });
+      if (this._deckShapeKey && shapeKey !== this._deckShapeKey) {
+        this._deckState = TD.rotated(this._deckState);
       }
       this._deckShapeKey = shapeKey;
       var st = this._deckState, bars = this._barsShown;
@@ -841,10 +842,11 @@
       var ms = TD.mapShape(s, sideways);
       this._sizeDeck(mapDeck, ms);
       mapDeck.classList.toggle("deck-dark", model.dark);
-      // The Map tab shows the T while a server level is open: it has no
-      // role cells (plan 3a-2 decision B23; P11: the same move ids).
-      var mapLevel = st.level === "srv" ? "top" : st.level;
-      this._drawDeck(mapDeck, this._mapMemo, TD.cells(model, ms, mapLevel, mapLevel === st.level ? st.page : 0), active);
+      // The Map tab shows the T while a server level or a choice state is
+      // open: it has no role cells and no choices (plan 3a-2 decision B23;
+      // P11: the same move ids), and under a prompt its T holds (D31, plan
+      // 3f C15). touchdeck.js mapCells decides both.
+      this._drawDeck(mapDeck, this._mapMemo, TD.mapCells(model, ms, st), active);
     },
 
     // A grid's size from its shape (touchdeck.js shape or mapShape).

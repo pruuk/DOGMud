@@ -28,7 +28,15 @@ func TestInterruptLine(t *testing.T) {
 	if got := InterruptLine(CloseOtherCommand, ""); got != "" {
 		t.Errorf("other command, no topic, should be silent: %q", got)
 	}
-	for _, silent := range []CloseReason{CloseNone, CloseChosen, CloseLeft, CloseReplaced, CloseDead, CloseFollow} {
+	// Leave on a talk says the talk ended (plan 3f C102, owner 2026-12-01);
+	// a menu with no topic stays silent.
+	if got := InterruptLine(CloseLeft, "talk with Dewey"); got != "You end your talk with Dewey." {
+		t.Errorf("leave, topic: %q", got)
+	}
+	if got := InterruptLine(CloseLeft, ""); got != "" {
+		t.Errorf("leave, no topic, should be silent: %q", got)
+	}
+	for _, silent := range []CloseReason{CloseNone, CloseChosen, CloseReplaced, CloseDead, CloseFollow} {
 		if got := InterruptLine(silent, "talk with Kael"); got != "" {
 			t.Errorf("%v should be silent, got %q", silent, got)
 		}

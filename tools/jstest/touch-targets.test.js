@@ -205,7 +205,7 @@ check('the edge check can fail: a 2px border leaves no room for six characters a
     !fits(6, tight, TD.SMALL_BTN, 2 * pxIn('border: 2px dotted', /border(?:-width)?:\s*(\d+)px/)));
 // The heavier edges are still drawn, outside the 1px one: Back, More and
 // More choices solid, a shortcut dotted (mockup .ctx).
-[['.deck-back::before', 'solid'], ['.deck-more::before', 'solid'], ['.deck-page::before', 'solid'], ['.deck-shortcut::before', 'dotted']]
+[['.deck-back::before', 'solid'], ['.deck-more::before', 'solid'], ['.deck-page::before', 'solid'], ['.deck-choice-back::before', 'solid'], ['.deck-shortcut::before', 'dotted']]
     .forEach(function (row) {
         var body = ruleOf(css, row[0]);
         var styles = body.match(/border(?:-style)?:[^;]*?\b(solid|dotted|dashed)\b/g) || [];

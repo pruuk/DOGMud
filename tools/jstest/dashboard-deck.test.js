@@ -534,6 +534,139 @@ flushTimers();
 D._deckFingerUp();
 D.setButtons(null);
 
+// --- the choice states, wired (plan 3f) ----------------------------------------
+
+function choice(id, cell, label, extra) {
+    var b = { id: id, cell: cell, label: label, aria: label, kind: 'command', home: 'fixed', dim: false, pin: false };
+    if (extra) Object.keys(extra).forEach(function (k) { b[k] = extra[k]; });
+    return b;
+}
+function talkTop(n, base) {
+    var top = [], i;
+    for (i = 1; i <= n; i++) top.push(choice('b' + (base + i), i, String(i), { aria: i + '. Topic ' + i }));
+    top.push(choice('b' + (base + 99), n + 1, 'Leave', { pin: true, aria: (n + 1) + '. Leave' }));
+    return { state: 'dialogue', top: top, reset: false };
+}
+function labelsNow() { return D._deckMemo.cells.map(function (c) { return c.kind === 'srv' ? c.label : c.kind; }); }
+D.setMoves(tower);
+clock += 600;
+D.setButtons(talkTop(3, 5000));
+check('3f: a talk draws its choices on the deck, the T gone',
+    labelsNow(), ['empty', '1', '2', '3', 'Leave', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty']);
+clock += 600;
+var before3f = presses.length;
+D._deckTap(1, 'deck');
+check('3f: a choice sends its id as a press', presses.slice(before3f), [['b5001', false]]);
+clock += 100;
+D._deckTap(2, 'deck');
+check('3f: a second tap before the next deck sends nothing', presses.length, before3f + 1);
+clock += 100;
+D.setButtons({ state: 'dialogue', reset: false, top: [
+    choice('b5101', 0, 'Topics', { kind: 'back', aria: '2. Topics' }),
+    choice('b5102', 1, 'Accept', { aria: '1. Accept' }),
+    choice('b5103', 2, 'Leave', { pin: true, aria: '3. Leave' })] });
+check('3f: the card replaces the list', labelsNow().slice(0, 3), ['Topics', 'Accept', 'Leave']);
+check('3f: Topics is drawn with Back\'s ring as a press', deck.children[0].className.split(' ').indexOf('deck-choice-back') >= 0, true);
+clock += 100;
+D._deckTap(1, 'deck');
+check('3f: a tap inside the card\'s hold accepts nothing', presses.length, before3f + 1);
+clock += TD.DOUBLE_TAP_MS;
+D._deckTap(1, 'deck');
+check('3f: after the hold Accept presses', presses[presses.length - 1], ['b5102', false]);
+
+// The keyboard rule (B25) with a talk open: the keyboard hides the deck,
+// and when it folds the talk is back on the page the player left.
+clock += 600;
+D.setButtons(talkTop(14, 6000));
+clock += 600;
+D._deckTap(11, 'deck');
+check('3f: More turns the talk\'s page', [D._deckState.page, D._deckMemo.cells[1].label], [1, '10']);
+doc.documentElement.classList.add('keyboard-open');
+D.applyDeck();
+check('3f: the keyboard up hides the deck', slot.dataset.shows, 'empty');
+doc.documentElement.classList.remove('keyboard-open');
+D.applyDeck();
+check('3f, the keyboard rule: the talk and its page come back as they were',
+    [slot.dataset.shows, D._deckState.page, D._deckMemo.cells[1].label, D._deckMemo.cells[10].label], ['deck', 1, '10', 'Leave']);
+
+// C38: a rotation in a choice state starts the choice list at page one, as a
+// rotation with a level open goes back to the top (P7): the page split
+// follows the grid, so page two upright is another slice sideways. The
+// shape flips as the I8 rows above flip it, then back.
+var wasSideways3f = win.ViewportFit.isSidewaysPhone;
+win.ViewportFit.isSidewaysPhone = function () { return !wasSideways3f(); };
+win.screen = { width: win.screen.height, height: win.screen.width };
+sandbox.screen = win.screen;
+D.applyDeck();
+check('3f, C38: a rotation in a talk starts its list at page one', [D._deckState.level, D._deckState.page], ['top', 0]);
+win.ViewportFit.isSidewaysPhone = wasSideways3f;
+win.screen = { width: win.screen.height, height: win.screen.width };
+sandbox.screen = win.screen;
+D.applyDeck();
+
+// C78: opening the Map tab and closing it again starts a paged talk list at
+// page one, as it does for a level and the exits list (dashboard.js:787-793:
+// the two grids page differently, so a page number means nothing across
+// them). Kept on purpose; this row pins it.
+clock += 600;
+D._deckTap(11, 'deck');
+check('3f, C78: premise, More turns the talk to page two', D._deckState.page, 1);
+D._drawerActive = 'map';
+D.applyDeck();
+D._drawerActive = null;
+D.applyDeck();
+check('3f, C78: the Map tab and back start the talk list at page one', [D._deckState.page, D._deckMemo.cells[1].label], [0, '1']);
+
+// The Map tab per state (D31, plan 3f C15), drawn by touchdeck.js mapCells.
+D._drawerActive = 'map';
+clock += 600;
+D.setButtons({ state: 'free', reset: false, top: [{ id: 'b00000004', cell: 5, label: 'Inter-\nact', aria: 'Interact', kind: 'command', home: 'fixed', opens: true }] });
+clock += 600;
+D.setButtons({ state: 'prompt', reset: false, top: [], note: 'Type your answer' });
+function mapWays() { return D._mapMemo.cells.filter(function (c) { return c.kind === 'move' || c.kind === 'other'; }); }
+function mapWest() { return D._mapMemo.cells.findIndex(function (c) { return c.dir === 'west'; }); }
+var noteAt = Array.prototype.findIndex.call(deck.children, function (el) { return el.className === 'deck-note'; });
+check('3f, C103: a free-text question draws the note on the deck', noteAt >= 0 && deck.children[noteAt].textContent, 'Type your answer');
+check('3f, C103: Interact, from the deck before the question, is drawn greyed and disabled',
+    [deck.children[5].getAttribute('aria-label'), deck.children[5].disabled, deck.children[5].className.split(' ').indexOf('deck-held') >= 0],
+    ['Interact', true, true]);
+var beforeGrey = [presses.length, opens.length];
+clock += 600;
+D._deckTap(5, 'deck');
+D._deckTap(0, 'deck');
+check('3f, C103: a tap on a greyed button sends nothing', [presses.length, opens.length], beforeGrey);
+// C103 review: the deck before the question carries the old grid's cells
+// (Interact upright at 5), so a rotation with the question open must not
+// draw it on the new grid, where cell 5 is East's (sideways).
+var wasSidewaysGrey = win.ViewportFit.isSidewaysPhone;
+win.ViewportFit.isSidewaysPhone = function () { return !wasSidewaysGrey(); };
+win.screen = { width: win.screen.height, height: win.screen.width };
+sandbox.screen = win.screen;
+D.applyDeck();
+var rotGrey = D._deckMemo.cells;
+check('3f, C103: rotated under the question, the old grid\'s Interact is not drawn, cell 5 is a greyed arrow',
+    [rotGrey.length > 12, rotGrey.findIndex(function (c) { return c.id === 'b00000004'; }), rotGrey[5].kind, rotGrey[5].held],
+    [true, -1, 'move', true]);
+win.ViewportFit.isSidewaysPhone = wasSidewaysGrey;
+win.screen = { width: win.screen.height, height: win.screen.width };
+sandbox.screen = win.screen;
+D.applyDeck();
+check('3f, C15: a prompt holds the Map tab\'s T and exits button',
+    [mapWays().length > 0, mapWays().every(function (c) { return c.held === true; })], [true, true]);
+var beforeMap = presses.length;
+clock += 600;
+D._deckTap(mapWest(), 'map');
+check('3f: a held arrow on the Map tab sends nothing', presses.length, beforeMap);
+clock += 600;
+D.setButtons(talkTop(3, 7000));
+check('3f, C15: in a talk the Map tab\'s T is live', mapWays().some(function (c) { return !!c.held; }), false);
+clock += 600;
+D._deckTap(mapWest(), 'map');
+check('3f: and its arrow walks (breaking off the talk, as typing does)', presses[presses.length - 1], ['m4', false]);
+D._drawerActive = null;
+D.applyDeck();
+D.setButtons(null);
+
 delete win.ViewportFit;
 win.screen = undefined;
 D.setMoves(null);

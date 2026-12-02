@@ -6,6 +6,7 @@ package menu
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -40,6 +41,11 @@ type Entry struct {
 	Detail  string   // optional second line, indented under the label
 	Dim     bool     // rendered grey: heard info, small talk
 	Aliases []string // extra exact words that pick this entry ("y", "n")
+
+	// Back draws the entry in the touch deck's back slot (a card's Topics).
+	// It is structure only: the deck's word is Label, as the text's is
+	// (plan 3f C100), and the text is unchanged.
+	Back bool
 }
 
 // Menu is a heading, numbered entries, and an optional final Leave entry.
@@ -57,6 +63,14 @@ type Menu struct {
 	Prefix     bool   // a unique label prefix resolves (builders only)
 	AcceptText bool   // an unmatched line resolves as Text (free-text builders)
 
+	// NoEnter makes Enter answer nothing: Resolve returns Empty for a blank
+	// line before Default and Leave are read, and the computed footer is
+	// "Type a number." (a Footer of the menu's own still wins). The talk
+	// list and its cards set it, so a stray Enter after the last page never
+	// ends a talk or declines an offer (owner ruling 2026-11-30). Prompt
+	// menus leave it off: there Enter still picks Default or Leave.
+	NoEnter bool
+
 	// LeaveAliases are extra exact words that pick Leave, checked before
 	// numbers so a builder's "0" can mean done. Ignored when Leave is "".
 	LeaveAliases []string
@@ -72,10 +86,34 @@ func (m Menu) all() []Entry {
 	return append(out, Entry{Label: m.Leave})
 }
 
+// Numbered is the menu's entries as Render numbers them: entry i is number
+// i+1, and when Leave is set the last is the Leave entry, with an empty Id
+// and Leave as its label. The touch deck draws a menu's choices from it,
+// with the same words the text shows (plan 3f C100). The slice may be
+// Entries itself, so the caller must not change it.
+func (m Menu) Numbered() []Entry { return m.all() }
+
 // Render draws the menu for a reader width columns wide (their
 // UserRecord.WrapWidth). Callers send it on messaging.CategoryScreen (player
-// menus) or CategoryAdmin (builders).
+// menus) or CategoryAdmin (builders). It is RenderParts's text.
 func Render(m Menu, width int) string {
+	text, _ := RenderParts(m, width)
+	return text
+}
+
+// RenderParts draws the menu as Render does and returns its keep-together
+// units with it: the line counts, in order, of the stretches a pager must
+// not split (touch arc plan 3f, option A; decision C46). The first unit is
+// the heading, the body and the first entry, with every line between them;
+// each further entry is a unit of its own (its label lines and its Detail
+// lines); the last entry's unit also takes the blank line and the footer. A
+// card (IsCard) has two units instead: its heading and body, then every
+// entry with the blank line and the footer, so its choices (Accept, Topics
+// and Leave) never split across pages (C98). A two-column menu, or one with no
+// entries, is one unit, and so is a card with no heading or body. The units
+// add up to the text's line count. users.OpenMenu sends the units with the
+// text (events.Message.Units).
+func RenderParts(m Menu, width int) (string, []int) {
 	var b strings.Builder
 	if m.Heading != "" {
 		b.WriteString(strings.Join(wrapLines(m.Heading, width), "\n"))
@@ -91,6 +129,8 @@ func Render(m Menu, width int) string {
 		b.WriteString("\n")
 	}
 	entries := m.all()
+	before := strings.Count(b.String(), "\n") // the heading's and body's lines
+	var ends []int                            // the line breaks written once each entry is drawn
 	if len(entries) > 0 {
 		if m.Columns == 2 {
 			renderColumns(&b, entries)
@@ -98,12 +138,49 @@ func Render(m Menu, width int) string {
 			numW := len(strconv.Itoa(len(entries)))
 			for i, e := range entries {
 				renderEntry(&b, i+1, numW, e, width)
+				ends = append(ends, strings.Count(b.String(), "\n"))
 			}
 		}
 		b.WriteString("\n")
 	}
 	b.WriteString(strings.Join(wrapLines(footer(m), width), "\n"))
-	return b.String()
+	text := b.String()
+	total := strings.Count(text, "\n") + 1
+	if m.IsCard() && len(ends) > 0 {
+		// A card's choices travel together (C98).
+		if before == 0 {
+			return text, []int{total}
+		}
+		return text, []int{before, total - before}
+	}
+	return text, menuUnits(ends, total)
+}
+
+// IsCard reports whether m is a card: it has an entry for the touch deck's
+// back slot (an offer's or a sale's Accept, Topics and Leave,
+// conversation.cardMenu). RenderParts keeps a card's choices on one page,
+// and the pager's q skips to them (plan 3f C71, C98).
+func (m Menu) IsCard() bool {
+	return slices.ContainsFunc(m.Entries, func(e Entry) bool { return e.Back })
+}
+
+// menuUnits is RenderParts's units for a text of total lines, given the
+// line breaks written once each entry was drawn (ends, empty for a
+// two-column menu or one with no entries): entry 1's unit runs from the
+// top, each further entry's from the entry before it, and the last takes
+// the rest (the blank line and the footer).
+func menuUnits(ends []int, total int) []int {
+	if len(ends) == 0 {
+		return []int{total}
+	}
+	units := make([]int, len(ends))
+	prev := 0
+	for i, end := range ends {
+		units[i] = end - prev
+		prev = end
+	}
+	units[len(units)-1] += total - prev
+	return units
 }
 
 func numberText(n, numW int) string {
@@ -198,6 +275,11 @@ func renderColumns(b *strings.Builder, entries []Entry) {
 func footer(m Menu) string {
 	if m.Footer != "" {
 		return m.Footer
+	}
+	if m.NoEnter {
+		// Enter answers nothing here (Resolve), so the footer names only the
+		// number (owner ruling 2026-11-30).
+		return "Type a number."
 	}
 	if m.Default != "" {
 		for i, e := range m.Entries {

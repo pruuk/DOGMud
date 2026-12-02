@@ -100,7 +100,7 @@ func TestInputDone_PagesWaitingReadAsAMenu(t *testing.T) {
 	u := inputDoneUser(t, 9845, 98845, true)
 	u.PageSize = 10
 	for i := 1; i <= 25; i++ {
-		u.HoldReply(fmt.Sprintf("line %d\n", i))
+		u.HoldReply(fmt.Sprintf("line %d\n", i), nil, false)
 	}
 	u.EndReply()
 	require.True(t, u.PagesWaiting())
@@ -125,7 +125,7 @@ func TestInputDone_ReadsThePagesCutInTheSamePass(t *testing.T) {
 	events.RegisterListener(events.InputDone{}, hooks.Pager_ReplyEnd)
 
 	for i := 1; i <= 25; i++ {
-		u.HoldReply(fmt.Sprintf("line %d\n", i))
+		u.HoldReply(fmt.Sprintf("line %d\n", i), nil, false)
 	}
 	events.DoListeners(events.InputDone{UserId: u.UserId, Seq: 7})
 	require.True(t, u.PagesWaiting(), "the pager cut the reply")

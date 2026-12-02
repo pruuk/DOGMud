@@ -41,7 +41,7 @@ func macroQueued(t *testing.T, userId int, connType connections.ConnType) int {
 	t.Cleanup(func() { events.DrainQueuedByTypeForTest(`Input`) })
 
 	require.False(t, cd.AIRateLimited(), "the line naming the macro fits the budget")
-	(&World{}).processInput(userId, `=1`, 0, 0)
+	(&World{}).processInput(userId, `=1`, 0, 0, nil)
 
 	return len(events.DrainQueuedByTypeForTest(`Input`))
 }

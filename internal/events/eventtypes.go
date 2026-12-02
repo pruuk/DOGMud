@@ -179,6 +179,12 @@ type Input struct {
 	// connection has sent, the same count the client keeps (plan 6, R7).
 	// 0 for telnet and for lines the game queues itself.
 	Seq uint64
+	// Owner is what a touch choice press answers (plan 3f, C8): the open
+	// game menu, a prompt question's menu or the question, or a page stop,
+	// as users.UserRecord.AnswerOwner returned it when the press's id was
+	// issued. world.processInput refuses the press when that is no longer
+	// what the player's next line would answer. nil for every other line.
+	Owner any
 }
 
 func (i Input) Type() string { return `Input` }
@@ -234,6 +240,16 @@ type Message struct {
 	// for UserId while their typed line was being handled, so it is part of
 	// that line's reply and may be paged (#842, OpenReply).
 	Reply bool
+	// Units is set only on a game menu's text (users.OpenMenu, plan 3f
+	// option A): the line counts, in order, of the stretches the pager keeps
+	// on one page (menu.RenderParts), adding up to the text's lines. nil for
+	// every other message.
+	Units []int
+	// Card is set with Units when the menu is a card: it has an entry for
+	// the touch deck's back slot (menu.Entry.Back; an offer's or a sale's
+	// Accept, Topics and Leave, C55, C100). The pager's stop line then
+	// says "q Choose", not "q Topics" (C71, C99, C101).
+	Card bool
 }
 
 func (m Message) Type() string { return `Message` }

@@ -33,6 +33,10 @@ import (
 // update expires the open level again as it goes out. Char.Button.Level
 // answers an Open (openButton) and, for a level that stays open, each of its
 // presses once that press's line has run (events.ButtonLineDone, P1).
+// The top is also checked after every line a deck player sends and whenever
+// a menu or prompt opens or closes (plan 3f decision C11), so a talk list
+// giving way to a card, a new question or a page stop reaches the client at
+// once, not at the next round.
 //
 // A provider is code other plans register, and a shortcut provider that
 // shows a face with no Key panics in buttons.ShortcutId on purpose. Every
@@ -49,6 +53,9 @@ func init() {
 	events.RegisterListener(events.PlayerDespawn{}, buttonsDespawnHandler)
 	events.RegisterListener(events.ButtonLineDone{}, buttonLineDoneHandler)
 	events.RegisterListener(events.UserSettingChanged{}, buttonsSettingChangedHandler)
+	events.RegisterListener(events.MenuChanged{}, buttonsMenuChangedHandler)
+	events.RegisterListener(events.ButtonStale{}, buttonStaleHandler)
+	registerButtonsInputDoneListener()
 }
 
 // GMCPButtonsUpdate asks for a player's Char.Buttons now; Reset sends it
@@ -274,9 +281,8 @@ func sendLevel(u *users.UserRecord, res buttons.OpenResult) {
 	events.AddToQueue(GMCPOut{UserId: u.UserId, Module: `Char.Button.Level`, Payload: res.Level})
 }
 
-// buttonsWatchHandler runs each round: for each deck connection, a level
-// whose state has gone is expired and the top sent with reset (P2);
-// otherwise the top is sent if it changed.
+// buttonsWatchHandler runs each round: for each deck connection,
+// refreshButtons.
 func buttonsWatchHandler(e events.Event) events.ListenerReturn {
 	if _, ok := e.(events.NewRound); !ok {
 		return events.Continue
@@ -285,14 +291,7 @@ func buttonsWatchHandler(e events.Event) events.ListenerReturn {
 		if u.UserId == 0 || u.Character == nil || !deckConnection(u.ConnectionId()) {
 			continue
 		}
-		containButtons(u.UserId, buttonsSiteTop, func() {
-			if st, open := buttons.OpenLevelState(u.UserId); open && st != buttons.StateOf(u) {
-				buttons.ExpireLevel(u.UserId)
-				sendButtons(u, true)
-				return
-			}
-			sendButtons(u, false)
-		})
+		containButtons(u.UserId, buttonsSiteTop, func() { refreshButtons(u, false) })
 	}
 	return events.Continue
 }
@@ -310,8 +309,77 @@ func buttonsUpdateHandler(e events.Event) events.ListenerReturn {
 		buttons.ExpireLevel(evt.UserId)
 	}
 	containButtons(evt.UserId, buttonsSiteTop, func() {
-		sendButtons(users.GetByUserId(evt.UserId), evt.Reset)
+		if u := users.GetByUserId(evt.UserId); u != nil {
+			refreshButtons(u, evt.Reset)
+		}
 	})
+	return events.Continue
+}
+
+// refreshButtons sends u's top when it changed, or with reset when reset is
+// asked or when u's open level was built in a state u has left (P2): that
+// level expires now. The round watcher and every queued update share it, so
+// a state change seen by an update after a line (plan 3f decision C11) goes
+// out once, with reset, and the next round has nothing more to send.
+func refreshButtons(u *users.UserRecord, reset bool) {
+	if st, open := buttons.OpenLevelState(u.UserId); open && st != buttons.StateOf(u) {
+		buttons.ExpireLevel(u.UserId)
+		reset = true
+	}
+	sendButtons(u, reset)
+}
+
+// queueButtonsUpdate asks for userId's top when they are on a deck
+// connection; the update merges per player while queued.
+func queueButtonsUpdate(userId int) {
+	u := users.GetByUserId(userId)
+	if u == nil || !deckConnection(u.ConnectionId()) {
+		return
+	}
+	events.AddToQueue(GMCPButtonsUpdate{UserId: userId})
+}
+
+// registerButtonsInputDoneListener registers buttonsInputDoneHandler as a
+// Last listener, after hooks.Pager_ReplyEnd (a plain listener, registered
+// later from main.go, goes before every Last one). The update it queues runs
+// after every InputDone listener has returned in any case, so the top it
+// builds sees the pages that line's reply was cut into.
+func registerButtonsInputDoneListener() {
+	events.RegisterListener(events.InputDone{}, buttonsInputDoneHandler, events.Last)
+}
+
+// buttonsInputDoneHandler checks a deck player's top once each of their
+// lines has been handled (plan 3f decision C11): typed, a macro's piece or a
+// button's press. inputDoneHandler skips lines with no seq, and a press's
+// line has none, so this is its own listener.
+func buttonsInputDoneHandler(e events.Event) events.ListenerReturn {
+	if evt, ok := e.(events.InputDone); ok && evt.UserId > 0 {
+		queueButtonsUpdate(evt.UserId)
+	}
+	return events.Continue
+}
+
+// buttonsMenuChangedHandler checks a deck player's top when their first menu
+// or prompt opens or their last one closes (C11), which a follow, a room
+// change or a queued talk event can do outside any line of theirs.
+func buttonsMenuChangedHandler(e events.Event) events.ListenerReturn {
+	if evt, ok := e.(events.MenuChanged); ok && evt.UserId > 0 {
+		queueButtonsUpdate(evt.UserId)
+	}
+	return events.Continue
+}
+
+// buttonStaleHandler answers world.processInput's refusal of a choice whose
+// object closed while its line waited (events.ButtonStale, plan 3f decision
+// C8) as a stale press is answered at receipt: one line, and the deck reset.
+func buttonStaleHandler(e events.Event) events.ListenerReturn {
+	evt, ok := e.(events.ButtonStale)
+	if !ok || evt.UserId == 0 {
+		return events.Continue
+	}
+	if u := users.GetByUserId(evt.UserId); u != nil {
+		stalePress(u)
+	}
 	return events.Continue
 }
 

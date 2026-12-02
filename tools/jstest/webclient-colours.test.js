@@ -147,5 +147,16 @@ if (stops.length === 2 && dimA > 0) {
 });
 check('touch deck: the wall mark is the warning red, the only red', token(dash, 'deck-bump') === token(css, 'hp-low'), token(dash, 'deck-bump'));
 
+// The deck's note (plan 3f): its colour, read from the .deck-note rule, on
+// the deck and on a pitch-dark deck.
+var noteTok = (/\.deck-note \{[^}]*color: var\(--([\w-]+)\);/.exec(dash) || [])[1];
+check('touch deck: the note\'s colour is read', !!noteTok, 'no .deck-note colour in dashboard.css');
+if (noteTok) {
+    [['the deck', deckBg], ['a pitch-dark deck', token(dash, 'deck-blind-bg')]].forEach(function (b) {
+        var r = contrast(token(css, noteTok), b[1]);
+        check('touch deck: the note on ' + b[0] + ' passes 4.5:1', r >= 4.5, token(css, noteTok) + ' = ' + r.toFixed(2));
+    });
+}
+
 console.log(failures ? failures + ' checks FAILED' : 'all checks passed');
 process.exit(failures ? 1 : 0);

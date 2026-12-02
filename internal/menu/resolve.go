@@ -14,7 +14,7 @@ const (
 	Leave                          // the Leave entry, or Enter on a menu with Leave and no Default
 	NoSuchNumber                   // a number outside 1..len
 	Ambiguous                      // a prefix matching several entries (Prefix menus only); Matches is set
-	Empty                          // Enter on a menu with no Default and no Leave
+	Empty                          // Enter on a NoEnter menu, or on a menu with no Default and no Leave
 	Text                           // an unmatched line on an AcceptText menu; Text is set
 )
 
@@ -35,6 +35,11 @@ func Resolve(m Menu, input string) Result {
 	all := m.all()
 
 	if in == "" {
+		if m.NoEnter {
+			// Enter answers nothing on this menu, read before Default and
+			// Leave (owner ruling 2026-11-30: Enter never leaves a talk).
+			return Result{Kind: Empty}
+		}
 		if m.Default != "" {
 			for i := range m.Entries {
 				if m.Entries[i].Id == m.Default {

@@ -12,7 +12,7 @@ send the text. Part of the quest-arc phase 0 work (#375).
 
 | File | What it holds |
 |---|---|
-| `menu.go` | `Entry`, `Menu`, the `Marker*` constants, `Render`, column layout; all word wrapping (heading, body, labels, details, footer) goes through `messaging.WrapAnsi` |
+| `menu.go` | `Entry`, `Menu`, the `Marker*` constants, `Render`, `RenderParts`, `Menu.Numbered`, `Menu.IsCard`, column layout; all word wrapping (heading, body, labels, details, footer) goes through `messaging.WrapAnsi` |
 | `resolve.go` | `ResultKind`, `Result`, `Resolve`, `Confirm` |
 | `lines.go` | `CloseReason`, `InterruptLine`, `FollowLines` |
 | `lint.go` | `LintLabels` |
@@ -31,6 +31,11 @@ send the text. Part of the quest-arc phase 0 work (#375).
 - `Detail`: optional second line, indented under the label.
 - `Dim`: render grey (heard info, small talk).
 - `Aliases`: extra exact words that pick this entry ("y", "n").
+- `Back`: the touch deck draws the entry in its back slot (a card's
+  Topics). It is structure only: the deck's word is `Label`, as the text's
+  is, and the text is unchanged (plan 3f C100, which removed the
+  `Hidden` and `DeckLabel` fields D29 had added: the deck's words are the
+  text's, one set to keep).
 
 `Menu` is a heading, entries and an optional final Leave entry:
 
@@ -49,12 +54,44 @@ send the text. Part of the quest-arc phase 0 work (#375).
   mode `Detail` is not shown.
 - `Prefix`: a unique label prefix resolves (builders only).
 - `AcceptText`: an unmatched line resolves as `Text` (free-text builders).
+- `NoEnter` (plan 3f, owner ruling 2026-11-30): Enter answers nothing.
+  `Resolve` returns `Empty` for a blank line before `Default` and `Leave`
+  are read, and the computed footer is "Type a number.". The talk list
+  (`dialogue.DialogueFile.Menu`) and both cards (`conversation.cardMenu`)
+  set it, so Enter never leaves a talk or declines an offer. Prompt menus
+  never set it.
+
+Read-only views of a menu for the touch deck (plan 3f): `Numbered()` is the
+entries as `Render` numbers them, with the text's words (the Leave entry
+last with an empty `Id`); `IsCard()` is true when an entry has `Back` set (an offer's or a sale's
+card). Pinned by `TestNumbered_ListsWhatTheTextNumbersThenLeave`.
 
 ## Render
 
 `Render(m, width)` draws for a reader `width` columns wide, always
 `UserRecord.WrapWidth()` in production. Callers send the result on
 `messaging.CategoryScreen` (player menus) or `CategoryAdmin` (builders).
+It is the text of `RenderParts`, the one renderer.
+
+`RenderParts(m, width) (string, []int)` returns the same text and its
+keep-together units: the line counts, in order, of the stretches the pager
+must not split (plan 3f option A, C46). The heading, the body and the first
+entry, with every line between them, are unit 1; each further entry (its
+wrapped label and `Detail` lines) is one unit; the last entry's unit also
+takes the blank line and the footer. A card (`IsCard`) has two units
+instead, its heading and body, then every entry with the blank line and the
+footer, so its choices (Accept, Topics, Leave) never split (C98); a card with no heading or
+body is one unit. A `Columns: 2` menu, or one with no entries, is one unit.
+The units add up to the text's lines (`TestRenderParts_UnitsCoverEveryLine`,
+`TestRenderParts_HeadingWithTheFirstEntryFooterWithTheLast`,
+`TestRenderParts_ACardKeepsItsChoicesTogether`). `users.OpenMenu` sends the
+units with the text (`events.Message.Units`).
+
+`Back` changes neither the text nor the numbers
+(`TestRender_ACardIsItsThreeEntriesAndBackLeavesTheTextAlone`,
+`TestRender_DeckFieldsLeaveTheTelnetBytesAlone`). A card's text is its
+three entries, `1. Accept`, `2. Topics`, `3. Leave` (C100), with the
+`NoEnter` footer (`TestRender_NoEnterChangesOnlyTheFooterOnTheTelnetPort`).
 
 - Each line is a 2-space margin, the right-aligned number, a 4-wide marker
   column, then the label. Numbers are padded to the width of the largest.
@@ -73,8 +110,10 @@ send the text. Part of the quest-arc phase 0 work (#375).
   `TestRender_DimLineIsDimmerOnTheTelnetPort`.
 - `Columns: 2` places entries in two 39-wide cells; labels are cut to fit and
   `Detail` is dropped.
-- The footer is `Footer` when set; otherwise "Type a number, or press Enter
-  for N." when `Default` names an entry; otherwise "Type a number, or press
+- The footer is `Footer` when set; otherwise "Type a number." on a `NoEnter`
+  menu (a telnet change the owner approved, 2026-11-30); otherwise "Type a
+  number, or press Enter for N." when `Default` names an entry (N counts
+  only the visible entries); otherwise "Type a number, or press
   Enter to leave." when `Leave` is set; otherwise "Type a number." It wraps
   to the width given to `Render`, as `Body` and `Detail` do.
 
@@ -93,7 +132,16 @@ with a `Kind`, and `Entry`, `Matches` or `Text` where they apply.
 `ResultKind` values: `NotAnAnswer` (a game menu closes and the line runs as a
 command), `Chosen`, `Leave` (the Leave entry, or Enter on a menu with Leave and
 no Default), `NoSuchNumber`, `Ambiguous` (several prefix matches, `Matches`
-set), `Empty` (Enter with no Default and no Leave), `Text`.
+set), `Empty` (Enter on a `NoEnter` menu, or with no Default and no Leave),
+`Text`.
+
+- With `NoEnter` set a blank line is `Empty` before `Default` and `Leave`
+  are read (`TestResolve_NoEnterAnswersNothingOnEnter`). Prompt menus never
+  set it, so `AskMenu` and `AskConfirm` keep "press Enter for N" and Enter
+  picks their `Default` or `Leave`.
+- A card's three entries answer by number and by word: 1 or "accept",
+  2 or "topics", and 3 or "leave" is the menu's `Leave`
+  (`TestResolve_ACardsThreeEntries`, C100).
 
 ## Confirm
 
@@ -114,8 +162,11 @@ the action ("Yes, disband it" / "No, keep it"); otherwise pass "Yes" and "No".
   interrupt closes their menu ("You break off your talk with Kael as the fight
   begins."; for `ClosePartnerLeft`, "Your talk with Kael ends because they
   left."; for `CloseOtherCommand`, "You break off your talk with Kael.", owner
-  ruling 2026-10-30, #690), or `""` when the close is silent (their own
-  choice, death, a follow pull, a typed command over a menu with no topic).
+  ruling 2026-10-30, #690; for `CloseLeft`, the player's own Leave, "You
+  end your talk with Kael.", plan 3f C102), or `""` when the close is
+  silent (their own choice, death, a follow pull, a typed command or Leave
+  over a menu with no topic). The only `Session.Topic` in the game is
+  `conversation.session`'s "talk with <name>".
 - `FollowLines(follower, leader, topic)` returns the three lines for a leader
   pulling a follower out of a menu: to the follower, to the leader, to the
   room left behind. Names arrive formatted; the caller hides them per reader.
@@ -133,7 +184,9 @@ the action ("Yes, disband it" / "No, keep it"); otherwise pass "Yes" and "No".
 can check: empty label, label over 50 characters, `Detail` over 70, an em or
 en dash in a label or detail, an "Ask:" or "Task:" prefix, a duplicate label,
 a duplicate `Id`, and a `Default` that names no entry. The Leave label is
-linted like any other entry. Phase 1 wires it into the dialogue validator.
+linted like any other entry. The card plan 3f builds is clean
+(`TestLintLabels_TheCardIsClean`). Phase 1 wires it into the dialogue
+validator.
 
 ## Menu language conventions
 
@@ -172,8 +225,8 @@ lives in `.claude/skills/dogmud-player-copy/SKILL.md`.
   commands draw theirs here too (`character.go`, `start.go`, `picklock.go`,
   `guild.go`, `mail.go`, `renameself.go`, `deletecharacter.go`), and
   `menu_options.go` builds the option lists that use `MarkerChecked`.
-- `internal/conversation`: the `talk` menu and an offer's Accept / Leave card
-  (`Confirm`), opened through `OpenMenu`, plus the `Close*` reasons that word
+- `internal/conversation`: the `talk` menu and an offer's Accept / Topics /
+  Leave card (`Confirm` plus the menu's own `Leave`), opened through `OpenMenu`, plus the `Close*` reasons that word
   a refused `talk` (quest arc #375 phase 1).
 - `internal/dialogue`: `DialogueFile.Menu` builds the talk menu (markers
   `MarkerQuest`, `MarkerHandIn`, `MarkerInfo`; heard info `Dim`), and

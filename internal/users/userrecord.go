@@ -477,7 +477,22 @@ func (u *UserRecord) InputBlocked() bool {
 // whether it was queued: a command carrying events.CmdFromClient is refused
 // while the player's pending inputs are at the cap (events.TryAddToQueue).
 func (u *UserRecord) CommandFlagged(inputTxt string, flagData events.EventFlag, waitSeconds ...float64) bool {
+	return u.queueFlagged(inputTxt, flagData, nil, waitSeconds)
+}
 
+// CommandAnswer queues line, a touch choice press's answer, as
+// CommandFlagged does with no wait, bound to owner (events.Input.Owner): the
+// AnswerOwner the press's id was issued for, so world.processInput can
+// refuse it once that is no longer open (plan 3f, C8). It reports whether it
+// was queued.
+func (u *UserRecord) CommandAnswer(line string, flags events.EventFlag, owner any) bool {
+	return u.queueFlagged(line, flags, owner, nil)
+}
+
+// queueFlagged is CommandFlagged and CommandAnswer: it blocks input when the
+// flags ask, and queues the line with its flags and owner through the
+// pending-input cap.
+func (u *UserRecord) queueFlagged(inputTxt string, flagData events.EventFlag, owner any, waitSeconds []float64) bool {
 	readyTurn := commandReadyTurn(waitSeconds)
 
 	if flagData&events.CmdBlockInput == events.CmdBlockInput {
@@ -489,8 +504,8 @@ func (u *UserRecord) CommandFlagged(inputTxt string, flagData events.EventFlag, 
 		InputText: inputTxt,
 		ReadyTurn: readyTurn,
 		Flags:     flagData,
+		Owner:     owner,
 	})
-
 }
 
 // QueueCondition queues a condition the producer has filled in, stamping this
@@ -564,6 +579,25 @@ func (u *UserRecord) SendText(cat messaging.Category, txt string) {
 // delivered after every lower-numbered line in flight, including lines
 // queued later in the same event pass.
 func (u *UserRecord) sendTextAt(cat messaging.Category, txt string, priority int) {
+	u.queueText(cat, txt, nil, false, priority)
+}
+
+// sendMenuText sends a game menu's text (menu.RenderParts) on the screen
+// category at an event priority, carrying its keep-together units in
+// events.Message.Units, so the pager never splits an entry, nor a menu that
+// fits the rows left, and whether the menu is a card (events.Message.Card,
+// C71). Every game menu render in users goes through it: OpenMenu and
+// RouteMenuInput's re-show of a list q cut short (C87).
+func (u *UserRecord) sendMenuText(text string, units []int, card bool, priority int) {
+	u.queueText(messaging.CategoryScreen, text, units, card, priority)
+}
+
+// queueText renders txt for this user on cat and queues it at priority with
+// units and card on the message (nil and false for anything but a game
+// menu). The pipeline does not word wrap the screen category (messaging
+// shouldWrap), so a menu's lines, and with them its units, reach the pager
+// as RenderParts counted them.
+func (u *UserRecord) queueText(cat messaging.Category, txt string, units []int, card bool, priority int) {
 	rendered := messaging.RenderForRecipient(messaging.RenderInput{
 		Category:  cat,
 		Text:      txt,
@@ -576,6 +610,8 @@ func (u *UserRecord) sendTextAt(cat messaging.Category, txt string, priority int
 	events.AddToQueue(events.Message{
 		UserId: u.UserId,
 		Text:   rendered + "\n",
+		Units:  units,
+		Card:   card,
 	}, priority)
 }
 

@@ -1,6 +1,10 @@
 package menu
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
 
 func TestResolve(t *testing.T) {
 	m := talkMenu()
@@ -128,4 +132,45 @@ func TestConfirm(t *testing.T) {
 	if plain(renderAt80(m)) != "Disband \"Iron Wolves\"? This cannot be undone.\n\n  1.     Yes, disband it\n  2.     No, keep it\n\nType a number, or press Enter for 2." {
 		t.Errorf("confirm render: %q", plain(renderAt80(m)))
 	}
+}
+
+// C100: a card's three entries answer by number and by word: Accept and
+// Topics are chosen, and Leave is the menu's own Leave, by 3 or "leave".
+func TestResolve_ACardsThreeEntries(t *testing.T) {
+	m := deckCard()
+	for in, want := range map[string]string{"1": "yes", "2": "no", "accept": "yes", "topics": "no", " TOPICS ": "no", "y": "yes", "n": "no"} {
+		r := Resolve(m, in)
+		require.Equal(t, Chosen, r.Kind, "%q", in)
+		require.Equal(t, want, r.Entry.Id, "%q", in)
+	}
+	require.Equal(t, Leave, Resolve(m, "3").Kind)
+	require.Equal(t, Leave, Resolve(m, "leave").Kind)
+	require.Equal(t, NoSuchNumber, Resolve(m, "4").Kind)
+	require.Equal(t, NotAnAnswer, Resolve(m, "farewell").Kind, "the card has no hidden entry")
+}
+
+// Ruling 5 (owner 2026-11-30): on a NoEnter menu a blank line is Empty, read
+// before Default and Leave, so Enter neither leaves a talk list nor picks a
+// card's default. Every other answer resolves as before.
+func TestResolve_NoEnterAnswersNothingOnEnter(t *testing.T) {
+	require.Equal(t, Leave, Resolve(talkMenu(), "").Kind, "premise: today Enter leaves the talk list")
+	require.Equal(t, "no", Resolve(Confirm("Secret of X", "Accept", "Leave"), "").Entry.Id, "premise: today Enter picks the card's default")
+
+	talk := talkMenu()
+	talk.NoEnter = true
+	card := deckCard()
+	card.NoEnter = true
+	for _, m := range []Menu{talk, card} {
+		for _, in := range []string{"", "   ", "\t"} {
+			require.Equal(t, Empty, Resolve(m, in).Kind, "%q on %q", in, m.Heading)
+		}
+	}
+	require.Equal(t, Leave, Resolve(talk, "4").Kind, "Leave by its number")
+	require.Equal(t, Leave, Resolve(talk, "leave").Kind, "Leave by its word")
+	for in, want := range map[string]string{"1": "yes", "y": "yes", "2": "no", "n": "no", "topics": "no"} {
+		r := Resolve(card, in)
+		require.Equal(t, Chosen, r.Kind, "%q", in)
+		require.Equal(t, want, r.Entry.Id, "%q", in)
+	}
+	require.Equal(t, Leave, Resolve(card, "3").Kind, "the card's Leave by its number")
 }

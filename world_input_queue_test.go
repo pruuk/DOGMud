@@ -208,7 +208,7 @@ func inputQueueFixture(t *testing.T, userId int, cap int) {
 // refused.
 func TestProcessInput_MacroPiecesCountAgainstTheCap(t *testing.T) {
 	inputQueueFixture(t, 98514, 3)
-	(&World{}).processInput(98514, `=1`, events.CmdTyped|events.CmdFromClient, 0)
+	(&World{}).processInput(98514, `=1`, events.CmdTyped|events.CmdFromClient, 0, nil)
 
 	queued := events.DrainQueuedByTypeForTest(`Input`)
 	require.Len(t, queued, 3, "a cap of 3 takes three of the four pieces")
@@ -231,7 +231,7 @@ func TestProcessInput_AMacroPieceNeverExpandsAMacro(t *testing.T) {
 	t.Cleanup(rooms.SeedRoomsForTest(map[int]*rooms.Room{98518: {RoomId: 98518}}, map[string]*rooms.ZoneConfig{}))
 	u.Character.RoomId = 98518
 
-	(&World{}).processInput(98518, `=1`, events.CmdTyped|events.CmdFromClient, 0)
+	(&World{}).processInput(98518, `=1`, events.CmdTyped|events.CmdFromClient, 0, nil)
 	pieces := events.DrainQueuedByTypeForTest(`Input`)
 	require.Len(t, pieces, 2, "the line expands once")
 	for _, p := range pieces {
@@ -241,7 +241,7 @@ func TestProcessInput_AMacroPieceNeverExpandsAMacro(t *testing.T) {
 	// Each piece runs as a plain command, not as the macro again.
 	for _, p := range pieces {
 		in := p.(events.Input)
-		(&World{}).processInput(98518, in.InputText, in.Flags, 0)
+		(&World{}).processInput(98518, in.InputText, in.Flags, 0, nil)
 	}
 	for _, e := range events.DrainQueuedByTypeForTest(`Input`) {
 		require.False(t, e.(events.Input).Flags.Has(events.CmdMacroPiece), "a piece expanded the macro again: %v", e)
@@ -253,7 +253,7 @@ func TestProcessInput_AMacroPieceNeverExpandsAMacro(t *testing.T) {
 // neither count nor stop at the cap.
 func TestProcessInput_EngineMacroPiecesDoNotCount(t *testing.T) {
 	inputQueueFixture(t, 98515, 3)
-	(&World{}).processInput(98515, `=1`, 0, 0)
+	(&World{}).processInput(98515, `=1`, 0, 0, nil)
 
 	require.Len(t, events.DrainQueuedByTypeForTest(`Input`), 4)
 }

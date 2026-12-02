@@ -31,10 +31,14 @@ type shortcutIssue struct {
 	key string
 }
 
-// menuIssue is the ids of one menu or prompt question, bound to its object.
+// menuIssue is the ids of one menu or prompt question, bound to its object,
+// and the choice top they were drawn into (choices.go), kept so an idle
+// round in a choice state rebuilds nothing (plan 3f decision C10). choice is
+// nil for ids IssueMenu gave out alone.
 type menuIssue struct {
-	owner any
-	byId  map[string]string
+	owner  any
+	byId   map[string]string
+	choice *choiceBuilt
 }
 
 // openLevel is the one level a player's client may show: the room and state
@@ -164,8 +168,9 @@ func dropShortcut(userId int, cell string) {
 // owner, the menu object it answers (compared by identity: pass a pointer,
 // such as prompt.Question.Menu, P29). It replaces the ids issued for the
 // menu before, so a late press on an earlier menu or question is stale even
-// when its answer's text is the same (section 6; decision A9). Plan 3f
-// issues them and checks the owner in processInput.
+// when its answer's text is the same (section 6; decision A9). choiceTop
+// issues them (choiceIds), and world.processInput checks the owner of a
+// pressed one before routing its line (plan 3f decisions C8, C10).
 func IssueMenu(userId int, owner any, answers []string) []string {
 	mu.Lock()
 	defer mu.Unlock()

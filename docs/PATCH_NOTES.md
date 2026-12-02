@@ -1,5 +1,20 @@
 # DOGMud Patch Notes
 
+## 2026-12-01: Talking and answering by touch
+
+- On a phone or tablet, talking to someone turns the buttons above the command box into the conversation's choices. Each topic's button shows its number and the same mark as the text, such as 1 [!]. A [!] marks a quest on offer, a [?] marks a quest to hand in, and a [*] marks a topic worth asking about. Topics you have already heard look dimmer.
+- Leave ends the conversation from any page of topics. When there are more topics than fit, More shows the rest.
+- When someone offers a quest or a sale, the choices read 1. Accept, 2. Topics and 3. Leave, and the buttons use the same words. Topics takes you back to the list, and Leave ends the talk. Typing 2 still takes you back to the list.
+- Leaving a conversation now says so, for example "You end your talk with Dewey.", whether you type Leave or tap it.
+- A question with choices, such as picking a lock or the question about how much of Gaius you already know, shows its answers as numbered buttons. A question that wants words keeps your buttons in place but greys them, and asks you to type your answer. Menu still works.
+- When a long reply waits for you to read on, Next shows the next page and Stop ends it. The last line names the same words as the buttons, such as "Page 1 of 3: Enter Next, q Stop".
+- In a conversation, a topic is never cut between two pages. A long answer comes first, page by page. When the list of topics does not fit under the end of the answer, it starts on a page of its own. Type q, or tap Topics, to go straight to the list.
+- When an offer runs past one page, type q, or tap Choose, to go straight to its choices.
+- If you stop a long list of topics part way with q, press Enter to see the whole list again.
+- When a reply has more pages, Enter shows the next one. In a conversation, Enter no longer ends the conversation or turns down an offer. To end it, choose Leave.
+- Pages fit your screen, even with your phone on its side, so the top of each page stays in view.
+- Typing a number to choose works as before.
+
 ## 2026-11-30: Shelter indoors
 
 - Twelve inns, shops and mills no longer show the weather or the season inside: the Crossing Inn and its trading post, both common rooms on the North Road, the Sheaf and Sickle, the Golden Bough, the General Store, the Chandlery, the Quayside Tavern, the Travelers' Inn and both watermills. Their light is unchanged.
@@ -13,7 +28,6 @@
 - A small corner mark means a long press does more. Press and hold Look to look at one thing in the room.
 - With your phone on its side, the buttons beside the game now come in five rows, so you get the same buttons as upright.
 - Screen reader users get every choice by tapping, with no long press needed.
-- Conversations and lock picking still need a typed answer for now.
 - Sly Tam no longer works the Lake & Ladle's common room. Look for him in the cellar below it: the stair is at the end of the counter.
 - Old Mabbot the peddler no longer walks into the Lake & Ladle's common room. He still wanders the road and the yard outside the inn.
 

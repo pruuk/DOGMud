@@ -263,8 +263,10 @@ type PressResult struct {
 // (BAR round 4 C1); a level item is checked against its level (still the
 // open one, same room and state) and its object (here, seen at its Need). A
 // long press on a button without the long mark is a tap; a press on a button
-// that opens a level is stale (decision A20). A menu id is stale until plan
-// 3f wires it (A9).
+// that opens a level is stale (decision A20). A choice's id (an answer
+// IssueMenu gave out) is never Press's: modules/gmcp resolves it with
+// ResolveMenu and queues its line with the object it answers (plan 3f
+// decision C9), so to Press, and to Walk, it presses nothing.
 func Press(ctx *Context, id string, long bool) PressResult {
 	if ctx == nil || ctx.User == nil || ctx.Room == nil {
 		return PressResult{}

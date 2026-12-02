@@ -1,8 +1,11 @@
 package buttons
 
-// The deck states (touch arc spec 3, D25), in the order StateOf tests them.
+// The deck states (touch arc spec 3, D25; plan 3f decision C1), in the order
+// StateOf tests them. Prompt, pages and dialogue are the choice states: their
+// top is the player's answers (choices.go), not the T and the roles.
 const (
 	StatePrompt   = `prompt`
+	StatePages    = `pages`
 	StateDialogue = `dialogue`
 	StateCombat   = `combat`
 	StateAsleep   = `asleep`
@@ -27,10 +30,12 @@ const (
 )
 
 // Button is one deck button as Char.Buttons and Char.Button.Level send it.
-// The client draws it and sends back only Id. On the top level Cell is its
-// place on the client's grid (row-major, 0-based); in a level it is its
-// place in the level's list, which the client pages (decision A4 of plan
-// 3a-1).
+// The client draws it and sends back only Id. On the top level of the free,
+// combat and asleep states Cell is its place on the client's grid
+// (row-major, 0-based); in a level, and on the top level of a choice state
+// (prompt, pages, dialogue), it is its place in the list, which can run
+// past the grid and which the client pages (decision A4 of plan 3a-1; plan
+// 3f decision C2). A choice state's cell 0 is the back slot.
 type Button struct {
 	Id        string `json:"id"`
 	Cell      int    `json:"cell"`
@@ -43,15 +48,21 @@ type Button struct {
 	Long      bool   `json:"long"`
 	Opens     bool   `json:"opens"`
 	LongOpens bool   `json:"longOpens"`
+	// Pin keeps a choice in one cell on every page while the client pages a
+	// choice list: a menu's Leave, a card's Leave (plan 3f decisions C2, C3).
+	Pin bool `json:"pin"`
 }
 
-// Top is the Char.Buttons payload: the state, the top level's buttons, and
+// Top is the Char.Buttons payload: the state, the top level's buttons,
 // whether the client must go back to the top level (a stale press, an
-// expired level).
+// expired level), and a note the client shows over a choice deck ("Type your
+// answer" over a greyed deck, "Page 1 of 3" at a page stop; plan 3f
+// decisions C13, C14), omitted when there is none.
 type Top struct {
 	State string   `json:"state"`
 	Top   []Button `json:"top"`
 	Reset bool     `json:"reset"`
+	Note  string   `json:"note,omitempty"`
 }
 
 // Level is the Char.Button.Level payload, the answer to one

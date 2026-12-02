@@ -66,8 +66,18 @@ func litTypeName(e ast.Expr) string {
 	return ""
 }
 
+// priorityArg is, for each call the scan checks, the index of its priority
+// argument: events.AddToQueue, and the internal/users senders that forward
+// a priority to it (sendTextAt; plan 3f's sendMenuText and queueText).
+var priorityArg = map[string]int{
+	"AddToQueue":   1,
+	"sendTextAt":   2,
+	"sendMenuText": 3,
+	"queueText":    4,
+}
+
 // queueOverreaches parses every source and returns "file:line: ..." for each
-// AddToQueue (priority is arg 2) or sendTextAt (arg 3) call whose priority is
+// AddToQueue (priority is arg 2) or sender in priorityArg call whose priority is
 // at or above limit, or cannot be resolved to an integer. Consts are collected
 // from every const declaration (blocks and typed consts included) and keyed by
 // name alone; a name defined with different values in different packages
@@ -108,10 +118,11 @@ func queueOverreaches(sources map[string]string, limit int) (bad []string, seen 
 	}
 	for name, f := range files {
 		for _, decl := range f.Decls {
-			// sendTextAt forwards its own priority parameter to AddToQueue;
-			// the real priorities are checked at its callers.
+			// sendTextAt, sendMenuText and queueText (internal/users) forward
+			// their own priority parameter to AddToQueue; the real priorities
+			// are checked at their callers.
 			forwarded := map[string]bool{}
-			if fd, ok := decl.(*ast.FuncDecl); ok && fd.Name.Name == "sendTextAt" {
+			if fd, ok := decl.(*ast.FuncDecl); ok && priorityArg[fd.Name.Name] > 0 {
 				for _, fld := range fd.Type.Params.List {
 					for _, id := range fld.Names {
 						forwarded[id.Name] = true
@@ -133,13 +144,8 @@ func scanDecl(fset *token.FileSet, name string, decl ast.Decl, forwarded map[str
 		if !ok {
 			return true
 		}
-		argAt := 0
-		switch calleeName(call.Fun) {
-		case "AddToQueue":
-			argAt = 1
-		case "sendTextAt":
-			argAt = 2
-		default:
+		argAt, ok := priorityArg[calleeName(call.Fun)]
+		if !ok {
 			return true
 		}
 		if len(call.Args) <= argAt {
@@ -198,6 +204,9 @@ func f() {
 	events.AddToQueue(events.Message{UserId: 1})
 	events.AddToQueue(events.RedrawPrompt{UserId: 1}, 100)
 	events.AddToQueue(events.InputDone{UserId: 1}, 99)
+	u.sendMenuText(text, units, false, loud)
+	u.queueText(cat, txt, nil, false, typed)
+	u.sendMenuText(text, units, false, 50)
 }
 `}
 	bad, seen := queueOverreaches(sample, 99)
@@ -207,8 +216,10 @@ func f() {
 		"a.go:12: priority 120 >= 99",
 		"a.go:15: priority 150 >= 99",
 		"a.go:18: priority is not a literal or a const the scan can resolve",
+		"a.go:23: priority 150 >= 99",
+		"a.go:24: priority 120 >= 99",
 	}, bad)
-	require.Equal(t, 8, seen)
+	require.Equal(t, 11, seen)
 }
 
 // Nothing may queue at or above InputDonePriority except the prompt redraw, or

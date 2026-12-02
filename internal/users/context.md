@@ -606,7 +606,23 @@ stale tokens.
 
 A reply is held with `HoldReply`, then `EndReply` returns the text to write now: the whole reply, or page one with the rest kept (`PagesWaiting`). `RoutePagerInput` handles Enter and `q` at a stop; `FlushPagesInCombat` sends waiting pages whole when a fight starts. Two rules: combat and an open prompt question both send a reply whole; an open question shows instead of the stop line (`CommandPromptBody`) and takes the typed line, while the pages keep waiting. A reply that fits one page after blank page-edge lines are dropped is sent whole.
 
-Pages are counted in screen rows (owner ruling 6, `pager.Pages`) at `PagerWidth() int`: the width the client reported (`reportedScreenWidth`, which is `connections.ReportedScreenWidth`: a websocket's columns from `Display.GetScreenWidth`, a telnet client's `NAWSReported` width, or a `Display.ScreenWidth` other than the 80 a connection starts at, as the cursor-position report sets), else `WrapWidth`. The stop line's own rows are reserved as it is drawn: word wrapped at `WrapWidth` (as `CommandPromptBody` wraps it), each line counted at `PagerWidth`. `PageRows() int` is the page size in rows the pager uses now (0 when paging is off), which `set pagesize` reports.
+A talk's list is never split (plan 3f option A, owner ruling 2026-11-30). `HoldReply(text, units, card)` keeps each message as a `heldText` with its units (`events.Message.Units`, nil for every message that is not a game menu) and whether it is a card (`events.Message.Card`, which makes the skip `pager.SkipChoices`, said "q Choose", C71, C99, C101). `EndReply` turns the held messages into parts (`replyParts`: each run of free text joined and split into lines as before, each menu a `pager.Part` of its own; a menu whose units do not add up to its lines is paged as free text and logged once per reply, C45), cuts them with `pager.Pages`, and keeps `pagerState.list` (the page showing the first entry of the reply's last menu, -1 for none, C86) and `.skip` (`pager.SkipTo`: what q skips to). `skipToLocked() string` is that skip word while page `list` is still ahead, "" otherwise (the caller holds `sessionMu`); the stop line (`pagerStopLine`, its "q Topics" or "q Choose" form) and the deck's page stop read it. In `RoutePagerInput`, `q` (`pagerStopWord`) while `skipToLocked()` is not "" shows page `list` and is consumed (clearing the pages when that was the last; a card's Accept, Topics and Leave arrive there together, C98). `q` inside the menu's own pages drops the rest as before (C42) and sets `pagerState.listCut`; the next Enter at the open menu shows the menu again once (C87: `RouteMenuInput`'s `menu.Empty` case calls `takeListCut()`). A new reply or a new `OpenMenu` clears `listCut`. Enter and every other line otherwise behave as before. `clearPagesLocked` is the one place pages are dropped.
+
+Each page shown gets a new `*PageStop` (`Page`, `Of`, `SkipTo`: "", `pager.SkipTopics` or `pager.SkipChoices`) from `restopLocked`, called wherever pages are shown or cleared, so a stale Next press never pages a later page or a later reply (#976, plan 3f C6, C57). See "Answer owners" below.
+
+Pages are counted in screen rows (owner ruling 6, `pager.Pages`) at `PagerWidth() int`: the width the client reported (`reportedScreenWidth`, which is `connections.ReportedScreenWidth`: a websocket's columns from `Display.GetScreenWidth`, a telnet client's `NAWSReported` width, or a `Display.ScreenWidth` other than the 80 a connection starts at, as the cursor-position report sets), else `WrapWidth`. The stop line's own rows are reserved as it is drawn: word wrapped at `WrapWidth` (as `CommandPromptBody` wraps it), each line counted at `PagerWidth`. `PageRows() int` is the page size in rows the pager uses now (0 when paging is off), which `set pagesize` reports: the page of a reply without a menu, measured with the plain "q Stop" line (`pager.Size`, 32 columns at page 1 of 1). A reply with a menu reserves the longer skip line ("q Topics" or "q Choose", 34 columns), a row more only under 34 columns (plan 3f C73, C101).
+
+### Answer owners (`userrecord.answers.go`, plan 3f)
+
+What the player's next typed line would answer, for the touch deck's choice states (`internal/buttons/choices.go`). `answerSource` reads it in `world.processInput`'s routing order: a prompt question (`GetNextQuestion`) first, then a page stop, then the open game menu.
+
+- `ChoiceKind`: `ChoiceNone`, `ChoicePromptMenu`, `ChoicePromptText`, `ChoicePages`, `ChoiceDialogue`. `AnswerKind()` returns it without building choices (the per-round deck build reads it).
+- `AnswerOwner() any`: the object a choice press is bound to: the current question's `*menu.Menu` for a menu question (P29: `AskMenu` makes a new one on every handler run), the `*prompt.Question` itself for free text, the `*PageStop` showing, or the open game menu's record (a new one on every `OpenMenu`, so a re-shown talk list is a new owner); nil when nothing waits. Compared by identity.
+- `ChoiceView() ChoiceView`: the kind, the owner and the `Choice`s in the deck's order. A menu's numbered entries (`menu.Menu.Numbered`, Leave last), each answered by its number and labelled with the text's words (plan 3f C100: `Choice` has no deck-only word). A page stop's choices are Next (id `next`, line "") and then, by `SkipTo`, Topics (id `topics`), Choose (id `choices`, C99) or Stop (id `stop`), the second always with line `q`; their labels come from the pager's one table, `pager.StopWords`, so they are the stop line's words (`pageChoices`, C101; `TestPageChoices_WordsAreTheStopLinesWords`). A free-text question has none. `Choice.Line` is exactly what typing would send (C7).
+- `PageStop{Page, Of, SkipTo}` and `PageStopView() *PageStop` (nil while a question is open, since the question takes the typed line).
+- `CommandAnswer(line, flags, owner) bool` (`userrecord.go`): queues a choice press's line as `CommandFlagged` does (both go through `queueFlagged`), with `events.Input.Owner` set; `world.processInput` refuses it when the owner is no longer `AnswerOwner()`. Reports whether it queued.
+
+Pinned by `userrecord.answers_test.go` (`TestAnswerOwner_FollowsProcessInputsOrder`, `TestPageStop_ANewOwnerForEveryPageShown` and the rest).
 
 ## Online User Information
 
@@ -717,8 +733,12 @@ address path in one call: parse, store, and return the width to draw the
 splash at (80 when the value is missing or bad).
 
 `StoreReportedRows(id, rows) int` (#842) does the same for the web
-client's row count: clamped to `pager.MinSize`..`pager.MaxSize`, stored in
-`Display.ScreenHeight` only when it differs. Telnet heights come from NAWS.
+client's row count: clamped to `pager.MinScreenRows`..`pager.MaxSize` (it
+was `pager.MinSize` before plan 3f C44, which made every page on a
+sideways phone taller than its 9-row screen), stored in
+`Display.ScreenHeight` only when it differs. Telnet heights come from NAWS,
+stored as sent; `pager.Size` reads one under `MinScreenRows` as
+`MinScreenRows`.
 
 `StoreReportedDeck(id, deck) bool` (`deck.go`, #779) stores a web client's
 touch deck (`connections.DeckReport`) on its connection: rows clamped to
@@ -764,7 +784,13 @@ menu itself (rendering, resolving) is `internal/menu`; see its `context.md`.
   With `Session.ShowLast` the menu text is queued at event priority 50
   (`menuShowLastPriority`): after the pass's ordinary lines, including the
   quest banner and rewards a grant prints on a later event, and before the
-  prompt redraw at 100.
+  prompt redraw at 100. The text goes out with its keep-together units
+  through `sendMenuText(text, units, card, priority)` (`userrecord.go`, the
+  one sender for every game menu render in users: `OpenMenu` and the C87
+  re-show), which sets `events.Message.Units` from `menu.RenderParts` and
+  `events.Message.Card` from `isCard(m)` (`menu.Menu.IsCard`: an entry with
+  `Back`, a card), so the pager keeps a list whole and names the skip (plan
+  3f option A). `sendTextAt` and `sendMenuText` share `queueText`.
 - `CloseMenuWithMob(mobInstanceId)`: closes the open menu whose
   `Session.MobInstanceId` is that NPC, with the `ClosePartnerLeft` line at
   priority 40 (after the NPC's exit or death line). `rooms.Room.RemoveMob`
@@ -781,7 +807,14 @@ menu itself (rendering, resolving) is `internal/menu`; see its `context.md`.
   closes the menu (`CloseOtherCommand`), announced, so a talk menu says
   "You break off your talk with <name>." before the command's output (owner
   ruling 2026-10-30, #690), and returns false so the caller runs it as a
-  command.
+  command. Leave (`menu.Leave`, typed or a deck press) closes the menu with
+  `CloseLeft`, announced, so a talk says "You end your talk with <name>."
+  and a menu with no topic says nothing (plan 3f C102). Enter on a `NoEnter` menu (`menu.Empty`; every game menu is one
+  since plan 3f, owner ruling 2026-11-30) is consumed and sends nothing,
+  except once after `q` cut that menu's pages short (`takeListCut()`), when
+  the menu is shown again through `sendMenuText` so it pages by option A
+  (C87). The prompt is still redrawn after the consumed line by
+  `world.processInput`'s `sendPrompt(user)`.
 - `CloseMenu(reason)`: closes and speaks the interrupt line.
 - `CheckMenuInterrupts()`: closes the menu when `menuGate` holds, and a
   non-modal prompt only on a NEW interrupt: `StartPrompt` records the rule

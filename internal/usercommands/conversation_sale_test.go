@@ -199,3 +199,43 @@ func TestSale_AcceptAfterTheNpcLeftTheRoomTakesNothing(t *testing.T) {
 	require.False(t, user.Character.HasRecipe("zz-sale-a"))
 	require.False(t, user.Character.HasRecipe("zz-sale-b"))
 }
+
+// C100, C102, R3: the sale card's Leave (3) ends the talk with its line and
+// charges nothing.
+func TestSale_CardLeaveEndsTheTalkAndChargesNothing(t *testing.T) {
+	seedSaleRecipes(t)
+	user, mob, done := fixtureWith(t, saleTalkYAML)
+	t.Cleanup(done)
+	user.Character.Gold = 5000
+	user.Character.Skills = map[string]int{"zzcraft": 10, "zzcraft2": 20}
+	conversation.Talk(user, mustRoom(t, user), mob)
+	require.True(t, user.RouteMenuInput("1", true), "the sale's card")
+	require.Contains(t, drained(1), "Price: 1,500 gold.")
+	drained(2)
+
+	require.True(t, user.RouteMenuInput("3", true))
+	require.False(t, user.HasOpenMenu(), "the talk ended")
+	mine := drained(1)
+	require.Contains(t, mine, "You end your talk with "+mob.Character.Name+".")
+	require.NotContains(t, mine, "Talking with", "no list")
+	require.Equal(t, 5000, user.Character.Gold, "nothing charged")
+	require.False(t, user.Character.HasRecipe("zz-sale-a"))
+}
+
+// Ruling 5, C40: Enter on the sale card neither buys nor declines.
+func TestSale_EnterOnTheCardDoesNothing(t *testing.T) {
+	seedSaleRecipes(t)
+	user, mob, done := fixtureWith(t, saleTalkYAML)
+	t.Cleanup(done)
+	user.Character.Gold = 5000
+	user.Character.Skills = map[string]int{"zzcraft": 10, "zzcraft2": 20}
+	conversation.Talk(user, mustRoom(t, user), mob)
+	require.True(t, user.RouteMenuInput("1", true), "the sale's card")
+	drained(1)
+	drained(2)
+
+	require.True(t, user.RouteMenuInput("", true))
+	require.Empty(t, drained(1), "no line and no list")
+	require.True(t, user.HasOpenMenu(), "the card stays open")
+	require.Equal(t, 5000, user.Character.Gold)
+}

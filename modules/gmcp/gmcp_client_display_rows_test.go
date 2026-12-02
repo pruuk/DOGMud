@@ -21,8 +21,10 @@ func TestClientDisplay_StoresRowsClamped(t *testing.T) {
 	id := clientDisplayConn(t, 80)
 	reportCols(id, `{"cols": 60, "rows": 31}`)
 	require.Equal(t, 31, connections.GetClientSettings(id).Display.GetScreenHeight())
-	reportCols(id, `{"cols": 60, "rows": 4}`)
-	require.Equal(t, 10, connections.GetClientSettings(id).Display.GetScreenHeight(), "clamped to the pager's floor")
+	reportCols(id, `{"cols": 59, "rows": 9}`)
+	require.Equal(t, 9, connections.GetClientSettings(id).Display.GetScreenHeight(), "the sideways S21: stored as reported, no 10-row floor (C44)")
+	reportCols(id, `{"cols": 60, "rows": 2}`)
+	require.Equal(t, 4, connections.GetClientSettings(id).Display.GetScreenHeight(), "clamped to pager.MinScreenRows")
 	reportCols(id, `{"screenreader": true}`)
-	require.Equal(t, 10, connections.GetClientSettings(id).Display.GetScreenHeight(), "a report without rows keeps the height")
+	require.Equal(t, 4, connections.GetClientSettings(id).Display.GetScreenHeight(), "a report without rows keeps the height")
 }

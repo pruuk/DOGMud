@@ -569,7 +569,7 @@ payload schema and push triggers — this table is the map, not the schema.
 | `gmcp.Char.go` | `Char` | Vitals, stats, status — the core player feed. `Char.Info` carries `account`, `name`, `class`, `race` and `screenreader` (the account's screen reader setting, always sent, false included, so the web client on every device follows it). `userSettingChangedHandler` re-pushes `Char.Info` on `UserSettingChanged{Name: "screenreader"}` |
 | `gmcp.Automation.go` | `Char.Automation` | Triggers, macros, aliases, the action queue |
 | `gmcp.Room.go` | `Room` | Current room: description, exits, occupants |
-| `gmcp.ClientDisplay.go` | `Client.Display` (inbound) | A web client's `{"cols": n}`. Websocket only, whole numbers only, clamped to `users.MinWrapWidth`..`users.MaxAutoWrapWidth`, written to `Display.ScreenWidth` only when it changes, through `users.StoreReportedCols` (shared with the `/ws?cols=` value read on connect). The web client sends it (`static/js/displayreport.js`) on connect, again on a reconnect, and after a column or row change has held for 250ms. The payload also carries `rows` (whole number), stored for websocket connections through `users.StoreReportedRows` (clamped to `pager.MinSize`..`pager.MaxSize`, written to `Display.ScreenHeight` only when it differs); a payload without `rows` keeps the stored height. The payload may also carry `screenreader` (bool), stored on `ClientSettings.ScreenReader` for websockets only through `users.StoreReportedScreenReader`; it is kept as it was when absent or not a bool. The client (`static/js/screenreader.js`) sends it with every width report, and alone when the player types the phrase. It may also carry `deck {rows, cols, reserved, touch, cellChars}` (#779), stored per connection through `users.StoreReportedDeck` (cleaned and clamped, written only on a change); a change expires any open level and sends `Char.Buttons` with reset for the new grid (`buttonsDeckChanged`) |
+| `gmcp.ClientDisplay.go` | `Client.Display` (inbound) | A web client's `{"cols": n}`. Websocket only, whole numbers only, clamped to `users.MinWrapWidth`..`users.MaxAutoWrapWidth`, written to `Display.ScreenWidth` only when it changes, through `users.StoreReportedCols` (shared with the `/ws?cols=` value read on connect). The web client sends it (`static/js/displayreport.js`) on connect, again on a reconnect, and after a column or row change has held for 250ms. The payload also carries `rows` (whole number), stored for websocket connections through `users.StoreReportedRows` (clamped to `pager.MinScreenRows`..`pager.MaxSize` since touch plan 3f, so a sideways phone's 9 rows are stored as 9; written to `Display.ScreenHeight` only when it differs); a payload without `rows` keeps the stored height. The payload may also carry `screenreader` (bool), stored on `ClientSettings.ScreenReader` for websockets only through `users.StoreReportedScreenReader`; it is kept as it was when absent or not a bool. The client (`static/js/screenreader.js`) sends it with every width report, and alone when the player types the phrase. It may also carry `deck {rows, cols, reserved, touch, cellChars}` (#779), stored per connection through `users.StoreReportedDeck` (cleaned and clamped, written only on a change); a change expires any open level and sends `Char.Buttons` with reset for the new grid (`buttonsDeckChanged`) |
 | `gmcp.Zone.go` | `Zone` | The `Zone.Map` snapshot the web mapper draws, plus `party` and `full`; sent as a diff (see "Zone.Map is sent as a diff") |
 | `gmcp.ZoneDiff.go` | (none) | `zoneDiff`, the pure decision of what `Zone.Map` to send, and `roomFingerprint` |
 | `gmcp.CharVitalsWatch.go` | `Char.Vitals` | The once-a-round on-change check that keeps `Char.Vitals` current (see "When Char.Vitals is sent") |
@@ -681,12 +681,24 @@ player's, another room's, empty or overlong) answers `refusal.StaleButton`,
 one line that never repeats the id, and queues `events.RoomExitsChanged`,
 which re-sends `Room.Info`. That event merges per player while queued, and a
 stale press that finds one waiting (`events.IsQueued`) adds no second line, so
-a run of stale presses reads one line and builds `Room.Info` once. A press
-never answers a prompt (D13): `pressButton` does nothing while one is open,
-and `world.processInput` drops a `CmdButton` line silently if a prompt opened
-after the press was queued (its `InputDone` still fires, and its pending
-input slot was already freed as the queue popped it; tests in
-`world_button_press_test.go`). A game menu needs no such drop: `RouteMenuInput`
+a run of stale presses reads one line and builds `Room.Info` once. A choice
+(an answer of a talk, a prompt question or a page stop; touch plan 3f) is
+resolved first, with `buttons.ResolveMenu`, before the prompt gate
+(`pressChoice`): refused at once as stale (`stalePress`) when its owner is
+no longer `users.UserRecord.AnswerOwner()`, else queued with its owner
+through `CommandAnswer(line, CmdTyped|CmdFromClient|CmdButton, owner)`, so
+it answers the question it was issued for (C9). `world.processInput` checks
+the owner again when the line runs, before the pager, and a press whose
+owner has gone queues `events.ButtonStale` (C8). Every other press keeps
+the prompt gate (D13, narrowed by R5): `pressButtonAs` does nothing for a
+T, role or shortcut press while a prompt is open, and `world.processInput`
+drops a `CmdButton` line with no owner silently if a prompt opened after
+the press was queued (its `InputDone` still fires, and its pending input
+slot was already freed as the queue popped it; tests in
+`world_button_press_test.go`). Under a prompt, a press whose id names
+nothing (`buttons.Resolve` fails and `buttons.Site` is "", which includes an
+item of a level the prompt's opening expired) is refused as stale with one
+line, never dropped silently (C88). A game menu needs no such drop: `RouteMenuInput`
 has no free-text case, so an `AcceptText` menu takes free text only as a
 prompt question. Guard 1 (round trip) for movement ids, destination included,
 is `internal/usercommands/button_roundtrip_test.go`.
@@ -709,7 +721,8 @@ deck connection gets these (`deckConnection`): a web client whose
 `Client.Display` deck shows in a shape `buttons.GridOf` knows. Telnet,
 Mudlet and the AI port get nothing new.
 
-- `Char.Buttons {state, top, reset}` is `buttons.BuildTop`. A once-a-round
+- `Char.Buttons {state, top, reset, note}` is `buttons.BuildTop` (`note`
+  omitted when empty). A once-a-round
   check (`buttonsWatchHandler`) sends it only when `buttons.Signature`
   differs from the last one sent (`lastSentButtons`), so idle rounds send
   nothing. It goes out with `reset` when an open level expires: a state
@@ -720,6 +733,18 @@ Mudlet and the AI port get nothing new.
   plain update and merges per player while queued, so a run of stale presses
   or Opens in one pass builds the top once and sends one frame;
   `buttonsUpdateHandler` expires the open level again as a reset goes out.
+  The round watcher and the update share `refreshButtons(u, reset)`, which
+  expires a level built in a state the player has left and sends with
+  reset, so a state change seen by an update goes out once (plan 3f C36).
+- Since touch plan 3f (C11) the top is also checked, through the merged
+  `GMCPButtonsUpdate` (signature-compared, deck connections only,
+  `queueButtonsUpdate`), after every `InputDone` (`buttonsInputDoneHandler`,
+  registered `events.Last`, for every line, a press's included) and on every
+  `events.MenuChanged` (`buttonsMenuChangedHandler`). A talk list giving way
+  to a card, a new question, a page stop, or a fight closing a talk reaches
+  the deck at once, not at the next round. `buttonStaleHandler` answers
+  `events.ButtonStale` (a choice press refused in `world.processInput`) as a
+  stale press: `refusal.StaleButton` and the deck reset.
 - A screen reader change resets the deck like a deck change, because the
   fold (`internal/buttons/fold.go`, D30) changes every level: by the
   connection's report (`Client.Display` in `gmcp.ClientDisplay.go`, when
@@ -767,9 +792,18 @@ Mudlet and the AI port get nothing new.
   `-race`, so CI runs it in the "Buttons cost timing" step of
   `.github/actions/codegen-and-test/action.yml`, without `-race`; a test that
   calls the helper must be named in that step's pattern.
-- No production provider is registered yet: with none, `Char.Buttons`
-  carries the T and the other-exits cell in the free state, the T asleep,
-  and nothing in a fight, a prompt or a talk.
+- What each state carries (`buttons.cellShown`): free and asleep the T, the
+  roles and the shortcut cells (the other-exits cell free only, Interact
+  hidden asleep), combat the roles and the shortcut cells, and
+  prompt, pages and dialogue their choices (`buttons.choiceTop`, with
+  `Top.Note` "Type your answer" for a free-text question, whose empty top
+  the client draws as the deck before the question, greyed, plan 3f C103,
+  and "Page N of M" at a page stop). Interact is the production provider (registered through
+  the `internal/usercommands` import). Guard 9 also bounds the choice
+  states' idle rounds (`TestButtonsWatch_AChoiceStateSendsOnceThenNothingWhileIdle`,
+  `TestButtonsWatch_ATalkListsIdleBuildReusesItsHeldTop`), and
+  `TestButtons_AFightClosesTheTalkAndTheDeckShowsTheFight` holds owner
+  ruling 3 on the wire.
 
 ## Char.Input.Done: a typed line is finished (`gmcp.InputDone.go`, web client plan 6)
 

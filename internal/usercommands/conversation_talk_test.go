@@ -201,10 +201,90 @@ func TestOffer_PitchThenCardLeaveGrantsNothing(t *testing.T) {
 	require.Contains(t, mine, "Leave")
 	require.NotContains(t, theirs, "Accept", "the card is private")
 
-	require.True(t, user.RouteMenuInput("", true), "Enter answers the card")
+	require.True(t, user.RouteMenuInput("", true), "Enter is consumed")
+	require.Empty(t, drained(1), "and answers nothing: no line, no list (ruling 5, C40)")
+	require.True(t, user.HasOpenMenu(), "the card stays open")
+	require.True(t, user.RouteMenuInput("2", true), "2 is the card's Topics")
 	require.NotContains(t, questTokensFor(1), "7-start")
 	require.True(t, user.HasOpenMenu(), "the talk menu came back")
 	require.Contains(t, drained(1), "Talking with Skeleton")
+}
+
+// C100, C102, R3: the card's text is 1 Accept, 2 Topics, 3 Leave with the
+// NoEnter footer, and its Leave, typed as 3 or as its word, ends the talk
+// with one line, "You end your talk with Skeleton.", no menu and nothing
+// granted; the room hears nothing.
+func TestOffer_CardLeaveEndsTheTalkWithALine(t *testing.T) {
+	for _, typed := range []string{"3", "leave"} {
+		t.Run(typed, func(t *testing.T) {
+			user, mob, done := offerFixture(t)
+			t.Cleanup(done)
+			conversation.Talk(user, mustRoom(t, user), mob)
+			drained(1)
+			drained(2)
+
+			require.True(t, user.RouteMenuInput("1", true), "1 is the offer")
+			card := stripAnsiTags(drained(1))
+			require.Contains(t, card, "  1.     Accept\n  2.     Topics\n  3.     Leave\n\nType a number.")
+			require.NotContains(t, card, "press Enter")
+			drained(2)
+
+			require.True(t, user.RouteMenuInput(typed, true))
+			require.False(t, user.HasOpenMenu(), "the talk ended")
+			mine := drained(1)
+			require.Equal(t, 1, strings.Count(mine, "You end your talk with Skeleton."), "%q", mine)
+			require.NotContains(t, mine, "Talking with", "no list")
+			require.Empty(t, drained(2))
+			require.NotContains(t, questTokensFor(1), "7-start")
+		})
+	}
+}
+
+// C102: Leave on the talk list ends the talk with the same one line.
+func TestTalk_LeaveOnTheListEndsTheTalkWithALine(t *testing.T) {
+	user, mob, done := talkFixture(t)
+	t.Cleanup(done)
+	conversation.Talk(user, mustRoom(t, user), mob)
+	drained(1)
+	drained(2)
+	require.True(t, user.RouteMenuInput("leave", true))
+	require.False(t, user.HasOpenMenu())
+	mine := drained(1)
+	require.Equal(t, 1, strings.Count(mine, "You end your talk with "+mob.Character.Name+"."), "%q", mine)
+	require.Empty(t, drained(2), "the room hears nothing")
+}
+
+// R3: the card's entry 2, Topics (the deck's back slot), returns to the
+// topic list.
+func TestOffer_CardTopicsEntryReturnsToTheList(t *testing.T) {
+	user, mob, done := offerFixture(t)
+	t.Cleanup(done)
+	conversation.Talk(user, mustRoom(t, user), mob)
+	require.True(t, user.RouteMenuInput("1", true), "1 is the offer")
+	drained(1)
+	require.True(t, user.RouteMenuInput("2", true), "2 is Topics")
+	require.True(t, user.HasOpenMenu())
+	require.Contains(t, drained(1), "Talking with Skeleton")
+	require.NotContains(t, questTokensFor(1), "7-start")
+}
+
+// Ruling 5: Enter on the talk list answers nothing: the talk stays open,
+// nothing is said and no menu is sent again. Its footer says so.
+func TestTalk_EnterOnTheListDoesNothing(t *testing.T) {
+	user, mob, done := talkFixture(t)
+	t.Cleanup(done)
+	conversation.Talk(user, mustRoom(t, user), mob)
+	list := stripAnsiTags(drained(1))
+	require.Contains(t, list, "  3.     Leave\n\nType a number.", "the NoEnter footer")
+	require.NotContains(t, list, "press Enter")
+	drained(2)
+
+	require.True(t, user.RouteMenuInput("", true), "Enter is consumed")
+	require.True(t, user.HasOpenMenu(), "the talk stays open")
+	require.Empty(t, drained(1), "nothing is sent")
+	require.Empty(t, drained(2), "and nobody in the room hears a thing")
+	require.True(t, user.RouteMenuInput("leave", true), "Leave still ends it")
+	require.False(t, user.HasOpenMenu())
 }
 
 // countLines is how many of lines contain sub.

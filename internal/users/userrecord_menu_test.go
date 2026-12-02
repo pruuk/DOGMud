@@ -365,3 +365,25 @@ func TestMenuOpenState_TracksMenusAndPrompts(t *testing.T) {
 		t.Fatal("still open after clear")
 	}
 }
+
+// Ruling 5: Enter on a NoEnter game menu answers nothing. The line is
+// consumed, the menu stays open, no callback runs and nothing is sent (the
+// prompt redraw is processInput's, world.go sendPrompt).
+func TestRouteMenuInput_EnterOnANoEnterMenuDoesNothing(t *testing.T) {
+	u, r := menuUser(), &rec{}
+	m := testMenu()
+	m.NoEnter = true
+	u.OpenMenu(m, r.session())
+	events.DrainQueuedMessagesForTest(u.UserId)
+	for _, in := range []string{"", "   "} {
+		if !u.RouteMenuInput(in, true) {
+			t.Fatalf("Enter %q was not consumed", in)
+		}
+	}
+	if !u.HasOpenMenu() || len(r.closed) != 0 || len(r.chosen) != 0 {
+		t.Fatalf("Enter changed the menu: open %v closed %v chosen %v", u.HasOpenMenu(), r.closed, r.chosen)
+	}
+	if out := events.DrainQueuedMessagesForTest(u.UserId); len(out) != 0 {
+		t.Fatalf("Enter sent %q", out)
+	}
+}

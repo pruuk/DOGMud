@@ -195,7 +195,7 @@ func session(user *users.UserRecord, mob *mobs.Mob, onChoose func(menu.Entry)) m
 		TopicNames: []string{mob.Character.Name},
 		StillValid: func() bool { _, _, ok := present(user, inst); return ok },
 		OnChoose:   onChoose,
-		// The talk menu and the Accept / Leave card come after the lines of
+		// The talk menu and the Accept / Topics / Leave card come after the lines of
 		// the choice that opened them, quest banners and rewards included.
 		ShowLast:      true,
 		MobInstanceId: inst,
@@ -236,7 +236,7 @@ func choose(user *users.UserRecord, mobInstanceId int, key string) {
 }
 
 // resolve runs an eligible topic, the one path for a menu choice and for a
-// give (R8): an offer pitches and shows its Accept / Leave card (R6), and
+// give (R8): an offer pitches and shows its Accept / Topics / Leave card (R6), and
 // takes nothing until Accept; any other topic plays and the menu is
 // re-shown, except a behavior topic whose effects landed, which closes it.
 func resolve(user *users.UserRecord, room *rooms.Room, mob *mobs.Mob, df *dialogue.DialogueFile, t *dialogue.Topic, ps *dialogue.PlayerState, buf *lineBuffer) {
@@ -328,13 +328,36 @@ func after(user *users.UserRecord, room *rooms.Room, mob *mobs.Mob, df *dialogue
 	}
 }
 
-// offerCard is the private Accept / Leave after an offer's pitch (R6).
-// Enter is Leave. Accept re-checks eligibility before granting; either way
-// the talk menu comes back. prefer is the item instance a give named, which
-// Accept takes in place of the first match (zero from the menu).
+// cardMenu is the card an offer or a sale shows under its label: 1 Accept,
+// 2 Topics (back to the talk list), 3 Leave (the menu's own Leave, which
+// ends the talk). Every client reads the same three entries with the same
+// words, and the touch deck draws them as they are, Topics in its back slot
+// (Entry.Back), so there is one set of words to keep (plan 3f C100, owner
+// 2026-12-01). Enter answers nothing (NoEnter, owner ruling 2026-11-30), so
+// a stray Enter never declines an offer, and the footer says "Type a
+// number."; Confirm's Default stays as it is, and NoEnter is read first, so
+// it is never used.
+func cardMenu(label string) menu.Menu {
+	card := menu.Confirm(label, "Accept", "Topics")
+	card.NoEnter = true
+	card.Leave = "Leave"
+	for i := range card.Entries {
+		if card.Entries[i].Id == "no" {
+			card.Entries[i].Back = true
+		}
+	}
+	return card
+}
+
+// offerCard is the private Accept / Topics / Leave after an offer's pitch
+// (R6). Enter answers nothing (cardMenu). Accept re-checks eligibility
+// before granting; Accept or Topics brings the talk menu back, and Leave
+// ends the talk (it closes the menu without a choice). prefer is the item
+// instance a give named, which Accept takes in place of the first match
+// (zero from the menu).
 func offerCard(user *users.UserRecord, mob *mobs.Mob, t *dialogue.Topic, prefer uuid.UUID) {
 	inst, key := mob.InstanceId, t.Key
-	card := menu.Confirm(t.Label, "Accept", "Leave")
+	card := cardMenu(t.Label)
 	if q := quests.GetQuestById(t.Quest); q != nil {
 		card.Body = offerCardBody(t, q, cardNames(user.Character), user.Character.LastRepeat(q))
 	}
@@ -357,11 +380,12 @@ func offerCard(user *users.UserRecord, mob *mobs.Mob, t *dialogue.Topic, prefer 
 	}))
 }
 
-// saleCard is the private Accept / Leave after a sale's pitch, with its price.
-// Either way the talk menu comes back.
+// saleCard is the private Accept / Topics / Leave after a sale's pitch, with
+// its price. Accept or Topics brings the talk menu back; Leave ends the
+// talk; Enter answers nothing (cardMenu).
 func saleCard(user *users.UserRecord, mob *mobs.Mob, t *dialogue.Topic) {
 	inst, key := mob.InstanceId, t.Key
-	card := menu.Confirm(t.Label, "Accept", "Leave")
+	card := cardMenu(t.Label)
 	card.Body = []string{fmt.Sprintf("Price: %s gold.", util.FormatNumber(t.ChargesGold))}
 	user.OpenMenu(card, session(user, mob, func(e menu.Entry) {
 		if e.Id == "yes" {

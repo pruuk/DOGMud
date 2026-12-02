@@ -16,10 +16,16 @@ light first.
 <ansi fg="yellow">Choosing from the list: </ansi>
 
   Type the number of a line and press Enter to say it. They answer, and
-  the list comes back so you can say more. To end the conversation, press
-  Enter without typing anything, or choose <ansi fg="yellow">Leave</ansi>, the last line. Typing
-  any other command also ends the conversation, and the game carries out
-  that command.
+  the list comes back so you can say more. To end the conversation,
+  choose <ansi fg="yellow">Leave</ansi>, the last line. Pressing Enter without typing a number
+  does nothing. Typing any other command also ends the conversation, and
+  the game carries out that command.
+
+  When an answer is long, it stops at the end of each screen. Press Enter
+  to see more, or type q to skip ahead to the list. Once the list is on
+  your screen, q skips the rest of the list instead. When nothing is
+  waiting, q opens your quest log and ends the conversation. If q cut a
+  long list short, press Enter once to see the whole list again.
 
   Some people have only a few words for you. Then no list appears.
 
@@ -30,11 +36,11 @@ light first.
   <ansi fg="command">help quests</ansi>.
 
   When you choose a quest from the list, they tell you what they want.
-  Then two lines appear: <ansi fg="yellow">1. Accept</ansi> takes the quest, and <ansi fg="yellow">2. Leave</ansi>
-  says no for now. Pressing Enter also means Leave. Either way, the list
-  comes back, and you can ask about the quest again later.
+  Then three lines appear: <ansi fg="yellow">1. Accept</ansi> takes the quest, <ansi fg="yellow">2. Topics</ansi>
+  says no for now and brings the list back, and <ansi fg="yellow">3. Leave</ansi> ends the
+  conversation. You can ask about the quest again later.
 
-  Above those two lines, the quest shows what to do first and what you
+  Above those three lines, the quest shows what to do first and what you
   get for it. Sometimes the reward is a surprise, and you only get a
   hint of it. When you finish a quest with someone, they may start
   their next one for you right away. You can still say Leave and talk to

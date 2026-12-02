@@ -114,6 +114,9 @@ func (u *UserRecord) OpenMenu(m menu.Menu, s menu.Session) (menu.CloseReason, bo
 	wasOpen := u.menuOrPromptOpenLocked()
 	old := u.activeMenu
 	u.activeMenu = &openMenu{m: m, s: s}
+	// A new menu was never cut short: forget a cut one (C87), which a
+	// typed leave would otherwise leave behind.
+	u.pager.listCut = false
 	u.signalMenuStateLocked(wasOpen)
 	u.sessionMu.Unlock()
 	u.SyncTextMask() // a menu hides the prompt's masked question (#868)
@@ -121,12 +124,22 @@ func (u *UserRecord) OpenMenu(m menu.Menu, s menu.Session) (menu.CloseReason, bo
 	if old != nil && old.s.OnClose != nil {
 		old.s.OnClose(menu.CloseReplaced)
 	}
+	// Each call names its priority, so the root InputDone priority guard
+	// can read it (world_input_done_guard_test.go).
+	text, units := menu.RenderParts(m, u.WrapWidth())
 	if s.ShowLast {
-		u.sendTextAt(messaging.CategoryScreen, menu.Render(m, u.WrapWidth()), menuShowLastPriority)
+		u.sendMenuText(text, units, isCard(m), menuShowLastPriority)
 	} else {
-		u.SendText(messaging.CategoryScreen, menu.Render(m, u.WrapWidth()))
+		u.sendMenuText(text, units, isCard(m), 0) // SendText's priority
 	}
 	return menu.CloseNone, true
+}
+
+// isCard reports whether m is a card (menu.Menu.IsCard, the one rule: an
+// entry for the touch deck's back slot, an offer's or a sale's Accept and
+// Leave, C55), so the pager's q skips to its choices (C71).
+func isCard(m menu.Menu) bool {
+	return m.IsCard()
 }
 
 // menuShowLastPriority is the event priority a Session.ShowLast menu is sent
@@ -348,7 +361,10 @@ func (u *UserRecord) choose(om *openMenu, e menu.Entry) bool {
 // the menu consumed the line. A line the menu does not recognise closes it
 // (menu.CloseOtherCommand), naming the conversation it ended when the menu
 // has a topic, and returns false so the caller runs it as a command. Only
-// typed lines may answer.
+// typed lines may answer. Enter on a menu where it answers nothing
+// (menu.Menu.NoEnter: the talk list and its cards) is consumed and sends
+// nothing, unless q cut the menu's pages short, when the menu is shown
+// again once (C87); the caller redraws the prompt (world.go processInput).
 func (u *UserRecord) RouteMenuInput(line string, typed bool) bool {
 	if !typed {
 		return false
@@ -373,7 +389,10 @@ func (u *UserRecord) RouteMenuInput(line string, typed bool) bool {
 		u.choose(om, *res.Entry)
 		return true
 	case menu.Leave:
-		u.closeMenuWith(om, menu.CloseLeft, false)
+		// Announced: menu.InterruptLine says "You end your talk with X." on
+		// a menu with a topic (the talk list's Leave and a card's alike,
+		// typed or tapped; plan 3f C102), and nothing on one without.
+		u.closeMenuWith(om, menu.CloseLeft, true)
 		return true
 	case menu.NoSuchNumber:
 		u.SendText(messaging.CategoryRefusal, noSuchChoiceLine(line))
@@ -382,7 +401,15 @@ func (u *UserRecord) RouteMenuInput(line string, typed bool) bool {
 		u.SendText(messaging.CategoryRefusal, ambiguousLine(res.Matches))
 		return true
 	case menu.Empty:
-		u.SendText(messaging.CategoryScreen, menu.Render(om.m, u.WrapWidth()))
+		// Enter answers nothing (owner ruling 2026-11-30: Enter never leaves
+		// a talk). Every game menu sets NoEnter (internal/conversation). One
+		// exception: when q cut this menu's own pages short (C42), the next
+		// Enter shows it again, once, through the one menu sender, so it
+		// pages by option A (C87). Otherwise consume it and send nothing.
+		if u.takeListCut() {
+			text, units := menu.RenderParts(om.m, u.WrapWidth())
+			u.sendMenuText(text, units, isCard(om.m), 0)
+		}
 		return true
 	default:
 		// Announced (owner ruling 2026-10-30, #690): menu.InterruptLine names
