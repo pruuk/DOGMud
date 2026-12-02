@@ -247,9 +247,16 @@ func deckConnection(connectionId uint64) bool {
 
 // sendButtons builds u's top level and queues Char.Buttons when it differs
 // from the last one sent, or always with reset set. It reports whether it
-// queued one.
+// queued one. A player out of a fight loses the fight record here even when
+// no deck is built for them (plan 3c K19), so the next fight starts fresh.
 func sendButtons(u *users.UserRecord, reset bool) bool {
-	if u == nil || u.Character == nil || !deckConnection(u.ConnectionId()) {
+	if u == nil || u.Character == nil {
+		return false
+	}
+	if !u.Character.IsInCombat() {
+		buttons.EndFight(u.UserId)
+	}
+	if !deckConnection(u.ConnectionId()) {
 		return false
 	}
 	room := rooms.LoadRoom(u.Character.RoomId)

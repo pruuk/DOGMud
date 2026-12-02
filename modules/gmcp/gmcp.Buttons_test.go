@@ -701,3 +701,17 @@ func TestButtonsUpdate_AStateChangeExpiresTheLevelAtOnce(t *testing.T) {
 	watchRounds(1)
 	require.Empty(t, drainFrames(viewer.UserId)[`Char.Buttons`], "the next round sends nothing more")
 }
+
+// Plan 3c K19: a player out of a fight loses the fight record even when no
+// deck is built for them (sendButtons returns early for a connection that is
+// not a deck), so the next fight does not inherit it.
+func TestSendButtons_NotADeckStillEndsAnOutOfCombatFightRecord(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	connections.UpdateClientSettings(viewer.ConnectionId(), func(cs *connections.ClientSettings) { cs.Deck = connections.DeckReport{} })
+	require.False(t, viewer.Character.IsInCombat())
+	buttons.SetFight(viewer.UserId, buttons.Fight{Moves: []string{"bash"}})
+	t.Cleanup(func() { buttons.EndFight(viewer.UserId) })
+	require.False(t, sendButtons(viewer, false), "not a deck: nothing is built")
+	_, has := buttons.FightOf(viewer.UserId)
+	require.False(t, has, "the stale fight record ended")
+}
