@@ -11,20 +11,38 @@ const SecretLineAsideLine = `You set that aside; nothing was sent.`
 
 // DiscardSecretLine takes the one-shot flag a dropped masked question set
 // (clearPromptForRuleLocked, plan 3c K31) and reports whether the line in
-// hand must be dropped unsent: only when the flag was set and byHand (a
-// typed line, not a button press; a press takes the flag and goes on). It
-// says SecretLineAsideLine when it drops one. World goroutine; the caller
+// hand must be dropped unsent, saying SecretLineAsideLine when it does. Only
+// a line typed by hand may take it: the caller never asks for a button
+// press, which leaves the flag and the mask alone, because the half-typed
+// secret is still in the player's command box. World goroutine; the caller
 // must not hold sessionMu.
-func (u *UserRecord) DiscardSecretLine(byHand bool) bool {
+func (u *UserRecord) DiscardSecretLine() bool {
 	u.sessionMu.Lock()
 	was := u.secretLineAside
 	u.secretLineAside = false
 	u.sessionMu.Unlock()
-	if !was || !byHand {
+	if !was {
 		return false
 	}
 	u.SendText(messaging.CategorySystem, SecretLineAsideLine)
 	return true
+}
+
+// secretLinePending reports whether a line is waiting to be set aside
+// (K31), without taking the flag.
+func (u *UserRecord) secretLinePending() bool {
+	u.sessionMu.Lock()
+	defer u.sessionMu.Unlock()
+	return u.secretLineAside
+}
+
+// endSecretLineAside drops the flag without a line, then lets the input
+// unmask (K31). World goroutine; the caller must not hold sessionMu.
+func (u *UserRecord) endSecretLineAside() {
+	u.sessionMu.Lock()
+	u.secretLineAside = false
+	u.sessionMu.Unlock()
+	u.SyncTextMask()
 }
 
 // inputMaskedLocked reads the prompt itself, so it may run only on the world

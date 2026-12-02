@@ -25,23 +25,6 @@ var (
 	}
 )
 
-// maskEcho returns what to echo for data while the answer is a secret (#868):
-// one * per printable character (a multi-byte letter shows one), other bytes
-// unchanged, as the login handler does.
-func maskEcho(data []byte) []byte {
-	out := make([]byte, 0, len(data))
-	for _, b := range data {
-		switch {
-		case b >= 0x80 && b < 0xC0: // UTF-8 continuation byte
-		case b >= 32 && b != 127:
-			out = append(out, '*')
-		default:
-			out = append(out, b)
-		}
-	}
-	return out
-}
-
 func EchoInputHandler(clientInput *connections.ClientInput, sharedState map[string]any) (nextHandler bool) {
 
 	// Web inventory-panel commands target an exact item instance via an
@@ -62,7 +45,7 @@ func EchoInputHandler(clientInput *connections.ClientInput, sharedState map[stri
 	if len(clientInput.DataIn) > 0 {
 		// echo it back; a secret answer (password prompt) shows as * (#868)
 		if inputMasked(clientInput.ConnectionId) {
-			echoSend(maskEcho(clientInput.DataIn), clientInput.ConnectionId)
+			echoSend(term.MaskEcho(clientInput.DataIn), clientInput.ConnectionId)
 		} else {
 			echoSend(clientInput.DataIn, clientInput.ConnectionId)
 		}

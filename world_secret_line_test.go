@@ -39,8 +39,11 @@ func TestProcessInput_ALineTypedUnderADroppedPasswordIsSetAside(t *testing.T) {
 		"the next line runs as a command")
 }
 
-// Plan 3c K31: a button press after the drop is never set aside.
-func TestProcessInput_AButtonPressAfterADroppedPasswordRuns(t *testing.T) {
+// Plan 3c K31: a button press after the drop is never set aside, and it
+// does not end the set-aside: the password half typed in the box is still
+// there, so the next line typed by hand is still set aside, and the input
+// stays masked until it arrives.
+func TestProcessInput_AButtonPressAfterADroppedPasswordRunsAndKeepsTheSetAside(t *testing.T) {
 	u := pressUser(t, 984322)
 	p, ok := u.StartPrompt("password", "")
 	require.True(t, ok)
@@ -51,4 +54,12 @@ func TestProcessInput_AButtonPressAfterADroppedPasswordRuns(t *testing.T) {
 	u.CheckMenuInterrupts()
 	require.True(t, runInputNoWorld(u.UserId, "flee", events.CmdTyped|events.CmdFromClient|events.CmdButton),
 		"the press runs")
+	require.True(t, u.InputMasked(), "the input stays masked after a press")
+	events.DrainQueuedMessagesForTest(u.UserId)
+
+	require.False(t, runInputNoWorld(u.UserId, ".secret", events.CmdTyped|events.CmdFromClient),
+		"the line typed by hand after a press is still set aside")
+	msgs := events.DrainQueuedMessagesForTest(u.UserId)
+	require.Len(t, msgs, 1, "one line, the set-aside")
+	require.Contains(t, msgs[0], users.SecretLineAsideLine)
 }

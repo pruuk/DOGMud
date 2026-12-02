@@ -6,6 +6,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/menu"
+	"github.com/GoMudEngine/GoMud/internal/prompt"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
 	"github.com/GoMudEngine/GoMud/internal/state/position"
@@ -224,8 +225,34 @@ func TestStartPrompt_InAFightDropsAPromptThatOutlivedTheStart(t *testing.T) {
 			t.Fatalf("missing %q: %q", want, out)
 		}
 	}
-	if u.DiscardSecretLine(true) {
+	if u.InputMasked() {
+		t.Fatal("the drop under its own answer left the input masked")
+	}
+	if u.DiscardSecretLine() {
 		t.Fatal("the drop under its own answer set the next line aside")
+	}
+}
+
+// Plan 3c K23, K31: StartPrompt's own in-fight drop clears only a flag its
+// own close set. A set-aside already pending from an earlier drop (the
+// password still half typed in the box) survives it.
+func TestStartPrompt_InAFightLeavesAnEarlierSetAsidePending(t *testing.T) {
+	u := menuUser()
+	maskedPassword(t, u)
+	startCombat(t, u)
+	u.CheckMenuInterrupts() // the fight drops the password: a set-aside is pending
+	if !u.InputMasked() {
+		t.Fatal("premise: the set-aside keeps the input masked")
+	}
+	// A question that outlived the fight's start (no busy push dropped it).
+	u.sessionMu.Lock()
+	u.activePrompt = prompt.New("guild", "disband")
+	u.sessionMu.Unlock()
+	if again, _ := u.StartPrompt("guild", "disband"); again != nil {
+		t.Fatal("premise: StartPrompt refuses in a fight")
+	}
+	if !u.DiscardSecretLine() {
+		t.Fatal("StartPrompt's drop cleared a set-aside an earlier drop left pending")
 	}
 }
 
@@ -243,7 +270,7 @@ func TestModalPrompt_AMaskedDropSetsTheNextTypedLineAside(t *testing.T) {
 		t.Fatal("the input unmasked before the line in flight arrived")
 	}
 	events.DrainQueuedMessagesForTest(u.UserId)
-	if !u.DiscardSecretLine(true) {
+	if !u.DiscardSecretLine() {
 		t.Fatal("the next typed line was not set aside")
 	}
 	out := strings.Join(events.DrainQueuedMessagesForTest(u.UserId), "\n")
@@ -254,23 +281,39 @@ func TestModalPrompt_AMaskedDropSetsTheNextTypedLineAside(t *testing.T) {
 	if u.InputMasked() {
 		t.Fatal("the input stayed masked after the line was set aside")
 	}
-	if u.DiscardSecretLine(true) {
+	if u.DiscardSecretLine() {
 		t.Fatal("a second line was set aside")
 	}
 }
 
-// Plan 3c K31: a button press after the drop takes the flag and is never
-// dropped; the typed line after it runs.
-func TestModalPrompt_AButtonPressEndsTheSetAside(t *testing.T) {
+// Plan 3c K31: telnet redraws the prompt after every line it receives (a
+// combat line, say), with what the player has typed so far after it. While
+// the input is masked (a password question, or a set-aside pending after a
+// fight dropped one) that text is drawn as the echo draws it, one * a
+// letter, and no completion is suggested from it.
+func TestCommandPromptBody_MaskedUnsentTextStaysMasked(t *testing.T) {
 	u := menuUser()
 	maskedPassword(t, u)
-	startCombat(t, u)
-	u.CheckMenuInterrupts()
-	if u.DiscardSecretLine(false) {
-		t.Fatal("a button press was dropped")
+	u.SetUnsentText("hunter2", "hunter22")
+	body := u.CommandPromptBody()
+	if strings.Contains(body, "hunter2") {
+		t.Fatalf("the half-typed password was redrawn in clear: %q", body)
 	}
-	if u.DiscardSecretLine(true) {
-		t.Fatal("a typed line after a press was set aside")
+	if !strings.Contains(body, "*******") {
+		t.Fatalf("the half-typed password is not drawn masked: %q", body)
+	}
+
+	startCombat(t, u)
+	u.CheckMenuInterrupts() // the fight drops the question; the set-aside keeps the mask
+	if body := u.CommandPromptBody(); strings.Contains(body, "hunter2") {
+		t.Fatalf("after the drop the half-typed password was redrawn in clear: %q", body)
+	}
+
+	u.DiscardSecretLine()
+	u.SyncTextMask()
+	u.SetUnsentText("look", "")
+	if body := u.CommandPromptBody(); !strings.Contains(body, "look") {
+		t.Fatalf("unmasked, the typed text is drawn as typed: %q", body)
 	}
 }
 
@@ -285,7 +328,7 @@ func TestNonModalPrompt_AnUnmaskedDropSetsNothingAside(t *testing.T) {
 	if u.GetPrompt() != nil {
 		t.Fatal("premise: the fight dropped the question")
 	}
-	if u.DiscardSecretLine(true) {
+	if u.DiscardSecretLine() {
 		t.Fatal("an unmasked question's drop set a line aside")
 	}
 }

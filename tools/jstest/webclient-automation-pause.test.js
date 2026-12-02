@@ -40,6 +40,9 @@ global.SendGMCP = function (pkg, body) { sentGMCP.push({ pkg: pkg, body: body })
 global.setInterval = function (fn, ms) { intervals.push(fn); return intervals.length; };
 global.clearInterval = function (id) { if (id >= 1 && id <= intervals.length) intervals[id - 1] = null; };
 global.tickTimers = {}; global.tickTimersSig = '';
+// The command box: a password field while the server masks the input.
+global.textInput = { type: 'text', value: '' };
+global.debugLog = function () {};
 global.autoActiveTab = 'triggers';
 (0, eval)(helpers + queueCode + triggerCode + tickCode + renderCode
     + lift('Char.Menu') + lift('Char.Automation') + lift('Char.Action.Result'));
@@ -150,6 +153,49 @@ check('M2 close sends the front Try first', sentGMCP.length === 1 && sentGMCP[0]
 reply(8, 'fired');
 newRound();
 check('M2 then the direct entry next round', JSON.stringify(sentData) === '["score","look"]', JSON.stringify(sentData));
+
+// ---- Plan 3c K31: the command box masked holds automation as a menu does ----
+// While the box is a password field, a fight may have dropped the password
+// question and the server sets the next typed line aside. A tick or trigger
+// line sent then would take that set-aside, and the half-typed password
+// would run as a command. So they wait in the menu's own queue.
+(0, eval)(extract('function handleWebclientCommand(cmdString) {', '// Copyover:'));
+function textmask(on) { return handleWebclientCommand('TEXTMASK:' + on); }
+
+// K1. Masked: ticks and immediate triggers queue; nothing is sent.
+freshSession();
+GMCPStructs.Char.Automation.triggers = [{ id: 1, enabled: true, pattern: 'You are hungry*', thenCmds: 'eat bread' }];
+textmask(true);
+textInput.value = 'hunt';
+fireTicks();
+runTriggers('You are hungry.', later());
+(0, eval)('drainQueue();');
+check('K1 nothing is sent while the command box is masked', sentData.length === 0 && sentGMCP.length === 0, JSON.stringify([sentData, sentGMCP]));
+check('K1 the tick and the trigger wait in the queue', q().length === 2 && q().every(function (e) { return e.direct; }), JSON.stringify(q()));
+
+// K2. Unmasked: the half-typed secret is emptied out of the box, and the
+// held queue is released, paced, as when a menu closes.
+textmask(false);
+check('K2 unmasking empties the command box', textInput.type === 'text' && textInput.value === '', JSON.stringify(textInput));
+check('K2 unmasking releases the first held entry', JSON.stringify(sentData) === '["score","look"]', JSON.stringify(sentData));
+newRound();
+check('K2 the next entry goes the round after', JSON.stringify(sentData) === '["score","look","eat bread"]', JSON.stringify(sentData));
+
+// K3. A menu still open keeps holding after the box unmasks.
+freshSession();
+setMenu(true);
+textmask(true);
+fireTicks();
+textmask(false);
+check('K3 an open menu still holds after the box unmasks', sentData.length === 0 && q().length === 1, JSON.stringify([sentData, q()]));
+setMenu(false);
+check('K3 the menu closing releases it', JSON.stringify(sentData) === '["score","look"]', JSON.stringify(sentData));
+
+// K4. TEXTMASK:false with the box already text leaves what is typed there.
+textInput.value = 'look';
+textmask(false);
+check('K4 an unmask that changes nothing keeps the typed text', textInput.value === 'look', JSON.stringify(textInput));
+textInput.value = '';
 
 // ---- Display: a queued tick renders under its own name, unwired ----
 function fakeEl(tag) {

@@ -291,7 +291,7 @@ func CreatePromptHandler(steps []*PromptStep, onComplete CompletionFunc) connect
 		// the raw buffer, otherwise the password ends up in the main scrollback
 		// even though the input field obscured it. (The TEXTMASK protocol
 		// only switches the input field's type, not the output stream.) It
-		// goes as one frame, one mask per character, as maskEcho does in game,
+		// goes as one frame, one mask per character, as term.MaskEcho does in game,
 		// so the screen reader can match it as the echo of the line it sent.
 		if connections.IsWebsocket(clientInput.ConnectionId) {
 			if currentStep.MaskInput {

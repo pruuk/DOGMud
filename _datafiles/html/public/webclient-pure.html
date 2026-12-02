@@ -1954,7 +1954,7 @@
                 var cmds = String(t.commands || "");
                 tickTimers[t.id] = setInterval(function() {
                     if (!automationReady) return;
-                    if (menuOpen) { enqueueDirectAction(-t.id, "tick: " + (t.name || t.id), cmds); return; }
+                    if (automationHeld()) { enqueueDirectAction(-t.id, "tick: " + (t.name || t.id), cmds); return; }
                     cmds.split(";").forEach(function(c) { c = c.trim(); if (c) SendData(c); });
                 }, t.intervalSec * 1000);
             });
@@ -2093,6 +2093,16 @@
             renderAutomation();
         }
 
+        // Ticks and immediate triggers wait in the queue, and the queue does
+        // not drain, while a game menu or prompt is open (#375) and while the
+        // command box is a password field (plan 3c K31): a fight may have
+        // dropped the password question, and the server sets the next typed
+        // line aside. A tick or trigger line sent then would take that
+        // set-aside, and the half-typed password would run next.
+        function automationHeld() {
+            return menuOpen || textInput.type === "password";
+        }
+
         // Disconnect: stop every timer, empty the queue, and wait for the next
         // session's Char.Automation before anything runs again (#375).
         function stopAutomation() {
@@ -2150,7 +2160,7 @@
                 }
                 return;
             }
-            if (menuOpen) return; // paused while a menu is open (#375)
+            if (automationHeld()) return; // paused while a menu is open (#375) or the box is masked (K31)
             // ⚠️ ONE ACTION PER ROUND. Without this the queue is indistinguishable
             // from no queue at all. The server's ActionReadiness only gates `cast` and
             // the 14 special-move verbs; its final line returns ActionReady for
@@ -2322,7 +2332,7 @@
                     // Resolve captures NOW (they're gone by drain time)
                     var resolved = substituteCaptures(ok ? t.thenCmds : t.elseCmds, m);
                     enqueueTriggerAction(t, resolved);
-                } else if (menuOpen) {
+                } else if (automationHeld()) {
                     enqueueDirectAction(t.id, t.name, substituteCaptures(ok ? t.thenCmds : t.elseCmds, m));
                 } else {
                     fireTriggerCommands(ok ? t.thenCmds : t.elseCmds, m);
@@ -3228,8 +3238,14 @@
                 debugLog(cmdString);
                 if (cmdString.substring(9) === "true") {
                     textInput.type = "password";
-                } else {
+                } else if (textInput.type === "password") {
+                    // Back to text: anything still in the box was typed as
+                    // a secret, so it goes rather than show in clear and be
+                    // sent as a command (plan 3c K31), as the onclose path
+                    // empties it. Automation held while masked goes now.
+                    textInput.value = '';
                     textInput.type = "text";
+                    drainQueue();
                 }
                 return true;
             }

@@ -927,10 +927,15 @@ func (u *UserRecord) StartPrompt(command string, rest string) (*prompt.Prompt, b
 		// same-prompt return below would hand it back and every answer would
 		// be refused for good. That answer was the line in flight, so no
 		// typed line is set aside (K31). With nothing open, nothing is
-		// replaced or signalled.
+		// replaced or signalled. Only a set-aside this close starts is ended
+		// here: one an earlier drop left pending still waits for the
+		// half-typed secret in the player's box.
 		if u.MenuOrPromptOpen() {
+			pending := u.secretLinePending()
 			u.closeForRule(menu.CloseCombat)
-			u.DiscardSecretLine(false)
+			if !pending {
+				u.endSecretLineAside()
+			}
 		}
 		refusal.WhileFighting(u, `do that`)
 		return nil, false
