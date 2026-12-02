@@ -47,18 +47,26 @@ func familyReadsIn(t *testing.T, src string, isGate func(string) bool) []string 
 	return out
 }
 
-// Every beast-move gate reads the species list. The three sync points:
-// CanUse* in ai.go, CommandIsReady, and each Execute* entry.
+// Every beast-move gate reads the species list. The sync points: CanUse* in
+// ai.go, CommandIsReady and the availability helpers it shares with
+// MoveAvailable (player_moves.go), and each Execute* entry.
 func TestBeastMoveGatesNeverReadTheAttackFamily(t *testing.T) {
+	// handlessBeastMoveAvailable, pounceAvailable, hamstringAvailable and
+	// drainAvailable (player_moves.go) are the species half of
+	// CommandIsReady's beast cases and of MoveAvailable (plan 3c, K5).
+	availability := map[string]bool{
+		"handlessBeastMoveAvailable": true, "pounceAvailable": true,
+		"hamstringAvailable": true, "drainAvailable": true,
+	}
 	beastGate := func(name string) bool {
 		for _, m := range []string{"Rake", "Maul", "Pounce", "Gore", "Throttle", "Hamstring", "Drain", "Smother"} {
 			if name == "CanUse"+m || name == "Execute"+m {
 				return true
 			}
 		}
-		return name == "CommandIsReady"
+		return name == "CommandIsReady" || availability[name]
 	}
-	files := []string{"internal/combat/ai.go", "internal/actions/command_readiness.go"}
+	files := []string{"internal/combat/ai.go", "internal/actions/command_readiness.go", "internal/actions/player_moves.go"}
 	actionFiles, err := filepath.Glob("internal/actions/combat_*.go")
 	require.NoError(t, err)
 	require.NotEmpty(t, actionFiles)

@@ -321,7 +321,7 @@ func ejectSpoiledFromBandolier(user *users.UserRecord, currentRound uint64) {
 		// A preserving bandolier reads its potions at peak, so it
 		// never ejects one (Character.PotionAging, #794).
 		if user.Character.PotionAging(pot, currentRound).Spoiled() {
-			if potSpec.Subtype == items.Throwable {
+			if potSpec.IsThrowable() {
 				userRoom := rooms.LoadRoom(user.Character.RoomId)
 				if actions.FadeQuestGivenOffHand(user.Character, user.UserId, 0, pot, userRoom) {
 					ejected++

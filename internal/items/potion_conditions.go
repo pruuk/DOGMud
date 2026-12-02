@@ -60,7 +60,7 @@ func IsDetox(itemId int) bool {
 // spoiled is a separate test (Character.AmbientBandolierRefuses).
 func (is *ItemSpec) AmbientBeneficial() bool {
 	return is.Type == Potion &&
-		is.Subtype != Throwable &&
+		!is.IsThrowable() &&
 		!IsDetox(is.ItemId) &&
 		len(is.ConditionIds) > 0
 }

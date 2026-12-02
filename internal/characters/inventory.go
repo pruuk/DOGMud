@@ -239,7 +239,7 @@ func (c *Character) StoreItem(i items.Item) bool {
 	}
 
 	// Auto-route potions and throwables to the bandolier
-	if (iSpec.Type == items.Potion || (iSpec.Subtype == items.Drinkable && len(iSpec.ConditionIds) > 0) || iSpec.Subtype == items.Throwable) && c.Equipment.Belt.ItemId > 0 {
+	if (iSpec.Type == items.Potion || (iSpec.Subtype == items.Drinkable && len(iSpec.ConditionIds) > 0) || iSpec.IsThrowable()) && c.Equipment.Belt.ItemId > 0 {
 		beltSpec := c.Equipment.Belt.GetSpec()
 		// An ambient bandolier (the Vitalis) refuses a potion whose held
 		// effect would not help, a spoiled one, or one whose effect a slotted
@@ -739,8 +739,8 @@ func (c *Character) SortPotionItems() (moved int, refused []BandolierRelease) {
 	now := util.GetRoundCount()
 	remaining := make([]items.Item, 0, len(c.Items))
 	for _, item := range c.Items {
-		sub := item.GetSpec().Subtype
-		if (sub == items.Drinkable || sub == items.Throwable) && len(c.PotionItems) < capacity {
+		spec := item.GetSpec()
+		if (spec.Subtype == items.Drinkable || spec.IsThrowable()) && len(c.PotionItems) < capacity {
 			if why := c.AmbientBandolierRefusal(item, now); why != BandolierTakes {
 				refused = append(refused, BandolierRelease{Item: item, Why: why})
 				remaining = append(remaining, item)
