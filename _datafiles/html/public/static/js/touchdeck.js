@@ -698,10 +698,12 @@
     // The deck's state: level 'top', 'exits' (2b's client list) or 'srv'
     // (a server Level, in srv); page; guardUntil (the hold); stayUntil (the
     // wait after a press in a stay level, which Menu and Back skip, review
-    // M12); top (the last Char.Buttons); pending ({id, seq, at}: the one
-    // Open outstanding); seq (the last Open's number).
+    // M12); top (the last Char.Buttons); before (the last Char.Buttons
+    // outside the choice states, which a question that wants typing greys,
+    // plan 3f C103); pending ({id, seq, at}: the one Open outstanding); seq
+    // (the last Open's number).
     function deckStart() {
-        return { level: 'top', page: 0, guardUntil: 0, stayUntil: 0, top: null, srv: null, pending: null, seq: 0 };
+        return { level: 'top', page: 0, guardUntil: 0, stayUntil: 0, top: null, before: null, srv: null, pending: null, seq: 0 };
     }
 
     // st with the fields of over replaced; st itself is never changed.
@@ -724,15 +726,17 @@
     // page each hold every cell and end a choice's wait, so a quick second
     // tap on "1" never accepts the card it opened. A list re-shown with as
     // many choices (a heard topic now dim) keeps its page; any other starts
-    // at page one.
+    // at page one. A message outside the choice states is also kept as the
+    // deck before any question (C103).
     function buttonsIn(st, msg, now) {
-        if (!msg) return stateWith(toTop(st, now), { top: null });
-        if (msg.reset || !st.top || st.top.state !== msg.state) return stateWith(toTop(st, now), { top: msg });
+        if (!msg) return stateWith(toTop(st, now), { top: null, before: null });
+        var before = choiceState(msg) ? (st.before || null) : msg;
+        if (msg.reset || !st.top || st.top.state !== msg.state) return stateWith(toTop(st, now), { top: msg, before: before });
         if (choiceState(msg) && choiceKey(st.top) !== choiceKey(msg)) {
             var page = splitChoices(st.top).list.length === splitChoices(msg).list.length ? st.page : 0;
-            return stateWith(toTop(st, now), { top: msg, page: page });
+            return stateWith(toTop(st, now), { top: msg, before: before, page: page });
         }
-        return stateWith(st, { top: msg });
+        return stateWith(st, { top: msg, before: before });
     }
 
     // A Level arrived. Taken when it answers the Open outstanding (its seq)
@@ -887,8 +891,8 @@
     // from the second cell, each pinned entry right after the last choice
     // when the list fits one page and in the cell before More on every page
     // when it does not (guard 4), More in the last cell the list owns, Menu
-    // kept. With no buttons at all (a free-text question, D28) every empty
-    // cell is held, greying the deck; the note goes after the buttons.
+    // kept; the note goes after the buttons. A choice state with no choices
+    // at all is greyedCells', never drawn here.
     function choiceCells(top, s, page) {
         var f = levelFrame(s), out = f.out, slots = f.slots, c = splitChoices(top);
         if (c.back) out[0] = choiceCell(c.back, true);
@@ -897,10 +901,28 @@
         var at = g.more ? slots.length - 1 - c.pins.length : c.list.length;
         c.pins.forEach(function (b, k) { out[slots[at + k]] = choiceCell(b, false); });
         if (g.more) out[slots[slots.length - 1]] = { kind: 'page' };
-        if (!c.back && !c.list.length && !c.pins.length) {
-            out = out.map(function (x) { return x.kind === 'empty' ? { kind: 'empty', held: true } : x; });
-        }
         return top.note ? withNote(out, s.cols, top.note) : out;
+    }
+
+    // Whether a choice message has no choice to draw: a question that wants
+    // typing (D28, C13), or a prompt with nothing asked yet.
+    function noChoices(top) {
+        var c = splitChoices(top);
+        return !c.back && !c.list.length && !c.pins.length;
+    }
+
+    // A choice state with nothing to press (plan 3f C103, owner 2026-12-01:
+    // Malia's S21 check found "an empty grid of missing buttons rather than
+    // greyed out buttons"): the deck the player had before the question
+    // (st.before, drawn as deckCells draws it; 2b's T alone when the page
+    // has no deck before, just loaded), every cell held as the Map tab's T
+    // is under a prompt (D31, C24), so nothing presses but Menu; the note
+    // goes in the empty cells after the last button (withNote), and with no
+    // empty cell there is no note (the game text asks the question too).
+    function greyedCells(model, s, st) {
+        var under = stateWith(st, { top: st.before || null, level: 'top', page: 0, srv: null, pending: null });
+        var out = deckCells(model, s, under).map(function (c) { return c.kind === 'menu' ? c : stateWith(c, { held: true }); });
+        return st.top.note ? withNote(out, s.cols, st.top.note) : out;
     }
 
     // The Map tab's cells (plan 2c; D31, plan 3f C15): 2b's T and exits
@@ -925,8 +947,10 @@
     // 2b's T and exits cells from Room.Info (plan 3a-1 decision A2) as the
     // state shows them, then Char.Buttons' role and shortcut buttons in
     // their cells (plan 3a-2 decisions B23, B27). Before any Char.Buttons it
-    // is 2b's deck.
+    // is 2b's deck. A choice state with no choices greys the deck before it
+    // (greyedCells, C103).
     function deckCells(model, s, st) {
+        if (choiceState(st.top) && noChoices(st.top)) return greyedCells(model, s, st);
         if (choiceState(st.top)) return choiceCells(st.top, s, st.page);
         if (st.level === 'srv' && st.srv) return levelCells(st.srv, s, st.page, st.pending);
         var out = cells(model, s, st.level === 'srv' ? 'top' : st.level, st.page);

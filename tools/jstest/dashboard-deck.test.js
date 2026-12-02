@@ -620,10 +620,21 @@ check('3f, C78: the Map tab and back start the talk list at page one', [D._deckS
 // The Map tab per state (D31, plan 3f C15), drawn by touchdeck.js mapCells.
 D._drawerActive = 'map';
 clock += 600;
+D.setButtons({ state: 'free', reset: false, top: [{ id: 'b00000004', cell: 5, label: 'Inter-\nact', aria: 'Interact', kind: 'command', home: 'fixed', opens: true }] });
+clock += 600;
 D.setButtons({ state: 'prompt', reset: false, top: [], note: 'Type your answer' });
 function mapWays() { return D._mapMemo.cells.filter(function (c) { return c.kind === 'move' || c.kind === 'other'; }); }
 function mapWest() { return D._mapMemo.cells.findIndex(function (c) { return c.dir === 'west'; }); }
-check('3f: a free-text question draws the note on the deck', [deck.children[0].className, deck.children[0].textContent], ['deck-note', 'Type your answer']);
+var noteAt = Array.prototype.findIndex.call(deck.children, function (el) { return el.className === 'deck-note'; });
+check('3f, C103: a free-text question draws the note on the deck', noteAt >= 0 && deck.children[noteAt].textContent, 'Type your answer');
+check('3f, C103: Interact, from the deck before the question, is drawn greyed and disabled',
+    [deck.children[5].getAttribute('aria-label'), deck.children[5].disabled, deck.children[5].className.split(' ').indexOf('deck-held') >= 0],
+    ['Interact', true, true]);
+var beforeGrey = [presses.length, opens.length];
+clock += 600;
+D._deckTap(5, 'deck');
+D._deckTap(0, 'deck');
+check('3f, C103: a tap on a greyed button sends nothing', [presses.length, opens.length], beforeGrey);
 check('3f, C15: a prompt holds the Map tab\'s T and exits button',
     [mapWays().length > 0, mapWays().every(function (c) { return c.held === true; })], [true, true]);
 var beforeMap = presses.length;

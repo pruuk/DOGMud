@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/menu"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
@@ -55,8 +56,8 @@ func answers(t *testing.T, u *users.UserRecord, top Top) map[int]string {
 }
 
 // Ruling 1, C2, C5: a talk list draws each topic at its list position as
-// its number led by its marker's sign, with the words and the marker in the
-// aria; a heard topic is dim; Leave is pinned and keeps its word (C41);
+// its number followed by its text's marker (C104), with the words and the
+// marker in the aria; a heard topic is dim; Leave is pinned and keeps its word (C41);
 // cell 0 is empty; each press is the number typing would send.
 func TestChoiceTop_ATalkListNumbersItsTopicsAndPinsLeave(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
@@ -68,10 +69,10 @@ func TestChoiceTop_ATalkListNumbersItsTopicsAndPinsLeave(t *testing.T) {
 	require.Len(t, cells, 5)
 	require.NotContains(t, cells, 0, "no back slot on a talk list")
 	for cell, want := range map[int][2]string{
-		1: {"!1", "1. The Wolf Hunt, a quest offered"},
-		2: {"?2", "2. The Lost Purse, a quest to hand in"},
+		1: {"1 [!]", "1. The Wolf Hunt, a quest offered"},
+		2: {"2 [?]", "2. The Lost Purse, a quest to hand in"},
 		3: {"3", "3. Why do your bones rattle?"},
-		4: {"*4", "4. Tell me a secret, worth asking"},
+		4: {"4 [*]", "4. Tell me a secret, worth asking"},
 		5: {"Leave", "5. Leave"},
 	} {
 		require.Equal(t, want[0], cells[cell].Label, "cell %d", cell)
@@ -87,7 +88,7 @@ func TestChoiceTop_ATalkListNumbersItsTopicsAndPinsLeave(t *testing.T) {
 
 // Ruling 1: topics short enough to fit the cell still show their numbers;
 // only a card shows words. (C4's fit rule, dropped, would have shown
-// "Rumours" and "!Work" at eight characters a line.)
+// "Rumours" and "Work" at eight characters a line.)
 func TestChoiceTop_ShortTopicsStillShowTheirNumbers(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
 	openFor(t, viewer, menu.Menu{Heading: "Talking with the Gate Guard", Leave: "Leave", Entries: []menu.Entry{
@@ -97,8 +98,40 @@ func TestChoiceTop_ShortTopicsStillShowTheirNumbers(t *testing.T) {
 	wide := upright
 	wide.CellChars = 8
 	cells := cellsOf(BuildTop(ctxFor(viewer, room, wide)))
-	require.Equal(t, []string{"1", "!2", "Leave"}, []string{cells[1].Label, cells[2].Label, cells[3].Label})
+	require.Equal(t, []string{"1", "2 [!]", "Leave"}, []string{cells[1].Label, cells[2].Label, cells[3].Label})
 	require.Equal(t, []string{"1. Rumours", "2. Work, a quest offered", "3. Leave"}, []string{cells[1].Aria, cells[2].Aria, cells[3].Aria})
+}
+
+// C104 (owner 2026-12-01, Malia's S21 check: "The numbers and ! are flipped
+// in order from the text menu"): a marked choice's button reads as its text
+// line does, the number, a space, then the menu's own marker string, the
+// constant the text prints. At the deck's real six characters a line
+// (upright and sideways alike, touchdeck.js cellCharsFor) a one or two digit
+// number with its marker stays whole on one line.
+func TestChoiceTop_AMarkerButtonReadsLikeItsTextLine(t *testing.T) {
+	entries := []menu.Entry{{Id: "plain", Label: "Rumours"}}
+	markers := []string{menu.MarkerQuest, menu.MarkerHandIn, menu.MarkerInfo, menu.MarkerChecked}
+	for _, m := range markers {
+		entries = append(entries, menu.Entry{Id: "m" + m, Marker: m, Label: "Topic " + m})
+	}
+	for len(entries) < 11 {
+		entries = append(entries, menu.Entry{Id: "f" + strconv.Itoa(len(entries)), Label: "Filler"})
+	}
+	entries = append(entries, menu.Entry{Id: "twelve", Marker: menu.MarkerQuest, Label: "The twelfth"})
+	for name, deck := range map[string]connections.DeckReport{"upright": upright, "sideways": sideways} {
+		t.Run(name, func(t *testing.T) {
+			deck.CellChars = 6
+			viewer, room := deckFixture(t, 60)
+			openFor(t, viewer, menu.Menu{Heading: "Talking with the Gate Guard", Leave: "Leave", Entries: entries})
+			cells := cellsOf(BuildTop(ctxFor(viewer, room, deck)))
+			require.Equal(t, "1", cells[1].Label, "an unmarked choice is its number alone")
+			for i, m := range markers {
+				require.Equal(t, strconv.Itoa(i+2)+" "+m, cells[i+2].Label, "cell %d: the number, a space, the text's marker", i+2)
+			}
+			require.Equal(t, "12 "+menu.MarkerQuest, cells[12].Label, "a two digit number and its marker fit one line")
+			require.Equal(t, "2. Topic [!], a quest offered", cells[2].Aria, "the aria is unchanged (markerArias)")
+		})
+	}
 }
 
 // C100, ruling 1: a card draws Topics (entry 2) in the back slot, Accept

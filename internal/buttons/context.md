@@ -183,14 +183,20 @@ pages behind it, C35, C85) the top is empty. `isChoiceState`,
   the text's (`users.Choice.Label`, plan 3f C100: there is no deck-only
   word). A card (a menu with a back-slot choice, C55) shows every choice
   as its words (Topics, Accept, Leave, each pressing its number); a pinned
-  Leave keeps its word (C41); every other choice shows its number led by its
-  marker's sign (`markerSigns`: `!`, `?`, `*`, `x`, C27). Words go through
-  `ShortLabel`. The aria is always the words, numbered when the choice has
+  Leave keeps its word (C41); every other choice shows its number, then a
+  space and its marker when it has one, as its text line reads ("1 [!]"
+  for "1. [!] ..."; the marker is the `menu.Marker*` constant the text
+  prints, plan 3f C104, which replaced C27's signs before the number). Every
+  label goes through `ShortLabel`; at the deck's six characters a line
+  "12 [!]" stays whole. The aria is always the words, numbered when the choice has
   a number, with the marker said (`markerArias`: "a quest offered", "a
   quest to hand in", "worth asking", "selected"; C29). A dim (heard) choice
   is drawn dim and still presses (C5).
 - A free-text question: no buttons and the note "Type your answer"
-  (`noteTypeYourAnswer`, D28, C13).
+  (`noteTypeYourAnswer`, D28, C13). The client draws that empty top as the
+  deck the player had before the question, every button greyed and
+  unpressable but Menu (`touchdeck.js` `greyedCells`, C103); the server's
+  press gate refuses a T or role press under a prompt as before.
 - A page stop: Next (line "", aria "Next page") in cell 1 and, by
   `PageStop.SkipTo`, Topics (aria "Skip to the topics") while a talk list
   lies ahead, Choose (id `choices`, aria "Skip to the choices") while a

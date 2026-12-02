@@ -796,8 +796,9 @@ Mudlet and the AI port get nothing new.
   roles and the shortcut cells (the other-exits cell free only, Interact
   hidden asleep), combat the roles and the shortcut cells, and
   prompt, pages and dialogue their choices (`buttons.choiceTop`, with
-  `Top.Note` "Type your answer" for a free-text question and "Page N of M"
-  at a page stop). Interact is the production provider (registered through
+  `Top.Note` "Type your answer" for a free-text question, whose empty top
+  the client draws as the deck before the question, greyed, plan 3f C103,
+  and "Page N of M" at a page stop). Interact is the production provider (registered through
   the `internal/usercommands` import). Guard 9 also bounds the choice
   states' idle rounds (`TestButtonsWatch_AChoiceStateSendsOnceThenNothingWhileIdle`,
   `TestButtonsWatch_ATalkListsIdleBuildReusesItsHeldTop`), and

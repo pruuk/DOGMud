@@ -26,15 +26,6 @@ import (
 // typing (D28, C13).
 const noteTypeYourAnswer = `Type your answer`
 
-// markerSigns is the sign each menu marker puts before a choice's number
-// (ruling 1, C27).
-var markerSigns = map[string]string{
-	menu.MarkerQuest:   `!`,
-	menu.MarkerHandIn:  `?`,
-	menu.MarkerInfo:    `*`,
-	menu.MarkerChecked: `x`,
-}
-
 // markerArias is what a screen reader hears for each marker, after the
 // choice's words (C29, D30).
 var markerArias = map[string]string{
@@ -133,7 +124,8 @@ func choiceStateOf(kind users.ChoiceKind) string {
 // buildChoice lays v out for a deck reporting cellChars characters a cell
 // line, without ids; each button's line is its choice's Line, exactly what
 // typing would send (C7). A question that wants typing has no buttons and
-// the note (C13); a page stop has Next and then Topics, Choose or Stop in
+// the note (C13); the client then greys the deck it showed before the
+// question (touchdeck.js greyedCells, C103); a page stop has Next and then Topics, Choose or Stop in
 // cells 1 and 2 and the page as its note (C14, ruling 4, C99); a menu has its back-slot
 // choice at cell 0, its other choices from cell 1 in their order, then its
 // pinned ones (C2, C3). A menu with a back-slot choice is a card, and a
@@ -179,21 +171,28 @@ func buildChoice(v users.ChoiceView, state string, cellChars int) *choiceBuilt {
 // Leave entry (C2), the talk list's and a card's alike (C100).
 func isPinned(ch users.Choice) bool { return ch.Leave }
 
-// choiceButton is ch's button at cell (owner ruling 1): its words, fitted to
-// the cell by ShortLabel, when word is true (a card's choice, a pinned
-// Leave, C41) or it has no number; else its marker's sign and its number.
-// Its words are always the text's (ch.Label, C100). Its aria is those
-// words, numbered when it has a number, with its marker said (C29, D30). A
-// dim choice is drawn dim and still presses (C5).
+// choiceButton is ch's button at cell (owner ruling 1): its words when word
+// is true (a card's choice, a pinned Leave, C41) or it has no number; else
+// its number, then a space and its marker when it has one ("1 [!]"), read
+// as its text line reads ("1. [!] ...", plan 3f C104): the marker is the
+// menu's own constant the text prints, never a second spelling. Either is
+// fitted to the cell by ShortLabel. Its words are always the text's
+// (ch.Label, C100). Its aria is those words, numbered when it has a number,
+// with its marker said (C29, D30). A dim choice is drawn dim and still
+// presses (C5).
 func choiceButton(ch users.Choice, cell int, word bool, cellChars int) Button {
 	text := ch.Label
-	label, aria := markerSigns[ch.Marker]+strconv.Itoa(ch.Number), text
+	label, aria := strconv.Itoa(ch.Number), text
+	if ch.Marker != `` {
+		label += ` ` + ch.Marker
+	}
 	if ch.Number > 0 {
 		aria = strconv.Itoa(ch.Number) + `. ` + text
 	}
 	if word || ch.Number == 0 {
-		label = ShortLabel(text, cellChars)
+		label = text
 	}
+	label = ShortLabel(label, cellChars)
 	if said := markerArias[ch.Marker]; said != `` {
 		aria += `, ` + said
 	}

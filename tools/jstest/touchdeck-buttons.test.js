@@ -188,8 +188,12 @@ check('the server\'s button keeps its label lines and aria', [free[5].label, fre
 check('before any Char.Buttons the deck is 2b\'s', kinds(TD.deckCells(tower, PHONE, TD.deckStart()))[5], 'empty');
 var asleep = TD.deckCells(tower, PHONE, TD.buttonsIn(TD.deckStart(), { state: 'asleep', top: TOP.top, reset: false }, 0));
 check('asleep: no other-exits cell (Wake is plan 3b\'s)', asleep[3].kind, 'empty');
-var promptSt = TD.buttonsIn(TD.deckStart(), { state: 'prompt', top: [], reset: false }, 0);
+var promptSt = TD.buttonsIn(TD.deckStart(), { state: 'prompt', reset: false,
+    top: [{ id: 'b00000020', cell: 1, label: '1', aria: '1. Yes', kind: 'command', home: 'fixed' }] }, 0);
 check('a prompt: its choices replace the T on the deck (plan 3f C15)', kinds(TD.deckCells(tower, PHONE, promptSt)).indexOf('west'), -1);
+var typedSt = TD.buttonsIn(TD.deckStart(), { state: 'prompt', top: [], reset: false }, 0);
+check('a prompt with no choices greys the T instead (plan 3f C103)',
+    TD.deckCells(tower, PHONE, typedSt).filter(function (c) { return c.kind === 'move'; }).every(function (c) { return c.held; }), true);
 var prompt = TD.mapCells(tower, TD.mapShape(PHONE, false), promptSt);
 check('a prompt: the Map tab\'s T held (D31)', prompt.filter(function (c) { return c.kind === 'move'; }).every(function (c) { return c.held; }), true);
 var combat = TD.deckCells(tower, PHONE, TD.buttonsIn(TD.deckStart(), { state: 'combat', top: TOP.top, reset: false }, 0));

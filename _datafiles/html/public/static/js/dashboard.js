@@ -165,7 +165,7 @@
     _movesNum: null,
     _deckMode: "",
     // The deck's protocol state (touchdeck.js deckStart, plan 3a-2).
-    _deckState: { level: "top", page: 0, guardUntil: 0, stayUntil: 0, top: null, srv: null, pending: null, seq: 0 },
+    _deckState: { level: "top", page: 0, guardUntil: 0, stayUntil: 0, top: null, before: null, srv: null, pending: null, seq: 0 },
     // A finger is down on a grid (D12), the server's queue is full (spec
     // 2c), and the shape last drawn, to see a rotation (P7).
     _fingerDown: false,

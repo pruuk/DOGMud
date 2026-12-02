@@ -205,7 +205,7 @@ func TestTouchGuard_ACardsAcceptTopicsAndLeaveEachResolve(t *testing.T) {
 		{"Topics", "2", func(t *testing.T, user *users.UserRecord, room *rooms.Room, out string) {
 			require.True(t, user.HasOpenMenu())
 			require.Contains(t, out, "Talking with Skeleton", "the list is shown again")
-			require.Equal(t, "!1", choiceIn(t, choiceDeck(t, user, room), 1).Label, "the list's offer, as before")
+			require.Equal(t, "1 "+menu.MarkerQuest, choiceIn(t, choiceDeck(t, user, room), 1).Label, "the list's offer, as before")
 			require.NotContains(t, questTokensFor(user.UserId), "7-start")
 		}},
 		{"Leave", "3", func(t *testing.T, user *users.UserRecord, _ *rooms.Room, out string) {
@@ -223,7 +223,7 @@ func TestTouchGuard_ACardsAcceptTopicsAndLeaveEachResolve(t *testing.T) {
 			room := mustRoom(t, user)
 			conversation.Talk(user, room, mob)
 			offer := choiceIn(t, choiceDeck(t, user, room), 1)
-			require.Equal(t, "!1", offer.Label, "premise: the offer is first, marked")
+			require.Equal(t, "1 "+menu.MarkerQuest, offer.Label, "premise: the offer is first, marked")
 			line, ok := pressChoice(user, offer.Id)
 			require.True(t, ok)
 			require.Equal(t, `menu`, routedBy(user, line))

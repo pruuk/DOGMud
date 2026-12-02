@@ -31,7 +31,8 @@ var tower = TD.moves({ num: 5243, dark: false, exitsv2: { west: ex('compass', 'm
 // cell is its place in the list from 1; a kind back choice takes cell 0.
 // Every fixture below is what Task 5's choiceTop sends under owner ruling 1
 // (a card's choices as words, a pinned Leave as its word, every other choice
-// as its number with its marker's sign, the words in the aria): the card is
+// as its number then its text's marker, "1 [!]", C104; the words in the
+// aria): the card is
 // TestChoiceTop_ACardHasTopicsInTheBackSlotAndAPinnedLeave's top (Topics 0,
 // Accept 1, Leave 2: the gap closed, C23; arias per C29); the page stop is
 // TestChoiceTop_PagesShowNextAndStop's (Stop is not pinned); the talk's
@@ -78,11 +79,11 @@ function nums(a, b) { var r = [], i; for (i = a; i <= b; i++) r.push(String(i));
 check('a talk of three: Back\'s cell empty, the numbers, Leave right after them',
     labels(draw(talk(3, 1000), PHONE)), ['empty', '1', '2', '3', 'Leave'].concat(E(7)));
 var marked = { state: 'dialogue', reset: false, top: [
-    choice('b1', 1, '!1', { aria: '1. The wolf totem, a quest offered' }), choice('b2', 2, '?2', { aria: '2. The lost purse, a quest to hand in' }),
+    choice('b1', 1, '1 [!]', { aria: '1. The wolf totem, a quest offered' }), choice('b2', 2, '2 [?]', { aria: '2. The lost purse, a quest to hand in' }),
     choice('b3', 3, '3', { dim: true, aria: '3. Why do your bones rattle?' }), choice('b4', 4, 'Leave', { pin: true, aria: '4. Leave' })] };
 var mc = draw(marked, PHONE);
-check('ruling 1: the marked number as the server sends it, the words in aria',
-    [mc[1].label, mc[1].aria, mc[2].label], ['!1', '1. The wolf totem, a quest offered', '?2']);
+check('C104: the marked number as the server sends it (number, then the text\'s marker), the words in aria',
+    [mc[1].label, mc[1].aria, mc[2].label], ['1 [!]', '1. The wolf totem, a quest offered', '2 [?]']);
 check('C5: a heard topic is drawn dim and still presses', [mc[3].dim, TD.tap(at(marked), mc[3], T0, false, {}).send], [true, 'b3']);
 check('the T and the exits button are gone: the choices replace them (C15)',
     draw(talk(3, 1000), PHONE).some(function (c) { return c.kind === 'move' || c.kind === 'other'; }), false);
@@ -116,17 +117,52 @@ check('ruling 1: a yes or no question shows its numbers after the empty first ce
     labels(yn), ['empty', '1', '2'].concat(E(9)));
 check('ruling 1: the answers\' words are in the aria', [yn[1].aria, yn[2].aria], ['1. Yes', '2. No']);
 
-// --- free text (D28, C13) and the pager's stop (#976, C14) -------------------
+// --- free text (D28, C13, C103) and the pager's stop (#976, C14) -------------
 
-var typing = draw(TYPE, PHONE);
-check('a free-text question: the note across the first row, every other cell greyed',
-    [typing.length, typing[0], typing.slice(1).every(function (c) { return c.kind === 'empty' && c.held === true; })],
-    [7, { kind: 'note', text: 'Type your answer', span: 6 }, true]);
-var typingSide = draw(TYPE, SIDE);
-check('sideways: the note across row one, Menu still last and live (D28)',
-    [typingSide.length, typingSide[0].span, typingSide[typingSide.length - 1].kind], [13, 3, 'menu']);
-var waitingQ = draw({ state: 'prompt', reset: false, top: [] }, PHONE);
-check('a prompt with nothing pending: greyed, no note', [waitingQ.length, waitingQ.every(function (c) { return c.kind === 'empty' && c.held; })], [12, true]);
+// C103 (owner 2026-12-01, "step 10, yes fix both"; Malia: "it just shows an
+// empty grid of missing buttons rather than greyed out buttons"): a question
+// that wants typing keeps the deck the player had before it, every button
+// greyed and unpressable but Menu, with the note after the last button.
+// FREE is the free top with Interact in its upright cell (5), FREE_SIDE in
+// its sideways one (8).
+var FREE = { state: 'free', reset: false, top: [choice('r1', 5, 'Inter-\nact', { aria: 'Interact' })] };
+var FREE_SIDE = { state: 'free', reset: false, top: [choice('r1', 8, 'Inter-\nact', { aria: 'Interact' })] };
+// The deck after first, then msg arriving a second later.
+function after(first, msg) { return TD.buttonsIn(TD.buttonsIn(TD.deckStart(), first, T0), msg, T0 + 1000); }
+function kinds(list) { return list.map(function (c) { return c.kind; }); }
+function allHeld(list) { return list.every(function (c) { return c.held === true; }); }
+var freeDeck = TD.deckCells(tower, PHONE, TD.buttonsIn(TD.deckStart(), FREE, T0));
+var typingSt = after(FREE, TYPE);
+var typing = TD.deckCells(tower, PHONE, typingSt);
+check('C103: premise, the free deck is the T, the exits button and Interact, nothing after East',
+    [kinds(freeDeck).slice(0, 9), freeDeck[5].id, kinds(freeDeck).slice(9)], [['move', 'move', 'move', 'other', 'empty', 'srv', 'move', 'move', 'move'], 'r1', E(3)]);
+check('C103: a free-text question keeps those buttons, each one greyed',
+    [kinds(typing).slice(0, 9), typing[5].id, allHeld(typing.slice(0, 9))], [kinds(freeDeck).slice(0, 9), 'r1', true]);
+check('C103: the note in the empty cells after the last button',
+    [typing.length, typing[9]], [10, { kind: 'note', text: 'Type your answer', span: 3 }]);
+var pressedOnGrey = typing.slice(0, 9).map(function (c) {
+    var r = TD.tap(typingSt, c, T0 + 5000, false, {});
+    return [r.send, r.typed, r.level, !!r.open];
+});
+check('C103: a press on any greyed button does nothing (no id, no typed line, no list)',
+    pressedOnGrey.every(function (r) { return r[0] === '' && r[1] === '' && r[2] === 'top' && !r[3]; }), true);
+var typingSide = TD.deckCells(tower, SIDE, after(FREE_SIDE, TYPE));
+var sideMenu = typingSide[typingSide.length - 1];
+check('C103 sideways: Interact greyed in its cell, the note in row four, Menu last and live',
+    [typingSide[8].id, typingSide[8].held, typingSide[9].kind, typingSide[9].span, typingSide.length, sideMenu.kind, !!sideMenu.held],
+    ['r1', true, 'note', 3, 13, 'menu', false]);
+check('C103 sideways: Menu still works', TD.tap(after(FREE_SIDE, TYPE), sideMenu, T0 + 5000, false, {}).menu, true);
+var answered = TD.deckCells(tower, PHONE, TD.buttonsIn(typingSt, FREE, T0 + 9000));
+check('C103: when the question ends the deck is as before, nothing greyed', [kinds(answered), answered.some(function (c) { return c.held; })], [kinds(freeDeck), false]);
+var afterTalk = TD.deckCells(tower, PHONE, TD.buttonsIn(after(FREE, talk(3, 1000)), TYPE, T0 + 2000));
+check('C103: a talk in between is not what greys: the deck before the talk does',
+    [kinds(afterTalk).slice(0, 9), afterTalk[5].id, allHeld(afterTalk.slice(0, 9))], [kinds(freeDeck).slice(0, 9), 'r1', true]);
+var noBefore = draw(TYPE, PHONE);
+check('C103: with no deck before (the page just loaded), the T and the exits button greyed, then the note',
+    [kinds(noBefore).slice(0, 4), allHeld(noBefore.slice(0, 9)), noBefore[9].kind], [['move', 'move', 'move', 'other'], true, 'note']);
+var waitingQ = TD.deckCells(tower, PHONE, after(FREE, { state: 'prompt', reset: false, top: [] }));
+check('a prompt with nothing pending: the deck before, greyed, no note',
+    [waitingQ.length, waitingQ[5].id, allHeld(waitingQ)], [12, 'r1', true]);
 var pg = draw(PAGES, PHONE);
 check('pages: Next, Stop, then the page count to the end of the row',
     [labels(pg).slice(0, 3), pg[3], pg.length], [['empty', 'Next', 'Stop'], { kind: 'note', text: 'Page 1 of 3', span: 3 }, 10]);
@@ -240,11 +276,15 @@ check('ruling 4: a page stop\'s Topics is drawn as a plain choice, no Back ring'
     [-1, 'Skip to the topics', 'Topics']);
 var noteEl = new El('div');
 TD.render(noteEl, typing, fakeDoc);
-var noteP = noteEl.children[0];
+var noteP = noteEl.children[9];
 check('the note is words across its span, not a button',
     [noteEl.children.length, noteP.tagName, noteP.className, noteP.textContent, noteP.style.getPropertyValue('grid-column'), noteP.getAttribute('data-cell')],
-    [7, 'P', 'deck-note', 'Type your answer', 'span 6', null]);
-check('a greyed cell is a held slot', noteEl.children[1].className, 'deck-slot deck-held');
+    [10, 'P', 'deck-note', 'Type your answer', 'span 3', null]);
+check('C103: a greyed empty cell is a held slot', noteEl.children[4].className, 'deck-slot deck-held');
+var greyBtns = noteEl.children.slice(0, 9).filter(function (el) { return el.tagName === 'BUTTON'; });
+check('C103: every greyed button is drawn held and disabled, Interact too',
+    [greyBtns.length, greyBtns.every(function (el) { return el.disabled && el.className.split(' ').indexOf('deck-held') >= 0; })], [8, true]);
+check('C103: focus finds no live button on a greyed deck', TD.focusAfter(typing, 5, 'top', 'top'), -1);
 check('focus never lands on the note: the first live button takes it', TD.focusAfter(pg, 3, 'top', 'top'), 1);
 var pgEl = new El('div');
 TD.render(pgEl, pg, fakeDoc);
