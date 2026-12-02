@@ -849,7 +849,8 @@
       }
 
       // The Health tab's buttons (plan 3c, O3 to O5): on a phone with the
-      // Health tab open, four rows of two beside the bars, in a fight and
+      // Health tab open, four rows of two beside the bars (two rows of four
+      // sideways), in a fight and
       // out of one, from the same state (touchdeck.js healthCells). Column,
       // slim and wide keep Health beside the deck and draw none.
       var vitalsDeck = this._vitalsDeck;

@@ -41,10 +41,14 @@ var MAP_CARD_MIN = 156;
 // The 4px gap between the Health tab's bars and its buttons (dashboard.css
 // #panel-vitals .dash-panel-body:has(...) gap).
 var HEALTH_GAP = 4;
+// The narrowest the bars may get beside the Health grid, as MAP_MIN is for
+// the map: plan 3c DD5 says each bar row's HP, SP and CP composite needs
+// about 136px (it gives no separate sideways number).
+var HEALTH_BARS_MIN = 136;
 // Where the Health tab's four rows of two do not fit even the Map's 45% in
 // a fight: the small iPhone's 548px gives a 202px body for a 232px grid,
-// so the last row scrolls into view. Reported to the owner 2026-12-02 with
-// ruling O8 (which names the S21); no ruling on it yet.
+// so the last row scrolls into view. Reported to the owner 2026-12-02 after
+// ruling O8; not ruled; listed as an open question in the PR.
 var HEALTH_SCROLLS = { 'small iPhone in Safari': 'reported with O8, not ruled' };
 var HEALTH_SCROLLS_PX = { 'small iPhone in Safari': 30 };
 var GAME_W = LayoutPick.GAME_W_DEFAULT;   // the game column outside phone mode
@@ -114,7 +118,8 @@ MATRIX.forEach(function (m) {
         var hs = TD.healthShape(s, sideways);
         var hp = problems(hs, hs.width, cardBody);
         if (hs.height > cardBody) hp.push(hs.height + 'px tall in a ' + cardBody + 'px Health card');
-        if (hs.width + HEALTH_GAP >= boxW - 2) hp.push(hs.width + 'px wide leaves the bars nothing');
+        var bars = boxW - 2 - hs.width - HEALTH_GAP;
+        if (bars < HEALTH_BARS_MIN) hp.push('leaves the bars ' + bars + 'px');
         var name = m[0] + ' Health tab in a fight: ' + hs.rows + 'x' + hs.cols + ' at ' + hs.button + 'px';
         if (HEALTH_SCROLLS[m[0]]) {
             // Known and reported, not ruled: the grid overflows by this much.
