@@ -2690,6 +2690,26 @@ Logging:
 
 ################################################################################
 #
+#   Touch
+#   The web client's touch command bar on a phone (plan 3c; spec D35).
+#   Telnet, Mudlet and the desktop never read these.
+#
+################################################################################
+Touch:
+  # - CombatMoveOrder -
+  #   The order a fight fills the deck's four special-move buttons in. When
+  #   a fight starts, the deck takes the first four moves on this list that
+  #   the character can do at all (its body, its species, a ranged weapon
+  #   with something to shoot, its mutations) and keeps them until the fight
+  #   ends. A move left off the list never gets a combat button; it is still
+  #   offered by Attack's long press.
+  #   Every name must be a player special move (internal/actions
+  #   PlayerMoves). taunt, rally and warcry live under Cast, and throw needs
+  #   an item, so none of them belongs here. A guard test enforces both.
+  CombatMoveOrder: [fire, bash, trip, kick, grapple, pounce, maul, rake, gore, throttle, drain, venom-coat, cocoon]
+
+################################################################################
+#
 #   Special Rooms
 #   You probably won't need to change these.
 #

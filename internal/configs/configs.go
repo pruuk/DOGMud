@@ -73,6 +73,9 @@ type Config struct {
 
 	Playtest Playtest `yaml:"Playtest"`
 
+	// Touch is the web client's touch command bar (plan 3c).
+	Touch Touch `yaml:"Touch"`
+
 	// End config subsections
 
 	seedInt int64 `yaml:"-"`
@@ -262,6 +265,7 @@ func (c *Config) Validate() {
 	c.APIFramework.Validate()
 	c.Analytics.Validate()
 	c.Playtest.Validate()
+	c.Touch.Validate()
 
 	// nothing to do with LootGoblinIncludeRecentRooms
 
