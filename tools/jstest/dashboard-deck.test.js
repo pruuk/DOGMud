@@ -704,6 +704,90 @@ D._drawerActive = null;
 D.applyDeck();
 D.setButtons(null);
 
+// --- the Health tab's buttons, wired (plan 3c, O3 to O5) -------------------------
+
+var vitalsDeck = new FakeEl('div');
+vitalsDeck.hidden = true;
+D._vitalsDeck = vitalsDeck;
+function healthLabels() { return D._vitalsMemo.cells.map(function (c) { return c.kind === 'srv' ? c.label : c.kind; }); }
+var FREE3c = { state: 'free', reset: false, top: [
+    choice('b00000001', 5, 'Inter-\nact', { aria: 'Interact', opens: true }),
+    choice('b00000002', 9, 'Attack', { long: true, opens: true, longOpens: true })], side: [
+    choice('b00000061', 1, 'Bash', { home: 'shortcut', plain: true, opens: true }),
+    choice('b00000062', 2, 'Trip', { home: 'shortcut', plain: true, opens: true }),
+    choice('b00000063', 6, 'Venom\ncoat', { home: 'shortcut', plain: true })] };
+D._drawerActive = null;
+D.setMoves(tower);
+clock += 600;
+D.setButtons(FREE3c);
+check('3c: Health closed: its buttons stay hidden', vitalsDeck.hidden, true);
+D._drawerActive = 'vitals';
+D.applyDeck();
+check('3c, O3, O5: Health open out of a fight: Attack and the special attacks, four rows of two at the deck\'s size',
+    [vitalsDeck.hidden, healthLabels(), vitalsDeck.style.getPropertyValue('--deck-cols'), vitalsDeck.style.getPropertyValue('--deck-btn')],
+    [false, ['Attack', 'empty', 'Bash', 'Trip', 'Venom\ncoat', 'empty', 'empty', 'empty'], '2', '48px']);
+clock += 600;
+var beforeH = presses.length;
+D._deckTap(4, 'vitals');
+check('3c, O3: a special attack there presses its id, as on the deck', presses.slice(beforeH), [['b00000063', false]]);
+clock += 600;
+var beforeOpen = opens.length;
+D._deckTap(0, 'vitals');
+check('3c, O3: Attack there opens its pick (Char.Button.Open, the same id)',
+    opens.slice(beforeOpen).map(function (o) { return [o.id, o.long]; }), [['b00000002', false]]);
+D.setLevel({ seq: opens[opens.length - 1].seq, parent: 'b00000002', state: 'free', room: 5243, back: null, stay: false,
+    items: [choice('b00007001', 0, 'Straw\nEffigy'), choice('b00007002', 1, 'Rat')] });
+check('3c: the pick is drawn on Health\'s grid, Back first', healthLabels().slice(0, 3), ['back', 'Straw\nEffigy', 'Rat']);
+clock += 600;
+D._deckTap(1, 'vitals');
+check('3c: a pick there presses its id, and Health shows its buttons again',
+    [presses[presses.length - 1], healthLabels()[0]], [['b00007001', false], 'Attack']);
+flushTimers();
+clock += 600;
+D.setButtons(FIGHT);
+check('3c, O3: in a fight Health shows Flee, the special attacks and the contextual slots',
+    healthLabels(), ['Flee', 'Taunt', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'Re-\nnew', 'empty']);
+check('3c: the same ids as the deck (P11)', D._vitalsMemo.cells.slice(0, 7).map(function (c) { return c.id; }),
+    [0, 3, 1, 2, 6, 7, 8].map(function (i) { return D._deckMemo.cells[i].id; }));
+clock += 600;
+var beforeF = presses.length;
+D._deckTap(0, 'vitals');
+check('3c: Flee there presses its id', presses.slice(beforeF), [['b00000030', false]]);
+clock += 600;
+D.deckLongPress(vitalsDeck.children[4]);
+check('3c: a long press in Health\'s grid is that grid\'s (Kick, where the deck\'s cell 4 is empty)',
+    presses[presses.length - 1], ['b00000043', false]);
+D._deckFingerDown(4, 'vitals');
+check('3c: a finger down there remembers that grid\'s cell', [D._fingerCell.which, D._fingerCell.cell.label], ['vitals', 'Kick']);
+D._deckFingerUp();
+D.setDeckMode('dead');
+check('3c: dead, Health\'s grid takes deck-dead', vitalsDeck.classList.contains('deck-dead'), true);
+D.setDeckMode('');
+doc.documentElement.classList.add('keyboard-open');
+D.applyDeck();
+check('3c: the keyboard up hides Health\'s buttons, as it hides the Map tab\'s', vitalsDeck.hidden, true);
+doc.documentElement.classList.remove('keyboard-open');
+D.applyDeck();
+check('3c: keyboard down: they show again', vitalsDeck.hidden, false);
+var store3c = win.localStorage;
+win.localStorage = { getItem: function () { return 'never'; }, setItem: function () {} };
+D.applyDeck();
+check('3c: touch controls Never: no buttons on Health', vitalsDeck.hidden, true);
+win.localStorage = store3c;
+D.applyDeck();
+check('3c: touch controls back on: they show again', vitalsDeck.hidden, false);
+['column', 'slim', 'wide'].forEach(function (m) {
+    D.mode = m;
+    D.applyDeck();
+    check('3c: ' + m + ' mode (desktop or tablet): no buttons on Health', vitalsDeck.hidden, true);
+});
+D.mode = 'phone';
+D._drawerActive = null;
+D.applyDeck();
+check('3c: Health closed: hidden', vitalsDeck.hidden, true);
+D.setButtons(null);
+D._vitalsDeck = null;
+
 delete win.ViewportFit;
 win.screen = undefined;
 D.setMoves(null);

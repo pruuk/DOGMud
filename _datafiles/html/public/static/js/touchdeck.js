@@ -21,6 +21,7 @@
 //   choiceCells / mapCells  the prompt, pages and dialogue states, and the Map tab per state (plan 3f)
 //   deckCells in a fight / fleeOf  the combat top (special attacks drawn plain) and the Map
 //                         tab in a fight (plan 3c)
+//   fightPlaces / healthShape / healthCells  the Health tab's buttons beside the bars (plan 3c)
 // Tested by tools/jstest/touchdeck.test.js, touchdeck-moves.test.js, touchdeck-menu-map.test.js,
 // touchdeck-buttons.test.js, touchdeck-choices.test.js, touchdeck-combat.test.js and touch-targets.test.js.
 
@@ -271,6 +272,11 @@
     // ruling 2026-11-26: the client writes no text of its own for the deck).
     var DARK_COMMAND = 'look';
 
+    // The other-exits slot: beside the T on a two-row deck, under it in a
+    // sideways phone's three-column side column (mockup frame 9). cells
+    // and fightPlaces (the Health tab's buttons) both read it.
+    function otherSlot(s) { return s.cols >= 4 ? 3 : 2 * s.cols; }
+
     // The deck's cells for one model, in slot order (row by row), for a
     // shape from shape(). level: 'top' (the T) or 'exits' (the other-exits
     // list, which replaces the whole deck: Back top-left, More in the last
@@ -310,9 +316,7 @@
                 lit: t.lit, locked: t.locked, mark: t.mark, dark: model.dark, combat: model.combat
             };
         });
-        // The other-exits slot: beside the T on a two-row deck, under it in
-        // a sideways phone's three-column side column (mockup frame 9).
-        var slot = s.cols >= 4 ? 3 : 2 * s.cols;
+        var slot = otherSlot(s);
         out[slot] = model.dark ? { kind: 'dark' }
             : { kind: 'other', lit: model.others.length > 0, combat: model.combat };
         return out;
@@ -1017,6 +1021,61 @@
         return out;
     }
 
+    // ---- The Health tab's buttons (plan 3c, owner rulings O3 to O5) -------
+    // On a phone an open tab takes the deck's place, so the Health tab
+    // carries buttons of its own beside the bars, always while it is open:
+    // four rows of two (layout B, O5), the deck's own buttons with the
+    // deck's ids (P11), tapped and long pressed through the deck's path
+    // (dashboard.js _deckTap, grid "vitals").
+
+    // Where the server puts the named cells on deck grid s (plan 3c K1, and
+    // internal/buttons layout.go's places): Flee on the up place; the four
+    // special attacks on north, down, west and south; the first two
+    // contextual slots on the other-exits cell and the east place, in
+    // reading order; on the side column the third on row 5's first cell;
+    // Attack on row 2's fourth cell of a two-row deck, row 4's first on the
+    // side column.
+    function fightPlaces(s) {
+        function at(dir) { return T_PLACE[dir][0] * s.cols + T_PLACE[dir][1]; }
+        var context = [otherSlot(s), at('east')].sort(function (a, b) { return a - b; });
+        if (s.side) context.push((s.rows - 1) * s.cols);
+        return {
+            flee: at('up'), moves: [at('north'), at('down'), at('west'), at('south')], context: context,
+            attack: s.side ? 3 * s.cols : s.cols + 3
+        };
+    }
+
+    // The Health tab's grid: four rows of two at the deck's button size
+    // (one size rule, guard 6): 2 * 48 + 8 + 2 * 8 = 120px wide at 48px.
+    function healthShape(deck) { return make(4, 2, deck.button, deck.gap, false, false); }
+
+    // The Health tab's cells for the deck's state st on the deck's grid s,
+    // laid on hs (healthShape). A server level open (Attack's pick, a
+    // special attack's pick) is drawn whole, as the deck draws it, so a
+    // button that opens works here as there. In a fight (O3): Flee and the
+    // first contextual slot, the four special attacks, the second and third
+    // contextual slots. Out of a fight: Attack, then the top's side list
+    // (Top.Side, the special attacks, K29) in the special attacks' places.
+    // A place with no button stays an empty slot, so the others keep their
+    // places; with nothing to draw (a choice state, no Char.Buttons yet)
+    // every slot is empty.
+    function healthCells(st, s, hs) {
+        if (st.level === 'srv' && st.srv) return levelCells(st.srv, hs, st.page, st.pending);
+        var n = hs.rows * hs.cols, out = [], i, top = st.top;
+        for (i = 0; i < n; i++) out.push({ kind: 'empty' });
+        if (!top || choiceState(top)) return out;
+        var p = fightPlaces(s), fight = top.state === 'combat', m = p.moves;
+        var where = fight ? [p.flee, p.context[0], m[0], m[1], m[2], m[3], p.context[1], p.context[2]]
+                          : [p.attack, -1, m[0], m[1], m[2], m[3], -1, -1];
+        var list = fight ? (top.top || [])
+                         : (top.top || []).filter(function (b) { return b.cell === p.attack; }).concat(top.side || []);
+        list.forEach(function (b) {
+            var k = b.kind === 'command' ? where.indexOf(b.cell) : -1;
+            if (k >= 0 && k < n) out[k] = srvCell(b, st.pending);
+        });
+        return out;
+    }
+
     // Draws list into deck keeping each button's element where the kind of
     // element is unchanged (D12: a finger down on a button must not lose it
     // to a rebuild). A list of another length is drawn afresh.
@@ -1056,6 +1115,7 @@
         openTimedOut: openTimedOut, afterTap: afterTap, roomIn: roomIn,
         levelCells: levelCells, deckCells: deckCells, patch: patch,
         choiceCells: choiceCells, mapCells: mapCells, choiceState: choiceState,
+        healthShape: healthShape, healthCells: healthCells,
         BTN: BTN, GAP: GAP, SMALL_BTN: SMALL_BTN, SMALL_GAP: SMALL_GAP, PAD: PAD, SIDE_EDGES: SIDE_EDGES, SMALL_SPACING: SMALL_SPACING
     };
 }));

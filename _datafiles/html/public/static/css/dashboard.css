@@ -488,6 +488,16 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
    touch-targets.test.js counts these as MAP_TOP and MAP_RIGHT. */
 #panel-map .map-body:has(> #map-deck:not([hidden])) > #map-deck { grid-column: 2; grid-row: 1; padding-top: 8px; padding-right: 8px; }
 #map-deck { background: transparent; }
+/* The Health tab's buttons (touch arc plan 3c, O3 to O5; layout B of the
+   owner's mockup health-layouts.html): on a phone, four rows of two to the
+   right of the bars, which narrow to fit (the bars flex, the buttons keep
+   their size). Only while they show. The grid keeps the deck's dark ground:
+   the Health card is vellum, and the brass buttons' contrast pairs are
+   measured on the deck's ground (webclient-colours.test.js). */
+#panel-vitals .dash-panel-body:has(> #vitals-deck:not([hidden])) { display: flex; align-items: flex-start; gap: 4px; }
+#panel-vitals .dash-panel-body:has(> #vitals-deck:not([hidden])) > #vitals-bars { flex: 1 1 auto; min-width: 0; }
+#panel-vitals .dash-panel-body:has(> #vitals-deck:not([hidden])) .vitals-composite { min-width: 0; }
+#vitals-deck { flex: 0 0 auto; border-radius: 6px; }
 /* The divider between the deck and the command box: a wider gap and a line
    (roadmap fat-finger rules), only while the deck is on. */
 #touch-slot.deck-on::after {

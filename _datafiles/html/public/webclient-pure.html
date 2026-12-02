@@ -406,7 +406,10 @@
         <section class="dash-panel" id="panel-vitals" data-panel="vitals">
           <div class="dash-panel-head"><span class="ph-title">Health</span>
             <span class="ph-btns"><span class="ph-btn ph-collapse">▾</span><span class="ph-btn ph-popout">⧉</span></span></div>
-          <div class="dash-panel-body"><div id="vitals-bars"></div></div>
+          <!-- The Health tab's buttons (touch arc plan 3c, O3 to O5): on a
+               phone with this tab open, four rows of two to the right of
+               the bars. Drawn by dashboard.js; hidden otherwise. -->
+          <div class="dash-panel-body"><div id="vitals-bars"></div><div id="vitals-deck" class="deck-grid" role="group" aria-label="Fight buttons" hidden></div></div>
         </section>
 
         <section class="dash-panel" id="panel-art" data-panel="art">
