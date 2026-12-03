@@ -922,18 +922,22 @@ func (u *UserRecord) StartPrompt(command string, rest string) (*prompt.Prompt, b
 	// because the gate reads the character's machines.
 	openedUnder := menuGate(u.Character)
 	if openedUnder == menu.CloseCombat {
-		// A prompt still open here outlived the fight's start (its own answer
-		// is re-running the command): drop it as the fight does (K26), or the
-		// same-prompt return below would hand it back and every answer would
-		// be refused for good. That answer was the line in flight, so no
-		// typed line is set aside (K31). With nothing open, nothing is
-		// replaced or signalled. Only a set-aside this close starts is ended
-		// here: one an earlier drop left pending still waits for the
-		// half-typed secret in the player's box.
+		// A prompt still open here outlived the fight's start: drop it as the
+		// fight does (K26), or the same-prompt return below would hand it back
+		// and every answer would be refused for good. When it is this same
+		// prompt, its own answer is re-running the command: that answer was
+		// the line in flight, so no typed line is set aside (K31). Any other
+		// command here (an engine re-run) consumed no typed line, so the
+		// set-aside the close starts stays, as does one an earlier drop left
+		// pending: both wait for the half-typed secret in the player's box.
+		// With nothing open, nothing is replaced or signalled.
 		if u.MenuOrPromptOpen() {
+			u.sessionMu.Lock()
+			same := u.isOpenPromptLocked(command, rest)
+			u.sessionMu.Unlock()
 			pending := u.secretLinePending()
 			u.closeForRule(menu.CloseCombat)
-			if !pending {
+			if same && !pending {
 				u.endSecretLineAside()
 			}
 		}
@@ -942,13 +946,11 @@ func (u *UserRecord) StartPrompt(command string, rest string) (*prompt.Prompt, b
 	}
 
 	u.sessionMu.Lock()
-	if u.activePrompt != nil {
-		// If it's the same prompt, return the existing one
-		if u.activePrompt.Command == command && u.activePrompt.Rest == rest {
-			p := u.activePrompt
-			u.sessionMu.Unlock()
-			return p, false
-		}
+	// If it's the same prompt, return the existing one
+	if u.isOpenPromptLocked(command, rest) {
+		p := u.activePrompt
+		u.sessionMu.Unlock()
+		return p, false
 	}
 
 	// If no prompt found or it seems like a new prompt, create a new one and replace the old.
@@ -974,6 +976,13 @@ func (u *UserRecord) StartPrompt(command string, rest string) (*prompt.Prompt, b
 		u.afterMenuClosed(replaced, menu.CloseReplaced, false)
 	}
 	return p, true
+}
+
+// isOpenPromptLocked reports whether the open prompt is the one for command
+// and rest, the test StartPrompt uses to hand it back and, in a fight, to
+// tell its own answer from another command (K31). Caller holds sessionMu.
+func (u *UserRecord) isOpenPromptLocked(command string, rest string) bool {
+	return u.activePrompt != nil && u.activePrompt.Command == command && u.activePrompt.Rest == rest
 }
 
 func (u *UserRecord) GetPrompt() *prompt.Prompt {

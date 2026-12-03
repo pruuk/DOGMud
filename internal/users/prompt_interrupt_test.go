@@ -256,6 +256,29 @@ func TestStartPrompt_InAFightLeavesAnEarlierSetAsidePending(t *testing.T) {
 	}
 }
 
+// Plan 3c K23, K31: StartPrompt's in-fight drop ends the set-aside only when
+// the line in hand answers the open prompt, which then re-runs the same
+// command. A different command reaching StartPrompt (an engine re-run, not a
+// typed line) did not consume the half-typed password, so the set-aside its
+// close starts stays pending and the input stays masked.
+func TestStartPrompt_InAFightADifferentPromptKeepsTheSetAside(t *testing.T) {
+	u := menuUser()
+	maskedPassword(t, u)
+	startCombat(t, u) // no CheckMenuInterrupts: the prompt outlives the start
+	if again, _ := u.StartPrompt("guild", "disband"); again != nil {
+		t.Fatal("premise: StartPrompt refuses in a fight")
+	}
+	if u.GetPrompt() != nil {
+		t.Fatal("premise: the open password question was dropped")
+	}
+	if !u.InputMasked() {
+		t.Fatal("a different prompt's refusal unmasked the half-typed password")
+	}
+	if !u.DiscardSecretLine() {
+		t.Fatal("a different prompt's refusal ended the set-aside")
+	}
+}
+
 // Plan 3c K31: a fight dropping a masked question sets the next typed line
 // aside, once, and keeps the input masked until it arrives.
 func TestModalPrompt_AMaskedDropSetsTheNextTypedLineAside(t *testing.T) {
