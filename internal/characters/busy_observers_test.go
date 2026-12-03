@@ -3,8 +3,10 @@ package characters
 import (
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/activity"
+	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
 	"github.com/GoMudEngine/GoMud/internal/state/position"
 )
 
@@ -113,6 +115,55 @@ func TestBusyObservers_LoadPathWiresThroughValidate(t *testing.T) {
 			goCrafting(t, c)
 			if n != 1 {
 				t.Fatalf("notified %d times, want 1", n)
+			}
+		})
+	}
+}
+
+// inAndOutOfAFight moves c into a fight and back out, the two CombatPhase
+// changes that cross Idle, and returns the CombatStateChanged events queued.
+func inAndOutOfAFight(t *testing.T, c *Character) []events.Event {
+	t.Helper()
+	events.DrainQueuedByTypeForTest(`CombatStateChanged`)
+	if err := c.CombatPhase.TransitionToEngaging(combatphase.EngagingData{Target: state.ActorRef{MobInstanceId: 9}}, state.TransitionReason{}); err != nil {
+		t.Fatalf("transition to Engaging: %v", err)
+	}
+	if err := c.CombatPhase.Inner().TransitionTo(combatphase.Idle, state.TransitionReason{}); err != nil {
+		t.Fatalf("transition to Idle: %v", err)
+	}
+	return events.DrainQueuedByTypeForTest(`CombatStateChanged`)
+}
+
+// Plan 3c (#779): only a player going into or out of a fight queues
+// CombatStateChanged. A mob and a companion (a mob a player charmed) both
+// have userId 0 and queue nothing; the player case proves the probe can see
+// one.
+func TestBusyObservers_OnlyAPlayerQueuesCombatStateChanged(t *testing.T) {
+	player := New()
+	player.SetUserId(7)
+	player.WireBusyObservers()
+	if got := inAndOutOfAFight(t, player); len(got) != 2 {
+		t.Fatalf("premise: a player's fight queued %d CombatStateChanged, want 2", len(got))
+	}
+
+	for name, build := range map[string]func() *Character{
+		"mob": func() *Character {
+			c := New()
+			c.ResetForMobInstance()
+			c.Validate()
+			return c
+		},
+		"companion": func() *Character {
+			c := New()
+			c.ResetForMobInstance()
+			c.Validate()
+			c.Charmed = NewCharm(7, -1, ``)
+			return c
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := inAndOutOfAFight(t, build()); len(got) != 0 {
+				t.Fatalf("queued %d CombatStateChanged: %v", len(got), got)
 			}
 		})
 	}
