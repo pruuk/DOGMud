@@ -26,11 +26,14 @@ func init() {
 }
 
 // combatStateChangedHandler pushes Commands.State when a player goes into or
-// out of a fight, so its mode follows a break or a mob's swing at once rather
-// than at the next round's push (#779, plan 3c).
+// out of a fight (#779, plan 3c). The round's own push was already right in
+// a round that re-commits the player: newRoundHandler only queues
+// GMCPCommandsUpdate, which is built after DoCombat in the same pass. This
+// push serves a change outside a round, such as a typed break, whose mode
+// would otherwise wait for the next round.
 func (g GMCPCommandsModule) combatStateChangedHandler(e events.Event) events.ListenerReturn {
 	evt, typeOk := e.(events.CombatStateChanged)
-	if !typeOk || evt.UserId == 0 {
+	if !typeOk || evt.UserId <= 0 {
 		return events.Continue
 	}
 	events.AddToQueue(GMCPCommandsUpdate{

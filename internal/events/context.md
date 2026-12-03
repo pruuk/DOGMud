@@ -359,8 +359,11 @@ type CombatStateChanged struct {
 Queued by the combat observer `internal/characters` registers in
 `WireBusyObservers`, only when the transition crosses Idle (a retarget or a
 flee attempt inside a fight does not fire it; mobs never do). `modules/gmcp`
-listens and checks `Char.Buttons` and pushes `Commands.State` at once, since
-the round's own check of both runs before the round's combat.
+listens and checks `Char.Buttons` at once, since the round's own deck check
+runs before the round's combat. It pushes `Commands.State` too: the round's
+own `Commands.State` is built after the round's combat and was already right
+in a round that re-commits the player; this push serves a change outside a
+round, such as a typed `break`.
 
 Test helpers (`events.go`): `DrainQueuedMenuChangedForTest(userId)` removes and
 returns the queued `MenuChanged` events for one user;
