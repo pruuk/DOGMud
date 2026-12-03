@@ -8737,8 +8737,8 @@ Before you start: keep the game page open and the phone's screen on for the whol
 9. Wait until the special attacks are bright again, then type `cast spike` and press Enter, then fold the keyboard. While the spell is being cast, does a Cancel button appear among the buttons, with a dotted edge around it? Do not tap it.
 10. Press and hold Attack. Does the list hold the special attacks, then Break off (and Cancel, if the spell is still being cast)? Tap Back.
 11. Open the Map tab. Is Flee in the top left of the arrows there, with the other arrows dimmed? Close the Map tab.
-12. Open the Health tab. To the right of your bars, is Flee now at the top left, with your special attacks under it? Take a screenshot. Close the Health tab.
-13. Turn the phone on its side. Are Flee and the special attacks in the column beside the game, with Menu still at the bottom right? Turn the phone upright again.
+12. Open the Health tab. Is the card taller than it was in step 3? To the right of your bars, is Flee now at the top left, with your special attacks under it, and can you see all four rows of buttons without scrolling? Take a screenshot. Close the Health tab.
+13. Turn the phone on its side. Are Flee and the special attacks in the column beside the game, with Menu still at the bottom right? Open the Health tab: are its buttons now two rows of four beside the bars, both rows fully showing? Take a screenshot. Close the Health tab and turn the phone upright again.
 14. Tap Flee (the effigy may block you: if so, tap Flee again). Once you are out of the ring, are the arrows back? Did you arrive at The Landing?
 15. Anything that looked wrong, cut off, too small, or slow: take a screenshot and say which step.
 
