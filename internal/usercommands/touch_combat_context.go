@@ -6,7 +6,6 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
-	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/users"
@@ -306,14 +305,7 @@ func potionCandidate(ctx *buttons.Context) (contextual, bool) {
 func carriedAnywhere(ref string) func(*buttons.Context) bool {
 	return func(ctx *buttons.Context) bool {
 		c := ctx.User.Character
-		for _, pool := range [...][]items.Item{c.Items, c.PotionItems} {
-			for i := range pool {
-				if pool[i].ShorthandId() == ref {
-					return true
-				}
-			}
-		}
-		return false
+		return poolHolds(c.Items, ref) || poolHolds(c.PotionItems, ref)
 	}
 }
 
