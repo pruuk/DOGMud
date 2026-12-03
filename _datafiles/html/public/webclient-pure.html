@@ -1244,6 +1244,10 @@
                 queueLoginSettled = true;
                 if (queueSettleTimer) { clearTimeout(queueSettleTimer); queueSettleTimer = null; }
                 // New round: the queue may release one more action.
+                // Commands.State also arrives on a change into or out of a fight
+                // outside a round (#779, plan 3c), as vitals and character-changed
+                // pushes already send it, so the queue may release a second action
+                // in that round.
                 queueFiredThisRound = false;
                 // Smart action queue: retry a deferred head once per round, and
                 // expire a stale interruption-rearm candidate.
