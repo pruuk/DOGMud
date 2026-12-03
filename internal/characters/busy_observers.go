@@ -1,6 +1,7 @@
 package characters
 
 import (
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/activity"
 	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
@@ -30,6 +31,11 @@ type busyWiring struct {
 // WireBusyObservers registers the busy observer on each present machine not
 // yet wired. Safe to call repeatedly; Validate calls it (and New goes through
 // Validate). Mob characters have userId 0 and notify nothing.
+//
+// The combat observer also queues events.CombatStateChanged when the player
+// goes into or out of a fight (CombatPhase crossing Idle), so gmcp pushes
+// the deck and Commands.State at once rather than at the next round's check,
+// which runs before the round's combat and can sample too early.
 func (c *Character) WireBusyObservers() {
 	notify := func() {
 		if BusyStateChanged != nil && c.userId > 0 {
@@ -39,7 +45,15 @@ func (c *Character) WireBusyObservers() {
 	const name = "menu_busy_gate"
 	if c.CombatPhase != nil && c.busyWired.combat != c.CombatPhase {
 		c.busyWired.combat = c.CombatPhase
-		c.CombatPhase.RegisterObserver(name, func(_, _ combatphase.State, _ state.TransitionReason) { notify() })
+		c.CombatPhase.RegisterObserver(name, func(from, to combatphase.State, _ state.TransitionReason) {
+			notify()
+			// Into or out of a fight, as IsInCombat reads it: gmcp pushes the
+			// deck and Commands.State at once (#779, plan 3c). A move inside
+			// a fight (a retarget, a flee attempt) is no change.
+			if inCombat := to != combatphase.Idle; inCombat != (from != combatphase.Idle) && c.userId > 0 {
+				events.AddToQueue(events.CombatStateChanged{UserId: c.userId, InCombat: inCombat})
+			}
+		})
 	}
 	if c.Life != nil && c.busyWired.life != c.Life {
 		c.busyWired.life = c.Life

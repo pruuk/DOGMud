@@ -21,7 +21,23 @@ func init() {
 	events.RegisterListener(events.CharacterVitalsChanged{}, g.vitalsChangedHandler)
 	events.RegisterListener(events.CharacterChanged{}, g.charChangedHandler)
 	events.RegisterListener(events.NewRound{}, g.newRoundHandler)
+	events.RegisterListener(events.CombatStateChanged{}, g.combatStateChangedHandler)
 	events.RegisterListener(GMCPCommandsUpdate{}, g.buildAndSendGMCPPayload)
+}
+
+// combatStateChangedHandler pushes Commands.State when a player goes into or
+// out of a fight, so its mode follows a break or a mob's swing at once rather
+// than at the next round's push (#779, plan 3c).
+func (g GMCPCommandsModule) combatStateChangedHandler(e events.Event) events.ListenerReturn {
+	evt, typeOk := e.(events.CombatStateChanged)
+	if !typeOk || evt.UserId == 0 {
+		return events.Continue
+	}
+	events.AddToQueue(GMCPCommandsUpdate{
+		UserId:     evt.UserId,
+		Identifier: `Commands.State`,
+	})
+	return events.Continue
 }
 
 type GMCPCommandsModule struct {

@@ -587,6 +587,82 @@ func TestButtonsMenuChanged_ChecksTheDeck(t *testing.T) {
 	require.Equal(t, buttons.StateDialogue, tops[0].(buttons.Top).State)
 }
 
+// deliverCombatStateChanged runs userId's queued CombatStateChanged events
+// through the registered listeners, as the queue would, and counts them.
+func deliverCombatStateChanged(userId int) int {
+	n := 0
+	for _, e := range events.DrainQueuedByTypeForTest(`CombatStateChanged`) {
+		if c, ok := e.(events.CombatStateChanged); ok && c.UserId == userId {
+			events.DoListeners(c)
+			n++
+		}
+	}
+	return n
+}
+
+// runQueuedCommandsUpdates runs the queued GMCPCommandsUpdate events for
+// userId, as the queue would, and counts them.
+func runQueuedCommandsUpdates(userId int) int {
+	n := 0
+	for _, e := range events.DrainQueuedByTypeForTest(`GMCPCommandsUpdate`) {
+		if c, ok := e.(GMCPCommandsUpdate); ok && c.UserId == userId {
+			GMCPCommandsModule{}.buildAndSendGMCPPayload(c)
+			n++
+		}
+	}
+	return n
+}
+
+// A break leaves the player Idle while the mob still targets them, and its
+// next swing commits them again. The round's deck check runs before the
+// round's combat (gmcp registers its NewRound listener at init, before
+// main.go registers hooks' DoCombat), so it saw them free. The change into
+// or out of combat pushes the deck and Commands.State at once
+// (events.CombatStateChanged), so Flee is on the phone while the hits land.
+func TestButtons_AReCommitAfterBreakPushesTheDeckAndCommandsStateAtOnce(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	viewer.Character.WireBusyObservers() // NewTestUser builds no busy wiring
+	clear := func() {
+		events.DrainQueuedByTypeForTest(`CombatStateChanged`)
+		events.DrainQueuedByTypeForTest(`GMCPCommandsUpdate`)
+	}
+	clear()
+	t.Cleanup(clear)
+
+	startDeckFight(t, viewer)
+	watchRounds(1)
+	clear()
+	require.Equal(t, buttons.StateCombat, drainFrames(viewer.UserId)[`Char.Buttons`][0].(buttons.Top).State, "premise")
+
+	step := func(what string, wantDeck, wantMode string) {
+		t.Helper()
+		require.Equal(t, 1, deliverCombatStateChanged(viewer.UserId), "%s: one change", what)
+		require.Equal(t, 1, runQueuedButtonUpdates(), "%s: the deck is checked at once", what)
+		require.Equal(t, 1, runQueuedCommandsUpdates(viewer.UserId), "%s: Commands.State is queued at once", what)
+		frames := drainFrames(viewer.UserId)
+		require.Len(t, frames[`Char.Buttons`], 1, what)
+		top := frames[`Char.Buttons`][0].(buttons.Top)
+		require.Equal(t, wantDeck, top.State, what)
+		hasFlee := false
+		for _, b := range top.Top {
+			hasFlee = hasFlee || b.Flee
+		}
+		require.Equal(t, wantDeck == buttons.StateCombat, hasFlee, "%s: Flee shows in a fight only", what)
+		require.Len(t, frames[`Commands.State`], 1, what)
+		require.Equal(t, wantMode, frames[`Commands.State`][0].(GMCPCommandsState).Mode, what)
+	}
+
+	viewer.Character.EndAggro() // break: targeting.Release ends the aggro
+	step("break", buttons.StateFree, `exploration`)
+
+	startDeckFight(t, viewer) // the mob's next swing commits them again
+	step("re-commit", buttons.StateCombat, `combat`)
+
+	// A move inside the fight is no change into or out of it.
+	require.NoError(t, viewer.Character.CombatPhase.TransitionToDisengaging(state.TransitionReason{}))
+	require.Zero(t, deliverCombatStateChanged(viewer.UserId), "a flee attempt stays in the fight")
+}
+
 // Owner ruling 3 (2026-11-30) on the wire: a fight that begins during a talk
 // closes it (the busy push, internal/users init), the close checks the deck
 // at once (C11), and the deck sent is the fight's, with no choice in it; a

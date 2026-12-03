@@ -36,7 +36,9 @@ import (
 // The top is also checked after every line a deck player sends and whenever
 // a menu or prompt opens or closes (plan 3f decision C11), so a talk list
 // giving way to a card, a new question or a page stop reaches the client at
-// once, not at the next round.
+// once, not at the next round. So is a change into or out of a fight
+// (events.CombatStateChanged): the round's check runs before the round's
+// combat and can sample a player a mob's swing is about to commit.
 //
 // A provider is code other plans register, and a shortcut provider that
 // shows a face with no Key panics in buttons.ShortcutId on purpose. Every
@@ -54,6 +56,7 @@ func init() {
 	events.RegisterListener(events.ButtonLineDone{}, buttonLineDoneHandler)
 	events.RegisterListener(events.UserSettingChanged{}, buttonsSettingChangedHandler)
 	events.RegisterListener(events.MenuChanged{}, buttonsMenuChangedHandler)
+	events.RegisterListener(events.CombatStateChanged{}, buttonsCombatStateChangedHandler)
 	events.RegisterListener(events.ButtonStale{}, buttonStaleHandler)
 	registerButtonsInputDoneListener()
 }
@@ -371,6 +374,18 @@ func buttonsInputDoneHandler(e events.Event) events.ListenerReturn {
 // change or a queued talk event can do outside any line of theirs.
 func buttonsMenuChangedHandler(e events.Event) events.ListenerReturn {
 	if evt, ok := e.(events.MenuChanged); ok && evt.UserId > 0 {
+		queueButtonsUpdate(evt.UserId)
+	}
+	return events.Continue
+}
+
+// buttonsCombatStateChangedHandler checks a deck player's top when they go
+// into or out of a fight. The round's check runs before the round's combat
+// (this module's NewRound listener is registered before main.go registers
+// hooks' DoCombat), so a mob's swing that commits a player who broke off
+// would otherwise reach the deck a round late, with no Flee.
+func buttonsCombatStateChangedHandler(e events.Event) events.ListenerReturn {
+	if evt, ok := e.(events.CombatStateChanged); ok && evt.UserId > 0 {
 		queueButtonsUpdate(evt.UserId)
 	}
 	return events.Continue

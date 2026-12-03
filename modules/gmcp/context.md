@@ -750,6 +750,15 @@ Mudlet and the AI port get nothing new.
   the deck at once, not at the next round. `buttonStaleHandler` answers
   `events.ButtonStale` (a choice press refused in `world.processInput`) as a
   stale press: `refusal.StaleButton` and the deck reset.
+- A change into or out of a fight (`events.CombatStateChanged`, queued by
+  `internal/characters`' combat observer only when CombatPhase crosses Idle)
+  checks the top too (`buttonsCombatStateChangedHandler`) and pushes
+  `Commands.State` (`GMCPCommandsModule.combatStateChangedHandler`). The
+  round watcher is registered at this module's init, before `main.go`
+  registers `hooks.DoCombat`, so it samples before the round's combat: a
+  player who typed `break` and is committed again by the mob's next swing
+  would otherwise see the free deck, with no Flee, for up to a round.
+  Signature dedupe keeps a fight's sends within guard 9's bound.
 - A screen reader change resets the deck like a deck change, because the
   fold (`internal/buttons/fold.go`, D30) changes every level: by the
   connection's report (`Client.Display` in `gmcp.ClientDisplay.go`, when

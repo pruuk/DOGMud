@@ -416,7 +416,10 @@ player's user id on every transition. The hook lands on
 player becomes busy. Wiring is idempotent per machine instance (a replaced
 machine is wired again), `Validate` calls it, and mob characters (user id 0)
 notify nothing. The hook is the push half of the menu gate; the shared busy
-check filed as #640 replaces the gate.
+check filed as #640 replaces the gate. The CombatPhase observer also queues
+`events.CombatStateChanged{UserId, InCombat}` when the transition crosses
+Idle (into or out of a fight, as `IsInCombat` reads it), so gmcp pushes the
+deck and `Commands.State` at once (#779, plan 3c).
 
 ### Heard talk topics (`heard.go`, #375 phase 1)
 
