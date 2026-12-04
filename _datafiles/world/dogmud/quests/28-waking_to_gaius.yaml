@@ -691,11 +691,11 @@ triggers:
   # prints before "You flee to the north exit!". A flee into any other room
   # does not count either.
   #
-  # A player can flee at any lesson of the ring, and 6467 has no way back, so
-  # a flee before the trip counts too. That one is The Landing's tree
-  # (behaviors/rooms/newcomer_antechamber/6467.yaml), which says the same
-  # line: a trigger may not reach back past tripped (the one-action rule and
-  # the walk's skip probe).
+  # The ring refuses a flee before the trip while the quest is held (O17,
+  # behaviors/rooms/newcomer_antechamber/6262.yaml), so this is the flee
+  # that counts. The Landing's tree (6467.yaml) still counts an earlier
+  # arrival as a safety net, and says the same line: a trigger may not reach
+  # back past tripped (the one-action rule and the walk's skip probe).
   - event: command
     command: flee
     room: 6467

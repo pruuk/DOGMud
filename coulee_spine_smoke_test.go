@@ -433,9 +433,93 @@ func TestSmoke_Quest28LessonsByButtonLinesAndTypedWords(t *testing.T) {
 	}
 }
 
-// A newcomer can flee the effigy at any lesson of the practice ring, and the
-// only exit leads to The Landing, which has none. The flee must still open
-// Dewey's hand-in, or the player is stranded (#375 phase 7).
+// TestSmoke_FleeInTheRingWaitsForTheLesson (O17, O22): in The Proving a flee
+// is refused until quest 28 asks for it (the tripped step), by 6262's room
+// tree, so a typed flee and the deck's and Map's Flee (a button line) get the
+// same answer. A player who set the quest aside may still flee.
+func TestSmoke_FleeInTheRingWaitsForTheLesson(t *testing.T) {
+	const proving = 6262
+	fleeProbe := func(w *spineWalk) bool {
+		return behaviortree.TryRoomBehavior(proving, behaviortree.EventContext{
+			EventType: "room_command", UserId: w.user.UserId, RoomId: proving, Command: "flee",
+		})
+	}
+	for _, at := range []string{
+		"proving_prompt", "warcried", "saw_conditions", "checked_cooldowns", "considered", "attacked", "cast_spike",
+	} {
+		t.Run(at, func(t *testing.T) {
+			w := newSpineWalk(t)
+			w.npc(spineDewey)
+			w.offer(spineDewey, "waking_offer", "28-start")
+			w.lessonsTo(at)
+			w.npc(spineDewey)
+			w.npc(9614)
+			if !fleeProbe(w) {
+				t.Fatalf("at %s the ring let a flee through before Dewey asked for it", at)
+			}
+			w.step(28, at, "a refused flee")
+		})
+	}
+
+	t.Run("tripped", func(t *testing.T) {
+		w := newSpineWalk(t)
+		w.npc(spineDewey)
+		w.offer(spineDewey, "waking_offer", "28-start")
+		w.lessonsTo("tripped")
+		w.npc(spineDewey)
+		if fleeProbe(w) {
+			t.Fatal("at tripped Dewey has asked for the flee; the ring must let it through")
+		}
+	})
+
+	t.Run("set aside", func(t *testing.T) {
+		w := newSpineWalk(t)
+		w.npc(spineDewey)
+		w.offer(spineDewey, "waking_offer", "28-start")
+		w.lessonsTo("attacked")
+		if ok, line := usercommands.AbandonQuest(w.user, 28); !ok {
+			t.Fatalf("quest 28 cannot be set aside: %s", line)
+		}
+		if fleeProbe(w) {
+			t.Fatal("a player who set the quest aside may still flee")
+		}
+	})
+
+	// Through the dispatcher, typed and as a button line: the lesson's
+	// attack (the real attack command, O14) has the player fighting the
+	// effigy, so a flee let through begins.
+	for _, flags := range []events.EventFlag{0, events.CmdTyped | events.CmdFromClient | events.CmdButton} {
+		t.Run(fmt.Sprintf("dispatcher flags %d", flags), func(t *testing.T) {
+			for _, c := range []struct {
+				at    string
+				begin bool
+			}{{"attacked", false}, {"tripped", true}} {
+				w := newSpineWalk(t)
+				w.npc(spineDewey)
+				w.offer(spineDewey, "waking_offer", "28-start")
+				w.lessonsTo(c.at)
+				w.npc(spineDewey)
+				if !w.user.Character.IsInCombat() {
+					t.Fatalf("premise: at %s the player is fighting the effigy", c.at)
+				}
+				if _, err := usercommands.TryCommand("flee", "", w.user.UserId, flags); err != nil {
+					t.Fatalf("flee at %s: %v", c.at, err)
+				}
+				if got := w.user.Character.IsDisengaging(); got != c.begin {
+					t.Fatalf("at %s a flee began = %v, want %v", c.at, got, c.begin)
+				}
+				w.user.Character.EndAggro()
+			}
+		})
+	}
+}
+
+// The ring refuses a flee before the trip lesson while quest 28 is held
+// (O17, TestSmoke_FleeInTheRingWaitsForTheLesson), but The Landing still
+// counts an earlier arrival as a safety net: its only exit leads here, and
+// this room has none, so an arrival from any lesson must still open Dewey's
+// hand-in, or the player is stranded (#375 phase 7). The walk moves the
+// player directly, never through the flee command.
 func TestSmoke_FleeFromAnEarlyLessonOpensTheHandIn(t *testing.T) {
 	for _, at := range []string{
 		"proving_prompt", "warcried", "saw_conditions", "checked_cooldowns", "considered", "attacked", "cast_spike",

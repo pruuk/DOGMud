@@ -12,6 +12,7 @@
 - While your command box hides what you type, the game's web client pauses its timers and triggers, so they can't send your half-typed password. When the box is shown again it is empty.
 - Screen reader users find the special attacks at the end of Attack's list.
 - In a fight, when you are knocked down, Flee becomes Stand, on the buttons, the Map tab and the Health tab. Tap it to get up, and Flee comes back. While you are grappled, Flee is dim; tapping it tells you why you can't flee.
+- In the tutorial's practice ring, you can't run from the effigy until Dewey asks you to. He tells you to wait.
 - In the tutorial, the lessons to look at Dewey, pick up the token, size up the effigy and attack it now count when you use the buttons, and when you name Dewey or the effigy in your own words.
 
 ## 2026-12-01: Talking and answering by touch
