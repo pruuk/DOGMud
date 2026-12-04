@@ -865,8 +865,24 @@ press cannot leave the hold stuck.
   it, or after any line `SendData` sends while one holds (`setAsideLineSent`,
   O12: that line takes the set-aside, so no report follows), Enter in the
   still-masked box sends nothing until the unmask (`setAsideHoldsEnter`,
-  O11). Held by
-  `tools/jstest/webclient-automation-pause.test.js` (K5 to K13) and
+  O11).
+- O13: a line of the client's still unanswered by `Char.Input.Done` when
+  `SETASIDE:true` arrives may be the line the server sets aside, so Enter is
+  held and no report goes (`inferSpendFromLineInFlight`). That line's Done,
+  with no `SETASIDE:false` before it, releases the hold, and so does
+  hotinput.js `MENU_WAIT_CEILING_MS` (2 seconds) when no Done comes (a line
+  refused at the queue cap gets none); then an empty box reports. This relies
+  on `SETASIDE:false` reaching the client before the Done of a line that took
+  the set-aside: `SyncTextMask` writes it to the socket's one ordered queue
+  while the line is handled, and the Done is an event written later in the
+  pass. An O12 hold is never released this way.
+- What this leaves open: a server more than 2 seconds behind (the ceiling
+  passes before the line is handled), and a third-party client's trigger
+  taking the set-aside (K31). Lines the client sends itself (`quit`,
+  `set screenreader`, macro and alias saves) take a pending set-aside and
+  are set aside, as since K31. The report's deferral also waits for commands
+  queued after it, so rapid presses prolong the hold until they stop.
+- Held by `tools/jstest/webclient-automation-pause.test.js` (K5 to K20) and
   `gmcp.InputCleared_test.go`.
 
 ## Char.Quests: destination fields (`gmcp.Char.go`, #375 phase 4)

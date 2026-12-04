@@ -202,6 +202,10 @@ textInput.value = '';
 // empty box has no secret to protect, so the client reports it
 // (Char.Input.Cleared) and the server ends the set-aside and unmasks.
 function setaside(on) { return handleWebclientCommand('SETASIDE:' + on); }
+// The page's window and its line count, which SETASIDE:true reads (O13).
+// No hotinput.js until K14, so nothing is inferred before then.
+global.window = global.window || {};
+(0, eval)('var linesSent = 0;');
 function cleared() { return sentGMCP.filter(function (g) { return g.pkg === 'Char.Input.Cleared'; }).length; }
 function typed(v) { textInput.value = v; reportBoxClearedIfEmpty(); } // an input event
 
@@ -354,6 +358,142 @@ check('K13 premise: Enter held after the report', setAsideHoldsEnter() === true,
 setaside(false);
 check('K13 SETASIDE:false alone releases Enter', textInput.type === 'password' && setAsideHoldsEnter() === false, JSON.stringify(textInput));
 textmask(false);
+
+// ---- O12 for a line already on its way, with O13's 2-second release ----
+// A line the client sent that Char.Input.Done has not answered when
+// SETASIDE:true arrives may be the one the server sets aside, so Enter is
+// held and no report goes. That line's Done, with no SETASIDE:false first,
+// undoes it (the line was handled before the drop), and so does the phone
+// keyboard's own ceiling (hotinput.js MENU_WAIT_CEILING_MS) when no Done
+// comes at all (a line refused at the queue cap gets none). The real
+// hotinput.js gives the page its ceiling; timers are captured here.
+var HotInput = require(path.join(__dirname, '..', '..', '_datafiles', 'html', 'public', 'static', 'js', 'hotinput.js'));
+global.window.HotInput = HotInput;
+var timers = [], realSetTimeout = global.setTimeout, realClearTimeout = global.clearTimeout;
+global.setTimeout = function (fn, ms) { timers.push({ fn: fn, ms: ms, live: true }); return timers.length; };
+global.clearTimeout = function (id) { if (id >= 1 && id <= timers.length) timers[id - 1].live = false; };
+function liveTimers() { return timers.filter(function (x) { return x.live; }); }
+function fireTimers() { liveTimers().forEach(function (x) { x.live = false; x.fn(); }); }
+global.screenReader.done = function () {};
+(0, eval)(lift('Char.Input.Done'));
+function done(seq) { GMCPStructs.Char.Input = { Done: { seq: seq, menu: false } }; __Char_Input_Done(); }
+function lines() { return (0, eval)('linesSent'); }
+// inFlight: a fresh session, the box masked, every earlier line answered,
+// then one line sent (Enter) that is not answered yet. Returns its seq.
+function inFlight() {
+    freshSession();
+    timers = [];
+    textmask(true);
+    done(lines());
+    textInput.value = 'hunter2';
+    enter();
+    return lines();
+}
+
+// K14. In flight, then SETASIDE:true with text in the box: Enter is held,
+// no report goes, and the ceiling's timer is armed with hotinput's value.
+var seq14 = inFlight();
+textInput.value = 'flee';
+setaside(true);
+check('K14 a line in flight at SETASIDE:true holds Enter', setAsideHoldsEnter() === true, 'not held');
+check('K14 no report goes', cleared() === 0, JSON.stringify(sentGMCP));
+check('K14 one timer at the keyboard ceiling', liveTimers().length === 1 && liveTimers()[0].ms === HotInput.MENU_WAIT_CEILING_MS, JSON.stringify(timers));
+enter();
+check('K14 the held Enter sends nothing', JSON.stringify(sentData) === '["hunter2"]', JSON.stringify(sentData));
+// The line took the set-aside: SETASIDE:false comes before its Done.
+textmask(false);
+setaside(false);
+check('K14 the unmask and SETASIDE:false release Enter and the timer', setAsideHoldsEnter() === false && liveTimers().length === 0, JSON.stringify(timers));
+done(seq14);
+check('K14 the line\'s later Done changes nothing', cleared() === 0 && setAsideHoldsEnter() === false, JSON.stringify(sentGMCP));
+
+// K15. In flight, SETASIDE:true, then that line's Done with no
+// SETASIDE:false: the line was handled before the drop, so the inferred
+// spend is undone. With text in the box Enter works again; with an empty
+// box the report goes at once.
+var seq15 = inFlight();
+textInput.value = 'flee';
+setaside(true);
+done(seq15);
+check('K15 the line\'s Done undoes the inferred hold', setAsideHoldsEnter() === false && liveTimers().length === 0, JSON.stringify(timers));
+textInput.value = 'flee';
+enter();
+check('K15 Enter works again', JSON.stringify(sentData) === '["hunter2","flee"]', JSON.stringify(sentData));
+textmask(false);
+setaside(false);
+seq15 = inFlight();
+textInput.value = '';
+setaside(true);
+check('K15 premise: no report while the line is in flight', cleared() === 0, JSON.stringify(sentGMCP));
+done(seq15);
+check('K15 after the undo an empty box reports at once', cleared() === 1, JSON.stringify(sentGMCP));
+textmask(false);
+setaside(false);
+
+// K16. No Done at all (a line refused at the queue cap): the ceiling undoes
+// the inferred hold, and an empty box then reports.
+inFlight();
+textInput.value = 'flee';
+setaside(true);
+fireTimers();
+check('K16 the ceiling undoes the inferred hold', setAsideHoldsEnter() === false, 'still held');
+check('K16 with text in the box no report goes', cleared() === 0, JSON.stringify(sentGMCP));
+textmask(false);
+setaside(false);
+inFlight();
+textInput.value = '';
+setaside(true);
+fireTimers();
+check('K16 at the ceiling an empty box reports', cleared() === 1, JSON.stringify(sentGMCP));
+textmask(false);
+setaside(false);
+
+// K17. A spend from O12 proper (a line sent while the set-aside holds) is
+// never undone: not by the timer, nor by the earlier line's Done.
+var seq17 = inFlight();
+textInput.value = 'flee';
+setaside(true);
+playerSend('=2'); // a macro while the set-aside holds: it takes it
+check('K17 the line sent while held clears the timer', liveTimers().length === 0, JSON.stringify(timers));
+done(seq17);
+fireTimers();
+check('K17 the O12 hold survives the earlier line\'s Done and the ceiling', setAsideHoldsEnter() === true, 'released');
+textmask(false);
+setaside(false);
+
+// K18. No line in flight: as before. Text in the box holds nothing and
+// arms no timer.
+freshSession();
+timers = [];
+textmask(true);
+done(lines());
+textInput.value = 'flee';
+setaside(true);
+check('K18 nothing in flight: Enter is not held and no timer is armed', setAsideHoldsEnter() === false && liveTimers().length === 0, JSON.stringify(timers));
+textmask(false);
+setaside(false);
+
+// K19. The timer is cleared by SETASIDE:false, by the unmask, and by a
+// closed socket (endSetAside, which onclose calls: K10).
+inFlight(); textInput.value = 'flee'; setaside(true);
+setaside(false);
+check('K19 SETASIDE:false clears the timer', liveTimers().length === 0, JSON.stringify(timers));
+textmask(false);
+inFlight(); textInput.value = 'flee'; setaside(true);
+textmask(false);
+check('K19 the unmask clears the timer', liveTimers().length === 0, JSON.stringify(timers));
+setaside(false);
+inFlight(); textInput.value = 'flee'; setaside(true);
+endSetAside();
+check('K19 a closed socket clears the timer', liveTimers().length === 0, JSON.stringify(timers));
+textmask(false);
+
+// K20. A new socket starts its Done count again with its line count.
+var onopen = extract('socket.onopen = function() {', '// A new connection centres on its first room');
+check('K20 onopen restarts the Done count', /lastDoneSeq = 0;/.test(onopen), onopen);
+
+global.setTimeout = realSetTimeout;
+global.clearTimeout = realClearTimeout;
 global.SendData = stubSendData;
 
 // ---- Display: a queued tick renders under its own name, unwired ----

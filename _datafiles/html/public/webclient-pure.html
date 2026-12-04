@@ -1207,6 +1207,7 @@
                 if (sendWait) sendWait.done(d.seq, d.menu === true);
                 // It also ends the answer the screen reader is reading at once.
                 screenReader.done(d.seq);
+                setAsideLineDone(d.seq); // and may release a set-aside hold (plan 3c O13)
             },
             "Char.Input.Queue": function() {
                 // The server holds as many of our commands as it will
@@ -3254,6 +3255,7 @@
                     textInput.type = "text";
                     drainQueue();
                 }
+                if (cmdString.substring(9) !== "true") cancelInferredSpend(); // O13
                 return true;
             }
             if (cmd === "SETASIDE:") {
@@ -3261,6 +3263,7 @@
                 if (cmdString.substring(9) === "true") {
                     setAsideHeld = true;
                     setAsideSpent = false;
+                    inferSpendFromLineInFlight();
                     reportBoxClearedIfEmpty();
                 } else {
                     endSetAside();
@@ -3297,7 +3300,56 @@
         // shortcut) takes the set-aside on the server, so no report follows
         // and Enter is held as after a report (O12).
         function setAsideLineSent() {
-            if (setAsideHeld) setAsideSpent = true;
+            if (!setAsideHeld) return;
+            setAsideSpent = true;
+            cancelInferredSpend(); // now a spend of its own, never undone
+        }
+
+        // O12 for a line already on its way when SETASIDE:true arrives: one
+        // Char.Input.Done has not answered yet may be the line the server
+        // sets aside, so Enter is held and no report goes. lastDoneSeq is the
+        // highest Done seen on this socket. The line may instead have been
+        // handled before the drop (it answered the question): then its Done
+        // arrives with no SETASIDE:false before it (the server sends that
+        // first when the line takes the set-aside: SyncTextMask's frame is
+        // queued on the socket before the line's Done), and the inferred
+        // spend is undone. A line that never gets a Done (refused at the
+        // queue cap) is covered by the phone keyboard's own ceiling for a
+        // Done that never comes, hotinput.js MENU_WAIT_CEILING_MS (O13).
+        // Without hotinput.js there is no ceiling, so nothing is inferred.
+        var lastDoneSeq = 0;
+        var setAsideInferredSeq = 0; // the line awaited, 0 when none
+        var setAsideInferredTimer = null;
+
+        function inferSpendFromLineInFlight() {
+            var ceiling = window.HotInput && window.HotInput.MENU_WAIT_CEILING_MS;
+            if (!ceiling || linesSent <= lastDoneSeq) return;
+            setAsideSpent = true;
+            setAsideInferredSeq = linesSent;
+            setAsideInferredTimer = setTimeout(undoInferredSpend, ceiling);
+        }
+
+        // The awaited line's Done, or the ceiling: the inferred spend goes,
+        // and an empty box reports at once, as at SETASIDE:true.
+        function undoInferredSpend() {
+            if (!setAsideInferredSeq) return;
+            cancelInferredSpend();
+            setAsideSpent = false;
+            reportBoxClearedIfEmpty();
+        }
+
+        // Forgets an inferred spend and its timer; the spend itself stays.
+        function cancelInferredSpend() {
+            if (setAsideInferredTimer !== null) clearTimeout(setAsideInferredTimer);
+            setAsideInferredTimer = null;
+            setAsideInferredSeq = 0;
+        }
+
+        // Char.Input.Done for a line of ours.
+        function setAsideLineDone(seq) {
+            if (typeof seq !== 'number') return;
+            if (seq > lastDoneSeq) lastDoneSeq = seq;
+            if (setAsideInferredSeq && seq >= setAsideInferredSeq) undoInferredSpend();
         }
 
         // After the report or a line, Enter in the still-masked box sends
@@ -3310,6 +3362,7 @@
 
         // SETASIDE:false, or the socket closed: no set-aside holds.
         function endSetAside() {
+            cancelInferredSpend();
             setAsideHeld = false;
             setAsideSpent = false;
         }
@@ -3349,6 +3402,7 @@
             socket.onopen = function() {
                 linesSent = 0;
                 if (sendWait) sendWait.reset();
+                lastDoneSeq = 0; // the Done count restarts with it (plan 3c O13)
                 // A new connection centres on its first room (#781).
                 allRooms.lastRoomId = null;
                 term.writeln("Connected to the server!");
