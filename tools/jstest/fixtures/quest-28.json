@@ -23,9 +23,7 @@
       "id": "looked",
       "description": "You took in the room around you.",
       "hint": "Words shown in a different color in a room are things you can look at. Type look guide.",
-      "destination": {
-        "anywhere": true
-      }
+      "destination": {}
     },
     {
       "id": "examined",
@@ -149,17 +147,13 @@
       "id": "checked_cooldowns",
       "description": "You checked your cooldowns. Your big moves share one well.",
       "hint": "Consider tells you how hard a foe is before you fight it. Type consider effigy. For more, type help consider.",
-      "destination": {
-        "anywhere": true
-      }
+      "destination": {}
     },
     {
       "id": "considered",
       "description": "You read the effigy true. Some fights cannot be won.",
       "hint": "The ring is safe, so fight anyway. Attack starts a fight. Type attack effigy.",
-      "destination": {
-        "anywhere": true
-      }
+      "destination": {}
     },
     {
       "id": "attacked",
@@ -288,8 +282,36 @@
       ]
     },
     {
-      "event": "command_issued",
+      "event": "command",
+      "mob": 9491,
       "command": "look",
+      "conditions": {
+        "has": [
+          "28-looked"
+        ],
+        "missing": [
+          "28-examined"
+        ]
+      },
+      "actions": [
+        {
+          "grant": "28-examined"
+        },
+        {
+          "npc_say": {
+            "mob": 9491,
+            "lines": [
+              {
+                "text": "That's the whole trick of this world. The ones who read what is in front of them live longest. Any word shown in a different color is worth a look, and a close look often shows you more than the room did. Try the stone under your feet. Type look stone."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "event": "look_at",
+      "room": 6258,
       "noun": "guide",
       "conditions": {
         "has": [
@@ -302,6 +324,9 @@
       "actions": [
         {
           "grant": "28-examined"
+        },
+        {
+          "actor": "Wiry, plain-dressed, patient, and warm in a way nothing else here is. This is Dewey, your guide, who came through this grey place once as frightened and brand-new as you are now, and never quite left the threshold. Someone has to catch the next ones as they wake. He watches you with the easy attention of a person who has done this many times and still means every bit of it."
         },
         {
           "npc_say": {
@@ -583,9 +608,8 @@
       ]
     },
     {
-      "event": "command_issued",
-      "command": "get",
-      "noun": "token",
+      "event": "item_gain",
+      "item": 2,
       "conditions": {
         "has": [
           "28-carry_prompt"
@@ -851,9 +875,9 @@
       ]
     },
     {
-      "event": "command_issued",
+      "event": "command",
+      "mob": 9614,
       "command": "consider",
-      "noun": "effigy",
       "conditions": {
         "has": [
           "28-checked_cooldowns"
@@ -883,9 +907,9 @@
       ]
     },
     {
-      "event": "command_issued",
+      "event": "command",
+      "mob": 9614,
       "command": "attack",
-      "noun": "effigy",
       "conditions": {
         "has": [
           "28-considered"

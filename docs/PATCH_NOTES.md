@@ -11,6 +11,7 @@
 - If a fight starts while you are typing your password, the next line you type is set aside and never sent, so your password can't end up said aloud or in a chat. The game tells you when it does this. Pressing a button does not use up the set-aside line. On the web client this lasts only while there is text in your typing box: as soon as the box is empty, the set-aside ends and your triggers keep running.
 - While your command box hides what you type, the game's web client pauses its timers and triggers, so they can't send your half-typed password. When the box is shown again it is empty.
 - Screen reader users find the special attacks at the end of Attack's list.
+- In the tutorial, the lessons to look at Dewey, pick up the token, size up the effigy and attack it now count when you use the buttons, and when you name Dewey or the effigy in your own words.
 
 ## 2026-12-01: Talking and answering by touch
 

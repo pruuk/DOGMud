@@ -40,7 +40,6 @@ steps:
     hint: "Look shows you the room you are in. Type look. For more, type
       help look."
   - id: looked
-    destination: anywhere
     description: "You took in the room around you."
     hint: "Words shown in a different color in a room are things you can
       look at. Type look guide."
@@ -126,13 +125,11 @@ steps:
       see which ones are resting. An empty list means they have all rested.
       For more, type help cooldowns."
   - id: checked_cooldowns
-    destination: anywhere
     description: "You checked your cooldowns. Your big moves share one
       well."
     hint: "Consider tells you how hard a foe is before you fight it. Type
       consider effigy. For more, type help consider."
   - id: considered
-    destination: anywhere
     description: "You read the effigy true. Some fights cannot be won."
     hint: "The ring is safe, so fight anyway. Attack starts a fight. Type
       attack effigy."
@@ -227,15 +224,17 @@ triggers:
                 shows you the room around you. Type look."}
 
   # The room-noun lesson (owner ruling 2026-10-17): "guide" is a room noun
-  # of 6258 and its description names it, so it shows highlighted. One
-  # action per step (#375 phase 7): a player who types look guide before a
-  # bare look is taught look first by the bare-look trigger below (which
-  # matches look guide too), then looks at the guide again. This trigger
-  # comes first, so the bare look's grant cannot fire it in the same
-  # command (#495).
-  - event: command_issued
+  # of 6258 and its description names it, so it shows highlighted. The step
+  # keys on the action, never on the words typed (O14, 2026-12-04): a look
+  # at Dewey by any means (look dewey, a button's look #N) raises command
+  # look aimed at him, inside the look, and the room word guide is the
+  # look_at trigger below (O19). One action per step (#375 phase 7): a
+  # player who types look guide before a bare look is taught look first by
+  # the bare-look trigger below (both of these need 28-looked, so neither
+  # fires yet), then looks at the guide again.
+  - event: command          # O14: looking at Dewey, typed or pressed
     command: look
-    noun: guide
+    mob: 9491
     conditions:
       has: [28-looked]
       missing: [28-examined]
@@ -250,8 +249,37 @@ triggers:
                 look often shows you more than the room did. Try the stone
                 under your feet. Type look stone."}
 
-  # Last: it matches look guide too, and would grant what the trigger
-  # above requires in the same command.
+  # O19: the room word `guide` finishes the step too. A look_at that fires
+  # ends the command, so its text stands in for the look and must stay the
+  # guide noun's text in rooms/newcomer_antechamber/6258.yaml (a test holds
+  # the two equal).
+  - event: look_at
+    room: 6258
+    noun: guide
+    conditions:
+      has: [28-looked]
+      missing: [28-examined]
+    actions:
+      - grant: 28-examined
+      - actor: >-
+          Wiry, plain-dressed, patient, and warm in a way nothing else here is. This
+          is Dewey, your guide, who came through this grey place once as frightened and
+          brand-new as you are now, and never quite left the threshold. Someone has to
+          catch the next ones as they wake. He watches you with the easy attention of
+          a person who has done this many times and still means every bit of it.
+      - npc_say:
+          mob: 9491
+          lines:
+            - {delay: 0, text: "That's the whole trick of this world. The
+                ones who read what is in front of them live longest. Any
+                word shown in a different color is worth a look, and a close
+                look often shows you more than the room did. Try the stone
+                under your feet. Type look stone."}
+
+  # The bare look. It matches look guide and look dewey too; the look at
+  # Dewey is raised inside the look and command_issued after it, and the
+  # guide look_at ends the command, so neither can follow this grant in the
+  # same command.
   - event: command_issued
     command: look
     conditions:
@@ -421,9 +449,8 @@ triggers:
             - {delay: 1, text: "Small things matter out there. Get picks a
                 thing up and puts it in your pack. Type get token."}
 
-  - event: command_issued
-    command: get
-    noun: token
+  - event: item_gain        # O14: the token reached the pack, however it was named
+    item: 2
     conditions:
       has: [28-carry_prompt]
       missing: [28-got]
@@ -573,9 +600,9 @@ triggers:
             - {delay: 0, text: "Before you fight, size up your foe. Consider
                 tells you how hard a fight will be. Type consider effigy."}
 
-  - event: command_issued
+  - event: command          # O14: sizing up the effigy, typed or pressed
     command: consider
-    noun: effigy
+    mob: 9614
     conditions:
       has: [28-checked_cooldowns]
       missing: [28-considered]
@@ -595,9 +622,9 @@ triggers:
   # saying them to the room, so each one prints once, framed, and stands
   # out (owner ruling 2026-10-17). The antechamber is a solo instance, so
   # no one else needed the room line.
-  - event: command_issued
+  - event: command          # O14: a fight started on the effigy, typed or pressed
     command: attack
-    noun: effigy
+    mob: 9614
     conditions:
       has: [28-considered]
       missing: [28-attacked]

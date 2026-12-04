@@ -468,6 +468,15 @@ one event per target under one guard, so a trigger fires at most once per
 command however many targets it matches. A trigger with no `target:` filter
 fires once for the whole command, not once per target.
 
+A step keys on the character's action, never on the words typed (O14, owner
+2026-12-04). Never write `command_issued` with a `noun:`: it matches the exact
+words after the verb, so a touch button (which sends a ref such as `look #N`
+or `get !2:<uuid>`) never moves it, and neither does a player who names the
+thing another way. Use `command` with `mob:` or `item:` (look, consider and
+attack all raise it aimed at the creature), `item_gain` for a pickup, or
+`look_at` for a room word. `internal/guards/quest_command_issued_noun_guard_test.go`
+refuses the old form in shipped quests.
+
 ## Item gains: `reason`
 
 `item_gain` fires on every way an item reaches the pack, so a step that means

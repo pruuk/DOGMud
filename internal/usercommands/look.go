@@ -16,6 +16,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/mapper"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
+	"github.com/GoMudEngine/GoMud/internal/questengine"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
@@ -164,6 +165,11 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 			inventoryTxt, _ := templates.Process("character/inventory-look", invData, user.UserId)
 			user.SendText(messaging.CategoryRoomDescription, inventoryTxt)
 		}
+
+		// O14: a look at a creature is the action quests key on, whatever
+		// words named it (a typed name, a button's #N).
+		questengine.NotifyCommand(user, room.RoomId, `look`,
+			questengine.TargetActor(user.UserId, target.GetUserId(), target.GetMobInstanceId()))
 
 		return true, nil
 

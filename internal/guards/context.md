@@ -122,7 +122,10 @@ package main.
   `touch_combat_move_order_guard_test.go` is spec guard 3's config half: the
   shipped `Touch.CombatMoveOrder` names only player special moves
   (`actions.PlayerMoves`), no Rhetoric verb, no repeat and no move that needs
-  an item.
+  an item. `quest_command_issued_noun_guard_test.go` (owner ruling O14):
+  quests key on the action, so no shipped quest trigger is `command_issued`
+  with a `noun:`; it also counts quest 28's nine bare `command_issued`
+  triggers, so an empty scan fails.
 
 A guard that walks or globs must prove its input is not empty (a floor on
 files scanned, or a probe it must find), so a broken path fails instead of

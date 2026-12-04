@@ -93,8 +93,9 @@ func TestQuest28_CooldownStepsWaitOutTheSharedCooldown(t *testing.T) {
 
 // quest28CooldownStep reports the two triggers whose prompt names a big move
 // right after another big move: attack (after warcry) and cast (before trip).
+// The attack lesson keys on the fight started on the effigy (O14).
 func quest28CooldownStep(tr TriggerDef) bool {
-	return (tr.Command == "attack" && tr.Noun == "effigy") ||
+	return (tr.Command == "attack" && tr.Mob == 9614) ||
 		(tr.Command == "cast" && tr.Noun == "conviction-spike")
 }
 

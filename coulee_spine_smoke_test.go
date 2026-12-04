@@ -270,6 +270,10 @@ func (w *spineWalk) typed(command, rest string) {
 // tree's room_enter. Dewey stands in The Landing, as its spawn list has him.
 func (w *spineWalk) fleeToLanding() {
 	w.t.Helper()
+	// The attack lesson runs the real attack command (O14), so the player is
+	// in a fight with the effigy; a flee that worked leaves it, and a talk
+	// cannot open in a fight.
+	w.user.Character.EndAggro()
 	if err := rooms.MoveToRoom(w.user.UserId, spineLanding); err != nil {
 		w.t.Fatalf("flee to %d: %v", spineLanding, err)
 	}
@@ -281,25 +285,94 @@ func (w *spineWalk) fleeToLanding() {
 	w.pump()
 }
 
+// lessonWords is how the walk names what the four action lessons aim at
+// (O14): the lines the touch buttons send, or the player's own words.
+type lessonWords int
+
+const (
+	// byButtonLines: look #N, get !<itemId>:<uuid>, consider #N, attack #N.
+	byButtonLines lessonWords = iota
+	// byTypedWords: look dewey, get token, consider effigy, attack effigy.
+	byTypedWords
+	// byRoomWord: look guide (the room word, O19), then typed words.
+	byRoomWord
+)
+
 // lessonsTo takes Waking to Gaius through its lessons, each by its own event,
 // and stops once the quest stands on the step named last. The quest must have
-// been taken.
+// been taken. The four action lessons run as the buttons send them.
 func (w *spineWalk) lessonsTo(last string) {
 	w.t.Helper()
+	w.lessonsToBy(last, byButtonLines)
+}
+
+// creatureRef is the ref a touch button sends for mobId standing here.
+func (w *spineWalk) creatureRef(mobId int) string {
+	w.t.Helper()
+	_, m := w.npc(mobId)
+	return fmt.Sprintf("#%d", m.InstanceId)
+}
+
+// floorItem puts item itemId on this room's floor if it is not there, as the
+// room's items list does in a fresh copy (an earlier walk in this process may
+// have picked it up from the shared template room), and returns it.
+func (w *spineWalk) floorItem(itemId int) items.Item {
+	w.t.Helper()
+	room := rooms.LoadRoom(w.user.Character.RoomId)
+	for _, it := range room.GetAllFloorItems(false) {
+		if it.ItemId == itemId {
+			return it
+		}
+	}
+	it := items.New(itemId)
+	if it.ItemId != itemId {
+		w.t.Fatalf("item %d does not exist", itemId)
+	}
+	room.AddItem(it, false)
+	return it
+}
+
+// floorRef is the ref Get's button sends for the item itemId on this floor.
+func (w *spineWalk) floorRef(itemId int) string {
+	w.t.Helper()
+	it := w.floorItem(itemId)
+	return it.ShorthandId()
+}
+
+// lessonsToBy is lessonsTo with the four action lessons (look at the guide,
+// get the token, consider and attack the effigy) run through the command
+// dispatcher by the given words, so each counts only if the command itself
+// raises the event its step keys on (O14).
+func (w *spineWalk) lessonsToBy(last string, by lessonWords) {
+	w.t.Helper()
+	lookAtGuide := func() { w.typed("look", w.creatureRef(spineDewey)) }
+	getToken := func() { w.typed("get", w.floorRef(2)) }
+	considerEffigy := func() { w.typed("consider", w.creatureRef(9614)) }
+	attackEffigy := func() { w.typed("attack", w.creatureRef(9614)) }
+	switch by {
+	case byTypedWords, byRoomWord:
+		lookAtGuide = func() { w.npc(spineDewey); w.typed("look", "dewey") }
+		if by == byRoomWord {
+			lookAtGuide = func() { w.typed("look", "guide") }
+		}
+		getToken = func() { w.floorItem(2); w.typed("get", "token") }
+		considerEffigy = func() { w.npc(9614); w.typed("consider", "effigy") }
+		attackEffigy = func() { w.npc(9614); w.typed("attack", "effigy") }
+	}
 	lessons := []struct {
 		do   func()
 		want string
 	}{
 		{func() { w.issued("hint", "") }, "hinted"},
 		{func() { w.issued("look", "") }, "looked"},
-		{func() { w.issued("look", "guide") }, "examined"},
+		{lookAtGuide, "examined"},
 		{func() { w.walkTo(6259) }, "status_prompt"},
 		{func() { w.issued("status", "") }, "statused"},
 		{func() { w.issued("skills", "") }, "skilled"},
 		{func() { w.issued("spells", "") }, "spelled"},
 		{func() { w.succeeded("cast", questengine.Target{Noun: "chrysalis-glow"}) }, "glowed"},
 		{func() { w.walkTo(6260) }, "carry_prompt"},
-		{func() { w.issued("get", "token") }, "got"},
+		{getToken, "got"},
 		{func() { w.issued("inventory", "") }, "invd"},
 		{func() { w.issued("help", "") }, "helped"},
 		{func() { w.walkTo(6261) }, "speaks_prompt"},
@@ -309,8 +382,8 @@ func (w *spineWalk) lessonsTo(last string) {
 		{func() { w.succeeded("warcry") }, "warcried"},
 		{func() { w.issued("conditions", "") }, "saw_conditions"},
 		{func() { w.issued("cooldowns", "") }, "checked_cooldowns"},
-		{func() { w.issued("consider", "effigy") }, "considered"},
-		{func() { w.issued("attack", "effigy") }, "attacked"},
+		{considerEffigy, "considered"},
+		{attackEffigy, "attacked"},
 		{func() { w.succeeded("cast", questengine.Target{Noun: "conviction-spike"}) }, "cast_spike"},
 		{func() { w.succeeded("trip") }, "tripped"},
 	}
@@ -334,6 +407,29 @@ func (w *spineWalk) handInAtLanding() {
 	w.requireHeld("28-end")
 	if got := w.user.Character.RoomId; got != spinePool {
 		w.t.Fatalf("Dewey's send-off left the player in room %d, want the pool %d", got, spinePool)
+	}
+}
+
+// TestSmoke_Quest28LessonsByButtonLinesAndTypedWords (O14, O19): the four
+// action lessons count however the player names what they aim at, the lines
+// the touch buttons send (look #N, get !<itemId>:<uuid>, consider #N, attack
+// #N), their own words (look dewey, get token, consider effigy, attack
+// effigy), or the room word guide for the look lesson.
+func TestSmoke_Quest28LessonsByButtonLinesAndTypedWords(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		by   lessonWords
+	}{
+		{"button lines", byButtonLines},
+		{"typed words", byTypedWords},
+		{"look guide", byRoomWord},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newSpineWalk(t)
+			w.npc(spineDewey)
+			w.offer(spineDewey, "waking_offer", "28-start")
+			w.lessonsToBy("attacked", c.by)
+		})
 	}
 }
 
