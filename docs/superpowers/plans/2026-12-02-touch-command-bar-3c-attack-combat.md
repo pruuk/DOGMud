@@ -150,8 +150,14 @@ The spec's rulings R6 (layout X), R12 (Assist), R14 (Taunt), R16 (one home), R17
 | O14 | (2026-12-04, the owner's iPad playtest.) **Quests advance on the character's action, never on typed text.** A button press and a typed line must both advance a step. All four `command_issued` steps with a `noun:` in quest 28 are fixed on this branch (Task 18), and the standing rule is held by a guard over shipped quests | "yes, fix all 4"; standing rule: "we should be keying on the character action of looking at the entity named Dewey" |
 | O15 | (2026-12-04, the owner's iPad playtest.) **When the fight's Flee is blocked (knocked down, grappled), the Flee cell shows the action that unblocks it, in the same place, wherever Flee appears** (the deck, the Map tab, the Health tab). Task 19 | "you're essentially contextually using the same button position to achieve the end result of fleeing, so it makes sense to just show the necessary action to actually flee/move ... I'd lean yes" (to every place) |
 | O16 | (2026-12-04, the owner's iPad playtest.) **The `break` command leaves the game**, for players and mobs, the deck's Break off included. Task 21 | "take it out of the game. It's extra stuff you'd almost never use and we already have a lot for a player to learn that is actually useful." |
-| O17 | (2026-12-04, Malia's report, the owner's direction.) **In the tutorial, no fleeing the effigy fight before quest 28 asks the player to flee, and a death at the effigy brings the player back to The Proving (room 6262), never the Mending Hut.** Either one would lock them out of Dewey's questline. Task 20 (the death half waits on Q8) | "We should temporarily prevent fleeing until the quest step comes up and also probably if for some reason the player actually manages to die to the effigy, bring them back to that room instead of the mending hut." |
+| O17 | (2026-12-04, Malia's report, the owner's direction.) **In the tutorial, no fleeing the effigy fight before quest 28 asks the player to flee, and a death at the effigy brings the player back to The Proving (room 6262), never the Mending Hut.** Either one would lock them out of Dewey's questline. Task 20 (the death half as O23 settles it) | "We should temporarily prevent fleeing until the quest step comes up and also probably if for some reason the player actually manages to die to the effigy, bring them back to that room instead of the mending hut." |
 | O18 | (2026-12-04, Malia's report.) **Deck labels that break mid-word ("Grapp-le") stay as they are; the text never shrinks to fit.** Recorded only; no task | Malia: "better than shrinking" |
+| O19 | (2026-12-04, answers Q4.) **A typed `look guide` (the room word in 6258) and a look at Dewey by any means (typed `look dewey`, the button's `look #N`) each finish the `examined` step**, neither by matching typed text (O14). Task 18 builds it with a `look_at` trigger on the room word `guide`, whose text a test holds equal to the room's | "It doesn't matter. They just both need to work." |
+| O20 | (2026-12-04, answers Q5.) **`destination: anywhere` on a step whose trigger names a creature or a room is a bug**: it is dropped and the destination inferred. No player-facing choice. Task 18 | "I'm not sure why this is even a question. The previous behavior seems like a bug we didn't notice?" |
+| O21 | (2026-12-04, answers Q6.) **While grappled, the fight's Flee is dim, and a tap still runs `flee`, which answers with the game's grapple refusal line.** Knocked down, the cell shows Stand. The cell's id stays keyed by what it shows. Task 19 | The owner's answer to Q6, as relayed by the coordinator (Flee greyed; tapping it explains why you can't flee) |
+| O22 | (2026-12-04, answers Q7.) **Dewey refuses an early flee aloud (`mob_say`), in the words drafted**: "Not yet. Stay with the lesson, and I will tell you when to run. Type hint if you are not sure what to do next." Task 20 | "lgtm" |
+| O23 | (2026-12-04, answers Q8, replacing its options.) **A player who chose option 1 at creation ("New to text MUDs") and dies during Dewey's tutorial comes back in The Proving (their own copy of 6262).** When Dewey sends them on to Pothole Coulee their home silently goes back to the Mending Hut (5209). The tutorial is never offered as a home to choose. **The player command `suicide` leaves the game**; death at zero health keeps working (it never ran through the command: Task 20's facts), and the mob command `suicide` stays. Task 20 | "Disable suicide == disable the ability for the player to use the command if they had that ability before." |
+| O24 | (2026-12-04, answers Q9.) **No runtime change for an empty Attack list in a fight. A guard holds that every playable species' body can do at least one special attack, so the moves level in a fight is never empty**, and a test holds the level. Moves that need gear stay hidden until usable. Task 21 | "we don't need to show gear-gated moves. I don't see a scenario where the list would EVER be empty ... we should have test and guards against scenarios where we could end up with the empty list. It is a signal something is terribly wrong." |
 
 ## Decisions taken without asking
 
@@ -339,7 +345,7 @@ Each task's drafter made these calls inside the K decisions above; the controlle
 - Package `main` (Task 9, K31): `processInput` calls `DiscardSecretLine`; test `world_secret_line_test.go`.
 - `internal/guards` (Task 9): `prompt_nil_check_guard_test.go` with `promptNilCheckProblems`, `startPromptTarget`, `isNilCheckOf`.
 - `internal/usercommands`: `touch_combat.go` (`fleeProvider`, `moveProvider`, the settled moves memo `combat-moves`, `combatTargetRef(t state.ActorRef) (string, bool)`, `#N` for a mob, `@N` for a player); `touch_combat_context.go` (`contextProvider`, the ranking memo `combat-context`, `actingProvider`, `carriedAnywhere`); `touch_attack.go` (`attackProvider`, `attackScan`, `attackScanOf(ctx) *attackScan` with the memo key `attack-scan` (K30), the path step `moves`); `assistMemberNamed` in `assist.go`. Tests: `touch_combat_test.go`, `touch_attack_test.go`, `prompt_fight_test.go` (Task 9), `touch_combat_guard_test.go`, `player_moves_guard_test.go`; test helpers `holdLoadedBow`, `throwableFlask`, `armedFighter`, `moveOrder`, `forgetDeck`, `testMoveOrder`, `testBeastSpecies` (Task 6, `touch_combat_test.go`; Task 7 calls `forgetDeck`, Task 8 `armedFighter`, `moveOrder`, `forgetDeck` and `testMoveOrder`, Task 10 `forgetDeck`; `testBeastSpecies` is Task 6's own), `castSpell`, `healingPotion`, `foeHeldBy` (Task 7), `makeHostile`, `attackLevel`, `requireSideIsLongLevel` (Task 8; Task 10 calls `requireSideIsLongLevel`), `openAttackLevel` (Task 10).
-- Tasks 18 to 21 (2026-12-04): `actions.FleePosition(c *characters.Character) FleeRefusal` (Task 19; `FleeGate` and `fleeVetoReason` call it); the Flee cell's face keys `flee` and `stand` (Task 19); the quest `command` event for `look` and `attack` through `questengine.NotifyCommand` (Task 18, no new Go name); guard `internal/guards/quest_command_issued_noun_guard_test.go` with `TestQuestTriggers_CommandIssuedTakesNoNoun` (Task 18). Tests: `TestQuest28_TypedWordsAloneMoveNothing` (`internal/questengine`), `TestLook_ACreatureRaisesTheCommandEvent` and `TestAttack_AStartedFightRaisesTheCommandEvent` (`internal/usercommands/quest_command_look_attack_test.go`), `TestSmoke_Quest28LessonsByButtonLinesAndTypedWords` and `TestSmoke_FleeInTheRingWaitsForTheLesson` (root, `coulee_spine_smoke_test.go`), `TestFleePosition_GrappleBeforeTheGround` (`internal/actions/flee_position_test.go`), `TestCombat_FleeCellShowsStandWhileDown` (`touch_combat_test.go`), `TestBreak_IsGoneForPlayersAndMobs` (`internal/usercommands`). Removed by Task 21: `usercommands.Break`, `mobcommands.Break`, the Attack level item keyed `break`.
+- Tasks 18 to 21 (2026-12-04): `actions.FleePosition(c *characters.Character) FleeRefusal` (Task 19; `FleeGate` and `fleeVetoReason` call it); the Flee cell's face keys `flee` and `stand` (Task 19); the quest `command` event for `look` and `attack` through `questengine.NotifyCommand` (Task 18, no new Go name); guard `internal/guards/quest_command_issued_noun_guard_test.go` with `TestQuestTriggers_CommandIssuedTakesNoNoun` (Task 18). Tests: `TestQuest28_TypedWordsAloneMoveNothing` (`internal/questengine`), `TestLook_ACreatureRaisesTheCommandEvent` and `TestAttack_AStartedFightRaisesTheCommandEvent` (`internal/usercommands/quest_command_look_attack_test.go`), `TestSmoke_Quest28LessonsByButtonLinesAndTypedWords` and `TestSmoke_FleeInTheRingWaitsForTheLesson` (root, `coulee_spine_smoke_test.go`), `TestFleePosition_GrappleBeforeTheGround` (`internal/actions/flee_position_test.go`), `TestCombat_FleeCellShowsStandWhileDown` (`touch_combat_test.go`), `TestBreak_IsGoneForPlayersAndMobs` (`internal/usercommands`). Removed by Task 21: `usercommands.Break`, `mobcommands.Break`, the Attack level item keyed `break`. Added for O19 to O24 (Tasks 18 to 21): the quest 28 `look_at room 6258 noun guide` trigger (Task 18); `characters.TutorialHomeKey` (`"tutorial"`) and `characters.TutorialRespawnRoom` (6262), `rooms.CopyOfIn(template, near int) (int, bool)`, `hooks.respawnRoom(c *characters.Character) int`, `hooks.ResetTutorialHomeOnLeave` (Task 20); guard `TestPlayableSpecies_EachBodyHasASpecialAttack` in `internal/guards/playable_species_moves_guard_test.go` (Task 21). Tests: `TestCopyOfIn_FindsTheTemplateInTheSameCopy`, `TestTutorialHomeKey_IsNoChoosableHome`, `TestSetHome_NeverOffersTheTutorial`, `TestSmoke_DeathInTheTutorialWakesInTheProving`, `TestSuicide_PlayersCannotTypeIt`, `TestDeath_AtZeroHealthNeedsNoCommand` (Task 20); `TestAttack_AHumanInAFightAlwaysHasMoves` (Task 21). Removed by Task 20: `usercommands.Suicide`, `Character.LastSuicideRound` (the mob command `mobcommands.Suicide` stays).
 - Client (Tasks 11 and 12): `touchdeck.js` `fleeOf(top)` (internal, Task 11), `healthShape(deck, sideways)` and `healthCells(st, hs)` (both exported; `sideways` added by O8, DD23; `otherSlot` and `fightPlaces` withdrawn by DD22), and each cell's `plain` (set by `srvCell`, read by `classOf`) and `health` (set by `srvCell`, read by `healthCells`); `dashboard.js` `_vitalsDeck`, `_vitalsMemo`, `_memoOf(which)`; the grid name `"vitals"`; the element `#vitals-deck` (`aria-label="Fight buttons"`). The client reads the wire's `plain` (O6) and `side` (O3). Withdrawn by O1, O4 and O5: `keptCells`, `withKeep`, `inFight`, `yShape`, `yCells`, `readChoice`, `writeChoice`, `combatLayoutKey`, `readCombatLayout`, `writeCombatLayout`, `setAccount`, `_account`, `_healthWasOpen`, `_store`, `_coarse`, `_noteCombatLayout`, `_opensHealth`, the storage key prefix `dogmud.combatLayout.`.
 
 ## File map
@@ -362,8 +368,8 @@ Each task's drafter made these calls inside the K decisions above; the controlle
 | `internal/users/userrecord.textmask.go`, `userrecord.go`, `userrecord.textmask_test.go`; `modules/gmcp/gmcp.go`, `gmcp.CharOp.go` and its test; `webclient-pure.html`; `tools/jstest/webclient-automation-pause.test.js`; `internal/users/context.md`, `modules/gmcp/context.md`, `docs/PATCH_NOTES.md` | Task 17 |
 | `_datafiles/world/dogmud/quests/28-waking_to_gaius.yaml`; `internal/usercommands/look.go`, `attack.go`, `quest_command_look_attack_test.go` (new); `internal/questengine/quest28_teaching_steps_test.go`, `context.md`; `coulee_spine_smoke_test.go`; `internal/guards/quest_command_issued_noun_guard_test.go` (new); `tools/jstest/fixtures/quest-28.json` (regenerated); `.claude/skills/dogmud-authoring-quests/SKILL.md`; `docs/PATCH_NOTES.md` | Task 18 |
 | `internal/actions/flee.go`, `flee_position_test.go` (new); `internal/usercommands/touch_combat.go`, `touch_combat_test.go`; `internal/buttons/top.go`, `ids.go` (the `RoleId` doc), `top_test.go`, `coverage.yaml`, `context.md`; `internal/usercommands/context.md`; `docs/PATCH_NOTES.md` | Task 19 |
-| `_datafiles/world/dogmud/behaviors/rooms/newcomer_antechamber/6262.yaml`, `6467.yaml` (comments); `28-waking_to_gaius.yaml` (the flee trigger's comment); `coulee_spine_smoke_test.go`; `docs/PATCH_NOTES.md`; after Q8, the files its answer names | Task 20 |
-| Delete `internal/usercommands/break.go`, `internal/mobcommands/break.go`, `_datafiles/world/default/templates/help/break.template`, `_datafiles/world/dogmud/templates/help/break.template`; modify `internal/usercommands/usercommands.go`, `internal/mobcommands/mobcommands.go`, both `keywords.yaml`, `internal/buttons/coverage.yaml`, `internal/usercommands/touch_attack.go`, the tests Task 21 names, `internal/guards/messaging_surface_guard_test.go`, `internal/events/context.md`, `modules/gmcp/context.md`, the spec, `docs/PATCH_NOTES.md`, this plan's Task 14 | Task 21 |
+| `_datafiles/world/dogmud/behaviors/rooms/newcomer_antechamber/6262.yaml`, `6467.yaml` (comments); `28-waking_to_gaius.yaml` (the flee trigger's comment); `coulee_spine_smoke_test.go`; `internal/characters/respawn_home.go`, `respawn_home_test.go`; `internal/rooms/ephemeral.go`, `ephemeral_copy_test.go` (new); `internal/hooks/Respawn_PlayerTeleport.go`, `RoomChange_ResetTutorialHome.go` (new), `hooks.go`; `internal/usercommands/start.go`, a `sethome` test; delete `internal/usercommands/suicide.go` and `_datafiles/world/dogmud/templates/help/suicide.template`; modify `internal/usercommands/usercommands.go`, `usercommands_test.go`, `internal/characters/character.go`, `dogmud/keywords.yaml`, `internal/buttons/coverage.yaml`, `internal/guards/messaging_surface_guard_test.go`, the death tests (`internal/hooks`), the stale comments (`CharacterDied_RouteDeath.go` and its test, `characters/validate.go`, `characters/die.go`, `internal/combat/context.md`), `internal/hooks/context.md`, the spec, `docs/PATCH_NOTES.md` | Task 20 |
+| Delete `internal/usercommands/break.go`, `internal/mobcommands/break.go`, `_datafiles/world/default/templates/help/break.template`, `_datafiles/world/dogmud/templates/help/break.template`; modify `internal/usercommands/usercommands.go`, `internal/mobcommands/mobcommands.go`, both `keywords.yaml`, `internal/buttons/coverage.yaml`, `internal/usercommands/touch_attack.go`, the tests Task 21 names, `internal/guards/messaging_surface_guard_test.go`, `internal/events/context.md`, `modules/gmcp/context.md`, the spec, `docs/PATCH_NOTES.md`, this plan's Task 14; new `internal/guards/playable_species_moves_guard_test.go` | Task 21 |
 | This plan's Task 16 (the punchlist) | Task 22 |
 
 ## Task list
@@ -385,10 +391,10 @@ Each task's drafter made these calls inside the K decisions above; the controlle
 15. PR.
 16. Malia's check on the S21.
 17. O9: the set-aside holds only while the web client's box has text (O9 to O13).
-18. Quest 28 advances on the action, not the words (O14).
-19. Flee's cell shows what unblocks it (O15).
-20. The tutorial's effigy fight: no flee before Dewey asks (O17).
-21. `break` leaves the game (O16).
+18. Quest 28 advances on the action, not the words (O14, O19, O20).
+19. Flee's cell shows what unblocks it (O15, O21).
+20. The tutorial's effigy fight: no flee before Dewey asks; a death wakes in the Proving; `suicide` leaves the player's commands (O17, O22, O23).
+21. `break` leaves the game; every playable species has a special attack (O16, O24).
 22. Malia's list, revised for Tasks 18 to 21.
 
 ---
@@ -8820,9 +8826,9 @@ Owner ruling O9 (2026-12-02 evening): K31 holds a player's triggers (auto-heal i
 
 ---
 
-## Tasks 18 to 22: the iPad playtest's rulings (O14 to O17), drafted 2026-12-04
+## Tasks 18 to 22: the iPad playtest's rulings (O14 to O24), drafted 2026-12-04
 
-Drafted from source read at `6fa474852` on 2026-12-04; not compiled. Each task lists its facts and the calls taken without asking; the calls that change what a player sees or what goes over the wire and that O14 to O18 do not settle are Q4 to Q9 under "Questions for the owner" at the end of this section. A step that names a question waits for its answer. Task 22 runs before Task 16 (Malia's check), which then uses Task 22's list.
+Drafted from source read at `6fa474852` on 2026-12-04, and revised the same day for the owner's answers to Q4 to Q9 (O19 to O24); not compiled. Each task lists its facts and the calls taken without asking. No question is open (see "Questions for the owner" at the end of this section). Task 22 runs before Task 16 (Malia's check), which then uses Task 22's list.
 
 ---
 
@@ -8859,6 +8865,14 @@ Owner ruling O14 (2026-12-04). Four steps of Waking to Gaius listen on `command_
 | The root smoke walk drives quest 28 through the game's doors: `typed` runs a line through `usercommands.TryCommand`, `issued` hand-raises `command_issued`, `succeeded` calls `NotifyCommand`; `lessonsTo` uses `issued("look","guide")`, `("get","token")`, `("consider","effigy")`, `("attack","effigy")`; the walk registers `CheckItemQuests` | `coulee_spine_smoke_test.go:70-76, 240-267, 287-327` |
 | The builder fixture of quest 28 is generated from the shipped YAML and fails when it drifts; the jstest needs it to keep a whisper and an `anywhere` | `modules/gmcp/gmcp.Quest_builder_test.go:71-89`; `tools/jstest/questbuilder.test.js:228-229` |
 | Test seam for a command event: `listenForCommand` registers a one-trigger quest on a reset engine | `internal/usercommands/quest_command_success_test.go:26-53` |
+| (O19) `look_at` is raised for the look family with the words after the verb (`trimLookFiller`) and `room.NounNamedBy(...)`, before the look runs; a `look_at` trigger that fires ends the command | `internal/usercommands/usercommands.go:388-401` |
+| (O19) Room 6258's noun `guide` is Dewey's description ("Wiry, plain-dressed, patient, and warm ... still means every bit of it."); its noun `dewey` is a shorter text | `_datafiles/world/dogmud/rooms/newcomer_antechamber/6258.yaml:19-24, 40-43` |
+| (O19) The stone's `look_at` triggers (`room: 6258`, `noun: stone`, an `actor:` text that replaces the look) are the pattern, and fire in the player's copy of 6258 | `28-waking_to_gaius.yaml:281-320` |
+| (O19) The bare-look trigger (has `28-hinted`, missing `28-looked`) matches `look guide` too; a `look guide` typed before the bare look reaches it because a `look_at` trigger needing `28-looked` does not fire, and after it the `look_at` trigger ends the command before `command_issued` | `28-waking_to_gaius.yaml:255-266`; `usercommands.go:395-401, 539-553` |
+| (O20) `placesOf` counts a trigger's `room`, `conditions.in_room`, `mob`, `area` and `zone` | `internal/questengine/destination.go:249-275` |
+| (O20) Which step owns each changed trigger, by the latest token its `has` lists: look (`28-looked`) step `looked`; the guide `look_at` (`28-looked`) `looked`; get (`28-carry_prompt`) `carry_prompt`, with `item:` only, no place; consider (`28-checked_cooldowns`) `checked_cooldowns`; attack (`28-considered`) `considered`. So the boot rule flags exactly `looked`, `checked_cooldowns` and `considered` | quest 28 YAML; `destination.go:249-275` |
+| (O20) Quest 28 has 18 `anywhere` steps; 31, 38, 47, 50, 55, 98 and 99 one each, 42 three. Only quest 28's triggers change, and the boot rule passes the others today (a finding panics at boot), so none of them is flagged | `grep -c "destination: anywhere" _datafiles/world/dogmud/quests/*.yaml`; `destinations_rule.go:79-85` |
+| (O20) The old steps were not wrong under the rule: a `command_issued` trigger with only `noun:` names no place, so `anywhere` passed. The conflict appears only once the triggers name Dewey or the effigy | `destination.go:249-275` |
 
 **Decisions taken without asking:**
 
@@ -8869,11 +8883,13 @@ Owner ruling O14 (2026-12-04). Four steps of Waking to Gaius listen on `command_
 | `considered` and `attacked` name the effigy (`mob: 9614`), not `target: mob` | `consider dewey` also raises the event (consider.go reports on any creature), and the lesson's line says the effigy cannot be won | `target: mob` for attack only |
 | The O14 standing rule is held by a guard over shipped quests: no `command_issued` trigger carries `noun:` | A ruling is recorded where it is enforced; a guard leaves the web builder's vocabulary alone | Refuse it in `quests.Validate` at boot and drop `noun` from `command_issued` in `questEventVocab` and `quests.js` |
 | Quest 28's bare `command_issued` triggers (hint, look, status, skills, spells, inventory, help, conditions, cooldowns) stay | Their `Command` is the verb; a press sends the same verb | |
-| What a typed `look guide` does: Q4. The quest log on three steps: Q5 | | |
+| O19 is built as Q4's option B: a `look_at room: 6258 noun: guide` trigger beside the look-at-Dewey `command` trigger, both granting `examined` with the same Dewey line; its `actor:` text is the guide noun's text, held equal by a test | O19 asks that both work without matching typed text; `look_at` matches the room word the look resolves, not the words typed (`examine guide` and `l guide` reach it too) | Drop the `actor:` text (then the look would show nothing: a fired `look_at` ends the command) |
+| Dewey's line and the hint keep teaching `look guide` | O19 keeps the room-word lesson working; nothing a player reads changes | Teach `look dewey` |
+| Per O20, `destination: anywhere` is deleted from `looked`, `checked_cooldowns` and `considered` only; every other `anywhere` step keeps it | The boot rule flags exactly those three once the triggers change | |
 
 **Files:** see the File map's Task 18 row.
 
-- [ ] **Step 1 (questengine, TDD):** tests first, seen red. In `TestQuest28_WalksFromTheOfferToTheLanding` change the four rows to the action events: `{"command", EventDetails{RoomId: 6258, Command: "look", MobId: 9491, TargetKind: "mob"}, "examined"}`, `{"item_gain", EventDetails{RoomId: 6260, ItemId: 2, Reason: "get"}, "got"}`, `{"command", EventDetails{RoomId: 6262, Command: "consider", MobId: 9614, TargetKind: "mob"}, "considered"}`, `{"command", EventDetails{RoomId: 6262, Command: "attack", MobId: 9614, TargetKind: "mob"}, "attacked"}`. Add `TestQuest28_TypedWordsAloneMoveNothing`: from each of `looked`, `carry_prompt`, `checked_cooldowns` and `considered`, the old `command_issued` event with its noun leaves the step where it was; `consider` aimed at Dewey (MobId 9491) leaves `checked_cooldowns`. Change `TestQuest28_SavedPlayersResume` (:172) to the `item_gain`, and `TestQuest28_LookLessonIsAHighlightedNoun` and `...RewardsACloseLook` to the triggers Q4's answer gives. Then the YAML: the four triggers become
+- [ ] **Step 1 (questengine, TDD):** tests first, seen red. In `TestQuest28_WalksFromTheOfferToTheLanding` change the four rows to the action events: `{"command", EventDetails{RoomId: 6258, Command: "look", MobId: 9491, TargetKind: "mob"}, "examined"}`, `{"item_gain", EventDetails{RoomId: 6260, ItemId: 2, Reason: "get"}, "got"}`, `{"command", EventDetails{RoomId: 6262, Command: "consider", MobId: 9614, TargetKind: "mob"}, "considered"}`, `{"command", EventDetails{RoomId: 6262, Command: "attack", MobId: 9614, TargetKind: "mob"}, "attacked"}`. Add `TestQuest28_TypedWordsAloneMoveNothing`: from each of `looked`, `carry_prompt`, `checked_cooldowns` and `considered`, the old `command_issued` event with its noun leaves the step where it was; `consider` aimed at Dewey (MobId 9491) leaves `checked_cooldowns`. Change `TestQuest28_SavedPlayersResume` (:172) to the `item_gain`. `TestQuest28_LookLessonIsAHighlightedNoun` (:232-249) now pins two triggers granting `examined`: the `command look mob 9491` trigger and the `look_at room 6258 noun guide` trigger, and adds the equality check (O19): the `look_at` trigger's `actor:` text, whitespace-folded, equals room 6258's noun `guide` text loaded from `rooms/newcomer_antechamber/6258.yaml`. `...RewardsACloseLook` (:258-) counts the `look_at` guide trigger where it counted the `command_issued` one. Add rows to the walk: from `looked`, `{"look_at", EventDetails{RoomId: 6258, Noun: "guide"}, "examined"}` advances as the look at Dewey does. Then the YAML: the four triggers become
 
 ```yaml
   - event: command          # O14: looking at Dewey, typed or pressed
@@ -8893,7 +8909,25 @@ Owner ruling O14 (2026-12-04). Four steps of Waking to Gaius listen on `command_
     conditions: {has: [28-considered], missing: [28-attacked]}
 ```
 
-each keeping its own `actions:` unchanged, with Q4's `look_at` trigger if its answer is B, and the step destinations as Q5's answer gives (A: delete `destination: anywhere` from `looked`, `checked_cooldowns` and `considered`). Rewrite the comments over the look triggers (:225-235, :253-254): the order note (#495) no longer applies, since the look event is raised inside the look and `command_issued` after it. Sabotage: put `event: command_issued` and `noun: effigy` back on the consider trigger and see the walk fail at `considered`; restore.
+each keeping its own `actions:` unchanged, plus the O19 trigger, placed right after the look at Dewey:
+
+```yaml
+  # O19: the room word `guide` finishes the step too. A look_at that fires
+  # ends the command, so its text stands in for the look and must stay the
+  # guide noun's text in rooms/newcomer_antechamber/6258.yaml (a test holds
+  # the two equal).
+  - event: look_at
+    room: 6258
+    noun: guide
+    conditions: {has: [28-looked], missing: [28-examined]}
+    actions:
+      - grant: 28-examined
+      - actor: >-
+          Wiry, plain-dressed, patient, and warm in a way nothing else here is. ...
+      - npc_say: <the same Dewey line as the trigger above>
+```
+
+(the `actor:` text copied whole from 6258.yaml:19-24). Per O20, delete `destination: anywhere` from `looked`, `checked_cooldowns` and `considered` (:43, :129, :135), so the destination is inferred. Rewrite the comments over the look triggers (:225-235, :253-254): the order note (#495) no longer applies, since the look event is raised inside the look and `command_issued` after it. Sabotage: put `event: command_issued` and `noun: effigy` back on the consider trigger and see the walk fail at `considered`; restore. Second sabotage: change one word of the guide trigger's `actor:` text; the equality check fails; restore. Third: put `destination: anywhere` back on `considered`; `go test . -run TestSmoke_ShippedQuestsPassTheLoop -count=1` (the shipped-quest sweep, `quest_loop_smoke_test.go:41`, which calls `questengine.Destinations`) names `walk-destination-anywhere` for step `considered`; restore.
 - [ ] **Step 2 (look and attack raise the event, TDD):** new `internal/usercommands/quest_command_look_attack_test.go`, with a probe like `listenForCommand` whose trigger also sets `Mob: 1` (the test Skeleton's template, `addSkeleton`, `touch_interact_test.go:194-202`) and `Target: "mob"`. `TestLook_ACreatureRaisesTheCommandEvent`: `Look("#101", ...)` and `Look("skeleton", ...)` fire it; `Look("", ...)` and a room noun do not. `TestAttack_AStartedFightRaisesTheCommandEvent`: `attack #101` fires it; an attack on a harm-blocked mob (`NonCombatant`) does not. Seen red. Then the code: in `look.go`, before the creature branch's `return true, nil` (:168),
 
 ```go
@@ -8904,7 +8938,7 @@ each keeping its own `actions:` unchanged, with Q4's `look_at` trigger if its an
 ```
 
 and in `attack.go`, after the mob commit (:264-266) `if engaged { questengine.NotifyCommand(user, room.RoomId, `attack`, questengine.TargetMob(m)) }`, and on the player branch the same with `questengine.TargetPlayer()` when its `targeting.Commit` returns true. Sabotage: drop the look call; `TestLook_...` fails; restore. Run `go test ./internal/guards/ -run TestCommandEventsOnlyThroughNotifyCommand -count=1` (a NotifyCommand call passes it).
-- [ ] **Step 3 (the smoke walk, TDD):** in `coulee_spine_smoke_test.go`, `lessonsTo` runs the four lessons as button lines through the game's doors: `w.typed("look", fmt.Sprintf("#%d", dewey.InstanceId))` (Dewey from `w.npc(spineDewey)`), `w.typed("get", token.ShorthandId())` (item 2 from room 6260's floor), `w.typed("consider", "#"+effigy)` and `w.typed("attack", "#"+effigy)` (the effigy from `w.npc(9614)`). New `TestSmoke_Quest28LessonsByButtonLinesAndTypedWords` walks the same four by typed words (`look dewey`, `get token`, `consider effigy`, `attack effigy`), plus `look guide` as Q4's answer says. Seen red before Steps 1 and 2 land (the press lines move nothing); green after. Sabotage: change the `item_gain` trigger's `item: 2` to `item: 3`; both walks stop at `carry_prompt`; restore.
+- [ ] **Step 3 (the smoke walk, TDD):** in `coulee_spine_smoke_test.go`, `lessonsTo` runs the four lessons as button lines through the game's doors: `w.typed("look", fmt.Sprintf("#%d", dewey.InstanceId))` (Dewey from `w.npc(spineDewey)`), `w.typed("get", token.ShorthandId())` (item 2 from room 6260's floor), `w.typed("consider", "#"+effigy)` and `w.typed("attack", "#"+effigy)` (the effigy from `w.npc(9614)`). New `TestSmoke_Quest28LessonsByButtonLinesAndTypedWords` walks the same four by typed words (`look dewey`, `get token`, `consider effigy`, `attack effigy`), and a third walk that finishes `examined` by a typed `look guide` instead (O19). Seen red before Steps 1 and 2 land (the press lines move nothing); green after. Sabotage: change the `item_gain` trigger's `item: 2` to `item: 3`; both walks stop at `carry_prompt`; restore.
 - [ ] **Step 4 (the guard, TDD):** `internal/guards/quest_command_issued_noun_guard_test.go`: `TestQuestTriggers_CommandIssuedTakesNoNoun` loads every shipped quest and names each `command_issued` trigger with a `noun`, failing with "O14: quests key on the action; use command, item_gain or look_at". It also asserts the scan saw quest 28's 9 bare `command_issued` triggers, so an empty scan cannot pass. Seen red before Step 1 (it names the four), green after. Sabotage: add `noun: x` to the hint trigger; red; restore.
 - [ ] **Step 5:** regenerate the builder fixture with the project's own generator, `UPDATE_QUEST_FIXTURES=1 go test ./modules/gmcp/ -run TestBuilderFixtures -count=1`, then run it again without the variable, and `node tools/jstest/questbuilder.test.js` (fixture 28 keeps its whispers and other `anywhere` steps). Docs: `internal/questengine/context.md` ("a few cases worth knowing": `look` raises `command` aimed at a creature looked at by name or ref, `attack` once a fight started; O14's rule); `.claude/skills/dogmud-authoring-quests/SKILL.md` "Command trigger filters" (one paragraph: a step keys on the action, never `command_issued` with a noun, O14; the guard); `docs/PATCH_NOTES.md`, the 3c entry: "In the tutorial, the lessons to look at Dewey, pick up the token, size up the effigy and attack it now count when you use the buttons, and when you name Dewey or the effigy in your own words." Gate: `go test . ./internal/guards/ ./internal/questengine/ ./internal/usercommands/ ./modules/gmcp/ -count=1`, `DOGMUD_BOOT_SMOKE=1 go test . -run 'TestSmoke' -count=1` (the quest loop sweep `TestSmoke_ShippedQuestsPassTheLoop`, `quest_loop_smoke_test.go:41`, must report no finding), gofmt, `bash tools/lint.sh`; commit by named paths.
 
@@ -8912,7 +8946,7 @@ and in `attack.go`, after the mob commit (:264-266) `if engaged { questengine.No
 
 ### Task 19: Flee's cell shows what unblocks it (O15)
 
-Owner ruling O15 (2026-12-04). While the player is knocked down, the fight's Flee cell shows Stand, which is what lets them flee; the same cell is drawn on the deck, the Map tab and the Health tab, so all three follow. Nothing a player can type ends a grapple (a fact the lead did not expect), so what the cell shows while grappled is Q6; until it is answered the cell stays Flee there.
+Owner ruling O15 (2026-12-04). While the player is knocked down, the fight's Flee cell shows Stand, which is what lets them flee; the same cell is drawn on the deck, the Map tab and the Health tab, so all three follow. Nothing a player can type ends a grapple, so per O21 the cell stays Flee while grappled, dim, and a tap still runs `flee`, which answers with the game's grapple refusal line.
 
 **Facts verified against source (worktree at `6fa474852`, 2026-12-04):**
 
@@ -8933,6 +8967,9 @@ Owner ruling O15 (2026-12-04). While the player is knocked down, the fight's Fle
 | Guard 6 maps each command a fixed button runs to its tree and fails on two trees; `stand` has no button today; its coverage row is `More > Recover > Stand`, plan 3b | `internal/usercommands/button_home_guard_test.go:44-85, 161-216`; `internal/buttons/coverage.yaml:333-335` |
 | Fixture for a prone or clinched character | `internal/usercommands/usercommands_test.go:41-53` (`setCombatPositionParallel`) |
 | The Flee cell test today | `internal/usercommands/touch_combat_test.go:155-163` |
+| (O21) `Face.Dim` exists ("never from per-round busy state", P19); a grapple is a position, not busy state | `internal/buttons/provider.go:19-31` |
+| (O21) The client draws `dim` from the server's button wherever it draws it: `srvCell` copies `dim: !!b.dim`, and the Map tab's Flee is `srvCell(flee, ...)` | `_datafiles/html/public/static/js/touchdeck.js:801-805, 984` |
+| (O21) A dim button still presses (the 3c patch note: "You can still tap a dim one, and the game tells you why it waits"); the grapple refusal line is `<ansi fg="red">You can't flee while grappled!</ansi>` | `docs/PATCH_NOTES.md:6`; `internal/usercommands/flee.go:26` |
 
 **Decisions taken without asking:**
 
@@ -8945,7 +8982,7 @@ Owner ruling O15 (2026-12-04). While the player is knocked down, the fight's Fle
 | Label `Stand`, aria `Stand up` | The verb the refusal names ("Stand up first!") | |
 | The Flee mark and Health slot 1 stay on the cell whatever it shows; Stand is drawn like Flee (a fixed cell, no dotted edge) | O15: the same place, wherever Flee appears | A dotted edge, as the game's contextual buttons have |
 | In a fight Stand's one fixed home is the Flee cell; the coverage row says so, and "Handed to later plans" tells 3b not to offer Stand under More in a fight | Guard 6 holds one fixed home per command | |
-| While grappled the cell stays Flee until Q6 is answered | No action unblocks it | Q6 |
+| While grappled the face is `Flee`, key `flee`, `Dim: true`, aria `Flee (you are grappled)` | O21. The same key keeps the same id, so the press runs `flee` and the game says the grapple line; the aria tells a screen reader user why it is dim, since a dim state alone is not spoken | Aria left as `Flee` |
 
 **Files:** see the File map's Task 19 row.
 
@@ -8967,15 +9004,19 @@ func FleePosition(c *characters.Character) FleeRefusal {
 ```
 
 `FleeGate` ends `return FleePosition(c)` after its this-round case; `fleeVetoReason` returns `FleePosition(c)` when it is not `FleeOK`. Sabotage: swap the two cases; the clinch row fails; restore. Run `go test ./internal/actions/ ./internal/usercommands/ -run 'Flee' -count=1` (`TestFlee_EveryRefusalHasALine` and the once-a-round tests unchanged).
-- [ ] **Step 2 (the cell, TDD):** in `touch_combat_test.go`, `TestCombat_FleeCellShowsStandWhileDown`: in a fight (`fightKit`), prone (`setCombatPositionParallel(..., position.Prone)`): the CellFlee button reads `Stand`, aria `Stand up`, `Flee` true, `Health` 1, and its press runs `stand`; standing again it reads `Flee` with a different id, and a press on the Stand id is stale (`buttons.Press` not OK); in a clinch it reads `Flee` (Q6 pending). Change `top_test.go:261` to `ShortcutId(viewer.UserId, CellFlee, "flee")`, the same id on two builds. Seen red. Then the provider:
+- [ ] **Step 2 (the cell, TDD):** in `touch_combat_test.go`, `TestCombat_FleeCellShowsStandWhileDown`: in a fight (`fightKit`), prone (`setCombatPositionParallel(..., position.Prone)`): the CellFlee button reads `Stand`, aria `Stand up`, `Flee` true, `Health` 1, and its press runs `stand`; standing again it reads `Flee` with a different id, and a press on the Stand id is stale (`buttons.Press` not OK); in a clinch (`position.Clinch`) and in a ground grapple it reads `Flee`, `Dim` true, aria `Flee (you are grappled)`, the same id as the standing Flee, and its press runs `flee`, whose reply is the grapple line (O21). Change `top_test.go:261` to `ShortcutId(viewer.UserId, CellFlee, "flee")`, the same id on two builds. Seen red. Then the provider:
 
 ```go
 func (fleeProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	if !fighting(ctx) {
 		return buttons.Face{}, false
 	}
-	if actions.FleePosition(ctx.User.Character) == actions.FleeRefuseProne {
+	switch actions.FleePosition(ctx.User.Character) {
+	case actions.FleeRefuseProne:
 		return buttons.Face{Label: `Stand`, Aria: `Stand up`, Key: `stand`}, true // O15
+	case actions.FleeRefuseGrappled:
+		// O21: nothing unblocks a grapple; dim, and a tap says why.
+		return buttons.Face{Label: `Flee`, Aria: `Flee (you are grappled)`, Key: `flee`, Dim: true}, true
 	}
 	return buttons.Face{Label: `Flee`, Key: `flee`}, true
 }
@@ -8991,15 +9032,14 @@ func (fleeProvider) Line(ctx *buttons.Context, _ bool) (string, bool) {
 }
 ```
 
-and in `placedButton` the Flee cell takes `ShortcutId(uid, slot, face.Key)` (and `dropShortcut` when it shows nothing) while `Home` stays `HomeFixed`; update the `RoleId` doc (`ids.go:125-127`), which names CellFlee. Sabotage: return the Flee face for prone; the test fails on the label; restore. Run guard 6 (`go test ./internal/usercommands/ -run 'TestButtons_' -count=1`) and guard 9 (`go test ./modules/gmcp/ -run TestButtonsWatch -count=1`).
-- [ ] **Step 3 (Q6):** once Q6 is answered, the grappled face as it says (B: `Face{Label: "Flee", Key: "flee", Dim: true}`, the press still runs `flee` for its line), with its own row in Step 2's test and a sabotage.
-- [ ] **Step 4:** no client change (the client draws the server's label in all three places); run every jstest and webclient test. `internal/buttons/coverage.yaml` stand row: `home: "More > Recover > Stand; in a fight, the Flee cell while knocked down (O15)"`, `plan: "3b"`. Docs: `internal/buttons/context.md` (the Flee cell's keyed id), `internal/usercommands/context.md` (the Flee cell's faces); `docs/PATCH_NOTES.md`, the 3c entry: "In a fight, when you are knocked down, Flee becomes Stand, on the buttons, the Map tab and the Health tab. Tap it to get up, and Flee comes back." Gate as Task 18 Step 5; commit by named paths.
+and in `placedButton` the Flee cell takes `ShortcutId(uid, slot, face.Key)` (and `dropShortcut` when it shows nothing) while `Home` stays `HomeFixed`; update the `RoleId` doc (`ids.go:125-127`), which names CellFlee. Sabotage: return the Flee face for prone; the test fails on the label; restore. Second: drop `Dim: true` from the grappled face; the clinch row fails; restore. Run guard 6 (`go test ./internal/usercommands/ -run 'TestButtons_' -count=1`) and guard 9 (`go test ./modules/gmcp/ -run TestButtonsWatch -count=1`).
+- [ ] **Step 3:** no client change (the client draws the server's label in all three places); run every jstest and webclient test. `internal/buttons/coverage.yaml` stand row: `home: "More > Recover > Stand; in a fight, the Flee cell while knocked down (O15)"`, `plan: "3b"`. Docs: `internal/buttons/context.md` (the Flee cell's keyed id), `internal/usercommands/context.md` (the Flee cell's faces); `docs/PATCH_NOTES.md`, the 3c entry: "In a fight, when you are knocked down, Flee becomes Stand, on the buttons, the Map tab and the Health tab. Tap it to get up, and Flee comes back. While you are grappled, Flee is dim; tapping it tells you why you can't flee." Gate as Task 18 Step 5; commit by named paths.
 
 ---
 
 ### Task 20: The tutorial's effigy fight: no flee before Dewey asks (O17)
 
-Owner direction O17 (2026-12-04, from Malia's report). In The Proving (6262), a flee is refused until quest 28 asks for it, which is the `tripped` step (its hint says "Type flee", and Dewey's third whisper after the trip asks for it). The refusal lives in 6262's room tree, the way the room already refuses a walk, so a typed `flee`, the deck's Flee and the Map tab's Flee get the same answer. The death half (back to The Proving, never the Mending Hut) has no mechanism to reuse: it is Q8, and its step waits.
+Owner direction O17 (2026-12-04, from Malia's report). In The Proving (6262), a flee is refused until quest 28 asks for it, which is the `tripped` step (its hint says "Type flee", and Dewey's third whisper after the trip asks for it). The refusal lives in 6262's room tree, the way the room already refuses a walk, so a typed `flee`, the deck's Flee and the Map tab's Flee get the same answer. Dewey's line is O22's. The death half is O23: a new player on route 1 gets a home key the respawn maps to their own copy of The Proving, their home goes back to the Mending Hut when they leave the tutorial, and the player command `suicide` leaves the game (Steps 3 to 5).
 
 Source contradicts one part of the report: an early flee does not lock a player out today. The Landing's tree grants `28-fled` on arrival to a player who holds the quest without it, and `TestSmoke_FleeFromAnEarlyLessonOpensTheHandIn` walks that from every lesson of the ring. The flee half is built as the owner directed regardless.
 
@@ -9023,15 +9063,34 @@ Source contradicts one part of the report: an early flee does not lock a player 
 | No room, zone or quest key names a respawn room: the zone config's `death_policy` only decides whether an instance revokes access | `internal/rooms/zoneconfig.go:11-32`; `internal/hooks/Death_PlayerAnnouncement.go:52-60, 143-152` |
 | The antechamber is a per-player ephemeral copy of the `TutorialRooms`; `SameEphemeralCopy` and `FindEphemeralRoomIds` can find a copy's 6262 | `internal/usercommands/start.go:221-260`; `internal/rooms/ephemeral.go:43-53, 172-185` |
 | The effigy deals no damage (species 19, zero base damage; vitality 100200) | `mobs/newcomer_antechamber/9614-straw_effigy.yaml:27-36` |
+| (O23) Option 1 is the menu entry `{Id: "1", Label: "New to text MUDs"}`; `onboardingRoute` maps it to `routeNewbie`, whose branch calls `grantNewcomerMarker` (quest flag `30-newcomer=new`) and then `startInAntechamber`, falling back to `startInCoulee` when the copy cannot be made | `internal/usercommands/start.go:74-84, 146-152, 176-185, 279-281`; `internal/quests/engine_flags.go:7-8` |
+| (O23) `startInAntechamber` is the one caller of the copy: `rooms.CreateEphemeralRoomIds` over `TutorialRooms` (6258, 6259, 6260, 6261, 6262, 6467), then moves the player to the copy of the first. So the tutorial rooms are per-player copies, and 6262 has no fixed room id while the player is in it | `start.go:221-260`; `_datafiles/config.yaml:2747` |
+| (O23) Death is synchronous: `Die` moves Alive to Dead, then (players only) Dead to Respawning to Alive in the same call; the teleport is the Dead to Respawning observer, `rooms.MoveToRoom(u.UserId, c.ResolveRespawnRoom())`, so the player is still in the room they died in when it runs. `submission_outcome.go:287` takes the same transition | `internal/characters/die.go:68-83`; `internal/hooks/Respawn_PlayerTeleport.go:19-40`; `internal/combat/submission_outcome.go:287` |
+| (O23) `HomeLocations` maps a home key to a fixed room id; `ResolveRespawnRoom` falls back to `"default"` (5209) for an unknown key; `sethome` lists `HomeLocationNames` and refuses a key not in `HomeLocations`, and shows the default's name for a current key it does not know | `internal/characters/respawn_home.go:10-40`; `internal/usercommands/sethome.go:17-59` |
+| (O23) The `home` setting is read only by `ResolveRespawnRoom` and `sethome`; `SetSetting(name, "")` deletes it (back to default) | `grep -rn 'GetSetting("home")\|SetSetting("home"'`; `internal/characters/character.go:771-781` |
+| (O23) `rooms.FindEphemeralRoomIds(template)` lists every live copy of a room, and `rooms.SameEphemeralCopy(a, b)` says whether two rooms are in one copy (one chunk per `CreateEphemeralRoomIds` call); no helper yet gives "the copy of template T in the copy holding room R" | `internal/rooms/ephemeral.go:43-53, 176-185`; their only caller, `internal/questengine/destination.go:150` |
+| (O23) A move between rooms queues `events.RoomChange{UserId, FromRoomId, ToRoomId}`; `CleanupEphemeralRooms` frees a copy once no player is in it | `internal/events/eventtypes.go:338-344`; `internal/rooms/roommanager.go:528`; `internal/hooks/RoomChange_CleanupEphemeralRooms.go:13-27`; `hooks.go:42-53` |
+| (O23) Dewey sends the player on with `move_player room_id: 5200` (after the hand-in `ready`), and 6467's rescue branch does the same; `tutorial` teleports to the start room. Logging out inside a tutorial copy sets the saved room to -1 | `behaviors/newcomer_antechamber/9491-dewey.yaml:46, 77-78`; `behaviors/rooms/newcomer_antechamber/6467.yaml:46-47`; `internal/usercommands/tutorial.go:28-31`; `internal/hooks/PlayerDespawn_HandleLeave.go:160-168` |
+| (O23) Nothing in the engine runs the player command `suicide`. Death at zero health calls `Character.Die(..., life.TriggerHealthZero)` directly: the combat sweep, the auto-heal sweep, damage over time and the attributed `CharacterDied` route. The comments that say the combat loop queues `suicide` (`suicide.go:24-28`, `validate.go:352`, `internal/combat/context.md:1973`) are stale | `internal/hooks/NewRound_DoCombat.go:507`; `NewRound_AutoHeal.go:70`; `Condition_ApplyConditions.go:200`; `CharacterDied_RouteDeath.go:71`; `grep -rn '"suicide"\|\`suicide\`' --include=*.go internal modules` finds only the two registrations |
+| (O23) The player command: `usercommands.Suicide` (`life.TriggerSuicide`, and the ReviveOnDeath branch), registered `` `suicide`: {Suicide, true, true, false} ``; its only reader of `Character.LastSuicideRound` | `internal/usercommands/suicide.go:17-65`; `usercommands.go:245`; `internal/characters/character.go:350` |
+| (O23) The mob command `suicide` stays: mobs run it from content (`suicide vanish` in Sullen Garrow's tree, the loot goblin's idle line, the faerie folk) | `internal/mobcommands/mobcommands.go:98`; `behaviors/pothole_coulee/9158-sullen_garrow.yaml:39`; `mobs/endless_trashheap/13-loot_goblin.yaml:7` |
+| (O23) The player command's other surfaces: help `_datafiles/world/dogmud/templates/help/suicide.template` (none in `default`), keyword `dogmud/keywords.yaml:44`, coverage row `coverage.yaml:353-354` (typed only, spec 7.5), the spec's typed-only list, `TestSuicideAlreadyDead` (`usercommands_test.go:6089-6100`), the messaging allowlist entry `messaging_surface_guard_test.go:1411` | as listed; `docs/superpowers/specs/2026-11-27-touch-command-bar-design.md:268` |
 
 **Decisions taken without asking:**
 
 | Decision | Why | If wrong |
 |---|---|---|
-| A new first sequence in 6262's tree: `command_matches [flee]`, `player_has_quest 28-start`, `player_missing_quest 28-tripped`, `mob_say 9491` (Q7's line), `intercept` | The existing way a room refuses a command; one rule for typed, deck and Map | A check in `flee.go` |
+| A new first sequence in 6262's tree: `command_matches [flee]`, `player_has_quest 28-start`, `player_missing_quest 28-tripped`, `mob_say 9491` (O22's line, `hint` in the command color as the walk gate at `6262.yaml:20-22` draws it), `intercept` | The existing way a room refuses a command; one rule for typed, deck and Map | A check in `flee.go` |
 | Only while the quest is held (`28-start`) | A player who set the quest aside keeps flee, the way out that The Landing's set-aside branches already serve | Refuse anyone missing `28-tripped` (one who set it aside could leave a fight only by taking the quest back from Dewey) |
 | Refused in a fight or out of one | No room-tree condition reads the fight; out of one, flee would only say there is nothing to flee from | |
 | The Landing's early-flee branch and `TestSmoke_FleeFromAnEarlyLessonOpensTheHandIn` stay as a safety net; their comments, and quest 28's at :667-671, are corrected | Harmless, and the arrival grant still serves a resume | Delete the branch and the test |
+| (O23) The respawn point lives in the existing `home` setting: `startInAntechamber`, once the copy exists, sets `home` to a new key `characters.TutorialHomeKey` (`tutorial`). The key is in neither `HomeLocations` nor `HomeLocationNames`, so `sethome` never lists or accepts it | The owner's preferred mechanism; set on the one path that puts a player in the copy, so the route 2 and 3 players and a route 1 player whose copy failed never get it | A zone setting, as Q8's option A had it |
+| (O23) The copy is found at the teleport: `Respawn_PlayerTeleport` asks a new `respawnRoom(c)`, which for the tutorial key returns the copy of `characters.TutorialRespawnRoom` (6262) in the same copy as the room the player died in (new `rooms.CopyOfIn(template, near int) (int, bool)`, built on `FindEphemeralRoomIds` and `SameEphemeralCopy`), and otherwise `c.ResolveRespawnRoom()` | The copy has no fixed id, and `characters` cannot ask `rooms` (rooms imports characters); the player is still in the death room when the teleport runs. `ResolveRespawnRoom` answers 5209 for the unknown key, so `RespawningData.DestRoomId` and the submission path stay safe | Put the lookup in `ResolveRespawnRoom` through an injected func |
+| (O23) Outside the tutorial copy the tutorial key means the Mending Hut (the fallback), so a stale key can never strand anyone | Covers a logout inside the tutorial (saved room -1) and any path out that skips the reset | |
+| (O23) The reset is a `RoomChange` listener, `ResetTutorialHomeOnLeave`: a player whose `home` is the tutorial key, moving from a tutorial copy to a room that is not in the same copy, gets `SetSetting("home", "")`, silently | One rule covers Dewey's send-off, 6467's rescue and `tutorial`, rather than an action on each `move_player`. It clears only the tutorial key, so a home the player chose with `sethome` during the tutorial is kept | A btree action on Dewey's send-off only |
+| (O23) A player who types `sethome` inside the tutorial replaces the tutorial key, and then dies to their chosen home | Their own choice; `sethome` is not taught there | Refuse `sethome` while the home is the tutorial key |
+| (O23) The player command `suicide` is deleted outright (`usercommands/suicide.go`, its registration, `Character.LastSuicideRound`), not refused by flag | The engine never runs it (facts above), so deleting it cannot touch death; a typed `suicide` then gets the ordinary unknown-command reply, as `break` does (Task 21) | Keep the command for the engine and refuse `CmdTyped\|CmdFromClient` |
+| (O23) The ReviveOnDeath branch goes with the command, and the stale comments about the command (`CharacterDied_RouteDeath.go:50-60` and its test's :60-70, `validate.go:352`, `die.go:31-33`, `combat/context.md:1966-1985`) are corrected | That branch served only a typed `suicide`; queued deaths revive in `RouteAttributedDeath` (`CharacterDied_RouteDeath.go:63-67`), and the backstop sweeps (`shouldSweepReap`, :145-152) are unchanged | |
 
 **Files:** see the File map's Task 20 row.
 
@@ -9057,14 +9116,39 @@ Source contradicts one part of the report: an early flee does not lock a player 
           do: mob_say
           mob_id: 9491
           text: >-
-            <Q7's line>
+            Not yet. Stay with the lesson, and I will tell you when to run.
+            Type <ansi fg="command">hint</ansi> if you are not sure what to
+            do next.
         - type: action
           do: intercept
 ```
 
 placed first in the selector, and the header comment updated (flee is gated too). Sabotage: change `[flee]` to `[fle]`; the probe fails; restore.
 - [ ] **Step 2:** correct the comments that say a flee is possible at any lesson: quest 28 at :667-671, `6467.yaml:7-11` (job 1: now a safety net; the ring refuses an early flee), and `TestSmoke_FleeFromAnEarlyLessonOpensTheHandIn`'s comment (`coulee_spine_smoke_test.go:340-342`). `docs/PATCH_NOTES.md`, the 3c entry: "In the tutorial's practice ring, you can't run from the effigy until Dewey asks you to. He tells you to wait." Gate: `DOGMUD_BOOT_SMOKE=1 go test . -run 'TestSmoke' -count=1`, `go test ./internal/behaviortree/ ./internal/questengine/ -count=1`; commit by named paths.
-- [ ] **Step 3 (Q8, waits):** the death half as Q8's answer says, TDD, with its own facts table and sabotage. Under Q8's option A that is: a zone-config key read where the respawn room is chosen, a test that a player who dies in a copy of 6262 is moved to the same copy's 6262 and one who dies in an ordinary room still goes home, and the zone file `newcomer_antechamber/zone-config.yaml` naming 6262.
+- [ ] **Step 3 (the tutorial home, TDD):** tests first, seen red.
+  - `internal/rooms/ephemeral_copy_test.go`, `TestCopyOfIn_FindsTheTemplateInTheSameCopy`: two `CreateEphemeralRoomIds` calls over the same two template rooms; `CopyOfIn(t2, copyA[t1])` is `copyA[t2]`, never `copyB[t2]`; a template room as `near` gives false.
+  - `internal/characters/respawn_home_test.go`: `TestTutorialHomeKey_IsNoChoosableHome`: the key is in neither `HomeLocations` nor `HomeLocationNames`, and `ResolveRespawnRoom` answers 5209 for it.
+  - `internal/usercommands`: `TestSetHome_NeverOffersTheTutorial`: `sethome` with no argument lists no `tutorial`, and `sethome tutorial` is refused with the unknown-location line (`sethome.go:47-52`).
+  - Root `coulee_spine_smoke_test.go`, `TestSmoke_DeathInTheTutorialWakesInTheProving`: a route 1 start (`usercommands.Start` answered `1`, or `startInAntechamber` through an exported test seam if the prompt is too heavy) sets `home` to the key; the player walked to the copy's 6262 dies (`Character.Die(state.ActorRef{}, life.TriggerHealthZero)`) and is in the same copy's 6262 afterwards, not 5209, and the copy is still alive. A route 2 start never gets the key. After Dewey's send-off (`lessonsTo` to the hand-in, then the `ready` topic), `home` is empty and a death goes to 5209. A player with the key who has `sethome thornwall` keeps Thornwall after the send-off.
+  Then the code: in `respawn_home.go`, `const TutorialHomeKey = "tutorial"` and `const TutorialRespawnRoom = 6262` with a comment (O23: set by route 1, mapped by the respawn hook to the player's own copy, never offered by `sethome`); in `ephemeral.go`, `CopyOfIn`; in `Respawn_PlayerTeleport.go`,
+
+```go
+// respawnRoom is where c wakes (O23): a route 1 player who dies inside their
+// tutorial copy wakes in that copy's Proving; anyone else, and the tutorial
+// key anywhere else, goes home (ResolveRespawnRoom falls back to 5209).
+func respawnRoom(c *characters.Character) int {
+	if c.GetSetting("home") == characters.TutorialHomeKey {
+		if id, ok := rooms.CopyOfIn(characters.TutorialRespawnRoom, c.RoomId); ok {
+			return id
+		}
+	}
+	return c.ResolveRespawnRoom()
+}
+```
+
+  called where `ResolveRespawnRoom` was (:34); in `start.go`'s `startInAntechamber`, after `CreateEphemeralRoomIds` succeeds, `user.Character.SetSetting("home", characters.TutorialHomeKey)`; a new `internal/hooks/RoomChange_ResetTutorialHome.go` with `ResetTutorialHomeOnLeave` (the player's home is the key, `FromRoomId` is a copy of a `TutorialRooms` room via `rooms.GetOriginalRoom`, `ToRoomId` is not in the same copy: `SetSetting("home", "")`), registered beside `CleanupEphemeralRooms` in `hooks.go:42-53`. Sabotages: make `respawnRoom` return `ResolveRespawnRoom()` always; the smoke wakes at 5209 and fails; restore. Drop the listener's registration; the send-off row keeps the key and fails; restore. Clear any home in the listener (not only the key); the Thornwall row fails; restore.
+- [ ] **Step 4 (`suicide` leaves the player's commands, TDD):** tests first, seen red. `TestSuicide_PlayersCannotTypeIt` (`internal/usercommands`): `TryCommand("suicide", "", uid, 0)` and the same with `events.CmdTyped|events.CmdFromClient` are not handled (the unknown-command path), and the player is alive at full health; `mobcommands.TryCommand("suicide", "vanish", mobInstanceId)` is still handled. `TestDeath_AtZeroHealthNeedsNoCommand` (`internal/hooks`): a player at `Health 0`, alive, `DeathQueued` false, put through the combat sweep's own check (`shouldSweepReap` then `Die(..., life.TriggerHealthZero)`, as `NewRound_DoCombat.go:503-508` does) ends Alive in their home room with a death recorded (the respawn teleport ran); and a queued `CharacterDied` through `RouteAttributedDeath` does the same. Prove the death test can fail: with `Die` replaced by a no-op in a scratch copy it fails. Then delete `internal/usercommands/suicide.go` and its registration (`usercommands.go:245`) and `Character.LastSuicideRound` (`character.go:350`); `go build ./... && go vet ./...` lists the rest (`TestSuicideAlreadyDead` goes). Sabotage: put the registration back on a stub; `TestSuicide_PlayersCannotTypeIt` fails; remove it.
+- [ ] **Step 5 (`suicide` surfaces):** `git rm _datafiles/world/dogmud/templates/help/suicide.template`; remove `- suicide` from `dogmud/keywords.yaml:44`; remove the coverage row (`coverage.yaml:353-354`) and run `touch_coverage_guard_test.go`; remove the allowlist entry `messaging_surface_guard_test.go:1411` and run it; the spec's typed-only list (:268) gets "suicide (removed 2026-12-04, O23)"; correct the stale comments the decisions table names. Patch notes, the 3c entry: "If you die during Dewey's tutorial, you wake in the practice ring instead of the Mending Hut. Once Dewey sends you on, you wake at the Mending Hut as before. The `suicide` command is gone." Gate: `go build ./... && go test ./... -count=1`, `DOGMUD_BOOT_SMOKE=1 go test . -run TestSmoke -count=1`, `go test ./internal/guards/ -run 'Help|Coverage|Messaging' -count=1`, gofmt, `bash tools/lint.sh`; commit by named paths.
 
 ---
 
@@ -9090,21 +9174,29 @@ Owner ruling O16 (2026-12-04). The `break` command goes, for players and mobs, w
 | No emote alias, spell or exit is named `break` (emote aliases checked against a known entry, `smile`) | `internal/actions/emote_aliases.go:66`; `usercommands.go:645-657` |
 | An unknown verb reads "`break` not recognized. Type `help` for commands." and the player emotes looking confused; `help break` then reads `No help found for "break"` | `world.go:1236-1244`; `internal/usercommands/help.go:88-93` |
 | `targeting.ReasonDisengage` has some 40 other callers (flee, respawn, charm, death cleanup, retarget) | `grep -rn ReasonDisengage internal modules` |
+| (O24) Only Human is `selectable: true`; its `body_parts: [arms, hands, legs, eyes, mouth, skin]` | `grep -ln "^selectable: true" _datafiles/world/dogmud/species/*.yaml`; `species/1-human.yaml:8` |
+| (O24) Every player is Human: creation sets the species to human, and `Validate` resets an unknown species to 1; nothing else assigns a player's species | `internal/usercommands/start.go:38-41`; `internal/inputhandlers/login.go:250`; `internal/characters/validate.go:739-741`; `grep -rn "\.SpeciesId = "` |
+| (O24) `HasBodyPart` reads the species' `BodyParts` only (no injury or mutation changes it); trip and kick need legs, grapple arms, bash a shield and arms unless the species bashes by nature; fire and throw need gear or a carried throwable; the beast moves need the species' `beast_moves` and no hands | `internal/characters/anatomy.go:11-17`; `internal/actions/player_moves.go:94-174` |
+| (O24) So a gearless Human can trip, kick and grapple; the moves level lists the available moves in `orderedMoves()` order | `player_moves.go:121-133`; `internal/usercommands/touch_attack.go:258-292` |
+| (O24) The test registries' human (`seedAllRegistries`) has no body parts, so a fixture player in a fight has no move unless given gear (`fightKit`'s bow) | `internal/usercommands/touch_combat_test.go:67, 269`; `touch_combat_guard_test.go:54-58` |
+| (O24) The combat `Face` claims the long press without scanning because "the moves level lists Break off" | `touch_attack.go:150-160` |
 | Audits name break.go as history and stay unchanged | `docs/superpowers/audits/2026-09-07-narration-viewpoint-audit.md:322`; `messaging-m7-refusal-ledger.md:943-949` |
 
 **Decisions taken without asking:**
 
 | Decision | Why | If wrong |
 |---|---|---|
-| `hasMoves` drops `s.combat \|\|`, and Attack's combat `Face` asks `hasMoves` (built without labels) for its long press | Without Break off the moves level can be empty in a fight; a long-press mark over an empty level would be refused as out of date | Keep the mark and refuse the empty level |
+| Per O24, no runtime change: `hasMoves` keeps `s.combat \|\|` and Attack's combat `Face` keeps its long-press mark; their comments now cite the species guard instead of Break off | O24: an empty list in a fight is a sign something is badly wrong, held by a guard and a test, not handled at run time; guard 9's cost stays as it is | |
+| The guard reads the species body through `actions.MoveAvailable` on a bare character (no gear, no mutations, no carried items) of each `Selectable` species, counting `actions.PlayerMoves` | The real availability code, so the guard cannot drift from the deck; a bare character leaves out every gear-gated move (fire, throw, a shield's bash), which O24 keeps hidden until usable | Count body parts against a hand-kept list |
+| Test fixtures whose species has no body parts (`seedAllRegistries`' human) and relied on Break off in a fight get a body or a bow (`fightKit`) | Their fight then has a move, as every playable species does; the guard holds the real species | |
 | A typed `break` gets the ordinary unknown-command reply, with no special line | O16: out of the game; a line naming it would keep it in players' minds | A one-line "Use Flee to leave a fight." |
 | History (audits, completed plans, this plan's facts rows such as S18) is left as written; the spec gets a dated note under 7.2 | Never rewrite a record to match the present | |
-| What Attack does in a fight when its list would be empty: Q9 | | |
 
 **Files:** see the File map's Task 21 row.
 
 - [ ] **Step 1 (TDD):** `TestBreak_IsGoneForPlayersAndMobs` (`internal/usercommands`): `TryCommand("break", "", uid, 0)` returns not handled, and `mobcommands.TryCommand("break", "", mobInstanceId)` likewise; the Attack level in a fight lists no `break` item. Seen red. Then delete `internal/usercommands/break.go` and `internal/mobcommands/break.go` and their two registrations, run `go build ./...` and `go vet ./...` (which compiles the tests), and treat the error list as the work list: fix one, rebuild, repeat. Sabotage: put the registration back alone (pointing at a stub); the test fails; remove it.
-- [ ] **Step 2 (the deck, TDD):** in `touch_attack.go`, drop the Break off item (:286-288) and its comments (:24, :119, :275); `hasMoves` loses `s.combat ||`; the combat `Face` sets `Long`/`LongOpens` from it (and its comment at :154-156 changes). New row in `touch_attack_test.go`: in a fight with no move the character can do and not acting, Attack's long press carries no mark (Q9 settles the tap). Update the tests the fact table lists: drop `break` from the expected keys and lines, and in `touch_interact_guard_test.go` end the two-foe scene with something other than `break` (the scene's comment says "break runs last: it ends the fight"; drop it from `succeed`). Sabotage: put `s.combat ||` back; the no-mark row fails; restore. Run guards 1 to 6 and 9 (`go test ./internal/usercommands/ ./modules/gmcp/ -run 'TestButtons|TestCombat|TestAttack|TestTouch' -count=1`).
+- [ ] **Step 2 (the deck, TDD):** in `touch_attack.go`, drop the Break off item (:286-288) and its comments (:24, :119, :275); `hasMoves` and the combat `Face` keep their code, and their comments (:117-120, :154-156) say the moves level is never empty in a fight because every playable species has a special attack (O24, the guard of Step 2a). New row in `touch_attack_test.go`, `TestAttack_AHumanInAFightAlwaysHasMoves`: with the shipped species loaded (`species.LoadDataFiles()` under the guards' config setup), a Human (`species.FindSpecies("human")`) with no gear in a fight gets a moves level of Trip, Kick and Grapple, in `CombatMoveOrder`'s order, and `ok` true. Update the tests the fact table lists: drop `break` from the expected keys and lines; a test whose fixture has no body parts and needs a move in a fight gets `fightKit` or a body; in `touch_interact_guard_test.go` end the two-foe scene with something other than `break` (the scene's comment says "break runs last: it ends the fight"; drop it from `succeed`). Sabotage: give the test Human `body_parts: [eyes]` through `species.SeedSpeciesForTest`; the row fails with an empty level; restore. Run guards
+- [ ] **Step 2a (the guard, TDD):** `internal/guards/playable_species_moves_guard_test.go`, `TestPlayableSpecies_EachBodyHasASpecialAttack` (O24), set up as `callforhelp_holds_post_guard_test.go:60-75` loads data (config reload, `species.LoadDataFiles()`). For each species with `Selectable` true, a bare `characters.Character{SpeciesId: id}` in `actions.NewUserActor(&users.UserRecord{Character: c})` must have at least one `actions.PlayerMoves` verb for which `actions.MoveAvailable` is true; the failure names the species and says "O24: a playable species with no special attack would leave Attack's list empty in a fight". It also asserts at least one `Selectable` species was seen, so an empty load cannot pass. Seen red first by running it against a seeded species with `Selectable: true` and `BodyParts: [eyes]`; then green on the shipped data. Sabotage: drop `legs` and `arms` from `1-human.yaml`'s `body_parts` in a scratch copy of the data path (`configs` `DataFiles` pointed at it); the guard names Human; restore. 1 to 6 and 9 (`go test ./internal/usercommands/ ./modules/gmcp/ -run 'TestButtons|TestCombat|TestAttack|TestTouch' -count=1`).
 - [ ] **Step 3 (content):** delete both `break.template` files (`git rm` by name); remove `- break` from both `keywords.yaml`; remove the coverage row (`coverage.yaml:47-48`; `touch_coverage_guard_test.go` fails on a row whose verb no longer registers, so run it); remove the allowlist entry at `messaging_surface_guard_test.go:1329` (run it: a stale entry is reported). Run the help guards (`go test ./internal/guards/ -run 'Help' -count=1`).
 - [ ] **Step 4 (docs):** `internal/events/context.md:366` and `modules/gmcp/context.md:759-763` (the typed `break` example becomes a typed `flee` or is dropped); the spec, a dated note under 7.2 (line 248): "2026-12-04, O16: Break off and the `break` command are removed; Cancel stays." This plan's Task 14 Step 7: the script's last steps become `{ "send": "flee", "after": 3000 }`, `{ "eval": "__deck()" }`, and the bullet "After `flee`: the effigy may block it; record what `__deck()` shows" (unverified: whether the admin profile holds quest 28; if it does, Task 20 refuses the flee and the step records Dewey's line instead). `docs/PATCH_NOTES.md`, the 3c entry: "The `break` command and Break off in Attack's list are gone. To leave a fight, use Flee." Gate: `go build ./... && go test ./... -count=1`, `DOGMUD_BOOT_SMOKE=1 go test . -run TestSmoke -count=1`, gofmt, `bash tools/lint.sh`, every jstest; then `grep -rnE "\`break\`|\"break\"|Break off" internal modules _datafiles/world --include=*.go --include=*.yaml --include=*.template --include=*.js` shows only Go `break` statements' false positives and history; commit by named paths.
 
@@ -9112,7 +9204,7 @@ Owner ruling O16 (2026-12-04). The `break` command goes, for players and mobs, w
 
 ### Task 22: Malia's list, revised for Tasks 18 to 21
 
-Malia's 2026-12-04 notes and Tasks 18 to 21 change Task 16's punchlist. Step 9 casts Chrysalis Glow, which gathers over three rounds, because Conviction Spike gathers in one and its Cancel was gone before she could see it. Step 10 no longer expects Break off. New steps check what the owner can see of Tasks 18 to 21. A flee before the trip is now refused (Task 20), so the list finishes the lesson before the last Flee. The punchlist rules at the top of Task 16 hold: ordinary player steps only, logins from real creation, easy names.
+Malia's 2026-12-04 notes and Tasks 18 to 21 (with O19 to O24) change Task 16's punchlist. Step 9 casts Chrysalis Glow, which gathers over three rounds, because Conviction Spike gathers in one and its Cancel was gone before she could see it. Step 10 no longer expects Break off. New steps check what the owner can see of Tasks 18 to 21. A flee before the trip is now refused (Task 20), so the list finishes the lesson before the last Flee. The punchlist rules at the top of Task 16 hold: ordinary player steps only, logins from real creation, easy names.
 
 **Facts verified against source (worktree at `6fa474852`, 2026-12-04):**
 
@@ -9131,7 +9223,8 @@ Malia's 2026-12-04 notes and Tasks 18 to 21 change Task 16's punchlist. Step 9 c
 | Decision | Why | If wrong |
 |---|---|---|
 | Stand in Flee's place and the grappled cell are left out of Malia's list | Nothing in the tutorial knocks a player down or grapples them, and arranging a foe that does needs admin steps; Task 19's tests hold it | Add a step in the world outside the tutorial once a reliable tripping foe is named |
-| A death at the effigy is left out | The effigy deals no damage | |
+| A death at the effigy is left out, and the home reset too (`sethome` would show "Pothole Coulee (The Mending Hut)" both before and after, since the tutorial key is shown as the default) | The effigy deals no damage and `suicide` is gone (O23), so no ordinary step dies in the tutorial; Task 20's smoke test holds both | |
+| Step 9 also types `suicide` | O23 removes it; the check is what the owner can see of that, and if it still worked the player would wake in the Proving | |
 | The lesson is finished (spike, then trip) before the last Flee | Task 20 refuses a flee before the trip | |
 
 - [ ] **Step 1:** replace Task 16 Step 2's numbered list and its "What this list does not cover" paragraph (Edit tool) with the list below, keeping its opening "Before you start" paragraph.
@@ -9148,7 +9241,7 @@ Malia's 2026-12-04 notes and Tasks 18 to 21 change Task 16's punchlist. Step 9 c
 6. Tap Attack, then tap the Straw Effigy. The fight starts. Does Dewey whisper that you keep swinging on your own? Do the arrow buttons and the other-exits button give way to Flee (top left), up to four special attacks, and empty cells, while Attack, and Interact if it was there, stay where they were? (Target, Cast and More are not built yet, so their places stay blank, as before the fight.) Do the special attacks still have a plain edge? Take a screenshot.
 7. Tap one of the special attacks. Do all the special attacks go dim together, and come back a few moments later?
 8. Type `password` and press Enter. Does the game answer "You can't do that while fighting." and ask you nothing, with Flee and the special attacks still there?
-9. Type `break` and press Enter. Does the game say "break not recognized", and does the fight go on? Fold the keyboard.
+9. Type `break` and press Enter. Does the game say "break not recognized", and does the fight go on? Then type `suicide` and press Enter. Does the game say "suicide not recognized"? Fold the keyboard.
 10. Tap Flee. Does Dewey tell you not yet, and does the fight go on?
 11. Wait until the special attacks are bright again, then type `cast glow` and press Enter (there is no Cast button yet), then fold the keyboard. The spell takes a few moments to gather. While it gathers, does a Cancel button appear among the buttons, with a dotted edge around it? Do not tap it. (If the game refuses the spell, say what it said.)
 12. Press and hold Attack. Does the list hold your special attacks, and Cancel if the spell is still gathering? Tap Back.
@@ -9159,7 +9252,7 @@ Malia's 2026-12-04 notes and Tasks 18 to 21 change Task 16's punchlist. Step 9 c
 17. Tap Flee (the effigy may block you: if so, tap Flee again). Once you are out of the ring, are the arrows back? Did you arrive at The Landing?
 18. Anything that looked wrong, cut off, too small, or slow: take a screenshot and say which step.
 
-What this list does not cover, and where it is covered instead: Taunt (needs another player holding your foe), Assist (needs a party with auto-attack off) and the potion slot (needs a healing potion in your pack) are held by Task 7's tests and Task 10's guards, and their dotted edge by Task 11's `a contextual slot keeps the shortcut's dotted ring (Taunt)`; a question in a fight that offers choices (not typing) is held by Task 9's `picklock` fixture; Cancel's dotted edge is the one this list shows (step 11). Stand in Flee's place, and the Flee cell while grappled, need a foe that knocks you down or grapples you, which nothing in the tutorial does; Task 19's tests hold them. A death at the effigy cannot happen by ordinary steps (it deals no damage); Q8 decides what one would do.
+What this list does not cover, and where it is covered instead: Taunt (needs another player holding your foe), Assist (needs a party with auto-attack off) and the potion slot (needs a healing potion in your pack) are held by Task 7's tests and Task 10's guards, and their dotted edge by Task 11's `a contextual slot keeps the shortcut's dotted ring (Taunt)`; a question in a fight that offers choices (not typing) is held by Task 9's `picklock` fixture; Cancel's dotted edge is the one this list shows (step 11). Stand in Flee's place, and the Flee cell while grappled, need a foe that knocks you down or grapples you, which nothing in the tutorial does; Task 19's tests hold them. A death in the tutorial cannot happen by ordinary steps (the effigy deals no damage, and `suicide` is gone); Task 20's `TestSmoke_DeathInTheTutorialWakesInTheProving` holds where one would wake (O23) and the home's reset at Dewey's send-off.
 
 - [ ] **Step 2:** in Task 16's opening paragraph, the sentence "so every fight step comes before the last Flee" gains "and the trip comes before it too (Task 20)". Run nothing; commit the plan with the next code commit.
 
@@ -9167,39 +9260,14 @@ What this list does not cover, and where it is covered instead: Taunt (needs ano
 
 ### Questions for the owner (Tasks 18 to 21, 2026-12-04)
 
-**Q4 (Task 18, Dewey's look lesson).** After Task 18, looking at Dewey by any means finishes the step: a typed `look dewey`, or Interact > Look > Dewey on the buttons. Today Dewey and the hint teach `look guide`, which reads a word in the room's text (the 2026-10-17 room-word lesson), not Dewey himself.
-- A. Teach `look dewey`. Dewey's line and the hint say "Type look dewey."; a typed `look guide` still shows the guide's text but no longer finishes the step. Simple, but the room-word lesson becomes a creature lesson, and Dewey's "words shown in a different color" line has to change too.
-- B. Keep `look guide` too. A second trigger on the room word `guide` also finishes the step. A trigger on a room word replaces what the look shows, so its text repeats the guide's text word for word (a test holds the two equal). Nothing a player reads changes.
-- C. Keep a typed-word trigger for `look guide`. This breaks O14's standing rule.
-- Locks in: A changes the tutorial's text; B keeps one duplicated paragraph under a test. **Recommend B.**
+None open.
 
-**Q5 (Task 18, the quest log on three lesson steps).** The game refuses a step marked "you can do this anywhere" whose trigger names a creature. The look, consider and attack lessons now name Dewey or the effigy, so on those three steps the quest log reads "You are where you need to be." in place of "You can do this anywhere.", and the map marks the room the player is standing in.
-- A. Accept: those steps lose "anywhere" and the game works the line out from the creature.
-- B. Name the room instead of the creature where possible. The quest log reads the same "You are where you need to be." line, so nothing is gained.
-- C. Aim the look and attack steps at any creature, not Dewey or the effigy. The consider step still needs the effigy (considering Dewey also counts as a consider), and under Q4's B the look step names the Threshold anyway, so at most one step keeps "anywhere".
-- Locks in: under A the quest log line changes on three steps of the first quest. **Recommend A.**
-
-**Q6 (Task 19, Flee while grappled).** Nothing a player types ends a grapple. Each round the hold is contested and breaking free is one possible outcome. So there is no action to put in Flee's place. What should the cell show while the player is grappled?
-- A. Flee, as now. A tap says "You can't flee while grappled!".
-- B. Flee, dimmed. A tap says the same line. The player sees at a glance that Flee will not work, the way dimmed special attacks show they are resting.
-- C. A new command to break free. This is a new mechanic for every grapple, players and mobs alike, and needs its own design.
-- Locks in: B makes "dim" also mean "blocked" for Flee; C is a separate design. **Recommend B.**
-
-**Q7 (Task 20, Dewey's line when a flee is refused).** Draft, first person: "Not yet. Stay with the lesson, and I will tell you when to run. Type hint if you are not sure what to do next." (`hint` drawn in the command color, as the ring's walk gate does).
-- A. Said aloud, the way the ring's walk gate speaks (`mob_say`).
-- B. Whispered, like Dewey's other lines during the fight, so it stands out from the combat text. The room tree has no whisper action today, so this adds one.
-- Locks in: B adds a behaviour-tree action. **Recommend A with this wording.**
-
-**Q8 (Task 20, a death at the effigy).** Nothing in the game can send a dead player anywhere but their home, which is the Mending Hut by default. No room, zone or quest setting exists for it. The effigy deals no damage, so a death needs something else to kill the player.
-- A. A new zone setting, `respawn_room`, used when a player dies inside a private copy of that zone and mapped to the same copy. The antechamber sets it to The Proving. One general rule that other private zones could use later.
-- B. A narrow rule for the tutorial rooms only: dying in a copy of The Proving brings the player back to the same copy.
-- C. No change until such a death is seen.
-- Locks in: A is a new world-building setting (and a new mechanism, which needs your yes); B is a special case in the respawn code. **Recommend A.**
-
-**Q9 (Task 21, Attack in a fight when its list would be empty).** Break off kept Attack's press-and-hold list from ever being empty in a fight. Without it, a character with no special attack they can use, who is not casting, has nothing there.
-- A. Attack's press-and-hold shows no mark then. With one foe, Attack dims and a tap does nothing, as Attack does out of a fight when there is nothing to attack.
-- B. Attack keeps looking the same. The empty list is refused as out of date when tapped.
-- Locks in: A costs one extra check per round in a fight (guard 9's bound holds it). **Recommend A.**
+- Q4 (Task 18, Dewey's look lesson): answered 2026-12-04, see O19 to O24 (O19).
+- Q5 (Task 18, the quest log on three lesson steps): answered 2026-12-04, see O19 to O24 (O20).
+- Q6 (Task 19, Flee while grappled): answered 2026-12-04, see O19 to O24 (O21).
+- Q7 (Task 20, Dewey's line when a flee is refused): answered 2026-12-04, see O19 to O24 (O22).
+- Q8 (Task 20, a death at the effigy): answered 2026-12-04, see O19 to O24 (O23).
+- Q9 (Task 21, Attack in a fight when its list would be empty): answered 2026-12-04, see O19 to O24 (O24).
 
 ---
 
@@ -9225,4 +9293,4 @@ What this list does not cover, and where it is covered instead: Taunt (needs ano
 
 ## Open questions for the owner
 
-Q1 to Q3 answered 2026-12-02, see O2 to O6. Q4 to Q9 (2026-12-04) are open: see "Questions for the owner" at the end of Tasks 18 to 22.
+None open: Q1 to Q3 answered 2026-12-02, see O2 to O6; Q4 to Q9 answered 2026-12-04, see O19 to O24.
