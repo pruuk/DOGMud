@@ -1967,20 +1967,19 @@ scripted combat command.
 
 `hooks/NewRound_DoCombat.go` — After all player and mob combat resolves:
 
-**For each affected player:**
+**For each affected player and mob** (a backstop: damage routed through
+`ApplyHarm` has already queued an attributed `CharacterDied`, which
+`RouteAttributedDeath` resolves):
 ```
-if Health <= -10 OR Stamina <= -10 OR Conviction <= -10:
-  user.Command("suicide")  // death: drops items, land of the dead
+if shouldSweepReap(char):   // Health <= 0, alive, no death queued
+  char.Die(state.ActorRef{}, life.TriggerHealthZero)
+```
 
-else if IsDisabled() (any pool <= 0):
-  events.AddToQueue(PlayerDrop)  // drop items, bleeding out state
-```
-
-**For each affected mob:**
-```
-if Health < 1:
-  mob.Command("suicide")  // death: drops loot, despawns
-```
+`Die` runs the Life machine: a player goes Dead, Respawning, Alive in the
+same call (the respawn teleport is the Respawning observer); a mob stays at
+Dead and the instance cleanup despawns it. No command is involved; the player
+command `suicide` was removed 2026-12-04 (plan 3c O23). The mob command
+`suicide` stays, for content's `suicide vanish`.
 
 ### 6. Bash Cooldown Flow (Specific Example)
 

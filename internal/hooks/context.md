@@ -1519,7 +1519,7 @@ Cross-machine cleanup that fires on two Life transitions:
 
 | File | Purpose |
 |------|---------|
-| `Respawn_PlayerTeleport.go` | `rooms.MoveToRoom` to `c.ResolveRespawnRoom()` destination; belt-and-suspenders `EndAggro` |
+| `Respawn_PlayerTeleport.go` | `rooms.MoveToRoom` to `respawnRoom(c)`: the player's own tutorial copy's Proving for the tutorial home while they are in that copy (O23, `rooms.CopyOfIn`), else `c.ResolveRespawnRoom()`; belt-and-suspenders `EndAggro` |
 | `Respawn_PlayerAutoLook.go` | Fires `u.Command("look")` for room-render UX after respawn teleport |
 | `PlayerDespawn_TrackingCleanup.go` | Clears `tracking-user` / `tracking-display-count` + condition 86, and drops any shadow on the departing user through `actions.ClearShadow` (no cooldown, no line), on every other player and every mob (chunk 2.8; parity slice 6) |
 
@@ -2211,6 +2211,23 @@ Dormant→Despawning) all share one policy closure:
   permanently Active. A charmed creature is Active only WHILE charmed --
   since U10c bonds expire, so the veto lapses with the bond and the
   ex-companion becomes eligible again like any other mob.
+
+### RoomChange_ResetTutorialHome.go
+
+`ResetTutorialHomeOnLeave`, a `RoomChange` listener (plan 3c O23). When a
+player whose `home` is `characters.TutorialHomeKey` leaves a copy of a
+`TutorialRooms` room for a room outside that copy (Dewey's send-off, The
+Landing's rescue, the tutorial command), it clears `home` back to the
+default, the Mending Hut. A home the player chose with `sethome` is kept.
+Registered in `hooks.go` BEFORE `CleanupEphemeralRooms`, which forgets a
+freed copy's rooms (`rooms.GetOriginalRoom` then answers 0). Tested by
+`TestSmoke_DeathInTheTutorialWakesInTheProving` in the root package, which
+also runs `RegisterListeners` to pin the order.
+
+`death_needs_no_command_test.go` (`TestDeath_AtZeroHealthNeedsNoCommand`)
+pins that death at zero health, by the combat sweep or a queued
+`CharacterDied`, needs no command: the player command `suicide` was removed
+(O23).
 
 ### RoomChange_PresencePlayerEntry.go
 

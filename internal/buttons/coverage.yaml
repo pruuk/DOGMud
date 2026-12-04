@@ -350,8 +350,6 @@ commands:
     home: "Interact > Storage > Stow"
   - verb: suggest
     typed: "bug, report, suggest and petition take free text (spec 7.5)"
-  - verb: suicide
-    typed: "spec 7.5"
   - verb: tailsweep
     home: "Attack > special moves (Trip)"
   - verb: talk

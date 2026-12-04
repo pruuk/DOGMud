@@ -1704,10 +1704,6 @@ func TestTarget(t *testing.T) {
 	})
 }
 
-// ─── Suicide ────────────────────────────────────────────────────────────────
-// Note: Suicide has deep dependencies on MoveToRoom/ephemeral rooms.
-// Skip full path test — tested indirectly via integration.
-
 // ─── Drunkify (internal helper) ─────────────────────────────────────────────
 
 func TestDrunkify(t *testing.T) {
@@ -6084,21 +6080,6 @@ func TestBuyNoMerchant(t *testing.T) {
 	handled, err := Buy("sword", user, room, 0)
 	assert.True(t, handled)
 	_ = err
-}
-
-// ─── Suicide early returns ─────────────────────────────────────────────────
-
-func TestSuicideAlreadyDead(t *testing.T) {
-	cleanup := seedAllRegistries()
-	defer cleanup()
-
-	user, room := getTestUserAndRoom(t)
-
-	user.Character.Zone = "Shadow Realm"
-	handled, err := Suicide("", user, room, 0)
-	assert.True(t, handled)
-	assert.Error(t, err)
-	user.Character.Zone = ""
 }
 
 // ─── Help branches ─────────────────────────────────────────────────────────

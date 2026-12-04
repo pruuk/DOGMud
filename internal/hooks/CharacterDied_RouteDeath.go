@@ -51,8 +51,9 @@ func RouteAttributedDeath(e events.Event) events.ListenerReturn {
 	// which makes a stale event inert.
 	//
 	// !IsAlive() above cannot cover this on its own, because the out-of-band
-	// resolution can leave the character ALIVE. The case that matters: a player
-	// takes a lethal hit, then runs `suicide` before the flush. With
+	// resolution can leave the character ALIVE. The case it was written for: a
+	// player took a lethal hit, then ran the player command `suicide` (removed
+	// 2026-12-04, plan 3c O23) before the flush. With
 	// ReviveOnDeath they are healed and the condition is CONSUMED, so this listener
 	// would find them alive, with no condition left to save them, and kill them
 	// anyway — real corpse, real bounty, gold to the original killer, for a

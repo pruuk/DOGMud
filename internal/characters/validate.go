@@ -349,7 +349,7 @@ func (c *Character) validatePoolClamps() {
 		c.Health = c.HealthMax.Value
 	}
 	// No lower Health clamp: Health <= 0 means dead, handled by the per-
-	// round death check (NewRound_DoCombat / NewRound_AutoHeal → suicide).
+	// round death check (NewRound_DoCombat / NewRound_AutoHeal call Die).
 	if c.Stamina < 0 {
 		c.Stamina = 0
 	}

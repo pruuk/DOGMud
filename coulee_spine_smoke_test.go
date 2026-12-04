@@ -8,6 +8,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/acquire"
 	"github.com/GoMudEngine/GoMud/internal/behaviortree"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conversation"
 	"github.com/GoMudEngine/GoMud/internal/dialogue"
 	"github.com/GoMudEngine/GoMud/internal/events"
@@ -17,6 +18,8 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/questengine"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/life"
 	"github.com/GoMudEngine/GoMud/internal/usercommands"
 	"github.com/GoMudEngine/GoMud/internal/users"
 )
@@ -226,9 +229,20 @@ func (w *spineWalk) step(questId int, want, after string) {
 	}
 }
 
+// inCopy is roomId, or its copy when the player stands in an ephemeral copy
+// that holds one (a route 1 player's tutorial copy), as an exit inside the
+// copy leads to the copy's room.
+func (w *spineWalk) inCopy(roomId int) int {
+	if id, ok := rooms.CopyOfIn(roomId, w.user.Character.RoomId); ok {
+		return id
+	}
+	return roomId
+}
+
 // walkTo moves the player as the game does. RoomChange reaches QuestRoomEnter.
 func (w *spineWalk) walkTo(roomId int) {
 	w.t.Helper()
+	roomId = w.inCopy(roomId)
 	if err := rooms.MoveToRoom(w.user.UserId, roomId); err != nil {
 		w.t.Fatalf("move to %d: %v", roomId, err)
 	}
@@ -274,14 +288,38 @@ func (w *spineWalk) fleeToLanding() {
 	// in a fight with the effigy; a flee that worked leaves it, and a talk
 	// cannot open in a fight.
 	w.user.Character.EndAggro()
-	if err := rooms.MoveToRoom(w.user.UserId, spineLanding); err != nil {
-		w.t.Fatalf("flee to %d: %v", spineLanding, err)
+	landing := w.inCopy(spineLanding)
+	if err := rooms.MoveToRoom(w.user.UserId, landing); err != nil {
+		w.t.Fatalf("flee to %d: %v", landing, err)
 	}
 	w.npc(spineDewey)
-	questengine.NotifyCommand(w.user, spineLanding, "flee")
-	behaviortree.TryRoomBehavior(spineLanding, behaviortree.EventContext{
-		EventType: "room_enter", UserId: w.user.UserId, RoomId: spineLanding,
+	questengine.NotifyCommand(w.user, landing, "flee")
+	behaviortree.TryRoomBehavior(landing, behaviortree.EventContext{
+		EventType: "room_enter", UserId: w.user.UserId, RoomId: landing,
 	})
+	w.pump()
+}
+
+// startFromTheVoid puts the player in the void and answers the start
+// command's route question as a new character does (1 new to text MUDs, 2
+// knows MUDs), through usercommands.Start and the prompt's input routing.
+func (w *spineWalk) startFromTheVoid(answer string) {
+	w.t.Helper()
+	if r := rooms.LoadRoom(w.user.Character.RoomId); r != nil {
+		r.RemovePlayer(w.user.UserId)
+	}
+	w.user.Character.RoomId = -1
+	void := &rooms.Room{RoomId: -1}
+	if _, err := usercommands.Start("", w.user, void, 0); err != nil {
+		w.t.Fatalf("start: %v", err)
+	}
+	w.user.RoutePromptInput(answer, true)
+	if _, err := usercommands.Start("", w.user, void, 0); err != nil {
+		w.t.Fatalf("start %s: %v", answer, err)
+	}
+	if w.user.Character.RoomId == -1 {
+		w.t.Fatalf("answering %s left the player in the void", answer)
+	}
 	w.pump()
 }
 
@@ -512,6 +550,115 @@ func TestSmoke_FleeInTheRingWaitsForTheLesson(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestSmoke_DeathInTheTutorialWakesInTheProving (O23): a player who chose
+// "New to text MUDs" and dies during Dewey's tutorial wakes in their own
+// copy of The Proving, never the Mending Hut; once Dewey sends them on their
+// home silently goes back to the Mending Hut. A home the player chose
+// themselves is kept, and the other routes never get the tutorial home.
+func TestSmoke_DeathInTheTutorialWakesInTheProving(t *testing.T) {
+	const proving, mendingHut = 6262, 5209
+	die := func(w *spineWalk) {
+		t.Helper()
+		w.user.Character.Die(state.ActorRef{}, life.TriggerHealthZero)
+		w.pump()
+		if !w.user.Character.IsAlive() {
+			t.Fatal("the player did not come back from the death")
+		}
+	}
+	routeOne := func(t *testing.T) *spineWalk {
+		w := newSpineWalk(t)
+		// In internal/hooks/hooks.go's order.
+		events.RegisterListener(events.RoomChange{}, hooks.ResetTutorialHomeOnLeave)
+		events.RegisterListener(events.RoomChange{}, hooks.CleanupEphemeralRooms)
+		w.startFromTheVoid("1")
+		if got := w.user.Character.GetSetting("home"); got != characters.TutorialHomeKey {
+			t.Fatalf("route 1 home = %q, want the tutorial key %q", got, characters.TutorialHomeKey)
+		}
+		if !rooms.IsEphemeralRoomId(w.user.Character.RoomId) {
+			t.Fatalf("route 1 put the player in room %d, not a tutorial copy", w.user.Character.RoomId)
+		}
+		return w
+	}
+
+	t.Run("a death in the tutorial wakes in the Proving", func(t *testing.T) {
+		w := routeOne(t)
+		start := w.user.Character.RoomId
+		ring, ok := rooms.CopyOfIn(proving, start)
+		if !ok {
+			t.Fatal("the player's tutorial copy holds no Proving")
+		}
+		w.walkTo(proving)
+		if w.user.Character.RoomId != ring {
+			t.Fatalf("premise: walked to %d, want the copy's Proving %d", w.user.Character.RoomId, ring)
+		}
+		die(w)
+		if got := w.user.Character.RoomId; got != ring {
+			t.Fatalf("after the death the player is in room %d, want their own Proving %d (not %d)", got, ring, mendingHut)
+		}
+		if rooms.LoadRoom(start) == nil {
+			t.Fatal("the player's tutorial copy was freed")
+		}
+	})
+
+	// The game's own wiring (hooks.RegisterListeners): the reset is
+	// registered, and runs before CleanupEphemeralRooms forgets the freed
+	// copy's rooms.
+	t.Run("the game's listeners reset the home on leaving", func(t *testing.T) {
+		w := routeOne(t)
+		w.pump()
+		restore := events.SwapListenersForTest()
+		defer restore()
+		hooks.RegisterListeners()
+		if err := rooms.MoveToRoom(w.user.UserId, spinePool); err != nil {
+			t.Fatalf("move out of the copy: %v", err)
+		}
+		events.ProcessEvents()
+		if got := w.user.Character.GetSetting("home"); got != "" {
+			t.Fatalf("after leaving the copy home = %q, want none (the Mending Hut)", got)
+		}
+	})
+
+	t.Run("route 2 never gets the tutorial home", func(t *testing.T) {
+		w := newSpineWalk(t)
+		w.startFromTheVoid("2")
+		if got := w.user.Character.GetSetting("home"); got != "" {
+			t.Fatalf("route 2 home = %q, want none", got)
+		}
+	})
+
+	t.Run("Dewey's send-off puts the home back", func(t *testing.T) {
+		w := routeOne(t)
+		w.npc(spineDewey)
+		w.offer(spineDewey, "waking_offer", "28-start")
+		w.lessonsTo("tripped")
+		w.fleeToLanding()
+		w.handInAtLanding()
+		if got := w.user.Character.GetSetting("home"); got != "" {
+			t.Fatalf("after the send-off home = %q, want none (the Mending Hut)", got)
+		}
+		die(w)
+		if got := w.user.Character.RoomId; got != mendingHut {
+			t.Fatalf("a death after the send-off woke in room %d, want the Mending Hut %d", got, mendingHut)
+		}
+	})
+
+	t.Run("a home the player chose is kept", func(t *testing.T) {
+		w := routeOne(t)
+		w.typed("sethome", "thornwall")
+		if got := w.user.Character.GetSetting("home"); got != "thornwall" {
+			t.Fatalf("premise: sethome thornwall set %q", got)
+		}
+		w.npc(spineDewey)
+		w.offer(spineDewey, "waking_offer", "28-start")
+		w.lessonsTo("tripped")
+		w.fleeToLanding()
+		w.handInAtLanding()
+		if got := w.user.Character.GetSetting("home"); got != "thornwall" {
+			t.Fatalf("after the send-off home = %q, want the player's own thornwall", got)
+		}
+	})
 }
 
 // The ring refuses a flee before the trip lesson while quest 28 is held

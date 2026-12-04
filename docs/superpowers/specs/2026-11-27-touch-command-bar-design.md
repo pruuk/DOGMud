@@ -265,7 +265,7 @@ A new, harmless, server-side selection, never the combat `target` command (F25),
 
 On a wide deck More holds only the groups not brought up, and goes when all are.
 
-**Coverage.** Plan 3a's first task writes the coverage table (guard 2): every registered player verb and its subcommand forms, with its home, "panel (plan 4x)" (D33), "typed only: reason", or "pending plan 3x". Typed only already decided: mail and inbox, say and the channels, whisper and reply (Comms replies by tap in plan 4a counts as their panel), emote, title, setdesc, password, pvp, alias and macros, guild, bug, report, suggest, petition, sort, print, amounts (R13), `loot pass`, looting a player corpse (D1), quit, suicide, deletecharacter, set, save, and the admin commands.
+**Coverage.** Plan 3a's first task writes the coverage table (guard 2): every registered player verb and its subcommand forms, with its home, "panel (plan 4x)" (D33), "typed only: reason", or "pending plan 3x". Typed only already decided: mail and inbox, say and the channels, whisper and reply (Comms replies by tap in plan 4a counts as their panel), emote, title, setdesc, password, pvp, alias and macros, guild, bug, report, suggest, petition, sort, print, amounts (R13), `loot pass`, looting a player corpse (D1), quit, suicide (removed 2026-12-04, O23), deletecharacter, set, save, and the admin commands.
 
 ## 8. Dialogue and prompts (plan 3f)
 Built by plan 3f (`docs/superpowers/plans/completed/2026-11-30-touch-command-bar-3f-dialogue-prompts.md`, its decisions C1 to C46 and later, and the owner's five rulings of 2026-11-30).

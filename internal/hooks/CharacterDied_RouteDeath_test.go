@@ -61,9 +61,11 @@ func seedReviveCondition(t *testing.T) {
 // resolves a character's life state out of band clears it, which makes the
 // stale event inert.
 //
-// The race this closes: a player takes a lethal hit (DeathQueued set, event
-// queued, still IsAlive until the flush), then runs `suicide` in that window.
-// With ReviveOnDeath they are healed and the condition is CONSUMED. The stale event
+// The race this closed: a player took a lethal hit (DeathQueued set, event
+// queued, still IsAlive until the flush), then ran the player command
+// `suicide` (removed 2026-12-04, plan 3c O23) in that window, or anything
+// else resolves their life state out of band (a backstop sweep's Die, a mob's
+// `suicide`). With ReviveOnDeath they are healed and the condition is CONSUMED. The stale event
 // then flushed, found them alive with no condition left, and killed them anyway —
 // real corpse, real bounty, gold to the original killer, for a player who was
 // healthy a moment earlier. The condition exists precisely to prevent that.

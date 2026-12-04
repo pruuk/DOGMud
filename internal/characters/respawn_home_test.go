@@ -56,3 +56,20 @@ func TestResolveRespawnRoom_ConfluenceHome(t *testing.T) {
 		t.Errorf("confluence home respawn = %d, want 6173 (the Temple Sanctuary)", got)
 	}
 }
+
+// O23: the tutorial home key is set only by route 1 and mapped by the
+// respawn hook to the player's own Proving; sethome never offers or accepts
+// it, and anywhere the hook cannot map it, it means the Mending Hut.
+func TestTutorialHomeKey_IsNoChoosableHome(t *testing.T) {
+	if _, ok := HomeLocations[TutorialHomeKey]; ok {
+		t.Errorf("HomeLocations holds the tutorial key %q", TutorialHomeKey)
+	}
+	if _, ok := HomeLocationNames[TutorialHomeKey]; ok {
+		t.Errorf("HomeLocationNames holds the tutorial key %q", TutorialHomeKey)
+	}
+	c := New()
+	c.SetSetting("home", TutorialHomeKey)
+	if got := c.ResolveRespawnRoom(); got != 5209 {
+		t.Errorf("ResolveRespawnRoom() for the tutorial key = %d, want 5209 (The Mending Hut)", got)
+	}
+}

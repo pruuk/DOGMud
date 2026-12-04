@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/behaviortree"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/menu"
@@ -242,6 +243,10 @@ func startInAntechamber(user *users.UserRecord) bool {
 	if err != nil {
 		return false
 	}
+	// O23: a death during the tutorial wakes in this player's own Proving.
+	// The respawn hook maps the key to this copy; it goes back to the
+	// Mending Hut when the player leaves the copy (ResetTutorialHomeOnLeave).
+	user.Character.SetSetting("home", characters.TutorialHomeKey)
 	// Start "New to text MUDs" players at medium combat verbosity (landed hits
 	// only). In the tutorial's practice fight this hides the harmless miss/whiff
 	// spam — the effigy deals no damage so it never lands a hit — while still

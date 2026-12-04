@@ -28,9 +28,9 @@ import (
 //   - "Shadow Realm zone guard (player sites only)" — no such guard exists
 //     anywhere in this repository. The only occurrence was this line.
 //
-// LastSuicideRound remains a real dedupe, and remains the suicide commands' own
-// concern: it guards a command double-firing, not harm-driven death, which is
-// deduped by Character.DeathQueued instead.
+// Harm-driven death is deduped by Character.DeathQueued. (The player command
+// suicide, and its LastSuicideRound dedupe, were removed 2026-12-04, plan 3c
+// O23; nothing in the engine ever ran it.)
 //
 // IDEMPOTENCE IS MOB-ONLY, and the difference bites. The !IsAlive() guard below
 // stops a second call for a MOB, which stays at Dead. It does NOT for a player:

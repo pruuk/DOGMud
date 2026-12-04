@@ -225,6 +225,7 @@ var mobOnlyCommands = map[string]string{
 	"sayto":          "mob-ai",
 	"saytoonly":      "mob-ai",
 	"smother":        "mob-ai: the smoke elemental's special move; no player can be a smoke elemental",
+	"suicide":        "content: a mob's death, and `suicide vanish` despawns one; the player command was removed (plan 3c O23)",
 	"wander":         "mob-ai",
 
 	// --- AI companion (modules/aicompanion): the few things a bonded

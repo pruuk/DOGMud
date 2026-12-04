@@ -184,6 +184,22 @@ func SameEphemeralCopy(a, b int) bool {
 	return (a-ephemeralRoomIdMinimum)/ephemeralChunkSize == (b-ephemeralRoomIdMinimum)/ephemeralChunkSize
 }
 
+// CopyOfIn returns the copy of template room template in the ephemeral copy
+// that holds room near, and false when near is in no copy or that copy holds
+// no copy of template. The respawn teleport uses it to find a tutorial
+// player's own Proving (plan 3c O23).
+func CopyOfIn(template, near int) (int, bool) {
+	if !IsEphemeralRoomId(near) {
+		return 0, false
+	}
+	for _, id := range FindEphemeralRoomIds(template) {
+		if SameEphemeralCopy(id, near) {
+			return id, true
+		}
+	}
+	return 0, false
+}
+
 func TryEphemeralCleanup(ephemeralRoomId int) []int {
 
 	chunkId := int(math.Floor(float64(ephemeralRoomId-ephemeralRoomIdMinimum) / ephemeralChunkSize))
