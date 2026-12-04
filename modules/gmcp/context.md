@@ -849,17 +849,24 @@ the `GMCPCharOp` list in `HandleIAC`, because it touches the user record, and
 `handleCharOp` calls `users.(*UserRecord).EndSecretLineAside`: a pending
 set-aside (K31, a fight dropped a masked question) ends and the input
 unmasks, so the client's ticks and triggers run again. With none pending it
-does nothing and nothing is replied.
+does nothing and nothing is replied. While the player has client commands
+queued (`events.PendingInputs(uid) > 0`) it returns `events.CancelAndRequeue`
+and runs after them: a line sent before the box emptied (Enter on the
+password, held a tick by `world.go` `clientInputWaits`) takes the set-aside
+and never runs as a command. Deferred, never dropped, so a queued button
+press cannot leave the hold stuck.
 
 - The server tells the web client a set-aside began or ended with the raw
   commands `SETASIDE:true` / `SETASIDE:false` (`users.SyncTextMask`, on a
   change, websockets only, after `TEXTMASK`). The client
   (`webclient-pure.html` `reportBoxClearedIfEmpty`) sends `Char.Input.Cleared`
   once when `SETASIDE:true` arrives with an empty box, or when the player
-  empties the box by hand (an `input` event) while one holds; after sending
-  it, Enter in the still-masked box sends nothing until the unmask
-  (`setAsideHoldsEnter`). Held by
-  `tools/jstest/webclient-automation-pause.test.js` (K5 to K10) and
+  empties the box by hand (an `input` event) while one holds. After sending
+  it, or after any line `SendData` sends while one holds (`setAsideLineSent`,
+  O12: that line takes the set-aside, so no report follows), Enter in the
+  still-masked box sends nothing until the unmask (`setAsideHoldsEnter`,
+  O11). Held by
+  `tools/jstest/webclient-automation-pause.test.js` (K5 to K13) and
   `gmcp.InputCleared_test.go`.
 
 ## Char.Quests: destination fields (`gmcp.Char.go`, #375 phase 4)

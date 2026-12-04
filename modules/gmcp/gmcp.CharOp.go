@@ -220,6 +220,15 @@ func (g *GMCPModule) handleCharOp(e events.Event) events.ListenerReturn {
 		if uid <= 0 {
 			break
 		}
+		// A line the client sent before the box emptied may still be
+		// queued (world.go's clientInputWaits holds one a tick): Enter on
+		// the password itself. The report waits behind every such line, so
+		// that line takes the set-aside and never runs as a command. It is
+		// deferred, never dropped: a queued button press, which leaves the
+		// set-aside alone, must not leave the hold stuck (O9 review).
+		if events.PendingInputs(uid) > 0 {
+			return events.CancelAndRequeue
+		}
 		if u := users.GetByUserId(uid); u != nil {
 			u.EndSecretLineAside()
 		}

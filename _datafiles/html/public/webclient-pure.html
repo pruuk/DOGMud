@@ -3260,7 +3260,7 @@
                 debugLog(cmdString);
                 if (cmdString.substring(9) === "true") {
                     setAsideHeld = true;
-                    setAsideReported = false;
+                    setAsideSpent = false;
                     reportBoxClearedIfEmpty();
                 } else {
                     endSetAside();
@@ -3276,31 +3276,42 @@
         // worth keeping while the box has text, the half-typed secret: once
         // the box is empty the client says so (Char.Input.Cleared), once,
         // and the server ends the set-aside and unmasks.
-        var setAsideHeld = false;     // the server holds a set-aside
-        var setAsideReported = false; // Char.Input.Cleared went for it
+        var setAsideHeld = false;  // the server holds a set-aside
+        // setAsideSpent: this set-aside is settled from the client's side,
+        // by Char.Input.Cleared or by a line that went out (which takes it).
+        var setAsideSpent = false;
 
         // Reports an empty box while a set-aside holds, once. Called when
         // SETASIDE:true arrives and on every input event, so only the player
         // emptying the box by hand counts: the client's own clear after a
         // send is an assignment, which fires no input event, and that line
-        // takes the set-aside on its own.
+        // took the set-aside on its own (setAsideLineSent).
         function reportBoxClearedIfEmpty() {
-            if (!setAsideHeld || setAsideReported || textInput.value !== '') return;
-            setAsideReported = true;
+            if (!setAsideHeld || setAsideSpent || textInput.value !== '') return;
+            setAsideSpent = true;
             SendGMCP("Char.Input.Cleared", {});
         }
 
-        // After the report, Enter in the still-masked box sends nothing
-        // until the unmask: a password typed and entered in that moment
-        // would otherwise run as a command. The unmask then empties the box.
+        // SendData calls it for every line: one sent while a set-aside holds
+        // (a typed Enter, an F-key macro, a chip, an item-menu line, a keypad
+        // shortcut) takes the set-aside on the server, so no report follows
+        // and Enter is held as after a report (O12).
+        function setAsideLineSent() {
+            if (setAsideHeld) setAsideSpent = true;
+        }
+
+        // After the report or a line, Enter in the still-masked box sends
+        // nothing until the unmask (O11, O12): a password typed and entered
+        // in that moment would otherwise run as a command. The unmask then
+        // empties the box.
         function setAsideHoldsEnter() {
-            return setAsideReported && textInput.type === "password";
+            return setAsideSpent && textInput.type === "password";
         }
 
         // SETASIDE:false, or the socket closed: no set-aside holds.
         function endSetAside() {
             setAsideHeld = false;
-            setAsideReported = false;
+            setAsideSpent = false;
         }
 
         // Copyover: a one-time token the server sends (RELOGTKN:) just before a
@@ -3668,7 +3679,7 @@
 
             // ENTER key
             if (event.key === 'Enter') {
-                if (setAsideHoldsEnter()) { // plan 3c O9: wait for the unmask
+                if (setAsideHoldsEnter()) { // plan 3c O11, O12: wait for the unmask
                     if (event.preventDefault) event.preventDefault();
                     return;
                 }
@@ -3738,6 +3749,7 @@
             totalBytesSent += dataToSend.length;
             linesSent++;
             socket.send(dataToSend);
+            setAsideLineSent(); // the line takes a set-aside (plan 3c O12)
             // The server echoes every line; the screen reader skips the echo
             // (a password box's echo is masked).
             screenReader.sent(dataToSend, textInput.type === 'password');

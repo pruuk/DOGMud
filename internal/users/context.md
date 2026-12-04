@@ -909,7 +909,8 @@ marked `MaskInput()` is a secret answer.
   when `secretLineAside` changed on that connection (`setAsideSent`, reset
   with a new connection id), after any `TEXTMASK`, through the same seams.
   The client answers an empty box with GMCP `Char.Input.Cleared`, which
-  `modules/gmcp` `handleCharOp` turns into `EndSecretLineAside()`: with a
+  `modules/gmcp` `handleCharOp` turns into `EndSecretLineAside()` once the
+  player has no client commands queued (a queued line takes it first): with a
   set-aside pending it clears the flag and syncs (the input unmasks); with
   none it does nothing. `StartPrompt`'s in-fight drop (K23) is its other
   caller.

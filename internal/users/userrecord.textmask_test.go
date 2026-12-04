@@ -1,6 +1,7 @@
 package users
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/connections"
@@ -166,8 +167,10 @@ func TestEndSecretLineAside_EndsAPendingSetAside(t *testing.T) {
 	if u.secretLinePending() {
 		t.Fatal("the set-aside is still pending")
 	}
+	// Exactly these frames, in this order: the box unmasks before the
+	// client is told the set-aside is over, so Enter stays held until then.
 	want := []string{"SETASIDE:true", "TEXTMASK:false", "SETASIDE:false"}
-	if len(*sent) != len(want) || (*sent)[1] != want[1] || (*sent)[2] != want[2] {
+	if strings.Join(*sent, ",") != strings.Join(want, ",") {
 		t.Fatalf("want %v, sent %v", want, *sent)
 	}
 	u.EndSecretLineAside() // a late second report

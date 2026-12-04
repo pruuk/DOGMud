@@ -260,14 +260,101 @@ typed('x');
 check('K9 with no set-aside, input never reports', (setaside(false), typed(''), cleared() === 0), JSON.stringify(sentGMCP));
 textmask(false);
 
-// K10. Source checks: the Enter branch asks setAsideHoldsEnter first, an
-// input listener reports an emptied box, and a closed socket forgets the
-// set-aside (a new connection starts with none).
-var keydown = extract("textInput.addEventListener('keydown', function(event) {", '// What the page does once a player action is sent');
-var enterAt = keydown.indexOf("if (event.key === 'Enter') {");
-check('K10 the Enter branch asks setAsideHoldsEnter first', enterAt >= 0 && /^\s*if \(setAsideHoldsEnter\(\)\)/.test(keydown.slice(enterAt).split('\n')[1]), keydown.slice(enterAt).split('\n')[1]);
+// K10. Source checks: an input listener reports an emptied box, and a
+// closed socket forgets the set-aside (a new connection starts with none).
 check('K10 an input listener reports an emptied box', /textInput\.addEventListener\('input', reportBoxClearedIfEmpty\)/.test(html), 'no input listener');
 check('K10 socket.onclose forgets the set-aside', /endSetAside\(\);/.test(onclose), 'onclose does not call endSetAside');
+
+// The page's own send path from here on: the real keydown handler, the
+// real playerSend and the real SendData, on a fake open socket that
+// records each text frame in sentData. The stub goes back after K13.
+var stubSendData = global.SendData;
+global.WebSocket = { OPEN: 1 };
+global.socket = { readyState: 1, send: function (d) { sentData.push(d); } };
+global.screenReader = { sent: function () {}, lineSent: function () {}, phrase: function () {}, write: function () {} };
+global.playerActed = function () {};
+global.gameLine = function () {};
+global.printNetStats = function () {};
+global.window = global.window || {};
+global.window.ScreenReader = { matchPhrase: function () { return null; } };
+global.codeShortcuts = {};
+(0, eval)('var payloadsSent = 0, totalBytesSent = 0, linesSent = 0, inGame = true, sendWait = null;'
+    + 'var commandHistory = [], historyPosition = 0, commandHistoryMaxLength = 30;'
+    + extract('function playerSend(line) {', '// Called by the Char GMCP handler')
+    + extract('function SendData(dataToSend) {', '// Send a client->server GMCP frame'));
+(0, eval)(extract("textInput.addEventListener('keydown', ", '// What the page does once a player action is sent')
+    .replace("textInput.addEventListener('keydown', ", 'var __keydown = ('));
+function enter() {
+    var prevented = false;
+    __keydown({ key: 'Enter', code: 'Enter', target: textInput, preventDefault: function () { prevented = true; } });
+    return prevented;
+}
+
+// K11. Enter, driven through the real handler. Without a set-aside it sends
+// the line (the harness can see a send); after a report, in the still-masked
+// box, it returns before sending anything.
+freshSession();
+textInput.type = 'text';
+textInput.value = 'look';
+enter();
+check('K11 the harness sees an ordinary Enter send', JSON.stringify(sentData) === '["look"]', JSON.stringify(sentData));
+sentData = [];
+textmask(true);
+textInput.value = '';
+setaside(true); // empty box: the report goes
+textInput.value = 'hunter2';
+check('K11 Enter after the report is prevented', enter() === true, 'not prevented');
+check('K11 Enter after the report sends nothing', sentData.length === 0 && cleared() === 1, JSON.stringify([sentData, sentGMCP]));
+textmask(false);
+setaside(false);
+
+// K12. O12: any line that goes out while a set-aside holds takes it, so
+// Enter is held after it as after a report, and no report follows.
+// An F-key macro (playerSend), with text still in the box:
+freshSession();
+textmask(true);
+textInput.value = 'hunt';
+setaside(true);
+playerSend('=1');
+check('K12 the macro line goes out', JSON.stringify(sentData) === '["=1"]', JSON.stringify(sentData));
+check('K12 after a line went out Enter is held', setAsideHoldsEnter() === true, 'not held');
+sentData = [];
+enter();
+check('K12 the held Enter sends nothing', sentData.length === 0, JSON.stringify(sentData));
+typed('');
+check('K12 emptying the box after the line sends no report', cleared() === 0, JSON.stringify(sentGMCP));
+textmask(false);
+setaside(false);
+// A typed Enter: the line goes, the box empties by assignment, then the
+// next Enter is held and no report goes.
+freshSession();
+textmask(true);
+textInput.value = 'hunter2';
+setaside(true);
+enter();
+check('K12 the typed line goes out', JSON.stringify(sentData) === '["hunter2"]' && textInput.value === '', JSON.stringify([sentData, textInput]));
+textInput.value = 'hunter3';
+enter();
+check('K12 Enter after a typed line is held until the unmask', JSON.stringify(sentData) === '["hunter2"]', JSON.stringify(sentData));
+typed('');
+check('K12 no report after a typed line', cleared() === 0, JSON.stringify(sentGMCP));
+textmask(false);
+setaside(false);
+textInput.value = 'look';
+enter();
+check('K12 after the unmask Enter sends again', JSON.stringify(sentData) === '["hunter2","look"]', JSON.stringify(sentData));
+
+// K13. SETASIDE:false on its own resets the state: with the box still a
+// password field (no TEXTMASK:false), Enter is no longer held.
+freshSession();
+textmask(true);
+textInput.value = '';
+setaside(true);
+check('K13 premise: Enter held after the report', setAsideHoldsEnter() === true, 'not held');
+setaside(false);
+check('K13 SETASIDE:false alone releases Enter', textInput.type === 'password' && setAsideHoldsEnter() === false, JSON.stringify(textInput));
+textmask(false);
+global.SendData = stubSendData;
 
 // ---- Display: a queued tick renders under its own name, unwired ----
 function fakeEl(tag) {
