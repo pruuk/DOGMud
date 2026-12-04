@@ -81,6 +81,11 @@ are in play"); the client does this, not this package.
 - Kinds: `cellKinds` gives the move cells `combat-move`, the contextual
   cells `contextual` and `CellActing` `cancel`; `checkProvider` holds each
   cell to its kind and Flee to no kind, like a role.
+- Flee's id (O15): the Flee cell is fixed (`HomeFixed`, no dotted edge), but
+  `placedButton` keys its id by its face through `ShortcutId` (Key `flee`
+  or `stand`), and drops it when the cell shows nothing, so a Stand pressed
+  after the player got up some other way is stale rather than run as flee.
+  The Flee mark and Health slot 1 stay on the cell whatever it shows.
 - `CellActing` takes the other-exits place out of a fight only while Cancel
   has a face and the room has no other exits, read by `HasOtherExits` (one
   reading of the exits, with `deckWays`, shared with the other-exits cell).

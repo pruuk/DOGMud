@@ -8986,7 +8986,7 @@ Owner ruling O15 (2026-12-04). While the player is knocked down, the fight's Fle
 
 **Files:** see the File map's Task 19 row.
 
-- [ ] **Step 1 (actions, TDD):** `internal/actions/flee_position_test.go`: `TestFleePosition_GrappleBeforeTheGround`: standing is `FleeOK`, prone and supine `FleeRefuseProne`, a clinch and a ground grapple `FleeRefuseGrappled`; and a parity table pinned from `git show HEAD:internal/actions/flee.go` (the OLD `FleeGate` answers, as literals) for each position, in combat, not yet tried this round, asserting `FleeGate` unchanged. Seen red (no `FleePosition`). Then:
+- [x] **Step 1 (actions, TDD):** `internal/actions/flee_position_test.go`: `TestFleePosition_GrappleBeforeTheGround`: standing is `FleeOK`, prone and supine `FleeRefuseProne`, a clinch and a ground grapple `FleeRefuseGrappled`; and a parity table pinned from `git show HEAD:internal/actions/flee.go` (the OLD `FleeGate` answers, as literals) for each position, in combat, not yet tried this round, asserting `FleeGate` unchanged. Seen red (no `FleePosition`). Then:
 
 ```go
 // FleePosition is the part of a flee's refusal a position decides, in the
@@ -9004,7 +9004,7 @@ func FleePosition(c *characters.Character) FleeRefusal {
 ```
 
 `FleeGate` ends `return FleePosition(c)` after its this-round case; `fleeVetoReason` returns `FleePosition(c)` when it is not `FleeOK`. Sabotage: swap the two cases; the clinch row fails; restore. Run `go test ./internal/actions/ ./internal/usercommands/ -run 'Flee' -count=1` (`TestFlee_EveryRefusalHasALine` and the once-a-round tests unchanged).
-- [ ] **Step 2 (the cell, TDD):** in `touch_combat_test.go`, `TestCombat_FleeCellShowsStandWhileDown`: in a fight (`fightKit`), prone (`setCombatPositionParallel(..., position.Prone)`): the CellFlee button reads `Stand`, aria `Stand up`, `Flee` true, `Health` 1, and its press runs `stand`; standing again it reads `Flee` with a different id, and a press on the Stand id is stale (`buttons.Press` not OK); in a clinch (`position.Clinch`) and in a ground grapple it reads `Flee`, `Dim` true, aria `Flee (you are grappled)`, the same id as the standing Flee, and its press runs `flee`, whose reply is the grapple line (O21). Change `top_test.go:261` to `ShortcutId(viewer.UserId, CellFlee, "flee")`, the same id on two builds. Seen red. Then the provider:
+- [x] **Step 2 (the cell, TDD):** in `touch_combat_test.go`, `TestCombat_FleeCellShowsStandWhileDown`: in a fight (`fightKit`), prone (`setCombatPositionParallel(..., position.Prone)`): the CellFlee button reads `Stand`, aria `Stand up`, `Flee` true, `Health` 1, and its press runs `stand`; standing again it reads `Flee` with a different id, and a press on the Stand id is stale (`buttons.Press` not OK); in a clinch (`position.Clinch`) and in a ground grapple it reads `Flee`, `Dim` true, aria `Flee (you are grappled)`, the same id as the standing Flee, and its press runs `flee`, whose reply is the grapple line (O21). Change `top_test.go:261` to `ShortcutId(viewer.UserId, CellFlee, "flee")`, the same id on two builds. Seen red. Then the provider:
 
 ```go
 func (fleeProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
@@ -9033,7 +9033,7 @@ func (fleeProvider) Line(ctx *buttons.Context, _ bool) (string, bool) {
 ```
 
 and in `placedButton` the Flee cell takes `ShortcutId(uid, slot, face.Key)` (and `dropShortcut` when it shows nothing) while `Home` stays `HomeFixed`; update the `RoleId` doc (`ids.go:125-127`), which names CellFlee. Sabotage: return the Flee face for prone; the test fails on the label; restore. Second: drop `Dim: true` from the grappled face; the clinch row fails; restore. Run guard 6 (`go test ./internal/usercommands/ -run 'TestButtons_' -count=1`) and guard 9 (`go test ./modules/gmcp/ -run TestButtonsWatch -count=1`).
-- [ ] **Step 3:** no client change (the client draws the server's label in all three places); run every jstest and webclient test. `internal/buttons/coverage.yaml` stand row: `home: "More > Recover > Stand; in a fight, the Flee cell while knocked down (O15)"`, `plan: "3b"`. Docs: `internal/buttons/context.md` (the Flee cell's keyed id), `internal/usercommands/context.md` (the Flee cell's faces); `docs/PATCH_NOTES.md`, the 3c entry: "In a fight, when you are knocked down, Flee becomes Stand, on the buttons, the Map tab and the Health tab. Tap it to get up, and Flee comes back. While you are grappled, Flee is dim; tapping it tells you why you can't flee." Gate as Task 18 Step 5; commit by named paths.
+- [x] **Step 3:** no client change (the client draws the server's label in all three places); run every jstest and webclient test. `internal/buttons/coverage.yaml` stand row: `home: "More > Recover > Stand; in a fight, the Flee cell while knocked down (O15)"`, `plan: "3b"`. Docs: `internal/buttons/context.md` (the Flee cell's keyed id), `internal/usercommands/context.md` (the Flee cell's faces); `docs/PATCH_NOTES.md`, the 3c entry: "In a fight, when you are knocked down, Flee becomes Stand, on the buttons, the Map tab and the Health tab. Tap it to get up, and Flee comes back. While you are grappled, Flee is dim; tapping it tells you why you can't flee." Gate as Task 18 Step 5; commit by named paths.
 
 ---
 

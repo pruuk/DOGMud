@@ -1249,7 +1249,10 @@ and `get all <name>` that only matches a fixture says it is fixed in place.
 These register providers beside their commands, as Interact does.
 
 - `touch_combat.go`: `fleeProvider` (the `buttons.CellFlee` cell, line
-  `flee`), `moveProvider` (the four special attack cells, kind `combat-move`;
+  `flee`; its face follows `actions.FleePosition`, O15 and O21: knocked down
+  it is Stand, aria "Stand up", line `stand`; grappled it stays Flee, dim,
+  aria "Flee (you are grappled)", and a tap runs `flee`, which says the
+  grapple line; the face `Key` is `flee` or `stand`), `moveProvider` (the four special attack cells, kind `combat-move`;
   `settleMoves` picks them once per fight from `configs.Touch.CombatMoveOrder`
   and `actions.MoveAvailable`, keeps them in the `buttons.Fight` record, and
   reads them fresh out of a fight)

@@ -212,7 +212,7 @@ func placedButton(ctx *Context, slot string, shown bool) (Button, bool) {
 		face, ok = p.Face(ctx)
 	}
 	if !ok {
-		if shortcut {
+		if shortcut || slot == CellFlee {
 			dropShortcut(uid, slot)
 		}
 		return Button{}, false
@@ -223,11 +223,17 @@ func placedButton(ctx *Context, slot string, shown bool) (Button, bool) {
 	if b.Aria == `` {
 		b.Aria = face.Label // the full text (P18)
 	}
-	if shortcut {
+	switch {
+	case shortcut:
 		b.Home = HomeShortcut
 		b.Id = ShortcutId(uid, slot, face.Key)
 		b.Plain = cellKinds[slot] == `combat-move`
-	} else {
+	case slot == CellFlee:
+		// O15: the Flee cell shows what unblocks a flee (Stand while knocked
+		// down), so its id is keyed by its face, as a shortcut's is, and a
+		// press on the old face is stale; its home stays fixed.
+		b.Id = ShortcutId(uid, slot, face.Key)
+	default:
 		b.Id = RoleId(uid, slot)
 	}
 	return b, true

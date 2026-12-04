@@ -122,9 +122,11 @@ func newButtonId(h *held) string {
 	}
 }
 
-// RoleId returns the session id of a fixed button (one of Roles,
-// CellOtherExits or CellFlee) for userId, issuing it the first time. A role
-// id resolves its line at press time, through its provider (section 6).
+// RoleId returns the session id of a fixed button (one of Roles or
+// CellOtherExits) for userId, issuing it the first time. A role id resolves
+// its line at press time, through its provider (section 6). CellFlee is
+// fixed too, but its id is keyed by its face through ShortcutId (plan 3c
+// O15: it shows Stand while the player is knocked down).
 func RoleId(userId int, role string) string {
 	mu.Lock()
 	defer mu.Unlock()

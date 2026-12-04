@@ -36,8 +36,9 @@ const kindCombatMove = `combat-move`
 // combatMovesMemo is the build memo key of the settled moves (K20).
 const combatMovesMemo = `combat-moves`
 
-// fleeProvider fills CellFlee: a fixed button for the session (K2) whose
-// press flees as typed. It answers whenever the player is in a fight, read
+// fleeProvider fills CellFlee: a fixed button (K2) whose press flees as
+// typed, or stands while the player is knocked down (O15); its id stays for
+// the session per face. It answers whenever the player is in a fight, read
 // from the character, the fact flee itself needs (T18). cellShown keeps the
 // cell off the grid outside combat.
 type fleeProvider struct{}
@@ -53,17 +54,39 @@ func fighting(ctx *buttons.Context) bool {
 	return ctx != nil && ctx.User != nil && ctx.User.Character != nil && ctx.User.Character.IsInCombat()
 }
 
-// Face is Flee in a fight, the same every round (guard 9: one field read).
+// Face is Flee in a fight, or what unblocks a flee (O15): Stand while
+// knocked down. Grappled, nothing a player types ends the hold, so it stays
+// Flee, dim, and a tap runs flee, which says why (O21). It reads the
+// position through actions.FleePosition, the order flee's own refusal uses
+// (a grapple first), never FleeGate, whose once-a-round refusal comes first
+// and would show Flee for a round. Key is the face, so the cell's id changes
+// with what it shows and a stale Stand is never run as flee.
 func (fleeProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	if !fighting(ctx) {
 		return buttons.Face{}, false
 	}
-	return buttons.Face{Label: `Flee`}, true
+	switch actions.FleePosition(ctx.User.Character) {
+	case actions.FleeRefuseProne:
+		return buttons.Face{Label: `Stand`, Aria: `Stand up`, Key: `stand`}, true // O15
+	case actions.FleeRefuseGrappled:
+		// O21: nothing unblocks a grapple; dim, and a tap says why.
+		return buttons.Face{Label: `Flee`, Aria: `Flee (you are grappled)`, Key: `flee`, Dim: true}, true
+	}
+	return buttons.Face{Label: `Flee`, Key: `flee`}, true
 }
 
-// Line flees while the player is in a fight; flee names no object, so there
-// is nothing else to check at the press.
-func (fleeProvider) Line(ctx *buttons.Context, _ bool) (string, bool) { return `flee`, fighting(ctx) }
+// Line flees while the player is in a fight, or stands while they are
+// knocked down (O15); neither names an object, so there is nothing else to
+// check at the press.
+func (fleeProvider) Line(ctx *buttons.Context, _ bool) (string, bool) {
+	if !fighting(ctx) {
+		return ``, false
+	}
+	if actions.FleePosition(ctx.User.Character) == actions.FleeRefuseProne {
+		return `stand`, true
+	}
+	return `flee`, true
+}
 
 // Level opens nothing.
 func (fleeProvider) Level(*buttons.Context, buttons.Descriptor) (buttons.LevelFace, bool) {

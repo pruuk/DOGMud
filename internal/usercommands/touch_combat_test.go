@@ -9,6 +9,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/connections"
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
@@ -19,6 +20,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/activity"
 	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
+	"github.com/GoMudEngine/GoMud/internal/state/position"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
@@ -175,6 +177,68 @@ func TestCombat_FleeAndTheFirstFourMovesTheCharacterCanDo(t *testing.T) {
 	res = buttons.Press(interactCtx(user, room), top[buttons.CellFlee].Id, false)
 	require.True(t, res.OK)
 	require.Equal(t, "flee", res.Line)
+}
+
+// O15, O21: in a fight the Flee cell shows what unblocks a flee. Knocked
+// down it is Stand, which gets the player up; grappled, nothing a player
+// types ends the hold, so it stays Flee, dim, and a tap runs flee, which
+// says why. The cell keeps the Flee mark and Health slot 1 whatever it
+// shows, and its id is keyed by what it shows, so a Stand tapped after the
+// player got up some other way is stale.
+func TestCombat_FleeCellShowsStandWhileDown(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	moveOrder(t, testMoveOrder...)
+	fightKit(t, user)
+	t.Cleanup(func() { setCombatPositionParallel(user.Character, position.Standing) })
+	ctx := func() *buttons.Context { return interactCtx(user, room) }
+	fleeCell := func() buttons.Button {
+		t.Helper()
+		b, ok := topByCell(t, user, room, uprightDeck, buttons.CellFlee)[buttons.CellFlee]
+		require.True(t, ok, "the Flee cell is filled in a fight")
+		require.True(t, b.Flee, "the cell keeps the Flee mark (the Map tab finds it by it)")
+		require.Equal(t, 1, b.Health, "the cell keeps Health slot 1")
+		require.Equal(t, buttons.HomeFixed, b.Home, "a fixed cell, drawn like Flee")
+		return b
+	}
+
+	setCombatPositionParallel(user.Character, position.Standing)
+	standingFlee := fleeCell()
+	require.Equal(t, "Flee", standingFlee.Label)
+	require.False(t, standingFlee.Dim)
+
+	setCombatPositionParallel(user.Character, position.Prone)
+	stand := fleeCell()
+	require.Equal(t, "Stand", stand.Label, "knocked down, the cell shows what unblocks the flee (O15)")
+	require.Equal(t, "Stand up", stand.Aria)
+	require.False(t, stand.Dim)
+	require.NotEqual(t, standingFlee.Id, stand.Id, "a new face, a new id")
+	res := buttons.Press(ctx(), stand.Id, false)
+	require.True(t, res.OK)
+	require.Equal(t, "stand", res.Line)
+
+	setCombatPositionParallel(user.Character, position.Standing)
+	again := fleeCell()
+	require.Equal(t, "Flee", again.Label, "up again, Flee comes back")
+	require.NotEqual(t, stand.Id, again.Id)
+	require.False(t, buttons.Press(ctx(), stand.Id, false).OK, "a Stand tapped after the player got up is stale")
+
+	for _, pos := range []position.State{position.Clinch, position.Mount} {
+		setCombatPositionParallel(user.Character, pos)
+		held := fleeCell()
+		require.Equal(t, "Flee", held.Label, "%v: nothing a player types ends a grapple (O21)", pos)
+		require.True(t, held.Dim, "%v: grappled, Flee is dim (O21)", pos)
+		require.Equal(t, "Flee (you are grappled)", held.Aria, "%v: the aria says why", pos)
+		require.Equal(t, again.Id, held.Id, "%v: the same face key keeps the standing Flee's id", pos)
+		res := buttons.Press(ctx(), held.Id, false)
+		require.True(t, res.OK, "%v: a dim button still presses", pos)
+		require.Equal(t, "flee", res.Line)
+		events.DrainQueuedMessagesForTest(user.UserId)
+		_, err := Flee("", user, room, 0)
+		require.NoError(t, err)
+		require.Contains(t, sentTo(user), "You can't flee while grappled!", "%v: the tap answers with the grapple line", pos)
+	}
 }
 
 // K6: a beast gets its beast moves in the order's place for them.

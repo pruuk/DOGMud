@@ -217,7 +217,7 @@ func kindProbe(slot, kind, label, line string) FuncProvider {
 // labelled with its cell's name.
 func combatProbes(t *testing.T) {
 	t.Helper()
-	t.Cleanup(RegisterForTest(probe(CellFlee, Face{Label: CellFlee}, "flee")))
+	t.Cleanup(RegisterForTest(probe(CellFlee, Face{Label: CellFlee, Key: "flee"}, "flee")))
 	for _, c := range []string{CellMove1, CellMove2, CellMove3, CellMove4} {
 		t.Cleanup(RegisterForTest(kindProbe(c, `combat-move`, c, "bash")))
 	}
@@ -258,7 +258,8 @@ func TestBuildTop_TheCombatCellsTakeTheMockupsCells(t *testing.T) {
 			require.Equal(t, StateCombat, top.State)
 			require.Equal(t, want, cellsByLabel(top), "only the combat cells, the roles and shortcut-2")
 			cells := cellsOf(top)
-			require.Equal(t, RoleId(viewer.UserId, CellFlee), cells[0].Id, "Flee is a fixed cell (K2)")
+			require.Equal(t, ShortcutId(viewer.UserId, CellFlee, "flee"), cells[0].Id, "Flee's id is keyed by its face (O15)")
+			require.Equal(t, cells[0].Id, cellsOf(BuildTop(ctxFor(viewer, room, deck)))[0].Id, "the same face keeps its id")
 			require.Equal(t, HomeFixed, cells[0].Home)
 			require.Equal(t, ShortcutId(viewer.UserId, CellMove1, CellMove1), cells[1].Id, "a move's id is its content's (K2)")
 			require.Equal(t, HomeShortcut, cells[1].Home)
