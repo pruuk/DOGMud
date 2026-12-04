@@ -488,9 +488,47 @@ endSetAside();
 check('K19 a closed socket clears the timer', liveTimers().length === 0, JSON.stringify(timers));
 textmask(false);
 
-// K20. A new socket starts its Done count again with its line count.
-var onopen = extract('socket.onopen = function() {', '// A new connection centres on its first room');
-check('K20 onopen restarts the Done count', /lastDoneSeq = 0;/.test(onopen), onopen);
+// K20. A reconnect: the real head of socket.onopen (its counter resets, up
+// to the room it centres on) runs after lines were sent and answered on the
+// old socket. The new socket's first line, unanswered at SETASIDE:true, is
+// in flight against the fresh counts: Enter is held, and its Done releases.
+(0, eval)(extract('socket.onopen = function() {', '// A new connection centres on its first room')
+    .replace('socket.onopen = function() {', 'function __onopenHead() {') + '}');
+inFlight();
+textInput.value = 'look';
+enter();
+done(lines()); // the old socket: three lines sent, all answered
+check('K20 premise: the old socket answered its lines', lines() >= 2, String(lines()));
+textmask(false);
+__onopenHead();
+textmask(true);
+timers = [];
+textInput.value = 'hunter2';
+enter(); // the new socket's line 1, unanswered
+textInput.value = 'flee';
+setaside(true);
+check('K20 after a reconnect a line in flight holds Enter', setAsideHoldsEnter() === true, 'not held: the old Done count hid the line');
+done(1);
+check('K20 the new socket\'s Done 1 releases it', setAsideHoldsEnter() === false && liveTimers().length === 0, JSON.stringify(timers));
+textmask(false);
+setaside(false);
+
+// K21. Two lines in flight at SETASIDE:true: either may be the one the
+// server sets aside, so the first one's Done does not release the hold;
+// the second one's does.
+var first21 = inFlight();
+textInput.value = 'look';
+enter();
+var second21 = lines();
+textInput.value = 'flee';
+setaside(true);
+check('K21 premise: two lines in flight hold Enter', second21 === first21 + 1 && setAsideHoldsEnter() === true, String([first21, second21]));
+done(first21);
+check('K21 the first line\'s Done keeps the hold', setAsideHoldsEnter() === true && liveTimers().length === 1, JSON.stringify(timers));
+done(second21);
+check('K21 the second line\'s Done releases it', setAsideHoldsEnter() === false && liveTimers().length === 0, JSON.stringify(timers));
+textmask(false);
+setaside(false);
 
 global.setTimeout = realSetTimeout;
 global.clearTimeout = realClearTimeout;

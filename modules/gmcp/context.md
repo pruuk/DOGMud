@@ -875,14 +875,15 @@ press cannot leave the hold stuck.
   on `SETASIDE:false` reaching the client before the Done of a line that took
   the set-aside: `SyncTextMask` writes it to the socket's one ordered queue
   while the line is handled, and the Done is an event written later in the
-  pass. An O12 hold is never released this way.
+  pass. An O12 hold is never released this way. If hotinput.js does not
+  load there is no ceiling, so nothing is inferred and O13 is off.
 - What this leaves open: a server more than 2 seconds behind (the ceiling
   passes before the line is handled), and a third-party client's trigger
   taking the set-aside (K31). Lines the client sends itself (`quit`,
   `set screenreader`, macro and alias saves) take a pending set-aside and
   are set aside, as since K31. The report's deferral also waits for commands
   queued after it, so rapid presses prolong the hold until they stop.
-- Held by `tools/jstest/webclient-automation-pause.test.js` (K5 to K20) and
+- Held by `tools/jstest/webclient-automation-pause.test.js` (K5 to K21) and
   `gmcp.InputCleared_test.go`.
 
 ## Char.Quests: destination fields (`gmcp.Char.go`, #375 phase 4)
