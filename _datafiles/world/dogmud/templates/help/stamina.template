@@ -65,8 +65,8 @@ skill. Losing defense choices never charge you.
 Flee spends once when you issue the command; grapple upkeep spends each
 continuing round.
 
-Low Stamina also weakens physical effectiveness. When you feel it going, break
-off and recover, or <ansi fg="command">flee</ansi> outright.
+Low Stamina also weakens physical effectiveness. When you feel it going,
+<ansi fg="command">flee</ansi> and rest until it comes back.
 
 <ansi fg="yellow">━━━ Regeneration ━━━</ansi>
 

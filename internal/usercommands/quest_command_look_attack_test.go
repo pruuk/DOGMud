@@ -95,8 +95,18 @@ func TestAttack_AStartedFightRaisesTheCommandEvent(t *testing.T) {
 	require.False(t, user.Character.IsInCombat(), "premise: the refused attack started no fight")
 	require.False(t, fired(), "a refused attack started nothing: no command event")
 
+	// A Skeleton the player may harm, but the commit is vetoed (as a
+	// combat-phase veto refuses one, attack.go's "engaged" false): the
+	// attack reaches targeting.Commit and still starts no fight.
 	addSkeleton(t, room, 101)
 	t.Cleanup(func() { user.Character.EndAggro() })
+	user.Character.CombatPhase.RegisterLifeCheck(func() bool { return false })
+	_, err = Attack("#101", user, room, 0)
+	require.NoError(t, err)
+	require.False(t, user.Character.IsInCombat(), "premise: the vetoed commit started no fight")
+	require.False(t, fired(), "a commit that did not land started nothing: no command event")
+	user.Character.CombatPhase.RegisterLifeCheck(nil)
+
 	_, err = Attack("#101", user, room, 0)
 	require.NoError(t, err)
 	require.True(t, user.Character.IsInCombat(), "premise: the attack started a fight")

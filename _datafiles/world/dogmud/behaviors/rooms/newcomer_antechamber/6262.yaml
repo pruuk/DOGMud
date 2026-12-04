@@ -21,6 +21,10 @@ tree:
         - type: condition
           check: player_missing_quest
           quest: "28-tripped"
+        # intercept before Dewey's line: mob_say fails when he is not in
+        # the room, and the refusal must not hang on him.
+        - type: action
+          do: intercept
         - type: action
           do: mob_say
           mob_id: 9491
@@ -28,8 +32,6 @@ tree:
             Not yet. Stay with the lesson, and I will tell you when to run.
             Type <ansi fg="command">hint</ansi> if you are not sure what to
             do next.
-        - type: action
-          do: intercept
     - type: sequence
       event: room_command
       children:
@@ -39,11 +41,12 @@ tree:
         - type: condition
           check: player_missing_quest
           quest: "28-tripped"
+        # intercept first, as above: the gate holds with Dewey away.
+        - type: action
+          do: intercept
         - type: action
           do: mob_say
           mob_id: 9491
           text: >-
             Not yet. Finish at the effigy first. If you are not sure what to
             do, type <ansi fg="command">hint</ansi> for your next step.
-        - type: action
-          do: intercept

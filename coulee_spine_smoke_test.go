@@ -499,6 +499,34 @@ func TestSmoke_FleeInTheRingWaitsForTheLesson(t *testing.T) {
 		})
 	}
 
+	// The refusal does not hang on Dewey's line: with him out of the room,
+	// the flee and the walk north are still refused (his say fails, the
+	// intercept stands).
+	t.Run("Dewey away", func(t *testing.T) {
+		w := newSpineWalk(t)
+		w.npc(spineDewey)
+		w.offer(spineDewey, "waking_offer", "28-start")
+		w.lessonsTo("attacked")
+		room, dewey := w.npc(spineDewey)
+		if room.RoomId != proving {
+			t.Fatalf("premise: the walk is in The Proving %d, not %d", proving, room.RoomId)
+		}
+		room.RemoveMob(dewey.InstanceId)
+		for _, inst := range room.GetMobs() {
+			if m := mobs.GetInstance(inst); m != nil && int(m.MobId) == spineDewey {
+				t.Fatal("premise: Dewey is out of the room")
+			}
+		}
+		if !fleeProbe(w) {
+			t.Fatal("with Dewey away the ring let a flee through before the lesson")
+		}
+		if !behaviortree.TryRoomBehavior(proving, behaviortree.EventContext{
+			EventType: "room_command", UserId: w.user.UserId, RoomId: proving, Command: "north",
+		}) {
+			t.Fatal("with Dewey away the ring let the player walk north before the lesson")
+		}
+	})
+
 	t.Run("tripped", func(t *testing.T) {
 		w := newSpineWalk(t)
 		w.npc(spineDewey)
@@ -599,6 +627,29 @@ func TestSmoke_DeathInTheTutorialWakesInTheProving(t *testing.T) {
 		}
 		if rooms.LoadRoom(start) == nil {
 			t.Fatal("the player's tutorial copy was freed")
+		}
+	})
+
+	// A death elsewhere in the copy also wakes in its Proving, so a respawn
+	// that left the player where they fell would fail here.
+	t.Run("a death in another tutorial room wakes in the Proving", func(t *testing.T) {
+		w := routeOne(t)
+		const elsewhere = 6261
+		ring, ok := rooms.CopyOfIn(proving, w.user.Character.RoomId)
+		if !ok {
+			t.Fatal("the player's tutorial copy holds no Proving")
+		}
+		there, ok := rooms.CopyOfIn(elsewhere, w.user.Character.RoomId)
+		if !ok {
+			t.Fatalf("premise: the player's tutorial copy holds room %d", elsewhere)
+		}
+		w.walkTo(elsewhere)
+		if w.user.Character.RoomId != there {
+			t.Fatalf("premise: walked to %d, want the copy's %d", w.user.Character.RoomId, there)
+		}
+		die(w)
+		if got := w.user.Character.RoomId; got != ring {
+			t.Fatalf("after a death in %d the player is in room %d, want their own Proving %d", there, got, ring)
 		}
 	})
 
