@@ -2652,19 +2652,6 @@ func TestShoot(t *testing.T) {
 	})
 }
 
-func TestBreak(t *testing.T) {
-	cleanup := seedAllRegistries()
-	defer cleanup()
-
-	user, room := getTestUserAndRoom(t)
-
-	t.Run("not_in_grapple", func(t *testing.T) {
-		handled, err := Break("", user, room, 0)
-		assert.True(t, handled)
-		assert.NoError(t, err)
-	})
-}
-
 func TestPassword(t *testing.T) {
 	cleanup := seedAllRegistries()
 	defer cleanup()
@@ -5619,23 +5606,6 @@ func TestForageDeep(t *testing.T) {
 	})
 }
 
-// ─── Deeper Break ───────────────────────────────────────────────────────────
-
-func TestBreakDeep(t *testing.T) {
-	cleanup := seedAllRegistries()
-	defer cleanup()
-
-	user, room := getTestUserAndRoom(t)
-
-	t.Run("break_in_combat", func(t *testing.T) {
-		user.Character.SetAggro(0, 100, characters.DefaultAttack)
-		handled, err := Break("", user, room, 0)
-		assert.True(t, handled)
-		assert.NoError(t, err)
-		user.Character.EndAggro()
-	})
-}
-
 // ─── Deeper Quests branches ─────────────────────────────────────────────────
 
 func TestQuestsDeep(t *testing.T) {
@@ -7123,13 +7093,6 @@ func TestCommandsBranchCoverage(t *testing.T) {
 		_ = err
 	})
 
-	// Break deeper
-	t.Run("break_nonexistent", func(t *testing.T) {
-		handled, err := Break("nothing_here", user, room, 0)
-		assert.True(t, handled)
-		_ = err
-	})
-
 	// Print deeper
 	t.Run("print_text", func(t *testing.T) {
 		handled, err := Print("hello world", user, room, 0)
@@ -7343,7 +7306,6 @@ func TestTryCommandRoutingBatch(t *testing.T) {
 		{"lock", ""},
 		{"unlock", ""},
 		{"forage", ""},
-		{"break", ""},
 		{"bash", ""},
 		{"grapple", ""},
 		{"kick", ""},

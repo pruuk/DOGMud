@@ -247,6 +247,8 @@ Each tree is at most three levels from its button (R10). Back sits top left and 
 ### 7.2 Attack (plan 3c)
 Tap: D20. Long press: the special moves this character can do (`MoveAvailable`), not Rhetoric (D13), dimmed while `special-move` cools; a move out of combat with no target: D21. The same level holds **Break off** (`break`, in a fight) and **Cancel** (`cancel`, while casting, crafting or salvaging), their fixed homes; Cancel also comes forward as a shortcut cell while the player is acting.
 
+2026-12-04, O16: Break off and the `break` command are removed; Cancel stays.
+
 ### 7.3 Cast (plan 3e)
 Tap: D23. Long press: the five schools and Rhetoric (actionspec rows with `Skill: skills.Rhetoric` that have a command), then what the player knows; dimmed through `ActionReadiness`, except conjure spells, dimmed by the `conjure` cooldown (F21). Targets: D21, D23.
 

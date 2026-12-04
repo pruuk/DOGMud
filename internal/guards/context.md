@@ -126,6 +126,11 @@ package main.
   quests key on the action, so no shipped quest trigger is `command_issued`
   with a `noun:`; it also counts quest 28's nine bare `command_issued`
   triggers, so an empty scan fails.
+  `playable_species_moves_guard_test.go` (owner ruling O24): every
+  `Selectable` species, as a bare character (no gear, mutations or items),
+  has at least one `actions.PlayerMoves` verb `actions.MoveAvailable`
+  allows, so Attack's moves level is never empty in a fight now that Break
+  off is gone (O16); it fails when no `Selectable` species loads.
 
 A guard that walks or globs must prove its input is not empty (a floor on
 files scanned, or a probe it must find), so a broken path fails instead of

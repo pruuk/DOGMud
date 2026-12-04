@@ -756,11 +756,12 @@ Mudlet and the AI port get nothing new.
   `Commands.State` (`GMCPCommandsModule.combatStateChangedHandler`). The
   round watcher is registered at this module's init, before `main.go`
   registers `hooks.DoCombat`, so it samples before the round's combat: a
-  player who typed `break` and is committed again by the mob's next swing
-  would otherwise see the free deck, with no Flee, for up to a round.
-  `Commands.State` had no such lag (`newRoundHandler` only queues
-  `GMCPCommandsUpdate`, built after `DoCombat` in the same pass); its push
-  here serves a change outside a round, such as a typed `break`.
+  player whose fight ended between rounds and who is committed again by the
+  mob's next swing would otherwise see the free deck, with no Flee, for up
+  to a round. `Commands.State` had no such lag (`newRoundHandler` only
+  queues `GMCPCommandsUpdate`, built after `DoCombat` in the same pass); its
+  push here serves a change outside a round. (The typed `break` these lines
+  once named was removed 2026-12-04, plan 3c O16.)
   Signature dedupe keeps a fight's sends within guard 9's bound.
 - A screen reader change resets the deck like a deck change, because the
   fold (`internal/buttons/fold.go`, D30) changes every level: by the

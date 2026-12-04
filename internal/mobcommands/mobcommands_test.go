@@ -826,17 +826,6 @@ func TestDespawnMob(t *testing.T) {
 	_ = err
 }
 
-func TestBreakMob(t *testing.T) {
-	cleanup := seedAllRegistries()
-	defer cleanup()
-
-	mob, room := getTestMobAndRoom(t)
-
-	handled, err := Break("", mob, room)
-	assert.True(t, handled)
-	_ = err
-}
-
 func TestDrinkMob(t *testing.T) {
 	cleanup := seedAllRegistries()
 	defer cleanup()
@@ -1028,7 +1017,6 @@ func TestTryCommandRouting(t *testing.T) {
 		{"remove", ""},
 		{"gearup", ""},
 		{"submit", ""},
-		{"break", ""},
 		{"drink", ""},
 		{"eat", ""},
 		{"quaff", ""},

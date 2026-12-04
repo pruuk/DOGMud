@@ -154,8 +154,8 @@ func TestButtons_ShortcutKindsAreTheClosedList(t *testing.T) {
 		"hint": true, "wake": true, "cancel": true}, buttons.ShortcutKinds)
 }
 
-// Guard 6 in a fight (plan 3c): target, the moves, Break off and Cancel
-// each have one fixed home, Attack's tree; Flee's is its own cell
+// Guard 6 in a fight (plan 3c): target, the moves and Cancel each have one
+// fixed home, Attack's tree (Break off was removed, O16); Flee's is its own cell
 // ("Combat: Flee"); stomp, knee and tailsweep have no button (K4). The
 // combat cells that bring them forward are shortcuts, which the walk skips.
 func TestButtons_EachCommandHasOneHomeInAFight(t *testing.T) {
@@ -168,9 +168,10 @@ func TestButtons_EachCommandHasOneHomeInAFight(t *testing.T) {
 	engageFoe(t, user, 101) // two foes: the tap opens the target pick
 	roots := homeRoots(interactCtx(user, room))
 	for cmd, root := range map[string]string{`target`: buttons.RoleAttack, `fire`: buttons.RoleAttack,
-		`break`: buttons.RoleAttack, `cancel`: buttons.RoleAttack, `flee`: buttons.CellFlee} {
+		`cancel`: buttons.RoleAttack, `flee`: buttons.CellFlee} {
 		require.Equal(t, map[string]bool{root: true}, roots[cmd], "%s has one fixed home", cmd)
 	}
+	require.NotContains(t, roots, `break`, "break is gone (O16)")
 	for _, variant := range []string{`stomp`, `knee`, `tailsweep`} {
 		require.NotContains(t, roots, variant, "%s is Kick's or Trip's, never a button (K4)", variant)
 	}

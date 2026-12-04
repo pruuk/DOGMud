@@ -9,6 +9,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/species"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
@@ -179,10 +180,10 @@ func TestAttack_NoLongPressWhenTheMovesLevelListsNothing(t *testing.T) {
 }
 
 // K13: the long level lists the moves this character can do in
-// Touch.CombatMoveOrder's order, then the moves the order leaves out; Break
-// off only in a fight, Cancel only while acting; the moves dim while the
+// Touch.CombatMoveOrder's order, then the moves the order leaves out; Cancel
+// only while acting (Break off was removed, O16); the moves dim while the
 // timer runs.
-func TestAttack_TheLongLevelListsTheMovesThenBreakOffAndCancel(t *testing.T) {
+func TestAttack_TheLongLevelListsTheMovesThenCancel(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	forgetDeck(t, user)
@@ -190,24 +191,21 @@ func TestAttack_TheLongLevelListsTheMovesThenBreakOffAndCancel(t *testing.T) {
 	moveOrder(t, "grapple", "kick", "bash", "trip")
 	require.Equal(t, []string{"grapple", "kick", "bash", "trip"}, attackKeys(t, interactCtx(user, room), true))
 	fight(t, user)
-	require.Equal(t, []string{"grapple", "kick", "bash", "trip", "break"}, attackKeys(t, interactCtx(user, room), true))
-	brk := byKey(attackLevel(t, interactCtx(user, room), true))["break"]
-	require.Equal(t, "Break off", brk.Label)
-	require.Equal(t, "break", brk.Line)
+	require.Equal(t, []string{"grapple", "kick", "bash", "trip"}, attackKeys(t, interactCtx(user, room), true),
+		"a fight adds nothing to the level (O16)")
 	castSpell(t, user)
-	require.Equal(t, []string{"grapple", "kick", "bash", "trip", "break", "cancel"}, attackKeys(t, interactCtx(user, room), true))
+	require.Equal(t, []string{"grapple", "kick", "bash", "trip", "cancel"}, attackKeys(t, interactCtx(user, room), true))
 	orig := user.Character.Cooldowns
 	user.Character.Cooldowns = characters.Cooldowns{actions.SpecialMoveCooldownTag: 2}
 	t.Cleanup(func() { user.Character.Cooldowns = orig })
 	lvl := byKey(attackLevel(t, interactCtx(user, room), true))
 	require.True(t, lvl["kick"].Dim)
-	require.False(t, lvl["break"].Dim)
 	require.False(t, lvl["cancel"].Dim)
 
 	moveOrder(t, "kick")
 	keys := attackKeys(t, interactCtx(user, room), true)
 	require.Equal(t, "kick", keys[0])
-	require.ElementsMatch(t, []string{"kick", "bash", "trip", "grapple", "break", "cancel"}, keys,
+	require.ElementsMatch(t, []string{"kick", "bash", "trip", "grapple", "cancel"}, keys,
 		"a move the order leaves out still lists")
 }
 
@@ -272,10 +270,11 @@ func TestAttack_InAFightOneFoeOpensTheMovesAndSeveralThePick(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	forgetDeck(t, user)
+	armedFighter(t, user) // a body with a move, as every playable species has (O24)
 	fight(t, user)
 	face, _ := attackProvider{}.Face(interactCtx(user, room))
 	require.True(t, face.Opens)
-	require.Contains(t, attackKeys(t, interactCtx(user, room), false), "break", "one foe: the moves")
+	require.Contains(t, attackKeys(t, interactCtx(user, room), false), "kick", "one foe: the moves")
 	addSkeleton(t, room, 101)
 	makeHostile(t, 101, true)
 	pick := byKey(attackLevel(t, interactCtx(user, room), false))
@@ -408,4 +407,45 @@ func TestAttack_OneScanABuild(t *testing.T) {
 	_, _ = moveProvider{slot: 0}.Face(ctx)
 	require.Same(t, s, attackScanOf(ctx), "the move cells read Attack's scan")
 	require.NotSame(t, s, attackScanOf(ctx.Fresh()), "a press reads the room as it is")
+}
+
+// O24 (owner, 2026-12-04): with Break off gone (O16), the moves level in a
+// fight is never empty because every playable species has a special attack
+// its body can always do. On the shipped species, a Human with no gear and
+// nothing carried, in a fight, gets Trip, Kick and Grapple, in
+// CombatMoveOrder's order. The guard
+// internal/guards/playable_species_moves_guard_test.go holds every playable
+// species.
+func TestAttack_AHumanInAFightAlwaysHasMoves(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	useDogmudTemplates(t) // the shipped world's data path
+	species.LoadForTest(t)
+	human, found := species.FindSpecies("human")
+	require.True(t, found, "the shipped Human loads")
+
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	origSpecies, origGear, origItems := user.Character.SpeciesId, user.Character.Equipment, user.Character.Items
+	t.Cleanup(func() {
+		user.Character.SpeciesId, user.Character.Equipment, user.Character.Items = origSpecies, origGear, origItems
+	})
+	user.Character.SpeciesId = human.SpeciesId
+	user.Character.Equipment = characters.Worn{}
+	user.Character.Items = nil
+	fight(t, user)
+
+	want := []string{}
+	for _, m := range orderedMoves() {
+		if m.Verb == "trip" || m.Verb == "kick" || m.Verb == "grapple" {
+			want = append(want, m.Verb)
+		}
+	}
+	require.Len(t, want, 3, "premise: trip, kick and grapple are player moves")
+	lf, ok := attackScanOf(interactCtx(user, room)).movesLevel()
+	require.True(t, ok, "a Human in a fight has a moves level")
+	got := []string{}
+	for _, it := range lf.Items {
+		got = append(got, it.Key)
+	}
+	require.Equal(t, want, got, "a gearless Human's moves, in CombatMoveOrder's order")
 }

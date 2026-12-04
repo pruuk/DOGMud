@@ -21,7 +21,7 @@ import (
 // hostile ones first, never a player. In a fight a tap opens the moves with
 // one foe and the pick, as target switches, with several. The long press
 // always opens the moves: each special attack the character can do, then
-// Break off in a fight and Cancel while acting. A screen reader has no long
+// Cancel while acting. A screen reader has no long
 // press (D30), so there the tap opens and its level ends with a "Special
 // attacks" item (O7; path step moves). It reads the room through the
 // Interact scan (labels, things, pick), so its names and cells are
@@ -116,8 +116,11 @@ func (s *attackScan) foes() int {
 }
 
 // hasMoves reports whether the moves level lists something (movesLevel):
-// Break off in a fight, Cancel while acting, or a move the character can
-// do. It builds no labels, so a round's Face may ask it (guard 9).
+// Cancel while acting, or a move the character can do. In a fight it is
+// true without asking: every playable species has a special attack its
+// body can always do (O24, internal/guards/playable_species_moves_guard_test.go),
+// so the level is never empty there. It builds no labels, so a round's Face
+// may ask it (guard 9).
 func (s *attackScan) hasMoves() bool {
 	if s.combat || s.user.Character.IsActing() {
 		return true
@@ -150,9 +153,10 @@ func (attackProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 		return buttons.Face{}, false
 	}
 	if ctx.State == buttons.StateCombat {
-		// In a fight the tap always opens and the moves level lists Break
-		// off (hasMoves), so the face reads nothing from the room and a
-		// fight's round build scans it for nothing (guard 9).
+		// In a fight the tap always opens and the moves level is never
+		// empty (hasMoves: every playable species has a special attack,
+		// O24), so the face reads nothing from the room and a fight's
+		// round build scans it for nothing (guard 9).
 		f := buttons.Face{Label: `Attack`, Opens: true}
 		if !ctx.ScreenReader {
 			f.Long, f.LongOpens = true, true
@@ -272,7 +276,7 @@ func orderedMoves() []actions.PlayerMove {
 
 // movesLevel is the moves level (K13): each move the character can do
 // (actions.MoveAvailable), each dim while the special-move timer runs (K7),
-// then Break off in a fight and Cancel while acting. It does not apply when
+// then Cancel while acting. It does not apply when
 // it would list nothing.
 func (s *attackScan) movesLevel() (buttons.LevelFace, bool) {
 	actor := actions.NewUserActorInRoom(s.user, s.room)
@@ -282,9 +286,6 @@ func (s *attackScan) movesLevel() (buttons.LevelFace, bool) {
 		if actions.MoveAvailable(actor, m.Verb) {
 			lf.Items = append(lf.Items, s.moveItem(m, dim))
 		}
-	}
-	if s.combat {
-		lf.Items = append(lf.Items, buttons.Item{Key: `break`, Label: `Break off`, Aria: `Break off the fight`, Line: `break`})
 	}
 	if s.user.Character.IsActing() {
 		lf.Items = append(lf.Items, buttons.Item{Key: `cancel`, Label: `Cancel`, Aria: `Stop what you are doing`, Line: `cancel`})

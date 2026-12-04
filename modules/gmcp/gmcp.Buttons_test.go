@@ -613,8 +613,9 @@ func runQueuedCommandsUpdates(userId int) int {
 	return n
 }
 
-// A break leaves the player Idle while the mob still targets them, and its
-// next swing commits them again. The round's deck check runs before the
+// A fight that ends between rounds leaves the player Idle while the mob
+// still targets them, and its next swing commits them again. (The name
+// keeps the typed `break` this was written for, removed 2026-12-04, O16.) The round's deck check runs before the
 // round's combat (gmcp registers its NewRound listener at init, before
 // main.go registers hooks' DoCombat), so it saw them free. The change into
 // or out of combat pushes the deck and Commands.State at once
@@ -652,8 +653,8 @@ func TestButtons_AReCommitAfterBreakPushesTheDeckAndCommandsStateAtOnce(t *testi
 		require.Equal(t, wantMode, frames[`Commands.State`][0].(GMCPCommandsState).Mode, what)
 	}
 
-	viewer.Character.EndAggro() // break: targeting.Release ends the aggro
-	step("break", buttons.StateFree, `exploration`)
+	viewer.Character.EndAggro() // the fight ends between rounds
+	step("fight ends", buttons.StateFree, `exploration`)
 
 	startDeckFight(t, viewer) // the mob's next swing commits them again
 	step("re-commit", buttons.StateCombat, `combat`)

@@ -14,6 +14,7 @@
 - In a fight, when you are knocked down, Flee becomes Stand, on the buttons, the Map tab and the Health tab. Tap it to get up, and Flee comes back. While you are grappled, Flee is dim; tapping it tells you why you can't flee.
 - In the tutorial's practice ring, you can't run from the effigy until Dewey asks you to. He tells you to wait.
 - If you die during Dewey's tutorial, you wake in the practice ring instead of the Mending Hut. Once Dewey sends you on, you wake at the Mending Hut as before. The `suicide` command is gone.
+- The `break` command and Break off in Attack's list are gone. To leave a fight, use Flee.
 - In the tutorial, the lessons to look at Dewey, pick up the token, size up the effigy and attack it now count when you use the buttons, and when you name Dewey or the effigy in your own words.
 
 ## 2026-12-01: Talking and answering by touch

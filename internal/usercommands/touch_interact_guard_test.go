@@ -49,14 +49,14 @@ var touchScenes = []touchScene{
 		talkative(t, 100)
 	}, succeed: []string{"look #100", "search", "look"}},
 	// Both Skeletons fight the player (plan 3c): Attack's tap opens the
-	// target pick (K13), its long press Break off; Flee holds the T's first
-	// cell. break runs last: it ends the fight.
+	// target pick (K13), its long press the moves; Flee holds the T's first
+	// cell.
 	{name: "a fight with two foes", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
 		addSkeleton(t, r, 101)
 		fight(t, u)
 		engageFoe(t, u, 100)
 		engageFoe(t, u, 101)
-	}, offers: []string{"flee", "target #101"}, succeed: []string{"consider #101", "look #101", "break"}},
+	}, offers: []string{"flee", "target #101"}, succeed: []string{"consider #101", "look #101"}},
 	// The combat cells' objects (plan 3c): fire names the fight's target
 	// (K8), the potion slot a carried healing potion (K10), Cancel comes
 	// forward while casting (K9). cancel runs first, so the potion is drunk
@@ -64,7 +64,7 @@ var touchScenes = []touchScene{
 	{name: "a fight with a bow, a potion and a cast", setup: func(t *testing.T, u *users.UserRecord, _ *rooms.Room) {
 		fightKit(t, u)
 		castSpell(t, u)
-	}, offers: []string{"flee", "fire #100", "break"}, succeed: []string{"cancel", "quaff !"}},
+	}, offers: []string{"flee", "fire #100", "cancel"}, succeed: []string{"cancel", "quaff !"}},
 	// Nothing to attack (plan 3c, P6): out of a fight with no creature here,
 	// Attack is dim and its tap runs a bare attack, which requireResolves
 	// holds to come only from a dim Attack.
@@ -435,7 +435,7 @@ func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l p
 		require.Equal(t, l.key, carriedRef(user, rest), "%q must find the potion its button showed", l.line)
 		itm, _, ok := user.Character.FindItem(rest)
 		require.True(t, ok && actions.IsHealingPotion(itm), "%q: the potion slot offers a healing potion (K10)", l.line)
-	case `flee`, `break`, `cancel`:
+	case `flee`, `cancel`:
 		require.Empty(t, rest, "%q: no object", l.line)
 	case `taunt`, `assist`:
 		// Bare (the foe you fight; the leader), or one creature or player here.

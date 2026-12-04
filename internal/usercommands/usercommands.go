@@ -92,7 +92,6 @@ var (
 		`channels`:        {Channels, true, true, false},
 		`character`:       {Character, true, true, false},
 		`bank`:            {Bank, false, true, false},
-		`break`:           {Break, false, true, false},
 		`build`:           {Build, false, true, true},        // Admin only
 		`setcondition`:    {SetCondition, false, true, true}, // Admin only
 		`earnmutation`:    {EarnMutation, false, true, true}, // Admin only

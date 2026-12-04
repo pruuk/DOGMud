@@ -44,8 +44,6 @@ commands:
   - verb: bounty
     home: "More > Character > Bounties"
     plan: "3b"
-  - verb: break
-    home: "Attack > Break off"
   - verb: bug
     typed: "bug, report, suggest and petition take free text (spec 7.5)"
   - verb: buy

@@ -172,7 +172,7 @@ func TestTouchGuard_AttackKeepsEachMoveInItsCellWhenACreatureJoins(t *testing.T)
 	fightKit(t, user)
 	castSpell(t, user)
 	_, before := openAttackLevel(t, user, room, 1, true)
-	for _, want := range []string{"fire #100", "break", "cancel"} {
+	for _, want := range []string{"fire #100", "cancel"} {
 		require.Contains(t, before, want, "premise: the long level offers %s", want)
 	}
 	addSkeleton(t, room, 101)

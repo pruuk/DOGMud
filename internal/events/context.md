@@ -363,7 +363,7 @@ listens and checks `Char.Buttons` at once, since the round's own deck check
 runs before the round's combat. It pushes `Commands.State` too: the round's
 own `Commands.State` is built after the round's combat and was already right
 in a round that re-commits the player; this push serves a change outside a
-round, such as a typed `break`.
+round.
 
 Test helpers (`events.go`): `DrainQueuedMenuChangedForTest(userId)` removes and
 returns the queued `MenuChanged` events for one user;
