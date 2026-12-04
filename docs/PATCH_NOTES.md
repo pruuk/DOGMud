@@ -8,7 +8,7 @@
 - The Map tab shows Flee in a fight.
 - On a phone, the Health tab shows your buttons beside your bars. Out of a fight you get Attack and your special attacks. In a fight you get Flee, your special attacks and the buttons the fight brings forward. With your phone on its side the buttons sit in two rows of four. In a fight the Health tab grows taller on most phones to make room; on the smallest phones the last row still scrolls into view.
 - You can't change your password, start picking a lock that is not on your keyring yet, disband a guild or answer any other question in the middle of a fight. You can still pick a lock that is already on your keyring. The game says "You can't do that while fighting." A question you had open is dropped when a fight starts. This is the same whether you tap or type.
-- If a fight starts while you are typing your password, the next line you type is set aside and never sent, so your password can't end up said aloud or in a chat. The game tells you when it does this. Pressing a button does not use up the set-aside line.
+- If a fight starts while you are typing your password, the next line you type is set aside and never sent, so your password can't end up said aloud or in a chat. The game tells you when it does this. Pressing a button does not use up the set-aside line. On the web client this lasts only while there is text in your typing box: as soon as the box is empty, the set-aside ends and your triggers keep running.
 - While your command box hides what you type, the game's web client pauses its timers and triggers, so they can't send your half-typed password. When the box is shown again it is empty.
 - Screen reader users find the special attacks at the end of Attack's list.
 

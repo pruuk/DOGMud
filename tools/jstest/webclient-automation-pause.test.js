@@ -197,6 +197,78 @@ textmask(false);
 check('K4 an unmask that changes nothing keeps the typed text', textInput.value === 'look', JSON.stringify(textInput));
 textInput.value = '';
 
+// ---- Plan 3c O9: the set-aside holds only while the box has text ----
+// The server says SETASIDE:true when a fight dropped a masked question. An
+// empty box has no secret to protect, so the client reports it
+// (Char.Input.Cleared) and the server ends the set-aside and unmasks.
+function setaside(on) { return handleWebclientCommand('SETASIDE:' + on); }
+function cleared() { return sentGMCP.filter(function (g) { return g.pkg === 'Char.Input.Cleared'; }).length; }
+function typed(v) { textInput.value = v; reportBoxClearedIfEmpty(); } // an input event
+
+// K5. SETASIDE:true with an empty box reports it once.
+freshSession();
+textmask(true);
+textInput.value = '';
+check('K5 SETASIDE is a web client command', setaside(true) === true, 'handleWebclientCommand returned false');
+check('K5 an empty box at SETASIDE:true sends one Char.Input.Cleared', cleared() === 1 && sentData.length === 0, JSON.stringify([sentData, sentGMCP]));
+typed('');
+check('K5 a second empty input sends no second report', cleared() === 1, JSON.stringify(sentGMCP));
+
+// K6. After the report, Enter in the still-masked box sends nothing until
+// the unmask: a password typed in that moment would run as a command.
+textInput.value = 'hunter2';
+check('K6 Enter is held after the report while the box is masked', setAsideHoldsEnter() === true, 'not held');
+
+// K7. The unmask ends it; the next set-aside reports again.
+textmask(false);
+setaside(false);
+check('K7 the unmask empties the box', textInput.value === '' && textInput.type === 'text', JSON.stringify(textInput));
+check('K7 Enter is not held after SETASIDE:false', setAsideHoldsEnter() === false, 'still held');
+textmask(true);
+setaside(true);
+check('K7 a new set-aside reports again', cleared() === 2, JSON.stringify(sentGMCP));
+textmask(false);
+setaside(false);
+
+// K8. Text in the box at SETASIDE:true: nothing is sent and Enter is not
+// held (the line is set aside as before). Emptying the box by hand reports
+// it, once.
+freshSession();
+textmask(true);
+textInput.value = 'hunt';
+setaside(true);
+check('K8 text in the box at SETASIDE:true sends nothing', cleared() === 0 && sentData.length === 0, JSON.stringify([sentData, sentGMCP]));
+check('K8 Enter is not held while the box has text and no report went', setAsideHoldsEnter() === false, 'held');
+typed('hun');
+check('K8 an input that leaves text sends nothing', cleared() === 0, JSON.stringify(sentGMCP));
+typed('');
+check('K8 emptying the box by hand sends one Char.Input.Cleared', cleared() === 1, JSON.stringify(sentGMCP));
+typed('');
+check('K8 only once', cleared() === 1, JSON.stringify(sentGMCP));
+textmask(false);
+setaside(false);
+
+// K9. A box the client empties itself (after sending the line, which takes
+// the set-aside on its own) fires no input event and sends nothing.
+freshSession();
+textmask(true);
+textInput.value = 'hunter2';
+setaside(true);
+textInput.value = ''; // the Enter path's own clear: an assignment
+check('K9 a box the client empties sends nothing', cleared() === 0, JSON.stringify(sentGMCP));
+typed('x');
+check('K9 with no set-aside, input never reports', (setaside(false), typed(''), cleared() === 0), JSON.stringify(sentGMCP));
+textmask(false);
+
+// K10. Source checks: the Enter branch asks setAsideHoldsEnter first, an
+// input listener reports an emptied box, and a closed socket forgets the
+// set-aside (a new connection starts with none).
+var keydown = extract("textInput.addEventListener('keydown', function(event) {", '// What the page does once a player action is sent');
+var enterAt = keydown.indexOf("if (event.key === 'Enter') {");
+check('K10 the Enter branch asks setAsideHoldsEnter first', enterAt >= 0 && /^\s*if \(setAsideHoldsEnter\(\)\)/.test(keydown.slice(enterAt).split('\n')[1]), keydown.slice(enterAt).split('\n')[1]);
+check('K10 an input listener reports an emptied box', /textInput\.addEventListener\('input', reportBoxClearedIfEmpty\)/.test(html), 'no input listener');
+check('K10 socket.onclose forgets the set-aside', /endSetAside\(\);/.test(onclose), 'onclose does not call endSetAside');
+
 // ---- Display: a queued tick renders under its own name, unwired ----
 function fakeEl(tag) {
     return {

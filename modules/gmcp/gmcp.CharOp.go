@@ -210,6 +210,20 @@ func (g *GMCPModule) handleCharOp(e events.Event) events.ListenerReturn {
 		}
 		openButton(u, req.Id, req.Seq, req.Long)
 
+	case `Char.Input.Cleared`:
+		// The web client's command box is empty while a set-aside holds
+		// (plan 3c O9): there is no half-typed secret left to protect, so
+		// the set-aside ends and the box unmasks, and the client's ticks and
+		// triggers run again. With none pending (a line already took it)
+		// nothing changes and nothing is replied. The payload is empty.
+		uid := userIdForConnection(evt.ConnectionId)
+		if uid <= 0 {
+			break
+		}
+		if u := users.GetByUserId(uid); u != nil {
+			u.EndSecretLineAside()
+		}
+
 	case `Char.Quests.Focus`:
 		var req struct {
 			Id int `json:"id"`

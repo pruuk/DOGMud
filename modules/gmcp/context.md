@@ -588,7 +588,7 @@ payload schema and push triggers — this table is the map, not the schema.
 | `gmcp.Behavior.go` | `Behavior` | Behaviour-tree state (admin/builder tooling) |
 | `gmcp.Build.go` | `Build` | The admin web building tools' data feed. The whole builder is off (owner 2026-10-28, #375 phase 6 postponed until more big arcs land): `refuseWebBuilder` refuses every `Build.*` message in `handleBuildOp` before dispatch. The handlers stay for its return; the two doors in `buildQuestUpdate` are dormant until then: the loop door (`questDeps.loopWorld`, `loopVerdict`) and the destination check boot runs (`questDeps.destinations`, `destinationVerdict`; each refuses only the findings the save adds and warns about the quest's own standing ones) |
 | `gmcp.Delete_refs.go` | `Build` | The boot doors' checks for `Build.Room.Delete`, `Build.Item.Delete` and `Build.Mob.Delete`: `questRefsWithoutRoom` / `questRefsWithoutItem` / `questRefsWithoutMob` run the quest loop with the id gone and `dialogueRefsWithoutItem` the dialogue door, each returning only what the delete adds. `roomQuestRefs` backs `buildDeps.questRefs` (the room delete refuses, naming each quest and where); `itemQuestRefs` backs `refIterators.questRefs` in the item reference scan, which no longer walks quest rewards itself; `mobQuestRefs` backs `mobRefIterators.questRefs` in the mob scan, which no longer walks quest triggers itself (and covers a step `destination:` block's `mob`) |
-| `gmcp.CharOp.go` | — | `GMCPCharOp` + `handleCharOp`: inbound state-touching `Char.*` ops, deferred to MainWorker |
+| `gmcp.CharOp.go` | `Char.Input.Cleared` (inbound) | `GMCPCharOp` + `handleCharOp`: inbound state-touching `Char.*` ops, deferred to MainWorker; see "Char.Input.Cleared" below |
 | `gmcp.ButtonPress.go` | `Char.Button.Press`, `Char.Button.Open` (inbound) | `pressButton` / `pressButtonAs`: a touch button id (and long flag) run as typed input; `openButton`: a level; see "Char.Button.Press" and "Char.Buttons" |
 | `gmcp.Buttons.go` | `Char.Buttons`, `Char.Button.Level` | The touch deck's top level, sent on change to deck connections, and levels; see "Char.Buttons" |
 | `gmcp.Relay.go` | `Companion.Relay.*` | The companion key relay: installs `companionai.SetRelaySender`, forwards inbound relay messages to `companionai.RelayInbound` |
@@ -841,6 +841,26 @@ open); `menu` is `user.MenuOrPromptOpen()` after the line.
 - The phone keyboard waits on it: `hotinput.js` `createSendWait` holds a
   non-chat line until its `seq` arrives, then keeps the keyboard up if `menu`
   is true and closes it otherwise. Chat lines keep it up without waiting.
+
+## Char.Input.Cleared: the web client's box is empty (`gmcp.CharOp.go`, plan 3c O9)
+
+Inbound, empty payload (the web client sends `{}`; it is not read). It is on
+the `GMCPCharOp` list in `HandleIAC`, because it touches the user record, and
+`handleCharOp` calls `users.(*UserRecord).EndSecretLineAside`: a pending
+set-aside (K31, a fight dropped a masked question) ends and the input
+unmasks, so the client's ticks and triggers run again. With none pending it
+does nothing and nothing is replied.
+
+- The server tells the web client a set-aside began or ended with the raw
+  commands `SETASIDE:true` / `SETASIDE:false` (`users.SyncTextMask`, on a
+  change, websockets only, after `TEXTMASK`). The client
+  (`webclient-pure.html` `reportBoxClearedIfEmpty`) sends `Char.Input.Cleared`
+  once when `SETASIDE:true` arrives with an empty box, or when the player
+  empties the box by hand (an `input` event) while one holds; after sending
+  it, Enter in the still-masked box sends nothing until the unmask
+  (`setAsideHoldsEnter`). Held by
+  `tools/jstest/webclient-automation-pause.test.js` (K5 to K10) and
+  `gmcp.InputCleared_test.go`.
 
 ## Char.Quests: destination fields (`gmcp.Char.go`, #375 phase 4)
 

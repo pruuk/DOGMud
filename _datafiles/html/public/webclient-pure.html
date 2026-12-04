@@ -3256,7 +3256,51 @@
                 }
                 return true;
             }
+            if (cmd === "SETASIDE:") {
+                debugLog(cmdString);
+                if (cmdString.substring(9) === "true") {
+                    setAsideHeld = true;
+                    setAsideReported = false;
+                    reportBoxClearedIfEmpty();
+                } else {
+                    endSetAside();
+                }
+                return true;
+            }
             return false;
+        }
+
+        // Plan 3c O9: a fight dropped a masked question and the server sets
+        // the next typed line aside (SETASIDE:true), which keeps the box a
+        // password field and holds ticks and triggers. The hold is only
+        // worth keeping while the box has text, the half-typed secret: once
+        // the box is empty the client says so (Char.Input.Cleared), once,
+        // and the server ends the set-aside and unmasks.
+        var setAsideHeld = false;     // the server holds a set-aside
+        var setAsideReported = false; // Char.Input.Cleared went for it
+
+        // Reports an empty box while a set-aside holds, once. Called when
+        // SETASIDE:true arrives and on every input event, so only the player
+        // emptying the box by hand counts: the client's own clear after a
+        // send is an assignment, which fires no input event, and that line
+        // takes the set-aside on its own.
+        function reportBoxClearedIfEmpty() {
+            if (!setAsideHeld || setAsideReported || textInput.value !== '') return;
+            setAsideReported = true;
+            SendGMCP("Char.Input.Cleared", {});
+        }
+
+        // After the report, Enter in the still-masked box sends nothing
+        // until the unmask: a password typed and entered in that moment
+        // would otherwise run as a command. The unmask then empties the box.
+        function setAsideHoldsEnter() {
+            return setAsideReported && textInput.type === "password";
+        }
+
+        // SETASIDE:false, or the socket closed: no set-aside holds.
+        function endSetAside() {
+            setAsideHeld = false;
+            setAsideReported = false;
         }
 
         // Copyover: a one-time token the server sends (RELOGTKN:) just before a
@@ -3493,6 +3537,7 @@
 
             socket.onclose = function(event) {
                 stopAutomation(); // nothing fires at the login prompts (#375)
+                endSetAside(); // a new connection starts with nothing set aside (plan 3c O9)
                 setInputQueueFull(false); // the next connection's queue starts empty
                 if (window.Dashboard && Dashboard.setMoves) Dashboard.setMoves(null); // no buttons until the next Room.Info (plan 2b)
                 if (window.Dashboard && Dashboard.setButtons) Dashboard.setButtons(null); // nor the server's (plan 3a-2)
@@ -3589,6 +3634,10 @@
             closeKbd.addEventListener('click', function () { textInput.blur(); });
         })();
 
+        // Plan 3c O9: the player emptying the box by hand while a set-aside
+        // holds ends it (reportBoxClearedIfEmpty).
+        textInput.addEventListener('input', reportBoxClearedIfEmpty);
+
         textInput.addEventListener('keydown', function(event) {
             // Macro support: F-keys
             if (event.key.substring(0, 1) === "F" && event.key.length === 2) {
@@ -3619,6 +3668,10 @@
 
             // ENTER key
             if (event.key === 'Enter') {
+                if (setAsideHoldsEnter()) { // plan 3c O9: wait for the unmask
+                    if (event.preventDefault) event.preventDefault();
+                    return;
+                }
                 // "screen reader on" / "off" is the client's own switch
                 // (static/js/screenreader.js): never sent, never in history.
                 var srPhrase = window.ScreenReader.matchPhrase(event.target.value, textInput.type === 'password');

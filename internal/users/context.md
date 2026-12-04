@@ -904,6 +904,15 @@ marked `MaskInput()` is a secret answer.
   (the one copy, shared with the keystroke echo in `inputhandlers`); the
   web client holds its ticks and triggers while masked and empties the box
   on unmask.
+- The set-aside holds only while the web client's box has text (O9).
+  `SyncTextMask` also sends a web client `SETASIDE:true` / `SETASIDE:false`
+  when `secretLineAside` changed on that connection (`setAsideSent`, reset
+  with a new connection id), after any `TEXTMASK`, through the same seams.
+  The client answers an empty box with GMCP `Char.Input.Cleared`, which
+  `modules/gmcp` `handleCharOp` turns into `EndSecretLineAside()`: with a
+  set-aside pending it clears the flag and syncs (the input unmasks); with
+  none it does nothing. `StartPrompt`'s in-fight drop (K23) is its other
+  caller.
 - `InputMasked()` returns only that stored flag. It is the one call the
   connection goroutine (the echo and history handlers) may make; it never
   reads the prompt.
@@ -1166,7 +1175,7 @@ restores a captured baseline before re-deriving the spec. Copy that. Note
 |------|---------|
 | `users.go` | Registry, connect/disconnect, lookup, save file read/write (`LoadUser`, `loadUserFromPath`, `SaveUser`, `SaveAllUsers`). A validating load runs `Character.DiscardEndedStealthRecords()` before `Validate(true)`, so a stealth record the logout reveal expired is not told as "emerges from the shadows" after login (#451) |
 | `userrecord.go` | The `UserRecord` type. `(*UserRecord).AchievementsExcluded()` is the one predicate for "admin or AI-flagged, kept out of achievements"; the award poll (`hooks/Achievements_Poll.go`) and the `achievements` screen both call it (#612) |
-| `userrecord.textmask.go` | `InputMasked` (the stored flag, safe from the connection goroutine) and `SyncTextMask` (world goroutine: compute, store, send `TEXTMASK` to a web client on a change) for masked in-game answers such as `password` (#868) |
+| `userrecord.textmask.go` | `InputMasked` (the stored flag, safe from the connection goroutine) and `SyncTextMask` (world goroutine: compute, store, send `TEXTMASK` and `SETASIDE` to a web client on a change) for masked in-game answers such as `password` (#868); the K31 set-aside: `DiscardSecretLine`, `EndSecretLineAside` (plan 3c O9) |
 | `userrecord.prompt.go` | Prompt rendering and tokens. `SetPromptSightCheck(fn func(*characters.Character) messaging.SightDecision)` registers the reader's room sight (`messaging.ReaderSight`), wired at boot in `main.go` because `users` cannot import `rooms`; nil (boot, tests) means full sight. The fight prompt reads it to name a combat target below full sight as combat lines do, "a figure" at shapes and "something" with none, and to hide its health and position (#455) |
 | `storage.go` / `storage_migrate.go` | Bank inventory (`Storage`, `StorageSlot`), its legacy `Items`-to-`Slots` shape migration, and the U10d ranged-weapon rescale over banked items |
 | `index.go` / `index_rebuild.go` / `character_index.go` | Name/character indexes |

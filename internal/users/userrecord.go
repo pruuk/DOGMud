@@ -100,8 +100,11 @@ type UserRecord struct {
 	// player types is dropped unsent (DiscardSecretLine, plan 3c K31), and
 	// the input stays masked until it arrives; guarded by sessionMu.
 	secretLineAside bool
-	isZombie        bool // are they a zombie currently?
-	inputBlocked    bool // Whether input is currently intentionally turned off (for a certain category of commands)
+	// setAsideSent records the SETASIDE state last sent to the web client
+	// on connection textMaskConn (plan 3c O9); guarded by sessionMu.
+	setAsideSent bool
+	isZombie     bool // are they a zombie currently?
+	inputBlocked bool // Whether input is currently intentionally turned off (for a certain category of commands)
 }
 
 // UserTick is a user-defined real-time-second timer that fires commands from
@@ -938,7 +941,7 @@ func (u *UserRecord) StartPrompt(command string, rest string) (*prompt.Prompt, b
 			pending := u.secretLinePending()
 			u.closeForRule(menu.CloseCombat)
 			if same && !pending {
-				u.endSecretLineAside()
+				u.EndSecretLineAside()
 			}
 		}
 		refusal.WhileFighting(u, `do that`)
