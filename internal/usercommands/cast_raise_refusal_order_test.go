@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/combatvocab"
 	"github.com/GoMudEngine/GoMud/internal/events"
@@ -133,5 +134,37 @@ func TestCast_RaiseWithinCeiling_NoCorpse_ChargesNothing(t *testing.T) {
 	}
 	if u.Character.Conviction != before {
 		t.Errorf("a refused raise charged conviction: had %d, left with %d", before, u.Character.Conviction)
+	}
+}
+
+// P15: the touch deck raises a corpse by its id form, "corpse!<serial>":
+// the cast starts on that corpse, the one the last-cast record names, and a
+// corpse still holding loot is refused for its loot.
+func TestCast_RaiseByCorpseRef(t *testing.T) {
+	u, cleanup := seedRaiseCaster(t, 4000)
+	defer cleanup()
+	defer buttons.Forget(crrUserId)
+	room := &rooms.Room{RoomId: 999907}
+	rich := faintCorpse()
+	rich.Character.Stats.Strength.Training = 1000
+	looted := rich
+	looted.Loot.Gold = 5
+	room.AddCorpse(looted)
+	room.AddCorpse(rich)
+	lootedRef, richRef := room.Corpses[0].ShorthandId(), room.Corpses[1].ShorthandId()
+
+	msgs := castRaise(t, u, room, "testraise-order "+lootedRef)
+	if !strings.Contains(msgs, "still hold spoils") { // refusal.RemainsHoldLootLine, wrapped
+		t.Errorf("a corpse holding loot must be refused for it; got:\n%s", msgs)
+	}
+
+	if _, err := Cast("testraise-order "+richRef, u, room, 0); err != nil {
+		t.Fatalf("cast errored: %v", err)
+	}
+	if !u.Character.Activity.IsCasting() {
+		t.Fatalf("the raise by ref must start; got:\n%s", strings.Join(events.DrainQueuedMessagesForTest(crrUserId), "\n"))
+	}
+	if rec, _ := buttons.LastCastOf(crrUserId); rec.Target != richRef {
+		t.Errorf("the record names %q, want the corpse raised %q", rec.Target, richRef)
 	}
 }

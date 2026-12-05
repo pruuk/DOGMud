@@ -94,8 +94,6 @@ func ActionReadiness(actor Actor, cmd string) ReadinessResult {
 // internal/usercommands/skill.cast.go. It MUST NOT call InitiateCast or
 // TryCooldown — those have side effects (consuming cooldowns).
 func castReadiness(actor Actor, rest string) ReadinessResult {
-	char := actor.GetCharacter()
-
 	// Gate 1: Spell lookup (structural — wrong name never becomes valid).
 	// Shares spells.ResolveSpellGreedy with the real cast path
 	// (usercommands.Cast) so a multi-word name or an alias resolves here
@@ -105,6 +103,15 @@ func castReadiness(actor Actor, rest string) ReadinessResult {
 	if spellInfo == nil {
 		return ReadinessResult{ActionRejected, "unknown spell"}
 	}
+	return CastReadiness(actor, spellInfo)
+}
+
+// CastReadiness is castReadiness for a spell already resolved: gates 2 to 9,
+// the same probe, read-only. The touch deck's Cast button reads it once per
+// known spell (dim while Deferred, left out while Rejected), so the deck and
+// a trigger agree on every spell without a command line built per spell.
+func CastReadiness(actor Actor, spellInfo *spells.SpellData) ReadinessResult {
+	char := actor.GetCharacter()
 
 	// Gate 2: Skill check — school-specific (mirrors cast.go lines 40-45 + 82-93).
 	// Manifestation spells require the manifestation skill; all others need
