@@ -441,6 +441,12 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
    label then keeps to one line. */
 .deck-art { width: 26px; height: 26px; display: block; margin: 0 auto 1px; pointer-events: none; }
 .deck-has-art .deck-label { white-space: nowrap; }
+/* Under an icon a six-letter word runs nearly the cell's width, so the long
+   press mark shrinks into the corner padding and stays clear of the word
+   (owner 2026-12-05, on the button sheet cast-buttons-2.html). The mark is
+   a shape, not text, so it is scaled rather than given a new type size
+   (the type tokens guard). */
+.deck-has-art.deck-long::after { right: 0; bottom: 0; transform: scale(0.7); transform-origin: bottom right; }
 /* The Open waiting for its level: drawn pressed, under the finger too
    (outranks .brass:hover, sticky on a phone after a tap). */
 .deck-btn.deck-pending,
