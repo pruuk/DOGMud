@@ -194,12 +194,18 @@ func Cast(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	}
 
 	// 6a'. Identify needs something to read (owner ruling 2026-12-05, #779):
-	// with nothing carried or worn that identify's lookup reaches
-	// (holdsAnItem: the pools Character.FindItem searches), refused here,
-	// before the cast channels or claims the special-move timer, as a raise
-	// with no corpse is. resolveIdentify keeps its own refusals for an empty
-	// or unknown item name, read when the cast lands. Players only: mobs
-	// never reach this command, and resolveSpell's identify is player-only.
+	// refused here, before the cast channels or claims the special-move
+	// timer, as a raise with no corpse is, when holdsAnItem finds nothing.
+	// holdsAnItem counts any item with a spec in the backpack, any equipment
+	// slot (Worn.AllSlots), the potion bandolier or the component bag.
+	// Character.FindItem, which resolveIdentify reads when the cast lands,
+	// searches all four only for an "@<uuid>" handle; for anything else (a
+	// name, or the "!<id>:<uuid>" ref the touch deck sends) it searches the
+	// backpack, the bandolier and the same equipment slots, not the
+	// component bag. So a player holding only component-bag items passes
+	// this gate and is refused at landing ("You aren't carrying ..."), as an
+	// empty or unknown name is. Players only: mobs never reach this command,
+	// and resolveSpell's identify is player-only.
 	if spellInfo.EffectType == `identify` && !holdsAnItem(user.Character) {
 		refusal.NothingToIdentify(user)
 		return true, nil
