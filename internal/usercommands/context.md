@@ -1270,7 +1270,24 @@ These register providers beside their commands, as Interact does.
   press opens the special attacks level; a screen reader's pick ends with a
   "Special attacks" item. In a fight the face opens always and scans nothing
   (guard 9). `attackScanOf` is the per-build scan, shared through
-  `Context.Memo`.
+  `Context.Memo`. `oneHostile` is its tap rule out of a fight, which a
+  harmful spell's tap reads too (plan 3e E6).
+- `touch_cast.go` (#779 plan 3e): `castProvider` for `buttons.RoleCast`.
+  `castScanOf` (memo `cast-scan`) holds the player's castable spells: known,
+  not mob-only, not rejected by `actions.CastReadiness`, dim while it defers
+  them, in `castSchools` order (words Elem, Enhan, Manif, Mental, Vital) then
+  by name. The tap repeats `buttons.LastCastOf` (`repeat`; `repeatOpens` is
+  the face's cheap form, which scans nothing in a fight), the long press
+  opens the schools, a school its spells (word `SpellData.Button`, icon
+  `art:spells/<id>`, schools `art:schools/<school>`), and a spell its
+  targets. `warnIfAtRisk` is the hazard edge (`actions.CastAtRisk`). A
+  screen reader's tap opens the schools with "Repeat <spell>" first.
+- `touch_cast_targets.go`: `spellAimOf` sorts a spell into none, foe, ally,
+  corpse or item; `spellTap` is a spell button's tap; `targets` and
+  `targetLevel` are its long list (Attack's pick for a harmful spell,
+  `actions.HelpSingleMobAllowed` for a helpful one, `actions.FindRaiseCorpse`
+  by `corpse!<serial>` for a raise, the carried and worn items for identify);
+  `legalTarget` is the one test the lists and the repeat share.
 - `throw` and the spoiled-grenade check read `items.ItemSpec.IsThrowable`.
 - Every `StartPrompt` caller returns when it gets nil (a fight refuses the
   question, owner ruling O1; see `internal/guards`).
