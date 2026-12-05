@@ -52,7 +52,6 @@ commands:
     home: "Attack > Cancel"
   - verb: cast
     home: "Cast"
-    plan: "3e"
   - verb: channels
     typed: "say and the channels (spec 7.5)"
   - verb: character
@@ -266,7 +265,6 @@ commands:
     home: "Attack > special moves"
   - verb: rally
     home: "Cast > Rhetoric"
-    plan: "3e"
   - verb: read
     panel: "4b"
   - verb: reload
@@ -356,7 +354,6 @@ commands:
     home: "Attack (in a fight the pick switches the target, D20)"
   - verb: taunt
     home: "Cast > Rhetoric"
-    plan: "3e"
   - verb: throttle
     home: "Attack > special moves"
   - verb: throw
@@ -393,7 +390,6 @@ commands:
     plan: "3b"
   - verb: warcry
     home: "Cast > Rhetoric"
-    plan: "3e"
   - verb: weather
     typed: "a reference line, rarely needed"
   - verb: whisper

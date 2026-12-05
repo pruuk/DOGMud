@@ -20,7 +20,9 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/mutations"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
+	"github.com/GoMudEngine/GoMud/internal/spells"
 	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/activity"
 	"github.com/GoMudEngine/GoMud/internal/state/awareness"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
@@ -72,13 +74,13 @@ var touchScenes = []touchScene{
 		r.RemoveMob(100)
 		t.Cleanup(func() { r.AddMob(100) })
 	}, offers: []string{"attack"}},
-	{name: "a forge", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
-		forgeRecipe(t, u)
-		// The materials, so the recipe is live and craft runs (review M10).
-		carry(t, u, items.Item{ItemId: 90003, Spec: &items.ItemSpec{ItemId: 90003, Name: "iron ore", Type: items.Object, ComponentTag: "ore"}})
-		r.Station = "forge"
-		t.Cleanup(func() { r.Station = "" })
-	}, succeed: []string{"craft Test Bar"}},
+	{name: "a forge", setup: forgeScene, succeed: []string{"craft Test Bar"}},
+	// Plan 3e B17, M7: with a craft recorded at the forge, Craft's own tap
+	// repeats it through the craft parser.
+	{name: "a forge, last craft recorded", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+		forgeScene(t, u, r)
+		buttons.SetLastCraft(u.UserId, "forge", "t-bar")
+	}, offers: []string{"craft Test Bar"}},
 	{name: "a Walking Chrysalis enchanter", setup: func(t *testing.T, u *users.UserRecord, _ *rooms.Room) {
 		forgeRecipe(t, u)
 		t.Cleanup(mutations.SeedMutationsForTest(map[string]*mutations.MutationSpec{
@@ -180,6 +182,69 @@ var touchScenes = []touchScene{
 	{name: "a screen reader in the NPC room", sr: true, setup: func(t *testing.T, u *users.UserRecord, _ *rooms.Room) {
 		holdLoadedBow(t, u)
 	}, offers: []string{"look #100", "attack #100", "fire #100"}, succeed: []string{"look"}},
+	// Plan 3e, Cast: a caster knowing a spell of every way a spell takes a
+	// target (foe, none, ally, corpse, a summon, item), one hostile
+	// Skeleton, a raisable corpse and a looted one, a carried sword, and a
+	// recorded cast at the Skeleton, so Cast's tap, every spell, every
+	// target list and the Rhetoric moves send their lines through the cast,
+	// taunt, rally and warcry parsers.
+	{name: "a caster", setup: casterScene, offers: []string{"cast conviction-spike #100", "cast conviction-spike #101", "cast sparks",
+		"cast raise-skeleton corpse!", "cast identify !", "cast heal", "taunt #100", "rally", "warcry"},
+		succeed: []string{"cast heal"}},
+	// A seated caster (E8, E9): Stand comes forward in its own cell and the
+	// spells still send their lines.
+	{name: "a seated caster", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+		casterScene(t, u, r)
+		sitDown(t, u)
+	}, offers: []string{"stand", "cast conviction-spike #100", "cast heal"}},
+	// A screen reader's caster (M14): Cast's tap opens the schools with the
+	// repeat first, and nothing has a long press.
+	{name: "a screen reader's caster", sr: true, setup: casterScene,
+		offers: []string{"cast conviction-spike #100", "cast heal", "cast raise-skeleton corpse!"}},
+}
+
+// forgeScene is the forge scenes' setup: the forge recipe known, its
+// materials carried, so the recipe is live and craft runs (review M10).
+func forgeScene(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+	t.Helper()
+	forgeRecipe(t, u)
+	carry(t, u, items.Item{ItemId: 90003, Spec: &items.ItemSpec{ItemId: 90003, Name: "iron ore", Type: items.Object, ComponentTag: "ore"}})
+	r.Station = "forge"
+	t.Cleanup(func() { r.Station = "" })
+}
+
+// casterSpellIds are the shipped spells the caster scenes know: Spike
+// (harmful single), Sparks (area), Mend Flesh (heal, helpful single),
+// Raise Skeleton (a corpse), Conjure Fire (a corpse-free summon), Identify
+// (a carried item) and Iron Will, so all five schools and Rhetoric share
+// the schools level and guard 7's label half sees every school word there.
+var casterSpellIds = []string{`conviction-spike`, `sparks`, `heal`, `raise-skeleton`, `conjure-fire`, `identify`, `iron-will`}
+
+// casterScene is the caster scenes' setup: casterSpellIds known, the room's
+// Skeleton (100) hostile and a second (101) calm, a raisable corpse and one still holding loot, a
+// carried sword, and the last cast Spike at the Skeleton.
+func casterScene(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+	t.Helper()
+	knowsShippedSpells(t, u, casterSpellIds...)
+	makeHostile(t, 100, true)
+	// A second, calm Skeleton, so Spike's and Taunt's taps still take the
+	// one hostile creature while their long press lists both.
+	addSkeleton(t, r, 101)
+	calmMob(t, u, 101)
+	orig := r.Corpses
+	t.Cleanup(func() { r.Corpses = orig })
+	for _, gold := range []int{0, 5} {
+		c := rooms.Corpse{MobId: 1, Character: characters.Character{Name: "Skeleton"}, Loot: rooms.Container{Gold: gold}}
+		c.Character.Stats.Strength.Training = 1000
+		r.AddCorpse(c)
+	}
+	carry(t, u, items.New(10001))
+	buttons.SetLastCast(u.UserId, buttons.LastCast{SpellId: `conviction-spike`, Target: `#100`})
+	// An activity machine, as a logged-in player has, so a cast the scene
+	// runs can begin (castSpell's fixture); the old one is put back.
+	act := u.Character.Activity
+	t.Cleanup(func() { u.Character.Activity = act })
+	u.Character.Activity = activity.NewMachine()
 }
 
 // putAsleep puts u to sleep with wake_sight_test's sleep condition, seeded
@@ -417,7 +482,16 @@ func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l p
 	case `craft`:
 		r := crafting.FindRecipeByName(rest)
 		require.NotNil(t, r, "%q must find a recipe", l.line)
-		require.Equal(t, l.key, r.RecipeId, "%q must find the recipe its button showed", l.line)
+		shown := l.key
+		if shown == `craft` {
+			// Craft's own item (its key is the row's, never a recipe id)
+			// repeats the last craft at this station (B17, M7): the recipe
+			// it shows is the record's.
+			id, ok := buttons.LastCraftOf(user.UserId, room.Station)
+			require.True(t, ok, "%q: Craft's tap runs a line only to repeat a craft", l.line)
+			shown = id
+		}
+		require.Equal(t, shown, r.RecipeId, "%q must find the recipe its button showed", l.line)
 	case `buy`:
 		require.True(t, buysFromTheOneMerchant(user, room, l), "%q must buy the row its button showed from the room's one merchant", l.line)
 	// Plan 3c: Attack's and the combat cells' lines. A bare attack is
@@ -435,8 +509,12 @@ func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l p
 		require.Equal(t, l.key, carriedRef(user, rest), "%q must find the potion its button showed", l.line)
 		itm, _, ok := user.Character.FindItem(rest)
 		require.True(t, ok && actions.IsHealingPotion(itm), "%q: the potion slot offers a healing potion (K10)", l.line)
-	case `flee`, `cancel`:
+	case `flee`, `cancel`, `rally`, `warcry`, `stand`:
+		// Plan 3e: Rally and Warcry under Cast > Rhetoric, Stand in its cell
+		// (or Flee's while down in a fight) take no argument.
 		require.Empty(t, rest, "%q: no object", l.line)
+	case `cast`:
+		requireCastResolves(t, user, room, l)
 	case `taunt`, `assist`:
 		// Bare (the foe you fight; the leader), or one creature or player here.
 		if rest != `` {
@@ -462,6 +540,48 @@ func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l p
 		case actions.MoveAimNone:
 			require.Empty(t, rest, "%q: no object", l.line)
 		}
+	}
+}
+
+// requireCastResolves is requireResolves for a cast line (plan 3e): the
+// spell resolves through spells.ResolveSpellGreedy, the cast command's own
+// resolver, to the spell the button showed (a spell item's key, a target
+// item's spell step, or for Cast's own tap and a screen reader's Repeat
+// the last cast started), and the target through the lookup the cast's
+// path uses for its kind: a figure by FindByNameSeenBy (resolveHere), a
+// corpse by actions.FindRaiseCorpse (the raise's own gate, P15), a carried
+// item by Character.FindItem (identify's). A bare cast names nothing.
+func requireCastResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l pressedLine) {
+	t.Helper()
+	_, rest := SplitInput(l.line)
+	sp, target := spells.ResolveSpellGreedy(rest)
+	require.NotNil(t, sp, "%q: the spell must resolve", l.line)
+	var shown string
+	switch len(l.path) {
+	case 2:
+		// A target item, under [school, spell]; for a screen reader the
+		// spell's folded level, under [school, "fold:" + spell]
+		// (buttons.foldStep, D30).
+		shown = strings.TrimPrefix(l.path[1], `fold:`)
+	case 1:
+		shown = l.key // a spell item, under [school]
+	default:
+		rec, ok := buttons.LastCastOf(user.UserId)
+		require.True(t, ok, "%q: a cast off the schools level repeats the last cast", l.line)
+		shown = rec.SpellId
+	}
+	require.Equal(t, shown, sp.SpellId, "%q must cast the spell its button showed", l.line)
+	switch {
+	case target == ``:
+		require.Empty(t, l.ref, "%q: a bare cast names nothing", l.line)
+	case strings.HasPrefix(target, rooms.CorpseRefPrefix):
+		idx, _, refusal := actions.FindRaiseCorpse(room, user.Character, sp, target)
+		require.GreaterOrEqual(t, idx, 0, "%q: the raise must take its corpse: %s", l.line, refusal)
+		require.Equal(t, l.ref, room.Corpses[idx].ShorthandId(), "%q must raise the corpse its button showed", l.line)
+	case strings.HasPrefix(target, `!`):
+		require.Equal(t, l.key, carriedRef(user, target), "%q must read the carried item its button showed", l.line)
+	default:
+		require.Equal(t, l.ref, resolveHere(user, room, target), "%q must find what its button showed", l.line)
 	}
 }
 

@@ -20,6 +20,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/position"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
 )
 
@@ -634,4 +635,32 @@ func TestCast_TheRepeatItemIsCheckedAtThePress(t *testing.T) {
 	require.True(t, rep.Holds(interactCtx(user, room)))
 	delete(user.Character.SpellBook, "sparks")
 	require.False(t, rep.Holds(interactCtx(user, room)), "forgotten: stale")
+}
+
+// Guard 7, labels (plan 3e M2, M4): the schools level's words and the
+// Rhetoric level's are read from the deck's own lists; each is drawn as one
+// line under its icon, so it fits six columns unshortened, and no two of
+// one level read alike once shortened. The spell words are held from data
+// by internal/guards (TestTouchLabels_EverySpellWordFitsOneLine).
+func TestCast_SchoolAndRhetoricWordsFitOneLine(t *testing.T) {
+	const cellChars = 6 // the web client's cell line (touchdeck.js cellCharsFor)
+	schools := []string{rhetoricSchool.word}
+	for _, sc := range castSchools {
+		schools = append(schools, sc.word)
+	}
+	var rhetoric []string
+	for _, m := range rhetoricMoves {
+		rhetoric = append(rhetoric, m.label)
+	}
+	require.Len(t, schools, 6, "premise: five schools and Rhetoric")
+	for _, level := range [][]string{schools, rhetoric} {
+		seen := map[string]bool{}
+		for _, w := range level {
+			s := buttons.ShortLabel(w, cellChars)
+			require.Equal(t, w, s, "%q must fit one line unshortened", w)
+			require.LessOrEqual(t, util.VisibleWidth(s), cellChars, w)
+			require.False(t, seen[s], "two words of one level read %q", s)
+			seen[s] = true
+		}
+	}
 }

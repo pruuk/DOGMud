@@ -214,6 +214,33 @@ func TestButtons_CombatCellsAreShortcutsButFlee(t *testing.T) {
 	}
 }
 
+// Guard 6, plan 3e M9: out of a fight, while the player sits, Stand comes
+// forward in its cell as a shortcut whose provider names the "stand" kind
+// from the closed list; the walk skips it, so stand gains no fixed home
+// before plan 3b builds More > Recover, and no command has two.
+func TestButtons_StandIsAShortcutWhileSeated(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	sitDown(t, user)
+	p := buttons.Providers()[buttons.CellStand]
+	require.NotNil(t, p, "the stand cell has a provider")
+	require.True(t, buttons.ShortcutKinds[p.Kind()], "%q is on the closed list", p.Kind())
+	ctx := interactCtx(user, room)
+	require.Equal(t, buttons.StateFree, ctx.State, "premise: seated is the free state")
+	stand := false
+	buttons.Walk(ctx, func(v buttons.Visit) {
+		if v.Root == buttons.CellStand && v.Level == nil {
+			stand = true
+			require.Equal(t, buttons.HomeShortcut, v.RootHome)
+		}
+	})
+	require.True(t, stand, "premise: the stand cell shows while seated")
+	roots := homeRoots(interactCtx(user, room))
+	require.NotContains(t, roots, `stand`, "stand has no fixed home until plan 3b")
+	require.Empty(t, oneHomeViolations(roots))
+}
+
 // Guard 6, plan 3c K11: out of a fight, while the player casts in a room
 // with no other exits, Cancel comes forward in the acting cell as a cancel
 // shortcut, and its one fixed home is still Attack's long level.

@@ -134,6 +134,60 @@ func requireNoLabelProblems(t *testing.T, what string, problems []string) {
 		strings.Join(problems[:min(len(problems), 20)], "\n"))
 }
 
+// oneLineProblems names each word that ShortLabel does not keep on one line
+// of cellChars: a word drawn under an icon (Button.Icon "art:") is one line
+// (touchdeck.js .deck-art + .deck-label nowrap, decision M5), so it must
+// fit whole.
+func oneLineProblems(words []string, cellChars int) []string {
+	var out []string
+	for _, w := range words {
+		if s := buttons.ShortLabel(w, cellChars); s != w || util.VisibleWidth(s) > cellChars {
+			out = append(out, w+": reads "+strings.ReplaceAll(s, "\n", "/"))
+		}
+	}
+	return out
+}
+
+// Guard 7, labels (plan 3e): every player spell's button word, read from
+// the shipped spell data, fits one line of the client's cell unshortened,
+// and no two words of one school's level read alike once shortened. The
+// school and Rhetoric words are the deck's own (usercommands castSchools,
+// rhetoricMoves) and are held the same way by
+// TestCast_SchoolAndRhetoricWordsFitOneLine there; guard 1's caster scene
+// checks the built levels. spell_button_words_guard_test.go holds the word
+// rules themselves (present, one word, six columns, unique in its school).
+func TestTouchLabels_EverySpellWordFitsOneLine(t *testing.T) {
+	bySchool := map[string][]string{}
+	n := 0
+	for _, s := range shippedSpells(t) {
+		if s.MobOnly || len(s.Schools) == 0 {
+			continue
+		}
+		bySchool[s.Schools[0]] = append(bySchool[s.Schools[0]], s.Button)
+		n++
+	}
+	require.Greater(t, n, 50, "only %d player spells read: the reader is not seeing the data", n)
+	var problems []string
+	for school, words := range bySchool {
+		problems = append(problems, oneLineProblems(words, touchCellChars)...)
+		seen := map[string]string{}
+		for _, w := range words {
+			s := buttons.ShortLabel(w, touchCellChars)
+			if prev, ok := seen[s]; ok {
+				problems = append(problems, school+": "+prev+" and "+w+" both read "+s)
+			}
+			seen[s] = w
+		}
+	}
+	requireNoLabelProblems(t, "spell word does not fit one line", problems)
+}
+
+// The one-line check can fail: a word wider than the cell is named.
+func TestTouchLabels_OneLineCanFail(t *testing.T) {
+	require.Empty(t, oneLineProblems([]string{"Spike", "Vampir"}, touchCellChars))
+	require.Len(t, oneLineProblems([]string{"Vampire"}, touchCellChars), 1)
+}
+
 // The label guard can fail: an unshortened label runs over, and a
 // shortener that drops the ordinal makes twins read alike.
 func TestTouchLabels_CanFail(t *testing.T) {

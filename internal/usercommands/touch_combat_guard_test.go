@@ -9,6 +9,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/spells"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
@@ -33,10 +34,12 @@ var combatCellKinds = map[string]string{
 }
 
 // isWalkedRoot reports whether guard 1 presses the buttons under root:
-// Interact's (plan 3a-2), Attack's and the combat cells' (plan 3c).
+// Interact's (plan 3a-2), Attack's and the combat cells' (plan 3c), Cast's
+// and the Stand cell's (plan 3e).
 func isWalkedRoot(root string) bool {
 	_, combat := combatCellKinds[root]
-	return combat || root == buttons.RoleInteract || root == buttons.RoleAttack
+	return combat || root == buttons.RoleInteract || root == buttons.RoleAttack ||
+		root == buttons.RoleCast || root == buttons.CellStand
 }
 
 // engageFoe makes mob id fight user: its own combat target is user, which
@@ -80,9 +83,12 @@ func calmMob(t *testing.T, user *users.UserRecord, id int) {
 // target, R1); a fire cell names the fight's target in the form the cell
 // sends it (combatTargetRef, K8); the potion slot names the first healing
 // potion in quaff's order (actions.FirstHealingPotion, K10), as its key.
-// A bare attack (Attack dim with nothing to attack; it runs as typed and
-// picks only a foe already fighting you or your party, P6)
-// and any other top-level line name nothing.
+// Cast's tap (plan 3e M6) names the target of the last cast the player
+// started (buttons.LastCastOf) while it still stands; a guard scene that
+// records a cast keeps its target here and legal, so any other target is
+// a fault. A bare attack (Attack dim with nothing to attack; it runs as
+// typed and picks only a foe already fighting you or your party, P6), a
+// bare cast and any other top-level line name nothing.
 func topObject(t *testing.T, user *users.UserRecord, room *rooms.Room, line string) (ref, key string) {
 	t.Helper()
 	verb, rest := SplitInput(line)
@@ -109,6 +115,13 @@ func topObject(t *testing.T, user *users.UserRecord, room *rooms.Room, line stri
 		itm, ok := actions.FirstHealingPotion(user.Character)
 		require.True(t, ok, "%q: no healing potion is carried", line)
 		return ``, itm.ShorthandId()
+	case verb == `cast`:
+		rec, ok := buttons.LastCastOf(user.UserId)
+		require.True(t, ok, "%q: Cast's tap runs a line only to repeat a cast (M6)", line)
+		if _, target := spells.ResolveSpellGreedy(rest); target != `` {
+			require.Equal(t, rec.Target, target, "%q: Cast's tap aims at the last cast's target", line)
+			return rec.Target, ``
+		}
 	}
 	return ``, ``
 }
