@@ -900,6 +900,31 @@ func TestCast_SpikeIsDimWithNoLegalTargetHere(t *testing.T) {
 	require.False(t, spellItemIn(t, user, room, "elemental", "conviction-spike").Dim, "a legal target: lit")
 }
 
+// Owner ruling ("cast should grey out if you can't use it"), review: with
+// no repeat the face is dim while every item under it is: the one spell,
+// Sparks, with no one to strike (its item dim for want of a target, not
+// readiness) and no Rhetoric move listed. Its tap still opens the schools
+// (P6). Someone to strike lights both.
+func TestCast_WithNoRepeatTheFaceGreysWhenNoSpellHasATarget(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	noRhetoric(t, user) // first: adding a condition caps conviction at its pool
+	knowsShippedSpells(t, user, "sparks")
+	pvpSetTo(t, configs.PVPDisabled)
+	require.False(t, castFace(t, user, room).Dim, "premise: the Skeleton is here, lit")
+
+	room.RemoveMob(100)
+	t.Cleanup(func() { room.AddMob(100) })
+	require.True(t, spellItemIn(t, user, room, "elemental", "sparks").Dim, "premise: Sparks' item is dim")
+	f := castFace(t, user, room)
+	require.True(t, f.Dim, "every item under Cast dim: the face is dim")
+	require.True(t, f.Opens, "its tap still opens the schools")
+
+	addSkeleton(t, room, 101)
+	require.False(t, castFace(t, user, room).Dim, "someone to strike: lit")
+}
+
 // pvpSetTo sets GamePlay.PVP for the test (test binaries default to
 // enabled; config.yaml ships disabled).
 func pvpSetTo(t *testing.T, pvp string) {

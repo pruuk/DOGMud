@@ -1282,8 +1282,10 @@ These register providers beside their commands, as Interact does.
   for the build, so a round's face reads `CastReadiness` once while nothing
   cools (guard 9). The face is dim while its tap would be refused (owner
   2026-12-05): with a repeat, while the repeat's spell is deferred; without
-  one, while every castable spell is and no Rhetoric move is listed with the
-  special-move timer free. A dim Cast still presses (P6) and its long press
+  one, while every castable spell's item is dim (`spellDim`: deferred, or
+  its tap has nothing to act on; `spellLit` reads the tap only for a spell
+  not deferred) and no Rhetoric move is listed with the special-move timer
+  free. A dim Cast still presses (P6) and its long press
   still opens the schools; `all`, built for levels only, lists them in `castSchools` order (words
   Elem, Enhan, Manif, Mental, Vital) then by name. The tap repeats
   `buttons.LastCastOf` (`repeat`; `repeatOpens` is the face's cheap form: no

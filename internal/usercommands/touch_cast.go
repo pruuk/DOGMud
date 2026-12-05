@@ -195,27 +195,33 @@ func (s *castScan) castableSpell(id string) (knownSpell, bool) {
 }
 
 // spellsReady reports whether the player knows a castable spell (castable)
-// and whether one of them is ready, not dim by CastReadiness (ready),
-// stopping at the first ready one: while nothing cools a round reads one
+// and whether one of them is ready (ready): its item would be lit
+// (spellLit), stopping at the first: while nothing cools a round reads one
 // spell, as before (guard 9).
 func (s *castScan) spellsReady() (castable, ready bool) {
 	if s.built {
-		for _, cs := range s.spells {
-			if !cs.dim {
-				return true, true
-			}
-		}
-		return len(s.spells) > 0, false
+		return len(s.spells) > 0, slices.ContainsFunc(s.spells, s.spellLit)
 	}
 	for id := range s.ctx.User.Character.SpellBook {
 		if cs, ok := s.castableSpell(id); ok {
-			if !cs.dim {
+			if s.spellLit(cs) {
 				return true, true
 			}
 			castable = true
 		}
 	}
 	return castable, false
+}
+
+// spellDim is a spell item's dim (spellItem): CastReadiness defers it, or
+// its tap (spellTap) has nothing to act on. The face and the item ask this
+// one rule.
+func spellDim(cs knownSpell, tap castTap) bool { return cs.dim || tap.dim }
+
+// spellLit reports whether cs's item would be lit, reading its tap only for
+// a spell CastReadiness does not defer (a cooling round reads no room).
+func (s *castScan) spellLit(cs knownSpell) bool {
+	return !cs.dim && !spellDim(cs, s.spellTap(cs))
 }
 
 // all is every castable spell, school by school then by name, built once.
@@ -351,8 +357,9 @@ func (s *castScan) repeatOpens() (opens, ok, dim bool) {
 // move cells dim while the special-move timer runs, K7): with a repeat,
 // while CastReadiness defers the repeat's spell (its cooldown, a cast in
 // progress, too little conviction); without one, while nothing under Cast is
-// ready (every castable spell deferred, and no Rhetoric move listed while
-// the special-move timer is free). A dim Cast still presses (P6): the
+// ready (every castable spell's item dim, deferred or with nothing to act
+// on, spellLit; and no Rhetoric move listed while the special-move timer is
+// free). A dim Cast still presses (P6): the
 // repeat runs and the game refuses it with its own line, or the schools
 // open with their dim items; the long press still opens the schools.
 func (castProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
@@ -583,7 +590,7 @@ func (s *castScan) spellItem(cs knownSpell) buttons.Item {
 	}
 	it := buttons.Item{Key: sp.SpellId, Label: label, Aria: sp.Name, Icon: spellArtIcon(sp), Holds: castable(sp.SpellId)}
 	tap := s.spellTap(cs)
-	it.Dim = cs.dim || tap.dim
+	it.Dim = spellDim(cs, tap)
 	if tap.opens {
 		it.Opens, it.Sub = true, sp.SpellId
 		return it
