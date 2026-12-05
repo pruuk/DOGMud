@@ -243,8 +243,12 @@ func (s *interactScan) enchanted() []carriedItem {
 // craftItem opens the recipes at a station, or anywhere with Walking
 // Chrysalis (D14), while the player can see to work (actions.TooDarkToCraft,
 // craft's own sight gate, usercommands/craft.go:84; review M3). Its tap
-// repeats the last craft once plan 3e stores it; until then the tap opens
-// the recipes and it has no long mark (P24).
+// repeats the last craft started at this station (plan 3a-2 B17, plan 3e
+// M7; craft.go records it under room.Station, "" for Walking Chrysalis with
+// no station) while that recipe is one the recipes list here (recipeItems:
+// known, not locked here), with that recipe's line, dim rule and press-time
+// check, and the long press then opens the recipes. Otherwise the tap opens
+// them.
 func craftItem(s *interactScan) (buttons.Item, bool) {
 	if s.room.Station == `` && !mutations.HasPortableWorkshop(s.user.Character.Mutations) {
 		return buttons.Item{}, false
@@ -252,10 +256,35 @@ func craftItem(s *interactScan) (buttons.Item, bool) {
 	if actions.TooDarkToCraft(&actions.UserActor{User: s.user, Room: s.room}) {
 		return buttons.Item{}, false
 	}
-	if len(s.recipeItems()) == 0 && (s.room.Station != enchantingCircle || len(s.enchanted()) == 0) {
+	recipes := s.recipeItems()
+	if len(recipes) == 0 && (s.room.Station != enchantingCircle || len(s.enchanted()) == 0) {
 		return buttons.Item{}, false
 	}
-	return buttons.Item{Label: `Craft`, Opens: true, Sub: `craft`}, true
+	it := buttons.Item{Label: `Craft`, Opens: true, Sub: `craft`}
+	if last, ok := lastCraftHere(s, recipes); ok {
+		it.Opens, it.Sub, it.LongSub = false, ``, `craft`
+		it.Aria, it.Dim, it.Holds, it.Line = last.Aria, last.Dim, last.Holds, last.Line
+	}
+	return it, true
+}
+
+// lastCraftHere is the recipe item (of recipes, recipeItems' list) for the
+// last craft the player started at this room's station, ok false with no
+// record, a recipe no longer listed here (forgotten, locked) or an enchant
+// (never recorded, M7; checked all the same).
+func lastCraftHere(s *interactScan, recipes []buttons.Item) (buttons.Item, bool) {
+	id, ok := buttons.LastCraftOf(s.user.UserId, s.room.Station)
+	if !ok {
+		return buttons.Item{}, false
+	}
+	if r := crafting.GetRecipe(id); r == nil || crafting.IsEnchantingRecipe(r) {
+		return buttons.Item{}, false
+	}
+	i := slices.IndexFunc(recipes, func(it buttons.Item) bool { return it.Key == id })
+	if i < 0 {
+		return buttons.Item{}, false
+	}
+	return recipes[i], true
 }
 
 // craftLevel is the recipes, with Disenchant first at an enchanting circle
