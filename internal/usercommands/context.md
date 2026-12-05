@@ -1314,7 +1314,8 @@ These register providers beside their commands, as Interact does.
   recipes; with no such record the tap opens them. `craft.go` writes the
   record when a craft starts.
 - `touch_cast_targets.go`: `spellAimOf` sorts a spell into none, foe, ally,
-  corpse or item; `spellTap` is a spell button's tap; `targets` and
+  corpse, item or area (a harmful area spell: bare, no list, dim while
+  `actions.AreaHarmHasTarget` finds no one, the cast's own refusal list); `spellTap` is a spell button's tap; `targets` and
   `targetLevel` are its long list (Attack's pick for a harmful spell,
   `actions.HelpSingleMobAllowed` for a helpful one, `actions.FindRaiseCorpse`
   by `corpse!<serial>` for a raise, every pool `Character.FindItem` searches

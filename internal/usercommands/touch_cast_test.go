@@ -899,3 +899,70 @@ func TestCast_SpikeIsDimWithNoLegalTargetHere(t *testing.T) {
 	mobOf("#101").PlayerAttackImmune = false
 	require.False(t, spellItemIn(t, user, room, "elemental", "conviction-spike").Dim, "a legal target: lit")
 }
+
+// pvpSetTo sets GamePlay.PVP for the test (test binaries default to
+// enabled; config.yaml ships disabled).
+func pvpSetTo(t *testing.T, pvp string) {
+	t.Helper()
+	cfg := configs.GetConfig()
+	cfg.GamePlay.PVP = configs.ConfigString(pvp)
+	configs.SetConfigForTest(t, cfg)
+}
+
+// Owner ruling 2026-12-05 ("spells that can't have a legal target ... should
+// be greyed out"), for a harmful area spell: Sparks is dim while
+// actions.AreaHarmTargets, the list the cast refuses by, holds no one, in
+// and out of a fight; a dim Sparks still presses (P6) and the game refuses
+// it before the cast starts. Creatures the player may not harm (immune, the
+// player's companion) are no one; another player counts only where PvP
+// allows. With Sparks the last cast and no one to strike there is no
+// repeat: the face's tap opens the schools, as for a dim foe spell.
+func TestCast_AnAreaSpellIsDimWithNoOneToStrike(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "sparks")
+	pvpSetTo(t, configs.PVPDisabled)
+	c := user.Character
+	orig := c.Activity
+	c.Activity = activity.NewMachine()
+	t.Cleanup(func() { c.Activity = orig })
+	sparks := func() buttons.Item { return spellItemIn(t, user, room, "elemental", "sparks") }
+
+	require.False(t, sparks().Dim, "the Skeleton is here: lit")
+	room.RemoveMob(100)
+	t.Cleanup(func() { room.AddMob(100) })
+	require.Contains(t, room.GetPlayers(), 2, "premise: another player stands here")
+	require.True(t, sparks().Dim, "PvP disabled, no creature: dim")
+
+	addSkeleton(t, room, 101)
+	mobOf("#101").PlayerAttackImmune = true
+	addSkeleton(t, room, 103)
+	pet := mobOf("#103")
+	pet.Character.Charm(user.UserId, 10, "")
+	t.Cleanup(func() { pet.Character.Charmed = nil })
+	require.True(t, sparks().Dim, "only an immune creature and the player's companion: dim")
+
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "sparks"})
+	f := castFace(t, user, room)
+	require.True(t, f.Opens, "no one to strike: no repeat, the tap opens the schools")
+	require.False(t, f.Long)
+
+	it := sparks()
+	require.Equal(t, "cast sparks", it.Line, "a dim Sparks still presses (P6)")
+	events.DrainQueuedMessagesForTest(user.UserId)
+	_, err := Cast("sparks", user, room, 0)
+	require.NoError(t, err)
+	require.Contains(t, refusalRaw(user.UserId), "There is nothing here for that spell to strike.")
+	require.False(t, c.IsCasting(), "refused before the cast starts")
+
+	pvpSetTo(t, configs.PVPEnabled)
+	require.False(t, sparks().Dim, "PvP enabled: the other player is someone to strike")
+	pvpSetTo(t, configs.PVPDisabled)
+
+	fight(t, user)
+	require.True(t, sparks().Dim, "in a fight with no one it may strike: dim")
+	mobOf("#101").PlayerAttackImmune = false
+	require.False(t, sparks().Dim, "a creature it may strike: lit")
+	require.False(t, castFace(t, user, room).Opens, "the repeat casts again")
+}

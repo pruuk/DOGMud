@@ -1025,6 +1025,13 @@ strand a word on its own line (#430). A line for one actor alone wraps at
   is `AimBySight`'s (verb `cast <spell>`); the cast adds the self-cast
   exemption and lets no name at shapes aim at the caster's own foe only.
   Refusals are narrated, set `RefusalExplained`, and spend nothing.
+- **`AreaHarmTargets(actor, room)`** (`cast_area.go`) is the one list a
+  harmful area spell lands on: never the caster; a player caster spares the
+  players `CanPvp` protects and the creatures `mobs.CheckPlayerHarm` blocks;
+  a mob caster spares its allies (`AreaHarmSpares`, #480); sight plays no
+  part. `InitiateCast` reads it (empty: `NoTarget`, before anything is
+  spent); `AreaHarmHasTarget` asks the same tests, stopping at the first,
+  and the touch deck dims an area spell by it (owner ruling 2026-12-05).
 - **`HelpCharmAlly(m, sideUserId)`**: the one rule for which charmed mobs a
   helpful spell from `sideUserId`'s side may land on: charmed by that player
   or by a member of that player's party. `InitiateCast`'s single-target help
@@ -2566,7 +2573,7 @@ the rest are ordinary verbs.
 | Targeting | `target_resolution.go`, `target_helpers.go`, `melee_target.go`, `sleeping_target.go` |
 | Shared helpers | `combat_helpers.go`, `skill_helpers.go`, `mutation_helpers.go`, `aggression.go`, `bleed.go` (`bleedPerRound`) |
 | Combat specials | `combat_attack.go`, `combat_bash.go`, `combat_counter.go`, `combat_drain.go`, `combat_fire.go`, `combat_gore.go`, `combat_grapple.go`, `combat_hamstring.go`, `combat_kick.go`, `combat_maul.go`, `combat_pounce.go`, `combat_rake.go`, `combat_rally.go`, `combat_reload.go`, `combat_smother.go`, `choke_interrupt.go`, `combat_taunt.go`, `combat_throttle.go`, `combat_trip.go`, `combat_warcry.go` |
-| Casting | `cast.go`, `cast_interrupt.go`, `cast_admission.go`, `cast_raise_corpse.go` (the raise corpse gate) |
+| Casting | `cast.go`, `cast_interrupt.go`, `cast_admission.go`, `cast_raise_corpse.go` (the raise corpse gate), `cast_area.go` (harmful area targets) |
 | Flee | `flee.go`, `relocate_mob.go` |
 | Touch deck reads | `player_moves.go`, `hostility.go`, `healing_potion.go` (see "The touch deck's combat reads") |
 | Mutation actives | `mutation_cocoon.go`, `mutation_venom_coat.go` |

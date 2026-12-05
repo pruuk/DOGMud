@@ -311,7 +311,9 @@ func (s *castScan) repeat() (castTap, bool) {
 // in a fight (the game aims it at the foe). A raise counts the raisable
 // corpses in place (raisableHere), identify the items the player holds
 // (holdsAnItem). Only a harmful spell out of a fight reads Attack's scan,
-// which Attack's own face has built for the same build. Line reads the full
+// which Attack's own face has built for the same build, and a harmful area
+// spell asks actions.AreaHarmHasTarget (its tap, dim with no one to strike,
+// is then no repeat), only while it is the last cast. Line reads the full
 // repeat at the press. dim is the repeat's spell's readiness (knownSpell.dim,
 // from the one CastReadiness read find keeps for the build).
 func (s *castScan) repeatOpens() (opens, ok, dim bool) {
