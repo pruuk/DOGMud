@@ -592,7 +592,17 @@ check('the page loads longpress.js', /static\/js\/longpress\.js\?v=/.test(page),
 check('a tap or click on an item tile opens its menu at the tile',
     /addEventListener\("click", function\(e\) \{\s*var tile = e\.target\.closest\("\.inv-tile\[data-handle\]"\);/.test(page), true);
 check('a long touch on these does not select text or raise the iOS callout',
-    /@media \(pointer: coarse\) \{\s*\.inv-tile, \.qrow, \.auto-chip, \.auto-row \{[^}]*-webkit-touch-callout: none;[^}]*user-select: none;/.test(css), true);
+    /@media \(pointer: coarse\) \{\s*\.inv-tile, \.qrow, \.auto-chip, \.auto-row, \.deck-grid, \.deck-grid button \{[^}]*-webkit-touch-callout: none;[^}]*user-select: none;/.test(css), true);
+// #779 (owner iPad test 2026-12-05): a long press on the deck selected text.
+// The deck's grids share the rule above, one copy of it; the browser's own
+// menu is held off the buttons the long press is wired on.
+check('the long-touch rule has one copy', (css.match(/-webkit-touch-callout: none;/g) || []).length, 1);
+check('the deck\'s three grids carry the class the rule names',
+    ['touch-deck', 'map-deck', 'vitals-deck'].every(function (id) {
+        return new RegExp('<div id="' + id + '" class="deck-grid"').test(page);
+    }), true);
+check('a long touch raises no browser menu on a deck button with a long press',
+    /LongPress\.attach\(document, '\.deck-grid button\[data-long\]'[\s\S]{0,400}addEventListener\('contextmenu', function \(e\) \{\s*if \(e\.target && e\.target\.closest && e\.target\.closest\('\.deck-grid button\[data-long\]'\)\) e\.preventDefault\(\);/.test(page), true);
 // --- result ----------------------------------------------------------------
 
 console.log('\n' + (checks - failures) + '/' + checks + ' checks passed');
