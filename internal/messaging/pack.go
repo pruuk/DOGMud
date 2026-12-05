@@ -149,11 +149,14 @@ func pack(units []string, first, rest, width int, pullLeft, hyphen bool, isName 
 // With hyphen, a piece the word continues past ends in "-" inside its
 // width: the break comes one column early, unless the rest of the word fits
 // the piece whole; a piece already full (a wide character at the edge, a
-// one-column width) breaks without a hyphen.
+// one-column width) breaks without a hyphen, as does a break right after a
+// hyphen the word already has. The word's own hyphen may fill a piece's last
+// column, so a break next to it falls after it and no piece starts with it.
 func breakWord(word string, firstWidth, restWidth int, hyphen bool) []string {
 	var b strings.Builder
 	cols, limit := 0, max(1, firstWidth)
-	left := 0 // the word's columns not yet written, for hyphen
+	left := 0     // the word's columns not yet written, for hyphen
+	var last rune // the last rune written: a break after '-' adds no second one
 	if hyphen {
 		for i := 0; i < len(word); {
 			if n := ansiTagLen(word[i:]); n > 0 {
@@ -179,14 +182,15 @@ func breakWord(word string, firstWidth, restWidth int, hyphen bool) []string {
 				b.WriteByte('\n')
 				cols, limit = 0, max(1, restWidth)
 			}
-		case cols > 0 && cols+left > limit && cols+w > limit-1:
-			if cols+1 <= limit {
+		case cols > 0 && cols+left > limit && cols+w > limit-hyphenRoom(r):
+			if cols+1 <= limit && last != '-' {
 				b.WriteByte('-')
 			}
 			b.WriteByte('\n')
 			cols, limit = 0, max(1, restWidth)
 		}
 		left -= w
+		last = r
 		b.WriteString(word[i : i+size])
 		cols += w
 		i += size
@@ -194,4 +198,15 @@ func breakWord(word string, firstWidth, restWidth int, hyphen bool) []string {
 	// Every piece fits the wider of the two widths, so WrapAnsi only
 	// closes and reopens colour at the breaks.
 	return strings.Split(WrapAnsi(b.String(), max(firstWidth, restWidth)), "\n")
+}
+
+// hyphenRoom is the column breakWord keeps free for an added hyphen before
+// writing r: one, except for the word's own '-', which may take the last
+// column itself so the break falls after it ("Scab-" "Hound", never "Scab-"
+// "-Hound" with a hyphen on each side of the break).
+func hyphenRoom(r rune) int {
+	if r == '-' {
+		return 0
+	}
+	return 1
 }

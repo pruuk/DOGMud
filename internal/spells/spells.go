@@ -24,6 +24,11 @@ type SpellData struct {
 	Aliases     []string `yaml:"aliases,omitempty"` // short single-word invocation forms (primary first)
 	Description string   `yaml:"description,omitempty"`
 
+	// Button is the touch deck's one-line word under the spell's icon: one
+	// word, at most six columns, unique in its school (plan 3e, owner
+	// 2026-12-05). Required for every spell that is not MobOnly (guarded).
+	Button string `yaml:"button,omitempty"`
+
 	// The three authored axes (messaging M4b-2). All required; validated
 	// against the combatvocab eligibility table at load (validateAxes), so a
 	// pair the table does not know fails the boot. attack_type none pairs

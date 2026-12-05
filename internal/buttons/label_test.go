@@ -217,3 +217,11 @@ func TestButtons_LabelsAndAriasReachTheClientWithoutTags(t *testing.T) {
 		require.NotContains(t, w, "<", "a tag reached the client: %q", w)
 	}
 }
+
+// TestShortLabelHyphenatedNameBreaksOnce pins M13: a name broken right after
+// its own hyphen gained a second one ("Scab--").
+func TestShortLabelHyphenatedNameBreaksOnce(t *testing.T) {
+	got := ShortLabel("Scab-Hound #1", 6)
+	require.NotContains(t, got, "--", "label %q", got)
+	require.Equal(t, "Scab-\nHo… #1", got)
+}

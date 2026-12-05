@@ -45,10 +45,10 @@ func CommandIsReady(actor Actor, cmd string) bool {
 		return char.IsInCombat() && tauntAvailable(actor, char)
 
 	case "rally":
-		return !char.HasCondition(80)
+		return !RallyActive(char)
 
 	case "warcry":
-		return !char.HasCondition(79)
+		return !WarcryActive(char)
 
 	case "trip":
 		if !char.IsInCombat() {

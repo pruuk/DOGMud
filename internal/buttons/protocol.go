@@ -66,6 +66,10 @@ type Button struct {
 	// also draws in the Map tab's T (plan 3c K17), so the client finds it by
 	// this mark rather than by its cell. Omitted when false.
 	Flee bool `json:"flee,omitempty"`
+	// Warn is the reason the client draws the hazard edge on the button.
+	// "position": the player's position puts a cast at risk (plan 3e E8),
+	// drawn on Cast and on the Stand brought forward. Omitted when empty.
+	Warn string `json:"warn,omitempty"`
 }
 
 // Top is the Char.Buttons payload: the state, the top level's buttons,

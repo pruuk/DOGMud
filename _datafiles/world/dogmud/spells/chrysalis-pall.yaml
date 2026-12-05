@@ -4,6 +4,7 @@
 spellid: chrysalis-pall
 name: Chrysalis Pall
 aliases: [pall]
+button: Pall
 description: Coaxes Chrysalis spores to drink the light around the target.
 attack_type: none
 damage_type: non_harm

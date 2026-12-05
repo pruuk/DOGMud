@@ -1,6 +1,7 @@
 spellid: veil-rend
 name: Veil Rend
 aliases: [rend]
+button: Rend
 description: Tears open the Veil, unleashing raw energy on all nearby.
 attack_type: spell
 damage_type: physical

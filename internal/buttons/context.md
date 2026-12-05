@@ -31,7 +31,7 @@ the T directions tried in the dark (ruling 4); `Room.Info` sends them.
 ## Wire shapes (`protocol.go`)
 
 `Button{id, cell, label, aria, icon, kind, home, dim, long, opens,
-longOpens, pin, plain, health, flee}`, `Top{state, top, side, reset, note}`
+longOpens, pin, plain, health, flee, warn}`, `Top{state, top, side, reset, note}`
 (`Char.Buttons`) and
 `Level{seq, parent, back, items, more, stay, state, room}`
 (`Char.Button.Level`). States `StatePrompt`, `StatePages`, `StateDialogue`,
@@ -56,7 +56,18 @@ button, set by `placedButton`, quoted by `Signature`): the client draws it
 in the Map tab's T by this mark, never by its cell. `Button.Plain` (json
 `plain`, omitted when false): a special attack is drawn without the dotted
 shortcut edge (owner ruling O6); `placedButton` sets it for a cell whose
-`cellKinds` entry is `combat-move`. `Top.Side` (json `side`, omitted when
+`cellKinds` entry is `combat-move`. `Button.Warn` (json `warn`, omitted
+when empty; plan 3e E8, Q2) names why the client draws the hazard edge
+(amber and near-black stripes, `.deck-warn`): `"position"` when the player's
+position puts a cast at risk, on Cast and on the Stand brought forward. It
+comes from `Face.Warn` (`placedButton`, so top, shortcut, Flee and side
+buttons alike) or `Item.Warn` (`buildLevel`, and `foldedTap` keeps it on a
+screen reader's folded tap); `Signature` quotes it. `Button.Icon` names
+either a line icon the client draws (`stairs-up`, `lock`, ...) or a raster
+icon as `art:<set>/<name>` (plan 3e M5, E2: `art:spells/conviction-spike`,
+`art:schools/elemental`), which the client draws from
+`/static/images/<set>/<name>.png` above a one-line label; a client that does
+not know a name draws the label alone. `Top.Side` (json `side`, omitted when
 empty): out of a fight, free and asleep, the four move cells' buttons for the
 Health tab, built by `sideButtons` and never on the grid (`sideShown` keeps
 `BuildTop` from asking for them, so their ids are not dropped every build);
@@ -89,6 +100,15 @@ are in play"); the client does this, not this package.
 - `CellActing` takes the other-exits place out of a fight only while Cancel
   has a face and the room has no other exits, read by `HasOtherExits` (one
   reading of the exits, with `deckWays`, shared with the other-exits cell).
+- `CellStand` (plan 3e M9, Q1): Stand brought forward out of a fight while
+  the player sits or lies down, on the other-exits place (as Wake takes it
+  while asleep), free state only, kind `stand` in `cellKinds` and
+  `ShortcutKinds`. `forwardButton` (`top.go`) picks what takes that place:
+  Stand while its provider shows a face, which outranks Cancel's
+  `CellActing` (the acting cell is then asked as not shown, so its last id
+  is dropped), else the acting cell; while either shows, `moveButtons` is
+  told the other-exits button does not. The provider is
+  `usercommands.standProvider` (`touch_stand.go`).
 - `Fight{Moves, Context, Swapped}` is the fight record (`fight.go`):
   `FightOf`, `SetFight` and `EndFight`. `BuildTop` and `gmcp.sendButtons`
   end it at the first build out of a fight (the latter even for a player
@@ -102,6 +122,18 @@ are in play"); the client does this, not this package.
   `Button.Health` (in a fight Flee 1, `CellContext1` 2, the moves 3 to 6,
   `CellContext2` 7, `CellContext3` 8; free and asleep Attack 1 and the moves
   3 to 6). Tests: `fight_test.go`, `side_test.go`, `top_test.go`.
+
+## Last-action records (`lastaction.go`, plan 3e D22)
+
+- `LastCast{SpellId, Target}` with `LastCastOf` (a copy) and `SetLastCast`:
+  the cast a player last started (owner E3, every start, even a broken one).
+  Target is "" (area or self), "#<mobInstanceId>", "@<userId>" or
+  "corpse!<serial>".
+- `LastCraftOf(userId, station)` and `SetLastCraft`: the recipe last started
+  at a station ("" for no station), never an enchant (M7).
+- Both live in the `held` record under `mu`; `Forget` drops them on
+  PlayerDespawn only, so a reconnect keeps them. The writers are in
+  `usercommands` (skill.cast.go, craft.go).
 
 ## Every other id (`ids.go`)
 
@@ -169,7 +201,8 @@ provider's `Line` must itself confirm that the object its line names is
 still here and seen at the sight the action needs (`ctx.Visible().Sees`),
 and answer ok false otherwise, which `Press` turns into a stale press.
 `Face` is what a cell shows (a shortcut's `Key` names its content; `Dim`
-never reads per-round busy state, P19); `LevelFace{Items, Stay}` is a level;
+never reads per-round busy state, P19; `Warn` becomes the Button's warn);
+`LevelFace{Items, Stay}` is a level;
 `Item` is one level button bound to `Ref` at `Need` (`messaging.SightFull`
 for a named-only action such as Talk). An item brought forward (`Home` is
 `HomeShortcut`, P11) names its `Kind` from `ShortcutKinds` (D7's Hint item is

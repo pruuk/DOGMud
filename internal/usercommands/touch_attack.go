@@ -93,6 +93,17 @@ func attackScanOf(ctx *buttons.Context) *attackScan {
 	return ctx.Memo(attackScanMemo, func() any { return newAttackScan(ctx) }).(*attackScan)
 }
 
+// oneHostile is Attack's tap rule out of a fight (K13, D20): the creature
+// the tap acts on when exactly one creature here, seen clearly, is hostile
+// to the player; ok false otherwise, and the tap opens the pick. A harmful
+// spell's tap follows the same rule (plan 3e E6), so both read it here.
+func (s *attackScan) oneHostile() (actions.VisibleThing, bool) {
+	if s.hostile != 1 {
+		return actions.VisibleThing{}, false
+	}
+	return s.targets[0], true
+}
+
 // foes counts the figures here fighting the player or hostile to them (K13,
 // P26): the hostile creatures, and any other listed figure in the player's
 // Attackers.
@@ -170,11 +181,12 @@ func (attackProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	}
 	long := s.hasMoves()
 	f := buttons.Face{Label: `Attack`, Opens: true, Long: long, LongOpens: long}
+	_, one := s.oneHostile()
 	switch {
 	case s.combat:
 	case len(s.targets) == 0:
 		f.Dim, f.Opens = true, false
-	case s.hostile == 1:
+	case one:
 		f.Opens = false
 	}
 	return f, true
@@ -189,6 +201,7 @@ func (attackProvider) Line(ctx *buttons.Context, long bool) (string, bool) {
 		return ``, false
 	}
 	s := newAttackScan(ctx.Fresh())
+	foe, one := s.oneHostile()
 	switch {
 	case s.combat:
 		return ``, false
@@ -196,8 +209,8 @@ func (attackProvider) Line(ctx *buttons.Context, long bool) (string, bool) {
 		return ``, false
 	case len(s.targets) == 0:
 		return `attack`, true
-	case s.hostile == 1:
-		return `attack ` + s.targets[0].Ref, true
+	case one:
+		return `attack ` + foe.Ref, true
 	}
 	return ``, false
 }

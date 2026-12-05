@@ -178,6 +178,11 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   starting `corpse!` is the id form; a bad serial names nothing.
   `Corpse.Listed()` is the one rule for which corpses `look`'s ground listing
   (and `actions.VisibleHere`) shows.
+- **Corpse methods take a pointer.** A `Corpse` holds a whole `Character`
+  (about 10 KB), and the touch deck asks each corpse for `Listed`,
+  `ShorthandId` and `NameAt` on every build (guard 9), so every `Corpse`
+  method has a pointer receiver. Loop over `r.Corpses` by index
+  (`c := &r.Corpses[i]`), not `for _, c := range`, which copies each one.
 - **One assess per player (#617):** `Corpse.AssessedBy` lists the user ids
   that have assessed a corpse; `WasAssessedBy(userId)` and
   `MarkAssessedBy(userId)` read and set it. `usercommands.Assess` refuses a

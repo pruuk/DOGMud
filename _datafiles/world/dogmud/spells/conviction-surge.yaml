@@ -1,6 +1,7 @@
 spellid: conviction-surge
 name: Conviction Surge
 aliases: [surge]
+button: Surge
 description: Surge of conviction that bolsters the target's attack power.
 attack_type: none
 damage_type: non_harm

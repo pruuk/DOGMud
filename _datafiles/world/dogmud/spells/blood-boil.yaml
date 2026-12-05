@@ -1,6 +1,7 @@
 spellid: blood-boil
 name: Blood Boil
 aliases: [boil]
+button: Boil
 description: Superheats the target's blood, causing hemorrhage over time.
 attack_type: spell
 damage_type: physical

@@ -155,3 +155,33 @@ func TestFindRaiseCorpse_NameNeedsClearSight(t *testing.T) {
 		t.Errorf("nil caster: line=%q, want RemainsHoldLootLine", line)
 	}
 }
+
+// P15: the id form a touch button sends, "corpse!<serial>", names that one
+// corpse, at every sight, and every raise rule still applies to it: an empty
+// corpse is raised, one still holding loot is refused for its loot, and a
+// serial not here refuses as an unmatched name does.
+func TestFindRaiseCorpse_TheIdFormNamesOneCorpse(t *testing.T) {
+	t.Cleanup(rooms.SeedBiomesForTest(map[string]*rooms.BiomeInfo{
+		"cave":    {BiomeId: "cave", SkyLight: rooms.SkyLightPtr(0.0)},
+		"default": {BiomeId: "default"},
+	}))
+	room := &rooms.Room{RoomId: 9588, Biome: "cave"}
+	room.AddCorpse(mkRaiseCorpse("goblin", false, 0, 300))  // empty: raisable
+	room.AddCorpse(mkRaiseCorpse("goblin", false, 50, 300)) // still holds loot
+	room.AddCorpse(mkRaiseCorpse("rat", false, 0, 300))     // empty: raisable
+	sd := &spells.SpellData{SummonRequiresCorpse: true, SummonMinCorpsePool: 120}
+	caster := characters.New()
+	if s := messaging.ParticipantSight(caster, room); s == messaging.SightFull {
+		t.Fatalf("fixture: an unlit cave must cost the caster clear sight, got %v", s)
+	}
+
+	if idx, _, line := FindRaiseCorpse(room, caster, sd, room.Corpses[2].ShorthandId()); idx != 2 || line != "" {
+		t.Errorf("the rat's ref: idx=%d line=%q, want 2 and no refusal", idx, line)
+	}
+	if idx, _, line := FindRaiseCorpse(room, caster, sd, room.Corpses[1].ShorthandId()); idx != -1 || line != refusal.RemainsHoldLootLine {
+		t.Errorf("the looted ref: idx=%d line=%q, want -1 and RemainsHoldLootLine", idx, line)
+	}
+	if idx, _, line := FindRaiseCorpse(room, caster, sd, rooms.CorpseRefPrefix+"999999"); idx != -1 || line != refusal.NoRemainsMatchingLine {
+		t.Errorf("a serial not here: idx=%d line=%q, want -1 and NoRemainsMatchingLine", idx, line)
+	}
+}

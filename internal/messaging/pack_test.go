@@ -118,3 +118,11 @@ func TestPackUnitsKeepIndentNeverPullsLeft(t *testing.T) {
 	assert.Equal(t, []string{"  Seller:", "  " + name32}, got)
 	require.NotContains(t, got, "")
 }
+
+// TestBreakWordAfterHyphenAddsNoSecondHyphen: a break that falls right after
+// a hyphen the word already has must not add another.
+func TestBreakWordAfterHyphenAddsNoSecondHyphen(t *testing.T) {
+	for _, line := range PackUnitsHyphenated([]string{"Scab-Hound"}, 0, 0, 6) {
+		assert.NotContains(t, line, "--", "line %q", line)
+	}
+}

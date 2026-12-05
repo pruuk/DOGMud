@@ -1,6 +1,7 @@
 spellid: nerve-disruption
 name: Nerve Disruption
 aliases: [nerve]
+button: Nerve
 description: Disrupts nerve signals, weakening dexterity and strength.
 attack_type: spell
 damage_type: mental

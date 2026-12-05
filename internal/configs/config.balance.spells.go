@@ -52,6 +52,42 @@ func (b *Balance) validateSpells() {
 		b.ConcentrationDamageThresholdPct = 10
 	}
 
+	// Cast disruption by position (plan 3e). `<= 0` reverts: there is no zero
+	// off-switch, so a deleted key never silently turns a roll off.
+	for _, k := range []struct {
+		knob *ConfigInt
+		def  ConfigInt
+	}{
+		{&b.CastDisruptionSitting, 9},
+		{&b.CastDisruptionProne, 30},
+		{&b.CastDisruptionSupine, 25},
+		{&b.CastDisruptionClinch, 40},
+		{&b.CastDisruptionBackStandingHolding, 35},
+		{&b.CastDisruptionBackStandingHeld, 50},
+		{&b.CastDisruptionMountHolding, 35},
+		{&b.CastDisruptionMountHeld, 60},
+		{&b.CastDisruptionSideControlHolding, 30},
+		{&b.CastDisruptionSideControlHeld, 55},
+		{&b.CastDisruptionKneeOnBellyHolding, 30},
+		{&b.CastDisruptionKneeOnBellyHeld, 50},
+		{&b.CastDisruptionNorthSouthHolding, 30},
+		{&b.CastDisruptionNorthSouthHeld, 45},
+		{&b.CastDisruptionCrucifixHolding, 35},
+		{&b.CastDisruptionCrucifixHeld, 70},
+		{&b.CastDisruptionBackGroundHolding, 35},
+		{&b.CastDisruptionBackGroundHeld, 65},
+		{&b.CastDisruptionHalfGuardHolding, 30},
+		{&b.CastDisruptionHalfGuardHeld, 40},
+		{&b.CastDisruptionGuardHolding, 25},
+		{&b.CastDisruptionGuardHeld, 40},
+		{&b.CastDisruptionTurtleHolding, 35},
+		{&b.CastDisruptionTurtleHeld, 45},
+	} {
+		if *k.knob <= 0 {
+			*k.knob = k.def
+		}
+	}
+
 	// ── POOL RESERVATION ─────────────────────────────────────────────────────
 	if b.PoolReservationCapPct <= 0 || b.PoolReservationCapPct > 1 {
 		// 0.66 (U7b). Both guards matter: <= 0 is "absent from config.yaml", and

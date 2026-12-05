@@ -102,6 +102,12 @@ var nameLeadRE = regexp.MustCompile(`^(?:</?ansi[^>]*>|★)*`)
 // nameLead splits name into what comes before its first word (colour tags,
 // the quest star) and the rest.
 func nameLead(name string) (lead, rest string) {
+	// The pattern is anchored and opens with '<' or the star, so a name that
+	// opens with neither has no lead; skip the regexp (VisibleHere names each
+	// corpse here on every deck build, guard 9).
+	if !strings.HasPrefix(name, `<`) && !strings.HasPrefix(name, `★`) {
+		return ``, name
+	}
 	n := len(nameLeadRE.FindString(name))
 	return name[:n], name[n:]
 }

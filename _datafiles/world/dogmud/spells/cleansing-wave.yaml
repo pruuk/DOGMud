@@ -1,6 +1,7 @@
 spellid: cleansing-wave
 name: Cleansing Wave
 aliases: [cleanse]
+button: Purify
 description: Purifying wave that neutralizes poisons in all allies.
 attack_type: none
 damage_type: non_harm

@@ -289,4 +289,35 @@ var oddDrawn = (function () {
 check('an unknown icon name draws the label alone',
     oddDrawn.children ? oddDrawn.children.map(function (k) { return k.className; }) : oddDrawn, ['deck-label']);
 
+// Plan 3e E2, M5: art:<set>/<name> draws /static/images/<set>/<name>.png
+// above the label, hidden from screen readers; the label keeps to one line.
+var artEl = new El('div');
+TD.render(artEl, [{ kind: 'srv', id: 'b4', label: 'Spike', aria: 'Conviction Spike', icon: 'art:spells/conviction-spike' }], fakeDoc);
+var artBtn = artEl.children[0];
+check('an art icon: an img above the label',
+    artBtn.children.map(function (k) { return [k.tagName, k.className]; }), [['IMG', 'deck-art'], ['SPAN', 'deck-label']]);
+var artImg = artBtn.children[0], artLabel = artBtn.children[artBtn.children.length - 1];
+check('its src and an empty alt', [artImg.getAttribute('src'), artImg.getAttribute('alt')],
+    ['/static/images/spells/conviction-spike.png', '']);
+check('the label is still there, the button marked for one line', [artLabel.textContent, /deck-has-art/.test(artBtn.className)], ['Spike', true]);
+if (typeof artImg.onerror === 'function') artImg.onerror();
+check('a file that fails to load leaves the label alone', artBtn.children.map(function (k) { return k.className; }), ['deck-label']);
+var badArt = new El('div');
+TD.render(badArt, [{ kind: 'srv', id: 'b5', label: 'Odd', icon: 'art:../../secret' }], fakeDoc);
+check('an art name that is not one set and one file draws the label alone',
+    [badArt.children[0].children.map(function (k) { return k.className; }), /deck-has-art/.test(badArt.children[0].className)], [['deck-label'], false]);
+
+// Plan 3e E8, Q2: warn draws the hazard edge; no warn, no edge.
+var warnEl = new El('div');
+TD.render(warnEl, [{ kind: 'srv', id: 'b6', label: 'Cast', warn: 'position', long: true },
+                   { kind: 'srv', id: 'b7', label: 'Look' }], fakeDoc);
+check('warn "position" wears deck-warn, beside the long mark',
+    [/(^| )deck-warn( |$)/.test(warnEl.children[0].className), /deck-long/.test(warnEl.children[0].className)], [true, true]);
+check('no warn, no deck-warn', /deck-warn/.test(warnEl.children[1].className), false);
+var warnLv = TD.levelCells({ seq: 1, parent: 'b1', back: null, more: false, stay: false, state: 'free', room: 5243,
+    items: [{ id: 'b8', cell: 0, label: 'Stand', kind: 'command', home: 'shortcut', warn: 'position' },
+            { id: 'b9', cell: 1, label: 'Rest', kind: 'command', home: 'fixed' }] }, PHONE, 0, null)
+    .filter(function (c) { return c.kind === 'srv'; });
+check('the wire\'s warn reaches the cell; an absent one is empty', warnLv.map(function (c) { return c.warn; }), ['position', '']);
+
 process.exit(failures ? 1 : 0);

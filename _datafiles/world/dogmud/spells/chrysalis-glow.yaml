@@ -2,6 +2,7 @@
 spellid: chrysalis-glow
 name: Chrysalis Glow
 aliases: [glow]
+button: Glow
 description: Coaxes Chrysalis spores to luminesce, casting a soft glow.
 attack_type: none
 damage_type: non_harm

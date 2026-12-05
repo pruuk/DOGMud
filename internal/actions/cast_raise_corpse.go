@@ -53,7 +53,9 @@ func worseRaiseReason(a, b RaiseSkipReason) RaiseSkipReason {
 // corpseRaisePool is the stat metric the raise spell scores a corpse by, the
 // same number `assess` reports, so the two agree on a corpse's worth. Both
 // call StatPoolTotal rather than keeping two copies of the same sum in step.
-func corpseRaisePool(c rooms.Corpse) int {
+// It takes a pointer: a Corpse holds a whole Character, and the deck's Cast
+// asks each round (guard 9).
+func corpseRaisePool(c *rooms.Corpse) int {
 	return c.Character.StatPoolTotal()
 }
 
@@ -78,7 +80,8 @@ func ParseRaiseTarget(spellRest string) (nameFilter string, targetIndex int) {
 func SelectRaiseCorpse(corpses []rooms.Corpse, nameFilter string, targetIndex, minPool int) (idx int, pool int, reason RaiseSkipReason) {
 	reason = RaiseNoMatch
 	validCount := 0
-	for i, c := range corpses {
+	for i := range corpses {
+		c := &corpses[i] // no copy: a Corpse holds a whole Character
 		// Not a raisable mob corpse at all: never counts as a near-match.
 		if c.Prunable || c.UserId != 0 {
 			continue
@@ -136,10 +139,30 @@ func RaiseCorpseRefusal(reason RaiseSkipReason, nameFilter string) string {
 // the generic word, so a named raise gets the plain no-match line and never
 // a refusal that confirms what lies there (#587). A nil caster reads as clear
 // sight.
+//
+// The id form a touch button sends, "corpse!<serial>" (spec P15), names one
+// corpse at every sight, as FindCorpseIndex reads it; SelectRaiseCorpse then
+// runs on that corpse alone, so every rule (a creature's corpse, no loot
+// left, enough essence, never a former companion) still applies. A serial
+// not here refuses as a name that matches nothing does.
 func FindRaiseCorpse(room *rooms.Room, caster *characters.Character, spellInfo *spells.SpellData, spellRest string) (idx int, pool int, refusalLine string) {
 	var corpses []rooms.Corpse
 	if room != nil {
 		corpses = room.Corpses
+	}
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(spellRest)), rooms.CorpseRefPrefix) {
+		i := -1
+		if room != nil {
+			i = room.FindCorpseIndex(spellRest, caster)
+		}
+		if i < 0 {
+			return -1, 0, RaiseCorpseRefusal(RaiseNoMatch, spellRest)
+		}
+		one, pool, reason := SelectRaiseCorpse(corpses[i:i+1], ``, 1, spellInfo.SummonMinCorpsePool)
+		if one < 0 {
+			return -1, 0, RaiseCorpseRefusal(reason, spellRest)
+		}
+		return i, pool, ``
 	}
 	nameFilter, targetIndex := ParseRaiseTarget(spellRest)
 	if nameFilter != "" && caster != nil && room != nil &&

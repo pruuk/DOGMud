@@ -1,6 +1,7 @@
 spellid: empathic-shroud
 name: Empathic Shroud
 aliases: [shroud]
+button: Shroud
 description: Wraps the target in a psionic veil, making them difficult to perceive.
 attack_type: none
 damage_type: non_harm

@@ -7,6 +7,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/acquire"
 	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/enchantments"
@@ -170,6 +171,7 @@ func Craft(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 		return true, nil
 
 	case result.ImmediateComplete:
+		buttons.SetLastCraft(user.UserId, room.Station, result.Recipe.RecipeId)
 		// InitiateCraft leaves skill progression to the caller (see its doc
 		// comment), and every other completion path awards it: the multi-round
 		// player path (NewRound_UserRoundTick.go), the multi-round mob path
@@ -196,6 +198,9 @@ func Craft(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 		return true, nil
 
 	case result.Initiated:
+		// The tap repeats the last craft started at this station (M7); the
+		// enchant path above never gets here, so an enchant is never recorded.
+		buttons.SetLastCraft(user.UserId, room.Station, result.Recipe.RecipeId)
 		craftDeliver(user, messaging.CategoryCraft, fmt.Sprintf(
 			`<ansi fg="yellow">You begin crafting %s... (%s)</ansi>`,
 			result.RecipeName, craftTimeDesc(result.TimeRounds)))

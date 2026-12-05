@@ -1,6 +1,7 @@
 spellid: sensory-veil
 name: Sensory Veil
 aliases: [veil]
+button: Veil
 description: Chrysalis shroud clouds the target's perception.
 attack_type: spell
 damage_type: mental

@@ -576,6 +576,8 @@ type FoldRoundResult struct {
 	// Terminal states — caller should return after messaging.
 	ProneBroke             bool // caster fell prone, concentration broken
 	GrappleBroke           bool // caster is in a grapple state, concentration broken (chunk 4e T4)
+	SitBroke               bool // caster is sitting, concentration broken (plan 3e, owner ruling E9)
+	PositionBroke          bool // caster is in a position none of the above name, concentration broken
 	TargetGone             bool // all targets are dead/gone
 	SpellDataMissing       bool // spells.GetSpell returned nil
 	InsufficientConviction bool // not enough CP to pay this fold's cost
@@ -589,6 +591,12 @@ type FoldRoundResult struct {
 	ConvictionCost int                  // CP deducted from caster this round
 	SpellData      *spells.SpellData    // non-nil when SpellDataMissing==false
 	CastingData    activity.CastingData // snapshot of casting state at decision time
+}
+
+// positionBroke reports whether the caster's position broke the cast, by any
+// of the four position break flags.
+func (r FoldRoundResult) positionBroke() bool {
+	return r.ProneBroke || r.GrappleBroke || r.SitBroke || r.PositionBroke
 }
 
 // processFoldRound advances one round of fold casting for any caster character.
@@ -642,10 +650,9 @@ func processFoldRound(char *characters.Character) FoldRoundResult {
 				// Held: nothing further. The award above already fired.
 			} else {
 				// Concentration broke. Route messaging by which break
-				// flag the caller expects for this position. Default
-				// falls back to GrappleBroke for any future non-Standing
-				// position that lands here without a Prone/Supine/Grapple
-				// classification.
+				// flag the caller expects for this position. A future
+				// non-Standing position that none of these name takes
+				// the neutral PositionBroke, never a claim it was grappled.
 				clearCastingActivity(char, activity.TriggerConcentrationBreak)
 				result := FoldRoundResult{CastingData: cs}
 				switch {
@@ -653,8 +660,10 @@ func processFoldRound(char *characters.Character) FoldRoundResult {
 					result.ProneBroke = true
 				case char.IsGrappling():
 					result.GrappleBroke = true
+				case char.IsSitting():
+					result.SitBroke = true
 				default:
-					result.GrappleBroke = true
+					result.PositionBroke = true
 				}
 				return result
 			}

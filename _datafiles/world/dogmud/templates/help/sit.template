@@ -8,6 +8,8 @@ While sitting, your health, stamina and conviction come back
 Sitting is safer than sleeping. You stay awake, and an attacker gets
 no free critical hit on you.
 
+Sitting down settles you, but casting from a seat can still break your focus.
+
 <ansi fg="yellow">You get up when:</ansi>
 
 ::list

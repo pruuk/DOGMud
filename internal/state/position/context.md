@@ -87,6 +87,10 @@ role) damage%-equivalent integer. `processFoldRound` in
 (U10: reworked from the original chance-based curve into an opposed contest
 against the caster's `Wil + spellcasting×SkillWeight`, floored only by
 `Balance.ConcentrationFloor` 0.02). Standing returns 0 (check skipped).
+Every other value is a `Balance.CastDisruption*` knob (plan 3e, owner ruling
+E10, 2026-12-05): `Sitting`, `Prone`, `Supine`, `Clinch`, and for each hold a
+`<Hold>Holding` (controlling side) and `<Hold>Held` value; the table that
+used to live in Go now reads from `_datafiles/config.yaml`.
 Grapple helpfile softened to match. Chunk 4 (Position) is now **CLOSED**.
 
 **Next:** Chunk 5 — Presence system.
@@ -143,8 +147,9 @@ Sitting is out of combat by construction. `Character.RiseForCombat` stands a
 sitter who is attacked (`RevealForCombat`) or who enters combat (the
 CombatPhase Idle-to-Engaging observer in `internal/hooks/Position_SitRise.go`).
 So the combat tables give it neutral values (`TargetSideHitModifier` and
-`AttackerSelfHitModifier` 1.0, `PositionDisruptionDmgEquiv` 0: a sitter casts
-undisturbed). `IsOnFloor` is false for it and `CountRoundDown` returns 0, so
+`AttackerSelfHitModifier` 1.0). A sitter's cast is not safe:
+`PositionDisruptionDmgEquiv` returns `Balance.CastDisruptionSitting` (default
+9, owner ruling E9, 2026-12-05). `IsOnFloor` is false for it and `CountRoundDown` returns 0, so
 the #398 auto-stand guard never counts a sitter. The regen boost is
 `Balance.SitRegenMultiplier`, read by `Character.RestRegenMultiplier`.
 

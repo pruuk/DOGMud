@@ -1,6 +1,7 @@
 spellid: skill-attunement
 name: Skill Attunement
 aliases: [attune]
+button: Attune
 description: Opens the mind to accelerated learning and skill growth.
 attack_type: none
 damage_type: non_harm

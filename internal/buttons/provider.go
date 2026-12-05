@@ -28,6 +28,9 @@ type Face struct {
 	// Key names a shortcut's content (the buff, the potion, the move); new
 	// content gets a new id (ShortcutId). Ignored for a role.
 	Key string
+	// Warn is the Button's warn: why the client draws the hazard edge
+	// ("position", plan 3e E8); empty for none.
+	Warn string
 }
 
 // Item is one button of a level, bound to the one object it names.
@@ -38,6 +41,7 @@ type Item struct {
 	Aria  string // Label when empty
 	Icon  string
 	Dim   bool
+	Warn  string // the Button's warn: why the hazard edge is drawn; empty for none
 	Home  string // HomeFixed when empty; HomeShortcut for a brought-forward item (P11)
 	// Kind names the shortcut provider a brought-forward item stands for
 	// (D7: Hint as Interact's last item is "hint"). Required when Home is

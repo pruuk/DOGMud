@@ -1,5 +1,17 @@
 # DOGMud Patch Notes
 
+## 2026-12-05: Casting by touch
+
+- On a phone or tablet, the Cast button now works. Press and hold it to see your spell schools. Each school shows the spells you know in it, each with its own small picture over a short word. Tap a spell to cast it.
+- A harmful spell's tap aims at your foe in a fight. Out of a fight it aims the way Attack does: at the one creature here that wants a fight, or it shows a list to choose from. A helpful spell's tap lands on you. Press and hold a spell to choose who it lands on. The list only shows those the spell can reach.
+- Tap Cast to cast your last spell again, at the same target while it is still here.
+- Taunt, Rally and Warcry are under Cast, in Rhetoric, after the spell schools.
+- At a crafting bench, tap Craft to make the last thing you started there again. Press and hold Craft for the full list.
+- When your footing could break a spell, Cast gets a striped edge. Out of a fight, Stand comes forward with the same stripes while you sit or lie down. In a fight, Flee's Stand gets them when you are knocked down.
+- Sitting down can now break a spell you are casting. Standing is still the safe way to cast.
+- Conjure spells now show as ready when they are, and wait while their own timer runs. This is the same for the buttons and for triggers.
+- A name with a hyphen, such as Scab-Hound, no longer shows two hyphens when a button breaks it over two lines.
+
 ## 2026-12-04: Fighting by touch
 
 - On a phone or tablet, the Attack button now works. Tap it to attack the one creature here that wants a fight. When there is more than one, or none that is hostile, it shows a list to choose from. Press and hold Attack for your special attacks.

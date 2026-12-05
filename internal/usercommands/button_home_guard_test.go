@@ -151,7 +151,7 @@ func TestButtons_OneHomeGuardRefusesAShortcutItemWithNoKind(t *testing.T) {
 // level refuses a shortcut item outside it as it builds (checkItem).
 func TestButtons_ShortcutKindsAreTheClosedList(t *testing.T) {
 	require.Equal(t, map[string]bool{"combat-move": true, "contextual": true, "dropped-condition": true,
-		"hint": true, "wake": true, "cancel": true}, buttons.ShortcutKinds)
+		"hint": true, "wake": true, "cancel": true, "stand": true}, buttons.ShortcutKinds)
 }
 
 // Guard 6 in a fight (plan 3c): target, the moves and Cancel each have one
@@ -212,6 +212,33 @@ func TestButtons_CombatCellsAreShortcutsButFlee(t *testing.T) {
 	for _, slot := range []string{buttons.CellFlee, buttons.CellMove1, buttons.CellContext1, buttons.CellContext2} {
 		require.True(t, seen[slot], "premise: %s shows (Flee; fire; Cancel and the potion, K9)", slot)
 	}
+}
+
+// Guard 6, plan 3e M9: out of a fight, while the player sits, Stand comes
+// forward in its cell as a shortcut whose provider names the "stand" kind
+// from the closed list; the walk skips it, so stand gains no fixed home
+// before plan 3b builds More > Recover, and no command has two.
+func TestButtons_StandIsAShortcutWhileSeated(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	sitDown(t, user)
+	p := buttons.Providers()[buttons.CellStand]
+	require.NotNil(t, p, "the stand cell has a provider")
+	require.True(t, buttons.ShortcutKinds[p.Kind()], "%q is on the closed list", p.Kind())
+	ctx := interactCtx(user, room)
+	require.Equal(t, buttons.StateFree, ctx.State, "premise: seated is the free state")
+	stand := false
+	buttons.Walk(ctx, func(v buttons.Visit) {
+		if v.Root == buttons.CellStand && v.Level == nil {
+			stand = true
+			require.Equal(t, buttons.HomeShortcut, v.RootHome)
+		}
+	})
+	require.True(t, stand, "premise: the stand cell shows while seated")
+	roots := homeRoots(interactCtx(user, room))
+	require.NotContains(t, roots, `stand`, "stand has no fixed home until plan 3b")
+	require.Empty(t, oneHomeViolations(roots))
 }
 
 // Guard 6, plan 3c K11: out of a fight, while the player casts in a room

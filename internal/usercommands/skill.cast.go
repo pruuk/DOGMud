@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/combatvocab"
 	"github.com/GoMudEngine/GoMud/internal/configs"
@@ -177,10 +178,18 @@ func Cast(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	// raise that cannot land never channels or spends (U7b admission rule).
 	// Raise spells target self, so InitiateCast hands targetName on as the
 	// SpellRest that resolution's backstop gate reads; both parse it alike.
+	// raiseCorpseRef is the corpse this raise chose, as "corpse!<serial>"
+	// ("" for any other spell, or a corpse with no serial), kept for the
+	// last-cast record (lastCastRef).
+	var raiseCorpseRef string
 	if spellInfo.SummonRequiresCorpse {
-		if idx, _, refusalLine := actions.FindRaiseCorpse(room, user.Character, spellInfo, targetName); idx < 0 {
+		idx, _, refusalLine := actions.FindRaiseCorpse(room, user.Character, spellInfo, targetName)
+		if idx < 0 {
 			user.SendText(messaging.CategoryRefusal, refusalLine)
 			return true, nil
+		}
+		if room != nil && idx < len(room.Corpses) {
+			raiseCorpseRef = room.Corpses[idx].ShorthandId()
 		}
 	}
 
@@ -325,6 +334,13 @@ func Cast(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 		return true, nil
 	}
 
+	// 12a. Remember the cast the moment it begins (owner E3: every cast you
+	// start, even one that breaks), for the deck's Cast tap.
+	buttons.SetLastCast(user.UserId, buttons.LastCast{
+		SpellId: spellInfo.SpellId,
+		Target:  lastCastRef(spellInfo, castData, user.UserId, raiseCorpseRef),
+	})
+
 	// 12b. Cast-start lines through the one body every caster shares
 	// (messaging M6 slice 4): the caster's, the target's own, the room's.
 	if castRoom := rooms.LoadRoom(user.Character.RoomId); castRoom != nil {
@@ -386,6 +402,29 @@ func Cast(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	questengine.NotifyCommand(user, room.RoomId, "cast", castTargets(user.UserId, result, spellInfo.SpellId)...)
 
 	return true, nil
+}
+
+// lastCastRef is the target ref the deck's Cast tap repeats a cast with
+// (buttons.LastCast.Target): "" for an area spell (it names no one), the
+// raise's chosen corpse as "corpse!<serial>" (raiseCorpseRef, "" when it has
+// no serial), else the first mob as "#<instanceId>", else the first player
+// other than the caster as "@<userId>", else "" (a self spell).
+func lastCastRef(spellInfo *spells.SpellData, castData activity.CastingData, casterUserId int, raiseCorpseRef string) string {
+	if spellInfo.Targeting == combatvocab.TargetArea {
+		return ""
+	}
+	if spellInfo.SummonRequiresCorpse {
+		return raiseCorpseRef
+	}
+	if len(castData.TargetMobInstanceIds) > 0 {
+		return fmt.Sprintf("#%d", castData.TargetMobInstanceIds[0])
+	}
+	for _, uid := range castData.TargetUserIds {
+		if uid != casterUserId {
+			return fmt.Sprintf("@%d", uid)
+		}
+	}
+	return ""
 }
 
 // castTargets is one command-event target per creature the cast was aimed

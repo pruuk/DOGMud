@@ -1,6 +1,7 @@
 spellid: neural-toxin
 name: Neural Toxin
 aliases: [toxin]
+button: Toxin
 description: Injects psionic venom that deals sustained damage over time.
 attack_type: spell
 damage_type: mental

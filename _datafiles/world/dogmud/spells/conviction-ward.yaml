@@ -1,6 +1,7 @@
 spellid: conviction-ward
 name: Conviction Ward
 aliases: [ward]
+button: Ward
 description: Solidifies belief into a barrier that absorbs damage.
 attack_type: none
 damage_type: non_harm

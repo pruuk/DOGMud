@@ -168,3 +168,32 @@ func TestLevels_AFoldedTapKeepsItsHolds(t *testing.T) {
 	held = false
 	require.False(t, Press(ctx.Fresh(), tap.Id, false).OK, "gone since the build: the folded tap is stale")
 }
+
+// Plan 3e E8: a level item's Warn reaches its Button, and a screen reader's
+// folded tap keeps it.
+func TestLevels_AnItemsWarnReachesItsButtonAndItsFoldedTap(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(FuncProvider{SlotName: RoleInteract,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Interact", Opens: true}, true },
+		LevelFunc: func(_ *Context, d Descriptor) (LevelFace, bool) {
+			if len(d.Path) == 1 && d.Path[0] == "targets" {
+				return LevelFace{Items: []Item{{Key: "list", Label: "List", Line: "list"}}}, true
+			}
+			return LevelFace{Items: []Item{
+				{Key: "sparks", Label: "Sparks", Line: "cast sparks", LongSub: "targets", Warn: "position"},
+				{Key: "rest", Label: "Rest", Line: "rest"},
+			}}, true
+		}}))
+	ctx := ctxFor(viewer, room, upright)
+	first := Open(ctx, RoleId(viewer.UserId, RoleInteract), 1, false).Level
+	require.Equal(t, "position", itemByKey(t, ctx, first, "sparks").Warn)
+	require.Empty(t, itemByKey(t, ctx, first, "rest").Warn)
+
+	ctx.ScreenReader = true
+	first = Open(ctx, RoleId(viewer.UserId, RoleInteract), 2, false).Level
+	sparks := itemByKey(t, ctx, first, "sparks")
+	require.Equal(t, "position", sparks.Warn)
+	folded := Open(ctx.Fresh(), sparks.Id, 3, false).Level
+	require.Equal(t, "Sparks", folded.Items[0].Label, "premise: the folded tap")
+	require.Equal(t, "position", folded.Items[0].Warn, "the folded tap keeps the warn")
+}

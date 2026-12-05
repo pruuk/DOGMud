@@ -22,7 +22,7 @@ func TestAddCorpse_NumbersEachCorpseOnce(t *testing.T) {
 	require.NotZero(t, a.Serial)
 	require.Greater(t, b.Serial, a.Serial)
 	require.Equal(t, CorpseRefPrefix+strconv.FormatUint(a.Serial, 10), a.ShorthandId())
-	require.Equal(t, ``, Corpse{}.ShorthandId(), "an unnumbered corpse has no id form")
+	require.Equal(t, ``, (&Corpse{}).ShorthandId(), "an unnumbered corpse has no id form")
 }
 
 // D16, F18: two corpses of one stem, the older removed by slice index as

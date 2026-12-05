@@ -1,6 +1,7 @@
 spellid: mass-mend
 name: Mass Mend
 aliases: [massmend]
+button: Mass
 description: Washes all nearby allies in a strong, short tide of healing.
 attack_type: none
 damage_type: non_harm

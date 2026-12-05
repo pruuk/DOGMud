@@ -1,6 +1,7 @@
 spellid: conviction-armor
 name: Conviction Armor
 aliases: [armor]
+button: Armor
 description: Encases the target in solidified belief for protection.
 attack_type: none
 damage_type: non_harm

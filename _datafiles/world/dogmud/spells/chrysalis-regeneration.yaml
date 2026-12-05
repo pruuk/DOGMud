@@ -1,6 +1,7 @@
 spellid: chrysalis-regeneration
 name: Chrysalis Regeneration
 aliases: [regen]
+button: Regen
 description: Deep Chrysalis energy that rapidly regenerates the target.
 attack_type: none
 damage_type: non_harm

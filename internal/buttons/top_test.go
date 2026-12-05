@@ -1,6 +1,7 @@
 package buttons
 
 import (
+	"encoding/json"
 	"maps"
 	"testing"
 
@@ -173,6 +174,7 @@ func TestSignature_ChangesWithWhatTheClientDraws(t *testing.T) {
 		"Plain":     func(b *Button) { b.Plain = !b.Plain },
 		"Health":    func(b *Button) { b.Health++ },
 		"Flee":      func(b *Button) { b.Flee = !b.Flee },
+		"Warn":      func(b *Button) { b.Warn += "x" },
 	}
 	for name, flip := range flips {
 		changed := Top{State: base.State, Top: append([]Button(nil), base.Top...)}
@@ -329,6 +331,49 @@ func TestBuildTop_TheActingCellTakesTheOtherExitsPlaceWhileItShows(t *testing.T)
 	}
 }
 
+// Plan 3e M9: Stand's cell outranks Cancel's acting cell for the
+// other-exits place. While both show a face, Stand holds the cell and the
+// acting cell's provider is not asked; once Stand shows none, Cancel is
+// back; with neither, the other-exits button. Both grids.
+func TestBuildTop_StandOutranksTheActingCell(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	standing, actingAsked := true, 0
+	t.Cleanup(RegisterForTest(FuncProvider{SlotName: CellStand, KindName: `stand`,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Stand", Key: "stand", Warn: "position"}, standing },
+		LineFunc: func(*Context, bool) (string, bool) { return "stand", true }}))
+	t.Cleanup(RegisterForTest(FuncProvider{SlotName: CellActing, KindName: `cancel`,
+		FaceFunc: func(*Context) (Face, bool) { actingAsked++; return Face{Label: "Cancel", Key: "cancel"}, true },
+		LineFunc: func(*Context, bool) (string, bool) { return "cancel", true }}))
+	for name, tc := range map[string]struct {
+		deck connections.DeckReport
+		cell int
+	}{"upright": {upright, 3}, "sideways": {sideways, 6}} {
+		t.Run(name, func(t *testing.T) {
+			standing, actingAsked = true, 0
+			top := BuildTop(ctxFor(viewer, room, tc.deck))
+			cell := cellsOf(top)[tc.cell]
+			require.Equal(t, "Stand", cell.Label)
+			require.Equal(t, "position", cell.Warn)
+			require.Equal(t, ShortcutId(viewer.UserId, CellStand, "stand"), cell.Id)
+			require.Zero(t, actingAsked, "Stand shows: the acting cell is not asked")
+			n := 0
+			for _, b := range top.Top {
+				require.NotEqual(t, KindOtherExits, b.Kind, "the other-exits button yields its cell")
+				if b.Cell == tc.cell {
+					n++
+				}
+			}
+			require.Equal(t, 1, n, "one button in the cell")
+			require.Equal(t, PressResult{Line: "stand", OK: true}, Press(ctxFor(viewer, room, tc.deck), cell.Id, false))
+
+			standing = false
+			back := cellsOf(BuildTop(ctxFor(viewer, room, tc.deck)))[tc.cell]
+			require.Equal(t, "Cancel", back.Label, "Stand shows none: Cancel is back")
+			require.False(t, Press(ctxFor(viewer, room, tc.deck), cell.Id, false).OK, "the old Stand is stale")
+		})
+	}
+}
+
 // K11: HasOtherExits is the other-exits button's own reading of the room
 // (deckWays), which Cancel's acting provider (Task 7) reads. The fixture's
 // one known exit is north, a T exit; the unfound secret west exit and
@@ -341,4 +386,35 @@ func TestHasOtherExits_ReadsWhatTheOtherExitsButtonReads(t *testing.T) {
 	t.Cleanup(func() { delete(room.Exits, "portal") })
 	require.True(t, HasOtherExits(ctxFor(viewer, room, upright)))
 	require.False(t, cellsOf(BuildTop(ctxFor(viewer, room, upright)))[3].Dim, "and lights with it")
+}
+
+// topButton is the button in top labelled label.
+func topButton(t *testing.T, top Top, label string) Button {
+	t.Helper()
+	for _, b := range top.Top {
+		if b.Label == label {
+			return b
+		}
+	}
+	t.Fatalf("no %q at the top", label)
+	return Button{}
+}
+
+// Plan 3e E8, Q2: a face's Warn reaches its Button and the wire as "warn";
+// a face without one sends no warn key at all.
+func TestTop_AFacesWarnReachesTheWire(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(probe(RoleCast, Face{Label: "Cast", Warn: "position"}, "cast sparks")))
+	t.Cleanup(RegisterForTest(probe(RoleAttack, Face{Label: "Attack"}, "attack")))
+	top := BuildTop(ctxFor(viewer, room, upright))
+
+	cast := topButton(t, top, "Cast")
+	require.Equal(t, "position", cast.Warn)
+	raw, err := json.Marshal(cast)
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"warn":"position"`)
+
+	raw, err = json.Marshal(topButton(t, top, "Attack"))
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), `"warn"`, "omitted when empty")
 }

@@ -1,6 +1,7 @@
 spellid: psychic-anchor
 name: Psychic Anchor
 aliases: [psychic]
+button: Tether
 description: Anchors the target's mind, preventing movement or teleport.
 attack_type: spell
 damage_type: mental

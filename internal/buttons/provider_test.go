@@ -75,6 +75,8 @@ func TestRegister_TheCombatCellsTakeTheirOwnKinds(t *testing.T) {
 		{CellContext1, `contextual`, true}, {CellContext3, `contextual`, true},
 		{CellContext2, `combat-move`, false}, {CellContext1, `hint`, false},
 		{CellActing, `cancel`, true}, {CellActing, `hint`, false}, {CellActing, ``, false},
+		{CellStand, `stand`, true}, {CellStand, `cancel`, false}, {CellStand, ``, false},
+		{CellActing, `stand`, false}, {CellShortcut1, `stand`, true},
 		{CellShortcut1, `combat-move`, true}, {CellShortcut2, `cancel`, true},
 	} {
 		p := FuncProvider{SlotName: tc.slot, KindName: tc.kind}

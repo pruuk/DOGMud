@@ -107,6 +107,40 @@ type Balance struct {
 	// the default; "roll on any hit" is expressed as 1.
 	ConcentrationDamageThresholdPct ConfigInt `yaml:"ConcentrationDamageThresholdPct"` // default 10
 
+	// Cast disruption by position (plan 3e, owner rulings E9 and E10,
+	// 2026-12-05). Each round a caster spends casting from one of these
+	// positions contests concentration against value x 10 (read in
+	// position.PositionDisruptionDmgEquiv, rolled in processFoldRound).
+	// Standing never rolls and has no knob. Zero and negative values are
+	// rewritten to the default so a deleted key never turns a roll off.
+	// "Holding" is the side that controls the hold, "Held" the other side;
+	// Guard is inverted on purpose (the bottom player holds and has free hands).
+	CastDisruptionSitting ConfigInt `yaml:"CastDisruptionSitting"` // default 9
+	CastDisruptionProne   ConfigInt `yaml:"CastDisruptionProne"`   // default 30
+	CastDisruptionSupine  ConfigInt `yaml:"CastDisruptionSupine"`  // default 25
+	CastDisruptionClinch  ConfigInt `yaml:"CastDisruptionClinch"`  // default 40
+
+	CastDisruptionBackStandingHolding ConfigInt `yaml:"CastDisruptionBackStandingHolding"` // default 35
+	CastDisruptionBackStandingHeld    ConfigInt `yaml:"CastDisruptionBackStandingHeld"`    // default 50
+	CastDisruptionMountHolding        ConfigInt `yaml:"CastDisruptionMountHolding"`        // default 35
+	CastDisruptionMountHeld           ConfigInt `yaml:"CastDisruptionMountHeld"`           // default 60
+	CastDisruptionSideControlHolding  ConfigInt `yaml:"CastDisruptionSideControlHolding"`  // default 30
+	CastDisruptionSideControlHeld     ConfigInt `yaml:"CastDisruptionSideControlHeld"`     // default 55
+	CastDisruptionKneeOnBellyHolding  ConfigInt `yaml:"CastDisruptionKneeOnBellyHolding"`  // default 30
+	CastDisruptionKneeOnBellyHeld     ConfigInt `yaml:"CastDisruptionKneeOnBellyHeld"`     // default 50
+	CastDisruptionNorthSouthHolding   ConfigInt `yaml:"CastDisruptionNorthSouthHolding"`   // default 30
+	CastDisruptionNorthSouthHeld      ConfigInt `yaml:"CastDisruptionNorthSouthHeld"`      // default 45
+	CastDisruptionCrucifixHolding     ConfigInt `yaml:"CastDisruptionCrucifixHolding"`     // default 35
+	CastDisruptionCrucifixHeld        ConfigInt `yaml:"CastDisruptionCrucifixHeld"`        // default 70
+	CastDisruptionBackGroundHolding   ConfigInt `yaml:"CastDisruptionBackGroundHolding"`   // default 35
+	CastDisruptionBackGroundHeld      ConfigInt `yaml:"CastDisruptionBackGroundHeld"`      // default 65
+	CastDisruptionHalfGuardHolding    ConfigInt `yaml:"CastDisruptionHalfGuardHolding"`    // default 30
+	CastDisruptionHalfGuardHeld       ConfigInt `yaml:"CastDisruptionHalfGuardHeld"`       // default 40
+	CastDisruptionGuardHolding        ConfigInt `yaml:"CastDisruptionGuardHolding"`        // default 25
+	CastDisruptionGuardHeld           ConfigInt `yaml:"CastDisruptionGuardHeld"`           // default 40
+	CastDisruptionTurtleHolding       ConfigInt `yaml:"CastDisruptionTurtleHolding"`       // default 35
+	CastDisruptionTurtleHeld          ConfigInt `yaml:"CastDisruptionTurtleHeld"`          // default 45
+
 	// Crit floors (chunk 5.11e). Denominated in HITS, not swings, and applied
 	// only after the hit outcome is final. Set either to 0 to disable it.
 	MinAttackCritChance  ConfigFloat `yaml:"MinAttackCritChance"`  // Floor probability a landed hit is a crit (default 0.01)

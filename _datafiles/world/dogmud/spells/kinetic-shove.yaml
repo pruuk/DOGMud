@@ -1,6 +1,7 @@
 spellid: kinetic-shove
 name: Kinetic Shove
 aliases: [shove]
+button: Shove
 description: Telekinetic force slams the target to the ground.
 attack_type: spell
 damage_type: physical

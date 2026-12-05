@@ -481,6 +481,25 @@
         return lineIcon(doc, d.box, d.paths, cls);
     }
 
+    // A raster icon the server names as art:<set>/<name> (plan 3e M5, E2):
+    // /static/images/<set>/<name>.png, hidden from screen readers (alt "",
+    // the button carries the words). Null for any other name, or a name that
+    // is not one set and one file. A file that fails to load removes itself,
+    // so the button shows its label alone.
+    var ART_NAME = /^art:([A-Za-z0-9_-]+\/[A-Za-z0-9_-]+)$/;
+    function artIcon(doc, name) {
+        var m = ART_NAME.exec(name || '');
+        if (!m) return null;
+        var img = doc.createElement('img');
+        img.className = 'deck-art';
+        img.setAttribute('alt', '');
+        img.onerror = function () {
+            if (img.parentNode) img.parentNode.removeChild(img);
+        };
+        img.setAttribute('src', '/static/images/' + m[1] + '.png');
+        return img;
+    }
+
     function textEl(doc, cls, text) {
         var e = doc.createElement('span');
         e.className = cls;
@@ -522,6 +541,9 @@
             if (c.dim) k.push('deck-dim');
             if (c.home === 'shortcut' && !c.plain) k.push('deck-shortcut');
             if (c.long) k.push('deck-long');
+            // The hazard edge (plan 3e E8): the server names why in warn
+            // ("position": a cast at risk); stripes, never a colour alone.
+            if (c.warn) k.push('deck-warn');
             if (c.opens || c.longOpens) k.push('deck-opens');
             if (c.pending) k.push('deck-pending');
             // A card's Topics (plan 3f, D29): Back's ring on a press, never
@@ -596,8 +618,10 @@
             b.setAttribute('data-cell', String(i));
             b.setAttribute('aria-label', ariaOf(c));
             if (disabledOf(c)) b.disabled = true;
-            var icon = c.icon ? svgIcon(doc, c.icon, 'deck-icon') : null;
+            var icon = c.icon ? (artIcon(doc, c.icon) || svgIcon(doc, c.icon, 'deck-icon')) : null;
             if (icon) b.appendChild(icon);
+            // With a picture above it, the label keeps to one line (E2).
+            if (icon && icon.className === 'deck-art') b.className += ' deck-has-art';
             if (c.arrow) {
                 b.appendChild(textEl(doc, 'deck-arrow', c.arrow));
                 b.appendChild(textEl(doc, 'deck-letter', c.label));
@@ -797,12 +821,13 @@
 
     // A server button as a deck cell. plain: a special attack, drawn
     // without the shortcut's dotted edge (plan 3c O6). health: its slot on
-    // the Health tab's grid, 0 when not there (healthCells).
+    // the Health tab's grid, 0 when not there (healthCells). warn: why the
+    // hazard edge is drawn, '' for none (plan 3e E8).
     function srvCell(b, pending) {
         return {
             kind: 'srv', id: b.id, label: b.label || '', aria: b.aria || b.label || '', icon: b.icon || '',
             dim: !!b.dim, long: !!b.long, opens: !!b.opens, longOpens: !!b.longOpens, home: b.home || 'fixed',
-            plain: !!b.plain, health: b.health || 0, pending: !!pending && pending.id === b.id
+            plain: !!b.plain, health: b.health || 0, warn: typeof b.warn === 'string' ? b.warn : '', pending: !!pending && pending.id === b.id
         };
     }
 

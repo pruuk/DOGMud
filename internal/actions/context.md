@@ -1006,6 +1006,18 @@ strand a word on its own line (#430). A line for one actor alone wraps at
   (With the shipped `LightExitsAbove` 55 over `LightDimBelow` 50 a shooter
   who sees through an exit always sees home fully; a config with the exit
   threshold below the dim one would otherwise leak.)
+- **`CastCooldown(spell)`** returns the cooldown a cast claims `(key, rounds)`:
+  `conjure` (`Balance.ConjureCooldown`) for a corpse-free summon, else the
+  shared `special-move` key. `InitiateCast` claims it and `castReadiness`
+  Gate 8 reads it (skipped under `IgnoreMoveCooldown`), so a button, a
+  trigger and the cast agree; the readiness reason is `<key> cooldown`.
+- **`CastReadiness(actor, spell)`** is `castReadiness` past its spell lookup
+  (gates 2 to 9) for a spell already resolved; `castReadiness` calls it. The
+  touch deck's Cast button reads it per known spell (plan 3e).
+  **`CastComponentsPresent(char, spell)`** is its gate 9, exported: the deck
+  reads it before `CastReadiness`, so a spell missing its component stays
+  hidden while a cooldown runs (gate 8 would otherwise defer it, dim).
+  `CastReadiness` keeps its gate order; triggers read it.
 - **`InitiateCast`** runs `admitCastAim` (`cast_admission.go`) for every
   caster's single-target casts of either kind and harmful multi casts. It
   does not check `IsPlayer`, so a mob caster is held to the same sight rule
@@ -1016,8 +1028,8 @@ strand a word on its own line (#430). A line for one actor alone wraps at
 - **`HelpCharmAlly(m, sideUserId)`**: the one rule for which charmed mobs a
   helpful spell from `sideUserId`'s side may land on: charmed by that player
   or by a member of that player's party. `InitiateCast`'s single-target help
-  (through `helpSingleMobAllowed`) and `hooks.spellHelpAreaTargets` both call
-  it. A mob caster's single-target help follows the same sides: a charmed
+  (through `HelpSingleMobAllowed`, which the touch deck's spell target list
+  also asks) and `hooks.spellHelpAreaTargets` both call it. A mob caster's single-target help follows the same sides: a charmed
   mob helps any player and its owner's side; an uncharmed mob helps itself
   and mobs charmed by no one (its packmates, a boss add's named boss), never
   a player or a pet. A refused help target is plain `NoTarget`, so a player
@@ -1053,7 +1065,10 @@ returning the corpse's index in `room.Corpses` and its pool, or -1 and the
 refusal line. The match follows the caster's sight as `rooms.FindCorpseIndex`
 does (#587): below clear sight a named raise gets the plain no-match line,
 and only the generic word ("corpse", "2.remains") reaches a corpse; a nil
-caster reads as clear sight. It changes nothing; the caller removes the corpse only once
+caster reads as clear sight. The id form a touch button sends,
+`corpse!<serial>` (plan 3e P15), names one corpse at every sight through
+`FindCorpseIndex`, and `SelectRaiseCorpse` then runs on that corpse alone, so
+every rule still applies; a serial not here gets the no-match line. It changes nothing; the caller removes the corpse only once
 every other gate has passed. `usercommands.Cast` runs it at cast start and
 `hooks.resolveCompanionSummon` at resolution (the backstop for a corpse that
 went away mid-channel). Both run it BEFORE the companion-count and reservation
@@ -1072,6 +1087,23 @@ corpse, not about reserve they would free up only to fail again.
   number `assess` reports.
 - `RaiseCorpseRefusal(reason, nameFilter)`: the `refusal.Remains*` /
   `refusal.NoRemains*` line, sent on `CategoryRefusal` by both sites.
+
+## Rhetoric gates (`combat_rally.go`, `combat_warcry.go`, #779 plan 3e)
+
+`RallyActive(char)` and `WarcryActive(char)` report whether the shout's own
+condition (`conditions.ConditionIdRally`, `conditions.ConditionIdWarcry`) is already on the
+character: `ExecuteRally` / `ExecuteWarcry` refuse another while it holds,
+`CommandIsReady` reads them, and the touch deck's Cast > Rhetoric hides the
+move while it holds. One rule, three readers.
+
+## Cast hazard (`cast_risk.go`, #779 M8)
+
+`CastAtRisk(char)` is the one hazard rule: true when the position and control
+role the casting round reads (`posState`, `ctrlState` in `processFoldRound`)
+give `position.PositionDisruptionDmgEquiv` above zero. Standing is false;
+sitting, prone, supine and any held grapple position are true. A nil
+character or a character with no position machine is false. The touch deck's
+hazard stripes read it, so they cannot drift from the round's own roll.
 
 ## Skill Actions
 
@@ -1748,6 +1780,11 @@ and a guard in `actions_test.go` keeps `sit` and `rest` out of
 - `NarrateCombatRise(actor)` is "You leap to your feet!" / "X leaps up!",
   called by the hooks Position observer when combat stands a sitter
   (`Character.RiseForCombat`).
+- A sitter's cast is not safe: `position.PositionDisruptionDmgEquiv(Sitting)`
+  reads `Balance.CastDisruptionSitting` (default 9), so each fold round rolls
+  concentration like any other non-standing position (owner ruling E9,
+  2026-12-05; this replaces the #637 build choice that a sitter casts
+  undisturbed).
 
 The actor gets its own line; the observer line goes through `SendSeen`, so it
 is sight-gated, hides the name from a reader who cannot see the actor, and is

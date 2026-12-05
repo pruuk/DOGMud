@@ -1,0 +1,666 @@
+package usercommands
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"strconv"
+	"testing"
+
+	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/combatvocab"
+	"github.com/GoMudEngine/GoMud/internal/configs"
+	"github.com/GoMudEngine/GoMud/internal/items"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/skills"
+	"github.com/GoMudEngine/GoMud/internal/spells"
+	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/position"
+	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/util"
+	"github.com/stretchr/testify/require"
+)
+
+// knowsShippedSpells loads the shipped spells and gives user the ones
+// named, with spellcasting and manifestation trained and conviction to
+// spare, so CastReadiness reads each Ready. Everything is put back at
+// cleanup.
+func knowsShippedSpells(t *testing.T, user *users.UserRecord, ids ...string) {
+	t.Helper()
+	t.Cleanup(spells.SeedSpellsForTest(nil))
+	cfg := configs.GetConfig()
+	cfg.FilePaths.DataFiles = configs.ConfigString(tier5World)
+	configs.SetConfigForTest(t, cfg)
+	spells.LoadSpellFiles()
+	c := user.Character
+	book, sk, conv, cool := c.SpellBook, c.Skills, c.Conviction, c.Cooldowns
+	t.Cleanup(func() { c.SpellBook, c.Skills, c.Conviction, c.Cooldowns = book, sk, conv, cool })
+	c.SpellBook = map[string]int{}
+	for _, id := range ids {
+		require.NotNil(t, spells.GetSpell(id), "premise: %s ships", id)
+		c.SpellBook[id] = 1
+	}
+	c.Skills = map[string]int{string(skills.Spellcasting): 5, string(skills.Manifestation): 5}
+	c.Conviction = 10000
+	c.Cooldowns = characters.Cooldowns{}
+}
+
+// castLevel is Cast's level on ctx: the tap's (long false) or the long
+// press's, at path.
+func castLevel(t *testing.T, ctx *buttons.Context, long bool, path ...string) []buttons.Item {
+	t.Helper()
+	lf, ok := castProvider{}.Level(ctx, buttons.Descriptor{Slot: buttons.RoleCast, Long: long, Path: path})
+	require.True(t, ok, "the level at %v builds", path)
+	return lf.Items
+}
+
+// keysIn are items' keys in their order.
+func keysIn(items []buttons.Item) []string {
+	out := []string{}
+	for _, it := range items {
+		out = append(out, it.Key)
+	}
+	return out
+}
+
+// sitDown seats user and stands them up again at cleanup.
+func sitDown(t *testing.T, user *users.UserRecord) {
+	t.Helper()
+	c := user.Character
+	orig := c.Position
+	c.Position = position.NewMachine()
+	t.Cleanup(func() { c.Position = orig })
+	require.NoError(t, c.Position.TransitionToSitting(state.TransitionReason{Trigger: "test"}))
+}
+
+// M1: a player who knows no castable spell and has no Rhetoric move sees
+// Cast dimmed, and its long press opens nothing.
+func TestCast_FaceIsDimWithNoSpell(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user)
+	noRhetoric(t, user)
+	face, ok := castProvider{}.Face(interactCtx(user, room))
+	require.True(t, ok)
+	require.Equal(t, buttons.Face{Label: "Cast", Dim: true}, face)
+	_, opens := castProvider{}.Level(interactCtx(user, room), buttons.Descriptor{Slot: buttons.RoleCast, Long: true})
+	require.False(t, opens)
+}
+
+// M1: a spell CastReadiness rejects (no skill to cast it) is not castable,
+// so it neither lists nor lights the face.
+func TestCast_ASpellWithoutItsSkillIsLeftOut(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike")
+	noRhetoric(t, user)
+	user.Character.Skills = map[string]int{}
+	face, _ := castProvider{}.Face(interactCtx(user, room))
+	require.True(t, face.Dim)
+}
+
+// M1, M2, E2: the schools level lists only the schools in which the player
+// knows a castable spell, in the deck's order, each a short word over its
+// glyph with the full name for a screen reader.
+func TestCast_TheSchoolsLeaveOutASchoolWithNoSpell(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "heal", "conviction-spike", "mind-spike")
+	schools := castLevel(t, interactCtx(user, room), true)
+	require.Equal(t, []string{"elemental", "mental", "vital", "rhetoric"}, keysIn(schools))
+	el := byKey(schools)["elemental"]
+	require.Equal(t, "Elem", el.Label)
+	require.Equal(t, "Elemental", el.Aria)
+	require.Equal(t, "art:schools/elemental", el.Icon)
+	require.True(t, el.Opens)
+	require.Equal(t, "elemental", el.Sub)
+}
+
+// E2, E5: Elemental lists Spike by its word over its glyph, its full name
+// for a screen reader.
+func TestCast_ElementalShowsSpike(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike", "sparks", "heal")
+	spells := castLevel(t, interactCtx(user, room), true, "elemental")
+	require.Equal(t, []string{"sparks", "conviction-spike"}, keysIn(spells), "by name: Conviction Sparks, then Conviction Spike")
+	spike := byKey(spells)["conviction-spike"]
+	require.Equal(t, "Spike", spike.Label)
+	require.Equal(t, "Conviction Spike", spike.Aria)
+	require.Equal(t, "art:spells/conviction-spike", spike.Icon)
+	require.False(t, spike.Dim)
+	require.NotNil(t, spike.Holds)
+	require.True(t, spike.Holds(interactCtx(user, room)))
+}
+
+// Readiness: a spell whose cooldown runs is dim; a forgotten one is stale.
+func TestCast_ASpellCoolingIsDimAndAForgottenOneIsStale(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike")
+	user.Character.Cooldowns = characters.Cooldowns{actions.SpecialMoveCooldownTag: 3}
+	spike := byKey(castLevel(t, interactCtx(user, room), true, "elemental"))["conviction-spike"]
+	require.True(t, spike.Dim, "Deferred: dim")
+	delete(user.Character.SpellBook, "conviction-spike")
+	require.False(t, spike.Holds(interactCtx(user, room)), "forgotten: the press is stale")
+}
+
+// E8: the face wears the hazard edge while sitting puts a cast at risk, and
+// not while standing.
+func TestCast_TheFaceWarnsWhileSitting(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike")
+	face, _ := castProvider{}.Face(interactCtx(user, room))
+	require.Equal(t, "", face.Warn, "standing: no hazard")
+	sitDown(t, user)
+	face, _ = castProvider{}.Face(interactCtx(user, room))
+	require.Equal(t, "position", face.Warn)
+}
+
+// M6: with no cast started the tap opens the schools, and the face has no
+// corner mark (the long press would open the same level).
+func TestCast_WithNoRecordTheTapOpensTheSchools(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike")
+	face, _ := castProvider{}.Face(interactCtx(user, room))
+	require.True(t, face.Opens)
+	require.False(t, face.Long)
+	require.False(t, face.Dim)
+	_, acts := castProvider{}.Line(interactCtx(user, room), false)
+	require.False(t, acts)
+	require.Equal(t, []string{"elemental", "rhetoric"}, keysIn(castLevel(t, interactCtx(user, room), false)))
+}
+
+// E3, M6: the tap repeats the last cast started at its target while that
+// target is here and legal; the long press opens the schools.
+func TestCast_TheTapRepeatsARecordedCast(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike")
+	makeHostile(t, 100, false) // so Attack's tap rule would name no one
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "conviction-spike", Target: "#100"})
+	face, _ := castProvider{}.Face(interactCtx(user, room))
+	require.False(t, face.Opens, "the tap acts")
+	require.True(t, face.Long)
+	require.True(t, face.LongOpens)
+	line, ok := castProvider{}.Line(interactCtx(user, room), false)
+	require.True(t, ok)
+	require.Equal(t, "cast conviction-spike #100", line)
+}
+
+// M6: a target no longer here makes the tap do what the spell's own tap
+// does: with one hostile creature here, cast at it; with none, open its list.
+func TestCast_AStaleTargetFallsBackToTheSpellsTap(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike")
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "conviction-spike", Target: "#999"})
+	line, ok := castProvider{}.Line(interactCtx(user, room), false)
+	require.True(t, ok)
+	require.Equal(t, "cast conviction-spike #100", line, "the Skeleton is the one hostile creature")
+
+	makeHostile(t, 100, false)
+	face, _ := castProvider{}.Face(interactCtx(user, room))
+	require.True(t, face.Opens, "no hostile creature: the tap opens the spell's list")
+	require.True(t, face.Long)
+	require.Equal(t, []string{"#100"}, keysIn(castLevel(t, interactCtx(user, room), false)))
+}
+
+// M6: an area spell repeats with no target; a forgotten spell repeats
+// nothing and the tap opens the schools.
+func TestCast_AnAreaSpellRepeatsBareAndAForgottenOneOpens(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "sparks", "conviction-spike")
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "sparks"})
+	line, ok := castProvider{}.Line(interactCtx(user, room), false)
+	require.True(t, ok)
+	require.Equal(t, "cast sparks", line)
+
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "heal"})
+	face, _ := castProvider{}.Face(interactCtx(user, room))
+	require.True(t, face.Opens)
+	require.False(t, face.Long)
+}
+
+// M14, D30: on a screen reader the face has no corner mark, its tap opens
+// the schools, and that level starts with the repeat.
+func TestCast_AScreenReaderRepeatsFromTheTapLevel(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike")
+	ctx := func() *buttons.Context {
+		c := interactCtx(user, room)
+		c.ScreenReader = true
+		return c
+	}
+	face, _ := castProvider{}.Face(ctx())
+	require.True(t, face.Opens)
+	require.False(t, face.Long)
+	require.Equal(t, []string{"elemental", "rhetoric"}, keysIn(castLevel(t, ctx(), false)), "no record: no repeat item")
+
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "conviction-spike", Target: "#100"})
+	face, _ = castProvider{}.Face(ctx())
+	require.True(t, face.Opens)
+	require.False(t, face.Long)
+	_, acts := castProvider{}.Line(ctx(), false)
+	require.False(t, acts, "a screen reader's tap opens")
+	items := castLevel(t, ctx(), false)
+	require.Equal(t, []string{"repeat", "elemental", "rhetoric"}, keysIn(items))
+	rep := items[0]
+	require.Equal(t, "Repeat Conviction Spike", rep.Aria)
+	require.Equal(t, "cast conviction-spike #100", rep.Line)
+	require.Equal(t, "#100", rep.Ref)
+	require.Equal(t, messaging.SightShapes, rep.Need)
+}
+
+// ── Targeting (task 11) ────────────────────────────────────────────────────
+
+// spellItemIn is the spell id's item in its school's level.
+func spellItemIn(t *testing.T, user *users.UserRecord, room *rooms.Room, school, id string) buttons.Item {
+	t.Helper()
+	it, ok := byKey(castLevel(t, interactCtx(user, room), true, school))[id]
+	require.True(t, ok, "%s lists %s", school, id)
+	return it
+}
+
+// M12: an area spell taps bare and has no target list.
+func TestCast_SparksTapsBare(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "sparks")
+	it := spellItemIn(t, user, room, "elemental", "sparks")
+	require.Equal(t, "cast sparks", it.Line)
+	require.Equal(t, "", it.LongSub)
+	require.False(t, it.Opens)
+}
+
+// E5: in a fight a harmful spell's tap casts at the foe (the game aims it);
+// its long press lists Attack's pick, and has no mark while that pick holds
+// only the foe the tap already aims at.
+func TestCast_SpikeInAFightTapsBare(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike")
+	fight(t, user)
+	ctx := interactCtx(user, room)
+	require.Equal(t, buttons.StateCombat, ctx.State, "premise")
+	it := byKey(castLevel(t, ctx, true, "elemental"))["conviction-spike"]
+	require.Equal(t, "cast conviction-spike", it.Line)
+	require.Equal(t, "", it.Ref)
+	require.Equal(t, "", it.LongSub, "the pick holds only the foe")
+	addSkeleton(t, room, 101)
+	it = byKey(castLevel(t, interactCtx(user, room), true, "elemental"))["conviction-spike"]
+	require.Equal(t, "conviction-spike", it.LongSub, "a second creature to aim at")
+
+	// M6: a repeat whose target is gone falls back to the spell's own tap,
+	// which in a fight always casts, so the face needs no room scan.
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "conviction-spike", Target: "#999"})
+	face, _ := castProvider{}.Face(interactCtx(user, room))
+	require.False(t, face.Opens)
+	line, ok := castProvider{}.Line(interactCtx(user, room), false)
+	require.True(t, ok)
+	require.Equal(t, "cast conviction-spike", line)
+}
+
+// E6: out of a fight a harmful spell's tap follows Attack's tap rule: one
+// hostile creature is cast at; two open the list; only a creature that is
+// not hostile opens the list; nothing here dims the spell.
+func TestCast_SpikeOutOfAFightFollowsAttacksRule(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike")
+
+	it := spellItemIn(t, user, room, "elemental", "conviction-spike")
+	require.Equal(t, "cast conviction-spike #100", it.Line, "one hostile creature")
+	require.Equal(t, "#100", it.Ref)
+	require.Equal(t, "", it.LongSub, "the list would hold only the creature the tap casts at")
+	targets := castLevel(t, interactCtx(user, room), true, "elemental", "conviction-spike")
+	require.Equal(t, "cast conviction-spike #100", byRef(targets)["#100"].Line)
+	require.Equal(t, "Conviction Spike at Skeleton", byRef(targets)["#100"].Aria)
+
+	shopkeeper(t, room, 102, "Ana")
+	it = spellItemIn(t, user, room, "elemental", "conviction-spike")
+	require.Equal(t, "cast conviction-spike #100", it.Line, "still the one hostile creature")
+	require.Equal(t, "conviction-spike", it.LongSub, "a shopkeeper too: the list offers more")
+	room.RemoveMob(102)
+
+	addSkeleton(t, room, 101)
+	makeHostile(t, 101, true)
+	it = spellItemIn(t, user, room, "elemental", "conviction-spike")
+	require.True(t, it.Opens, "two hostile creatures: the list")
+	require.Equal(t, "conviction-spike", it.Sub)
+	require.Equal(t, "", it.Line)
+	require.Equal(t, []string{"#100", "#101"}, keysIn(castLevel(t, interactCtx(user, room), true, "elemental", "conviction-spike")))
+
+	makeHostile(t, 101, false)
+	makeHostile(t, 100, false)
+	it = spellItemIn(t, user, room, "elemental", "conviction-spike")
+	require.True(t, it.Opens, "no hostile creature: the list")
+
+	room.RemoveMob(100)
+	room.RemoveMob(101)
+	t.Cleanup(func() { room.AddMob(100) })
+	it = spellItemIn(t, user, room, "elemental", "conviction-spike")
+	require.True(t, it.Dim, "nothing to cast at: dim (E6)")
+	require.False(t, it.Opens)
+	require.Equal(t, "", it.LongSub)
+}
+
+// E5, M12: a helpful spell taps at the player; its list holds the player,
+// a player seen and a companion, never a hostile creature.
+func TestCast_MendFleshTapsYouAndListsYourSide(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "heal")
+	addSkeleton(t, room, 101)
+	pet := mobOf("#101")
+	pet.Character.Charm(user.UserId, 10, "")
+	t.Cleanup(func() { pet.Character.Charmed = nil })
+
+	it := spellItemIn(t, user, room, "vital", "heal")
+	require.Equal(t, "Mend", it.Label)
+	require.Equal(t, "cast heal", it.Line)
+	require.Equal(t, "heal", it.LongSub)
+	targets := castLevel(t, interactCtx(user, room), true, "vital", "heal")
+	require.Equal(t, []string{"self", "@2", "#101"}, keysIn(targets), "you, Bobrick, your companion; never the Skeleton")
+	require.Equal(t, "cast heal", targets[0].Line)
+	require.Equal(t, "Mend Flesh on yourself", targets[0].Aria)
+	require.Equal(t, "cast heal @2", targets[1].Line)
+	require.Equal(t, "cast heal #101", targets[2].Line)
+}
+
+// E7: in the dark a spell's list holds every shape, as Attack's pick does,
+// players too; the game refuses an illegal one.
+func TestCast_InTheDarkSpikeListsEveryShape(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike", "heal")
+	shopkeeper(t, room, 102, "Ana")
+	setLamp(t, user, room, 30, messaging.SightShapes)
+	targets := byRef(castLevel(t, interactCtx(user, room), true, "elemental", "conviction-spike"))
+	require.Len(t, targets, 3)
+	for _, ref := range []string{"@2", "#100", "#102"} {
+		require.Equal(t, "cast conviction-spike "+ref, targets[ref].Line, ref)
+		require.Equal(t, messaging.SightShapes, targets[ref].Need, ref)
+	}
+	it := spellItemIn(t, user, room, "elemental", "conviction-spike")
+	require.True(t, it.Opens, "a shape is never the tap's target")
+	require.Len(t, castLevel(t, interactCtx(user, room), true, "vital", "heal"), 4, "you, then every shape")
+}
+
+// M12: the two `single` summons and the fold pair aim at no one: a bare
+// tap and no target list.
+func TestCast_SummonsAndTheFoldPairAimAtNoOne(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "summon-hive-swarm", "summon-steppe-spirit", "fold-anchor", "fold-recall")
+	require.Equal(t, []string{"enhancement", "rhetoric"}, keysIn(castLevel(t, interactCtx(user, room), true)),
+		"a summon missing its component is rejected, so left out")
+	c := user.Character
+	origItems := c.Items
+	t.Cleanup(func() { c.Items = origItems })
+	c.Items = []items.Item{{ItemId: 40011}, {ItemId: 40031}} // the two summons' components
+	for school, ids := range map[string][]string{
+		"manifestation": {"summon-hive-swarm", "summon-steppe-spirit"},
+		"enhancement":   {"fold-anchor", "fold-recall"},
+	} {
+		for _, id := range ids {
+			it := spellItemIn(t, user, room, school, id)
+			require.Equal(t, "cast "+id, it.Line, id)
+			require.Equal(t, "", it.LongSub, id)
+		}
+	}
+}
+
+// M12, P15: a raise taps the one raisable corpse by its ref, opens the
+// list of several, and is dim with none; a corpse still holding loot is
+// never listed.
+func TestCast_RaiseTakesTheOneRaisableCorpse(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "raise-skeleton")
+	orig := room.Corpses
+	t.Cleanup(func() { room.Corpses = orig })
+	room.Corpses = nil
+	corpse := func(gold int) string {
+		c := rooms.Corpse{MobId: 1, Character: characters.Character{Name: "Skeleton"}, Loot: rooms.Container{Gold: gold}}
+		c.Character.Stats.Strength.Training = 1000
+		room.AddCorpse(c)
+		return room.Corpses[len(room.Corpses)-1].ShorthandId()
+	}
+
+	it := spellItemIn(t, user, room, "manifestation", "raise-skeleton")
+	require.True(t, it.Dim, "no corpse: dim")
+
+	looted := corpse(5)
+	it = spellItemIn(t, user, room, "manifestation", "raise-skeleton")
+	require.True(t, it.Dim, "a corpse still holding loot is not raisable")
+
+	empty := corpse(0)
+	it = spellItemIn(t, user, room, "manifestation", "raise-skeleton")
+	require.False(t, it.Dim)
+	require.Equal(t, "cast raise-skeleton "+empty, it.Line)
+	require.Equal(t, empty, it.Ref)
+	require.Equal(t, "", it.LongSub, "the list would hold only the corpse the tap raises")
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "raise-skeleton"})
+	face, _ := castProvider{}.Face(interactCtx(user, room))
+	require.False(t, face.Opens, "the repeat raises the one corpse")
+	line, _ := castProvider{}.Line(interactCtx(user, room), false)
+	require.Equal(t, "cast raise-skeleton "+empty, line)
+
+	second := corpse(0)
+	it = spellItemIn(t, user, room, "manifestation", "raise-skeleton")
+	require.True(t, it.Opens)
+	targets := castLevel(t, interactCtx(user, room), true, "manifestation", "raise-skeleton")
+	require.Equal(t, []string{empty, second}, keysIn(targets))
+	require.NotContains(t, keysIn(targets), looted)
+	face, _ = castProvider{}.Face(interactCtx(user, room))
+	require.True(t, face.Opens, "two corpses and none recorded: the repeat opens the list")
+	require.Equal(t, []string{empty, second}, keysIn(castLevel(t, interactCtx(user, room), false)))
+
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "raise-skeleton", Target: second})
+	face, _ = castProvider{}.Face(interactCtx(user, room))
+	require.False(t, face.Opens, "the recorded corpse is still raisable: the repeat raises it")
+	line, _ = castProvider{}.Line(interactCtx(user, room), false)
+	require.Equal(t, "cast raise-skeleton "+second, line)
+
+	setLamp(t, user, room, 0, messaging.SightNone)
+	face, _ = castProvider{}.Face(interactCtx(user, room))
+	require.True(t, face.Opens, "in the dark no corpse is made out: the tap opens the schools")
+	require.False(t, face.Long)
+}
+
+// M12: identify opens the items the player carries and wears, each cast at
+// by its ref and checked at the press with identify's own lookup.
+func TestCast_IdentifyOpensTheCarriedItems(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "identify")
+	c := user.Character
+	origItems, origPotions := c.Items, c.PotionItems
+	t.Cleanup(func() { c.Items, c.PotionItems = origItems, origPotions })
+	c.Items, c.PotionItems = nil, nil
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "identify"})
+
+	it := spellItemIn(t, user, room, "mental", "identify")
+	require.True(t, it.Dim, "nothing carried: dim")
+	face, _ := castProvider{}.Face(interactCtx(user, room))
+	require.False(t, face.Long, "a repeat of identify with nothing to read: the tap opens the schools")
+
+	c.PotionItems = []items.Item{items.New(30001)}
+	potion := c.PotionItems[0].ShorthandId()
+	it = spellItemIn(t, user, room, "mental", "identify")
+	require.True(t, it.Opens, "a potion in the bandolier is something to read (FindItem searches it)")
+	face, _ = castProvider{}.Face(interactCtx(user, room))
+	require.True(t, face.Opens)
+	require.True(t, face.Long, "the repeat opens the items")
+
+	c.Items = []items.Item{items.New(10001)}
+	ref := c.Items[0].ShorthandId()
+	targets := castLevel(t, interactCtx(user, room), true, "mental", "identify")
+	require.Equal(t, []string{ref, potion}, keysIn(targets), "the backpack, then the bandolier, in FindItem's order")
+	byRefs := byKey(targets)
+	require.Equal(t, "cast identify "+ref, byRefs[ref].Line)
+	require.True(t, byRefs[potion].Holds(interactCtx(user, room)), "FindItem finds the potion by its ref")
+	require.True(t, byRefs[ref].Holds(interactCtx(user, room)))
+	c.Items = nil
+	require.False(t, byRefs[ref].Holds(interactCtx(user, room)), "gone: stale")
+}
+
+// Review: a summon whose component the player lacks stays hidden whether
+// the special-move cooldown runs or not; CastReadiness checks components
+// after the transient gates, so the deck checks them first.
+func TestCast_ASummonWithoutItsComponentStaysHidden(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "summon-hive-swarm", "fold-anchor")
+	c := user.Character
+	origItems := c.Items
+	t.Cleanup(func() { c.Items = origItems })
+	c.Items = nil
+	key, _ := actions.CastCooldown(spells.GetSpell("summon-hive-swarm"))
+	for _, cooling := range []bool{false, true} {
+		c.Cooldowns = characters.Cooldowns{}
+		if cooling {
+			c.Cooldowns[key] = 3
+			require.False(t, c.CooldownReady(key), "premise: the summon's cooldown runs")
+		}
+		require.Equal(t, []string{"enhancement", "rhetoric"}, keysIn(castLevel(t, interactCtx(user, room), true)), "cooling %v", cooling)
+	}
+	c.Items = []items.Item{{ItemId: 40011}}
+	require.Equal(t, []string{"enhancement", "manifestation", "rhetoric"}, keysIn(castLevel(t, interactCtx(user, room), true)))
+}
+
+// K15 at full sight: a harmful spell's list leaves out a creature players
+// may not attack and a companion, as Attack's pick does (CheckPlayerHarm,
+// the policy cast's rejectHarmTarget applies).
+func TestCast_SpikeNeverListsAProtectedCreature(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike")
+	addSkeleton(t, room, 101)
+	mobOf("#101").PlayerAttackImmune = true
+	addSkeleton(t, room, 103)
+	pet := mobOf("#103")
+	pet.Character.Charm(user.UserId, 10, "")
+	t.Cleanup(func() { pet.Character.Charmed = nil })
+	shopkeeper(t, room, 102, "Ana")
+	require.Equal(t, messaging.SightFull, messaging.ParticipantSight(user.Character, room), "premise")
+	targets := castLevel(t, interactCtx(user, room), true, "elemental", "conviction-spike")
+	require.Equal(t, []string{"#100", "#102"}, keysIn(targets), "never the immune #101 nor the companion #103, never a player")
+}
+
+// castCasterOnly states a fact about hooks/spell_resolution.go: each id is
+// a shipped helpful `single` spell (else the exception is moot) that
+// resolveSpell's Go hook switch on cs.SpellId handles itself. Read from the
+// source, so the deck's list and the hook cannot drift apart.
+func TestCast_TheCasterOnlySpellsAreTheHookSwitchs(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, _ := getTestUserAndRoom(t)
+	knowsShippedSpells(t, user)
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "../hooks/spell_resolution.go", nil, 0)
+	require.NoError(t, err)
+	handled := map[string]bool{}
+	ast.Inspect(f, func(n ast.Node) bool {
+		sw, ok := n.(*ast.SwitchStmt)
+		if !ok {
+			return true
+		}
+		if sel, ok := sw.Tag.(*ast.SelectorExpr); !ok || sel.Sel.Name != "SpellId" {
+			return true
+		}
+		for _, st := range sw.Body.List {
+			for _, e := range st.(*ast.CaseClause).List {
+				if lit, ok := e.(*ast.BasicLit); ok && lit.Kind == token.STRING {
+					id, err := strconv.Unquote(lit.Value)
+					require.NoError(t, err)
+					handled[id] = true
+				}
+			}
+		}
+		return true
+	})
+	require.NotEmpty(t, handled, "premise: the hook switch was found")
+	require.NotEmpty(t, castCasterOnly)
+	for id := range castCasterOnly {
+		require.True(t, handled[id], "%s is not handled by resolveSpell's hook switch", id)
+		sp := spells.GetSpell(id)
+		require.NotNil(t, sp, "%s ships", id)
+		require.False(t, sp.IsHarm(), id)
+		require.Equal(t, combatvocab.TargetSingle, sp.Targeting, "%s: only a single spell needs the exception", id)
+	}
+}
+
+// M14: the screen reader's Repeat item is checked at the press as a spell
+// item is: a spell forgotten since the level was built is stale.
+func TestCast_TheRepeatItemIsCheckedAtThePress(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "sparks", "conviction-spike")
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "sparks"})
+	ctx := interactCtx(user, room)
+	ctx.ScreenReader = true
+	rep := castLevel(t, ctx, false)[0]
+	require.Equal(t, "repeat", rep.Key)
+	require.NotNil(t, rep.Holds)
+	require.True(t, rep.Holds(interactCtx(user, room)))
+	delete(user.Character.SpellBook, "sparks")
+	require.False(t, rep.Holds(interactCtx(user, room)), "forgotten: stale")
+}
+
+// Guard 7, labels (plan 3e M2, M4): the schools level's words and the
+// Rhetoric level's are read from the deck's own lists; each is drawn as one
+// line under its icon, so it fits six columns unshortened, and no two of
+// one level read alike once shortened. The spell words are held from data
+// by internal/guards (TestTouchLabels_EverySpellWordFitsOneLine).
+func TestCast_SchoolAndRhetoricWordsFitOneLine(t *testing.T) {
+	const cellChars = 6 // the web client's cell line (touchdeck.js cellCharsFor)
+	schools := []string{rhetoricSchool.word}
+	for _, sc := range castSchools {
+		schools = append(schools, sc.word)
+	}
+	var rhetoric []string
+	for _, m := range rhetoricMoves {
+		rhetoric = append(rhetoric, m.label)
+	}
+	require.Len(t, schools, 6, "premise: five schools and Rhetoric")
+	for _, level := range [][]string{schools, rhetoric} {
+		seen := map[string]bool{}
+		for _, w := range level {
+			s := buttons.ShortLabel(w, cellChars)
+			require.Equal(t, w, s, "%q must fit one line unshortened", w)
+			require.LessOrEqual(t, util.VisibleWidth(s), cellChars, w)
+			require.False(t, seen[s], "two words of one level read %q", s)
+			seen[s] = true
+		}
+	}
+}

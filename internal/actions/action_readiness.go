@@ -94,8 +94,6 @@ func ActionReadiness(actor Actor, cmd string) ReadinessResult {
 // internal/usercommands/skill.cast.go. It MUST NOT call InitiateCast or
 // TryCooldown — those have side effects (consuming cooldowns).
 func castReadiness(actor Actor, rest string) ReadinessResult {
-	char := actor.GetCharacter()
-
 	// Gate 1: Spell lookup (structural — wrong name never becomes valid).
 	// Shares spells.ResolveSpellGreedy with the real cast path
 	// (usercommands.Cast) so a multi-word name or an alias resolves here
@@ -105,20 +103,27 @@ func castReadiness(actor Actor, rest string) ReadinessResult {
 	if spellInfo == nil {
 		return ReadinessResult{ActionRejected, "unknown spell"}
 	}
+	return CastReadiness(actor, spellInfo)
+}
+
+// CastReadiness is castReadiness for a spell already resolved: gates 2 to 9,
+// the same probe, read-only. The touch deck's Cast button reads it once per
+// known spell (dim while Deferred, left out while Rejected), so the deck and
+// a trigger agree on every spell without a command line built per spell.
+func CastReadiness(actor Actor, spellInfo *spells.SpellData) ReadinessResult {
+	char := actor.GetCharacter()
 
 	// Gate 2: Skill check — school-specific (mirrors cast.go lines 40-45 + 82-93).
 	// Manifestation spells require the manifestation skill; all others need
 	// spellcasting. Either condition being absent is structural (train first).
-	skillLevel := char.GetSkillLevel(skills.Spellcasting)
-	manifestLevel := char.GetSkillLevel(skills.Manifestation)
+	// Only the one skill the spell needs is read: each read sums gear,
+	// conditions and pet (the deck asks every round, guard 9).
+	need := skills.Spellcasting
 	if spellInfo.HasSchool(spells.SchoolManifestation) {
-		if manifestLevel == 0 {
-			return ReadinessResult{ActionRejected, "no skill"}
-		}
-	} else {
-		if skillLevel == 0 {
-			return ReadinessResult{ActionRejected, "no skill"}
-		}
+		need = skills.Manifestation
+	}
+	if char.GetSkillLevel(need) == 0 {
+		return ReadinessResult{ActionRejected, "no skill"}
 	}
 
 	// Gate 3: Spell known (structural — must learn the spell first).
@@ -148,13 +153,17 @@ func castReadiness(actor Actor, rest string) ReadinessResult {
 	// spell-initiation roll that set it. A stale cooldown on an existing save is
 	// now inert rather than blocking.
 
-	// Gate 8: Shared special-move cooldown (transient).
-	if !SpecialMoveReady(char) {
-		return ReadinessResult{ActionDeferred, "special-move cooldown"}
+	// Gate 8: The cooldown this cast claims (transient): the shared
+	// special-move key, or `conjure` for a corpse-free summon. Same rule and
+	// same IgnoreMoveCooldown bypass as InitiateCast.
+	if !spellInfo.IgnoreMoveCooldown {
+		if key, _ := CastCooldown(spellInfo); !char.CooldownReady(key) {
+			return ReadinessResult{ActionDeferred, key + " cooldown"}
+		}
 	}
 
 	// Gate 9: Required components (structural — must acquire the item first).
-	if !castComponentsPresent(char, spellInfo) {
+	if !CastComponentsPresent(char, spellInfo) {
 		return ReadinessResult{ActionRejected, "missing component"}
 	}
 
@@ -167,10 +176,13 @@ func characterKnowsSpell(char *characters.Character, spellInfo *spells.SpellData
 	return char.HasSpell(spellInfo.SpellId)
 }
 
-// castComponentsPresent mirrors the two component checks in skill.cast.go
+// CastComponentsPresent mirrors the two component checks in skill.cast.go
 // (lines 131-165): generic component_tag scan and summon_component_id scan.
-// Both must pass if set on the spell.
-func castComponentsPresent(char *characters.Character, spellInfo *spells.SpellData) bool {
+// Both must pass if set on the spell. CastReadiness reads it last (gate 9),
+// after the transient gates; the touch deck reads it first, so a spell
+// missing its component stays hidden while a cooldown runs rather than
+// showing dim (plan 3e review).
+func CastComponentsPresent(char *characters.Character, spellInfo *spells.SpellData) bool {
 	if spellInfo.ComponentTag != "" {
 		found := false
 		for _, itm := range char.Items {

@@ -62,6 +62,25 @@ type CastResult struct {
 	SpellRest            string
 }
 
+// CastCooldown is the cooldown a cast of spell claims (key, rounds):
+// corpse-free summons their own long `conjure` key, every other spell the
+// shared special-move budget. InitiateCast claims it and castReadiness
+// checks it, so a button, a trigger and the cast agree (owner 2026-12-05 E4).
+//
+// Corpse-free summons need no corpse and no target, so sharing the 4-round
+// special-move budget let conjure-water run at the 225/hr ceiling standing
+// still, with a free summon/dismiss loop (dismiss has no cooldown and costs
+// no slot). Discriminated on SummonMobId: raise spells carry it too but are
+// excluded by SummonRequiresCorpse, and charm has no SummonMobId at all, so
+// it stays a normal combat action on the shared budget.
+func CastCooldown(spell *spells.SpellData) (key string, rounds int) {
+	cfg := configs.GetBalanceConfig()
+	if spell.SummonMobId > 0 && !spell.SummonRequiresCorpse {
+		return `conjure`, int(cfg.ConjureCooldown)
+	}
+	return SpecialMoveCooldownTag, int(cfg.SpecialMoveCooldown)
+}
+
 // InitiateCast performs all shared cast setup logic for both player and mob
 // callers:
 //
@@ -253,7 +272,7 @@ func InitiateCast(actor Actor, spellName, targetName string) CastResult {
 				} else if mId > 0 {
 					// A mob is a help target when it is on the caster's side:
 					// the one rule area help uses too (HelpCharmAlly).
-					if m := mobs.GetInstance(mId); m != nil && helpSingleMobAllowed(actor, m) {
+					if m := mobs.GetInstance(mId); m != nil && HelpSingleMobAllowed(actor, m) {
 						targetMobInstanceIds = append(targetMobInstanceIds, mId)
 					} else {
 						return CastResult{SpellInfo: spellInfo, NoTarget: true}
@@ -268,7 +287,7 @@ func InitiateCast(actor Actor, spellName, targetName string) CastResult {
 			// Mob HelpSingle: named target on the caster's side, or self. A
 			// charmed mob stands on its owner's side, so any player and the
 			// party's companions; an uncharmed mob helps mobs on no player's
-			// side and no player (helpSingleMobAllowed). A refused target is
+			// side and no player (HelpSingleMobAllowed). A refused target is
 			// NoTarget, as the player branch answers.
 			if targetName != `` {
 				pId, mId := room.FindByNameSeenBy(castViewer(actor), targetName)
@@ -278,7 +297,7 @@ func InitiateCast(actor Actor, spellName, targetName string) CastResult {
 					}
 					targetUserIds = append(targetUserIds, pId)
 				} else if mId > 0 {
-					if m := mobs.GetInstance(mId); m != nil && helpSingleMobAllowed(actor, m) {
+					if m := mobs.GetInstance(mId); m != nil && HelpSingleMobAllowed(actor, m) {
 						targetMobInstanceIds = append(targetMobInstanceIds, mId)
 					} else {
 						return CastResult{SpellInfo: spellInfo, NoTarget: true}
@@ -372,20 +391,7 @@ func InitiateCast(actor Actor, spellName, targetName string) CastResult {
 	// and sharing the slot lets one ability (e.g. a recharge drain) permanently
 	// block another that fires right after it (the discharge it arms).
 	if !spellInfo.IgnoreMoveCooldown {
-		cfg := configs.GetBalanceConfig()
-		// Corpse-free summons take their OWN, much longer key. They need no
-		// corpse and no target, so sharing the 4-round special-move budget let
-		// conjure-water run at the 225/hr ceiling standing still, with a free
-		// summon/dismiss loop (dismiss has no cooldown and costs no slot).
-		// Discriminated on SummonMobId: raise spells carry it too but are
-		// excluded by SummonRequiresCorpse, and charm has no SummonMobId at all,
-		// so it stays a normal combat action on the shared budget.
-		cooldownKey := `special-move`
-		cooldownRounds := int(cfg.SpecialMoveCooldown)
-		if spellInfo.SummonMobId > 0 && !spellInfo.SummonRequiresCorpse {
-			cooldownKey = `conjure`
-			cooldownRounds = int(cfg.ConjureCooldown)
-		}
+		cooldownKey, cooldownRounds := CastCooldown(spellInfo)
 		if !char.TryCooldown(cooldownKey, fmt.Sprintf(`%d rounds`, cooldownRounds)) {
 			return CastResult{SpellInfo: spellInfo, OnCooldown: true,
 				SharedCooldown: cooldownKey == SpecialMoveCooldownTag}
@@ -476,7 +482,7 @@ func rejectHarmTarget(actor Actor, mobInstanceId int) bool {
 // HelpCharmAlly reports whether m is charmed by sideUserId or by a member of
 // sideUserId's party (owner ruling, 2026-09-28): the companions a helpful
 // spell cast from sideUserId's side may land on. It is the one rule for
-// single-target help (helpSingleMobAllowed, here) and for area help
+// single-target help (HelpSingleMobAllowed, here) and for area help
 // (hooks.spellHelpAreaTargets). parties.Get also returns the party of an
 // invitee, so the side must be a member itself.
 func HelpCharmAlly(m *mobs.Mob, sideUserId int) bool {
@@ -491,13 +497,15 @@ func HelpCharmAlly(m *mobs.Mob, sideUserId int) bool {
 	return p != nil && p.IsMember(sideUserId) && p.IsMember(charmer)
 }
 
-// helpSingleMobAllowed reports whether a single-target help spell from actor
+// HelpSingleMobAllowed reports whether a single-target help spell from actor
 // may land on the mob m, by the side area help uses. A player, or a mob
 // charmed by a player, stands on that player's side (HelpCharmAlly). A
 // mob may always help itself. An uncharmed mob helps mobs on no player's
 // side: its packmates, and a boss add's named boss (the Repair Frame heals
-// Warden-Prime by name, which is not a packmate).
-func helpSingleMobAllowed(actor Actor, m *mobs.Mob) bool {
+// Warden-Prime by name, which is not a packmate). The touch deck's spell
+// target list asks it of each creature it would list (plan 3e M12), so the
+// deck never offers a creature cast refuses.
+func HelpSingleMobAllowed(actor Actor, m *mobs.Mob) bool {
 	sideUserId := actor.GetUserId()
 	if !actor.IsPlayer() {
 		if m.InstanceId == actor.GetMobInstanceId() {

@@ -1270,7 +1270,53 @@ These register providers beside their commands, as Interact does.
   press opens the special attacks level; a screen reader's pick ends with a
   "Special attacks" item. In a fight the face opens always and scans nothing
   (guard 9). `attackScanOf` is the per-build scan, shared through
-  `Context.Memo`.
+  `Context.Memo`. `oneHostile` is its tap rule out of a fight, which a
+  harmful spell's tap reads too (plan 3e E6).
+- `touch_cast.go` (#779 plan 3e): `castProvider` for `buttons.RoleCast`.
+  `castScanOf` (memo `cast-scan`) answers by `castableSpell`: known, not
+  mob-only, its components held (`actions.CastComponentsPresent`, read
+  first), not rejected by `actions.CastReadiness`, dim while it defers it.
+  The face asks the repeat first (`repeatOpens`; a repeat means its spell is
+  castable) and `anyCastable` only without one, and `find` keeps its last
+  answer for the build, so a round's face reads `CastReadiness` once (guard
+  9); `all`, built for levels only, lists them in `castSchools` order (words
+  Elem, Enhan, Manif, Mental, Vital) then by name. The tap repeats
+  `buttons.LastCastOf` (`repeat`; `repeatOpens` is the face's cheap form: no
+  room scan in a fight, a raise counted in place by `raisableHere`, identify
+  by `holdsAnItem`), the long press
+  opens the schools, a school its spells (word `SpellData.Button`, icon
+  `art:spells/<id>`, schools `art:schools/<school>`), and a spell its
+  targets. `warnIfAtRisk` is the hazard edge (`actions.CastAtRisk`). A
+  screen reader's tap opens the schools with "Repeat <spell>" first.
+  Rhetoric (E1, M15) is the schools level's last item (`rhetoricSchool`,
+  word Rhetor) while `anyRhetoric`: `rhetoricLevel` lists `rhetoricMoves`
+  (Taunt, Rally, Warcry, icons `art:rhetoric/<verb>`) each while
+  `rhetoricShows` (Rally and Warcry while `actions.RallyActive` /
+  `actions.WarcryActive` is false; Taunt while `actions.MoveAvailable` and,
+  out of a fight, Attack's pick lists someone), dim while the special-move
+  cooldown runs. Taunt out of a fight follows Attack's tap rule
+  (`oneHostile`) with Attack's pick as its long list; in a fight, and Rally
+  and Warcry always, the tap runs the bare command.
+- `touch_stand.go` (plan 3e M9, Q1): `standProvider` fills
+  `buttons.CellStand` (kind `stand`) out of a fight while `standsUp` (seated,
+  prone or supine; a grapple is not stood out of), line `stand`, with the
+  hazard edge (`warnIfAtRisk`). In a fight Stand is Flee's cell (3c O15),
+  which wears the same edge.
+- Craft's repeat (`touch_interact_trade.go`, B17, M7): `craftItem`'s tap
+  runs the recipe `lastCraftHere` finds (`buttons.LastCraftOf` at the
+  room's station, still listed by `recipeItems`, never an enchant), with
+  that recipe's dim rule and press-time check, and its long press opens the
+  recipes; with no such record the tap opens them. `craft.go` writes the
+  record when a craft starts.
+- `touch_cast_targets.go`: `spellAimOf` sorts a spell into none, foe, ally,
+  corpse or item; `spellTap` is a spell button's tap; `targets` and
+  `targetLevel` are its long list (Attack's pick for a harmful spell,
+  `actions.HelpSingleMobAllowed` for a helpful one, `actions.FindRaiseCorpse`
+  by `corpse!<serial>` for a raise, every pool `Character.FindItem` searches
+  for identify: `identifyPools`); `legalTarget` is the one test the lists and
+  the repeat share. `hasTargetLevel` gives no long press when the list would
+  hold only the target the tap already acts on. `castCasterOnly` is tied to
+  the hook switch in `hooks/spell_resolution.go` by a test that parses it.
 - `throw` and the spoiled-grenade check read `items.ItemSpec.IsThrowable`.
 - Every `StartPrompt` caller returns when it gets nil (a fight refuses the
   question, owner ruling O1; see `internal/guards`).

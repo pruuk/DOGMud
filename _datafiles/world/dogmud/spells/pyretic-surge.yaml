@@ -1,6 +1,7 @@
 spellid: pyretic-surge
 name: Pyretic Surge
 aliases: [pyretic]
+button: Pyre
 description: Superheats the target's blood to the point of combustion.
 attack_type: spell
 damage_type: physical
