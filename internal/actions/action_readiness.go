@@ -148,9 +148,13 @@ func castReadiness(actor Actor, rest string) ReadinessResult {
 	// spell-initiation roll that set it. A stale cooldown on an existing save is
 	// now inert rather than blocking.
 
-	// Gate 8: Shared special-move cooldown (transient).
-	if !SpecialMoveReady(char) {
-		return ReadinessResult{ActionDeferred, "special-move cooldown"}
+	// Gate 8: The cooldown this cast claims (transient): the shared
+	// special-move key, or `conjure` for a corpse-free summon. Same rule and
+	// same IgnoreMoveCooldown bypass as InitiateCast.
+	if !spellInfo.IgnoreMoveCooldown {
+		if key, _ := CastCooldown(spellInfo); !char.CooldownReady(key) {
+			return ReadinessResult{ActionDeferred, key + " cooldown"}
+		}
 	}
 
 	// Gate 9: Required components (structural — must acquire the item first).

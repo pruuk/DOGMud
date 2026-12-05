@@ -1006,6 +1006,11 @@ strand a word on its own line (#430). A line for one actor alone wraps at
   (With the shipped `LightExitsAbove` 55 over `LightDimBelow` 50 a shooter
   who sees through an exit always sees home fully; a config with the exit
   threshold below the dim one would otherwise leak.)
+- **`CastCooldown(spell)`** returns the cooldown a cast claims `(key, rounds)`:
+  `conjure` (`Balance.ConjureCooldown`) for a corpse-free summon, else the
+  shared `special-move` key. `InitiateCast` claims it and `castReadiness`
+  Gate 8 reads it (skipped under `IgnoreMoveCooldown`), so a button, a
+  trigger and the cast agree; the readiness reason is `<key> cooldown`.
 - **`InitiateCast`** runs `admitCastAim` (`cast_admission.go`) for every
   caster's single-target casts of either kind and harmful multi casts. It
   does not check `IsPlayer`, so a mob caster is held to the same sight rule

@@ -76,6 +76,25 @@ type CastResult struct {
 // modifiers, skill events, onCast script) are intentionally left to the
 // caller.
 //
+// CastCooldown is the cooldown a cast of spell claims (key, rounds):
+// corpse-free summons their own long `conjure` key, every other spell the
+// shared special-move budget. InitiateCast claims it and castReadiness
+// checks it, so a button, a trigger and the cast agree (owner 2026-12-05 E4).
+//
+// Corpse-free summons need no corpse and no target, so sharing the 4-round
+// special-move budget let conjure-water run at the 225/hr ceiling standing
+// still, with a free summon/dismiss loop (dismiss has no cooldown and costs
+// no slot). Discriminated on SummonMobId: raise spells carry it too but are
+// excluded by SummonRequiresCorpse, and charm has no SummonMobId at all, so
+// it stays a normal combat action on the shared budget.
+func CastCooldown(spell *spells.SpellData) (key string, rounds int) {
+	cfg := configs.GetBalanceConfig()
+	if spell.SummonMobId > 0 && !spell.SummonRequiresCorpse {
+		return `conjure`, int(cfg.ConjureCooldown)
+	}
+	return SpecialMoveCooldownTag, int(cfg.SpecialMoveCooldown)
+}
+
 // spellName is the raw first token (spell ID or partial display name).
 // targetName is the remainder of the command line after the spell name.
 // For mob callers, spellName should already be lowercased.
@@ -372,20 +391,7 @@ func InitiateCast(actor Actor, spellName, targetName string) CastResult {
 	// and sharing the slot lets one ability (e.g. a recharge drain) permanently
 	// block another that fires right after it (the discharge it arms).
 	if !spellInfo.IgnoreMoveCooldown {
-		cfg := configs.GetBalanceConfig()
-		// Corpse-free summons take their OWN, much longer key. They need no
-		// corpse and no target, so sharing the 4-round special-move budget let
-		// conjure-water run at the 225/hr ceiling standing still, with a free
-		// summon/dismiss loop (dismiss has no cooldown and costs no slot).
-		// Discriminated on SummonMobId: raise spells carry it too but are
-		// excluded by SummonRequiresCorpse, and charm has no SummonMobId at all,
-		// so it stays a normal combat action on the shared budget.
-		cooldownKey := `special-move`
-		cooldownRounds := int(cfg.SpecialMoveCooldown)
-		if spellInfo.SummonMobId > 0 && !spellInfo.SummonRequiresCorpse {
-			cooldownKey = `conjure`
-			cooldownRounds = int(cfg.ConjureCooldown)
-		}
+		cooldownKey, cooldownRounds := CastCooldown(spellInfo)
 		if !char.TryCooldown(cooldownKey, fmt.Sprintf(`%d rounds`, cooldownRounds)) {
 			return CastResult{SpellInfo: spellInfo, OnCooldown: true,
 				SharedCooldown: cooldownKey == SpecialMoveCooldownTag}
