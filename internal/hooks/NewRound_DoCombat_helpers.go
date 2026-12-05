@@ -625,11 +625,11 @@ func handlePlayerFoldCasting(user *users.UserRecord, userId int) bool {
 
 	result := processFoldRound(user.Character)
 
-	// Emit CastInterrupted for outside-force position breaks (prone/grapple from
-	// combat) so the web-client action queue can re-arm the cast. CastComplete
+	// Emit CastInterrupted for position breaks (prone, grapple, sitting) so the
+	// web-client action queue can re-arm the cast. CastComplete
 	// and StillCasting are not interruptions; TargetGone / InsufficientConviction
 	// are not re-armable external forces.
-	if result.ProneBroke || result.GrappleBroke {
+	if result.positionBroke() {
 		events.AddToQueue(events.CastInterrupted{UserId: user.UserId, SpellId: csBeforeProcess.SpellId})
 	}
 
@@ -643,6 +643,16 @@ func handlePlayerFoldCasting(user *users.UserRecord, userId int) bool {
 		// Chunk 4e T4: grapple breaks concentration same as Prone (spec §4.2).
 		recordConcentrationFailure(combat.User, combat.Mob, user.Character, castingTargetChar(csBeforeProcess))
 		user.SendText(messaging.CategorySpellDisruption, `<ansi fg="red">Your concentration shatters. You cannot hold the fold while grappled!</ansi>`)
+		sendPlayerConcentrationBroke(user, rooms.LoadRoom(user.Character.RoomId))
+
+	case result.SitBroke:
+		recordConcentrationFailure(combat.User, combat.Mob, user.Character, castingTargetChar(csBeforeProcess))
+		user.SendText(messaging.CategorySpellDisruption, `<ansi fg="red">You lose your concentration as you shift where you sit!</ansi>`)
+		sendPlayerConcentrationBroke(user, rooms.LoadRoom(user.Character.RoomId))
+
+	case result.PositionBroke:
+		recordConcentrationFailure(combat.User, combat.Mob, user.Character, castingTargetChar(csBeforeProcess))
+		user.SendText(messaging.CategorySpellDisruption, `<ansi fg="red">You lose your concentration, and the fold slips away!</ansi>`)
 		sendPlayerConcentrationBroke(user, rooms.LoadRoom(user.Character.RoomId))
 
 	case result.TargetGone:
@@ -857,8 +867,10 @@ func handleMobFoldCasting(mob *mobs.Mob, mobRoom *rooms.Room) bool {
 		recordConcentrationFailure(combat.Mob, combat.User, &mob.Character, castingTargetChar(csBeforeProcess))
 		sendMobConcentrationBroke(mob, mobRoom)
 
-	case result.GrappleBroke:
+	case result.GrappleBroke, result.SitBroke, result.PositionBroke:
 		// Chunk 4e T4: grapple breaks concentration same as Prone (spec §4.2).
+		// A sitting mob (plan 3e, E9) and any unnamed position break the same
+		// way; the room line names no position.
 		recordConcentrationFailure(combat.Mob, combat.User, &mob.Character, castingTargetChar(csBeforeProcess))
 		sendMobConcentrationBroke(mob, mobRoom)
 

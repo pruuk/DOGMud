@@ -2107,8 +2107,11 @@ U10 replaced the chunk-4f chance-based curve with an opposed contest:
 3. On a WON contest, one success-only `ApplyProgression` spellcasting event
    fires and fold accumulation continues normally.
 4. On a lost contest, calls `clearCastingActivity(TriggerConcentrationBreak)`
-   and returns `ProneBroke: true` or `GrappleBroke: true` (caller routes
-   messages).
+   and returns `ProneBroke` (prone or supine), `GrappleBroke` (any grapple
+   state), `SitBroke` (sitting, plan 3e ruling E9) or, for a position none of
+   those name, the neutral `PositionBroke` (caller routes messages; each has
+   its own player line, and `FoldRoundResult.positionBroke` reports any of
+   the four for the `CastInterrupted` re-arm).
 
 **Layered disruption:** The damage-path `checkConcentrationBreak` and the
 throttle-path (`ExecuteThrottle`, `internal/actions/combat_throttle.go`) can
