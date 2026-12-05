@@ -107,9 +107,10 @@ type knownSpell struct {
 }
 
 // castScan is one build's view for Cast. The face asks only whether any
-// spell is castable and about the last cast's spell (anyCastable, find), so
-// a round build reads one or two spells; the full list, school by school
-// then by name, is built only when a level asks for it (all).
+// spell is castable and ready and about the last cast's spell (spellsReady,
+// find), so a round build reads one or two spells while nothing cools; the
+// full list, school by school then by name, is built only when a level asks
+// for it (all).
 type castScan struct {
 	ctx    *buttons.Context
 	combat bool
@@ -193,18 +194,28 @@ func (s *castScan) castableSpell(id string) (knownSpell, bool) {
 	return knownSpell{spell: sp, school: school, dim: r.Status == actions.ActionDeferred}, true
 }
 
-// anyCastable reports whether the player knows a castable spell, stopping
-// at the first.
-func (s *castScan) anyCastable() bool {
+// spellsReady reports whether the player knows a castable spell (castable)
+// and whether one of them is ready, not dim by CastReadiness (ready),
+// stopping at the first ready one: while nothing cools a round reads one
+// spell, as before (guard 9).
+func (s *castScan) spellsReady() (castable, ready bool) {
 	if s.built {
-		return len(s.spells) > 0
+		for _, cs := range s.spells {
+			if !cs.dim {
+				return true, true
+			}
+		}
+		return len(s.spells) > 0, false
 	}
 	for id := range s.ctx.User.Character.SpellBook {
-		if _, ok := s.castableSpell(id); ok {
-			return true
+		if cs, ok := s.castableSpell(id); ok {
+			if !cs.dim {
+				return true, true
+			}
+			castable = true
 		}
 	}
-	return false
+	return castable, false
 }
 
 // all is every castable spell, school by school then by name, built once.
@@ -301,28 +312,29 @@ func (s *castScan) repeat() (castTap, bool) {
 // corpses in place (raisableHere), identify the items the player holds
 // (holdsAnItem). Only a harmful spell out of a fight reads Attack's scan,
 // which Attack's own face has built for the same build. Line reads the full
-// repeat at the press.
-func (s *castScan) repeatOpens() (opens, ok bool) {
+// repeat at the press. dim is the repeat's spell's readiness (knownSpell.dim,
+// from the one CastReadiness read find keeps for the build).
+func (s *castScan) repeatOpens() (opens, ok, dim bool) {
 	rec, ok := buttons.LastCastOf(s.ctx.User.UserId)
 	if !ok {
-		return false, false
+		return false, false, false
 	}
 	cs, ok := s.find(rec.SpellId)
 	if !ok {
-		return false, false
+		return false, false, false
 	}
 	switch aim := spellAimOf(cs.spell); {
 	case aim == aimsNone, aim == aimsAlly, aim == aimsFoe && s.combat:
-		return false, true
+		return false, true, cs.dim
 	case aim == aimsCorpse:
 		n, recorded := s.raisableHere(cs.spell, rec.Target)
-		return !recorded && n > 1, recorded || n > 0
+		return !recorded && n > 1, recorded || n > 0, cs.dim
 	case aim == aimsItem:
 		held := holdsAnItem(s.ctx.User.Character)
-		return held, held
+		return held, held, cs.dim
 	}
 	rep, ok := s.repeat()
-	return rep.opens, ok
+	return rep.opens, ok, cs.dim
 }
 
 // Face: dim with no castable spell and no Rhetoric move (M1; its long press
@@ -332,22 +344,38 @@ func (s *castScan) repeatOpens() (opens, ok bool) {
 // mark, since the long press would open the same level. The hazard edge
 // while a cast is at risk (E8). A screen reader (M14): no corner mark, the
 // tap opens the schools, the repeat first among them.
+//
+// The face greys while its tap would be refused (owner 2026-12-05, as the
+// move cells dim while the special-move timer runs, K7): with a repeat,
+// while CastReadiness defers the repeat's spell (its cooldown, a cast in
+// progress, too little conviction); without one, while nothing under Cast is
+// ready (every castable spell deferred, and no Rhetoric move listed while
+// the special-move timer is free). A dim Cast still presses (P6): the
+// repeat runs and the game refuses it with its own line, or the schools
+// open with their dim items; the long press still opens the schools.
 func (castProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	if ctx == nil || ctx.User == nil || ctx.Room == nil {
 		return buttons.Face{}, false
 	}
 	s := castScanOf(ctx)
-	// The repeat is asked first: a repeat means its spell is castable, so
-	// anyCastable is asked only without one (one readiness read a round,
-	// guard 9).
-	opens, repeats := false, false
+	// The repeat is asked first: a repeat means its spell is castable and
+	// carries its readiness, so the spells are asked only without one (one
+	// readiness read a round while nothing cools, guard 9).
+	opens, repeats, dim := false, false, false
 	if !ctx.ScreenReader {
-		opens, repeats = s.repeatOpens()
+		opens, repeats, dim = s.repeatOpens()
 	}
-	if !repeats && !s.anyCastable() && !s.anyRhetoric() {
-		return buttons.Face{Label: `Cast`, Dim: true}, true
+	if !repeats {
+		castable, ready := s.spellsReady()
+		if !ready {
+			shows := s.anyRhetoric()
+			if !castable && !shows {
+				return buttons.Face{Label: `Cast`, Dim: true}, true
+			}
+			dim = !shows || !actions.SpecialMoveReady(ctx.User.Character)
+		}
 	}
-	f := buttons.Face{Label: `Cast`, Opens: true, Warn: warnIfAtRisk(ctx.User.Character)}
+	f := buttons.Face{Label: `Cast`, Opens: true, Dim: dim, Warn: warnIfAtRisk(ctx.User.Character)}
 	if repeats {
 		f.Opens = opens
 		f.Long, f.LongOpens = true, true

@@ -12,12 +12,15 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/combatvocab"
 	"github.com/GoMudEngine/GoMud/internal/configs"
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/spells"
 	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/activity"
 	"github.com/GoMudEngine/GoMud/internal/state/position"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
@@ -663,4 +666,156 @@ func TestCast_SchoolAndRhetoricWordsFitOneLine(t *testing.T) {
 			seen[s] = true
 		}
 	}
+}
+
+// castFace is Cast's face on a fresh build.
+func castFace(t *testing.T, user *users.UserRecord, room *rooms.Room) buttons.Face {
+	t.Helper()
+	f, ok := castProvider{}.Face(interactCtx(user, room))
+	require.True(t, ok)
+	return f
+}
+
+// castHeal has user cast heal for real (the cast command), which starts the
+// cast, takes the special-move timer and records the repeat. The activity
+// machine is put back at cleanup.
+func castHeal(t *testing.T, user *users.UserRecord, room *rooms.Room) {
+	t.Helper()
+	c := user.Character
+	orig := c.Activity
+	c.Activity = activity.NewMachine()
+	t.Cleanup(func() { c.Activity = orig })
+	handled, err := Cast("heal", user, room, 0)
+	require.NoError(t, err)
+	require.True(t, handled)
+	require.True(t, c.IsCasting(), "premise: the cast began")
+	require.False(t, actions.SpecialMoveReady(c), "premise: the cast took the special-move timer")
+}
+
+// endCast finishes user's cast as the casting round does (the machine back
+// to free); the special-move timer keeps running.
+func endCast(t *testing.T, user *users.UserRecord) {
+	t.Helper()
+	require.NoError(t, user.Character.Activity.TransitionToFree(state.TransitionReason{Trigger: "test"}))
+	require.False(t, user.Character.IsCasting(), "premise: the cast is over")
+}
+
+// runOutTimer ticks user's cooldowns round by round until the special-move
+// timer has run out.
+func runOutTimer(t *testing.T, user *users.UserRecord) {
+	t.Helper()
+	c := user.Character
+	for i := 0; !actions.SpecialMoveReady(c); i++ {
+		require.Less(t, i, 100, "the timer runs out")
+		c.Cooldowns.RoundTick()
+		c.Cooldowns.Prune()
+	}
+}
+
+// Owner 2026-12-05 ("cast should grey out if you can't use it, just like
+// other buttons for cooldown skills"), with a repeat: after a cast the face
+// is dim while the cast runs and through the recovery timer, in and out of
+// a fight. It still presses (P6): the tap sends the repeat, and the game
+// refuses it with its recovery line; the long press still opens the
+// schools. The face lights when the timer runs out.
+func TestCast_TheFaceGreysWhileTheRepeatCannotCast(t *testing.T) {
+	for _, inFight := range []bool{false, true} {
+		name := "out of a fight"
+		if inFight {
+			name = "in a fight"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Cleanup(seedAllRegistries())
+			user, room := getTestUserAndRoom(t)
+			forgetDeck(t, user)
+			knowsShippedSpells(t, user, "heal", "conviction-spike")
+			if inFight {
+				fight(t, user)
+				require.Equal(t, buttons.StateCombat, interactCtx(user, room).State, "premise")
+			}
+			require.False(t, castFace(t, user, room).Dim, "before the cast: lit")
+
+			castHeal(t, user, room)
+			f := castFace(t, user, room)
+			require.True(t, f.Dim, "casting: dim")
+			require.True(t, f.Long && f.LongOpens, "the long press still opens the schools")
+
+			endCast(t, user)
+			f = castFace(t, user, room)
+			require.True(t, f.Dim, "recovering: dim")
+			require.False(t, f.Opens, "the tap still repeats")
+			line, ok := castProvider{}.Line(interactCtx(user, room), false)
+			require.True(t, ok, "a dim Cast still presses (P6)")
+			require.Equal(t, "cast heal", line)
+			events.DrainQueuedMessagesForTest(user.UserId)
+			_, err := Cast("heal", user, room, 0)
+			require.NoError(t, err)
+			require.Contains(t, refusalRaw(user.UserId), refusal.CooldownText("cast"), "the game's recovery line")
+			require.NotEmpty(t, castLevel(t, interactCtx(user, room), true), "the long press opens the schools")
+
+			runOutTimer(t, user)
+			require.False(t, castFace(t, user, room).Dim, "the timer has run out: lit")
+		})
+	}
+}
+
+// The same with no repeat (none recorded): the face is dim while nothing
+// under Cast is ready, every spell deferred and the Rhetoric moves dim on
+// the same timer; its tap still opens the schools (P6). It lights when the
+// timer runs out.
+func TestCast_WithNoRepeatTheFaceGreysWhileNothingIsReady(t *testing.T) {
+	for _, inFight := range []bool{false, true} {
+		name := "out of a fight"
+		if inFight {
+			name = "in a fight"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Cleanup(seedAllRegistries())
+			user, room := getTestUserAndRoom(t)
+			forgetDeck(t, user)
+			knowsShippedSpells(t, user, "heal", "conviction-spike")
+			if inFight {
+				fight(t, user)
+			}
+			castHeal(t, user, room)
+			endCast(t, user)
+			buttons.Forget(user.UserId)
+			_, repeats := buttons.LastCastOf(user.UserId)
+			require.False(t, repeats, "premise: no repeat")
+
+			f := castFace(t, user, room)
+			require.True(t, f.Dim, "recovering: dim")
+			require.True(t, f.Opens, "the tap still opens the schools")
+			require.False(t, f.Long)
+			require.Contains(t, keysIn(castLevel(t, interactCtx(user, room), false)), "rhetoric",
+				"premise: a Rhetoric move is listed, dim on the timer")
+
+			runOutTimer(t, user)
+			f = castFace(t, user, room)
+			require.False(t, f.Dim, "the timer has run out: lit")
+			require.True(t, f.Opens)
+		})
+	}
+}
+
+// A spell with no cooldown left but too little conviction is deferred too:
+// the repeat's face is dim, and its tap still sends the repeat. Without a
+// repeat one ready Rhetoric move keeps the face lit.
+func TestCast_LowConvictionDimsTheRepeat(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "heal")
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "heal"})
+	require.False(t, castFace(t, user, room).Dim, "premise: conviction to spare, lit")
+	user.Character.Conviction = 0
+	require.True(t, castFace(t, user, room).Dim, "too little conviction: dim")
+	line, ok := castProvider{}.Line(interactCtx(user, room), false)
+	require.True(t, ok)
+	require.Equal(t, "cast heal", line)
+
+	buttons.Forget(user.UserId)
+	require.False(t, castFace(t, user, room).Dim, "no repeat: Rhetoric is ready, lit")
+	noRhetoric(t, user)
+	require.True(t, castFace(t, user, room).Dim, "no repeat, no Rhetoric, the one spell short: dim")
 }

@@ -1277,9 +1277,14 @@ These register providers beside their commands, as Interact does.
   mob-only, its components held (`actions.CastComponentsPresent`, read
   first), not rejected by `actions.CastReadiness`, dim while it defers it.
   The face asks the repeat first (`repeatOpens`; a repeat means its spell is
-  castable) and `anyCastable` only without one, and `find` keeps its last
-  answer for the build, so a round's face reads `CastReadiness` once (guard
-  9); `all`, built for levels only, lists them in `castSchools` order (words
+  castable, and it returns that spell's dim) and `spellsReady` only without
+  one (stopping at the first ready spell), and `find` keeps its last answer
+  for the build, so a round's face reads `CastReadiness` once while nothing
+  cools (guard 9). The face is dim while its tap would be refused (owner
+  2026-12-05): with a repeat, while the repeat's spell is deferred; without
+  one, while every castable spell is and no Rhetoric move is listed with the
+  special-move timer free. A dim Cast still presses (P6) and its long press
+  still opens the schools; `all`, built for levels only, lists them in `castSchools` order (words
   Elem, Enhan, Manif, Mental, Vital) then by name. The tap repeats
   `buttons.LastCastOf` (`repeat`; `repeatOpens` is the face's cheap form: no
   room scan in a fight, a raise counted in place by `raisableHere`, identify
