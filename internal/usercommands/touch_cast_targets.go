@@ -2,11 +2,16 @@ package usercommands
 
 import (
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/combatvocab"
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/spells"
 )
 
@@ -107,7 +112,7 @@ func (s *castScan) spellTap(cs knownSpell) castTap {
 			tap.line, tap.opens = ``, true
 		}
 	case aimsItem:
-		if len(s.identifyItems()) == 0 {
+		if !holdsAnItem(s.ctx.User.Character) {
 			tap.dim = true
 		} else {
 			tap.line, tap.opens = ``, true
@@ -138,10 +143,74 @@ func (s *castScan) legalTarget(sp *spells.SpellData, ref string) bool {
 }
 
 // hasTargetLevel reports whether cs's long press lists a target besides
-// what its tap does: identify's tap already opens its list, and a helpful
-// spell listing only the player would repeat its tap.
-func (s *castScan) hasTargetLevel(cs knownSpell) bool {
-	return spellAimOf(cs.spell) != aimsItem && len(s.targets(cs.spell)) > 0
+// what its tap (tap) does: identify's tap already opens its list, a helpful
+// spell listing only the player would repeat its tap, and a list holding
+// only the one target the tap already acts on (the one raisable corpse,
+// the one hostile creature, in a fight the foe the game aims at) would too.
+func (s *castScan) hasTargetLevel(cs knownSpell, tap castTap) bool {
+	if spellAimOf(cs.spell) == aimsItem {
+		return false
+	}
+	targets := s.targets(cs.spell)
+	if len(targets) != 1 {
+		return len(targets) > 1
+	}
+	tapRef := tap.ref
+	if tapRef == `` && s.combat && spellAimOf(cs.spell) == aimsFoe {
+		tapRef, _ = combatTargetRef(s.ctx.User.Character.CurrentCombatTarget())
+	}
+	return targets[0].Ref != tapRef
+}
+
+// raisableHere counts, in place, the corpses sp would raise that the player
+// makes out (raiseCorpses lists the same ones: VisibleHere lists a corpse
+// that is Listed, numbered, at any sight but none), and reports whether the
+// one ref names is among them. It reads the room's corpses directly, with
+// SelectRaiseCorpse on each alone as FindRaiseCorpse does for a ref, so the
+// face asks it each round without the room scan (guard 9).
+func (s *castScan) raisableHere(sp *spells.SpellData, ref string) (n int, named bool) {
+	room := s.ctx.Room
+	if len(room.Corpses) == 0 || s.ctx.Sight() == messaging.SightNone {
+		return 0, false
+	}
+	var serial uint64
+	if rest, ok := strings.CutPrefix(ref, rooms.CorpseRefPrefix); ok {
+		serial, _ = strconv.ParseUint(rest, 10, 64)
+	}
+	for i := range room.Corpses {
+		c := &room.Corpses[i]
+		if !c.Listed() || c.Serial == 0 {
+			continue
+		}
+		if idx, _, _ := actions.SelectRaiseCorpse(room.Corpses[i:i+1], ``, 1, sp.SummonMinCorpsePool); idx < 0 {
+			continue
+		}
+		n++
+		named = named || (serial != 0 && c.Serial == serial)
+	}
+	return n, named
+}
+
+// identifyPools are the item pools Character.FindItem searches, in its
+// order: the backpack, worn items, the potion bandolier, the component bag.
+func identifyPools(c *characters.Character) [][]items.Item {
+	return [][]items.Item{c.Items, c.GetAllWornItems(), c.PotionItems, c.GetComponentBagContents()}
+}
+
+// holdsAnItem reports whether c holds anything identify could read, with no
+// list built for the pools a player most often holds in (the face asks it
+// each round while identify is the last cast).
+func holdsAnItem(c *characters.Character) bool {
+	for _, pool := range [][]items.Item{c.Items, c.PotionItems, c.ComponentItems} {
+		for i := range pool {
+			if pool[i].IsValid() {
+				return true
+			}
+		}
+	}
+	worn := false
+	c.Equipment.WalkItems(func(it *items.Item) { worn = worn || it.IsValid() })
+	return worn
 }
 
 // helpTargets are what a helpful single spell may land on besides the
@@ -180,16 +249,17 @@ func (s *castScan) raiseCorpses(sp *spells.SpellData) []actions.VisibleThing {
 	return out
 }
 
-// identifyItems are what identify can read: the items the player carries in
-// the backpack, then the items worn, each found by its ref through
-// Character.FindItem, identify's own lookup.
+// identifyItems are what identify can read: every item in the pools
+// Character.FindItem, identify's own lookup, searches (identifyPools), each
+// named by its ref.
 func (s *castScan) identifyItems() []carriedItem {
-	out := attackScanOf(s.ctx).carried()
-	for _, it := range s.ctx.User.Character.GetAllWornItems() {
-		if !it.IsValid() {
-			continue
+	out := []carriedItem{}
+	for _, pool := range identifyPools(s.ctx.User.Character) {
+		for i := range pool {
+			if it := &pool[i]; it.IsValid() {
+				out = append(out, carriedItem{ref: it.ShorthandId(), name: it.DisplayNameFor(s.ctx.User.UserId)})
+			}
 		}
-		out = append(out, carriedItem{ref: it.ShorthandId(), name: it.DisplayNameFor(s.ctx.User.UserId)})
 	}
 	return out
 }

@@ -87,39 +87,73 @@ type knownSpell struct {
 	dim    bool // actions.CastReadiness says Deferred (cooling, short of conviction, busy)
 }
 
-// castScan is one build's view for Cast: the player's castable spells,
-// school by school, then by name. A spell CastReadiness rejects (no skill,
-// a missing component) is left out; a mob-only spell is never a player's.
+// castScan is one build's view for Cast. The face asks only whether any
+// spell is castable and about the last cast's spell (anyCastable, find), so
+// a round build reads one or two spells; the full list, school by school
+// then by name, is built only when a level asks for it (all).
 type castScan struct {
 	ctx    *buttons.Context
 	combat bool
+	actor  actions.Actor // made at the first readiness read
+	built  bool          // spells holds the full list
 	spells []knownSpell
 }
 
-// newCastScan reads ctx once: one CastReadiness per known spell, no room
-// scan. Targets are read only when a level or a repeat asks for them,
-// through Attack's memoised scan.
+// newCastScan reads nothing yet: each question reads what it needs.
 func newCastScan(ctx *buttons.Context) *castScan {
-	s := &castScan{ctx: ctx, combat: ctx.State == buttons.StateCombat}
-	c := ctx.User.Character
-	if len(c.SpellBook) == 0 {
-		return s
+	return &castScan{ctx: ctx, combat: ctx.State == buttons.StateCombat}
+}
+
+// castableSpell is id as the deck lists it, ok false when it is not
+// castable: unknown, mob-only, of no deck school, missing a component
+// (actions.CastComponentsPresent, read before readiness so a summon without
+// its component stays hidden whatever cooldown runs; CastReadiness checks
+// components last, after the transient gates), or rejected by
+// actions.CastReadiness (no skill, not known).
+func (s *castScan) castableSpell(id string) (knownSpell, bool) {
+	sp := spells.GetSpell(id)
+	if sp == nil || sp.MobOnly || len(sp.Schools) == 0 {
+		return knownSpell{}, false
 	}
-	actor := actions.NewUserActorInRoom(ctx.User, ctx.Room)
-	for id := range c.SpellBook {
-		sp := spells.GetSpell(id)
-		if sp == nil || sp.MobOnly || len(sp.Schools) == 0 {
-			continue
+	school := castSchoolIndex(sp.Schools[0])
+	c := s.ctx.User.Character
+	if school < 0 || !actions.CastComponentsPresent(c, sp) {
+		return knownSpell{}, false
+	}
+	if s.actor == nil {
+		s.actor = actions.NewUserActorInRoom(s.ctx.User, s.ctx.Room)
+	}
+	r := actions.CastReadiness(s.actor, sp)
+	if r.Status == actions.ActionRejected {
+		return knownSpell{}, false
+	}
+	return knownSpell{spell: sp, school: school, dim: r.Status == actions.ActionDeferred}, true
+}
+
+// anyCastable reports whether the player knows a castable spell, stopping
+// at the first.
+func (s *castScan) anyCastable() bool {
+	if s.built {
+		return len(s.spells) > 0
+	}
+	for id := range s.ctx.User.Character.SpellBook {
+		if _, ok := s.castableSpell(id); ok {
+			return true
 		}
-		school := castSchoolIndex(sp.Schools[0])
-		if school < 0 {
-			continue
+	}
+	return false
+}
+
+// all is every castable spell, school by school then by name, built once.
+func (s *castScan) all() []knownSpell {
+	if s.built {
+		return s.spells
+	}
+	s.built = true
+	for id := range s.ctx.User.Character.SpellBook {
+		if cs, ok := s.castableSpell(id); ok {
+			s.spells = append(s.spells, cs)
 		}
-		r := actions.CastReadiness(actor, sp)
-		if r.Status == actions.ActionRejected {
-			continue
-		}
-		s.spells = append(s.spells, knownSpell{spell: sp, school: school, dim: r.Status == actions.ActionDeferred})
 	}
 	slices.SortFunc(s.spells, func(a, b knownSpell) int {
 		if a.school != b.school {
@@ -127,7 +161,7 @@ func newCastScan(ctx *buttons.Context) *castScan {
 		}
 		return strings.Compare(a.spell.Name, b.spell.Name)
 	})
-	return s
+	return s.spells
 }
 
 // castScanMemo is the build memo key of Cast's scan.
@@ -143,12 +177,10 @@ func castScanOf(ctx *buttons.Context) *castScan {
 // find is the castable spell id names, ok false when the player cannot
 // cast it now (forgotten, or rejected).
 func (s *castScan) find(id string) (knownSpell, bool) {
-	for _, cs := range s.spells {
-		if cs.spell.SpellId == id {
-			return cs, true
-		}
+	if !s.ctx.User.Character.HasSpell(id) {
+		return knownSpell{}, false
 	}
-	return knownSpell{}, false
+	return s.castableSpell(id)
 }
 
 // castTap is what a spell's button tap does: run line (bound to ref, a
@@ -193,11 +225,14 @@ func (s *castScan) repeat() (castTap, bool) {
 }
 
 // repeatOpens is what the face needs of the repeat: whether there is one
-// and whether it opens a list. It reads the room only when the answer
-// depends on it: a bare or helpful spell's repeat always casts (its own tap
-// casts at the player), as does a harmful one's in a fight (the game aims
-// it at the foe), so a fight's round build scans nothing for Cast (guard 9).
-// Line reads the full repeat at the press.
+// and whether it opens a list, answered without the room scan where the
+// answer does not need it (guard 9). A bare or helpful spell's repeat
+// always casts (its own tap casts at the player), as does a harmful one's
+// in a fight (the game aims it at the foe). A raise counts the raisable
+// corpses in place (raisableHere), identify the items the player holds
+// (holdsAnItem). Only a harmful spell out of a fight reads Attack's scan,
+// which Attack's own face has built for the same build. Line reads the full
+// repeat at the press.
 func (s *castScan) repeatOpens() (opens, ok bool) {
 	rec, ok := buttons.LastCastOf(s.ctx.User.UserId)
 	if !ok {
@@ -210,6 +245,12 @@ func (s *castScan) repeatOpens() (opens, ok bool) {
 	switch aim := spellAimOf(cs.spell); {
 	case aim == aimsNone, aim == aimsAlly, aim == aimsFoe && s.combat:
 		return false, true
+	case aim == aimsCorpse:
+		n, recorded := s.raisableHere(cs.spell, rec.Target)
+		return !recorded && n > 1, recorded || n > 0
+	case aim == aimsItem:
+		held := holdsAnItem(s.ctx.User.Character)
+		return held, held
 	}
 	rep, ok := s.repeat()
 	return rep.opens, ok
@@ -227,7 +268,7 @@ func (castProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 		return buttons.Face{}, false
 	}
 	s := castScanOf(ctx)
-	if len(s.spells) == 0 {
+	if !s.anyCastable() {
 		return buttons.Face{Label: `Cast`, Dim: true}, true
 	}
 	f := buttons.Face{Label: `Cast`, Opens: true, Warn: warnIfAtRisk(ctx.User.Character)}
@@ -262,7 +303,7 @@ func (castProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (buttons.L
 		return buttons.LevelFace{}, false
 	}
 	s := castScanOf(ctx)
-	if len(s.spells) == 0 {
+	if len(s.all()) == 0 {
 		return buttons.LevelFace{}, false
 	}
 	path := d.Path
@@ -280,7 +321,7 @@ func (castProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (buttons.L
 	case 1:
 		return s.spellsLevel(path[0])
 	case 2:
-		for _, cs := range s.spells {
+		for _, cs := range s.all() {
 			if cs.spell.SpellId == path[1] && castSchools[cs.school].id == path[0] {
 				return s.targetLevel(cs)
 			}
@@ -321,7 +362,8 @@ func (s *castScan) repeatLevel(rest []string) (buttons.LevelFace, bool) {
 // as a level item.
 func (s *castScan) repeatItem(rep castTap) buttons.Item {
 	words := `Repeat ` + rep.cs.spell.Name
-	it := buttons.Item{Key: castRepeatStep, Label: words, Aria: words, Icon: spellArtIcon(rep.cs.spell), Dim: rep.cs.dim}
+	it := buttons.Item{Key: castRepeatStep, Label: words, Aria: words, Icon: spellArtIcon(rep.cs.spell), Dim: rep.cs.dim,
+		Holds: castable(rep.cs.spell.SpellId)}
 	if rep.opens {
 		it.Opens, it.Sub = true, castRepeatStep
 		return it
@@ -338,7 +380,7 @@ func (s *castScan) repeatItem(rep castTap) buttons.Item {
 func (s *castScan) schoolsLevel() (buttons.LevelFace, bool) {
 	lf := buttons.LevelFace{}
 	last := -1
-	for _, cs := range s.spells {
+	for _, cs := range s.all() {
 		if cs.school == last {
 			continue
 		}
@@ -354,7 +396,7 @@ func (s *castScan) schoolsLevel() (buttons.LevelFace, bool) {
 func (s *castScan) spellsLevel(school string) (buttons.LevelFace, bool) {
 	idx := castSchoolIndex(school)
 	lf := buttons.LevelFace{}
-	for _, cs := range s.spells {
+	for _, cs := range s.all() {
 		if cs.school == idx {
 			lf.Items = append(lf.Items, s.spellItem(cs))
 		}
@@ -386,17 +428,17 @@ func (s *castScan) spellItem(cs knownSpell) buttons.Item {
 	if tap.ref != `` {
 		it.Ref, it.Need = tap.ref, messaging.SightShapes
 	}
-	if s.hasTargetLevel(cs) {
+	if s.hasTargetLevel(cs, tap) {
 		it.LongSub = sp.SpellId
 	}
 	return it
 }
 
-// castable is a spell item's press-time check: the spell is still one
-// CastReadiness does not reject for the player.
+// castable is a spell item's press-time check, and the repeat item's: the
+// spell is still one the deck lists (find, on the fresh context).
 func castable(id string) func(*buttons.Context) bool {
 	return func(ctx *buttons.Context) bool {
-		sp := spells.GetSpell(id)
-		return sp != nil && actions.CastReadiness(actions.NewUserActorInRoom(ctx.User, ctx.Room), sp).Status != actions.ActionRejected
+		_, ok := newCastScan(ctx).find(id)
+		return ok
 	}
 }

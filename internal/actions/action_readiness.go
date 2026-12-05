@@ -165,7 +165,7 @@ func CastReadiness(actor Actor, spellInfo *spells.SpellData) ReadinessResult {
 	}
 
 	// Gate 9: Required components (structural — must acquire the item first).
-	if !castComponentsPresent(char, spellInfo) {
+	if !CastComponentsPresent(char, spellInfo) {
 		return ReadinessResult{ActionRejected, "missing component"}
 	}
 
@@ -178,10 +178,13 @@ func characterKnowsSpell(char *characters.Character, spellInfo *spells.SpellData
 	return char.HasSpell(spellInfo.SpellId)
 }
 
-// castComponentsPresent mirrors the two component checks in skill.cast.go
+// CastComponentsPresent mirrors the two component checks in skill.cast.go
 // (lines 131-165): generic component_tag scan and summon_component_id scan.
-// Both must pass if set on the spell.
-func castComponentsPresent(char *characters.Character, spellInfo *spells.SpellData) bool {
+// Both must pass if set on the spell. CastReadiness reads it last (gate 9),
+// after the transient gates; the touch deck reads it first, so a spell
+// missing its component stays hidden while a cooldown runs rather than
+// showing dim (plan 3e review).
+func CastComponentsPresent(char *characters.Character, spellInfo *spells.SpellData) bool {
 	if spellInfo.ComponentTag != "" {
 		found := false
 		for _, itm := range char.Items {

@@ -14,7 +14,10 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/menu"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/species"
+	"github.com/GoMudEngine/GoMud/internal/spells"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
@@ -269,6 +272,79 @@ var costCases = map[string]func(t *testing.T) (check, build func()){
 	"the free top":      costSides,
 	"a talk list of 14": talkCostSides,
 	"a fight":           fightCostSides,
+	// Plan 3e: the real Cast for a caster knowing eleven shipped spells, with
+	// three raisable corpses here, its last cast a harmful single spell, a
+	// raise or identify, in a fight and out of one (review of tasks 10 and
+	// 11: a raise or identify repeat once read the room every round).
+	"a caster, last cast a harmful spell":            casterCostSides(false, `conviction-spike`),
+	"a caster, last cast a raise":                    casterCostSides(false, `raise-skeleton`),
+	"a caster, last cast identify":                   casterCostSides(false, `identify`),
+	"a caster in a fight, last cast a harmful spell": casterCostSides(true, `conviction-spike`),
+	"a caster in a fight, last cast a raise":         casterCostSides(true, `raise-skeleton`),
+	"a caster in a fight, last cast identify":        casterCostSides(true, `identify`),
+}
+
+// casterSpells are the shipped spells guard 9's caster knows: every way a
+// spell takes a target (none, foe, ally, corpse, item) and both summons.
+var casterSpells = []string{`heal`, `conviction-spike`, `sparks`, `mind-spike`, `identify`, `raise-skeleton`,
+	`fold-anchor`, `fold-recall`, `purge-affliction`, `summon-hive-swarm`, `summon-steppe-spirit`}
+
+// casterCostSides is guard 9's fixture for the real Cast: costSides's
+// viewer (armed, on a six-character deck), knowing casterSpells from the
+// shipped data with the skills and conviction to cast them, three raisable
+// creature corpses in the room, and last a cast of last (at the fight's foe
+// for a harmful spell); in a fight when fight is set.
+func casterCostSides(fight bool, last string) func(t *testing.T) (check, build func()) {
+	return func(t *testing.T) (check, build func()) {
+		t.Helper()
+		viewer, room := deckViewer(t, 60)
+		connections.UpdateClientSettings(viewer.ConnectionId(), func(cs *connections.ClientSettings) { cs.Deck.CellChars = 6 })
+		armForFight(t, viewer)
+		t.Cleanup(spells.SeedSpellsForTest(nil))
+		cfg := configs.GetConfig()
+		cfg.FilePaths.DataFiles = configs.ConfigString(`../../_datafiles/world/dogmud`)
+		configs.SetConfigForTest(t, cfg)
+		spells.LoadSpellFiles()
+		c := viewer.Character
+		book, sk, conv := c.SpellBook, c.Skills, c.Conviction
+		t.Cleanup(func() { c.SpellBook, c.Skills, c.Conviction = book, sk, conv })
+		c.SpellBook = map[string]int{}
+		for _, id := range casterSpells {
+			require.NotNil(t, spells.GetSpell(id), "premise: %s ships", id)
+			c.SpellBook[id] = 1
+		}
+		c.Skills = map[string]int{string(skills.Spellcasting): 5, string(skills.Manifestation): 5}
+		c.Conviction = 10000
+		corpses := room.Corpses
+		t.Cleanup(func() { room.Corpses = corpses })
+		for range 3 {
+			body := rooms.Corpse{MobId: 1, Character: characters.Character{Name: "Skeleton"}}
+			body.Character.Stats.Strength.Training = 1000
+			room.AddCorpse(body)
+		}
+		rec := buttons.LastCast{SpellId: last}
+		if last == `conviction-spike` {
+			rec.Target = `#721` // startDeckFight's foe
+		}
+		buttons.SetLastCast(viewer.UserId, rec)
+		want := buttons.StateFree
+		if fight {
+			startDeckFight(t, viewer)
+			want = buttons.StateCombat
+		}
+		top := buttons.BuildTop(buttons.NewContext(viewer, room))
+		require.Equal(t, want, top.State, "premise")
+		cast := false
+		for _, b := range top.Top {
+			cast = cast || (b.Label == `Cast` && !b.Dim)
+		}
+		require.True(t, cast, "premise: Cast shows, lit")
+		check = func() { roomExitsDue(viewer) }
+		build = func() {
+			_ = buttons.Signature(buttons.BuildTop(buttons.NewContext(viewer, room)))
+		}
+		return check, build
+	}
 }
 
 // costSides sets up guard 9's fixture: the real Interact and Attack (Attack

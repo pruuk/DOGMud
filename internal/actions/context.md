@@ -1014,6 +1014,10 @@ strand a word on its own line (#430). A line for one actor alone wraps at
 - **`CastReadiness(actor, spell)`** is `castReadiness` past its spell lookup
   (gates 2 to 9) for a spell already resolved; `castReadiness` calls it. The
   touch deck's Cast button reads it per known spell (plan 3e).
+  **`CastComponentsPresent(char, spell)`** is its gate 9, exported: the deck
+  reads it before `CastReadiness`, so a spell missing its component stays
+  hidden while a cooldown runs (gate 8 would otherwise defer it, dim).
+  `CastReadiness` keeps its gate order; triggers read it.
 - **`InitiateCast`** runs `admitCastAim` (`cast_admission.go`) for every
   caster's single-target casts of either kind and harmful multi casts. It
   does not check `IsPlayer`, so a mob caster is held to the same sight rule

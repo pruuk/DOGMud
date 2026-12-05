@@ -1273,11 +1273,15 @@ These register providers beside their commands, as Interact does.
   `Context.Memo`. `oneHostile` is its tap rule out of a fight, which a
   harmful spell's tap reads too (plan 3e E6).
 - `touch_cast.go` (#779 plan 3e): `castProvider` for `buttons.RoleCast`.
-  `castScanOf` (memo `cast-scan`) holds the player's castable spells: known,
-  not mob-only, not rejected by `actions.CastReadiness`, dim while it defers
-  them, in `castSchools` order (words Elem, Enhan, Manif, Mental, Vital) then
-  by name. The tap repeats `buttons.LastCastOf` (`repeat`; `repeatOpens` is
-  the face's cheap form, which scans nothing in a fight), the long press
+  `castScanOf` (memo `cast-scan`) answers by `castableSpell`: known, not
+  mob-only, its components held (`actions.CastComponentsPresent`, read
+  first), not rejected by `actions.CastReadiness`, dim while it defers it.
+  The face reads only `anyCastable` and the repeat's spell (`find`); `all`,
+  built for levels only, lists them in `castSchools` order (words Elem,
+  Enhan, Manif, Mental, Vital) then by name (guard 9). The tap repeats
+  `buttons.LastCastOf` (`repeat`; `repeatOpens` is the face's cheap form: no
+  room scan in a fight, a raise counted in place by `raisableHere`, identify
+  by `holdsAnItem`), the long press
   opens the schools, a school its spells (word `SpellData.Button`, icon
   `art:spells/<id>`, schools `art:schools/<school>`), and a spell its
   targets. `warnIfAtRisk` is the hazard edge (`actions.CastAtRisk`). A
@@ -1286,8 +1290,11 @@ These register providers beside their commands, as Interact does.
   corpse or item; `spellTap` is a spell button's tap; `targets` and
   `targetLevel` are its long list (Attack's pick for a harmful spell,
   `actions.HelpSingleMobAllowed` for a helpful one, `actions.FindRaiseCorpse`
-  by `corpse!<serial>` for a raise, the carried and worn items for identify);
-  `legalTarget` is the one test the lists and the repeat share.
+  by `corpse!<serial>` for a raise, every pool `Character.FindItem` searches
+  for identify: `identifyPools`); `legalTarget` is the one test the lists and
+  the repeat share. `hasTargetLevel` gives no long press when the list would
+  hold only the target the tap already acts on. `castCasterOnly` is tied to
+  the hook switch in `hooks/spell_resolution.go` by a test that parses it.
 - `throw` and the spoiled-grenade check read `items.ItemSpec.IsThrowable`.
 - Every `StartPrompt` caller returns when it gets nil (a fight refuses the
   question, owner ruling O1; see `internal/guards`).
