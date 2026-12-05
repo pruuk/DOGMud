@@ -15,9 +15,8 @@ import (
 // tasks 10 and 11). Its tap repeats the last cast the player started (owner
 // 2026-12-05 E3, decision M6): the same spell at the same target while that
 // target is still here, seen and legal; otherwise what that spell's own
-// button tap does. With no cast started this session, or when the repeat can
-// do nothing (the spell is no longer castable, or its tap is dim), the tap
-// opens the schools. The long press opens the schools: each school in which
+// button tap does, dim when that tap is (plan Q3). With no cast started this
+// session, or a spell no longer castable, the tap opens the schools. The long press opens the schools: each school in which
 // the player knows a castable spell (M1), in the order elemental,
 // enhancement, manifestation, mental, vital, each a short word over its
 // glyph (M2, E2); a school opens its spells, and a spell's tap casts (E5,
@@ -292,8 +291,10 @@ func castLine(sp *spells.SpellData, ref string) string {
 // repeat is Cast's tap (M6): the last started cast's spell at its target
 // while the spell is castable and the target is still here, seen and
 // legal (legalTarget, the one test the target lists use); else that
-// spell's own tap. ok false with no record, a spell no longer castable, or
-// a spell tap that is dim: the face's tap then opens the schools.
+// spell's own tap, dim tap included (plan Q3: a stale repeat does what the
+// spell's own tap does; a dim one sends the bare cast and the game refuses
+// it, P6). ok false with no record or a spell no longer castable: the
+// face's tap then opens the schools.
 func (s *castScan) repeat() (castTap, bool) {
 	rec, ok := buttons.LastCastOf(s.ctx.User.UserId)
 	if !ok {
@@ -306,8 +307,7 @@ func (s *castScan) repeat() (castTap, bool) {
 	if rec.Target != `` && s.legalTarget(cs.spell, rec.Target) {
 		return castTap{cs: cs, line: castLine(cs.spell, rec.Target), ref: rec.Target}, true
 	}
-	tap := s.spellTap(cs)
-	return tap, !tap.dim
+	return s.spellTap(cs), true
 }
 
 // repeatOpens is what the face needs of the repeat: whether there is one
@@ -318,10 +318,12 @@ func (s *castScan) repeat() (castTap, bool) {
 // corpses in place (raisableHere), identify the items the player holds
 // (holdsAnItem). Only a harmful spell out of a fight reads Attack's scan,
 // which Attack's own face has built for the same build, and a harmful area
-// spell asks actions.AreaHarmHasTarget (its tap, dim with no one to strike,
-// is then no repeat), only while it is the last cast. Line reads the full
-// repeat at the press. dim is the repeat's spell's readiness (knownSpell.dim,
-// from the one CastReadiness read find keeps for the build).
+// spell asks actions.AreaHarmHasTarget, only while it is the last cast.
+// Line reads the full repeat at the press. dim is the repeat's item's dim
+// (spellDim): the spell's readiness (knownSpell.dim, from the one
+// CastReadiness read find keeps for the build) or a repeat tap with nothing
+// to act on (no corpse to raise, nothing to identify, no one to strike),
+// which still repeats (plan Q3).
 func (s *castScan) repeatOpens() (opens, ok, dim bool) {
 	rec, ok := buttons.LastCastOf(s.ctx.User.UserId)
 	if !ok {
@@ -336,13 +338,13 @@ func (s *castScan) repeatOpens() (opens, ok, dim bool) {
 		return false, true, cs.dim
 	case aim == aimsCorpse:
 		n, recorded := s.raisableHere(cs.spell, rec.Target)
-		return !recorded && n > 1, recorded || n > 0, cs.dim
+		return !recorded && n > 1, true, cs.dim || (!recorded && n == 0)
 	case aim == aimsItem:
 		held := holdsAnItem(s.ctx.User.Character)
-		return held, held, cs.dim
+		return held, true, cs.dim || !held
 	}
 	rep, ok := s.repeat()
-	return rep.opens, ok, cs.dim
+	return rep.opens, ok, spellDim(cs, rep)
 }
 
 // Face: dim with no castable spell and no Rhetoric move (M1; its long press
@@ -474,7 +476,7 @@ func (s *castScan) repeatLevel(rest []string) (buttons.LevelFace, bool) {
 // as a level item.
 func (s *castScan) repeatItem(rep castTap) buttons.Item {
 	words := `Repeat ` + rep.cs.spell.Name
-	it := buttons.Item{Key: castRepeatStep, Label: words, Aria: words, Icon: spellArtIcon(rep.cs.spell), Dim: rep.cs.dim,
+	it := buttons.Item{Key: castRepeatStep, Label: words, Aria: words, Icon: spellArtIcon(rep.cs.spell), Dim: spellDim(rep.cs, rep),
 		Holds: castable(rep.cs.spell.SpellId)}
 	if rep.opens {
 		it.Opens, it.Sub = true, castRepeatStep

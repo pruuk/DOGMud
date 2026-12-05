@@ -1281,7 +1281,10 @@ These register providers beside their commands, as Interact does.
   one (stopping at the first ready spell), and `find` keeps its last answer
   for the build, so a round's face reads `CastReadiness` once while nothing
   cools (guard 9). The face is dim while its tap would be refused (owner
-  2026-12-05): with a repeat, while the repeat's spell is deferred; without
+  2026-12-05): with a repeat, while the repeat's item is dim (`spellDim`: the
+  spell deferred, or a stale repeat's own spell tap with nothing to act on,
+  which stays the repeat, plan Q3, so an old face's press is never stale);
+  without
   one, while every castable spell's item is dim (`spellDim`: deferred, or
   its tap has nothing to act on; `spellLit` reads the tap only for a spell
   not deferred) and no Rhetoric move is listed with the special-move timer

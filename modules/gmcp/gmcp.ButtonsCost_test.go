@@ -366,11 +366,16 @@ func casterCostSidesWith(cc casterCase) func(t *testing.T) (check, build func())
 		}
 		top := buttons.BuildTop(buttons.NewContext(viewer, room))
 		require.Equal(t, want, top.State, "premise")
+		// Cast is dim while the timer runs, and for an identify repeat: the
+		// viewer's bow and potion carry inline specs no registry holds, so
+		// holdsAnItem counts nothing and identify's own tap, which a stale
+		// repeat keeps (plan Q3), is dim.
+		wantDim := cc.cooling || last == `identify`
 		cast := false
 		for _, b := range top.Top {
-			cast = cast || (b.Label == `Cast` && b.Dim == cc.cooling)
+			cast = cast || (b.Label == `Cast` && b.Dim == wantDim)
 		}
-		require.True(t, cast, "premise: Cast shows, dim exactly while the timer runs")
+		require.True(t, cast, "premise: Cast shows, dim exactly while the timer runs or identify has nothing to read")
 		check = func() { roomExitsDue(viewer) }
 		build = func() {
 			_ = buttons.Signature(buttons.BuildTop(buttons.NewContext(viewer, room)))

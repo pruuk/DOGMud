@@ -21,6 +21,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/spells"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/activity"
+	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
 	"github.com/GoMudEngine/GoMud/internal/state/position"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
@@ -493,8 +494,12 @@ func TestCast_RaiseTakesTheOneRaisableCorpse(t *testing.T) {
 
 	setLamp(t, user, room, 0, messaging.SightNone)
 	face, _ = castProvider{}.Face(interactCtx(user, room))
-	require.True(t, face.Opens, "in the dark no corpse is made out: the tap opens the schools")
-	require.False(t, face.Long)
+	// Plan Q3: a stale repeat does what the spell's own tap does, dim.
+	require.False(t, face.Opens, "in the dark no corpse is made out: the repeat stays, its tap the spell's own")
+	require.True(t, face.Dim, "the spell's own tap is dim")
+	require.True(t, face.Long)
+	line, _ = castProvider{}.Line(interactCtx(user, room), false)
+	require.Equal(t, "cast raise-skeleton", line, "the spell's own dim tap: the bare cast, refused by the game")
 }
 
 // M12: identify opens the items the player carries and wears, each cast at
@@ -513,7 +518,10 @@ func TestCast_IdentifyOpensTheCarriedItems(t *testing.T) {
 	it := spellItemIn(t, user, room, "mental", "identify")
 	require.True(t, it.Dim, "nothing carried: dim")
 	face, _ := castProvider{}.Face(interactCtx(user, room))
-	require.False(t, face.Long, "a repeat of identify with nothing to read: the tap opens the schools")
+	// Plan Q3: the repeat stays, its tap identify's own (dim, refused at once).
+	require.True(t, face.Long, "a repeat of identify with nothing to read stays a repeat")
+	require.True(t, face.Dim, "its tap, identify's own, is dim")
+	require.False(t, face.Opens)
 
 	c.PotionItems = []items.Item{items.New(30001)}
 	potion := c.PotionItems[0].ShorthandId()
@@ -925,6 +933,55 @@ func TestCast_WithNoRepeatTheFaceGreysWhenNoSpellHasATarget(t *testing.T) {
 	require.False(t, castFace(t, user, room).Dim, "someone to strike: lit")
 }
 
+// Plan Q3 ("a stale repeat does what the spell's own tap does"): a fight
+// with a Spike record at its foe; the foe dies and the fight ends. The face
+// built before stays a repeat, so its press is not stale: with no one here
+// it sends the spell's own dim tap, the bare cast, and the game refuses it;
+// with one other hostile creature here it casts at that one (Attack's tap
+// rule, E6).
+func TestCast_AStaleRepeatPressesTheSpellsOwnTap(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike")
+	pvpSetTo(t, configs.PVPDisabled)
+	c := user.Character
+	orig := c.Activity
+	c.Activity = activity.NewMachine()
+	t.Cleanup(func() { c.Activity = orig })
+	fight(t, user)
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "conviction-spike", Target: "#100"})
+	old := topByCell(t, user, room, uprightDeck, buttons.RoleCast)[buttons.RoleCast]
+	require.Equal(t, "Cast", old.Label, "premise: Cast is on the deck")
+	require.False(t, old.Opens, "premise: the face repeats")
+
+	room.RemoveMob(100) // the foe dies
+	t.Cleanup(func() { room.AddMob(100) })
+	c.CombatPhase = combatphase.NewMachine()
+	buttons.EndFight(user.UserId)
+	require.False(t, c.IsInCombat(), "premise: the fight is over")
+
+	f := castFace(t, user, room)
+	require.False(t, f.Opens, "the face stays a repeat")
+	require.True(t, f.Long, "its long press still opens the schools")
+	require.True(t, f.Dim, "the spell's own tap is dim: no one here")
+	res := buttons.Press(interactCtx(user, room), old.Id, false)
+	require.True(t, res.OK, "the old face's press is not stale")
+	require.Equal(t, "cast conviction-spike", res.Line, "the spell's own tap: the bare cast")
+	events.DrainQueuedMessagesForTest(user.UserId)
+	_, err := Cast("conviction-spike", user, room, 0)
+	require.NoError(t, err)
+	require.Contains(t, refusalRaw(user.UserId), "You have no target.")
+	require.False(t, c.IsCasting())
+
+	addSkeleton(t, room, 101)
+	makeHostile(t, 101, true)
+	require.False(t, castFace(t, user, room).Dim, "one hostile creature here: lit")
+	res = buttons.Press(interactCtx(user, room), old.Id, false)
+	require.True(t, res.OK, "still not stale")
+	require.Equal(t, "cast conviction-spike #101", res.Line, "Attack's tap rule: the one hostile creature")
+}
+
 // pvpSetTo sets GamePlay.PVP for the test (test binaries default to
 // enabled; config.yaml ships disabled).
 func pvpSetTo(t *testing.T, pvp string) {
@@ -970,8 +1027,9 @@ func TestCast_AnAreaSpellIsDimWithNoOneToStrike(t *testing.T) {
 
 	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "sparks"})
 	f := castFace(t, user, room)
-	require.True(t, f.Opens, "no one to strike: no repeat, the tap opens the schools")
-	require.False(t, f.Long)
+	require.False(t, f.Opens, "no one to strike: the repeat stays, its tap Sparks' own (plan Q3)")
+	require.True(t, f.Dim, "Sparks' own tap is dim")
+	require.True(t, f.Long)
 
 	it := sparks()
 	require.Equal(t, "cast sparks", it.Line, "a dim Sparks still presses (P6)")
