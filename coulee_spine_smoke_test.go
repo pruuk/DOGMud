@@ -527,6 +527,45 @@ func TestSmoke_FleeInTheRingWaitsForTheLesson(t *testing.T) {
 		}
 	})
 
+	// Every tutorial room's walk gate, likewise: with no Dewey in the room,
+	// a walk before the room's lesson is still refused. A fresh character
+	// holds none of quest 28's steps, so each gate's missing-step condition
+	// holds; at The Landing (6467) the set-aside gate is the one that runs.
+	// The Landing's other walk gate (the quest held, the hand-in pending)
+	// runs for a player holding 28-start: the last row.
+	for _, c := range []struct {
+		roomId int
+		start  bool
+	}{{6258, false}, {6259, false}, {6260, false}, {6261, false}, {proving, false}, {6467, false}, {6467, true}} {
+		roomId := c.roomId
+		t.Run(fmt.Sprintf("Dewey away, walk out of %d, quest held %v", roomId, c.start), func(t *testing.T) {
+			w := newSpineWalk(t)
+			if c.start && !w.user.Character.GiveQuestToken("28-start") {
+				t.Fatal("premise: the player holds 28-start")
+			}
+			room := rooms.LoadRoom(roomId)
+			if room == nil {
+				t.Fatalf("room %d is not loaded", roomId)
+			}
+			for _, inst := range room.GetMobs() {
+				if m := mobs.GetInstance(inst); m != nil && int(m.MobId) == spineDewey {
+					room.RemoveMob(inst)
+					t.Cleanup(func() { room.AddMob(inst) })
+				}
+			}
+			for _, inst := range room.GetMobs() {
+				if m := mobs.GetInstance(inst); m != nil && int(m.MobId) == spineDewey {
+					t.Fatal("premise: Dewey is out of the room")
+				}
+			}
+			if !behaviortree.TryRoomBehavior(roomId, behaviortree.EventContext{
+				EventType: "room_command", UserId: w.user.UserId, RoomId: roomId, Command: "north",
+			}) {
+				t.Fatalf("with Dewey away room %d let the player walk north before its lesson", roomId)
+			}
+		})
+	}
+
 	t.Run("tripped", func(t *testing.T) {
 		w := newSpineWalk(t)
 		w.npc(spineDewey)

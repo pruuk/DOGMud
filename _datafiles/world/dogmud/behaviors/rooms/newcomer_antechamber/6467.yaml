@@ -97,6 +97,10 @@ tree:
               do: set_state
               key: nudge_rounds
               value: 0
+        # intercept before Dewey's line: mob_say fails when he is not in
+        # the room, and the gate must not hang on him.
+        - type: action
+          do: intercept
         - type: action
           do: mob_say
           mob_id: 9491
@@ -104,8 +108,6 @@ tree:
             One step left, and it is not a walk. Type
             <ansi fg="command">talk dewey</ansi> and choose the line
             marked [?].
-        - type: action
-          do: intercept
 
     # ── block a plain walk; the quest was set aside ──
     - type: sequence
@@ -117,6 +119,9 @@ tree:
         - type: condition
           check: player_missing_quest
           quest: "28-start"
+        # intercept first, as above.
+        - type: action
+          do: intercept
         - type: action
           do: mob_say
           mob_id: 9491
@@ -124,8 +129,6 @@ tree:
             The way on is not a walk. You set your quest aside, and I can
             give it back. Type <ansi fg="command">talk dewey</ansi> and
             choose Waking to Gaius, the line marked [!].
-        - type: action
-          do: intercept
 
     # ── arrival: name the command, because nothing else will ──
     # Fires on the flee that brings the player here. The delays let the room
