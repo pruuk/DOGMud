@@ -1753,6 +1753,11 @@ and a guard in `actions_test.go` keeps `sit` and `rest` out of
 - `NarrateCombatRise(actor)` is "You leap to your feet!" / "X leaps up!",
   called by the hooks Position observer when combat stands a sitter
   (`Character.RiseForCombat`).
+- A sitter's cast is not safe: `position.PositionDisruptionDmgEquiv(Sitting)`
+  reads `Balance.CastDisruptionSitting` (default 9), so each fold round rolls
+  concentration like any other non-standing position (owner ruling E9,
+  2026-12-05; this replaces the #637 build choice that a sitter casts
+  undisturbed).
 
 The actor gets its own line; the observer line goes through `SendSeen`, so it
 is sight-gated, hides the name from a reader who cannot see the actor, and is

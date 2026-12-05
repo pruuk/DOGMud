@@ -90,7 +90,9 @@ func TestSitting_CombatTablesAreNeutral(t *testing.T) {
 	if got := position.AttackerSelfHitModifier(position.Sitting, control.Neutral); got != 1.0 {
 		t.Errorf("AttackerSelfHitModifier(Sitting) = %v, want 1.0", got)
 	}
-	if got := position.PositionDisruptionDmgEquiv(position.Sitting, control.Neutral); got != 0 {
-		t.Errorf("PositionDisruptionDmgEquiv(Sitting) = %v, want 0", got)
+	if got := position.PositionDisruptionDmgEquiv(position.Sitting, control.Neutral); got != 9 {
+		// Owner ruling E9 (2026-12-05): a sitter's cast can be disturbed, at
+		// CastDisruptionSitting (default 9). Was 0 under #637.
+		t.Errorf("PositionDisruptionDmgEquiv(Sitting) = %v, want 9", got)
 	}
 }

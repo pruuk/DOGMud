@@ -646,6 +646,43 @@ Balance:
   #   rolls. Minimum 1; there is no roll-on-any-hit zero setting.
   ConcentrationDamageThresholdPct: 10
 
+  # ── CAST DISRUPTION BY POSITION (plan 3e, owner 2026-12-05) ──────────
+  # Each round a caster spends casting from one of these positions rolls
+  # concentration (Willpower + weighted Spellcasting) against value x 10;
+  # a lost roll breaks the cast. Standing never rolls. Zero is not allowed
+  # (rewritten to the default) so a deleted key never silently turns a roll
+  # off. Holds have two values: Holding (you control the hold) and Held.
+  # Guard is inverted on purpose: the bottom player holds and has free hands.
+  # Measured per-round break chance (ConcentrationFloor 0.02), new caster
+  # Will 100 / Spellcasting 1, mid Will 110 / Sp 10, strong Will 130 / Sp 30:
+  #   value  9: ~25% / ~4% / 2%      value 30: 98% / 98% / 63%
+  # The touch deck's hazard stripes on Cast and Stand show exactly when the
+  # caster's value here is above zero (actions.CastAtRisk).
+  CastDisruptionSitting: 9
+  CastDisruptionProne: 30
+  CastDisruptionSupine: 25
+  CastDisruptionClinch: 40
+  CastDisruptionBackStandingHolding: 35
+  CastDisruptionBackStandingHeld: 50
+  CastDisruptionMountHolding: 35
+  CastDisruptionMountHeld: 60
+  CastDisruptionSideControlHolding: 30
+  CastDisruptionSideControlHeld: 55
+  CastDisruptionKneeOnBellyHolding: 30
+  CastDisruptionKneeOnBellyHeld: 50
+  CastDisruptionNorthSouthHolding: 30
+  CastDisruptionNorthSouthHeld: 45
+  CastDisruptionCrucifixHolding: 35
+  CastDisruptionCrucifixHeld: 70
+  CastDisruptionBackGroundHolding: 35
+  CastDisruptionBackGroundHeld: 65
+  CastDisruptionHalfGuardHolding: 30
+  CastDisruptionHalfGuardHeld: 40
+  CastDisruptionGuardHolding: 25
+  CastDisruptionGuardHeld: 40
+  CastDisruptionTurtleHolding: 35
+  CastDisruptionTurtleHeld: 45
+
   # ── CRIT BAR (U6b) ──────────────────────────────────────────────────
   # The crit threshold every channel tests its normalized margin against:
   #   bar = 2.0 - CritBarSkillSlope x (attacker rank - defender rank)
