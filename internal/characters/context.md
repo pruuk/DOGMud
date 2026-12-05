@@ -305,7 +305,9 @@ sent; `progression_notifier_guard_test.go` asserts the boot registration and
 
 ### Equipment System (`worn.go`)
 - **Equipment slots**: Weapon, Offhand, Head, Neck, Body, Belt, Gloves, Ring, Legs, Feet
-  (the full list is `(*Worn).AllSlots()`, which every slot walker should read).
+  (the full list is `(*Worn).AllSlots()`, which every slot walker should read;
+  it returns a `[wornSlotCount]WornSlot` array, so a caller that ranges over
+  it allocates nothing; a new slot means raising `wornSlotCount`).
   Lighting plan 5a added the `Light` slot (`Worn.Light`, yaml `light`, item type
   `items.Light`): it is in `AllSlots()`, `GetSlotPointer`, `wearArmorSlot` and
   `RemoveFromBody`. `Wear` resets a light item's condition records with

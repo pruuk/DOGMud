@@ -35,6 +35,10 @@ type Worn struct {
 	Light        items.Item `yaml:"light,omitempty"` // Carried light (lighting plan 5a)
 }
 
+// wornSlotCount is the number of slots AllSlots lists, one per items.Item
+// field on Worn (worn_allslots_test.go checks the fields).
+const wornSlotCount = 26
+
 // WornSlot describes one equipment slot: its yaml/slot key, its display
 // label, and a pointer to the real slot field on the Worn struct. The
 // pointer is live — mutating WornSlot.Item mutates the underlying field.
@@ -51,8 +55,14 @@ type WornSlot struct {
 // only requires touching the struct and this method. A reflection guard
 // test (worn_allslots_test.go) fails if a new items.Item field on Worn
 // is not registered here.
-func (w *Worn) AllSlots() []WornSlot {
-	return []WornSlot{
+//
+// It returns an array, not a slice, so a caller that only ranges over it
+// keeps it on its stack: a slice literal returned from here was a heap
+// allocation of every slot per call, paid on hot paths (the round item
+// tick, the touch deck's round build, guard 9). A slot added to the list
+// past wornSlotCount fails to compile until the count is raised.
+func (w *Worn) AllSlots() [wornSlotCount]WornSlot {
+	return [wornSlotCount]WornSlot{
 		{"weapon", "Weapon", &w.Weapon},
 		{"offhand", "Offhand", &w.Offhand},
 		{"extraarm1", "Arm 3", &w.ExtraArm1}, {"extraarm2", "Arm 4", &w.ExtraArm2},
@@ -90,7 +100,8 @@ func (w *Worn) LoadEquippedRangedWeapons() {
 // via Character.StatMod from combat math (magical_mitigation,
 // conviction_mitigation) and per-tick regen (resources.go recovery
 // percentages), multiplied across every combatant/mob — and AllSlots()
-// allocates a 25-element slice per call. The reflection guard test on
+// allocated a 25-element slice per call when this was written (it returns
+// a stack array since touch plan 3e). The reflection guard test on
 // AllSlots() still covers slot-list completeness.
 // (keep in sync with AllSlots())
 func (w *Worn) StatMod(stat ...string) int {
