@@ -370,7 +370,8 @@ func GetDetails(r *Room, user *users.UserRecord, tinymap ...[]string) RoomTempla
 	mobCorpses := map[string]int{}
 	playerCorpses := map[string]int{}
 
-	for _, c := range r.Corpses {
+	for i := range r.Corpses {
+		c := &r.Corpses[i] // no copy: a Corpse holds a whole Character
 		if !c.Listed() {
 			continue
 		}

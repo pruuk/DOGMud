@@ -33,7 +33,10 @@ var corpseSerials atomic.Uint64
 
 // ShorthandId is the corpse's id form, "corpse!<serial>", as an item's is
 // "!<ItemId>:<uuid>". An unnumbered corpse (Serial 0) has none.
-func (c Corpse) ShorthandId() string {
+// ShorthandId, DisplayName, ObservedName and Listed take a pointer, as
+// NameAt does: a Corpse holds a whole Character (about 10 KB), and
+// VisibleHere asks each corpse for three of them on every deck build (guard 9).
+func (c *Corpse) ShorthandId() string {
 	if c.Serial == 0 {
 		return ``
 	}
@@ -162,7 +165,7 @@ func (c *Corpse) HasLoot() bool {
 // the standard "<Name> corpse" form, the name's own article dropped (#572):
 // every line puts "the" or a count before a corpse, and "the A Culvert Slime
 // corpse" doubled the article.
-func (c Corpse) DisplayName() string {
+func (c *Corpse) DisplayName() string {
 	if c.CorpseName != "" {
 		return c.CorpseName
 	}
@@ -181,7 +184,7 @@ func corpseStem(name string) string {
 // hidden form reads "corpse of a figure" and not "a figure corpse". The name's
 // own article reads lowercase there ("corpse of a Culvert Slime", #572); the
 // name hiders match that spelling too (messaging.longestFirst).
-func (c Corpse) ObservedName() string {
+func (c *Corpse) ObservedName() string {
 	if c.CorpseName != "" {
 		return c.CorpseName
 	}
@@ -191,7 +194,7 @@ func (c Corpse) ObservedName() string {
 // Listed reports whether look's ground listing (and anything built on it,
 // such as actions.VisibleHere) shows this corpse at all: it is not prunable
 // and it is a mob's or a player's.
-func (c Corpse) Listed() bool {
+func (c *Corpse) Listed() bool {
 	return !c.Prunable && (c.MobId > 0 || c.UserId > 0)
 }
 

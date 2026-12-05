@@ -212,7 +212,8 @@ func (r *Room) UpdateCorpses(roundNow uint64) {
 	}
 
 	removeIdx := []int{}
-	for idx, corpse := range r.Corpses {
+	for idx := range r.Corpses {
+		corpse := &r.Corpses[idx] // in place: a Corpse holds a whole Character
 		corpse.Update(roundNow, c.Death.CorpseDecayTime.String())
 		if corpse.Prunable {
 			removeIdx = append(removeIdx, idx)
@@ -240,7 +241,6 @@ func (r *Room) UpdateCorpses(roundNow uint64) {
 					[]string{corpse.Character.Name})
 			}
 		}
-		r.Corpses[idx] = corpse
 	}
 
 	for _, r0 := range slices.Backward(removeIdx) {
