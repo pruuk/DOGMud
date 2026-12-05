@@ -100,6 +100,15 @@ are in play"); the client does this, not this package.
 - `CellActing` takes the other-exits place out of a fight only while Cancel
   has a face and the room has no other exits, read by `HasOtherExits` (one
   reading of the exits, with `deckWays`, shared with the other-exits cell).
+- `CellStand` (plan 3e M9, Q1): Stand brought forward out of a fight while
+  the player sits or lies down, on the other-exits place (as Wake takes it
+  while asleep), free state only, kind `stand` in `cellKinds` and
+  `ShortcutKinds`. `forwardButton` (`top.go`) picks what takes that place:
+  Stand while its provider shows a face, which outranks Cancel's
+  `CellActing` (the acting cell is then asked as not shown, so its last id
+  is dropped), else the acting cell; while either shows, `moveButtons` is
+  told the other-exits button does not. The provider is
+  `usercommands.standProvider` (`touch_stand.go`).
 - `Fight{Moves, Context, Swapped}` is the fight record (`fight.go`):
   `FightOf`, `SetFight` and `EndFight`. `BuildTop` and `gmcp.sendButtons`
   end it at the first build out of a fight (the latter even for a player

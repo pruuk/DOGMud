@@ -131,6 +131,14 @@ package main.
   has at least one `actions.PlayerMoves` verb `actions.MoveAvailable`
   allows, so Attack's moves level is never empty in a fight now that Break
   off is gone (O16); it fails when no `Selectable` species loads.
+- **Touch Cast guards** (#779 plan 3e). `spell_button_words_guard_test.go`:
+  every player spell has a one-word button of at most six columns, unique in
+  its school. `spell_art_guard_test.go`: every school, Rhetoric move and
+  player spell has its 64x64 glyph, and no stray PNG sits beside them.
+  `touch_data_lists_guard_test.go` is spec guard 3's data half: every
+  recipe's station is carried by some room, every player spell's school is
+  one of the five Cast lists. `touch_label_guard_test.go` gains the spell
+  words (one line, apart within a school), read from the spell data.
 
 A guard that walks or globs must prove its input is not empty (a floor on
 files scanned, or a probe it must find), so a broken path fails instead of

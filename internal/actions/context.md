@@ -1088,6 +1088,14 @@ corpse, not about reserve they would free up only to fail again.
 - `RaiseCorpseRefusal(reason, nameFilter)`: the `refusal.Remains*` /
   `refusal.NoRemains*` line, sent on `CategoryRefusal` by both sites.
 
+## Rhetoric gates (`combat_rally.go`, `combat_warcry.go`, #779 plan 3e)
+
+`RallyActive(char)` and `WarcryActive(char)` report whether the shout's own
+condition (`conditions.ConditionIdRally`, `conditions.ConditionIdWarcry`) is already on the
+character: `ExecuteRally` / `ExecuteWarcry` refuse another while it holds,
+`CommandIsReady` reads them, and the touch deck's Cast > Rhetoric hides the
+move while it holds. One rule, three readers.
+
 ## Cast hazard (`cast_risk.go`, #779 M8)
 
 `CastAtRisk(char)` is the one hazard rule: true when the position and control
