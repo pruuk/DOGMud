@@ -40,7 +40,7 @@ func ExecuteRally(actor Actor) RallyResult {
 
 	// Skip if the rally condition is already active on this actor —
 	// re-casting would just burn the cooldown for no new effect.
-	if char.HasCondition(80) {
+	if RallyActive(char) {
 		return RallyResult{AlreadyActive: true}
 	}
 
@@ -118,4 +118,11 @@ func ApplyRallyEffect(char *characters.Character) (float64, int) {
 	// the shout computed (25 scaled by shout amp).
 	_ = char.AddConditionMagnitude(conditions.ConditionIdRally, duration, 1.0+bonus, "rally")
 	return bonus, duration
+}
+
+// RallyActive reports whether the rally condition is already on char, which
+// refuses another rally (ExecuteRally) and keeps CommandIsReady false. The
+// touch deck hides Rally while it holds (plan 3e task 13).
+func RallyActive(char *characters.Character) bool {
+	return char.HasCondition(conditions.ConditionIdRally)
 }

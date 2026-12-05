@@ -40,7 +40,7 @@ func ExecuteWarcry(actor Actor) WarcryResult {
 
 	// Skip if the warcry condition is already active on this actor —
 	// re-casting would just burn the cooldown for no new effect.
-	if char.HasCondition(79) {
+	if WarcryActive(char) {
 		return WarcryResult{AlreadyActive: true}
 	}
 
@@ -120,4 +120,11 @@ func ApplyWarcryEffect(char *characters.Character) (float64, int) {
 	// the shout computed (25 scaled by shout amp).
 	_ = char.AddConditionMagnitude(conditions.ConditionIdWarcry, duration, 1.0+bonus, "warcry")
 	return bonus, duration
+}
+
+// WarcryActive reports whether the warcry condition is already on char,
+// which refuses another warcry (ExecuteWarcry) and keeps CommandIsReady
+// false. The touch deck hides Warcry while it holds (plan 3e task 13).
+func WarcryActive(char *characters.Character) bool {
+	return char.HasCondition(conditions.ConditionIdWarcry)
 }

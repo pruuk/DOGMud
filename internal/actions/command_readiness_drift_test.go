@@ -347,12 +347,12 @@ func TestTauntRallyWarcryAdmissionOrdering(t *testing.T) {
 		},
 		{
 			file: "combat_rally.go", function: "ExecuteRally", resultType: "RallyResult", action: "costs.ActionRally",
-			guards: []specialMoveEarlyReturn{{"char.IsActing()", "Crafting"}, {"char.HasCondition(80)", "AlreadyActive"}},
+			guards: []specialMoveEarlyReturn{{"char.IsActing()", "Crafting"}, {"RallyActive(char)", "AlreadyActive"}},
 			effect: "ApplyRallyEffect",
 		},
 		{
 			file: "combat_warcry.go", function: "ExecuteWarcry", resultType: "WarcryResult", action: "costs.ActionWarcry",
-			guards: []specialMoveEarlyReturn{{"char.IsActing()", "Crafting"}, {"char.HasCondition(79)", "AlreadyActive"}},
+			guards: []specialMoveEarlyReturn{{"char.IsActing()", "Crafting"}, {"WarcryActive(char)", "AlreadyActive"}},
 			effect: "ApplyWarcryEffect",
 		},
 	}

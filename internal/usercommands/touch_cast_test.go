@@ -75,13 +75,14 @@ func sitDown(t *testing.T, user *users.UserRecord) {
 	require.NoError(t, c.Position.TransitionToSitting(state.TransitionReason{Trigger: "test"}))
 }
 
-// M1: a player who knows no castable spell sees Cast dimmed, and its long
-// press opens nothing.
+// M1: a player who knows no castable spell and has no Rhetoric move sees
+// Cast dimmed, and its long press opens nothing.
 func TestCast_FaceIsDimWithNoSpell(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	forgetDeck(t, user)
 	knowsShippedSpells(t, user)
+	noRhetoric(t, user)
 	face, ok := castProvider{}.Face(interactCtx(user, room))
 	require.True(t, ok)
 	require.Equal(t, buttons.Face{Label: "Cast", Dim: true}, face)
@@ -96,6 +97,7 @@ func TestCast_ASpellWithoutItsSkillIsLeftOut(t *testing.T) {
 	user, room := getTestUserAndRoom(t)
 	forgetDeck(t, user)
 	knowsShippedSpells(t, user, "conviction-spike")
+	noRhetoric(t, user)
 	user.Character.Skills = map[string]int{}
 	face, _ := castProvider{}.Face(interactCtx(user, room))
 	require.True(t, face.Dim)
@@ -110,7 +112,7 @@ func TestCast_TheSchoolsLeaveOutASchoolWithNoSpell(t *testing.T) {
 	forgetDeck(t, user)
 	knowsShippedSpells(t, user, "heal", "conviction-spike", "mind-spike")
 	schools := castLevel(t, interactCtx(user, room), true)
-	require.Equal(t, []string{"elemental", "mental", "vital"}, keysIn(schools))
+	require.Equal(t, []string{"elemental", "mental", "vital", "rhetoric"}, keysIn(schools))
 	el := byKey(schools)["elemental"]
 	require.Equal(t, "Elem", el.Label)
 	require.Equal(t, "Elemental", el.Aria)
@@ -177,7 +179,7 @@ func TestCast_WithNoRecordTheTapOpensTheSchools(t *testing.T) {
 	require.False(t, face.Dim)
 	_, acts := castProvider{}.Line(interactCtx(user, room), false)
 	require.False(t, acts)
-	require.Equal(t, []string{"elemental"}, keysIn(castLevel(t, interactCtx(user, room), false)))
+	require.Equal(t, []string{"elemental", "rhetoric"}, keysIn(castLevel(t, interactCtx(user, room), false)))
 }
 
 // E3, M6: the tap repeats the last cast started at its target while that
@@ -250,7 +252,7 @@ func TestCast_AScreenReaderRepeatsFromTheTapLevel(t *testing.T) {
 	face, _ := castProvider{}.Face(ctx())
 	require.True(t, face.Opens)
 	require.False(t, face.Long)
-	require.Equal(t, []string{"elemental"}, keysIn(castLevel(t, ctx(), false)), "no record: no repeat item")
+	require.Equal(t, []string{"elemental", "rhetoric"}, keysIn(castLevel(t, ctx(), false)), "no record: no repeat item")
 
 	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "conviction-spike", Target: "#100"})
 	face, _ = castProvider{}.Face(ctx())
@@ -259,7 +261,7 @@ func TestCast_AScreenReaderRepeatsFromTheTapLevel(t *testing.T) {
 	_, acts := castProvider{}.Line(ctx(), false)
 	require.False(t, acts, "a screen reader's tap opens")
 	items := castLevel(t, ctx(), false)
-	require.Equal(t, []string{"repeat", "elemental"}, keysIn(items))
+	require.Equal(t, []string{"repeat", "elemental", "rhetoric"}, keysIn(items))
 	rep := items[0]
 	require.Equal(t, "Repeat Conviction Spike", rep.Aria)
 	require.Equal(t, "cast conviction-spike #100", rep.Line)
@@ -414,7 +416,7 @@ func TestCast_SummonsAndTheFoldPairAimAtNoOne(t *testing.T) {
 	user, room := getTestUserAndRoom(t)
 	forgetDeck(t, user)
 	knowsShippedSpells(t, user, "summon-hive-swarm", "summon-steppe-spirit", "fold-anchor", "fold-recall")
-	require.Equal(t, []string{"enhancement"}, keysIn(castLevel(t, interactCtx(user, room), true)),
+	require.Equal(t, []string{"enhancement", "rhetoric"}, keysIn(castLevel(t, interactCtx(user, room), true)),
 		"a summon missing its component is rejected, so left out")
 	c := user.Character
 	origItems := c.Items
@@ -548,10 +550,10 @@ func TestCast_ASummonWithoutItsComponentStaysHidden(t *testing.T) {
 			c.Cooldowns[key] = 3
 			require.False(t, c.CooldownReady(key), "premise: the summon's cooldown runs")
 		}
-		require.Equal(t, []string{"enhancement"}, keysIn(castLevel(t, interactCtx(user, room), true)), "cooling %v", cooling)
+		require.Equal(t, []string{"enhancement", "rhetoric"}, keysIn(castLevel(t, interactCtx(user, room), true)), "cooling %v", cooling)
 	}
 	c.Items = []items.Item{{ItemId: 40011}}
-	require.Equal(t, []string{"enhancement", "manifestation"}, keysIn(castLevel(t, interactCtx(user, room), true)))
+	require.Equal(t, []string{"enhancement", "manifestation", "rhetoric"}, keysIn(castLevel(t, interactCtx(user, room), true)))
 }
 
 // K15 at full sight: a harmful spell's list leaves out a creature players

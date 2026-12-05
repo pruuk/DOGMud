@@ -22,7 +22,8 @@ import (
 // enhancement, manifestation, mental, vital, each a short word over its
 // glyph (M2, E2); a school opens its spells, and a spell's tap casts (E5,
 // E6; the kinds and their targets are in touch_cast_targets.go). Rhetoric
-// joins the schools level with plan 3e task 13. While the player's position
+// closes the schools level while a Rhetoric move is available (E1, M1, M15:
+// Taunt, Rally, Warcry, each a word over its glyph). While the player's position
 // puts a cast at risk the face wears the hazard edge (E8). A screen reader
 // has no long press (D30, M14): there the face has no corner mark, its tap
 // opens the schools, and that level starts with "Repeat <spell>" while a
@@ -75,6 +76,24 @@ var castSchools = []castSchool{
 	{spells.SchoolVital, `Vital`, `Vital`},
 }
 
+// rhetoricSchool is the schools level's last item, Rhetoric (E1, M2): its
+// key and path step, its word and its full name.
+var rhetoricSchool = castSchool{`rhetoric`, `Rhetor`, `Rhetoric`}
+
+// rhetoricMove is one Rhetoric move under Cast (E1, M4): its command, which
+// is also its key, its icon's name and its line, and its word.
+type rhetoricMove struct{ verb, label string }
+
+// The Rhetoric moves' commands.
+const (
+	verbTaunt  = `taunt`
+	verbRally  = `rally`
+	verbWarcry = `warcry`
+)
+
+// rhetoricMoves are the Rhetoric moves in the level's order.
+var rhetoricMoves = [...]rhetoricMove{{verbTaunt, `Taunt`}, {verbRally, `Rally`}, {verbWarcry, `Warcry`}}
+
 // castSchoolIndex is id's place in castSchools, -1 for no school of the deck.
 func castSchoolIndex(id string) int {
 	return slices.IndexFunc(castSchools, func(sc castSchool) bool { return sc.id == id })
@@ -104,6 +123,47 @@ func newCastScan(ctx *buttons.Context) *castScan {
 	return &castScan{ctx: ctx, combat: ctx.State == buttons.StateCombat}
 }
 
+// actorOf is the player as an actions.Actor, made at the first read.
+func (s *castScan) actorOf() actions.Actor {
+	if s.actor == nil {
+		s.actor = actions.NewUserActorInRoom(s.ctx.User, s.ctx.Room)
+	}
+	return s.actor
+}
+
+// rhetoricShows reports whether the Rhetoric move verb is listed, by the
+// gates the game holds it to apart from the moment's (busy, the
+// special-move cooldown, which dim it): Rally and Warcry while their own
+// condition is not already on the player (RallyActive, WarcryActive, the
+// gates ExecuteRally, ExecuteWarcry and CommandIsReady share); Taunt while
+// the player can taunt at all (MoveAvailable: not silenced), in a fight
+// (CommandIsReady's taunt case; a bare taunt keeps the foe) or, out of one,
+// with a figure in Attack's pick, since a taunt there names its target and
+// opens a fight (M15).
+func (s *castScan) rhetoricShows(verb string) bool {
+	c := s.ctx.User.Character
+	switch verb {
+	case verbRally:
+		return !actions.RallyActive(c)
+	case verbWarcry:
+		return !actions.WarcryActive(c)
+	case verbTaunt:
+		if !actions.MoveAvailable(s.actorOf(), verbTaunt) {
+			return false
+		}
+		return s.combat || len(attackScanOf(s.ctx).targets) > 0
+	}
+	return false
+}
+
+// anyRhetoric reports whether a Rhetoric move is listed, asking Rally and
+// Warcry first: a condition read each, so a round's face reaches Taunt, and
+// out of a fight Attack's scan, only while both shouts are already on
+// (guard 9).
+func (s *castScan) anyRhetoric() bool {
+	return s.rhetoricShows(verbRally) || s.rhetoricShows(verbWarcry) || s.rhetoricShows(verbTaunt)
+}
+
 // castableSpell is id as the deck lists it, ok false when it is not
 // castable: unknown, mob-only, of no deck school, missing a component
 // (actions.CastComponentsPresent, read before readiness so a summon without
@@ -120,10 +180,7 @@ func (s *castScan) castableSpell(id string) (knownSpell, bool) {
 	if school < 0 || !actions.CastComponentsPresent(c, sp) {
 		return knownSpell{}, false
 	}
-	if s.actor == nil {
-		s.actor = actions.NewUserActorInRoom(s.ctx.User, s.ctx.Room)
-	}
-	r := actions.CastReadiness(s.actor, sp)
+	r := actions.CastReadiness(s.actorOf(), sp)
 	if r.Status == actions.ActionRejected {
 		return knownSpell{}, false
 	}
@@ -256,8 +313,8 @@ func (s *castScan) repeatOpens() (opens, ok bool) {
 	return rep.opens, ok
 }
 
-// Face: dim with no castable spell (M1; its long press opens nothing).
-// Otherwise a tap that repeats the last cast (or opens that spell's target
+// Face: dim with no castable spell and no Rhetoric move (M1; its long press
+// opens nothing). Otherwise a tap that repeats the last cast (or opens that spell's target
 // list, when its own tap would) with the long press opening the schools; with
 // nothing to repeat the tap opens the schools and the face has no corner
 // mark, since the long press would open the same level. The hazard edge
@@ -268,7 +325,7 @@ func (castProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 		return buttons.Face{}, false
 	}
 	s := castScanOf(ctx)
-	if !s.anyCastable() {
+	if !s.anyCastable() && !s.anyRhetoric() {
 		return buttons.Face{Label: `Cast`, Dim: true}, true
 	}
 	f := buttons.Face{Label: `Cast`, Opens: true, Warn: warnIfAtRisk(ctx.User.Character)}
@@ -296,14 +353,14 @@ func (castProvider) Line(ctx *buttons.Context, long bool) (string, bool) {
 }
 
 // Level builds the tap's level (the repeat's target list, or the schools),
-// the long press's (the schools), a school's spells, or a spell's targets:
-// at most three levels (MaxDepth).
+// the long press's (the schools), a school's spells or the Rhetoric moves,
+// or a spell's or Taunt's targets: at most three levels (MaxDepth).
 func (castProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (buttons.LevelFace, bool) {
 	if ctx == nil || ctx.User == nil || ctx.Room == nil {
 		return buttons.LevelFace{}, false
 	}
 	s := castScanOf(ctx)
-	if len(s.all()) == 0 {
+	if len(s.all()) == 0 && !s.anyRhetoric() {
 		return buttons.LevelFace{}, false
 	}
 	path := d.Path
@@ -315,12 +372,14 @@ func (castProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (buttons.L
 			return s.repeatLevel(path[1:])
 		}
 	}
-	switch len(path) {
-	case 0:
+	switch {
+	case len(path) > 0 && path[0] == rhetoricSchool.id:
+		return s.rhetoricLevel(path[1:])
+	case len(path) == 0:
 		return s.schoolsLevel()
-	case 1:
+	case len(path) == 1:
 		return s.spellsLevel(path[0])
-	case 2:
+	case len(path) == 2:
 		for _, cs := range s.all() {
 			if cs.spell.SpellId == path[1] && castSchools[cs.school].id == path[0] {
 				return s.targetLevel(cs)
@@ -376,7 +435,8 @@ func (s *castScan) repeatItem(rep castTap) buttons.Item {
 }
 
 // schoolsLevel lists each school with a castable spell, in castSchools'
-// order (M1), each opening its spells.
+// order (M1), each opening its spells, then Rhetoric while a Rhetoric move
+// is listed (E1), opening the moves.
 func (s *castScan) schoolsLevel() (buttons.LevelFace, bool) {
 	lf := buttons.LevelFace{}
 	last := -1
@@ -385,11 +445,69 @@ func (s *castScan) schoolsLevel() (buttons.LevelFace, bool) {
 			continue
 		}
 		last = cs.school
-		sc := castSchools[cs.school]
-		lf.Items = append(lf.Items, buttons.Item{Key: sc.id, Label: sc.word, Aria: sc.name,
-			Icon: `art:schools/` + sc.id, Opens: true, Sub: sc.id})
+		lf.Items = append(lf.Items, schoolItem(castSchools[cs.school]))
+	}
+	if s.anyRhetoric() {
+		lf.Items = append(lf.Items, schoolItem(rhetoricSchool))
 	}
 	return lf, len(lf.Items) > 0
+}
+
+// schoolItem is sc's item on the schools level: its word over its glyph,
+// its full name for a screen reader, opening its level.
+func schoolItem(sc castSchool) buttons.Item {
+	return buttons.Item{Key: sc.id, Label: sc.word, Aria: sc.name, Icon: `art:schools/` + sc.id, Opens: true, Sub: sc.id}
+}
+
+// rhetoricLevel is the Rhetoric moves (an empty rest, M15) or Taunt's
+// target list (rest naming taunt): Attack's pick, aimed by taunt, out of a
+// fight only.
+func (s *castScan) rhetoricLevel(rest []string) (buttons.LevelFace, bool) {
+	switch {
+	case len(rest) == 0:
+		lf := buttons.LevelFace{}
+		for _, m := range rhetoricMoves {
+			if s.rhetoricShows(m.verb) {
+				lf.Items = append(lf.Items, s.rhetoricItem(m))
+			}
+		}
+		return lf, len(lf.Items) > 0
+	case len(rest) == 1 && rest[0] == verbTaunt && !s.combat && s.rhetoricShows(verbTaunt):
+		a := attackScanOf(s.ctx)
+		return a.pickLevel(nil, a.targets, messaging.SightShapes, `Taunt`, lineFor(verbTaunt))
+	}
+	return buttons.LevelFace{}, false
+}
+
+// rhetoricItem is one Rhetoric move (E1, M4, M15): its word over its glyph,
+// dim while the special-move cooldown runs (the moves' own rule, K7). Rally
+// and Warcry run bare. Taunt in a fight runs bare and keeps the foe; out of
+// one it follows Attack's tap rule (oneHostile): it taunts the one hostile
+// creature, its long press opening Attack's pick when that lists anyone
+// else, or else its tap opens the pick.
+func (s *castScan) rhetoricItem(m rhetoricMove) buttons.Item {
+	it := buttons.Item{Key: m.verb, Label: m.label, Aria: m.label, Icon: `art:rhetoric/` + m.verb, Line: m.verb,
+		Dim: !actions.SpecialMoveReady(s.ctx.User.Character), Holds: rhetoricHolds(m.verb)}
+	if m.verb != verbTaunt || s.combat {
+		return it
+	}
+	a := attackScanOf(s.ctx)
+	foe, ok := a.oneHostile()
+	if !ok {
+		it.Line, it.Opens, it.Sub = ``, true, verbTaunt
+		return it
+	}
+	it.Line, it.Ref, it.Need = lineFor(verbTaunt)(foe.Ref), foe.Ref, messaging.SightShapes
+	if len(a.targets) > 1 {
+		it.LongSub = verbTaunt
+	}
+	return it
+}
+
+// rhetoricHolds is a Rhetoric item's press-time check: the move is still
+// listed (rhetoricShows, on the fresh context).
+func rhetoricHolds(verb string) func(*buttons.Context) bool {
+	return func(ctx *buttons.Context) bool { return newCastScan(ctx).rhetoricShows(verb) }
 }
 
 // spellsLevel lists school's castable spells by name.
