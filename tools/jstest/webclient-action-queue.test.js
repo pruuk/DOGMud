@@ -44,6 +44,7 @@ var sent = [];
 global.GMCPStructs = {};
 global.renderAutomation = function () {};
 global.SendGMCP = function (pkg, body) { sent.push({ pkg: pkg, body: body }); };
+global.textInput = { type: 'text', value: '' }; // the command box, unmasked (automationHeld)
 (0, eval)(queueCode + '\n' + resultHandler);
 (0, eval)('queueLoginSettled = true;');
 

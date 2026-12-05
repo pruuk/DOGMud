@@ -8,6 +8,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/gamelock"
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
@@ -182,13 +183,20 @@ func (s *interactScan) carriedNamed(ref string) (carriedItem, bool) {
 // pack is refused as stale.
 func carries(ref string) func(*buttons.Context) bool {
 	return func(ctx *buttons.Context) bool {
-		for i := range ctx.User.Character.Items {
-			if ctx.User.Character.Items[i].ShorthandId() == ref {
-				return true
-			}
-		}
-		return false
+		return poolHolds(ctx.User.Character.Items, ref)
 	}
+}
+
+// poolHolds reports whether an item in pool has the short id ref: the one
+// scan behind every press-time item check (carries, carriedAnywhere,
+// inContainer).
+func poolHolds(pool []items.Item, ref string) bool {
+	for i := range pool {
+		if pool[i].ShorthandId() == ref {
+			return true
+		}
+	}
+	return false
 }
 
 // recipients are the creatures and players the player can name.

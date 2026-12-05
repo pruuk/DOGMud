@@ -486,6 +486,13 @@ func (is ItemSpec) GetWeight() float64 {
 	return is.Weight
 }
 
+// IsThrowable reports whether throw takes this item: its subtype is
+// Throwable. The one statement of the test (plan 3c, A7); throw, the
+// bandolier's routing, the spoiled-grenade checks and the touch deck read it.
+func (is ItemSpec) IsThrowable() bool {
+	return is.Subtype == Throwable
+}
+
 func FindItem(nameOrId string) int {
 	if itemId, err := strconv.Atoi(nameOrId); err == nil {
 		if itm := New(itemId); itm.ItemId != 0 {

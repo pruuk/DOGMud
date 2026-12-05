@@ -156,8 +156,8 @@ func Resolve(userId, roomId int, id string) (line string, ok bool) {
 	return `go ` + name, true
 }
 
-// Forget drops every id, open level and dark mark held for userId (they
-// left the game).
+// Forget drops every id, open level and dark mark held for userId, and the
+// fight record (they left the game).
 func Forget(userId int) {
 	mu.Lock()
 	defer mu.Unlock()

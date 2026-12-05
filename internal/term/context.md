@@ -22,6 +22,10 @@ fragments, since both ride on the same telnet subnegotiation framing.
   scroll wheel, and screen-size reports. Also `EscapeSeqRe`, the one regexp
   for an ANSI control sequence (which takes no column), shared by every
   column counter: `pager.Rows` and `connections.MinCols`.
+- **mask.go**: `MaskEcho`, what a secret answer (a password) is drawn as,
+  one `*` a letter. The one copy: the keystroke echo (`inputhandlers`) and
+  the typed text a prompt redraw puts back (`users.CommandPromptBody`) both
+  call it.
 - **msp.go** — MSP (MUD Sound Protocol) command bytes and `IsMSPCommand`.
 - **mssp.go** — MSSP field encoding for MUD-listing crawlers.
 - **mtts.go**: terminal type subnegotiation and MTTS: `ParseMTTS` (reads

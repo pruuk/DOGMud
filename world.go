@@ -1082,6 +1082,21 @@ func (w *World) processInput(userId int, inputText string, flags events.EventFla
 		defer events.AddToQueue(events.ButtonLineDone{UserId: userId})
 	}
 
+	// Plan 3c K31: a fight dropped a masked question (a password) while the
+	// player may have been typing its answer. The next line typed by hand
+	// is set aside unsent before the pager, a menu, a prompt or a command
+	// reads it (`.` is say), so that line is not run; DiscardSecretLine
+	// says why. A button press runs and leaves the set-aside in place: the
+	// half-typed secret is still in the player's box, so only a line typed
+	// there may end it. Residual risk: a line a client trigger sends looks
+	// typed to the server and does end it. The web client holds its ticks
+	// and triggers while the box is masked and empties the box when it
+	// unmasks; a third-party telnet client's triggers are not held.
+	if typed && !flags.Has(events.CmdButton) && user.DiscardSecretLine() {
+		sendPrompt(user)
+		return
+	}
+
 	// A touch choice press (plan 3f, C8) answers only what it was issued
 	// for: the open game menu, the prompt question's menu or question, or
 	// the page stop it showed (users.AnswerOwner). A line queued ahead of it

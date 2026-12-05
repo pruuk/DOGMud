@@ -193,6 +193,40 @@ func TestTouchCoverage_CanFail(t *testing.T) {
 		checkTouchCoverage(nil, map[string]bool{`look`: true}, nil))
 }
 
+// touchPlansBuilt are the touch plans whose branch built the homes their
+// rows wait on: no row may still wait on one. Guard 2's pending check fires
+// only once a plan's file is archived in plans/completed, which the end of
+// day does after the merge; this list fails in the plan's own branch, so a
+// row left pending never reaches master. Each touch plan's guard task adds
+// its plan here (3c: plan 3c Task 10).
+var touchPlansBuilt = []string{`3a-2`, `3f`, `3c`}
+
+// builtPlanRows names each row still waiting on a plan in built.
+func builtPlanRows(rows []touchCoverageRow, built []string) []string {
+	var out []string
+	for _, r := range rows {
+		if r.Plan != `` && slices.Contains(built, r.Plan) {
+			out = append(out, fmt.Sprintf(`%q still waits on plan %s, which built it: drop its plan`, strings.TrimSpace(r.Verb), r.Plan))
+		}
+	}
+	return out
+}
+
+// No row waits on a plan this branch or an earlier one built.
+func TestTouchCoverage_NoRowWaitsOnABuiltPlan(t *testing.T) {
+	require.Empty(t, builtPlanRows(loadTouchCoverage(t), touchPlansBuilt))
+}
+
+// The built-plan check can fail: a row still on a built plan is named, one
+// on a plan still to come is not.
+func TestTouchCoverage_NoRowWaitsOnABuiltPlanCanFail(t *testing.T) {
+	require.Equal(t, []string{`"flee" still waits on plan 3c, which built it: drop its plan`},
+		builtPlanRows([]touchCoverageRow{
+			{Verb: `flee`, Home: `Combat: Flee`, Plan: `3c`},
+			{Verb: `assist`, Home: `More > People > Assist`, Plan: `3b`},
+		}, []string{`3c`}))
+}
+
 // touchOwnerTypedOnly are the verbs the owner ruled typed only on
 // 2026-11-28 (touch plan 3a-1's open question 1): their rows must stay
 // typed and cite the ruling, so a later plan cannot quietly give them a

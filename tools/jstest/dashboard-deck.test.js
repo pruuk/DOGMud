@@ -667,6 +667,160 @@ D._drawerActive = null;
 D.applyDeck();
 D.setButtons(null);
 
+// --- a fight, wired (plan 3c, K1, K17, O6) -------------------------------------
+
+var FIGHT = { state: 'combat', reset: false, top: [
+    choice('b00000030', 0, 'Flee', { health: 1, flee: true }),
+    choice('b00000041', 1, 'Bash', { home: 'shortcut', plain: true, dim: true, health: 3 }), choice('b00000042', 2, 'Trip', { home: 'shortcut', plain: true, dim: true, health: 4 }),
+    choice('b00000051', 3, 'Taunt', { home: 'shortcut', health: 2 }),
+    choice('b00000001', 5, 'Inter-\nact', { aria: 'Interact', opens: true }),
+    choice('b00000043', 6, 'Kick', { home: 'shortcut', plain: true, dim: true, health: 5 }), choice('b00000044', 7, 'Grap-\nple', { home: 'shortcut', plain: true, dim: true, health: 6 }),
+    choice('b00000052', 8, 'Re-\nnew', { home: 'shortcut', health: 7 })] };
+D._drawerActive = null;
+D.setMoves(tower);
+clock += 600;
+D.setButtons(FIGHT);
+check('3c: a fight draws the server\'s cells on the deck, no arrow left',
+    labelsNow(), ['Flee', 'Bash', 'Trip', 'Taunt', 'empty', 'Inter-\nact', 'Kick', 'Grap-\nple', 'Re-\nnew', 'empty', 'empty', 'empty']);
+check('3c: a dimmed special attack is drawn dim and plain (O6) and stays a live button',
+    [deck.children[1].className.split(' ').indexOf('deck-dim') >= 0, deck.children[1].className.split(' ').indexOf('deck-shortcut'), deck.children[1].disabled],
+    [true, -1, false]);
+clock += 600;
+var before3c = presses.length;
+D._deckTap(1, 'deck');
+check('3c: and presses its id', presses.slice(before3c), [['b00000041', false]]);
+D._drawerActive = 'map';
+D.applyDeck();
+check('3c, K17: the Map tab\'s first cell is the deck\'s Flee', [D._mapMemo.cells[0].kind, D._mapMemo.cells[0].id], ['srv', 'b00000030']);
+clock += 600;
+D._deckTap(0, 'map');
+check('3c, K17: Flee on the Map tab presses the same id', presses[presses.length - 1], ['b00000030', false]);
+D.setDeckMode('dead');
+check('3c: dead, the Map tab\'s grid takes deck-dead as the deck does',
+    [deck.classList.contains('deck-dead'), mapDeck.classList.contains('deck-dead')], [true, true]);
+D.setDeckMode('');
+check('3c: and drops it on respawn', mapDeck.classList.contains('deck-dead'), false);
+D._drawerActive = null;
+D.applyDeck();
+D.setButtons(null);
+
+// --- the Health tab's buttons, wired (plan 3c, O3 to O5) -------------------------
+
+var vitalsDeck = new FakeEl('div');
+vitalsDeck.hidden = true;
+D._vitalsDeck = vitalsDeck;
+// The tab card (#dash-drawer): in a fight it takes deck-fight, which gives
+// the Health card the Map's taller cap (owner ruling O8, dashboard.css).
+var drawer3c = new FakeEl('div');
+D._drawer = drawer3c;
+function fightCard() { return drawer3c.classList.contains('deck-fight'); }
+function healthLabels() { return D._vitalsMemo.cells.map(function (c) { return c.kind === 'srv' ? c.label : c.kind; }); }
+var FREE3c = { state: 'free', reset: false, top: [
+    choice('b00000001', 5, 'Inter-\nact', { aria: 'Interact', opens: true }),
+    choice('b00000002', 9, 'Attack', { long: true, opens: true, longOpens: true, health: 1 })], side: [
+    choice('b00000061', 1, 'Bash', { home: 'shortcut', plain: true, opens: true, health: 3 }),
+    choice('b00000062', 2, 'Trip', { home: 'shortcut', plain: true, opens: true, health: 4 }),
+    choice('b00000063', 6, 'Venom\ncoat', { home: 'shortcut', plain: true, health: 5 })] };
+D._drawerActive = null;
+D.setMoves(tower);
+clock += 600;
+D.setButtons(FREE3c);
+check('3c: Health closed: its buttons stay hidden', vitalsDeck.hidden, true);
+D._drawerActive = 'vitals';
+D.applyDeck();
+check('3c, O3, O5: Health open out of a fight: Attack and the special attacks, four rows of two at the deck\'s size',
+    [vitalsDeck.hidden, healthLabels(), vitalsDeck.style.getPropertyValue('--deck-cols'), vitalsDeck.style.getPropertyValue('--deck-btn')],
+    [false, ['Attack', 'empty', 'Bash', 'Trip', 'Venom\ncoat', 'empty', 'empty', 'empty'], '2', '48px']);
+check('O8: out of a fight the card keeps the 30% cap (no deck-fight)', fightCard(), false);
+clock += 600;
+var beforeH = presses.length;
+D._deckTap(4, 'vitals');
+check('3c, O3: a special attack there presses its id, as on the deck', presses.slice(beforeH), [['b00000063', false]]);
+clock += 600;
+var beforeOpen = opens.length;
+D._deckTap(0, 'vitals');
+check('3c, O3: Attack there opens its pick (Char.Button.Open, the same id)',
+    opens.slice(beforeOpen).map(function (o) { return [o.id, o.long]; }), [['b00000002', false]]);
+D.setLevel({ seq: opens[opens.length - 1].seq, parent: 'b00000002', state: 'free', room: 5243, back: null, stay: false,
+    items: [choice('b00007001', 0, 'Straw\nEffigy'), choice('b00007002', 1, 'Rat')] });
+check('3c: the pick is drawn on Health\'s grid, Back first', healthLabels().slice(0, 3), ['back', 'Straw\nEffigy', 'Rat']);
+clock += 600;
+D._deckTap(1, 'vitals');
+check('3c: a pick there presses its id, and Health shows its buttons again',
+    [presses[presses.length - 1], healthLabels()[0]], [['b00007001', false], 'Attack']);
+flushTimers();
+clock += 600;
+D.setButtons(FIGHT);
+check('3c, O3: in a fight Health shows Flee, the special attacks and the contextual slots',
+    healthLabels(), ['Flee', 'Taunt', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'Re-\nnew', 'empty']);
+check('O8: Char.Buttons in state combat: the card takes deck-fight (the Map\'s taller cap)', fightCard(), true);
+// Sideways (O8): two rows of four, the slots laid row by row.
+var wasSidewaysO8 = win.ViewportFit.isSidewaysPhone;
+win.ViewportFit.isSidewaysPhone = function () { return true; };
+win.screen = { width: 800, height: 360 };
+sandbox.screen = win.screen;
+D.applyDeck();
+check('O8: sideways, Health is two rows of four, Flee, context 1 and moves 1 and 2 on the first',
+    [vitalsDeck.style.getPropertyValue('--deck-cols'), vitalsDeck.style.getPropertyValue('--deck-pad'), healthLabels()],
+    ['4', '4px', ['Flee', 'Taunt', 'Bash', 'Trip', 'Kick', 'Grap-\nple', 'Re-\nnew', 'empty']]);
+win.ViewportFit.isSidewaysPhone = wasSidewaysO8;
+win.screen = { width: 360, height: 800 };
+sandbox.screen = win.screen;
+D.applyDeck();
+check('O8: upright again, four rows of two', vitalsDeck.style.getPropertyValue('--deck-cols'), '2');
+check('3c: the same ids as the deck (P11)', D._vitalsMemo.cells.slice(0, 7).map(function (c) { return c.id; }),
+    [0, 3, 1, 2, 6, 7, 8].map(function (i) { return D._deckMemo.cells[i].id; }));
+clock += 600;
+var beforeF = presses.length;
+D._deckTap(0, 'vitals');
+check('3c: Flee there presses its id', presses.slice(beforeF), [['b00000030', false]]);
+clock += 600;
+D.deckLongPress(vitalsDeck.children[4]);
+check('3c: a long press in Health\'s grid is that grid\'s (Kick, where the deck\'s cell 4 is empty)',
+    presses[presses.length - 1], ['b00000043', false]);
+D._deckFingerDown(4, 'vitals');
+check('3c: a finger down there remembers that grid\'s cell', [D._fingerCell.which, D._fingerCell.cell.label], ['vitals', 'Kick']);
+D._deckFingerUp();
+D.setDeckMode('dead');
+check('3c: dead, Health\'s grid takes deck-dead', vitalsDeck.classList.contains('deck-dead'), true);
+D.setDeckMode('');
+doc.documentElement.classList.add('keyboard-open');
+D.applyDeck();
+check('3c: the keyboard up hides Health\'s buttons, as it hides the Map tab\'s', vitalsDeck.hidden, true);
+doc.documentElement.classList.remove('keyboard-open');
+D.applyDeck();
+check('3c: keyboard down: they show again', vitalsDeck.hidden, false);
+var store3c = win.localStorage;
+win.localStorage = { getItem: function () { return 'never'; }, setItem: function () {} };
+D.applyDeck();
+check('3c: touch controls Never: no buttons on Health', vitalsDeck.hidden, true);
+check('O8: touch controls Never: the card drops deck-fight', fightCard(), false);
+win.localStorage = store3c;
+D.applyDeck();
+check('3c: touch controls back on: they show again', vitalsDeck.hidden, false);
+check('O8: touch controls back on in the fight: deck-fight again', fightCard(), true);
+clock += 600;
+D.setButtons(FREE3c);
+check('O8: Char.Buttons in any other state: the card drops deck-fight', fightCard(), false);
+clock += 600;
+D.setButtons(FIGHT);
+D.setButtons(null);
+check('O8: disconnected (Char.Buttons null): the card drops deck-fight', fightCard(), false);
+clock += 600;
+D.setButtons(FIGHT);
+['column', 'slim', 'wide'].forEach(function (m) {
+    D.mode = m;
+    D.applyDeck();
+    check('3c: ' + m + ' mode (desktop or tablet): no buttons on Health', vitalsDeck.hidden, true);
+});
+D.mode = 'phone';
+D._drawerActive = null;
+D.applyDeck();
+check('3c: Health closed: hidden', vitalsDeck.hidden, true);
+D.setButtons(null);
+D._vitalsDeck = null;
+D._drawer = null;
+
 delete win.ViewportFit;
 win.screen = undefined;
 D.setMoves(null);

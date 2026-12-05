@@ -33,7 +33,8 @@ weaken with it:
 ::
 
 A caster or a taunt-focused fighter who lets Conviction bottom out is as spent
-as a swordsman out of Stamina. When it runs dry, break off and recover.
+as a swordsman out of Stamina. When it runs dry, <ansi fg="command">flee</ansi>
+and rest until it comes back.
 
 Companions, and some gear, hold part of the pool aside for as long as you
 keep them. That held share is not damage and rest will not return it, so

@@ -28,6 +28,18 @@ var HomeLocationNames = map[string]string{
 	"greenford":   "Greenford (The Cartographer's Rest)",
 }
 
+// TutorialHomeKey is the home a route 1 player ("New to text MUDs") gets when
+// their tutorial copy is made (plan 3c O23). The respawn hook maps it to that
+// player's own copy of TutorialRespawnRoom; it is in neither HomeLocations nor
+// HomeLocationNames, so sethome never lists or accepts it, and anywhere the
+// hook cannot map it ResolveRespawnRoom answers the default, the Mending Hut.
+// The player's home goes back to the default when they leave the copy.
+const TutorialHomeKey = "tutorial"
+
+// TutorialRespawnRoom is The Proving, the tutorial room a route 1 player
+// wakes in after a death during Dewey's tutorial (O23).
+const TutorialRespawnRoom = 6262
+
 // ResolveRespawnRoom returns the destination room ID for a
 // player respawning from death. Reads the player's "home" setting
 // and falls back to "default" if unset/invalid.

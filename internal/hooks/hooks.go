@@ -41,6 +41,8 @@ func RegisterListeners() {
 
 	// RoomChange Listeners
 	events.RegisterListener(events.RoomChange{}, LocationMusicChange)
+	// O23: before CleanupEphemeralRooms, which forgets a freed copy's rooms.
+	events.RegisterListener(events.RoomChange{}, ResetTutorialHomeOnLeave)
 	events.RegisterListener(events.RoomChange{}, CleanupEphemeralRooms)
 	events.RegisterListener(events.RoomChange{}, MobRoomChangeKnowledgeObservers)
 	events.RegisterListener(events.RoomChange{}, MobRoomChangeFactsAutoWithdraw)

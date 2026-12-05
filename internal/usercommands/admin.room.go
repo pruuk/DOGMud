@@ -141,6 +141,9 @@ func room_Edit_Containers(rest string, user *users.UserRecord, room *rooms.Room,
 	currentlyEditing := ContainerEdit{}
 
 	cmdPrompt, _ := user.StartPrompt(`room edit containers`, rest)
+	if cmdPrompt == nil {
+		return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 	cmdPrompt.RoomBound = true // edits this room; a move cancels it (#375)
 
 	question := cmdPrompt.AskMenu(containerMenu(containerOptions))
@@ -731,6 +734,9 @@ func room_Edit_Mutators(rest string, user *users.UserRecord, room *rooms.Room, f
 	}
 
 	cmdPrompt, _ := user.StartPrompt(`room edit mutators`, rest)
+	if cmdPrompt == nil {
+		return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 	cmdPrompt.RoomBound = true // edits this room; a move cancels it (#375)
 
 	selectedMutatorList := []string{}

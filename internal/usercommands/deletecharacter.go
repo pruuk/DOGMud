@@ -16,6 +16,9 @@ import (
 // type-the-name match.
 func DeleteCharacter(rest string, user *users.UserRecord, room *rooms.Room, flags events.EventFlag) (bool, error) {
 	cmdPrompt, _ := user.StartPrompt(`deletecharacter`, rest)
+	if cmdPrompt == nil {
+		return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 	cmdPrompt.NonModal = true
 
 	q1 := cmdPrompt.AskConfirm(

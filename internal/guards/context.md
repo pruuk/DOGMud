@@ -114,6 +114,23 @@ package main.
   merchant's wandering reaches another merchant's room (`maxwander + 1`
   exits, within its zone). `touch_label_guard_test.go` is guard 7's label
   half.
+- **Touch combat guards** (#779 plan 3c). `prompt_nil_check_guard_test.go`
+  (owner ruling O1): `users.StartPrompt` returns nil in a fight, so every
+  call in `internal/` and `modules/` must be assigned to a name, tested for
+  nil and returned on the next statement; a call anywhere else is flagged,
+  and `TestPromptNilCheckProblems_CanFail` proves the check can fail.
+  `touch_combat_move_order_guard_test.go` is spec guard 3's config half: the
+  shipped `Touch.CombatMoveOrder` names only player special moves
+  (`actions.PlayerMoves`), no Rhetoric verb, no repeat and no move that needs
+  an item. `quest_command_issued_noun_guard_test.go` (owner ruling O14):
+  quests key on the action, so no shipped quest trigger is `command_issued`
+  with a `noun:`; it also counts quest 28's nine bare `command_issued`
+  triggers, so an empty scan fails.
+  `playable_species_moves_guard_test.go` (owner ruling O24): every
+  `Selectable` species, as a bare character (no gear, mutations or items),
+  has at least one `actions.PlayerMoves` verb `actions.MoveAvailable`
+  allows, so Attack's moves level is never empty in a fight now that Break
+  off is gone (O16); it fails when no `Selectable` species loads.
 
 A guard that walks or globs must prove its input is not empty (a floor on
 files scanned, or a probe it must find), so a broken path fails instead of

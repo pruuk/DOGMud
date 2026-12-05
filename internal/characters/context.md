@@ -416,7 +416,10 @@ player's user id on every transition. The hook lands on
 player becomes busy. Wiring is idempotent per machine instance (a replaced
 machine is wired again), `Validate` calls it, and mob characters (user id 0)
 notify nothing. The hook is the push half of the menu gate; the shared busy
-check filed as #640 replaces the gate.
+check filed as #640 replaces the gate. The CombatPhase observer also queues
+`events.CombatStateChanged{UserId, InCombat}` when the transition crosses
+Idle (into or out of a fight, as `IsInCombat` reads it), so gmcp pushes the
+deck and `Commands.State` at once (#779, plan 3c).
 
 ### Heard talk topics (`heard.go`, #375 phase 1)
 
@@ -1915,13 +1918,13 @@ synchronous `AfterTransition` observer chains. Mobs only transition
 to `Dead`; the instance-cleanup observer fires synchronously and
 despawns the mob.
 
-Callers MUST pre-check before calling `Die`:
-1. `ReviveOnDeath` condition (prevents death; callers bail early if set)
-2. `LastSuicideRound` dedupe (if the call site can double-fire)
-3. Shadow Realm zone guard (player call sites only)
+Prechecks live in `hooks.RouteAttributedDeath`, not at call sites: it
+handles `ReviveOnDeath` and the `DeathQueued` token. Harm-driven death is
+deduped by `DeathQueued`. (The player command `suicide` and its
+`LastSuicideRound` dedupe were removed 2026-12-04, plan 3c O23.)
 
-`Die` is idempotent: if the Life machine is already `Dead` or
-`Respawning` it returns immediately without firing observers.
+`Die` is idempotent for a MOB only: a player cascades back to `Alive`, so a
+second call re-runs the whole cascade (see `die.go`).
 
 ### ResolveRespawnRoom (respawn_home.go)
 
@@ -1930,21 +1933,24 @@ func (c *Character) ResolveRespawnRoom() int
 ```
 
 Reads the player's `"home"` setting, looks it up in
-`HomeLocations`, and falls back to `"default"` (Sanctum Basin
-entrance, room 0) if unset or unrecognized.
+`HomeLocations`, and falls back to `"default"` (room 5209, The Mending
+Hut) if unset or unrecognized.
 
 `HomeLocations` maps setting key → room ID. `HomeLocationNames`
 maps setting key → display string. Both are exported maps consumed
-by `sethome.go` (key validation) and by `Respawn_PlayerTeleport.go`
-(destination resolution).
+by `sethome.go` (key validation and the list).
 
-Current entries:
+**The tutorial home (plan 3c O23).** `TutorialHomeKey` (`"tutorial"`) is
+set by a route 1 start (`usercommands/start.go`) and is in neither map, so
+`sethome` never offers or accepts it and `ResolveRespawnRoom` answers the
+default for it. The respawn hook (`hooks/Respawn_PlayerTeleport.go`,
+`respawnRoom`) maps it to the player's own copy of `TutorialRespawnRoom`
+(6262, The Proving) through `rooms.CopyOfIn` while the player is in their
+copy; `hooks.ResetTutorialHomeOnLeave` clears it when they leave the copy.
 
-| Key | Room ID | Display Name |
-|-----|---------|--------------|
-| `"default"` | 0 | Sanctum Basin |
-| `"thornwall"` | 468 | Thornwall City (Temple Interior) |
-| `"stillwater"` | 4123 | Stillwater (Temple of Stillwater) |
+Current entries: `default` and `coulee` (5209), `thornwall` (468),
+`stillwater` (4123), `newplymouth` (5901), `confluence` (6173),
+`greenford` (6291). Read `respawn_home.go` for the display names.
 
 ### MobInstanceId field
 

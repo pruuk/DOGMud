@@ -1,5 +1,22 @@
 # DOGMud Patch Notes
 
+## 2026-12-04: Fighting by touch
+
+- On a phone or tablet, the Attack button now works. Tap it to attack the one creature here that wants a fight. When there is more than one, or none that is hostile, it shows a list to choose from. Press and hold Attack for your special attacks.
+- In a fight, the arrows give way to Flee in the top left and up to four of your special attacks. When you use a special attack, all of them dim until you can use one again. You can still tap a dim one, and the game tells you why it waits.
+- A few buttons with a dotted edge come and go as the fight changes: Taunt when someone else is holding your foe, Assist when a party member is fighting something you are not and your auto attack is off, Potion when you carry one that heals, and Cancel while you are casting or busy.
+- The Map tab shows Flee in a fight.
+- On a phone, the Health tab shows your buttons beside your bars. Out of a fight you get Attack and your special attacks. In a fight you get Flee, your special attacks and the buttons the fight brings forward. With your phone on its side the buttons sit in two rows of four. In a fight the Health tab grows taller on most phones to make room; on the smallest phones the last row still scrolls into view.
+- You can't change your password, start picking a lock that is not on your keyring yet, disband a guild or answer any other question in the middle of a fight. You can still pick a lock that is already on your keyring. The game says "You can't do that while fighting." A question you had open is dropped when a fight starts. This is the same whether you tap or type.
+- If a fight starts while you are typing your password, the next line you type is set aside and never sent, so your password can't end up said aloud or in a chat. The game tells you when it does this. Pressing a button does not use up the set-aside line. On the web client this lasts only while there is text in your typing box: as soon as the box is empty, the set-aside ends and your triggers keep running.
+- While your command box hides what you type, the game's web client pauses its timers and triggers, so they can't send your half-typed password. When the box is shown again it is empty.
+- Screen reader users find the special attacks at the end of Attack's list.
+- In a fight, when you are knocked down, Flee becomes Stand, on the buttons, the Map tab and the Health tab. Tap it to get up, and Flee comes back. While you are grappled, Flee is dim; tapping it tells you why you can't flee.
+- In the tutorial's practice ring, you can't run from the effigy until Dewey asks you to. He tells you to wait.
+- If you die during Dewey's tutorial, you wake in the practice ring instead of the Mending Hut. Once Dewey sends you on, you wake at the Mending Hut as before. The `suicide` command is gone.
+- The `break` command and Break off in Attack's list are gone. To leave a fight, use Flee.
+- In the tutorial, the lessons to look at Dewey, pick up the token, size up the effigy and attack it now count when you use the buttons, and when you name Dewey or the effigy in your own words.
+
 ## 2026-12-01: Talking and answering by touch
 
 - On a phone or tablet, talking to someone turns the buttons above the command box into the conversation's choices. Each topic's button shows its number and the same mark as the text, such as 1 [!]. A [!] marks a quest on offer, a [?] marks a quest to hand in, and a [*] marks a topic worth asking about. Topics you have already heard look dimmer.

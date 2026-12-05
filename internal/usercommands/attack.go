@@ -12,6 +12,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/opinions"
 	"github.com/GoMudEngine/GoMud/internal/parties"
+	"github.com/GoMudEngine/GoMud/internal/questengine"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/state"
@@ -274,6 +275,12 @@ func Attack(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 				MobInstanceId: attackMobInstanceId,
 			})
 
+			// O14: a fight started on a mob is the action quests key on,
+			// whatever words named it (a typed name, a button's #N).
+			if engaged {
+				questengine.NotifyCommand(user, room.RoomId, `attack`, questengine.TargetMob(m))
+			}
+
 			if isFreshAggro {
 				if mob := mobs.GetInstance(attackMobInstanceId); mob != nil {
 					// Per-NPC opinion (chunk 1.1).
@@ -384,9 +391,12 @@ func Attack(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 				)
 			}
 
-			targeting.Commit(user.Character,
+			if targeting.Commit(user.Character,
 				state.ActorRef{UserId: attackPlayerId},
-				targeting.ReasonForAggroType(pvpAggroType))
+				targeting.ReasonForAggroType(pvpAggroType)) {
+				// O14: a fight started is the action quests key on.
+				questengine.NotifyCommand(user, room.RoomId, `attack`, questengine.TargetPlayer())
+			}
 
 			engage := combat.EngageMessages(user.Character, p.Character, combat.User, combat.User)
 

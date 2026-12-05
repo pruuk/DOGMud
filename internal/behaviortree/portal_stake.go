@@ -62,6 +62,9 @@ func startStakePrompt(user *users.UserRecord, mob *mobs.Mob, roomId int, req por
 		user.ClearPrompt()
 	}
 	p, _ := user.StartPrompt(PortalStakeCommand, ``)
+	if p == nil {
+		return // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 	p.NonModal = true
 	p.SetAsideLine = stakeSetAsideLine
 	p.Store(stakeStateMob, mob.InstanceId)

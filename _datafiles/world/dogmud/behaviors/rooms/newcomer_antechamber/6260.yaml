@@ -12,11 +12,13 @@ tree:
         - type: condition
           check: player_missing_quest
           quest: "28-helped"
+        # intercept before Dewey's line: mob_say fails when he is not in
+        # the room, and the gate must not hang on him.
+        - type: action
+          do: intercept
         - type: action
           do: mob_say
           mob_id: 9491
           text: >-
             Not yet. If you are not sure what to do, type
             <ansi fg="command">hint</ansi> and it will name your next step.
-        - type: action
-          do: intercept

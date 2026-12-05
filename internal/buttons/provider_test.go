@@ -11,7 +11,7 @@ import (
 func TestRegister_RefusesWhatTheClosedListsDoNotAllow(t *testing.T) {
 	require.Panics(t, func() { Register(FuncProvider{SlotName: RoleInteract, KindName: "hint"}) }, "a role takes no kind")
 	require.Panics(t, func() { Register(FuncProvider{SlotName: CellShortcut1, KindName: "potion"}) }, "potion is not a shortcut kind")
-	require.Panics(t, func() { Register(FuncProvider{SlotName: "flee"}) }, "flee is not a slot in 3a-1")
+	require.Panics(t, func() { Register(FuncProvider{SlotName: "dodge"}) }, "dodge is not a slot")
 	t.Cleanup(RegisterForTest(FuncProvider{SlotName: RoleMore}))
 	require.Panics(t, func() { Register(FuncProvider{SlotName: RoleMore}) }, "one provider per slot")
 	_, kept := Providers()[RoleInteract]
@@ -57,4 +57,32 @@ func TestDescriptorKey_NamesOneLevel(t *testing.T) {
 		"a step holding the separator")
 	require.Equal(t, Descriptor{Slot: RoleCast, Path: []string{"elemental"}, Titles: []string{"Cast"}}.key(),
 		Descriptor{Slot: RoleCast, Path: []string{"elemental"}, Titles: []string{"Spells"}}.key(), "a title only names Back, not the level")
+}
+
+// K2, K11: Flee is a fixed cell and takes no kind; each move cell takes
+// combat-move, each contextual cell contextual, the acting cell cancel, and
+// no other kind; row 5's cells still take any kind from ShortcutKinds. Only
+// the refused ones go through Register (a valid one would stay registered
+// for the whole test binary); a valid one is registered and undone at once.
+func TestRegister_TheCombatCellsTakeTheirOwnKinds(t *testing.T) {
+	for _, tc := range []struct {
+		slot, kind string
+		ok         bool
+	}{
+		{CellFlee, ``, true}, {CellFlee, `combat-move`, false},
+		{CellMove1, `combat-move`, true}, {CellMove4, `combat-move`, true},
+		{CellMove2, `contextual`, false}, {CellMove3, ``, false},
+		{CellContext1, `contextual`, true}, {CellContext3, `contextual`, true},
+		{CellContext2, `combat-move`, false}, {CellContext1, `hint`, false},
+		{CellActing, `cancel`, true}, {CellActing, `hint`, false}, {CellActing, ``, false},
+		{CellShortcut1, `combat-move`, true}, {CellShortcut2, `cancel`, true},
+	} {
+		p := FuncProvider{SlotName: tc.slot, KindName: tc.kind}
+		if tc.ok {
+			require.NotPanics(t, func() { RegisterForTest(p)() }, "%s with %q", tc.slot, tc.kind)
+			continue
+		}
+		require.Panics(t, func() { Register(p) }, "%s with %q", tc.slot, tc.kind)
+		require.Panics(t, func() { RegisterForTest(p) }, "%s with %q: the test door checks too", tc.slot, tc.kind)
+	}
 }

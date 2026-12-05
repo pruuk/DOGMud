@@ -1244,6 +1244,37 @@ and `get all <name>` that only matches a fixture says it is fixed in place.
 `go.go`'s player-arrival conversation boost starts a conversation only if
 `ambient.AllHaveBudget(destRoom)`: every player present can hear it out.
 
+## The touch deck's combat state (`touch_combat*.go`, `touch_attack.go`, #779 plan 3c)
+
+These register providers beside their commands, as Interact does.
+
+- `touch_combat.go`: `fleeProvider` (the `buttons.CellFlee` cell, line
+  `flee`; its face follows `actions.FleePosition`, O15 and O21: knocked down
+  it is Stand, aria "Stand up", line `stand`; grappled it stays Flee, dim,
+  aria "Flee (you are grappled)", and a tap runs `flee`, which says the
+  grapple line; the face `Key` is `flee` or `stand`), `moveProvider` (the four special attack cells, kind `combat-move`;
+  `settleMoves` picks them once per fight from `configs.Touch.CombatMoveOrder`
+  and `actions.MoveAvailable`, keeps them in the `buttons.Fight` record, and
+  reads them fresh out of a fight)
+  and `combatTargetRef`, which wraps `state.ActorRef.Ref`, the one formatter
+  of `#N` and `@N` (the form `actions.FigureRef` reads). Out of a fight the
+  move cells fill `Top.Side` and press as Attack's long level does.
+- `touch_combat_context.go`: `contextProvider` (the three contextual cells,
+  kind `contextual`): `planContext` ranks Cancel, Taunt, Assist and a healing
+  potion (`actions.FirstHealingPotion`), and `actingProvider` is Cancel's
+  `buttons.CellActing` out of a fight. `assist` and the Assist slot share
+  `assistMemberNamed`. `carriedAnywhere` is the press-time check for quaff
+  and throw: backpack or bandolier, through `poolHolds`.
+- `touch_attack.go`: `attackProvider` for `buttons.RoleAttack`. Its tap acts
+  on the one hostile creature (`actions.HostileTo`) or opens a pick; a long
+  press opens the special attacks level; a screen reader's pick ends with a
+  "Special attacks" item. In a fight the face opens always and scans nothing
+  (guard 9). `attackScanOf` is the per-build scan, shared through
+  `Context.Memo`.
+- `throw` and the spoiled-grenade check read `items.ItemSpec.IsThrowable`.
+- Every `StartPrompt` caller returns when it gets nil (a fight refuses the
+  question, owner ruling O1; see `internal/guards`).
+
 ## The touch deck's Interact (`touch_interact*.go`, #779)
 
 `interactProvider` fills the `buttons.RoleInteract` role and is the deck's
@@ -1266,7 +1297,7 @@ labels (`actions.VisibleLabels`).
 |---|---|
 | `touch_interact.go` | the provider, `interactActions`, `interactScan` and its `pick`, `oneOrPick`, `pickLevel`, `cellKey` (an item keeps its cell by ref, but a figure seen only as a shape by its `Figure #N` label, so a cell never relabels in a way that tells a player from a creature, B40); look (`lookThings`: Look's long level, shown only when something is listed), talk (`talkThings`, via `conversation.TopicsFor`), consider (`considerThings`: every figure below clear sight, B40), search |
 | `touch_interact_floor.go` | get, loot, corpse and container: `floorThings`, `corpseThings`, `lootThings`, `creatureCorpse` (below clear sight every corpse reads alike and gets a creature corpse's rows, B41), `lootable`, `containerContents`, `inContainer` (the press-time check for a container's content) |
-| `touch_interact_locks.go` | open, give, steal and plant: `lockTargets`, `holdsKey` (over `keyFor`, the test unlock and lock use), `lockActions` (Unlock, Pick lock with `findLockpicks`, Lock, Defuse with `actions.DefuseMinRank` and `actions.FindDisarmKit`), `actionableLocks` (Open lists the lock first, then its verbs), `quoteName`, `carried`, `carries`, `recipients`, `thief`, `marks` |
+| `touch_interact_locks.go` | open, give, steal and plant: `lockTargets`, `holdsKey` (over `keyFor`, the test unlock and lock use), `lockActions` (Unlock, Pick lock with `findLockpicks`, Lock, Defuse with `actions.DefuseMinRank` and `actions.FindDisarmKit`), `actionableLocks` (Open lists the lock first, then its verbs), `quoteName`, `carried`, `carries`, `poolHolds` (the one item scan behind `carries`, `carriedAnywhere` and `inContainer`), `recipients`, `thief`, `marks` |
 | `touch_interact_trade.go` | shop, bank, storage, craft and forage: `shopShown` (sends nothing, unlike `actions.RefuseIfShopClosed`), `merchantsHere`, `dealer` (the room's one merchant mob, owner ruling R23; none when any merchant here is not clearly seen), `recipeItems`, `recipeHolds`, `enchanted`, `enchantingCircle`, `actions.ForageableBiome` |
 
 Asleep, Interact's cell is empty (owner ruling R22). The guards that run the

@@ -492,7 +492,18 @@ own, unrelated action param.)
   aimed at the target, landed or not (#375 phase 7). `steal` and `plant` are
   sent on the attempt, before the contest: a step that needs the theft to
   land listens on `item_gain` of the item with `reason: steal` (quests 99 and
-  101; see "Item gains and their reason").
+  101; see "Item gains and their reason"). `look` is sent aimed at a
+  creature looked at by name or by ref (`look dewey`, a button's `look #N`;
+  `LookCreature` only, not a figure at shapes), and `attack` once a fight
+  started (the mob commit's `engaged`, or the player commit's result), never
+  on a refused attack.
+- **A step keys on the character's action, never on the words typed (O14,
+  owner 2026-12-04).** A `command_issued` trigger with a `noun:` matches the
+  exact words after the verb, so a touch button (which sends a ref) never
+  moves it. Use `command` aimed at the creature or item, `item_gain`, or
+  `look_at` for a room word. `internal/guards/quest_command_issued_noun_guard_test.go`
+  refuses a `command_issued` trigger with a noun in shipped quests; a bare
+  `command_issued` (the verb only) is fine, since a press sends the same verb.
 - **An `npc_say` line with `whisper: true` reaches the triggering player
   alone.** `npcCommand` turns it into the mob command `whisper @<userId>`,
   framed in asterisks so it stands out from combat text; the room hears

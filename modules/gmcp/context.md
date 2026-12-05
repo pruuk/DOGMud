@@ -588,7 +588,7 @@ payload schema and push triggers — this table is the map, not the schema.
 | `gmcp.Behavior.go` | `Behavior` | Behaviour-tree state (admin/builder tooling) |
 | `gmcp.Build.go` | `Build` | The admin web building tools' data feed. The whole builder is off (owner 2026-10-28, #375 phase 6 postponed until more big arcs land): `refuseWebBuilder` refuses every `Build.*` message in `handleBuildOp` before dispatch. The handlers stay for its return; the two doors in `buildQuestUpdate` are dormant until then: the loop door (`questDeps.loopWorld`, `loopVerdict`) and the destination check boot runs (`questDeps.destinations`, `destinationVerdict`; each refuses only the findings the save adds and warns about the quest's own standing ones) |
 | `gmcp.Delete_refs.go` | `Build` | The boot doors' checks for `Build.Room.Delete`, `Build.Item.Delete` and `Build.Mob.Delete`: `questRefsWithoutRoom` / `questRefsWithoutItem` / `questRefsWithoutMob` run the quest loop with the id gone and `dialogueRefsWithoutItem` the dialogue door, each returning only what the delete adds. `roomQuestRefs` backs `buildDeps.questRefs` (the room delete refuses, naming each quest and where); `itemQuestRefs` backs `refIterators.questRefs` in the item reference scan, which no longer walks quest rewards itself; `mobQuestRefs` backs `mobRefIterators.questRefs` in the mob scan, which no longer walks quest triggers itself (and covers a step `destination:` block's `mob`) |
-| `gmcp.CharOp.go` | — | `GMCPCharOp` + `handleCharOp`: inbound state-touching `Char.*` ops, deferred to MainWorker |
+| `gmcp.CharOp.go` | `Char.Input.Cleared` (inbound) | `GMCPCharOp` + `handleCharOp`: inbound state-touching `Char.*` ops, deferred to MainWorker; see "Char.Input.Cleared" below |
 | `gmcp.ButtonPress.go` | `Char.Button.Press`, `Char.Button.Open` (inbound) | `pressButton` / `pressButtonAs`: a touch button id (and long flag) run as typed input; `openButton`: a level; see "Char.Button.Press" and "Char.Buttons" |
 | `gmcp.Buttons.go` | `Char.Buttons`, `Char.Button.Level` | The touch deck's top level, sent on change to deck connections, and levels; see "Char.Buttons" |
 | `gmcp.Relay.go` | `Companion.Relay.*` | The companion key relay: installs `companionai.SetRelaySender`, forwards inbound relay messages to `companionai.RelayInbound` |
@@ -721,8 +721,13 @@ deck connection gets these (`deckConnection`): a web client whose
 `Client.Display` deck shows in a shape `buttons.GridOf` knows. Telnet,
 Mudlet and the AI port get nothing new.
 
-- `Char.Buttons {state, top, reset, note}` is `buttons.BuildTop` (`note`
-  omitted when empty). A once-a-round
+- `Char.Buttons {state, top, side, reset, note}` is `buttons.BuildTop` (`note`
+  and `side` omitted when empty; `side` is the special attack buttons for the
+  Health tab out of a fight, plan 3c). A button also carries `plain` (a
+  special attack drawn without the dotted edge), `health` (its slot on the
+  Health tab grid) and `flee` (the fight's Flee), each omitted when empty.
+  `sendButtons` ends a player's fight record out of a fight even with no deck
+  built. A once-a-round
   check (`buttonsWatchHandler`) sends it only when `buttons.Signature`
   differs from the last one sent (`lastSentButtons`), so idle rounds send
   nothing. It goes out with `reset` when an open level expires: a state
@@ -745,6 +750,19 @@ Mudlet and the AI port get nothing new.
   the deck at once, not at the next round. `buttonStaleHandler` answers
   `events.ButtonStale` (a choice press refused in `world.processInput`) as a
   stale press: `refusal.StaleButton` and the deck reset.
+- A change into or out of a fight (`events.CombatStateChanged`, queued by
+  `internal/characters`' combat observer only when CombatPhase crosses Idle)
+  checks the top too (`buttonsCombatStateChangedHandler`) and pushes
+  `Commands.State` (`GMCPCommandsModule.combatStateChangedHandler`). The
+  round watcher is registered at this module's init, before `main.go`
+  registers `hooks.DoCombat`, so it samples before the round's combat: a
+  player whose fight ended between rounds and who is committed again by the
+  mob's next swing would otherwise see the free deck, with no Flee, for up
+  to a round. `Commands.State` had no such lag (`newRoundHandler` only
+  queues `GMCPCommandsUpdate`, built after `DoCombat` in the same pass); its
+  push here serves a change outside a round. (The typed `break` these lines
+  once named was removed 2026-12-04, plan 3c O16.)
+  Signature dedupe keeps a fight's sends within guard 9's bound.
 - A screen reader change resets the deck like a deck change, because the
   fold (`internal/buttons/fold.go`, D30) changes every level: by the
   connection's report (`Client.Display` in `gmcp.ClientDisplay.go`, when
@@ -794,7 +812,8 @@ Mudlet and the AI port get nothing new.
   calls the helper must be named in that step's pattern.
 - What each state carries (`buttons.cellShown`): free and asleep the T, the
   roles and the shortcut cells (the other-exits cell free only, Interact
-  hidden asleep), combat the roles and the shortcut cells, and
+  hidden asleep), combat the roles, Flee, the special attack and contextual
+  cells and `shortcut-2`, and
   prompt, pages and dialogue their choices (`buttons.choiceTop`, with
   `Top.Note` "Type your answer" for a free-text question, whose empty top
   the client draws as the deck before the question, greyed, plan 3f C103,
@@ -823,6 +842,50 @@ open); `menu` is `user.MenuOrPromptOpen()` after the line.
 - The phone keyboard waits on it: `hotinput.js` `createSendWait` holds a
   non-chat line until its `seq` arrives, then keeps the keyboard up if `menu`
   is true and closes it otherwise. Chat lines keep it up without waiting.
+
+## Char.Input.Cleared: the web client's box is empty (`gmcp.CharOp.go`, plan 3c O9)
+
+Inbound, empty payload (the web client sends `{}`; it is not read). It is on
+the `GMCPCharOp` list in `HandleIAC`, because it touches the user record, and
+`handleCharOp` calls `users.(*UserRecord).EndSecretLineAside`: a pending
+set-aside (K31, a fight dropped a masked question) ends and the input
+unmasks, so the client's ticks and triggers run again. With none pending it
+does nothing and nothing is replied. While the player has client commands
+queued (`events.PendingInputs(uid) > 0`) it returns `events.CancelAndRequeue`
+and runs after them: a line sent before the box emptied (Enter on the
+password, held a tick by `world.go` `clientInputWaits`) takes the set-aside
+and never runs as a command. Deferred, never dropped, so a queued button
+press cannot leave the hold stuck.
+
+- The server tells the web client a set-aside began or ended with the raw
+  commands `SETASIDE:true` / `SETASIDE:false` (`users.SyncTextMask`, on a
+  change, websockets only, after `TEXTMASK`). The client
+  (`webclient-pure.html` `reportBoxClearedIfEmpty`) sends `Char.Input.Cleared`
+  once when `SETASIDE:true` arrives with an empty box, or when the player
+  empties the box by hand (an `input` event) while one holds. After sending
+  it, or after any line `SendData` sends while one holds (`setAsideLineSent`,
+  O12: that line takes the set-aside, so no report follows), Enter in the
+  still-masked box sends nothing until the unmask (`setAsideHoldsEnter`,
+  O11).
+- O13: a line of the client's still unanswered by `Char.Input.Done` when
+  `SETASIDE:true` arrives may be the line the server sets aside, so Enter is
+  held and no report goes (`inferSpendFromLineInFlight`). That line's Done,
+  with no `SETASIDE:false` before it, releases the hold, and so does
+  hotinput.js `MENU_WAIT_CEILING_MS` (2 seconds) when no Done comes (a line
+  refused at the queue cap gets none); then an empty box reports. This relies
+  on `SETASIDE:false` reaching the client before the Done of a line that took
+  the set-aside: `SyncTextMask` writes it to the socket's one ordered queue
+  while the line is handled, and the Done is an event written later in the
+  pass. An O12 hold is never released this way. If hotinput.js does not
+  load there is no ceiling, so nothing is inferred and O13 is off.
+- What this leaves open: a server more than 2 seconds behind (the ceiling
+  passes before the line is handled), and a third-party client's trigger
+  taking the set-aside (K31). Lines the client sends itself (`quit`,
+  `set screenreader`, macro and alias saves) take a pending set-aside and
+  are set aside, as since K31. The report's deferral also waits for commands
+  queued after it, so rapid presses prolong the hold until they stop.
+- Held by `tools/jstest/webclient-automation-pause.test.js` (K5 to K21) and
+  `gmcp.InputCleared_test.go`.
 
 ## Char.Quests: destination fields (`gmcp.Char.go`, #375 phase 4)
 

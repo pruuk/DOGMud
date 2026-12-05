@@ -233,9 +233,10 @@ var (
 	providers = map[string]Provider{}
 )
 
-// Register adds p for its slot, at init. A role with a kind, a shortcut cell
-// with a kind not in ShortcutKinds, any other slot, or a second provider for
-// one slot panics: a wiring mistake must stop the boot.
+// Register adds p for its slot, at init. A role or Flee with a kind, a
+// combat cell with another kind than its own (cellKinds), a row 5 shortcut
+// cell with a kind not in ShortcutKinds, any other slot, or a second
+// provider for one slot panics: a wiring mistake must stop the boot.
 func Register(p Provider) {
 	if err := checkProvider(p); err != nil {
 		panic(err)
@@ -314,13 +315,20 @@ func checkItem(slot string, it Item) error {
 	return nil
 }
 
-// checkProvider is the closed-list check Register and RegisterForTest share.
+// checkProvider is the closed-list check Register and RegisterForTest share:
+// a role and Flee take no kind (plan 3c K2); a combat move, contextual or
+// acting cell takes its one kind (cellKinds); row 5's cells take a kind from
+// ShortcutKinds; anything else is not a slot.
 func checkProvider(p Provider) error {
 	slot, kind := p.Slot(), p.Kind()
 	switch {
-	case slices.Contains(Roles, slot):
+	case slices.Contains(Roles, slot) || slot == CellFlee:
 		if kind != `` {
 			return fmt.Errorf("buttons: the %s role takes no shortcut kind, got %q", slot, kind)
+		}
+	case cellKinds[slot] != ``:
+		if kind != cellKinds[slot] {
+			return fmt.Errorf("buttons: cell %s takes the %q kind, got %q", slot, cellKinds[slot], kind)
 		}
 	case isShortcutCell(slot):
 		if !ShortcutKinds[kind] {

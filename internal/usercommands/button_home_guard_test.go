@@ -82,13 +82,12 @@ func oneHomeViolations(roots map[string]map[string]bool) []string {
 }
 
 // Guard 6 (R16, spec section 11): each command function is reachable under
-// exactly one top-level fixed button's tree. The T is one tree (go).
+// exactly one top-level fixed button's tree. The T is one tree (go). Attack
+// is the real provider (plan 3c): its tap attacks the one hostile creature.
 func TestButtons_EachCommandHasOneHome(t *testing.T) {
-	cleanup := seedAllRegistries()
-	defer cleanup()
+	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	t.Cleanup(func() { buttons.Forget(user.UserId) })
-	t.Cleanup(buttons.RegisterForTest(attackProbe("attack #100")))
 	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck}
 	roots := homeRoots(ctx)
 	require.Equal(t, map[string]bool{buttons.RootT: true}, roots[`go`], "premise: the T was walked as one tree")
@@ -153,4 +152,87 @@ func TestButtons_OneHomeGuardRefusesAShortcutItemWithNoKind(t *testing.T) {
 func TestButtons_ShortcutKindsAreTheClosedList(t *testing.T) {
 	require.Equal(t, map[string]bool{"combat-move": true, "contextual": true, "dropped-condition": true,
 		"hint": true, "wake": true, "cancel": true}, buttons.ShortcutKinds)
+}
+
+// Guard 6 in a fight (plan 3c): target, the moves and Cancel each have one
+// fixed home, Attack's tree (Break off was removed, O16); Flee's is its own cell
+// ("Combat: Flee"); stomp, knee and tailsweep have no button (K4). The
+// combat cells that bring them forward are shortcuts, which the walk skips.
+func TestButtons_EachCommandHasOneHomeInAFight(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	fightKit(t, user)
+	castSpell(t, user)
+	addSkeleton(t, room, 101)
+	engageFoe(t, user, 101) // two foes: the tap opens the target pick
+	roots := homeRoots(interactCtx(user, room))
+	for cmd, root := range map[string]string{`target`: buttons.RoleAttack, `fire`: buttons.RoleAttack,
+		`cancel`: buttons.RoleAttack, `flee`: buttons.CellFlee} {
+		require.Equal(t, map[string]bool{root: true}, roots[cmd], "%s has one fixed home", cmd)
+	}
+	require.NotContains(t, roots, `break`, "break is gone (O16)")
+	for _, variant := range []string{`stomp`, `knee`, `tailsweep`} {
+		require.NotContains(t, roots, variant, "%s is Kick's or Trip's, never a button (K4)", variant)
+	}
+	require.Empty(t, oneHomeViolations(roots))
+}
+
+// Guard 6, the closed list in a fight (R16, plan 3c K2): every combat cell
+// shown is a shortcut whose provider names its kind from ShortcutKinds,
+// except Flee, a fixed button with no kind; every combat cell's provider is
+// registered with that kind, shown or not.
+func TestButtons_CombatCellsAreShortcutsButFlee(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	fightKit(t, user)
+	castSpell(t, user)
+	providers := buttons.Providers()
+	for slot, kind := range combatCellKinds {
+		p := providers[slot]
+		require.NotNil(t, p, "%s has a provider", slot)
+		require.Equal(t, kind, p.Kind(), "%s's kind", slot)
+		if kind != `` {
+			require.True(t, buttons.ShortcutKinds[kind], "%s: %q is on the closed list", slot, kind)
+		}
+	}
+	seen := map[string]bool{}
+	buttons.Walk(interactCtx(user, room), func(v buttons.Visit) {
+		if _, combat := combatCellKinds[v.Root]; !combat || v.Level != nil {
+			return
+		}
+		seen[v.Root] = true
+		want := buttons.HomeShortcut
+		if v.Root == buttons.CellFlee {
+			want = buttons.HomeFixed
+		}
+		require.Equal(t, want, v.RootHome, "%s's home", v.Root)
+	})
+	for _, slot := range []string{buttons.CellFlee, buttons.CellMove1, buttons.CellContext1, buttons.CellContext2} {
+		require.True(t, seen[slot], "premise: %s shows (Flee; fire; Cancel and the potion, K9)", slot)
+	}
+}
+
+// Guard 6, plan 3c K11: out of a fight, while the player casts in a room
+// with no other exits, Cancel comes forward in the acting cell as a cancel
+// shortcut, and its one fixed home is still Attack's long level.
+func TestButtons_CancelHasOneHomeWhileActing(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	castSpell(t, user)
+	ctx := interactCtx(user, room)
+	require.Equal(t, buttons.StateFree, ctx.State, "premise: casting is the free state")
+	acting := false
+	buttons.Walk(ctx, func(v buttons.Visit) {
+		if v.Root == buttons.CellActing && v.Level == nil {
+			acting = true
+			require.Equal(t, buttons.HomeShortcut, v.RootHome)
+		}
+	})
+	require.True(t, acting, "premise: room 1's only exit is north, a T exit, so the acting cell shows (K11)")
+	roots := homeRoots(interactCtx(user, room))
+	require.Equal(t, map[string]bool{buttons.RoleAttack: true}, roots[`cancel`])
+	require.Empty(t, oneHomeViolations(roots))
 }

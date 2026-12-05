@@ -89,6 +89,21 @@ type MenuChanged struct {
 
 func (m MenuChanged) Type() string { return `MenuChanged` }
 
+// CombatStateChanged fires when a player goes into a fight (InCombat true)
+// or out of one (InCombat false): their CombatPhase crossed Idle, as
+// Character.IsInCombat reads it. Moves inside a fight (a retarget, a flee
+// attempt) do not fire it. internal/characters queues it from the combat
+// observer (WireBusyObservers); gmcp pushes Char.Buttons and Commands.State
+// at once, since a re-commit by a mob's swing lands after the round's own
+// check of both (#779, plan 3c).
+type CombatStateChanged struct {
+	UserId   int
+	InCombat bool
+}
+
+// Type names the event for the listener registry.
+func (c CombatStateChanged) Type() string { return `CombatStateChanged` }
+
 // InputDone is queued after the server has handled one typed web client line
 // (plan 6, spec 2026-11-14 R6). gmcp pushes it as Char.Input.Done {seq, menu}
 // so the phone keyboard can wait for its own line. It carries the line's

@@ -197,7 +197,8 @@ check('a prompt with no choices greys the T instead (plan 3f C103)',
 var prompt = TD.mapCells(tower, TD.mapShape(PHONE, false), promptSt);
 check('a prompt: the Map tab\'s T held (D31)', prompt.filter(function (c) { return c.kind === 'move'; }).every(function (c) { return c.held; }), true);
 var combat = TD.deckCells(tower, PHONE, TD.buttonsIn(TD.deckStart(), { state: 'combat', top: TOP.top, reset: false }, 0));
-check('combat: the T dimmed, the roles live (the combat default)', [combat[6].combat, combat[5].kind], [true, 'srv']);
+check('combat: no arrow and no exits button where the server sends none (plan 3c K1), the roles live',
+    [kinds(combat).slice(0, 4), kinds(combat).slice(6, 9), combat[5].kind], [['empty', 'empty', 'empty', 'empty'], ['empty', 'empty', 'empty'], 'srv']);
 
 var sideTop = { state: 'free', reset: false, top: [
     { id: 'b00000001', cell: 8, label: 'Inter-\nact', kind: 'command', home: 'fixed', opens: true },

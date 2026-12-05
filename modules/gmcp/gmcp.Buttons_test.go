@@ -95,10 +95,14 @@ func watchRounds(n int) {
 	}
 }
 
+// startDeckFight puts u in a fight with mob 721, and ends the deck's fight
+// record for u when the test ends (plan 3c K19: the record lasts until a
+// build out of a fight or Forget, so it must not reach the next test).
 func startDeckFight(t *testing.T, u *users.UserRecord) {
 	t.Helper()
 	require.NoError(t, u.Character.CombatPhase.TransitionToEngaging(
 		combatphase.EngagingData{Target: state.ActorRef{MobInstanceId: 721}}, state.TransitionReason{}))
+	t.Cleanup(func() { buttons.EndFight(u.UserId) })
 }
 
 // interactOpens is a test Interact: its level lists "look <ref>" for each
@@ -378,6 +382,14 @@ func TestWireFreeze_ButtonsFieldNames(t *testing.T) {
 	for _, k := range []string{"id", "cell", "label", "aria", "icon", "kind", "home", "dim", "long", "opens", "longOpens", "pin"} {
 		require.Contains(t, keysOf(buttons.Button{}), k)
 	}
+	require.Contains(t, keysOf(buttons.Button{Plain: true}), "plain", "plan 3c O6, K21")
+	require.NotContains(t, keysOf(buttons.Button{}), "plain", "a button drawn as before sends no key")
+	require.Contains(t, keysOf(buttons.Button{Health: 1}), "health", "the Health tab's slot (plan 3c, owner UNIFY rule)")
+	require.NotContains(t, keysOf(buttons.Button{}), "health", "a button not on the Health tab sends no key")
+	require.Contains(t, keysOf(buttons.Button{Flee: true}), "flee", "the Map tab finds Flee by it (plan 3c K17)")
+	require.NotContains(t, keysOf(buttons.Button{}), "flee", "any other button sends no key")
+	require.Contains(t, keysOf(buttons.Top{Side: []buttons.Button{{Id: "x"}}}), "side", "plan 3c O3, K29")
+	require.NotContains(t, keysOf(buttons.Top{}), "side", "a top with nothing beside it sends no key")
 	for _, k := range []string{"seq", "parent", "back", "items", "more", "stay", "state", "room"} {
 		require.Contains(t, keysOf(buttons.Level{}), k)
 	}
@@ -575,6 +587,83 @@ func TestButtonsMenuChanged_ChecksTheDeck(t *testing.T) {
 	require.Equal(t, buttons.StateDialogue, tops[0].(buttons.Top).State)
 }
 
+// deliverCombatStateChanged runs userId's queued CombatStateChanged events
+// through the registered listeners, as the queue would, and counts them.
+func deliverCombatStateChanged(userId int) int {
+	n := 0
+	for _, e := range events.DrainQueuedByTypeForTest(`CombatStateChanged`) {
+		if c, ok := e.(events.CombatStateChanged); ok && c.UserId == userId {
+			events.DoListeners(c)
+			n++
+		}
+	}
+	return n
+}
+
+// runQueuedCommandsUpdates runs the queued GMCPCommandsUpdate events for
+// userId, as the queue would, and counts them.
+func runQueuedCommandsUpdates(userId int) int {
+	n := 0
+	for _, e := range events.DrainQueuedByTypeForTest(`GMCPCommandsUpdate`) {
+		if c, ok := e.(GMCPCommandsUpdate); ok && c.UserId == userId {
+			GMCPCommandsModule{}.buildAndSendGMCPPayload(c)
+			n++
+		}
+	}
+	return n
+}
+
+// A fight that ends between rounds leaves the player Idle while the mob
+// still targets them, and its next swing commits them again. (The name
+// keeps the typed `break` this was written for, removed 2026-12-04, O16.) The round's deck check runs before the
+// round's combat (gmcp registers its NewRound listener at init, before
+// main.go registers hooks' DoCombat), so it saw them free. The change into
+// or out of combat pushes the deck and Commands.State at once
+// (events.CombatStateChanged), so Flee is on the phone while the hits land.
+func TestButtons_AReCommitAfterBreakPushesTheDeckAndCommandsStateAtOnce(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	viewer.Character.WireBusyObservers() // NewTestUser builds no busy wiring
+	clear := func() {
+		events.DrainQueuedByTypeForTest(`CombatStateChanged`)
+		events.DrainQueuedByTypeForTest(`GMCPCommandsUpdate`)
+	}
+	clear()
+	t.Cleanup(clear)
+
+	startDeckFight(t, viewer)
+	watchRounds(1)
+	clear()
+	require.Equal(t, buttons.StateCombat, drainFrames(viewer.UserId)[`Char.Buttons`][0].(buttons.Top).State, "premise")
+
+	step := func(what string, wantDeck, wantMode string) {
+		t.Helper()
+		require.Equal(t, 1, deliverCombatStateChanged(viewer.UserId), "%s: one change", what)
+		require.Equal(t, 1, runQueuedButtonUpdates(), "%s: the deck is checked at once", what)
+		require.Equal(t, 1, runQueuedCommandsUpdates(viewer.UserId), "%s: Commands.State is queued at once", what)
+		frames := drainFrames(viewer.UserId)
+		require.Len(t, frames[`Char.Buttons`], 1, what)
+		top := frames[`Char.Buttons`][0].(buttons.Top)
+		require.Equal(t, wantDeck, top.State, what)
+		hasFlee := false
+		for _, b := range top.Top {
+			hasFlee = hasFlee || b.Flee
+		}
+		require.Equal(t, wantDeck == buttons.StateCombat, hasFlee, "%s: Flee shows in a fight only", what)
+		require.Len(t, frames[`Commands.State`], 1, what)
+		require.Equal(t, wantMode, frames[`Commands.State`][0].(GMCPCommandsState).Mode, what)
+	}
+
+	viewer.Character.EndAggro() // the fight ends between rounds
+	step("fight ends", buttons.StateFree, `exploration`)
+
+	startDeckFight(t, viewer) // the mob's next swing commits them again
+	step("re-commit", buttons.StateCombat, `combat`)
+
+	// A move inside the fight is no change into or out of it.
+	require.NoError(t, viewer.Character.CombatPhase.TransitionToDisengaging(state.TransitionReason{}))
+	require.Zero(t, deliverCombatStateChanged(viewer.UserId), "a flee attempt stays in the fight")
+}
+
 // Owner ruling 3 (2026-11-30) on the wire: a fight that begins during a talk
 // closes it (the busy push, internal/users init), the close checks the deck
 // at once (C11), and the deck sent is the fight's, with no choice in it; a
@@ -608,6 +697,47 @@ func TestButtons_AFightClosesTheTalkAndTheDeckShowsTheFight(t *testing.T) {
 	require.False(t, pressButton(viewer, held), "a talk button pressed after the fight began")
 	require.Empty(t, queuedInputs(viewer.UserId), "never queued")
 	msgs := events.DrainQueuedMessagesForTest(viewer.UserId)
+	require.Len(t, msgs, 1)
+	require.Contains(t, msgs[0], refusal.StaleButtonLine)
+}
+
+// Plan 3c O1 on the wire: a fight that begins under a question drops it,
+// modal too (the busy push, internal/users init), the drop checks the deck
+// at once, and the deck sent is the fight's, with no choice in it; a choice
+// still on the phone is refused as stale and never queued.
+func TestButtons_AFightDropsTheQuestionAndTheDeckShowsTheFight(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	p, ok := viewer.StartPrompt("guild", "disband") // modal: before O1 a fight left it open
+	require.True(t, ok)
+	t.Cleanup(viewer.ClearPrompt)
+	p.AskConfirm("Disband the guild?", "Yes", "No")
+	asked := deckTop(t, viewer)
+	require.Equal(t, buttons.StatePrompt, asked.State, "premise: the deck is the question's")
+	held := choiceAt(t, asked, 1).Id
+
+	viewer.Character.WireBusyObservers() // NewTestUser builds no busy wiring
+	events.DrainQueuedMessagesForTest(viewer.UserId)
+	startDeckFight(t, viewer)
+	require.Nil(t, viewer.GetPrompt(), "the fight drops the question")
+	msgs := events.DrainQueuedMessagesForTest(viewer.UserId)
+	require.Len(t, msgs, 1)
+	require.Contains(t, msgs[0], "You break off as the fight begins.")
+	for _, mc := range events.DrainQueuedMenuChangedForTest(viewer.UserId) {
+		events.DoListeners(mc) // as the queue delivers it: init's registration checks the deck
+	}
+	require.Equal(t, 1, runQueuedButtonUpdates(), "the drop checks the deck at once")
+	tops := drainFrames(viewer.UserId)[`Char.Buttons`]
+	require.Len(t, tops, 1)
+	fight := tops[0].(buttons.Top)
+	require.Equal(t, buttons.StateCombat, fight.State)
+	for _, b := range fight.Top {
+		_, _, isChoice := buttons.ResolveMenu(viewer.UserId, b.Id)
+		require.False(t, isChoice, "cell %d carries a choice id in a fight", b.Cell)
+	}
+
+	require.False(t, pressButton(viewer, held), "a choice pressed after the fight began")
+	require.Empty(t, queuedInputs(viewer.UserId), "never queued")
+	msgs = events.DrainQueuedMessagesForTest(viewer.UserId)
 	require.Len(t, msgs, 1)
 	require.Contains(t, msgs[0], refusal.StaleButtonLine)
 }
@@ -692,4 +822,18 @@ func TestButtonsUpdate_AStateChangeExpiresTheLevelAtOnce(t *testing.T) {
 	require.False(t, open)
 	watchRounds(1)
 	require.Empty(t, drainFrames(viewer.UserId)[`Char.Buttons`], "the next round sends nothing more")
+}
+
+// Plan 3c K19: a player out of a fight loses the fight record even when no
+// deck is built for them (sendButtons returns early for a connection that is
+// not a deck), so the next fight does not inherit it.
+func TestSendButtons_NotADeckStillEndsAnOutOfCombatFightRecord(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	connections.UpdateClientSettings(viewer.ConnectionId(), func(cs *connections.ClientSettings) { cs.Deck = connections.DeckReport{} })
+	require.False(t, viewer.Character.IsInCombat())
+	buttons.SetFight(viewer.UserId, buttons.Fight{Moves: []string{"bash"}})
+	t.Cleanup(func() { buttons.EndFight(viewer.UserId) })
+	require.False(t, sendButtons(viewer, false), "not a deck: nothing is built")
+	_, has := buttons.FightOf(viewer.UserId)
+	require.False(t, has, "the stale fight record ended")
 }

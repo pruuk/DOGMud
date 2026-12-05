@@ -29,7 +29,6 @@ commands:
     plan: "3b"
   - verb: attack
     home: "Attack"
-    plan: "3c"
   - verb: auction
     typed: "bids are amounts (R13)"
   - verb: bank
@@ -40,22 +39,17 @@ commands:
     typed: "an amount (R13)"
   - verb: bash
     home: "Attack > special moves"
-    plan: "3c"
   - verb: biome
     typed: "a reference line about the biome; Look shows the room (owner 2026-11-28)"
   - verb: bounty
     home: "More > Character > Bounties"
     plan: "3b"
-  - verb: break
-    home: "Attack > Break off"
-    plan: "3c"
   - verb: bug
     typed: "bug, report, suggest and petition take free text (spec 7.5)"
   - verb: buy
     home: "Interact > Shop > Buy (the room's one merchant, owner 2026-11-28)"
   - verb: cancel
     home: "Attack > Cancel"
-    plan: "3c"
   - verb: cast
     home: "Cast"
     plan: "3e"
@@ -69,7 +63,6 @@ commands:
     typed: "a client check for Mudlet; the web client does not use it"
   - verb: cocoon
     home: "Attack > special moves"
-    plan: "3c"
   - verb: companion
     home: "More > People > Companions and Pets"
     plan: "3b"
@@ -114,7 +107,6 @@ commands:
     plan: "3b"
   - verb: drain
     home: "Attack > special moves"
-    plan: "3c"
   - verb: drink
     home: "More > Recover > Eat or drink"
     plan: "3b"
@@ -131,10 +123,8 @@ commands:
     typed: "jail only; the jail text names it"
   - verb: fire
     home: "Attack > special moves"
-    plan: "3c"
   - verb: flee
     home: "Combat: Flee"
-    plan: "3c"
   - verb: follow
     home: "More > People > Follow"
     plan: "3b"
@@ -152,10 +142,8 @@ commands:
     home: "the T (movement buttons)"
   - verb: gore
     home: "Attack > special moves"
-    plan: "3c"
   - verb: grapple
     home: "Attack > special moves"
-    plan: "3c"
   - verb: guild
     typed: "spec 7.5"
   - verb: help
@@ -177,13 +165,11 @@ commands:
     panel: "4b"
   - verb: kick
     home: "Attack > special moves"
-    plan: "3c"
   - verb: killstats
     home: "More > Character > Kill stats"
     plan: "3b"
   - verb: knee
-    home: "Attack > special moves"
-    plan: "3c"
+    home: "Attack > special moves (Kick)"
   - verb: leaderboard
     typed: "a reference table, rarely read"
   - verb: list
@@ -204,7 +190,6 @@ commands:
     typed: "the Map tab shows the map (owner 2026-11-28)"
   - verb: maul
     home: "Attack > special moves"
-    plan: "3c"
   - verb: motd
     typed: "the message of the day shows at login (owner 2026-11-28)"
   - verb: mudletmap
@@ -262,7 +247,6 @@ commands:
     typed: "hidden; only the portal stake prompt runs it"
   - verb: pounce
     home: "Attack > special moves"
-    plan: "3c"
   - verb: print
     typed: "spec 7.5"
   - verb: printline
@@ -280,7 +264,6 @@ commands:
     typed: "spec 7.5"
   - verb: rake
     home: "Attack > special moves"
-    plan: "3c"
   - verb: rally
     home: "Cast > Rhetoric"
     plan: "3e"
@@ -346,7 +329,7 @@ commands:
   - verb: spells
     typed: "Cast's own levels list the spells you know (owner 2026-11-28)"
   - verb: stand
-    home: "More > Recover > Stand"
+    home: "More > Recover > Stand; in a fight, the Flee cell while knocked down (O15)"
     plan: "3b"
   - verb: start
     typed: "account creation only"
@@ -358,33 +341,26 @@ commands:
   - verb: steal
     home: "Interact > Steal"
   - verb: stomp
-    home: "Attack > special moves"
-    plan: "3c"
+    home: "Attack > special moves (Kick)"
   - verb: storage
     home: "Interact > Storage > List"
   - verb: stow
     home: "Interact > Storage > Stow"
   - verb: suggest
     typed: "bug, report, suggest and petition take free text (spec 7.5)"
-  - verb: suicide
-    typed: "spec 7.5"
   - verb: tailsweep
-    home: "Attack > special moves"
-    plan: "3c"
+    home: "Attack > special moves (Trip)"
   - verb: talk
     home: "Interact > Talk"
   - verb: target
     home: "Attack (in a fight the pick switches the target, D20)"
-    plan: "3c"
   - verb: taunt
     home: "Cast > Rhetoric"
     plan: "3e"
   - verb: throttle
     home: "Attack > special moves"
-    plan: "3c"
   - verb: throw
     home: "Attack > special moves"
-    plan: "3c"
   - verb: time
     typed: "a reference line, rarely needed"
   - verb: title
@@ -400,7 +376,6 @@ commands:
     panel: "4b"
   - verb: trip
     home: "Attack > special moves"
-    plan: "3c"
   - verb: tutorial
     home: "More > Help > Tutorial"
     plan: "3b"
@@ -413,7 +388,6 @@ commands:
     panel: "4b"
   - verb: venom-coat
     home: "Attack > special moves"
-    plan: "3c"
   - verb: wake
     home: "More > Recover (posture row, P10)"
     plan: "3b"

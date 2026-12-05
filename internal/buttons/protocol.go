@@ -51,6 +51,21 @@ type Button struct {
 	// Pin keeps a choice in one cell on every page while the client pages a
 	// choice list: a menu's Leave, a card's Leave (plan 3f decisions C2, C3).
 	Pin bool `json:"pin"`
+	// Plain is a shortcut the client draws without the dotted shortcut
+	// edge: a special attack, which a fight settles rather than the game
+	// bringing it forward for the moment (plan 3c O6, K21). Home stays
+	// shortcut. Omitted when false.
+	Plain bool `json:"plain,omitempty"`
+	// Health is the button's slot on the Health tab's grid beside the bars
+	// (four rows of two, counted from 1 in reading order), or 0 when the
+	// Health tab does not show it (plan 3c O3 to O5). The server names the
+	// slot (healthSlots) so the client keeps no copy of the deck's places.
+	// Omitted when 0.
+	Health int `json:"health,omitempty"`
+	// Flee marks the fight's Flee button (CellFlee's), which the web client
+	// also draws in the Map tab's T (plan 3c K17), so the client finds it by
+	// this mark rather than by its cell. Omitted when false.
+	Flee bool `json:"flee,omitempty"`
 }
 
 // Top is the Char.Buttons payload: the state, the top level's buttons,
@@ -63,6 +78,12 @@ type Top struct {
 	Top   []Button `json:"top"`
 	Reset bool     `json:"reset"`
 	Note  string   `json:"note,omitempty"`
+	// Side is buttons the client draws beside the Health tab's bars, never
+	// on the deck grid: out of a fight (free and asleep), the four special
+	// attacks' cells (plan 3c O3, K29). Each carries its move cell's grid
+	// cell and its content's shortcut id, so a press is the deck's press.
+	// Omitted when empty: in a fight the moves are on the grid.
+	Side []Button `json:"side,omitempty"`
 }
 
 // Level is the Char.Button.Level payload, the answer to one

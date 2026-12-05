@@ -41,7 +41,6 @@ help:
       - wake
       - spells
       - status
-      - suicide
       - title
       - toxicity
     communication:
@@ -74,7 +73,6 @@ help:
       - assist
       - attack
       - bash
-      - break
       - cancel
       - cast
       - consider

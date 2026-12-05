@@ -61,14 +61,57 @@ func TestCellShown_WhatEachStateShows(t *testing.T) {
 	}{
 		{StateFree, CellNorth, true}, {StateFree, CellOtherExits, true}, {StateFree, RoleInteract, true}, {StateFree, CellShortcut1, true},
 		{StateAsleep, CellNorth, true}, {StateAsleep, CellOtherExits, false}, {StateAsleep, RoleMore, true},
-		{StateCombat, CellNorth, false}, {StateCombat, CellOtherExits, false}, {StateCombat, RoleAttack, true}, {StateCombat, CellShortcut1, true},
+		{StateCombat, CellNorth, false}, {StateCombat, CellOtherExits, false}, {StateCombat, RoleAttack, true},
+		// K1: in a fight row 5's first cell is the third contextual slot's;
+		// shortcut-2 stays for a dropped condition (plan 3g).
+		{StateCombat, CellShortcut1, false}, {StateCombat, CellShortcut2, true},
 		{StateAsleep, CellShortcut2, true}, {StatePrompt, CellShortcut1, false}, {StateDialogue, CellShortcut2, false},
 		{StatePrompt, RoleInteract, false}, {StatePrompt, CellNorth, false},
 		{StateDialogue, RoleInteract, false}, {StateDialogue, CellNorth, false},
 		{StatePages, CellNorth, false}, {StatePages, RoleInteract, false}, {StatePages, CellShortcut1, false},
 		{StateFree, "flee", false},
 		{StateAsleep, RoleInteract, false}, {StateCombat, RoleInteract, true},
+		// K1, K2: the combat cells show in a fight only.
+		{StateCombat, CellFlee, true}, {StateCombat, CellMove1, true}, {StateCombat, CellMove4, true},
+		{StateCombat, CellContext1, true}, {StateCombat, CellContext3, true},
+		{StateFree, CellFlee, false}, {StateFree, CellMove2, false}, {StateFree, CellContext2, false},
+		{StateAsleep, CellMove3, false}, {StatePrompt, CellFlee, false}, {StateDialogue, CellContext1, false},
+		// K11: Cancel's acting cell is the free state's only.
+		{StateFree, CellActing, true}, {StateAsleep, CellActing, false}, {StateCombat, CellActing, false},
+		{StatePrompt, CellActing, false},
 	} {
 		require.Equal(t, tc.want, cellShown(tc.state, tc.cell), "%s in %s", tc.cell, tc.state)
 	}
+}
+
+// combatPlaces is the approved mockup's combat deck (final-review.html,
+// spec revision 4, fact S45) by cell name: upright Flee 0, the moves 1, 2,
+// 6 and 7, the contextual slots 3 and 8; sideways Flee 0, the moves 1 to 4,
+// the contextual slots 5, 6 and 12.
+var combatPlaces = map[string]map[string]int{
+	"upright": {CellFlee: 0, CellMove1: 1, CellMove2: 2, CellContext1: 3, CellMove3: 6, CellMove4: 7, CellContext2: 8},
+	"sideways": {CellFlee: 0, CellMove1: 1, CellMove2: 2, CellMove3: 3, CellMove4: 4, CellContext1: 5, CellContext2: 6,
+		CellContext3: 12},
+}
+
+// K1: each combat cell's index on both grids is the mockup's; the upright
+// deck has no third contextual slot; Cancel's acting cell is the
+// other-exits cell's place (K11).
+func TestCellIndex_PlacesTheCombatCellsAsTheMockupDoes(t *testing.T) {
+	for name, deck := range map[string]connections.DeckReport{"upright": upright, "sideways": sideways} {
+		for cell, want := range combatPlaces[name] {
+			got, ok := CellIndex(deck, cell)
+			require.True(t, ok, "%s %s", name, cell)
+			require.Equal(t, want, got, "%s %s", name, cell)
+		}
+		acting, ok := CellIndex(deck, CellActing)
+		require.True(t, ok, name)
+		others, _ := CellIndex(deck, CellOtherExits)
+		require.Equal(t, others, acting, "%s: the acting cell is the other-exits cell's place", name)
+	}
+	_, ok := CellIndex(upright, CellContext3)
+	require.False(t, ok, "upright has no third contextual slot (the mockup draws two)")
+	wide := connections.DeckReport{Reported: true, Rows: 2, Cols: 10, Reserved: []int{}, Touch: true}
+	got, _ := CellIndex(wide, CellMove3)
+	require.Equal(t, 10, got, "a wide deck lays the first six columns as upright")
 }

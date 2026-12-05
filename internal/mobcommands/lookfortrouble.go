@@ -5,10 +5,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/GoMudEngine/GoMud/internal/conditions"
-	"github.com/GoMudEngine/GoMud/internal/factions"
+	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
-	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/mutations"
 	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -51,75 +49,40 @@ func LookForTrouble(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) 
 				continue
 			}
 
-			// Respawn grace: grace-protected players are invisible to mob
-			// targeting entirely, not just un-settable via SetAggro. Without
-			// this, mobs whose group is flagged hostile re-issue attack
-			// commands every idle tick. The commands bounce at SetAggro but
-			// the "prepares to fight" message is still sent each time, and
-			// the mob starts fighting the instant grace expires.
-			if user.Character.HasConditionFlag(conditions.NoAggroTarget) {
+			// Whether this mob picks a fight with this player at all is
+			// actions.HostileTo, the one statement of the rule, which the
+			// touch deck's Attack also reads (plan 3c, K14): respawn grace,
+			// an unknown species, a faction at peace, then AutoAggro or a
+			// hated species. This mob is out of combat, a combatant and not
+			// charmed (checked above), so HostileTo's "already fighting you"
+			// and its mob-level gates change nothing here.
+			if !actions.HostileTo(mob, user) {
 				continue
 			}
 
-			raceInfo := species.GetSpecies(user.Character.SpeciesId)
-			if raceInfo == nil {
-				mudlog.Error("SpeciesError", "Not Found", user.Character.SpeciesId)
-				continue
-			}
-
-			// Once a player is downed mobs stop considering them a target
+			// Once a player is downed mobs stop considering them a target.
 			// They don't see players that are sneaking...
-			ignoreUser := false
-
-			if user.Character.Health < 1 {
-				ignoreUser = true
-			} else if user.Character.IsHidden() {
-				ignoreUser = true
-			}
+			ignoreUser := user.Character.Health < 1 || user.Character.IsHidden()
 
 			entries := 1
 			if party := parties.Get(playerId); party != nil {
 				entries += party.ChanceToBeTargetted(playerId)
 			}
 
-			// Stage 12.1: Pheromone Glands — predatory mobs prefer this player
+			// Stage 12.1: Pheromone Glands. Predatory mobs prefer this player.
 			if aggroMagnet := mutations.GetAggroMagnet(user.Character.Mutations); aggroMagnet > 0 {
 				if slices.Contains(mob.Groups, "predatory") {
 					entries = max(int(math.Round(float64(entries)*aggroMagnet)), 1)
 				}
 			}
 
-			// Faction-rep peace gate: skip players who are at TierWarm
-			// or higher with at least one of the mob's defined factions.
-			if factions.IsPeacefulToward(mob, user.UserId) {
-				continue
-			}
+			allPotentialTargets = append(allPotentialTargets, playerId)
 
-			if mob.AutoAggro { // Does it always attack players?
-
-				allPotentialTargets = append(allPotentialTargets, playerId)
-
-				if !ignoreUser {
-					for i := 0; i < entries; i++ {
-						nonDownedUserTargets = append(nonDownedUserTargets, playerId)
-					}
+			if !ignoreUser {
+				for i := 0; i < entries; i++ {
+					nonDownedUserTargets = append(nonDownedUserTargets, playerId)
 				}
-				continue
 			}
-
-			// Does this specific mob hate this player?
-			if mob.HatesSpecies(raceInfo.Name) {
-
-				allPotentialTargets = append(allPotentialTargets, playerId)
-
-				if !ignoreUser {
-					for i := 0; i < entries; i++ {
-						nonDownedUserTargets = append(nonDownedUserTargets, playerId)
-					}
-				}
-				continue
-			}
-
 		}
 
 		// Still nothing, look for trouble in mobs they hate

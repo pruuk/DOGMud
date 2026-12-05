@@ -157,6 +157,9 @@ func item_Create(rest string, user *users.UserRecord, room *rooms.Room, flags ev
 
 	// Get if already exists, otherwise create new
 	cmdPrompt, isNew := user.StartPrompt(`item create`, rest)
+	if cmdPrompt == nil {
+		return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 
 	if isNew {
 		user.SendBlankLine(messaging.CategoryAdmin)

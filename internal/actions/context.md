@@ -2497,6 +2497,25 @@ tell you. `FireResult.Chambered` carries the auto-reload's outcome, and its
 
 ---
 
+## The touch deck's combat reads (#779, plan 3c)
+
+- `player_moves.go`: `PlayerMove{Verb, Label, Aim}`, `MoveAim` (`MoveAimNone`,
+  `MoveAimFoe`, `MoveAimNamed`, `MoveAimItem`: how a move is aimed),
+  `PlayerMoves` (every player special move in the deck's listing order, no
+  Rhetoric verb) and `PlayerMoveFor(verb)`. `MoveAvailable(actor, verb)` is
+  the availability half of a gate (body, species, a ranged weapon with
+  something to shoot, a throwable carried, a mutation owned, a voice for
+  taunt), never combat, target, cooldown or busy. `CommandIsReady` now reads
+  the same per-verb checks, so the two cannot disagree. `CarriedThrowables`
+  lists what throw can take, through `items.ItemSpec.IsThrowable`.
+- `hostility.go`: `HostileTo(mob, user)`, whether a mob is hostile to a
+  player (already fighting them, or the rule `mobcommands.lookfortrouble`
+  used inline and now calls).
+- `healing_potion.go`: `IsHealingPotion` and `FirstHealingPotion` (the first
+  one carried in quaff's search order, skipping a potion a worn ambient
+  bandolier already sustains, as quaff refuses it). The planner and the
+  companion do not call them (K10).
+
 ## Files
 
 The package is one file per action, plus a small shared core. Naming is the
@@ -2512,6 +2531,7 @@ the rest are ordinary verbs.
 | Combat specials | `combat_attack.go`, `combat_bash.go`, `combat_counter.go`, `combat_drain.go`, `combat_fire.go`, `combat_gore.go`, `combat_grapple.go`, `combat_hamstring.go`, `combat_kick.go`, `combat_maul.go`, `combat_pounce.go`, `combat_rake.go`, `combat_rally.go`, `combat_reload.go`, `combat_smother.go`, `choke_interrupt.go`, `combat_taunt.go`, `combat_throttle.go`, `combat_trip.go`, `combat_warcry.go` |
 | Casting | `cast.go`, `cast_interrupt.go`, `cast_admission.go`, `cast_raise_corpse.go` (the raise corpse gate) |
 | Flee | `flee.go`, `relocate_mob.go` |
+| Touch deck reads | `player_moves.go`, `hostility.go`, `healing_potion.go` (see "The touch deck's combat reads") |
 | Mutation actives | `mutation_cocoon.go`, `mutation_venom_coat.go` |
 | Mutation grants | `mutation_earn.go` (`EarnMutation`: one earned mutation event for a player, deepen or acquire through `CanGain`; progress is spent and graph drift fades only on a grant, and a deepening that finds nothing falls to acquiring; the combat round tick and the `earnmutation` admin command both call it, #680; `emitMutationMilestone` tells the gossip system about a new acquisition. `drink.go`'s `emitSilentMutationGained` queues a `Gained` with `Silent` set for Bloom and Phial grants. Not an active despite the prefix) |
 | Room roster | `roster.go` (`RenderRoster`: the "Also here:" line from `descriptions/who`, wrapped to the reader's width because neither of its categories is pipeline-wrapped; `look` and a search's find both send it; `RenderGround` does the same for the "On the Ground:" list from `descriptions/ontheground`, and a guard test keeps every ground send on it) |

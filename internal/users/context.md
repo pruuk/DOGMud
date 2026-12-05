@@ -796,6 +796,14 @@ menu itself (rendering, resolving) is `internal/menu`; see its `context.md`.
   priority 40 (after the NPC's exit or death line). `rooms.Room.RemoveMob`
   calls it for every player in the room, so every way an NPC leaves (a move,
   a despawn, a death) ends the talk at once.
+- No question in a fight (touch plan 3c, owner ruling O1): `StartPrompt`
+  refuses in a fight. It drops any prompt still open, says "You can't do that
+  while fighting." and returns nil, so every caller tests for nil and returns
+  (`internal/guards/prompt_nil_check_guard_test.go`). A fight's start drops
+  an open question the same way, modal ones too, through
+  `clearPromptForRuleLocked` and `takeMenuAndPromptForRule` (renamed from
+  `clearNonModalPromptLocked` and `takeMenuAndNonModalPrompt`), with the
+  "You break off as the fight begins." line (`menu.CloseCombat`'s tail).
 - `StartPrompt` closes an open game menu (the prompt replaces it). A new
   prompt also forgets the last question the redraw drew
   (`PromptDrawnTempKey`), so its question is redrawn after the command's own
@@ -817,10 +825,11 @@ menu itself (rendering, resolving) is `internal/menu`; see its `context.md`.
   `world.processInput`'s `sendPrompt(user)`.
 - `CloseMenu(reason)`: closes and speaks the interrupt line.
 - `CheckMenuInterrupts()`: closes the menu when `menuGate` holds, and a
-  non-modal prompt only on a NEW interrupt: `StartPrompt` records the rule
-  already holding as `Prompt.OpenedUnder` (picklock in a fight), and that same
-  rule does not close it. When no rule holds the record is cleared, so the
-  same rule starting again does close it. Sitting is not a rule, so mail opened
+  non-modal prompt only on a NEW interrupt, except a fight, which closes any
+  prompt: `StartPrompt` records the rule already holding as
+  `Prompt.OpenedUnder` (never `CloseCombat`, since no prompt opens in a
+  fight), and that same rule does not close it. When no rule holds the record
+  is cleared, so the same rule starting again does close it. Sitting is not a rule, so mail opened
   while resting, or a player sitting down, never closes a prompt.
   Room changes and follow pulls always close a non-modal prompt. A closed
   prompt's `SetAsideLine` is spoken after the interrupt line. Pushed by the busy observers (`characters.BusyStateChanged`),
@@ -865,7 +874,7 @@ command but `afk`.
 ### Prompt System Integration
 ```go
 // Users can have active prompts
-- user.StartPrompt(command, rest) (*prompt.Prompt, bool) // creates or reuses the active prompt
+- user.StartPrompt(command, rest) (*prompt.Prompt, bool) // creates or reuses the active prompt; nil in a fight (O1)
 - user.GetPrompt() *prompt.Prompt                        // read the active prompt
 - user.ClearPrompt()                                     // clear it
 - user.inputBlocked                                      // Input processing control (via BlockInput/UnblockInput)
@@ -884,6 +893,27 @@ marked `MaskInput()` is a secret answer.
   with `sessionMu` released: `processInput` (deferred, after each line),
   `enterWorld` (every login and reconnect), `ClearPrompt`, `StartPrompt`,
   `OpenMenu`, and the menu and prompt close paths.
+- A dropped masked question (K31): when a fight drops a masked question
+  (`clearPromptForRuleLocked`) `secretLineAside` is set, because the
+  half-typed secret is still in the player's box. `DiscardSecretLine()` takes
+  no argument; `processInput` calls it only for a hand-typed line, which it
+  drops unsent saying `SecretLineAsideLine` ("You set that aside; nothing was
+  sent."). A button press neither takes nor clears the flag. `SyncTextMask`
+  keeps the input masked until that line arrives. `CommandPromptBody` draws
+  the unsent text masked through `term.MaskEcho` while the input is masked
+  (the one copy, shared with the keystroke echo in `inputhandlers`); the
+  web client holds its ticks and triggers while masked and empties the box
+  on unmask.
+- The set-aside holds only while the web client's box has text (O9).
+  `SyncTextMask` also sends a web client `SETASIDE:true` / `SETASIDE:false`
+  when `secretLineAside` changed on that connection (`setAsideSent`, reset
+  with a new connection id), after any `TEXTMASK`, through the same seams.
+  The client answers an empty box with GMCP `Char.Input.Cleared`, which
+  `modules/gmcp` `handleCharOp` turns into `EndSecretLineAside()` once the
+  player has no client commands queued (a queued line takes it first): with a
+  set-aside pending it clears the flag and syncs (the input unmasks); with
+  none it does nothing. `StartPrompt`'s in-fight drop (K23) is its other
+  caller.
 - `InputMasked()` returns only that stored flag. It is the one call the
   connection goroutine (the echo and history handlers) may make; it never
   reads the prompt.
@@ -1146,7 +1176,7 @@ restores a captured baseline before re-deriving the spec. Copy that. Note
 |------|---------|
 | `users.go` | Registry, connect/disconnect, lookup, save file read/write (`LoadUser`, `loadUserFromPath`, `SaveUser`, `SaveAllUsers`). A validating load runs `Character.DiscardEndedStealthRecords()` before `Validate(true)`, so a stealth record the logout reveal expired is not told as "emerges from the shadows" after login (#451) |
 | `userrecord.go` | The `UserRecord` type. `(*UserRecord).AchievementsExcluded()` is the one predicate for "admin or AI-flagged, kept out of achievements"; the award poll (`hooks/Achievements_Poll.go`) and the `achievements` screen both call it (#612) |
-| `userrecord.textmask.go` | `InputMasked` (the stored flag, safe from the connection goroutine) and `SyncTextMask` (world goroutine: compute, store, send `TEXTMASK` to a web client on a change) for masked in-game answers such as `password` (#868) |
+| `userrecord.textmask.go` | `InputMasked` (the stored flag, safe from the connection goroutine) and `SyncTextMask` (world goroutine: compute, store, send `TEXTMASK` and `SETASIDE` to a web client on a change) for masked in-game answers such as `password` (#868); the K31 set-aside: `DiscardSecretLine`, `EndSecretLineAside` (plan 3c O9) |
 | `userrecord.prompt.go` | Prompt rendering and tokens. `SetPromptSightCheck(fn func(*characters.Character) messaging.SightDecision)` registers the reader's room sight (`messaging.ReaderSight`), wired at boot in `main.go` because `users` cannot import `rooms`; nil (boot, tests) means full sight. The fight prompt reads it to name a combat target below full sight as combat lines do, "a figure" at shapes and "something" with none, and to hide its health and position (#455) |
 | `storage.go` / `storage_migrate.go` | Bank inventory (`Storage`, `StorageSlot`), its legacy `Items`-to-`Slots` shape migration, and the U10d ranged-weapon rescale over banked items |
 | `index.go` / `index_rebuild.go` / `character_index.go` | Name/character indexes |

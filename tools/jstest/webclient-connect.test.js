@@ -71,6 +71,10 @@ global.debugLog = function () {};
 global.stopAutomation = function () {};
 // onclose clears the full command queue (webclient-input-queue.test.js).
 global.setInputQueueFull = function () {};
+// onclose forgets a set-aside, and the box's input listener reports an
+// emptied box (plan 3c O9, webclient-automation-pause.test.js K5 to K10).
+global.endSetAside = function () {};
+global.reportBoxClearedIfEmpty = function () {};
 global.companionGlue = null;
 var musicStops = 0;
 global.MusicPlayer = { stopAll: function () { musicStops++; } };

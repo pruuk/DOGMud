@@ -1,11 +1,5 @@
 package actions
 
-import (
-	"github.com/GoMudEngine/GoMud/internal/characters"
-	"github.com/GoMudEngine/GoMud/internal/combat"
-	"github.com/GoMudEngine/GoMud/internal/species"
-)
-
 // CommandIsReady returns true iff the named mob command would actually
 // execute its effect right now. Mirrors the early-return gates in each
 // Execute* function so the behavior tree's command_best_of action can
@@ -22,6 +16,10 @@ import (
 // SYNC POINT: if this function gains a new gate, update the
 // corresponding Execute* function. Drift is caught by
 // TestCommandReadinessDrift in command_readiness_drift_test.go.
+//
+// The availability half of each case (body, species, weapon, voice) is the
+// per-verb check MoveAvailable also calls (player_moves.go), so the two read
+// one gate. Combat, target, cooldown and acting stay here.
 func CommandIsReady(actor Actor, cmd string) bool {
 	if actor == nil {
 		return false
@@ -44,7 +42,7 @@ func CommandIsReady(actor Actor, cmd string) bool {
 	switch cmd {
 	case "taunt":
 		// A silenced taunter is refused by ExecuteTaunt (M6 slice 3).
-		return char.IsInCombat() && char.SpeechState() != characters.Silenced
+		return char.IsInCombat() && tauntAvailable(actor, char)
 
 	case "rally":
 		return !char.HasCondition(80)
@@ -60,7 +58,7 @@ func CommandIsReady(actor Actor, cmd string) bool {
 		if !target.Found {
 			return false
 		}
-		if !char.HasBodyPart("legs") {
+		if !tripAvailable(actor, char) {
 			return false
 		}
 		return !target.Char.IsOnFloor()
@@ -69,17 +67,7 @@ func CommandIsReady(actor Actor, cmd string) bool {
 		if !char.IsInCombat() {
 			return false
 		}
-		naturalBash := false
-		if sp := species.GetSpecies(char.SpeciesId); sp != nil {
-			naturalBash = sp.NaturalBash
-		}
-		if !char.HasShield() && !naturalBash {
-			return false
-		}
-		if !char.HasBodyPart("arms") && !naturalBash {
-			return false
-		}
-		return true
+		return bashAvailable(actor, char)
 
 	case "grapple":
 		if !char.IsInCombat() {
@@ -89,7 +77,7 @@ func CommandIsReady(actor Actor, cmd string) bool {
 		if !target.Found {
 			return false
 		}
-		if !char.HasBodyPart("arms") {
+		if !grappleAvailable(actor, char) {
 			return false
 		}
 		return !target.Char.IsGrappling()
@@ -98,38 +86,34 @@ func CommandIsReady(actor Actor, cmd string) bool {
 		if !char.IsInCombat() {
 			return false
 		}
-		return char.HasBodyPart("legs")
+		return kickAvailable(actor, char)
 
 	// Beast moves: each reads the species' beast_moves list
 	// (combat.SpeciesHasBeastMove) beside its anatomy check, never the
 	// attack family.
 	case "rake":
-		return char.IsInCombat() && !char.HasBodyPart("hands") && combat.SpeciesHasBeastMove(char, "rake")
+		return char.IsInCombat() && handlessBeastMoveAvailable(char, "rake")
 
 	case "maul":
-		return char.IsInCombat() && !char.HasBodyPart("hands") && combat.SpeciesHasBeastMove(char, "maul")
+		return char.IsInCombat() && handlessBeastMoveAvailable(char, "maul")
 
 	case "throttle":
-		return char.IsInCombat() && !char.HasBodyPart("hands") && combat.SpeciesHasBeastMove(char, "throttle")
+		return char.IsInCombat() && handlessBeastMoveAvailable(char, "throttle")
 
 	case "pounce":
-		return char.IsInCombat() && !char.IsGrappling() && !char.HasBodyPart("hands") &&
-			char.HasBodyPart("legs") && combat.SpeciesHasBeastMove(char, "pounce")
+		return char.IsInCombat() && !char.IsGrappling() && pounceAvailable(actor, char)
 
 	case "gore":
-		return char.IsInCombat() && !char.HasBodyPart("hands") && combat.SpeciesHasBeastMove(char, "gore")
+		return char.IsInCombat() && handlessBeastMoveAvailable(char, "gore")
 
 	case "hamstring":
-		if !char.IsInCombat() || !char.HasBodyPart("legs") || char.HasBodyPart("hands") {
-			return false
-		}
-		return combat.SpeciesHasBeastMove(char, "hamstring")
+		return char.IsInCombat() && hamstringAvailable(actor, char)
 
 	case "drain":
-		return char.IsInCombat() && combat.SpeciesHasBeastMove(char, "drain")
+		return char.IsInCombat() && drainAvailable(actor, char)
 
 	case "smother":
-		return char.IsInCombat() && !char.HasBodyPart("hands") && combat.SpeciesHasBeastMove(char, "smother")
+		return char.IsInCombat() && handlessBeastMoveAvailable(char, "smother")
 
 	// A shot waits for the shared special-move cooldown (owner ruling
 	// 2026-10-19, #265), checked above. Beyond it ExecuteFire refuses, before
@@ -138,11 +122,7 @@ func CommandIsReady(actor Actor, cmd string) bool {
 	// a shot can open a fight or reach the next room. Target, sight and range
 	// depend on the words after the verb, which readiness does not see.
 	case "fire", "shoot":
-		weapon := findRangedWeaponSlot(actor)
-		if weapon == nil {
-			return false
-		}
-		return weapon.Loaded || findAmmoBundle(char, weapon.GetSpec().AmmoTag) >= 0
+		return fireAvailable(actor, char)
 	}
 
 	return false

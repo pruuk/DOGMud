@@ -66,11 +66,11 @@ func Open(ctx *Context, id string, seq int, long bool) OpenResult {
 }
 
 // currentFace is what the cell e was issued for shows now. ok is false when
-// the state does not show the cell (decision A22), no provider fills it, it
-// shows nothing, or (a shortcut) it shows other content than e was issued
-// for.
+// the state shows the cell neither on the grid nor in Top.Side (decision
+// A22, plan 3c K29), no provider fills it, it shows nothing, or (a shortcut)
+// it shows other content than e was issued for.
 func currentFace(ctx *Context, e entry) (Face, bool) {
-	if !cellShown(ctx.State, e.slot) {
+	if !cellShown(ctx.State, e.slot) && !sideShown(ctx.State, e.slot) {
 		return Face{}, false
 	}
 	p := providerFor(e.slot)

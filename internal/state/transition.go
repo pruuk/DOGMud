@@ -3,6 +3,7 @@ package state
 import "slices"
 
 import "errors"
+import "strconv"
 
 // ActorRef is a discriminated reference to either a user or mob.
 // Zero value means "no actor."
@@ -24,6 +25,18 @@ func (a ActorRef) IsPlayer() bool {
 // IsMob returns true if the ActorRef is a mob target.
 func (a ActorRef) IsMob() bool {
 	return a.MobInstanceId > 0
+}
+
+// Ref is the actor as a typed command names it: "@<userId>" for a player,
+// "#<instanceId>" for a mob, and "" for nobody.
+func (a ActorRef) Ref() string {
+	if a.IsPlayer() {
+		return "@" + strconv.Itoa(a.UserId)
+	}
+	if a.IsMob() {
+		return "#" + strconv.Itoa(a.MobInstanceId)
+	}
+	return ""
 }
 
 // TransitionReason captures why a state transition occurred.

@@ -46,18 +46,7 @@ func Assist(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 			assistTarget = users.GetByUserId(partyInfo.LeaderUserId)
 		}
 	} else {
-		// Assist a named party member
-		for _, memberId := range partyInfo.UserIds {
-			if memberId == user.UserId {
-				continue
-			}
-			if member := users.GetByUserId(memberId); member != nil {
-				if matchesName(member.Character.Name, rest) {
-					assistTarget = member
-					break
-				}
-			}
-		}
+		assistTarget = assistMemberNamed(partyInfo, user.UserId, rest)
 	}
 
 	if assistTarget == nil {
@@ -90,6 +79,22 @@ func Assist(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 
 	user.SendText(messaging.CategoryRefusal, fmt.Sprintf(`<ansi fg="username">%s</ansi>'s target is no longer here.`, assistTarget.Character.Name))
 	return true, nil
+}
+
+// assistMemberNamed is the party member "assist <name>" assists: the first
+// member but the player, in party order, whose name starts with name
+// (matchesName); nil when none does. The touch deck's Assist slot reads it
+// too, so its line runs what the button shows (plan 3c K9).
+func assistMemberNamed(partyInfo *parties.Party, userId int, name string) *users.UserRecord {
+	for _, memberId := range partyInfo.UserIds {
+		if memberId == userId {
+			continue
+		}
+		if member := users.GetByUserId(memberId); member != nil && matchesName(member.Character.Name, name) {
+			return member
+		}
+	}
+	return nil
 }
 
 // matchesName does a case-insensitive prefix match on a character name.

@@ -49,12 +49,17 @@ func keysOf(t *testing.T, user *users.UserRecord, room *rooms.Room, path ...stri
 	return keys
 }
 
-// fight puts user in a fight with the Skeleton (mob 100).
+// fight puts user in a fight with the Skeleton (mob 100). Its cleanup ends
+// the fight and the deck's fight record (plan 3c K19), so no later test reads
+// this test's settled moves or contextual slots.
 func fight(t *testing.T, user *users.UserRecord) {
 	t.Helper()
 	require.NoError(t, user.Character.CombatPhase.TransitionToEngaging(
 		combatphase.EngagingData{Target: state.ActorRef{MobInstanceId: 100}}, state.TransitionReason{}))
-	t.Cleanup(func() { user.Character.CombatPhase = combatphase.NewMachine() })
+	t.Cleanup(func() {
+		user.Character.CombatPhase = combatphase.NewMachine()
+		buttons.EndFight(user.UserId)
+	})
 	require.True(t, user.Character.IsInCombat(), "premise: fighting")
 }
 

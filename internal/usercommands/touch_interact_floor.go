@@ -233,11 +233,6 @@ func inContainer(name, ref string) func(*buttons.Context) bool {
 		if !ok || c.Lock.IsLocked() {
 			return false
 		}
-		for i := range c.Items {
-			if c.Items[i].ShorthandId() == ref {
-				return true
-			}
-		}
-		return false
+		return poolHolds(c.Items, ref)
 	}
 }

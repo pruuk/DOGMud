@@ -59,7 +59,7 @@ func revalidateThrowItem(char *characters.Character, snapshot items.Item, locati
 		pool = char.PotionItems
 	}
 	for _, current := range pool {
-		if current.Equals(snapshot) && current.Uses == snapshot.Uses && current.GetSpec().Subtype == items.Throwable {
+		if current.Equals(snapshot) && current.Uses == snapshot.Uses && current.GetSpec().IsThrowable() {
 			return current, true
 		}
 	}
@@ -229,7 +229,7 @@ func Throw(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 	}
 
 	spec := matchItem.GetSpec()
-	if spec.Subtype != items.Throwable {
+	if !spec.IsThrowable() {
 		user.SendText(messaging.CategoryRefusal, fmt.Sprintf(`<ansi fg="itemname">%s</ansi> isn't something you can throw.`, matchItem.DisplayName()))
 		return true, nil
 	}

@@ -392,6 +392,15 @@ shipped curve. An absent key reads 0, so aim 0 is not expressible (0.0001 is
 the approach-only curve in practice). `config_mitigation_curve_test.go` pins
 the defaults, every fallback and the shipped file.
 
+### Touch section (`config.touch.go`, touch plan 3c, D35)
+`Touch.CombatMoveOrder` is the order a fight fills the deck's four special
+attack cells in (the first four the character can do). `Touch.Validate`
+trims, lowercases and drops blanks and repeats, and an empty list takes
+`defaultCombatMoveOrder`; `GetTouchConfig` returns a copy with its own list.
+This package cannot import `internal/actions`, so
+`internal/guards/touch_combat_move_order_guard_test.go` checks the shipped
+names against `actions.PlayerMoves`. Tests: `config.touch_test.go`.
+
 ### Theft rank knob (#375 phase 7)
 `StealMinRank` is the skullduggery rank every theft needs, players and mobs
 alike (`actions.theftAttempt.belowMinRank`). It ships at 1 (every character

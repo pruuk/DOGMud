@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/behaviortree"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/menu"
@@ -31,6 +32,9 @@ func Start(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 	// question and forced an extra prompt redraw, re-printing the whole
 	// multi-line question. The question is self-explanatory on its own.)
 	cmdPrompt, _ := user.StartPrompt(`start`, rest)
+	if cmdPrompt == nil {
+		return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 
 	if user.Character.SpeciesId == 0 {
 		// All players are human in Delusions of Grandeur
@@ -130,6 +134,9 @@ func Start(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 			// fresh prompt so answering again does not announce it twice.
 			user.ClearPrompt()
 			fresh, _ := user.StartPrompt(`start`, rest)
+			if fresh == nil {
+				return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+			}
 			fresh.Store(`entered`, true)
 			return Start(rest, user, room, flags)
 		}
@@ -236,6 +243,10 @@ func startInAntechamber(user *users.UserRecord) bool {
 	if err != nil {
 		return false
 	}
+	// O23: a death during the tutorial wakes in this player's own Proving.
+	// The respawn hook maps the key to this copy; it goes back to the
+	// Mending Hut when the player leaves the copy (ResetTutorialHomeOnLeave).
+	user.Character.SetSetting("home", characters.TutorialHomeKey)
 	// Start "New to text MUDs" players at medium combat verbosity (landed hits
 	// only). In the tutorial's practice fight this hides the harmless miss/whiff
 	// spam — the effigy deals no damage so it never lands a hit — while still

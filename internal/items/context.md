@@ -147,6 +147,11 @@ Junk       ItemType = "junk"
 ```
 
 ### Item Subtypes
+
+`ItemSpec.IsThrowable()` is the one throwable test (subtype `Throwable`;
+touch plan 3c A7). `throw`, the bandolier's routing, the spoiled-grenade
+checks, `AmbientBeneficial` and `actions.CarriedThrowables` call it; do not
+compare the subtype by hand.
 ```go
 // Behavior Subtypes
 Wearable  ItemSubType = "wearable"

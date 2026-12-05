@@ -345,6 +345,26 @@ state-change order. `modules/gmcp` listens and pushes `Char.Menu {open}`.
 macro expansions); engine-queued commands (follow steps, scripts,
 `user.Command`) never carry it and so never answer a menu or a prompt.
 
+### Combat state (#779, touch plan 3c)
+
+```go
+// CombatStateChanged fires when a player goes into a fight (InCombat true)
+// or out of one (InCombat false): their CombatPhase crossed Idle.
+type CombatStateChanged struct {
+    UserId   int
+    InCombat bool
+}
+```
+
+Queued by the combat observer `internal/characters` registers in
+`WireBusyObservers`, only when the transition crosses Idle (a retarget or a
+flee attempt inside a fight does not fire it; mobs never do). `modules/gmcp`
+listens and checks `Char.Buttons` at once, since the round's own deck check
+runs before the round's combat. It pushes `Commands.State` too: the round's
+own `Commands.State` is built after the round's combat and was already right
+in a round that re-commits the player; this push serves a change outside a
+round.
+
 Test helpers (`events.go`): `DrainQueuedMenuChangedForTest(userId)` removes and
 returns the queued `MenuChanged` events for one user;
 `QueuedTypesInOrderForTest()` returns the `Type()` of every queued event in

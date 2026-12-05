@@ -101,7 +101,7 @@ func wireCompanionAssist(c *characters.Character) {
 		// already be engaging this attacker; the owner is the one we're
 		// pulling in here.
 		newAttacker := attackers[len(attackers)-1]
-		attackCmd := actorRefToAttackCmd(newAttacker)
+		attackCmd := newAttacker.Ref()
 		if attackCmd == "" {
 			return
 		}
@@ -146,21 +146,6 @@ func wireCompanionAssist(c *characters.Character) {
 			sibling.Command(fmt.Sprintf("attack %s", attackCmd))
 		}
 	})
-}
-
-// actorRefToAttackCmd converts an ActorRef to the mob `attack` command
-// argument format used throughout the engine:
-//
-//	Player → "attack @<userId>"
-//	Mob    → "attack #<instanceId>"
-func actorRefToAttackCmd(ref state.ActorRef) string {
-	if ref.IsPlayer() {
-		return fmt.Sprintf("@%d", ref.UserId)
-	}
-	if ref.IsMob() {
-		return fmt.Sprintf("#%d", ref.MobInstanceId)
-	}
-	return ""
 }
 
 func init() {

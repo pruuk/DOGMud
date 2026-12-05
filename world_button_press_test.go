@@ -2,11 +2,15 @@ package main
 
 import (
 	"fmt"
+	"runtime/debug"
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/menu"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/usercommands"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
@@ -24,19 +28,42 @@ func pressUser(t *testing.T, id int) *users.UserRecord {
 	return u
 }
 
-// runInputNoWorld runs processInput with no world loaded. A line that gets
-// past the menu and prompt routing runs as a command, which panics here (no
-// keywords, rooms or logger); that panic is caught and reported as true, after
-// the prompt routing has already done its work, so the caller's assertions on
-// the prompt still read what happened.
+// runInputNoWorld runs processInput and reports whether the line got past
+// the menu and prompt routing to a command. With no world loaded a command
+// panics inside usercommands.TryCommand (no keywords, rooms or logger); that
+// panic is caught and reported as true, after the prompt routing has already
+// done its work, so the caller's assertions on the prompt still read what
+// happened.
+//
+// It must not hang on the world being unloaded: the boot smoke tests load
+// the whole world into this binary's globals (boot_smoke_test.go's
+// loadAllDataFiles) and nothing unloads it, after which a command runs
+// without panicking. So every registered command is swapped for a probe for
+// the length of the call, and a command handler reached counts as well; a
+// panic counts only when it came from inside usercommands.TryCommand.
 func runInputNoWorld(userId int, line string, flags events.EventFlag) (reachedCommand bool) {
+	registry := usercommands.GetCommandRegistry()
+	for verb, acc := range registry {
+		usercommands.RegisterCommand(verb, func(string, *users.UserRecord, *rooms.Room, events.EventFlag) (bool, error) {
+			reachedCommand = true
+			return true, nil
+		}, acc.AllowedWhenDowned, acc.AllowedInCombat, acc.AdminOnly)
+	}
 	defer func() {
-		if recover() != nil {
+		for verb, acc := range registry {
+			usercommands.RegisterCommand(verb, acc.Func, acc.AllowedWhenDowned, acc.AllowedInCombat, acc.AdminOnly)
+		}
+	}()
+	defer func() {
+		if r := recover(); r != nil {
+			if !strings.Contains(string(debug.Stack()), "usercommands.TryCommand") {
+				panic(r)
+			}
 			reachedCommand = true
 		}
 	}()
 	(&World{}).processInput(userId, line, flags, 0, nil)
-	return false
+	return reachedCommand
 }
 
 // #781, D13: a press queued before a prompt opened (a line typed ahead of it

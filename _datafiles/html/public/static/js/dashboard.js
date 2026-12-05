@@ -180,7 +180,11 @@
     _deckMemo: { sig: "", cells: [], level: "top" },
     _mapDeck: null,     // #map-deck, beside the map (plan 2c)
     _mapMemo: { sig: "", cells: [], level: "top" },
-    _gridInView: "deck", // "map" while the Map tab's buttons show, else "deck"
+    _gridInView: "deck", // "map" or "vitals" while that tab's buttons show, else "deck"
+    // The Health tab's buttons (touch arc plan 3c, O3 to O5): their grid
+    // beside the bars (#vitals-deck) and what it last drew.
+    _vitalsDeck: null,
+    _vitalsMemo: { sig: "", cells: [], level: "top" },
     // The sideways bars (#938, plan 2c): whether Menu brought them back.
     _barsShown: false,
     // The deck report (touch arc spec 3, plan 3a-2): the sender, the JSON
@@ -287,10 +291,11 @@
       this._slot = document.getElementById("touch-slot");
       this._deck = document.getElementById("touch-deck");
       this._mapDeck = document.getElementById("map-deck");
-      // One click handler per button grid (plan 2b, 2c). A disabled button
-      // gets no click.
+      this._vitalsDeck = document.getElementById("vitals-deck");
+      // One click handler per button grid (plan 2b, 2c, 3c). A disabled
+      // button gets no click.
       var deckOwner = this;
-      [[this._deck, "deck"], [this._mapDeck, "map"]].forEach(function (g) {
+      [[this._deck, "deck"], [this._mapDeck, "map"], [this._vitalsDeck, "vitals"]].forEach(function (g) {
         if (!g[0]) return;
         g[0].addEventListener("click", function (e) {
           var b = e.target && e.target.closest ? e.target.closest("button[data-cell]") : null;
@@ -770,9 +775,17 @@
         this._scrollChatToNewest(document.getElementById("panel-" + this._drawerActive));
       }
       slot.classList.toggle("deck-on", on);
+      // In a fight the Health card takes the Map card's taller cap (owner
+      // ruling O8, 2026-12-02; dashboard.css, #dash-drawer.deck-fight). The
+      // client learns the fight from the server's Char.Buttons state, never
+      // decides it: any other state, no Char.Buttons (a closed connection
+      // sends null) or touch controls off drops it.
+      var top = this._deckState.top;
+      if (this._drawer) this._drawer.classList.toggle("deck-fight", on && !!top && top.state === "combat");
       if (!on) {
         this._reportDeck(TD.deckReport(this._lastShape || { rows: 2, cols: 6, menu: false }, false, 0));
         if (this._mapDeck) this._mapDeck.hidden = true;
+        if (this._vitalsDeck) this._vitalsDeck.hidden = true;
         this._gridInView = "deck";
         this._setBars(false);
         return;
@@ -781,10 +794,13 @@
       // The Map tab's buttons show where the deck would (no keyboard) and
       // only on a phone with the Map tab open (spec 2c, D9).
       var showMap = !!this._mapDeck && !keyboard && this.mode === "phone" && this._drawerActive === "map";
-      // The grids page differently (the Map's holds fewer exits), so a page
-      // number means nothing to the other grid: a change of grid starts at
-      // page 0. The level stays shared (D2).
-      var inView = showMap ? "map" : "deck";
+      // The Health tab's buttons likewise, with the Health tab open (plan
+      // 3c, O3): the keyboard hides them as it hides the Map tab's.
+      var showHealth = !!this._vitalsDeck && !keyboard && this.mode === "phone" && this._drawerActive === "vitals";
+      // The grids page differently (the Map's holds fewer exits, Health's
+      // fewer items), so a page number means nothing to another grid: a
+      // change of grid starts at page 0. The level stays shared (D2).
+      var inView = showMap ? "map" : (showHealth ? "vitals" : "deck");
       if (inView !== this._gridInView) {
         this._gridInView = inView;
         if (this._deckState.page !== 0) {
@@ -832,6 +848,22 @@
         }
       }
 
+      // The Health tab's buttons (plan 3c, O3 to O5): on a phone with the
+      // Health tab open, four rows of two beside the bars (two rows of four
+      // sideways), in a fight and
+      // out of one, from the same state (touchdeck.js healthCells). Column,
+      // slim and wide keep Health beside the deck and draw none.
+      var vitalsDeck = this._vitalsDeck;
+      if (vitalsDeck) {
+        vitalsDeck.hidden = !showHealth;
+        if (showHealth) {
+          var hs = TD.healthShape(s, sideways);
+          this._sizeDeck(vitalsDeck, hs);
+          vitalsDeck.classList.toggle("deck-dead", this._deckMode === "dead");
+          this._drawDeck(vitalsDeck, this._vitalsMemo, TD.healthCells(st, hs), active);
+        }
+      }
+
       // The Map tab's buttons (plan 2c): on a phone an open tab takes the
       // deck's place, so the Map tab carries the same T beside the map,
       // from the same model and state (D2), in phone mode only (D9).
@@ -842,10 +874,13 @@
       var ms = TD.mapShape(s, sideways);
       this._sizeDeck(mapDeck, ms);
       mapDeck.classList.toggle("deck-dark", model.dark);
+      // Dead, nothing presses but Menu, as on the deck (P6).
+      mapDeck.classList.toggle("deck-dead", this._deckMode === "dead");
       // The Map tab shows the T while a server level or a choice state is
       // open: it has no role cells and no choices (plan 3a-2 decision B23;
-      // P11: the same move ids), and under a prompt its T holds (D31, plan
-      // 3f C15). touchdeck.js mapCells decides both.
+      // P11: the same move ids); under a prompt its T holds (D31, plan 3f
+      // C15); in a fight its first cell is the deck's Flee (plan 3c K17).
+      // touchdeck.js mapCells decides all three.
       this._drawDeck(mapDeck, this._mapMemo, TD.mapCells(model, ms, st), active);
     },
 
@@ -958,9 +993,18 @@
     // later keyboard or mouse click must not use (review of Task 18).
     FINGER_CLICK_MS: 1000,
 
+    // The grid a tap came from and what it drew: "deck" (the slot), "map"
+    // (the Map tab's buttons, plan 2c) or "vitals" (the Health tab's
+    // buttons, plan 3c).
+    _memoOf: function (which) {
+      if (which === "map") return this._mapMemo;
+      if (which === "vitals") return this._vitalsMemo;
+      return this._deckMemo;
+    },
+
     // A finger went down on cell i of a grid (-1: not on a button).
     _deckFingerDown: function (i, which) {
-      var memo = which === "map" ? this._mapMemo : this._deckMemo;
+      var memo = this._memoOf(which);
       this._fingerDown = true;
       this._fingerCell = i >= 0 && memo.cells && memo.cells[i] ? { which: which, i: i, cell: memo.cells[i] } : null;
     },
@@ -998,10 +1042,12 @@
       this.applyDeck();
     },
 
-    // A long press on a deck button (longpress.js, D12).
+    // A long press on a deck button (longpress.js, D12), in whichever grid
+    // holds it.
     deckLongPress: function (el) {
       if (!el || !el.getAttribute) return;
-      var which = el.parentNode === this._mapDeck ? "map" : "deck";
+      var p = el.parentNode;
+      var which = p === this._mapDeck ? "map" : (p && p === this._vitalsDeck ? "vitals" : "deck");
       this._deckTap(Number(el.getAttribute("data-cell")), which, true);
     },
 
@@ -1010,12 +1056,13 @@
       this._queueFull = !!full;
     },
 
-    // A tap on cell i of a grid: "deck" (the slot) or "map" (the Map tab's
-    // buttons, plan 2c). touchdeck.js tap decides what it does.
-    // long: a long press (deckLongPress, plan 3a-2).
+    // A tap on cell i of a grid: "deck" (the slot), "map" (the Map tab's
+    // buttons, plan 2c) or "vitals" (the Health tab's buttons, plan 3c).
+    // touchdeck.js tap decides what it does. long: a long press
+    // (deckLongPress, plan 3a-2).
     _deckTap: function (i, which, long) {
       var TD = window.TouchDeck;
-      var memo = which === "map" ? this._mapMemo : this._deckMemo;
+      var memo = this._memoOf(which);
       var c = memo.cells[i];
       // The finger went down on this cell: press what it showed then. A
       // patch since (D12) may have drawn another button here; its old id

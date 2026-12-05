@@ -347,7 +347,6 @@ type Character struct {
 	roomHistory             []int                          // A stack FILO of the last X rooms the character has been in
 	PlayerDamage            map[int]int                    `yaml:"-"` // key = who, value = how much
 	LastPlayerDamage        uint64                         `yaml:"-"` // last round a player damaged this character
-	LastSuicideRound        uint64                         `yaml:"-"` // runtime only — round of last Suicide execution, for double-fire dedupe
 	DeathQueued             bool                           `yaml:"-"` // runtime only — a CharacterDied event is in flight. NOT the same as "dying" (Health < 1 && IsAlive()); the backstop sweeps skip on THIS, never on health, or they skip the very population they exist to reap. See the U5c spec.
 	LifeEpoch               uint64                         `yaml:"-"` // runtime only. Counts the lives this character has ended this session; the death cascade bumps it beside the condition strip. A queued events.Condition carries the epoch it was aimed at, and ApplyConditions refuses one from an ended life, so a condition queued in the killing round cannot land on the respawned player.
 	LastTickCause           string                         `yaml:"-"` // runtime only — "poison" or "bleeding out", set by the round tick when a damaging health tick from a record carrying the poison or bleeding flag lands; read by the death announcement when no attacker is engaged.

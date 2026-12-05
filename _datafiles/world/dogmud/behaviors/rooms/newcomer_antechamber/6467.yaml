@@ -3,11 +3,11 @@
 # and Dewey's own tree (behaviors/newcomer_antechamber/9491-dewey.yaml) plays
 # the farewell and moves the player to the Awakening Pool. This tree no longer
 # intercepts talk. Its jobs:
-#   1. Count the flee. The way here is the flee out of The Proving, which a
-#      player can do at any lesson of the ring, and this room has no way back.
-#      Quest 28's flee trigger counts a flee from the trip lesson on. It may
-#      not reach back further (the one-action rule and the walk's skip probe),
-#      so an earlier flee is counted here, on arrival.
+#   1. Count the flee, as a safety net. The way here is the flee out of The
+#      Proving, and this room has no way back. Quest 28's flee trigger counts
+#      a flee from the trip lesson on, and the ring refuses an earlier flee
+#      while the quest is held (O17, 6262.yaml). Any earlier arrival that
+#      still happens is counted here, on arrival.
 #   2. Count it after a resume. A player who set the quest aside, fled and took
 #      it up again from Dewey here is back on the step they left, with no flee
 #      to raise. What they type next counts it. Talk is not intercepted, so its
@@ -97,6 +97,10 @@ tree:
               do: set_state
               key: nudge_rounds
               value: 0
+        # intercept before Dewey's line: mob_say fails when he is not in
+        # the room, and the gate must not hang on him.
+        - type: action
+          do: intercept
         - type: action
           do: mob_say
           mob_id: 9491
@@ -104,8 +108,6 @@ tree:
             One step left, and it is not a walk. Type
             <ansi fg="command">talk dewey</ansi> and choose the line
             marked [?].
-        - type: action
-          do: intercept
 
     # ── block a plain walk; the quest was set aside ──
     - type: sequence
@@ -117,6 +119,9 @@ tree:
         - type: condition
           check: player_missing_quest
           quest: "28-start"
+        # intercept first, as above.
+        - type: action
+          do: intercept
         - type: action
           do: mob_say
           mob_id: 9491
@@ -124,8 +129,6 @@ tree:
             The way on is not a walk. You set your quest aside, and I can
             give it back. Type <ansi fg="command">talk dewey</ansi> and
             choose Waking to Gaius, the line marked [!].
-        - type: action
-          do: intercept
 
     # ── arrival: name the command, because nothing else will ──
     # Fires on the flee that brings the player here. The delays let the room

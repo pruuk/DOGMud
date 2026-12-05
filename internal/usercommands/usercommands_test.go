@@ -1704,10 +1704,6 @@ func TestTarget(t *testing.T) {
 	})
 }
 
-// ─── Suicide ────────────────────────────────────────────────────────────────
-// Note: Suicide has deep dependencies on MoveToRoom/ephemeral rooms.
-// Skip full path test — tested indirectly via integration.
-
 // ─── Drunkify (internal helper) ─────────────────────────────────────────────
 
 func TestDrunkify(t *testing.T) {
@@ -2651,19 +2647,6 @@ func TestShoot(t *testing.T) {
 
 	t.Run("no_args", func(t *testing.T) {
 		handled, err := Fire("", user, room, 0)
-		assert.True(t, handled)
-		assert.NoError(t, err)
-	})
-}
-
-func TestBreak(t *testing.T) {
-	cleanup := seedAllRegistries()
-	defer cleanup()
-
-	user, room := getTestUserAndRoom(t)
-
-	t.Run("not_in_grapple", func(t *testing.T) {
-		handled, err := Break("", user, room, 0)
 		assert.True(t, handled)
 		assert.NoError(t, err)
 	})
@@ -5623,23 +5606,6 @@ func TestForageDeep(t *testing.T) {
 	})
 }
 
-// ─── Deeper Break ───────────────────────────────────────────────────────────
-
-func TestBreakDeep(t *testing.T) {
-	cleanup := seedAllRegistries()
-	defer cleanup()
-
-	user, room := getTestUserAndRoom(t)
-
-	t.Run("break_in_combat", func(t *testing.T) {
-		user.Character.SetAggro(0, 100, characters.DefaultAttack)
-		handled, err := Break("", user, room, 0)
-		assert.True(t, handled)
-		assert.NoError(t, err)
-		user.Character.EndAggro()
-	})
-}
-
 // ─── Deeper Quests branches ─────────────────────────────────────────────────
 
 func TestQuestsDeep(t *testing.T) {
@@ -6084,21 +6050,6 @@ func TestBuyNoMerchant(t *testing.T) {
 	handled, err := Buy("sword", user, room, 0)
 	assert.True(t, handled)
 	_ = err
-}
-
-// ─── Suicide early returns ─────────────────────────────────────────────────
-
-func TestSuicideAlreadyDead(t *testing.T) {
-	cleanup := seedAllRegistries()
-	defer cleanup()
-
-	user, room := getTestUserAndRoom(t)
-
-	user.Character.Zone = "Shadow Realm"
-	handled, err := Suicide("", user, room, 0)
-	assert.True(t, handled)
-	assert.Error(t, err)
-	user.Character.Zone = ""
 }
 
 // ─── Help branches ─────────────────────────────────────────────────────────
@@ -7142,13 +7093,6 @@ func TestCommandsBranchCoverage(t *testing.T) {
 		_ = err
 	})
 
-	// Break deeper
-	t.Run("break_nonexistent", func(t *testing.T) {
-		handled, err := Break("nothing_here", user, room, 0)
-		assert.True(t, handled)
-		_ = err
-	})
-
 	// Print deeper
 	t.Run("print_text", func(t *testing.T) {
 		handled, err := Print("hello world", user, room, 0)
@@ -7362,7 +7306,6 @@ func TestTryCommandRoutingBatch(t *testing.T) {
 		{"lock", ""},
 		{"unlock", ""},
 		{"forage", ""},
-		{"break", ""},
 		{"bash", ""},
 		{"grapple", ""},
 		{"kick", ""},

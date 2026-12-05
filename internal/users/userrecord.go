@@ -20,6 +20,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/prompt"
+	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/state/presence"
 	"github.com/GoMudEngine/GoMud/internal/util"
@@ -93,7 +94,15 @@ type UserRecord struct {
 	// inputMasked is what InputMasked returns: the masked state SyncTextMask
 	// last computed on the world goroutine, so the connection goroutine reads
 	// one locked bool and never the prompt; guarded by sessionMu.
-	inputMasked  bool
+	inputMasked bool
+	// secretLineAside is set when a rule's close drops a prompt while the
+	// player's input was masked (a password question): the next line the
+	// player types is dropped unsent (DiscardSecretLine, plan 3c K31), and
+	// the input stays masked until it arrives; guarded by sessionMu.
+	secretLineAside bool
+	// setAsideSent records the SETASIDE state last sent to the web client
+	// on connection textMaskConn (plan 3c O9); guarded by sessionMu.
+	setAsideSent bool
 	isZombie     bool // are they a zombie currently?
 	inputBlocked bool // Whether input is currently intentionally turned off (for a certain category of commands)
 }
@@ -903,21 +912,48 @@ func (u *UserRecord) ConnectionId() uint64 {
 // the prompt redraw drew; the redraw skips a question that matches it.
 const PromptDrawnTempKey = `cmdprompt`
 
-// Prompt related functionality
+// StartPrompt opens the prompt for command and rest, or returns the open one
+// when it is the same, and reports whether it is new. A prompt replaces an
+// open game menu. In a fight it opens nothing (plan 3c O1, K23): it drops
+// any prompt still open, as a fight's start does, says "You can't do that
+// while fighting.", the line every combat refusal says, and returns nil,
+// which every caller tests on its next statement and returns on
+// (guards/prompt_nil_check_guard_test.go).
 func (u *UserRecord) StartPrompt(command string, rest string) (*prompt.Prompt, bool) {
 
 	// The rule already holding as the prompt opens; read before sessionMu
 	// because the gate reads the character's machines.
 	openedUnder := menuGate(u.Character)
+	if openedUnder == menu.CloseCombat {
+		// A prompt still open here outlived the fight's start: drop it as the
+		// fight does (K26), or the same-prompt return below would hand it back
+		// and every answer would be refused for good. When it is this same
+		// prompt, its own answer is re-running the command: that answer was
+		// the line in flight, so no typed line is set aside (K31). Any other
+		// command here (an engine re-run) consumed no typed line, so the
+		// set-aside the close starts stays, as does one an earlier drop left
+		// pending: both wait for the half-typed secret in the player's box.
+		// With nothing open, nothing is replaced or signalled.
+		if u.MenuOrPromptOpen() {
+			u.sessionMu.Lock()
+			same := u.isOpenPromptLocked(command, rest)
+			u.sessionMu.Unlock()
+			pending := u.secretLinePending()
+			u.closeForRule(menu.CloseCombat)
+			if same && !pending {
+				u.EndSecretLineAside()
+			}
+		}
+		refusal.WhileFighting(u, `do that`)
+		return nil, false
+	}
 
 	u.sessionMu.Lock()
-	if u.activePrompt != nil {
-		// If it's the same prompt, return the existing one
-		if u.activePrompt.Command == command && u.activePrompt.Rest == rest {
-			p := u.activePrompt
-			u.sessionMu.Unlock()
-			return p, false
-		}
+	// If it's the same prompt, return the existing one
+	if u.isOpenPromptLocked(command, rest) {
+		p := u.activePrompt
+		u.sessionMu.Unlock()
+		return p, false
 	}
 
 	// If no prompt found or it seems like a new prompt, create a new one and replace the old.
@@ -943,6 +979,13 @@ func (u *UserRecord) StartPrompt(command string, rest string) (*prompt.Prompt, b
 		u.afterMenuClosed(replaced, menu.CloseReplaced, false)
 	}
 	return p, true
+}
+
+// isOpenPromptLocked reports whether the open prompt is the one for command
+// and rest, the test StartPrompt uses to hand it back and, in a fight, to
+// tell its own answer from another command (K31). Caller holds sessionMu.
+func (u *UserRecord) isOpenPromptLocked(command string, rest string) bool {
+	return u.activePrompt != nil && u.activePrompt.Command == command && u.activePrompt.Rest == rest
 }
 
 func (u *UserRecord) GetPrompt() *prompt.Prompt {

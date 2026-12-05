@@ -506,6 +506,12 @@ func (u *UserRecord) CommandPromptBody() string {
 	}
 
 	unsent, suggested := u.GetUnsentText()
+	// A secret answer half typed (a password, or a line set aside after a
+	// fight dropped one, plan 3c K31) is redrawn as its echo was drawn, one *
+	// a letter (term.MaskEcho), and nothing is suggested from it.
+	if u.InputMasked() {
+		unsent, suggested = string(term.MaskEcho([]byte(unsent))), ``
+	}
 	if len(suggested) > 0 {
 		suggested = `<ansi fg="suggested-text">` + suggested + `</ansi>`
 	}

@@ -19,8 +19,12 @@
 //   lineIcon              a stroke-path icon (the deck and dashboard.js's tab bar)
 //   mapShape / barsState / barsStayAfterPick  the Map tab's buttons and the sideways bars (plan 2c)
 //   choiceCells / mapCells  the prompt, pages and dialogue states, and the Map tab per state (plan 3f)
+//   deckCells in a fight / fleeOf  the combat top (special attacks drawn plain) and the Map
+//                         tab in a fight (plan 3c)
+//   healthShape / healthCells  the Health tab's buttons beside the bars, each at the slot
+//                         the server names (plan 3c)
 // Tested by tools/jstest/touchdeck.test.js, touchdeck-moves.test.js, touchdeck-menu-map.test.js,
-// touchdeck-buttons.test.js, touchdeck-choices.test.js and touch-targets.test.js.
+// touchdeck-buttons.test.js, touchdeck-choices.test.js, touchdeck-combat.test.js and touch-targets.test.js.
 
 (function (root, factory) {
     var api = factory();
@@ -512,10 +516,11 @@
             k.push('deck-menu');
         } else if (c.kind === 'srv') {
             // The server's buttons (plan 3a-2): dimmed still presses (P6);
-            // a shortcut's dotted edge and the long mark as the mockup.
+            // a shortcut's dotted edge and the long mark as the mockup. A
+            // special attack is a shortcut drawn plain (plan 3c O6, K21).
             k.push('deck-srv');
             if (c.dim) k.push('deck-dim');
-            if (c.home === 'shortcut') k.push('deck-shortcut');
+            if (c.home === 'shortcut' && !c.plain) k.push('deck-shortcut');
             if (c.long) k.push('deck-long');
             if (c.opens || c.longOpens) k.push('deck-opens');
             if (c.pending) k.push('deck-pending');
@@ -790,12 +795,14 @@
         return level === 'top' ? toTop(st, now) : stateWith(st, { level: level });
     }
 
-    // A server button as a deck cell.
+    // A server button as a deck cell. plain: a special attack, drawn
+    // without the shortcut's dotted edge (plan 3c O6). health: its slot on
+    // the Health tab's grid, 0 when not there (healthCells).
     function srvCell(b, pending) {
         return {
             kind: 'srv', id: b.id, label: b.label || '', aria: b.aria || b.label || '', icon: b.icon || '',
             dim: !!b.dim, long: !!b.long, opens: !!b.opens, longOpens: !!b.longOpens, home: b.home || 'fixed',
-            pending: !!pending && pending.id === b.id
+            plain: !!b.plain, health: b.health || 0, pending: !!pending && pending.id === b.id
         };
     }
 
@@ -938,30 +945,54 @@
         return st.top.note ? withNote(out, s.cols, st.top.note) : out;
     }
 
-    // The Map tab's cells (plan 2c; D31, plan 3f C15): 2b's T and exits
-    // from Room.Info, never a server level or the choices (plan 3a-2
-    // decision B23). Under a prompt the arrows, the exits button and the
-    // Dark tile hold (the server refuses a press until the question is
+    // The deck's Flee for the Map tab (plan 3c K17): the button the server
+    // marks flee (Button.Flee, sent only in a fight); null when there is
+    // none. The client never works it out from a cell or a name.
+    function fleeOf(top) {
+        var r = null;
+        ((top && top.top) || []).forEach(function (b) { if (!r && b.kind === 'command' && b.flee) r = b; });
+        return r;
+    }
+
+    // The Map tab's cells (plan 2c; D31, plan 3f C15, plan 3c K17): 2b's T
+    // and exits from Room.Info, never a server level or the choices (plan
+    // 3a-2 decision B23). Under a prompt the arrows, the exits button and
+    // the Dark tile hold (the server refuses a press until the question is
     // answered); while pages wait or a talk is open they stay live (a move
-    // ends the paging or breaks off the talk, as typing does). The page of
-    // 2b's exits list is the deck's only while the level is shared.
+    // ends the paging or breaks off the talk, as typing does). In a fight
+    // the arrows dim and still press (the game refuses them with the
+    // fight's line, S35), the exits button holds (the deck has none in a
+    // fight, K1) and the T's first cell (the up arrow's, on both Map grids)
+    // is the deck's Flee, live, with the deck's id (P11). The page of 2b's
+    // exits list is the deck's only while the level is shared.
     function mapCells(model, ms, st) {
         var level = st.level === 'srv' ? 'top' : st.level;
         var out = cells(model, ms, level, level === st.level ? st.page : 0);
-        if (!st.top || st.top.state !== 'prompt') return out;
-        return out.map(function (c) {
-            return c.kind === 'move' || c.kind === 'other' || c.kind === 'dark' ? stateWith(c, { held: true }) : c;
-        });
+        var top = st.top;
+        if (!top) return out;
+        if (top.state === 'combat') {
+            out = out.map(function (c) {
+                if (c.kind === 'move') return stateWith(c, { combat: true });
+                return c.kind === 'other' ? stateWith(c, { held: true }) : c;
+            });
+        } else if (top.state === 'prompt') {
+            out = out.map(function (c) {
+                return c.kind === 'move' || c.kind === 'other' || c.kind === 'dark' ? stateWith(c, { held: true }) : c;
+            });
+        }
+        var flee = fleeOf(top);
+        if (flee && level === 'top' && out.length) out[0] = srvCell(flee, st.pending);
+        return out;
     }
 
     // The deck's cells with the server's buttons: a choice state (prompt,
     // pages, dialogue) is drawn from its choices alone, which replace the T
     // (plan 3f C2, C15); an open server level is drawn whole; at the top,
     // 2b's T and exits cells from Room.Info (plan 3a-1 decision A2) as the
-    // state shows them, then Char.Buttons' role and shortcut buttons in
-    // their cells (plan 3a-2 decisions B23, B27). Before any Char.Buttons it
-    // is 2b's deck. A choice state with no choices greys the deck before it
-    // (greyedCells, C103).
+    // state shows them (none in a fight, plan 3c K1), then Char.Buttons'
+    // role and shortcut buttons in their cells (plan 3a-2 decisions B23,
+    // B27). Before any Char.Buttons it is 2b's deck. A choice state with no
+    // choices greys the deck before it (greyedCells, C103).
     function deckCells(model, s, st) {
         if (choiceState(st.top) && noChoices(st.top)) return greyedCells(model, s, st);
         if (choiceState(st.top)) return choiceCells(st.top, s, st.page);
@@ -970,8 +1001,11 @@
         var top = st.top;
         if (!top || st.level === 'exits') return out;
         out.forEach(function (c, i) {
-            if (c.kind === 'move') {
-                if (top.state === 'combat') out[i] = stateWith(c, { combat: true });   // 2b's dim until plan 3c
+            if (top.state === 'combat' && (c.kind === 'move' || c.kind === 'other' || c.kind === 'dark')) {
+                // Flee, the special attacks and the contextual cells take
+                // these places (plan 3c K1); a place the server leaves empty
+                // stays empty.
+                out[i] = { kind: 'empty' };
             } else if ((c.kind === 'other' || c.kind === 'dark') && top.state !== 'free') {
                 out[i] = { kind: 'empty' };   // asleep it is Wake's (3b); the server sends it only when free
             }
@@ -979,6 +1013,48 @@
         (top.top || []).forEach(function (b) {
             if (b.kind !== 'command' || b.cell < 0 || b.cell >= out.length || out[b.cell].kind === 'menu') return;
             out[b.cell] = srvCell(b, st.pending);
+        });
+        return out;
+    }
+
+    // ---- The Health tab's buttons (plan 3c, owner rulings O3 to O5) -------
+    // On a phone an open tab takes the deck's place, so the Health tab
+    // carries buttons of its own beside the bars, always while it is open:
+    // four rows of two (layout B, O5), the deck's own buttons with the
+    // deck's ids (P11), tapped and long pressed through the deck's path
+    // (dashboard.js _deckTap, grid "vitals").
+
+    // The Health tab's grid at the deck's button size (one size rule, guard
+    // 6). Upright: four rows of two, 2 * 48 + 8 + 2 * 8 = 120px wide at
+    // 48px. Sideways (owner ruling O8, 2026-12-02): two rows of four, as
+    // the Map tab's grid (mapShape), with a 4px pad, so its 2 * 48 + 8 +
+    // 2 * 4 = 112px fit the Map's card floor in a fight (dashboard.css, the
+    // phone block's #dash-drawer cap; touch-targets.test.js MAP_CARD_MIN).
+    // The slots (Button.Health 1 to 8) are laid row by row either way.
+    var HEALTH_SIDE_PAD = 4;
+    function healthShape(deck, sideways) {
+        return sideways ? make(2, 4, deck.button, deck.gap, false, false, HEALTH_SIDE_PAD)
+                        : make(4, 2, deck.button, deck.gap, false, false);
+    }
+
+    // The Health tab's cells for the deck's state st, laid on hs
+    // (healthShape). A server level open (Attack's pick, a special attack's
+    // pick) is drawn whole, as the deck draws it, so a button that opens
+    // works here as there. Otherwise each button of the top and of Top.Side
+    // (the special attacks out of a fight, K29) sits at the slot the server
+    // names, its health (Button.Health, from internal/buttons layout.go
+    // healthSlots): the client keeps no copy of the deck's places. A button
+    // with no slot is not drawn here; a slot with no button stays empty, so
+    // the others keep their places.
+    function healthCells(st, hs) {
+        if (st.level === 'srv' && st.srv) return levelCells(st.srv, hs, st.page, st.pending);
+        var n = hs.rows * hs.cols, out = [], i, top = st.top;
+        for (i = 0; i < n; i++) out.push({ kind: 'empty' });
+        if (!top) return out;
+        (top.top || []).concat(top.side || []).forEach(function (b) {
+            if (b.kind !== 'command') return;
+            var c = srvCell(b, st.pending);
+            if (c.health >= 1 && c.health <= n) out[c.health - 1] = c;
         });
         return out;
     }
@@ -1022,6 +1098,7 @@
         openTimedOut: openTimedOut, afterTap: afterTap, roomIn: roomIn,
         levelCells: levelCells, deckCells: deckCells, patch: patch,
         choiceCells: choiceCells, mapCells: mapCells, choiceState: choiceState,
+        healthShape: healthShape, healthCells: healthCells,
         BTN: BTN, GAP: GAP, SMALL_BTN: SMALL_BTN, SMALL_GAP: SMALL_GAP, PAD: PAD, SIDE_EDGES: SIDE_EDGES, SMALL_SPACING: SMALL_SPACING
     };
 }));

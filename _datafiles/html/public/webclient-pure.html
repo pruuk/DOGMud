@@ -406,7 +406,10 @@
         <section class="dash-panel" id="panel-vitals" data-panel="vitals">
           <div class="dash-panel-head"><span class="ph-title">Health</span>
             <span class="ph-btns"><span class="ph-btn ph-collapse">▾</span><span class="ph-btn ph-popout">⧉</span></span></div>
-          <div class="dash-panel-body"><div id="vitals-bars"></div></div>
+          <!-- The Health tab's buttons (touch arc plan 3c, O3 to O5): on a
+               phone with this tab open, four rows of two to the right of
+               the bars. Drawn by dashboard.js; hidden otherwise. -->
+          <div class="dash-panel-body"><div id="vitals-bars"></div><div id="vitals-deck" class="deck-grid" role="group" aria-label="Fight buttons" hidden></div></div>
         </section>
 
         <section class="dash-panel" id="panel-art" data-panel="art">
@@ -1204,6 +1207,7 @@
                 if (sendWait) sendWait.done(d.seq, d.menu === true);
                 // It also ends the answer the screen reader is reading at once.
                 screenReader.done(d.seq);
+                setAsideLineDone(d.seq); // and may release a set-aside hold (plan 3c O13)
             },
             "Char.Input.Queue": function() {
                 // The server holds as many of our commands as it will
@@ -1241,6 +1245,10 @@
                 queueLoginSettled = true;
                 if (queueSettleTimer) { clearTimeout(queueSettleTimer); queueSettleTimer = null; }
                 // New round: the queue may release one more action.
+                // Commands.State also arrives on a change into or out of a fight
+                // outside a round (#779, plan 3c), as vitals and character-changed
+                // pushes already send it, so the queue may release a second action
+                // in that round.
                 queueFiredThisRound = false;
                 // Smart action queue: retry a deferred head once per round, and
                 // expire a stale interruption-rearm candidate.
@@ -1954,7 +1962,7 @@
                 var cmds = String(t.commands || "");
                 tickTimers[t.id] = setInterval(function() {
                     if (!automationReady) return;
-                    if (menuOpen) { enqueueDirectAction(-t.id, "tick: " + (t.name || t.id), cmds); return; }
+                    if (automationHeld()) { enqueueDirectAction(-t.id, "tick: " + (t.name || t.id), cmds); return; }
                     cmds.split(";").forEach(function(c) { c = c.trim(); if (c) SendData(c); });
                 }, t.intervalSec * 1000);
             });
@@ -2093,6 +2101,16 @@
             renderAutomation();
         }
 
+        // Ticks and immediate triggers wait in the queue, and the queue does
+        // not drain, while a game menu or prompt is open (#375) and while the
+        // command box is a password field (plan 3c K31): a fight may have
+        // dropped the password question, and the server sets the next typed
+        // line aside. A tick or trigger line sent then would take that
+        // set-aside, and the half-typed password would run next.
+        function automationHeld() {
+            return menuOpen || textInput.type === "password";
+        }
+
         // Disconnect: stop every timer, empty the queue, and wait for the next
         // session's Char.Automation before anything runs again (#375).
         function stopAutomation() {
@@ -2150,7 +2168,7 @@
                 }
                 return;
             }
-            if (menuOpen) return; // paused while a menu is open (#375)
+            if (automationHeld()) return; // paused while a menu is open (#375) or the box is masked (K31)
             // ⚠️ ONE ACTION PER ROUND. Without this the queue is indistinguishable
             // from no queue at all. The server's ActionReadiness only gates `cast` and
             // the 14 special-move verbs; its final line returns ActionReady for
@@ -2322,7 +2340,7 @@
                     // Resolve captures NOW (they're gone by drain time)
                     var resolved = substituteCaptures(ok ? t.thenCmds : t.elseCmds, m);
                     enqueueTriggerAction(t, resolved);
-                } else if (menuOpen) {
+                } else if (automationHeld()) {
                     enqueueDirectAction(t.id, t.name, substituteCaptures(ok ? t.thenCmds : t.elseCmds, m));
                 } else {
                     fireTriggerCommands(ok ? t.thenCmds : t.elseCmds, m);
@@ -3228,12 +3246,125 @@
                 debugLog(cmdString);
                 if (cmdString.substring(9) === "true") {
                     textInput.type = "password";
-                } else {
+                } else if (textInput.type === "password") {
+                    // Back to text: anything still in the box was typed as
+                    // a secret, so it goes rather than show in clear and be
+                    // sent as a command (plan 3c K31), as the onclose path
+                    // empties it. Automation held while masked goes now.
+                    textInput.value = '';
                     textInput.type = "text";
+                    drainQueue();
+                }
+                if (cmdString.substring(9) !== "true") cancelInferredSpend(); // O13
+                return true;
+            }
+            if (cmd === "SETASIDE:") {
+                debugLog(cmdString);
+                if (cmdString.substring(9) === "true") {
+                    setAsideHeld = true;
+                    setAsideSpent = false;
+                    inferSpendFromLineInFlight();
+                    reportBoxClearedIfEmpty();
+                } else {
+                    endSetAside();
                 }
                 return true;
             }
             return false;
+        }
+
+        // Plan 3c O9: a fight dropped a masked question and the server sets
+        // the next typed line aside (SETASIDE:true), which keeps the box a
+        // password field and holds ticks and triggers. The hold is only
+        // worth keeping while the box has text, the half-typed secret: once
+        // the box is empty the client says so (Char.Input.Cleared), once,
+        // and the server ends the set-aside and unmasks.
+        var setAsideHeld = false;  // the server holds a set-aside
+        // setAsideSpent: this set-aside is settled from the client's side,
+        // by Char.Input.Cleared or by a line that went out (which takes it).
+        var setAsideSpent = false;
+
+        // Reports an empty box while a set-aside holds, once. Called when
+        // SETASIDE:true arrives and on every input event, so only the player
+        // emptying the box by hand counts: the client's own clear after a
+        // send is an assignment, which fires no input event, and that line
+        // took the set-aside on its own (setAsideLineSent).
+        function reportBoxClearedIfEmpty() {
+            if (!setAsideHeld || setAsideSpent || textInput.value !== '') return;
+            setAsideSpent = true;
+            SendGMCP("Char.Input.Cleared", {});
+        }
+
+        // SendData calls it for every line: one sent while a set-aside holds
+        // (a typed Enter, an F-key macro, a chip, an item-menu line, a keypad
+        // shortcut) takes the set-aside on the server, so no report follows
+        // and Enter is held as after a report (O12).
+        function setAsideLineSent() {
+            if (!setAsideHeld) return;
+            setAsideSpent = true;
+            cancelInferredSpend(); // now a spend of its own, never undone
+        }
+
+        // O12 for a line already on its way when SETASIDE:true arrives: one
+        // Char.Input.Done has not answered yet may be the line the server
+        // sets aside, so Enter is held and no report goes. lastDoneSeq is the
+        // highest Done seen on this socket. The line may instead have been
+        // handled before the drop (it answered the question): then its Done
+        // arrives with no SETASIDE:false before it (the server sends that
+        // first when the line takes the set-aside: SyncTextMask's frame is
+        // queued on the socket before the line's Done), and the inferred
+        // spend is undone. A line that never gets a Done (refused at the
+        // queue cap) is covered by the phone keyboard's own ceiling for a
+        // Done that never comes, hotinput.js MENU_WAIT_CEILING_MS (O13).
+        // Without hotinput.js there is no ceiling, so nothing is inferred.
+        var lastDoneSeq = 0;
+        var setAsideInferredSeq = 0; // the line awaited, 0 when none
+        var setAsideInferredTimer = null;
+
+        function inferSpendFromLineInFlight() {
+            var ceiling = window.HotInput && window.HotInput.MENU_WAIT_CEILING_MS;
+            if (!ceiling || linesSent <= lastDoneSeq) return;
+            setAsideSpent = true;
+            setAsideInferredSeq = linesSent;
+            setAsideInferredTimer = setTimeout(undoInferredSpend, ceiling);
+        }
+
+        // The awaited line's Done, or the ceiling: the inferred spend goes,
+        // and an empty box reports at once, as at SETASIDE:true.
+        function undoInferredSpend() {
+            if (!setAsideInferredSeq) return;
+            cancelInferredSpend();
+            setAsideSpent = false;
+            reportBoxClearedIfEmpty();
+        }
+
+        // Forgets an inferred spend and its timer; the spend itself stays.
+        function cancelInferredSpend() {
+            if (setAsideInferredTimer !== null) clearTimeout(setAsideInferredTimer);
+            setAsideInferredTimer = null;
+            setAsideInferredSeq = 0;
+        }
+
+        // Char.Input.Done for a line of ours.
+        function setAsideLineDone(seq) {
+            if (typeof seq !== 'number') return;
+            if (seq > lastDoneSeq) lastDoneSeq = seq;
+            if (setAsideInferredSeq && seq >= setAsideInferredSeq) undoInferredSpend();
+        }
+
+        // After the report or a line, Enter in the still-masked box sends
+        // nothing until the unmask (O11, O12): a password typed and entered
+        // in that moment would otherwise run as a command. The unmask then
+        // empties the box.
+        function setAsideHoldsEnter() {
+            return setAsideSpent && textInput.type === "password";
+        }
+
+        // SETASIDE:false, or the socket closed: no set-aside holds.
+        function endSetAside() {
+            cancelInferredSpend();
+            setAsideHeld = false;
+            setAsideSpent = false;
         }
 
         // Copyover: a one-time token the server sends (RELOGTKN:) just before a
@@ -3271,6 +3402,7 @@
             socket.onopen = function() {
                 linesSent = 0;
                 if (sendWait) sendWait.reset();
+                lastDoneSeq = 0; // the Done count restarts with it (plan 3c O13)
                 // A new connection centres on its first room (#781).
                 allRooms.lastRoomId = null;
                 term.writeln("Connected to the server!");
@@ -3470,6 +3602,7 @@
 
             socket.onclose = function(event) {
                 stopAutomation(); // nothing fires at the login prompts (#375)
+                endSetAside(); // a new connection starts with nothing set aside (plan 3c O9)
                 setInputQueueFull(false); // the next connection's queue starts empty
                 if (window.Dashboard && Dashboard.setMoves) Dashboard.setMoves(null); // no buttons until the next Room.Info (plan 2b)
                 if (window.Dashboard && Dashboard.setButtons) Dashboard.setButtons(null); // nor the server's (plan 3a-2)
@@ -3566,6 +3699,10 @@
             closeKbd.addEventListener('click', function () { textInput.blur(); });
         })();
 
+        // Plan 3c O9: the player emptying the box by hand while a set-aside
+        // holds ends it (reportBoxClearedIfEmpty).
+        textInput.addEventListener('input', reportBoxClearedIfEmpty);
+
         textInput.addEventListener('keydown', function(event) {
             // Macro support: F-keys
             if (event.key.substring(0, 1) === "F" && event.key.length === 2) {
@@ -3596,6 +3733,10 @@
 
             // ENTER key
             if (event.key === 'Enter') {
+                if (setAsideHoldsEnter()) { // plan 3c O11, O12: wait for the unmask
+                    if (event.preventDefault) event.preventDefault();
+                    return;
+                }
                 // "screen reader on" / "off" is the client's own switch
                 // (static/js/screenreader.js): never sent, never in history.
                 var srPhrase = window.ScreenReader.matchPhrase(event.target.value, textInput.type === 'password');
@@ -3662,6 +3803,7 @@
             totalBytesSent += dataToSend.length;
             linesSent++;
             socket.send(dataToSend);
+            setAsideLineSent(); // the line takes a set-aside (plan 3c O12)
             // The server echoes every line; the screen reader skips the echo
             // (a password box's echo is masked).
             screenReader.sent(dataToSend, textInput.type === 'password');

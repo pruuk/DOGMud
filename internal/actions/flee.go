@@ -62,6 +62,15 @@ func FleeGate(c *characters.Character) FleeRefusal {
 		// Ahead of grapple and standing: standing up or breaking a hold will
 		// not buy a second attempt this round, so do not suggest it would.
 		return FleeRefuseThisRound
+	}
+	return FleePosition(c)
+}
+
+// FleePosition is the part of a flee's refusal a position decides, in the
+// game's order: a grapple first (stand refuses while grappled), then the
+// ground. FleeGate, fleeVetoReason and the touch deck's Flee cell read it.
+func FleePosition(c *characters.Character) FleeRefusal {
+	switch {
 	case c.IsStandingGrapple() || c.IsGroundGrapple():
 		return FleeRefuseGrappled
 	case !c.IsStanding():
@@ -129,13 +138,11 @@ func BeginFlee(actor Actor, preferredExit string) FleeBegin {
 // fleeVetoReason names a transition the machine refused after FleeGate let it
 // through (a veto registered elsewhere, or combat ending in between).
 func fleeVetoReason(c *characters.Character) FleeRefusal {
-	switch {
-	case !c.IsInCombat():
+	if !c.IsInCombat() {
 		return FleeRefuseNotInCombat
-	case c.IsStandingGrapple() || c.IsGroundGrapple():
-		return FleeRefuseGrappled
-	case !c.IsStanding():
-		return FleeRefuseProne
+	}
+	if r := FleePosition(c); r != FleeOK {
+		return r
 	}
 	return FleeRefuseNotReady
 }

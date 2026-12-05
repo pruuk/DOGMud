@@ -622,6 +622,11 @@ question).
   ephemeral and in one chunk (one `CreateEphemeralRoomIds` call, so one zone
   instance); quest guidance uses it to count an NPC standing in an instance
   only for a player in that instance
+- **Copy of a template**: `CopyOfIn(template, near)` returns the copy of
+  room `template` in the same copy as the ephemeral room `near`, and false
+  when `near` is not ephemeral or that copy holds no such room; the respawn
+  hook uses it to wake a route 1 player in their own tutorial copy's
+  Proving (plan 3c O23)
 
 ### Zone Instance Options (`instances.go`)
 

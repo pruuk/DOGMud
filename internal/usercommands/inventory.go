@@ -31,7 +31,7 @@ func checkSpoiledGrenades(user *users.UserRecord, room *rooms.Room) {
 
 	for _, item := range user.Character.Items {
 		spec := item.GetSpec()
-		if spec.Subtype != items.Throwable || !item.AgingAt(currentRound).Spoiled() {
+		if !spec.IsThrowable() || !item.AgingAt(currentRound).Spoiled() {
 			remaining = append(remaining, item)
 			continue
 		}

@@ -68,7 +68,8 @@ type Prompt struct {
 	State     map[string]any // Optional place to store state
 	// NonModal: a menu question that gets a line it does not recognise
 	// closes the prompt and the line runs as a command, and game interrupts
-	// close it. Player flows set it; builders stay modal (#375).
+	// close it (a fight closes any prompt, modal too: plan 3c O1). Player
+	// flows set it; builders stay modal (#375).
 	NonModal bool
 	// RoomBound: the prompt edits the room (or zone) the player stands in,
 	// so a room change cancels it even though it is modal; otherwise the
@@ -76,8 +77,9 @@ type Prompt struct {
 	RoomBound bool
 	// OpenedUnder is the interrupt rule that already held when the prompt
 	// opened (menu.CloseNone when none did). A player may open a non-modal
-	// prompt while sitting or fighting, so only a different rule (a new
-	// interrupt) closes it; set by users.StartPrompt (#375).
+	// prompt while sitting, so only a different rule (a new interrupt)
+	// closes it; set by users.StartPrompt (#375). It is never CloseCombat:
+	// no prompt opens in a fight (plan 3c O1).
 	OpenedUnder menu.CloseReason
 	// SetAsideLine, when set, is said to the player whenever the non-modal
 	// prompt closes without being finished, so a draft never vanishes

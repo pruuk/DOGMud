@@ -28,7 +28,6 @@ var (
 		"attack":         {Attack, false},
 		"bash":           {Bash, false},
 		"befriend":       {Befriend, false},
-		"break":          {Break, false},
 		"buy":            {Buy, false},
 		"cancel":         {Cancel, false},
 		"cast":           {Cast, false},

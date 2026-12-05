@@ -169,7 +169,7 @@ func TestQuest28_NextRoomWaitsForTheGlow(t *testing.T) {
 func TestQuest28_SavedPlayersResume(t *testing.T) {
 	e, p, ctx := newQuest28Walk(t, "carry_prompt", 6260)
 	require.True(t, p.HasQuest("28-glowed"), "a player past 6259 holds the new 6259 steps")
-	e.Notify("command_issued", EventDetails{UserId: 1, RoomId: 6260, Command: "get", Noun: "token"}, p, ctx)
+	e.Notify("item_gain", EventDetails{UserId: 1, RoomId: 6260, ItemId: 2, Reason: "get"}, p, ctx)
 	require.Equal(t, "got", p.step())
 
 	e, p, ctx = newQuest28Walk(t, "statused", 6259)
@@ -238,14 +238,42 @@ func TestQuest28_LookLessonIsAHighlightedNoun(t *testing.T) {
 	require.Contains(t, room.Nouns, "guide")
 	require.Regexp(t, `\bguide\b`, room.Description, "the description must show the noun it teaches")
 
+	// O14 and O19: the lesson keys on the action. A look at Dewey (typed
+	// name or a button's #N) raises command look aimed at mob 9491, and the
+	// room word guide is a look_at on 6258. Both grant examined.
 	q := loadQuest28(t)
-	found := false
+	var lookAtDewey, lookAtGuide int
+	guideText := ""
 	for _, tr := range q.Triggers {
-		if tr.Event == "command_issued" && tr.Command == "look" && tr.Noun == "guide" {
-			found = true
+		grantsExamined := false
+		for _, a := range tr.Actions {
+			if a.Grant == "28-examined" {
+				grantsExamined = true
+			}
+		}
+		if !grantsExamined {
+			continue
+		}
+		switch {
+		case tr.Event == "command" && tr.Command == "look" && tr.Mob == 9491:
+			lookAtDewey++
+		case tr.Event == "look_at" && tr.Room == 6258 && tr.Noun == "guide":
+			lookAtGuide++
+			for _, a := range tr.Actions {
+				if a.SendText != "" {
+					guideText = a.SendText
+				}
+			}
 		}
 	}
-	require.True(t, found, "the look lesson listens for look guide")
+	require.Equal(t, 1, lookAtDewey, "a look at Dewey finishes the lesson (O14)")
+	require.Equal(t, 1, lookAtGuide, "the room word guide finishes the lesson (O19)")
+
+	// A look_at that fires ends the command, so its text stands in for the
+	// look and must stay the guide noun's text (O19).
+	fold := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	require.Equal(t, fold(room.Nouns["guide"]), fold(guideText),
+		"the guide look_at's actor text must equal room 6258's guide noun text")
 }
 
 // TestQuest28_LookLessonRewardsACloseLook (#375 phase 3a, owner ruling 9):
@@ -269,7 +297,7 @@ func TestQuest28_LookLessonRewardsACloseLook(t *testing.T) {
 	q := loadQuest28(t)
 	guideLines := 0
 	for _, tr := range q.Triggers {
-		if tr.Event != "command_issued" || tr.Noun != "guide" {
+		if tr.Event != "look_at" || tr.Noun != "guide" {
 			continue
 		}
 		for _, a := range tr.Actions {
@@ -410,14 +438,14 @@ func TestQuest28_WalksFromTheOfferToTheLanding(t *testing.T) {
 	}{
 		{"command_issued", EventDetails{RoomId: 6258, Command: "hint"}, "hinted"},
 		{"command_issued", EventDetails{RoomId: 6258, Command: "look"}, "looked"},
-		{"command_issued", EventDetails{RoomId: 6258, Command: "look", Noun: "guide"}, "examined"},
+		{"command", EventDetails{RoomId: 6258, Command: "look", MobId: 9491, TargetKind: "mob"}, "examined"},
 		{"room_enter", EventDetails{RoomId: 6259}, "status_prompt"},
 		{"command_issued", EventDetails{RoomId: 6259, Command: "status"}, "statused"},
 		{"command_issued", EventDetails{RoomId: 6259, Command: "skills"}, "skilled"},
 		{"command_issued", EventDetails{RoomId: 6259, Command: "spells"}, "spelled"},
 		{"command", EventDetails{RoomId: 6259, Command: "cast", Noun: "chrysalis-glow"}, "glowed"},
 		{"room_enter", EventDetails{RoomId: 6260}, "carry_prompt"},
-		{"command_issued", EventDetails{RoomId: 6260, Command: "get", Noun: "token"}, "got"},
+		{"item_gain", EventDetails{RoomId: 6260, ItemId: 2, Reason: "get"}, "got"},
 		{"command_issued", EventDetails{RoomId: 6260, Command: "inventory"}, "invd"},
 		{"command_issued", EventDetails{RoomId: 6260, Command: "help"}, "helped"},
 		{"room_enter", EventDetails{RoomId: 6261}, "speaks_prompt"},
@@ -427,8 +455,8 @@ func TestQuest28_WalksFromTheOfferToTheLanding(t *testing.T) {
 		{"command", EventDetails{RoomId: 6262, Command: "warcry"}, "warcried"},
 		{"command_issued", EventDetails{RoomId: 6262, Command: "conditions"}, "saw_conditions"},
 		{"command_issued", EventDetails{RoomId: 6262, Command: "cooldowns"}, "checked_cooldowns"},
-		{"command_issued", EventDetails{RoomId: 6262, Command: "consider", Noun: "effigy"}, "considered"},
-		{"command_issued", EventDetails{RoomId: 6262, Command: "attack", Noun: "effigy"}, "attacked"},
+		{"command", EventDetails{RoomId: 6262, Command: "consider", MobId: 9614, TargetKind: "mob"}, "considered"},
+		{"command", EventDetails{RoomId: 6262, Command: "attack", MobId: 9614, TargetKind: "mob"}, "attacked"},
 		{"command", EventDetails{RoomId: 6262, Command: "cast", Noun: "conviction-spike"}, "cast_spike"},
 		{"command", EventDetails{RoomId: 6262, Command: "trip"}, "tripped"},
 		{"command", EventDetails{RoomId: 6467, Command: "flee"}, "fled"},
@@ -437,4 +465,36 @@ func TestQuest28_WalksFromTheOfferToTheLanding(t *testing.T) {
 		notify(s.event, s.d)
 		require.Equal(t, s.want, p.step(), "after %s %s %s", s.event, s.d.Command, s.d.Noun)
 	}
+
+	// O19: the room word `guide` finishes the look lesson as the look at
+	// Dewey does, and the look_at that fires ends the command.
+	e, p, ctx = newQuest28Walk(t, "looked", 6258)
+	require.True(t, e.Notify("look_at", EventDetails{UserId: 1, RoomId: 6258, Noun: "guide", RoomNoun: "guide"}, p, ctx).Handled)
+	require.Equal(t, "examined", p.step(), "look guide finishes the look lesson (O19)")
+}
+
+// TestQuest28_TypedWordsAloneMoveNothing (O14): the four lessons key on the
+// character's action, so the old typed-words event (command_issued with a
+// noun) moves none of them, and sizing up Dewey is not sizing up the effigy.
+func TestQuest28_TypedWordsAloneMoveNothing(t *testing.T) {
+	cases := []struct {
+		at   string
+		room int
+		d    EventDetails
+	}{
+		{"looked", 6258, EventDetails{RoomId: 6258, Command: "look", Noun: "dewey"}},
+		{"carry_prompt", 6260, EventDetails{RoomId: 6260, Command: "get", Noun: "token"}},
+		{"checked_cooldowns", 6262, EventDetails{RoomId: 6262, Command: "consider", Noun: "effigy"}},
+		{"considered", 6262, EventDetails{RoomId: 6262, Command: "attack", Noun: "effigy"}},
+	}
+	for _, c := range cases {
+		e, p, ctx := newQuest28Walk(t, c.at, c.room)
+		c.d.UserId = 1
+		e.Notify("command_issued", c.d, p, ctx)
+		require.Equal(t, c.at, p.step(), "typed %s %s alone must not move %s", c.d.Command, c.d.Noun, c.at)
+	}
+
+	e, p, ctx := newQuest28Walk(t, "checked_cooldowns", 6262)
+	e.Notify("command", EventDetails{UserId: 1, RoomId: 6262, Command: "consider", MobId: 9491, TargetKind: "mob"}, p, ctx)
+	require.Equal(t, "checked_cooldowns", p.step(), "considering Dewey is not considering the effigy")
 }

@@ -210,6 +210,29 @@ func (g *GMCPModule) handleCharOp(e events.Event) events.ListenerReturn {
 		}
 		openButton(u, req.Id, req.Seq, req.Long)
 
+	case `Char.Input.Cleared`:
+		// The web client's command box is empty while a set-aside holds
+		// (plan 3c O9): there is no half-typed secret left to protect, so
+		// the set-aside ends and the box unmasks, and the client's ticks and
+		// triggers run again. With none pending (a line already took it)
+		// nothing changes and nothing is replied. The payload is empty.
+		uid := userIdForConnection(evt.ConnectionId)
+		if uid <= 0 {
+			break
+		}
+		// A line the client sent before the box emptied may still be
+		// queued (world.go's clientInputWaits holds one a tick): Enter on
+		// the password itself. The report waits behind every such line, so
+		// that line takes the set-aside and never runs as a command. It is
+		// deferred, never dropped: a queued button press, which leaves the
+		// set-aside alone, must not leave the hold stuck (O9 review).
+		if events.PendingInputs(uid) > 0 {
+			return events.CancelAndRequeue
+		}
+		if u := users.GetByUserId(uid); u != nil {
+			u.EndSecretLineAside()
+		}
+
 	case `Char.Quests.Focus`:
 		var req struct {
 			Id int `json:"id"`

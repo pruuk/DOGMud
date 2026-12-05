@@ -8,6 +8,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/acquire"
 	"github.com/GoMudEngine/GoMud/internal/behaviortree"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conversation"
 	"github.com/GoMudEngine/GoMud/internal/dialogue"
 	"github.com/GoMudEngine/GoMud/internal/events"
@@ -17,6 +18,8 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/questengine"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/life"
 	"github.com/GoMudEngine/GoMud/internal/usercommands"
 	"github.com/GoMudEngine/GoMud/internal/users"
 )
@@ -226,9 +229,20 @@ func (w *spineWalk) step(questId int, want, after string) {
 	}
 }
 
+// inCopy is roomId, or its copy when the player stands in an ephemeral copy
+// that holds one (a route 1 player's tutorial copy), as an exit inside the
+// copy leads to the copy's room.
+func (w *spineWalk) inCopy(roomId int) int {
+	if id, ok := rooms.CopyOfIn(roomId, w.user.Character.RoomId); ok {
+		return id
+	}
+	return roomId
+}
+
 // walkTo moves the player as the game does. RoomChange reaches QuestRoomEnter.
 func (w *spineWalk) walkTo(roomId int) {
 	w.t.Helper()
+	roomId = w.inCopy(roomId)
 	if err := rooms.MoveToRoom(w.user.UserId, roomId); err != nil {
 		w.t.Fatalf("move to %d: %v", roomId, err)
 	}
@@ -270,36 +284,133 @@ func (w *spineWalk) typed(command, rest string) {
 // tree's room_enter. Dewey stands in The Landing, as its spawn list has him.
 func (w *spineWalk) fleeToLanding() {
 	w.t.Helper()
-	if err := rooms.MoveToRoom(w.user.UserId, spineLanding); err != nil {
-		w.t.Fatalf("flee to %d: %v", spineLanding, err)
+	// The attack lesson runs the real attack command (O14), so the player is
+	// in a fight with the effigy; a flee that worked leaves it, and a talk
+	// cannot open in a fight.
+	w.user.Character.EndAggro()
+	landing := w.inCopy(spineLanding)
+	if err := rooms.MoveToRoom(w.user.UserId, landing); err != nil {
+		w.t.Fatalf("flee to %d: %v", landing, err)
 	}
 	w.npc(spineDewey)
-	questengine.NotifyCommand(w.user, spineLanding, "flee")
-	behaviortree.TryRoomBehavior(spineLanding, behaviortree.EventContext{
-		EventType: "room_enter", UserId: w.user.UserId, RoomId: spineLanding,
+	questengine.NotifyCommand(w.user, landing, "flee")
+	behaviortree.TryRoomBehavior(landing, behaviortree.EventContext{
+		EventType: "room_enter", UserId: w.user.UserId, RoomId: landing,
 	})
 	w.pump()
 }
 
+// startFromTheVoid puts the player in the void and answers the start
+// command's route question as a new character does (1 new to text MUDs, 2
+// knows MUDs), through usercommands.Start and the prompt's input routing.
+func (w *spineWalk) startFromTheVoid(answer string) {
+	w.t.Helper()
+	if r := rooms.LoadRoom(w.user.Character.RoomId); r != nil {
+		r.RemovePlayer(w.user.UserId)
+	}
+	w.user.Character.RoomId = -1
+	void := &rooms.Room{RoomId: -1}
+	if _, err := usercommands.Start("", w.user, void, 0); err != nil {
+		w.t.Fatalf("start: %v", err)
+	}
+	w.user.RoutePromptInput(answer, true)
+	if _, err := usercommands.Start("", w.user, void, 0); err != nil {
+		w.t.Fatalf("start %s: %v", answer, err)
+	}
+	if w.user.Character.RoomId == -1 {
+		w.t.Fatalf("answering %s left the player in the void", answer)
+	}
+	w.pump()
+}
+
+// lessonWords is how the walk names what the four action lessons aim at
+// (O14): the lines the touch buttons send, or the player's own words.
+type lessonWords int
+
+const (
+	// byButtonLines: look #N, get !<itemId>:<uuid>, consider #N, attack #N.
+	byButtonLines lessonWords = iota
+	// byTypedWords: look dewey, get token, consider effigy, attack effigy.
+	byTypedWords
+	// byRoomWord: look guide (the room word, O19), then typed words.
+	byRoomWord
+)
+
 // lessonsTo takes Waking to Gaius through its lessons, each by its own event,
 // and stops once the quest stands on the step named last. The quest must have
-// been taken.
+// been taken. The four action lessons run as the buttons send them.
 func (w *spineWalk) lessonsTo(last string) {
 	w.t.Helper()
+	w.lessonsToBy(last, byButtonLines)
+}
+
+// creatureRef is the ref a touch button sends for mobId standing here.
+func (w *spineWalk) creatureRef(mobId int) string {
+	w.t.Helper()
+	_, m := w.npc(mobId)
+	return fmt.Sprintf("#%d", m.InstanceId)
+}
+
+// floorItem puts item itemId on this room's floor if it is not there, as the
+// room's items list does in a fresh copy (an earlier walk in this process may
+// have picked it up from the shared template room), and returns it.
+func (w *spineWalk) floorItem(itemId int) items.Item {
+	w.t.Helper()
+	room := rooms.LoadRoom(w.user.Character.RoomId)
+	for _, it := range room.GetAllFloorItems(false) {
+		if it.ItemId == itemId {
+			return it
+		}
+	}
+	it := items.New(itemId)
+	if it.ItemId != itemId {
+		w.t.Fatalf("item %d does not exist", itemId)
+	}
+	room.AddItem(it, false)
+	return it
+}
+
+// floorRef is the ref Get's button sends for the item itemId on this floor.
+func (w *spineWalk) floorRef(itemId int) string {
+	w.t.Helper()
+	it := w.floorItem(itemId)
+	return it.ShorthandId()
+}
+
+// lessonsToBy is lessonsTo with the four action lessons (look at the guide,
+// get the token, consider and attack the effigy) run through the command
+// dispatcher by the given words, so each counts only if the command itself
+// raises the event its step keys on (O14).
+func (w *spineWalk) lessonsToBy(last string, by lessonWords) {
+	w.t.Helper()
+	lookAtGuide := func() { w.typed("look", w.creatureRef(spineDewey)) }
+	getToken := func() { w.typed("get", w.floorRef(2)) }
+	considerEffigy := func() { w.typed("consider", w.creatureRef(9614)) }
+	attackEffigy := func() { w.typed("attack", w.creatureRef(9614)) }
+	switch by {
+	case byTypedWords, byRoomWord:
+		lookAtGuide = func() { w.npc(spineDewey); w.typed("look", "dewey") }
+		if by == byRoomWord {
+			lookAtGuide = func() { w.typed("look", "guide") }
+		}
+		getToken = func() { w.floorItem(2); w.typed("get", "token") }
+		considerEffigy = func() { w.npc(9614); w.typed("consider", "effigy") }
+		attackEffigy = func() { w.npc(9614); w.typed("attack", "effigy") }
+	}
 	lessons := []struct {
 		do   func()
 		want string
 	}{
 		{func() { w.issued("hint", "") }, "hinted"},
 		{func() { w.issued("look", "") }, "looked"},
-		{func() { w.issued("look", "guide") }, "examined"},
+		{lookAtGuide, "examined"},
 		{func() { w.walkTo(6259) }, "status_prompt"},
 		{func() { w.issued("status", "") }, "statused"},
 		{func() { w.issued("skills", "") }, "skilled"},
 		{func() { w.issued("spells", "") }, "spelled"},
 		{func() { w.succeeded("cast", questengine.Target{Noun: "chrysalis-glow"}) }, "glowed"},
 		{func() { w.walkTo(6260) }, "carry_prompt"},
-		{func() { w.issued("get", "token") }, "got"},
+		{getToken, "got"},
 		{func() { w.issued("inventory", "") }, "invd"},
 		{func() { w.issued("help", "") }, "helped"},
 		{func() { w.walkTo(6261) }, "speaks_prompt"},
@@ -309,8 +420,8 @@ func (w *spineWalk) lessonsTo(last string) {
 		{func() { w.succeeded("warcry") }, "warcried"},
 		{func() { w.issued("conditions", "") }, "saw_conditions"},
 		{func() { w.issued("cooldowns", "") }, "checked_cooldowns"},
-		{func() { w.issued("consider", "effigy") }, "considered"},
-		{func() { w.issued("attack", "effigy") }, "attacked"},
+		{considerEffigy, "considered"},
+		{attackEffigy, "attacked"},
 		{func() { w.succeeded("cast", questengine.Target{Noun: "conviction-spike"}) }, "cast_spike"},
 		{func() { w.succeeded("trip") }, "tripped"},
 	}
@@ -337,9 +448,315 @@ func (w *spineWalk) handInAtLanding() {
 	}
 }
 
-// A newcomer can flee the effigy at any lesson of the practice ring, and the
-// only exit leads to The Landing, which has none. The flee must still open
-// Dewey's hand-in, or the player is stranded (#375 phase 7).
+// TestSmoke_Quest28LessonsByButtonLinesAndTypedWords (O14, O19): the four
+// action lessons count however the player names what they aim at, the lines
+// the touch buttons send (look #N, get !<itemId>:<uuid>, consider #N, attack
+// #N), their own words (look dewey, get token, consider effigy, attack
+// effigy), or the room word guide for the look lesson.
+func TestSmoke_Quest28LessonsByButtonLinesAndTypedWords(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		by   lessonWords
+	}{
+		{"button lines", byButtonLines},
+		{"typed words", byTypedWords},
+		{"look guide", byRoomWord},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newSpineWalk(t)
+			w.npc(spineDewey)
+			w.offer(spineDewey, "waking_offer", "28-start")
+			w.lessonsToBy("attacked", c.by)
+		})
+	}
+}
+
+// TestSmoke_FleeInTheRingWaitsForTheLesson (O17, O22): in The Proving a flee
+// is refused until quest 28 asks for it (the tripped step), by 6262's room
+// tree, so a typed flee and the deck's and Map's Flee (a button line) get the
+// same answer. A player who set the quest aside may still flee.
+func TestSmoke_FleeInTheRingWaitsForTheLesson(t *testing.T) {
+	const proving = 6262
+	fleeProbe := func(w *spineWalk) bool {
+		return behaviortree.TryRoomBehavior(proving, behaviortree.EventContext{
+			EventType: "room_command", UserId: w.user.UserId, RoomId: proving, Command: "flee",
+		})
+	}
+	for _, at := range []string{
+		"proving_prompt", "warcried", "saw_conditions", "checked_cooldowns", "considered", "attacked", "cast_spike",
+	} {
+		t.Run(at, func(t *testing.T) {
+			w := newSpineWalk(t)
+			w.npc(spineDewey)
+			w.offer(spineDewey, "waking_offer", "28-start")
+			w.lessonsTo(at)
+			w.npc(spineDewey)
+			w.npc(9614)
+			if !fleeProbe(w) {
+				t.Fatalf("at %s the ring let a flee through before Dewey asked for it", at)
+			}
+			w.step(28, at, "a refused flee")
+		})
+	}
+
+	// The refusal does not hang on Dewey's line: with him out of the room,
+	// the flee and the walk north are still refused (his say fails, the
+	// intercept stands).
+	t.Run("Dewey away", func(t *testing.T) {
+		w := newSpineWalk(t)
+		w.npc(spineDewey)
+		w.offer(spineDewey, "waking_offer", "28-start")
+		w.lessonsTo("attacked")
+		room, dewey := w.npc(spineDewey)
+		if room.RoomId != proving {
+			t.Fatalf("premise: the walk is in The Proving %d, not %d", proving, room.RoomId)
+		}
+		room.RemoveMob(dewey.InstanceId)
+		for _, inst := range room.GetMobs() {
+			if m := mobs.GetInstance(inst); m != nil && int(m.MobId) == spineDewey {
+				t.Fatal("premise: Dewey is out of the room")
+			}
+		}
+		if !fleeProbe(w) {
+			t.Fatal("with Dewey away the ring let a flee through before the lesson")
+		}
+		if !behaviortree.TryRoomBehavior(proving, behaviortree.EventContext{
+			EventType: "room_command", UserId: w.user.UserId, RoomId: proving, Command: "north",
+		}) {
+			t.Fatal("with Dewey away the ring let the player walk north before the lesson")
+		}
+	})
+
+	// Every tutorial room's walk gate, likewise: with no Dewey in the room,
+	// a walk before the room's lesson is still refused. A fresh character
+	// holds none of quest 28's steps, so each gate's missing-step condition
+	// holds; at The Landing (6467) the set-aside gate is the one that runs.
+	// The Landing's other walk gate (the quest held, the hand-in pending)
+	// runs for a player holding 28-start: the last row.
+	for _, c := range []struct {
+		roomId int
+		start  bool
+	}{{6258, false}, {6259, false}, {6260, false}, {6261, false}, {proving, false}, {6467, false}, {6467, true}} {
+		roomId := c.roomId
+		t.Run(fmt.Sprintf("Dewey away, walk out of %d, quest held %v", roomId, c.start), func(t *testing.T) {
+			w := newSpineWalk(t)
+			if c.start && !w.user.Character.GiveQuestToken("28-start") {
+				t.Fatal("premise: the player holds 28-start")
+			}
+			room := rooms.LoadRoom(roomId)
+			if room == nil {
+				t.Fatalf("room %d is not loaded", roomId)
+			}
+			for _, inst := range room.GetMobs() {
+				if m := mobs.GetInstance(inst); m != nil && int(m.MobId) == spineDewey {
+					room.RemoveMob(inst)
+					t.Cleanup(func() { room.AddMob(inst) })
+				}
+			}
+			for _, inst := range room.GetMobs() {
+				if m := mobs.GetInstance(inst); m != nil && int(m.MobId) == spineDewey {
+					t.Fatal("premise: Dewey is out of the room")
+				}
+			}
+			if !behaviortree.TryRoomBehavior(roomId, behaviortree.EventContext{
+				EventType: "room_command", UserId: w.user.UserId, RoomId: roomId, Command: "north",
+			}) {
+				t.Fatalf("with Dewey away room %d let the player walk north before its lesson", roomId)
+			}
+		})
+	}
+
+	t.Run("tripped", func(t *testing.T) {
+		w := newSpineWalk(t)
+		w.npc(spineDewey)
+		w.offer(spineDewey, "waking_offer", "28-start")
+		w.lessonsTo("tripped")
+		w.npc(spineDewey)
+		if fleeProbe(w) {
+			t.Fatal("at tripped Dewey has asked for the flee; the ring must let it through")
+		}
+	})
+
+	t.Run("set aside", func(t *testing.T) {
+		w := newSpineWalk(t)
+		w.npc(spineDewey)
+		w.offer(spineDewey, "waking_offer", "28-start")
+		w.lessonsTo("attacked")
+		if ok, line := usercommands.AbandonQuest(w.user, 28); !ok {
+			t.Fatalf("quest 28 cannot be set aside: %s", line)
+		}
+		if fleeProbe(w) {
+			t.Fatal("a player who set the quest aside may still flee")
+		}
+	})
+
+	// Through the dispatcher, typed and as a button line: the lesson's
+	// attack (the real attack command, O14) has the player fighting the
+	// effigy, so a flee let through begins.
+	for _, flags := range []events.EventFlag{0, events.CmdTyped | events.CmdFromClient | events.CmdButton} {
+		t.Run(fmt.Sprintf("dispatcher flags %d", flags), func(t *testing.T) {
+			for _, c := range []struct {
+				at    string
+				begin bool
+			}{{"attacked", false}, {"tripped", true}} {
+				w := newSpineWalk(t)
+				w.npc(spineDewey)
+				w.offer(spineDewey, "waking_offer", "28-start")
+				w.lessonsTo(c.at)
+				w.npc(spineDewey)
+				if !w.user.Character.IsInCombat() {
+					t.Fatalf("premise: at %s the player is fighting the effigy", c.at)
+				}
+				if _, err := usercommands.TryCommand("flee", "", w.user.UserId, flags); err != nil {
+					t.Fatalf("flee at %s: %v", c.at, err)
+				}
+				if got := w.user.Character.IsDisengaging(); got != c.begin {
+					t.Fatalf("at %s a flee began = %v, want %v", c.at, got, c.begin)
+				}
+				w.user.Character.EndAggro()
+			}
+		})
+	}
+}
+
+// TestSmoke_DeathInTheTutorialWakesInTheProving (O23): a player who chose
+// "New to text MUDs" and dies during Dewey's tutorial wakes in their own
+// copy of The Proving, never the Mending Hut; once Dewey sends them on their
+// home silently goes back to the Mending Hut. A home the player chose
+// themselves is kept, and the other routes never get the tutorial home.
+func TestSmoke_DeathInTheTutorialWakesInTheProving(t *testing.T) {
+	const proving, mendingHut = 6262, 5209
+	die := func(w *spineWalk) {
+		t.Helper()
+		w.user.Character.Die(state.ActorRef{}, life.TriggerHealthZero)
+		w.pump()
+		if !w.user.Character.IsAlive() {
+			t.Fatal("the player did not come back from the death")
+		}
+	}
+	routeOne := func(t *testing.T) *spineWalk {
+		w := newSpineWalk(t)
+		// In internal/hooks/hooks.go's order.
+		events.RegisterListener(events.RoomChange{}, hooks.ResetTutorialHomeOnLeave)
+		events.RegisterListener(events.RoomChange{}, hooks.CleanupEphemeralRooms)
+		w.startFromTheVoid("1")
+		if got := w.user.Character.GetSetting("home"); got != characters.TutorialHomeKey {
+			t.Fatalf("route 1 home = %q, want the tutorial key %q", got, characters.TutorialHomeKey)
+		}
+		if !rooms.IsEphemeralRoomId(w.user.Character.RoomId) {
+			t.Fatalf("route 1 put the player in room %d, not a tutorial copy", w.user.Character.RoomId)
+		}
+		return w
+	}
+
+	t.Run("a death in the tutorial wakes in the Proving", func(t *testing.T) {
+		w := routeOne(t)
+		start := w.user.Character.RoomId
+		ring, ok := rooms.CopyOfIn(proving, start)
+		if !ok {
+			t.Fatal("the player's tutorial copy holds no Proving")
+		}
+		w.walkTo(proving)
+		if w.user.Character.RoomId != ring {
+			t.Fatalf("premise: walked to %d, want the copy's Proving %d", w.user.Character.RoomId, ring)
+		}
+		die(w)
+		if got := w.user.Character.RoomId; got != ring {
+			t.Fatalf("after the death the player is in room %d, want their own Proving %d (not %d)", got, ring, mendingHut)
+		}
+		if rooms.LoadRoom(start) == nil {
+			t.Fatal("the player's tutorial copy was freed")
+		}
+	})
+
+	// A death elsewhere in the copy also wakes in its Proving, so a respawn
+	// that left the player where they fell would fail here.
+	t.Run("a death in another tutorial room wakes in the Proving", func(t *testing.T) {
+		w := routeOne(t)
+		const elsewhere = 6261
+		ring, ok := rooms.CopyOfIn(proving, w.user.Character.RoomId)
+		if !ok {
+			t.Fatal("the player's tutorial copy holds no Proving")
+		}
+		there, ok := rooms.CopyOfIn(elsewhere, w.user.Character.RoomId)
+		if !ok {
+			t.Fatalf("premise: the player's tutorial copy holds room %d", elsewhere)
+		}
+		w.walkTo(elsewhere)
+		if w.user.Character.RoomId != there {
+			t.Fatalf("premise: walked to %d, want the copy's %d", w.user.Character.RoomId, there)
+		}
+		die(w)
+		if got := w.user.Character.RoomId; got != ring {
+			t.Fatalf("after a death in %d the player is in room %d, want their own Proving %d", there, got, ring)
+		}
+	})
+
+	// The game's own wiring (hooks.RegisterListeners): the reset is
+	// registered, and runs before CleanupEphemeralRooms forgets the freed
+	// copy's rooms.
+	t.Run("the game's listeners reset the home on leaving", func(t *testing.T) {
+		w := routeOne(t)
+		w.pump()
+		restore := events.SwapListenersForTest()
+		defer restore()
+		hooks.RegisterListeners()
+		if err := rooms.MoveToRoom(w.user.UserId, spinePool); err != nil {
+			t.Fatalf("move out of the copy: %v", err)
+		}
+		events.ProcessEvents()
+		if got := w.user.Character.GetSetting("home"); got != "" {
+			t.Fatalf("after leaving the copy home = %q, want none (the Mending Hut)", got)
+		}
+	})
+
+	t.Run("route 2 never gets the tutorial home", func(t *testing.T) {
+		w := newSpineWalk(t)
+		w.startFromTheVoid("2")
+		if got := w.user.Character.GetSetting("home"); got != "" {
+			t.Fatalf("route 2 home = %q, want none", got)
+		}
+	})
+
+	t.Run("Dewey's send-off puts the home back", func(t *testing.T) {
+		w := routeOne(t)
+		w.npc(spineDewey)
+		w.offer(spineDewey, "waking_offer", "28-start")
+		w.lessonsTo("tripped")
+		w.fleeToLanding()
+		w.handInAtLanding()
+		if got := w.user.Character.GetSetting("home"); got != "" {
+			t.Fatalf("after the send-off home = %q, want none (the Mending Hut)", got)
+		}
+		die(w)
+		if got := w.user.Character.RoomId; got != mendingHut {
+			t.Fatalf("a death after the send-off woke in room %d, want the Mending Hut %d", got, mendingHut)
+		}
+	})
+
+	t.Run("a home the player chose is kept", func(t *testing.T) {
+		w := routeOne(t)
+		w.typed("sethome", "thornwall")
+		if got := w.user.Character.GetSetting("home"); got != "thornwall" {
+			t.Fatalf("premise: sethome thornwall set %q", got)
+		}
+		w.npc(spineDewey)
+		w.offer(spineDewey, "waking_offer", "28-start")
+		w.lessonsTo("tripped")
+		w.fleeToLanding()
+		w.handInAtLanding()
+		if got := w.user.Character.GetSetting("home"); got != "thornwall" {
+			t.Fatalf("after the send-off home = %q, want the player's own thornwall", got)
+		}
+	})
+}
+
+// The ring refuses a flee before the trip lesson while quest 28 is held
+// (O17, TestSmoke_FleeInTheRingWaitsForTheLesson), but The Landing still
+// counts an earlier arrival as a safety net: its only exit leads here, and
+// this room has none, so an arrival from any lesson must still open Dewey's
+// hand-in, or the player is stranded (#375 phase 7). The walk moves the
+// player directly, never through the flee command.
 func TestSmoke_FleeFromAnEarlyLessonOpensTheHandIn(t *testing.T) {
 	for _, at := range []string{
 		"proving_prompt", "warcried", "saw_conditions", "checked_cooldowns", "considered", "attacked", "cast_spike",

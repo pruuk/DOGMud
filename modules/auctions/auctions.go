@@ -453,6 +453,9 @@ func (mod *AuctionsModule) auctionCommand(rest string, user *users.UserRecord, r
 	}
 
 	cmdPrompt, _ := user.StartPrompt(`auction`, rest)
+	if cmdPrompt == nil {
+		return true, nil // refused in a fight; StartPrompt said why (plan 3c O1)
+	}
 	cmdPrompt.NonModal = true
 	questionConfirm := cmdPrompt.AskConfirm(`Auction your `+matchItem.NameComplex()+`?`, `Yes, auction it`, `No`)
 	if !questionConfirm.Done {
