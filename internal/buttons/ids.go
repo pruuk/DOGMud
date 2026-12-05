@@ -26,6 +26,11 @@ type held struct {
 	// fight is the fight the deck settled its combat cells for (plan 3c
 	// K19), nil out of a fight; BuildTop ends it.
 	fight *Fight
+	// lastCast is the cast the player last started and lastCraft the recipe
+	// last started per station (lastaction.go, plan 3e D22). Neither ends
+	// with a fight; Forget drops them.
+	lastCast  *LastCast
+	lastCraft map[string]string
 }
 
 // shortcutIssue is the id a shortcut cell's content was given.

@@ -114,6 +114,18 @@ are in play"); the client does this, not this package.
   `CellContext2` 7, `CellContext3` 8; free and asleep Attack 1 and the moves
   3 to 6). Tests: `fight_test.go`, `side_test.go`, `top_test.go`.
 
+## Last-action records (`lastaction.go`, plan 3e D22)
+
+- `LastCast{SpellId, Target}` with `LastCastOf` (a copy) and `SetLastCast`:
+  the cast a player last started (owner E3, every start, even a broken one).
+  Target is "" (area or self), "#<mobInstanceId>", "@<userId>" or
+  "corpse!<serial>".
+- `LastCraftOf(userId, station)` and `SetLastCraft`: the recipe last started
+  at a station ("" for no station), never an enchant (M7).
+- Both live in the `held` record under `mu`; `Forget` drops them on
+  PlayerDespawn only, so a reconnect keeps them. The writers are in
+  `usercommands` (skill.cast.go, craft.go).
+
 ## Every other id (`ids.go`)
 
 Every non-movement id is `b` and 8 random hex digits (`IsButtonId`), per
