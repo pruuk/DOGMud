@@ -1078,6 +1078,15 @@ corpse, not about reserve they would free up only to fail again.
 - `RaiseCorpseRefusal(reason, nameFilter)`: the `refusal.Remains*` /
   `refusal.NoRemains*` line, sent on `CategoryRefusal` by both sites.
 
+## Cast hazard (`cast_risk.go`, #779 M8)
+
+`CastAtRisk(char)` is the one hazard rule: true when the position and control
+role the casting round reads (`posState`, `ctrlState` in `processFoldRound`)
+give `position.PositionDisruptionDmgEquiv` above zero. Standing is false;
+sitting, prone, supine and any held grapple position are true. A nil
+character or a character with no position machine is false. The touch deck's
+hazard stripes read it, so they cannot drift from the round's own roll.
+
 ## Skill Actions
 
 ### Consider
