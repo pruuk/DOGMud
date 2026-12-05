@@ -149,11 +149,13 @@ func pack(units []string, first, rest, width int, pullLeft, hyphen bool, isName 
 // With hyphen, a piece the word continues past ends in "-" inside its
 // width: the break comes one column early, unless the rest of the word fits
 // the piece whole; a piece already full (a wide character at the edge, a
-// one-column width) breaks without a hyphen.
+// one-column width) breaks without a hyphen, as does a break right after a
+// hyphen the word already has.
 func breakWord(word string, firstWidth, restWidth int, hyphen bool) []string {
 	var b strings.Builder
 	cols, limit := 0, max(1, firstWidth)
-	left := 0 // the word's columns not yet written, for hyphen
+	left := 0     // the word's columns not yet written, for hyphen
+	var last rune // the last rune written: a break after '-' adds no second one
 	if hyphen {
 		for i := 0; i < len(word); {
 			if n := ansiTagLen(word[i:]); n > 0 {
@@ -180,13 +182,14 @@ func breakWord(word string, firstWidth, restWidth int, hyphen bool) []string {
 				cols, limit = 0, max(1, restWidth)
 			}
 		case cols > 0 && cols+left > limit && cols+w > limit-1:
-			if cols+1 <= limit {
+			if cols+1 <= limit && last != '-' {
 				b.WriteByte('-')
 			}
 			b.WriteByte('\n')
 			cols, limit = 0, max(1, restWidth)
 		}
 		left -= w
+		last = r
 		b.WriteString(word[i : i+size])
 		cols += w
 		i += size
