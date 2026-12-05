@@ -219,7 +219,7 @@ func placedButton(ctx *Context, slot string, shown bool) (Button, bool) {
 	}
 	b := Button{Cell: idx, Label: shortFaceLabel(slot, face.Label, ctx.Deck.CellChars), Aria: face.Aria, Icon: face.Icon,
 		Kind: KindCommand, Home: HomeFixed, Dim: face.Dim, Long: face.Long || face.LongOpens, Opens: face.Opens,
-		LongOpens: face.LongOpens, Health: healthSlots[ctx.State][slot], Flee: slot == CellFlee}
+		LongOpens: face.LongOpens, Health: healthSlots[ctx.State][slot], Flee: slot == CellFlee, Warn: face.Warn}
 	if b.Aria == `` {
 		b.Aria = face.Label // the full text (P18)
 	}
@@ -240,7 +240,7 @@ func placedButton(ctx *Context, slot string, shown bool) (Button, bool) {
 }
 
 // Signature is top's content as one comparable string (the note, each
-// button's pin, plain, Health slot and Flee mark, and Side included), reset left out: the
+// button's pin, plain, Health slot, Flee mark and warn, and Side included), reset left out: the
 // watcher sends Char.Buttons only when it changes. It keeps the ids, where
 // the spec says content without ids (decision A3): at the top an id changes
 // only with its content, so dropping them would hide new content that kept
@@ -266,7 +266,7 @@ func Signature(top Top) string {
 		b = strconv.AppendQuote(b, btn.Id)
 		b = append(b, '|')
 		b = strconv.AppendInt(b, int64(btn.Cell), 10)
-		for _, s := range [...]string{btn.Label, btn.Aria, btn.Icon, btn.Kind, btn.Home} {
+		for _, s := range [...]string{btn.Label, btn.Aria, btn.Icon, btn.Kind, btn.Home, btn.Warn} {
 			b = append(b, '|')
 			b = strconv.AppendQuote(b, s)
 		}

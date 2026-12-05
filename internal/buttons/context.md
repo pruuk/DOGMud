@@ -31,7 +31,7 @@ the T directions tried in the dark (ruling 4); `Room.Info` sends them.
 ## Wire shapes (`protocol.go`)
 
 `Button{id, cell, label, aria, icon, kind, home, dim, long, opens,
-longOpens, pin, plain, health, flee}`, `Top{state, top, side, reset, note}`
+longOpens, pin, plain, health, flee, warn}`, `Top{state, top, side, reset, note}`
 (`Char.Buttons`) and
 `Level{seq, parent, back, items, more, stay, state, room}`
 (`Char.Button.Level`). States `StatePrompt`, `StatePages`, `StateDialogue`,
@@ -56,7 +56,18 @@ button, set by `placedButton`, quoted by `Signature`): the client draws it
 in the Map tab's T by this mark, never by its cell. `Button.Plain` (json
 `plain`, omitted when false): a special attack is drawn without the dotted
 shortcut edge (owner ruling O6); `placedButton` sets it for a cell whose
-`cellKinds` entry is `combat-move`. `Top.Side` (json `side`, omitted when
+`cellKinds` entry is `combat-move`. `Button.Warn` (json `warn`, omitted
+when empty; plan 3e E8, Q2) names why the client draws the hazard edge
+(amber and near-black stripes, `.deck-warn`): `"position"` when the player's
+position puts a cast at risk, on Cast and on the Stand brought forward. It
+comes from `Face.Warn` (`placedButton`, so top, shortcut, Flee and side
+buttons alike) or `Item.Warn` (`buildLevel`, and `foldedTap` keeps it on a
+screen reader's folded tap); `Signature` quotes it. `Button.Icon` names
+either a line icon the client draws (`stairs-up`, `lock`, ...) or a raster
+icon as `art:<set>/<name>` (plan 3e M5, E2: `art:spells/conviction-spike`,
+`art:schools/elemental`), which the client draws from
+`/static/images/<set>/<name>.png` above a one-line label; a client that does
+not know a name draws the label alone. `Top.Side` (json `side`, omitted when
 empty): out of a fight, free and asleep, the four move cells' buttons for the
 Health tab, built by `sideButtons` and never on the grid (`sideShown` keeps
 `BuildTop` from asking for them, so their ids are not dropped every build);
@@ -169,7 +180,8 @@ provider's `Line` must itself confirm that the object its line names is
 still here and seen at the sight the action needs (`ctx.Visible().Sees`),
 and answer ok false otherwise, which `Press` turns into a stale press.
 `Face` is what a cell shows (a shortcut's `Key` names its content; `Dim`
-never reads per-round busy state, P19); `LevelFace{Items, Stay}` is a level;
+never reads per-round busy state, P19; `Warn` becomes the Button's warn);
+`LevelFace{Items, Stay}` is a level;
 `Item` is one level button bound to `Ref` at `Need` (`messaging.SightFull`
 for a named-only action such as Talk). An item brought forward (`Home` is
 `HomeShortcut`, P11) names its `Kind` from `ShortcutKinds` (D7's Hint item is
