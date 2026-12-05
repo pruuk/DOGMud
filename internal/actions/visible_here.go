@@ -96,7 +96,8 @@ func VisibleHere(viewer *users.UserRecord, room *rooms.Room) Visible {
 		}
 		v.Things = append(v.Things, VisibleThing{Kind: VisibleItem, Ref: it.ShorthandId(), Name: it.DisplayNameFor(viewer.UserId), Sight: messaging.SightFull})
 	}
-	for _, c := range room.Corpses {
+	for i := range room.Corpses {
+		c := &room.Corpses[i] // no copy: a Corpse holds a whole Character
 		if !c.Listed() {
 			continue
 		}

@@ -53,7 +53,9 @@ func worseRaiseReason(a, b RaiseSkipReason) RaiseSkipReason {
 // corpseRaisePool is the stat metric the raise spell scores a corpse by, the
 // same number `assess` reports, so the two agree on a corpse's worth. Both
 // call StatPoolTotal rather than keeping two copies of the same sum in step.
-func corpseRaisePool(c rooms.Corpse) int {
+// It takes a pointer: a Corpse holds a whole Character, and the deck's Cast
+// asks each round (guard 9).
+func corpseRaisePool(c *rooms.Corpse) int {
 	return c.Character.StatPoolTotal()
 }
 
@@ -78,7 +80,8 @@ func ParseRaiseTarget(spellRest string) (nameFilter string, targetIndex int) {
 func SelectRaiseCorpse(corpses []rooms.Corpse, nameFilter string, targetIndex, minPool int) (idx int, pool int, reason RaiseSkipReason) {
 	reason = RaiseNoMatch
 	validCount := 0
-	for i, c := range corpses {
+	for i := range corpses {
+		c := &corpses[i] // no copy: a Corpse holds a whole Character
 		// Not a raisable mob corpse at all: never counts as a near-match.
 		if c.Prunable || c.UserId != 0 {
 			continue

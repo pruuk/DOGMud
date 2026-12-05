@@ -116,6 +116,11 @@ type castScan struct {
 	actor  actions.Actor // made at the first readiness read
 	built  bool          // spells holds the full list
 	spells []knownSpell
+	// The last find, kept: the face's repeat and its target test ask for
+	// the same spell, and each ask reads CastReadiness (guard 9).
+	foundId string
+	found   knownSpell
+	foundOk bool
 }
 
 // newCastScan reads nothing yet: each question reads what it needs.
@@ -232,12 +237,18 @@ func castScanOf(ctx *buttons.Context) *castScan {
 }
 
 // find is the castable spell id names, ok false when the player cannot
-// cast it now (forgotten, or rejected).
+// cast it now (forgotten, or rejected). The answer for the last id asked is
+// kept for the build.
 func (s *castScan) find(id string) (knownSpell, bool) {
-	if !s.ctx.User.Character.HasSpell(id) {
-		return knownSpell{}, false
+	if id != `` && id == s.foundId {
+		return s.found, s.foundOk
 	}
-	return s.castableSpell(id)
+	cs, ok := knownSpell{}, false
+	if s.ctx.User.Character.HasSpell(id) {
+		cs, ok = s.castableSpell(id)
+	}
+	s.foundId, s.found, s.foundOk = id, cs, ok
+	return cs, ok
 }
 
 // castTap is what a spell's button tap does: run line (bound to ref, a
@@ -325,14 +336,18 @@ func (castProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 		return buttons.Face{}, false
 	}
 	s := castScanOf(ctx)
-	if !s.anyCastable() && !s.anyRhetoric() {
+	// The repeat is asked first: a repeat means its spell is castable, so
+	// anyCastable is asked only without one (one readiness read a round,
+	// guard 9).
+	opens, repeats := false, false
+	if !ctx.ScreenReader {
+		opens, repeats = s.repeatOpens()
+	}
+	if !repeats && !s.anyCastable() && !s.anyRhetoric() {
 		return buttons.Face{Label: `Cast`, Dim: true}, true
 	}
 	f := buttons.Face{Label: `Cast`, Opens: true, Warn: warnIfAtRisk(ctx.User.Character)}
-	if ctx.ScreenReader {
-		return f, true
-	}
-	if opens, ok := s.repeatOpens(); ok {
+	if repeats {
 		f.Opens = opens
 		f.Long, f.LongOpens = true, true
 	}

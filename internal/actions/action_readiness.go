@@ -116,16 +116,14 @@ func CastReadiness(actor Actor, spellInfo *spells.SpellData) ReadinessResult {
 	// Gate 2: Skill check — school-specific (mirrors cast.go lines 40-45 + 82-93).
 	// Manifestation spells require the manifestation skill; all others need
 	// spellcasting. Either condition being absent is structural (train first).
-	skillLevel := char.GetSkillLevel(skills.Spellcasting)
-	manifestLevel := char.GetSkillLevel(skills.Manifestation)
+	// Only the one skill the spell needs is read: each read sums gear,
+	// conditions and pet (the deck asks every round, guard 9).
+	need := skills.Spellcasting
 	if spellInfo.HasSchool(spells.SchoolManifestation) {
-		if manifestLevel == 0 {
-			return ReadinessResult{ActionRejected, "no skill"}
-		}
-	} else {
-		if skillLevel == 0 {
-			return ReadinessResult{ActionRejected, "no skill"}
-		}
+		need = skills.Manifestation
+	}
+	if char.GetSkillLevel(need) == 0 {
+		return ReadinessResult{ActionRejected, "no skill"}
 	}
 
 	// Gate 3: Spell known (structural — must learn the spell first).

@@ -199,7 +199,9 @@ func (c Corpse) Listed() bool {
 // that reader alone (their own look, loot or get line). Clear sight reads
 // DisplayName. Below it every corpse, mob or player, special or not, reads
 // the ground listing's hidden form: "corpse of a figure" at shapes (#428).
-func (c Corpse) NameAt(d messaging.SightDecision) string {
+// A pointer receiver: a Corpse holds a whole Character, and VisibleHere asks
+// for each corpse on every deck build (guard 9).
+func (c *Corpse) NameAt(d messaging.SightDecision) string {
 	if d == messaging.SightFull {
 		return c.DisplayName()
 	}
