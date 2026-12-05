@@ -1,6 +1,7 @@
 spellid: kinetic-hurl
 name: Kinetic Hurl
 aliases: [hurl]
+button: Hurl
 description: Propels a telekinetic bolt of force at the target.
 attack_type: spell
 damage_type: physical

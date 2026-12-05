@@ -1,6 +1,7 @@
 spellid: fold-anchor
 name: Fold Anchor
 aliases: [anchor]
+button: Anchor
 description: Sets a Chrysalis anchor at your current location.
 attack_type: none
 damage_type: non_harm

@@ -1,6 +1,7 @@
 spellid: mend-wounds
 name: Mend Wounds
 aliases: [mend]
+button: Knit
 description: Concentrated Chrysalis energy rapidly mends the target.
 attack_type: none
 damage_type: non_harm

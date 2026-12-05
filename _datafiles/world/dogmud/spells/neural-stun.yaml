@@ -1,6 +1,7 @@
 spellid: neural-stun
 name: Neural Stun
 aliases: [stun]
+button: Stun
 description: Overloads the target's nervous system, stunning them.
 attack_type: spell
 damage_type: mental

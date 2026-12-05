@@ -2,6 +2,7 @@
 spellid: purge-affliction
 name: Purge Affliction
 aliases: [purge]
+button: Purge
 description: Neutralizes foreign agents and toxins in the target's body.
 attack_type: none
 damage_type: non_harm

@@ -1,6 +1,7 @@
 spellid: iron-will
 name: Iron Will
 aliases: [ironwill]
+button: Will
 description: Fortifies the target's willpower, strengthening their mental defenses.
 attack_type: none
 damage_type: non_harm

@@ -1,6 +1,7 @@
 spellid: mutation-catalyst
 name: Mutation Catalyst
 aliases: [mutate]
+button: Mutate
 description: Accelerates the target's mutagenic processes.
 attack_type: none
 damage_type: non_harm

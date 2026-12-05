@@ -1,6 +1,7 @@
 # Learned at the Sanctuary of the Benevolent Heart (ROOM 18)
 spellid: heal
 name: Mend Flesh
+button: Mend
 description: Directs Chrysalis energy to accelerate tissue repair in the target.
 attack_type: none
 damage_type: non_harm

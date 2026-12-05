@@ -1,6 +1,7 @@
 spellid: vital-surge
 name: Vital Surge
 aliases: [vital]
+button: Vigor
 description: Sustained pulse of Chrysalis healing energy over time.
 attack_type: none
 damage_type: non_harm

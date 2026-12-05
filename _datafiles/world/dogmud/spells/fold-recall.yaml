@@ -1,6 +1,7 @@
 spellid: fold-recall
 name: Fold Recall
 aliases: [recall]
+button: Recall
 description: Folds the Veil and teleports you to your Chrysalis anchor.
 attack_type: none
 damage_type: non_harm

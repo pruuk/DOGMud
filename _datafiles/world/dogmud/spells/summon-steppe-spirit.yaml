@@ -1,6 +1,7 @@
 spellid: summon-steppe-spirit
 name: Summon Steppe Spirit
 aliases: [spirit]
+button: Spirit
 description: Calls forth a spirit wolf from the steppe's spiritual
   plane to fight alongside you.
 attack_type: none

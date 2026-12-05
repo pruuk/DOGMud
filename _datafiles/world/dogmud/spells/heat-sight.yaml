@@ -3,6 +3,7 @@
 spellid: heat-sight
 name: Heat Sight
 aliases: [infravision]
+button: Heat
 description: Turns the eyes from light to the warmth of living things.
 attack_type: none
 damage_type: non_harm

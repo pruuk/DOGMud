@@ -1,6 +1,7 @@
 spellid: chrysalis-haste
 name: Chrysalis Haste
 aliases: [haste]
+button: Haste
 description: Accelerates the target's movements and reflexes.
 attack_type: none
 damage_type: non_harm

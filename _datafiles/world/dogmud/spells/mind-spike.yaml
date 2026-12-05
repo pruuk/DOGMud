@@ -1,6 +1,7 @@
 spellid: mind-spike
 name: Mind Spike
 aliases: [mindspike]
+button: Spike
 description: Drives a psionic spike into the target's consciousness.
 attack_type: spell
 damage_type: mental

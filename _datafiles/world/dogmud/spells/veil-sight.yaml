@@ -1,6 +1,7 @@
 spellid: veil-sight
 name: Veil Sight
 aliases: [sight]
+button: Seer
 description: Opens the target's perception to see hidden creatures.
 attack_type: none
 damage_type: non_harm

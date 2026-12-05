@@ -44,6 +44,7 @@ type SpellData struct {
     SpellId         string                 // Unique spell identifier (also filename base)
     Name            string                 // Display name
     Description     string                 // Spell description
+    Button          string                 // yaml: button. Touch deck word under the icon: one word, at most 6 columns, unique in its school; required unless MobOnly (guard: spell_button_words_guard_test.go)
     AttackType      combatvocab.AttackType // yaml: attack_type. HOW the attack is delivered ("spell", "none")
     DamageType      combatvocab.DamageType // yaml: damage_type. WHAT it does ("physical", "mental", "social", "non_harm")
     Targeting       combatvocab.Targeting  // yaml: targeting. HOW MANY it reaches ("self", "single", "multi", "area")

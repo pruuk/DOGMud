@@ -1,6 +1,7 @@
 spellid: hemorrhagic-burst
 name: Hemorrhagic Burst
 aliases: [burst]
+button: Burst
 description: Ruptures blood vessels outward in a devastating explosion.
 attack_type: spell
 damage_type: physical

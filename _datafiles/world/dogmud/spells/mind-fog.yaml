@@ -1,6 +1,7 @@
 spellid: mind-fog
 name: Mind Fog
 aliases: [fog]
+button: Fog
 description: Psionic fog dulls the target's perception and willpower.
 attack_type: spell
 damage_type: mental

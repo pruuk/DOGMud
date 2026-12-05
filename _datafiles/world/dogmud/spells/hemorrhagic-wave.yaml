@@ -1,6 +1,7 @@
 spellid: hemorrhagic-wave
 name: Hemorrhagic Wave
 aliases: [hemorrhage]
+button: Bleed
 description: Rupturing wave that bursts blood vessels in all nearby foes.
 attack_type: spell
 damage_type: physical

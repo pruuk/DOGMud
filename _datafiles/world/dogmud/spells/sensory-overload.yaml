@@ -1,6 +1,7 @@
 spellid: sensory-overload
 name: Sensory Overload
 aliases: [overload]
+button: Flood
 description: Overwhelms the target's senses, blinding and slowing them.
 attack_type: spell
 damage_type: mental

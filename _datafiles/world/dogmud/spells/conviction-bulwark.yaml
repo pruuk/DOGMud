@@ -1,6 +1,7 @@
 spellid: conviction-bulwark
 name: Conviction Bulwark
 aliases: [bulwark]
+button: Wall
 description: Raises belief into a bulwark that blunts blows and spells.
 attack_type: none
 damage_type: non_harm

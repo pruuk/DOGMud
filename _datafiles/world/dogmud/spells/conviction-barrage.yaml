@@ -1,6 +1,7 @@
 spellid: conviction-barrage
 name: Conviction Barrage
 aliases: [barrage]
+button: Volley
 description: Devastating barrage of crystallized belief shards hits all foes.
 attack_type: spell
 damage_type: physical

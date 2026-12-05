@@ -2,6 +2,7 @@
 spellid: mend-all
 name: Mend All
 aliases: [mendall]
+button: Soothe
 description: Radiates healing energy, mending all nearby allies.
 attack_type: none
 damage_type: non_harm

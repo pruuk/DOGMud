@@ -2,6 +2,7 @@
 spellid: night-vision
 name: Night Vision
 aliases: [nightvision]
+button: Night
 description: Sharpens the eyes for faint light. Strong light dazzles them
   while it lasts.
 attack_type: none
