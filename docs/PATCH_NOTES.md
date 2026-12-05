@@ -1,6 +1,6 @@
 # DOGMud Patch Notes
 
-## 2026-12-02: Fighting by touch
+## 2026-12-04: Fighting by touch
 
 - On a phone or tablet, the Attack button now works. Tap it to attack the one creature here that wants a fight. When there is more than one, or none that is hostile, it shows a list to choose from. Press and hold Attack for your special attacks.
 - In a fight, the arrows give way to Flee in the top left and up to four of your special attacks. When you use a special attack, all of them dim until you can use one again. You can still tap a dim one, and the game tells you why it waits.
