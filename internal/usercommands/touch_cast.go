@@ -137,8 +137,9 @@ func (s *castScan) actorOf() actions.Actor {
 }
 
 // rhetoricShows reports whether the Rhetoric move verb is listed, by the
-// gates the game holds it to apart from the moment's (busy, the
-// special-move cooldown, which dim it): Rally and Warcry while their own
+// gates the game holds it to apart from the special-move cooldown, which
+// only dims it (rhetoricItem), and busy, which the press refuses and nothing
+// dims (P19): Rally and Warcry while their own
 // condition is not already on the player (RallyActive, WarcryActive, the
 // gates ExecuteRally, ExecuteWarcry and CommandIsReady share); Taunt while
 // the player can taunt at all (MoveAvailable: not silenced), in a fight
