@@ -1,0 +1,218 @@
+# Engraved-glyph icons for the touch deck's Cast levels (plan 3e, #779).
+# Style A, picked by the owner and Malia on 2026-12-05 (mockup cast-v2b.html).
+# Each image is style_prefix + subject + style_suffix, generated with
+# image-gen-mcp (gpt-image-2, quality low ONLY, 1024x1024), then cut with
+#   python tools/mutation_art/postprocess.py --cut ink --size 64 --out <dir> <src>
+# into _datafiles/html/public/static/images/<id>.png. Never regenerate an
+# approved icon without the owner's yes. source is the generated image id,
+# kept in the gitignored .icongen/ store.
+style_prefix: "A simple bold engraved glyph, dark umber ink (#1a1206) on a flat light gold background (#e6cf86): "
+style_suffix: ". Monochrome, thick even strokes, no shading, no gradients, icon readable at 24 pixels, centered, no text, no letters, no border"
+icons:
+  - id: schools/elemental
+    subject: "a stylized burst of force, a jagged spike with three short energy arcs"
+    source: img_20261205093651_df00c874298f
+  - id: schools/enhancement
+    subject: "a kite shield with a small upward chevron of strength above it"
+    source: img_20261205093717_7cfae780545f
+  - id: schools/manifestation
+    subject: "a small figure rising out of a summoning circle drawn on the ground"
+    source: img_20261205093726_963e632533a3
+  - id: schools/mental
+    subject: "a human brain seen from the side with three small rays of thought above it"
+    source: img_20261205114857_2024d95b3d46
+  - id: schools/vital
+    subject: "a heart with a single row of stitches mending a crack across it"
+    source: img_20261205093743_ca7ff8569f5b
+  - id: schools/rhetoric
+    subject: "a curved war horn with three short sound lines coming from its bell"
+    source: img_20261205093751_fef292a922cb
+  - id: rhetoric/taunt
+    subject: "a pointing finger beckoning with a small exclamation burst, a taunt"
+    source: img_20261205113652_8940d332514b
+  - id: rhetoric/rally
+    subject: "a raised banner on a pole waving, a rally"
+    source: img_20261205113701_06272f27c3b6
+  - id: rhetoric/warcry
+    subject: "a shouting open mouth in profile with three bold sound lines, a war cry"
+    source: img_20261205113709_80a07147a078
+  - id: spells/conviction-barrage
+    subject: "three force spikes flying side by side in a volley"
+    source: img_20261205112828_ea494c79a332
+  - id: spells/conviction-spike
+    subject: "a single sharp spike of force flying diagonally with two speed lines behind it"
+    source: img_20261205094044_e731a85828a8
+  - id: spells/hemorrhagic-burst
+    subject: "a blood droplet bursting outward into smaller drops"
+    source: img_20261205112837_c01b7cad34b7
+  - id: spells/kinetic-hurl
+    subject: "a rock flying in an arc with a motion trail, a thrown stone"
+    source: img_20261205112847_f488084a6fac
+  - id: spells/kinetic-shove
+    subject: "an open palm pushing forward with three short wave lines in front of it, a force shove"
+    source: img_20261205094100_2d4ccd3d3b1b
+  - id: spells/pyretic-surge
+    subject: "a rising flame with heat waves above it"
+    source: img_20261205112854_c97dc647c31a
+  - id: spells/sparks
+    subject: "a spray of five small sparks bursting outward from a point"
+    source: img_20261205094051_a8ebe1138045
+  - id: spells/veil-rend
+    subject: "a curtain torn open down the middle by a jagged rip"
+    source: img_20261205112904_db0c896285da
+  - id: spells/chrysalis-cocoon
+    subject: "a closed silk cocoon hanging from a short thread"
+    source: img_20261205112912_028e280de8e8
+  - id: spells/chrysalis-haste
+    subject: "a winged running boot with speed lines, haste"
+    source: img_20261205112919_1d55afd4fe86
+  - id: spells/conviction-armor
+    subject: "a breastplate of armor"
+    source: img_20261205112927_584f8c643f35
+  - id: spells/conviction-bulwark
+    subject: "a large heater shield with a thick reinforced rim and crossbands, a bulwark"
+    source: img_20261205114801_1d82581b221f
+  - id: spells/conviction-surge
+    subject: "an upward arrow surrounded by rising energy lines, a surge of strength"
+    source: img_20261205112944_03dd2532e4ee
+  - id: spells/conviction-ward
+    subject: "a round shield with a glowing rune at its center, a ward"
+    source: img_20261205112955_1c33709fea54
+  - id: spells/fold-anchor
+    subject: "a ship's anchor"
+    source: img_20261205113002_d137154d969d
+  - id: spells/fold-recall
+    subject: "a curved arrow looping back toward a small doorway, a return journey"
+    source: img_20261205113010_fd7ec5c0c2a8
+  - id: spells/iron-will
+    subject: "a clenched iron fist, iron will"
+    source: img_20261205113018_6d9763853c85
+  - id: spells/charm
+    subject: "a heart with a spiral inside it, a charm of fondness"
+    source: img_20261205113025_61c2bff22708
+  - id: spells/conjure-air
+    subject: "an air elemental, a standing figure whose body is a swirling whirlwind with two arms of wind and a small head"
+    source: img_20261205114811_ab7793b325b7
+  - id: spells/conjure-earth
+    subject: "an earth elemental, a hulking standing figure built of stacked boulders with heavy stone fists"
+    source: img_20261205114822_a033454240aa
+  - id: spells/conjure-fire
+    subject: "a tall flame shaped like a standing figure with two arms of fire"
+    source: img_20261205113048_e339af3fd94b
+  - id: spells/conjure-magma
+    subject: "a magma elemental, a standing figure of cracked rock with molten lava dripping from its arms"
+    source: img_20261205114832_76dfb6f17ce9
+  - id: spells/conjure-water
+    subject: "a water elemental, a standing figure made of a rising wave with two arms of water and droplets"
+    source: img_20261205114841_91ef508015de
+  - id: spells/raise-golem
+    subject: "a flesh golem, a lumbering patchwork figure stitched together from mismatched pieces with visible crude stitches and bolts, one arm longer than the other"
+    source: img_20261205120603_99e8015b8bc7
+  - id: spells/raise-skeleton
+    subject: "a skeleton warrior standing with a round shield and a short sword"
+    source: img_20261205114850_302196568095
+  - id: spells/raise-spectre
+    subject: "a floating ghost with a wavy trailing hem and two hollow eyes"
+    source: img_20261205113133_5882ac3e413e
+  - id: spells/raise-vampire
+    subject: "a bat with spread wings over a high collared cloak, a vampire emblem"
+    source: img_20261205113141_550f7d16ca3b
+  - id: spells/raise-wraith
+    subject: "a hooded wraith in a tattered cloak with an empty hood"
+    source: img_20261205113150_384c1cb4e2c7
+  - id: spells/raise-zombie
+    subject: "a hand reaching up out of a grave mound"
+    source: img_20261205113158_8dbdde4f61d0
+  - id: spells/summon-hive-swarm
+    subject: "a cluster of small buzzing insects around a hexagonal hive cell"
+    source: img_20261205113206_05681a42e488
+  - id: spells/summon-steppe-spirit
+    subject: "a spirit wolf made of swirling wind over a flat grassland horizon"
+    source: img_20261205113215_ecc15c1071c5
+  - id: spells/chrysalis-glow
+    subject: "a small glowing orb with short rays of light around it"
+    source: img_20261205113222_594119573eb7
+  - id: spells/chrysalis-pall
+    subject: "a dark cloud covering a small sun, a pall of shadow"
+    source: img_20261205113229_3e4e84e4e3b3
+  - id: spells/empathic-shroud
+    subject: "a hooded cloak wrapped around a heart, an empathic shroud"
+    source: img_20261205113240_0898dcbf0fc6
+  - id: spells/heat-sight
+    subject: "an open eye with wavy heat lines rising from it, heat sight"
+    source: img_20261205113247_f58dfc110a90
+  - id: spells/identify
+    subject: "a magnifying glass over a small gem, identifying an object"
+    source: img_20261205113255_603262b181c4
+  - id: spells/mind-fog
+    subject: "a human head in profile with a drifting fog cloud over the brow"
+    source: img_20261205113302_99ec433ae82f
+  - id: spells/mind-spike
+    subject: "a sharp spike piercing into a stylized brain"
+    source: img_20261205113310_96bd837552fb
+  - id: spells/nerve-disruption
+    subject: "a branching nerve line broken by a zigzag break"
+    source: img_20261205113320_970ef58c2474
+  - id: spells/neural-stun
+    subject: "a head with small stars circling above it, stunned"
+    source: img_20261205113328_3726acb5825a
+  - id: spells/neural-toxin
+    subject: "a small vial with a drop falling from it and a wisp of vapor, a toxin"
+    source: img_20261205113336_46babbece321
+  - id: spells/night-vision
+    subject: "an open eye under a crescent moon, night vision"
+    source: img_20261205113344_f7c0b6bf1902
+  - id: spells/psychic-anchor
+    subject: "a chain tethering a small head shape to a stake in the ground"
+    source: img_20261205113353_247eb014cc2f
+  - id: spells/sensory-overload
+    subject: "an eye and an ear overwhelmed by many radiating jagged lines, sensory overload"
+    source: img_20261205113405_864cf2ac164a
+  - id: spells/sensory-veil
+    subject: "an eye covered by a thin hanging veil"
+    source: img_20261205113414_6841c618af1a
+  - id: spells/skill-attunement
+    subject: "a tuning fork with three vibration arcs, attunement"
+    source: img_20261205113421_518058307f9c
+  - id: spells/synaptic-overload
+    subject: "a lightning bolt striking between two connected nerve cells, a jolt"
+    source: img_20261205113431_273ebc6b3218
+  - id: spells/veil-sight
+    subject: "a third eye on a forehead with rays shining out, a seer"
+    source: img_20261205113440_9a61a909f68e
+  - id: spells/blood-boil
+    subject: "a blood drop with bubbles rising from it, boiling"
+    source: img_20261205113448_ed771d5cade5
+  - id: spells/chrysalis-regeneration
+    subject: "a sprouting leaf curling out of a circular arrow, regeneration"
+    source: img_20261205113456_4fa8bd93ab43
+  - id: spells/cleansing-wave
+    subject: "a wide wave with small sparkles over it, a purifying wash"
+    source: img_20261205113504_170a267525ff
+  - id: spells/communion-of-flesh
+    subject: "three hands joined in a circle, a communion"
+    source: img_20261205113512_148b7e76dcc3
+  - id: spells/heal
+    subject: "a cupped open hand with a small heart above the palm, mending flesh"
+    source: img_20261205113520_bcc38e5b805c
+  - id: spells/hemorrhagic-wave
+    subject: "a rolling wave made of blood droplets"
+    source: img_20261205113556_228a5f8d6b3e
+  - id: spells/mass-mend
+    subject: "a large tide wave lifting three small hearts"
+    source: img_20261205113603_735cbe966180
+  - id: spells/mend-all
+    subject: "a small heart with gentle concentric ripples spreading outward, soothing"
+    source: img_20261205113612_3bf8e510e31c
+  - id: spells/mend-wounds
+    subject: "a curved needle drawing a stitch that closes a cut, knitting a wound shut"
+    source: img_20261205113620_6df28920067b
+  - id: spells/mutation-catalyst
+    subject: "a twisting double helix strand with a small spark beside it, mutation"
+    source: img_20261205113628_f6c0ccbceed8
+  - id: spells/purge-affliction
+    subject: "a hand pulling a thorn out of a drop, purging an affliction"
+    source: img_20261205113637_6382b91c1bce
+  - id: spells/vital-surge
+    subject: "a beating heart with a pulse line running through it, vigor"
+    source: img_20261205113644_b1c4899080a9
