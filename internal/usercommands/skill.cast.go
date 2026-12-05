@@ -193,6 +193,18 @@ func Cast(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 		}
 	}
 
+	// 6a'. Identify needs something to read (owner ruling 2026-12-05, #779):
+	// with nothing carried or worn that identify's lookup reaches
+	// (holdsAnItem: the pools Character.FindItem searches), refused here,
+	// before the cast channels or claims the special-move timer, as a raise
+	// with no corpse is. resolveIdentify keeps its own refusals for an empty
+	// or unknown item name, read when the cast lands. Players only: mobs
+	// never reach this command, and resolveSpell's identify is player-only.
+	if spellInfo.EffectType == `identify` && !holdsAnItem(user.Character) {
+		refusal.NothingToIdentify(user)
+		return true, nil
+	}
+
 	// 6b. U7b: refuse an unsustainable binding at INITIATION, before any
 	// conviction moves.
 	//

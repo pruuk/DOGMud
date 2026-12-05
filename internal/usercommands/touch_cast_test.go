@@ -819,3 +819,83 @@ func TestCast_LowConvictionDimsTheRepeat(t *testing.T) {
 	noRhetoric(t, user)
 	require.True(t, castFace(t, user, room).Dim, "no repeat, no Rhetoric, the one spell short: dim")
 }
+
+// emptyHanded takes away everything identify could read (the backpack,
+// what is worn, the bandolier, the component bag), put back at cleanup.
+func emptyHanded(t *testing.T, user *users.UserRecord) {
+	t.Helper()
+	c := user.Character
+	it, po, co, eq := c.Items, c.PotionItems, c.ComponentItems, c.Equipment
+	t.Cleanup(func() { c.Items, c.PotionItems, c.ComponentItems, c.Equipment = it, po, co, eq })
+	c.Items, c.PotionItems, c.ComponentItems, c.Equipment = nil, nil, nil, characters.Worn{}
+}
+
+// Owner ruling 2026-12-05 ("yes on cast identify refusing when you have
+// nothing. The identify button should also be greyed out"): with nothing
+// identify could read, the Identify item is dim, and its press (or a typed
+// cast identify) is refused at once: no cast starts, the special-move timer
+// stays free and no conviction moves. With one item worn the cast starts.
+func TestCast_IdentifyWithNothingToReadRefusesBeforeTheCastStarts(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "identify")
+	emptyHanded(t, user)
+	c := user.Character
+	orig := c.Activity
+	c.Activity = activity.NewMachine()
+	t.Cleanup(func() { c.Activity = orig })
+
+	it := spellItemIn(t, user, room, "mental", "identify")
+	require.True(t, it.Dim, "nothing to read: dim")
+	require.Equal(t, "cast identify", it.Line, "the dim item still presses (P6)")
+	for _, typed := range []string{"identify", "identify sword"} {
+		events.DrainQueuedMessagesForTest(user.UserId)
+		conv := c.Conviction
+		handled, err := Cast(typed, user, room, 0)
+		require.NoError(t, err)
+		require.True(t, handled)
+		require.Contains(t, refusalRaw(user.UserId), refusal.NothingToIdentifyLine, typed)
+		require.False(t, c.IsCasting(), "%s: no cast starts", typed)
+		require.True(t, actions.SpecialMoveReady(c), "%s: the timer is not taken", typed)
+		require.Equal(t, conv, c.Conviction, "%s: no conviction moves", typed)
+	}
+
+	c.Equipment.Head = items.New(10001)
+	require.True(t, c.Equipment.Head.IsValid(), "premise: the item ships")
+	require.False(t, spellItemIn(t, user, room, "mental", "identify").Dim, "an item worn: lit")
+	events.DrainQueuedMessagesForTest(user.UserId)
+	_, err := Cast("identify", user, room, 0)
+	require.NoError(t, err)
+	require.NotContains(t, refusalRaw(user.UserId), refusal.NothingToIdentifyLine)
+	require.True(t, c.IsCasting(), "something to read: the cast starts")
+}
+
+// Owner ruling 2026-12-05 ("spells that can't have a legal target ... should
+// be greyed out"): out of a fight a harmful single-target spell is dim with
+// no creature here, and with only creatures it may not be cast at (one
+// immune to players, the player's own companion: CheckPlayerHarm); a
+// creature it may be cast at lights it.
+func TestCast_SpikeIsDimWithNoLegalTargetHere(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike")
+	require.False(t, spellItemIn(t, user, room, "elemental", "conviction-spike").Dim, "premise: the Skeleton is here, lit")
+
+	room.RemoveMob(100)
+	t.Cleanup(func() { room.AddMob(100) })
+	require.True(t, spellItemIn(t, user, room, "elemental", "conviction-spike").Dim, "no creature here: dim")
+
+	addSkeleton(t, room, 101)
+	mobOf("#101").PlayerAttackImmune = true
+	addSkeleton(t, room, 103)
+	pet := mobOf("#103")
+	pet.Character.Charm(user.UserId, 10, "")
+	t.Cleanup(func() { pet.Character.Charmed = nil })
+	require.True(t, spellItemIn(t, user, room, "elemental", "conviction-spike").Dim,
+		"only an immune creature and the player's companion: dim")
+
+	mobOf("#101").PlayerAttackImmune = false
+	require.False(t, spellItemIn(t, user, room, "elemental", "conviction-spike").Dim, "a legal target: lit")
+}

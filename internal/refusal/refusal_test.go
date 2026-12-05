@@ -84,6 +84,12 @@ func TestNotCarrying(t *testing.T) {
 	fits80(t, NotCarryingText(strings.Repeat("绳", 30)))
 }
 
+func TestNothingToIdentify(t *testing.T) {
+	f := &fakeRecipient{}
+	NothingToIdentify(f)
+	assert.Equal(t, `You carry nothing to identify.`, one(t, f, messaging.CategoryRefusal))
+}
+
 func TestCombatFamily(t *testing.T) {
 	f := &fakeRecipient{}
 	NoTarget(f, "kick")

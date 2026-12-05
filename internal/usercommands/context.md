@@ -1322,6 +1322,10 @@ These register providers beside their commands, as Interact does.
   the repeat share. `hasTargetLevel` gives no long press when the list would
   hold only the target the tap already acts on. `castCasterOnly` is tied to
   the hook switch in `hooks/spell_resolution.go` by a test that parses it.
+  `holdsAnItem` is also `Cast`'s identify gate (`skill.cast.go` step 6a',
+  owner ruling 2026-12-05): with nothing identify could read, `cast identify`
+  is refused with `refusal.NothingToIdentify` before the cast starts, so the
+  dim Identify item and the typed command agree.
 - `throw` and the spoiled-grenade check read `items.ItemSpec.IsThrowable`.
 - Every `StartPrompt` caller returns when it gets nil (a fight refuses the
   question, owner ruling O1; see `internal/guards`).
