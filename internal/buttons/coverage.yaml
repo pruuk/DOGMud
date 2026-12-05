@@ -329,7 +329,7 @@ commands:
   - verb: spells
     typed: "Cast's own levels list the spells you know (owner 2026-11-28)"
   - verb: stand
-    home: "More > Recover > Stand; in a fight, the Flee cell while knocked down (O15)"
+    home: "More > Recover > Stand; in a fight, the Flee cell while knocked down (O15); the other-exits cell while seated or down out of a fight"
     plan: "3b"
   - verb: start
     typed: "account creation only"

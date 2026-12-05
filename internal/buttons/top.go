@@ -13,9 +13,9 @@ import (
 var tCells = [...]string{CellUp, CellNorth, CellDown, CellWest, CellSouth, CellEast}
 
 // topSlots are the provider cells BuildTop asks, in order: the roles, row
-// 5's shortcut cells, then the combat cells (plan 3c K1). Cancel's acting
-// cell is asked apart, first, since it decides whether the other-exits
-// button shows (K11).
+// 5's shortcut cells, then the combat cells (plan 3c K1). Stand's cell and
+// Cancel's acting cell are asked apart, first (forwardButton), since they
+// decide whether the other-exits button shows (K11, plan 3e M9).
 var topSlots = slices.Concat(Roles, shortcutCells, combatCells)
 
 // topCap is the most buttons a top can hold: the T, the other-exits cell (or
@@ -40,8 +40,8 @@ var goArias, noWayArias = func() (map[string]string, map[string]string) {
 // top's Top slice is the one cached for the owner, shared by every build, so
 // a caller treats it as read-only and clones a button before changing it.
 // Otherwise it is the T and the other-exits button in the states that move
-// (Cancel's acting cell in the other-exits cell's place while its provider
-// shows a face, K11), then each role, shortcut and combat cell a provider
+// (Stand's cell, or else Cancel's acting cell, in the other-exits cell's
+// place while its provider shows a face: K11, plan 3e M9), then each role, shortcut and combat cell a provider
 // fills; with no provider registered only the movement cells show (decision
 // A1 of plan 3a-1). No room, no deck or a grid the layouts do not know gives
 // an empty top.
@@ -56,10 +56,10 @@ func BuildTop(ctx *Context) Top {
 	if isChoiceState(ctx.State) {
 		return choiceTop(ctx)
 	}
-	acting, actingShows := providerButton(ctx, CellActing)
-	top.Top = moveButtons(ctx, make([]Button, 0, topCap), !actingShows)
-	if actingShows {
-		top.Top = append(top.Top, acting)
+	forward, forwardShows := forwardButton(ctx)
+	top.Top = moveButtons(ctx, make([]Button, 0, topCap), !forwardShows)
+	if forwardShows {
+		top.Top = append(top.Top, forward)
 	}
 	for _, slot := range topSlots {
 		if sideShown(ctx.State, slot) {
@@ -72,6 +72,20 @@ func BuildTop(ctx *Context) Top {
 	slices.SortFunc(top.Top, func(a, b Button) int { return a.Cell - b.Cell })
 	top.Side = sideButtons(ctx)
 	return top
+}
+
+// forwardButton is the button brought forward into the other-exits cell's
+// place, ok false when none is: Stand while the player sits or lies down
+// out of a fight (plan 3e M9), which outranks Cancel's acting cell (K11).
+// While Stand shows, the acting cell is asked as not shown, so its last id
+// is dropped and its provider is not read.
+func forwardButton(ctx *Context) (Button, bool) {
+	stand, ok := providerButton(ctx, CellStand)
+	acting, actingOk := placedButton(ctx, CellActing, !ok && cellShown(ctx.State, CellActing))
+	if ok {
+		return stand, true
+	}
+	return acting, actingOk
 }
 
 // sideButtons are Top.Side (plan 3c O3, K29): in a state that sends the
@@ -101,8 +115,8 @@ func sideButtons(ctx *Context) []Button {
 // cell is dim when the room has no other known deck exit. Room.Info stays
 // the source of their states and of the other-exits list (deckWays). The
 // buttons are appended to out, which is returned; the other-exits button
-// only when otherExits is true (false while Cancel's acting cell holds its
-// place, plan 3c K11).
+// only when otherExits is true (false while Stand's cell or Cancel's acting
+// cell holds its place, plan 3c K11, plan 3e M9).
 func moveButtons(ctx *Context, out []Button, otherExits bool) []Button {
 	ways, others, dark := deckWays(ctx)
 	for i, dir := range tCells {

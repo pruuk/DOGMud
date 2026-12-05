@@ -151,7 +151,7 @@ func TestButtons_OneHomeGuardRefusesAShortcutItemWithNoKind(t *testing.T) {
 // level refuses a shortcut item outside it as it builds (checkItem).
 func TestButtons_ShortcutKindsAreTheClosedList(t *testing.T) {
 	require.Equal(t, map[string]bool{"combat-move": true, "contextual": true, "dropped-condition": true,
-		"hint": true, "wake": true, "cancel": true}, buttons.ShortcutKinds)
+		"hint": true, "wake": true, "cancel": true, "stand": true}, buttons.ShortcutKinds)
 }
 
 // Guard 6 in a fight (plan 3c): target, the moves and Cancel each have one

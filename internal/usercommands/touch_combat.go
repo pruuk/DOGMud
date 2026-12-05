@@ -67,7 +67,9 @@ func (fleeProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	}
 	switch actions.FleePosition(ctx.User.Character) {
 	case actions.FleeRefuseProne:
-		return buttons.Face{Label: `Stand`, Aria: `Stand up`, Key: `stand`}, true // O15
+		// O15; the hazard edge while the position puts a cast at risk, the
+		// cue Cast wears (plan 3e E8). Grappled, the edge is Cast's alone.
+		return buttons.Face{Label: `Stand`, Aria: `Stand up`, Key: `stand`, Warn: warnIfAtRisk(ctx.User.Character)}, true
 	case actions.FleeRefuseGrappled:
 		// O21: nothing unblocks a grapple; dim, and a tap says why.
 		return buttons.Face{Label: `Flee`, Aria: `Flee (you are grappled)`, Key: `flee`, Dim: true}, true
