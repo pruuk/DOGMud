@@ -10,6 +10,7 @@
 - When your footing could break a spell, Cast gets a striped edge. Out of a fight, Stand comes forward with the same stripes while you sit or lie down. In a fight, Flee's Stand gets them when you are knocked down.
 - Sitting down can now break a spell you are casting. Standing is still the safe way to cast.
 - Conjure spells now show as ready when they are, and wait while their own timer runs. This is the same for the buttons and for triggers.
+- If a fight ends while a list of buttons is open, tapping one of them now does what that button does now, instead of telling you the button was out of date. A spell tapped after your foe falls is cast as it would be now; with no one left to aim at, the game tells you it has no target. A button that is no longer there still reads as out of date.
 - In pitch dark, outside a fight, spells that strike everyone around you grey out, as single-target harmful spells already do. You can still tap one. If a creature is there, the spell goes off anyway.
 - Identify's list now works for things in your component bag. Tap one to identify it. Typing `identify` with a name still looks only in your pack, on you and in your bandolier.
 - A name with a hyphen, such as Scab-Hound, no longer shows two hyphens when a button breaks it over two lines.

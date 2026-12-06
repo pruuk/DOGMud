@@ -114,37 +114,12 @@ func itemSeen(ctx *Context, it Item) bool {
 // level before (decision A7). An item failing checkItem panics: a provider
 // bug, contained per player by the caller (gmcp's containButtons).
 func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
-	p := providerFor(d.Slot)
-	if p == nil {
-		return resetResult()
-	}
-	if d.Key != `` {
-		// A shortcut's levels belong to the content the cell showed when the
-		// chain was opened.
-		if _, ok := currentFace(ctx, entry{kind: entryShortcut, slot: d.Slot, key: d.Key}); !ok {
-			return resetResult()
-		}
-	}
-	tap, ok := foldedTap(ctx, p, d)
+	lf, ok := levelNow(ctx, d)
 	if !ok {
 		return resetResult()
-	}
-	lf, ok := p.Level(ctx, cleanPath(d))
-	if !ok {
-		return resetResult()
-	}
-	// Every item is checked, seen or not, so a bad one cannot hide behind
-	// the room's contents.
-	for _, it := range lf.Items {
-		if err := checkItem(d.Slot, it); err != nil {
-			panic(err)
-		}
 	}
 	// A level never draws an item whose object is not here or not seen well
 	// enough for its action (spec section 11).
-	if tap != nil {
-		lf.Items = append([]Item{*tap}, lf.Items...)
-	}
 	lf.Items = slices.DeleteFunc(slices.Clone(lf.Items), func(it Item) bool { return !itemSeen(ctx, it) })
 	if ctx.ScreenReader {
 		for i := range lf.Items {
@@ -195,11 +170,86 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 		out.Items = append(out.Items, b)
 	}
 	h.cellMemo[d.key()] = memo
-	h.level = lv
+	h.level, h.expired = lv, nil  // another Open: an expired level's ids are stale
 	h.stays, h.stayLevel = 0, nil // a noted press belongs to the level it was made in
 	slices.SortFunc(out.Items, func(a, b Button) int { return a.Cell - b.Cell })
 	out.More = last+1 > ownedCells(ctx.Deck)
 	return OpenResult{Level: out}
+}
+
+// levelNow is d's level as its provider builds it now, a folded level's tap
+// first, before the sight filter: ok false when no provider fills d's slot,
+// a shortcut's cell shows other content than the chain was opened on, or the
+// provider no longer builds it. An item failing checkItem panics (see
+// buildLevel).
+func levelNow(ctx *Context, d Descriptor) (LevelFace, bool) {
+	p := providerFor(d.Slot)
+	if p == nil {
+		return LevelFace{}, false
+	}
+	if d.Key != `` {
+		// A shortcut's levels belong to the content the cell showed when the
+		// chain was opened.
+		if _, ok := currentFace(ctx, entry{kind: entryShortcut, slot: d.Slot, key: d.Key}); !ok {
+			return LevelFace{}, false
+		}
+	}
+	tap, ok := foldedTap(ctx, p, d)
+	if !ok {
+		return LevelFace{}, false
+	}
+	lf, ok := p.Level(ctx, cleanPath(d))
+	if !ok {
+		return LevelFace{}, false
+	}
+	// Every item is checked, seen or not, so a bad one cannot hide behind
+	// the room's contents.
+	for _, it := range lf.Items {
+		if err := checkItem(d.Slot, it); err != nil {
+			panic(err)
+		}
+	}
+	if tap != nil {
+		lf.Items = append([]Item{*tap}, lf.Items...)
+	}
+	return lf, true
+}
+
+// itemNow is it, an item of lv, as lv would build it now: the item with the
+// same key (itemKey) in lv's level rebuilt on ctx, folded for a screen
+// reader as buildLevel folds it. ok false when lv was built in another room
+// or in the state ctx is in (a level that expired in its own state, a reset
+// or a new deck, stays stale), the button its chain hangs from is not on
+// the deck now, or the rebuilt level has no such item. Owner
+// ruling 2026-12-05 ("After a kill: Do what it does now"): a press on an
+// item of a level a state change expired runs as the same item would now.
+func itemNow(ctx *Context, lv *openLevel, it Item) (Item, bool) {
+	if lv.roomId != ctx.Room.RoomId || lv.state == ctx.State {
+		return Item{}, false
+	}
+	// The button the chain hangs from must be on the deck in the new state
+	// (asleep there is no Interact, so none of its items exist). A
+	// shortcut's content is checked by levelNow.
+	if lv.desc.Key == `` {
+		if _, ok := currentFace(ctx, entry{kind: entryRole, slot: lv.desc.Slot}); !ok {
+			return Item{}, false
+		}
+	}
+	lf, ok := levelNow(ctx, lv.desc)
+	if !ok {
+		return Item{}, false
+	}
+	key := itemKey(it)
+	for _, now := range lf.Items {
+		if itemKey(now) != key {
+			continue
+		}
+		if ctx.ScreenReader {
+			now = foldItem(now)
+		}
+		return now, true
+	}
+	return Item{}, false
 }
 
 // assignCells gives each item its cell, its place in the level's list: an
@@ -261,7 +311,9 @@ type PressResult struct {
 // item (movement ids are Resolve's). A role or shortcut resolves its line at
 // press time through its provider; a shortcut whose content changed is stale
 // (BAR round 4 C1); a level item is checked against its level (still the
-// open one, same room and state) and its object (here, seen at its Need). A
+// open one, same room and state) and its object (here, seen at its Need);
+// an item of a level a state change left behind, in the same room, runs as
+// the item with its key is now (itemNow, owner ruling 2026-12-05). A
 // long press on a button without the long mark is a tap; a press on a button
 // that opens a level is stale (decision A20). A choice's id (an answer
 // IssueMenu gave out) is never Press's: modules/gmcp resolves it with
@@ -299,10 +351,21 @@ func Press(ctx *Context, id string, long bool) PressResult {
 		}
 		// A long press on an item with LongSub opens its level, so a Press
 		// for it is stale, as a press on an opening button is.
-		if long || !levelCurrent(ctx, e.level) || e.item.Opens || e.item.Line == `` || !itemSeen(ctx, e.item) {
+		if long {
 			return PressResult{}
 		}
-		return PressResult{Line: e.item.Line, OK: true, Stay: e.level.stay}
+		it, stay := e.item, e.level.stay
+		if !levelCurrent(ctx, e.level) {
+			var ok bool
+			if it, ok = itemNow(ctx, e.level, it); !ok {
+				return PressResult{}
+			}
+			stay = false // its level is gone: the client is back at the top
+		}
+		if it.Opens || it.Line == `` || !itemSeen(ctx, it) {
+			return PressResult{}
+		}
+		return PressResult{Line: it.Line, OK: true, Stay: stay}
 	}
 	return PressResult{}
 }
@@ -318,6 +381,9 @@ func ExpireLevel(userId int) bool {
 		return false
 	}
 	open := h.level != nil
+	if open {
+		h.expired = h.level // a press on it after a state change (itemNow)
+	}
 	h.level = nil
 	h.stays, h.stayLevel = 0, nil
 	clear(h.cellMemo)

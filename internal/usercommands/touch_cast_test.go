@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
@@ -989,6 +990,57 @@ func TestCast_AStaleRepeatPressesTheSpellsOwnTap(t *testing.T) {
 	res = buttons.Press(interactCtx(user, room), old.Id, false)
 	require.True(t, res.OK, "still not stale")
 	require.Equal(t, "cast conviction-spike #101", res.Line, "Attack's tap rule: the one hostile creature")
+}
+
+// Owner ruling 2026-12-05 ("After a kill: Do what it does now: The press
+// runs as the same button would now, like your stale-repeat ruling: Spike
+// sends the cast and the game says \"You have no target.\""): Spike's item,
+// pressed from a school level opened in a fight that has since ended, runs
+// as the item does now.
+func TestCast_ASpellPressedAfterTheFightEndsRunsAsItDoesNow(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike")
+	pvpSetTo(t, configs.PVPDisabled)
+	c := user.Character
+	orig := c.Activity
+	c.Activity = activity.NewMachine()
+	t.Cleanup(func() { c.Activity = orig })
+	t.Cleanup(func() { buttons.ExpireLevel(user.UserId) })
+	fight(t, user)
+
+	schools := buttons.Open(interactCtx(user, room), buttons.RoleId(user.UserId, buttons.RoleCast), 1, false).Level
+	var elemental string
+	for _, b := range schools.Items {
+		if b.Aria == "Elemental" {
+			elemental = b.Id
+		}
+	}
+	require.NotEmpty(t, elemental, "premise: the Elemental school is listed")
+	var spike buttons.Button
+	for _, b := range buttons.Open(interactCtx(user, room), elemental, 2, false).Level.Items {
+		if strings.Contains(b.Aria, "Spike") {
+			spike = b
+		}
+	}
+	require.NotEmpty(t, spike.Id, "premise: Spike is listed")
+	res := buttons.Press(interactCtx(user, room), spike.Id, false)
+	require.Equal(t, "cast conviction-spike", res.Line, "premise: in the fight the game aims it")
+
+	room.RemoveMob(100) // the foe dies
+	t.Cleanup(func() { room.AddMob(100) })
+	c.CombatPhase = combatphase.NewMachine()
+	buttons.EndFight(user.UserId)
+	require.True(t, buttons.ExpireLevel(user.UserId), "the state change expires the level")
+
+	res = buttons.Press(interactCtx(user, room), spike.Id, false)
+	require.True(t, res.OK, "not stale: Spike's item as it is now")
+	require.Equal(t, "cast conviction-spike", res.Line, "no one here: its own dim tap, the bare cast")
+	events.DrainQueuedMessagesForTest(user.UserId)
+	_, err := Cast("conviction-spike", user, room, 0)
+	require.NoError(t, err)
+	require.Contains(t, refusalRaw(user.UserId), "You have no target.")
 }
 
 // pvpSetTo sets GamePlay.PVP for the test (test binaries default to

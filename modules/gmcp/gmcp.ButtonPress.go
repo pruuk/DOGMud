@@ -61,8 +61,9 @@ func pressButton(u *users.UserRecord, id string) bool {
 // next question's replaced. An item of a level still held when the prompt
 // opened does nothing, as a T press does, until the deck update that follows
 // the opening (after the line, or on events.MenuChanged) expires the level
-// and resets the deck; after that its id is held as nothing and reads as
-// stale.
+// and resets the deck; after that its id reads as stale
+// (buttons.ExpiredItem). Out of a prompt, an item of a level a state change
+// expired runs as the item is now (buttons.Press, owner ruling 2026-12-05).
 //
 // It reports whether the press was queued.
 func pressButtonAs(u *users.UserRecord, id string, long bool) bool {
@@ -70,7 +71,7 @@ func pressButtonAs(u *users.UserRecord, id string, long bool) bool {
 		return pressChoice(u, owner, line)
 	}
 	if u.GetPrompt() != nil {
-		if _, moves := buttons.Resolve(u.UserId, u.Character.RoomId, id); !moves && buttons.Site(u.UserId, id) == `` {
+		if _, moves := buttons.Resolve(u.UserId, u.Character.RoomId, id); !moves && (buttons.Site(u.UserId, id) == `` || buttons.ExpiredItem(u.UserId, id)) {
 			stalePress(u)
 		}
 		return false
@@ -79,9 +80,10 @@ func pressButtonAs(u *users.UserRecord, id string, long bool) bool {
 	stay := false
 	if !ok {
 		if room := rooms.LoadRoom(u.Character.RoomId); room != nil {
-			// Only a role's or a shortcut's press runs a provider, and their
-			// ids are stable; a level item's press calls none. The site is
-			// still named by buttons.Site, as an Open's is.
+			// A role's or a shortcut's press runs a provider, and their ids
+			// are stable; so does a press on an item of a level a state
+			// change expired, which rebuilds that level (owner ruling
+			// 2026-12-05). The site is named by buttons.Site, as an Open's is.
 			containButtons(u.UserId, buttonsSitePress(u.UserId, id), func() {
 				res := buttons.Press(buttons.NewContext(u, room), id, long)
 				line, ok, stay = res.Line, res.OK, res.Stay
