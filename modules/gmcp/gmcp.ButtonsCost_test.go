@@ -426,7 +426,10 @@ func benchOp(op func()) testing.BenchmarkResult {
 // bytes. Owner ruling 2026-11-28: the cost guard fails at the spec's 2x
 // bound on allocations because they are deterministic; time on a shared
 // runner is not, so time has its own wider check below. Run for each of
-// costCases.
+// costCases. Its logged bytes (plan 3d's cost record) come from benchOp and
+// drift by up to 24 bytes between runs, so a record compared against them
+// reads a change of that size as noise; the per-creature slope below
+// measures with bytesPerRun instead for that reason.
 func TestButtonsWatch_TheRoundBuildAllocatesAtMostTwiceTheRoomInfoCheck(t *testing.T) {
 	for name, sides := range costCases {
 		t.Run(name, func(t *testing.T) {
@@ -462,9 +465,10 @@ func addWights(t *testing.T, room *rooms.Room, n int) {
 
 // bytesPerRun is the bytes op allocates per run over runs runs after one
 // warm-up, as testing.AllocsPerRun counts allocations: a fixed number of
-// runs, so a pin at an exact number holds. benchOp's bytes vary by a few
-// bytes from run to run with testing.Benchmark's own choice of b.N, which
-// the 2x ratio above absorbs and an exact pin cannot.
+// runs, so a pin at an exact number holds. benchOp's bytes drift by up to
+// 24 bytes between runs with testing.Benchmark's own choice of b.N (the
+// caster's 11032 and 11008 on 2026-12-06), which the 2x ratio above absorbs
+// and an exact pin cannot; that is why the slope uses bytesPerRun.
 func bytesPerRun(runs int, op func()) int64 {
 	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
 	op()
@@ -507,7 +511,12 @@ const slopeBytesNoise = 8
 // Guard 9's slope (#779 plan 3d, P8): from one creature to four, the round
 // build's allocations and bytes per op rise no more than they did when
 // pinned. A rise is reduced or taken to the owner; a pin is never raised.
+// A -race build skips it (skipMeasureUnderRace): the race detector adds
+// allocations of its own that vary between runs (a 2026-12-06 review saw a
+// rise of 18 or 19 against 16 in five of five -race runs). CI runs it
+// without -race, in the "Buttons cost timing" step.
 func TestButtonsWatch_TheRoundBuildGrowsNoFasterPerCreature(t *testing.T) {
+	skipMeasureUnderRace(t, `exact allocation pins`)
 	for name, sc := range slopeCases {
 		t.Run(name, func(t *testing.T) {
 			_, build := sc.sides(t)
@@ -529,11 +538,11 @@ func TestButtonsWatch_TheRoundBuildGrowsNoFasterPerCreature(t *testing.T) {
 // ruling 2026-11-28: allocations carry the spec's 2x bound (above) because
 // they are deterministic; time on a shared runner is not (five samples on
 // one loaded box ran 1.47 to 3.15), so time fails only at 4x, which still
-// catches a gross slowdown. A -race build skips it (skipTimingUnderRace); CI
-// runs it without, in the "Buttons cost timing" step. Run for each of
+// catches a gross slowdown. A -race build skips it (skipMeasureUnderRace);
+// CI runs it without, in the "Buttons cost timing" step. Run for each of
 // costCases.
 func TestButtonsWatch_TheRoundBuildTakesAtMostFourTimesTheRoomInfoCheck(t *testing.T) {
-	skipTimingUnderRace(t)
+	skipMeasureUnderRace(t, `timing ratio check`)
 	for name, sides := range costCases {
 		t.Run(name, func(t *testing.T) {
 			check, build := sides(t)

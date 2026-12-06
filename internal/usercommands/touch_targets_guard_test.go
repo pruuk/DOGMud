@@ -355,16 +355,18 @@ func staleProbes(t *testing.T, sc touchScene, skipped map[string]int) []stalePro
 		i := 0
 		buttons.Walk(ctx, func(v buttons.Visit) {
 			defer func() { i++ }()
+			// Every walked item's Holds, an opening one's too, comes from a
+			// known builder.
+			if v.Item != nil && v.Item.Holds != nil {
+				h := holdsName(v.Item.Holds)
+				_, known := knownHoldsBuilders[h]
+				require.True(t, known, "%s: %q (key %q) carries a Holds from %q, a builder the stale guard does not know; teach knownHoldsBuilders and removeBinding",
+					sc.name, v.Item.Line, v.Item.Key, h)
+			}
 			if !pressable(v) {
 				return
 			}
 			it := *v.Item
-			if it.Holds != nil {
-				h := holdsName(it.Holds)
-				_, known := knownHoldsBuilders[h]
-				require.True(t, known, "%s: %q carries a Holds from %q, a builder the stale guard does not know; teach knownHoldsBuilders and removeBinding",
-					sc.name, it.Line, h)
-			}
 			bs := expectedBindings(t, it, v.Path, seen, names)
 			if len(bs) == 0 {
 				_, named := unboundReason(t, room, it.Line)
@@ -493,7 +495,9 @@ func TestTouchGuard_TheTopBuildMakesNoLabels(t *testing.T) {
 // scene and deck, pinned 2026-12-06 on the code before plan 3d moved any
 // target list: once out of a fight, read through ctx.Visible()'s memo
 // (topBuildScansExcept lists the others). A later task may lower a number,
-// never raise one.
+// never raise one. The test requires the count exactly, so a lower count
+// fails too: that task re-pins it here (or in topBuildScansExcept) with the
+// date, and its commit records the lowering.
 const topBuildScans = 1
 
 // topBuildScansExcept are the scenes whose top build scans the room other
@@ -516,16 +520,25 @@ var topBuildScansExcept = map[string]int64{
 // The per-round top build scans the room no more (#779 plan 3d, Task 2):
 // one BuildTop raises VisibleHereCalls by its pinned number on every scene
 // and deck. From Task 3 the candidate scans a face makes are pinned too
-// (interactScanOf(ctx).scans), since VisibleHere's memo hides them.
+// (interactScanOf(ctx).scans), since VisibleHere's memo hides them. Every
+// topBuildScansExcept key must name a scene and deck walked here: a dead key
+// (a scene renamed or gone) would let its scene fall back to topBuildScans
+// unnoticed.
 func TestTouchGuard_TheTopBuildScansNoMore(t *testing.T) {
+	used := map[string]bool{}
 	for _, sc := range touchScenes {
 		for _, d := range goldenDecks {
 			key := sc.name + ` / ` + d.name
 			want, ok := topBuildScansExcept[key]
-			if !ok {
+			if ok {
+				used[key] = true
+			} else {
 				want = topBuildScans
 			}
 			require.Equal(t, want, topBuildDelta(t, sc, d, &actions.VisibleHereCalls), "%s: VisibleHere calls in one top build", key)
 		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(topBuildScansExcept)) {
+		require.True(t, used[key], "topBuildScansExcept names %q, which is no scene and deck walked here", key)
 	}
 }
