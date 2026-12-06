@@ -256,6 +256,8 @@ Tap: D23. Long press: the five schools and Rhetoric (actionspec rows with `Skill
 ### 7.4 Target (plan 3d)
 A new, harmless, server-side selection, never the combat `target` command (F25), with its own typed command, `aim <thing>` and `aim clear` (plan 3d checks the name is free; the server resolves Target's buttons through it like any command). Kinds: Item, Slot, Room, Creature, Person (D15); then what you can see (D18). Clears per D32. Slot lists rings, weapons, wrists and shields you wear, only when there is more than one.
 
+*Amended 2026-12-06 (owner rulings G1 to G7 of `2026-12-06-touch-target-selector-design.md`):* the Target button is dropped and no `aim` command is added; its cell stays empty until plan 3b. Plan 3d instead builds one target selector that every button uses (a tap acts on the default target, a long press lists the rest, as Conviction Spike does). D15 and D32 are withdrawn with it, D23's "a set Target wins" is withdrawn, and an enchant button names its slot when the player wears several candidates (D14, P14; the slot pick is that spec's section 4.3).
+
 ### 7.5 More (plan 3b)
 
 | Group | Holds (each only when it applies) |
@@ -342,7 +344,7 @@ Craft moves from More to Interact (D14); Target's Slot adds shields and a Person
 | 3a | Protocol (section 6), the deck report, `VisibleHere` (D18), corpse serials (D16), Interact (7.1), the client's server buttons, levels, the 5x3 sideways column (R19, D37), the coverage table; guards 1, 2, 4 to 9 | Interact, upright and sideways |
 | 3b | More (7.5), wide decks (9.2), Hint (D7), Look around (D8) | More and the tablet |
 | 3c | Attack (7.2), `MoveAvailable` (D11), the combat state (D9, D10), Health's buttons and the Map per state (D31). Built: `superpowers/plans/completed/2026-12-02-touch-command-bar-3c-attack-combat.md`, with the owner's rulings O1 to O8 of 2026-12-02 as that plan's "Owner rulings recorded" quotes them: "no questions should pop up midfight. We should disable or drop out of anything that does that like password/picklock/guild/etc." (O1); "yes, that is fine" (O2); "it is also less confusing if it is just always there, like move buttons on the map. yes to buttons on health panel" (O3); "1. no, you should have to open it. real estate is at a premium on a phone" (O4); "B, we'll live with the narrower bar" (O5); "plain is good" (O6); "What do you mean by \"moves\"? Are you talking about moving OR ... special attacks" (O7); "1 is fine. We should only need it during combat when the buttons are in play" (O8) | Fighting by touch |
-| 3d | Target (7.4, D15, D32) | Picking a target |
+| 3d | Target (7.4, D15, D32). Amended 2026-12-06: one target selector for every button, `2026-12-06-touch-target-selector-design.md` | Picking a target |
 | 3e | Cast (7.3), last action (D22); guard 3 | Casting by touch |
 | 3f | Dialogue and prompts (section 8), the menu generation, the card alias (D29), the pager's stop (#976) | Talking and answering |
 | 3g | Triggers end to end (10.3), `ConditionsEnded` (D4), `SpellId` (D5), dropped buffs (D6), `Char.Event`, the two sources, Hood in the panel (10.4) | Auto-renew and the corpse trigger |
