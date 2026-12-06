@@ -85,7 +85,7 @@ type defaultRule int
 
 const (
 	dfNone              defaultRule = iota // never acts from one tap (Steal, Give, Plant, Identify, the shop lists)
-	dfOnlyOne                              // the only candidate (Talk, Consider, Get, Loot, a raise)
+	dfOnlyOne                              // the only candidate (Talk, Consider, Get, Loot, Corpse, Container, a raise)
 	dfOneHostile                           // the one hostile creature (Attack out of a fight, D20)
 	dfFoeElseOneHostile                    // bare in a fight (the game aims), one hostile out of one (harmful spells, Taunt; 3e E6)
 	dfGameAims                             // bare in a fight, none out of one (a melee move)
@@ -103,7 +103,7 @@ type targetRule struct {
 	need  messaging.SightDecision // tkFoe, tkAlly, tkCreature, tkConsider: candidates seen at need or better; other kinds fix their own
 	legal func(s *interactScan, c candidate) bool
 	deflt defaultRule
-	line  func(ref string) string // the typed line; ref "" is the bare line; nil when the caller builds lines (Give, Plant, the shop)
+	line  func(ref string) string // the typed line; ref "" is the bare line; nil when the caller builds lines (Give, Plant, the shop) or the pick opens a level instead (Corpse, Container, Lock, Recipient)
 }
 
 // candidate is one thing a rule may act on. Kept small: the round build

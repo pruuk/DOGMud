@@ -3,8 +3,11 @@ package usercommands
 import (
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/conditions"
+	"github.com/GoMudEngine/GoMud/internal/conversation"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/dialogue"
 	"github.com/GoMudEngine/GoMud/internal/gamelock"
@@ -142,6 +145,32 @@ func TestInteract_TalkOnlyForAnNpcWithTopics(t *testing.T) {
 	t.Cleanup(func() { skel.Character.Charmed = nil })
 	_, ok = interactItems(t, user, room)["talk"]
 	require.False(t, ok, "charmed: no Talk, as the marker shows none")
+}
+
+// Talk refuses a sleeper (actions.RefuseMobIfAsleep), so a sleeping NPC with
+// topics gets no Talk; awake again, it does (plan 3d Task 4's talkable).
+func TestInteract_TalkSkipsASleepingNpc(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	talkative(t, 100)
+	_, ok := interactItems(t, user, room)["talk"]
+	require.True(t, ok, "premise: awake with topics, Talk")
+	t.Cleanup(conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		wakeSightSleepId: {ConditionId: wakeSightSleepId, Name: "Test Sleep", RoundInterval: 1, TriggerCount: 100,
+			Flags: []conditions.Flag{conditions.Sleeping}}}))
+	skel := mobs.GetInstance(100)
+	putToSleep(t, &skel.Character)
+	t.Cleanup(func() { skel.Character.RemoveCondition(wakeSightSleepId) })
+	require.True(t, actions.TargetAsleep(&skel.Character), "premise: asleep")
+	require.NotNil(t, conversation.TopicsFor(skel), "premise: still has topics")
+	require.True(t, interactScanOf(interactCtx(user, room)).seen().Sees(`#100`, messaging.SightFull), "premise: still seen clearly")
+	_, ok = interactItems(t, user, room)["talk"]
+	require.False(t, ok, "asleep: no Talk")
+	_, ok = interactProvider{}.Level(interactCtx(user, room), buttons.Descriptor{Slot: buttons.RoleInteract, Path: []string{"talk"}})
+	require.False(t, ok, "asleep: no Talk level")
+	skel.Character.RemoveCondition(wakeSightSleepId)
+	_, ok = interactItems(t, user, room)["talk"]
+	require.True(t, ok, "awake again: Talk")
 }
 
 // D24: a fight keeps Look, Consider and Search and hides Talk.
@@ -521,6 +550,12 @@ func TestInteract_CraftDisenchant(t *testing.T) {
 	room.Station = enchantingCircle
 	t.Cleanup(func() { room.Station = "" })
 	require.NotContains(t, interactItems(t, user, room), "craft", "no recipe, nothing enchanted: no Craft")
+
+	plain := items.New(10001)
+	require.Empty(t, plain.EnchantType, "premise: not enchanted")
+	require.True(t, user.Character.StoreItem(plain))
+	t.Cleanup(func() { user.Character.RemoveItem(plain) })
+	require.NotContains(t, interactItems(t, user, room), "craft", "an unenchanted item at a circle: no Craft")
 
 	sword := items.New(10001)
 	sword.EnchantType = "fire"

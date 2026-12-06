@@ -576,6 +576,8 @@ var (
 )
 ```
 
+As built: the level-only rows (Give, Steal, Plant, Corpse, Open, Look, Craft) read `selectFor(...).list` for whether they show; they never run on the top build (Interact's face reads nothing), and the level they open reuses the build's selection memo, so P4's face rule is unaffected.
+
 `talkable` (awake and `conversation.TopicsFor`), `lootableTarget` (`lootable(corpseOf(t.ref))`), `unlockedContainer`, `actionableLock` (`len(s.lockActions(s.locks[c.lock])) > 0`) and `enchantedTarget` (`HasChrysalisEnchantment` on the backpack item) are one-line wrappers of today's checks beside the rules, each `func(s *interactScan, c candidate) bool`. Give, Plant, Sell, Appraise and Offer read `ruleBackpack` (declared in Task 3) and `ruleRecipient`/`ruleMark` and build their items as today (P2). Rows' faces (whether a row shows, its count) read `s.countOf`, never `selectFor` (P4). Write `TestTargets_RuleNamesAreUnique` here over every rule var declared so far.
 
 - [ ] **Step 2: Rewrite each row**, keeping its shape:

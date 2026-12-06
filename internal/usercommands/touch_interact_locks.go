@@ -179,9 +179,11 @@ func plantLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	case 0:
 		lf := buttons.LevelFace{}
 		for _, c := range marks {
-			l := s.targetLabel(c)
-			lf.Items = append(lf.Items, buttons.Item{Key: s.cellKey(*c.thing), Label: l, Aria: `Plant something on ` + l, Ref: c.ref,
-				Need: c.need, Opens: true, Sub: c.ref})
+			// A mark opens its item pick: no line of its own (ruleMark's is
+			// steal's).
+			it := s.targetItem(ruleMark, c, `Plant something on`)
+			it.Line, it.Opens, it.Sub = ``, true, c.ref
+			lf.Items = append(lf.Items, it)
 		}
 		return lf, true
 	case 1:
