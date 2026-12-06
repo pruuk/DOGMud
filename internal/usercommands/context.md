@@ -1301,10 +1301,13 @@ These register providers beside their commands, as Interact does.
   Rhetoric (E1, M15) is the schools level's last item (`rhetoricSchool`,
   word Rhetor) while `anyRhetoric`: `rhetoricLevel` lists `rhetoricMoves`
   (Taunt, Rally, Warcry, icons `art:rhetoric/<verb>`) each while
-  `rhetoricShows` (Rally and Warcry while `actions.RallyActive` /
-  `actions.WarcryActive` is false; Taunt while `actions.MoveAvailable` and,
-  out of a fight, Attack's pick lists someone), dim while the special-move
-  cooldown runs. Taunt out of a fight follows Attack's tap rule
+  `rhetoricShows` (Rally and Warcry always; Taunt while
+  `actions.MoveAvailable` and, out of a fight, Attack's pick lists someone),
+  dim while the special-move cooldown runs, and Rally or Warcry while
+  `actions.RallyActive` / `actions.WarcryActive` holds (`shoutOn`; owner
+  ruling 2026-12-05, "Grey while active": a press runs the command for the
+  game's refusal). With no spell ready the face is dim unless
+  `anyRhetoricLit` (a shout not on, or Taunt listed). Taunt out of a fight follows Attack's tap rule
   (`oneHostile`) with Attack's pick as its long list; in a fight, and Rally
   and Warcry always, the tap runs the bare command.
 - `touch_stand.go` (plan 3e M9, Q1): `standProvider` fills

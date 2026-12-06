@@ -1100,8 +1100,9 @@ corpse, not about reserve they would free up only to fail again.
 `RallyActive(char)` and `WarcryActive(char)` report whether the shout's own
 condition (`conditions.ConditionIdRally`, `conditions.ConditionIdWarcry`) is already on the
 character: `ExecuteRally` / `ExecuteWarcry` refuse another while it holds,
-`CommandIsReady` reads them, and the touch deck's Cast > Rhetoric hides the
-move while it holds. One rule, three readers.
+`CommandIsReady` reads them, and the touch deck's Cast > Rhetoric greys the
+move while it holds (owner ruling 2026-12-05; it hid it before). One rule,
+three readers.
 
 ## Cast hazard (`cast_risk.go`, #779 M8)
 

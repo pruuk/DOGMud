@@ -124,7 +124,8 @@ func ApplyWarcryEffect(char *characters.Character) (float64, int) {
 
 // WarcryActive reports whether the warcry condition is already on char,
 // which refuses another warcry (ExecuteWarcry) and keeps CommandIsReady
-// false. The touch deck hides Warcry while it holds (plan 3e task 13).
+// false. The touch deck greys Warcry while it holds (owner ruling
+// 2026-12-05).
 func WarcryActive(char *characters.Character) bool {
 	return char.HasCondition(conditions.ConditionIdWarcry)
 }

@@ -137,22 +137,19 @@ func (s *castScan) actorOf() actions.Actor {
 }
 
 // rhetoricShows reports whether the Rhetoric move verb is listed, by the
-// gates the game holds it to apart from the special-move cooldown, which
-// only dims it (rhetoricItem), and busy, which the press refuses and nothing
-// dims (P19): Rally and Warcry while their own
-// condition is not already on the player (RallyActive, WarcryActive, the
-// gates ExecuteRally, ExecuteWarcry and CommandIsReady share); Taunt while
-// the player can taunt at all (MoveAvailable: not silenced), in a fight
-// (CommandIsReady's taunt case; a bare taunt keeps the foe) or, out of one,
-// with a figure in Attack's pick, since a taunt there names its target and
-// opens a fight (M15).
+// gates the game holds it to apart from the special-move cooldown and a
+// shout already on, which only dim it (rhetoricItem, shoutOn), and busy,
+// which the press refuses and nothing dims (P19): Rally and Warcry always
+// (owner ruling 2026-12-05, "Grey while active": they stay visible, greyed
+// while their effect is on, and a press gets the game's refusal); Taunt
+// while the player can taunt at all (MoveAvailable: not silenced), in a
+// fight (CommandIsReady's taunt case; a bare taunt keeps the foe) or, out
+// of one, with a figure in Attack's pick, since a taunt there names its
+// target and opens a fight (M15).
 func (s *castScan) rhetoricShows(verb string) bool {
-	c := s.ctx.User.Character
 	switch verb {
-	case verbRally:
-		return !actions.RallyActive(c)
-	case verbWarcry:
-		return !actions.WarcryActive(c)
+	case verbRally, verbWarcry:
+		return true
 	case verbTaunt:
 		if !actions.MoveAvailable(s.actorOf(), verbTaunt) {
 			return false
@@ -162,12 +159,35 @@ func (s *castScan) rhetoricShows(verb string) bool {
 	return false
 }
 
-// anyRhetoric reports whether a Rhetoric move is listed, asking Rally and
-// Warcry first: a condition read each, so a round's face reaches Taunt, and
-// out of a fight Attack's scan, only while both shouts are already on
-// (guard 9).
+// anyRhetoric reports whether a Rhetoric move is listed: since Rally and
+// Warcry always are (owner ruling 2026-12-05), the Rhetoric school always
+// shows, and this asks no more than that.
 func (s *castScan) anyRhetoric() bool {
 	return s.rhetoricShows(verbRally) || s.rhetoricShows(verbWarcry) || s.rhetoricShows(verbTaunt)
+}
+
+// shoutOn reports whether verb is a shout whose effect is already on the
+// player (RallyActive, WarcryActive: the gates ExecuteRally, ExecuteWarcry
+// and CommandIsReady share), which greys its item; a press gets the game's
+// refusal (P6).
+func (s *castScan) shoutOn(verb string) bool {
+	c := s.ctx.User.Character
+	switch verb {
+	case verbRally:
+		return actions.RallyActive(c)
+	case verbWarcry:
+		return actions.WarcryActive(c)
+	}
+	return false
+}
+
+// anyRhetoricLit reports whether a listed Rhetoric move is not greyed by
+// its own state (the special-move cooldown is the caller's): a shout not
+// already on, else Taunt listed. Rally and Warcry are asked first, a
+// condition read each, so a round's face reaches Taunt, and out of a fight
+// Attack's scan, only while both shouts are on (guard 9).
+func (s *castScan) anyRhetoricLit() bool {
+	return !s.shoutOn(verbRally) || !s.shoutOn(verbWarcry) || s.rhetoricShows(verbTaunt)
 }
 
 // castableSpell is id as the deck lists it, ok false when it is not
@@ -383,7 +403,7 @@ func (castProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 			if !castable && !shows {
 				return buttons.Face{Label: `Cast`, Dim: true}, true
 			}
-			dim = !shows || !actions.SpecialMoveReady(ctx.User.Character)
+			dim = !shows || !actions.SpecialMoveReady(ctx.User.Character) || !s.anyRhetoricLit()
 		}
 	}
 	f := buttons.Face{Label: `Cast`, Opens: true, Dim: dim, Warn: warnIfAtRisk(ctx.User.Character)}
@@ -535,14 +555,15 @@ func (s *castScan) rhetoricLevel(rest []string) (buttons.LevelFace, bool) {
 }
 
 // rhetoricItem is one Rhetoric move (E1, M4, M15): its word over its glyph,
-// dim while the special-move cooldown runs (the moves' own rule, K7). Rally
+// dim while the special-move cooldown runs (the moves' own rule, K7) and a
+// shout while its effect is on (shoutOn, owner ruling 2026-12-05). Rally
 // and Warcry run bare. Taunt in a fight runs bare and keeps the foe; out of
 // one it follows Attack's tap rule (oneHostile): it taunts the one hostile
 // creature, its long press opening Attack's pick when that lists anyone
 // else, or else its tap opens the pick.
 func (s *castScan) rhetoricItem(m rhetoricMove) buttons.Item {
 	it := buttons.Item{Key: m.verb, Label: m.label, Aria: m.label, Icon: `art:rhetoric/` + m.verb, Line: m.verb,
-		Dim: !actions.SpecialMoveReady(s.ctx.User.Character), Holds: rhetoricHolds(m.verb)}
+		Dim: !actions.SpecialMoveReady(s.ctx.User.Character) || s.shoutOn(m.verb), Holds: rhetoricHolds(m.verb)}
 	if m.verb != verbTaunt || s.combat {
 		return it
 	}

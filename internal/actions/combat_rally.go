@@ -122,7 +122,7 @@ func ApplyRallyEffect(char *characters.Character) (float64, int) {
 
 // RallyActive reports whether the rally condition is already on char, which
 // refuses another rally (ExecuteRally) and keeps CommandIsReady false. The
-// touch deck hides Rally while it holds (plan 3e task 13).
+// touch deck greys Rally while it holds (owner ruling 2026-12-05).
 func RallyActive(char *characters.Character) bool {
 	return char.HasCondition(conditions.ConditionIdRally)
 }

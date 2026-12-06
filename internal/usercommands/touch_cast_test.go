@@ -81,8 +81,10 @@ func sitDown(t *testing.T, user *users.UserRecord) {
 	require.NoError(t, c.Position.TransitionToSitting(state.TransitionReason{Trigger: "test"}))
 }
 
-// M1: a player who knows no castable spell and has no Rhetoric move sees
-// Cast dimmed, and its long press opens nothing.
+// M1: a player who knows no castable spell, with every Rhetoric move greyed
+// (both shouts on, silenced), sees Cast dimmed. Rally and Warcry stay
+// listed (owner ruling 2026-12-05, "Grey while active"), so its tap still
+// opens the schools: Rhetoric alone.
 func TestCast_FaceIsDimWithNoSpell(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
@@ -91,9 +93,8 @@ func TestCast_FaceIsDimWithNoSpell(t *testing.T) {
 	noRhetoric(t, user)
 	face, ok := castProvider{}.Face(interactCtx(user, room))
 	require.True(t, ok)
-	require.Equal(t, buttons.Face{Label: "Cast", Dim: true}, face)
-	_, opens := castProvider{}.Level(interactCtx(user, room), buttons.Descriptor{Slot: buttons.RoleCast, Long: true})
-	require.False(t, opens)
+	require.Equal(t, buttons.Face{Label: "Cast", Dim: true, Opens: true}, face)
+	require.Equal(t, []string{"rhetoric"}, keysIn(castLevel(t, interactCtx(user, room), false)))
 }
 
 // M1: a spell CastReadiness rejects (no skill to cast it) is not castable,
