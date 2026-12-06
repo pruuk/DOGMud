@@ -339,7 +339,10 @@ text's entries, `TestChoiceTop_ACardsButtonsAreItsTextsEntries`),
   spend the refresh.
 - `Walk(ctx, visit)`: every button with its root tree (`RootT` for
   movement), level and item, the `Path` of steps to its level, and a
-  `Press` against a fresh context; for the guards.
+  `Press` against a fresh context; for the guards. `WalkFresh(ctx, visit)`
+  is the same walk (one function, a `fresh` flag) with each level built on
+  its own `ctx.Fresh()`, as production builds each Open; the touch deck's
+  golden record compares the two.
 
 ## Labels (`label.go`)
 
