@@ -154,17 +154,26 @@ func goldenDeck(t *testing.T, sc touchScene, deckName string, deck connections.D
 	t.Helper()
 	var out string
 	t.Run(fmt.Sprintf(`%s/%s/fresh=%v`, sc.name, deckName, fresh), func(t *testing.T) {
-		t.Cleanup(seedAllRegistries())
-		user, room := getTestUserAndRoom(t)
-		buttons.Forget(user.UserId)
-		t.Cleanup(func() { buttons.Forget(user.UserId) })
-		requireCleanUser(t, user)
-		if sc.setup != nil {
-			sc.setup(t, user, room)
-		}
+		user, room := startScene(t, sc)
 		out = recordDeck(user, room, sc, deckName, deck, fresh)
 	})
 	return out
+}
+
+// startScene builds sc for t as every plan 3d guard starts a scene: the
+// registries seeded, the deck state outside the user record forgotten
+// before and after, the clean-user premise held, then sc's setup.
+func startScene(t *testing.T, sc touchScene) (*users.UserRecord, *rooms.Room) {
+	t.Helper()
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	buttons.Forget(user.UserId)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	requireCleanUser(t, user)
+	if sc.setup != nil {
+		sc.setup(t, user, room)
+	}
+	return user, room
 }
 
 // goldenHeader opens one scene's section of the record on one deck.

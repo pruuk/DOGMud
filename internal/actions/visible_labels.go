@@ -3,6 +3,7 @@ package actions
 import (
 	"fmt"
 	"strconv"
+	"sync/atomic"
 
 	"github.com/GoMudEngine/GoMud/internal/casing"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
@@ -14,6 +15,11 @@ import (
 // decision B8).
 const figureLabel = `Figure`
 
+// VisibleLabelsCalls counts VisibleLabels calls. Test-only: nothing in the
+// game reads it; the touch deck's guards read it to hold that the per-round
+// top build makes no labels (#779 plan 3d).
+var VisibleLabelsCalls atomic.Int64
+
 // VisibleLabels names each thing in v the way the touch deck labels it
 // (spec 3, D19), by ref: a creature at clear sight by its name title-cased
 // as look renders it (casing.Title), with look's
@@ -24,6 +30,7 @@ const figureLabel = `Figure`
 // else by its Name. It is built only when a level is built, never in the
 // per-round top build (guard 9).
 func VisibleLabels(viewer *users.UserRecord, room *rooms.Room, v Visible) map[string]string {
+	VisibleLabelsCalls.Add(1)
 	out := make(map[string]string, len(v.Things))
 	if viewer == nil || viewer.Character == nil || room == nil {
 		return out

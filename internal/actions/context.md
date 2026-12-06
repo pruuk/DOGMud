@@ -944,6 +944,11 @@ strand a word on its own line (#430). A line for one actor alone wraps at
   `VisibleThing.Shape()` reports a figure made out only as a shape (the
   `Figure` case above); the deck's Interact keys such an item's cell by its
   label, never its ref (B40).
+- **`VisibleHereCalls`, `VisibleLabelsCalls`** (`atomic.Int64`, #779 plan 3d
+  Task 2): test-only counters each function bumps per call. Nothing in the
+  game reads them; the touch deck's guards (`usercommands`'
+  `touch_targets_guard_test.go`) read them to hold that the per-round top
+  build makes no labels and scans the room no more than pinned.
 - **`AimBySight(viewer, selfUserId, room, name, verb) (string, string)`**
   (`sight_aim.go`, #454): the one rule for a creature name a player types.
   Clear sight admits the name as typed; shapes only admits the aim word

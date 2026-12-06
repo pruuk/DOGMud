@@ -1,6 +1,7 @@
 package usercommands
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -1308,8 +1309,10 @@ func TestTouchGuard_ProvidersCheckTheirObjectAtPressTime(t *testing.T) {
 }
 
 // hideRef removes from room the object a ref names, by the ref: a creature,
-// a player, a corpse or a floor item. A ref of any other form fails the
-// test, so a new form cannot be hidden by removing the wrong thing.
+// a player, a corpse, a floor item, or a container by its name (plan 3d's
+// stale guard; the room's map is replaced, never changed, so a scene's saved
+// map stays whole). A ref of any other form fails the test, so a new form
+// cannot be hidden by removing the wrong thing.
 func hideRef(t *testing.T, room *rooms.Room) func(ref string) {
 	return func(ref string) {
 		t.Helper()
@@ -1329,6 +1332,11 @@ func hideRef(t *testing.T, room *rooms.Room) func(ref string) {
 			require.True(t, ok, ref)
 			room.RemoveItem(itm, false)
 		default:
+			if _, ok := room.Containers[ref]; ok {
+				room.Containers = maps.Clone(room.Containers)
+				delete(room.Containers, ref)
+				return
+			}
 			t.Fatalf("hideRef: no way to hide %q", ref)
 		}
 	}

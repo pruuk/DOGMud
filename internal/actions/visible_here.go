@@ -3,6 +3,7 @@ package actions
 import (
 	"maps"
 	"slices"
+	"sync/atomic"
 
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
@@ -69,6 +70,11 @@ func (v Visible) Sees(ref string, need messaging.SightDecision) bool {
 	return ok && th.Sight <= need
 }
 
+// VisibleHereCalls counts VisibleHere calls. Test-only: nothing in the game
+// reads it; the touch deck's guards read it to pin how many scans of the
+// room one top build makes (#779 plan 3d).
+var VisibleHereCalls atomic.Int64
+
 // VisibleHere lists what viewer can see in room (D18), from the two rules
 // that already decide it and a copy of neither: the light rule look reads
 // (messaging.ParticipantSight; the dark shows nothing) and aimFigures' hiding
@@ -78,6 +84,7 @@ func (v Visible) Sees(ref string, need messaging.SightDecision) bool {
 // look lists (Corpse.Listed), named as Corpse.NameAt names them. A nil viewer or room
 // sees nothing.
 func VisibleHere(viewer *users.UserRecord, room *rooms.Room) Visible {
+	VisibleHereCalls.Add(1)
 	if viewer == nil || viewer.Character == nil || room == nil {
 		return Visible{Sight: messaging.SightNone, Things: []VisibleThing{}}
 	}

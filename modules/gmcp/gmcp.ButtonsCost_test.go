@@ -3,6 +3,7 @@ package gmcp
 import (
 	"fmt"
 	"math"
+	"runtime"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
@@ -14,6 +15,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/menu"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/species"
@@ -439,6 +441,85 @@ func TestButtonsWatch_TheRoundBuildAllocatesAtMostTwiceTheRoomInfoCheck(t *testi
 				float64(buildBytes)/float64(max(checkBytes, 1)))
 			require.LessOrEqual(t, buildAllocs, 2*math.Max(checkAllocs, 1), "allocations per op")
 			require.LessOrEqual(t, buildBytes, 2*max(checkBytes, 1), "bytes per op")
+		})
+	}
+}
+
+// addWights puts n more Grave Wights in room beside costSides's one (721),
+// as instances 722 on, each gone when t ends.
+func addWights(t *testing.T, room *rooms.Room, n int) {
+	t.Helper()
+	for i := range n {
+		id := 722 + i
+		m := &mobs.Mob{MobId: 1, InstanceId: id, Zone: "SightZone"}
+		m.Character.Name = "Grave Wight"
+		m.Character.RoomId = room.RoomId
+		mobs.SetInstanceForTest(id, m)
+		room.AddMob(id)
+		t.Cleanup(func() { room.RemoveMob(id); mobs.SetInstanceForTest(id, nil) })
+	}
+}
+
+// bytesPerRun is the bytes op allocates per run over runs runs after one
+// warm-up, as testing.AllocsPerRun counts allocations: a fixed number of
+// runs, so a pin at an exact number holds. benchOp's bytes vary by a few
+// bytes from run to run with testing.Benchmark's own choice of b.N, which
+// the 2x ratio above absorbs and an exact pin cannot.
+func bytesPerRun(runs int, op func()) int64 {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
+	op()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	for range runs {
+		op()
+	}
+	runtime.ReadMemStats(&after)
+	return int64(after.TotalAlloc-before.TotalAlloc) / int64(runs)
+}
+
+// slopeCases are the round builds whose growth per creature is pinned (#779
+// plan 3d, P8): the free top and the worst cost case. Each pin is the most
+// the build's allocations and bytes per op may rise from one creature in
+// room 9720 to four, measured 2026-12-06 on the code before plan 3d moved
+// any target list. Room.Info's check does not grow with creatures, so this
+// is the one place the build's per-creature cost is held; whether the 2x
+// bound itself should scale with figures is #1005.
+//
+// Measured 2026-12-06 (six runs each, every one the same): the free top
+// rose 16 allocations and 1567 bytes (49 and 10425 to 65 and 11992); the
+// caster 16 allocations and 2144 bytes (58 and 10992 to 74 and 13136).
+// Allocations are pinned exactly. Bytes carry slopeBytesNoise over the
+// measure: one allocation the runs make once reads as a byte or two over a
+// thousand runs (seen at a hundred runs), while one more allocation per
+// creature adds at least 24.
+var slopeCases = map[string]struct {
+	sides         func(t *testing.T) (check, build func())
+	allocs, bytes int64
+}{
+	"the free top":                        {costSides, 16, 1567 + slopeBytesNoise},
+	"a caster, last cast a harmful spell": {casterCostSides(false, `conviction-spike`), 16, 2144 + slopeBytesNoise},
+}
+
+// slopeBytesNoise is the measurement allowance on a bytes pin (see
+// slopeCases): under one 8-byte allocation per creature across three.
+const slopeBytesNoise = 8
+
+// Guard 9's slope (#779 plan 3d, P8): from one creature to four, the round
+// build's allocations and bytes per op rise no more than they did when
+// pinned. A rise is reduced or taken to the owner; a pin is never raised.
+func TestButtonsWatch_TheRoundBuildGrowsNoFasterPerCreature(t *testing.T) {
+	for name, sc := range slopeCases {
+		t.Run(name, func(t *testing.T) {
+			_, build := sc.sides(t)
+			oneAllocs, oneBytes := testing.AllocsPerRun(100, build), bytesPerRun(1000, build)
+			addWights(t, rooms.LoadRoom(9720), 3)
+			require.Len(t, rooms.LoadRoom(9720).GetMobs(), 4, "premise: four creatures")
+			fourAllocs, fourBytes := testing.AllocsPerRun(100, build), bytesPerRun(1000, build)
+			dAllocs, dBytes := int64(fourAllocs-oneAllocs), fourBytes-oneBytes
+			t.Logf("one creature: %.0f allocs, %d bytes; four: %.0f allocs, %d bytes; rise %d allocs (pin %d), %d bytes (pin %d)",
+				oneAllocs, oneBytes, fourAllocs, fourBytes, dAllocs, sc.allocs, dBytes, sc.bytes)
+			require.LessOrEqual(t, dAllocs, sc.allocs, "allocations per op from one creature to four")
+			require.LessOrEqual(t, dBytes, sc.bytes, "bytes per op from one creature to four")
 		})
 	}
 }
