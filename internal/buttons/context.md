@@ -316,7 +316,16 @@ text's entries, `TestChoiceTop_ACardsButtonsAreItsTextsEntries`),
   (a shortcut whose content changed is stale); a level item is checked
   against its level (still open, same room and state) and its object (here,
   seen at its `Need`). A long press on a button without `long` is a tap; a
-  press on a button that opens is stale.
+  press on a button that opens is stale. A press on an item of a level that
+  a state change left behind (still open in the old state, or the last one
+  `ExpireLevel` dropped, `held.expired`) in the same room runs as the item
+  with the same `itemKey` is in that level rebuilt now (`itemNow`,
+  `levelNow`); an item the rebuilt level lacks, a chain whose role is not
+  on the deck in the new state (asleep, Interact), another room, a level
+  expired in its own state (a reset, a new deck) and one replaced by another
+  Open stay stale. Owner ruling 2026-12-05 ("After a kill: Do what it does
+  now"). `ExpiredItem` names such an id, which `modules/gmcp` still reads as
+  stale under a prompt (plan 3f C88).
 - `ExpireLevel`, `OpenLevelState`: a room, state or deck change drops the
   level and its cells; the caller sends `reset` (P2). `modules/gmcp` also
   expires the level whenever it answers `reset` (a stale press, an Open

@@ -23,6 +23,14 @@ func NotInStorage(to Recipient, typed string) { send(to, NotInStorageText(typed)
 
 func NotCarrying(to Recipient, typed string) { send(to, NotCarryingText(typed)) }
 
+// NothingToIdentifyLine answers cast identify from a player who carries and
+// wears nothing identify could read: refused before the cast starts (owner
+// ruling 2026-12-05, #779). No hint: there is nothing to look up.
+const NothingToIdentifyLine = `You carry nothing to identify.`
+
+// NothingToIdentify sends NothingToIdentifyLine.
+func NothingToIdentify(to Recipient) { send(to, NothingToIdentifyLine) }
+
 // RecipientFullLine answers a give to someone who cannot carry any more.
 const RecipientFullLine = `They can't carry any more.`
 

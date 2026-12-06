@@ -15,9 +15,8 @@ import (
 // tasks 10 and 11). Its tap repeats the last cast the player started (owner
 // 2026-12-05 E3, decision M6): the same spell at the same target while that
 // target is still here, seen and legal; otherwise what that spell's own
-// button tap does. With no cast started this session, or when the repeat can
-// do nothing (the spell is no longer castable, or its tap is dim), the tap
-// opens the schools. The long press opens the schools: each school in which
+// button tap does, dim when that tap is (plan Q3). With no cast started this
+// session, or a spell no longer castable, the tap opens the schools. The long press opens the schools: each school in which
 // the player knows a castable spell (M1), in the order elemental,
 // enhancement, manifestation, mental, vital, each a short word over its
 // glyph (M2, E2); a school opens its spells, and a spell's tap casts (E5,
@@ -107,9 +106,10 @@ type knownSpell struct {
 }
 
 // castScan is one build's view for Cast. The face asks only whether any
-// spell is castable and about the last cast's spell (anyCastable, find), so
-// a round build reads one or two spells; the full list, school by school
-// then by name, is built only when a level asks for it (all).
+// spell is castable and ready and about the last cast's spell (spellsReady,
+// find), so a round build reads one or two spells while nothing cools; the
+// full list, school by school then by name, is built only when a level asks
+// for it (all).
 type castScan struct {
 	ctx    *buttons.Context
 	combat bool
@@ -137,22 +137,19 @@ func (s *castScan) actorOf() actions.Actor {
 }
 
 // rhetoricShows reports whether the Rhetoric move verb is listed, by the
-// gates the game holds it to apart from the special-move cooldown, which
-// only dims it (rhetoricItem), and busy, which the press refuses and nothing
-// dims (P19): Rally and Warcry while their own
-// condition is not already on the player (RallyActive, WarcryActive, the
-// gates ExecuteRally, ExecuteWarcry and CommandIsReady share); Taunt while
-// the player can taunt at all (MoveAvailable: not silenced), in a fight
-// (CommandIsReady's taunt case; a bare taunt keeps the foe) or, out of one,
-// with a figure in Attack's pick, since a taunt there names its target and
-// opens a fight (M15).
+// gates the game holds it to apart from the special-move cooldown and a
+// shout already on, which only dim it (rhetoricItem, shoutOn), and busy,
+// which the press refuses and nothing dims (P19): Rally and Warcry always
+// (owner ruling 2026-12-05, "Grey while active": they stay visible, greyed
+// while their effect is on, and a press gets the game's refusal); Taunt
+// while the player can taunt at all (MoveAvailable: not silenced), in a
+// fight (CommandIsReady's taunt case; a bare taunt keeps the foe) or, out
+// of one, with a figure in Attack's pick, since a taunt there names its
+// target and opens a fight (M15).
 func (s *castScan) rhetoricShows(verb string) bool {
-	c := s.ctx.User.Character
 	switch verb {
-	case verbRally:
-		return !actions.RallyActive(c)
-	case verbWarcry:
-		return !actions.WarcryActive(c)
+	case verbRally, verbWarcry:
+		return true
 	case verbTaunt:
 		if !actions.MoveAvailable(s.actorOf(), verbTaunt) {
 			return false
@@ -162,12 +159,35 @@ func (s *castScan) rhetoricShows(verb string) bool {
 	return false
 }
 
-// anyRhetoric reports whether a Rhetoric move is listed, asking Rally and
-// Warcry first: a condition read each, so a round's face reaches Taunt, and
-// out of a fight Attack's scan, only while both shouts are already on
-// (guard 9).
+// anyRhetoric reports whether a Rhetoric move is listed: since Rally and
+// Warcry always are (owner ruling 2026-12-05), the Rhetoric school always
+// shows, and this asks no more than that.
 func (s *castScan) anyRhetoric() bool {
 	return s.rhetoricShows(verbRally) || s.rhetoricShows(verbWarcry) || s.rhetoricShows(verbTaunt)
+}
+
+// shoutOn reports whether verb is a shout whose effect is already on the
+// player (RallyActive, WarcryActive: the gates ExecuteRally, ExecuteWarcry
+// and CommandIsReady share), which greys its item; a press gets the game's
+// refusal (P6).
+func (s *castScan) shoutOn(verb string) bool {
+	c := s.ctx.User.Character
+	switch verb {
+	case verbRally:
+		return actions.RallyActive(c)
+	case verbWarcry:
+		return actions.WarcryActive(c)
+	}
+	return false
+}
+
+// anyRhetoricLit reports whether a listed Rhetoric move is not greyed by
+// its own state (the special-move cooldown is the caller's): a shout not
+// already on, else Taunt listed. Rally and Warcry are asked first, a
+// condition read each, so a round's face reaches Taunt, and out of a fight
+// Attack's scan, only while both shouts are on (guard 9).
+func (s *castScan) anyRhetoricLit() bool {
+	return !s.shoutOn(verbRally) || !s.shoutOn(verbWarcry) || s.rhetoricShows(verbTaunt)
 }
 
 // castableSpell is id as the deck lists it, ok false when it is not
@@ -193,18 +213,34 @@ func (s *castScan) castableSpell(id string) (knownSpell, bool) {
 	return knownSpell{spell: sp, school: school, dim: r.Status == actions.ActionDeferred}, true
 }
 
-// anyCastable reports whether the player knows a castable spell, stopping
-// at the first.
-func (s *castScan) anyCastable() bool {
+// spellsReady reports whether the player knows a castable spell (castable)
+// and whether one of them is ready (ready): its item would be lit
+// (spellLit), stopping at the first: while nothing cools a round reads one
+// spell, as before (guard 9).
+func (s *castScan) spellsReady() (castable, ready bool) {
 	if s.built {
-		return len(s.spells) > 0
+		return len(s.spells) > 0, slices.ContainsFunc(s.spells, s.spellLit)
 	}
 	for id := range s.ctx.User.Character.SpellBook {
-		if _, ok := s.castableSpell(id); ok {
-			return true
+		if cs, ok := s.castableSpell(id); ok {
+			if s.spellLit(cs) {
+				return true, true
+			}
+			castable = true
 		}
 	}
-	return false
+	return castable, false
+}
+
+// spellDim is a spell item's dim (spellItem): CastReadiness defers it, or
+// its tap (spellTap) has nothing to act on. The face and the item ask this
+// one rule.
+func spellDim(cs knownSpell, tap castTap) bool { return cs.dim || tap.dim }
+
+// spellLit reports whether cs's item would be lit, reading its tap only for
+// a spell CastReadiness does not defer (a cooling round reads no room).
+func (s *castScan) spellLit(cs knownSpell) bool {
+	return !cs.dim && !spellDim(cs, s.spellTap(cs))
 }
 
 // all is every castable spell, school by school then by name, built once.
@@ -275,8 +311,13 @@ func castLine(sp *spells.SpellData, ref string) string {
 // repeat is Cast's tap (M6): the last started cast's spell at its target
 // while the spell is castable and the target is still here, seen and
 // legal (legalTarget, the one test the target lists use); else that
-// spell's own tap. ok false with no record, a spell no longer castable, or
-// a spell tap that is dim: the face's tap then opens the schools.
+// spell's own tap, dim tap included (plan Q3: a stale repeat does what the
+// spell's own tap does; a dim one sends the bare cast and the game refuses
+// it, P6). When the recorded figure or corpse is gone and the spell's own
+// tap would open its target list, the repeat sends the bare cast instead,
+// for the game to aim or refuse, so the face never changes shape (owner
+// ruling 2026-12-05, "A is the right move"). ok false with no record or a
+// spell no longer castable: the face's tap then opens the schools.
 func (s *castScan) repeat() (castTap, bool) {
 	rec, ok := buttons.LastCastOf(s.ctx.User.UserId)
 	if !ok {
@@ -290,7 +331,10 @@ func (s *castScan) repeat() (castTap, bool) {
 		return castTap{cs: cs, line: castLine(cs.spell, rec.Target), ref: rec.Target}, true
 	}
 	tap := s.spellTap(cs)
-	return tap, !tap.dim
+	if aim := spellAimOf(cs.spell); rec.Target != `` && tap.opens && (aim == aimsFoe || aim == aimsCorpse) {
+		tap.line, tap.opens = castLine(cs.spell, ``), false
+	}
+	return tap, true
 }
 
 // repeatOpens is what the face needs of the repeat: whether there is one
@@ -300,54 +344,80 @@ func (s *castScan) repeat() (castTap, bool) {
 // in a fight (the game aims it at the foe). A raise counts the raisable
 // corpses in place (raisableHere), identify the items the player holds
 // (holdsAnItem). Only a harmful spell out of a fight reads Attack's scan,
-// which Attack's own face has built for the same build. Line reads the full
-// repeat at the press.
-func (s *castScan) repeatOpens() (opens, ok bool) {
+// which Attack's own face has built for the same build, and a harmful area
+// spell asks actions.AreaHarmHasTarget, only while it is the last cast.
+// Line reads the full repeat at the press. dim is the repeat's item's dim
+// (spellDim): the spell's readiness (knownSpell.dim, from the one
+// CastReadiness read find keeps for the build) or a repeat tap with nothing
+// to act on (no corpse to raise, nothing to identify, no one to strike),
+// which still repeats (plan Q3).
+func (s *castScan) repeatOpens() (opens, ok, dim bool) {
 	rec, ok := buttons.LastCastOf(s.ctx.User.UserId)
 	if !ok {
-		return false, false
+		return false, false, false
 	}
 	cs, ok := s.find(rec.SpellId)
 	if !ok {
-		return false, false
+		return false, false, false
 	}
 	switch aim := spellAimOf(cs.spell); {
 	case aim == aimsNone, aim == aimsAlly, aim == aimsFoe && s.combat:
-		return false, true
+		return false, true, cs.dim
 	case aim == aimsCorpse:
+		// A recorded corpse that is gone repeats bare (repeat), so only a
+		// record with no corpse opens the list.
 		n, recorded := s.raisableHere(cs.spell, rec.Target)
-		return !recorded && n > 1, recorded || n > 0
+		return rec.Target == `` && n > 1, true, cs.dim || (!recorded && n == 0)
 	case aim == aimsItem:
 		held := holdsAnItem(s.ctx.User.Character)
-		return held, held
+		return held, true, cs.dim || !held
 	}
 	rep, ok := s.repeat()
-	return rep.opens, ok
+	return rep.opens, ok, spellDim(cs, rep)
 }
 
 // Face: dim with no castable spell and no Rhetoric move (M1; its long press
-// opens nothing). Otherwise a tap that repeats the last cast (or opens that spell's target
-// list, when its own tap would) with the long press opening the schools; with
+// opens nothing). Otherwise a tap that repeats the last cast (or opens that
+// spell's target list, when its own tap would and no target was recorded:
+// identify's items, a raise with none named) with the long press opening the
+// schools; with
 // nothing to repeat the tap opens the schools and the face has no corner
 // mark, since the long press would open the same level. The hazard edge
 // while a cast is at risk (E8). A screen reader (M14): no corner mark, the
 // tap opens the schools, the repeat first among them.
+//
+// The face greys while its tap would be refused (owner 2026-12-05, as the
+// move cells dim while the special-move timer runs, K7): with a repeat,
+// while CastReadiness defers the repeat's spell (its cooldown, a cast in
+// progress, too little conviction); without one, while nothing under Cast is
+// ready (every castable spell's item dim, deferred or with nothing to act
+// on, spellLit; and no Rhetoric move listed while the special-move timer is
+// free). A dim Cast still presses (P6): the
+// repeat runs and the game refuses it with its own line, or the schools
+// open with their dim items; the long press still opens the schools.
 func (castProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	if ctx == nil || ctx.User == nil || ctx.Room == nil {
 		return buttons.Face{}, false
 	}
 	s := castScanOf(ctx)
-	// The repeat is asked first: a repeat means its spell is castable, so
-	// anyCastable is asked only without one (one readiness read a round,
-	// guard 9).
-	opens, repeats := false, false
+	// The repeat is asked first: a repeat means its spell is castable and
+	// carries its readiness, so the spells are asked only without one (one
+	// readiness read a round while nothing cools, guard 9).
+	opens, repeats, dim := false, false, false
 	if !ctx.ScreenReader {
-		opens, repeats = s.repeatOpens()
+		opens, repeats, dim = s.repeatOpens()
 	}
-	if !repeats && !s.anyCastable() && !s.anyRhetoric() {
-		return buttons.Face{Label: `Cast`, Dim: true}, true
+	if !repeats {
+		castable, ready := s.spellsReady()
+		if !ready {
+			shows := s.anyRhetoric()
+			if !castable && !shows {
+				return buttons.Face{Label: `Cast`, Dim: true}, true
+			}
+			dim = !shows || !actions.SpecialMoveReady(ctx.User.Character) || !s.anyRhetoricLit()
+		}
 	}
-	f := buttons.Face{Label: `Cast`, Opens: true, Warn: warnIfAtRisk(ctx.User.Character)}
+	f := buttons.Face{Label: `Cast`, Opens: true, Dim: dim, Warn: warnIfAtRisk(ctx.User.Character)}
 	if repeats {
 		f.Opens = opens
 		f.Long, f.LongOpens = true, true
@@ -437,7 +507,7 @@ func (s *castScan) repeatLevel(rest []string) (buttons.LevelFace, bool) {
 // as a level item.
 func (s *castScan) repeatItem(rep castTap) buttons.Item {
 	words := `Repeat ` + rep.cs.spell.Name
-	it := buttons.Item{Key: castRepeatStep, Label: words, Aria: words, Icon: spellArtIcon(rep.cs.spell), Dim: rep.cs.dim,
+	it := buttons.Item{Key: castRepeatStep, Label: words, Aria: words, Icon: spellArtIcon(rep.cs.spell), Dim: spellDim(rep.cs, rep),
 		Holds: castable(rep.cs.spell.SpellId)}
 	if rep.opens {
 		it.Opens, it.Sub = true, castRepeatStep
@@ -496,14 +566,15 @@ func (s *castScan) rhetoricLevel(rest []string) (buttons.LevelFace, bool) {
 }
 
 // rhetoricItem is one Rhetoric move (E1, M4, M15): its word over its glyph,
-// dim while the special-move cooldown runs (the moves' own rule, K7). Rally
+// dim while the special-move cooldown runs (the moves' own rule, K7) and a
+// shout while its effect is on (shoutOn, owner ruling 2026-12-05). Rally
 // and Warcry run bare. Taunt in a fight runs bare and keeps the foe; out of
 // one it follows Attack's tap rule (oneHostile): it taunts the one hostile
 // creature, its long press opening Attack's pick when that lists anyone
 // else, or else its tap opens the pick.
 func (s *castScan) rhetoricItem(m rhetoricMove) buttons.Item {
 	it := buttons.Item{Key: m.verb, Label: m.label, Aria: m.label, Icon: `art:rhetoric/` + m.verb, Line: m.verb,
-		Dim: !actions.SpecialMoveReady(s.ctx.User.Character), Holds: rhetoricHolds(m.verb)}
+		Dim: !actions.SpecialMoveReady(s.ctx.User.Character) || s.shoutOn(m.verb), Holds: rhetoricHolds(m.verb)}
 	if m.verb != verbTaunt || s.combat {
 		return it
 	}
@@ -553,7 +624,7 @@ func (s *castScan) spellItem(cs knownSpell) buttons.Item {
 	}
 	it := buttons.Item{Key: sp.SpellId, Label: label, Aria: sp.Name, Icon: spellArtIcon(sp), Holds: castable(sp.SpellId)}
 	tap := s.spellTap(cs)
-	it.Dim = cs.dim || tap.dim
+	it.Dim = spellDim(cs, tap)
 	if tap.opens {
 		it.Opens, it.Sub = true, sp.SpellId
 		return it

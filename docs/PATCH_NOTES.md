@@ -5,11 +5,14 @@
 - On a phone or tablet, the Cast button now works. Press and hold it to see your spell schools. Each school shows the spells you know in it, each with its own small picture over a short word. Tap a spell to cast it.
 - A harmful spell's tap aims at your foe in a fight. Out of a fight it aims the way Attack does: at the one creature here that wants a fight, or it shows a list to choose from. A helpful spell's tap lands on you. Press and hold a spell to choose who it lands on. The list only shows those the spell can reach.
 - Tap Cast to cast your last spell again, at the same target while it is still here.
-- Taunt, Rally and Warcry are under Cast, in Rhetoric, after the spell schools.
+- Taunt, Rally and Warcry are under Cast, in Rhetoric, after the spell schools. While your rally or war cry is still going, its button stays where it is but greys out. You can still tap it, and the game tells you it is still going.
 - At a crafting bench, tap Craft to make the last thing you started there again. Press and hold Craft for the full list.
 - When your footing could break a spell, Cast gets a striped edge. Out of a fight, Stand comes forward with the same stripes while you sit or lie down. In a fight, Flee's Stand gets them when you are knocked down.
 - Sitting down can now break a spell you are casting. Standing is still the safe way to cast.
 - Conjure spells now show as ready when they are, and wait while their own timer runs. This is the same for the buttons and for triggers.
+- If a fight ends while a list of buttons is open, tapping one of them now does what that button does now, instead of telling you the button was out of date. A spell tapped after your foe falls is cast as it would be now; with no one left to aim at, the game tells you it has no target. A button that is no longer there still reads as out of date.
+- In pitch dark, outside a fight, spells that strike everyone around you grey out, as single-target harmful spells already do. You can still tap one. If a creature is there, the spell goes off anyway.
+- Identify's list now works for things in your component bag. Tap one to identify it. Typing `identify` with a name still looks only in your pack, on you and in your bandolier.
 - A name with a hyphen, such as Scab-Hound, no longer shows two hyphens when a button breaks it over two lines.
 
 ## 2026-12-04: Fighting by touch

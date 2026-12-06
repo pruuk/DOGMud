@@ -17,6 +17,32 @@ func TestBalanceConfig_DefaultPricingBaselineQty(t *testing.T) {
 	}
 }
 
+// Rally and war cry last 25 rounds each: the shipped config.yaml says so, and
+// an absent or non-positive key defaults to it (it was a Go literal before).
+func TestBalance_ShoutDurationsShipAndDefaultAt25(t *testing.T) {
+	cfg := &Balance{}
+	cfg.Validate()
+	if cfg.RallyDurationRounds != 25 || cfg.WarcryDurationRounds != 25 {
+		t.Errorf("defaults: rally %d, warcry %d, want 25 each", cfg.RallyDurationRounds, cfg.WarcryDurationRounds)
+	}
+	cfg = &Balance{RallyDurationRounds: -3, WarcryDurationRounds: -3}
+	cfg.Validate()
+	if cfg.RallyDurationRounds != 25 || cfg.WarcryDurationRounds != 25 {
+		t.Errorf("negative: rally %d, warcry %d, want 25 each", cfg.RallyDurationRounds, cfg.WarcryDurationRounds)
+	}
+	data, err := os.ReadFile(filepath.Join("..", "..", "_datafiles", "config.yaml"))
+	if err != nil {
+		t.Fatalf("read shipped config: %v", err)
+	}
+	var shipped Config
+	if err := yaml.Unmarshal(data, &shipped); err != nil {
+		t.Fatalf("decode shipped config: %v", err)
+	}
+	if shipped.Balance.RallyDurationRounds != 25 || shipped.Balance.WarcryDurationRounds != 25 {
+		t.Errorf("shipped: rally %d, warcry %d, want 25 each", shipped.Balance.RallyDurationRounds, shipped.Balance.WarcryDurationRounds)
+	}
+}
+
 func TestBalanceConfig_CaravanDefaults(t *testing.T) {
 	cfg := &Balance{}
 	cfg.Validate()

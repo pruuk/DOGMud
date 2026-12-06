@@ -324,42 +324,7 @@ func InitiateCast(actor Actor, spellName, targetName string) CastResult {
 		}
 
 	case spellInfo.IsHarm() && spellInfo.Targeting == combatvocab.TargetArea:
-		// Exclude self from harm area — don't damage yourself
-		for _, pId := range room.GetPlayers() {
-			if pId != actor.GetUserId() {
-				// PvP check: skip other players if PvP isn't allowed here
-				if actor.IsPlayer() {
-					casterUser := users.GetByUserId(actor.GetUserId())
-					targetUser := users.GetByUserId(pId)
-					if casterUser != nil && targetUser != nil {
-						if pvpErr := room.CanPvp(casterUser, targetUser); pvpErr != nil {
-							continue
-						}
-					}
-				}
-				targetUserIds = append(targetUserIds, pId)
-			}
-		}
-		for _, mId := range room.GetMobs() {
-			if mId != actor.GetMobInstanceId() {
-				// Spare companions, non-combatants and attack-immune mobs.
-				// Area harm previously spared only the caster's own companion,
-				// so a fireball hit protected NPCs standing in the room.
-				if actor.IsPlayer() && mobs.CheckPlayerHarm(mobs.GetInstance(mId)).Blocked() {
-					continue
-				}
-				// A wild mob caster's area harm spares its allies (#480), so
-				// an ally is no target: with only allies here the cast is
-				// refused below rather than begun, committed and fizzled.
-				if !actor.IsPlayer() {
-					caster, target := mobs.GetInstance(actor.GetMobInstanceId()), mobs.GetInstance(mId)
-					if caster != nil && target != nil && caster.AreaHarmSpares(target) {
-						continue
-					}
-				}
-				targetMobInstanceIds = append(targetMobInstanceIds, mId)
-			}
-		}
+		targetUserIds, targetMobInstanceIds = AreaHarmTargets(actor, room)
 
 	case !spellInfo.IsHarm() && spellInfo.Targeting == combatvocab.TargetArea:
 		targetUserIds = room.GetPlayers()

@@ -7,6 +7,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -75,8 +76,9 @@ func TestCast_RhetoricClosesTheSchools(t *testing.T) {
 }
 
 // M1: with no spell a Rhetoric move still lights Cast, and its schools are
-// Rhetoric alone; with no spell and no Rhetoric move (both shouts already
-// on, silenced) Cast is dim.
+// Rhetoric alone; with no spell and every Rhetoric move greyed (both shouts
+// already on, silenced) Cast is dim and still opens Rhetoric (owner ruling
+// 2026-12-05, "Grey while active").
 func TestCast_ARhetoricMoveLightsCastWithNoSpell(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
@@ -90,9 +92,11 @@ func TestCast_ARhetoricMoveLightsCastWithNoSpell(t *testing.T) {
 
 	putOn(t, user, conditions.ConditionIdRally)
 	putOn(t, user, conditions.ConditionIdWarcry)
+	face, _ = castProvider{}.Face(interactCtx(user, room))
+	require.False(t, face.Dim, "both shouts on: Taunt is still lit")
 	putOn(t, user, silencedRhetoricConditionId)
 	face, _ = castProvider{}.Face(interactCtx(user, room))
-	require.Equal(t, buttons.Face{Label: "Cast", Dim: true}, face)
+	require.Equal(t, buttons.Face{Label: "Cast", Dim: true, Opens: true}, face)
 }
 
 // M4, M15: out of a fight the Rhetoric level lists Taunt, Rally and Warcry,
@@ -168,10 +172,12 @@ func TestCast_TauntInAFightRunsBare(t *testing.T) {
 	require.False(t, opens, "in a fight Taunt has no target level")
 }
 
-// The game's gates: Rally and Warcry are hidden while their own condition
-// is on, Taunt while silenced, and out of a fight while Attack's pick is
-// empty; a hidden move's press is stale. All three dim while the
-// special-move cooldown runs.
+// The game's gates: Rally and Warcry stay listed and grey while their own
+// condition is on, a press running the command for the game's refusal
+// (owner ruling 2026-12-05, "Grey while active"); Taunt is hidden while
+// silenced, and out of a fight while Attack's pick is empty; a hidden
+// move's press is stale. All three dim while the special-move cooldown
+// runs.
 func TestCast_RhetoricFollowsTheGamesGates(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
@@ -181,17 +187,32 @@ func TestCast_RhetoricFollowsTheGamesGates(t *testing.T) {
 	before := rhetoricItemsIn(t, user, room)
 
 	putOn(t, user, conditions.ConditionIdRally)
-	require.Equal(t, []string{"taunt", "warcry"}, keysIn(castLevel(t, interactCtx(user, room), true, "rhetoric")))
-	require.False(t, before["rally"].Holds(interactCtx(user, room)), "rallied: the press is stale")
+	now := rhetoricItemsIn(t, user, room)
+	require.Equal(t, []string{"taunt", "rally", "warcry"}, keysIn(castLevel(t, interactCtx(user, room), true, "rhetoric")), "rallied: Rally stays put")
+	require.True(t, now["rally"].Dim, "rallied: Rally greys")
+	require.False(t, now["warcry"].Dim)
+	require.Equal(t, "rally", now["rally"].Line, "the grey item still presses (P6)")
+	require.True(t, before["rally"].Holds(interactCtx(user, room)), "rallied: the press is not stale")
+	events.DrainQueuedMessagesForTest(user.UserId)
+	_, err := Rally("", user, room, 0)
+	require.NoError(t, err)
+	require.Contains(t, refusalRaw(user.UserId), "You're already rallied. Save it for when it matters.")
 	putOn(t, user, conditions.ConditionIdWarcry)
-	require.Equal(t, []string{"taunt"}, keysIn(castLevel(t, interactCtx(user, room), true, "rhetoric")))
+	now = rhetoricItemsIn(t, user, room)
+	require.True(t, now["warcry"].Dim, "a war cry on: Warcry greys")
+	require.True(t, before["warcry"].Holds(interactCtx(user, room)))
+	events.DrainQueuedMessagesForTest(user.UserId)
+	_, err = Warcry("", user, room, 0)
+	require.NoError(t, err)
+	require.Contains(t, refusalRaw(user.UserId), "Your warcry still echoes. You can't shout it louder.")
 
 	skel := mobs.GetInstance(100)
 	skel.Character.Charm(2, 10, "")
 	t.Cleanup(func() { skel.Character.Charmed = nil })
 	require.Empty(t, attackScanOf(interactCtx(user, room)).targets, "premise: Attack's pick is empty")
-	_, opens := castProvider{}.Level(interactCtx(user, room), buttons.Descriptor{Slot: buttons.RoleCast, Long: true, Path: []string{"rhetoric"}})
-	require.False(t, opens, "nobody to taunt out of a fight: no move left")
+	require.Equal(t, []string{"rally", "warcry"}, keysIn(castLevel(t, interactCtx(user, room), true, "rhetoric")),
+		"nobody to taunt out of a fight: the greyed shouts stay")
+	require.True(t, castFace(t, user, room).Dim, "every move greyed: Cast is dim")
 	skel.Character.Charmed = nil
 
 	putOn(t, user, silencedRhetoricConditionId)

@@ -1277,9 +1277,22 @@ These register providers beside their commands, as Interact does.
   mob-only, its components held (`actions.CastComponentsPresent`, read
   first), not rejected by `actions.CastReadiness`, dim while it defers it.
   The face asks the repeat first (`repeatOpens`; a repeat means its spell is
-  castable) and `anyCastable` only without one, and `find` keeps its last
-  answer for the build, so a round's face reads `CastReadiness` once (guard
-  9); `all`, built for levels only, lists them in `castSchools` order (words
+  castable, and it returns that spell's dim) and `spellsReady` only without
+  one (stopping at the first ready spell), and `find` keeps its last answer
+  for the build, so a round's face reads `CastReadiness` once while nothing
+  cools (guard 9). The face is dim while its tap would be refused (owner
+  2026-12-05): with a repeat, while the repeat's item is dim (`spellDim`: the
+  spell deferred, or a stale repeat's own spell tap with nothing to act on,
+  which stays the repeat, plan Q3, so an old face's press is never stale;
+  when the recorded figure or corpse is gone and the spell's own tap would
+  open its list, the repeat sends the bare cast instead, so the face keeps
+  its shape: owner ruling 2026-12-05, "A is the right move");
+  without
+  one, while every castable spell's item is dim (`spellDim`: deferred, or
+  its tap has nothing to act on; `spellLit` reads the tap only for a spell
+  not deferred) and no Rhetoric move is listed with the special-move timer
+  free. A dim Cast still presses (P6) and its long press
+  still opens the schools; `all`, built for levels only, lists them in `castSchools` order (words
   Elem, Enhan, Manif, Mental, Vital) then by name. The tap repeats
   `buttons.LastCastOf` (`repeat`; `repeatOpens` is the face's cheap form: no
   room scan in a fight, a raise counted in place by `raisableHere`, identify
@@ -1291,10 +1304,13 @@ These register providers beside their commands, as Interact does.
   Rhetoric (E1, M15) is the schools level's last item (`rhetoricSchool`,
   word Rhetor) while `anyRhetoric`: `rhetoricLevel` lists `rhetoricMoves`
   (Taunt, Rally, Warcry, icons `art:rhetoric/<verb>`) each while
-  `rhetoricShows` (Rally and Warcry while `actions.RallyActive` /
-  `actions.WarcryActive` is false; Taunt while `actions.MoveAvailable` and,
-  out of a fight, Attack's pick lists someone), dim while the special-move
-  cooldown runs. Taunt out of a fight follows Attack's tap rule
+  `rhetoricShows` (Rally and Warcry always; Taunt while
+  `actions.MoveAvailable` and, out of a fight, Attack's pick lists someone),
+  dim while the special-move cooldown runs, and Rally or Warcry while
+  `actions.RallyActive` / `actions.WarcryActive` holds (`shoutOn`; owner
+  ruling 2026-12-05, "Grey while active": a press runs the command for the
+  game's refusal). With no spell ready the face is dim unless
+  `anyRhetoricLit` (a shout not on, or Taunt listed). Taunt out of a fight follows Attack's tap rule
   (`oneHostile`) with Attack's pick as its long list; in a fight, and Rally
   and Warcry always, the tap runs the bare command.
 - `touch_stand.go` (plan 3e M9, Q1): `standProvider` fills
@@ -1309,14 +1325,22 @@ These register providers beside their commands, as Interact does.
   recipes; with no such record the tap opens them. `craft.go` writes the
   record when a craft starts.
 - `touch_cast_targets.go`: `spellAimOf` sorts a spell into none, foe, ally,
-  corpse or item; `spellTap` is a spell button's tap; `targets` and
+  corpse, item or area (a harmful area spell: bare, no list, dim while
+  `actions.AreaHarmHasTarget` finds no one, the cast's own refusal list, and
+  out of a fight in pitch dark whatever is here, as Spike is: owner ruling
+  2026-12-05, "Grey like Spike"; the game's cast is unchanged); `spellTap` is a spell button's tap; `targets` and
   `targetLevel` are its long list (Attack's pick for a harmful spell,
   `actions.HelpSingleMobAllowed` for a helpful one, `actions.FindRaiseCorpse`
-  by `corpse!<serial>` for a raise, every pool `Character.FindItem` searches
-  for identify: `identifyPools`); `legalTarget` is the one test the lists and
+  by `corpse!<serial>` for a raise, every pool identify reads by ref
+  (`Character.FindItemOrBagRef`, the component bag included, owner ruling
+  2026-12-05) for identify: `identifyPools`); `legalTarget` is the one test the lists and
   the repeat share. `hasTargetLevel` gives no long press when the list would
   hold only the target the tap already acts on. `castCasterOnly` is tied to
   the hook switch in `hooks/spell_resolution.go` by a test that parses it.
+  `holdsAnItem` is also `Cast`'s identify gate (`skill.cast.go` step 6a',
+  owner ruling 2026-12-05): with nothing identify could read, `cast identify`
+  is refused with `refusal.NothingToIdentify` before the cast starts, so the
+  dim Identify item and the typed command agree.
 - `throw` and the spoiled-grenade check read `items.ItemSpec.IsThrowable`.
 - Every `StartPrompt` caller returns when it gets nil (a fight refuses the
   question, owner ruling O1; see `internal/guards`).

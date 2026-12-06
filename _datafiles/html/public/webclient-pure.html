@@ -4229,6 +4229,12 @@
             // A long press on a server button with the corner mark (D12).
             if (window.LongPress && window.Dashboard && Dashboard.deckLongPress) {
                 window.LongPress.attach(document, '.deck-grid button[data-long]', function (x, y, el) { Dashboard.deckLongPress(el); });
+                // A long touch raises the browser's own menu on some phones
+                // (contextmenu); on these buttons the long press is the
+                // deck's (#779, owner iPad test 2026-12-05).
+                document.addEventListener('contextmenu', function (e) {
+                    if (e.target && e.target.closest && e.target.closest('.deck-grid button[data-long]')) e.preventDefault();
+                });
             }
 
             // 6) Play in Browser already said yes, so join straight away. Join

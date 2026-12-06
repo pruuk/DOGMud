@@ -17,8 +17,12 @@ type held struct {
 	roles     map[string]string
 	shortcuts map[string]shortcutIssue
 	level     *openLevel
-	cellMemo  map[string]map[string]int
-	menu      *menuIssue
+	// expired is the level ExpireLevel last dropped, until another Open: a
+	// press on one of its items after a state change runs that item as
+	// the level would build it now (lookup, Press; owner ruling 2026-12-05).
+	expired  *openLevel
+	cellMemo map[string]map[string]int
+	menu     *menuIssue
 	// stays counts the presses noted in stayLevel, the stay level they were
 	// made in; a count never carries to another level.
 	stays     int
@@ -244,6 +248,17 @@ type entry struct {
 	key   string     // entryShortcut: the content it was issued for
 	level *openLevel // entryItem, entryBack: the level it belongs to
 	item  Item       // entryItem
+	// expired marks an item of the level ExpireLevel last dropped
+	// (held.expired).
+	expired bool
+}
+
+// ExpiredItem reports whether id is, to userId, an item of a level that has
+// expired (held.expired): Press runs it after a state change, as the item
+// is now; under a prompt, which takes no item press, it reads as stale, as
+// it did before the ruling (plan 3f decision C88).
+func ExpiredItem(userId int, id string) bool {
+	return lookup(userId, id).expired
 }
 
 // Site names the button id is to userId in a form that outlives the id, for
@@ -299,6 +314,11 @@ func lookup(userId int, id string) entry {
 		}
 		if it, ok := lv.items[id]; ok {
 			return entry{kind: entryItem, level: lv, item: it}
+		}
+	}
+	if lv := h.expired; lv != nil {
+		if it, ok := lv.items[id]; ok {
+			return entry{kind: entryItem, level: lv, item: it, expired: true}
 		}
 	}
 	if h.menu != nil {

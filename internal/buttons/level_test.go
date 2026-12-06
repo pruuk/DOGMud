@@ -253,7 +253,9 @@ func TestLevels_APressChecksItsObjectAtPressTime(t *testing.T) {
 }
 
 // Section 6: a level expires as a whole on another Open, a room change or a
-// state change.
+// state change. A press on an item after a state change runs the item as
+// the level builds it now (owner ruling 2026-12-05,
+// TestLevels_APressAfterAStateChangeRunsTheItemAsItIsNow).
 func TestLevels_ExpireOnAnotherOpenARoomChangeOrAStateChange(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
 	t.Cleanup(RegisterForTest(lookProbe(false)))
@@ -269,12 +271,72 @@ func TestLevels_ExpireOnAnotherOpenARoomChangeOrAStateChange(t *testing.T) {
 	require.False(t, Press(elsewhere, look.Id, false).OK, "a room change")
 
 	startFight(t, viewer)
-	require.False(t, Press(ctx.Fresh(), look.Id, false).OK, "a state change")
+	res := Press(ctx.Fresh(), look.Id, false)
+	require.True(t, res.OK, "a state change: the level still builds the item, so it runs")
+	require.Equal(t, "look #761", res.Line)
 	st, open := OpenLevelState(viewer.UserId)
 	require.True(t, open)
 	require.Equal(t, StateFree, st, "the level remembers the state it was built in")
 	require.True(t, ExpireLevel(viewer.UserId))
 	require.False(t, ExpireLevel(viewer.UserId), "nothing left to expire")
+}
+
+// Owner ruling 2026-12-05 ("After a kill: Do what it does now: The press
+// runs as the same button would now"): a press on an item of a level a
+// state change expired finds the item with the same key in the level as it
+// builds now and runs that, its line as it is now; an item the level no
+// longer has, a level from another room, one expired in its own state (a
+// reset) and one replaced by another Open stay stale.
+func TestLevels_APressAfterAStateChangeRunsTheItemAsItIsNow(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(lookProbe(false)))
+	t.Cleanup(RegisterForTest(FuncProvider{
+		SlotName: RoleCast,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Cast", Long: true, LongOpens: true}, true },
+		LineFunc: func(_ *Context, long bool) (string, bool) { return "cast spike", !long },
+		LevelFunc: func(ctx *Context, d Descriptor) (LevelFace, bool) {
+			if ctx.State == StateCombat {
+				return LevelFace{Stay: true, Items: []Item{{Key: "spike", Label: "Spike", Line: "cast spike"}}}, true
+			}
+			return LevelFace{Stay: true, Items: []Item{{Key: "spike", Label: "Spike", Line: "cast spike #761"},
+				{Key: "mend", Label: "Mend", Line: "cast mend"}}}, true
+		},
+	}))
+	cast := RoleId(viewer.UserId, RoleCast)
+	ctx := ctxFor(viewer, room, upright)
+	open := func() map[string]Button { return linesOf(t, ctx.Fresh(), Open(ctx.Fresh(), cast, 1, true).Level) }
+	endFight := func() { viewer.Character.CombatPhase.ForceIdle(state.TransitionReason{}) }
+	t.Cleanup(endFight)
+	lv := open()
+	spike, mend := lv["cast spike #761"], lv["cast mend"]
+	require.NotEmpty(t, spike.Id, "premise")
+
+	startFight(t, viewer)
+	res := Press(ctx.Fresh(), spike.Id, false)
+	require.True(t, res.OK, "the state changed, the level not yet expired: the item as it is now")
+	require.Equal(t, "cast spike", res.Line)
+	require.False(t, res.Stay, "its level is gone")
+	require.False(t, ExpiredItem(viewer.UserId, spike.Id), "premise: still the open level")
+	require.True(t, ExpireLevel(viewer.UserId), "the watcher expires it")
+	require.True(t, ExpiredItem(viewer.UserId, spike.Id), "a prompt reads it as stale (C88)")
+	res = Press(ctx.Fresh(), spike.Id, false)
+	require.True(t, res.OK, "expired by the state change: still the item as it is now")
+	require.Equal(t, "cast spike", res.Line)
+	require.False(t, Press(ctx.Fresh(), mend.Id, false).OK, "an item the level no longer has: stale")
+	elsewhere := ctxFor(viewer, rooms.LoadRoom(fixtureNext), upright)
+	require.False(t, Press(elsewhere, spike.Id, false).OK, "another room: stale")
+
+	endFight()
+	spike = open()["cast spike #761"]
+	require.True(t, ExpireLevel(viewer.UserId), "a reset in the same state")
+	require.False(t, Press(ctx.Fresh(), spike.Id, false).OK, "expired in its own state: stale")
+
+	spike = open()["cast spike #761"]
+	startFight(t, viewer)
+	require.True(t, ExpireLevel(viewer.UserId))
+	Open(ctx.Fresh(), RoleId(viewer.UserId, RoleInteract), 2, false)
+	require.False(t, Press(ctx.Fresh(), spike.Id, false).OK, "another Open: stale")
+	require.False(t, ExpiredItem(viewer.UserId, spike.Id), "another Open: held as nothing")
 }
 
 // P4: Back from a parent that no longer applies answers reset.

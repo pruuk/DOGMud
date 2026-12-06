@@ -104,7 +104,7 @@ func ApplyRallyEffect(char *characters.Character) (float64, int) {
 	if bonus > 0.20 {
 		bonus = 0.20
 	}
-	duration := 25
+	duration := int(configs.GetBalanceConfig().RallyDurationRounds)
 
 	// Booming Lungs (shout-amp) scales magnitude AND duration past the normal
 	// cap — deliberately, that is the point of the amplification.
@@ -115,14 +115,14 @@ func ApplyRallyEffect(char *characters.Character) (float64, int) {
 
 	// One record carries both the bookkeeping and the magnitude; the defense
 	// multiplier the reader wants is 1 + bonus. duration is the exact integer
-	// the shout computed (25 scaled by shout amp).
+	// the shout computed (RallyDurationRounds scaled by shout amp).
 	_ = char.AddConditionMagnitude(conditions.ConditionIdRally, duration, 1.0+bonus, "rally")
 	return bonus, duration
 }
 
 // RallyActive reports whether the rally condition is already on char, which
 // refuses another rally (ExecuteRally) and keeps CommandIsReady false. The
-// touch deck hides Rally while it holds (plan 3e task 13).
+// touch deck greys Rally while it holds (owner ruling 2026-12-05).
 func RallyActive(char *characters.Character) bool {
 	return char.HasCondition(conditions.ConditionIdRally)
 }

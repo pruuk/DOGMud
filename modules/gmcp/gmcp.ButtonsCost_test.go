@@ -282,6 +282,21 @@ var costCases = map[string]func(t *testing.T) (check, build func()){
 	"a caster in a fight, last cast a harmful spell": casterCostSides(true, `conviction-spike`),
 	"a caster in a fight, last cast a raise":         casterCostSides(true, `raise-skeleton`),
 	"a caster in a fight, last cast identify":        casterCostSides(true, `identify`),
+	// Review of the 3e follow-up: a repeat that is a harmful area spell asks
+	// actions.AreaHarmHasTarget every round; a screen reader's face has no
+	// repeat, and with the special-move timer running every spell and
+	// Rhetoric move is dim, so the face reads every spell's readiness.
+	"a caster in a fight, last cast an area spell": casterCostSides(true, `sparks`),
+	"a screen-reader caster in a fight, the special-move timer running": casterCostSidesWith(casterCase{
+		fight: true, last: `conviction-spike`, screenReader: true, cooling: true}),
+}
+
+// casterCase is one of guard 9's caster fixtures: in a fight or not, the
+// last cast's spell, a screen reader's connection (its face never repeats),
+// and the special-move timer running (every spell and Rhetoric move dim).
+type casterCase struct {
+	fight, screenReader, cooling bool
+	last                         string
 }
 
 // casterSpells are the shipped spells guard 9's caster knows: every way a
@@ -295,6 +310,14 @@ var casterSpells = []string{`heal`, `conviction-spike`, `sparks`, `mind-spike`, 
 // creature corpses in the room, and last a cast of last (at the fight's foe
 // for a harmful spell); in a fight when fight is set.
 func casterCostSides(fight bool, last string) func(t *testing.T) (check, build func()) {
+	return casterCostSidesWith(casterCase{fight: fight, last: last})
+}
+
+// casterCostSidesWith is casterCostSides for cc: a screen reader's
+// connection when cc.screenReader, the special-move timer held when
+// cc.cooling (Cast then shows dim).
+func casterCostSidesWith(cc casterCase) func(t *testing.T) (check, build func()) {
+	fight, last := cc.fight, cc.last
 	return func(t *testing.T) (check, build func()) {
 		t.Helper()
 		viewer, room := deckViewer(t, 60)
@@ -332,13 +355,27 @@ func casterCostSides(fight bool, last string) func(t *testing.T) (check, build f
 			startDeckFight(t, viewer)
 			want = buttons.StateCombat
 		}
+		if cc.screenReader {
+			sr := viewer.ScreenReader
+			viewer.ScreenReader = true
+			t.Cleanup(func() { viewer.ScreenReader = sr })
+		}
+		if cc.cooling {
+			require.True(t, actions.ClaimSpecialMove(c), "premise: the timer was free")
+			t.Cleanup(func() { actions.ReleaseSpecialMove(c) })
+		}
 		top := buttons.BuildTop(buttons.NewContext(viewer, room))
 		require.Equal(t, want, top.State, "premise")
+		// Cast is dim while the timer runs, and for an identify repeat: the
+		// viewer's bow and potion carry inline specs no registry holds, so
+		// holdsAnItem counts nothing and identify's own tap, which a stale
+		// repeat keeps (plan Q3), is dim.
+		wantDim := cc.cooling || last == `identify`
 		cast := false
 		for _, b := range top.Top {
-			cast = cast || (b.Label == `Cast` && !b.Dim)
+			cast = cast || (b.Label == `Cast` && b.Dim == wantDim)
 		}
-		require.True(t, cast, "premise: Cast shows, lit")
+		require.True(t, cast, "premise: Cast shows, dim exactly while the timer runs or identify has nothing to read")
 		check = func() { roomExitsDue(viewer) }
 		build = func() {
 			_ = buttons.Signature(buttons.BuildTop(buttons.NewContext(viewer, room)))

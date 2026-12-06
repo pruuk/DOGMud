@@ -236,6 +236,12 @@ func (b *Balance) validateCombat() {
 	if !validPositiveActionCost(b.RhetoricActionBaseConvictionCost) {
 		b.RhetoricActionBaseConvictionCost = 4
 	}
+	if b.RallyDurationRounds <= 0 {
+		b.RallyDurationRounds = 25
+	}
+	if b.WarcryDurationRounds <= 0 {
+		b.WarcryDurationRounds = 25
+	}
 
 	// ── BLEED STACKS (slice 1b) ──
 	// Every guard is `< 1`. A zero stack length never ticks, a zero divisor

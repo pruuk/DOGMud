@@ -5,6 +5,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
+	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/stretchr/testify/require"
 )
@@ -50,4 +51,21 @@ func TestApplyRallyEffectAppliesOneRecord(t *testing.T) {
 	require.Equal(t, 25, char.Conditions.TriggersLeft(conditions.ConditionIdRally))
 	require.InDelta(t, 1.0+bonus, char.Conditions.Effect(conditions.EffectDefenseMult), 1e-9)
 	require.Len(t, char.Conditions.List, 1, "rally must apply exactly one condition record")
+}
+
+// The shouts' rounds come from the balance knobs, not a literal: a retuned
+// RallyDurationRounds or WarcryDurationRounds is what the record holds.
+func TestShoutDurationsReadTheBalanceKnobs(t *testing.T) {
+	defer conditions.SeedConditionRecordsForTest()()
+	cfg := configs.GetConfig()
+	cfg.Balance.RallyDurationRounds, cfg.Balance.WarcryDurationRounds = 7, 11
+	configs.SetConfigForTest(t, cfg)
+
+	char := newShoutRecordActor(30, 100)
+	_, rally := ApplyRallyEffect(char)
+	_, warcry := ApplyWarcryEffect(char)
+	require.Equal(t, 7, rally)
+	require.Equal(t, 7, char.Conditions.TriggersLeft(conditions.ConditionIdRally))
+	require.Equal(t, 11, warcry)
+	require.Equal(t, 11, char.Conditions.TriggersLeft(conditions.ConditionIdWarcry))
 }

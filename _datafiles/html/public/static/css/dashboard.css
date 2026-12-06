@@ -1706,10 +1706,11 @@ html:has(#dashboard[data-bars="folded"]) #dash-tabbar { display: none !important
   gap: 2px;
 }
 
-/* A long touch opens a menu on these (plan 7): no text selection and no
-   iOS callout fighting it. */
+/* A long touch opens a menu on these (plan 7), or a deck button's long
+   press (#779; the deck, the Map tab's and the Health tab's grids): no text
+   selection and no iOS callout fighting it. */
 @media (pointer: coarse) {
-  .inv-tile, .qrow, .auto-chip, .auto-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .inv-tile, .qrow, .auto-chip, .auto-row, .deck-grid, .deck-grid button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 }
 
 /* The square tile — antique leather frame, icon centered */
