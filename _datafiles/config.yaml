@@ -878,6 +878,13 @@ Balance:
   # RhetoricActionBaseConvictionCost prices taunt, rally, and warcry before the
   #   shared inverse-skill multiplier. Carried load never affects these actions.
   RhetoricActionBaseConvictionCost: 4
+  # RallyDurationRounds and WarcryDurationRounds: rounds a rally's defense
+  #   bonus and a war cry's damage bonus last, on the shouter, their party and
+  #   their companions. Booming Lungs (shout amp) scales them up. They set the
+  #   condition's rounds; the triggercount in conditions 80-rally.yaml and
+  #   79-warcry.yaml is only the fallback for a caller that names none.
+  RallyDurationRounds: 25
+  WarcryDurationRounds: 25
   #
   # - Bleed stacks -
   # Rake, maul, hamstring, drain and throttle bleed on a landed hit. Each hit

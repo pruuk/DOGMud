@@ -1044,6 +1044,17 @@ raises (room_enter on every step). Measured in `BenchmarkNotifyRoomEnter`
 over the shipped quests: 320 ns per call reading through
 `GetBalanceConfig()`, 190 ns through this accessor (#375 phase 3b slice 4).
 
+### Shout durations
+
+`RallyDurationRounds` and `WarcryDurationRounds` (`ConfigInt`, default 25,
+`<= 0` defaults in `validateCombat`; shipped at 25 right after
+`RhetoricActionBaseConvictionCost`) are the rounds `actions.ApplyRallyEffect`
+and `actions.ApplyWarcryEffect` give the 80 Rally and 79 Warcry records,
+before Booming Lungs scales them. They pass the rounds explicitly, so the
+condition YAMLs' `triggercount: 25` is only the fallback for a caller that
+names none (no game path does today; a generic add of the condition by id
+would read it).
+
 ### Bleed stacks (conditions unification slice 1b)
 
 Fifteen `ConfigInt` knobs, three per bleed move, in the Bleed stacks block of

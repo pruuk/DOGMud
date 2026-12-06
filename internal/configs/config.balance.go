@@ -301,6 +301,8 @@ type Balance struct {
 	FleeStaminaCost                  ConfigInt   `yaml:"FleeStaminaCost"`                  // Base stamina charged for breaking off to flee (default 10). Charged PARTIALLY: an exhausted character still gets to flee. U7 may fold this into NonHarmContestBaseCost.
 	TauntHoldRounds                  ConfigInt   `yaml:"TauntHoldRounds"`                  // Rounds a successful taunt pins the target's aggro onto the taunter (default 4)
 	RhetoricActionBaseConvictionCost ConfigFloat `yaml:"RhetoricActionBaseConvictionCost"` // Base conviction cost for taunt/rally/warcry before shared multipliers (default 4)
+	RallyDurationRounds              ConfigInt   `yaml:"RallyDurationRounds"`              // Rounds a rally's defense bonus lasts, before shout-amp scaling (default 25)
+	WarcryDurationRounds             ConfigInt   `yaml:"WarcryDurationRounds"`             // Rounds a war cry's damage bonus lasts, before shout-amp scaling (default 25)
 	RakeBleedRounds                  ConfigInt   `yaml:"RakeBleedRounds"`                  // Rounds one rake bleed stack lasts (default 10)
 	RakeBleedStrengthDivisor         ConfigInt   `yaml:"RakeBleedStrengthDivisor"`         // A rake stack's per-round health loss is attacker Strength / this (default 50)
 	RakeBleedMin                     ConfigInt   `yaml:"RakeBleedMin"`                     // Floor on a rake stack's per-round health loss (default 1)
