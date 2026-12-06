@@ -85,9 +85,11 @@ The spec's T1 to T15 stand, with T5 widened by U16. Added by the controller whil
 
 ## Asked of the owner before building
 
-| # | Question | Recommendation | Tasks |
+| # | Question | Answer | Tasks |
 |---|---|---|---|
-| Q1 | The only thing a player can see change is the slot pick, and a fresh character cannot reach it (it needs an enchant recipe, its materials, an enchanting circle and two rings). Your hands-on gate (feedback 12-05) is for a player-visible slice. Which test do you want before merge? | **A regression pass by you or Malia on a fresh character** (`new`, ordinary play: Attack, a move, Cast and its long press, Interact's Look, Get, Talk, Loot), which proves the refactor moved nothing you use, **plus my headless screenshots** of the two-ring pick on a seeded test character (the test server only, never prod) | 12 |
+| Q1 | The only thing a player can see change is the slot pick, and a fresh character cannot reach it (it needs an enchant recipe, its materials, an enchanting circle and two rings). Which test before merge? | Owner, 2026-12-06: "Malia and I can do a quick manual regression pass as part of the plan. Please add that and provide a short punchlist." Task 12 holds the punchlist; the controller adds headless screenshots of the two-ring pick from the test server | 12 |
+
+The owner stopped the review after round 4 ("stopping now is fine") and approved the plan ("The rest of the plan is approved"), 2026-12-06.
 
 ## Decisions taken without asking (this plan)
 
@@ -99,7 +101,7 @@ The spec's T1 to T15 stand, with T5 widened by U16. Added by the controller whil
 | P4 | Face paths (Attack's face, `moveProvider.Face`, the Cast face; Interact's face reads nothing) never call `selectFor` or build a list; they read `countOf`, `listed`, `hostileCount` and `oneHostileRef` through the allocation-free iterator | Cost: the round build has under 900 bytes of room in its worst case | |
 | P5 | A rule-name mismatch panics in a test binary and logs once otherwise (`testing.Testing()`, U27) | A production panic would freeze that player's deck every round | |
 | P6 | With two rings and missing materials, Craft opens the slot level whose items are dimmed with " (you lack the materials)"; the refusal comes one tap later than today | The level is how the slot pick works; a dimmed item already explains | Skip the level when materials are missing |
-| P8 | The cost guard gains a per-creature slope case, never an eight-creature case | Round 3 measured master: the round build exceeds the bound with three or four creatures in room 9720 (6 allocations and 400 to 1000 bytes per creature; Room.Info's check does not grow). That is today's behaviour; a slope case pins today's growth without raising or loosening any bound | Ask the owner whether the bound itself should scale with figures (filed as an issue, not this plan) |
+| P8 | The cost guard gains a per-creature slope case, never an eight-creature case | Round 3 measured master: the round build exceeds the bound with three or four creatures in room 9720 (6 allocations and 400 to 1000 bytes per creature; Room.Info's check does not grow). That is today's behaviour; a slope case pins today's growth without raising or loosening any bound | Whether the bound itself should scale with figures is #1005, not this plan |
 | P7 | No parallel-build race test | Deck builds and presses run on the main loop (`fight.go:65-70`); a parallel test models no production path; CI's `-race` covers the tests that exist | Add one |
 
 ## File structure
@@ -750,8 +752,21 @@ Check first: `uuid.UUID` has a `String()` (`internal/uuid/uuid.go`); if not, key
 
 ### Task 12: Screenshots, the hands-on test, then merge
 
-- [ ] Per Q1's answer. As recommended: headless Edge shots (`tools/webshot/live-shot.js`) at the S21's upright size from the worktree's test server, on a test character given two rings, an enchant recipe and its materials by a scratch setup on that test server only: the recipe list, the "which ring" level, the line sent. Shots go in the repo root's screenshot place for the owner.
-- [ ] Open a PR (`gh pr create --repo pruuk/DOGMud`), body naming the golden record's single allowed diff and the guards. Run the local test server for the owner or Malia: a regression pass on a fresh character (`new`, ordinary play), with a punchlist in the repo root that uses ordinary player steps only.
+- [ ] Headless Edge shots (`tools/webshot/live-shot.js`) at the S21's upright size from the worktree's test server, on a test character given two rings, an enchant recipe and its materials by a scratch setup on that test server only: the recipe list, the "which ring" level, the line sent. Shots go in the repo root's screenshot place for the owner.
+- [ ] Open a PR (`gh pr create --repo pruuk/DOGMud`), body naming the golden record's single allowed diff and the guards. Run the local test server (private port, LAN IP looked up that day) for the owner and Malia, and copy the punchlist below into the repo root as `touch-3d-punchlist.md`.
+- [ ] **The owner's and Malia's regression pass** (Q1), on a phone, on a fresh character made with `new`. Ordinary player steps only. Each line: does it behave as it did before?
+
+  1. Look: tap Interact, then Look. Long-press Look and pick something in the list.
+  2. Talk: in a room with one NPC, tap Talk (it talks at once). In a room with two, Talk opens a list.
+  3. Get: drop an item, then tap Get to pick it up. Drop two, and Get lists them.
+  4. Attack out of a fight: in a room with one hostile creature, tap Attack (it attacks that one). Where there are two, Attack opens a list.
+  5. In a fight: tap Attack, then a move cell. Both act on your foe without asking.
+  6. Cast: tap a harmful spell with one hostile creature here (it casts at it). Long-press it and pick another target.
+  7. Cast a healing spell: tap it (it lands on you). Long-press it, and the list starts with You.
+  8. Loot: after a kill, tap the corpse's Loot. With two corpses, it asks which.
+  9. Open and Give, if your room has a container or another player: each lists what it should.
+
+  Anything that reads, asks or lands differently from before is a regression: note the step and what you saw.
 - [ ] **Merge only after that hands-on pass** (feedback 12-05), then remove the worktree after the branch is merged.
 
 ## BAR round 1 (2026-12-06): where each finding is answered
