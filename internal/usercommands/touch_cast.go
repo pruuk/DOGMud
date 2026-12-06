@@ -313,8 +313,11 @@ func castLine(sp *spells.SpellData, ref string) string {
 // legal (legalTarget, the one test the target lists use); else that
 // spell's own tap, dim tap included (plan Q3: a stale repeat does what the
 // spell's own tap does; a dim one sends the bare cast and the game refuses
-// it, P6). ok false with no record or a spell no longer castable: the
-// face's tap then opens the schools.
+// it, P6). When the recorded figure or corpse is gone and the spell's own
+// tap would open its target list, the repeat sends the bare cast instead,
+// for the game to aim or refuse, so the face never changes shape (owner
+// ruling 2026-12-05, "A is the right move"). ok false with no record or a
+// spell no longer castable: the face's tap then opens the schools.
 func (s *castScan) repeat() (castTap, bool) {
 	rec, ok := buttons.LastCastOf(s.ctx.User.UserId)
 	if !ok {
@@ -327,7 +330,11 @@ func (s *castScan) repeat() (castTap, bool) {
 	if rec.Target != `` && s.legalTarget(cs.spell, rec.Target) {
 		return castTap{cs: cs, line: castLine(cs.spell, rec.Target), ref: rec.Target}, true
 	}
-	return s.spellTap(cs), true
+	tap := s.spellTap(cs)
+	if aim := spellAimOf(cs.spell); rec.Target != `` && tap.opens && (aim == aimsFoe || aim == aimsCorpse) {
+		tap.line, tap.opens = castLine(cs.spell, ``), false
+	}
+	return tap, true
 }
 
 // repeatOpens is what the face needs of the repeat: whether there is one
@@ -357,8 +364,10 @@ func (s *castScan) repeatOpens() (opens, ok, dim bool) {
 	case aim == aimsNone, aim == aimsAlly, aim == aimsFoe && s.combat:
 		return false, true, cs.dim
 	case aim == aimsCorpse:
+		// A recorded corpse that is gone repeats bare (repeat), so only a
+		// record with no corpse opens the list.
 		n, recorded := s.raisableHere(cs.spell, rec.Target)
-		return !recorded && n > 1, true, cs.dim || (!recorded && n == 0)
+		return rec.Target == `` && n > 1, true, cs.dim || (!recorded && n == 0)
 	case aim == aimsItem:
 		held := holdsAnItem(s.ctx.User.Character)
 		return held, true, cs.dim || !held
@@ -368,8 +377,10 @@ func (s *castScan) repeatOpens() (opens, ok, dim bool) {
 }
 
 // Face: dim with no castable spell and no Rhetoric move (M1; its long press
-// opens nothing). Otherwise a tap that repeats the last cast (or opens that spell's target
-// list, when its own tap would) with the long press opening the schools; with
+// opens nothing). Otherwise a tap that repeats the last cast (or opens that
+// spell's target list, when its own tap would and no target was recorded:
+// identify's items, a raise with none named) with the long press opening the
+// schools; with
 // nothing to repeat the tap opens the schools and the face has no corner
 // mark, since the long press would open the same level. The hazard edge
 // while a cast is at risk (E8). A screen reader (M14): no corner mark, the

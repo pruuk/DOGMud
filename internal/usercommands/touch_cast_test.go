@@ -208,7 +208,10 @@ func TestCast_TheTapRepeatsARecordedCast(t *testing.T) {
 }
 
 // M6: a target no longer here makes the tap do what the spell's own tap
-// does: with one hostile creature here, cast at it; with none, open its list.
+// does: with one hostile creature here, cast at it. With none (a calm
+// creature in the list), where the spell's tap would open its list, the
+// repeat sends the bare cast and the face keeps its shape (owner ruling
+// 2026-12-05, "A is the right move").
 func TestCast_AStaleTargetFallsBackToTheSpellsTap(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
@@ -221,9 +224,11 @@ func TestCast_AStaleTargetFallsBackToTheSpellsTap(t *testing.T) {
 
 	makeHostile(t, 100, false)
 	face, _ := castProvider{}.Face(interactCtx(user, room))
-	require.True(t, face.Opens, "no hostile creature: the tap opens the spell's list")
+	require.False(t, face.Opens, "no hostile creature: the repeat stays, its tap the bare cast")
 	require.True(t, face.Long)
-	require.Equal(t, []string{"#100"}, keysIn(castLevel(t, interactCtx(user, room), false)))
+	line, ok = castProvider{}.Line(interactCtx(user, room), false)
+	require.True(t, ok)
+	require.Equal(t, "cast conviction-spike", line)
 }
 
 // M6: an area spell repeats with no target; a forgotten spell repeats
@@ -493,6 +498,16 @@ func TestCast_RaiseTakesTheOneRaisableCorpse(t *testing.T) {
 	require.False(t, face.Opens, "the recorded corpse is still raisable: the repeat raises it")
 	line, _ = castProvider{}.Line(interactCtx(user, room), false)
 	require.Equal(t, "cast raise-skeleton "+second, line)
+
+	// Owner ruling 2026-12-05 ("A is the right move"): the recorded corpse
+	// gone, two others here: the repeat sends the bare cast, not the list.
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "raise-skeleton", Target: "corpse!999999"})
+	face, _ = castProvider{}.Face(interactCtx(user, room))
+	require.False(t, face.Opens, "the recorded corpse gone: the face keeps its shape")
+	require.False(t, face.Dim)
+	line, _ = castProvider{}.Line(interactCtx(user, room), false)
+	require.Equal(t, "cast raise-skeleton", line)
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "raise-skeleton", Target: second})
 
 	setLamp(t, user, room, 0, messaging.SightNone)
 	face, _ = castProvider{}.Face(interactCtx(user, room))
@@ -991,6 +1006,47 @@ func TestCast_AStaleRepeatPressesTheSpellsOwnTap(t *testing.T) {
 	res = buttons.Press(interactCtx(user, room), old.Id, false)
 	require.True(t, res.OK, "still not stale")
 	require.Equal(t, "cast conviction-spike #101", res.Line, "Attack's tap rule: the one hostile creature")
+}
+
+// Owner ruling 2026-12-05 ("A is the right move"): a fight with a Spike
+// record at #100 and two other hostile creatures here; #100 dies and the
+// fight ends. Spike's own tap would now open the list, but the repeat sends
+// the bare cast for the game to aim or refuse, so the face keeps its shape
+// and the old face's press is not stale.
+func TestCast_ARepeatWhoseTargetIsGoneSendsTheBareCast(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "conviction-spike")
+	pvpSetTo(t, configs.PVPDisabled)
+	c := user.Character
+	orig := c.Activity
+	c.Activity = activity.NewMachine()
+	t.Cleanup(func() { c.Activity = orig })
+	addSkeleton(t, room, 101)
+	makeHostile(t, 101, true)
+	addSkeleton(t, room, 102)
+	makeHostile(t, 102, true)
+	fight(t, user)
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "conviction-spike", Target: "#100"})
+	old := topByCell(t, user, room, uprightDeck, buttons.RoleCast)[buttons.RoleCast]
+	require.False(t, old.Opens, "premise: the face repeats")
+	require.True(t, old.Long)
+
+	room.RemoveMob(100) // the foe dies
+	t.Cleanup(func() { room.AddMob(100) })
+	c.CombatPhase = combatphase.NewMachine()
+	buttons.EndFight(user.UserId)
+	require.True(t, spellItemIn(t, user, room, "elemental", "conviction-spike").Opens,
+		"premise: two hostile creatures here, Spike's own tap opens the list")
+
+	f := castFace(t, user, room)
+	require.False(t, f.Opens, "the face keeps its shape")
+	require.True(t, f.Long, "and its long mark")
+	require.False(t, f.Dim, "creatures to aim at: lit")
+	res := buttons.Press(interactCtx(user, room), old.Id, false)
+	require.True(t, res.OK, "the old face's press is not stale")
+	require.Equal(t, "cast conviction-spike", res.Line, "the bare cast, for the game to aim or refuse")
 }
 
 // Owner ruling 2026-12-05 ("After a kill: Do what it does now: The press

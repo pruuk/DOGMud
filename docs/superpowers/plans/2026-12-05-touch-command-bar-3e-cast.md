@@ -173,6 +173,8 @@ These are the player-visible calls the rulings did not name (the 12-04 rule: ask
 | Q3 | A stale last cast (the target left, or is no longer legal): the tap does what the spell's own tap does (M6) | As M6 | 10 |
 | Q4 | ~~The 60 spell words~~ **Settled.** Owner 2026-12-05: "the spell names all look good except" three, then "knit is fine, purify is better than cleanse, sooth for mend all" (written as Soothe, six letters). Task 5's table holds the final words | Settled | 5 |
 
+*Amended 2026-12-05, after the build (Q3, M6; owner ruling, "A is the right move"):* when the remembered target is gone and the spell's own tap would open a target list, Cast's repeat sends the bare cast (`cast <spell>`) so the face never changes shape; the game aims it or refuses. This applies to a harmful single spell and to a raise; identify's repeat still opens the carried items (M12). Built on `fix/touch-3e-followup`.
+
 ## File structure
 
 | File | Change | Responsibility |

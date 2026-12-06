@@ -1283,7 +1283,10 @@ These register providers beside their commands, as Interact does.
   cools (guard 9). The face is dim while its tap would be refused (owner
   2026-12-05): with a repeat, while the repeat's item is dim (`spellDim`: the
   spell deferred, or a stale repeat's own spell tap with nothing to act on,
-  which stays the repeat, plan Q3, so an old face's press is never stale);
+  which stays the repeat, plan Q3, so an old face's press is never stale;
+  when the recorded figure or corpse is gone and the spell's own tap would
+  open its list, the repeat sends the bare cast instead, so the face keeps
+  its shape: owner ruling 2026-12-05, "A is the right move");
   without
   one, while every castable spell's item is dim (`spellDim`: deferred, or
   its tap has nothing to act on; `spellLit` reads the tap only for a spell
