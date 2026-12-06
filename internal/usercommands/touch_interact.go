@@ -5,7 +5,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/conversation"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
-	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
 )
@@ -49,7 +48,7 @@ func (interactProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (butto
 	if d.Long || ctx == nil || ctx.User == nil || ctx.Room == nil {
 		return buttons.LevelFace{}, false
 	}
-	s := newInteractScan(ctx)
+	s := interactScanOf(ctx)
 	if len(d.Path) == 0 {
 		return buttons.LevelFace{Items: s.actionItems()}, true
 	}
@@ -100,20 +99,31 @@ var interactActions = []interactAction{
 	{key: `plant`, item: plantItem, level: plantLevel},
 }
 
-// interactScan is one build's view of the room: the player, the room,
-// whether they fight, what they see, and labels made once when first asked.
+// interactScan is one build's view of the room (interactScanOf): the player,
+// the room, whether they fight, and what the target selector keeps for the
+// build (touch_targets.go): labels made once when first asked, each
+// candidate scan, each selection, the locks and the foe list's classes. What
+// the player sees is read on first use (seen), never when it is built.
 type interactScan struct {
-	ctx    *buttons.Context
-	user   *users.UserRecord
-	room   *rooms.Room
-	combat bool
-	seen   actions.Visible
-	labels map[string]string
+	ctx     *buttons.Context
+	user    *users.UserRecord
+	room    *rooms.Room
+	combat  bool
+	labels  map[string]string
+	cands   []candEntry  // one per candKey scanned into a list (candidatesFor)
+	sels    []selEntry   // one per rule name (selectFor)
+	locks   []lockTarget // tkLock's locks, read once
+	foeMemo []foeClass   // tkFoe's class of each thing seen, read once
+	// scans counts eachCandidate passes: the top build's guard pins it
+	// (TestTouchGuard_TheTopBuildScansNoMore). Test-only: nothing reads it
+	// in the game.
+	scans int
 }
 
-// newInteractScan reads ctx once.
+// newInteractScan is ctx's scan, reading nothing yet (interactScanOf
+// memoises it for the build).
 func newInteractScan(ctx *buttons.Context) *interactScan {
-	return &interactScan{ctx: ctx, user: ctx.User, room: ctx.Room, combat: ctx.State == buttons.StateCombat, seen: ctx.Visible()}
+	return &interactScan{ctx: ctx, user: ctx.User, room: ctx.Room, combat: ctx.State == buttons.StateCombat}
 }
 
 // inState reports whether a is offered in this state: every action outside
@@ -137,47 +147,9 @@ func (s *interactScan) actionItems() []buttons.Item {
 	return items
 }
 
-// label is how the deck names the thing ref names (D19).
-func (s *interactScan) label(ref string) string {
-	if s.labels == nil {
-		s.labels = actions.VisibleLabels(s.user, s.room, s.seen)
-	}
-	if l, ok := s.labels[ref]; ok {
-		return l
-	}
-	return ref
-}
-
-// things lists what the player sees of kind, made out at need or better.
-func (s *interactScan) things(kind actions.VisibleKind, need messaging.SightDecision) []actions.VisibleThing {
-	out := []actions.VisibleThing{}
-	for _, th := range s.seen.Things {
-		if th.Kind == kind && th.Sight <= need {
-			out = append(out, th)
-		}
-	}
-	return out
-}
-
 // lineFor is a line function running verb at a ref.
 func lineFor(verb string) func(string) string {
 	return func(ref string) string { return verb + ` ` + ref }
-}
-
-// cellKey is the key that keeps th's item in its cell across rebuilds
-// (buttons' cell memo): its ref, so a named thing stays put as others come
-// and go (guard 4), but for a figure made out only as a shape its label.
-// Shapes are numbered players first (aimFigures' order), so a cell kept per
-// ref would relabel when a player arrived and not when a creature did,
-// telling which newcomer is a player; keyed by label, the cell holding
-// "Figure #N" always holds it, whatever arrives. The item's Ref, Need and
-// Line still bind the press to the figure typing "@N" or "#N" reaches
-// (decision B40).
-func (s *interactScan) cellKey(th actions.VisibleThing) string {
-	if th.Shape() {
-		return s.label(th.Ref)
-	}
-	return th.Ref
 }
 
 // pick is one item per thing: its label, an aria of verb and label, its
@@ -213,29 +185,6 @@ func (s *interactScan) pickLevel(rest []string, things []actions.VisibleThing, n
 	return buttons.LevelFace{Items: s.pick(things, need, verb, line)}, true
 }
 
-// mobOf is the mob a "#<id>" ref names, nil for anything else. It reads the
-// ref with actions.FigureRef, the one parse of a figure's ref (review M8).
-func mobOf(ref string) *mobs.Mob {
-	id, player, ok := actions.FigureRef(ref)
-	if !ok || player {
-		return nil
-	}
-	return mobs.GetInstance(id)
-}
-
-// awake drops the creatures that are asleep: talk refuses a sleeper
-// (actions.RefuseMobIfAsleep).
-func awake(things []actions.VisibleThing) []actions.VisibleThing {
-	out := []actions.VisibleThing{}
-	for _, th := range things {
-		if m := mobOf(th.Ref); m != nil && actions.TargetAsleep(&m.Character) {
-			continue
-		}
-		out = append(out, th)
-	}
-	return out
-}
-
 // lookItem: a tap looks at the room; a long press opens what is here, and
 // only when something is listed there, so the corner mark never promises an
 // empty level (7.1; Look around, Scan and Track, arrive with plan 3b, and
@@ -255,22 +204,14 @@ type lookThing struct {
 	need messaging.SightDecision
 }
 
-// lookThings is what is here: creatures and players by name (look #N
-// resolves nothing at shapes, F40), corpses at a shape, floor items and
-// containers. lookItem and lookLevel read it, so the mark and the level
-// agree.
+// lookThings is what is here (tkLookable), each at the sight its look
+// needs. lookItem and lookLevel read it, so the mark and the level agree.
 func (s *interactScan) lookThings() []lookThing {
 	out := []lookThing{}
-	for _, th := range s.seen.Things {
-		need := messaging.SightFull
-		if th.Kind == actions.VisibleCorpse {
-			need = messaging.SightShapes
-		}
-		if th.Sight > need {
-			continue
-		}
-		out = append(out, lookThing{th: th, need: need})
-	}
+	s.eachCandidate(candKey{kind: tkLookable}, func(c candidate) bool {
+		out = append(out, lookThing{th: *c.thing, need: c.need})
+		return true
+	})
 	return out
 }
 
@@ -312,26 +253,10 @@ func talkLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	return s.pickLevel(rest, s.talkThings(), messaging.SightFull, `Talk to`, lineFor(`talk`))
 }
 
-// considerThings are what the player can consider (consider aims by sight,
-// F42): at clear sight the creatures, as spec 7.1 says; below it every
-// figure, players included, in VisibleHere's order, so the labels are
-// VisibleLabels' one "Figure #N" numbering. A player and a creature look
-// alike as shapes, so leaving players out there would tell the player which
-// figure is a creature; typed consider accepts a player too
-// (internal/usercommands/consider.go:37-38, ResolveTargetActor; and
-// aimIdForm takes "@N" at shapes, internal/actions/sight_aim.go:147-153).
-// Decision B40.
+// considerThings are what the player can consider (tkConsider, decision
+// B40).
 func (s *interactScan) considerThings() []actions.VisibleThing {
-	out := []actions.VisibleThing{}
-	for _, th := range s.seen.Things {
-		switch {
-		case th.Kind == actions.VisibleCreature && th.Sight <= messaging.SightShapes:
-			out = append(out, th)
-		case th.Kind == actions.VisiblePlayer && th.Sight == messaging.SightShapes:
-			out = append(out, th)
-		}
-	}
-	return out
+	return s.visibleOf(candKey{kind: tkConsider, need: messaging.SightShapes})
 }
 
 // considerItem: one creature at once, several pick. The button reads "Cons"

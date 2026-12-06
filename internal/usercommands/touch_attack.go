@@ -7,7 +7,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
-	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/state"
 )
 
@@ -51,35 +50,19 @@ type attackScan struct {
 	hostile int                    // how many of targets lead it: creatures at full sight hostile to the player
 }
 
-// newAttackScan reads ctx once. A figure made out only as a shape is listed
-// whatever it is (B40): players and creatures look alike as shapes, so
-// leaving out a player, a companion or a creature players may not attack
-// would tell the player which figure is which; its line names the ref
-// typing would ("@N" for a player) and the game allows or refuses it as
-// typed. A shape is never hostile, so never the tap's target. At full sight
-// only a creature mobs.CheckPlayerHarm allows is listed, never a player
-// (PvP stays typed), and a hostile one (actions.HostileTo) leads the list.
+// newAttackScan is ctx's Attack scan on the build's one interactScan, its
+// list Attack's (tkFoe at shapes: every shape, and at full sight each
+// creature CheckPlayerHarm allows, hostile ones first; plan 3d moves the
+// rule to touch_targets.go, and Task 5 moves its readers onto the selector).
 func newAttackScan(ctx *buttons.Context) *attackScan {
-	s := &attackScan{interactScan: newInteractScan(ctx)}
-	var rest []actions.VisibleThing
-	for _, th := range s.seen.Things {
-		switch {
-		case th.Shape():
-			rest = append(rest, th)
-		case th.Kind == actions.VisibleCreature:
-			m := mobOf(th.Ref)
-			if m == nil || mobs.CheckPlayerHarm(m).Blocked() {
-				continue
-			}
-			if actions.HostileTo(m, s.user) {
-				s.targets = append(s.targets, th)
-				s.hostile++
-			} else {
-				rest = append(rest, th)
-			}
+	s := &attackScan{interactScan: interactScanOf(ctx)}
+	s.eachCandidate(foeKey, func(c candidate) bool {
+		s.targets = append(s.targets, *c.thing)
+		if c.hostile {
+			s.hostile++
 		}
-	}
-	s.targets = append(s.targets, rest...)
+		return true
+	})
 	return s
 }
 
@@ -377,13 +360,7 @@ func (s *attackScan) moveLevel(verb string) (buttons.LevelFace, bool) {
 	return buttons.LevelFace{}, false
 }
 
-// throwables are what throw can throw, where throw looks: the backpack,
-// then the potion bandolier (actions.CarriedThrowables, the one statement
-// of the throwable test and its order).
+// throwables are what throw can throw (tkThrowable).
 func (s *attackScan) throwables() []carriedItem {
-	out := []carriedItem{}
-	for _, it := range actions.CarriedThrowables(s.user.Character) {
-		out = append(out, carriedItem{ref: it.ShorthandId(), name: it.DisplayNameFor(s.user.UserId)})
-	}
-	return out
+	return s.itemsOf(candKey{kind: tkThrowable})
 }

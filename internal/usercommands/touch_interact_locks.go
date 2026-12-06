@@ -1,53 +1,16 @@
 package usercommands
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
-	"github.com/GoMudEngine/GoMud/internal/gamelock"
-	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
-	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
-	"github.com/GoMudEngine/GoMud/internal/users"
 )
 
 // Interact's lock and hand rows (spec 7.1, P25): Open, Give, Steal, Plant.
-
-// lockTarget is one lock the player can see: a visible container's or a
-// known exit's.
-type lockTarget struct {
-	name   string // what unlock, lock, picklock and defuse read
-	ref    string // the container's name, bound at press; "" for an exit
-	lock   gamelock.Lock
-	lockId string // the key's id, "<roomId>-<name>", as unlock builds it
-}
-
-// lockTargets lists every lock the player can see.
-func (s *interactScan) lockTargets() []lockTarget {
-	out := []lockTarget{}
-	for _, th := range s.things(actions.VisibleContainer, messaging.SightFull) {
-		if c := s.room.Containers[th.Ref]; c.HasLock() {
-			out = append(out, lockTarget{name: th.Ref, ref: th.Ref, lock: c.Lock, lockId: fmt.Sprintf(`%d-%s`, s.room.RoomId, th.Ref)})
-		}
-	}
-	for _, ke := range rooms.KnownExitsAt(s.room, s.user.Character, s.seen.Sight).Exits {
-		if ke.Exit.HasLock() {
-			out = append(out, lockTarget{name: ke.Name, lock: ke.Exit.Lock, lockId: fmt.Sprintf(`%d-%s`, s.room.RoomId, ke.Name)})
-		}
-	}
-	return out
-}
-
-// holdsKey is unlock's and lock's own key test (keyFor, review I7): a key
-// on the key ring, or one in the backpack.
-func holdsKey(user *users.UserRecord, t lockTarget) bool {
-	onRing, _, inBackpack := keyFor(user.Character, t.lockId, t.lock)
-	return onRing || inBackpack
-}
 
 // quoteName readies a name for a command that reads one word
 // (util.SplitButRespectQuotes): a name holding a space goes in double quotes
@@ -146,62 +109,9 @@ func openLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	return buttons.LevelFace{}, false
 }
 
-// carriedItem is one backpack item and its id form.
-type carriedItem struct{ ref, name string }
-
-// carried lists the backpack (Character.Items), where give, plant, sell,
-// appraise and offer look for an ordinary item (give's potion hand-in for a
-// topic goes through Talk, and sell also looks in the potion bandolier);
-// Disenchant's pick filters it (enchanted). An item with no spec is
-// skipped, as the
-// container's level skips one (containerContents): it has no name to show.
-func (s *interactScan) carried() []carriedItem {
-	out := []carriedItem{}
-	for i := range s.user.Character.Items {
-		it := &s.user.Character.Items[i]
-		if !it.IsValid() {
-			continue
-		}
-		out = append(out, carriedItem{ref: it.ShorthandId(), name: it.DisplayNameFor(s.user.UserId)})
-	}
-	return out
-}
-
-// carriedNamed is the carried item ref names, ok false when it is gone.
-func (s *interactScan) carriedNamed(ref string) (carriedItem, bool) {
-	for _, c := range s.carried() {
-		if c.ref == ref {
-			return c, true
-		}
-	}
-	return carriedItem{}, false
-}
-
-// carries is the press-time check for a carried item (B31): the item ref
-// names is still in the presser's backpack. Give, Plant, Sell, Appraise and
-// Offer bind their item buttons to it, so a press after the item left the
-// pack is refused as stale.
-func carries(ref string) func(*buttons.Context) bool {
-	return func(ctx *buttons.Context) bool {
-		return poolHolds(ctx.User.Character.Items, ref)
-	}
-}
-
-// poolHolds reports whether an item in pool has the short id ref: the one
-// scan behind every press-time item check (carries, carriedAnywhere,
-// inContainer).
-func poolHolds(pool []items.Item, ref string) bool {
-	for i := range pool {
-		if pool[i].ShorthandId() == ref {
-			return true
-		}
-	}
-	return false
-}
-
-// recipients are the creatures and players the player can name.
+// recipients are the creatures and players the player can name (tkPerson).
 func (s *interactScan) recipients() []actions.VisibleThing {
-	return append(s.things(actions.VisibleCreature, messaging.SightFull), s.things(actions.VisiblePlayer, messaging.SightFull)...)
+	return s.visibleOf(candKey{kind: tkPerson})
 }
 
 // giveRowItem opens the item pick when there is something to give and

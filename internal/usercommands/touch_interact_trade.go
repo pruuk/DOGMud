@@ -77,7 +77,7 @@ func (s *interactScan) dealer() (merchant, bool) {
 		return merchant{}, false
 	}
 	for _, m := range all {
-		if !s.seen.Sees(m.ref, messaging.SightFull) {
+		if !s.seen().Sees(m.ref, messaging.SightFull) {
 			return merchant{}, false
 		}
 	}

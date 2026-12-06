@@ -1,0 +1,997 @@
+package usercommands
+
+// Targets on the touch deck: the one home (#779 plan 3d; spec
+// docs/superpowers/specs/2026-12-06-touch-target-selector-design.md).
+//
+// Every touch button that acts on something reads its target here. A
+// targetRule says what kind of thing the button takes (targetKind), the
+// sight a room object must be seen at, which candidates the game would
+// accept (legal: the command's own check, never a copy of it), and the
+// default target (defaultRule). selectFor returns the selection: the
+// default, if any, and every legal target. A button turns it into items
+// with selTapItem, selPickItems and selPickLevel, so every button behaves
+// as Conviction Spike does (owner, 2026-12-06):
+//
+//   - a tap acts on the default;
+//   - with no default, a tap opens the list;
+//   - a long press opens the list when it holds a choice the tap does not make;
+//   - with nothing legal the caller greys or hides the button, as it did before.
+//
+// Cost: candidates are scanned once per build per (kind, need, param) and
+// selections memoised per rule; labels are made only when items are built
+// (selPickItems, selTapItem), never by selectFor, so a round's top build
+// makes none (VisibleLabels, guard 9).
+//
+// To add a button that acts on something: declare its rule below (or a
+// constructor for a family, as spellRule, moveRule and enchantRule are),
+// call selectFor, and build its items with the helpers. Never read what is
+// here, what the player carries or wears, in another file:
+// TestTouchTargets_OneHome fails.
+//
+// Typed commands keep their own defaults for now (owner, 2026-12-06:
+// "Buttons only for now"); #1004 extends this to them.
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/gamelock"
+	"github.com/GoMudEngine/GoMud/internal/items"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/mudlog"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/spells"
+	"github.com/GoMudEngine/GoMud/internal/users"
+)
+
+// targetKind is what a rule's candidates are.
+type targetKind int
+
+const (
+	tkFoe              targetKind = iota // Attack's list (B40): every shape; at full sight creatures CheckPlayerHarm allows, hostile first; never a player at full sight
+	tkAlly                               // the player ("You"), then every shape, every player seen, creatures HelpSingleMobAllowed allows (M12)
+	tkCreature                           // creatures seen at the rule's need
+	tkPerson                             // creatures, then players, seen clearly (give)
+	tkConsider                           // creatures at any sight, players only as shapes (B40)
+	tkLookable                           // figures by name, corpses at a shape, floor items, containers; each with its own need
+	tkCorpse                             // corpses made out at least as shapes, as Corpse and Loot list them today (a serial-0 corpse included: only the raise rule refuses an empty ref, U19)
+	tkFloorItem                          // floor items seen clearly
+	tkContainer                          // containers seen clearly; label CapitalizeStart(name), key and aria the name
+	tkContainerContent                   // the items in container param, Ref the container, Holds inContainer
+	tkLock                               // the locks on containers and known exits
+	tkCarried                            // the backpack
+	tkThrowable                          // actions.CarriedThrowables
+	tkIdentifiable                       // identify's pools
+	tkWornSlot                           // buildSlotCandidates(param), each "<slot>#N", key the item's UUID, no Ref (plan 3d Task 9)
+)
+
+// candKey is one candidate scan: a build scans each once.
+type candKey struct {
+	kind  targetKind
+	need  messaging.SightDecision
+	param string
+}
+
+// defaultRule is how a rule picks its default target.
+type defaultRule int
+
+const (
+	dfNone              defaultRule = iota // never acts from one tap (Steal, Give, Plant, Identify, the shop lists)
+	dfOnlyOne                              // the only candidate (Talk, Consider, Get, Loot, a raise)
+	dfOneHostile                           // the one hostile creature (Attack out of a fight, D20)
+	dfFoeElseOneHostile                    // bare in a fight (the game aims), one hostile out of one (harmful spells, Taunt; 3e E6)
+	dfGameAims                             // bare in a fight, none out of one (a melee move)
+	dfCombatTargetNamed                    // names the combat target in a fight, whatever it is (fire, U5); none out of one
+	dfSelf                                 // bare, landing on the player (a helpful spell; Look's room)
+	dfBareIfOnly                           // bare with exactly one candidate, which the command picks itself (an enchant)
+)
+
+// targetRule is how one button verb finds what it acts on.
+type targetRule struct {
+	name  string // the memo key: unique per rule (a constructor adds its id)
+	verb  string // the aria's start: "Talk to", "Conviction Spike at"
+	kind  targetKind
+	param string                  // tkContainerContent: the container; tkWornSlot: the target type
+	need  messaging.SightDecision // tkFoe, tkAlly, tkCreature, tkConsider: candidates seen at need or better; other kinds fix their own
+	legal func(s *interactScan, c candidate) bool
+	deflt defaultRule
+	line  func(ref string) string // the typed line; ref "" is the bare line; nil when the caller builds lines (Give, Plant, the shop)
+}
+
+// candidate is one thing a rule may act on. Kept small: the round build
+// has little room (U24, Rules). Its label is made lazily (s.targetLabel),
+// never by selectFor.
+type candidate struct {
+	ref      string                      // what the line names
+	thing    *actions.VisibleThing       // a room object's entry in s.seen().Things (label and cell key come from it); nil otherwise
+	name     string                      // a non-room candidate's name (an item's DisplayNameFor), or a fixed label ("You")
+	ariaName string                      // the name the aria uses when it differs from the label ("yourself"; a container's plain name)
+	key      string                      // the cell key; "" means cellKey(thing) for a room object, else ref
+	room     bool                        // bound by ref and need (fire's named combat target is a room object with no thing)
+	need     messaging.SightDecision     // room objects only
+	holds    func(*buttons.Context) bool // bound by holds too when set (U16)
+	lock     int                         // tkLock only: the index in s.locks
+	hostile  bool                        // tkFoe: a creature hostile to the player
+	self     bool                        // tkAlly's "You"
+}
+
+// selection is a rule's candidates now. list is the scan's own slice when
+// no rule filters it: callers read it and never change it.
+type selection struct {
+	rule    *targetRule
+	list    []candidate
+	def     *candidate // nil: no default
+	bare    bool       // the tap sends the bare line
+	bareRef string     // the ref the bare line reaches (the combat target; "" the player; the one slot), so the list entry the tap covers is not "another choice"
+}
+
+// candEntry is one scan in the build's cache (interactScan.cands).
+type candEntry struct {
+	key  candKey
+	list []candidate
+}
+
+// selEntry is one selection in the build's memo (interactScan.sels), by
+// its rule's name.
+type selEntry struct {
+	name string
+	sel  selection
+}
+
+// foeClass is a thing's place in tkFoe's list, read once per build
+// (interactScan.foeMemo), so a face read and a level of one build ask
+// CheckPlayerHarm and HostileTo of each creature once.
+type foeClass uint8
+
+const (
+	foeUnread  foeClass = iota // not yet read this build
+	foeOut                     // not listed: a player at full sight, a protected creature, an object
+	foeRest                    // listed after the hostile ones: a shape, a creature CheckPlayerHarm allows
+	foeHostile                 // listed first: a creature at full sight hostile to the player
+)
+
+// The rules of the rows that move onto the selector in later tasks
+// (plan 3d Tasks 4 to 6), declared with the kinds their lists come from.
+var (
+	// ruleBackpack is the backpack: Give, Plant, Sell, Appraise and Offer
+	// list it (Task 4).
+	ruleBackpack = &targetRule{name: `backpack`, kind: tkCarried}
+	// ruleThrowable is what throw can throw (Task 5).
+	ruleThrowable = &targetRule{name: `throwable`, kind: tkThrowable}
+	// ruleIdentifiable is what identify can read (Task 6).
+	ruleIdentifiable = &targetRule{name: `identifiable`, kind: tkIdentifiable}
+)
+
+// containerContentRule is the contents of the container name (Task 4).
+func containerContentRule(name string) *targetRule {
+	return &targetRule{name: `contents:` + name, kind: tkContainerContent, param: name}
+}
+
+// interactScanMemo is the build memo key of the one scan.
+const interactScanMemo = `interact-scan`
+
+// interactScanOf is ctx's scan, built once per context, so Interact, Attack
+// (attackScanOf embeds it) and Cast (castScan.scan) share one scan, one
+// candidate cache and one label map per build. It reads nothing when built:
+// the room's things are read on first use (seen), so a face or a press
+// check that reads no target scans nothing (U24).
+func interactScanOf(ctx *buttons.Context) *interactScan {
+	return ctx.Memo(interactScanMemo, func() any { return newInteractScan(ctx) }).(*interactScan)
+}
+
+// seen is what the player sees here, read through ctx's memo (D18).
+func (s *interactScan) seen() actions.Visible { return s.ctx.Visible() }
+
+// scan is the build's one interactScan (interactScanOf), reached only where
+// a Cast target is read.
+func (s *castScan) scan() *interactScan { return interactScanOf(s.ctx) }
+
+// selectFor is r's selection now: its candidates (candidatesOf), filtered by
+// r.legal, with r's default. It is memoised by r's name for the build; a
+// memo hit whose rule has that name but another kind, param, need or
+// default is a clash (clashOf).
+func (s *interactScan) selectFor(r *targetRule) selection {
+	for _, e := range s.sels {
+		if e.name != r.name {
+			continue
+		}
+		if e.sel.rule == r || !clashOf(e.sel.rule, r) {
+			return e.sel
+		}
+		ruleClash(e.sel.rule, r)
+		return s.selectNow(r)
+	}
+	sel := s.selectNow(r)
+	s.sels = append(s.sels, selEntry{name: r.name, sel: sel})
+	return sel
+}
+
+// clashOf reports whether two rules of one name differ in what they select.
+func clashOf(a, b *targetRule) bool {
+	return a.kind != b.kind || a.param != b.param || a.need != b.need || a.deflt != b.deflt
+}
+
+// ruleClashLogged holds the rule names whose clash has been logged, so each
+// is logged once.
+var ruleClashLogged sync.Map
+
+// ruleClash reports two rules sharing a name (P5): a panic in a test
+// binary, where TestTargets_RuleNamesAreUnique and the deck tests find it;
+// in the game one log line per name, since a panic would freeze that
+// player's deck every round.
+func ruleClash(had, r *targetRule) {
+	msg := fmt.Sprintf(`touch target rule %q names two rules (kind %d and %d)`, r.name, had.kind, r.kind)
+	if testing.Testing() {
+		panic(msg)
+	}
+	if _, logged := ruleClashLogged.LoadOrStore(r.name, true); !logged {
+		mudlog.Error(`TouchTargets`, `error`, msg)
+	}
+}
+
+// selectNow builds r's selection without the memo.
+func (s *interactScan) selectNow(r *targetRule) selection {
+	sel := selection{rule: r, list: s.candidatesOf(r)}
+	if r.legal != nil {
+		list := make([]candidate, 0, len(sel.list))
+		for _, c := range sel.list {
+			if r.legal(s, c) {
+				list = append(list, c)
+			}
+		}
+		sel.list = list
+	}
+	switch r.deflt {
+	case dfOnlyOne:
+		if len(sel.list) == 1 {
+			sel.def = &sel.list[0]
+		}
+	case dfOneHostile:
+		sel.def = oneHostileIn(sel.list)
+	case dfFoeElseOneHostile:
+		if s.combat {
+			sel.bare = true
+			sel.bareRef, _ = combatTargetRef(s.user.Character.CurrentCombatTarget())
+		} else {
+			sel.def = oneHostileIn(sel.list)
+		}
+	case dfGameAims:
+		if s.combat {
+			sel.bare = true
+			sel.bareRef, _ = combatTargetRef(s.user.Character.CurrentCombatTarget())
+		}
+	case dfCombatTargetNamed:
+		if !s.combat {
+			break
+		}
+		if ref, ok := combatTargetRef(s.user.Character.CurrentCombatTarget()); ok {
+			def := candidate{ref: ref, room: true, need: messaging.SightFull}
+			for i := range sel.list {
+				if sel.list[i].ref == ref {
+					def.thing = sel.list[i].thing
+					break
+				}
+			}
+			sel.def = &def
+		}
+	case dfSelf:
+		sel.bare = true
+	case dfBareIfOnly:
+		if len(sel.list) == 1 {
+			sel.bare, sel.bareRef = true, sel.list[0].ref
+		}
+	}
+	return sel
+}
+
+// oneHostileIn is the one hostile candidate of list (hostile ones lead it),
+// nil unless there is exactly one.
+func oneHostileIn(list []candidate) *candidate {
+	if len(list) == 0 || !list[0].hostile || (len(list) > 1 && list[1].hostile) {
+		return nil
+	}
+	return &list[0]
+}
+
+// candidatesOf is r's candidates before its legal check, from the build's
+// cache.
+func (s *interactScan) candidatesOf(r *targetRule) []candidate {
+	return s.candidatesFor(candKey{kind: r.kind, need: r.need, param: r.param})
+}
+
+// candidatesFor is k's candidates as a list, collected once per build from
+// eachCandidate and kept. Levels and items read it; a face never does (P4).
+func (s *interactScan) candidatesFor(k candKey) []candidate {
+	for _, e := range s.cands {
+		if e.key == k {
+			return e.list
+		}
+	}
+	var list []candidate
+	s.eachCandidate(k, func(c candidate) bool {
+		list = append(list, c)
+		return true
+	})
+	s.cands = append(s.cands, candEntry{key: k, list: list})
+	return list
+}
+
+// foeKey is Attack's list: every figure at shapes or better.
+var foeKey = candKey{kind: tkFoe, need: messaging.SightShapes}
+
+// countOf is how many candidates k has now, counted without a list (P4).
+func (s *interactScan) countOf(k candKey) int {
+	n := 0
+	s.eachCandidate(k, func(candidate) bool {
+		n++
+		return true
+	})
+	return n
+}
+
+// listed reports whether ref is one of k's candidates now, without a list
+// (P4).
+func (s *interactScan) listed(k candKey, ref string) bool {
+	found := false
+	s.eachCandidate(k, func(c candidate) bool {
+		found = c.ref == ref
+		return !found
+	})
+	return found
+}
+
+// hostileCount is how many creatures here, seen clearly, are hostile to the
+// player: the lead of Attack's list, counted without a list (P4).
+func (s *interactScan) hostileCount() int {
+	n := 0
+	s.eachCandidate(foeKey, func(c candidate) bool {
+		if c.hostile {
+			n++
+		}
+		return c.hostile
+	})
+	return n
+}
+
+// oneHostileRef is Attack's tap rule out of a fight (K13, D20): the creature
+// the tap acts on when exactly one creature here, seen clearly, is hostile
+// to the player; ok false otherwise. It reads the list without building it
+// (P4), so a face may ask it every round.
+func (s *interactScan) oneHostileRef() (actions.VisibleThing, bool) {
+	var one actions.VisibleThing
+	n := 0
+	s.eachCandidate(foeKey, func(c candidate) bool {
+		if !c.hostile {
+			return false
+		}
+		n++
+		one = *c.thing
+		return n < 2
+	})
+	return one, n == 1
+}
+
+// roomCandidate is th as a candidate bound by its ref at need.
+func roomCandidate(th *actions.VisibleThing, need messaging.SightDecision) candidate {
+	return candidate{ref: th.Ref, thing: th, room: true, need: need}
+}
+
+// eachCandidate yields k's candidates in order, building no list: every
+// kind's logic, once (plan 3d Task 3). yield returns false to stop. Each
+// call counts as one scan (scans), the number the top build's guard pins.
+func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
+	s.scans++
+	things := s.seen().Things
+	switch k.kind {
+	case tkFoe:
+		// A figure made out only as a shape is listed whatever it is (B40):
+		// players and creatures look alike as shapes, so leaving out a
+		// player, a companion or a creature players may not attack would
+		// tell the player which figure is which; its line names the ref
+		// typing would ("@N" for a player) and the game allows or refuses it
+		// as typed. A shape is never hostile, so never the tap's target. At
+		// full sight only a creature mobs.CheckPlayerHarm allows is listed,
+		// never a player (PvP stays typed), and a hostile one
+		// (actions.HostileTo) leads the list.
+		for _, class := range [...]foeClass{foeHostile, foeRest} {
+			for i := range things {
+				if s.foeClassOf(i) != class || things[i].Sight > k.need {
+					continue
+				}
+				c := roomCandidate(&things[i], k.need)
+				c.hostile = class == foeHostile
+				if !yield(c) {
+					return
+				}
+			}
+		}
+	case tkAlly:
+		// The player first, then what a helpful single spell may land on
+		// (M12): every shape below full sight (E7), each player seen, and
+		// each creature seen that HelpSingleMobAllowed puts on the player's
+		// side, the gate InitiateCast runs for a named creature.
+		if !yield(candidate{self: true, key: `self`, name: `You`, ariaName: `yourself`}) {
+			return
+		}
+		var actor actions.Actor
+		for i := range things {
+			th := &things[i]
+			if th.Sight > k.need {
+				continue
+			}
+			switch {
+			case th.Shape(), th.Kind == actions.VisiblePlayer:
+			case th.Kind == actions.VisibleCreature:
+				if actor == nil {
+					actor = actions.NewUserActorInRoom(s.user, s.room)
+				}
+				if m := mobOf(th.Ref); m == nil || !actions.HelpSingleMobAllowed(actor, m) {
+					continue
+				}
+			default:
+				continue
+			}
+			if !yield(roomCandidate(th, k.need)) {
+				return
+			}
+		}
+	case tkCreature, tkFloorItem, tkCorpse, tkContainer:
+		// One kind of thing at a sight: creatures at the rule's need, floor
+		// items and containers named, corpses at a shape too.
+		kind, need := actions.VisibleCreature, k.need
+		switch k.kind {
+		case tkFloorItem:
+			kind, need = actions.VisibleItem, messaging.SightFull
+		case tkCorpse:
+			kind, need = actions.VisibleCorpse, messaging.SightShapes
+		case tkContainer:
+			kind, need = actions.VisibleContainer, messaging.SightFull
+		}
+		for i := range things {
+			th := &things[i]
+			if th.Kind != kind || th.Sight > need {
+				continue
+			}
+			c := roomCandidate(th, need)
+			if k.kind == tkContainer {
+				// The same case as the one-container row (review M6), by the
+				// game's own sentence capitalizer (messaging/normalize.go:190).
+				c.name, c.key, c.ariaName = messaging.CapitalizeStart(th.Ref), th.Ref, th.Ref
+			}
+			if !yield(c) {
+				return
+			}
+		}
+	case tkPerson:
+		// The creatures and players the player can name: creatures first.
+		for _, kind := range [...]actions.VisibleKind{actions.VisibleCreature, actions.VisiblePlayer} {
+			for i := range things {
+				if things[i].Kind != kind || things[i].Sight > messaging.SightFull {
+					continue
+				}
+				if !yield(roomCandidate(&things[i], messaging.SightFull)) {
+					return
+				}
+			}
+		}
+	case tkConsider:
+		// Consider aims by sight (F42): at clear sight the creatures, as
+		// spec 7.1 says; below it every figure, players included, in
+		// VisibleHere's order, so the labels are VisibleLabels' one
+		// "Figure #N" numbering. A player and a creature look alike as
+		// shapes, so leaving players out there would tell the player which
+		// figure is a creature; typed consider accepts a player too
+		// (internal/usercommands/consider.go:37-38, ResolveTargetActor; and
+		// aimIdForm takes "@N" at shapes, internal/actions/sight_aim.go:147-153).
+		// Decision B40.
+		for i := range things {
+			th := &things[i]
+			switch {
+			case th.Kind == actions.VisibleCreature && th.Sight <= k.need:
+			case th.Kind == actions.VisiblePlayer && th.Sight == messaging.SightShapes:
+			default:
+				continue
+			}
+			if !yield(roomCandidate(th, k.need)) {
+				return
+			}
+		}
+	case tkLookable:
+		// Creatures and players by name (look #N resolves nothing at
+		// shapes, F40), corpses at a shape, floor items and containers.
+		for i := range things {
+			need := messaging.SightFull
+			if things[i].Kind == actions.VisibleCorpse {
+				need = messaging.SightShapes
+			}
+			if things[i].Sight > need {
+				continue
+			}
+			if !yield(roomCandidate(&things[i], need)) {
+				return
+			}
+		}
+	case tkContainerContent:
+		// A container's contents, each bound to the container (the caller's
+		// Ref, seen clearly) and to itself (inContainer). Typed `look in`
+		// skips an item with no spec (and clears it, look.go); a build only
+		// skips, since it never changes the room.
+		ct, ok := s.room.Containers[k.param]
+		if !ok {
+			return
+		}
+		for i := range ct.Items {
+			if !ct.Items[i].IsValid() {
+				continue
+			}
+			ref := ct.Items[i].ShorthandId()
+			if !yield(candidate{ref: ref, name: ct.Items[i].DisplayNameFor(s.user.UserId), holds: inContainer(k.param, ref)}) {
+				return
+			}
+		}
+	case tkLock:
+		// Every lock the player can see: a visible container's, then a
+		// known exit's, read once a build into s.locks.
+		if s.locks == nil {
+			s.locks = []lockTarget{}
+			for i := range things {
+				th := things[i]
+				if th.Kind != actions.VisibleContainer || th.Sight > messaging.SightFull {
+					continue
+				}
+				if c := s.room.Containers[th.Ref]; c.HasLock() {
+					s.locks = append(s.locks, lockTarget{name: th.Ref, ref: th.Ref, lock: c.Lock, lockId: fmt.Sprintf(`%d-%s`, s.room.RoomId, th.Ref)})
+				}
+			}
+			for _, ke := range rooms.KnownExitsAt(s.room, s.user.Character, s.seen().Sight).Exits {
+				if ke.Exit.HasLock() {
+					s.locks = append(s.locks, lockTarget{name: ke.Name, lock: ke.Exit.Lock, lockId: fmt.Sprintf(`%d-%s`, s.room.RoomId, ke.Name)})
+				}
+			}
+		}
+		for i, lt := range s.locks {
+			if !yield(candidate{ref: lt.ref, name: lt.name, key: lt.name, room: lt.ref != ``, need: messaging.SightFull, lock: i}) {
+				return
+			}
+		}
+	case tkCarried:
+		// The backpack (Character.Items), where give, plant, sell, appraise
+		// and offer look for an ordinary item (give's potion hand-in for a
+		// topic goes through Talk, and sell also looks in the potion
+		// bandolier). An item with no spec is skipped, as a container's
+		// contents skip one: it has no name to show.
+		c := s.user.Character
+		for i := range c.Items {
+			it := &c.Items[i]
+			if !it.IsValid() {
+				continue
+			}
+			ref := it.ShorthandId()
+			if !yield(candidate{ref: ref, name: it.DisplayNameFor(s.user.UserId), holds: carries(ref)}) {
+				return
+			}
+		}
+	case tkThrowable:
+		// What throw can throw, where throw looks: the backpack, then the
+		// potion bandolier (actions.CarriedThrowables, the one statement of
+		// the throwable test and its order).
+		for _, it := range actions.CarriedThrowables(s.user.Character) {
+			ref := it.ShorthandId()
+			if !yield(candidate{ref: ref, name: it.DisplayNameFor(s.user.UserId), holds: carriedAnywhere(ref)}) {
+				return
+			}
+		}
+	case tkIdentifiable:
+		// What identify can read: every item in the pools Character.FindItem,
+		// identify's own lookup, searches (identifyPools), each named by its
+		// ref.
+		for _, pool := range identifyPools(s.user.Character) {
+			for i := range pool {
+				if it := &pool[i]; it.IsValid() {
+					ref := it.ShorthandId()
+					if !yield(candidate{ref: ref, name: it.DisplayNameFor(s.user.UserId), holds: findsItem(ref)}) {
+						return
+					}
+				}
+			}
+		}
+	case tkWornSlot:
+		// The worn slots an enchant may take arrive with plan 3d Task 9.
+	}
+}
+
+// foeClassOf is the i-th thing's place in tkFoe's list (foeClass), read
+// once per build.
+func (s *interactScan) foeClassOf(i int) foeClass {
+	things := s.seen().Things
+	if s.foeMemo == nil {
+		s.foeMemo = make([]foeClass, len(things))
+	}
+	if c := s.foeMemo[i]; c != foeUnread {
+		return c
+	}
+	th := things[i]
+	c := foeOut
+	switch {
+	case th.Shape():
+		c = foeRest
+	case th.Kind == actions.VisibleCreature:
+		m := mobOf(th.Ref)
+		switch {
+		case m == nil || mobs.CheckPlayerHarm(m).Blocked():
+		case actions.HostileTo(m, s.user):
+			c = foeHostile
+		default:
+			c = foeRest
+		}
+	}
+	s.foeMemo[i] = c
+	return c
+}
+
+// visibleOf is k's candidates as the room's things, the list type the rows
+// still read until they move onto rules (plan 3d Tasks 4 to 6).
+func (s *interactScan) visibleOf(k candKey) []actions.VisibleThing {
+	out := []actions.VisibleThing{}
+	s.eachCandidate(k, func(c candidate) bool {
+		out = append(out, *c.thing)
+		return true
+	})
+	return out
+}
+
+// itemsOf is k's candidates as carriedItems, the list type the rows still
+// read until they move onto rules (plan 3d Tasks 4 to 6).
+func (s *interactScan) itemsOf(k candKey) []carriedItem {
+	out := []carriedItem{}
+	s.eachCandidate(k, func(c candidate) bool {
+		out = append(out, carriedItem{ref: c.ref, name: c.name})
+		return true
+	})
+	return out
+}
+
+// targetLabel is how the deck names t (D19): VisibleLabels' name for a room
+// object, else t.name. It is the only place a label is made.
+func (s *interactScan) targetLabel(t candidate) string {
+	if t.room && t.name == `` {
+		return s.label(t.ref)
+	}
+	return t.name
+}
+
+// targetItem is t as an item of r: its label, an aria of aria and its name,
+// its line, bound by ref and need when it is a room object and by holds
+// whenever it has one (both, as container contents and Give's people are).
+func (s *interactScan) targetItem(r *targetRule, t candidate, aria string) buttons.Item {
+	label := s.targetLabel(t)
+	name := label
+	if t.ariaName != `` {
+		name = t.ariaName
+	}
+	key := t.key
+	switch {
+	case key != ``:
+	case t.thing != nil:
+		key = s.cellKey(*t.thing)
+	default:
+		key = t.ref
+	}
+	it := buttons.Item{Key: key, Label: label, Aria: aria + ` ` + name, Holds: t.holds}
+	if r.line != nil {
+		it.Line = r.line(t.ref)
+		if t.self {
+			it.Line = r.line(``)
+		}
+	}
+	if t.room {
+		it.Ref, it.Need = t.ref, t.need
+	}
+	return it
+}
+
+// selPickItems is one item per target of sel.
+func (s *interactScan) selPickItems(sel selection, aria string) []buttons.Item {
+	out := make([]buttons.Item, 0, len(sel.list))
+	for _, t := range sel.list {
+		out = append(out, s.targetItem(sel.rule, t, aria))
+	}
+	return out
+}
+
+// offersMore reports whether sel's list holds a choice the tap does not
+// make: the long press then opens it.
+func (sel selection) offersMore() bool {
+	for _, t := range sel.list {
+		switch {
+		case sel.def != nil && t.ref == sel.def.ref:
+		case sel.bare && (t.self || t.ref == sel.bareRef):
+		default:
+			return true
+		}
+	}
+	return false
+}
+
+// selTapItem is a row acting on sel's default (a default first: fire names
+// a combat target the list never holds), sending the bare line when the
+// game aims, opening the list (Sub key) with neither; ok false when there
+// is nothing to act on. With another choice listed it carries the long
+// press (LongSub key).
+func (s *interactScan) selTapItem(sel selection, key, label, aria string) (buttons.Item, bool) {
+	switch {
+	case sel.def != nil:
+		it := s.targetItem(sel.rule, *sel.def, aria)
+		it.Key, it.Label = key, label
+		if sel.offersMore() {
+			it.LongSub = key
+		}
+		return it, true
+	case sel.bare:
+		it := buttons.Item{Key: key, Label: label, Aria: aria, Line: strings.TrimSpace(sel.rule.line(``))}
+		if sel.offersMore() {
+			it.LongSub = key
+		}
+		return it, true
+	case len(sel.list) == 0:
+		return buttons.Item{}, false
+	}
+	return buttons.Item{Key: key, Label: label, Opens: true, Sub: key}, true
+}
+
+// selPickLevel is sel's list as a level (rest must be empty).
+func (s *interactScan) selPickLevel(rest []string, sel selection, aria string) (buttons.LevelFace, bool) {
+	if len(rest) != 0 || len(sel.list) == 0 {
+		return buttons.LevelFace{}, false
+	}
+	return buttons.LevelFace{Items: s.selPickItems(sel, aria)}, true
+}
+
+// bothHold is a press-time check requiring a and b: the other one unchanged
+// when either is nil (Task 9's slot item binds its worn item and its
+// recipe).
+func bothHold(a, b func(*buttons.Context) bool) func(*buttons.Context) bool {
+	switch {
+	case a == nil:
+		return b
+	case b == nil:
+		return a
+	}
+	return func(ctx *buttons.Context) bool { return a(ctx) && b(ctx) }
+}
+
+// label is how the deck names the thing ref names (D19).
+func (s *interactScan) label(ref string) string {
+	if s.labels == nil {
+		s.labels = actions.VisibleLabels(s.user, s.room, s.seen())
+	}
+	if l, ok := s.labels[ref]; ok {
+		return l
+	}
+	return ref
+}
+
+// things lists what the player sees of kind, made out at need or better.
+func (s *interactScan) things(kind actions.VisibleKind, need messaging.SightDecision) []actions.VisibleThing {
+	out := []actions.VisibleThing{}
+	for _, th := range s.seen().Things {
+		if th.Kind == kind && th.Sight <= need {
+			out = append(out, th)
+		}
+	}
+	return out
+}
+
+// cellKey is the key that keeps th's item in its cell across rebuilds
+// (buttons' cell memo): its ref, so a named thing stays put as others come
+// and go (guard 4), but for a figure made out only as a shape its label.
+// Shapes are numbered players first (aimFigures' order), so a cell kept per
+// ref would relabel when a player arrived and not when a creature did,
+// telling which newcomer is a player; keyed by label, the cell holding
+// "Figure #N" always holds it, whatever arrives. The item's Ref, Need and
+// Line still bind the press to the figure typing "@N" or "#N" reaches
+// (decision B40).
+func (s *interactScan) cellKey(th actions.VisibleThing) string {
+	if th.Shape() {
+		return s.label(th.Ref)
+	}
+	return th.Ref
+}
+
+// mobOf is the mob a "#<id>" ref names, nil for anything else. It reads the
+// ref with actions.FigureRef, the one parse of a figure's ref (review M8).
+func mobOf(ref string) *mobs.Mob {
+	id, player, ok := actions.FigureRef(ref)
+	if !ok || player {
+		return nil
+	}
+	return mobs.GetInstance(id)
+}
+
+// awake drops the creatures that are asleep: talk refuses a sleeper
+// (actions.RefuseMobIfAsleep).
+func awake(things []actions.VisibleThing) []actions.VisibleThing {
+	out := []actions.VisibleThing{}
+	for _, th := range things {
+		if m := mobOf(th.Ref); m != nil && actions.TargetAsleep(&m.Character) {
+			continue
+		}
+		out = append(out, th)
+	}
+	return out
+}
+
+// corpseOf is the corpse ref ("corpse!<serial>") names in the room, nil when
+// it is gone. It resolves the ref through Room.FindCorpseIndex, which reads
+// the id form first (rooms.go:1736-1743, parseCorpseRef; a pruned corpse or
+// serial 0 names none, corpseIndexBySerial at rooms.go:1820-1830), the same
+// lookup the commands' lines resolve by (review M8). Anything that is not a
+// corpse ref names nothing here, never a name match.
+func (s *interactScan) corpseOf(ref string) *rooms.Corpse {
+	if !strings.HasPrefix(ref, rooms.CorpseRefPrefix) {
+		return nil
+	}
+	if i := s.room.FindCorpseIndex(ref, nil); i >= 0 {
+		return &s.room.Corpses[i]
+	}
+	return nil
+}
+
+// carriedItem is one backpack item and its id form.
+type carriedItem struct{ ref, name string }
+
+// carried lists the backpack (tkCarried): Give, Plant, Sell, Appraise and
+// Offer pick from it; Disenchant's pick filters it (enchanted).
+func (s *interactScan) carried() []carriedItem {
+	return s.itemsOf(candKey{kind: tkCarried})
+}
+
+// carriedNamed is the carried item ref names, ok false when it is gone.
+func (s *interactScan) carriedNamed(ref string) (carriedItem, bool) {
+	for _, c := range s.carried() {
+		if c.ref == ref {
+			return c, true
+		}
+	}
+	return carriedItem{}, false
+}
+
+// carries is the press-time check for a carried item (B31): the item ref
+// names is still in the presser's backpack. Give, Plant, Sell, Appraise and
+// Offer bind their item buttons to it, so a press after the item left the
+// pack is refused as stale.
+func carries(ref string) func(*buttons.Context) bool {
+	return func(ctx *buttons.Context) bool {
+		return poolHolds(ctx.User.Character.Items, ref)
+	}
+}
+
+// poolHolds reports whether an item in pool has the short id ref: the one
+// scan behind every press-time item check (carries, carriedAnywhere,
+// inContainer).
+func poolHolds(pool []items.Item, ref string) bool {
+	for i := range pool {
+		if pool[i].ShorthandId() == ref {
+			return true
+		}
+	}
+	return false
+}
+
+// carriedAnywhere is the press-time check (B31) for an item quaff or throw
+// finds in either pool the player carries one in: the backpack or the potion
+// bandolier (drink.go:221-233, throw.go findThrowItem). carries checks the
+// backpack only, where give, plant and sell look.
+func carriedAnywhere(ref string) func(*buttons.Context) bool {
+	return func(ctx *buttons.Context) bool {
+		c := ctx.User.Character
+		return poolHolds(c.Items, ref) || poolHolds(c.PotionItems, ref)
+	}
+}
+
+// findsItem is an identify item's press-time check: the item is still one
+// Character.FindItemOrBagRef finds by its ref, as identify will look it up
+// (a component-bag item included, owner ruling 2026-12-05).
+func findsItem(ref string) func(*buttons.Context) bool {
+	return func(ctx *buttons.Context) bool {
+		_, _, ok := ctx.User.Character.FindItemOrBagRef(ref)
+		return ok
+	}
+}
+
+// inContainer is the press-time check for a container's content (B31): the
+// container is still here, unlocked, and still holds the item ref names.
+func inContainer(name, ref string) func(*buttons.Context) bool {
+	return func(ctx *buttons.Context) bool {
+		c, ok := ctx.Room.Containers[name]
+		if !ok || c.Lock.IsLocked() {
+			return false
+		}
+		return poolHolds(c.Items, ref)
+	}
+}
+
+// identifyPools are the item pools identify reads by ref
+// (Character.FindItemOrBagRef), in its order: the backpack, worn items, the
+// potion bandolier, the component bag.
+func identifyPools(c *characters.Character) [][]items.Item {
+	return [][]items.Item{c.Items, c.GetAllWornItems(), c.PotionItems, c.GetComponentBagContents()}
+}
+
+// holdsAnItem reports whether c holds anything identify could read, with no
+// list built for the pools a player most often holds in (the face asks it
+// each round while identify is the last cast).
+func holdsAnItem(c *characters.Character) bool {
+	for _, pool := range [][]items.Item{c.Items, c.PotionItems, c.ComponentItems} {
+		for i := range pool {
+			if pool[i].IsValid() {
+				return true
+			}
+		}
+	}
+	worn := false
+	c.Equipment.WalkItems(func(it *items.Item) { worn = worn || it.IsValid() })
+	return worn
+}
+
+// raisableHere counts, in place, the corpses sp would raise that the player
+// makes out (raiseCorpses lists the same ones: VisibleHere lists a corpse
+// that is Listed, numbered, at any sight but none), and reports whether the
+// one ref names is among them. It reads the room's corpses directly, with
+// SelectRaiseCorpse on each alone as FindRaiseCorpse does for a ref, so the
+// face asks it each round without the room scan (guard 9).
+func (s *castScan) raisableHere(sp *spells.SpellData, ref string) (n int, named bool) {
+	room := s.ctx.Room
+	if len(room.Corpses) == 0 || s.ctx.Sight() == messaging.SightNone {
+		return 0, false
+	}
+	var serial uint64
+	if rest, ok := strings.CutPrefix(ref, rooms.CorpseRefPrefix); ok {
+		serial, _ = strconv.ParseUint(rest, 10, 64)
+	}
+	for i := range room.Corpses {
+		c := &room.Corpses[i]
+		if !c.Listed() || c.Serial == 0 {
+			continue
+		}
+		if idx, _, _ := actions.SelectRaiseCorpse(room.Corpses[i:i+1], ``, 1, sp.SummonMinCorpsePool); idx < 0 {
+			continue
+		}
+		n++
+		named = named || (serial != 0 && c.Serial == serial)
+	}
+	return n, named
+}
+
+// lockTarget is one lock the player can see: a visible container's or a
+// known exit's.
+type lockTarget struct {
+	name   string // what unlock, lock, picklock and defuse read
+	ref    string // the container's name, bound at press; "" for an exit
+	lock   gamelock.Lock
+	lockId string // the key's id, "<roomId>-<name>", as unlock builds it
+}
+
+// lockTargets lists every lock the player can see (tkLock).
+func (s *interactScan) lockTargets() []lockTarget {
+	out := []lockTarget{}
+	s.eachCandidate(candKey{kind: tkLock}, func(c candidate) bool {
+		out = append(out, s.locks[c.lock])
+		return true
+	})
+	return out
+}
+
+// holdsKey is unlock's and lock's own key test (keyFor, review I7): a key
+// on the key ring, or one in the backpack.
+func holdsKey(user *users.UserRecord, t lockTarget) bool {
+	onRing, _, inBackpack := keyFor(user.Character, t.lockId, t.lock)
+	return onRing || inBackpack
+}

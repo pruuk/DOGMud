@@ -2,16 +2,11 @@ package usercommands
 
 import (
 	"slices"
-	"strconv"
-	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
-	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/combatvocab"
-	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
-	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/spells"
 )
 
@@ -179,107 +174,40 @@ func (s *castScan) hasTargetLevel(cs knownSpell, tap castTap) bool {
 	return targets[0].Ref != tapRef
 }
 
-// raisableHere counts, in place, the corpses sp would raise that the player
-// makes out (raiseCorpses lists the same ones: VisibleHere lists a corpse
-// that is Listed, numbered, at any sight but none), and reports whether the
-// one ref names is among them. It reads the room's corpses directly, with
-// SelectRaiseCorpse on each alone as FindRaiseCorpse does for a ref, so the
-// face asks it each round without the room scan (guard 9).
-func (s *castScan) raisableHere(sp *spells.SpellData, ref string) (n int, named bool) {
-	room := s.ctx.Room
-	if len(room.Corpses) == 0 || s.ctx.Sight() == messaging.SightNone {
-		return 0, false
-	}
-	var serial uint64
-	if rest, ok := strings.CutPrefix(ref, rooms.CorpseRefPrefix); ok {
-		serial, _ = strconv.ParseUint(rest, 10, 64)
-	}
-	for i := range room.Corpses {
-		c := &room.Corpses[i]
-		if !c.Listed() || c.Serial == 0 {
-			continue
-		}
-		if idx, _, _ := actions.SelectRaiseCorpse(room.Corpses[i:i+1], ``, 1, sp.SummonMinCorpsePool); idx < 0 {
-			continue
-		}
-		n++
-		named = named || (serial != 0 && c.Serial == serial)
-	}
-	return n, named
-}
-
-// identifyPools are the item pools identify reads by ref
-// (Character.FindItemOrBagRef), in its order: the backpack, worn items, the
-// potion bandolier, the component bag.
-func identifyPools(c *characters.Character) [][]items.Item {
-	return [][]items.Item{c.Items, c.GetAllWornItems(), c.PotionItems, c.GetComponentBagContents()}
-}
-
-// holdsAnItem reports whether c holds anything identify could read, with no
-// list built for the pools a player most often holds in (the face asks it
-// each round while identify is the last cast).
-func holdsAnItem(c *characters.Character) bool {
-	for _, pool := range [][]items.Item{c.Items, c.PotionItems, c.ComponentItems} {
-		for i := range pool {
-			if pool[i].IsValid() {
-				return true
-			}
-		}
-	}
-	worn := false
-	c.Equipment.WalkItems(func(it *items.Item) { worn = worn || it.IsValid() })
-	return worn
-}
-
 // helpTargets are what a helpful single spell may land on besides the
-// player (M12): every shape below full sight (E7), each player seen, and
-// each creature seen that HelpSingleMobAllowed puts on the player's side,
-// the gate InitiateCast runs for a named creature.
+// player (tkAlly without its "You", M12).
 func (s *castScan) helpTargets() []actions.VisibleThing {
-	actor := actions.NewUserActorInRoom(s.ctx.User, s.ctx.Room)
 	out := []actions.VisibleThing{}
-	for _, th := range s.ctx.Visible().Things {
-		switch {
-		case th.Shape(), th.Kind == actions.VisiblePlayer:
-			out = append(out, th)
-		case th.Kind == actions.VisibleCreature:
-			if m := mobOf(th.Ref); m != nil && actions.HelpSingleMobAllowed(actor, m) {
-				out = append(out, th)
-			}
+	s.scan().eachCandidate(candKey{kind: tkAlly, need: messaging.SightShapes}, func(c candidate) bool {
+		if !c.self {
+			out = append(out, *c.thing)
 		}
-	}
+		return true
+	})
 	return out
 }
 
-// raiseCorpses are the corpses here, made out at least as shapes, that sp
-// would raise: those FindRaiseCorpse, the gate the cast runs, accepts by
-// their "corpse!<serial>" ref (P15).
+// raiseCorpses are the corpses here, made out at least as shapes (tkCorpse),
+// that sp would raise: those FindRaiseCorpse, the gate the cast runs,
+// accepts by their "corpse!<serial>" ref (P15).
 func (s *castScan) raiseCorpses(sp *spells.SpellData) []actions.VisibleThing {
 	out := []actions.VisibleThing{}
-	for _, th := range s.ctx.Visible().Things {
-		if th.Kind != actions.VisibleCorpse || th.Ref == `` || th.Sight > messaging.SightShapes {
-			continue
+	s.scan().eachCandidate(candKey{kind: tkCorpse}, func(c candidate) bool {
+		// temporary: plan 3d Task 6 (the raise rule's legal check).
+		if c.ref == `` {
+			return true
 		}
-		if idx, _, _ := actions.FindRaiseCorpse(s.ctx.Room, s.ctx.User.Character, sp, th.Ref); idx >= 0 {
-			out = append(out, th)
+		if idx, _, _ := actions.FindRaiseCorpse(s.ctx.Room, s.ctx.User.Character, sp, c.ref); idx >= 0 {
+			out = append(out, *c.thing)
 		}
-	}
+		return true
+	})
 	return out
 }
 
-// identifyItems are what identify can read: every item in the pools
-// Character.FindItem, identify's own lookup, searches (identifyPools), each
-// named by its ref.
+// identifyItems are what identify can read (tkIdentifiable).
 func (s *castScan) identifyItems() []carriedItem {
-	out := []carriedItem{}
-	for _, pool := range identifyPools(s.ctx.User.Character) {
-		for i := range pool {
-			if it := &pool[i]; it.IsValid() {
-				out = append(out, carriedItem{ref: it.ShorthandId(), name: it.DisplayNameFor(s.ctx.User.UserId)})
-			}
-		}
-	}
-	return out
+	return s.scan().itemsOf(candKey{kind: tkIdentifiable})
 }
 
 // targetLevel is cs's target list (E5): for a helpful spell the player
@@ -305,14 +233,4 @@ func (s *castScan) targetLevel(cs knownSpell) (buttons.LevelFace, bool) {
 		}
 	}
 	return lf, len(lf.Items) > 0
-}
-
-// findsItem is an identify item's press-time check: the item is still one
-// Character.FindItemOrBagRef finds by its ref, as identify will look it up
-// (a component-bag item included, owner ruling 2026-12-05).
-func findsItem(ref string) func(*buttons.Context) bool {
-	return func(ctx *buttons.Context) bool {
-		_, _, ok := ctx.User.Character.FindItemOrBagRef(ref)
-		return ok
-	}
 }

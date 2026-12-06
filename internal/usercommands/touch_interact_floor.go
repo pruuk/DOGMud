@@ -1,8 +1,6 @@
 package usercommands
 
 import (
-	"strings"
-
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
@@ -12,9 +10,9 @@ import (
 
 // Interact's floor rows (spec 7.1, D1, P13): Get, Loot, Corpse, Container.
 
-// floorThings are the items on the floor the player sees.
+// floorThings are the items on the floor the player sees (tkFloorItem).
 func (s *interactScan) floorThings() []actions.VisibleThing {
-	return s.things(actions.VisibleItem, messaging.SightFull)
+	return s.visibleOf(candKey{kind: tkFloorItem})
 }
 
 // getItem: one item is taken at once, several pick (7.1).
@@ -33,25 +31,10 @@ func getLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	return lf, true
 }
 
-// corpseOf is the corpse ref ("corpse!<serial>") names in the room, nil when
-// it is gone. It resolves the ref through Room.FindCorpseIndex, which reads
-// the id form first (rooms.go:1736-1743, parseCorpseRef; a pruned corpse or
-// serial 0 names none, corpseIndexBySerial at rooms.go:1820-1830), the same
-// lookup the commands' lines resolve by (review M8). Anything that is not a
-// corpse ref names nothing here, never a name match.
-func (s *interactScan) corpseOf(ref string) *rooms.Corpse {
-	if !strings.HasPrefix(ref, rooms.CorpseRefPrefix) {
-		return nil
-	}
-	if i := s.room.FindCorpseIndex(ref, nil); i >= 0 {
-		return &s.room.Corpses[i]
-	}
-	return nil
-}
-
-// corpseThings are the corpses the player makes out, at a shape too.
+// corpseThings are the corpses the player makes out, at a shape too
+// (tkCorpse).
 func (s *interactScan) corpseThings() []actions.VisibleThing {
-	return s.things(actions.VisibleCorpse, messaging.SightShapes)
+	return s.visibleOf(candKey{kind: tkCorpse})
 }
 
 // creatureCorpse reports whether the deck treats c as a creature's corpse.
@@ -63,7 +46,7 @@ func (s *interactScan) corpseThings() []actions.VisibleThing {
 // player's corpse with its own refusal (salvage.go:153-157), so a press on
 // one reveals no more than typing does.
 func (s *interactScan) creatureCorpse(c *rooms.Corpse) bool {
-	return c.MobId > 0 || s.seen.Sight != messaging.SightFull
+	return c.MobId > 0 || s.seen().Sight != messaging.SightFull
 }
 
 // lootable is D1's rule: a creature corpse (creatureCorpse) the player may
@@ -139,7 +122,7 @@ func corpseLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 // loot (B20).
 func (s *interactScan) corpseActions(ref string) (buttons.LevelFace, bool) {
 	c := s.corpseOf(ref)
-	if c == nil || !s.seen.Sees(ref, messaging.SightShapes) {
+	if c == nil || !s.seen().Sees(ref, messaging.SightShapes) {
 		return buttons.LevelFace{}, false
 	}
 	l := s.label(ref)
@@ -152,15 +135,17 @@ func (s *interactScan) corpseActions(ref string) (buttons.LevelFace, bool) {
 	return lf, true
 }
 
-// openContainers are the containers the player sees that no lock keeps shut
-// (a locked one is Open's, Task 8).
+// openContainers are the containers the player sees (tkContainer) that no
+// lock keeps shut (a locked one is Open's, Task 8).
 func (s *interactScan) openContainers() []actions.VisibleThing {
 	out := []actions.VisibleThing{}
-	for _, th := range s.things(actions.VisibleContainer, messaging.SightFull) {
-		if c, ok := s.room.Containers[th.Ref]; ok && !c.Lock.IsLocked() {
-			out = append(out, th)
+	s.eachCandidate(candKey{kind: tkContainer}, func(c candidate) bool {
+		// temporary: plan 3d Task 4 (ruleContainer's unlockedContainer).
+		if ct, ok := s.room.Containers[c.ref]; ok && !ct.Lock.IsLocked() {
+			out = append(out, *c.thing)
 		}
-	}
+		return true
+	})
 	return out
 }
 
@@ -206,33 +191,15 @@ func containerLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 // stale (review M9).
 func (s *interactScan) containerContents(name string) (buttons.LevelFace, bool) {
 	c, ok := s.room.Containers[name]
-	if !ok || c.Lock.IsLocked() || !s.seen.Sees(name, messaging.SightFull) {
+	if !ok || c.Lock.IsLocked() || !s.seen().Sees(name, messaging.SightFull) {
 		return buttons.LevelFace{}, false
 	}
 	lf := buttons.LevelFace{Stay: true, Items: []buttons.Item{{Key: `look in`, Label: `Look in`, Aria: `Look in the ` + name,
 		Ref: name, Need: messaging.SightFull, Line: `look in ` + name}}}
-	for i := range c.Items {
-		// Typed `look in` skips an item with no spec (and clears it,
-		// look.go); a build only skips, since it never changes the room.
-		if !c.Items[i].IsValid() {
-			continue
-		}
-		ref := c.Items[i].ShorthandId()
-		itemName := c.Items[i].DisplayNameFor(s.user.UserId)
-		lf.Items = append(lf.Items, buttons.Item{Key: ref, Label: itemName, Aria: `Take ` + itemName + ` from the ` + name,
-			Ref: name, Need: messaging.SightFull, Holds: inContainer(name, ref), Line: `get ` + ref + ` from ` + name})
-	}
+	s.eachCandidate(candKey{kind: tkContainerContent, param: name}, func(t candidate) bool {
+		lf.Items = append(lf.Items, buttons.Item{Key: t.ref, Label: t.name, Aria: `Take ` + t.name + ` from the ` + name,
+			Ref: name, Need: messaging.SightFull, Holds: t.holds, Line: `get ` + t.ref + ` from ` + name})
+		return true
+	})
 	return lf, true
-}
-
-// inContainer is the press-time check for a container's content (B31): the
-// container is still here, unlocked, and still holds the item ref names.
-func inContainer(name, ref string) func(*buttons.Context) bool {
-	return func(ctx *buttons.Context) bool {
-		c, ok := ctx.Room.Containers[name]
-		if !ok || c.Lock.IsLocked() {
-			return false
-		}
-		return poolHolds(c.Items, ref)
-	}
 }

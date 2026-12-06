@@ -517,15 +517,56 @@ var topBuildScansExcept = map[string]int64{
 	"a foe who left / sideways":                               0,
 }
 
+// topBuildCandScans is how many candidate scans (interactScan.scans, one per
+// eachCandidate pass) one BuildTop makes on every scene and deck, pinned
+// 2026-12-06 in plan 3d Task 3, before any provider moved onto the selector:
+// once out of a fight, Attack's list read for its face and shared by Cast's
+// harmful tap and the move cells (topBuildCandScansExcept lists the others).
+// VisibleHere's memo hides a second pass of HostileTo and CheckPlayerHarm,
+// so this is the count that sees one. A later task may lower a number, never
+// raise one; the test requires it exactly, so a lowering re-pins it here
+// with the date.
+const topBuildCandScans = 1
+
+// topBuildCandScansExcept are the scenes whose top build makes other than
+// topBuildCandScans candidate scans, by "scene / deck", pinned 2026-12-06
+// (plan 3d Task 3): in a fight the top reads no room list (U24).
+var topBuildCandScansExcept = map[string]int{
+	"a fight with two foes / upright":                         0,
+	"a fight with two foes / sideways":                        0,
+	"a fight with a bow, a potion and a cast / upright":       0,
+	"a fight with a bow, a potion and a cast / sideways":      0,
+	"a fight against a player with a bow / upright":           0,
+	"a fight against a player with a bow / sideways":          0,
+	"a caster with a bow in a fight with two foes / upright":  0,
+	"a caster with a bow in a fight with two foes / sideways": 0,
+	"a foe who left / upright":                                0,
+	"a foe who left / sideways":                               0,
+}
+
+// topBuildCandScansOf is how many candidate scans one BuildTop for sc on
+// deck makes (interactScanOf(ctx).scans after it).
+func topBuildCandScansOf(t *testing.T, sc touchScene, deck goldenDeckKind) int {
+	t.Helper()
+	var n int
+	t.Run(sc.name+`/`+deck.name+`/candidates`, func(t *testing.T) {
+		user, room := startScene(t, sc)
+		ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: deck.deck, ScreenReader: sc.sr}
+		buttons.BuildTop(ctx)
+		n = interactScanOf(ctx).scans
+	})
+	return n
+}
+
 // The per-round top build scans the room no more (#779 plan 3d, Task 2):
 // one BuildTop raises VisibleHereCalls by its pinned number on every scene
 // and deck. From Task 3 the candidate scans a face makes are pinned too
 // (interactScanOf(ctx).scans), since VisibleHere's memo hides them. Every
-// topBuildScansExcept key must name a scene and deck walked here: a dead key
-// (a scene renamed or gone) would let its scene fall back to topBuildScans
-// unnoticed.
+// topBuildScansExcept and topBuildCandScansExcept key must name a scene and
+// deck walked here: a dead key (a scene renamed or gone) would let its scene
+// fall back to the default unnoticed.
 func TestTouchGuard_TheTopBuildScansNoMore(t *testing.T) {
-	used := map[string]bool{}
+	used, usedCand := map[string]bool{}, map[string]bool{}
 	for _, sc := range touchScenes {
 		for _, d := range goldenDecks {
 			key := sc.name + ` / ` + d.name
@@ -536,9 +577,19 @@ func TestTouchGuard_TheTopBuildScansNoMore(t *testing.T) {
 				want = topBuildScans
 			}
 			require.Equal(t, want, topBuildDelta(t, sc, d, &actions.VisibleHereCalls), "%s: VisibleHere calls in one top build", key)
+			wantCand, ok := topBuildCandScansExcept[key]
+			if ok {
+				usedCand[key] = true
+			} else {
+				wantCand = topBuildCandScans
+			}
+			require.Equal(t, wantCand, topBuildCandScansOf(t, sc, d), "%s: candidate scans in one top build", key)
 		}
 	}
 	for _, key := range slices.Sorted(maps.Keys(topBuildScansExcept)) {
 		require.True(t, used[key], "topBuildScansExcept names %q, which is no scene and deck walked here", key)
+	}
+	for _, key := range slices.Sorted(maps.Keys(topBuildCandScansExcept)) {
+		require.True(t, usedCand[key], "topBuildCandScansExcept names %q, which is no scene and deck walked here", key)
 	}
 }
