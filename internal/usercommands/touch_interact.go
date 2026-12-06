@@ -3,7 +3,6 @@ package usercommands
 import (
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
-	"github.com/GoMudEngine/GoMud/internal/conversation"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
@@ -193,78 +192,33 @@ func (s *interactScan) pickLevel(rest []string, things []actions.VisibleThing, n
 // the aria avoids 3b's "Look around").
 func lookItem(s *interactScan) (buttons.Item, bool) {
 	it := buttons.Item{Label: `Look`, Aria: `Look at the room`, Line: `look`}
-	if len(s.lookThings()) > 0 {
+	if len(s.selectFor(ruleLook).list) > 0 {
 		it.LongSub = `look`
 	}
 	return it, true
 }
 
-// lookThing is one thing Look's long level lists, at the sight its look
-// needs.
-type lookThing struct {
-	th   actions.VisibleThing
-	need messaging.SightDecision
-}
-
-// lookThings is what is here (tkLookable), each at the sight its look
-// needs. lookItem and lookLevel read it, so the mark and the level agree.
-func (s *interactScan) lookThings() []lookThing {
-	out := []lookThing{}
-	s.eachCandidate(candKey{kind: tkLookable}, func(c candidate) bool {
-		out = append(out, lookThing{th: *c.thing, need: c.need})
-		return true
-	})
-	return out
-}
-
-// lookLevel is Look's long level, what is here; it does not apply when
-// nothing is listed.
+// lookLevel is Look's long level, what is here (ruleLook), each at the sight
+// its look needs; it does not apply when nothing is listed. lookItem reads
+// the same selection, so the mark and the level agree.
 func lookLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
-	things := s.lookThings()
-	if len(rest) != 0 || len(things) == 0 {
-		return buttons.LevelFace{}, false
-	}
-	lf := buttons.LevelFace{}
-	for _, lt := range things {
-		l := s.label(lt.th.Ref)
-		lf.Items = append(lf.Items, buttons.Item{Key: s.cellKey(lt.th), Label: l, Aria: `Look at ` + l, Ref: lt.th.Ref, Need: lt.need, Line: `look ` + lt.th.Ref})
-	}
-	return lf, true
-}
-
-// talkThings are the creatures the player can talk to: named, awake, and
-// with topics to offer by the rule the talk marker and talk read
-// (conversation.TopicsFor: a dialogue file, not charmed; review I2).
-func (s *interactScan) talkThings() []actions.VisibleThing {
-	out := []actions.VisibleThing{}
-	for _, th := range awake(s.things(messaging.SightFull)) {
-		if conversation.TopicsFor(mobOf(th.Ref)) != nil {
-			out = append(out, th)
-		}
-	}
-	return out
+	return s.selPickLevel(rest, s.selectFor(ruleLook), ruleLook.verb)
 }
 
 // talkItem: one NPC talks at once, several pick (7.1).
 func talkItem(s *interactScan) (buttons.Item, bool) {
-	return s.oneOrPick(`talk`, `Talk`, `Talk to`, s.talkThings(), messaging.SightFull, lineFor(`talk`))
+	return s.selTapItem(s.selectFor(ruleTalk), `talk`, `Talk`, ruleTalk.verb)
 }
 
 // talkLevel picks whom to talk to.
 func talkLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
-	return s.pickLevel(rest, s.talkThings(), messaging.SightFull, `Talk to`, lineFor(`talk`))
-}
-
-// considerThings are what the player can consider (tkConsider, decision
-// B40).
-func (s *interactScan) considerThings() []actions.VisibleThing {
-	return s.visibleOf(candKey{kind: tkConsider, need: messaging.SightShapes})
+	return s.selPickLevel(rest, s.selectFor(ruleTalk), ruleTalk.verb)
 }
 
 // considerItem: one creature at once, several pick. The button reads "Cons"
 // so it fits one line (owner 2026-11-30); a screen reader hears "Consider".
 func considerItem(s *interactScan) (buttons.Item, bool) {
-	it, ok := s.oneOrPick(`consider`, `Cons`, `Consider`, s.considerThings(), messaging.SightShapes, lineFor(`consider`))
+	it, ok := s.selTapItem(s.selectFor(ruleConsider), `consider`, `Cons`, ruleConsider.verb)
 	if ok && it.Aria == `` {
 		it.Aria = `Consider`
 	}
@@ -273,7 +227,7 @@ func considerItem(s *interactScan) (buttons.Item, bool) {
 
 // considerLevel picks what to consider.
 func considerLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
-	return s.pickLevel(rest, s.considerThings(), messaging.SightShapes, `Consider`, lineFor(`consider`))
+	return s.selPickLevel(rest, s.selectFor(ruleConsider), ruleConsider.verb)
 }
 
 // searchItem searches the room, always.

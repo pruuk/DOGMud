@@ -41,6 +41,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/conversation"
 	"github.com/GoMudEngine/GoMud/internal/gamelock"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
@@ -201,10 +202,72 @@ var (
 	ruleIdentifiable = &targetRule{name: `identifiable`, kind: tkIdentifiable}
 )
 
-// containerContentRule is the contents of the container name (Task 4).
+// containerContentRule is the contents of the container name: the
+// container's row lists them (containerContents), building each item itself
+// (P2: its "Take X from the Y" aria).
 func containerContentRule(name string) *targetRule {
 	return &targetRule{name: `contents:` + name, kind: tkContainerContent, param: name}
 }
+
+// Interact's rows (plan 3d Task 4). Give, Plant, Sell, Appraise and Offer
+// read ruleBackpack and ruleRecipient or ruleMark and build their own items
+// (P2: two picks, the caller's own aria).
+var (
+	// ruleTalk is whom Talk reaches: one talks at once, several pick (7.1).
+	ruleTalk = &targetRule{name: `talk`, verb: `Talk to`, kind: tkCreature, need: messaging.SightFull, legal: talkable, deflt: dfOnlyOne, line: lineFor(`talk`)}
+	// ruleConsider is what Consider sizes up (B40).
+	ruleConsider = &targetRule{name: `consider`, verb: `Consider`, kind: tkConsider, need: messaging.SightShapes, deflt: dfOnlyOne, line: lineFor(`consider`)}
+	// ruleLook is Look: the room from a tap, what is here from the long press.
+	ruleLook = &targetRule{name: `look`, verb: `Look at`, kind: tkLookable, deflt: dfSelf, line: func(ref string) string { return strings.TrimSpace(`look ` + ref) }}
+	// ruleGet is what Get takes from the floor.
+	ruleGet = &targetRule{name: `get`, verb: `Take`, kind: tkFloorItem, deflt: dfOnlyOne, line: lineFor(`get`)}
+	// ruleLoot is the corpses Loot would take from (D1).
+	ruleLoot = &targetRule{name: `loot`, verb: `Loot`, kind: tkCorpse, legal: lootableTarget, deflt: dfOnlyOne, line: lineFor(`loot`)}
+	// ruleCorpse is the corpses Corpse opens Assess and Salvage on (D1).
+	ruleCorpse = &targetRule{name: `corpse`, verb: `The`, kind: tkCorpse, deflt: dfOnlyOne}
+	// ruleContainer is the containers no lock keeps shut (P13; a locked one
+	// is Open's).
+	ruleContainer = &targetRule{name: `container`, verb: `The`, kind: tkContainer, legal: unlockedContainer, deflt: dfOnlyOne}
+	// ruleLock is the locks the player can do something with (B14).
+	ruleLock = &targetRule{name: `lock`, verb: `The`, kind: tkLock, legal: actionableLock, deflt: dfNone}
+	// ruleRecipient is whom Give hands an item to.
+	ruleRecipient = &targetRule{name: `give-to`, kind: tkPerson, deflt: dfNone}
+	// ruleMark is whom a thief may steal from or plant on: a theft never
+	// runs from one tap.
+	ruleMark = &targetRule{name: `mark`, verb: `Steal from`, kind: tkCreature, need: messaging.SightFull, deflt: dfNone, line: lineFor(`steal`)}
+	// ruleDisenchant is the carried items holding an enchantment disenchant
+	// strips (P12).
+	ruleDisenchant = &targetRule{name: `disenchant`, verb: `Strip the enchantment from`, kind: tkCarried, legal: enchantedTarget, deflt: dfNone, line: lineFor(`disenchant`)}
+)
+
+// talkable is talk's rule: a creature awake (talk refuses a sleeper,
+// actions.RefuseMobIfAsleep) with topics to offer by the rule the talk
+// marker and talk read (conversation.TopicsFor: a dialogue file, not
+// charmed; review I2).
+func talkable(_ *interactScan, c candidate) bool {
+	m := mobOf(c.ref)
+	if m != nil && actions.TargetAsleep(&m.Character) {
+		return false
+	}
+	return conversation.TopicsFor(m) != nil
+}
+
+// lootableTarget is loot's rule (lootable, D1) for the corpse c names.
+func lootableTarget(s *interactScan, c candidate) bool { return s.lootable(s.corpseOf(c.ref)) }
+
+// unlockedContainer is a container no lock keeps shut.
+func unlockedContainer(s *interactScan, c candidate) bool {
+	ct, ok := s.room.Containers[c.ref]
+	return ok && !ct.Lock.IsLocked()
+}
+
+// actionableLock is a lock the player can do something with (lockActions).
+func actionableLock(s *interactScan, c candidate) bool {
+	return len(s.lockActions(s.locks[c.lock])) > 0
+}
+
+// enchantedTarget is a carried item holding an enchantment disenchant strips.
+func enchantedTarget(_ *interactScan, c candidate) bool { return c.item.HasChrysalisEnchantment() }
 
 // interactScanMemo is the build memo key of the one scan.
 const interactScanMemo = `interact-scan`
@@ -562,8 +625,7 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 		// skips an item with no spec (and clears it, look.go); a build only
 		// skips, since it never changes the room. This lists what the
 		// container holds and nothing more: the caller (containerContents)
-		// checks that the container is unlocked and seen clearly, and must
-		// keep doing so when plan 3d Task 4 moves the row onto a rule.
+		// checks that the container is unlocked and seen clearly.
 		ct, ok := s.room.Containers[k.param]
 		if !ok {
 			return
@@ -675,19 +737,9 @@ func (s *interactScan) foeClassOf(i int) foeClass {
 	return c
 }
 
-// visibleOf is k's candidates as the room's things, the list type the rows
-// still read until they move onto rules (plan 3d Tasks 4 to 6).
-func (s *interactScan) visibleOf(k candKey) []actions.VisibleThing {
-	out := []actions.VisibleThing{}
-	s.eachCandidate(k, func(c candidate) bool {
-		out = append(out, *c.thing)
-		return true
-	})
-	return out
-}
-
-// itemsOf is k's candidates as carriedItems, the list type the rows still
-// read until they move onto rules (plan 3d Tasks 4 to 6).
+// itemsOf is k's candidates as carriedItems, the list type Throw's and
+// identify's rows still read until they move onto rules (plan 3d Tasks 5
+// and 6).
 func (s *interactScan) itemsOf(k candKey) []carriedItem {
 	out := []carriedItem{}
 	s.eachCandidate(k, func(c candidate) bool {
@@ -830,13 +882,6 @@ func (s *interactScan) label(ref string) string {
 	return ref
 }
 
-// things lists the creatures the player sees at need or better
-// (tkCreature), for Talk and Steal until plan 3d Task 4 moves them onto
-// rules and deletes it.
-func (s *interactScan) things(need messaging.SightDecision) []actions.VisibleThing {
-	return s.visibleOf(candKey{kind: tkCreature, need: need})
-}
-
 // cellKey is the key that keeps th's item in its cell across rebuilds
 // (buttons' cell memo): its ref, so a named thing stays put as others come
 // and go (guard 4), but for a figure made out only as a shape its label.
@@ -863,19 +908,6 @@ func mobOf(ref string) *mobs.Mob {
 	return mobs.GetInstance(id)
 }
 
-// awake drops the creatures that are asleep: talk refuses a sleeper
-// (actions.RefuseMobIfAsleep).
-func awake(things []actions.VisibleThing) []actions.VisibleThing {
-	out := []actions.VisibleThing{}
-	for _, th := range things {
-		if m := mobOf(th.Ref); m != nil && actions.TargetAsleep(&m.Character) {
-			continue
-		}
-		out = append(out, th)
-	}
-	return out
-}
-
 // corpseOf is the corpse ref ("corpse!<serial>") names in the room, nil when
 // it is gone. It resolves the ref through Room.FindCorpseIndex, which reads
 // the id form first (rooms.go:1736-1743, parseCorpseRef; a pruned corpse or
@@ -894,22 +926,6 @@ func (s *interactScan) corpseOf(ref string) *rooms.Corpse {
 
 // carriedItem is one backpack item and its id form.
 type carriedItem struct{ ref, name string }
-
-// carried lists the backpack (tkCarried): Give, Plant, Sell, Appraise and
-// Offer pick from it; Disenchant's pick filters it (enchanted).
-func (s *interactScan) carried() []carriedItem {
-	return s.itemsOf(candKey{kind: tkCarried})
-}
-
-// carriedNamed is the carried item ref names, ok false when it is gone.
-func (s *interactScan) carriedNamed(ref string) (carriedItem, bool) {
-	for _, c := range s.carried() {
-		if c.ref == ref {
-			return c, true
-		}
-	}
-	return carriedItem{}, false
-}
 
 // carries is the press-time check for a carried item (B31): the item ref
 // names is still in the presser's backpack. Give, Plant, Sell, Appraise and
@@ -1025,16 +1041,6 @@ type lockTarget struct {
 	ref    string // the container's name, bound at press; "" for an exit
 	lock   gamelock.Lock
 	lockId string // the key's id, "<roomId>-<name>", as unlock builds it
-}
-
-// lockTargets lists every lock the player can see (tkLock).
-func (s *interactScan) lockTargets() []lockTarget {
-	out := []lockTarget{}
-	s.eachCandidate(candKey{kind: tkLock}, func(c candidate) bool {
-		out = append(out, s.locks[c.lock])
-		return true
-	})
-	return out
 }
 
 // holdsKey is unlock's and lock's own key test (keyFor, review I7): a key

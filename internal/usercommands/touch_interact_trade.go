@@ -104,7 +104,7 @@ func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	if !ok || !s.shopShown() {
 		return buttons.LevelFace{}, false
 	}
-	carried := s.carried()
+	carried := s.selectFor(ruleBackpack).list
 	offers := len(s.room.GetMobs(rooms.FindMerchant)) > 0
 	if len(rest) == 0 {
 		lf := buttons.LevelFace{Items: []buttons.Item{{Key: `list`, Label: `List`, Aria: `List what is for sale`, Line: `list`}}}
@@ -129,7 +129,8 @@ func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 		verb := map[string]string{`sell`: `Sell`, `appraise`: `Appraise`, `offer`: `Offer`}[step]
 		lf := buttons.LevelFace{}
 		for _, c := range carried {
-			lf.Items = append(lf.Items, buttons.Item{Key: c.ref, Label: c.name, Aria: verb + ` ` + c.name, Holds: carries(c.ref),
+			name := s.targetLabel(c)
+			lf.Items = append(lf.Items, buttons.Item{Key: c.ref, Label: name, Aria: verb + ` ` + name, Holds: c.holds(),
 				Line: step + ` ` + c.ref})
 		}
 		return lf, len(lf.Items) > 0
@@ -222,24 +223,6 @@ func recipeHolds(id string) func(*buttons.Context) bool {
 	}
 }
 
-// enchanted are the carried items holding an enchantment disenchant strips,
-// named as carried names them (one place reads the backpack's names).
-func (s *interactScan) enchanted() []carriedItem {
-	refs := map[string]bool{}
-	for i := range s.user.Character.Items {
-		if it := &s.user.Character.Items[i]; it.HasChrysalisEnchantment() {
-			refs[it.ShorthandId()] = true
-		}
-	}
-	out := []carriedItem{}
-	for _, c := range s.carried() {
-		if refs[c.ref] {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
 // craftItem opens the recipes at a station, or anywhere with Walking
 // Chrysalis (D14), while the player can see to work (actions.TooDarkToCraft,
 // craft's own sight gate, usercommands/craft.go:84; review M3). Its tap
@@ -257,7 +240,7 @@ func craftItem(s *interactScan) (buttons.Item, bool) {
 		return buttons.Item{}, false
 	}
 	recipes := s.recipeItems()
-	if len(recipes) == 0 && (s.room.Station != enchantingCircle || len(s.enchanted()) == 0) {
+	if len(recipes) == 0 && (s.room.Station != enchantingCircle || len(s.selectFor(ruleDisenchant).list) == 0) {
 		return buttons.Item{}, false
 	}
 	it := buttons.Item{Label: `Craft`, Opens: true, Sub: `craft`}
@@ -288,21 +271,20 @@ func lastCraftHere(s *interactScan, recipes []buttons.Item) (buttons.Item, bool)
 }
 
 // craftLevel is the recipes, with Disenchant first at an enchanting circle
-// (P12), and Disenchant's items.
+// (P12), and Disenchant's items (ruleDisenchant).
 func craftLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	switch {
 	case len(rest) == 0:
 		lf := buttons.LevelFace{}
-		if s.room.Station == enchantingCircle && len(s.enchanted()) > 0 {
+		if s.room.Station == enchantingCircle && len(s.selectFor(ruleDisenchant).list) > 0 {
 			lf.Items = append(lf.Items, buttons.Item{Key: `disenchant`, Label: `Disenchant`, Opens: true, Sub: `disenchant`})
 		}
 		lf.Items = append(lf.Items, s.recipeItems()...)
 		return lf, true
 	case len(rest) == 1 && rest[0] == `disenchant` && s.room.Station == enchantingCircle:
 		lf := buttons.LevelFace{}
-		for _, c := range s.enchanted() {
-			lf.Items = append(lf.Items, buttons.Item{Key: c.ref, Label: c.name, Aria: `Strip the enchantment from ` + c.name,
-				Holds: carries(c.ref), Line: `disenchant ` + c.ref})
+		if sel := s.selectFor(ruleDisenchant); len(sel.list) > 0 {
+			lf.Items = s.selPickItems(sel, ruleDisenchant.verb)
 		}
 		return lf, true
 	}

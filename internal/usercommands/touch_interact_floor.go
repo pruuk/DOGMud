@@ -1,7 +1,6 @@
 package usercommands
 
 import (
-	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -10,31 +9,20 @@ import (
 
 // Interact's floor rows (spec 7.1, D1, P13): Get, Loot, Corpse, Container.
 
-// floorThings are the items on the floor the player sees (tkFloorItem).
-func (s *interactScan) floorThings() []actions.VisibleThing {
-	return s.visibleOf(candKey{kind: tkFloorItem})
-}
-
 // getItem: one item is taken at once, several pick (7.1).
 func getItem(s *interactScan) (buttons.Item, bool) {
-	return s.oneOrPick(`get`, `Get`, `Take`, s.floorThings(), messaging.SightFull, lineFor(`get`))
+	return s.selTapItem(s.selectFor(ruleGet), `get`, `Get`, ruleGet.verb)
 }
 
 // getLevel picks what to take and stays open for the next (7.1), with All.
 func getLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
-	lf, ok := s.pickLevel(rest, s.floorThings(), messaging.SightFull, `Take`, lineFor(`get`))
+	lf, ok := s.selPickLevel(rest, s.selectFor(ruleGet), ruleGet.verb)
 	if !ok {
 		return lf, false
 	}
 	lf.Stay = true
 	lf.Items = append(lf.Items, buttons.Item{Key: `all`, Label: `All`, Aria: `Take everything here`, Line: `get all`})
 	return lf, true
-}
-
-// corpseThings are the corpses the player makes out, at a shape too
-// (tkCorpse).
-func (s *interactScan) corpseThings() []actions.VisibleThing {
-	return s.visibleOf(candKey{kind: tkCorpse})
 }
 
 // creatureCorpse reports whether the deck treats c as a creature's corpse.
@@ -67,48 +55,38 @@ func (s *interactScan) lootable(c *rooms.Corpse) bool {
 	return false
 }
 
-// lootThings are the corpses Loot would take from.
-func (s *interactScan) lootThings() []actions.VisibleThing {
-	out := []actions.VisibleThing{}
-	for _, th := range s.corpseThings() {
-		if s.lootable(s.corpseOf(th.Ref)) {
-			out = append(out, th)
-		}
-	}
-	return out
-}
-
 // lootItem: one corpse loots at once, several pick (D1).
 func lootItem(s *interactScan) (buttons.Item, bool) {
-	return s.oneOrPick(`loot`, `Loot`, `Loot`, s.lootThings(), messaging.SightShapes, lineFor(`loot`))
+	return s.selTapItem(s.selectFor(ruleLoot), `loot`, `Loot`, ruleLoot.verb)
 }
 
 // lootLevel picks which corpse to loot.
 func lootLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
-	return s.pickLevel(rest, s.lootThings(), messaging.SightShapes, `Loot`, lineFor(`loot`))
+	return s.selPickLevel(rest, s.selectFor(ruleLoot), ruleLoot.verb)
 }
 
 // corpseItem opens Assess and Salvage, picking the corpse first when there
 // are several (D1). Its long press, the corpse trigger, arrives with plan 3g.
 func corpseItem(s *interactScan) (buttons.Item, bool) {
-	if len(s.corpseThings()) == 0 {
+	if len(s.selectFor(ruleCorpse).list) == 0 {
 		return buttons.Item{}, false
 	}
 	return buttons.Item{Label: `Corpse`, Opens: true, Sub: `corpse`}, true
 }
 
-// corpseLevel is one corpse's actions, or the pick of corpses.
+// corpseLevel is one corpse's actions, or the pick of corpses, each opening
+// its actions.
 func corpseLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
-	things := s.corpseThings()
+	sel := s.selectFor(ruleCorpse)
 	switch {
-	case len(rest) == 0 && len(things) == 1:
-		return s.corpseActions(things[0].Ref)
+	case len(rest) == 0 && sel.def != nil:
+		return s.corpseActions(sel.def.ref)
 	case len(rest) == 0:
 		lf := buttons.LevelFace{}
-		for _, th := range things {
-			l := s.label(th.Ref)
-			lf.Items = append(lf.Items, buttons.Item{Key: s.cellKey(th), Label: l, Aria: `The ` + l, Ref: th.Ref,
-				Need: messaging.SightShapes, Opens: true, Sub: th.Ref})
+		for _, c := range sel.list {
+			it := s.targetItem(ruleCorpse, c, ruleCorpse.verb)
+			it.Opens, it.Sub = true, c.ref
+			lf.Items = append(lf.Items, it)
 		}
 		return lf, true
 	case len(rest) == 1:
@@ -135,47 +113,35 @@ func (s *interactScan) corpseActions(ref string) (buttons.LevelFace, bool) {
 	return lf, true
 }
 
-// openContainers are the containers the player sees (tkContainer) that no
-// lock keeps shut (a locked one is Open's, Task 8).
-func (s *interactScan) openContainers() []actions.VisibleThing {
-	out := []actions.VisibleThing{}
-	s.eachCandidate(candKey{kind: tkContainer}, func(c candidate) bool {
-		// temporary: plan 3d Task 4 (ruleContainer's unlockedContainer).
-		if ct, ok := s.room.Containers[c.ref]; ok && !ct.Lock.IsLocked() {
-			out = append(out, *c.thing)
-		}
-		return true
-	})
-	return out
-}
-
-// containerItem is P13's row, named for the one container or "Containers".
+// containerItem is P13's row (ruleContainer), named for the one container or
+// "Containers".
 func containerItem(s *interactScan) (buttons.Item, bool) {
-	cs := s.openContainers()
-	switch len(cs) {
-	case 0:
+	sel := s.selectFor(ruleContainer)
+	switch {
+	case len(sel.list) == 0:
 		return buttons.Item{}, false
-	case 1:
-		name := cs[0].Ref
+	case sel.def != nil:
+		name := sel.def.ref
 		return buttons.Item{Label: messaging.CapitalizeStart(name), Aria: `Look in or take from the ` + name,
 			Ref: name, Need: messaging.SightFull, Opens: true, Sub: `container`}, true
 	}
 	return buttons.Item{Label: `Containers`, Opens: true, Sub: `container`}, true
 }
 
-// containerLevel is one container's Look in and contents, or the pick.
+// containerLevel is one container's Look in and contents, or the pick, each
+// opening its contents (tkContainer labels a container as the one-container
+// row does, review M6, and names it plainly in the aria).
 func containerLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
-	cs := s.openContainers()
+	sel := s.selectFor(ruleContainer)
 	switch {
-	case len(rest) == 0 && len(cs) == 1:
-		return s.containerContents(cs[0].Ref)
+	case len(rest) == 0 && sel.def != nil:
+		return s.containerContents(sel.def.ref)
 	case len(rest) == 0:
 		lf := buttons.LevelFace{}
-		for _, th := range cs {
-			// The same case as the one-container row (review M6), by the
-			// game's own sentence capitalizer (messaging/normalize.go:190).
-			lf.Items = append(lf.Items, buttons.Item{Key: th.Ref, Label: messaging.CapitalizeStart(th.Ref), Aria: `The ` + th.Ref, Ref: th.Ref,
-				Need: messaging.SightFull, Opens: true, Sub: th.Ref})
+		for _, c := range sel.list {
+			it := s.targetItem(ruleContainer, c, ruleContainer.verb)
+			it.Opens, it.Sub = true, c.ref
+			lf.Items = append(lf.Items, it)
 		}
 		return lf, true
 	case len(rest) == 1:
@@ -188,7 +154,8 @@ func containerLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 // Each item is bound to the container (its Ref: seen, at clear sight) and to
 // itself (Holds: still in that container, which no lock has shut), so a
 // press after the item was taken, or the container closed, is refused as
-// stale (review M9).
+// stale (review M9). The lock and sight checks are this row's: the contents'
+// kind lists what the container holds and checks neither.
 func (s *interactScan) containerContents(name string) (buttons.LevelFace, bool) {
 	c, ok := s.room.Containers[name]
 	if !ok || c.Lock.IsLocked() || !s.seen().Sees(name, messaging.SightFull) {
@@ -196,11 +163,10 @@ func (s *interactScan) containerContents(name string) (buttons.LevelFace, bool) 
 	}
 	lf := buttons.LevelFace{Stay: true, Items: []buttons.Item{{Key: `look in`, Label: `Look in`, Aria: `Look in the ` + name,
 		Ref: name, Need: messaging.SightFull, Line: `look in ` + name}}}
-	s.eachCandidate(candKey{kind: tkContainerContent, param: name}, func(t candidate) bool {
+	for _, t := range s.selectFor(containerContentRule(name)).list {
 		itemName := s.targetLabel(t)
 		lf.Items = append(lf.Items, buttons.Item{Key: t.ref, Label: itemName, Aria: `Take ` + itemName + ` from the ` + name,
 			Ref: name, Need: messaging.SightFull, Holds: t.holds(), Line: `get ` + t.ref + ` from ` + name})
-		return true
-	})
+	}
 	return lf, true
 }

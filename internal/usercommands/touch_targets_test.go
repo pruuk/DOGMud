@@ -302,10 +302,27 @@ func TestTargets_None(t *testing.T) {
 }
 
 // declaredRules are the rules the package declares, with a constructor's
-// rule for a sample id; each later task of plan 3d adds the rules it
+// rules for two sample ids; each later task of plan 3d adds the rules it
 // declares.
 func declaredRules() []*targetRule {
-	return []*targetRule{ruleBackpack, ruleThrowable, ruleIdentifiable, containerContentRule(`wooden chest`)}
+	return []*targetRule{
+		ruleBackpack, ruleThrowable, ruleIdentifiable,
+		containerContentRule(`wooden chest`), containerContentRule(`iron box`),
+		// Interact's rows (Task 4).
+		ruleTalk, ruleConsider, ruleLook, ruleGet, ruleLoot, ruleCorpse, ruleContainer, ruleLock,
+		ruleRecipient, ruleMark, ruleDisenchant,
+	}
+}
+
+// Every declared rule has its own name: the selection memo is keyed by name
+// (P5), so two rules of one name would serve one's list to the other.
+func TestTargets_RuleNamesAreUnique(t *testing.T) {
+	seen := map[string]bool{}
+	for _, r := range declaredRules() {
+		require.NotEmpty(t, r.name)
+		require.False(t, seen[r.name], "two rules are named %q", r.name)
+		seen[r.name] = true
+	}
 }
 
 // canBeBare reports whether a rule's default can send the bare line.
