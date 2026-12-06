@@ -1021,6 +1021,27 @@ func TestCast_AnAreaSpellIsDimWithNoOneToStrike(t *testing.T) {
 	sparks := func() buttons.Item { return spellItemIn(t, user, room, "elemental", "sparks") }
 
 	require.False(t, sparks().Dim, "the Skeleton is here: lit")
+
+	// Owner ruling 2026-12-05, "Grey like Spike": in pitch dark out of a
+	// fight Sparks is dim with the Skeleton still here, as Spike is; at
+	// shapes it lights. A press still casts, and goes off at the Skeleton.
+	setLamp(t, user, room, 0, messaging.SightNone)
+	knowsShippedSpells(t, user, "sparks", "conviction-spike")
+	require.True(t, spellItemIn(t, user, room, "elemental", "conviction-spike").Dim, "premise: Spike is dim in pitch dark")
+	require.True(t, sparks().Dim, "pitch dark: dim, the Skeleton here or not")
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "sparks"})
+	require.True(t, castFace(t, user, room).Dim, "Cast's repeat face follows Sparks' item")
+	require.Equal(t, "cast sparks", sparks().Line, "the dim item still presses (P6)")
+	events.DrainQueuedMessagesForTest(user.UserId)
+	_, err := Cast("sparks", user, room, 0)
+	require.NoError(t, err)
+	require.True(t, c.IsCasting(), "a creature is there: the cast goes off anyway")
+	endCast(t, user)
+	buttons.SetLastCast(user.UserId, buttons.LastCast{})
+	knowsShippedSpells(t, user, "sparks") // the cast's timer and conviction reset
+	setLamp(t, user, room, 30, messaging.SightShapes)
+	require.False(t, sparks().Dim, "shapes: lit, as before")
+
 	room.RemoveMob(100)
 	t.Cleanup(func() { room.AddMob(100) })
 	require.Contains(t, room.GetPlayers(), 2, "premise: another player stands here")
@@ -1043,7 +1064,7 @@ func TestCast_AnAreaSpellIsDimWithNoOneToStrike(t *testing.T) {
 	it := sparks()
 	require.Equal(t, "cast sparks", it.Line, "a dim Sparks still presses (P6)")
 	events.DrainQueuedMessagesForTest(user.UserId)
-	_, err := Cast("sparks", user, room, 0)
+	_, err = Cast("sparks", user, room, 0)
 	require.NoError(t, err)
 	require.Contains(t, refusalRaw(user.UserId), "There is nothing here for that spell to strike.")
 	require.False(t, c.IsCasting(), "refused before the cast starts")

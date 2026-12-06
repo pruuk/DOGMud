@@ -92,8 +92,9 @@ func spellAimOf(sp *spells.SpellData) spellAim {
 // casts at the player; a raise takes the one raisable corpse here, opens
 // the list of several, and is dim with none; identify opens the carried
 // items, dim when there are none; a harmful area spell casts bare, dim
-// while actions.AreaHarmHasTarget finds no one it would strike (a press
-// still casts and the game refuses it, P6).
+// while actions.AreaHarmHasTarget finds no one it would strike, and out of
+// a fight in pitch dark (a press still casts, and the game refuses it or,
+// with a creature there, casts, P6).
 func (s *castScan) spellTap(cs knownSpell) castTap {
 	sp := cs.spell
 	tap := castTap{cs: cs, line: castLine(sp, ``)}
@@ -128,7 +129,11 @@ func (s *castScan) spellTap(cs knownSpell) castTap {
 			tap.line, tap.opens = ``, true
 		}
 	case aimsArea:
-		tap.dim = !actions.AreaHarmHasTarget(s.actorOf(), s.ctx.Room)
+		// In pitch dark out of a fight it is dim whatever is here, as a
+		// harmful single spell is there (its list is empty): owner ruling
+		// 2026-12-05, "Grey like Spike". The game's cast is unchanged.
+		tap.dim = (!s.combat && s.ctx.Sight() == messaging.SightNone) ||
+			!actions.AreaHarmHasTarget(s.actorOf(), s.ctx.Room)
 	}
 	return tap
 }

@@ -1320,7 +1320,9 @@ These register providers beside their commands, as Interact does.
   record when a craft starts.
 - `touch_cast_targets.go`: `spellAimOf` sorts a spell into none, foe, ally,
   corpse, item or area (a harmful area spell: bare, no list, dim while
-  `actions.AreaHarmHasTarget` finds no one, the cast's own refusal list); `spellTap` is a spell button's tap; `targets` and
+  `actions.AreaHarmHasTarget` finds no one, the cast's own refusal list, and
+  out of a fight in pitch dark whatever is here, as Spike is: owner ruling
+  2026-12-05, "Grey like Spike"; the game's cast is unchanged); `spellTap` is a spell button's tap; `targets` and
   `targetLevel` are its long list (Attack's pick for a harmful spell,
   `actions.HelpSingleMobAllowed` for a helpful one, `actions.FindRaiseCorpse`
   by `corpse!<serial>` for a raise, every pool identify reads by ref
