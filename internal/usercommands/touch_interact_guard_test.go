@@ -24,7 +24,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/activity"
 	"github.com/GoMudEngine/GoMud/internal/state/awareness"
-	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
@@ -224,11 +223,15 @@ var touchScenes = []touchScene{
 		addSkeleton(t, r, 101)
 		talkative(t, 100, 101)
 	}, offers: []string{"talk #100", "talk #101"}},
-	// Give's people in the lit room: creatures, then players.
+	// Give's people in the lit room: creatures, then players. The sword
+	// carries a fixed uuid so an offer can name Give's second level's line
+	// to Cordelia (@3), the players half of the list.
 	{name: "a lit room with two players", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
 		addPlayer(t, r)
-		carry(t, u, items.New(10001))
-	}, offers: []string{"give !"}},
+		sword := items.New(10001)
+		require.NoError(t, sword.UUID.UnmarshalText([]byte(litRoomSwordUUID)))
+		carry(t, u, sword)
+	}, offers: []string{"give !10001:" + litRoomSwordUUID + " @2", "give !10001:" + litRoomSwordUUID + " @3"}},
 	// In the dark every list is empty and Attack is dim.
 	{name: "a pitch-dark room", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
 		setLamp(t, u, r, 0, messaging.SightNone)
@@ -239,7 +242,7 @@ var touchScenes = []touchScene{
 		orig := r.Containers
 		t.Cleanup(func() { r.Containers = orig })
 		r.Containers = map[string]rooms.Container{"wooden chest": {Items: []items.Item{items.New(10001), items.New(10001)}}}
-	}, offers: []string{"look in wooden chest", "get !"}},
+	}, succeed: []string{"look in wooden chest", "get !"}},
 	// A companion is on the ally list and never on Attack's.
 	{name: "a companion", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
 		addSkeleton(t, r, 101)
@@ -268,18 +271,14 @@ var touchScenes = []touchScene{
 	{name: "an enchanter with two rings", setup: twoRingScene, offers: []string{"craft Test Bond"}},
 }
 
-// fightPlayer puts user in a fight with player userId, as fight does with
-// the Skeleton, and ends it at cleanup.
+// litRoomSwordUUID is the lit two-player scene's sword's uuid, fixed so its
+// Give lines can be named in the scene's offers.
+const litRoomSwordUUID = `1-03763dcf4df3800-01-00000000000000`
+
+// fightPlayer puts user in a fight with player userId (fightWith).
 func fightPlayer(t *testing.T, user *users.UserRecord, userId int) {
 	t.Helper()
-	require.NoError(t, user.Character.CombatPhase.TransitionToEngaging(
-		combatphase.EngagingData{Target: state.ActorRef{UserId: userId}}, state.TransitionReason{}))
-	t.Cleanup(func() {
-		user.Character.CombatPhase = combatphase.NewMachine()
-		buttons.EndFight(user.UserId)
-	})
-	require.True(t, user.Character.IsInCombat(), "premise: fighting")
-	require.Equal(t, userId, user.Character.CurrentCombatTarget().UserId, "premise: the target is player %d", userId)
+	fightWith(t, user, state.ActorRef{UserId: userId})
 }
 
 // foeLeftScene is a fight whose foe, the Skeleton, has left the room, with

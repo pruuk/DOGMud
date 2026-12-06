@@ -53,12 +53,19 @@ var goldenDecks = func() []goldenDeckKind {
 // item by its pool and index. Ordinals in labels ("Skeleton #2") and slot
 // specifiers ("ring#2") are left alone: they are what the player reads. So
 // is a container's ref, its name ("wooden chest"): it is the same on every
-// run and the player reads it in arias.
+// run and the player reads it in arias. An id already named otherwise
+// panics: two objects must never merge into one name.
 func goldenNames(u *users.UserRecord, r *rooms.Room, v actions.Visible) map[string]string {
 	out := map[string]string{}
+	put := func(id, n string) {
+		if was, ok := out[id]; ok && was != n {
+			panic(fmt.Sprintf("goldenNames: %q is both %s and %s", id, was, n))
+		}
+		out[id] = n
+	}
 	for i, th := range v.Things {
 		if th.Ref != `` && th.Kind != actions.VisibleContainer {
-			out[th.Ref] = fmt.Sprintf(`<%s:%d>`, th.Kind, i)
+			put(th.Ref, fmt.Sprintf(`<%s:%d>`, th.Kind, i))
 		}
 	}
 	pool := func(name string, its []items.Item) {
@@ -70,9 +77,9 @@ func goldenNames(u *users.UserRecord, r *rooms.Room, v actions.Visible) map[stri
 				continue
 			}
 			n := fmt.Sprintf(`<%s:%d>`, name, i)
-			out[its[i].ShorthandId()] = n
+			put(its[i].ShorthandId(), n)
 			if !its[i].UUID.IsNil() {
-				out[its[i].UUID.String()] = n // a slot item's key (Task 9)
+				put(its[i].UUID.String(), n) // a slot item's key (Task 9)
 			}
 		}
 	}
@@ -165,41 +172,123 @@ func goldenHeader(scene, deckName string) string {
 	return fmt.Sprintf("== %s / %s\n", scene, deckName)
 }
 
+// goldenLine is one record line as recordDeck builds it, with what
+// resolveChildren needs: a level header's depth and path, an opening item's
+// depth and the path of the level it opens.
+type goldenLine struct {
+	text   string
+	header bool   // a level's "L" line
+	item   bool   // a level item's "I" line
+	depth  int    // the level's depth (header, item)
+	path   string // a header's path; an opening item's child's path
+	opens  bool   // an item that opens a level on a tap or a long press
+}
+
+// resolveChildren ends each opening item's line with what its level held
+// when the walk opened it: "child=N" items, "child=none" when it built no
+// item or reset (the walk visits nothing there), "child=unwalked" at
+// MaxDepth. Walk visits a level's items, then each child level's subtree in
+// the items' order, so a level's children are the next headers one level
+// deeper before its subtree ends, matched to its opening items in order.
+func resolveChildren(lines []goldenLine) {
+	for h := range lines {
+		if !lines[h].header {
+			continue
+		}
+		d := lines[h].depth
+		var openers []int
+		k := h + 1
+		for ; k < len(lines) && lines[k].item && lines[k].depth == d; k++ {
+			if lines[k].opens {
+				openers = append(openers, k)
+			}
+		}
+		var children []int
+		for ; k < len(lines); k++ {
+			if !lines[k].header && !lines[k].item {
+				break // the next top-level button
+			}
+			if lines[k].header && lines[k].depth <= d {
+				break // the subtree ended
+			}
+			if lines[k].header && lines[k].depth == d+1 {
+				children = append(children, k)
+			}
+		}
+		for _, o := range openers {
+			switch {
+			case d >= buttons.MaxDepth:
+				lines[o].text += ` child=unwalked`
+			case len(children) > 0 && lines[children[0]].path == lines[o].path:
+				lines[o].text += fmt.Sprintf(` child=%d`, lines[children[0]].items())
+				children = children[1:]
+			default:
+				lines[o].text += ` child=none`
+			}
+		}
+	}
+}
+
+// items is a header line's item count, read back from its text.
+func (l goldenLine) items() int {
+	var n int
+	_, _ = fmt.Sscanf(l.text[strings.LastIndex(l.text, `items=`):], `items=%d`, &n)
+	return n
+}
+
 // recordDeck walks user's deck in room and writes the record lines.
 func recordDeck(user *users.UserRecord, room *rooms.Room, sc touchScene, deckName string, deck connections.DeckReport, fresh bool) string {
 	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: deck, ScreenReader: sc.sr}
 	names := goldenNames(user, room, ctx.Visible())
 	q := func(s string) string { return fmt.Sprintf(`%q`, canonical(s, names)) }
-	var b strings.Builder
-	b.WriteString(goldenHeader(sc.name, deckName))
+	qPath := func(steps []string) string {
+		out := make([]string, len(steps))
+		for i, p := range steps {
+			out[i] = q(p)
+		}
+		return `[` + strings.Join(out, ` `) + `]`
+	}
+	var lines []goldenLine
 	var lastLevel *buttons.Level
 	visit := func(v buttons.Visit) {
 		bt := v.Button
-		path := make([]string, len(v.Path))
-		for i, p := range v.Path {
-			path[i] = q(p)
-		}
+		path := qPath(v.Path)
 		if v.Level != nil && v.Level != lastLevel {
 			lastLevel = v.Level
 			back := `-`
 			if v.Level.Back != nil {
 				back = q(v.Level.Back.Label) + `/` + q(v.Level.Back.Aria)
 			}
-			fmt.Fprintf(&b, "  L root=%s depth=%d path=[%s] back=%s more=%v stay=%v items=%d\n",
-				q(v.Root), v.Depth, strings.Join(path, ` `), back, v.Level.More, v.Level.Stay, len(v.Level.Items))
+			lines = append(lines, goldenLine{header: true, depth: v.Depth, path: path,
+				text: fmt.Sprintf("  L root=%s depth=%d path=%s back=%s more=%v stay=%v items=%d",
+					q(v.Root), v.Depth, path, back, v.Level.More, v.Level.Stay, len(v.Level.Items))})
 		}
-		fmt.Fprintf(&b, "  %s root=%s home=%s depth=%d path=[%s] cell=%d label=%s aria=%s icon=%s kind=%s bhome=%s dim=%v warn=%s long=%v opens=%v longOpens=%v plain=%v pin=%v health=%d flee=%v",
-			map[bool]string{true: `I`, false: `T`}[v.Item != nil], q(v.Root), q(v.RootHome), v.Depth, strings.Join(path, ` `),
+		kind := `T`
+		if v.Item != nil {
+			kind = `I`
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "  %s root=%s home=%s depth=%d path=%s cell=%d label=%s aria=%s icon=%s kind=%s bhome=%s dim=%v warn=%s long=%v opens=%v longOpens=%v plain=%v pin=%v health=%d flee=%v",
+			kind, q(v.Root), q(v.RootHome), v.Depth, path,
 			bt.Cell, q(bt.Label), q(bt.Aria), q(bt.Icon), q(bt.Kind), q(bt.Home), bt.Dim, q(bt.Warn), bt.Long, bt.Opens, bt.LongOpens,
 			bt.Plain, bt.Pin, bt.Health, bt.Flee)
+		gl := goldenLine{}
 		if it := v.Item; it != nil {
 			holdsNow := `-`
 			if it.Holds != nil {
 				holdsNow = fmt.Sprint(it.Holds(ctx.Fresh()))
 			}
-			fmt.Fprintf(&b, " | key=%s ref=%s need=%d holds=%s holdsNow=%s line=%s sub=%s longSub=%s itemHome=%s itemKind=%s stay=%v",
+			fmt.Fprintf(&b, " | key=%s ref=%s need=%d holds=%s holdsNow=%s line=%s sub=%s longSub=%s itemHome=%s itemKind=%s stay=%v fullLabel=%s itemAria=%s",
 				q(it.Key), q(it.Ref), it.Need, holdsName(it.Holds), holdsNow, q(it.Line), q(it.Sub), q(it.LongSub),
-				q(it.Home), q(it.Kind), v.Level.Stay)
+				q(it.Home), q(it.Kind), v.Level.Stay, q(it.Label), q(it.Aria))
+			gl.item, gl.depth = true, v.Depth
+			step := it.Sub
+			if !it.Opens {
+				step = it.LongSub
+			}
+			if step != `` {
+				gl.opens, gl.path = true, qPath(append(slices.Clone(v.Path), step))
+			}
 		} else if !bt.Opens {
 			// A top-level button that runs a line, pressed as the deck presses
 			// it; with a long press of its own, that press too.
@@ -210,14 +299,21 @@ func recordDeck(user *users.UserRecord, room *rooms.Room, sc touchScene, deckNam
 				fmt.Fprintf(&b, " longPress=%s ok=%v stay=%v", q(res.Line), res.OK, res.Stay)
 			}
 		}
-		b.WriteString("\n")
+		gl.text = b.String()
+		lines = append(lines, gl)
 	}
 	if fresh {
 		buttons.WalkFresh(ctx, visit)
 	} else {
 		buttons.Walk(ctx, visit)
 	}
-	return b.String()
+	resolveChildren(lines)
+	var out strings.Builder
+	out.WriteString(goldenHeader(sc.name, deckName))
+	for _, l := range lines {
+		out.WriteString(l.text + "\n")
+	}
+	return out.String()
 }
 
 // requireSameRecord fails with the first lines where got leaves want.
@@ -299,19 +395,22 @@ func TestTouchDeck_Golden(t *testing.T) {
 // user 1 outside the user record (a level's cell memo, a settled fight)
 // does not reach the record; each golden scene starts with buttons.Forget.
 func TestTouchDeck_GoldenIgnoresLeftovers(t *testing.T) {
-	t.Cleanup(func() { buttons.Forget(1) })
+	var uid int
 	t.Run(`leave state behind`, func(t *testing.T) {
 		t.Cleanup(seedAllRegistries())
 		user, room := getTestUserAndRoom(t)
+		uid = user.UserId
 		sceneNamed(t, `a fight with two foes`).setup(t, user, room)
 		ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: goldenDecks[0].deck}
 		buttons.BuildTop(ctx)
 		lv := buttons.Open(ctx, buttons.RoleId(user.UserId, buttons.RoleInteract), 1, false)
 		require.False(t, lv.Reset, "premise: Interact opens, leaving its cell memo")
 	})
+	require.NotZero(t, uid, "premise: the scene ran")
+	t.Cleanup(func() { buttons.Forget(uid) })
 	// After the scene's cleanup, which ends its own fight (fight's EndFight).
-	buttons.SetFight(1, buttons.Fight{Moves: []string{`bash`, `fire`}, Context: []string{``, ``, ``}})
-	_, fought := buttons.FightOf(1)
+	buttons.SetFight(uid, buttons.Fight{Moves: []string{`bash`, `fire`}, Context: []string{``, ``, ``}})
+	_, fought := buttons.FightOf(uid)
 	require.True(t, fought, "premise: a settled fight is left behind")
 	sc := sceneNamed(t, `a fight with a bow, a potion and a cast`)
 	d := goldenDecks[0]

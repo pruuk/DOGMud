@@ -54,13 +54,21 @@ func keysOf(t *testing.T, user *users.UserRecord, room *rooms.Room, path ...stri
 // this test's settled moves or contextual slots.
 func fight(t *testing.T, user *users.UserRecord) {
 	t.Helper()
+	fightWith(t, user, state.ActorRef{MobInstanceId: 100})
+}
+
+// fightWith puts user in a fight aimed at target, a creature or a player.
+// Its cleanup ends the fight and the deck's fight record (plan 3c K19).
+func fightWith(t *testing.T, user *users.UserRecord, target state.ActorRef) {
+	t.Helper()
 	require.NoError(t, user.Character.CombatPhase.TransitionToEngaging(
-		combatphase.EngagingData{Target: state.ActorRef{MobInstanceId: 100}}, state.TransitionReason{}))
+		combatphase.EngagingData{Target: target}, state.TransitionReason{}))
 	t.Cleanup(func() {
 		user.Character.CombatPhase = combatphase.NewMachine()
 		buttons.EndFight(user.UserId)
 	})
 	require.True(t, user.Character.IsInCombat(), "premise: fighting")
+	require.Equal(t, target, user.Character.CurrentCombatTarget(), "premise: the fight's target")
 }
 
 // talkative gives each mob instance a dialogue file, keyed by its own
