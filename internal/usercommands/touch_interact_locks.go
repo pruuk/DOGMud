@@ -159,7 +159,7 @@ func (s *interactScan) thief() bool {
 
 // marks are the creatures a thief can name.
 func (s *interactScan) marks() []actions.VisibleThing {
-	return s.things(actions.VisibleCreature, messaging.SightFull)
+	return s.things(messaging.SightFull)
 }
 
 // stealItem always picks a target: a theft never runs from one tap.

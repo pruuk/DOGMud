@@ -301,6 +301,35 @@ func TestTargets_None(t *testing.T) {
 	require.False(t, ok)
 }
 
+// declaredRules are the rules the package declares, with a constructor's
+// rule for a sample id; each later task of plan 3d adds the rules it
+// declares.
+func declaredRules() []*targetRule {
+	return []*targetRule{ruleBackpack, ruleThrowable, ruleIdentifiable, containerContentRule(`wooden chest`)}
+}
+
+// canBeBare reports whether a rule's default can send the bare line.
+func canBeBare(r *targetRule) bool {
+	switch r.deflt {
+	case dfSelf, dfFoeElseOneHostile, dfGameAims, dfBareIfOnly:
+		return true
+	}
+	return false
+}
+
+// A rule whose tap can send the bare line has a line to send; and a bare
+// selection of a rule with none builds an item with no line, never a panic.
+func TestTargets_BareRulesHaveALine(t *testing.T) {
+	for _, r := range declaredRules() {
+		require.False(t, canBeBare(r) && r.line == nil, "rule %q can be bare and has no line", r.name)
+	}
+	require.True(t, canBeBare(&targetRule{deflt: dfSelf}), "premise: the check can fail")
+	s := &interactScan{}
+	it, ok := s.selTapItem(selection{rule: &targetRule{name: `t-no-line`, deflt: dfSelf}, bare: true}, `k`, `K`, `K`)
+	require.True(t, ok)
+	require.Empty(t, it.Line)
+}
+
 // One scan per kind, need and parameter: three rules of one key, each with
 // its own name and default, scan the room once.
 func TestTargets_OneScanPerKind(t *testing.T) {

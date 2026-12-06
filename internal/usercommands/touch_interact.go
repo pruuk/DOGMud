@@ -114,10 +114,12 @@ type interactScan struct {
 	sels    []selEntry   // one per rule name (selectFor)
 	locks   []lockTarget // tkLock's locks, read once
 	foeMemo []foeClass   // tkFoe's class of each thing seen, read once
-	// scans counts eachCandidate passes: the top build's guard pins it
-	// (TestTouchGuard_TheTopBuildScansNoMore). Test-only: nothing reads it
-	// in the game.
-	scans int
+	// Test-only counters: nothing reads them in the game. scans counts
+	// eachCandidate passes (TestTargets_OneScanPerKind); foeReads counts the
+	// foe classes read (each runs CheckPlayerHarm and HostileTo), and names
+	// the labels and item names made (label, targetLabel), the two costs the
+	// top build's guard pins (TestTouchGuard_TheTopBuildScansNoMore).
+	scans, foeReads, names int
 }
 
 // newInteractScan is ctx's scan, reading nothing yet (interactScanOf
@@ -235,7 +237,7 @@ func lookLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 // (conversation.TopicsFor: a dialogue file, not charmed; review I2).
 func (s *interactScan) talkThings() []actions.VisibleThing {
 	out := []actions.VisibleThing{}
-	for _, th := range awake(s.things(actions.VisibleCreature, messaging.SightFull)) {
+	for _, th := range awake(s.things(messaging.SightFull)) {
 		if conversation.TopicsFor(mobOf(th.Ref)) != nil {
 			out = append(out, th)
 		}

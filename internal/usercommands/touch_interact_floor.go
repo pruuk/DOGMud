@@ -197,8 +197,9 @@ func (s *interactScan) containerContents(name string) (buttons.LevelFace, bool) 
 	lf := buttons.LevelFace{Stay: true, Items: []buttons.Item{{Key: `look in`, Label: `Look in`, Aria: `Look in the ` + name,
 		Ref: name, Need: messaging.SightFull, Line: `look in ` + name}}}
 	s.eachCandidate(candKey{kind: tkContainerContent, param: name}, func(t candidate) bool {
-		lf.Items = append(lf.Items, buttons.Item{Key: t.ref, Label: t.name, Aria: `Take ` + t.name + ` from the ` + name,
-			Ref: name, Need: messaging.SightFull, Holds: t.holds, Line: `get ` + t.ref + ` from ` + name})
+		itemName := s.targetLabel(t)
+		lf.Items = append(lf.Items, buttons.Item{Key: t.ref, Label: itemName, Aria: `Take ` + itemName + ` from the ` + name,
+			Ref: name, Need: messaging.SightFull, Holds: t.holds(), Line: `get ` + t.ref + ` from ` + name})
 		return true
 	})
 	return lf, true

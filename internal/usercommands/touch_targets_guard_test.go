@@ -517,56 +517,111 @@ var topBuildScansExcept = map[string]int64{
 	"a foe who left / sideways":                               0,
 }
 
-// topBuildCandScans is how many candidate scans (interactScan.scans, one per
-// eachCandidate pass) one BuildTop makes on every scene and deck, pinned
-// 2026-12-06 in plan 3d Task 3, before any provider moved onto the selector:
-// once out of a fight, Attack's list read for its face and shared by Cast's
-// harmful tap and the move cells (topBuildCandScansExcept lists the others).
-// VisibleHere's memo hides a second pass of HostileTo and CheckPlayerHarm,
-// so this is the count that sees one. A later task may lower a number, never
-// raise one; the test requires it exactly, so a lowering re-pins it here
-// with the date.
-const topBuildCandScans = 1
+// topCost is what one BuildTop spends past the room scan, the work
+// VisibleHere's memo hides: foe classes read (interactScan.foeReads, each a
+// CheckPlayerHarm and HostileTo run), HostileTo calls anywhere
+// (actions.HostileToCalls, so one outside the selector counts too), and
+// labels and item names made (interactScan.names).
+type topCost struct{ foeReads, hostileTo, names int64 }
 
-// topBuildCandScansExcept are the scenes whose top build makes other than
-// topBuildCandScans candidate scans, by "scene / deck", pinned 2026-12-06
-// (plan 3d Task 3): in a fight the top reads no room list (U24).
-var topBuildCandScansExcept = map[string]int{
-	"a fight with two foes / upright":                         0,
-	"a fight with two foes / sideways":                        0,
-	"a fight with a bow, a potion and a cast / upright":       0,
-	"a fight with a bow, a potion and a cast / sideways":      0,
-	"a fight against a player with a bow / upright":           0,
-	"a fight against a player with a bow / sideways":          0,
-	"a caster with a bow in a fight with two foes / upright":  0,
-	"a caster with a bow in a fight with two foes / sideways": 0,
-	"a foe who left / upright":                                0,
-	"a foe who left / sideways":                               0,
+// topBuildCosts is topCost for every scene and deck, by "scene / deck",
+// pinned 2026-12-06 in plan 3d Task 3 before any provider moved onto the
+// selector. The face reads (P4) may pass over the candidates as often as
+// they like, since foeMemo reads each class once a build; what is pinned is
+// what costs. Out of a fight every thing seen is classed once (Attack's
+// face); in a fight and in the dark nothing is; no top build makes a name.
+// A later task may lower a number, never raise one; the test requires it
+// exactly, so a lowering re-pins it here with the date.
+var topBuildCosts = map[string]topCost{
+	"an NPC room / upright":                                   {2, 1, 0},
+	"an NPC room / sideways":                                  {2, 1, 0},
+	"a fight with two foes / upright":                         {0, 0, 0},
+	"a fight with two foes / sideways":                        {0, 0, 0},
+	"a fight with a bow, a potion and a cast / upright":       {0, 0, 0},
+	"a fight with a bow, a potion and a cast / sideways":      {0, 0, 0},
+	"an empty room / upright":                                 {1, 0, 0},
+	"an empty room / sideways":                                {1, 0, 0},
+	"a forge / upright":                                       {2, 1, 0},
+	"a forge / sideways":                                      {2, 1, 0},
+	"a forge, last craft recorded / upright":                  {2, 1, 0},
+	"a forge, last craft recorded / sideways":                 {2, 1, 0},
+	"a Walking Chrysalis enchanter / upright":                 {2, 1, 0},
+	"a Walking Chrysalis enchanter / sideways":                {2, 1, 0},
+	"a shop / upright":                                        {3, 2, 0},
+	"a shop / sideways":                                       {3, 2, 0},
+	"a bank / upright":                                        {2, 1, 0},
+	"a bank / sideways":                                       {2, 1, 0},
+	"two same-stem corpses, one removed / upright":            {4, 1, 0},
+	"two same-stem corpses, one removed / sideways":           {4, 1, 0},
+	"a player corpse / upright":                               {3, 1, 0},
+	"a player corpse / sideways":                              {3, 1, 0},
+	"a thief / upright":                                       {3, 1, 0},
+	"a thief / sideways":                                      {3, 1, 0},
+	"a key holder / upright":                                  {3, 1, 0},
+	"a key holder / sideways":                                 {3, 1, 0},
+	"an enchanting circle / upright":                          {2, 1, 0},
+	"an enchanting circle / sideways":                         {2, 1, 0},
+	"a forage biome / upright":                                {2, 1, 0},
+	"a forage biome / sideways":                               {2, 1, 0},
+	"a storage room / upright":                                {2, 1, 0},
+	"a storage room / sideways":                               {2, 1, 0},
+	"two swords on the floor / upright":                       {4, 1, 0},
+	"two swords on the floor / sideways":                      {4, 1, 0},
+	"a screen reader in the NPC room / upright":               {2, 1, 0},
+	"a screen reader in the NPC room / sideways":              {2, 1, 0},
+	"a caster / upright":                                      {5, 2, 0},
+	"a caster / sideways":                                     {5, 2, 0},
+	"a seated caster / upright":                               {5, 2, 0},
+	"a seated caster / sideways":                              {5, 2, 0},
+	"a screen reader's caster / upright":                      {5, 2, 0},
+	"a screen reader's caster / sideways":                     {5, 2, 0},
+	"a dim room with a creature and two players / upright":    {4, 0, 0},
+	"a dim room with a creature and two players / sideways":   {4, 0, 0},
+	"two creatures to talk to / upright":                      {3, 2, 0},
+	"two creatures to talk to / sideways":                     {3, 2, 0},
+	"a lit room with two players / upright":                   {3, 1, 0},
+	"a lit room with two players / sideways":                  {3, 1, 0},
+	"a pitch-dark room / upright":                             {0, 0, 0},
+	"a pitch-dark room / sideways":                            {0, 0, 0},
+	"an open chest with two items / upright":                  {3, 1, 0},
+	"an open chest with two items / sideways":                 {3, 1, 0},
+	"a companion / upright":                                   {3, 1, 0},
+	"a companion / sideways":                                  {3, 1, 0},
+	"a fight against a player with a bow / upright":           {0, 0, 0},
+	"a fight against a player with a bow / sideways":          {0, 0, 0},
+	"a caster with a bow in a fight with two foes / upright":  {0, 0, 0},
+	"a caster with a bow in a fight with two foes / sideways": {0, 0, 0},
+	"a foe who left / upright":                                {0, 0, 0},
+	"a foe who left / sideways":                               {0, 0, 0},
+	"an enchanter with two rings / upright":                   {2, 1, 0},
+	"an enchanter with two rings / sideways":                  {2, 1, 0},
 }
 
-// topBuildCandScansOf is how many candidate scans one BuildTop for sc on
-// deck makes (interactScanOf(ctx).scans after it).
-func topBuildCandScansOf(t *testing.T, sc touchScene, deck goldenDeckKind) int {
+// topBuildCostOf is topCost for one BuildTop of sc on deck.
+func topBuildCostOf(t *testing.T, sc touchScene, deck goldenDeckKind) topCost {
 	t.Helper()
-	var n int
-	t.Run(sc.name+`/`+deck.name+`/candidates`, func(t *testing.T) {
+	var c topCost
+	t.Run(sc.name+`/`+deck.name+`/cost`, func(t *testing.T) {
 		user, room := startScene(t, sc)
 		ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: deck.deck, ScreenReader: sc.sr}
+		before := actions.HostileToCalls.Load()
 		buttons.BuildTop(ctx)
-		n = interactScanOf(ctx).scans
+		c.hostileTo = actions.HostileToCalls.Load() - before
+		s := interactScanOf(ctx)
+		c.foeReads, c.names = int64(s.foeReads), int64(s.names)
 	})
-	return n
+	return c
 }
 
 // The per-round top build scans the room no more (#779 plan 3d, Task 2):
 // one BuildTop raises VisibleHereCalls by its pinned number on every scene
-// and deck. From Task 3 the candidate scans a face makes are pinned too
-// (interactScanOf(ctx).scans), since VisibleHere's memo hides them. Every
-// topBuildScansExcept and topBuildCandScansExcept key must name a scene and
-// deck walked here: a dead key (a scene renamed or gone) would let its scene
-// fall back to the default unnoticed.
+// and deck. From Task 3 what a face spends past the scan is pinned too
+// (topBuildCosts), since VisibleHere's memo hides it. Every
+// topBuildScansExcept key must name a scene and deck walked here, and
+// topBuildCosts must name every one: a dead key (a scene renamed or gone)
+// would let its scene fall back to the default unnoticed.
 func TestTouchGuard_TheTopBuildScansNoMore(t *testing.T) {
-	used, usedCand := map[string]bool{}, map[string]bool{}
+	used, usedCost := map[string]bool{}, map[string]bool{}
 	for _, sc := range touchScenes {
 		for _, d := range goldenDecks {
 			key := sc.name + ` / ` + d.name
@@ -577,19 +632,18 @@ func TestTouchGuard_TheTopBuildScansNoMore(t *testing.T) {
 				want = topBuildScans
 			}
 			require.Equal(t, want, topBuildDelta(t, sc, d, &actions.VisibleHereCalls), "%s: VisibleHere calls in one top build", key)
-			wantCand, ok := topBuildCandScansExcept[key]
-			if ok {
-				usedCand[key] = true
-			} else {
-				wantCand = topBuildCandScans
-			}
-			require.Equal(t, wantCand, topBuildCandScansOf(t, sc, d), "%s: candidate scans in one top build", key)
+			got := topBuildCostOf(t, sc, d)
+			t.Logf("%q: {%d, %d, %d},", key, got.foeReads, got.hostileTo, got.names)
+			wantCost, ok := topBuildCosts[key]
+			require.True(t, ok, "%s: topBuildCosts pins no cost for it", key)
+			usedCost[key] = true
+			require.Equal(t, wantCost, got, "%s: foe reads, HostileTo calls and names in one top build", key)
 		}
 	}
 	for _, key := range slices.Sorted(maps.Keys(topBuildScansExcept)) {
 		require.True(t, used[key], "topBuildScansExcept names %q, which is no scene and deck walked here", key)
 	}
-	for _, key := range slices.Sorted(maps.Keys(topBuildCandScansExcept)) {
-		require.True(t, usedCand[key], "topBuildCandScansExcept names %q, which is no scene and deck walked here", key)
+	for _, key := range slices.Sorted(maps.Keys(topBuildCosts)) {
+		require.True(t, usedCost[key], "topBuildCosts names %q, which is no scene and deck walked here", key)
 	}
 }
