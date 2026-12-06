@@ -156,3 +156,27 @@ func TestIsItemHandle(t *testing.T) {
 		t.Fatalf("isItemHandle(dagger) should be false")
 	}
 }
+
+// Owner ruling 2026-12-05: identify reaches a component-bag item by the
+// deck's ref. FindItemOrBagRef finds it so; a name does not reach the bag,
+// and FindItem itself keeps its reach.
+func TestFindItemOrBagRef_TheBagByRefOnly(t *testing.T) {
+	registerHandleTestSpec(t)
+	bagged := items.New(testHandleItemId)
+	c := &Character{ComponentItems: []items.Item{bagged}}
+
+	got, src, found := c.FindItemOrBagRef(bagged.ShorthandId())
+	if !found || got.UUID != bagged.UUID || src != "components" {
+		t.Fatalf("by ref: found=%v src=%q uuid=%s, want the bag item", found, src, got.UUID)
+	}
+	if _, _, found := c.FindItemOrBagRef("widget"); found {
+		t.Fatalf("by name: the bag is not searched")
+	}
+	if _, _, found := c.FindItem(bagged.ShorthandId()); found {
+		t.Fatalf("FindItem by ref: the bag is not searched")
+	}
+	c.ComponentItems = nil
+	if _, _, found := c.FindItemOrBagRef(bagged.ShorthandId()); found {
+		t.Fatalf("by ref, the bag empty: not found")
+	}
+}

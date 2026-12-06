@@ -541,6 +541,15 @@ func TestCast_IdentifyOpensTheCarriedItems(t *testing.T) {
 	require.True(t, byRefs[ref].Holds(interactCtx(user, room)))
 	c.Items = nil
 	require.False(t, byRefs[ref].Holds(interactCtx(user, room)), "gone: stale")
+
+	// Owner ruling 2026-12-05: a component-bag item is read by its ref too.
+	origBag := c.ComponentItems
+	t.Cleanup(func() { c.ComponentItems = origBag })
+	c.ComponentItems = []items.Item{items.New(10001)}
+	bagged := c.ComponentItems[0].ShorthandId()
+	byRefs = byKey(castLevel(t, interactCtx(user, room), true, "mental", "identify"))
+	require.Equal(t, "cast identify "+bagged, byRefs[bagged].Line)
+	require.True(t, byRefs[bagged].Holds(interactCtx(user, room)), "identify finds the bag item by its ref: the press holds")
 }
 
 // Review: a summon whose component the player lacks stays hidden whether

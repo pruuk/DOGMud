@@ -901,8 +901,9 @@ func resolveIdentify(user *users.UserRecord, itemName string, room *rooms.Room) 
 		return false
 	}
 
-	// Search backpack and equipped items as a single pool
-	matchItem, _, found := user.Character.FindItem(itemName)
+	// Search backpack and equipped items as a single pool, and the component
+	// bag for an item ref (the deck's identify list names bag items so).
+	matchItem, _, found := user.Character.FindItemOrBagRef(itemName)
 
 	if !found {
 		refusal.NotCarrying(user, itemName)

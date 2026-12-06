@@ -32,6 +32,25 @@ func itemMatchesHandle(itm items.Item, handle string) bool {
 	return itm.ItemId > 0 && itm.UUID.String() == handle
 }
 
+// FindItemOrBagRef is FindItem, and for an item ref ("!<id>:<uuid>", the
+// form Item.ShorthandId writes and the touch deck's identify list sends) the
+// component bag too, which FindItem searches only for an "@" handle. A name
+// still finds what FindItem finds and nothing more. Identify alone reads it
+// (owner ruling 2026-12-05): the other FindItem callers, salvage among them,
+// keep their reach.
+func (c *Character) FindItemOrBagRef(itemName string) (items.Item, string, bool) {
+	if itm, source, ok := c.FindItem(itemName); ok {
+		return itm, source, ok
+	}
+	if !strings.HasPrefix(itemName, "!") {
+		return items.Item{}, "", false
+	}
+	if _, full := items.FindMatchIn(itemName, c.ComponentItems...); full.ItemId > 0 {
+		return full, "components", true
+	}
+	return items.Item{}, "", false
+}
+
 // GetComponentBagContents returns a copy of the items currently stored inside
 // the equipped component bag. Returns an empty slice when no bag is equipped or
 // it is empty.

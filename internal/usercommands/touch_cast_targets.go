@@ -203,8 +203,9 @@ func (s *castScan) raisableHere(sp *spells.SpellData, ref string) (n int, named 
 	return n, named
 }
 
-// identifyPools are the item pools Character.FindItem searches, in its
-// order: the backpack, worn items, the potion bandolier, the component bag.
+// identifyPools are the item pools identify reads by ref
+// (Character.FindItemOrBagRef), in its order: the backpack, worn items, the
+// potion bandolier, the component bag.
 func identifyPools(c *characters.Character) [][]items.Item {
 	return [][]items.Item{c.Items, c.GetAllWornItems(), c.PotionItems, c.GetComponentBagContents()}
 }
@@ -302,10 +303,11 @@ func (s *castScan) targetLevel(cs knownSpell) (buttons.LevelFace, bool) {
 }
 
 // findsItem is an identify item's press-time check: the item is still one
-// Character.FindItem finds by its ref, as identify will look it up.
+// Character.FindItemOrBagRef finds by its ref, as identify will look it up
+// (a component-bag item included, owner ruling 2026-12-05).
 func findsItem(ref string) func(*buttons.Context) bool {
 	return func(ctx *buttons.Context) bool {
-		_, _, ok := ctx.User.Character.FindItem(ref)
+		_, _, ok := ctx.User.Character.FindItemOrBagRef(ref)
 		return ok
 	}
 }

@@ -189,6 +189,30 @@ func TestResolveSpell_IdentifyRaisesSpellLandedWhenItIdentifies(t *testing.T) {
 	require.Equal(t, 1, fired(), "identify that identified an item must raise spell_landed")
 }
 
+// Owner ruling 2026-12-05: identify cast at a component-bag item by its ref
+// (the touch deck's identify list) reads it; by name the bag stays unsearched.
+func TestResolveSpell_IdentifyReadsABagItemByRef(t *testing.T) {
+	caster, room, _ := spellLandedScene(t)
+	t.Cleanup(items.SeedItemsForTest(map[int]*items.ItemSpec{
+		spellLandedStoneId: {ItemId: spellLandedStoneId, Name: "dull stone"},
+	}))
+	fired := listenForSpellLanded(t, caster, questengine.TriggerDef{Noun: "identify"})
+	identify := &spells.SpellData{
+		SpellId: "identify", Name: "Identify",
+		AttackType: combatvocab.AttackNone, DamageType: combatvocab.DamageNonHarm, Targeting: combatvocab.TargetSelf,
+		EffectType: "identify",
+	}
+	stone := items.New(spellLandedStoneId)
+	orig := caster.Character.ComponentItems
+	caster.Character.ComponentItems = []items.Item{stone}
+	t.Cleanup(func() { caster.Character.ComponentItems = orig })
+
+	resolveSpell(caster, activity.CastingData{SpellId: "identify", SpellRest: "stone"}, identify, room)
+	require.Equal(t, 0, fired(), "by name the bag is not searched")
+	resolveSpell(caster, activity.CastingData{SpellId: "identify", SpellRest: stone.ShorthandId()}, identify, room)
+	require.Equal(t, 1, fired(), "by its ref the bag item is identified")
+}
+
 // captureSpellLanded replaces the spell_landed seam for the test and returns
 // the targets of every event resolveSpell raised, one slice per cast.
 func captureSpellLanded(t *testing.T) *[][]questengine.Target {

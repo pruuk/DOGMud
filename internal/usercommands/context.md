@@ -1323,8 +1323,9 @@ These register providers beside their commands, as Interact does.
   `actions.AreaHarmHasTarget` finds no one, the cast's own refusal list); `spellTap` is a spell button's tap; `targets` and
   `targetLevel` are its long list (Attack's pick for a harmful spell,
   `actions.HelpSingleMobAllowed` for a helpful one, `actions.FindRaiseCorpse`
-  by `corpse!<serial>` for a raise, every pool `Character.FindItem` searches
-  for identify: `identifyPools`); `legalTarget` is the one test the lists and
+  by `corpse!<serial>` for a raise, every pool identify reads by ref
+  (`Character.FindItemOrBagRef`, the component bag included, owner ruling
+  2026-12-05) for identify: `identifyPools`); `legalTarget` is the one test the lists and
   the repeat share. `hasTargetLevel` gives no long press when the list would
   hold only the target the tap already acts on. `castCasterOnly` is tied to
   the hook switch in `hooks/spell_resolution.go` by a test that parses it.

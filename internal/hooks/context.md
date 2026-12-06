@@ -2563,6 +2563,9 @@ raises nothing. Details by spell kind:
 - Charm counts only if the mob is charmed after (`IsCharmed`): a won contest
   can still bind nothing.
 - Identify counts only when `resolveIdentify` reports an item was identified.
+  It finds its item with `Character.FindItemOrBagRef`: by name what
+  `FindItem` finds, by the touch deck's `!<id>:<uuid>` ref the component bag
+  too (owner ruling 2026-12-05).
   A summon counts when `resolveCompanionSummon` reports it. Both pass
   `NoTarget()`.
 - Mob casters (`resolveMobSpell*`) raise nothing: a mob has no quests.
