@@ -1248,8 +1248,10 @@ and `get all <name>` that only matches a fixture says it is fixed in place.
 
 Every touch button that acts on something (Attack and its special moves,
 Throw, Cast and each spell, Taunt, Identify, every Interact row, the shop's
-item lists, Craft) reads its target from `touch_targets.go` and nowhere
-else. Spec: `docs/superpowers/specs/2026-12-06-touch-target-selector-design.md`.
+Sell, Appraise and Offer lists, Craft) reads its target from
+`touch_targets.go` and nowhere else. Buy lists the dealer's stock
+(`actions.BuyChoices`), and its dealer comes from `merchantsHere`, one of
+the one-home guard's allowed reads. Spec: `docs/superpowers/specs/2026-12-06-touch-target-selector-design.md`.
 
 **The model** (owner, 2026-12-06, as Conviction Spike already behaved): a
 tap acts on the button's default target; with no default, a tap opens the
@@ -1309,8 +1311,10 @@ line). Rules are package vars (`ruleTalk`, `ruleConsider`, `ruleLook`,
 - `dfSelf`: bare, landing on the player (a helpful spell; Look's room).
 - `dfBareIfOnly`: bare with exactly one candidate (an enchant's slot).
 
-**Cost rules.** Candidates are scanned once per build per `candKey` (kind,
-need, param) into `interactScan.cands` (`candidatesFor`), and selections are
+**Cost rules.** A candidate list is built once per build per `candKey`
+(kind, need, param) into `interactScan.cands` (`candidatesFor`); the face
+reads below walk the iterator again on each call and keep no list (only
+`tkWornSlot` counts from the cache). Selections are
 memoised by rule name in `interactScan.sels`; a second rule of one name that
 selects differently is a clash (`clashOf`, `ruleClash`: a panic under test,
 one log line in the game). Labels and item names are made only when items
@@ -1318,9 +1322,10 @@ are built (`targetLabel`, `label`), never by `selectFor`, so the per-round
 top build makes none. A face counts through the iterator (`countOf`,
 `listed`, `oneHostileRef`, `oneRaisable`) and builds no list (P4).
 `attackScan.moveItem` selects a fire move's rule in a fight to name the
-combat target, but only Attack's long level calls it there: a move cell's
-face reads it only out of a fight, and its in-fight line is `foeLine`
-(`touch_combat.go`). A candidate carries a
+combat target, and only Attack's moves level calls it there (the long
+press, the tap with one foe or none, or a screen reader's "Special
+attacks" item): a move cell's face reads it only out of a fight, and its
+in-fight line is `foeLine` (`touch_combat.go`). A candidate carries a
 `holdsCheck` tag, and `candidate.holds` builds the press-time check
 (`carries`, `carriedAnywhere`, `findsItem`, `inContainer`, `wornHolds`) only
 when an item is made.
@@ -1329,10 +1334,15 @@ when an item is made.
 `touch_targets.go` (or a constructor for a family), call `selectFor`, and
 build its items with `selTapItem` (the tap: default, bare line or opening
 the list, with `LongSub` when `offersMore`), `selPickItems` or
-`selPickLevel`. A new kind goes in `eachCandidate` and nowhere else. Add the
-rule to `declaredRules` in `touch_targets_test.go` so
+`selPickLevel`. A new kind is a `tk` constant and a case in
+`eachCandidate`, and its list logic lives nowhere else. Add the rule to
+`declaredRules` in `touch_targets_test.go` so
 `TestTargets_RuleNamesAreUnique` and `TestTargets_BareRulesHaveALine` see
-it, then record the golden diff below.
+it. A new press check is a `holdsCheck` tag, a case in `candidate.holds`
+and an entry in `knownHoldsBuilders`; an item that names no object goes in
+`unboundItems` with its reason. A face that reads a foe or makes a name
+changes `topBuildCosts`, which may go down and never up. Then record the
+golden diff below.
 
 **Guards** (`touch_targets_guard_test.go`):
 
@@ -1351,7 +1361,7 @@ it, then record the golden diff below.
 - A label-free top build: `TestTouchGuard_TheTopBuildMakesNoLabels`, and
   `TestTouchGuard_TheTopBuildScansNoMore` pins the scans and costs per
   scene (`topBuildScansExcept`, `topBuildCosts`).
-- Each default rule has a `TestTargets_` table test in
+- Each default rule has a `TestTargets_` test in
   `touch_targets_test.go`; `TestTargets_OneScanPerKind` pins the cache.
 
 **The golden record.** `TestTouchDeck_Golden` (`touch_deck_golden_test.go`)
@@ -1361,7 +1371,7 @@ its bindings, in `testdata/touch_deck_golden.txt`, and requires the
 leaves it unchanged. A change a player should see is recorded with
 `UPDATE_TOUCH_GOLDEN=1 go test ./internal/usercommands/ -run TestTouchDeck_Golden -count=1`,
 and the diff is read line by line: a changed line outside the scene you
-meant to change is a regression in the code, never in the record.
+meant to change is a regression: fix the code and keep the record.
 
 **The enchant slot pick** (plan 3d Task 9, spec 4.3). Craft's enchant
 recipe item opens a "which ring" level when more than one worn item of its
