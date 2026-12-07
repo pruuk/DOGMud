@@ -845,9 +845,9 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 			}
 		}
 	case tkIdentifiable:
-		// What identify can read: every item in the pools Character.FindItem,
-		// identify's own lookup, searches (identifyPools), each named by its
-		// ref.
+		// What identify can read: every item in the pools
+		// Character.FindItemOrBagRef, identify's own lookup, searches
+		// (identifyPools), each named by its ref.
 		for _, pool := range identifyPools(s.user.Character) {
 			for i := range pool {
 				if it := &pool[i]; it.IsValid() {
@@ -1146,11 +1146,12 @@ func holdsAnItem(c *characters.Character) bool {
 }
 
 // raisableHere counts, in place, the corpses sp would raise that the player
-// makes out (spellRule's raise list holds the same ones: VisibleHere lists a corpse
-// that is Listed, numbered, at any sight but none), and reports whether the
-// one ref names is among them. It reads the room's corpses directly, with
-// SelectRaiseCorpse on each alone as FindRaiseCorpse does for a ref, so the
-// face asks it each round without the room scan (guard 9).
+// makes out (spellRule's raise list holds the same ones: VisibleHere lists
+// a corpse that is Listed, numbered, at any sight but none), and reports
+// whether the one ref names is among them. It reads the room's corpses
+// directly, with SelectRaiseCorpse on each alone as FindRaiseCorpse does
+// for a ref, so the face asks it each round without the room scan
+// (guard 9).
 func (s *castScan) raisableHere(sp *spells.SpellData, ref string) (n int, named bool) {
 	room := s.ctx.Room
 	if len(room.Corpses) == 0 || s.ctx.Sight() == messaging.SightNone {

@@ -2,7 +2,12 @@ package usercommands
 
 import (
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -647,5 +652,340 @@ func TestTouchGuard_TheTopBuildScansNoMore(t *testing.T) {
 	}
 	for _, key := range slices.Sorted(maps.Keys(topBuildCosts)) {
 		require.True(t, usedCost[key], "topBuildCosts names %q, which is no scene and deck walked here", key)
+	}
+}
+
+// targetSources are the reads that build a target list (plan 3d U4): what
+// is here, what the player carries or wears. Each names the receiver it
+// must have, matched on the chain's last name ("" any receiver), so a
+// LevelFace's Items never counts (U4).
+var targetSources = []struct{ sel, recv string }{
+	{`Things`, ``}, {`Corpses`, ``}, {`PotionItems`, ``}, {`ComponentItems`, ``},
+	{`GetAllWornItems`, ``}, {`GetComponentBagContents`, ``}, {`CarriedThrowables`, ``},
+	{`KnownExitsAt`, ``}, {`VisibleHere`, ``}, {`VisibleLabels`, ``}, {`WalkItems`, ``},
+	{`GetMobs`, ``}, {`GetPlayers`, ``}, {`Equipment`, ``},
+	{`Items`, `Character`}, {`Items`, `Loot`}, {`Items`, `Containers`},
+}
+
+// targetSourceCall is the one bare call that builds a target list: the
+// enchant slot candidates (enchant_slot.go), read through touch_targets.go
+// alone.
+const targetSourceCall = `buildSlotCandidates`
+
+// targetHomeAllowed are the reads outside touch_targets.go that decide
+// whether a cell exists or how it reads, never which targets it lists,
+// keyed "file|function|selector" (function as targetFuncName names it),
+// each with why. A stale entry fails TestTouchTargets_EverySourceIsReal.
+var targetHomeAllowed = map[string]string{
+	`touch_interact_floor.go|interactScan.lootable|Items`: `whether one corpse holds an item the player may take now (D1); ` +
+		`a yes or no that touch_targets.go's lootableTarget calls as the corpse pick's legal check, listing nothing`,
+	`touch_interact_floor.go|interactScan.corpseActions|Items`: `whether Salvage is dimmed: the corpse still holds loot (B20); ` +
+		`it lists nothing`,
+	`touch_interact_trade.go|merchantsHere|GetPlayers`: `who the dealer is (dealer, R23: one merchant a room); ` +
+		`the Shop cell exists only with one seen clearly, and no line names a merchant`,
+	`touch_interact_trade.go|merchantsHere|GetMobs`: `who the dealer is (dealer, R23: one merchant a room); ` +
+		`the Shop cell exists only with one seen clearly, and no line names a merchant`,
+	`touch_interact_trade.go|shopLevel|GetMobs`: `whether Offer shows: a merchant mob is here, offer's own gate ` +
+		`(offer.go, room.GetMobs(rooms.FindMerchant)); it lists nothing`,
+}
+
+// targetRead is one read of a target source: its line, the function it
+// sits in, and the selector (or bare call) read.
+type targetRead struct {
+	line    int
+	fn, sel string
+}
+
+// targetFuncName names a function as the finder-view guard does:
+// "Recv.Name" for a method, "Name" for a function.
+func targetFuncName(fd *ast.FuncDecl) string {
+	if fd.Recv == nil || len(fd.Recv.List) == 0 {
+		return fd.Name.Name
+	}
+	t := fd.Recv.List[0].Type
+	if st, ok := t.(*ast.StarExpr); ok {
+		t = st.X
+	}
+	if id, ok := t.(*ast.Ident); ok {
+		return id.Name + `.` + fd.Name.Name
+	}
+	return fd.Name.Name
+}
+
+// targetChainEnd is the last name of a receiver chain: Character for
+// u.Character, Containers for an index of r.Containers, an alias's kind
+// for an alias, "" for a call or anything else.
+func targetChainEnd(e ast.Expr, aliases map[string]string) string {
+	switch x := e.(type) {
+	case *ast.Ident:
+		if k, ok := aliases[x.Name]; ok {
+			return k
+		}
+		return x.Name
+	case *ast.SelectorExpr:
+		return x.Sel.Name
+	case *ast.IndexExpr:
+		if targetChainEnd(x.X, aliases) == `Containers` {
+			return `Containers`
+		}
+	case *ast.ParenExpr:
+		return targetChainEnd(x.X, aliases)
+	case *ast.StarExpr:
+		return targetChainEnd(x.X, aliases)
+	case *ast.UnaryExpr:
+		return targetChainEnd(x.X, aliases)
+	}
+	return ``
+}
+
+// targetAliasKinds are the chain ends an identifier can stand for: a
+// character, a corpse's loot, a room's container.
+var targetAliasKinds = map[string]bool{`Character`: true, `Loot`: true, `Containers`: true}
+
+// targetTypeKind is the alias kind a declared type gives: Character for
+// characters.Character or a pointer to one, Containers for rooms.Container
+// or a pointer to one, "" otherwise.
+func targetTypeKind(e ast.Expr) string {
+	if st, ok := e.(*ast.StarExpr); ok {
+		e = st.X
+	}
+	sel, ok := e.(*ast.SelectorExpr)
+	if !ok {
+		return ``
+	}
+	pkg, ok := sel.X.(*ast.Ident)
+	switch {
+	case !ok:
+		return ``
+	case pkg.Name == `characters` && sel.Sel.Name == `Character`:
+		return `Character`
+	case pkg.Name == `rooms` && sel.Sel.Name == `Container`:
+		return `Containers`
+	}
+	return ``
+}
+
+// targetAliases maps each identifier in decl that stands for a character,
+// a loot or a container to that kind: parameters and vars of such a type,
+// identifiers assigned from a chain ending in one, range values over
+// Containers. It repeats until nothing is added, so an alias of an alias
+// counts. Names are not scoped: a reused name counts wherever it is read.
+func targetAliases(decl ast.Node) map[string]string {
+	aliases := map[string]string{}
+	add := func(e ast.Expr, kind string) bool {
+		id, ok := e.(*ast.Ident)
+		if !ok || id.Name == `_` || !targetAliasKinds[kind] || aliases[id.Name] == kind {
+			return false
+		}
+		aliases[id.Name] = kind
+		return true
+	}
+	for changed := true; changed; {
+		changed = false
+		ast.Inspect(decl, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.Field:
+				for _, name := range x.Names {
+					changed = add(name, targetTypeKind(x.Type)) || changed
+				}
+			case *ast.ValueSpec:
+				for i, name := range x.Names {
+					if x.Type != nil {
+						changed = add(name, targetTypeKind(x.Type)) || changed
+					} else if len(x.Values) == len(x.Names) {
+						changed = add(name, targetChainEnd(x.Values[i], aliases)) || changed
+					}
+				}
+			case *ast.AssignStmt:
+				if len(x.Lhs) == len(x.Rhs) {
+					for i, lhs := range x.Lhs {
+						changed = add(lhs, targetChainEnd(x.Rhs[i], aliases)) || changed
+					}
+				} else if len(x.Lhs) == 2 && len(x.Rhs) == 1 {
+					// c, ok := r.Containers[name]: the comma-ok index.
+					changed = add(x.Lhs[0], targetChainEnd(x.Rhs[0], aliases)) || changed
+				}
+			case *ast.RangeStmt:
+				if x.Value != nil && targetChainEnd(x.X, aliases) == `Containers` {
+					changed = add(x.Value, `Containers`) || changed
+				}
+			}
+			return true
+		})
+	}
+	return aliases
+}
+
+// targetIsSource reports whether a selector reads a target source: its
+// name is in targetSources and its receiver chain ends where that source
+// says.
+func targetIsSource(x *ast.SelectorExpr, aliases map[string]string) bool {
+	for _, src := range targetSources {
+		if x.Sel.Name == src.sel && (src.recv == `` || targetChainEnd(x.X, aliases) == src.recv) {
+			return true
+		}
+	}
+	return false
+}
+
+// targetReads parses one file's source and returns every read of a target
+// source in it, by syntax alone (no go/types: golang.org/x/tools is not in
+// go.mod). Comments and strings are never read.
+func targetReads(name, src string) ([]targetRead, error) {
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, name, src, 0)
+	if err != nil {
+		return nil, err
+	}
+	var out []targetRead
+	for _, decl := range f.Decls {
+		fn := `(package)`
+		if fd, ok := decl.(*ast.FuncDecl); ok {
+			fn = targetFuncName(fd)
+		}
+		aliases := targetAliases(decl)
+		ast.Inspect(decl, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.SelectorExpr:
+				if targetIsSource(x, aliases) {
+					out = append(out, targetRead{fset.Position(x.Sel.Pos()).Line, fn, x.Sel.Name})
+				}
+			case *ast.CallExpr:
+				if id, ok := x.Fun.(*ast.Ident); ok && id.Name == targetSourceCall {
+					out = append(out, targetRead{fset.Position(id.Pos()).Line, fn, id.Name})
+				}
+			}
+			return true
+		})
+	}
+	return out, nil
+}
+
+// targetHomeViolations names each read of a target source in one file's
+// source that targetHomeAllowed does not list, as "file:line function
+// selector". A file that does not parse is one violation.
+func targetHomeViolations(name, src string) []string {
+	reads, err := targetReads(name, src)
+	if err != nil {
+		return []string{fmt.Sprintf("%s: does not parse: %v", name, err)}
+	}
+	var out []string
+	for _, r := range reads {
+		if _, ok := targetHomeAllowed[name+`|`+r.fn+`|`+r.sel]; !ok {
+			out = append(out, fmt.Sprintf("%s:%d %s %s", name, r.line, r.fn, r.sel))
+		}
+	}
+	return out
+}
+
+// touchSourceFiles are the non-test touch_*.go files of this package but
+// touch_targets.go, the one home, by name with their source.
+func touchSourceFiles(t *testing.T) map[string]string {
+	t.Helper()
+	entries, err := os.ReadDir(`.`)
+	require.NoError(t, err)
+	files := map[string]string{}
+	for _, e := range entries {
+		n := e.Name()
+		if !strings.HasPrefix(n, `touch_`) || !strings.HasSuffix(n, `.go`) ||
+			strings.HasSuffix(n, `_test.go`) || n == `touch_targets.go` {
+			continue
+		}
+		b, err := os.ReadFile(n)
+		require.NoError(t, err)
+		files[n] = string(b)
+	}
+	require.Contains(t, files, `touch_interact.go`, "premise: the scan reads this package's touch files")
+	return files
+}
+
+// Every target list lives in touch_targets.go (#779 plan 3d, Task 8): no
+// other touch file reads what is here, what the player carries or wears,
+// except where targetHomeAllowed says why.
+func TestTouchTargets_OneHome(t *testing.T) {
+	files := touchSourceFiles(t)
+	var out []string
+	for _, n := range slices.Sorted(maps.Keys(files)) {
+		out = append(out, targetHomeViolations(n, files[n])...)
+	}
+	require.Empty(t, out, "target lists read outside touch_targets.go:\n%s", strings.Join(out, "\n"))
+}
+
+// The one-home guard's premises: every source it looks for is a real
+// selector (or, for the bare call, a real function) in this package,
+// internal/actions or internal/buttons, so a typo cannot pass silently;
+// every receiver it requires is a real selector too; every allowlist entry
+// still matches a read.
+func TestTouchTargets_EverySourceIsReal(t *testing.T) {
+	names, funcs := map[string]bool{}, map[string]bool{}
+	for _, dir := range []string{`.`, `../actions`, `../buttons`} {
+		entries, err := os.ReadDir(dir)
+		require.NoError(t, err)
+		for _, e := range entries {
+			if !strings.HasSuffix(e.Name(), `.go`) || strings.HasSuffix(e.Name(), `_test.go`) {
+				continue
+			}
+			f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, e.Name()), nil, 0)
+			require.NoError(t, err)
+			ast.Inspect(f, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.SelectorExpr:
+					names[x.Sel.Name] = true
+				case *ast.FuncDecl:
+					funcs[x.Name.Name] = true
+				}
+				return true
+			})
+		}
+	}
+	for _, src := range targetSources {
+		require.True(t, names[src.sel], "%s is read as a selector nowhere", src.sel)
+		if src.recv != `` {
+			require.True(t, names[src.recv], "%s (the receiver of %s) is read as a selector nowhere", src.recv, src.sel)
+		}
+	}
+	require.True(t, funcs[targetSourceCall], "%s is declared nowhere", targetSourceCall)
+	seen := map[string]bool{}
+	for n, src := range touchSourceFiles(t) {
+		reads, err := targetReads(n, src)
+		require.NoError(t, err)
+		for _, r := range reads {
+			seen[n+`|`+r.fn+`|`+r.sel] = true
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(targetHomeAllowed)) {
+		require.True(t, seen[key], "targetHomeAllowed names %q, which matches no read", key)
+	}
+}
+
+// The one-home guard can fail: each read a target list is built from is
+// named, through a call, a field chain, an alias, a parameter's or var's
+// type and a container index; a LevelFace's Items, a comment and a string
+// are not.
+func TestTouchTargets_TheOneHomeGuardCanFail(t *testing.T) {
+	file := func(body string) string {
+		return "package p\n\nfunc f() {\n" + body + "\n}\n"
+	}
+	for _, c := range []struct {
+		name, src string
+		want      []string
+	}{
+		{`a range over Things`, file(`for _, th := range s.seen().Things {}`), []string{`probe.go:4 f Things`}},
+		{`a character's items`, file(`_ = u.Character.Items`), []string{`probe.go:4 f Items`}},
+		{`a level face's items`, file(`_ = lf.Items`), nil},
+		{`an alias of a character`, file("c := s.user.Character\n_ = c.Items"), []string{`probe.go:5 f Items`}},
+		{`an alias of an alias`, file("c := s.user.Character\nd := c\n_ = d.Items"), []string{`probe.go:6 f Items`}},
+		{`a parameter typed as a character`, "package p\n\nfunc f(c *characters.Character) { _ = c.Items }\n", []string{`probe.go:3 f Items`}},
+		{`a var typed as a container`, file("var ct rooms.Container\n_ = ct.Items"), []string{`probe.go:5 f Items`}},
+		{`a container by index`, file(`_ = r.Containers[n].Items`), []string{`probe.go:4 f Items`}},
+		{`a container by comma-ok index`, file("ct, ok := r.Containers[n]\n_ = ok\n_ = ct.Items"), []string{`probe.go:6 f Items`}},
+		{`a range value over containers`, file(`for _, ct := range r.Containers { _ = ct.Items }`), []string{`probe.go:4 f Items`}},
+		{`a corpse's loot`, file(`_ = c.Loot.Items`), []string{`probe.go:4 f Items`}},
+		{`a method`, "package p\n\nfunc (s *interactScan) f() { _ = s.seen().Things }\n", []string{`probe.go:3 interactScan.f Things`}},
+		{`the enchant slots`, file(`_ = buildSlotCandidates(eq, kind)`), []string{`probe.go:4 f buildSlotCandidates`}},
+		{`in a comment`, file("// s.seen().Things and u.Character.Items\n/* c := s.user.Character; _ = c.Items */"), nil},
+		{`in a string`, file("_ = `s.seen().Things u.Character.Items`\n_ = \"c := s.user.Character; _ = c.Items\""), nil},
+	} {
+		require.Equal(t, c.want, targetHomeViolations(`probe.go`, c.src), c.name)
 	}
 }
