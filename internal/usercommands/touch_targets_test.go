@@ -633,8 +633,11 @@ func TestEnchant_TwoRingsOfOneName(t *testing.T) {
 	user.Character.Equipment.Ring2.Spec = &items.ItemSpec{ItemId: 96032, Name: "copper ring", Type: items.Ring}
 	pick := openSlotPick(t, interactCtx(user, room), `Test Bond`)
 	require.Len(t, pick.Items, 2)
-	require.NotEqual(t, pick.Items[0].Label, pick.Items[1].Label)
-	require.NotEqual(t, pick.Items[0].Aria, pick.Items[1].Aria)
+	// distinctLabels numbers the clash by cell order (Ring's item first), and
+	// buildLevel gives each item's own aria the same " #N" tail.
+	require.Equal(t, []string{`Copper Ring #1`, `Copper Ring #2`}, []string{pick.Items[0].Label, pick.Items[1].Label})
+	require.Equal(t, []string{`Test Bond on your Copper Ring #1`, `Test Bond on your Copper Ring #2`},
+		[]string{pick.Items[0].Aria, pick.Items[1].Aria})
 }
 
 // Missing materials: the pick still opens (P6), every slot dimmed, its aria

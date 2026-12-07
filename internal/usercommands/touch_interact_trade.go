@@ -208,13 +208,21 @@ func (s *interactScan) recipeItems() []buttons.Item {
 		}
 		it := buttons.Item{Key: x.r.RecipeId, Label: x.r.Name, Aria: aria, Dim: x.missing,
 			Holds: recipeHolds(x.r.RecipeId), Line: `craft ` + x.r.Name}
-		// The count is enchantRule(x.r)'s scan, read without building it (P4).
-		if crafting.IsEnchantingRecipe(x.r) && s.countOf(candKey{kind: tkWornSlot, param: x.r.TargetType}) > 1 {
+		if slotPickOpens(s, x.r) {
 			it.Opens, it.Sub, it.Line = true, x.r.RecipeId, ``
 		}
 		items = append(items, it)
 	}
 	return items
+}
+
+// slotPickOpens reports whether the known recipe r opens a slot pick
+// (slotLevel) rather than sending its line: r is an enchant and more than
+// one worn item may take it. recipeItems and slotLevel both ask it, so the
+// item that opens and the level it opens cannot disagree. The count is
+// enchantRule(r)'s scan, read without building the rule or a list (P4).
+func slotPickOpens(s *interactScan, r *crafting.RecipeSpec) bool {
+	return crafting.IsEnchantingRecipe(r) && s.countOf(candKey{kind: tkWornSlot, param: r.TargetType}) > 1
 }
 
 // lacksMaterials ends the aria of a recipe the player lacks the materials
@@ -225,22 +233,19 @@ const lacksMaterials = ` (you lack the materials)`
 // worn item it may take, each bound to that item and to the recipe
 // (bothHold of wornHolds and recipeHolds), dimmed with the recipe's aria
 // suffix when the materials are missing (P6). ok false unless the recipe is
-// a known enchant this room allows and more than one item may take it, the
-// case where its recipe item opens this level (recipeItems).
+// one recipeItems lists (known, not locked here) and slotPickOpens: the
+// case where its recipe item opens this level.
 func slotLevel(s *interactScan, id string) (buttons.LevelFace, bool) {
 	r := crafting.GetRecipe(id)
-	if r == nil || !crafting.IsEnchantingRecipe(r) || !s.user.Character.HasRecipe(id) {
+	if r == nil || !s.user.Character.HasRecipe(id) {
 		return buttons.LevelFace{}, false
 	}
 	class := classifyRecipe(s.user, s.room, r)
-	if class == `locked` {
+	if class == `locked` || !slotPickOpens(s, r) {
 		return buttons.LevelFace{}, false
 	}
 	rule := enchantRule(r)
 	sel := s.selectFor(rule)
-	if len(sel.list) < 2 {
-		return buttons.LevelFace{}, false
-	}
 	lf := buttons.LevelFace{Items: s.selPickItems(sel, rule.verb)}
 	for i := range lf.Items {
 		it := &lf.Items[i]
