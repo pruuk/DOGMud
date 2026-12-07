@@ -658,13 +658,15 @@ func TestTouchGuard_TheTopBuildScansNoMore(t *testing.T) {
 // targetSources are the reads that build a target list (plan 3d U4): what
 // is here, what the player carries or wears. Each names the receiver it
 // must have, matched on the chain's last name ("" any receiver), so a
-// LevelFace's Items never counts (U4).
+// LevelFace's Items never counts (U4). A range over a room's Containers
+// is one too (targetReads); an index of one named container is not.
 var targetSources = []struct{ sel, recv string }{
 	{`Things`, ``}, {`Corpses`, ``}, {`PotionItems`, ``}, {`ComponentItems`, ``},
 	{`GetAllWornItems`, ``}, {`GetComponentBagContents`, ``}, {`CarriedThrowables`, ``},
-	{`KnownExitsAt`, ``}, {`VisibleHere`, ``}, {`VisibleLabels`, ``}, {`WalkItems`, ``},
+	{`GetAllBackpackItems`, ``}, {`GetAllCarriedItems`, ``}, {`GetAllFloorItems`, ``},
+	{`KnownExitsAt`, ``}, {`Exits`, ``}, {`VisibleHere`, ``}, {`VisibleLabels`, ``}, {`WalkItems`, ``},
 	{`GetMobs`, ``}, {`GetPlayers`, ``}, {`Equipment`, ``},
-	{`Items`, `Character`}, {`Items`, `Loot`}, {`Items`, `Containers`},
+	{`Items`, `Character`}, {`Items`, `Loot`}, {`Items`, `Containers`}, {`Items`, `room`}, {`Items`, `Room`},
 }
 
 // targetSourceCall is the one bare call that builds a target list: the
@@ -712,39 +714,49 @@ func targetFuncName(fd *ast.FuncDecl) string {
 	return fd.Name.Name
 }
 
-// targetChainEnd is the last name of a receiver chain: Character for
-// u.Character, Containers for an index of r.Containers, an alias's kind
-// for an alias, "" for a call or anything else.
-func targetChainEnd(e ast.Expr, aliases map[string]string) string {
+// targetChainEnds are the names a receiver chain ends in: Character for
+// u.Character or actor.GetCharacter(), Containers for an index of
+// r.Containers, the identifier itself and every kind it is an alias of
+// for an identifier; none for another call or anything else. A name ending
+// "room" or "Room" ends in both, so a local room and ctx.Room read alike.
+func targetChainEnds(e ast.Expr, aliases map[string]map[string]bool) map[string]bool {
+	ends := map[string]bool{}
 	switch x := e.(type) {
 	case *ast.Ident:
-		if k, ok := aliases[x.Name]; ok {
-			return k
+		ends[x.Name] = true
+		for k := range aliases[x.Name] {
+			ends[k] = true
 		}
-		return x.Name
 	case *ast.SelectorExpr:
-		return x.Sel.Name
+		ends[x.Sel.Name] = true
+	case *ast.CallExpr:
+		if f, ok := x.Fun.(*ast.SelectorExpr); ok && f.Sel.Name == `GetCharacter` {
+			ends[`Character`] = true
+		}
 	case *ast.IndexExpr:
-		if targetChainEnd(x.X, aliases) == `Containers` {
-			return `Containers`
+		if targetChainEnds(x.X, aliases)[`Containers`] {
+			ends[`Containers`] = true
 		}
 	case *ast.ParenExpr:
-		return targetChainEnd(x.X, aliases)
+		return targetChainEnds(x.X, aliases)
 	case *ast.StarExpr:
-		return targetChainEnd(x.X, aliases)
+		return targetChainEnds(x.X, aliases)
 	case *ast.UnaryExpr:
-		return targetChainEnd(x.X, aliases)
+		return targetChainEnds(x.X, aliases)
 	}
-	return ``
+	if ends[`room`] || ends[`Room`] {
+		ends[`room`], ends[`Room`] = true, true
+	}
+	return ends
 }
 
 // targetAliasKinds are the chain ends an identifier can stand for: a
-// character, a corpse's loot, a room's container.
-var targetAliasKinds = map[string]bool{`Character`: true, `Loot`: true, `Containers`: true}
+// character, a corpse's loot, a room's container, a room.
+var targetAliasKinds = map[string]bool{`Character`: true, `Loot`: true, `Containers`: true, `Room`: true}
 
 // targetTypeKind is the alias kind a declared type gives: Character for
-// characters.Character or a pointer to one, Containers for rooms.Container
-// or a pointer to one, "" otherwise.
+// characters.Character, Containers for rooms.Container, Room for
+// rooms.Room, or a pointer to one; "" otherwise.
 func targetTypeKind(e ast.Expr) string {
 	if st, ok := e.(*ast.StarExpr); ok {
 		e = st.X
@@ -761,24 +773,39 @@ func targetTypeKind(e ast.Expr) string {
 		return `Character`
 	case pkg.Name == `rooms` && sel.Sel.Name == `Container`:
 		return `Containers`
+	case pkg.Name == `rooms` && sel.Sel.Name == `Room`:
+		return `Room`
 	}
 	return ``
 }
 
 // targetAliases maps each identifier in decl that stands for a character,
-// a loot or a container to that kind: parameters and vars of such a type,
-// identifiers assigned from a chain ending in one, range values over
-// Containers. It repeats until nothing is added, so an alias of an alias
-// counts. Names are not scoped: a reused name counts wherever it is read.
-func targetAliases(decl ast.Node) map[string]string {
-	aliases := map[string]string{}
+// a loot, a container or a room to the set of those kinds: parameters and
+// vars of such a type, identifiers assigned from a chain ending in one,
+// range values over Containers. A name only ever gains kinds, never loses
+// one, so the pass repeats until a pass adds none and always ends (each
+// name has at most len(targetAliasKinds) kinds); an alias of an alias
+// counts. Names are not scoped: a name reused for two kinds counts as
+// both wherever it is read.
+func targetAliases(decl ast.Node) map[string]map[string]bool {
+	aliases := map[string]map[string]bool{}
 	add := func(e ast.Expr, kind string) bool {
 		id, ok := e.(*ast.Ident)
-		if !ok || id.Name == `_` || !targetAliasKinds[kind] || aliases[id.Name] == kind {
+		if !ok || id.Name == `_` || !targetAliasKinds[kind] || aliases[id.Name][kind] {
 			return false
 		}
-		aliases[id.Name] = kind
+		if aliases[id.Name] == nil {
+			aliases[id.Name] = map[string]bool{}
+		}
+		aliases[id.Name][kind] = true
 		return true
+	}
+	addEnds := func(e ast.Expr, rhs ast.Expr) bool {
+		added := false
+		for k := range targetChainEnds(rhs, aliases) {
+			added = add(e, k) || added
+		}
+		return added
 	}
 	for changed := true; changed; {
 		changed = false
@@ -793,20 +820,20 @@ func targetAliases(decl ast.Node) map[string]string {
 					if x.Type != nil {
 						changed = add(name, targetTypeKind(x.Type)) || changed
 					} else if len(x.Values) == len(x.Names) {
-						changed = add(name, targetChainEnd(x.Values[i], aliases)) || changed
+						changed = addEnds(name, x.Values[i]) || changed
 					}
 				}
 			case *ast.AssignStmt:
 				if len(x.Lhs) == len(x.Rhs) {
 					for i, lhs := range x.Lhs {
-						changed = add(lhs, targetChainEnd(x.Rhs[i], aliases)) || changed
+						changed = addEnds(lhs, x.Rhs[i]) || changed
 					}
 				} else if len(x.Lhs) == 2 && len(x.Rhs) == 1 {
 					// c, ok := r.Containers[name]: the comma-ok index.
-					changed = add(x.Lhs[0], targetChainEnd(x.Rhs[0], aliases)) || changed
+					changed = addEnds(x.Lhs[0], x.Rhs[0]) || changed
 				}
 			case *ast.RangeStmt:
-				if x.Value != nil && targetChainEnd(x.X, aliases) == `Containers` {
+				if x.Value != nil && targetChainEnds(x.X, aliases)[`Containers`] {
 					changed = add(x.Value, `Containers`) || changed
 				}
 			}
@@ -819,9 +846,9 @@ func targetAliases(decl ast.Node) map[string]string {
 // targetIsSource reports whether a selector reads a target source: its
 // name is in targetSources and its receiver chain ends where that source
 // says.
-func targetIsSource(x *ast.SelectorExpr, aliases map[string]string) bool {
+func targetIsSource(x *ast.SelectorExpr, aliases map[string]map[string]bool) bool {
 	for _, src := range targetSources {
-		if x.Sel.Name == src.sel && (src.recv == `` || targetChainEnd(x.X, aliases) == src.recv) {
+		if x.Sel.Name == src.sel && (src.recv == `` || targetChainEnds(x.X, aliases)[src.recv]) {
 			return true
 		}
 	}
@@ -853,6 +880,12 @@ func targetReads(name, src string) ([]targetRead, error) {
 			case *ast.CallExpr:
 				if id, ok := x.Fun.(*ast.Ident); ok && id.Name == targetSourceCall {
 					out = append(out, targetRead{fset.Position(id.Pos()).Line, fn, id.Name})
+				}
+			case *ast.RangeStmt:
+				// Every container here, by key or by value; an index of
+				// one named container is not a list.
+				if targetChainEnds(x.X, aliases)[`Containers`] {
+					out = append(out, targetRead{fset.Position(x.X.Pos()).Line, fn, `Containers`})
 				}
 			}
 			return true
@@ -913,12 +946,14 @@ func TestTouchTargets_OneHome(t *testing.T) {
 
 // The one-home guard's premises: every source it looks for is a real
 // selector (or, for the bare call, a real function) in this package,
-// internal/actions or internal/buttons, so a typo cannot pass silently;
-// every receiver it requires is a real selector too; every allowlist entry
-// still matches a read.
+// internal/actions, internal/buttons, internal/characters or
+// internal/rooms (GetAllCarriedItems and GetAllFloorItems are read only
+// there and further out), so a typo cannot pass silently; every receiver
+// it requires is a real selector too; every allowlist entry still matches
+// a read.
 func TestTouchTargets_EverySourceIsReal(t *testing.T) {
 	names, funcs := map[string]bool{}, map[string]bool{}
-	for _, dir := range []string{`.`, `../actions`, `../buttons`} {
+	for _, dir := range []string{`.`, `../actions`, `../buttons`, `../characters`, `../rooms`} {
 		entries, err := os.ReadDir(dir)
 		require.NoError(t, err)
 		for _, e := range entries {
@@ -979,7 +1014,28 @@ func TestTouchTargets_TheOneHomeGuardCanFail(t *testing.T) {
 		{`a var typed as a container`, file("var ct rooms.Container\n_ = ct.Items"), []string{`probe.go:5 f Items`}},
 		{`a container by index`, file(`_ = r.Containers[n].Items`), []string{`probe.go:4 f Items`}},
 		{`a container by comma-ok index`, file("ct, ok := r.Containers[n]\n_ = ok\n_ = ct.Items"), []string{`probe.go:6 f Items`}},
-		{`a range value over containers`, file(`for _, ct := range r.Containers { _ = ct.Items }`), []string{`probe.go:4 f Items`}},
+		{`a range value over containers`, file(`for _, ct := range r.Containers { _ = ct.Items }`),
+			[]string{`probe.go:4 f Containers`, `probe.go:4 f Items`}},
+		{`a key-only range over containers`, file(`for name := range room.Containers { _ = name }`), []string{`probe.go:4 f Containers`}},
+		{`a key-value range over containers`, file(`for name, ct := range s.room.Containers { _, _ = name, ct.Lock }`),
+			[]string{`probe.go:4 f Containers`}},
+		{`one named container's lock`, file("ct, ok := s.room.Containers[name]\n_ = ok\n_ = ct.Lock"), nil},
+		{`the backpack`, file(`_ = u.Character.GetAllBackpackItems()`), []string{`probe.go:4 f GetAllBackpackItems`}},
+		{`everything carried`, file(`_ = c.GetAllCarriedItems()`), []string{`probe.go:4 f GetAllCarriedItems`}},
+		{`the floor`, file(`_ = room.GetAllFloorItems(false)`), []string{`probe.go:4 f GetAllFloorItems`}},
+		{`the exits`, file(`_ = s.room.Exits`), []string{`probe.go:4 f Exits`}},
+		{`the scan's room's items`, file(`_ = s.room.Items`), []string{`probe.go:4 f Items`}},
+		{`the context's room's items`, file(`_ = ctx.Room.Items`), []string{`probe.go:4 f Items`}},
+		{`a local room's items`, file(`_ = room.Items`), []string{`probe.go:4 f Items`}},
+		{`a parameter typed as a room`, "package p\n\nfunc f(r *rooms.Room) { _ = r.Items }\n", []string{`probe.go:3 f Items`}},
+		{`an alias of a room`, file("r := s.room\n_ = r.Items"), []string{`probe.go:5 f Items`}},
+		{`a character through GetCharacter`, file(`_ = actor.GetCharacter().Items`), []string{`probe.go:4 f Items`}},
+		{`a call that is not GetCharacter`, file(`_ = actor.GetFace().Items`), nil},
+		{`one name, a character then a container`,
+			"package p\n\nfunc f(c *characters.Character) {\n_ = c.Name\nfor _, c := range r.Containers {\n_ = c.Items\n}\n}\n",
+			[]string{`probe.go:5 f Containers`, `probe.go:6 f Items`}},
+		{`one name, a character then a loot`, file("c := u.Character\n_ = c.Name\n{\nc := corpse.Loot\n_ = c.Items\n}"),
+			[]string{`probe.go:8 f Items`}},
 		{`a corpse's loot`, file(`_ = c.Loot.Items`), []string{`probe.go:4 f Items`}},
 		{`a method`, "package p\n\nfunc (s *interactScan) f() { _ = s.seen().Things }\n", []string{`probe.go:3 interactScan.f Things`}},
 		{`the enchant slots`, file(`_ = buildSlotCandidates(eq, kind)`), []string{`probe.go:4 f buildSlotCandidates`}},
