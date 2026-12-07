@@ -298,17 +298,6 @@ func potionCandidate(ctx *buttons.Context) (contextual, bool) {
 		}}, true
 }
 
-// carriedAnywhere is the press-time check (B31) for an item quaff or throw
-// finds in either pool the player carries one in: the backpack or the potion
-// bandolier (drink.go:221-233, throw.go findThrowItem). carries checks the
-// backpack only, where give, plant and sell look.
-func carriedAnywhere(ref string) func(*buttons.Context) bool {
-	return func(ctx *buttons.Context) bool {
-		c := ctx.User.Character
-		return poolHolds(c.Items, ref) || poolHolds(c.PotionItems, ref)
-	}
-}
-
 // actingProvider fills CellActing out of a fight (K11): Cancel while the
 // player is acting, only when the room has no other exit for them, so the
 // other-exits cell gives up nothing. Otherwise Cancel stays in Attack's long

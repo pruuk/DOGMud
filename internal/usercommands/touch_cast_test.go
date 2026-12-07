@@ -483,6 +483,17 @@ func TestCast_RaiseTakesTheOneRaisableCorpse(t *testing.T) {
 	line, _ := castProvider{}.Line(interactCtx(user, room), false)
 	require.Equal(t, "cast raise-skeleton "+empty, line)
 
+	// The recorded corpse is listed but raise refuses it (it holds loot):
+	// legalTarget's raise check fails it, so the repeat is the spell's own
+	// tap, which raises the one raisable corpse.
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "raise-skeleton", Target: looted})
+	face, _ = castProvider{}.Face(interactCtx(user, room))
+	require.False(t, face.Opens, "a refused recorded corpse, one raisable here: the repeat raises that one")
+	require.False(t, face.Dim)
+	line, _ = castProvider{}.Line(interactCtx(user, room), false)
+	require.Equal(t, "cast raise-skeleton "+empty, line, "never the corpse raise refuses")
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "raise-skeleton"})
+
 	second := corpse(0)
 	it = spellItemIn(t, user, room, "manifestation", "raise-skeleton")
 	require.True(t, it.Opens)
@@ -498,6 +509,17 @@ func TestCast_RaiseTakesTheOneRaisableCorpse(t *testing.T) {
 	require.False(t, face.Opens, "the recorded corpse is still raisable: the repeat raises it")
 	line, _ = castProvider{}.Line(interactCtx(user, room), false)
 	require.Equal(t, "cast raise-skeleton "+second, line)
+
+	// The recorded corpse listed but refused, two raisable here: the spell's
+	// own tap would open the list, so the repeat sends the bare cast, as for
+	// a corpse that is gone.
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "raise-skeleton", Target: looted})
+	face, _ = castProvider{}.Face(interactCtx(user, room))
+	require.False(t, face.Opens, "a refused recorded corpse: the face keeps its shape")
+	require.False(t, face.Dim)
+	line, _ = castProvider{}.Line(interactCtx(user, room), false)
+	require.Equal(t, "cast raise-skeleton", line, "never the corpse raise refuses")
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "raise-skeleton", Target: second})
 
 	// Owner ruling 2026-12-05 ("A is the right move"): the recorded corpse
 	// gone, two others here: the repeat sends the bare cast, not the list.
@@ -567,6 +589,82 @@ func TestCast_IdentifyOpensTheCarriedItems(t *testing.T) {
 	byRefs = byKey(castLevel(t, interactCtx(user, room), true, "mental", "identify"))
 	require.Equal(t, "cast identify "+bagged, byRefs[bagged].Line)
 	require.True(t, byRefs[bagged].Holds(interactCtx(user, room)), "identify finds the bag item by its ref: the press holds")
+}
+
+// Plan 3d Task 6: a spell's tap (spellTap, read on the face through the
+// iterator) and its selection (spellRule, read by the item's long press
+// through offersMore) agree on the one default in every touch scene: the tap
+// names a target exactly when the selection has that default, and casts
+// bare exactly when the selection is bare.
+func TestCast_TheSpellTapAndItsSelectionShareOneDefault(t *testing.T) {
+	named, bare := 0, 0
+	for _, sc := range touchScenes {
+		t.Run(sc.name, func(t *testing.T) {
+			user, room := startScene(t, sc)
+			ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck, ScreenReader: sc.sr}
+			s := castScanOf(ctx)
+			for _, cs := range s.all() {
+				sel, ok := s.targets(cs.spell)
+				if !ok {
+					continue
+				}
+				tap := s.spellTap(cs)
+				id := cs.spell.SpellId
+				if tap.ref != `` {
+					named++
+					require.NotNil(t, sel.def, "%s: the tap names %s, the selection has no default", id, tap.ref)
+					require.Equal(t, tap.ref, sel.def.ref, "%s: one default", id)
+				} else {
+					require.Nil(t, sel.def, "%s: the selection names %v, the tap no one", id, sel.def)
+				}
+				tapBare := !tap.dim && !tap.opens && tap.ref == ``
+				if tapBare {
+					bare++
+				}
+				require.Equal(t, tapBare, sel.bare, "%s: bare on the tap exactly when bare in the selection", id)
+			}
+		})
+	}
+	require.NotZero(t, named, "premise: some scene's tap names a target")
+	require.NotZero(t, bare, "premise: some scene's tap casts bare")
+}
+
+// Plan 3d Task 6: identify's targets are carried items, which legalTarget
+// never holds, so a recorded identify cast never repeats at its item, even
+// one still carried: Cast's tap does identify's own tap (it opens the items)
+// and names no target, on the face, at the press and on a screen reader's
+// Repeat.
+func TestCast_IdentifyNeverRepeatsATarget(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "identify")
+	emptyHanded(t, user)
+	carry(t, user, items.New(10001))
+	ref := user.Character.Items[0].ShorthandId()
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "identify", Target: ref})
+
+	s := castScanOf(interactCtx(user, room))
+	sp := spells.GetSpell("identify")
+	require.NotNil(t, sp)
+	require.False(t, s.legalTarget(sp, ref), "a carried item is never a repeat's target")
+	rep, ok := s.repeat()
+	require.True(t, ok, "premise: identify is castable")
+	require.Empty(t, rep.ref)
+	require.True(t, rep.opens, "identify's own tap opens the items")
+	require.NotContains(t, rep.line, ref)
+
+	face, _ := castProvider{}.Face(interactCtx(user, room))
+	require.True(t, face.Opens, "the face's tap opens the items")
+	line, ok := castProvider{}.Line(interactCtx(user, room), false)
+	require.False(t, ok, "the press opens instead of casting")
+	require.Empty(t, line)
+
+	srCtx := interactCtx(user, room)
+	srCtx.ScreenReader = true
+	repeat := byKey(castLevel(t, srCtx, false))[castRepeatStep]
+	require.Empty(t, repeat.Ref, "a screen reader's Repeat names no item")
+	require.True(t, repeat.Opens)
 }
 
 // Review: a summon whose component the player lacks stays hidden whether

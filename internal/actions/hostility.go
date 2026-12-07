@@ -1,6 +1,8 @@
 package actions
 
 import (
+	"sync/atomic"
+
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/factions"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
@@ -8,6 +10,11 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/species"
 	"github.com/GoMudEngine/GoMud/internal/users"
 )
+
+// HostileToCalls counts HostileTo calls. Test-only: nothing in the game
+// reads it; the touch deck's guards read it to pin how many hostility reads
+// one top build makes (#779 plan 3d), since each may allocate.
+var HostileToCalls atomic.Int64
 
 // HostileTo reports whether mob is hostile to the player (plan 3c, K14): it
 // is already fighting them, or it would pick a fight with them. The second
@@ -29,6 +36,7 @@ import (
 // look for a new fight, and stays there, as do its downed and hidden skips
 // (who to pick, not who is hostile).
 func HostileTo(mob *mobs.Mob, user *users.UserRecord) bool {
+	HostileToCalls.Add(1)
 	if mob == nil || user == nil || user.Character == nil {
 		return false
 	}

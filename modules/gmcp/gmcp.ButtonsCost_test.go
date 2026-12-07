@@ -3,6 +3,7 @@ package gmcp
 import (
 	"fmt"
 	"math"
+	"runtime"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
@@ -14,6 +15,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/menu"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/species"
@@ -424,7 +426,10 @@ func benchOp(op func()) testing.BenchmarkResult {
 // bytes. Owner ruling 2026-11-28: the cost guard fails at the spec's 2x
 // bound on allocations because they are deterministic; time on a shared
 // runner is not, so time has its own wider check below. Run for each of
-// costCases.
+// costCases. Its logged bytes (plan 3d's cost record) come from benchOp and
+// drift by up to 24 bytes between runs, so a record compared against them
+// reads a change of that size as noise; the per-creature slope below
+// measures with bytesPerRun instead for that reason.
 func TestButtonsWatch_TheRoundBuildAllocatesAtMostTwiceTheRoomInfoCheck(t *testing.T) {
 	for name, sides := range costCases {
 		t.Run(name, func(t *testing.T) {
@@ -443,16 +448,101 @@ func TestButtonsWatch_TheRoundBuildAllocatesAtMostTwiceTheRoomInfoCheck(t *testi
 	}
 }
 
+// addWights puts n more Grave Wights in room beside costSides's one (721),
+// as instances 722 on, each gone when t ends.
+func addWights(t *testing.T, room *rooms.Room, n int) {
+	t.Helper()
+	for i := range n {
+		id := 722 + i
+		m := &mobs.Mob{MobId: 1, InstanceId: id, Zone: "SightZone"}
+		m.Character.Name = "Grave Wight"
+		m.Character.RoomId = room.RoomId
+		mobs.SetInstanceForTest(id, m)
+		room.AddMob(id)
+		t.Cleanup(func() { room.RemoveMob(id); mobs.SetInstanceForTest(id, nil) })
+	}
+}
+
+// bytesPerRun is the bytes op allocates per run over runs runs after one
+// warm-up, as testing.AllocsPerRun counts allocations: a fixed number of
+// runs, so a pin at an exact number holds. benchOp's bytes drift by up to
+// 24 bytes between runs with testing.Benchmark's own choice of b.N (the
+// caster's 11032 and 11008 on 2026-12-06), which the 2x ratio above absorbs
+// and an exact pin cannot; that is why the slope uses bytesPerRun.
+func bytesPerRun(runs int, op func()) int64 {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
+	op()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	for range runs {
+		op()
+	}
+	runtime.ReadMemStats(&after)
+	return int64(after.TotalAlloc-before.TotalAlloc) / int64(runs)
+}
+
+// slopeCases are the round builds whose growth per creature is pinned (#779
+// plan 3d, P8): the free top and the worst cost case. Each pin is the most
+// the build's allocations and bytes per op may rise from one creature in
+// room 9720 to four, measured 2026-12-06 on the code before plan 3d moved
+// any target list. Room.Info's check does not grow with creatures, so this
+// is the one place the build's per-creature cost is held; whether the 2x
+// bound itself should scale with figures is #1005.
+//
+// Measured 2026-12-06 (six runs each, every one the same): the free top
+// rose 16 allocations and 1567 bytes (49 and 10425 to 65 and 11992); the
+// caster 16 allocations and 2144 bytes (58 and 10992 to 74 and 13136).
+// Allocations are pinned exactly. Bytes carry slopeBytesNoise over the
+// measure: one allocation the runs make once reads as a byte or two over a
+// thousand runs (seen at a hundred runs), while one more allocation per
+// creature adds at least 24.
+var slopeCases = map[string]struct {
+	sides         func(t *testing.T) (check, build func())
+	allocs, bytes int64
+}{
+	"the free top":                        {costSides, 16, 1567 + slopeBytesNoise},
+	"a caster, last cast a harmful spell": {casterCostSides(false, `conviction-spike`), 16, 2144 + slopeBytesNoise},
+}
+
+// slopeBytesNoise is the measurement allowance on a bytes pin (see
+// slopeCases): under one 8-byte allocation per creature across three.
+const slopeBytesNoise = 8
+
+// Guard 9's slope (#779 plan 3d, P8): from one creature to four, the round
+// build's allocations and bytes per op rise no more than they did when
+// pinned. A rise is reduced or taken to the owner; a pin is never raised.
+// A -race build skips it (skipMeasureUnderRace): the race detector adds
+// allocations of its own that vary between runs (a 2026-12-06 review saw a
+// rise of 18 or 19 against 16 in five of five -race runs). CI runs it
+// without -race, in the "Buttons cost timing" step.
+func TestButtonsWatch_TheRoundBuildGrowsNoFasterPerCreature(t *testing.T) {
+	skipMeasureUnderRace(t, `exact allocation pins`)
+	for name, sc := range slopeCases {
+		t.Run(name, func(t *testing.T) {
+			_, build := sc.sides(t)
+			oneAllocs, oneBytes := testing.AllocsPerRun(100, build), bytesPerRun(1000, build)
+			addWights(t, rooms.LoadRoom(9720), 3)
+			require.Len(t, rooms.LoadRoom(9720).GetMobs(), 4, "premise: four creatures")
+			fourAllocs, fourBytes := testing.AllocsPerRun(100, build), bytesPerRun(1000, build)
+			dAllocs, dBytes := int64(fourAllocs-oneAllocs), fourBytes-oneBytes
+			t.Logf("one creature: %.0f allocs, %d bytes; four: %.0f allocs, %d bytes; rise %d allocs (pin %d), %d bytes (pin %d)",
+				oneAllocs, oneBytes, fourAllocs, fourBytes, dAllocs, sc.allocs, dBytes, sc.bytes)
+			require.LessOrEqual(t, dAllocs, sc.allocs, "allocations per op from one creature to four")
+			require.LessOrEqual(t, dBytes, sc.bytes, "bytes per op from one creature to four")
+		})
+	}
+}
+
 // Guard 9 (section 6 "Cost", decision A26): the per-round build takes at
 // most four times the Room.Info watcher's check, best of three runs. Owner
 // ruling 2026-11-28: allocations carry the spec's 2x bound (above) because
 // they are deterministic; time on a shared runner is not (five samples on
 // one loaded box ran 1.47 to 3.15), so time fails only at 4x, which still
-// catches a gross slowdown. A -race build skips it (skipTimingUnderRace); CI
-// runs it without, in the "Buttons cost timing" step. Run for each of
+// catches a gross slowdown. A -race build skips it (skipMeasureUnderRace);
+// CI runs it without, in the "Buttons cost timing" step. Run for each of
 // costCases.
 func TestButtonsWatch_TheRoundBuildTakesAtMostFourTimesTheRoomInfoCheck(t *testing.T) {
-	skipTimingUnderRace(t)
+	skipMeasureUnderRace(t, `timing ratio check`)
 	for name, sides := range costCases {
 		t.Run(name, func(t *testing.T) {
 			check, build := sides(t)

@@ -228,6 +228,113 @@ func TestAttack_AMoveOutOfAFightPicksItsTarget(t *testing.T) {
 	require.Equal(t, "bash", bash.Line)
 }
 
+// Owner report 2026-12-07 under the 12-05 ruling (a button greys out
+// whenever its tap would be refused for a wait, a spell with no legal target
+// here greys out): out of a fight, a move aimed at a figure is dim when
+// nothing here is listed at its sight, on Attack's moves level and on its
+// move cell alike; the dim tap still presses bare and is refused as typed
+// (P6). A move that aims at nothing (venom-coat) never dims for it; one
+// creature here lifts it; in a fight it never dims for it.
+func TestAttack_AMoveWithNobodyToAimAtIsDim(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	armedFighter(t, user)
+	moveOrder(t, testMoveOrder...)
+	cell := moveProvider{slot: 0}
+	first, ok := cell.move(interactCtx(user, room))
+	require.True(t, ok, "premise: the first move cell holds a move")
+	require.NotNil(t, moveRule(first), "premise: %s aims at a figure", first.Verb)
+	require.True(t, actions.SpecialMoveReady(user.Character), "premise: the special-move timer is not running")
+
+	requireMoveDim := func(t *testing.T, want bool, why string) {
+		t.Helper()
+		ctx := interactCtx(user, room)
+		face, ok := cell.Face(ctx)
+		require.True(t, ok)
+		require.Equal(t, want, face.Dim, "the %s cell: %s", first.Verb, why)
+		require.Equal(t, want, byKey(attackLevel(t, interactCtx(user, room), true))[first.Verb].Dim,
+			"the moves level's %s: %s", first.Verb, why)
+	}
+
+	hideHere(t, room, `#100`, `@2`)
+	s := attackScanOf(interactCtx(user, room))
+	require.False(t, s.combat, "premise: out of a fight")
+	require.Zero(t, s.countOf(moveRule(first).key()), "premise: nobody here to aim at")
+	requireMoveDim(t, true, "nobody to aim at")
+	line, ok := cell.Line(interactCtx(user, room), false)
+	require.True(t, ok, "a dim cell still presses (P6)")
+	require.Equal(t, first.Verb, line, "bare, refused as typed")
+
+	venom, ok := actions.PlayerMoveFor(`venom-coat`)
+	require.True(t, ok)
+	require.Nil(t, moveRule(venom), "premise: venom-coat aims at nothing")
+	require.False(t, s.moveItem(venom, false).Dim, "a move that aims at nothing never dims for want of a target")
+
+	addCalmSkeleton(t, user, room, 101)
+	requireMoveDim(t, false, "one creature here to aim at")
+
+	// Pitch dark lists no figure, so the move dims as an area spell does
+	// there (12-05); its tap still sends.
+	t.Run(`pitch dark`, func(t *testing.T) {
+		setLamp(t, user, room, 0, messaging.SightNone)
+		requireMoveDim(t, true, "nobody seen in the dark")
+	})
+
+	hideHere(t, room, `#101`)
+	requireMoveDim(t, true, "premise: alone again")
+	fight(t, user)
+	requireMoveDim(t, false, "in a fight it runs bare at the foe, listed here or not")
+}
+
+// The dim follows each move's own list (aimNeed, Attack's list rules): out
+// of a fight, with the Skeleton the only figure here, fire (an aimed shot,
+// full sight) is dim while it is seen only as a shape and bash (a melee
+// move, a shape is enough) is lit; at full sight fire is lit too. A charmed
+// companion at full sight is never on Attack's list, so as the only figure
+// it leaves bash dim. Each is held on the move cell and the moves level.
+func TestAttack_AMovesDimFollowsItsOwnSight(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	armedFighter(t, user)
+	holdLoadedBow(t, user)
+	moveOrder(t, testMoveOrder...)
+	hideHere(t, room, `@2`)
+
+	requireDim := func(t *testing.T, verb string, want bool, why string) {
+		t.Helper()
+		ctx := interactCtx(user, room)
+		cells := 0
+		for slot := range moveCellNames {
+			cell := moveProvider{slot: slot}
+			if m, ok := cell.move(ctx); ok && m.Verb == verb {
+				face, _ := cell.Face(ctx)
+				require.Equal(t, want, face.Dim, "the %s cell: %s", verb, why)
+				cells++
+			}
+		}
+		require.Equal(t, 1, cells, "premise: %s has a move cell", verb)
+		it, ok := byKey(attackLevel(t, interactCtx(user, room), true))[verb]
+		require.True(t, ok, "premise: the moves level lists %s", verb)
+		require.Equal(t, want, it.Dim, "the moves level's %s: %s", verb, why)
+	}
+
+	t.Run(`a shape`, func(t *testing.T) {
+		setLamp(t, user, room, 30, messaging.SightShapes)
+		requireDim(t, `fire`, true, "a shape is no aimed shot's target")
+		requireDim(t, `bash`, false, "a melee move reaches a shape")
+	})
+	requireDim(t, `fire`, false, "the Skeleton at full sight")
+
+	t.Run(`a companion`, func(t *testing.T) {
+		skel := mobs.GetInstance(100)
+		skel.Character.Charm(user.UserId, 10, "")
+		t.Cleanup(func() { skel.Character.Charmed = nil })
+		requireDim(t, `bash`, true, "a companion is never aimed at")
+	})
+}
+
 // K8, S7: in a fight fire names the combat target and is bound to it at full
 // sight.
 func TestAttack_FireInAFightNamesTheTarget(t *testing.T) {

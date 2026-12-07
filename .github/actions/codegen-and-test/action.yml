@@ -79,13 +79,15 @@ runs:
     # compose.test.yml container). Time on a shared runner is not
     # deterministic (1.47 to 3.15 over five samples on one loaded box), and
     # the race detector slows the two sides by different factors, so a -race
-    # build skips the time check (skipTimingUnderRace in modules/gmcp) and it
-    # runs here instead, without -race and without coverage. A test that
-    # calls that helper must be named in this pattern, or it runs nowhere in
-    # CI.
+    # build skips the time check. It also adds allocations of its own that
+    # vary between runs, so the exact allocation pins of the per-creature
+    # slope (#779 plan 3d) are skipped under -race too. Both skips go through
+    # skipMeasureUnderRace in modules/gmcp, and both tests run here instead,
+    # without -race and without coverage. A test that calls that helper must
+    # be named in this pattern, or it runs nowhere in CI.
     - name: Buttons cost timing
       shell: bash
-      run: go test -run "^TestButtonsWatch_TheRoundBuildTakesAtMostFourTimesTheRoomInfoCheck$" -count=1 -timeout 300s ./modules/gmcp/
+      run: go test -run "^(TestButtonsWatch_TheRoundBuildTakesAtMostFourTimesTheRoomInfoCheck|TestButtonsWatch_TheRoundBuildGrowsNoFasterPerCreature)$" -count=1 -timeout 300s ./modules/gmcp/
 
     # internal/guards was the slowest package in the -race run (354s on a PR,
     # 451s on master, 2026-11-11) and has no production code (doc.go plus

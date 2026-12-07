@@ -3,5 +3,5 @@
 package gmcp
 
 // raceDetectorOn reports whether this test binary was built with -race.
-// See skipTimingUnderRace.
+// See skipMeasureUnderRace.
 const raceDetectorOn = false

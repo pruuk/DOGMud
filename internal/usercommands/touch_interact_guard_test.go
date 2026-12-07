@@ -1,6 +1,7 @@
 package usercommands
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -201,6 +202,160 @@ var touchScenes = []touchScene{
 	// repeat first, and nothing has a long press.
 	{name: "a screen reader's caster", sr: true, setup: casterScene,
 		offers: []string{"cast conviction-spike #100", "cast heal", "cast raise-skeleton corpse!"}},
+	// Plan 3d Task 1: the scenes the golden record needs before any target
+	// list moves (sight, players, containers, a companion, fights against a
+	// player, two foes and a foe gone, two rings).
+	//
+	// At shapes (B40): Attack, Consider and the ally list name figures by
+	// "Figure #N", Look reaches the corpse as a shape, and Talk and Give,
+	// which need full sight, are gone.
+	{name: "a dim room with a creature and two players", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+		talkative(t, 100)
+		addPlayer(t, r)
+		orig := r.Corpses
+		t.Cleanup(func() { r.Corpses = orig })
+		r.AddCorpse(rooms.Corpse{MobId: 1, Character: characters.Character{Name: "Skeleton"}, Loot: rooms.Container{Gold: 3}})
+		knowsShippedSpells(t, u, "heal")
+		setLamp(t, u, r, 30, messaging.SightShapes)
+	}, offers: []string{"consider @2", "consider @3", "cast heal @3", "look corpse!"}},
+	// Two creatures with something to say: Talk opens its pick (talkLevel),
+	// which no other scene reaches.
+	{name: "two creatures to talk to", setup: func(t *testing.T, _ *users.UserRecord, r *rooms.Room) {
+		addSkeleton(t, r, 101)
+		talkative(t, 100, 101)
+	}, offers: []string{"talk #100", "talk #101"}},
+	// Give's people in the lit room: creatures, then players. The sword
+	// carries a fixed uuid so an offer can name Give's second level's line
+	// to Cordelia (@3), the players half of the list.
+	{name: "a lit room with two players", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+		addPlayer(t, r)
+		sword := items.New(10001)
+		require.NoError(t, sword.UUID.UnmarshalText([]byte(litRoomSwordUUID)))
+		carry(t, u, sword)
+	}, offers: []string{"give !10001:" + litRoomSwordUUID + " @2", "give !10001:" + litRoomSwordUUID + " @3"}},
+	// In the dark every list is empty and Attack is dim.
+	{name: "a pitch-dark room", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+		setLamp(t, u, r, 0, messaging.SightNone)
+	}, offers: []string{"attack"}},
+	// An open container's contents: each Take is bound to the container (Ref)
+	// and to its item (inContainer).
+	{name: "an open chest with two items", setup: func(t *testing.T, _ *users.UserRecord, r *rooms.Room) {
+		orig := r.Containers
+		t.Cleanup(func() { r.Containers = orig })
+		r.Containers = map[string]rooms.Container{"wooden chest": {Items: []items.Item{items.New(10001), items.New(10001)}}}
+	}, succeed: []string{"look in wooden chest", "get !"}},
+	// A companion is on the ally list and never on Attack's.
+	{name: "a companion", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+		addSkeleton(t, r, 101)
+		pet := mobOf("#101")
+		pet.Character.Charm(u.UserId, 10, "")
+		t.Cleanup(func() { pet.Character.Charmed = nil })
+		knowsShippedSpells(t, u, "heal")
+	}, offers: []string{"cast heal #101"}},
+	// Fire names the combat target whatever it is, a player too (U5).
+	{name: "a fight against a player with a bow", setup: func(t *testing.T, u *users.UserRecord, _ *rooms.Room) {
+		holdLoadedBow(t, u)
+		fightPlayer(t, u, 2)
+	}, offers: []string{"fire @2"}},
+	// In a fight: the spell taps and their long press, fire's long press,
+	// and Taunt bare with no long press (U7).
+	{name: "a caster with a bow in a fight with two foes", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+		casterScene(t, u, r)
+		fightKit(t, u)
+		addSkeleton(t, r, 102)
+		makeHostile(t, 102, true)
+		engageFoe(t, u, 102)
+	}, offers: []string{"fire #", "cast conviction-spike", "taunt"}},
+	// Fire with its combat target gone: no fire line, and the move cell
+	// refuses (foeLeftScene asserts both); Flee and a bare Taunt remain.
+	{name: "a foe who left", setup: foeLeftScene, offers: []string{"flee", "taunt"}},
+	{name: "an enchanter with two rings", setup: twoRingScene, offers: []string{"craft Test Bond ring#1", "craft Test Bond ring#2"}},
+	// Plan 3d Task 6: Cast's tap repeats a raise at the corpse it named, a
+	// repeat no other scene records. With one raisable corpse the spell's own
+	// tap names it too, so TestCast_RaiseTakesTheOneRaisableCorpse, not this
+	// scene, tells legalTarget's raise half from that tap.
+	{name: "a raiser whose last cast was a raise at a corpse", setup: raiserScene,
+		offers: []string{"cast raise-skeleton corpse!"}},
+}
+
+// raiserScene is the caster scene with the last cast Raise Skeleton at the
+// room's one raisable corpse, by its ref (buttons.SetLastCast).
+func raiserScene(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+	t.Helper()
+	casterScene(t, u, r)
+	sp := spells.GetSpell(`raise-skeleton`)
+	require.NotNil(t, sp, "premise: raise-skeleton ships")
+	idx, _, refusal := actions.FindRaiseCorpse(r, u.Character, sp, ``)
+	require.GreaterOrEqual(t, idx, 0, "premise: a raisable corpse: %s", refusal)
+	ref := r.Corpses[idx].ShorthandId()
+	require.NotEmpty(t, ref, "premise: the corpse has a ref")
+	buttons.SetLastCast(u.UserId, buttons.LastCast{SpellId: `raise-skeleton`, Target: ref})
+}
+
+// litRoomSwordUUID is the lit two-player scene's sword's uuid, fixed so its
+// Give lines can be named in the scene's offers.
+const litRoomSwordUUID = `1-03763dcf4df3800-01-00000000000000`
+
+// fightPlayer puts user in a fight with player userId (fightWith).
+func fightPlayer(t *testing.T, user *users.UserRecord, userId int) {
+	t.Helper()
+	fightWith(t, user, state.ActorRef{UserId: userId})
+}
+
+// foeLeftScene is a fight whose foe, the Skeleton, has left the room, with
+// the bow (without it a fixture player has no moves). It asserts what the
+// scene's offers cannot: no button runs fire, and the move cell's press is
+// refused. The walk it makes is forgotten, so the scene's own walk starts
+// clean.
+func foeLeftScene(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+	t.Helper()
+	fight(t, u)
+	engageFoe(t, u, 100)
+	holdLoadedBow(t, u)
+	r.RemoveMob(100)
+	t.Cleanup(func() { r.AddMob(100) })
+	ctx := &buttons.Context{User: u, Room: r, State: buttons.StateOf(u), Deck: uprightDeck}
+	cells := 0
+	buttons.Walk(ctx, func(v buttons.Visit) {
+		if v.Item == nil && combatCellKinds[v.Root] == `combat-move` {
+			cells++
+			require.False(t, v.Press(false).OK, "a move cell refuses once its foe has left")
+		}
+		if v.Item != nil {
+			require.False(t, strings.HasPrefix(v.Item.Line, `fire`), "no fire line with the foe gone: %q", v.Item.Line)
+		} else if res := v.Press(false); res.OK {
+			require.False(t, strings.HasPrefix(res.Line, `fire`), "no fire line with the foe gone: %q", res.Line)
+		}
+	})
+	require.Positive(t, cells, "premise: the bow gives a move cell")
+	buttons.Forget(u.UserId)
+}
+
+// twoRingScene is an enchanter at an enchanting circle wearing two rings,
+// with a timed ring enchant known and its material carried: the recipe
+// plan 3d Task 9 gives a slot pick.
+func twoRingScene(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+	t.Helper()
+	c := u.Character
+	c.SetSkill(string(skills.Enchanting), 1)
+	t.Cleanup(func() { c.SetSkill(string(skills.Enchanting), 0) })
+	crafting.RegisterRecipeForTest(&crafting.RecipeSpec{RecipeId: "t-bond", Name: "Test Bond", Skill: string(skills.Enchanting), SkillMinimum: 1,
+		Station: enchantingCircle, EnchantType: "fire", TargetType: "ring", TimeRounds: 2, SuccessMessage: "You finish your work.",
+		Ingredients: []crafting.RecipeIngredient{{ItemTag: "dust", Quantity: 1}}})
+	t.Cleanup(func() { crafting.UnregisterRecipeForTest("t-bond") })
+	recipes := c.KnownRecipes
+	t.Cleanup(func() { c.KnownRecipes = recipes })
+	c.KnownRecipes = map[string]int{"t-bond": 1}
+	carry(t, u, items.Item{ItemId: 90004, Spec: &items.ItemSpec{ItemId: 90004, Name: "arcane dust", Type: items.Object, ComponentTag: "dust"}})
+	r.Station = enchantingCircle
+	t.Cleanup(func() { r.Station = "" })
+	act := c.Activity
+	t.Cleanup(func() { c.Activity = act })
+	c.Activity = activity.NewMachine()
+	ring, ring2 := c.Equipment.Ring, c.Equipment.Ring2
+	t.Cleanup(func() { c.Equipment.Ring, c.Equipment.Ring2 = ring, ring2 })
+	c.Equipment.Ring = items.Item{ItemId: 96031, UUID: items.NewItemUUID(), Spec: &items.ItemSpec{ItemId: 96031, Name: "copper ring", Type: items.Ring}}
+	c.Equipment.Ring2 = items.Item{ItemId: 96032, UUID: items.NewItemUUID(), Spec: &items.ItemSpec{ItemId: 96032, Name: "silver ring", Type: items.Ring}}
 }
 
 // forgeScene is the forge scenes' setup: the forge recipe known, its
@@ -449,6 +604,24 @@ func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l p
 		if (verb == `look` && rest == ``) || (verb == `get` && rest == `all`) {
 			return
 		}
+		// An open container's level (plan 3d Task 1's open chest): "look in
+		// <container>", and "get <item> from <container>", whose item is the
+		// one its button showed (its key), found in that container as get
+		// finds it (Container.FindItem).
+		if name, ok := strings.CutPrefix(rest, `in `); ok && verb == `look` {
+			require.Equal(t, l.ref, resolveHere(user, room, name), "%q must find the container its button showed", l.line)
+			return
+		}
+		if i := strings.LastIndex(rest, ` from `); i >= 0 && verb == `get` {
+			item, name := rest[:i], rest[i+len(` from `):]
+			require.Equal(t, l.ref, resolveHere(user, room, name), "%q must find the container its button showed", l.line)
+			c := room.Containers[name]
+			found, ok := c.FindItem(item)
+			require.True(t, ok, "%q: the container holds the item", l.line)
+			require.Equal(t, item, found.ShorthandId(), "%q must find the item it names", l.line)
+			require.Equal(t, l.key, item, "%q must take the item its button showed", l.line)
+			return
+		}
 		require.Equal(t, l.ref, resolveHere(user, room, rest), "%q must find what its button showed", l.line)
 	case `talk`, `consider`, `steal`, `loot`, `assess`, `salvage`:
 		require.Equal(t, l.ref, resolveHere(user, room, rest), "%q must find what its button showed", l.line)
@@ -480,8 +653,22 @@ func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l p
 	case `sell`, `appraise`, `offer`, `disenchant`:
 		require.Equal(t, l.key, carriedRef(user, rest), "%q must find the carried item its button showed", l.line)
 	case `craft`:
-		r := crafting.FindRecipeByName(rest)
+		// Typed craft's own reading of the line (parseCraftInput): the
+		// recipe, and the enchant slot named after it.
+		r, specifier := parseCraftInput(rest)
 		require.NotNil(t, r, "%q must find a recipe", l.line)
+		if specifier != `` {
+			// An enchant's slot item (plan 3d Task 9): chosen under its
+			// recipe (the path's last step), keyed by the worn item's UUID,
+			// which the slot it names must hold as craft resolves it.
+			require.NotEmpty(t, l.path, "%q: a slot item sits under its recipe", l.line)
+			require.Equal(t, r.RecipeId, l.path[len(l.path)-1], "%q must craft the recipe its pick was opened under", l.line)
+			_, worn, errMsg := resolveEnchantSlot(&user.Character.Equipment, r.TargetType, specifier)
+			require.Empty(t, errMsg, "%q must name a slot craft resolves", l.line)
+			require.NotNil(t, worn, "%q must name a worn item", l.line)
+			require.Equal(t, l.key, worn.UUID.String(), "%q must enchant the item its button showed", l.line)
+			return
+		}
 		shown := l.key
 		if shown == `craft` {
 			// Craft's own item (its key is the row's, never a recipe id)
@@ -1156,8 +1343,10 @@ func TestTouchGuard_ProvidersCheckTheirObjectAtPressTime(t *testing.T) {
 }
 
 // hideRef removes from room the object a ref names, by the ref: a creature,
-// a player, a corpse or a floor item. A ref of any other form fails the
-// test, so a new form cannot be hidden by removing the wrong thing.
+// a player, a corpse, a floor item, or a container by its name (plan 3d's
+// stale guard; the room's map is replaced, never changed, so a scene's saved
+// map stays whole). A ref of any other form fails the test, so a new form
+// cannot be hidden by removing the wrong thing.
 func hideRef(t *testing.T, room *rooms.Room) func(ref string) {
 	return func(ref string) {
 		t.Helper()
@@ -1177,6 +1366,11 @@ func hideRef(t *testing.T, room *rooms.Room) func(ref string) {
 			require.True(t, ok, ref)
 			room.RemoveItem(itm, false)
 		default:
+			if _, ok := room.Containers[ref]; ok {
+				room.Containers = maps.Clone(room.Containers)
+				delete(room.Containers, ref)
+				return
+			}
 			t.Fatalf("hideRef: no way to hide %q", ref)
 		}
 	}

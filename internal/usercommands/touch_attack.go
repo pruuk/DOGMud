@@ -7,7 +7,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
-	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/state"
 )
 
@@ -43,44 +42,18 @@ func (attackProvider) Slot() string { return buttons.RoleAttack }
 // Kind is empty: Attack is a role.
 func (attackProvider) Kind() string { return `` }
 
-// attackScan is one build's view for Attack: the Interact scan and what
-// its picks list (K15), the tap's target first when there is one.
+// attackScan is one build's view for Attack: the Interact scan, whose
+// selector holds what Attack's picks list (ruleAttack, K15). It reads
+// nothing when built: a face counts the list (countOf, oneHostileRef) and
+// a level selects it (selectFor), so a round's top build makes no list
+// (P4).
 type attackScan struct {
 	*interactScan
-	targets []actions.VisibleThing // every shape, then each creature at full sight CheckPlayerHarm allows; hostile ones lead
-	hostile int                    // how many of targets lead it: creatures at full sight hostile to the player
 }
 
-// newAttackScan reads ctx once. A figure made out only as a shape is listed
-// whatever it is (B40): players and creatures look alike as shapes, so
-// leaving out a player, a companion or a creature players may not attack
-// would tell the player which figure is which; its line names the ref
-// typing would ("@N" for a player) and the game allows or refuses it as
-// typed. A shape is never hostile, so never the tap's target. At full sight
-// only a creature mobs.CheckPlayerHarm allows is listed, never a player
-// (PvP stays typed), and a hostile one (actions.HostileTo) leads the list.
+// newAttackScan is ctx's Attack scan on the build's one interactScan.
 func newAttackScan(ctx *buttons.Context) *attackScan {
-	s := &attackScan{interactScan: newInteractScan(ctx)}
-	var rest []actions.VisibleThing
-	for _, th := range s.seen.Things {
-		switch {
-		case th.Shape():
-			rest = append(rest, th)
-		case th.Kind == actions.VisibleCreature:
-			m := mobOf(th.Ref)
-			if m == nil || mobs.CheckPlayerHarm(m).Blocked() {
-				continue
-			}
-			if actions.HostileTo(m, s.user) {
-				s.targets = append(s.targets, th)
-				s.hostile++
-			} else {
-				rest = append(rest, th)
-			}
-		}
-	}
-	s.targets = append(s.targets, rest...)
-	return s
+	return &attackScan{interactScan: interactScanOf(ctx)}
 }
 
 // attackScanMemo is the build memo key of Attack's scan (K30).
@@ -93,25 +66,18 @@ func attackScanOf(ctx *buttons.Context) *attackScan {
 	return ctx.Memo(attackScanMemo, func() any { return newAttackScan(ctx) }).(*attackScan)
 }
 
-// oneHostile is Attack's tap rule out of a fight (K13, D20): the creature
-// the tap acts on when exactly one creature here, seen clearly, is hostile
-// to the player; ok false otherwise, and the tap opens the pick. A harmful
-// spell's tap follows the same rule (plan 3e E6), so both read it here.
-func (s *attackScan) oneHostile() (actions.VisibleThing, bool) {
-	if s.hostile != 1 {
-		return actions.VisibleThing{}, false
-	}
-	return s.targets[0], true
-}
-
 // foes counts the figures here fighting the player or hostile to them (K13,
-// P26): the hostile creatures, and any other listed figure in the player's
-// Attackers.
+// P26): the hostile creatures of Attack's list, and any other figure it
+// lists in the player's Attackers.
 func (s *attackScan) foes() int {
-	n := s.hostile
+	n := 0
 	attackers := s.user.Character.Attackers()
-	for _, th := range s.targets[s.hostile:] {
-		id, player, ok := actions.FigureRef(th.Ref)
+	for _, c := range s.selectFor(ruleAttack).list {
+		if c.hostile {
+			n++
+			continue
+		}
+		id, player, ok := actions.FigureRef(c.ref)
 		if !ok {
 			continue
 		}
@@ -148,7 +114,7 @@ func (s *attackScan) hasMoves() bool {
 // srTapOpens reports whether a screen reader's tap level (tapLevel) lists
 // something: a fight, a figure to pick, or the moves.
 func (s *attackScan) srTapOpens() bool {
-	return s.combat || len(s.targets) > 0 || s.hasMoves()
+	return s.combat || s.countOf(foeKey) > 0 || s.hasMoves()
 }
 
 // Face (K13): out of a fight, dim with nothing to attack (the tap then runs
@@ -181,13 +147,14 @@ func (attackProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	}
 	long := s.hasMoves()
 	f := buttons.Face{Label: `Attack`, Opens: true, Long: long, LongOpens: long}
-	_, one := s.oneHostile()
 	switch {
 	case s.combat:
-	case len(s.targets) == 0:
+	case s.countOf(foeKey) == 0:
 		f.Dim, f.Opens = true, false
-	case one:
-		f.Opens = false
+	default:
+		if _, one := s.oneHostileRef(); one {
+			f.Opens = false
+		}
 	}
 	return f, true
 }
@@ -201,15 +168,15 @@ func (attackProvider) Line(ctx *buttons.Context, long bool) (string, bool) {
 		return ``, false
 	}
 	s := newAttackScan(ctx.Fresh())
-	foe, one := s.oneHostile()
 	switch {
 	case s.combat:
 		return ``, false
 	case ctx.ScreenReader && s.srTapOpens():
 		return ``, false
-	case len(s.targets) == 0:
+	case s.countOf(foeKey) == 0:
 		return `attack`, true
-	case one:
+	}
+	if foe, one := s.oneHostileRef(); one {
 		return `attack ` + foe.Ref, true
 	}
 	return ``, false
@@ -258,9 +225,9 @@ func (s *attackScan) tapLevel() (buttons.LevelFace, bool) {
 	lf := buttons.LevelFace{}
 	switch {
 	case !s.combat:
-		lf.Items = s.pick(s.targets, messaging.SightShapes, `Attack`, lineFor(`attack`))
+		lf.Items = s.selPickItems(s.selectFor(ruleAttack), ruleAttack.verb)
 	case s.foes() > 1:
-		lf.Items = s.pick(s.targets, messaging.SightShapes, `Target`, lineFor(`target`))
+		lf.Items = s.selPickItems(s.selectFor(ruleSwitch), ruleSwitch.verb)
 	default:
 		return s.movesLevel()
 	}
@@ -288,8 +255,9 @@ func orderedMoves() []actions.PlayerMove {
 }
 
 // movesLevel is the moves level (K13): each move the character can do
-// (actions.MoveAvailable), each dim while the special-move timer runs (K7),
-// then Cancel while acting. It does not apply when
+// (actions.MoveAvailable), each dim while the special-move timer runs (K7)
+// or, out of a fight, with nobody here to aim at (moveItem), then Cancel
+// while acting. It does not apply when
 // it would list nothing.
 func (s *attackScan) movesLevel() (buttons.LevelFace, bool) {
 	actor := actions.NewUserActorInRoom(s.user, s.room)
@@ -306,31 +274,47 @@ func (s *attackScan) movesLevel() (buttons.LevelFace, bool) {
 	return lf, len(lf.Items) > 0
 }
 
-// moveItem is one move of the moves level (K8): throw opens the pick of
-// what can be thrown (S8); a move with no aim runs bare; in a fight a move
-// aimed at the foe runs bare, as typed it keeps the target (S6), and fire
-// names the target, bound to it at full sight (S7); out of a fight an aimed
-// move opens a pick of what it may be aimed at, or runs bare (refused as
-// typed) when nothing here can be.
+// moveItem is one move of the moves level (K8), built here, not by
+// selTapItem, since its shape is its own (P2: no long press). A move with
+// no rule (no aim) runs bare; throw opens the pick of what can be thrown
+// (S8). In a fight an aimed move named at its target (fire) reads its
+// selection and names its default, the combat target, bound to it at full
+// sight (S7); a melee move reads none and runs bare, as typed it keeps the
+// target (S6). Out of a fight an aimed move opens a pick of what it may be
+// aimed at, or, when nothing here can be, is dim and runs bare (refused as
+// typed, P6): the owner's 12-05 ruling greys a button whose tap would be
+// refused, and a move with nobody to aim at is one (owner report 12-07).
+// That reads a count of the list, never a selection, since a move cell's
+// face reads it each round (moveProvider.Face, P4). dim is the special-move
+// timer's (K7); the item is dim when either holds. A move with no rule and
+// throw never dim for want of a target.
 func (s *attackScan) moveItem(m actions.PlayerMove, dim bool) buttons.Item {
 	it := buttons.Item{Key: m.Verb, Label: m.Label, Dim: dim, Line: m.Verb}
+	r := moveRule(m)
 	switch {
-	case m.Aim == actions.MoveAimItem:
+	case r == nil:
+	case r.kind == tkThrowable:
 		it.Line, it.Opens, it.Sub = ``, true, m.Verb
-	case m.Aim == actions.MoveAimNone:
-	case s.combat && m.Aim == actions.MoveAimNamed:
-		if ref, ok := combatTargetRef(s.user.Character.CurrentCombatTarget()); ok {
-			it.Ref, it.Need, it.Line = ref, messaging.SightFull, m.Verb+` `+ref
-		}
 	case s.combat:
-	case len(s.aimTargets(m)) > 0:
+		// Only a named move's default names anyone (dfCombatTargetNamed); a
+		// melee move's (dfGameAims) is bare, so it builds no list.
+		if r.deflt != dfCombatTargetNamed {
+			break
+		}
+		if sel := s.selectFor(r); sel.def != nil {
+			it.Ref, it.Need, it.Line = sel.def.ref, sel.def.need, r.line(sel.def.ref)
+		}
+	case s.countOf(r.key()) > 0:
 		it.Line, it.Opens, it.Sub = ``, true, m.Verb
+	default:
+		it.Dim = true
 	}
 	return it
 }
 
-// aimNeed is the sight a move's target pick needs: full for fire (an aimed
-// shot, shoot.go:74), a shape for a melee move (its id form reaches one, as
+// aimNeed is the sight a move's target pick needs, read from the move
+// alone (its rule is built once, moveRules): full for fire (an aimed shot,
+// shoot.go:74), a shape for a melee move (its id form reaches one, as
 // attack's does).
 func aimNeed(m actions.PlayerMove) messaging.SightDecision {
 	if m.Aim == actions.MoveAimNamed {
@@ -339,51 +323,19 @@ func aimNeed(m actions.PlayerMove) messaging.SightDecision {
 	return messaging.SightShapes
 }
 
-// aimTargets are what m may be aimed at, at aimNeed: Attack's pick list
-// (K15), so a melee move's pick at shapes lists every figure, a player
-// shape too, and fire's (full sight) never a shape.
-func (s *attackScan) aimTargets(m actions.PlayerMove) []actions.VisibleThing {
-	need := aimNeed(m)
-	out := []actions.VisibleThing{}
-	for _, th := range s.targets {
-		if th.Sight <= need {
-			out = append(out, th)
-		}
-	}
-	return out
-}
-
-// moveLevel is the level one move opens: the throwables for throw, the
-// target pick for an aimed move out of a fight.
+// moveLevel is the level one move opens (its rule's list): the throwables
+// for throw, each bound to the item still carried; the target pick for an
+// aimed move out of a fight, at the move's sight (aimNeed), so a melee
+// move's lists every figure, a player shape too, and fire's never a shape.
+// An aimed move opens nothing in a fight, nor a move with no rule.
 func (s *attackScan) moveLevel(verb string) (buttons.LevelFace, bool) {
 	m, ok := actions.PlayerMoveFor(verb)
 	if !ok || !actions.MoveAvailable(actions.NewUserActorInRoom(s.user, s.room), verb) {
 		return buttons.LevelFace{}, false
 	}
-	switch m.Aim {
-	case actions.MoveAimItem:
-		lf := buttons.LevelFace{}
-		for _, c := range s.throwables() {
-			lf.Items = append(lf.Items, buttons.Item{Key: c.ref, Label: c.name, Aria: m.Label + ` ` + c.name,
-				Holds: carriedAnywhere(c.ref), Line: verb + ` ` + c.ref})
-		}
-		return lf, len(lf.Items) > 0
-	case actions.MoveAimFoe, actions.MoveAimNamed:
-		if s.combat {
-			return buttons.LevelFace{}, false
-		}
-		return s.pickLevel(nil, s.aimTargets(m), aimNeed(m), m.Label, lineFor(verb))
+	r := moveRule(m)
+	if r == nil || (s.combat && r.kind == tkFoe) {
+		return buttons.LevelFace{}, false
 	}
-	return buttons.LevelFace{}, false
-}
-
-// throwables are what throw can throw, where throw looks: the backpack,
-// then the potion bandolier (actions.CarriedThrowables, the one statement
-// of the throwable test and its order).
-func (s *attackScan) throwables() []carriedItem {
-	out := []carriedItem{}
-	for _, it := range actions.CarriedThrowables(s.user.Character) {
-		out = append(out, carriedItem{ref: it.ShorthandId(), name: it.DisplayNameFor(s.user.UserId)})
-	}
-	return out
+	return s.selPickLevel(nil, s.selectFor(r), r.verb)
 }

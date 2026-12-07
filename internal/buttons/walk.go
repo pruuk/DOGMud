@@ -28,7 +28,16 @@ type Visit struct {
 // button or on an item, down to MaxDepth. An item at MaxDepth that would
 // open a fourth level is visited and not followed. It is for the guards: it
 // replaces the player's open level as it goes and leaves none open.
-func Walk(ctx *Context, visit func(Visit)) {
+func Walk(ctx *Context, visit func(Visit)) { walk(ctx, false, visit) }
+
+// WalkFresh is Walk with every level built on its own ctx.Fresh(), as
+// production builds each Open on a new context: a level that leans on what
+// the top build or another level left in ctx's memo shows up as a
+// difference between the two walks (plan 3d's golden record).
+func WalkFresh(ctx *Context, visit func(Visit)) { walk(ctx, true, visit) }
+
+// walk is Walk and WalkFresh: fresh builds each level on ctx.Fresh().
+func walk(ctx *Context, fresh bool, visit func(Visit)) {
 	uid := ctx.User.UserId
 	for _, b := range BuildTop(ctx).Top {
 		root, home := RootT, HomeFixed
@@ -43,19 +52,24 @@ func Walk(ctx *Context, visit func(Visit)) {
 			continue
 		}
 		if b.Opens {
-			walkLevel(ctx, Descriptor{Slot: root, Key: key, Titles: []string{b.Label}}, root, home, id, visit)
+			walkLevel(ctx, fresh, Descriptor{Slot: root, Key: key, Titles: []string{b.Label}}, root, home, id, visit)
 		}
 		if b.LongOpens {
-			walkLevel(ctx, Descriptor{Slot: root, Key: key, Long: true, Titles: []string{b.Label}}, root, home, id, visit)
+			walkLevel(ctx, fresh, Descriptor{Slot: root, Key: key, Long: true, Titles: []string{b.Label}}, root, home, id, visit)
 		}
 	}
 	ExpireLevel(uid)
 }
 
 // walkLevel visits the level d names: its pressable items first, while it is
-// the open level, then the levels its opening items lead to.
-func walkLevel(ctx *Context, d Descriptor, root, home, parent string, visit func(Visit)) {
-	res := buildLevel(ctx, d, 0, parent)
+// the open level, then the levels its opening items lead to. With fresh the
+// level is built on ctx.Fresh().
+func walkLevel(ctx *Context, fresh bool, d Descriptor, root, home, parent string, visit func(Visit)) {
+	build := ctx
+	if fresh {
+		build = ctx.Fresh()
+	}
+	res := buildLevel(build, d, 0, parent)
 	if res.Reset {
 		return
 	}
@@ -81,7 +95,7 @@ func walkLevel(ctx *Context, d Descriptor, root, home, parent string, visit func
 		return
 	}
 	for _, s := range deeper {
-		walkLevel(ctx, d.child(s.sub, s.title), root, home, parent, visit)
+		walkLevel(ctx, fresh, d.child(s.sub, s.title), root, home, parent, visit)
 	}
 }
 

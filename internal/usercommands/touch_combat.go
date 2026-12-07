@@ -117,7 +117,9 @@ func (p moveProvider) move(ctx *buttons.Context) (actions.PlayerMove, bool) {
 // Face is the move's word, keyed by its verb, so a new move gets a new id
 // (ShortcutId). All four dim while the special-move timer runs (K7); the
 // timer is not per-round busy state (P19). Out of a fight (Top.Side, K30)
-// it opens when Attack's long level would open the same move.
+// it opens and dims as Attack's long level's item for the same move does
+// (moveItem: dim too with nobody here to aim at), read from a count, never
+// a selection (P4).
 func (p moveProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	m, ok := p.move(ctx)
 	if !ok {
@@ -126,7 +128,8 @@ func (p moveProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	dim := !actions.SpecialMoveReady(ctx.User.Character)
 	f := buttons.Face{Label: m.Label, Key: m.Verb, Dim: dim}
 	if !fighting(ctx) {
-		f.Opens = attackScanOf(ctx).moveItem(m, dim).Opens
+		it := attackScanOf(ctx).moveItem(m, dim)
+		f.Opens, f.Dim = it.Opens, it.Dim
 	}
 	return f, true
 }

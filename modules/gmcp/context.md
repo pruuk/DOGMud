@@ -805,9 +805,13 @@ Mudlet and the AI port get nothing new.
   follows per-round busy state fails it; a can-fail case plants one);
   the per-round build allocates at most twice the `Room.Info` check's
   allocations and bytes (runs everywhere, `-race` included); and takes at
-  most four times its time, best of three. The time test calls
-  `skipTimingUnderRace` (`timing_race_skip_test.go`), which skips under
-  `-race`, so CI runs it in the "Buttons cost timing" step of
+  most four times its time, best of three. Its growth from one creature to
+  four is pinned exactly in allocations and closely in bytes
+  (`TestButtonsWatch_TheRoundBuildGrowsNoFasterPerCreature`, #779 plan 3d,
+  measured with `bytesPerRun`). The time test and the slope test call
+  `skipMeasureUnderRace` (`timing_race_skip_test.go`), which skips under
+  `-race` (the race detector moves timing ratios and adds allocations of its
+  own), so CI runs them in the "Buttons cost timing" step of
   `.github/actions/codegen-and-test/action.yml`, without `-race`; a test that
   calls the helper must be named in that step's pattern.
 - What each state carries (`buttons.cellShown`): free and asleep the T, the

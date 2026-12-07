@@ -1,5 +1,9 @@
 # DOGMud Patch Notes
 
+## 2026-12-07: Enchanting by touch
+
+- On a phone or tablet, enchanting a ring, bracer, weapon or shield when you wear two now asks which one.
+
 ## 2026-12-05: Casting by touch
 
 - On a phone or tablet, the Cast button now works. Press and hold it to see your spell schools. Each school shows the spells you know in it, each with its own small picture over a short word. Tap a spell to cast it.

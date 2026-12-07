@@ -77,7 +77,7 @@ func (s *interactScan) dealer() (merchant, bool) {
 		return merchant{}, false
 	}
 	for _, m := range all {
-		if !s.seen.Sees(m.ref, messaging.SightFull) {
+		if !s.seen().Sees(m.ref, messaging.SightFull) {
 			return merchant{}, false
 		}
 	}
@@ -104,7 +104,7 @@ func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	if !ok || !s.shopShown() {
 		return buttons.LevelFace{}, false
 	}
-	carried := s.carried()
+	carried := s.selectFor(ruleBackpack).list
 	offers := len(s.room.GetMobs(rooms.FindMerchant)) > 0
 	if len(rest) == 0 {
 		lf := buttons.LevelFace{Items: []buttons.Item{{Key: `list`, Label: `List`, Aria: `List what is for sale`, Line: `list`}}}
@@ -129,7 +129,8 @@ func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 		verb := map[string]string{`sell`: `Sell`, `appraise`: `Appraise`, `offer`: `Offer`}[step]
 		lf := buttons.LevelFace{}
 		for _, c := range carried {
-			lf.Items = append(lf.Items, buttons.Item{Key: c.ref, Label: c.name, Aria: verb + ` ` + c.name, Holds: carries(c.ref),
+			name := s.targetLabel(c)
+			lf.Items = append(lf.Items, buttons.Item{Key: c.ref, Label: name, Aria: verb + ` ` + name, Holds: c.holds(),
 				Line: step + ` ` + c.ref})
 		}
 		return lf, len(lf.Items) > 0
@@ -176,7 +177,9 @@ func storageLevel(_ *interactScan, rest []string) (buttons.LevelFace, bool) {
 
 // recipeItems are the known recipes this room lets the player make
 // (classifyRecipe not "locked"), grouped by skill, dimmed when materials are
-// missing; lines carry no enchant slot (P14: typed craft picks one).
+// missing. An enchant with more than one worn item it may take opens its
+// slot pick (craftLevel, enchantRule; plan 3d Task 9); with one or none its
+// line names no slot, and typed craft picks the one or refuses (P14).
 func (s *interactScan) recipeItems() []buttons.Item {
 	type recipe struct {
 		r       *crafting.RecipeSpec
@@ -201,12 +204,58 @@ func (s *interactScan) recipeItems() []buttons.Item {
 	for _, x := range rs {
 		aria := `Craft ` + x.r.Name
 		if x.missing {
-			aria += ` (you lack the materials)`
+			aria += lacksMaterials
 		}
-		items = append(items, buttons.Item{Key: x.r.RecipeId, Label: x.r.Name, Aria: aria, Dim: x.missing,
-			Holds: recipeHolds(x.r.RecipeId), Line: `craft ` + x.r.Name})
+		it := buttons.Item{Key: x.r.RecipeId, Label: x.r.Name, Aria: aria, Dim: x.missing,
+			Holds: recipeHolds(x.r.RecipeId), Line: `craft ` + x.r.Name}
+		if slotPickOpens(s, x.r) {
+			it.Opens, it.Sub, it.Line = true, x.r.RecipeId, ``
+		}
+		items = append(items, it)
 	}
 	return items
+}
+
+// slotPickOpens reports whether the known recipe r opens a slot pick
+// (slotLevel) rather than sending its line: r is an enchant and more than
+// one worn item may take it. recipeItems and slotLevel both ask it, so the
+// item that opens and the level it opens cannot disagree. The count is
+// enchantRule(r)'s scan, read without building the rule or a list (P4).
+func slotPickOpens(s *interactScan, r *crafting.RecipeSpec) bool {
+	return crafting.IsEnchantingRecipe(r) && s.countOf(candKey{kind: tkWornSlot, param: r.TargetType}) > 1
+}
+
+// lacksMaterials ends the aria of a recipe the player lacks the materials
+// for, and of its slot pick's items (U14, P6).
+const lacksMaterials = ` (you lack the materials)`
+
+// slotLevel is the slot pick of the enchant id (enchantRule): one item per
+// worn item it may take, each bound to that item and to the recipe
+// (bothHold of wornHolds and recipeHolds), dimmed with the recipe's aria
+// suffix when the materials are missing (P6). ok false unless the recipe is
+// one recipeItems lists (known, not locked here) and slotPickOpens: the
+// case where its recipe item opens this level.
+func slotLevel(s *interactScan, id string) (buttons.LevelFace, bool) {
+	r := crafting.GetRecipe(id)
+	if r == nil || !s.user.Character.HasRecipe(id) {
+		return buttons.LevelFace{}, false
+	}
+	class := classifyRecipe(s.user, s.room, r)
+	if class == `locked` || !slotPickOpens(s, r) {
+		return buttons.LevelFace{}, false
+	}
+	rule := enchantRule(r)
+	sel := s.selectFor(rule)
+	lf := buttons.LevelFace{Items: s.selPickItems(sel, rule.verb)}
+	for i := range lf.Items {
+		it := &lf.Items[i]
+		it.Holds = bothHold(it.Holds, recipeHolds(id))
+		if class == `missing` {
+			it.Dim = true
+			it.Aria += lacksMaterials
+		}
+	}
+	return lf, true
 }
 
 // recipeHolds is the press-time check for a recipe button (B31, review M9):
@@ -220,24 +269,6 @@ func recipeHolds(id string) func(*buttons.Context) bool {
 			!actions.TooDarkToCraft(&actions.UserActor{User: ctx.User, Room: ctx.Room}) &&
 			classifyRecipe(ctx.User, ctx.Room, r) != `locked`
 	}
-}
-
-// enchanted are the carried items holding an enchantment disenchant strips,
-// named as carried names them (one place reads the backpack's names).
-func (s *interactScan) enchanted() []carriedItem {
-	refs := map[string]bool{}
-	for i := range s.user.Character.Items {
-		if it := &s.user.Character.Items[i]; it.HasChrysalisEnchantment() {
-			refs[it.ShorthandId()] = true
-		}
-	}
-	out := []carriedItem{}
-	for _, c := range s.carried() {
-		if refs[c.ref] {
-			out = append(out, c)
-		}
-	}
-	return out
 }
 
 // craftItem opens the recipes at a station, or anywhere with Walking
@@ -257,7 +288,7 @@ func craftItem(s *interactScan) (buttons.Item, bool) {
 		return buttons.Item{}, false
 	}
 	recipes := s.recipeItems()
-	if len(recipes) == 0 && (s.room.Station != enchantingCircle || len(s.enchanted()) == 0) {
+	if len(recipes) == 0 && (s.room.Station != enchantingCircle || len(s.selectFor(ruleDisenchant).list) == 0) {
 		return buttons.Item{}, false
 	}
 	it := buttons.Item{Label: `Craft`, Opens: true, Sub: `craft`}
@@ -288,23 +319,25 @@ func lastCraftHere(s *interactScan, recipes []buttons.Item) (buttons.Item, bool)
 }
 
 // craftLevel is the recipes, with Disenchant first at an enchanting circle
-// (P12), and Disenchant's items.
+// (P12), Disenchant's items (ruleDisenchant), and an enchant's slot pick
+// (slotLevel).
 func craftLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	switch {
 	case len(rest) == 0:
 		lf := buttons.LevelFace{}
-		if s.room.Station == enchantingCircle && len(s.enchanted()) > 0 {
+		if s.room.Station == enchantingCircle && len(s.selectFor(ruleDisenchant).list) > 0 {
 			lf.Items = append(lf.Items, buttons.Item{Key: `disenchant`, Label: `Disenchant`, Opens: true, Sub: `disenchant`})
 		}
 		lf.Items = append(lf.Items, s.recipeItems()...)
 		return lf, true
 	case len(rest) == 1 && rest[0] == `disenchant` && s.room.Station == enchantingCircle:
 		lf := buttons.LevelFace{}
-		for _, c := range s.enchanted() {
-			lf.Items = append(lf.Items, buttons.Item{Key: c.ref, Label: c.name, Aria: `Strip the enchantment from ` + c.name,
-				Holds: carries(c.ref), Line: `disenchant ` + c.ref})
+		if sel := s.selectFor(ruleDisenchant); len(sel.list) > 0 {
+			lf.Items = s.selPickItems(sel, ruleDisenchant.verb)
 		}
 		return lf, true
+	case len(rest) == 1:
+		return slotLevel(s, rest[0])
 	}
 	return buttons.LevelFace{}, false
 }

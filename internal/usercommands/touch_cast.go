@@ -20,7 +20,7 @@ import (
 // the player knows a castable spell (M1), in the order elemental,
 // enhancement, manifestation, mental, vital, each a short word over its
 // glyph (M2, E2); a school opens its spells, and a spell's tap casts (E5,
-// E6; the kinds and their targets are in touch_cast_targets.go). Rhetoric
+// E6; the kinds and their targets are in touch_targets.go). Rhetoric
 // closes the schools level while a Rhetoric move is available (E1, M1, M15:
 // Taunt, Rally, Warcry, each a word over its glyph). While the player's position
 // puts a cast at risk the face wears the hazard edge (E8). A screen reader
@@ -154,7 +154,7 @@ func (s *castScan) rhetoricShows(verb string) bool {
 		if !actions.MoveAvailable(s.actorOf(), verbTaunt) {
 			return false
 		}
-		return s.combat || len(attackScanOf(s.ctx).targets) > 0
+		return s.combat || s.scan().countOf(foeKey) > 0
 	}
 	return false
 }
@@ -306,6 +306,121 @@ func castLine(sp *spells.SpellData, ref string) string {
 		return `cast ` + sp.SpellId
 	}
 	return `cast ` + sp.SpellId + ` ` + ref
+}
+
+// spellTap is what cs's button tap does (E5, E6, M12): a bare spell casts;
+// a harmful one casts at the foe in a fight (the game aims it, V24) and out
+// of one follows Attack's tap rule (oneHostileRef), opening the list when the
+// rule names no one and dim when nothing here is listed; a helpful one
+// casts at the player; a raise takes the one raisable corpse here
+// (oneRaisable), opens the list of several, and is dim with none; identify
+// opens the carried items, dim when there are none; a harmful area spell
+// casts bare, dim while actions.AreaHarmHasTarget finds no one it would
+// strike, and out of a fight in pitch dark (a press still casts, and the
+// game refuses it or, with a creature there, casts, P6). The face asks it,
+// so it reads the iterator alone and builds no rule or selection (P4).
+func (s *castScan) spellTap(cs knownSpell) castTap {
+	sp := cs.spell
+	tap := castTap{cs: cs, line: castLine(sp, ``)}
+	switch spellAimOf(sp) {
+	case aimsFoe:
+		if s.combat {
+			return tap
+		}
+		sc := s.scan()
+		if foe, ok := sc.oneHostileRef(); ok {
+			tap.line, tap.ref = castLine(sp, foe.Ref), foe.Ref
+			return tap
+		}
+		if sc.countOf(foeKey) == 0 {
+			tap.dim = true
+			return tap
+		}
+		tap.line, tap.opens = ``, true
+	case aimsCorpse:
+		switch ref, n := s.scan().oneRaisable(sp); n {
+		case 0:
+			tap.dim = true
+		case 1:
+			tap.line, tap.ref = castLine(sp, ref), ref
+		default:
+			tap.line, tap.opens = ``, true
+		}
+	case aimsItem:
+		if !holdsAnItem(s.ctx.User.Character) {
+			tap.dim = true
+		} else {
+			tap.line, tap.opens = ``, true
+		}
+	case aimsArea:
+		// In pitch dark out of a fight it is dim whatever is here, as a
+		// harmful single spell is there (its list is empty): owner ruling
+		// 2026-12-05, "Grey like Spike". The game's cast is unchanged.
+		tap.dim = (!s.combat && s.ctx.Sight() == messaging.SightNone) ||
+			!actions.AreaHarmHasTarget(s.actorOf(), s.ctx.Room)
+	}
+	return tap
+}
+
+// targets is sp's selection (spellRule): the figures, corpses or items it
+// may be cast at, a helpful spell's "You" first; ok false for a spell that
+// takes no target. Levels and items read it, never the face (P4).
+func (s *castScan) targets(sp *spells.SpellData) (selection, bool) {
+	r := spellRule(sp)
+	if r == nil {
+		return selection{}, false
+	}
+	return s.scan().selectFor(r), true
+}
+
+// legalTarget reports whether ref is one of the targets sp's list holds
+// now: the test Cast's repeat makes of the last cast's target (M6), used by
+// the face and the press alike. It counts through the iterator without a
+// list (P4), since the face asks it each round while a harmful spell is the
+// last cast out of a fight. Identify's targets are carried items, so a
+// recorded identify target never repeats; a spell with no list has none.
+func (s *castScan) legalTarget(sp *spells.SpellData, ref string) bool {
+	if ref == `` {
+		return false
+	}
+	switch spellAimOf(sp) {
+	case aimsFoe:
+		return s.scan().listed(foeKey, ref)
+	case aimsAlly:
+		return s.scan().listed(candKey{kind: tkAlly, need: messaging.SightShapes}, ref)
+	case aimsCorpse:
+		sc := s.scan()
+		return sc.listed(candKey{kind: tkCorpse}, ref) && raiseTakes(sc, sp, ref)
+	}
+	return false
+}
+
+// hasTargetLevel reports whether cs's long press lists a target besides
+// what its tap does (offersMore): identify's tap already opens its list, a
+// helpful spell listing only the player would repeat its tap, and a list
+// holding only the one target the tap already acts on (the one raisable
+// corpse, the one hostile creature, in a fight the foe the game aims at)
+// would too.
+func (s *castScan) hasTargetLevel(cs knownSpell) bool {
+	if spellAimOf(cs.spell) == aimsItem {
+		return false
+	}
+	sel, ok := s.targets(cs.spell)
+	return ok && sel.offersMore()
+}
+
+// targetLevel is cs's target list (E5), its selection as items
+// (selPickItems): for a helpful spell the player first, then what it may
+// land on; for a harmful one Attack's list; for a raise the raisable
+// corpses; for identify the carried items, each bound to the item
+// (findsItem). Every figure and corpse item is bound to its ref, so the
+// level drops one no longer seen; none carries castable (U16).
+func (s *castScan) targetLevel(cs knownSpell) (buttons.LevelFace, bool) {
+	sel, ok := s.targets(cs.spell)
+	if !ok {
+		return buttons.LevelFace{}, false
+	}
+	return s.scan().selPickLevel(nil, sel, sel.rule.verb)
 }
 
 // repeat is Cast's tap (M6): the last started cast's spell at its target
@@ -559,8 +674,8 @@ func (s *castScan) rhetoricLevel(rest []string) (buttons.LevelFace, bool) {
 		}
 		return lf, len(lf.Items) > 0
 	case len(rest) == 1 && rest[0] == verbTaunt && !s.combat && s.rhetoricShows(verbTaunt):
-		a := attackScanOf(s.ctx)
-		return a.pickLevel(nil, a.targets, messaging.SightShapes, `Taunt`, lineFor(verbTaunt))
+		sc := s.scan()
+		return sc.selPickLevel(nil, sc.selectFor(ruleTaunt), ruleTaunt.verb)
 	}
 	return buttons.LevelFace{}, false
 }
@@ -568,24 +683,25 @@ func (s *castScan) rhetoricLevel(rest []string) (buttons.LevelFace, bool) {
 // rhetoricItem is one Rhetoric move (E1, M4, M15): its word over its glyph,
 // dim while the special-move cooldown runs (the moves' own rule, K7) and a
 // shout while its effect is on (shoutOn, owner ruling 2026-12-05). Rally
-// and Warcry run bare. Taunt in a fight runs bare and keeps the foe; out of
-// one it follows Attack's tap rule (oneHostile): it taunts the one hostile
+// and Warcry run bare. Taunt in a fight runs bare and keeps the foe, with
+// no long press, and reads no list (U7); out of one it follows its
+// selection (ruleTaunt, Attack's tap rule): it taunts the one hostile
 // creature, its long press opening Attack's pick when that lists anyone
-// else, or else its tap opens the pick.
+// else (offersMore), or else its tap opens the pick. The item is built
+// here (P2: aria "Taunt", bound by rhetoricHolds too).
 func (s *castScan) rhetoricItem(m rhetoricMove) buttons.Item {
 	it := buttons.Item{Key: m.verb, Label: m.label, Aria: m.label, Icon: `art:rhetoric/` + m.verb, Line: m.verb,
 		Dim: !actions.SpecialMoveReady(s.ctx.User.Character) || s.shoutOn(m.verb), Holds: rhetoricHolds(m.verb)}
 	if m.verb != verbTaunt || s.combat {
 		return it
 	}
-	a := attackScanOf(s.ctx)
-	foe, ok := a.oneHostile()
-	if !ok {
+	sel := s.scan().selectFor(ruleTaunt)
+	if sel.def == nil {
 		it.Line, it.Opens, it.Sub = ``, true, verbTaunt
 		return it
 	}
-	it.Line, it.Ref, it.Need = lineFor(verbTaunt)(foe.Ref), foe.Ref, messaging.SightShapes
-	if len(a.targets) > 1 {
+	it.Line, it.Ref, it.Need = ruleTaunt.line(sel.def.ref), sel.def.ref, sel.def.need
+	if sel.offersMore() {
 		it.LongSub = verbTaunt
 	}
 	return it
@@ -633,7 +749,7 @@ func (s *castScan) spellItem(cs knownSpell) buttons.Item {
 	if tap.ref != `` {
 		it.Ref, it.Need = tap.ref, messaging.SightShapes
 	}
-	if s.hasTargetLevel(cs, tap) {
+	if s.hasTargetLevel(cs) {
 		it.LongSub = sp.SpellId
 	}
 	return it
