@@ -209,7 +209,7 @@ func TestCast_RhetoricFollowsTheGamesGates(t *testing.T) {
 	skel := mobs.GetInstance(100)
 	skel.Character.Charm(2, 10, "")
 	t.Cleanup(func() { skel.Character.Charmed = nil })
-	require.Empty(t, attackScanOf(interactCtx(user, room)).targets, "premise: Attack's pick is empty")
+	require.Zero(t, attackScanOf(interactCtx(user, room)).countOf(foeKey), "premise: Attack's pick is empty")
 	require.Equal(t, []string{"rally", "warcry"}, keysIn(castLevel(t, interactCtx(user, room), true, "rhetoric")),
 		"nobody to taunt out of a fight: the greyed shouts stay")
 	require.True(t, castFace(t, user, room).Dim, "every move greyed: Cast is dim")

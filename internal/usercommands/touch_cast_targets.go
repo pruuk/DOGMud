@@ -82,7 +82,7 @@ func spellAimOf(sp *spells.SpellData) spellAim {
 
 // spellTap is what cs's button tap does (E5, E6, M12): a bare spell casts;
 // a harmful one casts at the foe in a fight (the game aims it, V24) and out
-// of one follows Attack's tap rule (oneHostile), opening the list when the
+// of one follows Attack's tap rule (oneHostileRef), opening the list when the
 // rule names no one and dim when nothing here is listed; a helpful one
 // casts at the player; a raise takes the one raisable corpse here, opens
 // the list of several, and is dim with none; identify opens the carried
@@ -98,12 +98,12 @@ func (s *castScan) spellTap(cs knownSpell) castTap {
 		if s.combat {
 			return tap
 		}
-		a := attackScanOf(s.ctx)
-		if foe, ok := a.oneHostile(); ok {
+		sc := s.scan()
+		if foe, ok := sc.oneHostileRef(); ok {
 			tap.line, tap.ref = castLine(sp, foe.Ref), foe.Ref
 			return tap
 		}
-		if len(a.targets) == 0 {
+		if sc.countOf(foeKey) == 0 {
 			tap.dim = true
 			return tap
 		}
@@ -139,7 +139,13 @@ func (s *castScan) spellTap(cs knownSpell) castTap {
 func (s *castScan) targets(sp *spells.SpellData) []actions.VisibleThing {
 	switch spellAimOf(sp) {
 	case aimsFoe:
-		return attackScanOf(s.ctx).targets
+		// temporary: plan 3d Task 6 (spellRule) reads Attack's list as a
+		// selection; until then its figures, as Attack's pick lists them.
+		out := []actions.VisibleThing{}
+		for _, c := range s.scan().candidatesFor(foeKey) {
+			out = append(out, *c.thing)
+		}
+		return out
 	case aimsAlly:
 		return s.helpTargets()
 	case aimsCorpse:
@@ -151,6 +157,11 @@ func (s *castScan) targets(sp *spells.SpellData) []actions.VisibleThing {
 // legalTarget reports whether ref is one of the targets sp's list holds
 // now: the test Cast's repeat makes of the last cast's target (M6).
 func (s *castScan) legalTarget(sp *spells.SpellData, ref string) bool {
+	if spellAimOf(sp) == aimsFoe {
+		// Counted without a list: the face asks it each round while a
+		// harmful spell is the last cast out of a fight (P4).
+		return s.scan().listed(foeKey, ref)
+	}
 	return slices.ContainsFunc(s.targets(sp), func(th actions.VisibleThing) bool { return th.Ref == ref })
 }
 
@@ -220,7 +231,7 @@ func (s *castScan) targetLevel(cs knownSpell) (buttons.LevelFace, bool) {
 	lf := buttons.LevelFace{}
 	switch spellAimOf(sp) {
 	case aimsFoe:
-		lf.Items = a.pick(a.targets, messaging.SightShapes, sp.Name+` at`, func(ref string) string { return castLine(sp, ref) })
+		lf.Items = a.pick(s.targets(sp), messaging.SightShapes, sp.Name+` at`, func(ref string) string { return castLine(sp, ref) })
 	case aimsAlly:
 		lf.Items = append(lf.Items, buttons.Item{Key: `self`, Label: `You`, Aria: sp.Name + ` on yourself`, Line: castLine(sp, ``)})
 		lf.Items = append(lf.Items, a.pick(s.helpTargets(), messaging.SightShapes, sp.Name+` on`, func(ref string) string { return castLine(sp, ref) })...)

@@ -164,28 +164,6 @@ func (s *interactScan) pick(things []actions.VisibleThing, need messaging.SightD
 	return items
 }
 
-// oneOrPick is an action that acts at once on one thing and opens a pick
-// level on several (spec 7.1).
-func (s *interactScan) oneOrPick(key, label, verb string, things []actions.VisibleThing, need messaging.SightDecision, line func(string) string) (buttons.Item, bool) {
-	switch len(things) {
-	case 0:
-		return buttons.Item{}, false
-	case 1:
-		it := s.pick(things, need, verb, line)[0]
-		it.Key, it.Label = key, label
-		return it, true
-	}
-	return buttons.Item{Key: key, Label: label, Opens: true, Sub: key}, true
-}
-
-// pickLevel is the level a oneOrPick action opens.
-func (s *interactScan) pickLevel(rest []string, things []actions.VisibleThing, need messaging.SightDecision, verb string, line func(string) string) (buttons.LevelFace, bool) {
-	if len(rest) != 0 || len(things) == 0 {
-		return buttons.LevelFace{}, false
-	}
-	return buttons.LevelFace{Items: s.pick(things, need, verb, line)}, true
-}
-
 // lookItem: a tap looks at the room; a long press opens what is here, and
 // only when something is listed there, so the corner mark never promises an
 // empty level (7.1; Look around, Scan and Track, arrive with plan 3b, and

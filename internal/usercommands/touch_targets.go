@@ -196,8 +196,6 @@ var (
 	// ruleBackpack is the backpack: Give, Plant, Sell, Appraise and Offer
 	// list it (Task 4).
 	ruleBackpack = &targetRule{name: `backpack`, kind: tkCarried}
-	// ruleThrowable is what throw can throw (Task 5).
-	ruleThrowable = &targetRule{name: `throwable`, kind: tkThrowable}
 	// ruleIdentifiable is what identify can read (Task 6).
 	ruleIdentifiable = &targetRule{name: `identifiable`, kind: tkIdentifiable}
 )
@@ -239,6 +237,52 @@ var (
 	// strips (P12).
 	ruleDisenchant = &targetRule{name: `disenchant`, verb: `Strip the enchantment from`, kind: tkCarried, legal: enchantedTarget, deflt: dfNone, line: lineFor(`disenchant`)}
 )
+
+// Attack's rows (plan 3d Task 5).
+var (
+	// ruleAttack is whom Attack's pick attacks out of a fight (K15): every
+	// shape, and at full sight each creature CheckPlayerHarm allows, hostile
+	// ones first; its tap acts on the one hostile creature (K13, D20).
+	ruleAttack = &targetRule{name: `attack`, verb: `Attack`, kind: tkFoe, need: messaging.SightShapes, deflt: dfOneHostile, line: lineFor(`attack`)}
+	// ruleSwitch is Attack's pick in a fight with several foes: the same list,
+	// each line switching the combat target (S16).
+	ruleSwitch = &targetRule{name: `target-switch`, verb: `Target`, kind: tkFoe, need: messaging.SightShapes, deflt: dfNone, line: lineFor(`target`)}
+	// ruleTaunt is whom Taunt names out of a fight (M15): Attack's list, aimed
+	// by taunt. Only its level reads it until plan 3d Task 6 moves Taunt's
+	// item onto it too.
+	ruleTaunt = &targetRule{name: `taunt`, verb: `Taunt`, kind: tkFoe, need: messaging.SightShapes, deflt: dfFoeElseOneHostile, line: lineFor(verbTaunt)}
+)
+
+// moveRules are the special moves' rules by verb, built once at package
+// init from actions.PlayerMoves, a fixed list (P3), so a round's build
+// makes none. A move that aims at nothing has none (moveRule).
+var moveRules = buildMoveRules()
+
+// buildMoveRules is one rule per move that aims at something (U23): throw
+// lists the throwables; fire names the combat target in a fight
+// (dfCombatTargetNamed); a melee move runs bare in a fight, where the game
+// keeps the target (dfGameAims). Out of a fight each lists Attack's list at
+// the move's own sight (aimNeed). Every aria starts with the move's word.
+func buildMoveRules() map[string]*targetRule {
+	out := make(map[string]*targetRule, len(actions.PlayerMoves))
+	for _, m := range actions.PlayerMoves {
+		r := &targetRule{name: `move:` + m.Verb, verb: m.Label, kind: tkFoe, need: aimNeed(m), deflt: dfGameAims, line: lineFor(m.Verb)}
+		switch m.Aim {
+		case actions.MoveAimNone:
+			continue
+		case actions.MoveAimItem:
+			r.kind, r.need, r.deflt = tkThrowable, 0, dfNone
+		case actions.MoveAimNamed:
+			r.deflt = dfCombatTargetNamed
+		}
+		out[m.Verb] = r
+	}
+	return out
+}
+
+// moveRule is m's rule, nil for a move that aims at nothing (venom-coat,
+// cocoon), which always runs bare (U23).
+func moveRule(m actions.PlayerMove) *targetRule { return moveRules[m.Verb] }
 
 // talkable is talk's rule: a creature awake (talk refuses a sleeper,
 // actions.RefuseMobIfAsleep) with topics to offer by the rule the talk
@@ -401,8 +445,12 @@ func oneHostileIn(list []candidate) *candidate {
 // candidatesOf is r's candidates before its legal check, from the build's
 // cache.
 func (s *interactScan) candidatesOf(r *targetRule) []candidate {
-	return s.candidatesFor(candKey{kind: r.kind, need: r.need, param: r.param})
+	return s.candidatesFor(r.key())
 }
+
+// key is the candidate scan r reads: a face counts it (countOf) without
+// building r's selection (P4).
+func (r *targetRule) key() candKey { return candKey{kind: r.kind, need: r.need, param: r.param} }
 
 // candidatesFor is k's candidates as a list, collected once per build from
 // eachCandidate and kept. Levels and items read it; a face never does (P4).
@@ -737,9 +785,8 @@ func (s *interactScan) foeClassOf(i int) foeClass {
 	return c
 }
 
-// itemsOf is k's candidates as carriedItems, the list type Throw's and
-// identify's rows still read until they move onto rules (plan 3d Tasks 5
-// and 6).
+// itemsOf is k's candidates as carriedItems, the list type identify's row
+// still reads until it moves onto a rule (plan 3d Task 6).
 func (s *interactScan) itemsOf(k candKey) []carriedItem {
 	out := []carriedItem{}
 	s.eachCandidate(k, func(c candidate) bool {

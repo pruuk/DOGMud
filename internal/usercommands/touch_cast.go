@@ -154,7 +154,7 @@ func (s *castScan) rhetoricShows(verb string) bool {
 		if !actions.MoveAvailable(s.actorOf(), verbTaunt) {
 			return false
 		}
-		return s.combat || len(attackScanOf(s.ctx).targets) > 0
+		return s.combat || s.scan().countOf(foeKey) > 0
 	}
 	return false
 }
@@ -559,8 +559,8 @@ func (s *castScan) rhetoricLevel(rest []string) (buttons.LevelFace, bool) {
 		}
 		return lf, len(lf.Items) > 0
 	case len(rest) == 1 && rest[0] == verbTaunt && !s.combat && s.rhetoricShows(verbTaunt):
-		a := attackScanOf(s.ctx)
-		return a.pickLevel(nil, a.targets, messaging.SightShapes, `Taunt`, lineFor(verbTaunt))
+		sc := s.scan()
+		return sc.selPickLevel(nil, sc.selectFor(ruleTaunt), ruleTaunt.verb)
 	}
 	return buttons.LevelFace{}, false
 }
@@ -569,7 +569,7 @@ func (s *castScan) rhetoricLevel(rest []string) (buttons.LevelFace, bool) {
 // dim while the special-move cooldown runs (the moves' own rule, K7) and a
 // shout while its effect is on (shoutOn, owner ruling 2026-12-05). Rally
 // and Warcry run bare. Taunt in a fight runs bare and keeps the foe; out of
-// one it follows Attack's tap rule (oneHostile): it taunts the one hostile
+// one it follows Attack's tap rule (oneHostileRef): it taunts the one hostile
 // creature, its long press opening Attack's pick when that lists anyone
 // else, or else its tap opens the pick.
 func (s *castScan) rhetoricItem(m rhetoricMove) buttons.Item {
@@ -578,14 +578,14 @@ func (s *castScan) rhetoricItem(m rhetoricMove) buttons.Item {
 	if m.verb != verbTaunt || s.combat {
 		return it
 	}
-	a := attackScanOf(s.ctx)
-	foe, ok := a.oneHostile()
+	sc := s.scan()
+	foe, ok := sc.oneHostileRef()
 	if !ok {
 		it.Line, it.Opens, it.Sub = ``, true, verbTaunt
 		return it
 	}
 	it.Line, it.Ref, it.Need = lineFor(verbTaunt)(foe.Ref), foe.Ref, messaging.SightShapes
-	if len(a.targets) > 1 {
+	if sc.countOf(foeKey) > 1 {
 		it.LongSub = verbTaunt
 	}
 	return it

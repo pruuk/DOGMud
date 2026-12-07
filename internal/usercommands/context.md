@@ -1270,8 +1270,12 @@ These register providers beside their commands, as Interact does.
   press opens the special attacks level; a screen reader's pick ends with a
   "Special attacks" item. In a fight the face opens always and scans nothing
   (guard 9). `attackScanOf` is the per-build scan, shared through
-  `Context.Memo`. `oneHostile` is its tap rule out of a fight, which a
-  harmful spell's tap reads too (plan 3e E6).
+  `Context.Memo`; it holds no list of its own (plan 3d Task 5). Its picks
+  read the selector in `touch_targets.go`: `ruleAttack` out of a fight,
+  `ruleSwitch` in one, each special move's `moveRule` (none for a move that
+  aims at nothing). Its faces and a move cell's face count instead
+  (`countOf`, `oneHostileRef`, P4). `oneHostileRef` is its tap rule out of
+  a fight, which a harmful spell's tap and Taunt read too (plan 3e E6).
 - `touch_cast.go` (#779 plan 3e): `castProvider` for `buttons.RoleCast`.
   `castScanOf` (memo `cast-scan`) answers by `castableSpell`: known, not
   mob-only, its components held (`actions.CastComponentsPresent`, read
@@ -1311,7 +1315,7 @@ These register providers beside their commands, as Interact does.
   ruling 2026-12-05, "Grey while active": a press runs the command for the
   game's refusal). With no spell ready the face is dim unless
   `anyRhetoricLit` (a shout not on, or Taunt listed). Taunt out of a fight follows Attack's tap rule
-  (`oneHostile`) with Attack's pick as its long list; in a fight, and Rally
+  (`oneHostileRef`) with Attack's pick (`ruleTaunt`) as its long list; in a fight, and Rally
   and Warcry always, the tap runs the bare command.
 - `touch_stand.go` (plan 3e M9, Q1): `standProvider` fills
   `buttons.CellStand` (kind `stand`) out of a fight while `standsUp` (seated,
@@ -1365,7 +1369,7 @@ labels (`actions.VisibleLabels`).
 
 | File | Rows and helpers |
 |---|---|
-| `touch_interact.go` | the provider, `interactActions`, `interactScan` and its `pick`, `oneOrPick`, `pickLevel`, `cellKey` (an item keeps its cell by ref, but a figure seen only as a shape by its `Figure #N` label, so a cell never relabels in a way that tells a player from a creature, B40); look (`lookThings`: Look's long level, shown only when something is listed), talk (`talkThings`, via `conversation.TopicsFor`), consider (`considerThings`: every figure below clear sight, B40), search |
+| `touch_interact.go` | the provider, `interactActions`, `interactScan` and its `pick` (Cast's target level until plan 3d Task 6), `cellKey` (an item keeps its cell by ref, but a figure seen only as a shape by its `Figure #N` label, so a cell never relabels in a way that tells a player from a creature, B40); look (`lookThings`: Look's long level, shown only when something is listed), talk (`talkThings`, via `conversation.TopicsFor`), consider (`considerThings`: every figure below clear sight, B40), search |
 | `touch_interact_floor.go` | get, loot, corpse and container: `floorThings`, `corpseThings`, `lootThings`, `creatureCorpse` (below clear sight every corpse reads alike and gets a creature corpse's rows, B41), `lootable`, `containerContents`, `inContainer` (the press-time check for a container's content) |
 | `touch_interact_locks.go` | open, give, steal and plant: `lockTargets`, `holdsKey` (over `keyFor`, the test unlock and lock use), `lockActions` (Unlock, Pick lock with `findLockpicks`, Lock, Defuse with `actions.DefuseMinRank` and `actions.FindDisarmKit`), `actionableLocks` (Open lists the lock first, then its verbs), `quoteName`, `carried`, `carries`, `poolHolds` (the one item scan behind `carries`, `carriedAnywhere` and `inContainer`), `recipients`, `thief`, `marks` |
 | `touch_interact_trade.go` | shop, bank, storage, craft and forage: `shopShown` (sends nothing, unlike `actions.RefuseIfShopClosed`), `merchantsHere`, `dealer` (the room's one merchant mob, owner ruling R23; none when any merchant here is not clearly seen), `recipeItems`, `recipeHolds`, `enchanted`, `enchantingCircle`, `actions.ForageableBiome` |

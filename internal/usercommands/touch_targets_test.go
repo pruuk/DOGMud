@@ -305,13 +305,21 @@ func TestTargets_None(t *testing.T) {
 // rules for two sample ids; each later task of plan 3d adds the rules it
 // declares.
 func declaredRules() []*targetRule {
-	return []*targetRule{
-		ruleBackpack, ruleThrowable, ruleIdentifiable,
+	out := []*targetRule{
+		ruleBackpack, ruleIdentifiable,
 		containerContentRule(`wooden chest`), containerContentRule(`iron box`),
 		// Interact's rows (Task 4).
 		ruleTalk, ruleConsider, ruleLook, ruleGet, ruleLoot, ruleCorpse, ruleContainer, ruleLock,
 		ruleRecipient, ruleMark, ruleDisenchant,
+		// Attack, Taunt's level and the moves (Task 5).
+		ruleAttack, ruleSwitch, ruleTaunt,
 	}
+	for _, m := range actions.PlayerMoves {
+		if r := moveRule(m); r != nil {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // Every declared rule has its own name: the selection memo is keyed by name
@@ -323,6 +331,28 @@ func TestTargets_RuleNamesAreUnique(t *testing.T) {
 		require.False(t, seen[r.name], "two rules are named %q", r.name)
 		seen[r.name] = true
 	}
+}
+
+// A move that aims at nothing has no rule and always runs bare (U23): out of
+// a fight with two creatures to aim at, venom-coat still sends its bare
+// verb and opens no pick.
+func TestTargets_MoveAimNoneRunsBare(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	addCalmSkeleton(t, user, room, 101)
+	m, ok := actions.PlayerMoveFor(`venom-coat`)
+	require.True(t, ok)
+	require.Equal(t, actions.MoveAimNone, m.Aim, "premise: venom-coat aims at nothing")
+	s := attackScanOf(interactCtx(user, room))
+	require.False(t, s.combat, "premise: out of a fight")
+	require.Equal(t, 2, s.countOf(foeKey), "premise: two creatures a move could aim at")
+
+	require.Nil(t, moveRule(m))
+	it := s.moveItem(m, false)
+	require.Equal(t, `venom-coat`, it.Line)
+	require.False(t, it.Opens)
+	require.Empty(t, it.Sub)
+	require.Empty(t, it.Ref)
 }
 
 // canBeBare reports whether a rule's default can send the bare line.
