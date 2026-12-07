@@ -287,6 +287,54 @@ func TestAttack_AMoveWithNobodyToAimAtIsDim(t *testing.T) {
 	requireMoveDim(t, false, "in a fight it runs bare at the foe, listed here or not")
 }
 
+// The dim follows each move's own list (aimNeed, Attack's list rules): out
+// of a fight, with the Skeleton the only figure here, fire (an aimed shot,
+// full sight) is dim while it is seen only as a shape and bash (a melee
+// move, a shape is enough) is lit; at full sight fire is lit too. A charmed
+// companion at full sight is never on Attack's list, so as the only figure
+// it leaves bash dim. Each is held on the move cell and the moves level.
+func TestAttack_AMovesDimFollowsItsOwnSight(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	armedFighter(t, user)
+	holdLoadedBow(t, user)
+	moveOrder(t, testMoveOrder...)
+	hideHere(t, room, `@2`)
+
+	requireDim := func(t *testing.T, verb string, want bool, why string) {
+		t.Helper()
+		ctx := interactCtx(user, room)
+		cells := 0
+		for slot := range moveCellNames {
+			cell := moveProvider{slot: slot}
+			if m, ok := cell.move(ctx); ok && m.Verb == verb {
+				face, _ := cell.Face(ctx)
+				require.Equal(t, want, face.Dim, "the %s cell: %s", verb, why)
+				cells++
+			}
+		}
+		require.Equal(t, 1, cells, "premise: %s has a move cell", verb)
+		it, ok := byKey(attackLevel(t, interactCtx(user, room), true))[verb]
+		require.True(t, ok, "premise: the moves level lists %s", verb)
+		require.Equal(t, want, it.Dim, "the moves level's %s: %s", verb, why)
+	}
+
+	t.Run(`a shape`, func(t *testing.T) {
+		setLamp(t, user, room, 30, messaging.SightShapes)
+		requireDim(t, `fire`, true, "a shape is no aimed shot's target")
+		requireDim(t, `bash`, false, "a melee move reaches a shape")
+	})
+	requireDim(t, `fire`, false, "the Skeleton at full sight")
+
+	t.Run(`a companion`, func(t *testing.T) {
+		skel := mobs.GetInstance(100)
+		skel.Character.Charm(user.UserId, 10, "")
+		t.Cleanup(func() { skel.Character.Charmed = nil })
+		requireDim(t, `bash`, true, "a companion is never aimed at")
+	})
+}
+
 // K8, S7: in a fight fire names the combat target and is bound to it at full
 // sight.
 func TestAttack_FireInAFightNamesTheTarget(t *testing.T) {
