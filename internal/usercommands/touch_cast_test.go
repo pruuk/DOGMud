@@ -569,6 +569,44 @@ func TestCast_IdentifyOpensTheCarriedItems(t *testing.T) {
 	require.True(t, byRefs[bagged].Holds(interactCtx(user, room)), "identify finds the bag item by its ref: the press holds")
 }
 
+// Plan 3d Task 6: identify's targets are carried items, which legalTarget
+// never holds, so a recorded identify cast never repeats at its item, even
+// one still carried: Cast's tap does identify's own tap (it opens the items)
+// and names no target, on the face, at the press and on a screen reader's
+// Repeat.
+func TestCast_IdentifyNeverRepeatsATarget(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "identify")
+	emptyHanded(t, user)
+	carry(t, user, items.New(10001))
+	ref := user.Character.Items[0].ShorthandId()
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "identify", Target: ref})
+
+	s := castScanOf(interactCtx(user, room))
+	sp := spells.GetSpell("identify")
+	require.NotNil(t, sp)
+	require.False(t, s.legalTarget(sp, ref), "a carried item is never a repeat's target")
+	rep, ok := s.repeat()
+	require.True(t, ok, "premise: identify is castable")
+	require.Empty(t, rep.ref)
+	require.True(t, rep.opens, "identify's own tap opens the items")
+	require.NotContains(t, rep.line, ref)
+
+	face, _ := castProvider{}.Face(interactCtx(user, room))
+	require.True(t, face.Opens, "the face's tap opens the items")
+	line, ok := castProvider{}.Line(interactCtx(user, room), false)
+	require.False(t, ok, "the press opens instead of casting")
+	require.Empty(t, line)
+
+	srCtx := interactCtx(user, room)
+	srCtx.ScreenReader = true
+	repeat := byKey(castLevel(t, srCtx, false))[castRepeatStep]
+	require.Empty(t, repeat.Ref, "a screen reader's Repeat names no item")
+	require.True(t, repeat.Opens)
+}
+
 // Review: a summon whose component the player lacks stays hidden whether
 // the special-move cooldown runs or not; CastReadiness checks components
 // after the transient gates, so the deck checks them first.

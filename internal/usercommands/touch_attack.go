@@ -276,10 +276,11 @@ func (s *attackScan) movesLevel() (buttons.LevelFace, bool) {
 // moveItem is one move of the moves level (K8), built here, not by
 // selTapItem, since its shape is its own (P2: no long press). A move with
 // no rule (no aim) runs bare; throw opens the pick of what can be thrown
-// (S8); in a fight it reads the move's selection: fire names its default,
-// the combat target, bound to it at full sight (S7), and a melee move runs
-// bare, as typed it keeps the target (S6). Out of a fight an aimed move
-// opens a pick of what it may be aimed at, or runs bare (refused as typed)
+// (S8). In a fight an aimed move named at its target (fire) reads its
+// selection and names its default, the combat target, bound to it at full
+// sight (S7); a melee move reads none and runs bare, as typed it keeps the
+// target (S6). Out of a fight an aimed move opens a pick of what it may be
+// aimed at, or runs bare (refused as typed)
 // when nothing here can be: a count of the list, never a selection, since
 // a move cell's face reads it each round (moveProvider.Face, P4).
 func (s *attackScan) moveItem(m actions.PlayerMove, dim bool) buttons.Item {
@@ -290,6 +291,11 @@ func (s *attackScan) moveItem(m actions.PlayerMove, dim bool) buttons.Item {
 	case r.kind == tkThrowable:
 		it.Line, it.Opens, it.Sub = ``, true, m.Verb
 	case s.combat:
+		// Only a named move's default names anyone (dfCombatTargetNamed); a
+		// melee move's (dfGameAims) is bare, so it builds no list.
+		if r.deflt != dfCombatTargetNamed {
+			break
+		}
 		if sel := s.selectFor(r); sel.def != nil {
 			it.Ref, it.Need, it.Line = sel.def.ref, sel.def.need, r.line(sel.def.ref)
 		}

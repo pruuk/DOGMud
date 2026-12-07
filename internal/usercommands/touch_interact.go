@@ -1,9 +1,7 @@
 package usercommands
 
 import (
-	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
-	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
 )
@@ -151,17 +149,6 @@ func (s *interactScan) actionItems() []buttons.Item {
 // lineFor is a line function running verb at a ref.
 func lineFor(verb string) func(string) string {
 	return func(ref string) string { return verb + ` ` + ref }
-}
-
-// pick is one item per thing: its label, an aria of verb and label, its
-// line, bound to it at need.
-func (s *interactScan) pick(things []actions.VisibleThing, need messaging.SightDecision, verb string, line func(string) string) []buttons.Item {
-	items := make([]buttons.Item, 0, len(things))
-	for _, th := range things {
-		l := s.label(th.Ref)
-		items = append(items, buttons.Item{Key: s.cellKey(th), Label: l, Aria: verb + ` ` + l, Ref: th.Ref, Need: need, Line: line(th.Ref)})
-	}
-	return items
 }
 
 // lookItem: a tap looks at the room; a long press opens what is here, and

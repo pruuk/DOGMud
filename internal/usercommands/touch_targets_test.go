@@ -10,6 +10,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/spells"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
@@ -306,7 +307,7 @@ func TestTargets_None(t *testing.T) {
 // declares.
 func declaredRules() []*targetRule {
 	out := []*targetRule{
-		ruleBackpack, ruleIdentifiable,
+		ruleBackpack,
 		containerContentRule(`wooden chest`), containerContentRule(`iron box`),
 		// Interact's rows (Task 4).
 		ruleTalk, ruleConsider, ruleLook, ruleGet, ruleLoot, ruleCorpse, ruleContainer, ruleLock,
@@ -322,11 +323,41 @@ func declaredRules() []*targetRule {
 	return out
 }
 
+// spellRuleSamples are shipped spells by aim, two of each aim that has a
+// rule (identify is the only shipped identify spell), and one of each that
+// has none: TestTargets_RuleNamesAreUnique adds their rules (spellRule).
+var spellRuleSamples = map[spellAim][]string{
+	aimsFoe:    {`conviction-spike`, `mind-spike`},
+	aimsAlly:   {`heal`, `purge-affliction`},
+	aimsCorpse: {`raise-skeleton`, `raise-zombie`},
+	aimsItem:   {`identify`},
+	aimsArea:   {`sparks`},
+	aimsNone:   {`fold-anchor`},
+}
+
 // Every declared rule has its own name: the selection memo is keyed by name
 // (P5), so two rules of one name would serve one's list to the other.
 func TestTargets_RuleNamesAreUnique(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, _ := getTestUserAndRoom(t)
+	knowsShippedSpells(t, user)
+	rules := declaredRules()
+	for aim, ids := range spellRuleSamples {
+		for _, id := range ids {
+			sp := spells.GetSpell(id)
+			require.NotNil(t, sp, "premise: %s ships", id)
+			require.Equal(t, aim, spellAimOf(sp), "premise: %s's aim", id)
+			r := spellRule(sp)
+			if aim == aimsNone || aim == aimsArea {
+				require.Nil(t, r, "%s takes no target, so it has no rule", id)
+				continue
+			}
+			require.NotNil(t, r, "%s takes a target", id)
+			rules = append(rules, r)
+		}
+	}
 	seen := map[string]bool{}
-	for _, r := range declaredRules() {
+	for _, r := range rules {
 		require.NotEmpty(t, r.name)
 		require.False(t, seen[r.name], "two rules are named %q", r.name)
 		seen[r.name] = true
@@ -423,7 +454,7 @@ func TestTargets_FaceCounts(t *testing.T) {
 	check := func(t *testing.T, wantHostile int) {
 		t.Helper()
 		s := targetsScan(user, room)
-		hostile, count := s.hostileCount(), s.countOf(k)
+		count := s.countOf(k)
 		listed, unlisted := s.listed(k, `#101`), s.listed(k, `@2`)
 		one, oneOk := s.oneHostileRef()
 		require.Empty(t, s.sels, "the face reads build no selection")
@@ -434,8 +465,8 @@ func TestTargets_FaceCounts(t *testing.T) {
 				n++
 			}
 		}
-		require.Equal(t, wantHostile, hostile)
-		require.Equal(t, n, hostile)
+		require.Equal(t, wantHostile, n)
+		require.Equal(t, wantHostile == 1, oneOk, "oneHostileRef names one exactly when one is hostile")
 		require.Equal(t, len(sel.list), count)
 		require.True(t, listed)
 		require.False(t, unlisted, "a player at full sight is never listed")

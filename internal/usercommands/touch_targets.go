@@ -41,6 +41,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/combatvocab"
 	"github.com/GoMudEngine/GoMud/internal/conversation"
 	"github.com/GoMudEngine/GoMud/internal/gamelock"
 	"github.com/GoMudEngine/GoMud/internal/items"
@@ -190,15 +191,9 @@ const (
 	foeHostile                 // listed first: a creature at full sight hostile to the player
 )
 
-// The rules of the rows that move onto the selector in later tasks
-// (plan 3d Tasks 4 to 6), declared with the kinds their lists come from.
-var (
-	// ruleBackpack is the backpack: Give, Plant, Sell, Appraise and Offer
-	// list it (Task 4).
-	ruleBackpack = &targetRule{name: `backpack`, kind: tkCarried}
-	// ruleIdentifiable is what identify can read (Task 6).
-	ruleIdentifiable = &targetRule{name: `identifiable`, kind: tkIdentifiable}
-)
+// ruleBackpack is the backpack: Give, Plant, Sell, Appraise and Offer list
+// it (plan 3d Task 4).
+var ruleBackpack = &targetRule{name: `backpack`, kind: tkCarried}
 
 // containerContentRule is the contents of the container name: the
 // container's row lists them (containerContents), building each item itself
@@ -248,8 +243,8 @@ var (
 	// each line switching the combat target (S16).
 	ruleSwitch = &targetRule{name: `target-switch`, verb: `Target`, kind: tkFoe, need: messaging.SightShapes, deflt: dfNone, line: lineFor(`target`)}
 	// ruleTaunt is whom Taunt names out of a fight (M15): Attack's list, aimed
-	// by taunt. Only its level reads it until plan 3d Task 6 moves Taunt's
-	// item onto it too.
+	// by taunt; its item acts on the one hostile creature, and in a fight
+	// Taunt runs bare and reads no list (rhetoricItem, U7).
 	ruleTaunt = &targetRule{name: `taunt`, verb: `Taunt`, kind: tkFoe, need: messaging.SightShapes, deflt: dfFoeElseOneHostile, line: lineFor(verbTaunt)}
 )
 
@@ -283,6 +278,114 @@ func buildMoveRules() map[string]*targetRule {
 // moveRule is m's rule, nil for a move that aims at nothing (venom-coat,
 // cocoon), which always runs bare (U23).
 func moveRule(m actions.PlayerMove) *targetRule { return moveRules[m.Verb] }
+
+// Spell targeting on the touch deck (#779, plan 3e task 11; owner
+// 2026-12-05 E5 to E7, decision M12; plan 3d Task 6). A spell's tap casts
+// at once: a harmful one at the foe in a fight and, out of one, by Attack's
+// tap rule (the one hostile creature here, else the target list opens; dim
+// with nothing here to cast at); a helpful one at the player. Its long
+// press lists the targets it may legally be cast at, and never one it may
+// not. Each list asks the gate cast itself runs: Attack's list, built on
+// mobs.CheckPlayerHarm (the policy rejectHarmTarget applies), for a harmful
+// spell; actions.HelpSingleMobAllowed for a creature a helpful spell would
+// land on; actions.FindRaiseCorpse, the raise's own corpse gate, for a
+// raise (raiseTakes); Character.FindItemOrBagRef's pools for identify.
+// Below full sight every shape is listed, as Attack's pick lists them (E7,
+// B40): telling which shape is a legal target would tell which is which,
+// so the game refuses an illegal one as typed. A harmful area spell has no
+// list; it is dim while actions.AreaHarmTargets, the list the cast itself
+// refuses by, is empty (owner ruling 2026-12-05). spellRule is a spell's
+// rule, built only where a level or an item needs its selection; Cast's
+// face reads the iterator alone (castScan.spellTap, legalTarget, P4).
+
+// spellAim is how a spell takes a target on the deck.
+type spellAim int
+
+const (
+	// aimsNone casts with no target and has no target list: a helpful area
+	// spell, a self spell, a helpful multi spell (a player's lands on them and
+	// their party whatever is named, InitiateCast), a corpse-free summon
+	// (resolveCompanionSummon reads no target, so summon-hive-swarm and
+	// summon-steppe-spirit, though `single`, aim at no one) and the fold
+	// pair (castCasterOnly).
+	aimsNone spellAim = iota
+	// aimsFoe is a harmful single or multi spell.
+	aimsFoe
+	// aimsAlly is a helpful single spell.
+	aimsAlly
+	// aimsCorpse raises a corpse (SummonRequiresCorpse).
+	aimsCorpse
+	// aimsItem reads a carried item (effect identify).
+	aimsItem
+	// aimsArea is a harmful area spell: it casts bare and has no target
+	// list, and is dim while actions.AreaHarmTargets, the list the cast
+	// refuses by, holds no one (owner ruling 2026-12-05).
+	aimsArea
+)
+
+// castCasterOnly are the helpful `single` spells whose effect lands on the
+// caster whoever is named: fold-anchor and fold-recall run Go hooks that act
+// on the caster alone (hooks/spell_resolution.go, the "fold-anchor" and
+// "fold-recall" arms of resolveSpell's hook switch), so another target would
+// be a list the spell does not honour (E5).
+var castCasterOnly = map[string]bool{`fold-anchor`: true, `fold-recall`: true}
+
+// spellAimOf is sp's kind.
+func spellAimOf(sp *spells.SpellData) spellAim {
+	switch {
+	case sp.SummonRequiresCorpse:
+		return aimsCorpse
+	case sp.EffectType == `identify`:
+		return aimsItem
+	case sp.Targeting == combatvocab.TargetArea && sp.IsHarm():
+		return aimsArea
+	case sp.Targeting == combatvocab.TargetArea, sp.Targeting == combatvocab.TargetSelf,
+		sp.SummonMobId > 0, castCasterOnly[sp.SpellId]:
+		return aimsNone
+	case sp.IsHarm():
+		return aimsFoe
+	case sp.Targeting == combatvocab.TargetSingle:
+		return aimsAlly
+	}
+	return aimsNone
+}
+
+// spellRule is sp's target rule, nil for a spell that takes no target
+// (aimsNone, aimsArea: it casts bare; every caller checks for nil). Each
+// kind asks the gate the cast itself runs (plan 3e M12): Attack's list for
+// a harmful spell, HelpSingleMobAllowed for a helpful one, FindRaiseCorpse
+// for a raise (raiseTakes), FindItemOrBagRef's pools for identify. It is
+// built only where a level or an item needs the selection, never on the
+// face path (P3, P4); a second call for one spell in one build is a memo
+// hit by its name.
+func spellRule(sp *spells.SpellData) *targetRule {
+	name := `spell:` + sp.SpellId
+	line := func(ref string) string { return castLine(sp, ref) }
+	switch spellAimOf(sp) {
+	case aimsFoe:
+		return &targetRule{name: name, verb: sp.Name + ` at`, kind: tkFoe, need: messaging.SightShapes, deflt: dfFoeElseOneHostile, line: line}
+	case aimsAlly:
+		return &targetRule{name: name, verb: sp.Name + ` on`, kind: tkAlly, need: messaging.SightShapes, deflt: dfSelf, line: line}
+	case aimsCorpse:
+		return &targetRule{name: name, verb: sp.Name + ` on`, kind: tkCorpse, deflt: dfOnlyOne, line: line,
+			legal: func(s *interactScan, c candidate) bool { return raiseTakes(s, sp, c.ref) }}
+	case aimsItem:
+		return &targetRule{name: name, verb: sp.Name, kind: tkIdentifiable, deflt: dfNone, line: line}
+	}
+	return nil
+}
+
+// raiseTakes is the raise rule's legal check (P15): sp would raise the
+// corpse ref names, by FindRaiseCorpse, the gate the cast runs. An empty
+// ref (a serial-0 corpse) is refused, since FindRaiseCorpse would fall
+// through to a bare selection that may take another corpse (U19).
+func raiseTakes(s *interactScan, sp *spells.SpellData, ref string) bool {
+	if ref == `` {
+		return false
+	}
+	idx, _, _ := actions.FindRaiseCorpse(s.room, s.user.Character, sp, ref)
+	return idx >= 0
+}
 
 // talkable is talk's rule: a creature awake (talk refuses a sleeper,
 // actions.RefuseMobIfAsleep) with topics to offer by the rule the talk
@@ -496,19 +599,6 @@ func (s *interactScan) listed(k candKey, ref string) bool {
 	return found
 }
 
-// hostileCount is how many creatures here, seen clearly, are hostile to the
-// player: the lead of Attack's list, counted without a list (P4).
-func (s *interactScan) hostileCount() int {
-	n := 0
-	s.eachCandidate(foeKey, func(c candidate) bool {
-		if c.hostile {
-			n++
-		}
-		return c.hostile
-	})
-	return n
-}
-
 // oneHostileRef is Attack's tap rule out of a fight (K13, D20): the creature
 // the tap acts on when exactly one creature here, seen clearly, is hostile
 // to the player; ok false otherwise. It reads the list without building it
@@ -525,6 +615,23 @@ func (s *interactScan) oneHostileRef() (actions.VisibleThing, bool) {
 		return n < 2
 	})
 	return one, n == 1
+}
+
+// oneRaisable is a raise's tap rule (spellTap): how many corpses here sp
+// would raise (raiseTakes), counted to two, and the ref of the first. It
+// reads the corpse list without building it or the raise's rule (P4), so a
+// face may ask it every round.
+func (s *interactScan) oneRaisable(sp *spells.SpellData) (ref string, n int) {
+	s.eachCandidate(candKey{kind: tkCorpse}, func(c candidate) bool {
+		if !raiseTakes(s, sp, c.ref) {
+			return true
+		}
+		if n++; n == 1 {
+			ref = c.ref
+		}
+		return n < 2
+	})
+	return ref, n
 }
 
 // roomCandidate is th as a candidate bound by its ref at need.
@@ -785,17 +892,6 @@ func (s *interactScan) foeClassOf(i int) foeClass {
 	return c
 }
 
-// itemsOf is k's candidates as carriedItems, the list type identify's row
-// still reads until it moves onto a rule (plan 3d Task 6).
-func (s *interactScan) itemsOf(k candKey) []carriedItem {
-	out := []carriedItem{}
-	s.eachCandidate(k, func(c candidate) bool {
-		out = append(out, carriedItem{ref: c.ref, name: s.targetLabel(c)})
-		return true
-	})
-	return out
-}
-
 // targetLabel is how the deck names t (D19): its fixed name when it has one,
 // VisibleLabels' name for a room object, an item's name as the player sees
 // it (DisplayNameFor: the player's own items, on buttons sent to them
@@ -971,9 +1067,6 @@ func (s *interactScan) corpseOf(ref string) *rooms.Corpse {
 	return nil
 }
 
-// carriedItem is one backpack item and its id form.
-type carriedItem struct{ ref, name string }
-
 // carries is the press-time check for a carried item (B31): the item ref
 // names is still in the presser's backpack. Give, Plant, Sell, Appraise and
 // Offer bind their item buttons to it, so a press after the item left the
@@ -1053,7 +1146,7 @@ func holdsAnItem(c *characters.Character) bool {
 }
 
 // raisableHere counts, in place, the corpses sp would raise that the player
-// makes out (raiseCorpses lists the same ones: VisibleHere lists a corpse
+// makes out (spellRule's raise list holds the same ones: VisibleHere lists a corpse
 // that is Listed, numbered, at any sight but none), and reports whether the
 // one ref names is among them. It reads the room's corpses directly, with
 // SelectRaiseCorpse on each alone as FindRaiseCorpse does for a ref, so the

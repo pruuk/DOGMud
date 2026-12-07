@@ -270,8 +270,10 @@ var touchScenes = []touchScene{
 	// refuses (foeLeftScene asserts both); Flee and a bare Taunt remain.
 	{name: "a foe who left", setup: foeLeftScene, offers: []string{"flee", "taunt"}},
 	{name: "an enchanter with two rings", setup: twoRingScene, offers: []string{"craft Test Bond"}},
-	// Plan 3d Task 6: Cast's tap repeats a raise at the corpse it named
-	// (legalTarget's raise half), the one face path no other scene reaches.
+	// Plan 3d Task 6: Cast's tap repeats a raise at the corpse it named, a
+	// repeat no other scene records. With one raisable corpse the spell's own
+	// tap names it too, so TestCast_RaiseTakesTheOneRaisableCorpse, not this
+	// scene, tells legalTarget's raise half from that tap.
 	{name: "a raiser whose last cast was a raise at a corpse", setup: raiserScene,
 		offers: []string{"cast raise-skeleton corpse!"}},
 }
