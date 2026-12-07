@@ -44,8 +44,10 @@ Builds after plan 3d (PR #1009) merges and before plan 3b.
 
 ### The content, measured (probe over every room file, `ShortLabel` at 6)
 
-- 1,356 room files; 1,177 with nouns; 3,109 nouns (6 alias entries not counted); 10 hidden nouns.
-- Nouns per room: 0: 179, 1: 106, 2: 564, 3: 297, 4: 123, 5: 51, 6: 26, 7+: 10 (max 11).
+- 1,356 YAML files under `rooms/`: 1,308 rooms and 48 `zone-config.yaml`; 1,177 rooms
+  with nouns; 3,109 nouns (6 alias entries not counted); 10 hidden nouns.
+- Nouns per file: 0: 179 (the 48 zone configs included, so 131 rooms), 1: 106, 2: 564,
+  3: 297, 4: 123, 5: 51, 6: 26, 7+: 10 (max 11).
 - 751 nouns do not appear word for word in their room description (the exact match the
   highlighter needs).
 
@@ -95,6 +97,13 @@ label.
   actually look at? If not, they should probably highlight in a different color/manner
   than the room nouns"; then, offered "make them nouns" or "a second style": "1" (make
   them nouns). The rule: the noun colour means you can look at it, in all room text.
+- After BAR round 1 (2026-12-07), four calls:
+  - The noun matcher: "#1 for now" (the whole phrase first, section 1.1), with "please do
+    a quick audit" of the game's name matchers and the unifying issue checked (#403);
+    "out of scope for this slice obviously".
+  - "the the": "Fix it" (section 1.2).
+  - Highlights: "Whole words, once".
+  - Label case: "Capitalise first letter".
 
 ## 1. One noun finder, one highlighter
 
@@ -102,17 +111,23 @@ label.
 occurs in a text by the matcher's own rules, so what is highlighted is what `look`
 accepts:
 
-- the key with a leading "the", "a" or "an" dropped;
+- the key with a leading "the", "a" or "an" dropped, and only that form: the article is
+  never lit ("the stalls" lights "stalls");
 - case ignored;
 - a hyphen matches a space both ways (`util.NounHyphenFold`);
 - singular or plural (`util.NounNumberVariants`);
 - failing all of those, the key's last word, so "the feuding farmers" lights "farmers";
-- longest match claims its span first ("deep water" before "water"), first occurrence
-  only, never inside tag markup (today's `highlightNouns` rules, kept).
+- whole words only: "ford" is not lit inside "afford" (owner 2026-12-07);
+- each noun lit once per text, at its first mention (owner 2026-12-07: "Whole words,
+  once"); today it is lit on every wrapped line that names it;
+- longest match claims its span first ("deep water" before "water"), never inside tag
+  markup (today's rules, kept).
 
 **It runs on the unwrapped text**, then the text is wrapped, so a noun across a line
-break still lights. The colour wrapper (`colorpatterns.ApplyColorPattern`) keeps
-leaving noun tags alone (#455).
+break still lights. A noun tag the wrap splits is closed at the line's end and reopened
+at the next line's start, so every line carries balanced tags: the colour wrapper
+(`colorpatterns.ApplyColorPattern`) shields only whole tags, and the minimap is appended
+to each line beside the text (`roomdetails.go:143-156`).
 
 **Its callers:**
 - the room description (`wrapDescriptionParts`), replacing `highlightNouns`;
@@ -131,18 +146,49 @@ examining the") as allowed, since they wrap a key, not description text.
 
 Found hidden nouns stay unhighlighted in room text, as today.
 
+### 1.1 The typed matcher tries the whole phrase first
+
+Today `findNounIn` (`internal/rooms/rooms.go:2686`) tries each typed word before the whole
+phrase, and registers each word of a multi-word key as an alias of whichever key Go's map
+order reaches first. So `look hearth marks` in room 4023 reaches "hearth", and `look market
+stalls` in room 5440 reaches either market noun at random: 63 keys are affected, and a
+deck button sends the full key. Owner 2026-12-07: "#1 for now" (whole phrase first), with
+the matcher's wider unification left to #403. The change: a typed phrase that is a key,
+with or without its article, hyphen-folded, or a singular/plural spelling of one, wins
+before any single word is tried; a word shared by two keys resolves the same way every
+time (the key sorted first). `NounNamedBy` (quest triggers) goes through `FindNoun` and
+gains the same order.
+
+### 1.2 "You look at the the market cross"
+
+Looking at a noun whose key starts with an article prints "You look at the the market
+cross:" and tells the room "X is examining the the market cross" (`look.go:459-481`).
+Owner 2026-12-07: "Fix it". Both lines use the key without its article.
+
 ## 2. Nouns in Look's long press
 
 - **Order:** people and things first (today's list), then the room's nouns in reading
   order, then the hidden nouns this character has found (`HasDiscovery`).
 - **Reading order:** each noun's position is where the noun finder first places it in
-  the room description; nouns it does not place go last, alphabetically.
+  the room description; nouns it does not place go last, alphabetically by the text
+  their buttons show.
 - **Sight:** nouns follow typed `look`: listed unless the player is in pitch dark or
   blind (`NoSightLine`), at any sight above that.
 - **A tap** sends `look <full noun key>`. The aria reads "Look at <full noun key>".
-- **Label:** the written `noun_labels` entry when there is one; else rule A.
+- **Label:** the written `noun_labels` entry when there is one; else rule A; its first
+  letter capitalised, as containers already are ("Gate", "Market / cross"; owner
+  2026-12-07). A noun and a container that both show "Chest" take the deck's usual
+  " #N" numbering.
 - **Long press mark:** Look's corner mark shows whenever the list has anything, nouns
   included, so it shows in nearly every room.
+- **Screen reader:** a screen reader has no long press, so a button with a list opens it
+  on a tap, its first entry being the tap's own action (D30, approved): "Look at the
+  room" is then one step further in nearly every room, as it already is in any room
+  with a creature or an item. Owner 2026-12-07, offered this or a screen-reader exception
+  for Look: "accept it".
+- **Where the cost falls:** Look is a row of Interact's level, built when Interact is
+  opened; no per-round build reads it (the Interact face reads nothing). The list is
+  computed per level build; no cache.
 - **Home:** nouns are candidates of 3d's selector (`touch_targets.go`), in Look's rule;
   no second list. Paging, clash numbering (" #N") and the stale-press checks are the
   selector's, unchanged.
@@ -251,8 +297,8 @@ or sample it:
 
 | # | Must settle |
 |---|---|
-| N1 | Each noun's line reaches the noun. `look` tries creatures, exits, gear and a floor item named in full before room nouns, so a floor item or creature sharing a noun's words can take the line. The plan proves the line on every room's nouns in a test fixture. If the only fix is a new typed form of `look`, it goes back to the owner first. |
-| N2 | The finder's cost: it runs on every room look and every deck build. The plan measures allocations on the busiest room and keeps the round-build guard's bound. |
+| N1 | Each noun's line reaches the noun. Section 1.1 fixes the noun matcher's order; besides it, `look` tries the player's own gear and pack, creatures, exits and a floor item named in full before room nouns. The plan runs the real chain for every shipped noun key (repeated past Go's map order) and asserts it reaches that key; content collisions go to the zone review. If the only fix is a new typed form of `look`, it goes back to the owner first. |
+| N2 | The finder's cost: it runs on every room look and every build of Interact's level (not per round). The plan measures allocations of `GetDetails` and of Interact's and Look's levels in the busiest room and records them in the PR. |
 | N3 | Whether a noun's last-word fallback can light a common word wrongly ("stone" in a room whose noun is "the welcome stone" but whose text says "stone wall"). The plan lists every room where the fallback lights a word that is not the noun, for the zone review. |
 | N4 | The item description highlight: item nouns follow the same finder; the plan lists items whose text gains a highlight it did not have. |
 | N5 | Where the hand-tag removal leaves a sentence that only existed to show the tag (Market Square's last sentence); those go to the review table as text edits. |
@@ -270,4 +316,6 @@ or sample it:
 | Found hidden nouns stay unhighlighted in room text | Unchanged behaviour; the slice does not widen it | Add them to the finder's input per viewer |
 | Item descriptions move to the same finder | "Consolidate the code" names one highlighter; item nouns are the same shape | Keep the item highlight exact and list it as the one exception |
 | Sampled rulings live in `docs/worldbuilding/noun-label-rulings.md`, and the authoring skill points to it | A ruling is recorded where it is used: the drafters read it, and so does anyone writing a new room | Move them into the authoring skill itself |
-| The build waits for 3d to merge | The nouns join 3d's selector | None |
+| The build waits for 3d to merge | The nouns join 3d's selector | None (3d merged 2026-12-07, `7cd8d645d`) |
+| Unplaced nouns sort by their button text, not their key | The player reads the button ("sky", not "the sky") | Sort by key |
+| The web builder and admin `room noun` cannot set `noun_labels`; a noun they add or rename without one fails the guard in CI | Builder support is its own work; the guard catches the gap before a deploy | Add `noun_labels` to the builder (a follow-up issue) |
