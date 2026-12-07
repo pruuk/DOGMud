@@ -1314,9 +1314,11 @@ These register providers beside their commands, as Interact does.
   `actions.RallyActive` / `actions.WarcryActive` holds (`shoutOn`; owner
   ruling 2026-12-05, "Grey while active": a press runs the command for the
   game's refusal). With no spell ready the face is dim unless
-  `anyRhetoricLit` (a shout not on, or Taunt listed). Taunt out of a fight follows Attack's tap rule
-  (`oneHostileRef`) with Attack's pick (`ruleTaunt`) as its long list; in a fight, and Rally
-  and Warcry always, the tap runs the bare command.
+  `anyRhetoricLit` (a shout not on, or Taunt listed). Taunt's item out of a
+  fight reads `selectFor(ruleTaunt)`: its tap taunts the selection's
+  default (the one hostile creature), or opens the list with none, and its
+  long press opens the list while `offersMore`; in a fight, and Rally and
+  Warcry always, the tap runs the bare command and Taunt reads no list.
 - `touch_stand.go` (plan 3e M9, Q1): `standProvider` fills
   `buttons.CellStand` (kind `stand`) out of a fight while `standsUp` (seated,
   prone or supine; a grapple is not stood out of), line `stand`, with the
