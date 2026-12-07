@@ -11,9 +11,10 @@ Builds after plan 3d (PR #1009) merges and before plan 3b.
 - In every client, typed or touch, the room text highlights every noun the room has.
   Today about a quarter of nouns are never highlighted (751 of 3,109), so players cannot
   tell they are there. The Market Square, for one, highlights none of its four.
-- Room text uses one highlight colour for nouns. The item-name colour that authors
-  hand-tagged onto 1,530 words in 685 room files becomes the noun colour where the word
-  is a noun.
+- Room text, idle messages included, has one highlight, and it means one thing: you can
+  look at this. The item-name colour that authors hand-tagged onto 1,530 words in 685
+  room files gives way to the noun colour; a tagged word that names nothing to look at
+  becomes a noun.
 
 ## Facts verified against source (2026-12-07, master `90c2e357c`, 3d branch `85e166314`)
 
@@ -37,7 +38,9 @@ Builds after plan 3d (PR #1009) merges and before plan 3b.
 | A written hyphen alone does not steer the break: `ShortLabel("ban-ners", 6)` is `"ban-n-\ners"`; `ShortLabel("ban- ners", 6)` is `"ban-\nners"` | probe, 2026-12-07 |
 | 3d: Look's tap and long level read `selectFor(ruleLook)`; `ruleLook`'s kind is `tkLookable` (figures by name, corpses at a shape, floor items, containers) | 3d branch `internal/usercommands/touch_interact.go:160-173`, `touch_targets.go:67` |
 | Quest triggers naming a noun: 19 `noun:` lines in 8 quest files; hidden nouns tied by `on:`: 10 | `_datafiles/world/dogmud/quests/`, `rooms/` |
-| Hand tags in room files: 1,530 `fg="itemname"` in 685 files; no `fg="noun"` | `_datafiles/world/dogmud/rooms/` |
+| Hand tags in room files: 1,530 `fg="itemname"` in 685 files (description 1,391, idle messages 137, noun text 2); no `fg="noun"` | `_datafiles/world/dogmud/rooms/` |
+| Idle messages (the room's, else its zone's; a first line holding a room id borrows that room's set) are sent at one place, `sendRoomIdleLine(room, msg, ...)` | `internal/hooks/NewRound_UserRoundTick.go:173-215` |
+| Of the 137 idle tags, 130 name something `look` reaches in that room (`FindNoun`, `FindHiddenNoun`); 7 do not | probe, 2026-12-07 |
 
 ### The content, measured (probe over every room file, `ShortLabel` at 6)
 
@@ -86,6 +89,12 @@ label.
 - Highlighter: "yes, we very much want to fix the highlighter in this slice."
 - Hand tags and code: "1. yes convert them and consolidate the code"
 - Behaviour, tests and order: "lgtm, write the spec"
+- Review by sample: see section 4.
+- Words highlighted in idle messages that name nothing to look at (130 of the 137 idle
+  tags name a noun; 7 do not): "Do those idle message have something for the player to
+  actually look at? If not, they should probably highlight in a different color/manner
+  than the room nouns"; then, offered "make them nouns" or "a second style": "1" (make
+  them nouns). The rule: the noun colour means you can look at it, in all room text.
 
 ## 1. One noun finder, one highlighter
 
@@ -110,6 +119,9 @@ leaving noun tags alone (#455).
 - a room noun's own text under `look <noun>` (`look.go:474-477`);
 - an item's text and its nouns (`look.go:396-397`); item nouns are a map like room nouns,
   so the same function takes them;
+- a room's idle message, with the nouns of the room it is shown in, at its one send
+  (`sendRoomIdleLine`, `internal/hooks/NewRound_UserRoundTick.go`); this covers room
+  and zone idle messages and a room that borrows another room's set;
 - the deck's reading order (section 2).
 
 `Room.GetDescriptionFormatted` is deleted with its tests. A guard test fails if any
@@ -163,6 +175,7 @@ It fails when:
   the only breaks (an ellipsis, or a break the writer did not write);
 - two nouns in one room show the same label (rule A or written);
 - a `noun_labels` key is not a noun or hidden noun of that room;
+- a room's description, noun text or idle messages carry an `fg="itemname"` tag;
 - a noun is not found in its own room description by the noun finder (hidden nouns
   excepted), so every noun is highlighted somewhere a player reads.
 
@@ -178,9 +191,13 @@ Done by agents zone by zone on the slice's branch, the guard run on each zone.
   do not fit;
 - the room text fixes for the 751 nouns the finder cannot place even loosely (the plan
   measures how many remain once the finder is in);
-- the hand-tag conversion: every `fg="itemname"` tag in a room file is removed; a tagged
-  word that is a noun is then lit by the finder; a tagged word that is not a noun is
-  listed for review (make it a noun, or drop the tag).
+- the hand-tag conversion: every `fg="itemname"` tag in a room file's description, noun
+  text and idle messages is removed (1,391, 2 and 137); a tagged word that is a noun is
+  then lit by the finder; a tagged word that is not a noun becomes one, with a short
+  description, in every room that shows the text (7 idle words today: 5201 pot, 5216
+  song, 5245 tongs, 5247 forge, 5265 bottles, 5282 grass, 4105 bell; the description
+  list comes from the conversion). The guard then fails on any `fg="itemname"` tag in
+  those fields.
 
 **The drafter's brief:**
 - break at syllables ("chan- nels", "work- bench");
@@ -196,7 +213,7 @@ Done by agents zone by zone on the slice's branch, the guard run on each zone.
 1. breaks only (the word kept, the break placed);
 2. word choice (a word dropped or swapped, abbreviations, clashes);
 3. renames and room text edits;
-4. hand tags on words that are not nouns.
+4. new nouns for tagged words that named nothing to look at.
 
 The owner marks changes; they are applied before the zone is final.
 

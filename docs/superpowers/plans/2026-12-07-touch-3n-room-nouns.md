@@ -63,7 +63,8 @@ owner whole or by sample.
 | Golden: `touchScenes` (`touchScene{name, setup, succeed, offers, sr}`) | `internal/usercommands/touch_interact_guard_test.go:34-48`; `TestTouchDeck_Golden` `touch_deck_golden_test.go:382`; regenerate with `UPDATE_TOUCH_GOLDEN=1` |
 | Cost guard: `costCases` map, `costSides` (deck at `CellChars = 6`) | `modules/gmcp/gmcp.ButtonsCost_test.go:273`, `396`, `433` |
 | World guards live in `internal/guards` (e.g. `exit_name_length_guard_test.go`) | `internal/guards/` |
-| Item-name tags in room files: 1,530 = `description:` 1,391, `idlemessages:` 137, `nouns:` 2; none in item files | awk over `_datafiles/world/dogmud/rooms`, 2026-12-07 |
+| Item-name tags in room files: 1,530 = `description:` 1,391, `idlemessages:` 137, `nouns:` 2; none in item files. Of the 137 idle tags, 130 name a noun `look` reaches in that room, 7 do not (5201 pot, 5216 song, 5245 tongs, 5247 forge, 5265 bottles, 5282 grass, 4105 bell) | awk and a `FindNoun` probe over `_datafiles/world/dogmud/rooms`, 2026-12-07 |
+| Idle messages leave through one function, `sendRoomIdleLine(room, msg, singleLine)`, which keys the ambient line on `msg` and sends with `sendVisualRoomText`; the room's set, else its zone's, a first line holding a room id borrows that room's set | `internal/hooks/NewRound_RoomIdle.go:27-43`; `internal/hooks/NewRound_UserRoundTick.go:173-215`; test `internal/hooks/room_idle_ambient_test.go` |
 | 48 zone folders under `_datafiles/world/dogmud/rooms` | `ls` |
 | Noun audit (spec): 3,109 nouns, groups 1 to 5 = 2,037 / 663 / 271 / 136 / 2, clashes in rooms 6088, 6378, 4136; 751 not word for word in their description; 10 hidden nouns, 3 needing a label | spec, "The content, measured" |
 
@@ -71,7 +72,7 @@ owner whole or by sample.
 
 | Decision | Why | If wrong |
 |---|---|---|
-| The tag conversion covers `description:` and `nouns:` only; the 137 tags in `idlemessages:` stay | Only description and noun text pass through the finder; an idle message stripped of its tag would lose its highlight with nothing to restore it. The spec said "every tag in a room file"; this narrows it | Convert idle messages too, by running them through the finder (a new caller) |
+| An idle message is highlighted with the nouns of the room that shows it, after the ambient line key is taken from the raw text | A borrowed set (a first line holding a room id) is shown in the borrowing room, where only that room's nouns can be looked at; the key stays the authored text so the once-per-visit rule is unchanged | Highlight with the lending room's nouns (lit words the player cannot look at) |
 | The finder requires whole words (a letter or digit on either side blocks a match) | Today's highlighter lights "ford" inside "afford"; the typed matcher works on words | Drop the boundary check |
 | An author's existing `fg="noun"` tag is no longer special | No room file has one; after conversion no description carries tags | Restore the `>noun</ansi>` skip |
 | Reading order is cached on the room (`nounOrder`), keyed by the description string and a generation the room's noun setters bump | The round build has no allocation room (cost guard ratio 1.83 of 2.0 today) | Compute per build and raise nothing: the cost guard would fail |
@@ -525,7 +526,17 @@ Keep the comments above each, reworded to say the finder places the nouns (one h
 
 - [ ] **Step 4: Run** the two tests and `go test ./internal/usercommands/ -run Look -count=1`. Expected: PASS.
 
-- [ ] **Step 5: Commit** (`look.go`, the new test file), message `feat(look): noun and item text light nouns through the finder (#779 3n)`.
+- [ ] **Step 5: Idle messages.** In `internal/hooks/room_idle_ambient_test.go` (read it for how a test captures what `sendRoomIdleLine` sends) add a failing test: a room with `Nouns: {"the notice board": "x"}` sending "Wind rattles the notice-board." delivers `<ansi fg="noun">notice-board</ansi>`. Run it: FAIL. Then in `sendRoomIdleLine` (`internal/hooks/NewRound_RoomIdle.go:27-43`) keep `Key: ambient.LineKey(`room`, room.RoomId, msg)` on the raw text and send the lit text:
+
+```go
+	sendVisualRoomText(room, messaging.CategoryRoomIdle, rooms.HighlightNouns(msg, room.Nouns), plan.Exclude...)
+```
+
+with a comment: idle text is room text, lit by the one finder with the nouns of the room
+that shows it (a borrowed set included), so a lit word is one the player can look at here
+(3n). Run `go test ./internal/hooks/ -count=1`: PASS.
+
+- [ ] **Step 6: Commit** (`look.go`, `NewRound_RoomIdle.go`, the two test files), message `feat: noun, item and idle text light nouns through the finder (#779 3n)`.
 
 ## Task 4: Guards: one highlighter, one writer of room nouns
 
@@ -1190,6 +1201,18 @@ func zoneNounProblems(t *testing.T, dir string) []string {
 				out = append(out, fmt.Sprintf("room %d: noun_labels key %q is not a noun or hidden noun here", r.RoomId, key))
 			}
 		}
+		// One highlight in room text, and it means "you can look at this":
+		// no hand tag in the description, noun text or idle messages.
+		texts := append([]string{r.Description}, r.IdleMessages...)
+		for _, v := range r.Nouns {
+			texts = append(texts, v)
+		}
+		for _, s := range texts {
+			if strings.Contains(s, `fg="itemname"`) {
+				out = append(out, fmt.Sprintf("room %d: a hand-tagged item-name highlight in its text: remove the tag; the noun finder lights nouns, and a word worth lighting is made a noun", r.RoomId))
+				break
+			}
+		}
 	}
 	return out
 }
@@ -1209,9 +1232,9 @@ Use the package's root helper name, as in Task 4.
 - Create: `tools/noun_tag_convert/main.go`
 - Modify: room files under `_datafiles/world/dogmud/rooms` (generated, then copied in)
 
-- [ ] **Step 1: Write the tool.** It reads every room file as text (never YAML-remarshals it), finds the line ranges of the top-level `description:` block and the `nouns:` block (a top-level key is a line matching `^[a-z_]+:`), removes each `<ansi fg="itemname">X</ansi>` inside those ranges leaving `X`, and writes each changed file to an output directory given as `-out` (the session scratchpad), mirroring the zone folders. It also writes `-report` (a TSV): zone, room id, the tagged text `X`, whether `rooms.FindNounSpans` on the converted description places a noun over exactly that text (`noun`), over part of it (`partial`), or not at all (`not a noun`), and the sentence it sits in. Tags in `idlemessages:` and every other field are left alone (plan decision).
+- [ ] **Step 1: Write the tool.** It reads every room file as text (never YAML-remarshals it), finds the line ranges of the top-level `description:`, `nouns:` and `idlemessages:` blocks (a top-level key is a line matching `^[a-z_]+:`), removes each `<ansi fg="itemname">X</ansi>` inside those ranges leaving `X`, and writes each changed file to an output directory given as `-out` (the session scratchpad), mirroring the zone folders. It also writes `-report` (a TSV): zone, room id, field, the tagged text `X`, whether `rooms.FindNounSpans` on the converted text with that room's nouns places a noun over exactly that text (`noun`), over part of it (`partial`), or not at all (`not a noun`), and the sentence it sits in. For an idle message in a borrowed set (a room whose first idle line is a room id), report the word once for each room that borrows the set: it must be a noun in each. Tags in any other field are left alone.
 
-- [ ] **Step 2: Run it** into the scratchpad, `cp` the converted files over the room files, and check: `grep -rc 'fg="itemname"' _datafiles/world/dogmud/rooms | awk -F: '{s+=$2} END {print s}'` prints 137 (the idle message tags), and `go test ./internal/rooms/ ./internal/guards/ -count=1` passes (the prose wrap test included).
+- [ ] **Step 2: Run it** into the scratchpad, `cp` the converted files over the room files, and check: `grep -rc 'fg="itemname"' _datafiles/world/dogmud/rooms | awk -F: '{s+=$2} END {print s}'` prints the count of tags outside those three fields (expected 0; any other is listed and left alone), and `go test ./internal/rooms/ ./internal/guards/ -count=1` passes (the prose wrap test included).
 
 - [ ] **Step 3: Keep the report** in the scratchpad for Task 12 (its `not a noun` and `partial` rows go to the review's section 4).
 
@@ -1244,11 +1267,11 @@ the `dogmud-player-copy` and `dogmud-authoring-content` skills, and the Edit/Wri
   - writes `noun_labels:` entries for every noun in groups 2 to 5 and every clash: break at syllables with a space after the hyphen ("chan- nels"); keep the head noun; add a modifier only where it fits and the head alone would mislead in that room; for a noun that cannot fit, a short plain word or an abbreviation, case by case, each flagged;
   - fixes each "not found" noun by naming it in the room text in plain player copy, or proposes a rename (new key, its words in the text, every quest `noun:` trigger, hidden noun `on:` and `:` alias moved with it; `grep -rn "noun: <old>" _datafiles/world/dogmud/quests` and `grep -rn "on: <old>" _datafiles/world/dogmud/rooms` find them);
   - flags each last-word fallback that lights the wrong word (N3) with a text fix;
-  - for each `not a noun` tagged word, proposes making it a noun (with a description) or leaving it plain; for each N5 paragraph, proposes cutting or keeping it;
+  - makes each `not a noun` tagged word a noun of every room that shows it (owner 2026-12-07: the highlight means you can look at it), with a one or two sentence description in plain player copy; a `partial` word gets the text or key fix that makes the finder light the whole word; for each N5 paragraph, proposes cutting or keeping it;
   - removes the zone from `pendingZones`, runs `go test ./internal/guards/ ./internal/rooms/ ./internal/questengine/ -count=1`, and commits the zone: `content(<zone>): noun labels and text for the deck (#779 3n)`.
-  - writes its review rows to the scratchpad as `<zone>.tsv`: section (1 breaks only, 2 word choice, 3 renames and text edits, 4 tags on words that are not nouns), room, noun, rule A's text, the written text, its sentence, a flag column.
+  - writes its review rows to the scratchpad as `<zone>.tsv`: section (1 breaks only, 2 word choice, 3 renames and text edits, 4 new nouns for tagged words), room, noun, rule A's text, the written text, its sentence, a flag column.
 
-- [ ] **Step 2: After all zones,** the controller merges the rows into four tables, one per section, written untracked to the main checkout's `3n-review/` (`1-breaks.md`, `2-word-choice.md`, `3-renames-and-text.md`, `4-tags.md`), each with its row count at the top, and opens them with `code "C:/Users/Calabe Davis/workspace/DOGMud" "<file>"`.
+- [ ] **Step 2: After all zones,** the controller merges the rows into four tables, one per section, written untracked to the main checkout's `3n-review/` (`1-breaks.md`, `2-word-choice.md`, `3-renames-and-text.md`, `4-new-nouns.md`), each with its row count at the top, and opens them with `code "C:/Users/Calabe Davis/workspace/DOGMud" "<file>"`.
 
 ## Task 13: The owner's review (gate)
 
@@ -1261,7 +1284,7 @@ the `dogmud-player-copy` and `dogmud-authoring-content` skills, and the Edit/Wri
 
 - [ ] `internal/rooms/context.md`: the noun finder (`FindNounSpans`, `HighlightNouns`, `StripNounArticle`), `NounLabels`, `NounReadingOrder`, `HiddenNounKeys`, `NounButtonText`, `SetNoun`, `DeleteNoun`; that `highlightNouns` and `GetDescriptionFormatted` are gone; the one-highlighter guard.
 - [ ] `internal/usercommands/context.md` "Targets: start here": `tkLookable` lists nouns and found hidden nouns; `holdsNoun`/`hasNoun`; the noun cell key.
-- [ ] `.claude/skills/dogmud-authoring-content/SKILL.md`: a new noun must be named in its room text and fit a deck cell, else carry a `noun_labels:` entry (a space is the line break); point to the rulings file. Replace the `feedback_ansi_plural_inside_tag` paragraph's advice: descriptions no longer hand-tag nouns (idle messages still may).
+- [ ] `.claude/skills/dogmud-authoring-content/SKILL.md`: a new noun must be named in its room text and fit a deck cell, else carry a `noun_labels:` entry (a space is the line break); point to the rulings file. Replace the `feedback_ansi_plural_inside_tag` paragraph's advice: room text (description, noun text, idle messages) is never hand-tagged; the finder lights nouns, a highlight means "you can look at this", and a word worth lighting is made a noun (owner 2026-12-07; the label guard enforces it).
 - [ ] `docs/PATCH_NOTES.md`: a dated entry in player words: room text now highlights every noun you can look at; on a phone or tablet, hold Look to tap one.
 - [ ] `docs/roadmaps/TOUCH_ARC_ROADMAP.md` row 3: add "3n room nouns on the deck and one noun highlighter (spec `2026-12-07-touch-room-nouns-design.md`)" after 3d (spec N6).
 - [ ] `docs/README.md`: the plan, the tools, the rulings file.
@@ -1279,7 +1302,8 @@ the `dogmud-player-copy` and `dogmud-authoring-content` skills, and the Edit/Wri
 | Spec part | Task |
 |---|---|
 | One finder in `internal/rooms`, its rules, before the wrap | 1, 2 |
-| Its callers: room text, noun text, item text, reading order | 2, 3, 5 |
+| Its callers: room text, noun text, item text, idle messages, reading order | 2, 3, 5 |
+| No hand tag in room text; non-noun tagged words become nouns | 9, 10, 12 |
 | `GetDescriptionFormatted` deleted; highlight guard | 2, 4 |
 | Found hidden nouns unhighlighted in text | 5 (hidden keys only feed the deck) |
 | Look's list: order, hidden once found, sight, line, aria, label, mark, selector home | 6 |
