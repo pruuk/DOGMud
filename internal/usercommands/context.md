@@ -1403,7 +1403,14 @@ These register providers beside their commands, as Interact does.
   reads them fresh out of a fight)
   and `combatTargetRef`, which wraps `state.ActorRef.Ref`, the one formatter
   of `#N` and `@N` (the form `actions.FigureRef` reads). Out of a fight the
-  move cells fill `Top.Side` and press as Attack's long level does.
+  move cells fill `Top.Side` and open, dim and press as Attack's long level's
+  item for the same move does (`attackScan.moveItem`, the one decision): an
+  aimed move (a `moveRule` other than Throw's) with nothing listed here at
+  its sight (`countOf` zero, so pitch dark too) is dim and presses bare,
+  refused as typed (owner report 2026-12-07 under the 12-05 ruling, P6). A
+  move with no rule (venom-coat, cocoon) and Throw never dim for it. Every
+  move cell and moves level item also dims while the special-move timer runs
+  (K7); in a fight only the timer dims them.
 - `touch_combat_context.go`: `contextProvider` (the three contextual cells,
   kind `contextual`): `planContext` ranks Cancel, Taunt, Assist and a healing
   potion (`actions.FirstHealingPotion`), and `actingProvider` is Cancel's

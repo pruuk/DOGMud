@@ -255,8 +255,9 @@ func orderedMoves() []actions.PlayerMove {
 }
 
 // movesLevel is the moves level (K13): each move the character can do
-// (actions.MoveAvailable), each dim while the special-move timer runs (K7),
-// then Cancel while acting. It does not apply when
+// (actions.MoveAvailable), each dim while the special-move timer runs (K7)
+// or, out of a fight, with nobody here to aim at (moveItem), then Cancel
+// while acting. It does not apply when
 // it would list nothing.
 func (s *attackScan) movesLevel() (buttons.LevelFace, bool) {
 	actor := actions.NewUserActorInRoom(s.user, s.room)
@@ -280,9 +281,13 @@ func (s *attackScan) movesLevel() (buttons.LevelFace, bool) {
 // selection and names its default, the combat target, bound to it at full
 // sight (S7); a melee move reads none and runs bare, as typed it keeps the
 // target (S6). Out of a fight an aimed move opens a pick of what it may be
-// aimed at, or runs bare (refused as typed)
-// when nothing here can be: a count of the list, never a selection, since
-// a move cell's face reads it each round (moveProvider.Face, P4).
+// aimed at, or, when nothing here can be, is dim and runs bare (refused as
+// typed, P6): the owner's 12-05 ruling greys a button whose tap would be
+// refused, and a move with nobody to aim at is one (owner report 12-07).
+// That reads a count of the list, never a selection, since a move cell's
+// face reads it each round (moveProvider.Face, P4). dim is the special-move
+// timer's (K7); the item is dim when either holds. A move with no rule and
+// throw never dim for want of a target.
 func (s *attackScan) moveItem(m actions.PlayerMove, dim bool) buttons.Item {
 	it := buttons.Item{Key: m.Verb, Label: m.Label, Dim: dim, Line: m.Verb}
 	r := moveRule(m)
@@ -301,6 +306,8 @@ func (s *attackScan) moveItem(m actions.PlayerMove, dim bool) buttons.Item {
 		}
 	case s.countOf(r.key()) > 0:
 		it.Line, it.Opens, it.Sub = ``, true, m.Verb
+	default:
+		it.Dim = true
 	}
 	return it
 }
