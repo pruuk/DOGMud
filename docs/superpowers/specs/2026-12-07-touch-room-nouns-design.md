@@ -346,7 +346,8 @@ find. A label fixes its button text instead.
 **Nouns that stand for a creature go** (owner 2026-12-07: "keep the rule, remove the
 dupes"; "Drop all, move the lesson"). The drafter removes each one the world test fails and
 each the review lists by title. In the newcomer antechamber that is every Dewey noun:
-"guide" and "dewey" in 6258, "dewey" in 6259, 6262 and 6467. Quest 28's look lesson moves
+"guide" and "dewey" in 6258, "dewey" in 6259, 6260, 6261, 6262 and 6467 (the question named
+four; BAR round 6 found 6260 and 6261 hold one too). Quest 28's look lesson moves
 to a scenery noun of 6258. The plan proposes "hands" ("Even your own hands look only
 half-there", already lit in the description, and not the "stone" the next step uses); the
 owner sees it as a section 3 row.
