@@ -662,7 +662,7 @@ func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l p
 			// recipe (the path's last step), keyed by the worn item's UUID,
 			// which the slot it names must hold as craft resolves it.
 			require.NotEmpty(t, l.path, "%q: a slot item sits under its recipe", l.line)
-			require.Equal(t, l.path[len(l.path)-1], r.RecipeId, "%q must craft the recipe its pick was opened under", l.line)
+			require.Equal(t, r.RecipeId, l.path[len(l.path)-1], "%q must craft the recipe its pick was opened under", l.line)
 			_, worn, errMsg := resolveEnchantSlot(&user.Character.Equipment, r.TargetType, specifier)
 			require.Empty(t, errMsg, "%q must name a slot craft resolves", l.line)
 			require.NotNil(t, worn, "%q must name a worn item", l.line)

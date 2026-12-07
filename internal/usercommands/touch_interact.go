@@ -116,7 +116,9 @@ type interactScan struct {
 	// foe classes read (each runs CheckPlayerHarm and HostileTo), and names
 	// the labels and item names made (label, targetLabel), the two costs the
 	// top build's guard pins (TestTouchGuard_TheTopBuildScansNoMore).
-	scans, foeReads, names int
+	// slotReads counts the worn-slot reads (buildSlotCandidates), one per
+	// target type a build (TestEnchant_OneSlotReadPerTargetType).
+	scans, foeReads, names, slotReads int
 }
 
 // newInteractScan is ctx's scan, reading nothing yet (interactScanOf

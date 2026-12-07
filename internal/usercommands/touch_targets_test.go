@@ -679,6 +679,38 @@ func TestEnchant_AShieldListsShieldSlots(t *testing.T) {
 		[]string{its[0].Label, its[1].Label}, "the offhand's shield, then the extra arm's")
 }
 
+// The worn slots are read once per target type a build, however many
+// enchants of that type the player knows: the Interact level, the Craft
+// level and a slot pick, built on one context, with three ring enchants and
+// two shield enchants, read the slots twice (the build's candidate cache).
+func TestEnchant_OneSlotReadPerTargetType(t *testing.T) {
+	user, room := enchanter(t)
+	c := user.Character
+	known := map[string]int{"t-bond": 1}
+	for _, x := range []struct{ id, name, target string }{
+		{"t-bond2", "Test Bond Two", "ring"}, {"t-bond3", "Test Bond Three", "ring"},
+		{"t-aegis", "Test Aegis", "offhand"}, {"t-aegis2", "Test Aegis Two", "offhand"},
+	} {
+		crafting.RegisterRecipeForTest(&crafting.RecipeSpec{RecipeId: x.id, Name: x.name, Skill: string(skills.Enchanting), SkillMinimum: 1,
+			Station: enchantingCircle, EnchantType: "fire", TargetType: x.target, TimeRounds: 2, SuccessMessage: "You finish your work.",
+			Ingredients: []crafting.RecipeIngredient{{ItemTag: "dust", Quantity: 1}}})
+		t.Cleanup(func() { crafting.UnregisterRecipeForTest(x.id) })
+		known[x.id] = 1
+	}
+	c.KnownRecipes = known
+	off, arm := c.Equipment.Offhand, c.Equipment.ExtraArm1
+	t.Cleanup(func() { c.Equipment.Offhand, c.Equipment.ExtraArm1 = off, arm })
+	c.Equipment.Offhand = items.Item{ItemId: 96033, UUID: items.NewItemUUID(), Spec: &items.ItemSpec{ItemId: 96033, Name: "oak shield", Type: items.Offhand}}
+	c.Equipment.ExtraArm1 = items.Item{ItemId: 96034, UUID: items.NewItemUUID(), Spec: &items.ItemSpec{ItemId: 96034, Name: "iron shield", Type: items.Offhand}}
+
+	ctx := interactCtx(user, room)
+	for _, path := range [][]string{{}, {`craft`}, {`craft`, `t-bond`}, {`craft`, `t-aegis`}} {
+		_, ok := interactProvider{}.Level(ctx, buttons.Descriptor{Slot: buttons.RoleInteract, Path: path})
+		require.True(t, ok, "premise: the level at %v builds", path)
+	}
+	require.Equal(t, 2, interactScanOf(ctx).slotReads, "one read of the rings and one of the shields")
+}
+
 // No ring worn: the recipe item is today's (typed craft refuses with "You
 // don't have a ring equipped").
 func TestEnchant_NoRingKeepsTodaysButton(t *testing.T) {

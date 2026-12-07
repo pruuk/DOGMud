@@ -240,10 +240,12 @@ var (
 
 // enchantRule is the slot pick of the enchant r (spec 4.3, plan 3d Task 9):
 // the worn items of r's target type, each line naming its slot as typing
-// does ("craft Test Bond ring#2"). With exactly one, the bare line, since
-// typed craft picks the only one itself (dfBareIfOnly). It is built only
-// where Craft's slot level needs it (P3); the recipe item counts the slots
-// with countOf (P4).
+// does ("craft Test Bond ring#2"). It is built and selected only where the
+// pick opens (slotLevel, behind slotPickOpens; P3): with one slot or none,
+// the recipe item's bare line is recipeItems' own Line, never this rule's.
+// dfBareIfOnly is kept so a selection of one candidate stays bare, as typed
+// craft picks the only one itself. The recipe item counts the slots with
+// countOf (P4).
 func enchantRule(r *crafting.RecipeSpec) *targetRule {
 	return &targetRule{name: `enchant:` + r.RecipeId, verb: r.Name + ` on your`, kind: tkWornSlot, param: r.TargetType, deflt: dfBareIfOnly,
 		line: func(ref string) string { return strings.TrimSpace(`craft ` + r.Name + ` ` + ref) }}
@@ -595,11 +597,13 @@ func (s *interactScan) candidatesFor(k candKey) []candidate {
 var foeKey = candKey{kind: tkFoe, need: messaging.SightShapes}
 
 // countOf is how many candidates k has now, counted without a list (P4).
-// The worn slots are counted from buildSlotCandidates alone, so a count
-// makes no key.
+// The worn slots are the exception: they are counted from the build's
+// candidate cache (candidatesFor), so a Craft level with several enchants
+// of one target type reads that type's slots once, and the slot pick
+// reuses the list. No face counts them (only Craft's levels do).
 func (s *interactScan) countOf(k candKey) int {
 	if k.kind == tkWornSlot {
-		return len(buildSlotCandidates(&s.user.Character.Equipment, k.param))
+		return len(s.candidatesFor(k))
 	}
 	n := 0
 	s.eachCandidate(k, func(candidate) bool {
@@ -885,6 +889,7 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 		// it, its key the item's UUID, so a press after the items moved
 		// never lands on another one (U20), and its press check wornHolds.
 		// No Ref: a worn item is no room object (itemSeen would filter it).
+		s.slotReads++
 		spec := slotSpecName(k.param)
 		cs := buildSlotCandidates(&s.user.Character.Equipment, k.param)
 		for i := range cs {
