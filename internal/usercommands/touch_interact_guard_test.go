@@ -270,6 +270,24 @@ var touchScenes = []touchScene{
 	// refuses (foeLeftScene asserts both); Flee and a bare Taunt remain.
 	{name: "a foe who left", setup: foeLeftScene, offers: []string{"flee", "taunt"}},
 	{name: "an enchanter with two rings", setup: twoRingScene, offers: []string{"craft Test Bond"}},
+	// Plan 3d Task 6: Cast's tap repeats a raise at the corpse it named
+	// (legalTarget's raise half), the one face path no other scene reaches.
+	{name: "a raiser whose last cast was a raise at a corpse", setup: raiserScene,
+		offers: []string{"cast raise-skeleton corpse!"}},
+}
+
+// raiserScene is the caster scene with the last cast Raise Skeleton at the
+// room's one raisable corpse, by its ref (buttons.SetLastCast).
+func raiserScene(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+	t.Helper()
+	casterScene(t, u, r)
+	sp := spells.GetSpell(`raise-skeleton`)
+	require.NotNil(t, sp, "premise: raise-skeleton ships")
+	idx, _, refusal := actions.FindRaiseCorpse(r, u.Character, sp, ``)
+	require.GreaterOrEqual(t, idx, 0, "premise: a raisable corpse: %s", refusal)
+	ref := r.Corpses[idx].ShorthandId()
+	require.NotEmpty(t, ref, "premise: the corpse has a ref")
+	buttons.SetLastCast(u.UserId, buttons.LastCast{SpellId: `raise-skeleton`, Target: ref})
 }
 
 // litRoomSwordUUID is the lit two-player scene's sword's uuid, fixed so its
