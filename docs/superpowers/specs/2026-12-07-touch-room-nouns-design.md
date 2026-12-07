@@ -121,6 +121,11 @@ label.
   creatures (5227 Training Dummy, 6262 Straw Effigy among them): "keep the rule, remove
   the dupes. We don't need a room noun for a mob that may or may not be there anyways."
   A room noun never stands for a creature the room spawns (section 3 guard, section 4).
+- After BAR round 5 (2026-12-07), on Dewey's newcomer nouns ("guide" in 6258, which quest
+  28's look lesson uses, and "dewey" in 6259, 6262, 6467): "Drop all, move the lesson".
+  No exception to the rule: every Dewey noun goes, and quest 28's look step, its hint, its
+  description, Dewey's "What is a command?" line and the quest test move to a scenery
+  noun of 6258 (section 4).
 
 ## 1. One noun finder, one highlighter
 
@@ -206,9 +211,12 @@ The same principle across `look`'s chain (owner 2026-12-07, after BAR round 2):
   or player matched only by part of its name (`look bar` shows the bar, not Neva the
   barmaid; 37 shipped nouns collide with a creature their room spawns, and any player's
   name could). A creature or player named exactly still wins, and the deck then leaves
-  the noun out, as for a container ("dewey" in the newcomer antechamber). A noun that
-  stands for a creature the room spawns (its key is the creature's name or the last word
-  of it, in any spelling: "dummy" beside the Training Dummy) is removed (owner, after BAR
+  the noun out, as for a container (a player named "Well" in a room with a noun "well").
+  A noun that stands for a creature the room spawns is removed; the world test finds one
+  whose key is the creature's name or the last word of it, in any spelling, hyphens
+  folded ("dummy" beside the Training Dummy, "warden prime" beside Warden-Prime), and the
+  review lists one that names its creature by a title ("foreman" beside Camp-Foreman
+  Bertt) (owner, after BAR
   round 4: "We don't need a room noun for a mob that may or may not be there anyways").
 - Exits and a floor item named in full keep their place before nouns; the plan's world
   test (N1) lists any noun one of them reaches first, as a content row.
@@ -334,6 +342,14 @@ Done by agents zone by zone on the slice's branch, the guard run on each zone.
 **Hidden noun keys are never renamed** (owner 2026-12-07, "Both"): a found hidden noun is
 stored by key in each player's save (`Character.Discoveries`), so a rename would lose the
 find. A label fixes its button text instead.
+
+**Nouns that stand for a creature go** (owner 2026-12-07: "keep the rule, remove the
+dupes"; "Drop all, move the lesson"). The drafter removes each one the world test fails and
+each the review lists by title. In the newcomer antechamber that is every Dewey noun:
+"guide" and "dewey" in 6258, "dewey" in 6259, 6262 and 6467. Quest 28's look lesson moves
+to a scenery noun of 6258. The plan proposes "hands" ("Even your own hands look only
+half-there", already lit in the description, and not the "stone" the next step uses); the
+owner sees it as a section 3 row.
 
 **The drafter's brief:**
 - break at syllables ("chan- nels", "work- bench");
