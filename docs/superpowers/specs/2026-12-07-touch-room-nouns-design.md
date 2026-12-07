@@ -23,7 +23,7 @@ Builds after plan 3d (PR #1009) merges and before plan 3b.
 | `Room.Nouns map[string]string` (`nouns:`), `Room.HiddenNouns map[string]HiddenNoun` (`hidden_nouns:`), both `instance:"skip"` | `internal/rooms/rooms.go:121-122` |
 | `HiddenNoun{Description, HiddenDescription, On}` | `internal/rooms/rooms.go:79-83` |
 | A noun value starting with `:` is an alias for another noun | `internal/rooms/rooms.go:2659`, `2723-2739` |
-| Typed matching is one family: `FindNoun` (hyphen fold, singular/plural, any word of a multi-word key, aliases), `findNounIn`, `foldedNouns`, `NounNamedBy` (quest triggers), `FindHiddenNoun` | `internal/rooms/rooms.go:2606`, `2650`, `2671`, `2686`, `2798` |
+| Typed matching is one family: `FindHiddenNoun`, `foldedNouns`, `FindNoun` (hyphen fold, singular/plural, any word of a multi-word key, aliases), `findNounIn`, `NounNamedBy` (quest triggers) | `internal/rooms/rooms.go:2606`, `2650`, `2671`, `2686`, `2798` |
 | Room description highlighter: `highlightNouns`, exact case-sensitive substring of the key, first occurrence, longest key first, run per wrapped line by `wrapDescriptionParts` | `internal/rooms/roomdetails.go:626-633`, `643-720`; callers `141`, `146`, `160`, nouns from `r.Nouns` at `129` |
 | Look at a room noun: other room nouns in its text highlighted by `strings.Replace(..., 1)`, exact | `internal/usercommands/look.go:474-477` |
 | Look at an item: the item's nouns in its text highlighted the same way, exact | `internal/usercommands/look.go:396-397` |
@@ -50,7 +50,9 @@ Builds after plan 3d (PR #1009) merges and before plan 3b.
   3: 297, 4: 123, 5: 51, 6: 26, 7+: 10 (max 11).
 - 848 nouns do not appear word for word in their room description (the exact,
   case-sensitive match the highlighter needs; 751 with case ignored). With the finder of
-  section 1 in, 125 stay unplaced (BAR round 3 probe, after the skip list).
+  section 1 in, 125 stay unplaced by the description alone (BAR round 3 probe, after the
+  skip list); 84 when a noun's own idle lines may place it (the guard's basis). The plan
+  re-measures after a loose light must reach its own noun (BAR round 4: 91).
 
 Rule A: drop a leading "the", "a" or "an"; show the rest if it fits two lines of six on
 whole words.
@@ -115,6 +117,10 @@ label.
 - After BAR round 3 (2026-12-07), two calls, each the recommended option:
   - Creatures and players against room nouns: "Same rule as items" (section 1.1).
   - A hint that the player also carries an item the noun passed over: "No hint".
+- After BAR round 4 (2026-12-07), on the creature rule taking the usual word for 11
+  creatures (5227 Training Dummy, 6262 Straw Effigy among them): "keep the rule, remove
+  the dupes. We don't need a room noun for a mob that may or may not be there anyways."
+  A room noun never stands for a creature the room spawns (section 3 guard, section 4).
 
 ## 1. One noun finder, one highlighter
 
@@ -157,7 +163,9 @@ to each line beside the text (`roomdetails.go:143-156`).
 - a room noun's own text under `look <noun>` (`look.go:474-477`), sneaking or not
   (today a sneaking looker sees it unlit);
 - an item's text and its nouns (`look.go:396-397`); item nouns are a map like room nouns,
-  so the same function takes them;
+  so the same finder takes them, lighting only a noun spelled as its key
+  (`Character.FindItemNoun` matches the typed word exactly, so a plural or a last word
+  would light what `look` cannot reach; #403 may move it onto the shared matcher);
 - a room's idle message, with the nouns of the room it is shown in, at its one send
   (`sendRoomIdleLine`, `internal/hooks/NewRound_RoomIdle.go`); this covers room
   and zone idle messages and a room that borrows another room's set, and is the one
@@ -198,7 +206,10 @@ The same principle across `look`'s chain (owner 2026-12-07, after BAR round 2):
   or player matched only by part of its name (`look bar` shows the bar, not Neva the
   barmaid; 37 shipped nouns collide with a creature their room spawns, and any player's
   name could). A creature or player named exactly still wins, and the deck then leaves
-  the noun out, as for a container ("dewey" in the newcomer antechamber).
+  the noun out, as for a container ("dewey" in the newcomer antechamber). A noun that
+  stands for a creature the room spawns (its key is the creature's name or the last word
+  of it, in any spelling: "dummy" beside the Training Dummy) is removed (owner, after BAR
+  round 4: "We don't need a room noun for a mob that may or may not be there anyways").
 - Exits and a floor item named in full keep their place before nouns; the plan's world
   test (N1) lists any noun one of them reaches first, as a content row.
 - **One matcher:** the named-in-full step lives inside `findNounIn`, so `look`, search,
@@ -287,10 +298,14 @@ It fails when:
 - a room's description, noun text or idle messages carry a hand colour tag other than
   `mobname` or `command` (section 4);
 - a noun is not found by the noun finder in its own room description, or, for a noun made
-  from an idle word, in one of the idle messages the room shows (hidden nouns excepted),
-  so every noun is highlighted somewhere a player reads;
+  from an idle word, in one of the room's own idle messages (hidden nouns excepted; no
+  zone-config or borrowed idle set holds an idle-born noun or a colour tag today), so
+  every noun is highlighted somewhere a player reads;
 - a word lit by anything but its noun's key in full, typed as `look <word>`, reaches an
-  exit instead (a noun whose key is an exit's name is left out of the deck, section 2).
+  exit instead (a noun whose key is an exit's name is left out of the deck, section 2);
+  the finder already refuses a loose light inside a container's or creature's name;
+- (world test) a noun's key is a creature's whole name or the last word of it, in any
+  spelling, for a creature the room spawns.
 
 `dogmud-authoring-content` gains the rule: a new noun must be named in its room text and
 fit a deck cell, or carry a label.

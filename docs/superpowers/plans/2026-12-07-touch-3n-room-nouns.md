@@ -110,7 +110,7 @@ matcher's wider unification stays with #403.
 | "the " + noun key is also printed by `get.go:719`, `search.go:235`, `:237` (`is searching the %s`), `:675` (`Tucked into the`), `:682`, `search_feature.go:193`, and `look.go:362` (wearable-noun header) | grep, BAR round 3 |
 | `keywords.TryDirectionAlias` dereferences a nil table when keywords are not loaded (tests, tools) | `internal/keywords/keywords.go:200` |
 | `ResolveLook` order: creatures (`ResolveTargetActor`, 127-140), pets, `lookNamesAnObject` (sealed crate or `FindVisibleContainerByName`, 215-221), then `FindKnownExitByName(char, ...)` (152) | `internal/actions/look.go` |
-| `TestEveryPlainExitLookupIsRegistered` fails any unregistered `FindExitByName` under `internal/usercommands/`; `FindKnownExitByName(char, ...)` and `FindVisibleContainerByName(char, ...)` are the player-facing lookups; `exitKnown` calls `char.KnowsSecretExit` (not nil-safe as written) | `internal/guards/exit_lookup_guard_test.go:62`, `105`; `internal/rooms/known_exits.go:147`; `rooms.go:2582-2600`, `2844` |
+| `TestEveryPlainExitLookupIsRegistered` fails any unregistered `FindExitByName` under `internal/usercommands/`; `FindKnownExitByName(char, ...)` and `FindVisibleContainerByName(char, ...)` are the player-facing lookups; both are nil-safe for char (`KnowsSecretExit` checks `c == nil`, `character.go:684`), but `findExitByName` calls `keywords.TryDirectionAlias` (`rooms.go:2859`), so a caller in a test needs keywords seeded; the guards `TestMain` does not load them | `internal/guards/exit_lookup_guard_test.go:62`, `105`; `internal/rooms/known_exits.go:147`; `rooms.go:2582-2600`, `2844` |
 | World guards load data with `rooms.LoadDataFiles()`, `items.LoadDataFiles()` and siblings | `internal/guards/coulee_npc_light_guard_test.go:85-89` |
 | The noun text highlight in `look.go` sits inside `if !isSneaking` | `internal/usercommands/look.go:465-478` |
 | No room YAML line-length guard exists; the room prose folder is `rooms.wrapProse(body, width)` / `canFoldProse` (`prose_wrap.go:348`, `204`) | `internal/rooms/prose_wrap.go` |
@@ -121,12 +121,15 @@ matcher's wider unification stays with #403.
 |---|---|---|
 | No cache: `NounReadingOrder` computes per call | No per-round build reads Look (facts table); runtime writers replace `Nouns` wholesale, which a cache would have to hear | Add a cache if Task 8's measurement shows the Interact level too slow |
 | A noun tag split by the wrap is closed at the line's end and reopened on the next line | `ApplyColors` shields only whole tags and the minimap is appended per line | None found |
-| Shared words resolve to the key sorted first | Owner ruling: "whole phrase first" keeps single words; their map-order randomness must go for the guard to pin anything | Another fixed order (shortest key first) |
+| A shared word goes first to a key whose last word it is, then to the key sorted first | Owner ruling: "whole phrase first" keeps single words; their map-order randomness must go for the guard to pin anything; the head noun keeps today's usual answer ("oak" to "old oak", 4171, BAR round 4) | Plain sorted order |
+| A fallback word is not lit when it is part of a container's or creature's name in the room (spawned or present) | `look` reaches those by part of their name before nouns (11 lights reached a creature or container, BAR round 4) | A review row per light |
+| Item text lights only an item noun spelled as its key (no article, no plural, no last word) | `FindItemNoun` matches the typed word exactly; lighting what it cannot reach breaks the noun colour's promise | Move `FindItemNoun` onto the shared matcher (#403) |
 | "the the" is fixed on every line that prints a noun key (look, mob look, get, search ×3) | The owner's "Fix it" applied as its principle (spec 1.2) | Narrow to look's two lines |
-| The fallback skip list is a short fixed set in `noun_find.go` plus the room's exit names and `keywords.TryDirectionAlias` | `util.strippablePrepositions` is a different list (leading words to drop); a lit word must not be one `look` sends elsewhere | Grow the set as the review finds words |
-| Drafters edit their own zone folder in the shared worktree and test it with `NOUN_GUARD_ZONE`; anything outside their folder comes back as a list for the controller | Zone folders do not overlap; the pending list and cross-zone files (quests, borrowed idle sets) stay single-writer | One worktree per drafter |
+| The fallback skip list is a short fixed set in `noun_find.go` (short direction aliases included) plus the room's exit names; the finder reads no keywords table | `util.strippablePrepositions` is a different list (leading words to drop); a lit word must not be one `look` sends elsewhere | Grow the set as the review finds words |
+| One worktree and branch per drafter (`C:/tmp/dogmud-3n-<zone>`), up to four at once; the controller cherry-picks a zone, applies its outside list, then runs the full checks | A shared worktree let one drafter's half-written YAML fail another's world-loading tests (BAR round 4) | Drafting in series in one worktree |
 | Review tables are written untracked to the main checkout's `3n-review/` and opened from there | The owner never opens worktree folders; tables are throwaway | Commit them under `docs/` |
-| One shrinking pending-zone list in `internal/guards/testdata/noun_pending_zones.txt`, read by the label guard and the world test, edited only by the controller | 1,066 labels land zone by zone; a `_test.go` variable cannot be shared across packages; parallel zone agents would collide on one list | None |
+| One shrinking pending-zone list in `internal/guards/testdata/noun_pending_zones.txt`, read by the label guard and the world test (both in `internal/guards`), edited only by the controller | 1,066 labels land zone by zone; parallel zone agents would collide on one list | None |
+| The world test lives in `internal/guards` | Its `TestMain` puts the working directory at the repo root, so the real loaders work, and no seeded registry of another package is overwritten | `t.Chdir` in usercommands |
 | A lit word not the key in full must reach its own noun through the matcher | One rule from the matcher itself, not a second list; 35 lights reached another noun (BAR round 3) | A review row per light |
 | A noun named exactly like a creature or player seen here is left out of the deck | The owner's "Same rule as items" keeps an exactly named creature first; the list already shows it ("dewey") | Show both buttons |
 | Rename sweeps grep the old word across `quests/`, `dialogue/`, `conversations/`, `templates/` and help, not only `noun:`/`on:` | Quest hints and help text tell players what to look at (`TestQuest28_LookLessonIsAHighlightedNoun`) | None |
@@ -173,7 +176,9 @@ func TestHighlightNouns_FindsNounsAsTheMatcherDoes(t *testing.T) {
 		{"no function-word fallback", "the silky down they release", map[string]string{"cattail down": "x"}, "the silky down they release"},
 		{"no direction fallback", "the Landings' south edge", map[string]string{"the road south": "x"}, "the Landings' south edge"},
 		{"apostrophe key", "the potter's wheel turns", map[string]string{"the potter's wheel": "x"}, "the " + tag("potter's wheel") + " turns"},
-		{"an -es cut only after s, x, z, ch, sh", "organized but not tidy", map[string]string{"assay notes": "x"}, "organized but not tidy"},
+		// "times" without the rule gives "tim", which no skip word blocks
+		// (BAR round 4: the old "notes" case passed with the rule removed).
+		{"an -es cut only after s, x, z, ch, sh", "Tim waves", map[string]string{"the old times": "x"}, "Tim waves"},
 		{"an -es cut after ch is kept", "one bench", map[string]string{"benches": "x"}, "one " + tag("bench")},
 		{"never inside a kept command tag", `type <ansi fg="command">enter portal</ansi> by the portal`, map[string]string{"portal": "x"}, `type <ansi fg="command">enter portal</ansi> by the ` + tag("portal")},
 		{"never inside a creature name", `<ansi fg="mobname">the gate guard</ansi> at the gate`, map[string]string{"gate": "x"}, `<ansi fg="mobname">the gate guard</ansi> at the ` + tag("gate")},
@@ -499,19 +504,78 @@ const (
 )
 
 // HighlightText is room text (its description, a noun's text, an idle
-// line) lit with the room's nouns, no fallback lighting one of its exit
-// names: `look <exit>` reaches the exit, not a noun.
+// line) lit with the room's nouns. No fallback lights one of its exit
+// names (`look <exit>` reaches the exit), and no fallback lights a word
+// that a container's or a creature's name holds: look matches those by
+// part of their name before it reaches a noun ("door" in 6025 reaches The
+// Doorman, "bone" in 3082 the bones container; BAR round 4).
 func (r *Room) HighlightText(text string) string {
-	return HighlightNouns(text, r.Nouns, slices.Collect(maps.Keys(r.Exits))...)
+	return highlightNounSpans(text, r.TextNounSpans(text))
+}
+
+// TextNounSpans are the spans HighlightText lights in text: the one answer
+// the label guard checks too (Task 10), so the guard never reads a second
+// copy of these rules.
+func (r *Room) TextNounSpans(text string) []NounSpan {
+	return findNounSpans(text, r.Nouns, nounSpanRules{
+		notWords: slices.Collect(maps.Keys(r.Exits)),
+		takers:   r.lookTakerNames(),
+	})
+}
+
+// lookTakerNames are the names look tries before a room noun, by part of
+// the name: the room's containers and its creatures, those it spawns
+// (spawninfo, read from the mob specs, so the light is the same whoever is
+// home) and those present now. Lower case.
+func (r *Room) lookTakerNames() []string
+```
+
+Restructure the code above so that one unexported core does the work and the exported calls are thin:
+
+```go
+// nounSpanRules bend the one finder for a caller. notWords are whole words
+// no fallback may light; takers are names a fallback may not be part of;
+// exactOnly keeps rank-0 forms whose text is the key as written (item
+// nouns: Character.FindItemNoun matches the typed word exactly, and the
+// typed word has lost any leading "the", so a key "the hood" is never lit).
+type nounSpanRules struct {
+	notWords  []string
+	takers    []string
+	exactOnly bool
+}
+
+func findNounSpans(text string, nouns map[string]string, rules nounSpanRules) []NounSpan
+func highlightNounSpans(text string, spans []NounSpan) string
+
+func FindNounSpans(text string, nouns map[string]string, notWords ...string) []NounSpan {
+	return findNounSpans(text, nouns, nounSpanRules{notWords: notWords})
+}
+
+func HighlightNouns(text string, nouns map[string]string, notWords ...string) string {
+	return highlightNounSpans(text, FindNounSpans(text, nouns, notWords...))
+}
+
+// HighlightItemNouns is an item's text lit with its nouns, each only where
+// the text spells the key itself (rules.exactOnly).
+func HighlightItemNouns(text string, nouns map[string]string) string {
+	return highlightNounSpans(text, findNounSpans(text, nouns, nounSpanRules{exactOnly: true}))
 }
 ```
 
-Add `"maps"` and `"slices"` to the imports. Add a test that `(&Room{Nouns: {"the iron gate": "x"}, Exits: {"gate": {}}}).HighlightText("Beyond the gate.")` lights nothing (build `Exits` as `map[string]exit.RoomExit{"gate": {}}`).
+In `findNounSpans`, a form of rank above 0 is refused when any taker name contains it as a whole word or a word's start (`strings.Fields` of the name, `strings.HasPrefix` per word: look's creature and container matches are prefix and contains matches through `util.FindMatchIn`); rank 0 is never refused by a taker (a noun named like a container or creature is left off the deck and listed for review, Task 12 list 6). With `exactOnly`, keep only rank-0 forms whose text, lower-cased, equals the key lower-cased and the key has no leading article.
+
+`lookTakerNames` reads `r.Containers` keys, `r.SpawnInfo[i].MobId` (`spawninfo.go:11`) through `mobs.GetMobSpec(mobs.MobId(id))` (`mobs.go:839`; nil when specs are not loaded; the name is its `Character.Name`; rooms already imports mobs) and `r.GetMobs()` through `mobs.GetInstance(id).Character.Name`. With no mob specs loaded (unit tests, tools) the spawn names are simply absent.
+
+Add `"maps"` and `"slices"` to the imports. Add tests:
+- `(&Room{Nouns: {"the iron gate": "x"}, Exits: {"gate": {}}}).HighlightText("Beyond the gate.")` lights nothing (build `Exits` as `map[string]exit.RoomExit{"gate": {}}`);
+- `(&Room{Nouns: {"bones": "x"}, Containers: {"bones": ...}})` with text "a heap of bone": "bone" not lit (a rank-1 form inside a container's name);
+- `findNounSpans("an iron door", {"iron door": "x"}, nounSpanRules{takers: []string{"the doorman"}})` lights "iron door" (rank 0 is never refused), and with text "the door" lights nothing;
+- `HighlightItemNouns("Its hood is up; two hoods.", {"hood": "x"})` lights the first "hood" only, and `{"the hood": "x"}` lights nothing.
 
 - [ ] **Step 4: Run the tests**
 
 Run: `go test ./internal/rooms/ -run 'TestHighlightNouns|TestNounSpans|TestStripNounArticle|HighlightText' -count=1`
-Expected: PASS. Then break one rule at a time (drop the boundary check; search the key with its article; drop the hyphen fold; sort shortest first; drop the skip check; claim by the alias's own key) and see the matching case fail each time; restore. Report the six.
+Expected: PASS. Then break one rule at a time (drop the boundary check; search the key with its article; drop the hyphen fold; sort shortest first; drop the skip check; claim by the alias's own key; use `util.NounNumberVariants` in place of `finderVariants`; drop the taker check; drop `exactOnly`) and see the matching case fail each time; restore. Report the nine.
 
 - [ ] **Step 5: Commit**
 
@@ -747,7 +811,7 @@ func TestLook_ANounsTextLightsOtherNounsAndNamesItOnce(t *testing.T) {
 }
 ```
 
-Add `users` and `rooms` imports. Add the item case (an item spec with `Nouns: {"the hood": ...}` whose description says "Hood": lit), following `look_item_noun_test.go`'s fixture. For the emote, follow how the package's tests read what the room hears (grep `SendTextVisualHidingNames` in `internal/usercommands/*_test.go` for a capture), and assert "is examining the <ansi fg=\"noun\">market cross</ansi>." with no "the the". In `room_idle_ambient_test.go` add: a room with `Nouns: {"the notice board": "x"}` sending "Wind rattles the notice-board." delivers `<ansi fg="noun">notice-board</ansi>` and leaves the ambient key on the raw text (read the file for how it captures a send).
+Add `users` and `rooms` imports. Add the item case (an item spec with `Nouns: {"hood": ...}` whose description says "Hood": lit; "hoods" in the same text: not lit, since `FindItemNoun` matches exactly), following `look_item_noun_test.go`'s fixture. For the emote, follow how the package's tests read what the room hears (grep `SendTextVisualHidingNames` in `internal/usercommands/*_test.go` for a capture), and assert "is examining the <ansi fg=\"noun\">market cross</ansi>." with no "the the". In `room_idle_ambient_test.go` add: a room with `Nouns: {"the notice board": "x"}` sending "Wind rattles the notice-board." delivers `<ansi fg="noun">notice-board</ansi>` and leaves the ambient key on the raw text (read the file for how it captures a send).
 
 - [ ] **Step 2: Run to see them fail**: `go test ./internal/usercommands/ ./internal/hooks/ -run 'TestLook_ANounsText|TestLook_AnItemsText|Idle' -count=1`.
 
@@ -756,7 +820,7 @@ Add `users` and `rooms` imports. Add the item case (an item spec with `Nouns: {"
 `look.go:396-398`:
 
 ```go
-		itemDesc := rooms.HighlightNouns(lookItem.LongDescriptionFor(user.UserId), lookItem.GetSpec().Nouns)
+		itemDesc := rooms.HighlightItemNouns(lookItem.LongDescriptionFor(user.UserId), lookItem.GetSpec().Nouns)
 ```
 
 `look.go:459`:
@@ -931,7 +995,7 @@ func TestLook_ANounNamedInFullBeatsAnItemMatchedInPart(t *testing.T) {
 
 The noun's description holds no word the finder would light (Task 3 lights the noun's own text), and the item check ignores case (look shows "Glass Sun Stone" for the name "glass sun stone"). Write `givePartNameItem` following `look_item_noun_test.go:40-46` (an item from the test registry with a name of two or more words, put in the backpack and taken out when t ends) and `partOfName` (its last word). Before Step 5's look.go change the first assertion fails: `FindItem` matches the word inside the item's name.
 
-And the creature rule (owner 2026-12-07, "Same rule as items"), in `internal/actions` beside its `ResolveLook` tests (read them for how a room with a mob is set up): a mob named "Neva the barmaid" and a room noun "bar": `ResolveLook(actor, "bar")` does not resolve the mob (the noun is reached later); `ResolveLook(actor, "neva the barmaid")` and `ResolveLook(actor, "neva")` still resolve her (a name typed exactly, or no noun named in full).
+And the creature rule (owner 2026-12-07, "Same rule as items"), in `internal/actions` beside its `ResolveLook` tests (read them for how a room with a mob is set up): a mob named "Neva the barmaid" and a room noun "bar": `ResolveLook(actor, "bar")` does not resolve the mob (the noun is reached later); `ResolveLook(actor, "neva the barmaid")` and `ResolveLook(actor, "neva")` still resolve her (a name typed exactly, or no noun named in full). The same three cases with a second player named "Barnaby" against a noun "barn" (spec 1.1 and 2 name players too).
 
 - [ ] **Step 2: Run to see them fail**: `go test ./internal/rooms/ -run 'TestFindNoun_|TestFindLookNoun|TestNounNamedInFull|ALooseLight' -count=1`, `go test ./internal/usercommands/ -run TestLook_ANounNamedInFull -count=1`, and the actions test.
 
@@ -953,7 +1017,7 @@ func namedInFull(nouns map[string]string, phrase string) (key string, ok bool)
 - A key whose value is an alias (`":target"`) names its target.
 - Iterate keys sorted (`slices.Sorted(maps.Keys(nouns))`), so ties resolve the same way every time.
 
-In `findNounIn`: first `namedInFull` (any phrase, one word or more); then the existing word logic, with the word aliases built from the keys in sorted order and the two fallback loops (2747, 2768) ranged over sorted keys. Pull the repeated "direct match or single-level alias" block into `resolveNounName(roomNouns map[string]string, name string) (key, desc string, ok bool)` and use it everywhere it repeats.
+In `findNounIn`: first `namedInFull` (any phrase, one word or more); then the existing word logic, with the word aliases built so a shared word goes first to a key whose last word it is ("oak" to "old oak", not "oak bark", room 4171: the old matcher's usual answer, BAR round 4), then to keys in sorted order and the two fallback loops (2747, 2768) ranged over sorted keys. Pull the repeated "direct match or single-level alias" block into `resolveNounName(roomNouns map[string]string, name string) (key, desc string, ok bool)` and use it everywhere it repeats.
 
 - [ ] **Step 4: `NounNamedInFull` and `FindLookNoun`** beside `FindNoun`:
 
@@ -979,7 +1043,17 @@ A hidden key counts only when `found(key)`, and resolves to its `Description`. V
 
 - [ ] **Step 4b: The finder asks the matcher.** In `FindNounSpans`, a form of rank above 0 (not the key in full) claims a span only when the typed matcher sends that word to the same noun: `(&Room{Nouns: nouns}).FindNoun(form)` resolves (through aliases) to the form's noun. A rank-0 form needs no check. This replaces a second rule with the matcher's own answer (BAR round 3: 35 lights reached another noun).
 
-- [ ] **Step 4c: Creatures and players matched in part give way** (owner 2026-12-07, "Same rule as items"). In `ResolveLook` (`internal/actions/look.go:127-140`), after `ResolveTargetActor` finds a target: if the target's name (`GetName()`, without any `#N` suffix, compared case-folded with a leading article stripped from both) is not what `lookAt` says, and `room.NounNamedInFull(lookAt, <the looker's discoveries>)` names a noun, drop the target and go on (the noun is reached later in look's chain). This sits in `ResolveLook`, so the mob look follows it too. Pets by name (`FindByPetName`) are left as they are; ask before changing them.
+- [ ] **Step 4c: Creatures and players matched in part give way** (owner 2026-12-07, "Same rule as items"). In `ResolveLook` (`internal/actions/look.go:127-140`), after `ResolveTargetActor` finds a target: if `!NamedExactly(target.GetName(), lookAt)`, where
+
+```go
+// NamedExactly reports whether typed names name in full: both case-folded,
+// a trailing "#N" instance suffix dropped from name, a leading "the", "a"
+// or "an" stripped from both (rooms.StripNounArticle). The one comparison
+// for "a creature or player named exactly" (look and the touch deck, 3n).
+func NamedExactly(name, typed string) bool
+```
+
+(add it in `internal/actions/look.go` with a table test), and `room.NounNamedInFull(lookAt, <the looker's discoveries>)` names a noun, drop the target and go on (the noun is reached later in look's chain). This sits in `ResolveLook`, so the mob look follows it too. Pets by name (`FindByPetName`) are left as they are; ask before changing them.
 
 - [ ] **Step 5: look.go uses them.** In `look.go:372-373`, after `FindItem`:
 
@@ -1011,7 +1085,8 @@ with
 ```go
 // discovered is the hidden-noun check for user in room.
 func discovered(user *users.UserRecord, room *rooms.Room) func(string) bool {
-	return func(k string) bool { return user.Character.HasDiscovery(room.RoomId, k) }
+	// look.go:445's hidden branch checked user != nil; keep it.
+	return func(k string) bool { return user != nil && user.Character != nil && user.Character.HasDiscovery(room.RoomId, k) }
 }
 ```
 
@@ -1243,7 +1318,7 @@ func (r *Room) NounButtonText(key string) string {
 func (r *Room) NounShadowed(char *characters.Character, key string) bool
 ```
 
-The look filler trim (`trimLookFiller`, `usercommands/look.go:35-46`) lives in usercommands; strip a leading "the "/"a "/"an " here with `StripNounArticle`, which is what that trim does to a noun key. `exitKnown` calls `char.KnowsSecretExit` (`known_exits.go:148`): make the nil case explicit (a nil char knows no secret exit) inside `NounShadowed`, not by changing `exitKnown`. Tests: a noun "the lockbox" beside a visible container "lockbox" is shadowed; beside a hidden one not yet found, it is not; a noun "north" beside a secret exit "north" is not shadowed for nil or for a char that has not found it, and is for one that has.
+The look filler trim (`trimLookFiller`, `usercommands/look.go:35-46`) lives in usercommands; strip a leading "the "/"a "/"an " here with `StripNounArticle`, which is what that trim does to a noun key. `FindKnownExitByName(nil, ...)` is already nil-safe (`Character.KnowsSecretExit` returns false on a nil receiver, `character.go:684-686`). Repeat `ResolveLook`'s exit step exactly: the exit by name, then its direction-alias fallback (read `actions/look.go`'s exit step). `findExitByName` calls `keywords.TryDirectionAlias` (`rooms.go:2859`), which dereferences a nil table when keywords are not loaded: every test of `NounShadowed` starts with `t.Cleanup(keywords.SeedKeywordsForTest(keywords.Aliases{DirectionAliases: ...}))` as `known_exits_test.go:23` does (BAR round 4: the guard panicked in 1,173 rooms without it). Tests: a noun "the lockbox" beside a visible container "lockbox" is shadowed; beside a hidden one not yet found, it is not; a noun "north" beside a secret exit "north" is not shadowed for nil or for a char that has not found it, and is for one that has.
 
 - [ ] **Step 5: One sorted hidden list.** `look.go:806-811` builds the same sorted hidden key list by hand; replace it with `room.HiddenNounKeys()` (the unify rule).
 
@@ -1464,13 +1539,12 @@ func nounCandidate(room *rooms.Room, key string) candidate {
 // (Room.NounShadowed, for this player), or a creature or player seen here
 // is named exactly key (owner 2026-12-07: a name typed exactly still wins,
 // and the list already shows that figure; "dewey" in the newcomer rooms).
-func (s *selector) nounLeftOut(key string) bool {
+func (s *interactScan) nounLeftOut(key string) bool {
 	if s.room.NounShadowed(s.user.Character, key) {
 		return true
 	}
-	name := strings.ToLower(rooms.StripNounArticle(key))
 	for _, th := range s.seen().Things {
-		if th.IsCreature() && strings.EqualFold(th.NameWithoutCount(), name) {
+		if (th.Kind == actions.VisibleCreature || th.Kind == actions.VisiblePlayer) && actions.NamedExactly(th.Name, key) {
 			return true
 		}
 	}
@@ -1478,7 +1552,7 @@ func (s *selector) nounLeftOut(key string) bool {
 }
 ```
 
-`selector`, `Things`, `IsCreature` and `NameWithoutCount` here stand for what the 3d selector really calls its state, its seen list, a figure entry and a figure's plain name: read `touch_targets.go` (`seen()` 450, the `tkLookable` case 787) and `actions.Visible`, and use the real names. Compare a figure's name exactly as Task 4 Step 4c's creature rule does (one helper, shared, not two copies).
+(`interactScan` is the selector's state, `touch_interact.go:104`; `seen()` is `touch_targets.go:450`; `actions.VisibleThing` has `Kind` and `Name`, `visible_here.go:32-40`. A figure seen only as a shape has `Name == messaging.UnseenNoun` and never matches.) `actions.NamedExactly(name, typed string) bool` is the one name comparison, written in Task 4 Step 4c: both sides case-folded, a trailing `#N` dropped from name, a leading "the"/"a"/"an" stripped from both with `rooms.StripNounArticle`.
 
 In `targetItem`'s key switch, before `default`:
 
@@ -1540,22 +1614,89 @@ Also the idle line, the one caller on the round path (an idle line fires at `Roo
 ## Task 9: Every noun button's line reaches its noun (spec N1)
 
 **Files:**
-- Create: `internal/usercommands/touch_noun_lines_world_test.go`
-- Create: `internal/guards/testdata/noun_pending_zones.txt` (the one pending-zone list; Task 10's guard reads it too)
+- Create: `internal/guards/noun_zones_test.go` (shared by this test and Task 10's guard)
+- Create: `internal/guards/noun_lines_world_test.go`
+- Create: `internal/guards/testdata/noun_pending_zones.txt` (the one pending-zone list)
 
-- [ ] **Step 0: The pending list.** Create `internal/guards/testdata/noun_pending_zones.txt`: one zone folder name per line, sorted, `#` comments allowed, holding every zone folder under `_datafiles/world/dogmud/rooms` (all are pending until Task 13 lands each). Both this test and Task 10's guard read it from the repo root (a `_test.go` variable cannot be shared across packages, BAR round 3). Only the controller edits it.
+The world test lives in `internal/guards`, not `internal/usercommands`: the guards `TestMain` makes the repo root the working directory (`testmain_test.go:73-90`), so the real loaders work, and loading the real world there overwrites no seeded registry another package's tests rely on (BAR round 4). It needs only exported calls: `rooms.StripNounArticle` (a noun key's only filler is a leading article, which is what `trimLookFiller` takes off it), `Room.FindLookNoun`, `Room.NounShadowed`, `actions.NamedExactly`.
 
-- [ ] **Step 1: Read `look`'s chain in order** (`internal/usercommands/look.go:63-451`, `internal/actions/look.go` `ResolveLook`) and write down each stage before room nouns, with what decides it from room data: creatures named exactly (after Task 4 a creature matched only in part gives way; a creature named exactly makes the deck leave the noun out, so check the names of mobs the room's `spawninfo` places for an exact match and list those); containers, sealed crates and exits (`Room.NounShadowed(nil, key)`: the deck leaves those out); the direction alias refusal (`keywords.TryDirectionAlias`, 350; load keywords as the guard tests that use it do); wearable nouns (`FindItemNoun`, exact); a floor item named in full (436; the room's `items:` and spawned items, via `Item.NameMatch(lookAt, false)`). Own items depend on what a player carries: list every catalogue item whose name is exactly a noun key (BAR round 3 found 9, forage nouns such as watercress) as information, never a failure (owner: an item named exactly still wins). Put the list in the test's doc comment.
+- [ ] **Step 0: The shared helpers and the pending list.** Create `internal/guards/testdata/noun_pending_zones.txt`: one zone folder name per line, sorted, `#` comments allowed, holding every zone folder under `_datafiles/world/dogmud/rooms` (Task 10 Step 2 prunes the ones already clean). Only the controller edits it. Then `noun_zones_test.go`:
 
-- [ ] **Step 2: Write the world test.** Load data as `internal/guards/coulee_npc_light_guard_test.go:85-89` does (`rooms.LoadDataFiles()`, `items.LoadDataFiles()`, `mobs.LoadDataFiles()` and what they need; read that file for the order and for where it changes the working directory), then every room file under `_datafiles/world/dogmud/rooms` matching `^-?\d+\.yaml$` (1,308; assert the count parsed, so a skipped file shows), unmarshalled into `rooms.Room`. Skip zones listed in `noun_pending_zones.txt`. For each noun key whose value does not start with `:` (aliases resolve to their target and are not listed) and each hidden noun key, unless `room.NounShadowed(nil, key)` or a spawned mob is named exactly the key (the deck leaves those out):
-  - `lookAt := trimLookFiller(key)`;
+```go
+package guards
+
+// The shared plumbing of the two 3n world checks (noun_lines_world_test.go
+// and noun_label_guard_test.go): which zones they skip, which one zone a
+// drafter asked for, the room files, and the game data they need.
+
+// nounPendingZones reads the zones whose 3n writing pass has not landed:
+// testdata/noun_pending_zones.txt, or the file NOUN_PENDING_FILE names (a
+// scratch copy, for a full measurement without touching the tracked list).
+func nounPendingZones(t *testing.T) map[string]bool {
+	t.Helper()
+	path := testdataPath(`noun_pending_zones.txt`)
+	if p := os.Getenv(`NOUN_PENDING_FILE`); p != `` {
+		path = p
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]bool{}
+	for line := range strings.SplitSeq(string(b), "\n") {
+		if z := strings.TrimSpace(line); z != `` && !strings.HasPrefix(z, `#`) {
+			out[z] = true
+		}
+	}
+	return out
+}
+
+// nounZonesToCheck is each zone folder a 3n world check reads, with whether
+// it is checked: NOUN_GUARD_ZONE=<zone> checks that one zone whatever the
+// list says (a drafter's check of its own folder); otherwise every zone not
+// pending.
+func nounZonesToCheck(t *testing.T) (zones []string, checked map[string]bool)
+
+// nounRoomFiles parses each room file of zone (`^-?\d+\.yaml$`, yaml.v2
+// into rooms.Room, as the rooms package does) and returns the rooms with
+// how many files it parsed.
+func nounRoomFiles(t *testing.T, zone string) ([]rooms.Room, int)
+
+// loadNounWorldData loads what the world checks call into: keyword aliases
+// (findExitByName calls keywords.TryDirectionAlias, which panics on an
+// unloaded table: BAR round 4), and the mob and item specs. Once per binary.
+func loadNounWorldData(t *testing.T)
+
+// TestNounPendingZones_NoneIsClean fails on a pending zone that both world
+// checks pass, so the list only shrinks.
+func TestNounPendingZones_NoneIsClean(t *testing.T) {
+	loadNounWorldData(t)
+	for z := range nounPendingZones(t) {
+		labels, _ := zoneNounProblems(t, z)
+		lines := zoneNounLineProblems(t, z)
+		if len(labels) == 0 && len(lines) == 0 {
+			t.Errorf("zone %s is clean: remove it from testdata/noun_pending_zones.txt", z)
+		}
+	}
+}
+```
+
+Fill the three bodies left without one. `loadNounWorldData` uses `keywords.LoadAliases()` (as `help_render_guard_test.go:36` does), `mobs.LoadDataFiles()` (`mobs.go:1434`) and `items.LoadDataFiles()`, behind a `sync.Once`; read `coulee_npc_light_guard_test.go:80-90` for the cleanup pattern that puts the seeded registries back. Until Task 10 lands, give `TestNounPendingZones_NoneIsClean` only the line check (add the label half in Task 10).
+
+- [ ] **Step 1: Read `look`'s chain in order** (`internal/usercommands/look.go:63-451`, `internal/actions/look.go` `ResolveLook`) and write down each stage before room nouns, with what decides it from room data: creatures named exactly (after Task 4 a creature matched only in part gives way; a creature named exactly makes the deck leave the noun out; read the names of mobs the room's `spawninfo` places through `mobs.GetMobSpec`); containers, sealed crates and exits (`Room.NounShadowed(nil, key)`: the deck leaves those out); the direction alias refusal (`keywords.TryDirectionAlias`, 350; load keywords as the guard tests that use it do); wearable nouns (`FindItemNoun`, exact); a floor item named in full (436; the room's `items:` and spawned items, via `Item.NameMatch(lookAt, false)`). Own items depend on what a player carries: list every catalogue item whose name is exactly a noun key (BAR round 3 found 9, forage nouns such as watercress) as information, never a failure (owner: an item named exactly still wins). Put the list in the test's doc comment.
+
+- [ ] **Step 2: Write the world test**, `TestNounLines_EveryNounLineReachesItsNoun` (its name matches a drafter's `-run TestNoun`), with `zoneNounLineProblems(t, zone) []string` doing one zone. `loadNounWorldData(t)` first; then for each zone from `nounZonesToCheck` that is checked, every room from `nounRoomFiles` (assert 1,308 parsed when every zone is read, so a skipped file shows). For each noun key whose value does not start with `:` (aliases resolve to their target and are not listed) and each hidden noun key, unless `room.NounShadowed(nil, key)` or a spawned mob is `actions.NamedExactly` the key (the deck leaves those out):
+  - `lookAt := rooms.StripNounArticle(key)`;
   - 30 times (past Go's map order): `got, _, _ := room.FindLookNoun(lookAt, func(string) bool { return true })`; assert `got == key`;
   - assert no stage of Step 1 takes `lookAt` first, using the same calls those stages use.
+  And the owner's creature rule (2026-12-07: "keep the rule, remove the dupes. We don't need a room noun for a mob that may or may not be there anyways"): a noun key whose bare form, or a singular or plural spelling of it (`util.NounNumberVariants`), is a spawned mob's whole name or the last word of its name (`StripNounArticle` and a trailing `#N` dropped, case-folded) fails as `room <id>: noun "<key>" stands for the creature <name>; remove it`. Today: 5227 "dummy" (Training Dummy), 6262 "effigy" (Straw Effigy), 6395 "guardian", 6401 "warden", 6380 "wardens", 446 "guards", and the heron, hawk, woodcutter, frame and drifter rooms (BAR round 4). A noun sharing another word of a mob's name ("gate" beside City Gate Guard) is not this rule: it goes to Task 12 list 8.
   Collect every failure as `room <id>: "look <key>" reaches <what>`; log the own-item information list with `t.Log`.
 
-- [ ] **Step 3: Run it.** With Task 4 in, matcher failures should be gone; while every zone is pending the test checks nothing and passes. Run it once against an empty scratch copy of the pending file (an env var the test reads, `NOUN_PENDING_FILE`, pointing at the scratchpad copy; never commit an emptied list) and hand the list to the controller: content collisions become zone-review rows (Task 13: rename the noun; never a hidden noun key, which is renamed only by its label); a collision only a new typed form of `look` could fix goes to the owner. Known today: room 6131 `look charts` reaches "old charts", not "the charts". (The capitalised keys 6087 "Blooming" and 4140 "Elgar's grave" are reachable once Task 4 compares keys case-folded.)
+- [ ] **Step 3: Run it.** With Task 4 in, matcher failures should be gone; while every zone is pending the test checks nothing and passes. Run it once with `NOUN_PENDING_FILE` pointing at an empty file in the scratchpad (never empty the tracked list) and hand the list to the controller: content collisions become zone-review rows (Task 13: rename the noun; never a hidden noun key, which is renamed only by its label); a collision only a new typed form of `look` could fix goes to the owner. Known today: room 6131 `look charts` reaches "old charts", not "the charts". (The capitalised keys 6087 "Blooming" and 4140 "Elgar's grave" are reachable once Task 4 compares keys case-folded.)
 
-- [ ] **Step 4: Commit** the test.
+Also run `go test ./internal/guards/ -run 'TestNoun' -count=1` (keywords loaded by the helper, not by another test's order) and the whole package: both PASS.
+
+- [ ] **Step 4: Commit** the helpers, the test and the list.
 
 ## Task 10: The noun label guard
 
@@ -1585,29 +1726,9 @@ import (
 // (gomud.css --deck-label 12px, owner ruling 18).
 const nounLabelCellChars = 6
 
-// pendingZones are zone folders whose labels and text fixes have not landed
-// yet (3n's writing pass, Task 13), read from testdata/noun_pending_zones.txt
-// (Task 9 made it; the world test reads the same file). The guard skips them
-// and fails on one that has become clean, so the list only shrinks; only the
-// controller edits the file. Empty when 3n merges. NOUN_GUARD_ZONE=<zone>
-// checks that one zone whatever the list says: a drafter's check of its own
-// folder.
-func pendingZones(t *testing.T) map[string]bool {
-	t.Helper()
-	b, err := os.ReadFile(filepath.Join(repoRoot(t), "internal", "guards", "testdata", "noun_pending_zones.txt"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := map[string]bool{}
-	for line := range strings.SplitSeq(string(b), "\n") {
-		if z := strings.TrimSpace(line); z != `` && !strings.HasPrefix(z, `#`) {
-			out[z] = true
-		}
-	}
-	return out
-}
-
-var roomFileName = regexp.MustCompile(`^-?\d+\.yaml$`)
+// Which zones are checked, the room files and the game data come from
+// noun_zones_test.go (Task 9), shared with the world test: one pending list,
+// one NOUN_GUARD_ZONE, one loader.
 
 // roomTextTag is a hand colour tag in room text. Only mobname (a creature)
 // and command (a command to type) may stay; every other colour gave way to
@@ -1634,55 +1755,32 @@ func fitsAsWritten(text string) bool {
 }
 
 func TestNounLabels_EveryNounFitsIsNamedAndIsTheOnlyHighlight(t *testing.T) {
-	root := filepath.Join(repoRoot(t), "_datafiles", "world", "dogmud", "rooms")
-	only := os.Getenv(`NOUN_GUARD_ZONE`)
-	pendingZones := pendingZones(t)
-	zones, _ := os.ReadDir(root)
+	loadNounWorldData(t) // keywords: the exit check calls findExitByName
+	zones, checked := nounZonesToCheck(t)
 	parsed := 0
 	for _, z := range zones {
-		if !z.IsDir() || (only != `` && z.Name() != only) {
+		problems, n := zoneNounProblems(t, z)
+		parsed += n
+		if !checked[z] {
 			continue
 		}
-		problems, n := zoneNounProblems(t, filepath.Join(root, z.Name()))
-		parsed += n
-		switch {
-		case only != ``:
-			for _, p := range problems {
-				t.Errorf("%s: %s", z.Name(), p)
-			}
-		case pendingZones[z.Name()] && len(problems) == 0:
-			t.Errorf("zone %s is clean: remove it from testdata/noun_pending_zones.txt", z.Name())
-		case !pendingZones[z.Name()]:
-			for _, p := range problems {
-				t.Errorf("%s: %s", z.Name(), p)
-			}
+		for _, p := range problems {
+			t.Errorf("%s: %s", z, p)
 		}
 	}
-	if only == `` && parsed != 1308 {
+	if os.Getenv(`NOUN_GUARD_ZONE`) == `` && parsed != 1308 {
 		t.Errorf("parsed %d room files, want 1308: a file was skipped (or rooms were added: update the count)", parsed)
 	}
 }
 
-func zoneNounProblems(t *testing.T, dir string) ([]string, int) {
+// zoneNounProblems is every 3n label rule the rooms of zone break, and how
+// many room files it parsed.
+func zoneNounProblems(t *testing.T, zone string) ([]string, int) {
 	t.Helper()
+	rs, parsed := nounRoomFiles(t, zone)
 	var out []string
-	parsed := 0
-	entries, _ := os.ReadDir(dir)
-	for _, e := range entries {
-		if !roomFileName.MatchString(e.Name()) {
-			continue
-		}
-		b, err := os.ReadFile(filepath.Join(dir, e.Name()))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var r rooms.Room
-		if err := yaml.Unmarshal(b, &r); err != nil {
-			t.Errorf("%s: %v", e.Name(), err)
-			continue
-		}
-		parsed++
-		out = append(out, roomNounProblems(&r)...)
+	for i := range rs {
+		out = append(out, roomNounProblems(&rs[i])...)
 	}
 	return out, parsed
 }
@@ -1690,13 +1788,14 @@ func zoneNounProblems(t *testing.T, dir string) ([]string, int) {
 // roomNounProblems is every 3n rule r breaks.
 func roomNounProblems(r *rooms.Room) []string {
 	var out []string
-	exits := slices.Collect(maps.Keys(r.Exits))
 	placed := map[string]bool{}
 	// A noun is placed by the room description, or by one of the room's own
 	// idle lines (a noun made from an idle word, owner 2026-12-07, may be
-	// named only there).
+	// named only there). Zone-config and borrowed idle sets hold no colour
+	// tag and no idle-born noun today (BAR round 4 checked both); the spec
+	// says so, and the guard reads the room's own lines only.
 	for _, text := range append([]string{r.Description}, r.IdleMessages...) {
-		for _, s := range rooms.FindNounSpans(text, r.Nouns, exits...) {
+		for _, s := range r.TextNounSpans(text) {
 			placed[s.Key] = true
 			// A lit word typed as `look <word>` must not reach an exit.
 			if w := strings.ToLower(text[s.Start:s.End]); r.Exits != nil {
@@ -1750,11 +1849,11 @@ func roomNounProblems(r *rooms.Room) []string {
 }
 ```
 
-Add `"maps"` and `"slices"` to the imports. `FindKnownExitByName(nil, ...)` reaches `exitKnown`'s `char.KnowsSecretExit` on a secret exit: make it nil-safe there only if `NounShadowed` (Task 6) did not already settle how a nil char is handled; otherwise call `r.NounShadowed(nil, w)` for the exit part. The guard runs the finder, so it needs no game data loaded (the finder reads none, Task 1).
+Trim the imports to what the file uses (`fmt`, `os`, `regexp`, `strings`, `testing`, `buttons`, `messaging`, `rooms`); the file reading moved to `noun_zones_test.go`. `FindKnownExitByName(nil, ...)` is nil-safe for the character, but it calls `keywords.TryDirectionAlias`, so the guard calls `loadNounWorldData` first (BAR round 4: without it 1,173 rooms panicked, and a filtered `-run TestNounLabels` run always does). The mob specs it loads also feed `TextNounSpans`' creature names. Add the label half to `TestNounPendingZones_NoneIsClean` now.
 
-- [ ] **Step 2: Run** with Task 9's pending file (every zone): PASS. Run `NOUN_GUARD_ZONE=<a pending zone>` once to see the prefix and override work, and once against an empty scratch copy of the list to record the totals (BAR round 3: 2,831 problems in 41 zones: 1,066 labels, 1,681 colour tags, 84 nouns not named).
+- [ ] **Step 2: Prune and run.** `go test ./internal/guards/ -run 'TestNoun' -count=1`: `TestNounPendingZones_NoneIsClean` names each zone both checks already pass (BAR round 4 found 7 clean for labels: `endless_trashheap`, `instance_arena`, `instance_jail_cell`, `instance_planar_oasis`, `shadow_realm`, `test_arena`, `world_road`); remove those from the list (controller) and run again: PASS. Run `NOUN_GUARD_ZONE=<a pending zone>` once to see the override work, and once with `NOUN_PENDING_FILE` pointing at an empty scratchpad file to record the totals (BAR rounds 3 and 4, before the creature-name check: 1,066 labels, 1,681 colour tags, 84 nouns not named). The spec's own count (125 unplaced) was measured without idle placement and without Step 4b; record the new count in the spec with its basis.
 
-- [ ] **Step 3: Pin each rule** with a small table test calling `roomNounProblems` on hand-built rooms: one room per rule (a label that does not fit; a hyphen that the label did not write; "Root-gap" fitting as written; a written label "ban- ners" and "farm- ers" fitting; two nouns showing the same text; a noun not named in its text; a noun named only in an idle line passing; a stray `noun_labels` key; a cyan tag in an idle message failing and a `mobname` tag passing; a fallback lighting a word that `look` sends to an exit), each asserting its one problem, and a clean room asserting none.
+- [ ] **Step 3: Pin each rule** with a small table test calling `roomNounProblems` on hand-built rooms: one room per rule (a label that does not fit; a hyphen that the label did not write; "Root-gap" fitting as written; a written label "ban- ners" and "farm- ers" fitting; two nouns showing the same text; a noun not named in its text; a noun named only in an idle line passing; a stray `noun_labels` key; a cyan tag in an idle message failing and a `mobname` tag passing; a fallback lighting a word that `look` sends to an exit; a room with `SpawnInfo` of a mob whose name holds the fallback word, where the word is not lit), with `loadNounWorldData(t)` first, each asserting its one problem, and a clean room asserting none.
 
 - [ ] **Step 4: Commit**: `test(guards): room nouns fit a deck cell, are named, and are the only highlight (#779 3n)`.
 
@@ -1788,8 +1887,9 @@ The report also records the colour of each removed tag (`itemname`, `cyan`, ...)
   3. every noun the finder does not place at all;
   4. from Task 11's report, the `not a noun` and `partial` tagged words with their colour, and every sentence that held a removed tag, for the drafter to judge whether it only existed to show the tag (N5; a judgement, so the tool lists and the drafter decides);
   5. every Task 9 collision (from its scratch run);
-  6. every noun the deck leaves out (`Room.NounShadowed(nil, ...)`, or a spawned mob named exactly the key); a left-out noun whose own text says more than the container, exit or creature shows (6433 "north", 468 "portal") goes to section 3 (renames and text), since no player can read it.
-  7. every capitalised word lit mid-sentence (a proper name may be lit as a noun: 4183 "Cattail Verge", 5205 "The Drowned Lantern", 6071 "COUNTRY", 4153 "North Road"), for section 5.
+  6. every noun the deck leaves out (`Room.NounShadowed(nil, ...)`, or a spawned mob named exactly the key; 23 today), all of them to section 3 (renames and text): no player can read a left-out noun's text by its button, and the owner decides whether it should exist (6433 "north", 468 "portal", 498 strongbox, 6258 "dewey");
+  7. every capitalised word lit mid-sentence (a proper name may be lit as a noun: 4183 "Cattail Verge", 5205 "The Drowned Lantern", 6071 "COUNTRY", 4153 "North Road"), for section 5;
+  8. every noun that stands for a creature the room spawns (Task 9's creature rule, which fails it: removed in Task 13) and every noun sharing another word of a spawned mob's name ("gate" beside City Gate Guard, 446; 22 mob words in all, BAR round 4), with the mob's name and what `look <word>` reaches, for section 3.
   And one item-wide file: every item whose description gains a highlight under the finder that the old exact match did not give (N4).
 
 - [ ] **Step 2: Run it** into the scratchpad and report the counts per list.
@@ -1798,12 +1898,21 @@ The report also records the colour of each removed tag (`itemname`, `cyan`, ...)
 
 ## Task 13: The writing pass, zone by zone
 
-Controller-run, one Opus subagent per zone (48 zones; labels, copy and renames are
-judgement). Drafters edit only their own zone folder, in place in the 3n worktree (zone
-folders do not overlap), and check it with `NOUN_GUARD_ZONE=<zone>`; anything outside
-the folder (quest, dialogue and template files, a borrowed idle set in another zone, a
-test that pins a word) comes back as a list the controller applies one at a time. The
-controller commits each zone and alone edits the pending list. Drafters apply every fix and rename they choose (a zone leaves the list only when its guard passes); the owner's review (Task 14) reverts or changes them. Each zone's subagent gets the zone's
+Controller-run, one Opus subagent per zone on the pending list (labels, copy and renames
+are judgement; up to four at a time). Each drafter works in its own worktree, made by the
+controller from the 3n branch's head: `git worktree add C:/tmp/dogmud-3n-<zone> -b
+3n-zone/<zone> feature/touch-3n-room-nouns` (named in the day's handoff; removed with
+`git worktree remove` and `git branch -D` once merged). A drafter edits only its zone
+folder there, checks it with `NOUN_GUARD_ZONE=<zone> go test ./internal/guards/ -run
+TestNoun -count=1` (both world checks, its zone only, whatever the list says), and commits
+the folder by name on its branch. Anything outside the folder (quest, dialogue and template
+files, a test that pins a word) comes back as a list, not an edit. The controller then, one
+zone at a time on the 3n branch: cherry-picks the zone's commit, applies its outside list,
+removes the zone from the pending list, runs the full guards package and `go test
+./internal/rooms/ ./internal/questengine/ ./internal/usercommands/ ./internal/actions/
+-count=1`, and commits the list and the outside edits by name. A failure there goes back to
+that zone's drafter. Drafters apply every fix and rename they choose; the owner's review
+(Task 14) reverts or changes them. Each zone's subagent gets the zone's
 report rows, the spec's section 4 brief quoted in full, `docs/worldbuilding/noun-label-rulings.md`
 once it exists, the `dogmud-player-copy` and `dogmud-authoring-content` skills, and the
 Edit/Write rule.
@@ -1815,7 +1924,8 @@ Edit/Write rule.
   - flags each fallback or plural light on the wrong word (N3, Task 12 list 2: descriptions, noun text and idle lines) with a text fix;
   - makes each `not a noun` tagged word (any removed colour) a noun of every room that shows it (owner 2026-12-07: the highlight means you can look at it), with a one or two sentence description in plain player copy; a word named only in an idle line may stay named only there; fixes each `partial` word so the finder lights the whole word; for each sentence Task 12 list 4 flags, proposes cutting or keeping it;
   - resolves each Task 9 collision with a rename of the visible noun (as above);
-  - runs `NOUN_GUARD_ZONE=<zone> go test ./internal/guards/ -run TestNounLabels -count=1` and `go test ./internal/rooms/ ./internal/questengine/ ./internal/usercommands/ -run 'Noun|Quest|Look' -count=1`, and reports both; once that drafter has reported (never while another drafter is mid-edit in a zone the full guard reads), the controller removes the zone from the pending list, runs the full guard and the same tests, and commits the zone folder and the list by name: `content(<zone>): noun labels and text for the deck (#779 3n)`;
+  - removes each noun that stands for a creature the room spawns (owner 2026-12-07: "keep the rule, remove the dupes. We don't need a room noun for a mob that may or may not be there anyways"; Task 12 list 8), moving any quest or dialogue reference to it into its outside list; the two tutorial rooms (5227 "dummy", 6262 "effigy") are in the first batch; for a noun sharing another word of a mob's name, flags it with what `look <word>` now reaches;
+  - runs `NOUN_GUARD_ZONE=<zone> go test ./internal/guards/ -run TestNoun -count=1` until it passes, commits the zone folder by name on its branch (`content(<zone>): noun labels and text for the deck (#779 3n)`), and reports the commit, the test output and the outside list;
   - writes its review rows to the scratchpad as `<zone>.tsv`: section (1 breaks only, 2 word choice, 3 renames and text edits, 4 new nouns and removed colour words, 5 wrong lights), room, noun, rule A's text, the written text, its sentence, a flag column.
 
 - [ ] **Step 2: After all zones,** the controller merges the rows into five tables, written untracked to the main checkout's `3n-review/` (`1-breaks.md`, `2-word-choice.md`, `3-renames-and-text.md`, `4-new-nouns.md`, `5-wrong-lights.md`), each with its row count at the top, every row naming its zone and room and ending in an empty `owner` column for his marks, and opens them with `code "C:/Users/Calabe Davis/workspace/DOGMud" "<file>"`. Name `3n-review/` in the day's handoff so the EOD root tidy keeps it until the review is done.
@@ -1835,7 +1945,7 @@ Edit/Write rule.
 - [ ] `.claude/skills/dogmud-authoring-content/SKILL.md`: a new noun must be named in its room text (or, for a noun made from an idle word, an idle line) and fit a deck cell, else carry a `noun_labels:` entry (a space is the line break); a hidden noun key is never renamed once shipped (saves hold it); room text (description, noun text, idle messages) carries no hand colour but `mobname` and `command`: the finder lights nouns, a highlight means "you can look at this", and a word worth lighting is made a noun (owner 2026-12-07); replace the `feedback_ansi_plural_inside_tag` paragraph and the highlight-tag advice in `feedback_noun_keys_space_separated` (`SKILL.md:182-190`) accordingly; point to the rulings file. `.claude/commands/sketch-quest.md:119` (it tells authors nouns are "ANSI-tagged in description"): fix to match.
 - [ ] `docs/PATCH_NOTES.md`: a dated entry in player words: room text now highlights every thing you can look at, once each; `look` finds the thing you name in full, even when you carry something with that word in its name; on a phone or tablet, hold Look to tap one.
 - [ ] `docs/roadmaps/TOUCH_ARC_ROADMAP.md` row 3: add "3n room nouns on the deck and one noun highlighter (spec `2026-12-07-touch-room-nouns-design.md`)" after 3d (spec N6).
-- [ ] `docs/README.md`, every new file by its row convention: `internal/rooms/noun_find.go`, `noun_order.go`, `internal/guards/noun_highlight_guard_test.go`, `noun_label_guard_test.go`, `internal/usercommands/touch_nouns_test.go`, `touch_nouns_cost_test.go`, `touch_noun_lines_world_test.go`, `look_noun_highlight_test.go`, `internal/rooms/noun_find_test.go`, `noun_order_test.go`, `noun_whole_phrase_test.go`, `internal/guards/testdata/noun_pending_zones.txt`, the two tools and the rulings file; and rewrite the spec's and this plan's own rows (lines 465-466 today, which still name task numbers and "four exact-match copies" from an older draft) to what they say at merge (read how the README lists Go files and tests first, and follow it).
+- [ ] `docs/README.md`, every new file by its row convention: `internal/rooms/noun_find.go`, `noun_order.go`, `internal/guards/noun_highlight_guard_test.go`, `noun_label_guard_test.go`, `noun_zones_test.go`, `noun_lines_world_test.go`, `internal/usercommands/touch_nouns_test.go`, `touch_nouns_cost_test.go`, `look_noun_highlight_test.go`, `internal/rooms/noun_find_test.go`, `noun_order_test.go`, `noun_whole_phrase_test.go`, `internal/guards/testdata/noun_pending_zones.txt`, the two tools and the rulings file; and rewrite the spec's and this plan's own rows (lines 465-466 today, which still name task numbers and "four exact-match copies" from an older draft) to what they say at merge (read how the README lists Go files and tests first, and follow it).
 - [ ] A follow-up issue (search first): the web builder and admin `room noun` cannot set `noun_labels`.
 - [ ] Run `python tools/context_md_audit.py`; fix what it names. Commit: `docs: 3n room nouns (#779)`.
 
