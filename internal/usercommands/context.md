@@ -1244,6 +1244,139 @@ and `get all <name>` that only matches a fixture says it is fixed in place.
 `go.go`'s player-arrival conversation boost starts a conversation only if
 `ambient.AllHaveBudget(destRoom)`: every player present can hear it out.
 
+## Targets: start here (`touch_targets.go`, #779 plan 3d)
+
+Every touch button that acts on something (Attack and its special moves,
+Throw, Cast and each spell, Taunt, Identify, every Interact row, the shop's
+item lists, Craft) reads its target from `touch_targets.go` and nowhere
+else. Spec: `docs/superpowers/specs/2026-12-06-touch-target-selector-design.md`.
+
+**The model** (owner, 2026-12-06, as Conviction Spike already behaved): a
+tap acts on the button's default target; with no default, a tap opens the
+list; a long press opens the list when it holds a choice the tap does not
+make (`selection.offersMore`); with nothing legal the caller greys or hides
+the button as before. Typed commands keep their own defaults ("Buttons only
+for now"); #1004 extends the selector to them.
+
+**A rule** (`targetRule`) is one button verb's target: `name` (the memo key,
+unique per rule; a constructor adds its id), `verb` (the aria's start),
+`kind` (`targetKind`), `param` (the container for `tkContainerContent`, the
+target type for `tkWornSlot`), `need` (the sight a figure must be seen at),
+`legal` (the command's own check, called, never copied), `deflt`
+(`defaultRule`) and `line` (the typed line for a ref, `""` for the bare
+line; nil where the caller builds lines or the pick opens a level).
+`interactScan.selectFor(r)` returns the `selection`: `list` (the legal
+candidates), `def` (the default, or nil) and `bare` (the tap sends the bare
+line). Rules are package vars (`ruleTalk`, `ruleConsider`, `ruleLook`,
+`ruleGet`, `ruleLoot`, `ruleCorpse`, `ruleContainer`, `ruleLock`,
+`ruleRecipient`, `ruleMark`, `ruleDisenchant`, `ruleBackpack`, `ruleAttack`,
+`ruleSwitch`, `ruleTaunt`) or built by a constructor for a family
+(`spellRule`, `moveRule` over `moveRules`, `enchantRule`,
+`containerContentRule`).
+
+**Kinds** (`eachCandidate` holds every kind's list logic, once):
+
+- `tkFoe`: Attack's list. Every shape; at full sight the creatures
+  `mobs.CheckPlayerHarm` allows, hostile ones first; never a player at full
+  sight (B40).
+- `tkAlly`: "You", then every shape, every player seen, and the creatures
+  `actions.HelpSingleMobAllowed` allows.
+- `tkCreature`: creatures seen at the rule's `need`.
+- `tkPerson`: creatures, then players, seen clearly (Give).
+- `tkConsider`: creatures at the rule's `need`, players only as shapes.
+- `tkLookable`: figures by name, corpses at a shape, floor items, containers.
+- `tkCorpse`: corpses made out at least as shapes.
+- `tkFloorItem`: floor items seen clearly.
+- `tkContainer`: containers seen clearly, labelled with a capital.
+- `tkContainerContent`: the items in the container `param`.
+- `tkLock`: the locks on visible containers and known exits (`lockTarget`).
+- `tkCarried`: the backpack.
+- `tkThrowable`: `actions.CarriedThrowables`.
+- `tkIdentifiable`: identify's pools (`identifyPools`).
+- `tkWornSlot`: the worn items an enchant of target type `param` may take
+  (`buildSlotCandidates`).
+
+**Defaults:**
+
+- `dfNone`: never acts from one tap (Steal, Give, Plant, Identify, Lock).
+- `dfOnlyOne`: the only candidate (Talk, Consider, Get, Loot, Corpse,
+  Container, a raise).
+- `dfOneHostile`: the one hostile creature (Attack out of a fight).
+- `dfFoeElseOneHostile`: bare in a fight, the one hostile creature out of
+  one (harmful spells, Taunt).
+- `dfGameAims`: bare in a fight, none out of one (a melee move).
+- `dfCombatTargetNamed`: names the combat target in a fight (fire).
+- `dfSelf`: bare, landing on the player (a helpful spell; Look's room).
+- `dfBareIfOnly`: bare with exactly one candidate (an enchant's slot).
+
+**Cost rules.** Candidates are scanned once per build per `candKey` (kind,
+need, param) into `interactScan.cands` (`candidatesFor`), and selections are
+memoised by rule name in `interactScan.sels`; a second rule of one name that
+selects differently is a clash (`clashOf`, `ruleClash`: a panic under test,
+one log line in the game). Labels and item names are made only when items
+are built (`targetLabel`, `label`), never by `selectFor`, so the per-round
+top build makes none. A face counts through the iterator (`countOf`,
+`listed`, `oneHostileRef`, `oneRaisable`) and builds no list (P4); the one
+exception is a fire move's cell in a fight, which selects its rule to name
+the combat target (`attackScan.moveItem`). A candidate carries a
+`holdsCheck` tag, and `candidate.holds` builds the press-time check
+(`carries`, `carriedAnywhere`, `findsItem`, `inContainer`, `wornHolds`) only
+when an item is made.
+
+**To add a button that acts on something:** declare its rule in
+`touch_targets.go` (or a constructor for a family), call `selectFor`, and
+build its items with `selTapItem` (the tap: default, bare line or opening
+the list, with `LongSub` when `offersMore`), `selPickItems` or
+`selPickLevel`. A new kind goes in `eachCandidate` and nowhere else. Add the
+rule to `declaredRules` in `touch_targets_test.go` so
+`TestTargets_RuleNamesAreUnique` and `TestTargets_BareRulesHaveALine` see
+it, then record the golden diff below.
+
+**Guards** (`touch_targets_guard_test.go`):
+
+- One home: `TestTouchTargets_OneHome` parses every other non-test
+  `touch_*.go` file and fails on any read of what is here, what the player
+  carries or wears. `targetHomeAllowed` lists the five reads that decide
+  whether a cell exists or how it reads and list nothing, each with its
+  reason; `TestTouchTargets_EverySourceIsReal` fails on a stale entry or a
+  source no package defines, and `TestTouchTargets_TheOneHomeGuardCanFail`
+  proves each pattern.
+- Stale items: `TestTouchGuard_EveryLevelItemGoesStale` presses every level
+  item once per binding, takes the object away and requires the press to be
+  refused (`knownHoldsBuilders` is the closed list of `Holds` builders,
+  `unboundItems` the items with none and why).
+- Labels name their object: `TestTouchGuard_FigureLabelsMatchTheirRef`.
+- A label-free top build: `TestTouchGuard_TheTopBuildMakesNoLabels`, and
+  `TestTouchGuard_TheTopBuildScansNoMore` pins the scans and costs per
+  scene (`topBuildScansExcept`, `topBuildCosts`).
+- Each default rule has a `TestTargets_` table test in
+  `touch_targets_test.go`; `TestTargets_OneScanPerKind` pins the cache.
+
+**The golden record.** `TestTouchDeck_Golden` (`touch_deck_golden_test.go`)
+records every `touchScenes` scene, upright and sideways, each button with
+its bindings, in `testdata/touch_deck_golden.txt`, and requires the
+`buttons.WalkFresh` walk to equal the shared `buttons.Walk`. A refactor
+leaves it unchanged. A change a player should see is recorded with
+`UPDATE_TOUCH_GOLDEN=1 go test ./internal/usercommands/ -run TestTouchDeck_Golden -count=1`,
+and the diff is read line by line: a changed line outside the scene you
+meant to change is a regression in the code, never in the record.
+
+**The enchant slot pick** (plan 3d Task 9, spec 4.3). Craft's enchant
+recipe item opens a "which ring" level when more than one worn item of its
+target type may take it (`slotPickOpens`, asked by both `recipeItems` and
+`slotLevel`); with one or none it sends the bare `craft <Name>` and typed
+craft picks the one or refuses. `slotLevel` selects `enchantRule(r)`
+(`tkWornSlot`): each item's line names its slot as typing does
+(`craft Test Bond ring#2`, the numbering of `buildSlotCandidates`, which
+`resolveEnchantSlot` reads), its key is the worn item's UUID, it has no
+`Ref`, and it is bound by `bothHold(wornHolds(...), recipeHolds(id))`, so a
+ring swapped or moved after the level opened is stale. With materials
+missing each item is dim with the recipe's ` (you lack the materials)`
+suffix (`lacksMaterials`). `parseCraftInput` in `craft.go` is the one
+reading of craft's input (recipe and slot specifier), shared by `Craft`
+(which hands the specifier to `craftEnchanting`) and guard 1's craft case
+in `touch_interact_guard_test.go`.
+
 ## The touch deck's combat state (`touch_combat*.go`, `touch_attack.go`, #779 plan 3c)
 
 These register providers beside their commands, as Interact does.
@@ -1263,8 +1396,9 @@ These register providers beside their commands, as Interact does.
   kind `contextual`): `planContext` ranks Cancel, Taunt, Assist and a healing
   potion (`actions.FirstHealingPotion`), and `actingProvider` is Cancel's
   `buttons.CellActing` out of a fight. `assist` and the Assist slot share
-  `assistMemberNamed`. `carriedAnywhere` is the press-time check for quaff
-  and throw: backpack or bandolier, through `poolHolds`.
+  `assistMemberNamed`. The press-time check for quaff and throw is
+  `carriedAnywhere` in `touch_targets.go` (backpack or bandolier, through
+  `poolHolds`); Throw's list is `tkThrowable` (Targets, above).
 - `touch_attack.go`: `attackProvider` for `buttons.RoleAttack`. Its tap acts
   on the one hostile creature (`actions.HostileTo`) or opens a pick; a long
   press opens the special attacks level; a screen reader's pick ends with a
@@ -1381,8 +1515,8 @@ labels (`actions.VisibleLabels`).
 | `touch_interact.go` | the provider, `interactActions`, `interactScan` (the build's scan, its selector caches and memos), `lineFor`; look (`ruleLook`: Look's long level, shown only when something is listed), talk (`ruleTalk`, via `conversation.TopicsFor`), consider (`ruleConsider`: every figure below clear sight, B40), search |
 | `touch_interact_floor.go` | get, loot, corpse and container (`ruleGet`, `ruleLoot`, `ruleCorpse`, `ruleContainer`): `creatureCorpse` (below clear sight every corpse reads alike and gets a creature corpse's rows, B41), `lootable`, `corpseActions`, `containerContents` |
 | `touch_interact_locks.go` | open, give, steal and plant (`ruleLock`, `ruleBackpack`, `ruleRecipient`, `ruleMark`): `lockActions` (Unlock, Pick lock with `findLockpicks`, Lock, Defuse with `actions.DefuseMinRank` and `actions.FindDisarmKit`; Open lists the lock first, then its verbs), `quoteName`, `thief` |
-| `touch_interact_trade.go` | shop, bank, storage, craft and forage: `shopShown` (sends nothing, unlike `actions.RefuseIfShopClosed`), `merchantsHere`, `dealer` (the room's one merchant mob, owner ruling R23; none when any merchant here is not clearly seen), `recipeItems`, `recipeHolds`, `lastCraftHere`, `ruleDisenchant`, `actions.ForageableBiome` |
-| `touch_targets.go` | the target selector (plan 3d): the rules, `selectFor`, `eachCandidate` and the face reads (`countOf`, `listed`, `oneHostileRef`, `oneRaisable`), the item helpers (`selTapItem`, `selPickItems`, `selPickLevel`, `offersMore`), `cellKey` (an item keeps its cell by ref, but a figure seen only as a shape by its `Figure #N` label, so a cell never relabels in a way that tells a player from a creature, B40), the press-time checks `carries`, `carriedAnywhere`, `findsItem` and `inContainer` over `poolHolds`, `lockTarget` and `holdsKey` (over `keyFor`, the test unlock and lock use), and the spell targets |
+| `touch_interact_trade.go` | shop, bank, storage, craft and forage: `shopShown` (sends nothing, unlike `actions.RefuseIfShopClosed`), `merchantsHere`, `dealer` (the room's one merchant mob, owner ruling R23; none when any merchant here is not clearly seen), `recipeItems`, `recipeHolds`, `lastCraftHere`, `craftLevel` (Disenchant's items by `ruleDisenchant`; an enchant's slot pick, `slotPickOpens` and `slotLevel` over `enchantRule`), `actions.ForageableBiome` |
+| `touch_targets.go` | the target selector (plan 3d; see "Targets: start here" above): the rules, `selectFor`, `eachCandidate` and the face reads (`countOf`, `listed`, `oneHostileRef`, `oneRaisable`), the item helpers (`selTapItem`, `selPickItems`, `selPickLevel`, `offersMore`), `cellKey` (an item keeps its cell by ref, but a figure seen only as a shape by its `Figure #N` label, so a cell never relabels in a way that tells a player from a creature, B40), the press-time checks `carries`, `carriedAnywhere`, `findsItem` and `inContainer` over `poolHolds`, and `wornHolds` and `bothHold` for the enchant slot pick, `lockTarget` and `holdsKey` (over `keyFor`, the test unlock and lock use), and the spell targets |
 
 Asleep, Interact's cell is empty (owner ruling R22). The guards that run the
 real provider are in `touch_interact_guard_test.go`: guard 1 (every button's

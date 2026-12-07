@@ -178,6 +178,12 @@ pages wait), dialogue (a game menu), combat, asleep, free. Pages come before
 the menu because `world.processInput` gives a typed line to the pager first
 (`TestStateOf_PagesOutrankATalk`). A fight closes an open talk, so the deck
 goes from dialogue to combat (owner ruling 3).
+`RoleTarget` keeps its role and its cell (upright row 1, column 5;
+sideways row 3, column 2) and has no provider, by design (spec
+`docs/superpowers/specs/2026-12-06-touch-target-selector-design.md` section
+4.4): the Target button was dropped when every button took its own target
+(`internal/usercommands/touch_targets.go`), and the cell stays blank until
+plan 3b gives it away without a layout change.
 `ShortcutKinds` is the closed list of shortcut providers. `cellShown` says
 which states show a cell; the Interact role's cell is empty asleep, since
 typed play shows a sleeper nothing of the room (owner ruling R22).
@@ -341,8 +347,11 @@ text's entries, `TestChoiceTop_ACardsButtonsAreItsTextsEntries`),
   movement), level and item, the `Path` of steps to its level, and a
   `Press` against a fresh context; for the guards. `WalkFresh(ctx, visit)`
   is the same walk (one function, a `fresh` flag) with each level built on
-  its own `ctx.Fresh()`, as production builds each Open; the touch deck's
-  golden record compares the two.
+  its own `ctx.Fresh()`, as production builds each Open. It exists so a
+  level that leans on what the top build or another level left in the
+  context's memo shows up: the touch deck's golden record
+  (`internal/usercommands/touch_deck_golden_test.go`) requires the two walks
+  to match.
 
 ## Labels (`label.go`)
 
