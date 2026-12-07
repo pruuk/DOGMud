@@ -123,7 +123,7 @@ possible. Flee lives only on the top level: to flee from a submenu, go Back.
   room). A short tap repeats the last craft; a long press opens the
   disciplines the player knows a recipe in, then the recipes (dimmed when
   materials or the station are missing).
-- *Replaced 2026-12-06 by `docs/superpowers/specs/2026-12-06-touch-target-selector-design.md`: no Target button; one target selector serves every button.*
+- *Replaced 2026-12-06 by `docs/superpowers/specs/completed/2026-12-06-touch-target-selector-design.md`: no Target button; one target selector serves every button.*
   **Target** is a top-level button: kind (Item, Slot, Room, Creature), then
   what can be targeted of that kind, visible things only. The target is
   saved until changed; Cast and Craft use it by default; area effects

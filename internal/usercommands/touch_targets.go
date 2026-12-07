@@ -1,7 +1,7 @@
 package usercommands
 
 // Targets on the touch deck: the one home (#779 plan 3d; spec
-// docs/superpowers/specs/2026-12-06-touch-target-selector-design.md).
+// docs/superpowers/specs/completed/2026-12-06-touch-target-selector-design.md).
 //
 // Every touch button that acts on something reads its target here. A
 // targetRule says what kind of thing the button takes (targetKind), the

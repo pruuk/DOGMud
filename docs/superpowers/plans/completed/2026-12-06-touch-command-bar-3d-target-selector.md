@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go 1.25 (module `github.com/GoMudEngine/GoMud`), testify, `go/parser` for the one-home guard, guards in `internal/usercommands` and `internal/guards`; headless Edge (`tools/webshot/live-shot.js`) for the closing screenshots.
 
-**Spec:** `docs/superpowers/specs/2026-12-06-touch-target-selector-design.md` (owner approved 2026-12-06; rulings G1 to G7). It amends spec 3 (`2026-11-27-touch-command-bar-design.md`, sections 7.4, D14, D15, D23, D32, P14). Plans 3a-1 (#969), 3a-2 (#975), 3f (#980), 3c (#981) and 3e (#1000, #1002) built everything this plan moves.
+**Spec:** `docs/superpowers/specs/completed/2026-12-06-touch-target-selector-design.md` (owner approved 2026-12-06; rulings G1 to G7). It amends spec 3 (`2026-11-27-touch-command-bar-design.md`, sections 7.4, D14, D15, D23, D32, P14). Plans 3a-1 (#969), 3a-2 (#975), 3f (#980), 3c (#981) and 3e (#1000, #1002) built everything this plan moves.
 
 **Review:** blind adversarial review (BAR), 2026-12-06. Round 1: two Opus reviewers (general; breakage and guards), 5 criticals and 20 important points. Round 2: two fresh reviewers, 10 criticals and 20 important points. Round 3: two fresh reviewers, 3 criticals and 13 important points. Each finding was checked against the code by the controller; the sections "BAR round 1" to "BAR round 3" at the end say where each is answered.
 
@@ -323,7 +323,7 @@ Run: they fail to compile (no `selectFor`).
 package usercommands
 
 // Targets on the touch deck: the one home (#779 plan 3d; spec
-// docs/superpowers/specs/2026-12-06-touch-target-selector-design.md).
+// docs/superpowers/specs/completed/2026-12-06-touch-target-selector-design.md).
 //
 // Every touch button that acts on something reads its target here. A
 // targetRule says what kind of thing the button takes (targetKind), the
