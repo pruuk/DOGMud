@@ -9,7 +9,7 @@ Builds after plan 3d (PR #1009) merges and before plan 3b.
   here, so "the welcome stone" or "the market cross" is one tap away. Each button shows
   a short label that fits a deck cell; the screen reader hears the full noun.
 - In every client, typed or touch, the room text highlights every noun the room has.
-  Today about a quarter of nouns are never highlighted (751 of 3,109), so players cannot
+  Today about a quarter of nouns are never highlighted (848 of 3,109), so players cannot
   tell they are there. The Market Square, for one, highlights none of its four.
 - Room text, idle messages included, has one highlight, and it means one thing: you can
   look at this. The item-name colour that authors hand-tagged onto 1,530 words in 685
@@ -48,8 +48,9 @@ Builds after plan 3d (PR #1009) merges and before plan 3b.
   with nouns; 3,109 nouns (6 alias entries not counted); 10 hidden nouns.
 - Nouns per file: 0: 179 (the 48 zone configs included, so 131 rooms), 1: 106, 2: 564,
   3: 297, 4: 123, 5: 51, 6: 26, 7+: 10 (max 11).
-- 751 nouns do not appear word for word in their room description (the exact match the
-  highlighter needs).
+- 848 nouns do not appear word for word in their room description (the exact,
+  case-sensitive match the highlighter needs; 751 with case ignored). With the finder of
+  section 1 in, 120 stay unplaced (BAR round 2 probe).
 
 Rule A: drop a leading "the", "a" or "an"; show the rest if it fits two lines of six on
 whole words.
@@ -104,6 +105,13 @@ label.
   - "the the": "Fix it" (section 1.2).
   - Highlights: "Whole words, once".
   - Label case: "Capitalise first letter".
+  - Screen readers taking a second step to look at the room: "accept it" (section 2).
+- After BAR round 2 (2026-12-07), four calls, each the recommended option:
+  - Own items against room nouns: "Noun in full wins" (section 1.1).
+  - Other hand colours in room text: "Keep creature names" (section 4).
+  - Hidden nouns: "Both": their keys are never renamed, and a found one named in full
+    beats a word of a visible noun (section 1.1).
+  - A noun that shares a container's or exit's name: "Leave the noun out" (section 2).
 
 ## 1. One noun finder, one highlighter
 
@@ -117,6 +125,12 @@ accepts:
 - a hyphen matches a space both ways (`util.NounHyphenFold`);
 - singular or plural (`util.NounNumberVariants`);
 - failing all of those, the key's last word, so "the feuding farmers" lights "farmers";
+  never for a key that is one hyphenated word ("lean-to" never lights "to"), and never
+  a fallback or plural spelling that is a short function word ("to", "off", "down"), a
+  direction ("south", "above", "ahead") or one of the room's exit names, since `look
+  south` reaches the exit, not the noun;
+- an alias entry (`":target"`) is found under its own words but lit as its target, so a
+  noun with aliases is still lit once;
 - whole words only: "ford" is not lit inside "afford" (owner 2026-12-07);
 - each noun lit once per text, at its first mention (owner 2026-12-07: "Whole words,
   once"); today it is lit on every wrapped line that names it;
@@ -135,8 +149,10 @@ to each line beside the text (`roomdetails.go:143-156`).
 - an item's text and its nouns (`look.go:396-397`); item nouns are a map like room nouns,
   so the same function takes them;
 - a room's idle message, with the nouns of the room it is shown in, at its one send
-  (`sendRoomIdleLine`, `internal/hooks/NewRound_UserRoundTick.go`); this covers room
-  and zone idle messages and a room that borrows another room's set;
+  (`sendRoomIdleLine`, `internal/hooks/NewRound_RoomIdle.go`); this covers room
+  and zone idle messages and a room that borrows another room's set, and is the one
+  caller on the round path (an idle line fires at `RoomIdleChancePct`, 3% a round per
+  occupied room);
 - the deck's reading order (section 2).
 
 `Room.GetDescriptionFormatted` is deleted with its tests. A guard test fails if any
@@ -157,13 +173,28 @@ the matcher's wider unification left to #403. The change: a typed phrase that is
 with or without its article, hyphen-folded, or a singular/plural spelling of one, wins
 before any single word is tried; a word shared by two keys resolves the same way every
 time (the key sorted first). `NounNamedBy` (quest triggers) goes through `FindNoun` and
-gains the same order.
+gains the same order. Keys with an apostrophe ("the potter's wheel") take the same path.
+
+The same principle across `look`'s chain (owner 2026-12-07, after BAR round 2):
+- **Own items:** `look` checks the player's own items before room nouns, and an item
+  matches on any part of its name (`util.stringMatch`), so `look stone` shows a carried
+  sunstone instead of the room's stone (558 of 3,109 keys could collide). "Noun in full
+  wins": an item whose name is typed exactly still wins; a room noun named in full beats
+  an item matched only by part of its name (`Item.NameMatch`'s full match decides).
+  Creatures, exits and a floor item named in full keep their place before nouns; the
+  plan's world test (N1) lists any noun one of them reaches first, as a content row.
+- **Found hidden nouns:** "Both": a found hidden noun named in full ("root-gap") beats a
+  word of a visible noun ("root tangle"), so its deck button reaches it.
 
 ### 1.2 "You look at the the market cross"
 
 Looking at a noun whose key starts with an article prints "You look at the the market
 cross:" and tells the room "X is examining the the market cross" (`look.go:459-481`).
-Owner 2026-12-07: "Fix it". Both lines use the key without its article.
+Owner 2026-12-07: "Fix it". Both lines use the key without its article, and so does
+every other line that prints "the " before a noun key (396 keys start with an article):
+the mob look's emote, `get` ("You can't get the"), and search's three lines
+(`search.go:235`, `:682`, `search_feature.go:193`). The ruling is applied as its
+principle; the owner may narrow it.
 
 ## 2. Nouns in Look's long press
 
@@ -177,8 +208,11 @@ Owner 2026-12-07: "Fix it". Both lines use the key without its article.
 - **A tap** sends `look <full noun key>`. The aria reads "Look at <full noun key>".
 - **Label:** the written `noun_labels` entry when there is one; else rule A; its first
   letter capitalised, as containers already are ("Gate", "Market / cross"; owner
-  2026-12-07). A noun and a container that both show "Chest" take the deck's usual
-  " #N" numbering.
+  2026-12-07).
+- **A noun that shares a listed container's or exit's name** is left out: its line
+  would reach the container or exit, which the list already shows (16 today, e.g.
+  lockbox in 3040, "north" in 6433). Owner 2026-12-07: "Leave the noun out". Any other
+  clash with a thing takes the deck's usual " #N" numbering.
 - **Long press mark:** Look's corner mark shows whenever the list has anything, nouns
   included, so it shows in nearly every room.
 - **Screen reader:** a screen reader has no long press, so a button with a list opens it
@@ -217,13 +251,18 @@ noun_labels:
 
 It fails when:
 - a noun or found-able hidden noun that rule A does not fit on whole words has no label;
-- a label does not fit, i.e. `ShortLabel(label, 6)` is not the label with its spaces as
-  the only breaks (an ellipsis, or a break the writer did not write);
+- a label does not fit, i.e. `ShortLabel(label, 6)` is not the label with its spaces and
+  written hyphens as the only breaks (an ellipsis, or a break the writer did not write;
+  "Root-gap" showing "Root-" over "gap" fits);
 - two nouns in one room show the same label (rule A or written);
 - a `noun_labels` key is not a noun or hidden noun of that room;
-- a room's description, noun text or idle messages carry an `fg="itemname"` tag;
-- a noun is not found in its own room description by the noun finder (hidden nouns
-  excepted), so every noun is highlighted somewhere a player reads.
+- a room's description, noun text or idle messages carry a hand colour tag other than
+  `mobname` or `command` (section 4);
+- a noun is not found by the noun finder in its own room description, or, for a noun made
+  from an idle word, in one of the idle messages the room shows (hidden nouns excepted),
+  so every noun is highlighted somewhere a player reads;
+- a word lit by anything but its noun's key in full, typed as `look <word>`, reaches an
+  exit instead (a noun whose key is an exit's name is left out of the deck, section 2).
 
 `dogmud-authoring-content` gains the rule: a new noun must be named in its room text and
 fit a deck cell, or carry a label.
@@ -235,15 +274,24 @@ Done by agents zone by zone on the slice's branch, the guard run on each zone.
 **What gets written:**
 - labels for groups 2 to 5 (1,072 nouns), the clashes, and the three hidden nouns that
   do not fit;
-- the room text fixes for the 751 nouns the finder cannot place even loosely (the plan
-  measures how many remain once the finder is in);
+- the room text fixes for the nouns the finder cannot place even loosely (120 measured
+  with the finder in, before the fallback limits of section 1);
 - the hand-tag conversion: every `fg="itemname"` tag in a room file's description, noun
   text and idle messages is removed (1,391, 2 and 137); a tagged word that is a noun is
   then lit by the finder; a tagged word that is not a noun becomes one, with a short
   description, in every room that shows the text (7 idle words today: 5201 pot, 5216
   song, 5245 tongs, 5247 forge, 5265 bottles, 5282 grass, 4105 bell; the description
   list comes from the conversion). The guard then fails on any `fg="itemname"` tag in
-  those fields.
+  those fields;
+- the other hand colours in the same fields go the same way (owner 2026-12-07, "Keep
+  creature names"): 145 plain colour tags in idle lines (cyan 111, yellow 24, white 7,
+  and a few others) and 6 invented-colour tags in descriptions (5469 to 5471) are removed
+  and their words reviewed like item-name words; `mobname` tags (11 idle, 3
+  description), which mean a creature, stay, as do `command` tags.
+
+**Hidden noun keys are never renamed** (owner 2026-12-07, "Both"): a found hidden noun is
+stored by key in each player's save (`Character.Discoveries`), so a rename would lose the
+find. A label fixes its button text instead.
 
 **The drafter's brief:**
 - break at syllables ("chan- nels", "work- bench");
@@ -255,11 +303,15 @@ Done by agents zone by zone on the slice's branch, the guard run on each zone.
   in the room text, and every reference moved with it (quest `noun:` triggers, hidden
   noun `on:`, `:` aliases), following `dogmud-player-copy`.
 
-**The owner's review** is one table per zone, opened in VS Code, in sections:
+**The owner's review** is one table per section across all zones (each row names its
+zone and room, with an owner column to mark), opened in VS Code:
 1. breaks only (the word kept, the break placed);
 2. word choice (a word dropped or swapped, abbreviations, clashes);
 3. renames and room text edits;
-4. new nouns for tagged words that named nothing to look at.
+4. new nouns for tagged words that named nothing to look at, and the words of removed
+   colour tags;
+5. wrong lights (N3): a fallback or plural lighting a word that is not the noun, in
+   descriptions, noun text and idle lines.
 
 The owner marks changes; they are applied before the zone is final.
 
@@ -298,8 +350,8 @@ or sample it:
 | # | Must settle |
 |---|---|
 | N1 | Each noun's line reaches the noun. Section 1.1 fixes the noun matcher's order; besides it, `look` tries the player's own gear and pack, creatures, exits and a floor item named in full before room nouns. The plan runs the real chain for every shipped noun key (repeated past Go's map order) and asserts it reaches that key; content collisions go to the zone review. If the only fix is a new typed form of `look`, it goes back to the owner first. |
-| N2 | The finder's cost: it runs on every room look and every build of Interact's level (not per round). The plan measures allocations of `GetDetails` and of Interact's and Look's levels in the busiest room and records them in the PR. |
-| N3 | Whether a noun's last-word fallback can light a common word wrongly ("stone" in a room whose noun is "the welcome stone" but whose text says "stone wall"). The plan lists every room where the fallback lights a word that is not the noun, for the zone review. |
+| N2 | The finder's cost: it runs on every room look, every build of Interact's level, and each idle line sent (the one round-path caller, at 3% a round per occupied room). The plan measures allocations of `GetDetails`, of Interact's and Look's levels in the busiest room, and of lighting an idle line, and records them in the PR. |
+| N3 | Whether a noun's last-word fallback or a plural spelling can light a common word wrongly ("stone" in a room whose noun is "the welcome stone" but whose text says "stone wall"). The plan lists every place it lights a word that is not the noun, in descriptions, noun text and idle lines, for the zone review (BAR round 2 counted 893 fallback lights in noun text and 353 in idle lines, and 2,171 idle words newly lit in 1,003 rooms). |
 | N4 | The item description highlight: item nouns follow the same finder; the plan lists items whose text gains a highlight it did not have. |
 | N5 | Where the hand-tag removal leaves a sentence that only existed to show the tag (Market Square's last sentence); those go to the review table as text edits. |
 | N6 | Where the slice sits in the roadmap's table, as an entry under spec 3. |
@@ -311,11 +363,14 @@ or sample it:
 | The slice is called 3n | 3h was used by the old split the roadmap says section 14 replaced | Rename in the roadmap and plan; nothing else changes |
 | The field is `noun_labels:`, a map beside `nouns:`, holding hidden noun labels too | One place per room; no change to the noun map or the `:` alias convention | A different name is a rename across the written labels |
 | A label's line break is written as a space ("ban- ners") | `ShortLabel` already breaks at spaces; a hyphen alone does not steer it (probe) | A different marker needs a layout rule of its own in `internal/buttons` |
-| The guard requires every noun to be found in its room text | The owner wants every noun highlighted; a noun the text never names cannot be | Drop that one check; the 751 text fixes shrink to what the finder misses |
+| The guard requires every noun to be found in its room text | The owner wants every noun highlighted; a noun the text never names cannot be | Drop that one check; the 120 text fixes go |
 | The last-word fallback is part of the finder | It places "the feuding farmers" in "two grizzled farmers" without a text edit | Without it, more room text edits (N3 measures the trade) |
 | Found hidden nouns stay unhighlighted in room text | Unchanged behaviour; the slice does not widen it | Add them to the finder's input per viewer |
 | Item descriptions move to the same finder | "Consolidate the code" names one highlighter; item nouns are the same shape | Keep the item highlight exact and list it as the one exception |
 | Sampled rulings live in `docs/worldbuilding/noun-label-rulings.md`, and the authoring skill points to it | A ruling is recorded where it is used: the drafters read it, and so does anyone writing a new room | Move them into the authoring skill itself |
 | The build waits for 3d to merge | The nouns join 3d's selector | None (3d merged 2026-12-07, `7cd8d645d`) |
 | Unplaced nouns sort by their button text, not their key | The player reads the button ("sky", not "the sky") | Sort by key |
+| A noun made from an idle word must be found in an idle line the room shows, not in its description | The owner made such words nouns; their only mention is the idle line (5216 "a song trails off") | Require a description edit for each, reviewed in section 4 |
+| The fallback skips short function words, directions and the room's exit names, and never splits a hyphenated key | BAR round 2 found "to" lit from "lean-to" and "south" from "the road south"; `look south` reaches the exit | A review row per such light instead of a rule |
+| An alias is lit as its target, once | "Whole words, once" applies per noun, not per alias | Light each alias separately |
 | The web builder and admin `room noun` cannot set `noun_labels`; a noun they add or rename without one fails the guard in CI | Builder support is its own work; the guard catches the gap before a deploy | Add `noun_labels` to the builder (a follow-up issue) |
