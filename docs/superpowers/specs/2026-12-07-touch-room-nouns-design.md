@@ -200,6 +200,23 @@ Done by agents zone by zone on the slice's branch, the guard run on each zone.
 
 The owner marks changes; they are applied before the zone is final.
 
+**Review by sample when a section is long.** Owner, 2026-12-07: "The choices could mean
+a lot of reviewing for me. If the words need review are too long, I may ask for a lit to
+sample, give my answers, and have the writers try to apply the reasoning rather than
+reviewing 1000 items individually." So any section too long to read item by item is
+handled in three steps, and the owner picks for each section whether to read it whole
+or sample it:
+
+1. **Sample.** A short list drawn to cover the section's kinds of case (short words,
+   compounds, possessives, plurals, clashes, abbreviation against plain word, a rename),
+   across zones, each with the drafter's choice and the noun's room text.
+2. **Rulings.** The owner's answers, with his reasons, are written as principles in
+   `docs/worldbuilding/noun-label-rulings.md` (today's items as the examples), so they
+   stay enforced for later rooms too, and the drafters re-apply them across the section.
+3. **What the rulings do not decide.** The drafters list every item the rulings leave
+   open; only that list comes back to the owner, item by item. Nothing else in a
+   sampled section needs his review.
+
 ## 5. Tests and checks
 
 - The guard in section 3.
@@ -235,4 +252,5 @@ The owner marks changes; they are applied before the zone is final.
 | The last-word fallback is part of the finder | It places "the feuding farmers" in "two grizzled farmers" without a text edit | Without it, more room text edits (N3 measures the trade) |
 | Found hidden nouns stay unhighlighted in room text | Unchanged behaviour; the slice does not widen it | Add them to the finder's input per viewer |
 | Item descriptions move to the same finder | "Consolidate the code" names one highlighter; item nouns are the same shape | Keep the item highlight exact and list it as the one exception |
+| Sampled rulings live in `docs/worldbuilding/noun-label-rulings.md`, and the authoring skill points to it | A ruling is recorded where it is used: the drafters read it, and so does anyone writing a new room | Move them into the authoring skill itself |
 | The build waits for 3d to merge | The nouns join 3d's selector | None |
