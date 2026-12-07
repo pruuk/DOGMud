@@ -8,10 +8,10 @@ typed matcher's rules; and the typed noun matcher tries the whole phrase before 
 words, so each noun button reaches its own noun.
 
 **Architecture:** A noun finder in `internal/rooms` (`noun_find.go`) places each noun in a
-text (article never lit, case ignored, hyphen as space, singular/plural, last word as
-fallback but never a small function word, a direction or an exit name, whole words, each
-noun once per text with aliases lit as their target, outside tag markup) and is the only
-highlighter. The room description is lit before it is wrapped, with noun tags balanced per
+text where the text spells its full name (owner 2026-12-07, "Full names only": article
+optional and never lit, case ignored, hyphen, space or line break between words, whole
+words, each noun once per text with aliases lit as their target, outside tag markup; no
+plural spelling, no last word) and is the only highlighter. The room description is lit before it is wrapped, with noun tags balanced per
 wrapped line. `findNounIn` tries the whole phrase first and resolves shared words in a
 fixed order; `look` reaches a room noun named in full before an own item matched only by
 part of its name, and a found hidden noun named in full before a word of a visible noun.
@@ -58,7 +58,7 @@ matcher's wider unification stays with #403.
 | `Room.Nouns map[string]string`, `Room.HiddenNouns map[string]HiddenNoun`, `IdleMessages []string`, all `instance:"skip"` | `internal/rooms/rooms.go:121-122`, `129` |
 | `HiddenNoun{Description, HiddenDescription, On}` | `internal/rooms/rooms.go:79-83` |
 | `FindNoun` (2671): exact key, else hyphen-folded copy through `foldedNouns` (2650), then `findNounIn` (2686) | `internal/rooms/rooms.go` |
-| `findNounIn`: registers each word of a multi-word key as an alias of the first key the map loop reaches (2688-2701); candidates are `util.SplitButRespectQuotes(noun)`, then each word, then the whole phrase LAST (2706-2716); then exact/plural per candidate, a substring fallback over multi-word keys (2747), a single-word fallback (2768); every loop ranges a map | `internal/rooms/rooms.go:2686-2786` |
+| `findNounIn`: registers each word of a multi-word key as an alias of the first key the map loop reaches (2688-2701); candidates are `util.SplitButRespectQuotes(noun)`, then each word, then the whole phrase LAST (2706-2716); then exact/plural per candidate, a substring fallback over multi-word keys (2748), a single-word fallback (2768); every loop ranges a map | `internal/rooms/rooms.go:2686-2786` |
 | `FindHiddenNoun(search)`: exact key, else `util.FindMatchIn` over the keys | `internal/rooms/rooms.go:2606-2630` |
 | `FindExitByName` 2834, `FindContainerByName` 2557 | `internal/rooms/rooms.go` |
 | `NounNamedBy` (2798) resolves through `FindNoun`; quest `look_at`/`RoomNoun` use it | `internal/rooms/rooms.go:2788-2830`; `internal/usercommands/usercommands.go:396,549,611`; `read.go:62` |
@@ -79,7 +79,7 @@ matcher's wider unification stays with #403.
 | `Visible.Sight == messaging.SightNone` exactly when look refuses (blind or dark) | `internal/actions/visible_here.go:89-93`; `internal/actions/look.go:85-101` |
 | `Character.HasDiscovery(roomId, key)` is a `slices.Contains` | `internal/characters/character.go:711-716` |
 | Interact's face reads nothing (31-36); Look is a row of Interact's level (`interactActions`, 80); `lookItem` reads `selectFor(ruleLook)` on each build of that level (160-166); `lookLevel` (171-173). No per-round build reads Look | `internal/usercommands/touch_interact.go` |
-| 3d selector: `tkLookable` (67), `candidate` (115), `holdsCheck` and `holds()`, `ruleLook` (219), `seen()` (450), `eachCandidate` (670; `tkLookable` case 787), `targetLabel` (939), `targetItem` (952), `selPickItems` (983), `selPickLevel` (1035); containers named `messaging.CapitalizeStart(th.Ref)` (747) | `internal/usercommands/touch_targets.go` |
+| 3d selector: `tkLookable` (67), `candidate` (115), `holdsCheck` and `holds()`, `ruleLook` (219), `seen()` (450), `eachCandidate` (670; `tkLookable` case 787), `targetLabel` (939), `targetItem` (955), `selPickItems` (983), `selPickLevel` (1035); containers named `messaging.CapitalizeStart(th.Ref)` (747) | `internal/usercommands/touch_targets.go` |
 | `Item.Label` is the raw text; `buildLevel` shortens labels with `ShortLabel` through `distinctLabels` and numbers clashes " #N" | `internal/buttons/level.go:116`, `150`; `internal/buttons/label.go:38`, `76-81` |
 | `ShortLabel("ban- ners", 6) == "ban-\nners"`, `ShortLabel("ban-ners", 6) == "ban-n-\ners"`, `ShortLabel("market cross", 6) == "market\ncross"` | probes 2026-12-07 |
 | Every device reports `cellChars` 6 (`--deck-label: 12px`, owner ruling 18) | `_datafiles/html/public/static/css/gomud.css:171` |
@@ -120,19 +120,15 @@ matcher's wider unification stays with #403.
 | Decision | Why | If wrong |
 |---|---|---|
 | No cache: `NounReadingOrder` computes per call | No per-round build reads Look (facts table); runtime writers replace `Nouns` wholesale, which a cache would have to hear | Add a cache if Task 8's measurement shows the Interact level too slow |
+| "Once per text" is once per description part: `wrapDescriptionParts` lights each part, so a noun named in the description and again in a mutator's modifier text is lit in both; `NounReadingOrder` reads the base description only | A modifier is a separate sentence shown under its own colour; joining the parts would move the tag-balancing across colour boundaries (BAR round 7) | Light the joined parts once |
 | A noun tag split by the wrap is closed at the line's end and reopened on the next line | `ApplyColors` shields only whole tags and the minimap is appended per line | None found |
 | A shared word goes first to a key whose last word it is, then to the key sorted first | Owner ruling: "whole phrase first" keeps single words; their map-order randomness must go for the guard to pin anything; the head noun keeps today's usual answer ("oak" to "old oak", 4171, BAR round 4) | Plain sorted order |
-| A fallback word is not lit when a container's or creature's name in the room (spawned or present) holds it anywhere (`util.NormalizeForMatch`, as look's substring fallback matches) | `look` reaches those by part of their name before nouns (11 lights reached a creature or container, BAR round 4) | A review row per light |
-| Present players are not takers | Their names change every round; a player matched in part already gives way to a noun named in full | Add them, and light text per looker |
-| A mob spec's name is read through a new name-only accessor, `mobs.SpecName` | `GetMobSpec` copies the whole Mob per call, on every room look and idle line | Cache names per room |
-| Item text lights only an item noun spelled as its key (no article, no plural, no last word) | `FindItemNoun` matches the typed word exactly; lighting what it cannot reach breaks the noun colour's promise | Move `FindItemNoun` onto the shared matcher (#403) |
+| Item text lights only text that is an item noun's key as written, case ignored (no article key, no hyphen fold) | `FindItemNoun` matches the typed word exactly; lighting what it cannot reach breaks the noun colour's promise | Move `FindItemNoun` onto the shared matcher (#403) |
 | "the the" is fixed on every line that prints a noun key (look, mob look, get, search ×3) | The owner's "Fix it" applied as its principle (spec 1.2) | Narrow to look's two lines |
-| The fallback skip list is a short fixed set in `noun_find.go` (short direction aliases included) plus the room's exit names; the finder reads no keywords table | `util.strippablePrepositions` is a different list (leading words to drop); a lit word must not be one `look` sends elsewhere | Grow the set as the review finds words |
 | One worktree and branch per drafter (`C:/tmp/dogmud-3n-<zone>`), up to four at once; the controller cherry-picks a zone, applies its outside list, then runs the full checks | A shared worktree let one drafter's half-written YAML fail another's world-loading tests (BAR round 4) | Drafting in series in one worktree |
 | Review tables are written untracked to the main checkout's `3n-review/` and opened from there | The owner never opens worktree folders; tables are throwaway | Commit them under `docs/` |
 | One shrinking pending-zone list in `internal/guards/testdata/noun_pending_zones.txt`, read by the label guard and the world test (both in `internal/guards`), edited only by the controller | 1,066 labels land zone by zone; parallel zone agents would collide on one list | None |
 | The world test lives in `internal/guards` | Its `TestMain` puts the working directory at the repo root, so the real loaders work, and no seeded registry of another package is overwritten | `t.Chdir` in usercommands |
-| A lit word not the key in full must reach its own noun through the matcher | One rule from the matcher itself, not a second list; 35 lights reached another noun (BAR round 3) | A review row per light |
 | A noun named exactly like a creature or player seen here is left out of the deck | The owner's "Same rule as items" keeps an exactly named creature first; the list already shows it (a creature that wanders in, or a player whose name is a noun; spawned duplicates are removed from content) | Show both buttons |
 | Rename sweeps grep the old word across `quests/`, `dialogue/`, `conversations/`, `templates/` and help, not only `noun:`/`on:` | Quest hints and help text tell players what to look at (`TestQuest28_LookLessonIsAHighlightedNoun`) | None |
 
@@ -142,7 +138,6 @@ matcher's wider unification stays with #403.
 
 **Files:**
 - Create: `internal/rooms/noun_find.go`
-- Modify: `internal/mobs/mobs.go` (`SpecName`), with a test in `internal/mobs` (a seeded spec's name; "" for an id with no spec)
 - Test: `internal/rooms/noun_find_test.go`
 
 - [ ] **Step 1: Write the failing table test**
@@ -164,25 +159,26 @@ func TestHighlightNouns_FindsNounsAsTheMatcherDoes(t *testing.T) {
 		{"the article is never lit", "Walk past the stalls.", map[string]string{"the stalls": "x"}, "Walk past the " + tag("stalls") + "."},
 		{"hyphen matches space", "a low well-trough catches", map[string]string{"the well trough": "x"}, "a low " + tag("well-trough") + " catches"},
 		{"space matches hyphen", "the nave lamps glow", map[string]string{"nave-lamps": "x"}, "the " + tag("nave lamps") + " glow"},
-		{"plural of the key", "two old barrels", map[string]string{"barrel": "x"}, "two old " + tag("barrels")},
-		{"singular of the key", "one barrel", map[string]string{"barrels": "x"}, "one " + tag("barrel")},
-		{"last word fallback", "two grizzled farmers argue", map[string]string{"the feuding farmers": "x"}, "two grizzled " + tag("farmers") + " argue"},
-		{"full form beats fallback", "the old market cross and a cross", map[string]string{"the market cross": "x"}, "the old " + tag("market cross") + " and a cross"},
+		// Owner 2026-12-07, "Full names only": a plural or singular spelling
+		// and one word of a longer name are never lit.
+		{"a plural is never lit", "two old barrels", map[string]string{"barrel": "x"}, "two old barrels"},
+		{"a singular is never lit", "one barrel", map[string]string{"barrels": "x"}, "one barrel"},
+		{"one word of a longer name is never lit", "two grizzled farmers argue", map[string]string{"the feuding farmers": "x"}, "two grizzled farmers argue"},
+		{"the full name lit, a lone word not", "the old market cross and a cross", map[string]string{"the market cross": "x"}, "the old " + tag("market cross") + " and a cross"},
 		{"whole words only", "you cannot afford it", map[string]string{"ford": "x"}, "you cannot afford it"},
+		{"never inside a hyphenated compound", "the lake-wind blows", map[string]string{"lake": "x"}, "the lake-wind blows"},
+		{"never across a paragraph break", "the old\n\nwell stands", map[string]string{"old well": "x"}, "the old\n\nwell stands"},
 		{"longest first", "Still deep water here, and water.", map[string]string{"water": "", "deep water": ""}, "Still " + tag("deep water") + " here, and " + tag("water") + "."},
 		{"lit once per text", "a stone, a stone", map[string]string{"stone": "x"}, "a " + tag("stone") + ", a stone"},
 		{"never inside markup", `<ansi fg="map-deep-water">~</ansi> water`, map[string]string{"water": "x"}, `<ansi fg="map-deep-water">~</ansi> ` + tag("water")},
 		{"a key and a longer key ending in it", "a bench and a patient bench", map[string]string{"bench": "x", "patient bench": "y"}, "a " + tag("bench") + " and a " + tag("patient bench")},
 		{"alias keys are found too", "a floor board creaks", map[string]string{"floorboard": "x", "floor board": ":floorboard"}, "a " + tag("floor board") + " creaks"},
 		{"a noun and its alias lit once", "the flagstones and the floor", map[string]string{"floor": "x", "flagstones": ":floor"}, "the " + tag("flagstones") + " and the floor"},
-		{"a hyphenated key never falls back to a word", "open to the south; a lean-to", map[string]string{"lean-to": "x"}, "open to the south; a " + tag("lean-to")},
-		{"no function-word fallback", "the silky down they release", map[string]string{"cattail down": "x"}, "the silky down they release"},
-		{"no direction fallback", "the Landings' south edge", map[string]string{"the road south": "x"}, "the Landings' south edge"},
+		// BAR round 7: the longer alias, found later, must not beat the
+		// noun's own earlier mention.
+		{"lit at its first mention, by any of its names", "the floor, then flagstones", map[string]string{"floor": "x", "flagstones": ":floor"}, "the " + tag("floor") + ", then flagstones"},
+		{"a hyphenated key is lit whole only", "open to the south; a lean-to", map[string]string{"lean-to": "x"}, "open to the south; a " + tag("lean-to")},
 		{"apostrophe key", "the potter's wheel turns", map[string]string{"the potter's wheel": "x"}, "the " + tag("potter's wheel") + " turns"},
-		// "times" without the rule gives "tim", which no skip word blocks
-		// (BAR round 4: the old "notes" case passed with the rule removed).
-		{"an -es cut only after s, x, z, ch, sh", "Tim waves", map[string]string{"the old times": "x"}, "Tim waves"},
-		{"an -es cut after ch is kept", "one bench", map[string]string{"benches": "x"}, "one " + tag("bench")},
 		{"a noun across a line break", "the old\nwell stands", map[string]string{"old well": "x"}, "the " + tag("old\nwell") + " stands"},
 		{"never inside a kept command tag", `type <ansi fg="command">enter portal</ansi> by the portal`, map[string]string{"portal": "x"}, `type <ansi fg="command">enter portal</ansi> by the ` + tag("portal")},
 		{"never inside a creature name", `<ansi fg="mobname">the gate guard</ansi> at the gate`, map[string]string{"gate": "x"}, `<ansi fg="mobname">the gate guard</ansi> at the ` + tag("gate")},
@@ -195,16 +191,33 @@ func TestHighlightNouns_FindsNounsAsTheMatcherDoes(t *testing.T) {
 	}
 }
 
-func TestHighlightNouns_NeverFallsBackToAnExitName(t *testing.T) {
-	// "gate" is an exit here: `look gate` reaches the exit, so the fallback
-	// of "the iron gate" must not light a bare "gate". The key in full still
-	// lights.
-	nouns := map[string]string{"the iron gate": "x"}
-	if got := HighlightNouns("Beyond the gate.", nouns, "gate"); got != "Beyond the gate." {
-		t.Fatalf("fallback lit an exit name: %q", got)
+func TestHighlightItemNouns_LightsTheKeyAsWritten(t *testing.T) {
+	// Character.FindItemNoun matches the typed word exactly, so only text
+	// that is the key as written (case ignored) is lit.
+	tag := func(s string) string { return `<ansi fg="noun">` + s + `</ansi>` }
+	cases := []struct {
+		text  string
+		nouns map[string]string
+		want  string
+	}{
+		{"Its Hood is up.", map[string]string{"hood": "x"}, "Its " + tag("Hood") + " is up."},
+		{"Two hoods hang here.", map[string]string{"hood": "x"}, "Two hoods hang here."},
+		{"Its hood is up.", map[string]string{"the hood": "x"}, "Its hood is up."},
+		{"a chain-mail shirt", map[string]string{"chain-mail": "x"}, "a " + tag("chain-mail") + " shirt"},
+		{"a chain mail shirt", map[string]string{"chain-mail": "x"}, "a chain mail shirt"},
 	}
-	if got := HighlightNouns("The iron gate creaks.", nouns, "gate"); got != `The <ansi fg="noun">iron gate</ansi> creaks.` {
-		t.Fatalf("the key in full: %q", got)
+	for _, c := range cases {
+		if got := HighlightItemNouns(c.text, c.nouns); got != c.want {
+			t.Errorf("%q %v:\n got %q\nwant %q", c.text, c.nouns, got, c.want)
+		}
+	}
+}
+
+func TestRoomHighlightText_IsTheFinderOnTheRoomsNouns(t *testing.T) {
+	r := &Room{Nouns: map[string]string{"the iron gate": "x"}}
+	text := "The iron gate creaks beyond the gate."
+	if got, want := r.HighlightText(text), HighlightNouns(text, r.Nouns); got != want {
+		t.Fatalf("HighlightText = %q, want %q", got, want)
 	}
 }
 
@@ -231,16 +244,20 @@ func TestStripNounArticle(t *testing.T) {
 
 - [ ] **Step 2: Run to see it fail**
 
-Run: `go test ./internal/rooms/ -run 'TestHighlightNouns|TestNounSpans|TestStripNounArticle' -count=1`
-Expected: FAIL, `undefined: HighlightNouns` (and the other two).
+Run: `go test ./internal/rooms/ -run 'TestHighlightNouns|TestHighlightItemNouns|TestRoomHighlightText|TestNounSpans|TestStripNounArticle' -count=1`
+Expected: FAIL, `undefined: HighlightNouns` (and the others).
 
 - [ ] **Step 3: Write the finder**
+
+The finder lights a noun only where the text spells its full name (owner 2026-12-07, "Full names only", after the skeptics BAR found a lit last word sending `look` to a carried item or a present player). There is no last-word fallback, no plural spelling, no skip list, no taker check and no matcher call at render time: a lit word is the noun's full name, which `look` reaches by Task 4 Steps 4c and 5. With no room-dependent rule left, a room's text and a bare noun map take the same path, so the deck, the guard and the report tools cannot disagree with what is lit.
 
 ```go
 package rooms
 
 import (
+	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -269,98 +286,14 @@ type NounSpan struct {
 	Key        string
 }
 
-// nounForm is one spelling the finder looks for, lower case and
-// hyphen-folded, and its rank among its key's spellings (0 best).
+// nounForm is the one spelling the finder looks for under a map entry: the
+// entry's key without its leading article, lower case and hyphen-folded.
+// noun is the key it lights (the entry's own key, or an alias's target);
+// written is the entry's key as written, for exactOnly.
 type nounForm struct {
-	form string
-	key  string
-	rank int
-}
-
-// nounFallbackSkip are words a fallback or a plural spelling never lights:
-// small function words a key's last word or a stripped "s" can leave
-// ("lean tos" gives "to"), and directions and positions, which `look`
-// sends to an exit or which name no thing (BAR round 2 found "to", "off",
-// "down", "south", "above" and "ahead" lit). The key's own full spelling
-// is never skipped.
-var nounFallbackSkip = map[string]bool{
-	`a`: true, `an`: true, `the`: true, `and`: true, `or`: true, `of`: true, `to`: true,
-	`in`: true, `on`: true, `at`: true, `by`: true, `for`: true, `from`: true, `with`: true,
-	`into`: true, `onto`: true, `off`: true, `out`: true, `over`: true, `under`: true,
-	`up`: true, `down`: true, `it`: true, `is`: true, `as`: true, `away`: true, `back`: true,
-	`north`: true, `south`: true, `east`: true, `west`: true, `northeast`: true,
-	`northwest`: true, `southeast`: true, `southwest`: true, `above`: true, `below`: true,
-	`ahead`: true, `behind`: true, `left`: true, `right`: true,
-	`n`: true, `s`: true, `e`: true, `w`: true, `u`: true, `d`: true,
-	`ne`: true, `nw`: true, `se`: true, `sw`: true, `not`: true,
-}
-
-// skipsFallback reports whether a fallback or plural spelling f must not be
-// lit: a one-word form in nounFallbackSkip or one of notWords (the room's
-// exit names). It reads no loaded game data (the keywords table is not
-// loaded in tests or tools, BAR round 3), so the direction aliases are in
-// the set itself.
-func skipsFallback(f string, notWords map[string]bool) bool {
-	if strings.Contains(f, ` `) {
-		return false
-	}
-	return nounFallbackSkip[f] || notWords[f]
-}
-
-// finderVariants is util.NounNumberVariants(w) without an "-es" cut that
-// leaves a stem not ending in s, x, z, ch or sh: "notes" gives "note",
-// never "not"; "benches" still gives "bench". The finder only; the typed
-// matcher's spelling rule is unchanged (#403).
-func finderVariants(w string) []string {
-	out := []string{}
-	for _, v := range util.NounNumberVariants(w) {
-		if strings.HasSuffix(w, `es`) && v == strings.TrimSuffix(w, `es`) {
-			if !(strings.HasSuffix(v, `s`) || strings.HasSuffix(v, `x`) || strings.HasSuffix(v, `z`) || strings.HasSuffix(v, `ch`) || strings.HasSuffix(v, `sh`)) {
-				continue
-			}
-		}
-		out = append(out, v)
-	}
-	return out
-}
-
-// nounForms is every spelling of key the finder looks for, best first,
-// each carrying noun (the key it lights: key itself, or an alias's
-// target): the key without its leading article (the article is never lit,
-// spec 3n section 1), then its singular and plural spellings
-// (util.NounNumberVariants), then, for a key of more than one word as
-// written, its last word alone and that word's spellings. A key that is
-// one hyphenated word ("lean-to") gets no last-word fallback, and no
-// spelling past the first may be a word skipsFallback refuses. The typed
-// matcher accepts each of these for the key, so what is lit is what `look`
-// reaches.
-func nounForms(key, noun string, notWords map[string]bool) []nounForm {
-	bare := strings.ToLower(strings.TrimSpace(StripNounArticle(strings.TrimSpace(key))))
-	whole := util.NounHyphenFold(bare)
-	out := []nounForm{}
-	seen := map[string]bool{}
-	add := func(f string, rank int) {
-		f = strings.TrimSpace(f)
-		if f == `` || seen[f] || (rank > 0 && skipsFallback(f, notWords)) {
-			return
-		}
-		seen[f] = true
-		out = append(out, nounForm{form: f, key: noun, rank: rank})
-	}
-	add(whole, 0)
-	for _, v := range finderVariants(whole) {
-		add(v, 1)
-	}
-	if words := strings.Fields(bare); len(words) > 1 {
-		last := util.NounHyphenFold(words[len(words)-1])
-		if !strings.Contains(last, ` `) {
-			add(last, 2)
-			for _, v := range finderVariants(last) {
-				add(v, 3)
-			}
-		}
-	}
-	return out
+	form    string
+	noun    string
+	written string
 }
 
 // keptTagText marks text inside a kept command or mobname tag as blocked:
@@ -368,16 +301,22 @@ func nounForms(key, noun string, notWords map[string]bool) []nounForm {
 var keptTagText = regexp.MustCompile(`(?s)<ansi\s+fg="(?:command|mobname)">.*?</ansi>`)
 
 // foldForSearch is text lower-cased (ASCII only, so byte offsets hold) with
-// each hyphen and line break read as a space, the folding nounForms applies
-// to keys (a `|` description keeps its line breaks, so a noun can span one).
+// each hyphen and single line break read as a space, the folding a key's
+// form gets (a `|` description keeps its line breaks, so a noun can span
+// one). A line break next to another (a paragraph break) is kept, so no
+// noun spans paragraphs (BAR round 7).
 func foldForSearch(text string) string {
 	b := []byte(text)
 	for i, c := range b {
 		switch {
 		case c >= 'A' && c <= 'Z':
 			b[i] = c + ('a' - 'A')
-		case c == '-', c == '\n':
+		case c == '-':
 			b[i] = ' '
+		case c == '\n':
+			if (i == 0 || text[i-1] != '\n') && (i+1 == len(text) || text[i+1] != '\n') {
+				b[i] = ' '
+			}
 		}
 	}
 	return string(b)
@@ -389,23 +328,28 @@ func wordByte(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c >= 0x80
 }
 
-// FindNounSpans places each noun of nouns in text: one span per key, at the
-// first free occurrence of its best spelling (nounForms), whole words only,
-// never inside tag markup ("<...>"). Longer spellings claim first, so "deep
-// water" is not split by "water", and a key's full spelling beats another
-// key's last-word fallback of the same length. Alias entries (":target") are
-// found by their own words, as the typed matcher accepts them, but claim and
-// carry their target, so a noun is lit once however many names it has (an
-// alias whose target is missing is skipped). notWords are words no fallback
-// may light: a room passes its exit names (Room.HighlightText). The spans
-// come back in text order, each keyed by the noun it names.
-func FindNounSpans(text string, nouns map[string]string, notWords ...string) []NounSpan {
+// joinsWord reports whether c, beside a match, makes it part of a longer
+// word: a word byte or a hyphen.
+func joinsWord(c byte) bool {
+	return wordByte(c) || c == '-'
+}
+
+// findNounSpans places each noun of nouns in text where the text spells its
+// full name: the key without a leading "the"/"a"/"an", case ignored, a
+// hyphen, space or line break between words matching each other, whole
+// words only, never inside tag markup ("<...>") or a kept command/mobname
+// tag. One span per noun, at the first free occurrence; longer names claim
+// first, so "deep water" is not split by "water". An alias entry
+// (":target") is found by its own words but claims and carries its target,
+// so a noun is lit once however many names it has (an alias whose target is
+// missing is skipped). With exactOnly (item nouns: Character.FindItemNoun
+// matches the typed word exactly, and the typed word has lost any leading
+// "the"), a span counts only when its text is the entry's key as written,
+// case ignored, and the key has no leading article. The spans come back in
+// text order.
+func findNounSpans(text string, nouns map[string]string, exactOnly bool) []NounSpan {
 	if len(nouns) == 0 || text == `` {
 		return nil
-	}
-	not := make(map[string]bool, len(notWords))
-	for _, w := range notWords {
-		not[strings.ToLower(w)] = true
 	}
 	low := foldForSearch(text)
 	blocked := make([]bool, len(text))
@@ -433,59 +377,92 @@ func FindNounSpans(text string, nouns map[string]string, notWords ...string) []N
 			}
 			noun = target
 		}
-		forms = append(forms, nounForms(key, noun, not)...)
-	}
-	sort.Slice(forms, func(a, b int) bool {
-		fa, fb := forms[a], forms[b]
-		if len(fa.form) != len(fb.form) {
-			return len(fa.form) > len(fb.form)
-		}
-		if fa.rank != fb.rank {
-			return fa.rank < fb.rank
-		}
-		if fa.key != fb.key {
-			return fa.key < fb.key
-		}
-		return fa.form < fb.form
-	})
-	claimed := map[string]bool{}
-	spans := []NounSpan{}
-	for _, f := range forms {
-		if claimed[f.key] {
+		bare := strings.TrimSpace(StripNounArticle(strings.TrimSpace(key)))
+		if exactOnly && bare != strings.TrimSpace(key) {
 			continue
 		}
+		form := strings.TrimSpace(util.NounHyphenFold(strings.ToLower(bare)))
+		if form == `` {
+			continue
+		}
+		forms = append(forms, nounForm{form: form, noun: noun, written: strings.TrimSpace(key)})
+	}
+	// Group the forms by the noun they light (a noun and its aliases); a
+	// noun claims the earliest free occurrence of any of its forms, the
+	// longer form at an equal start, so it is lit at its first mention
+	// (BAR round 7: an alias found later must not beat the noun's own
+	// earlier mention). Nouns claim in order of their longest form, longest
+	// first, so "deep water" is placed before "water" can split it.
+	byNoun := map[string][]nounForm{}
+	for _, f := range forms {
+		byNoun[f.noun] = append(byNoun[f.noun], f)
+	}
+	longest := func(n string) int {
+		m := 0
+		for _, f := range byNoun[n] {
+			m = max(m, len(f.form))
+		}
+		return m
+	}
+	nounOrder := slices.Sorted(maps.Keys(byNoun))
+	sort.SliceStable(nounOrder, func(a, b int) bool { return longest(nounOrder[a]) > longest(nounOrder[b]) })
+	// firstFree is the first free whole-word occurrence of f, or -1.
+	firstFree := func(f nounForm) int {
 		for from := 0; from+len(f.form) <= len(low); {
 			idx := strings.Index(low[from:], f.form)
 			if idx < 0 {
-				break
+				return -1
 			}
 			start, end := from+idx, from+idx+len(f.form)
-			free := (start == 0 || !wordByte(low[start-1])) && (end == len(low) || !wordByte(low[end]))
+			// whole words: a hyphen in the text joins too, so "lake" is not
+			// lit inside "lake-wind" (owner, after BAR round 7); a hyphen
+			// inside the match ("well-trough") is the key's own.
+			free := (start == 0 || !joinsWord(text[start-1])) && (end == len(text) || !joinsWord(text[end]))
 			for j := start; free && j < end; j++ {
 				free = !blocked[j]
 			}
+			if free && exactOnly {
+				free = strings.EqualFold(text[start:end], f.written)
+			}
 			if free {
-				for j := start; j < end; j++ {
-					blocked[j] = true
-				}
-				claimed[f.key] = true
-				spans = append(spans, NounSpan{Start: start, End: end, Key: f.key})
-				break
+				return start
 			}
 			from = start + 1
 		}
+		return -1
+	}
+	spans := []NounSpan{}
+	for _, noun := range nounOrder {
+		bestStart, bestLen := -1, 0
+		for _, f := range byNoun[noun] {
+			s := firstFree(f)
+			if s >= 0 && (bestStart < 0 || s < bestStart || s == bestStart && len(f.form) > bestLen) {
+				bestStart, bestLen = s, len(f.form)
+			}
+		}
+		if bestStart < 0 {
+			continue
+		}
+		for j := bestStart; j < bestStart+bestLen; j++ {
+			blocked[j] = true
+		}
+		spans = append(spans, NounSpan{Start: bestStart, End: bestStart + bestLen, Key: noun})
 	}
 	sort.Slice(spans, func(a, b int) bool { return spans[a].Start < spans[b].Start })
 	return spans
 }
 
-// HighlightNouns is text with each noun FindNounSpans places wrapped in the
-// noun colour, as the text spells it: each noun once, at its first mention.
-// It is the game's one noun highlighter: the room description, a room
-// noun's own text, an item's text and a room's idle messages all use it
-// (room text through Room.HighlightText, which adds the room's exit names).
-func HighlightNouns(text string, nouns map[string]string, notWords ...string) string {
-	spans := FindNounSpans(text, nouns, notWords...)
+// FindNounSpans places each noun of nouns in text where the text spells its
+// full name (findNounSpans). It is the one answer to "where is this noun
+// lit": the highlighter, the deck's reading order, the label guard and the
+// report tools all read it (a room through Room.TextNounSpans).
+func FindNounSpans(text string, nouns map[string]string) []NounSpan {
+	return findNounSpans(text, nouns, false)
+}
+
+// highlightNounSpans is text with each span wrapped in the noun colour, as
+// the text spells it.
+func highlightNounSpans(text string, spans []NounSpan) string {
 	if len(spans) == 0 {
 		return text
 	}
@@ -502,97 +479,45 @@ func HighlightNouns(text string, nouns map[string]string, notWords ...string) st
 	return b.String()
 }
 
-// The noun tag HighlightNouns writes and BalanceNounTags repairs.
+// HighlightNouns is text with each noun FindNounSpans places wrapped in the
+// noun colour: each noun once, at its first mention. It is the game's one
+// noun highlighter for room text (through Room.HighlightText).
+func HighlightNouns(text string, nouns map[string]string) string {
+	return highlightNounSpans(text, FindNounSpans(text, nouns))
+}
+
+// HighlightItemNouns is an item's text lit with its nouns, each only where
+// the text is the key as written (findNounSpans' exactOnly).
+func HighlightItemNouns(text string, nouns map[string]string) string {
+	return highlightNounSpans(text, findNounSpans(text, nouns, true))
+}
+
+// The noun tag the highlighter writes and BalanceNounTags repairs.
 const (
 	nounTagOpen  = `<ansi fg="noun">`
 	nounTagClose = `</ansi>`
 )
 
-// HighlightText is room text (its description, a noun's text, an idle
-// line) lit with the room's nouns. No fallback lights one of its exit
-// names (`look <exit>` reaches the exit), and no fallback lights a word
-// that a container's or a creature's name holds: look matches those by
-// part of their name before it reaches a noun ("door" in 6025 reaches The
-// Doorman, "bone" in 3082 the bones container; BAR round 4).
+// TextNounSpans are the spans HighlightText lights in room text (its
+// description, a noun's text, an idle line).
+func (r *Room) TextNounSpans(text string) []NounSpan {
+	return FindNounSpans(text, r.Nouns)
+}
+
+// HighlightText is room text lit with the room's nouns.
 func (r *Room) HighlightText(text string) string {
 	return highlightNounSpans(text, r.TextNounSpans(text))
 }
-
-// TextNounSpans are the spans HighlightText lights in text: the one answer
-// the label guard checks too (Task 10), so the guard never reads a second
-// copy of these rules.
-func (r *Room) TextNounSpans(text string) []NounSpan {
-	return findNounSpans(text, r.Nouns, nounSpanRules{
-		notWords: slices.Collect(maps.Keys(r.Exits)),
-		takers:   r.lookTakerNames(),
-	})
-}
-
-// lookTakerNames are the names look tries before a room noun, by part of
-// the name: the room's containers and its creatures, those it spawns
-// (spawninfo, read from the mob specs, so the light is the same whoever is
-// home) and those present now. Lower case.
-func (r *Room) lookTakerNames() []string
 ```
 
-Restructure the code above so that one unexported core does the work and the exported calls are thin:
-
-```go
-// nounSpanRules bend the one finder for a caller. notWords are whole words
-// no fallback may light; takers are names a fallback may not be part of;
-// exactOnly keeps rank-0 forms whose text is the key as written (item
-// nouns: Character.FindItemNoun matches the typed word exactly, and the
-// typed word has lost any leading "the", so a key "the hood" is never lit).
-type nounSpanRules struct {
-	notWords  []string
-	takers    []string
-	exactOnly bool
-}
-
-func findNounSpans(text string, nouns map[string]string, rules nounSpanRules) []NounSpan
-func highlightNounSpans(text string, spans []NounSpan) string
-
-func FindNounSpans(text string, nouns map[string]string, notWords ...string) []NounSpan {
-	return findNounSpans(text, nouns, nounSpanRules{notWords: notWords})
-}
-
-func HighlightNouns(text string, nouns map[string]string, notWords ...string) string {
-	return highlightNounSpans(text, FindNounSpans(text, nouns, notWords...))
-}
-
-// HighlightItemNouns is an item's text lit with its nouns, each only where
-// the text spells the key itself (rules.exactOnly).
-func HighlightItemNouns(text string, nouns map[string]string) string {
-	return highlightNounSpans(text, findNounSpans(text, nouns, nounSpanRules{exactOnly: true}))
-}
-```
-
-In `findNounSpans`, a form of rank above 0 is refused when any taker name holds it anywhere: `strings.Contains(util.NormalizeForMatch(name), form)` (`util.go:564`). Look's creature and container matches go through `util.FindMatchIndexIn`, which tries a prefix of the whole name and then any substring (`util.go:484-496`, `stringMatch` 571), so "bar" reaches "Neva the barmaid" and "prime" reaches "Warden-Prime"; rank 0 is never refused by a taker (a noun named like a container or creature is left off the deck and listed for review, Task 12 list 6). With `exactOnly`, keep only rank-0 forms that equal `util.NounHyphenFold(strings.ToLower(key))` (the rank-0 form is hyphen-folded, so a hyphenated key would never match itself as written) and whose key has no leading article.
-
-`lookTakerNames` reads `r.Containers` keys; each `r.SpawnInfo[i]` with a `MobId` (`spawninfo.go:11`): its `Name` override when set (`spawninfo.go:24`), else the spec's name through a new name-only accessor in `internal/mobs`:
-
-```go
-// SpecName is the name of the mob spec mobId, or "" when no spec is
-// loaded: read under the registry's lock with no copy of the Mob
-// (GetMobSpec copies the whole spec, mobs.go:839-846, too dear for every
-// room look and idle line).
-func SpecName(mobId MobId) string
-```
-
-(read `GetMobSpec` for the map and lock it uses); and `r.GetMobs()` through `mobs.GetInstance(id)`, skipping a nil instance (one can go between the two calls). Rooms already imports mobs. Players present are not takers: player names come and go every round, and a player is reached by name only when named exactly or matched in part with no noun named in full (Task 4 Step 4c). With no mob specs loaded (unit tests, tools) the spawn names are simply absent.
-
-Add `"maps"` and `"slices"` to the imports. Add tests:
-- `(&Room{Nouns: {"the iron gate": "x"}, Exits: {"gate": {}}}).HighlightText("Beyond the gate.")` lights nothing (build `Exits` as `map[string]exit.RoomExit{"gate": {}}`);
-- `(&Room{Nouns: {"bones": "x"}, Containers: {"bones": ...}})` with text "a heap of bone": "bone" not lit (a rank-1 form inside a container's name);
-- `findNounSpans("an iron door", {"iron door": "x"}, nounSpanRules{takers: []string{"the doorman"}})` lights "iron door" (rank 0 is never refused), and with text "the door" lights nothing;
-- `HighlightItemNouns("Two hoods hang here.", {"hood": "x"})` lights nothing (a plural `FindItemNoun` cannot reach); `HighlightItemNouns("Its hood is up.", {"hood": "x"})` lights "hood"; with `{"the hood": "x"}` it lights nothing.
+A noun whose full name is also an exit's, a container's or a creature's name is still lit (it is the noun's name), and the deck leaves it out (`NounShadowed`, Task 6); Task 12 list 6 lists it for the zone review, as before.
 
 Keep the literal `fg="noun"` out of every comment in `noun_find.go`: Task 5 pins the file at one such occurrence (the `nounTagOpen` constant).
 
 - [ ] **Step 4: Run the tests**
 
-Run: `go test ./internal/rooms/ -run 'TestHighlightNouns|TestNounSpans|TestStripNounArticle|HighlightText' -count=1`
-Expected: PASS. Then break one rule at a time (drop the boundary check; search the key with its article; drop the hyphen fold; sort shortest first; drop the skip check; claim by the alias's own key; use `util.NounNumberVariants` in place of `finderVariants`; drop the taker check; drop `exactOnly`) and see the matching case fail each time; restore. Report the nine.
+Run: `go test ./internal/rooms/ -run 'TestHighlightNouns|TestHighlightItemNouns|TestRoomHighlightText|TestNounSpans|TestStripNounArticle' -count=1`
+Expected: PASS. Then break one rule at a time (drop the boundary check; search the key with its article; drop the hyphen fold; order nouns shortest first; claim by the alias's own key; claim a noun's longest form instead of its earliest; drop the kept-tag block; drop the `exactOnly` text compare; let `exactOnly` keep an article key; use `wordByte` for `joinsWord`; fold every line break) and see the matching case fail each time; restore. Report the eleven.
 
 - [ ] **Step 5: Commit**
 
@@ -777,7 +702,7 @@ Its three callers in `GetDetails` (141, 146, 160) pass `r`; drop the `nouns := r
 
 - [ ] **Step 5: Run**
 
-Run: `go test ./internal/rooms/ ./internal/mapper/ ./internal/guards/ ./internal/narration/ ./internal/usercommands/ ./modules/gmcp/ -count=1` (the last two render rooms through `GetDetails` too: `sit_test.go`, `conversation_marker_test.go`, `gmcp.RoomMarker_test.go`, `gmcp.SecretExitFound_test.go`)
+Run: `go test ./internal/rooms/ ./internal/mapper/ ./internal/guards/ ./internal/narration/ ./internal/actions/ ./internal/usercommands/ ./modules/gmcp/ . -count=1` (`actions` renders rooms in search and scan; `.` is the root package's real-data walk; the next two render rooms through `GetDetails` too: `sit_test.go`, `conversation_marker_test.go`, `gmcp.RoomMarker_test.go`, `gmcp.SecretExitFound_test.go`)
 Expected: PASS. If a golden under `internal/guards/testdata` or the narration snapshot changes, regenerate it only after reading the diff: the only allowed changes are noun tags (more nouns lit, the article no longer lit, a split noun tagged on both lines). Anything else: stop and report.
 
 - [ ] **Step 6: Commit** (every file above): `feat(rooms): room text lights nouns through the finder before the wrap (#779 3n)`.
@@ -872,7 +797,7 @@ Add a test: a sneaking looker (read how `look.go` decides `isSneaking` and set t
 
 Keep each comment above the changed lines, reworded to name the one finder.
 
-- [ ] **Step 4: Run** the tests above and `go test ./internal/usercommands/ -run Look -count=1`, `go test ./internal/hooks/ ./internal/mobcommands/ ./internal/actions/ ./internal/guards/ ./internal/narration/ -count=1`. Expected: PASS.
+- [ ] **Step 4: Run** the tests above and `go test ./internal/usercommands/ ./internal/hooks/ ./internal/mobcommands/ ./internal/actions/ ./internal/guards/ ./internal/narration/ . -count=1` (the whole usercommands package: this task changes `get.go` and search's lines, which `search_quest_feature_test.go` pins). Expected: PASS.
 
 - [ ] **Step 5: Commit**: `feat: noun, item and idle text light nouns through the finder; one article (#779 3n)`.
 
@@ -895,11 +820,11 @@ import "testing"
 func TestFindNoun_TheWholePhraseWinsOverAWord(t *testing.T) {
 	r := &Room{Nouns: map[string]string{"hearth": "a", "hearth marks": "b", "market cross": "c", "market stalls": "d", "the old well": "e", "the potter's wheel": "f", "wheel": "g"}}
 	for typed, want := range map[string]string{
-		"hearth marks":  "hearth marks",
-		"hearth":        "hearth",
-		"market stalls": "market stalls",
-		"market cross":  "market cross",
-		"old well":      "the old well", // the key with its article, typed without
+		"hearth marks":   "hearth marks",
+		"hearth":         "hearth",
+		"market stalls":  "market stalls",
+		"market cross":   "market cross",
+		"old well":       "the old well", // the key with its article, typed without
 		"hearth-marks":   "hearth marks",
 		"potter's wheel": "the potter's wheel", // an apostrophe takes the same path
 		"Hearth Marks":   "hearth marks",       // case ignored
@@ -922,6 +847,15 @@ func TestFindNoun_ASharedWordResolvesTheSameEveryTime(t *testing.T) {
 	}
 	if first != "market cross" {
 		t.Errorf("a shared word resolves to %q, want the key sorted first", first)
+	}
+	// A word that is one key's last word goes to that key first, whatever
+	// the sort says: "oak" to "old oak", not "oak bark" (room 4171; BAR
+	// round 7: no other case fails without the last-word pass).
+	r = &Room{Nouns: map[string]string{"old oak": "a", "oak bark": "b"}}
+	for range 30 {
+		if got, _ := r.FindNoun("oak"); got != "old oak" {
+			t.Fatalf("FindNoun(oak) = %q, want old oak", got)
+		}
 	}
 }
 
@@ -966,32 +900,15 @@ func TestNounNamedInFull_OnlyAWholeName(t *testing.T) {
 }
 
 func TestFindNoun_AnExactHyphenKeyStillWins(t *testing.T) {
-	// The phrase is tried as typed before it is hyphen-folded
-	// (noun_hyphen_test.go's TestFindNoun_ExactHyphenKeyWinsOverSpaceKey).
+	// A regression pin, green before this task: the phrase is tried as
+	// typed before it is hyphen-folded, and the new namedInFull step must
+	// keep that (noun_hyphen_test.go's
+	// TestFindNoun_ExactHyphenKeyWinsOverSpaceKey covers the old path).
 	r := &Room{Nouns: map[string]string{"bench-vise": "a", "bench vise": "b"}}
 	for range 30 {
 		if got, _ := r.FindNoun("bench-vise"); got != "bench-vise" {
 			t.Fatalf("FindNoun(bench-vise) = %q", got)
 		}
-	}
-}
-```
-
-In `noun_find_test.go`, the finder now asks the matcher about every light that is not a key in full (spec section 1):
-
-```go
-func TestHighlightNouns_ALooseLightMustReachItsNoun(t *testing.T) {
-	// "brick", the singular of "stacked bricks", would send `look brick` to
-	// "brick kilns" (the word alias of its first word): not lit.
-	// "farmers" reaches "the feuding farmers": lit. (A last word of its own
-	// key, "brick" for "drying brick", now reaches that key: Step 3's
-	// shared-word order, so it is no example here; BAR round 5.)
-	nouns := map[string]string{"stacked bricks": "x", "brick kilns": "y"}
-	if got := HighlightNouns("a brick lies here", nouns); got != "a brick lies here" {
-		t.Fatalf("got %q", got)
-	}
-	if got := HighlightNouns("two grizzled farmers", map[string]string{"the feuding farmers": "x"}); got != `two grizzled <ansi fg="noun">farmers</ansi>` {
-		t.Fatalf("got %q", got)
 	}
 }
 ```
@@ -1018,7 +935,7 @@ The noun's description holds no word the finder would light (Task 3 lights the n
 
 And the creature rule (owner 2026-12-07, "Same rule as items"), in `internal/actions` beside its `ResolveLook` tests (read them for how a room with a mob is set up): a mob named "Neva the barmaid" and a room noun "bar": `ResolveLook(actor, "bar")` does not resolve the mob (the noun is reached later); `ResolveLook(actor, "neva the barmaid")` and `ResolveLook(actor, "neva")` still resolve her (a name typed exactly, or no noun named in full). The same three cases with a second player named "Barnaby" against a noun "barn" (spec 1.1 and 2 name players too).
 
-- [ ] **Step 2: Run to see them fail**: `go test ./internal/rooms/ -run 'TestFindNoun_|TestFindLookNoun|TestNounNamedInFull|ALooseLight' -count=1`, `go test ./internal/usercommands/ -run TestLook_ANounNamedInFull -count=1`, and the actions test.
+- [ ] **Step 2: Run to see them fail** (all but `TestFindNoun_AnExactHyphenKeyStillWins`, a regression pin that passes before the change): `go test ./internal/rooms/ -run 'TestFindNoun_|TestFindLookNoun|TestNounNamedInFull' -count=1`, `go test ./internal/usercommands/ -run TestLook_ANounNamedInFull -count=1`, and the actions test.
 
 - [ ] **Step 3: One named-in-full step, inside the matcher.** Every caller (look, search, get, mob look, the parser, quest events through `NounNamedBy`) goes through `findNounIn`, so the step lives there and they all agree (BAR round 3 measured 7 typed forms where a look-only step would disagree with the quest event).
 
@@ -1035,10 +952,10 @@ func namedInFull(nouns map[string]string, phrase string) (key string, ok bool)
 
 - Compare the phrase as typed first, then hyphen-folded (an exact `bench-vise` key beats `bench vise`, `noun_hyphen_test.go`). Strip enclosing quotes only; apostrophes stay.
 - Forms of a key: `strings.ToLower(key)`, `StripNounArticle` of it, and the phrase with a leading article stripped compared against both.
-- A key whose value is an alias (`":target"`) names its target.
+- A key whose value is an alias (`":target"`) names its target, through `resolveNounName` only (a direct match or one alias level): an alias whose target is itself an alias, or missing, names nothing, so `rooms_test.go`'s circular pair (`"feet": ":hands"`, `"hands": ":feet"`, 2352-2353, expecting `FindNoun("hands")` to give "" at 2480-2491) keeps passing and nothing loops (BAR round 7).
 - Iterate keys sorted (`slices.Sorted(maps.Keys(nouns))`), so ties resolve the same way every time.
 
-In `findNounIn`: first `namedInFull` (any phrase, one word or more); then the existing word logic, with the word aliases built so a shared word goes first to a key whose last word it is ("oak" to "old oak", not "oak bark", room 4171: the old matcher's usual answer, BAR round 4), then to keys in sorted order and the two fallback loops (2747, 2768) ranged over sorted keys. Pull the repeated "direct match or single-level alias" block into `resolveNounName(roomNouns map[string]string, name string) (key, desc string, ok bool)` and use it everywhere it repeats.
+In `findNounIn`: first `namedInFull` (any phrase, one word or more); then the existing word logic, with the word aliases built so a shared word goes first to a key whose last word it is ("oak" to "old oak", not "oak bark", room 4171: the old matcher's usual answer, BAR round 4), then to keys in sorted order and the two fallback loops (2748, 2768) ranged over sorted keys. Pull the repeated "direct match or single-level alias" block into `resolveNounName(roomNouns map[string]string, name string) (key, desc string, ok bool)` and use it everywhere it repeats.
 
 - [ ] **Step 4: `NounNamedInFull` and `FindLookNoun`** beside `FindNoun`:
 
@@ -1062,8 +979,6 @@ func (r *Room) FindLookNoun(phrase string, found func(key string) bool) (key, de
 
 A hidden key counts only when `found(key)`, and resolves to its `Description`. Visible keys before hidden keys when both are named in full.
 
-- [ ] **Step 4b: The finder asks the matcher.** In `FindNounSpans`, a form of rank above 0 (not the key in full) claims a span only when the typed matcher sends that word to the same noun: `(&Room{Nouns: nouns}).FindNoun(form)` resolves (through aliases) to the form's noun. A rank-0 form needs no check. This replaces a second rule with the matcher's own answer (BAR round 3: 35 lights reached another noun).
-
 - [ ] **Step 4c: Creatures and players matched in part give way** (owner 2026-12-07, "Same rule as items"). In `ResolveLook` (`internal/actions/look.go:127-140`), after `ResolveTargetActor` finds a target: if `!NamedExactly(target.GetName(), lookAt)`, where
 
 ```go
@@ -1074,7 +989,7 @@ A hidden key counts only when `found(key)`, and resolves to its `Description`. V
 func NamedExactly(name, typed string) bool
 ```
 
-(add it in `internal/actions/look.go` with a table test), and `room.NounNamedInFull(lookAt, <the looker's discoveries>)` names a noun, drop the target and go on (the noun is reached later in look's chain). This sits in `ResolveLook`, so the mob look follows it too. Pets by name (`FindByPetName`) are left as they are; ask before changing them.
+(add it in `internal/actions/look.go` with a table test), and `room.NounNamedInFull(lookAt, <the looker's discoveries>)` names a noun, drop the target and go on (the noun is reached later in look's chain). This sits in `ResolveLook`, so the mob look follows it too. Pets follow the same rule (owner 2026-12-07, "Same rule", after the skeptics BAR): at `actions/look.go:141`, when `room.FindByPetName(lookAt)` finds a pet whose name is not `NamedExactly(<pet name>, lookAt)` and `room.NounNamedInFull(lookAt, <discoveries>)` names a noun, leave `PetUserId` at 0 (the noun is reached later). Test beside the creature cases: a player's pet "Barnaby" and a noun "barn": `look barn` reaches the noun; `look barnaby` reaches the pet.
 
 - [ ] **Step 5: look.go uses them.** In `look.go:372-373`, after `FindItem`:
 
@@ -1113,7 +1028,7 @@ func discovered(user *users.UserRecord, room *rooms.Room) func(string) bool {
 
 Read the current lines first and keep their behaviour for every case these tests do not change (the hidden branch's text, the quest events it raises).
 
-- [ ] **Step 6: Run** `go test ./internal/rooms/ ./internal/usercommands/ ./internal/questengine/ ./internal/actions/ ./internal/mobcommands/ ./internal/parser/ ./internal/guards/ -count=1`. Expected: PASS (quest noun triggers go through `FindNoun` and must keep passing). `NounNamedBy`'s own tests (`noun_named_by_test.go`, `noun_hyphen_test.go`) must pass unchanged; `TestQuest28_LookLessonIsAHighlightedNoun` must pass (the "guide" noun in 6258 is still there at this task; Task 13 moves the lesson to "hands").
+- [ ] **Step 6: Run** `go test ./internal/rooms/ ./internal/usercommands/ ./internal/questengine/ ./internal/actions/ ./internal/mobcommands/ ./internal/parser/ ./internal/guards/ . -count=1` (`.` is the root package: its spine walk drives look and ResolveLook without the boot-smoke variable). Expected: PASS (quest noun triggers go through `FindNoun` and must keep passing). `NounNamedBy`'s own tests (`noun_named_by_test.go`, `noun_hyphen_test.go`) must pass unchanged; `TestQuest28_LookLessonIsAHighlightedNoun` must pass (the "guide" noun in 6258 is still there at this task; Task 13 moves the lesson to "hands").
 
 - [ ] **Step 7: Commit**: `fix(rooms): one matcher tries the whole name first; items and creatures matched in part give way (#779 3n)`.
 
@@ -1199,7 +1114,8 @@ Count the real tags per file after Task 3 (`grep -c 'fg="noun"\|fg=\\"noun' <fil
 **Files:**
 - Modify: `internal/rooms/rooms.go` (a field beside `HiddenNouns` 122)
 - Create: `internal/rooms/noun_order.go`
-- Modify: `internal/usercommands/look.go:806-811`
+- Modify: `internal/usercommands/look.go:806-811`, and `look.go:28-46,55`, `usercommands.go:395` (the trim moves to `rooms.TrimLookFiller`)
+- Move: the `trimLookFiller` table test from `internal/usercommands/look_in_container_test.go:32` to `internal/rooms/noun_order_test.go`
 - Test: `internal/rooms/noun_order_test.go`
 
 - [ ] **Step 1: Write the failing tests**
@@ -1334,18 +1250,18 @@ func (r *Room) NounButtonText(key string) string {
 func (r *Room) NounShadowed(char *characters.Character, key string) bool
 ```
 
-The look filler trim (`trimLookFiller`, `usercommands/look.go:35-46`) lives in usercommands; strip a leading "the "/"a "/"an " here with `StripNounArticle`, which is what that trim does to a noun key. `FindKnownExitByName(nil, ...)` is already nil-safe (`Character.KnowsSecretExit` returns false on a nil receiver, `character.go:684-686`). Repeat `ResolveLook`'s exit step exactly: the exit by name, then its direction-alias fallback (read `actions/look.go`'s exit step). `findExitByName` calls `keywords.TryDirectionAlias` (`rooms.go:2859`), which dereferences a nil table when keywords are not loaded: every test of `NounShadowed` starts with `t.Cleanup(keywords.SeedKeywordsForTest(keywords.Aliases{DirectionAliases: ...}))` as `known_exits_test.go:23` does (BAR round 4: the guard panicked in 1,173 rooms without it). Tests: a noun "the lockbox" beside a visible container "lockbox" is shadowed; beside a hidden one not yet found, it is not; a noun "north" beside a secret exit "north" is not shadowed for nil or for a char that has not found it, and is for one that has.
+One look trim (the unify rule; skeptics BAR A-006: `StripNounArticle` also drops "a "/"an ", which look never does, so a check built on it tests a different string from the one the button sends): move `trimLookFiller` (`usercommands/look.go:28-46`, a leading `at `/`inside `/`in `, then `the `) into `internal/rooms` as `TrimLookFiller`, unchanged, with its table test (`look_in_container_test.go:32` moves to `rooms`); its callers (`look.go:55`, `usercommands.go:395`) call `rooms.TrimLookFiller`, and the usercommands copy is deleted. `NounShadowed` tests `TrimLookFiller(key)`, the string `look <key>` hands the chain. Add a test: a noun "a lockbox" beside a container "lockbox" is not shadowed by the trim's reading (the chain sees "a lockbox"), unless `MatchesSealedCrate`/`FindVisibleContainerByName` take "a lockbox" (record what they do). `FindKnownExitByName(nil, ...)` is already nil-safe (`Character.KnowsSecretExit` returns false on a nil receiver, `character.go:684-686`). Repeat `ResolveLook`'s exit step exactly: the exit by name, then its direction-alias fallback (read `actions/look.go`'s exit step). `findExitByName` calls `keywords.TryDirectionAlias` (`rooms.go:2859`), which dereferences a nil table when keywords are not loaded: every test of `NounShadowed` starts with `t.Cleanup(keywords.SeedKeywordsForTest(keywords.Aliases{DirectionAliases: ...}))` as `known_exits_test.go:23` does (BAR round 4: the guard panicked in 1,173 rooms without it). Tests: a noun "the lockbox" beside a visible container "lockbox" is shadowed; beside a hidden one not yet found, it is not; a noun "north" beside a secret exit "north" is not shadowed for nil or for a char that has not found it, and is for one that has.
 
 - [ ] **Step 5: One sorted hidden list.** `look.go:806-811` builds the same sorted hidden key list by hand; replace it with `room.HiddenNounKeys()` (the unify rule).
 
-- [ ] **Step 6: Run** the tests and `go test ./internal/usercommands/ -run Look -count=1`: PASS. `go vet ./internal/rooms/` clean.
+- [ ] **Step 6: Run** the tests and `go test ./internal/usercommands/ . -count=1` (the trim moved): PASS. `go vet ./internal/rooms/ ./internal/usercommands/` clean.
 
 - [ ] **Step 7: Commit**: `feat(rooms): noun labels and reading order (#779 3n)`.
 
 ## Task 7: Nouns in Look's long press
 
 **Files:**
-- Modify: `internal/usercommands/touch_targets.go` (`candidate` 115, the `holdsCheck` consts and `holds()`, `eachCandidate`'s `tkLookable` case 787, `targetItem` 952, `tkLookable`'s comment 67; a `hasNoun` builder beside `wornHolds`)
+- Modify: `internal/usercommands/touch_targets.go` (`candidate` 115, the `holdsCheck` consts and `holds()`, `eachCandidate`'s `tkLookable` case 787, `targetItem` 955, `tkLookable`'s comment 67; a `hasNoun` builder beside `wornHolds`)
 - Modify: `internal/usercommands/touch_interact.go:155-173` (comments)
 - Test: `internal/usercommands/touch_nouns_test.go` (create)
 - Modify: `internal/usercommands/touch_interact_guard_test.go` (a scene; `requireResolves`)
@@ -1589,7 +1505,7 @@ Update `tkLookable`'s comment ("...; then the room's nouns in reading order and 
 
 Add a test beside `TestNouns_ANounNamedLikeAContainerIsLeftOut`: a mob in the room named exactly like a noun ("Heron" against "heron") leaves the noun out, and so does a second player named "Well" against a noun "well"; a mob whose name only contains the noun's word ("Neva the barmaid" against "bar") does not; a mob seen only as a shape ("a figure") against a noun "figure" does not.
 
-- [ ] **Step 4: Run** `go test ./internal/usercommands/ -run 'TestNouns_|TestTargets_FaceCounts' -count=1` and `go test ./internal/guards/ -count=1` (the exit-lookup guard): PASS.
+- [ ] **Step 4: Run** `go test ./internal/usercommands/ -run 'TestNouns_|TestTargets_FaceCounts' -count=1`, `go test ./internal/guards/ -count=1` (the exit-lookup guard) and `go test . -count=1` (the spine walk presses deck lines): PASS.
 
 - [ ] **Step 5: A guard scene, and the guards that must know it.** Add to `touchScenes`:
 
@@ -1608,7 +1524,7 @@ Read how scene setups restore the user (Discoveries): add a cleanup that removes
 - `expectedBindings` (160): for an item whose `Key` starts `noun:`, add the binding with `strings.CutPrefix` (lint's modernize check wants it): `if k, ok := strings.CutPrefix(it.Key, "noun:"); ok { add(itemBinding{`noun`, k}) }`.
 - `removeBinding` (270): a `noun` case that deletes the key from `room.Nouns`, or, for a hidden noun, removes the discovery from `user.Character` (read `AddDiscovery` for the field), each put back when t ends.
 - `topBuildCosts` (540): `"a room of nouns / upright"` and `"a room of nouns / sideways"`. Measure them (the test prints what it saw); BAR round 2 measured `{2, 1, 0}` upright. A row is pinned to what is measured, never raised to pass.
-- `requireResolves` (593), `look` case: before the fallback `require.Equal(t, l.ref, resolveHere(...))`, when `l.key` starts `noun:`, require `key, _, _ := room.FindLookNoun(trimLookFiller(rest), discovered(user, room))` to equal the key after `noun:`, and that nothing `look` checks first takes the line: run `Look(rest, ...)` and require its output to hold the header `You look at the <ansi fg="noun">` + `rooms.StripNounArticle(key)` + `</ansi>:` (not the description: the noun's own text is lit now, BAR round 3). Today a noun line has no `Ref`, so the plain check passes whatever happens (BAR round 2).
+- `requireResolves` (593), `look` case: before the fallback `require.Equal(t, l.ref, resolveHere(...))`, when `l.key` starts `noun:`, require `key, _, _ := room.FindLookNoun(rooms.TrimLookFiller(rest), discovered(user, room))` to equal the key after `noun:`, and that nothing `look` checks first takes the line: run `Look(rest, ...)` and require its output to hold the header `You look at the <ansi fg="noun">` + `rooms.StripNounArticle(key)` + `</ansi>:` (not the description: the noun's own text is lit now, BAR round 3). Today a noun line has no `Ref`, so the plain check passes whatever happens (BAR round 2).
 
 - [ ] **Step 6: Regenerate the golden and read the diff**
 
@@ -1683,7 +1599,12 @@ func nounZonesToCheck(t *testing.T) (zones []string, checked map[string]bool)
 
 // nounRoomFiles parses each room file of zone (`^-?\d+\.yaml$`, yaml.v2
 // into rooms.Room, as the rooms package does) and returns the rooms with
-// how many files it parsed.
+// how many files it parsed. `SealedCrate` is `yaml:"-"` and attached at
+// boot (`main.go:2084-2111`), so a parsed room has none: for each file in
+// `<DataFiles>/crates` it does what boot does (`sealedcrate.LoadFrom`,
+// then `AttachSealedCrate` on the parsed room of `c.RoomId()`), so
+// `NounShadowed` sees 4038's "crate" noun behind its sealed crate (BAR
+// round 7; pin it in the world test).
 func nounRoomFiles(t *testing.T, zone string) ([]rooms.Room, int)
 
 // loadNounWorldData loads, for this test only, what the world checks call
@@ -1727,7 +1648,7 @@ Fill the two bodies left without one (`nounZonesToCheck`, `nounRoomFiles`). Read
 - [ ] **Step 1: Read `look`'s chain in order** (`internal/usercommands/look.go:63-451`, `internal/actions/look.go` `ResolveLook`) and write down each stage before room nouns, with what decides it from room data: creatures named exactly (after Task 4 a creature matched only in part gives way; a creature named exactly makes the deck leave the noun out; read the names of mobs the room's `spawninfo` places through `mobs.GetMobSpec`); containers, sealed crates and exits (`Room.NounShadowed(nil, key)`: the deck leaves those out); the direction alias refusal (`keywords.TryDirectionAlias`, 350; load keywords as the guard tests that use it do); wearable nouns (`FindItemNoun`, exact); a floor item named in full (436; the room's `items:` and spawned items, via `Item.NameMatch(lookAt, false)`). Own items depend on what a player carries: list every catalogue item whose name is exactly a noun key (BAR round 3 found 9, forage nouns such as watercress) as information, never a failure (owner: an item named exactly still wins). Put the list in the test's doc comment.
 
 - [ ] **Step 2: Write the world test**, `TestNounLines_EveryNounLineReachesItsNoun` (its name matches a drafter's `-run TestNoun`), with `zoneNounLineProblems(t, zone) []string` doing one zone. `loadNounWorldData(t)` first; then for each zone from `nounZonesToCheck` that is checked, every room from `nounRoomFiles` (assert 1,308 parsed when every zone is read, so a skipped file shows). For each noun key whose value does not start with `:` (aliases resolve to their target and are not listed) and each hidden noun key, unless `room.NounShadowed(nil, key)` or a spawned mob is `actions.NamedExactly` the key (the deck leaves those out):
-  - `lookAt := rooms.StripNounArticle(key)`;
+  - `lookAt := rooms.TrimLookFiller(key)` (what `look <key>` hands the chain; Task 6);
   - 30 times (past Go's map order): `got, _, _ := room.FindLookNoun(lookAt, func(string) bool { return true })`; assert `got == key`;
   - assert no stage of Step 1 takes `lookAt` first, using the same calls those stages use.
   And the owner's creature rule (2026-12-07: "keep the rule, remove the dupes. We don't need a room noun for a mob that may or may not be there anyways"): a noun key whose bare form, or a singular or plural spelling of it (`util.NounNumberVariants`), is a spawned mob's whole name or the last word of its name fails as `room <id>: noun "<key>" stands for the creature <name>; remove it`. Both sides go through `StripNounArticle`, `util.NounHyphenFold` (so "Warden-Prime" is "warden prime" and its last word "prime"; "The Threshold-Keeper" ends in "keeper") and case folding before the compare; the mob's name is the spawn entry's `Name` override when set, else its spec's. BAR round 6 measured 21 nouns in 20 rooms (22 failure lines: 6380 spawns two Hull Wardens), among them 5227 "dummy" (Training Dummy), 6262 "effigy" (Straw Effigy), 6258 "dewey" (Dewey), 6289 "the town crier", 6392 "warden prime", 6372 "keeper", 6334 "raptor", 6395 "guardian", 6401 "warden", 6380 "wardens", 446 "guards"; the test is the authority, not this list. A noun sharing another word of a mob's name ("gate" beside City Gate Guard), or naming its creature by a title ("foreman" beside Camp-Foreman Bertt, 6327; "guide" beside Dewey, 6258), is not caught by this rule: those go to Task 12 list 8, and Task 13 removes the title nouns by hand.
@@ -1840,12 +1761,6 @@ func roomNounProblems(r *rooms.Room) []string {
 	for _, text := range append([]string{r.Description}, r.IdleMessages...) {
 		for _, s := range r.TextNounSpans(text) {
 			placed[s.Key] = true
-			// A lit word typed as `look <word>` must not reach an exit.
-			if w := strings.ToLower(text[s.Start:s.End]); r.Exits != nil {
-				if name, _ := r.FindKnownExitByName(nil, w); name != `` && !strings.EqualFold(rooms.StripNounArticle(s.Key), w) {
-					out = append(out, fmt.Sprintf("room %d: %q is lit for %q but `look %s` reaches the exit %q", r.RoomId, w, s.Key, w, name))
-				}
-			}
 		}
 	}
 	shown := map[string]string{}
@@ -1921,7 +1836,7 @@ func TestNounPendingZones_NoneIsClean(t *testing.T) {
 
 - [ ] **Step 2: Prune and run.** `go test ./internal/guards/ -run 'TestNoun' -count=1`: `TestNounPendingZones_NoneIsClean` names each zone both checks already pass (BAR round 4 found 7 clean for labels: `endless_trashheap`, `instance_arena`, `instance_jail_cell`, `instance_planar_oasis`, `shadow_realm`, `test_arena`, `world_road`); remove those from the list (controller) and run again: PASS. Run `NOUN_GUARD_ZONE=<a pending zone>` once to see the override work, and once with `NOUN_PENDING_FILE` pointing at an empty scratchpad file to record the totals (BAR rounds 3 and 4, before the creature-name check: 1,066 labels, 1,681 colour tags, 84 nouns not named). The spec's own count (125 unplaced) was measured without idle placement and without Step 4b; record the new count in the spec with its basis.
 
-- [ ] **Step 3: Pin each rule** with a small table test calling `roomNounProblems` on hand-built rooms: one room per rule (a label that does not fit; a hyphen that the label did not write; "Root-gap" fitting as written; a written label "ban- ners" and "farm- ers" fitting; two nouns showing the same text; a noun not named in its text; a noun named only in an idle line passing; a stray `noun_labels` key; a cyan tag in an idle message failing and a `mobname` tag passing; a fallback lighting a word that `look` sends to an exit; a room with `SpawnInfo` of a mob whose name holds the fallback word, where the word is not lit), with `loadNounWorldData(t)` first, each asserting its one problem, and a clean room asserting none.
+- [ ] **Step 3: Pin each rule** with a small table test calling `roomNounProblems` on hand-built rooms: one room per rule (a label that does not fit; a hyphen that the label did not write; "Root-gap" fitting as written; a written label "ban- ners" and "farm- ers" fitting; two nouns showing the same text; a noun not named in its text; a noun named only in an idle line passing; a stray `noun_labels` key; a cyan tag in an idle message failing and a `mobname` tag passing; a noun whose text holds only its plural, or only one word of its name, failing as not named), with `loadNounWorldData(t)` first, each asserting its one problem, and a clean room asserting none.
 
 - [ ] **Step 4: Commit**: `test(guards): room nouns fit a deck cell, are named, and are the only highlight (#779 3n)`.
 
@@ -1938,7 +1853,7 @@ The report also records the colour of each removed tag (`itemname`, `cyan`, ...)
 
 - [ ] **Step 1b: Prove the conversion changed only the tags.** In the tool (or a test beside it), for every converted file: unmarshal old and new into `rooms.Room`, remove the same tags from the old strings with the same regexp, and require each string of `Description`, `Nouns` and `IdleMessages` to equal the new one with whitespace runs folded to one space (a re-fold moves only line breaks). Any difference stops the run.
 
-- [ ] **Step 2: Run it**, `cp` the converted files over the room files, and check with the tool's own `(?s)` regexp in a `-check` mode (a line grep misses the 31 tags whose open tag spans two lines): only `mobname` and `command` tags remain in the three fields, and tags outside them are listed (expected none). `go test ./internal/rooms/ ./internal/guards/ -count=1` passes, and so does CI's boot smoke over the rewritten files: `DOGMUD_BOOT_SMOKE=1 go test -run "TestSmoke_ServerBootsCleanWithRealData|TestSmoke_AllDialogueFilesParse|TestSmoke_ShippedDialoguePassesTheValidators|TestSmoke_NoNewSilentlyIgnoredYAMLKeys|TestShippedRoutesSurviveZoneBoundedMaps" -timeout 300s .` (`.github/actions/codegen-and-test/action.yml:57-61`). If the label guard now reports a pending zone as clean, the controller removes that zone from `internal/guards/testdata/noun_pending_zones.txt` in the same commit.
+- [ ] **Step 2: Run it**, `cp` the converted files over the room files, and check with the tool's own `(?s)` regexp in a `-check` mode (a line grep misses the 31 tags whose open tag spans two lines): only `mobname` and `command` tags remain in the three fields, and tags outside them are listed (expected none). `go test ./... -count=1` passes (685 room files change, and tests in `questengine`, `dialogue` and the root package read shipped room YAML; BAR round 7), and so does CI's boot smoke over the rewritten files: `DOGMUD_BOOT_SMOKE=1 go test -run "TestSmoke_ServerBootsCleanWithRealData|TestSmoke_AllDialogueFilesParse|TestSmoke_ShippedDialoguePassesTheValidators|TestSmoke_NoNewSilentlyIgnoredYAMLKeys|TestShippedRoutesSurviveZoneBoundedMaps" -timeout 300s .` (`.github/actions/codegen-and-test/action.yml:57-61`). If the label guard now reports a pending zone as clean, the controller removes that zone from `internal/guards/testdata/noun_pending_zones.txt` in the same commit.
 
 - [ ] **Step 3: Keep the report** in the scratchpad for Task 13.
 
@@ -1951,11 +1866,11 @@ The report also records the colour of each removed tag (`itemname`, `cyan`, ...)
 
 - [ ] **Step 1: Write the report tool.** Per zone, TSV rows of:
   1. every noun with its group (1 to 5 by rule A, as the spec's table defines them), rule A's text, `buttons.ShortLabel` of its capitalised text at 6, and a clash flag;
-  2. every place the finder lights a noun by anything but its key in full (the last-word fallback, or a singular/plural spelling), in the description, in each noun's text and in each idle line the room shows: the word it lit, which noun, and the sentence (N3). Count, per zone and in total, idle words newly lit where no tag was before (BAR round 2 counted 2,171 in 1,003 rooms before the skip list), so the owner can choose whole or sample with the number in front of him;
-  3. every noun the finder does not place at all;
+  2. every place the finder lights a noun in an idle line or a noun's own text where no tag was before (both are unlit today), with the word, the noun and the sentence (N3), counted per zone and in total so the owner can choose whole or sample with the number in front of him;
+  3. every noun the finder does not place at all (170 by the probe of 2026-12-07, "Full names only", compounds refused), with the room text's nearest wording (the words of the key it does hold), for a text or key fix in section 3;
   4. from Task 11's report, the `not a noun` and `partial` tagged words with their colour, and every sentence that held a removed tag, for the drafter to judge whether it only existed to show the tag (N5; a judgement, so the tool lists and the drafter decides);
   5. every Task 9 collision (from its scratch run);
-  6. every noun the deck leaves out (`Room.NounShadowed(nil, ...)`, or a spawned mob named exactly the key; 23 today), all of them to section 3 (renames and text): no player can read a left-out noun's text by its button, and the owner decides whether it should exist (6433 "north", 468 "portal", 498 strongbox; the Dewey nouns are removed in any case);
+  6. every noun the deck leaves out (`Room.NounShadowed(nil, ...)`, or a spawned mob named exactly the key; 23 today), all of them to section 3 (renames and text): no player can read a left-out noun's text by its button, and the owner decides whether it should exist (6433 "north", 468 "portal", 498 strongbox; the Dewey nouns are removed in any case). The 468 row names `internal/guards/esk_return_portal_test.go:74`, which requires the noun "portal" (its text says where the portal goes, and `look portal` reaches the exit's own look): removing it means changing that guard, which is the owner's call;
   6b. every left-out noun the finder still lights (all 23 today; 6433 "north" and 468 "portal" send `look` to an exit, the rest to the container that is the same object), for section 5 as well;
   7. every capitalised word lit mid-sentence (a proper name may be lit as a noun: 4183 "Cattail Verge", 5205 "The Drowned Lantern", 6071 "COUNTRY", 4153 "North Road"), for section 5;
   8. every noun that stands for a creature the room spawns (Task 9's creature rule, which fails it: removed in Task 13) and every noun sharing another word of a spawned mob's name ("gate" beside City Gate Guard, 446; 22 mob words in all, BAR round 4), with the mob's name and what `look <word>` reaches, for section 3.
@@ -1979,7 +1894,8 @@ files, a test that pins a word) comes back as a list, not an edit. The controlle
 zone at a time on the 3n branch: `git cherry-pick -n <sha>` (staged, not committed), applies
 its outside list, removes the zone from the pending list, runs the full guards package, `go
 test ./internal/rooms/ ./internal/questengine/ ./internal/usercommands/ ./internal/actions/
--count=1` and CI's boot smoke (`DOGMUD_BOOT_SMOKE=1 go test -run
+./modules/gmcp/ . -count=1` (the root package's ungated real-data tests, and the quest
+fixture drift check) and CI's boot smoke (`DOGMUD_BOOT_SMOKE=1 go test -run
 "TestSmoke_ServerBootsCleanWithRealData|TestSmoke_AllDialogueFilesParse|TestSmoke_ShippedDialoguePassesTheValidators|TestSmoke_NoNewSilentlyIgnoredYAMLKeys|TestShippedRoutesSurviveZoneBoundedMaps"
 -timeout 300s .`, from `.github/actions/codegen-and-test/action.yml:57-61`; `go test ./...`
 skips it without the variable), then makes one commit of the zone, its outside edits and the
@@ -2000,18 +1916,18 @@ Edit/Write rule.
   - writes `noun_labels:` for each noun in groups 2 to 5 and each clash: break at syllables with a space after the hyphen ("chan- nels"); keep the head noun; add a modifier only where it fits and the head alone would mislead in that room; for a noun that cannot fit, a short plain word or an abbreviation, case by case, each flagged;
   - never renames a hidden noun key (owner 2026-12-07, "Both": players' saved finds are keyed by it); a label fixes its button text;
   - fixes each noun the finder does not place by naming it in the room text in plain player copy, or renames the visible noun (flagged for review): the new key, its words in the text, and every reference moved: `grep -rn "<old>" _datafiles/world/dogmud/quests _datafiles/world/dogmud/dialogue _datafiles/world/dogmud/conversations _datafiles/world/dogmud/templates` and the room files (hidden noun `on:`, `:` aliases), plus `grep -rn "<old>" internal --include=*_test.go` for tests pinning the word; a quest `noun:` that names a container, not a room noun, stays;
-  - flags each fallback or plural light on the wrong word (N3, Task 12 list 2: descriptions, noun text and idle lines) with a text fix;
+  - flags each light on the wrong word (N3, Task 12 lists 2 and 7: a noun's full name lit where the sentence means something else, in descriptions, noun text and idle lines) with a text fix;
   - makes each `not a noun` tagged word (any removed colour) a noun of every room that shows it (owner 2026-12-07: the highlight means you can look at it), with a one or two sentence description in plain player copy; a word named only in an idle line may stay named only there; fixes each `partial` word so the finder lights the whole word; for each sentence Task 12 list 4 flags, proposes cutting or keeping it;
   - resolves each Task 9 collision with a rename of the visible noun (as above);
-  - removes each noun that stands for a creature the room spawns (owner 2026-12-07: "keep the rule, remove the dupes. We don't need a room noun for a mob that may or may not be there anyways"; Task 12 list 8), moving any quest or dialogue reference to it into its outside list; the two tutorial rooms (5227 "dummy", 6262 "effigy") are in the first batch; for a noun sharing another word of a mob's name, flags it with what `look <word>` now reaches; a noun naming its creature by a title or by any word of its name ("foreman", 6327; "dragonfly" and "dragonflies" beside the Dragonfly Swarm, 4192) is removed too, flagged; a word Task 11 recorded as a tagged noun whose noun this rule removes (6327 woodcutter, 6334 raptor, 6372 keeper, 5428 herons, 5227 dummy) stays unlit and is never made a noun again;
+  - removes each noun that stands for a creature the room spawns (owner 2026-12-07: "keep the rule, remove the dupes. We don't need a room noun for a mob that may or may not be there anyways"; Task 12 list 8), moving any quest or dialogue reference to it into its outside list; the two tutorial rooms (5227 "dummy", 6262 "effigy") are in the first batch; a noun is removed only when its text describes the creature itself, however it names it (a title, "foreman" beside Camp-Foreman Bertt, 6327; another word of its name, "dragonfly" and "dragonflies" beside the Dragonfly Swarm, 4192), flagged; a noun for a different thing that only shares a word with a creature's name ("gate" beside City Gate Guard, 446; "the bridge", 6278; "the well", 6269; 54 such nouns, BAR round 7) is kept and flagged with what `look <word>` now reaches; a word Task 11 recorded as a tagged noun whose noun this rule removes (6327 woodcutter, 6334 raptor, 6372 keeper, 5428 herons, 5227 dummy) stays unlit and is never made a noun again;
   - `newcomer_antechamber` only (owner 2026-12-07, "Drop all, move the lesson"): removes every Dewey noun ("guide" and "dewey" in 6258; "dewey" in 6259, 6260, 6261, 6262 and 6467) and moves quest 28's look lesson to the noun "hands" of 6258, flagged as a section 3 row. Its outside list (the controller applies it, in the same commit as the zone, see above):
     - `_datafiles/world/dogmud/quests/28-waking_to_gaius.yaml`: the `looked` hint (45) and the bare-look `npc_say` (295) "Type look guide." become "Type look hands."; the `look_at` trigger (256-270) gets `noun: hands` and its `actor:` text replaced word for word by 6258's `hands` noun text (a `look_at` that fires ends the command, so that text is what the player reads); the `examined` description "You looked closely at your guide." becomes neutral, since a look at Dewey himself also grants it ("You looked closely at what was in front of you."); the comments at 173, 226-234, 252-255 and 279-282;
     - `_datafiles/world/dogmud/dialogue/newcomer_antechamber/9491.yaml:153-154`: "Look guide looks at the guide." becomes "Look dewey looks at Dewey." (the topic is heard in 6261 and later, never in 6258, so it must name something in every antechamber room: Dewey is there, and he is a creature, not a noun);
-    - `internal/questengine/quest28_teaching_steps_test.go`: the `look_at` filter and the equality check (`room.Nouns["hands"]` against the trigger's text, keep the check), 260-275; `TestQuest28_LookLessonRewardsACloseLook`'s `tr.Noun != "guide"` filter (300); the walk at 472-473 (`Noun: "hands", RoomNoun: "hands"`); the comment at 228;
-    - `coulee_spine_smoke_test.go:335`, `:463` (root package): the `byRoomWord` subtest types `look hands`;
-    - `tools/jstest/fixtures/quest-28.json:25`, `:363`: the copied hint and line;
-    - then `grep -rnI 'look guide\|noun: guide\|Noun: "guide"' . --exclude-dir=docs` must list only the unrelated made-up quest data in `internal/questengine/loader_test.go:50` and `internal/quests/samecommand_test.go:72`;
-    - checks for this zone, beyond the usual: `go test ./internal/questengine/ -run Quest28 -count=1` and `go test . -run 'TestSmoke_Quest28LessonsByButtonLinesAndTypedWords|TestSmoke_NewCharacterSpine' -count=1` (`coulee_spine_smoke_test.go:456`, `:852`);
+    - `internal/questengine/quest28_teaching_steps_test.go`: `require.Contains(t, room.Nouns, "guide")` and `require.Regexp(... \bguide\b ...)` at 238-239 become "hands" (239 would keep passing on "Your guide stands close by" and guard the wrong word, BAR round 7); the `look_at` filter and the equality check (`room.Nouns["hands"]` against the trigger's text, keep the check), 260-275; `TestQuest28_LookLessonRewardsACloseLook`'s `tr.Noun != "guide"` filter (300); the walk at 472-473 (`Noun: "hands", RoomNoun: "hands"`); the comment at 228;
+    - `coulee_spine_smoke_test.go:394` (root package): `lookAtGuide = func() { w.typed("look", "guide") }` becomes `w.typed("look", "hands")`, and the comment at 335 and the `byRoomWord` subtest name at 463 follow;
+    - `tools/jstest/fixtures/quest-28.json` is generated and drift-checked (`modules/gmcp` `TestBuilderFixtures_MatchTheShippedQuests`, `gmcp.Quest_builder_test.go:70-87`, prefixes 11, 76, 28, 69): never hand-edit it; regenerate with `UPDATE_QUEST_FIXTURES=1 go test ./modules/gmcp/ -run TestBuilderFixtures -count=1` after the quest edit, and read its diff;
+    - then `grep -rnIw guide _datafiles/world/dogmud/quests/28-waking_to_gaius.yaml _datafiles/world/dogmud/dialogue/newcomer_antechamber _datafiles/world/dogmud/rooms/newcomer_antechamber internal/questengine coulee_spine_smoke_test.go tools/jstest/fixtures/quest-28.json` and read every hit (today, beside the lines above: spine comments 380 and 455, which follow; made-up quest 200 data in `engine_test.go:406-457` and `loader_test.go:50`, unrelated and kept): each left must be made-up test data or prose about Dewey as a guide (the room text "Your guide stands close by" stays), never a word a player is told to type or a test types (BAR round 7: the old pattern could not match `typed("look", "guide")`, `"noun": "guide"` or gofmt-aligned `Noun:    "guide"`);
+    - checks for this zone, beyond the usual: `go test ./internal/questengine/ -run Quest28 -count=1`, `go test ./modules/gmcp/ -run TestBuilderFixtures -count=1`, and `DOGMUD_BOOT_SMOKE=1 go test . -run 'TestSmoke_Quest28LessonsByButtonLinesAndTypedWords|TestSmoke_NewCharacterSpine' -count=1` (`coulee_spine_smoke_test.go:456`, `:852`; both go through `newSpineWalk` → `loadShippedQuestWorld`, which skips without `DOGMUD_BOOT_SMOKE`, and CI's boot-smoke step does not name them, so without the variable they report PASS having run nothing);
   - runs `NOUN_GUARD_ZONE=<zone> go test ./internal/guards/ -run 'TestNounLabels|TestNounLines' -count=1` until it passes, commits the zone folder by name on its branch (`content(<zone>): noun labels and text for the deck (#779 3n)`), and reports the commit, the test output and the outside list;
   - writes its review rows to the scratchpad as `<zone>.tsv`: section (1 breaks only, 2 word choice, 3 renames and text edits, 4 new nouns and removed colour words, 5 wrong lights), room, noun, rule A's text, the written text, its sentence, a flag column.
 
@@ -2026,10 +1942,9 @@ Edit/Write rule.
 
 ## Task 15: Docs
 
-- [ ] `internal/rooms/context.md`: the noun finder (`FindNounSpans`, `HighlightNouns`, `Room.HighlightText`, `BalanceNounTags`, `StripNounArticle`, the fallback skip list), the matcher's whole-phrase order, `NounNamedInFull` and `FindLookNoun`, `NounLabels`, `NounReadingOrder`, `HiddenNounKeys`, `NounButtonText`; `highlightNouns` and `GetDescriptionFormatted` gone; the guards.
+- [ ] `internal/rooms/context.md`: the noun finder (`FindNounSpans`, `HighlightNouns`, `Room.HighlightText`, `BalanceNounTags`, `StripNounArticle`, `TrimLookFiller`; full names only, owner 2026-12-07), the matcher's whole-phrase order, `NounNamedInFull` and `FindLookNoun`, `NounLabels`, `NounReadingOrder`, `HiddenNounKeys`, `NounButtonText`; `highlightNouns` and `GetDescriptionFormatted` gone; the guards.
 - [ ] `internal/usercommands/context.md` "Targets: start here": `tkLookable` lists nouns and found hidden nouns, leaving out those `Room.NounShadowed` names or a creature named exactly; `nounCandidate`, `holdsNoun`/`hasNoun`; the `noun:` cell key; look's own-item rule, `FindLookNoun` and the one-article lines.
 - [ ] `internal/guards/context.md`: the new guards and world checks (`noun_highlight_guard_test.go`, `noun_label_guard_test.go`, `noun_lines_world_test.go`, `noun_zones_test.go`, the pending list, `NOUN_GUARD_ZONE`, `NOUN_PENDING_FILE`).
-- [ ] `internal/mobs/context.md`: `SpecName`, a spec's name without copying the spec.
 - [ ] `internal/actions/context.md`: `NamedExactly`, and `ResolveLook`'s creature step (a creature or player matched only in part gives way to a room noun named in full). `internal/hooks/context.md`: idle lines lit by `Room.HighlightText`. `internal/actions/context.md` if it describes search's noun lines.
 - [ ] `.claude/skills/dogmud-authoring-content/SKILL.md`: a new noun must be named in its room text (or, for a noun made from an idle word, an idle line) and fit a deck cell, else carry a `noun_labels:` entry (a space is the line break); a hidden noun key is never renamed once shipped (saves hold it); room text (description, noun text, idle messages) carries no hand colour but `mobname` and `command`: the finder lights nouns, a highlight means "you can look at this", and a word worth lighting is made a noun (owner 2026-12-07); replace the `feedback_ansi_plural_inside_tag` paragraph and the highlight-tag advice in `feedback_noun_keys_space_separated` (`SKILL.md:182-190`) accordingly; point to the rulings file. `.claude/commands/sketch-quest.md:119` (it tells authors nouns are "ANSI-tagged in description"): fix to match.
 - [ ] `docs/PATCH_NOTES.md`: a dated entry in player words: room text now highlights every thing you can look at, once each; `look` finds the thing you name in full, even when you carry something with that word in its name; on a phone or tablet, hold Look to tap one.
@@ -2049,7 +1964,7 @@ Edit/Write rule.
 
 | Spec part | Task |
 |---|---|
-| One finder, its rules (article never lit, whole words, once, aliases as their target, no small-word, direction or exit fallback), before the wrap, tags balanced | 1, 2 |
+| One finder, full names only (article never lit, whole words, never inside a hyphenated compound or across a paragraph, once, aliases as their target), before the wrap, tags balanced | 1, 2 |
 | Callers: room text, noun text, item text, idle messages, reading order | 2, 3, 6 |
 | 1.1 whole phrase first, own items matched in part give way, found hidden nouns in full; 1.2 one article on every noun line | 4, 3 |
 | Nouns sharing a container's or exit's name left out | 7, 9 |
