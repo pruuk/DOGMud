@@ -43,6 +43,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/combatvocab"
 	"github.com/GoMudEngine/GoMud/internal/conversation"
+	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/gamelock"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
@@ -51,6 +52,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/spells"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/uuid"
 )
 
 // targetKind is what a rule's candidates are.
@@ -117,11 +119,11 @@ type candidate struct {
 	name     string                  // a fixed label ("You", a container's capitalized name); "" names it from thing or item
 	ariaName string                  // the name the aria uses when it differs from the label ("yourself"; a container's plain name)
 	key      string                  // the cell key; "" means cellKey(thing) for a room object, else ref
-	cont     string                  // tkContainerContent: the container holding the item (its press check names it)
+	param    string                  // its scan's param, which its press check names: the container holding the item (tkContainerContent), the enchant's target type (tkWornSlot)
 	room     bool                    // bound by ref and need (fire's named combat target is a room object with no thing)
 	need     messaging.SightDecision // room objects only
 	check    holdsCheck              // the press check it is bound by too (U16), built only when an item is made (holds)
-	lock     int                     // tkLock only: the index in s.locks
+	idx      int                     // its place in its scan's source: s.locks (tkLock), buildSlotCandidates (tkWornSlot)
 	hostile  bool                    // tkFoe: a creature hostile to the player
 	self     bool                    // tkAlly's "You"
 }
@@ -136,7 +138,8 @@ const (
 	holdsCarries                       // carries(ref): still in the backpack
 	holdsAnywhere                      // carriedAnywhere(ref): still in the backpack or the bandolier
 	holdsFinds                         // findsItem(ref): identify still finds it
-	holdsInContainer                   // inContainer(cont, ref): still in that container, unlocked
+	holdsInContainer                   // inContainer(param, ref): still in that container, unlocked
+	holdsWorn                          // wornHolds(param, idx, UUID): still the idx-th worn item of that target type
 )
 
 // holds is c's press-time check, built from its tag by the check's own
@@ -151,7 +154,9 @@ func (c candidate) holds() func(*buttons.Context) bool {
 	case holdsFinds:
 		return findsItem(c.ref)
 	case holdsInContainer:
-		return inContainer(c.cont, c.ref)
+		return inContainer(c.param, c.ref)
+	case holdsWorn:
+		return wornHolds(c.param, c.idx, c.item.UUID)
 	}
 	return nil
 }
@@ -232,6 +237,17 @@ var (
 	// strips (P12).
 	ruleDisenchant = &targetRule{name: `disenchant`, verb: `Strip the enchantment from`, kind: tkCarried, legal: enchantedTarget, deflt: dfNone, line: lineFor(`disenchant`)}
 )
+
+// enchantRule is the slot pick of the enchant r (spec 4.3, plan 3d Task 9):
+// the worn items of r's target type, each line naming its slot as typing
+// does ("craft Test Bond ring#2"). With exactly one, the bare line, since
+// typed craft picks the only one itself (dfBareIfOnly). It is built only
+// where Craft's slot level needs it (P3); the recipe item counts the slots
+// with countOf (P4).
+func enchantRule(r *crafting.RecipeSpec) *targetRule {
+	return &targetRule{name: `enchant:` + r.RecipeId, verb: r.Name + ` on your`, kind: tkWornSlot, param: r.TargetType, deflt: dfBareIfOnly,
+		line: func(ref string) string { return strings.TrimSpace(`craft ` + r.Name + ` ` + ref) }}
+}
 
 // Attack's rows (plan 3d Task 5).
 var (
@@ -410,7 +426,7 @@ func unlockedContainer(s *interactScan, c candidate) bool {
 
 // actionableLock is a lock the player can do something with (lockActions).
 func actionableLock(s *interactScan, c candidate) bool {
-	return len(s.lockActions(s.locks[c.lock])) > 0
+	return len(s.lockActions(s.locks[c.idx])) > 0
 }
 
 // enchantedTarget is a carried item holding an enchantment disenchant strips.
@@ -579,7 +595,12 @@ func (s *interactScan) candidatesFor(k candKey) []candidate {
 var foeKey = candKey{kind: tkFoe, need: messaging.SightShapes}
 
 // countOf is how many candidates k has now, counted without a list (P4).
+// The worn slots are counted from buildSlotCandidates alone, so a count
+// makes no key.
 func (s *interactScan) countOf(k candKey) int {
+	if k.kind == tkWornSlot {
+		return len(buildSlotCandidates(&s.user.Character.Equipment, k.param))
+	}
 	n := 0
 	s.eachCandidate(k, func(candidate) bool {
 		n++
@@ -789,7 +810,7 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 			if !ct.Items[i].IsValid() {
 				continue
 			}
-			if !yield(candidate{ref: ct.Items[i].ShorthandId(), item: &ct.Items[i], cont: k.param, check: holdsInContainer}) {
+			if !yield(candidate{ref: ct.Items[i].ShorthandId(), item: &ct.Items[i], param: k.param, check: holdsInContainer}) {
 				return
 			}
 		}
@@ -814,7 +835,7 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 			}
 		}
 		for i, lt := range s.locks {
-			if !yield(candidate{ref: lt.ref, name: lt.name, key: lt.name, room: lt.ref != ``, need: messaging.SightFull, lock: i}) {
+			if !yield(candidate{ref: lt.ref, name: lt.name, key: lt.name, room: lt.ref != ``, need: messaging.SightFull, idx: i}) {
 				return
 			}
 		}
@@ -858,7 +879,20 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 			}
 		}
 	case tkWornSlot:
-		// The worn slots an enchant may take arrive with plan 3d Task 9.
+		// The worn items an enchant of target type param may take, in the
+		// order typed craft numbers them (buildSlotCandidates, the list
+		// resolveEnchantSlot reads): each ref is "<slot>#N" as typing names
+		// it, its key the item's UUID, so a press after the items moved
+		// never lands on another one (U20), and its press check wornHolds.
+		// No Ref: a worn item is no room object (itemSeen would filter it).
+		spec := slotSpecName(k.param)
+		cs := buildSlotCandidates(&s.user.Character.Equipment, k.param)
+		for i := range cs {
+			it := &cs[i].Item
+			if !yield(candidate{ref: spec + `#` + strconv.Itoa(i+1), item: it, key: it.UUID.String(), param: k.param, idx: i, check: holdsWorn}) {
+				return
+			}
+		}
 	}
 }
 
@@ -998,6 +1032,18 @@ func (s *interactScan) selPickLevel(rest []string, sel selection, aria string) (
 		return buttons.LevelFace{}, false
 	}
 	return buttons.LevelFace{Items: s.selPickItems(sel, aria)}, true
+}
+
+// wornHolds is a slot item's press-time check: the idx-th worn item of
+// targetType (buildSlotCandidates, typed craft's numbering) is still the
+// item with id, so a ring swapped for another, or two rings trading places,
+// after the pick opened leaves its item stale. An item with no UUID never
+// presses: two such would share a key (shipped worn items always carry one).
+func wornHolds(targetType string, idx int, id uuid.UUID) func(*buttons.Context) bool {
+	return func(ctx *buttons.Context) bool {
+		cs := buildSlotCandidates(&ctx.User.Character.Equipment, targetType)
+		return !id.IsNil() && idx < len(cs) && cs[idx].Item.UUID == id
+	}
 }
 
 // bothHold is a press-time check requiring a and b: the other one unchanged

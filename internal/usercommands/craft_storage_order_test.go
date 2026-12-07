@@ -50,14 +50,15 @@ func funcBody(t *testing.T, src, decl string) string {
 func TestCraft_NothingReturnsBeforeTheStoragePull(t *testing.T) {
 	body := funcBody(t, craftSource(t), "func Craft(")
 
-	resolve := strings.Index(body, "FindRecipeByName(rest)")
+	resolve := strings.Index(body, "parseCraftInput(rest)")
 	pull := strings.Index(body, "ensureComponentsFromStorage(")
 	require.NotEqual(t, -1, resolve, "recipe resolution vanished from Craft()")
 	require.NotEqual(t, -1, pull, "the storage pull vanished from Craft()")
 	require.Less(t, resolve, pull, "the pull must come after recipe resolution")
 
-	// The resolution fallback loop uses `break`, not `return`, so any `return`
-	// in this window is a NEW early exit that skips the pull.
+	// The resolution (parseCraftInput, its fallback loop included) lives in
+	// its own function, so any `return` in this window is a NEW early exit
+	// that skips the pull.
 	window := body[resolve:pull]
 	assert.NotContains(t, window, "return",
 		"Craft() returns between resolving the recipe and pulling from storage, so "+

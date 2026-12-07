@@ -177,7 +177,9 @@ func storageLevel(_ *interactScan, rest []string) (buttons.LevelFace, bool) {
 
 // recipeItems are the known recipes this room lets the player make
 // (classifyRecipe not "locked"), grouped by skill, dimmed when materials are
-// missing; lines carry no enchant slot (P14: typed craft picks one).
+// missing. An enchant with more than one worn item it may take opens its
+// slot pick (craftLevel, enchantRule; plan 3d Task 9); with one or none its
+// line names no slot, and typed craft picks the one or refuses (P14).
 func (s *interactScan) recipeItems() []buttons.Item {
 	type recipe struct {
 		r       *crafting.RecipeSpec
@@ -202,12 +204,53 @@ func (s *interactScan) recipeItems() []buttons.Item {
 	for _, x := range rs {
 		aria := `Craft ` + x.r.Name
 		if x.missing {
-			aria += ` (you lack the materials)`
+			aria += lacksMaterials
 		}
-		items = append(items, buttons.Item{Key: x.r.RecipeId, Label: x.r.Name, Aria: aria, Dim: x.missing,
-			Holds: recipeHolds(x.r.RecipeId), Line: `craft ` + x.r.Name})
+		it := buttons.Item{Key: x.r.RecipeId, Label: x.r.Name, Aria: aria, Dim: x.missing,
+			Holds: recipeHolds(x.r.RecipeId), Line: `craft ` + x.r.Name}
+		// The count is enchantRule(x.r)'s scan, read without building it (P4).
+		if crafting.IsEnchantingRecipe(x.r) && s.countOf(candKey{kind: tkWornSlot, param: x.r.TargetType}) > 1 {
+			it.Opens, it.Sub, it.Line = true, x.r.RecipeId, ``
+		}
+		items = append(items, it)
 	}
 	return items
+}
+
+// lacksMaterials ends the aria of a recipe the player lacks the materials
+// for, and of its slot pick's items (U14, P6).
+const lacksMaterials = ` (you lack the materials)`
+
+// slotLevel is the slot pick of the enchant id (enchantRule): one item per
+// worn item it may take, each bound to that item and to the recipe
+// (bothHold of wornHolds and recipeHolds), dimmed with the recipe's aria
+// suffix when the materials are missing (P6). ok false unless the recipe is
+// a known enchant this room allows and more than one item may take it, the
+// case where its recipe item opens this level (recipeItems).
+func slotLevel(s *interactScan, id string) (buttons.LevelFace, bool) {
+	r := crafting.GetRecipe(id)
+	if r == nil || !crafting.IsEnchantingRecipe(r) || !s.user.Character.HasRecipe(id) {
+		return buttons.LevelFace{}, false
+	}
+	class := classifyRecipe(s.user, s.room, r)
+	if class == `locked` {
+		return buttons.LevelFace{}, false
+	}
+	rule := enchantRule(r)
+	sel := s.selectFor(rule)
+	if len(sel.list) < 2 {
+		return buttons.LevelFace{}, false
+	}
+	lf := buttons.LevelFace{Items: s.selPickItems(sel, rule.verb)}
+	for i := range lf.Items {
+		it := &lf.Items[i]
+		it.Holds = bothHold(it.Holds, recipeHolds(id))
+		if class == `missing` {
+			it.Dim = true
+			it.Aria += lacksMaterials
+		}
+	}
+	return lf, true
 }
 
 // recipeHolds is the press-time check for a recipe button (B31, review M9):
@@ -271,7 +314,8 @@ func lastCraftHere(s *interactScan, recipes []buttons.Item) (buttons.Item, bool)
 }
 
 // craftLevel is the recipes, with Disenchant first at an enchanting circle
-// (P12), and Disenchant's items (ruleDisenchant).
+// (P12), Disenchant's items (ruleDisenchant), and an enchant's slot pick
+// (slotLevel).
 func craftLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	switch {
 	case len(rest) == 0:
@@ -287,6 +331,8 @@ func craftLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 			lf.Items = s.selPickItems(sel, ruleDisenchant.verb)
 		}
 		return lf, true
+	case len(rest) == 1:
+		return slotLevel(s, rest[0])
 	}
 	return buttons.LevelFace{}, false
 }

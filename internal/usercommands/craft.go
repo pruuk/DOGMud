@@ -88,28 +88,15 @@ func Craft(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 	}
 
 	// ── Enchanting: needs player-specific disambiguation before delegating ─────
-	// Peek at the recipe first to route enchanting separately.
-	// Input may be "recipe-name item-name" so try progressively shorter
-	// prefixes: "honed-edge knuckles" → try "honed-edge knuckles", then
-	// "honed-edge". This handles hyphenated recipe names with an item target.
-	recipe := crafting.FindRecipeByName(rest)
-	if recipe == nil {
-		words := strings.Fields(rest)
-		for i := len(words) - 1; i >= 1; i-- {
-			candidate := strings.Join(words[:i], " ")
-			if r := crafting.FindRecipeByName(candidate); r != nil {
-				recipe = r
-				break
-			}
-		}
-	}
+	// Peek at the recipe first to route enchanting separately (parseCraftInput).
+	recipe, specifier := parseCraftInput(rest)
 	// ⚠️ MUST RUN BEFORE EVERY DISPATCH BELOW. See the function's own comment.
 	ensureComponentsFromStorage(user, room, recipe)
 
 	// Enchanting dispatches here, AFTER the pull above. It used to sit before it
 	// and return, which is why enchanting never drew from storage.
 	if recipe != nil && crafting.IsEnchantingRecipe(recipe) {
-		return craftEnchanting(rest, recipe, user, room)
+		return craftEnchanting(specifier, recipe, user, room)
 	}
 
 	// ── Normal craft path: delegate to shared action ──────────────────────────
@@ -310,9 +297,45 @@ func craftSkillTooLowText(skillName string, minimum, level int) string {
 		skillName)
 }
 
+// parseCraftInput is the one reading of craft's input (typed craft and the
+// touch deck's guard share it): the recipe it names and the enchant slot
+// specifier after the recipe's name ("ring#2"; "" with none). Input may be
+// "recipe-name item-name", so progressively shorter prefixes are tried:
+// "honed-edge knuckles", then "honed-edge". This handles hyphenated recipe
+// names with an item target. The specifier is what follows the recipe's
+// name, or its id, at the start of the input; recipe is nil when no prefix
+// names one.
+func parseCraftInput(rest string) (*crafting.RecipeSpec, string) {
+	rest = strings.TrimSpace(rest)
+	recipe := crafting.FindRecipeByName(rest)
+	if recipe == nil {
+		words := strings.Fields(rest)
+		for i := len(words) - 1; i >= 1; i-- {
+			candidate := strings.Join(words[:i], " ")
+			if r := crafting.FindRecipeByName(candidate); r != nil {
+				recipe = r
+				break
+			}
+		}
+	}
+	if recipe == nil {
+		return nil, ""
+	}
+	specifier := ""
+	restLower := strings.ToLower(rest)
+	if recipeName := strings.ToLower(recipe.Name); strings.HasPrefix(restLower, recipeName) {
+		specifier = strings.TrimSpace(rest[len(recipeName):])
+	} else if strings.HasPrefix(restLower, strings.ToLower(recipe.RecipeId)) {
+		specifier = strings.TrimSpace(rest[len(recipe.RecipeId):])
+	}
+	return recipe, specifier
+}
+
 // craftEnchanting handles the enchanting sub-path of craft, which requires
 // player-specific target disambiguation not available to mob actors.
-func craftEnchanting(rest string, recipe *crafting.RecipeSpec, user *users.UserRecord, room *rooms.Room) (bool, error) {
+// specifier is the slot the player named after the recipe (parseCraftInput),
+// "" for none.
+func craftEnchanting(specifier string, recipe *crafting.RecipeSpec, user *users.UserRecord, room *rooms.Room) (bool, error) {
 	// Known-recipe gate
 	if !user.Character.HasRecipe(recipe.RecipeId) {
 		craftDeliver(user, messaging.CategoryRefusal, `<ansi fg="red">You don't know that recipe yet. Keep crafting to discover new ones!</ansi>`)
@@ -357,17 +380,8 @@ func craftEnchanting(rest string, recipe *crafting.RecipeSpec, user *users.UserR
 		return true, nil
 	}
 
-	// Slot-based target resolution
-	// Strip the recipe name from the input to get the optional slot specifier.
-	specifier := ""
-	recipeName := strings.ToLower(recipe.Name)
-	restLower := strings.ToLower(strings.TrimSpace(rest))
-	if strings.HasPrefix(restLower, recipeName) {
-		specifier = strings.TrimSpace(rest[len(recipeName):])
-	} else if strings.HasPrefix(restLower, strings.ToLower(recipe.RecipeId)) {
-		specifier = strings.TrimSpace(rest[len(recipe.RecipeId):])
-	}
-
+	// Slot-based target resolution, by the slot specifier parseCraftInput cut
+	// from the input.
 	slotLabel, targetItem, errMsg := resolveEnchantSlot(&user.Character.Equipment, recipe.TargetType, specifier)
 	if errMsg != "" {
 		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(`<ansi fg="red">%s</ansi>`, errMsg))

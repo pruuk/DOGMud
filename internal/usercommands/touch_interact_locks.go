@@ -65,7 +65,7 @@ func openItem(s *interactScan) (buttons.Item, bool) {
 		return buttons.Item{}, false
 	}
 	if len(sel.list) == 1 {
-		if acts := s.lockActions(s.locks[sel.list[0].lock]); len(acts) == 1 && acts[0].Key == `unlock` {
+		if acts := s.lockActions(s.locks[sel.list[0].idx]); len(acts) == 1 && acts[0].Key == `unlock` {
 			it := acts[0]
 			it.Label = `Open`
 			return it, true
@@ -81,18 +81,18 @@ func openLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	sel := s.selectFor(ruleLock)
 	switch {
 	case len(rest) == 0 && len(sel.list) == 1:
-		return buttons.LevelFace{Items: s.lockActions(s.locks[sel.list[0].lock])}, true
+		return buttons.LevelFace{Items: s.lockActions(s.locks[sel.list[0].idx])}, true
 	case len(rest) == 0 && len(sel.list) > 1:
 		lf := buttons.LevelFace{}
 		for _, c := range sel.list {
-			t := s.locks[c.lock]
+			t := s.locks[c.idx]
 			lf.Items = append(lf.Items, buttons.Item{Key: t.name, Label: messaging.CapitalizeStart(t.name), Aria: ruleLock.verb + ` ` + t.name,
 				Ref: t.ref, Need: messaging.SightFull, Opens: true, Sub: t.name})
 		}
 		return lf, true
 	case len(rest) == 1:
 		for _, c := range sel.list {
-			if t := s.locks[c.lock]; t.name == rest[0] {
+			if t := s.locks[c.idx]; t.name == rest[0] {
 				return buttons.LevelFace{Items: s.lockActions(t)}, true
 			}
 		}

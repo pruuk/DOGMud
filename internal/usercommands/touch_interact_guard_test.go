@@ -269,7 +269,7 @@ var touchScenes = []touchScene{
 	// Fire with its combat target gone: no fire line, and the move cell
 	// refuses (foeLeftScene asserts both); Flee and a bare Taunt remain.
 	{name: "a foe who left", setup: foeLeftScene, offers: []string{"flee", "taunt"}},
-	{name: "an enchanter with two rings", setup: twoRingScene, offers: []string{"craft Test Bond"}},
+	{name: "an enchanter with two rings", setup: twoRingScene, offers: []string{"craft Test Bond ring#1", "craft Test Bond ring#2"}},
 	// Plan 3d Task 6: Cast's tap repeats a raise at the corpse it named, a
 	// repeat no other scene records. With one raisable corpse the spell's own
 	// tap names it too, so TestCast_RaiseTakesTheOneRaisableCorpse, not this
@@ -653,8 +653,22 @@ func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l p
 	case `sell`, `appraise`, `offer`, `disenchant`:
 		require.Equal(t, l.key, carriedRef(user, rest), "%q must find the carried item its button showed", l.line)
 	case `craft`:
-		r := crafting.FindRecipeByName(rest)
+		// Typed craft's own reading of the line (parseCraftInput): the
+		// recipe, and the enchant slot named after it.
+		r, specifier := parseCraftInput(rest)
 		require.NotNil(t, r, "%q must find a recipe", l.line)
+		if specifier != `` {
+			// An enchant's slot item (plan 3d Task 9): chosen under its
+			// recipe (the path's last step), keyed by the worn item's UUID,
+			// which the slot it names must hold as craft resolves it.
+			require.NotEmpty(t, l.path, "%q: a slot item sits under its recipe", l.line)
+			require.Equal(t, l.path[len(l.path)-1], r.RecipeId, "%q must craft the recipe its pick was opened under", l.line)
+			_, worn, errMsg := resolveEnchantSlot(&user.Character.Equipment, r.TargetType, specifier)
+			require.Empty(t, errMsg, "%q must name a slot craft resolves", l.line)
+			require.NotNil(t, worn, "%q must name a worn item", l.line)
+			require.Equal(t, l.key, worn.UUID.String(), "%q must enchant the item its button showed", l.line)
+			return
+		}
 		shown := l.key
 		if shown == `craft` {
 			// Craft's own item (its key is the row's, never a recipe id)

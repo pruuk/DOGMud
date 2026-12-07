@@ -6,10 +6,12 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/spells"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/users"
@@ -314,6 +316,9 @@ func declaredRules() []*targetRule {
 		ruleRecipient, ruleMark, ruleDisenchant,
 		// Attack, Taunt's level and the moves (Task 5).
 		ruleAttack, ruleSwitch, ruleTaunt,
+		// The enchant slot pick (Task 9), for two recipes.
+		enchantRule(&crafting.RecipeSpec{RecipeId: `t-bond`, Name: `Test Bond`, TargetType: `ring`}),
+		enchantRule(&crafting.RecipeSpec{RecipeId: `t-aegis`, Name: `Test Aegis`, TargetType: `offhand`}),
 	}
 	for _, m := range actions.PlayerMoves {
 		if r := moveRule(m); r != nil {
@@ -491,4 +496,196 @@ func TestTargets_FaceCounts(t *testing.T) {
 			})
 		}
 	}
+}
+
+// The enchant slot pick (#779 plan 3d Task 9, spec 4.3): Craft's enchant
+// recipe item asks which ring (wrist, weapon, shield) when two are worn, and
+// crafts at once with one, as typed craft picks the only one itself.
+
+// enchanter is twoRingScene for t: an enchanter at an enchanting circle with
+// Test Bond (a ring enchant) known and its material carried, wearing a copper
+// ring and a silver ring.
+func enchanter(t *testing.T) (*users.UserRecord, *rooms.Room) {
+	t.Helper()
+	return startScene(t, touchScene{name: `an enchanter`, setup: twoRingScene})
+}
+
+// craftLevelAt is the Craft level at path below Craft, built afresh, its
+// items in order; ok false when it does not build.
+func craftLevelAt(user *users.UserRecord, room *rooms.Room, path ...string) ([]buttons.Item, bool) {
+	lf, ok := interactProvider{}.Level(interactCtx(user, room), buttons.Descriptor{Slot: buttons.RoleInteract, Path: append([]string{`craft`}, path...)})
+	return lf.Items, ok
+}
+
+// recipeItem is the Craft level's item for the recipe id.
+func recipeItem(t *testing.T, user *users.UserRecord, room *rooms.Room, id string) buttons.Item {
+	t.Helper()
+	its, ok := craftLevelAt(user, room)
+	require.True(t, ok, "premise: the Craft level builds")
+	for _, it := range its {
+		if it.Key == id {
+			return it
+		}
+	}
+	t.Fatalf("premise: the Craft level lists %s", id)
+	return buttons.Item{}
+}
+
+// openSlotPick opens, on ctx through the real deck, Interact, then Craft,
+// then the recipe whose aria starts with "Craft <recipe>", and returns the
+// slot level it opens.
+func openSlotPick(t *testing.T, ctx *buttons.Context, recipe string) buttons.Level {
+	t.Helper()
+	byAria := func(lv buttons.Level, prefix string) string {
+		for _, b := range lv.Items {
+			if strings.HasPrefix(b.Aria, prefix) {
+				return b.Id
+			}
+		}
+		t.Fatalf("premise: a button reads %q", prefix)
+		return ``
+	}
+	top := buttons.Open(ctx.Fresh(), buttons.RoleId(ctx.User.UserId, buttons.RoleInteract), 1, false).Level
+	craft := buttons.Open(ctx.Fresh(), byAria(top, `Craft`), 2, false).Level
+	pick := buttons.Open(ctx.Fresh(), byAria(craft, `Craft `+recipe), 3, false)
+	require.False(t, pick.Reset, "the recipe opens its slot pick")
+	return pick.Level
+}
+
+// One ring: the recipe item crafts at once, as typed craft picks the only
+// ring itself.
+func TestEnchant_OneRingCraftsAtOnce(t *testing.T) {
+	user, room := enchanter(t)
+	user.Character.Equipment.Ring2 = items.Item{}
+	it := recipeItem(t, user, room, `t-bond`)
+	require.Equal(t, `craft Test Bond`, it.Line)
+	require.False(t, it.Opens)
+	require.Empty(t, it.LongSub)
+	_, ok := craftLevelAt(user, room, `t-bond`)
+	require.False(t, ok, "one ring has no slot pick")
+}
+
+// Two rings: the recipe item opens the pick, which lists each ring by name in
+// typed craft's order, keyed by its UUID, its line naming its slot as typing
+// does; the second's line starts the enchant on the second ring.
+func TestEnchant_TwoRingsAskWhichRing(t *testing.T) {
+	user, room := enchanter(t)
+	eq := &user.Character.Equipment
+	it := recipeItem(t, user, room, `t-bond`)
+	require.True(t, it.Opens)
+	require.Equal(t, `t-bond`, it.Sub)
+	require.Empty(t, it.Line)
+
+	its, ok := craftLevelAt(user, room, `t-bond`)
+	require.True(t, ok)
+	require.Len(t, its, 2)
+	copper, silver := eq.Ring.DisplayNameFor(user.UserId), eq.Ring2.DisplayNameFor(user.UserId)
+	require.Equal(t, []string{copper, silver}, []string{its[0].Label, its[1].Label}, "the copper ring, then the silver")
+	require.Equal(t, []string{eq.Ring.UUID.String(), eq.Ring2.UUID.String()}, []string{its[0].Key, its[1].Key})
+	require.Equal(t, []string{`craft Test Bond ring#1`, `craft Test Bond ring#2`}, []string{its[0].Line, its[1].Line})
+	require.Equal(t, `Test Bond on your `+silver, its[1].Aria)
+	require.Empty(t, its[1].Ref, "a worn item is no room object")
+
+	ctx := interactCtx(user, room)
+	pick := openSlotPick(t, ctx, `Test Bond`)
+	require.Len(t, pick.Items, 2)
+	res := buttons.Press(ctx.Fresh(), pick.Items[1].Id, false)
+	require.True(t, res.OK)
+	require.Equal(t, `craft Test Bond ring#2`, res.Line)
+	runLine(t, user, res.Line)
+	cd, busy := user.Character.Activity.CraftingData()
+	require.True(t, busy, "the enchant began")
+	require.Equal(t, `worn - ring2`, cd.TargetSlot)
+}
+
+// A ring swapped for another after the pick opened: its item is stale.
+func TestEnchant_ASwappedRingIsStale(t *testing.T) {
+	user, room := enchanter(t)
+	ctx := interactCtx(user, room)
+	pick := openSlotPick(t, ctx, `Test Bond`)
+	require.Len(t, pick.Items, 2)
+	require.True(t, buttons.Press(ctx.Fresh(), pick.Items[1].Id, false).OK, "premise: it presses")
+	user.Character.Equipment.Ring2 = items.Item{ItemId: 96032, UUID: items.NewItemUUID(), Spec: &items.ItemSpec{ItemId: 96032, Name: "silver ring", Type: items.Ring}}
+	require.False(t, buttons.Press(ctx.Fresh(), pick.Items[1].Id, false).OK, "another ring sits where the pick saw this one")
+}
+
+// The two rings trading places after the pick opened: the silver ring's item
+// (ring#2, now the copper ring's place) is refused, never run on the copper
+// ring. Craft is never offered in a fight (U10), so this swap is the real
+// hazard.
+func TestEnchant_SwappedPlacesAreStale(t *testing.T) {
+	user, room := enchanter(t)
+	eq := &user.Character.Equipment
+	ctx := interactCtx(user, room)
+	pick := openSlotPick(t, ctx, `Test Bond`)
+	require.Len(t, pick.Items, 2)
+	res := buttons.Press(ctx.Fresh(), pick.Items[1].Id, false)
+	require.True(t, res.OK, "premise: it presses")
+	require.Equal(t, `craft Test Bond ring#2`, res.Line, "premise: the silver ring's item")
+	eq.Ring, eq.Ring2 = eq.Ring2, eq.Ring
+	require.False(t, buttons.Press(ctx.Fresh(), pick.Items[1].Id, false).OK, "ring#2 is now the copper ring")
+}
+
+// Two rings of one name: the deck numbers their labels and their arias, so
+// the player can tell them apart.
+func TestEnchant_TwoRingsOfOneName(t *testing.T) {
+	user, room := enchanter(t)
+	user.Character.Equipment.Ring2.Spec = &items.ItemSpec{ItemId: 96032, Name: "copper ring", Type: items.Ring}
+	pick := openSlotPick(t, interactCtx(user, room), `Test Bond`)
+	require.Len(t, pick.Items, 2)
+	require.NotEqual(t, pick.Items[0].Label, pick.Items[1].Label)
+	require.NotEqual(t, pick.Items[0].Aria, pick.Items[1].Aria)
+}
+
+// Missing materials: the pick still opens (P6), every slot dimmed, its aria
+// saying why, as a recipe row says it (U14).
+func TestEnchant_MissingMaterialsDimTheSlots(t *testing.T) {
+	user, room := enchanter(t)
+	user.Character.Items = nil
+	it := recipeItem(t, user, room, `t-bond`)
+	require.True(t, it.Opens)
+	require.True(t, it.Dim)
+	its, ok := craftLevelAt(user, room, `t-bond`)
+	require.True(t, ok)
+	require.Len(t, its, 2)
+	for _, it := range its {
+		require.True(t, it.Dim, "%s is dimmed", it.Label)
+		require.True(t, strings.HasSuffix(it.Aria, ` (you lack the materials)`), "%q says why", it.Aria)
+	}
+}
+
+// A shield enchant lists the shields worn, named as typing names them.
+func TestEnchant_AShieldListsShieldSlots(t *testing.T) {
+	user, room := enchanter(t)
+	c := user.Character
+	crafting.RegisterRecipeForTest(&crafting.RecipeSpec{RecipeId: "t-aegis", Name: "Test Aegis", Skill: string(skills.Enchanting), SkillMinimum: 1,
+		Station: enchantingCircle, EnchantType: "fire", TargetType: "offhand", TimeRounds: 2, SuccessMessage: "You finish your work.",
+		Ingredients: []crafting.RecipeIngredient{{ItemTag: "dust", Quantity: 1}}})
+	t.Cleanup(func() { crafting.UnregisterRecipeForTest("t-aegis") })
+	c.KnownRecipes = map[string]int{"t-bond": 1, "t-aegis": 1}
+	off, arm := c.Equipment.Offhand, c.Equipment.ExtraArm1
+	t.Cleanup(func() { c.Equipment.Offhand, c.Equipment.ExtraArm1 = off, arm })
+	c.Equipment.Offhand = items.Item{ItemId: 96033, UUID: items.NewItemUUID(), Spec: &items.ItemSpec{ItemId: 96033, Name: "oak shield", Type: items.Offhand}}
+	c.Equipment.ExtraArm1 = items.Item{ItemId: 96034, UUID: items.NewItemUUID(), Spec: &items.ItemSpec{ItemId: 96034, Name: "iron shield", Type: items.Offhand}}
+	require.True(t, recipeItem(t, user, room, `t-aegis`).Opens)
+	its, ok := craftLevelAt(user, room, `t-aegis`)
+	require.True(t, ok)
+	require.Len(t, its, 2)
+	require.Equal(t, []string{`craft Test Aegis shield#1`, `craft Test Aegis shield#2`}, []string{its[0].Line, its[1].Line})
+	require.Equal(t, []string{c.Equipment.Offhand.DisplayNameFor(user.UserId), c.Equipment.ExtraArm1.DisplayNameFor(user.UserId)},
+		[]string{its[0].Label, its[1].Label}, "the offhand's shield, then the extra arm's")
+}
+
+// No ring worn: the recipe item is today's (typed craft refuses with "You
+// don't have a ring equipped").
+func TestEnchant_NoRingKeepsTodaysButton(t *testing.T) {
+	user, room := enchanter(t)
+	user.Character.Equipment.Ring, user.Character.Equipment.Ring2 = items.Item{}, items.Item{}
+	it := recipeItem(t, user, room, `t-bond`)
+	require.Equal(t, `craft Test Bond`, it.Line)
+	require.Equal(t, `Craft Test Bond`, it.Aria)
+	require.False(t, it.Opens)
+	require.Empty(t, it.LongSub)
+	_, ok := craftLevelAt(user, room, `t-bond`)
+	require.False(t, ok, "no ring has no slot pick")
 }
