@@ -1316,9 +1316,11 @@ selects differently is a clash (`clashOf`, `ruleClash`: a panic under test,
 one log line in the game). Labels and item names are made only when items
 are built (`targetLabel`, `label`), never by `selectFor`, so the per-round
 top build makes none. A face counts through the iterator (`countOf`,
-`listed`, `oneHostileRef`, `oneRaisable`) and builds no list (P4); the one
-exception is a fire move's cell in a fight, which selects its rule to name
-the combat target (`attackScan.moveItem`). A candidate carries a
+`listed`, `oneHostileRef`, `oneRaisable`) and builds no list (P4).
+`attackScan.moveItem` selects a fire move's rule in a fight to name the
+combat target, but only Attack's long level calls it there: a move cell's
+face reads it only out of a fight, and its in-fight line is `foeLine`
+(`touch_combat.go`). A candidate carries a
 `holdsCheck` tag, and `candidate.holds` builds the press-time check
 (`carries`, `carriedAnywhere`, `findsItem`, `inContainer`, `wornHolds`) only
 when an item is made.
