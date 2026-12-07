@@ -1,0 +1,238 @@
+# Touch slice 3n: room nouns on the deck, and one noun highlighter
+
+Issue: #779 (touch arc, command bar). Status: draft for the owner's review, 2026-12-07.
+Builds after plan 3d (PR #1009) merges and before plan 3b.
+
+## What a player gets
+
+- On a phone or tablet, holding Look lists the room's nouns after the people and things
+  here, so "the welcome stone" or "the market cross" is one tap away. Each button shows
+  a short label that fits a deck cell; the screen reader hears the full noun.
+- In every client, typed or touch, the room text highlights every noun the room has.
+  Today about a quarter of nouns are never highlighted (751 of 3,109), so players cannot
+  tell they are there. The Market Square, for one, highlights none of its four.
+- Room text uses one highlight colour for nouns. The item-name colour that authors
+  hand-tagged onto 1,530 words in 685 room files becomes the noun colour where the word
+  is a noun.
+
+## Facts verified against source (2026-12-07, master `90c2e357c`, 3d branch `85e166314`)
+
+| Fact | Where |
+|---|---|
+| `Room.Nouns map[string]string` (`nouns:`), `Room.HiddenNouns map[string]HiddenNoun` (`hidden_nouns:`), both `instance:"skip"` | `internal/rooms/rooms.go:121-122` |
+| `HiddenNoun{Description, HiddenDescription, On}` | `internal/rooms/rooms.go:79-83` |
+| A noun value starting with `:` is an alias for another noun | `internal/rooms/rooms.go:2659`, `2723-2739` |
+| Typed matching is one family: `FindNoun` (hyphen fold, singular/plural, any word of a multi-word key, aliases), `findNounIn`, `foldedNouns`, `NounNamedBy` (quest triggers), `FindHiddenNoun` | `internal/rooms/rooms.go:2606`, `2650`, `2671`, `2686`, `2798` |
+| Room description highlighter: `highlightNouns`, exact case-sensitive substring of the key, first occurrence, longest key first, run per wrapped line by `wrapDescriptionParts` | `internal/rooms/roomdetails.go:626-633`, `643-720`; callers `141`, `146`, `160`, nouns from `r.Nouns` at `129` |
+| Look at a room noun: other room nouns in its text highlighted by `strings.Replace(..., 1)`, exact | `internal/usercommands/look.go:474-477` |
+| Look at an item: the item's nouns in its text highlighted the same way, exact | `internal/usercommands/look.go:396-397` |
+| `Room.GetDescriptionFormatted` highlights with `strings.ReplaceAll`; no production caller, only tests (`rooms_test.go:1423`, `2151`, `roomdetails_wrap_width_test.go:41`) | `internal/rooms/rooms.go:2162-2173` |
+| Wearable nouns: `Character.FindItemNoun`, exact | `internal/characters/itemnouns.go:13`; used at `look.go:360` |
+| `look` refuses blind (`LookBlind`) or in pitch dark (`LookTooDark`) before any noun lookup (`NoSightLine`) | `internal/usercommands/look.go:69`; `internal/actions/look.go:34-42` |
+| `look` order: `ResolveLook` (creatures, exits, gear), floor item named in full (`floorItemNamedInFull`, `look.go:629`) before room nouns (`look.go:436-444`), then found hidden nouns (`look.go:446-451`) | `internal/usercommands/look.go` |
+| Hidden nouns are found per character: `Character.HasDiscovery(roomId, key)` / `AddDiscovery` | `internal/characters/character.go:711`, `718`; set in `internal/actions/search.go:581-587` |
+| Colours: `itemname: 2`, `noun: 115` | `_datafiles/world/dogmud/ansi-aliases.yaml:76`, `163` |
+| Deck labels: `buttons.ShortLabel(label, cellChars)`, two lines (`labelLines = 2`), ellipsis past that, word breaks by `messaging.PackUnitsHyphenated` / `breakWord` (column count only, no syllables) | `internal/buttons/label.go:16`, `38`; `internal/messaging/pack.go:44`, `breakWord` |
+| Every device reports 6 characters a cell line: `--deck-label: 12px` (owner ruling 18), buttons 48 or 44 px, `cellCharsFor` | `_datafiles/html/public/static/css/gomud.css:171`; `_datafiles/html/public/static/js/touchdeck.js:72`, `704` |
+| A written hyphen alone does not steer the break: `ShortLabel("ban-ners", 6)` is `"ban-n-\ners"`; `ShortLabel("ban- ners", 6)` is `"ban-\nners"` | probe, 2026-12-07 |
+| 3d: Look's tap and long level read `selectFor(ruleLook)`; `ruleLook`'s kind is `tkLookable` (figures by name, corpses at a shape, floor items, containers) | 3d branch `internal/usercommands/touch_interact.go:160-173`, `touch_targets.go:67` |
+| Quest triggers naming a noun: 19 `noun:` lines in 8 quest files; hidden nouns tied by `on:`: 10 | `_datafiles/world/dogmud/quests/`, `rooms/` |
+| Hand tags in room files: 1,530 `fg="itemname"` in 685 files; no `fg="noun"` | `_datafiles/world/dogmud/rooms/` |
+
+### The content, measured (probe over every room file, `ShortLabel` at 6)
+
+- 1,356 room files; 1,177 with nouns; 3,109 nouns (6 alias entries not counted); 10 hidden nouns.
+- Nouns per room: 0: 179, 1: 106, 2: 564, 3: 297, 4: 123, 5: 51, 6: 26, 7+: 10 (max 11).
+- 751 nouns do not appear word for word in their room description (the exact match the
+  highlighter needs).
+
+Rule A: drop a leading "the", "a" or "an"; show the rest if it fits two lines of six on
+whole words.
+
+| Group | Rule A gives | Nouns | Examples |
+|---|---|---|---|
+| 1 | whole words, fits | 2,037 | "the gate" → "gate"; "the market cross" → "market / cross" |
+| 2 | one word broken by the breaker | 663 | "the channels" → "chann- / els" |
+| 3 | fits only as the last word, whole | 271 | "the welcome stone" → "stone" |
+| 4 | fits only as the last word, broken | 136 | "the feuding farmers" → "farme- / rs" |
+| 5 | cut even then | 2 | "the correspondence", "exoskeletons" |
+| clash | two nouns in one room alike | 3 rooms | 6088 "memorial markers" and "newest markers" |
+
+Hidden nouns: "old ruts", "loose stone", "buried marker", "cache", "root-gap",
+"brood-cache", "fold-seam" fit; "coopers mark", "loose driftwood", "disturbance" need a
+label.
+
+## Owner rulings (2026-12-07, quoted)
+
+- Its own slice: "I'd say we need to do it as a small slice of its own. There are going
+  to be calls on what goes in the buttons because we're going to need to truncate the
+  text heavily in order to make it fit on a button"
+- Labels: "I think C, but first we do an audit pass and find the easy ones that A works
+  perfectly for, just accept those as-is, then do actual writing/decision making on the
+  rest" (C: a written short label in the room file, rule A as the fallback.)
+- Accepted as-is: "1" (group 1 only).
+- Group 2: "1" (hand-written labels with the break placed by hand, not a deck-wide
+  syllable breaker).
+- Placement: "1" (one list: nouns after the people and things in Look's long press).
+- Order: "Reading order" (the order the nouns appear in the room text; nouns not in the
+  text last, alphabetically).
+- Hidden nouns: "Show once found" (typed `look` already accepts found ones).
+- Label home and guard: "lgtm".
+- Nouns that cannot fit: "I'd like to pick 1 or 2, but I think 3 is the right call. It's
+  just going to depend. We may even have a few we'll want to just rewrite the room and
+  room noun copy for (i.e. we can make it short, still flavorful, still conveying the
+  same feel, but with shorter room nouns)." (3: a plain short word or an abbreviation,
+  case by case, each flagged.)
+- Highlighter: "yes, we very much want to fix the highlighter in this slice."
+- Hand tags and code: "1. yes convert them and consolidate the code"
+- Behaviour, tests and order: "lgtm, write the spec"
+
+## 1. One noun finder, one highlighter
+
+**One home: `internal/rooms`**, beside `FindNoun`. A new function finds where a noun
+occurs in a text by the matcher's own rules, so what is highlighted is what `look`
+accepts:
+
+- the key with a leading "the", "a" or "an" dropped;
+- case ignored;
+- a hyphen matches a space both ways (`util.NounHyphenFold`);
+- singular or plural (`util.NounNumberVariants`);
+- failing all of those, the key's last word, so "the feuding farmers" lights "farmers";
+- longest match claims its span first ("deep water" before "water"), first occurrence
+  only, never inside tag markup (today's `highlightNouns` rules, kept).
+
+**It runs on the unwrapped text**, then the text is wrapped, so a noun across a line
+break still lights. The colour wrapper (`colorpatterns.ApplyColorPattern`) keeps
+leaving noun tags alone (#455).
+
+**Its callers:**
+- the room description (`wrapDescriptionParts`), replacing `highlightNouns`;
+- a room noun's own text under `look <noun>` (`look.go:474-477`);
+- an item's text and its nouns (`look.go:396-397`); item nouns are a map like room nouns,
+  so the same function takes them;
+- the deck's reading order (section 2).
+
+`Room.GetDescriptionFormatted` is deleted with its tests. A guard test fails if any
+other Go code builds a noun-colour tag around room or item description text; the plan
+lists the existing one-word tags that name a noun in a message (search lines, "is
+examining the") as allowed, since they wrap a key, not description text.
+
+Found hidden nouns stay unhighlighted in room text, as today.
+
+## 2. Nouns in Look's long press
+
+- **Order:** people and things first (today's list), then the room's nouns in reading
+  order, then the hidden nouns this character has found (`HasDiscovery`).
+- **Reading order:** each noun's position is where the noun finder first places it in
+  the room description; nouns it does not place go last, alphabetically.
+- **Sight:** nouns follow typed `look`: listed unless the player is in pitch dark or
+  blind (`NoSightLine`), at any sight above that.
+- **A tap** sends `look <full noun key>`. The aria reads "Look at <full noun key>".
+- **Label:** the written `noun_labels` entry when there is one; else rule A.
+- **Long press mark:** Look's corner mark shows whenever the list has anything, nouns
+  included, so it shows in nearly every room.
+- **Home:** nouns are candidates of 3d's selector (`touch_targets.go`), in Look's rule;
+  no second list. Paging, clash numbering (" #N") and the stale-press checks are the
+  selector's, unchanged.
+
+## 3. Short labels in the room file
+
+```yaml
+nouns:
+  the welcome stone: >
+    A flat slab of valley limestone...
+  the banners: >
+    ...
+noun_labels:
+  the welcome stone: stone
+  the banners: ban- ners
+```
+
+- `noun_labels:` is an optional map on the room, `instance:"skip"`; a key is a noun or
+  hidden noun key of the same room, the value is the button text.
+- **A line break is written as a space.** The deck lays a label out with `ShortLabel`,
+  which breaks at spaces, so "ban- ners" shows "ban-" over "ners" exactly as written. A
+  hyphen with no space after it does not steer the break (facts table).
+- The screen reader and the sent line never use the label.
+
+### The guard (one test over every room file)
+
+It fails when:
+- a noun or found-able hidden noun that rule A does not fit on whole words has no label;
+- a label does not fit, i.e. `ShortLabel(label, 6)` is not the label with its spaces as
+  the only breaks (an ellipsis, or a break the writer did not write);
+- two nouns in one room show the same label (rule A or written);
+- a `noun_labels` key is not a noun or hidden noun of that room;
+- a noun is not found in its own room description by the noun finder (hidden nouns
+  excepted), so every noun is highlighted somewhere a player reads.
+
+`dogmud-authoring-content` gains the rule: a new noun must be named in its room text and
+fit a deck cell, or carry a label.
+
+## 4. The writing pass
+
+Done by agents zone by zone on the slice's branch, the guard run on each zone.
+
+**What gets written:**
+- labels for groups 2 to 5 (1,072 nouns), the clashes, and the three hidden nouns that
+  do not fit;
+- the room text fixes for the 751 nouns the finder cannot place even loosely (the plan
+  measures how many remain once the finder is in);
+- the hand-tag conversion: every `fg="itemname"` tag in a room file is removed; a tagged
+  word that is a noun is then lit by the finder; a tagged word that is not a noun is
+  listed for review (make it a noun, or drop the tag).
+
+**The drafter's brief:**
+- break at syllables ("chan- nels", "work- bench");
+- keep the head noun; add a modifier only where it fits and the head alone would mislead
+  in that room;
+- for a noun that cannot fit, choose case by case between a short plain word ("letters"
+  for "the correspondence") and an abbreviation, and flag each;
+- where a shorter noun would read as well, propose a rename: the new key, its new words
+  in the room text, and every reference moved with it (quest `noun:` triggers, hidden
+  noun `on:`, `:` aliases), following `dogmud-player-copy`.
+
+**The owner's review** is one table per zone, opened in VS Code, in sections:
+1. breaks only (the word kept, the break placed);
+2. word choice (a word dropped or swapped, abbreviations, clashes);
+3. renames and room text edits;
+4. hand tags on words that are not nouns.
+
+The owner marks changes; they are applied before the zone is final.
+
+## 5. Tests and checks
+
+- The guard in section 3.
+- Noun finder table test: key forms (article, case, hyphen, plural, last word, longest
+  first, tag markup skipped, a noun across a line break), each seen red once.
+- The highlight guard in section 1.
+- Deck: the golden record gains noun cells; Look's list order (people, nouns in reading
+  order, found hidden nouns); a hidden noun absent before `AddDiscovery` and present
+  after; nothing in pitch dark; each noun's line resolved by `look` to that noun.
+- The round-build cost guard keeps its bound (never raised).
+- Hands-on device pass by the owner and Malia before merge (rooms with many nouns, a
+  hidden noun found by search, Market Square's highlights).
+
+## 6. What the plan must settle
+
+| # | Must settle |
+|---|---|
+| N1 | Each noun's line reaches the noun. `look` tries creatures, exits, gear and a floor item named in full before room nouns, so a floor item or creature sharing a noun's words can take the line. The plan proves the line on every room's nouns in a test fixture. If the only fix is a new typed form of `look`, it goes back to the owner first. |
+| N2 | The finder's cost: it runs on every room look and every deck build. The plan measures allocations on the busiest room and keeps the round-build guard's bound. |
+| N3 | Whether a noun's last-word fallback can light a common word wrongly ("stone" in a room whose noun is "the welcome stone" but whose text says "stone wall"). The plan lists every room where the fallback lights a word that is not the noun, for the zone review. |
+| N4 | The item description highlight: item nouns follow the same finder; the plan lists items whose text gains a highlight it did not have. |
+| N5 | Where the hand-tag removal leaves a sentence that only existed to show the tag (Market Square's last sentence); those go to the review table as text edits. |
+| N6 | Where the slice sits in the roadmap's table, as an entry under spec 3. |
+
+## Decisions taken without asking
+
+| Decision | Why | If wrong |
+|---|---|---|
+| The slice is called 3n | 3h was used by the old split the roadmap says section 14 replaced | Rename in the roadmap and plan; nothing else changes |
+| The field is `noun_labels:`, a map beside `nouns:`, holding hidden noun labels too | One place per room; no change to the noun map or the `:` alias convention | A different name is a rename across the written labels |
+| A label's line break is written as a space ("ban- ners") | `ShortLabel` already breaks at spaces; a hyphen alone does not steer it (probe) | A different marker needs a layout rule of its own in `internal/buttons` |
+| The guard requires every noun to be found in its room text | The owner wants every noun highlighted; a noun the text never names cannot be | Drop that one check; the 751 text fixes shrink to what the finder misses |
+| The last-word fallback is part of the finder | It places "the feuding farmers" in "two grizzled farmers" without a text edit | Without it, more room text edits (N3 measures the trade) |
+| Found hidden nouns stay unhighlighted in room text | Unchanged behaviour; the slice does not widen it | Add them to the finder's input per viewer |
+| Item descriptions move to the same finder | "Consolidate the code" names one highlighter; item nouns are the same shape | Keep the item highlight exact and list it as the one exception |
+| The build waits for 3d to merge | The nouns join 3d's selector | None |
