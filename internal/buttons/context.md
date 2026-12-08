@@ -180,7 +180,7 @@ the menu because `world.processInput` gives a typed line to the pager first
 goes from dialogue to combat (owner ruling 3).
 `RoleTarget` keeps its role and its cell (upright row 1, column 5;
 sideways row 3, column 2) and has no provider, by design (spec
-`docs/superpowers/specs/2026-12-06-touch-target-selector-design.md` section
+`docs/superpowers/specs/completed/2026-12-06-touch-target-selector-design.md` section
 4.4): the Target button was dropped when every button took its own target
 (`internal/usercommands/touch_targets.go`), and the cell stays blank until
 plan 3b gives it away without a layout change.

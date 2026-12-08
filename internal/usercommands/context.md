@@ -1251,7 +1251,7 @@ Throw, Cast and each spell, Taunt, Identify, every Interact row, the shop's
 Sell, Appraise and Offer lists, Craft) reads its target from
 `touch_targets.go` and nowhere else. Buy lists the dealer's stock
 (`actions.BuyChoices`), and its dealer comes from `merchantsHere`, one of
-the one-home guard's allowed reads. Spec: `docs/superpowers/specs/2026-12-06-touch-target-selector-design.md`.
+the one-home guard's allowed reads. Spec: `docs/superpowers/specs/completed/2026-12-06-touch-target-selector-design.md`.
 
 **The model** (owner, 2026-12-06, as Conviction Spike already behaved): a
 tap acts on the button's default target; with no default, a tap opens the

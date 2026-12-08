@@ -123,7 +123,7 @@ possible. Flee lives only on the top level: to flee from a submenu, go Back.
   room). A short tap repeats the last craft; a long press opens the
   disciplines the player knows a recipe in, then the recipes (dimmed when
   materials or the station are missing).
-- *Replaced 2026-12-06 by `docs/superpowers/specs/2026-12-06-touch-target-selector-design.md`: no Target button; one target selector serves every button.*
+- *Replaced 2026-12-06 by `docs/superpowers/specs/completed/2026-12-06-touch-target-selector-design.md`: no Target button; one target selector serves every button.*
   **Target** is a top-level button: kind (Item, Slot, Room, Creature), then
   what can be targeted of that kind, visible things only. The target is
   saved until changed; Cast and Craft use it by default; area effects
@@ -314,6 +314,7 @@ plan ends with the headless size matrix and Malia's device check (#834).
 | 3 | **Command bar and contextual menus** (#779). Spec: `docs/superpowers/specs/2026-11-27-touch-command-bar-design.md` (owner-approved 2026-11-27; its section 14 replaces the old 3a to 3h split) | 3a-1 server groundwork: ids, protocol, deck report, `VisibleHere`, corpse serials, coverage table and guards (plan `docs/superpowers/plans/completed/2026-11-27-touch-command-bar-3a1-server.md`, merged #969 2026-11-28); 3a-2 Interact and the client's levels, long press and 5x3 sideways column; 3b More and wide decks; 3c Attack and the combat state; 3d Target; 3e Cast; 3f dialogue and prompts as buttons, the pager's stop included (#976); 3g one trigger path, auto-renew and the corpse trigger | 1, 2 | both |
 | 4 | **Panels by touch** (#780), one short spec per panel | 4a Comms reply (server-sent prefix); 4b Inventory and Equipment item actions; 4c Quests; 4d Conditions buttons; 4e Automation button-forward with Advanced (closes #730) | 3 (3g for 4d and 4e) | both |
 | 5 | **Less text** (#777, then #782) | 5a measure a phone session; 5b brief room text, combat verbosity, and a shorter prompt on small screens (owner 2026-11-21: shorter bars and labels, so the prompt fits one line on a phone instead of wrapping to two or three); 5c the rest, ranked by the measurement | 1 | server |
+| 6 | **One word wrapper** (#1012; owner 2026-12-08: the last slice of the arc) | Fold `util.SplitString` and `SplitStringNL` (the `splitstring` template function) into `messaging.WrapAnsi`, with a snapshot review of every screen whose wrapping changes. It retires `rooms.BalanceNounTags` from 3n, because `WrapAnsi` already closes and reopens tags at a fold, and the one-wrapper guard's `SplitString` entries | 5 | server |
 
 Each spec is written, reviewed and approved before its plan; each plan opens
 in VS Code for review before it is built (project rule).

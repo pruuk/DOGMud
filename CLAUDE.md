@@ -15,6 +15,10 @@ PID, the `grep -c` trap) live in `~/.claude/CLAUDE.md` and its hooks. This
 file holds only what is DOGMud's own.
 
 - Design proposals of roughly 30 to 40 lines; longer belongs in a file.
+- Split big work into several plans up front, each its own PR: work that
+  spans unrelated subsystems, mixes engine and content, or runs past about
+  8 to 10 tasks. Propose the split before drafting (owner 2026-12-08, after
+  touch 3n's one plan took nine review rounds).
 - The brainstorming visual companion is a standing yes.
 - A flaw found mid-task widens scope, it does not cut it.
 - Fix flaws in delivered work rather than reverting the work.
