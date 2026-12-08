@@ -10,7 +10,9 @@ description: >
   side the land opens into windblown grassland, thin and dry. The stones
   nearest the track are not carved (or if they were, the weather has
   taken the detail), but they lean with a deliberateness that suggests
-  something more than settling. You are entering old ground.
+  something more than settling. You are entering old ground. The track
+  shows no single maker. It belongs to all the feet that ever came this
+  way and intends to outlast them all.
 biome: land
 coord:
   x: 45
@@ -24,9 +26,6 @@ exits:
   west:
     roomid: 5332
 nouns:
-  track: Worn to near-clay hardness by countless crossings, the track
-    shows no single maker. It belongs to all the feet that ever came
-    this way and intends to outlast them all.
   megaliths: The first outlying stones stand at an irregular spacing
     that feels deliberate without being precise, like the spacing of
     old trees that remember when the land around them was young.

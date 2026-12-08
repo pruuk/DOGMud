@@ -12,7 +12,10 @@ description: >
   points still true. The lake and the town are fully visible below, laid
   out small and distinct. This is where newcomers are brought to learn
   the sling. The range is safe, the marks are clear, and the wind here
-  at the terrace lip is honest about what it intends.
+  at the terrace lip is honest about what it intends. The range shoots
+  east toward the terrace's far end, and someone has painted the
+  distance-marks with red ochre so they read clearly even in flat
+  light.
 biome: cliffs
 coord:
   x: 47
@@ -33,10 +36,6 @@ nouns:
     practice shafts that were left in rather than pulled. The outer
     ring of each target is the most heavily used, the center cleaner
     than it ought to be.
-  range: The range is oriented to shoot east toward the terrace's far
-    end, the distance-marks scored into the stone at measured
-    intervals. Someone has painted the marks with red ochre so they
-    read clearly even in flat light.
 idlemessages:
 - A spent shaft in one of the straw butts shifts in the wind and
   then is still.

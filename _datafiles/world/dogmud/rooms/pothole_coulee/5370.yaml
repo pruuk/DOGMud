@@ -10,7 +10,9 @@ description: >
   sky; that is Wolfwater, and the open steppe the wolves once ran. Behind
   and east, the thin trail you walked drops back toward the mire and the
   other, clearer spring. The two waters and their two countries, joined by
-  one quiet path along the rim.
+  one quiet path along the rim. It drops east behind you toward the mire
+  and Clearwater Spring. Few have walked it; the grass closes over it
+  between users.
 biome: land
 coord:
   x: 44
@@ -25,9 +27,6 @@ nouns:
   steppe: Open grassland running flat and wide to the horizon, the same
     high dry country the pack once hunted, quiet now and unheld. The wind
     owns it; nothing else moves on it that you can see.
-  trail: The quiet path along the southern rim, dropping east behind you
-    toward the mire and Clearwater Spring, climbing west ahead toward
-    Wolfwater. Few have walked it; the grass closes over it between users.
 idlemessages:
 - The steppe wind takes the last of the coulee's damp off your skin and replaces it with dry air.
 - Westward the Wolfwater pool throws back a coin of bright sky, close

@@ -10,7 +10,10 @@ description: >
   edge, slow distortions like heat-haze above summer stones, though the ground
   beneath your boots holds no heat at all. Shapes move in the corner of the
   eye, dark suggestions that vanish when you turn, leaving only the still air
-  and the faint impression that something turned with you.
+  and the faint impression that something turned with you. The hollow is
+  a natural depression in the grove floor, and it holds its cold and its
+  rippling air whatever the weather. The earth at the center is bare.
+  Nothing grows in the space where the veil thins most.
 biome: forest
 coord:
   x: 42
@@ -29,9 +32,6 @@ nouns:
   veil: Invisible but palpable, the thinning between worlds that the old
     adepts sought out deliberately, believing it sharpened focus to work
     in a place where the Folding pressed close. Here it presses very close.
-  hollow: A natural depression in the grove floor, the hollow holds its
-    cold and its rippling air independent of weather. The earth at the
-    center is bare. Nothing grows in the space where the veil thins most.
   air: Cold and still, it hangs in the hollow without drifting. At the
     edges it ripples like heat-haze, though it gives off no heat at all.
 idlemessages:

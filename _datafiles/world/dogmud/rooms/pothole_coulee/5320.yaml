@@ -12,7 +12,10 @@ description: >
   negotiation with stability. Something old has claimed this thinness for
   itself. You cannot see it directly, but the place knows it is here.
   The gap leans toward it, the fraying accelerates near it, the air
-  draws back from where it rests.
+  draws back from where it rests. The place exerts a kind of gravity
+  that has nothing to do with weight. You are pulled toward the center
+  of it without moving, and you sense that the place is aware of you,
+  and has been for longer than you have been aware of it.
 biome: cliffs
 coord:
   x: 41
@@ -31,10 +34,6 @@ nouns:
     resealing. Light passes through it that carries no heat. The air
     that moves through it carries no smell. It is the thinnest place
     in the world, and something has been living in the thinness.
-  place: The place exerts a kind of gravity that has nothing to do
-    with weight. You are pulled toward the center of it without moving,
-    the attention, the awareness, the sense that the place is also
-    aware of you and has been for longer than you have been aware of it.
 idlemessages:
 - The gap pulses once, a slow contraction and release, like breathing.
 - The ground at the center of this place frays for a moment,

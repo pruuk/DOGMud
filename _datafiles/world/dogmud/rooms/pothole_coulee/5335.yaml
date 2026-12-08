@@ -12,7 +12,11 @@ description: >
   worn path from the circle's heart south toward the track, bare patches
   where stalls or tents have stood often enough to discourage the grass.
   Empty now, the green holds the quiet of a place that knows it will be
-  full again before long.
+  full again before long. The green is not quite level: the southwest
+  corner rises a hand's breadth above the rest, high enough to stand on
+  and be seen. Over time this small elevation has become the
+  speaking-place, the spot where announcements are made and arguments
+  are put to the group.
 biome: land
 coord:
   x: 44
@@ -32,11 +36,6 @@ spawninfo:
   respawnrate: 5 rounds
 - mobid: 9159
 nouns:
-  green: The mustering green is not quite level, the southwest corner
-    rises a hand's breadth above the rest, high enough to stand on and
-    be seen. Over time this small elevation has become the speaking-place,
-    the spot where announcements are made and arguments are put to the
-    group.
   ash: The ring of fire-blackened stones at the green's center holds
     ash from the most recent gathering, not yet rained away, which
     means it was not long ago. The char smell is faint but present,

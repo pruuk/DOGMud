@@ -12,7 +12,11 @@ description: >
   It is a commanding stand, the kind of position an experienced
   marksman takes and does not give up easily. The wind at this
   height is a different thing entirely: steadier, colder, with a
-  resonance to it that the gusts below don't carry.
+  resonance to it that the gusts below don't carry. Standing here you are
+  the highest thing on this stretch of country, and whoever holds this
+  ground controls everything below. There is no higher ground nearby to
+  be shot from. Taking this position means committing to it; giving it
+  up means crossing open ground under fire.
 biome: cliffs
 coord:
   x: 49
@@ -27,19 +31,6 @@ exits:
     roomid: 5366
 spawninfo:
 - mobid: 9169
-nouns:
-  overlook: The overlook is the bluff's summit, the place where the
-    ground runs out and the sky takes over. Standing here you are
-    the highest thing on this stretch of country. The position is
-    obvious and deliberate, whoever holds this ground controls
-    everything below, and they know it.
-  stand: A marksman's stand in the truest sense, open to every
-    direction, no higher ground nearby to be shot from, every
-    approach exposed. Taking this position means committing to it.
-    Giving it up means crossing open ground under fire. It is not
-    a position you abandon lightly.
-noun_labels:
-  overlook: Over- look
 idlemessages:
 - The overlook gives you everything at once, the whole coulee, the
   far walls, the country beyond. It is a great deal of world to

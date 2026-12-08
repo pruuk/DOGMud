@@ -10,7 +10,9 @@ description: >
   clearing floor in no particular order: ribs, long bones, things
   that are no longer identifiable. The smell of old blood has soaked
   into the ground. There is no safe way to stand still here; every
-  direction offers line of sight and no cover.
+  direction offers line of sight and no cover. The flattened arcs tell
+  you what uses this space and how it moves: circling, cutting off
+  retreat, running prey down from every angle. This is where hunts end.
 biome: forest
 coord:
   x: 43
@@ -34,12 +36,6 @@ nouns:
     fragments past recognition. None of them belong to anything that
     won a fight here. The oldest are pale and dry; the newest still
     carry a faint dark stain where they meet the earth.
-  clearing: Wide open ground with nothing to break a charge. The
-    flattened arcs in the grass tell you what uses this space and
-    how it moves, circling, cutting off retreat, running prey down
-    from every angle. This is where hunts end.
-noun_labels:
-  clearing: Clear- ing
 idlemessages:
 - Something has passed through here recently. The turned earth at the
   clearing's edge is still moist.

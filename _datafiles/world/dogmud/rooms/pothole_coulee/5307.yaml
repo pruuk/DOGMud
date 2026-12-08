@@ -11,7 +11,11 @@ description: >
   canopy grown close and tangled, and even at this distance the air
   between their trunks looks different from ordinary shadow: thicker,
   quieter, the wrong shade. The sanctuary ends here. Whatever waits in
-  that grove, it waits just past its edge.
+  that grove, it waits just past its edge. The rim is bare rock, the
+  edge crumbling in places where frost has worked into the joints over
+  many winters. Looking out over the coulee from this height, you can
+  trace the pale thread of the road far below and the dark smear of the
+  marsh beyond.
 biome: cliffs
 coord:
   x: 43
@@ -25,10 +29,6 @@ exits:
   north:
     roomid: 5308
 nouns:
-  rim: The coulee rim is bare rock here, the edge crumbling in places
-    where frost has worked into the joints over many winters. Looking
-    out over the coulee from this height, you can trace the pale thread
-    of the road far below and the dark smear of the marsh beyond.
   wind: The wind up here is not the same as the wind below. It moves
     in long slow pulses rather than gusts, as though the coulee is
     breathing. It carries cold in it, even in mild weather, drawn up

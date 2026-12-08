@@ -11,7 +11,10 @@ description: >
   repeated figure, a circle crossed by three lines, worn nearly flush
   with the stone by weather and by hands that have touched it in passing
   for longer than anyone now living can account for. The steppe opens wide
-  to the south, and to the north the shrine waits above.
+  to the south, and to the north the shrine waits above. The steps are
+  fitted work, old enough that the joints between them have grown nearly
+  invisible under the moss. Each tread is worn slightly concave at its
+  center by the passage of feet over what must be many generations.
 biome: land
 coord:
   x: 42
@@ -23,10 +26,6 @@ exits:
   north:
     roomid: 5342
 nouns:
-  steps: The stone steps are fitted work, old enough that the joints
-    between them have grown nearly invisible under the moss. Each tread
-    is worn slightly concave at its center by the accumulated passage
-    of feet over what must be many generations.
   moss: The moss is a deep, almost black green here, thriving on the
     steady seep of moisture through the mound. It gives a little under
     a boot heel and springs back slowly, like something half-asleep.

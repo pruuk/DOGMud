@@ -17,6 +17,11 @@ description: >
   relaxed authority of someone who has already measured every angle. The
   chamber offers no good cover, only the walls themselves, and reaching
   them means crossing open ground that carries every sound you make.
+  The floor tilts perhaps two degrees south and is clean of debris, so
+  anything dropped here would be immediately visible. The canyon here is
+  a box with two long axes, south toward the narrows and north toward
+  the bend, so you are visible from both directions at once: the slot
+  is a shooting gallery and you are standing in the middle of it.
 biome: cliffs
 # 2026-10-17 newbie quest audit (B1): the canyon scout here is the target of
 # quests 51 and 59, and an aimed shot needs full sight. The crystal veins (see
@@ -39,15 +44,6 @@ nouns:
   veins: The crystal veins branch through the walls like frost on a
     window, pale and finger-thin. Their glow is cold and steady, the same
     at noon as at midnight, and it leaves no corner of the floor dark.
-  floor: The stone floor is smooth and pale, worn by old water into a
-    nearly flat surface that tilts perhaps two degrees south. It is clean
-    of debris, and anything dropped here would be immediately visible, and
-    any sound made here would ring off it and find the walls in every
-    direction.
-  slot: The canyon here is a box with two long axes, south toward the
-    narrows, north toward the bend. Both directions are open and clear,
-    which means you are visible from both directions simultaneously. The
-    slot is a shooting gallery and you are standing in the middle of it.
 idlemessages:
 - A loose stone somewhere in the canyon produces a single tap. The
   floor sends back five versions of it from five different angles.

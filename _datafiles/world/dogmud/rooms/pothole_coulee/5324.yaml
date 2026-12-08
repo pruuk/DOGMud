@@ -12,7 +12,10 @@ description: >
   It has the settled appearance of a place where things are always
   in use and always exactly where they belong. The folk-elder of the
   homestead works from this yard most mornings, greeting those who
-  come to learn or to trade or simply to ask after the old ways.
+  come to learn or to trade or simply to ask after the old ways. The
+  earth underfoot is neither mud nor stone but compressed to something
+  close to either. Everything flows through here and leaves a trace of
+  itself.
 biome: farmland
 coord:
   x: 46
@@ -32,9 +35,6 @@ exits:
 spawninfo:
 - mobid: 9153
 nouns:
-  yard: The yard has the density of long use underfoot, not mud,
-    not stone, but earth compressed to something close to either.
-    Everything flows through here and leaves a trace of itself.
   longhouse: The longhouse is the oldest structure on the homestead,
     its roof-ridge bowed slightly with age but sound, the timbers
     well-jointed and maintained. A warm light shows at the door.

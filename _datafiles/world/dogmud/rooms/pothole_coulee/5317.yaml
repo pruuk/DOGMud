@@ -9,7 +9,11 @@ description: >
   beneath it. No chain, no column, no logic. The slab simply is here,
   adrift at height, and being here requires a particular quality of trust
   in the ground to remain ground. The stars that wheel past the edge as
-  the slab turns are not stars you know the names of.
+  the slab turns are not stars you know the names of. The slab is pale
+  limestone, broad and smooth, with faint markings near its center that
+  might be old etchings or might be the way the rock fractured. The
+  surface is level; whatever force holds it here also holds it upright.
+  The edges are sharp and clean, as though cut.
 biome: cliffs
 coord:
   x: 40
@@ -23,10 +27,6 @@ exits:
 spawninfo:
 - mobid: 9150
 nouns:
-  slab: Pale limestone, broad and smooth, with faint markings near its
-    center that might be old etchings or might be the way the rock
-    fractured. The surface is level; whatever force holds it here also
-    holds it upright. The edges are sharp and clean, as though cut.
   stars: At the slab's edge, where sky meets the turning horizon, unfamiliar
     stars drift past in slow procession. They are too bright for day and
     too steady for night. They have been there since before you arrived,

@@ -26,11 +26,6 @@ exits:
 spawninfo:
 - mobid: 9167
 nouns:
-  perch: The perch is a shooter's position, constructed and occupied
-    by someone who knew their business. The windbreak drops you below
-    the skyline, so you become difficult to see from below while the
-    approaches below remain visible to you. It is a good position.
-    It has been used.
   windbreak: Three courses of flat stone wedged into a low wall along
     the bluff's north face. The work is rough but the logic is sound.
     The break cuts the constant lateral wind without blocking the

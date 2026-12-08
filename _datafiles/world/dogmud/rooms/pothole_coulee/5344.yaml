@@ -15,7 +15,12 @@ description: >
   at angles the eye does not expect. The vault goes no further west.
   Whatever was stored or sealed here is either still present beneath
   the fallen earth, or was removed so long ago that the earth has
-  had centuries to forget the shape of its absence.
+  had centuries to forget the shape of its absence. The vault's
+  visible walls taper toward one another in a slight inward lean, as
+  though the whole chamber was designed to resist pressure from
+  outside. It has worked. The stonework is intact under the
+  accumulated earth. The original ceiling, where it shows above the
+  soil line, is a single continuous arch.
 biome: fort
 coord:
   x: 41
@@ -25,11 +30,6 @@ exits:
   east:
     roomid: 5343
 nouns:
-  vault: The vault's visible walls taper toward one another in a
-    slight inward lean, as though the whole chamber was designed to
-    resist pressure from outside. It has worked. The stonework is
-    intact under the accumulated earth. The original ceiling, where
-    it shows above the soil line, is a single continuous arch.
   stonework: The crystalline grain in the stone catches light
     unexpectedly, a flicker at the edge of vision when you move
     the angle of your head. The material is similar to the rest of

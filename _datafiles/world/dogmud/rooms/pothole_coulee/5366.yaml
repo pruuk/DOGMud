@@ -11,6 +11,10 @@ description: >
   share it. The footing is solid and narrow, the rock curved at
   the back to deflect wind away from the shooter's position. This
   is not a place you find by accident. This is a place you protect.
+  Even someone who held the overlook might not look east and find it.
+  The stone curves at just the right angle to shelter a shooter from
+  wind and from sight both. It is one of the best positions on the
+  bluff, and whoever claimed it told no one.
 biome: cliffs
 coord:
   x: 50
@@ -22,12 +26,6 @@ exits:
 spawninfo:
 - mobid: 9168
 nouns:
-  roost: The roost is a secret within a secret. Even someone who
-    held the overlook might not look east and find it. The stone
-    curves at just the right angle to shelter a shooter from
-    wind and from sight both, while leaving the line east and down
-    completely clear. It is one of the best positions on the
-    bluff. Whoever claimed it told no one.
   line: The shooting-line from the roost is the finest on the bluff.
     It runs east and low at an angle that covers ground the perch
     and the overlook cannot see. From this position a marksman

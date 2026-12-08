@@ -11,7 +11,11 @@ description: >
   something resolved. At the far edge, where the scabland fades into a
   pale horizon, a faint seam runs along the stone, a place where the
   Folding once ran and has now been closed, healed over like scar tissue,
-  a mark that will last longer than the memory of what made it.
+  a mark that will last longer than the memory of what made it. The calm
+  is not silence. Stone still creaks at the cold, but the quality of the
+  air has changed. Something that was taut has released. It is the calm
+  that follows a long effort, the absence of pressure rather than the
+  absence of sound.
 biome: cliffs
 coord:
   x: 41
@@ -21,11 +25,6 @@ exits:
   south:
     roomid: 5320
 nouns:
-  calm: It is not silence. The wind still moves, stone still creaks
-    at the cold, but the quality of the air has changed. Something
-    that was taut has released. The calm is the kind that follows
-    a long effort, the absence of pressure rather than the absence
-    of sound.
   seam: A thin line in the stone at the horizon's edge where the world
     was once open and has been closed again. The rock along it is
     smooth and slightly brighter than the stone to either side, as

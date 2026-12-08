@@ -15,7 +15,9 @@ description: >
   whisper here becomes a shout at the chamber's far end. A bowstring
   loosed here would carry clean and true down the whole length of the
   slot, and whatever is in that northern room would hear the draw long
-  before the arrow arrived.
+  before the arrow arrived. The stone of the narrows is cold and slightly
+  damp, sweating in the shadow. This is a chokepoint that anyone moving
+  south must pass through, single-file, exposed.
 biome: cliffs
 # 2026-10-17 newbie quest audit (B1): quests 51 and 59 fire north from here at
 # the scout, and an aimed shot needs full sight. The crystal veins (see the
@@ -40,13 +42,8 @@ nouns:
     slightly beyond, but the corridor is straight and unbroken. A patient
     shooter with a clear eye could reach the far end of it without moving
     a step.
-  narrows: The walls press in to arm's reach on each side. The stone is
-    cold and slightly damp, sweating in the shadow. This is the tightest
-    point in the whole canyon, a chokepoint that anyone moving south
-    must pass through, single-file, exposed.
 noun_labels:
   sightline: Sight- line
-  narrows: Nar- rows
 idlemessages:
 - The narrows carry sound in both directions without losing any of it.
 - Something shifts at the far end of the sightline, a shadow adjusting

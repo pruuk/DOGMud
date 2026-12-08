@@ -9,7 +9,10 @@ description: >
   pools in the low places regardless of where the sun is, shadow that has
   collected and thickened over time until it holds its shape without the dark
   to feed it. The air has a faint resistance, as though the space itself is
-  gently correcting every movement.
+  gently correcting every movement. The path is worn but unreliable. It
+  carries the marks of boots in the soft earth, yet their spacing is
+  wrong, too wide in some places, overlapping in others, as though the
+  walkers kept finding themselves elsewhere mid-stride.
 biome: dense_forest
 coord:
   x: 42
@@ -23,10 +26,6 @@ exits:
 spawninfo:
 - mobid: 9147
 nouns:
-  path: Worn but unreliable, the path carries the marks of boots in the
-    soft earth, yet their spacing is wrong, too wide in some places,
-    overlapping in others, as though the walkers kept finding themselves
-    elsewhere mid-stride.
   shadow: It pools in the low places independent of light source, dark
     and slightly more solid than shadow ought to be. Touch it and the
     cold goes deeper than the air accounts for.

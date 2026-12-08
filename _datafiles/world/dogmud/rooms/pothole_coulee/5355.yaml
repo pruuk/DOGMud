@@ -13,6 +13,11 @@ description: >
   has used this spot before. There are scuff marks on the stone that
   suggest long hours of patient waiting, and a clear field of view west
   into the canyon mouth that a careful eye could use to great advantage.
+  The ledge is a natural shelf fractured away from the main wall and
+  tilted slightly outward, wide enough to stand on comfortably and long
+  enough to lie prone along. The stone underfoot is rough and offers
+  solid purchase. It is a platform built by accident and useful by
+  design.
 biome: cliffs
 coord:
   x: 50
@@ -24,11 +29,6 @@ exits:
 spawninfo:
 - mobid: 9164
 nouns:
-  ledge: A natural shelf of limestone, fractured away from the main wall
-    and tilted slightly outward. It is wide enough to stand on comfortably
-    and long enough to lie prone along. The stone underfoot is rough and
-    offers solid purchase. This is a platform built by accident and
-    useful by design.
   cover: The tilted slab on the ledge's north edge is easily chest-high
     when you kneel. It is old stone, dense and unmoved by anything short
     of a siege weapon. The angle it creates means you can see west into

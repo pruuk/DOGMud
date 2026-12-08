@@ -15,7 +15,9 @@ description: >
   toward the head of the canyon where the walls begin to rise and the
   light shifts. The bend is the most tactically complex stretch of the
   whole slot: nothing is certain here, and the rockfall makes every
-  movement a decision.
+  movement a decision. The canyon changes direction here by perhaps
+  forty degrees, enough to make a shadow zone that neither end can fully
+  cover. It is the kind of bend that benefits whoever knows it better.
 biome: cliffs
 coord:
   x: 49
@@ -35,10 +37,6 @@ nouns:
     rim in some past collapse and have been here long enough to seem
     permanent. Some of the gaps between them are wide enough to step
     through. None of them are wide enough to sprint through.
-  bend: The canyon changes direction here by perhaps forty degrees,
-    enough to break the long sightlines from the south and create a
-    shadow zone that neither end can fully cover. It is the kind of
-    bend that benefits whoever knows it better.
 noun_labels:
   rockfall: Rock- fall
 idlemessages:

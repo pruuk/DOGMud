@@ -8,7 +8,8 @@ description: >
   feeding the spring back the way you came. Ahead the ground begins to open
   and lift, the green murk of the swamp giving over to bare pale stone and
   the first clean light. It is the kind of trail that knows where it is
-  going even when you do not.
+  going even when you do not. Faint but sure, worn by animals or by
+  older feet, it is narrow and unhurried and it does not double back.
 biome: land
 coord:
   x: 46
@@ -20,9 +21,6 @@ exits:
   west:
     roomid: 5368
 nouns:
-  trail: The track is faint but sure, worn by animals or by older feet,
-    running west along the base of the rock away from the mire. It is
-    narrow and unhurried and it does not double back.
   seep: Thin runs of cold seep-water thread down the pale stone, catching
     the light, feeding back toward the spring. They are clean, the first
     clean water the south country offers.
