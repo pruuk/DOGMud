@@ -51,6 +51,9 @@ nouns:
     back from the rim is not written anywhere because
     everyone who works here already knows, and no one
     else should be close enough to need it.
+noun_labels:
+  scraping beam: Beam
+  lime barrels: Bar- rels
 idlemessages:
 - The scrape of blade on wet hide carries across the
   yard in a long pull, then the hide is repositioned

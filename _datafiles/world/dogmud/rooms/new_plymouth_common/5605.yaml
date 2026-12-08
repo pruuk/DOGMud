@@ -52,6 +52,9 @@ nouns:
     and the vendor at the near end collects them with the
     steady rhythm of someone who has made this calculation
     a thousand times.
+noun_labels:
+  braziers: Bra- ziers
+  trestle table: Table
 idlemessages:
 - A vendor calls a price and then calls it again because
   the first time the noise ate it.

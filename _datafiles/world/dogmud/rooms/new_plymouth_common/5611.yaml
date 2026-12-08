@@ -47,6 +47,8 @@ nouns:
     and move on. The stone records all of it in the
     slight hollow of its center, too gradual to see year
     by year, visible now to anyone who looks.
+noun_labels:
+  offering bowl: Bowl
 idlemessages:
 - A woman stops at the shrine, touches the rim of the
   offering bowl with two fingers, and continues on

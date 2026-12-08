@@ -50,6 +50,9 @@ nouns:
     Two children are playing it now, the rules clearly
     modified from whatever the original was. One
     disputes the other's count. The dispute is not new.
+noun_labels:
+  dry fountain: Foun- tain
+  chalk hopscotch: Hop- scotch
 idlemessages:
 - The children's game reaches its disputed turn and
   breaks into a short argument, then resumes without

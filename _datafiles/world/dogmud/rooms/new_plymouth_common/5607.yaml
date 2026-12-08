@@ -48,6 +48,8 @@ nouns:
     and moves between them with the efficiency of someone
     who has optimized this exact motion over many years.
     She does not ask what you want. She reads the room.
+noun_labels:
+  benches: Bench- es
 idlemessages:
 - Someone at the far table makes a point, brings their
   cup down for emphasis, and the table laughs.

@@ -48,6 +48,9 @@ nouns:
     inside. A boy sits on a third with his feet in the
     gutter, doing nothing, in the expert way of children
     who are actually doing a great many things internally.
+noun_labels:
+  gutter channel: Chan- nel
+  doorstoops: Door- stoops
 idlemessages:
 - The gutter-channel runs faster for a moment as someone
   above empties a basin into it, then settles back to its

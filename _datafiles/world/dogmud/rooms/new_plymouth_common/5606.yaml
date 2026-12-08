@@ -55,6 +55,8 @@ nouns:
     of the interior come out to meet you with the
     frankness of an establishment that has nothing to
     hide and a great deal to offer.
+noun_labels:
+  doorway: Door- way
 idlemessages:
 - The door swings open and a wave of warmth and noise
   comes out briefly; two people enter and it falls shut

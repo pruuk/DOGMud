@@ -53,6 +53,8 @@ nouns:
     disagreement in progress about whether a measure of
     dried beans weighed correctly this morning or did not,
     and both parties have witnesses.
+noun_labels:
+  weighing beam: Beam
 idlemessages:
 - A vendor shouts a price. A customer shouts back. The
   vendor comes down a little. The customer comes up a

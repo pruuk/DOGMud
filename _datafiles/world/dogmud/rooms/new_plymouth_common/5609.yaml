@@ -59,6 +59,8 @@ nouns:
     explains it verbally to new arrivals with the air of
     someone who has simplified the explanation many times
     and has not yet achieved clarity.
+noun_labels:
+  steam room door: Steam door
 idlemessages:
 - Steam escapes in a long breath as the bath door opens,
   hangs in the cooler air of the anteroom, and slowly

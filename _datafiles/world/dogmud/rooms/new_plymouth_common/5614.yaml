@@ -57,6 +57,8 @@ nouns:
     woman in the afternoons, one or the other through
     the evening. The building's tenants seem to find
     this reassuring. It is less clear whether you do.
+noun_labels:
+  watchful window: Window
 idlemessages:
 - The rent-board's glass catches a reflection of the
   street and throws it back crooked.

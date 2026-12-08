@@ -54,6 +54,8 @@ nouns:
     They are pay before you sleep, no fire in the rooms, and no
     fighting on the premises that cannot be quickly
     resolved.
+noun_labels:
+  dice scratched step: Step
 idlemessages:
 - The old man on the steps makes a pronouncement; the
   men around him receive it with the attention it is due.

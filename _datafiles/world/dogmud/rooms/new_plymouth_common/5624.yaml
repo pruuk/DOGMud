@@ -57,6 +57,8 @@ nouns:
     is wider at the back than the front, tapering inward
     in a way that suggests what it held was not simply
     stored but positioned.
+noun_labels:
+  gray material seam: Seam
 idlemessages:
 - The silence here is not empty. It is the silence of
   a space sealed off from living sound long enough that

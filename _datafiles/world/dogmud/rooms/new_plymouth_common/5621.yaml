@@ -51,6 +51,8 @@ nouns:
     his expression is more bored than hostile. He looks
     at you the way a door looks at someone who has not
     yet noticed it is locked.
+noun_labels:
+  bouncer: Boun- cer
 idlemessages:
 - The crowd-sound from below rises a half-tone and
   then subsides. Something happened, or almost

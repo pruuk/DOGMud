@@ -51,6 +51,8 @@ nouns:
     in the Common work. They run from the north and curve
     slightly at the crest of the rise where the grade
     changes and drivers lean back on the handles.
+noun_labels:
+  handcart track: Track
 idlemessages:
 - A handcart comes down from above, wheels squealing
   slightly, driver leaning back against the grade.

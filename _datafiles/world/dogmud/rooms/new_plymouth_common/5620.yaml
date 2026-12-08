@@ -46,6 +46,8 @@ nouns:
     distance. A mortar and pestle sits at the end of
     the shelf with a residue in it that is still faintly
     damp. She was working not long ago.
+noun_labels:
+  unlabeled jars: Jars
 idlemessages:
 - The brazier in the corner puts out a thin, even
   warmth and a smell of something resinous added to

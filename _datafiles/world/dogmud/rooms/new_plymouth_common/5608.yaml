@@ -57,6 +57,9 @@ nouns:
     warm at the near end and grey and cooler at the far
     end, and the women have opinions about which end
     is better.
+noun_labels:
+  cistern lid: Lid
+  washboards: Wash- boards
 idlemessages:
 - Wet cloth slaps the washboard in a hard rhythm, pauses,
   slaps again.

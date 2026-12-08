@@ -49,6 +49,8 @@ nouns:
     Someone has added a pencil annotation in the margin next to
     verse four that reads "true" and underlined it three times.
     One bottom corner has peeled free and curls in the wind.
+noun_labels:
+  boundary stone: Stone
 idlemessages:
 - A child darts across the street below the ward stone and
   vanishes into an alley on the Common side.

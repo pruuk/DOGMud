@@ -55,6 +55,8 @@ nouns:
     is old enough to have dried to brittleness but
     not old enough to have lost its meaning, which
     suggests the clinic behind the door is active.
+noun_labels:
+  curtained door: Door
 idlemessages:
 - The curtain in the door shifts in a draft from
   inside, and the herb-scent strengthens briefly.

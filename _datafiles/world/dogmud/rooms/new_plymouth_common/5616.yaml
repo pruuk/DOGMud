@@ -56,6 +56,9 @@ nouns:
     irregular light, and the smell at this stage is
     less acute than the pits, with more leather and less
     animal, which is relative comfort.
+noun_labels:
+  soaking pits: Pits
+  stretched hides: Hides
 idlemessages:
 - A tannery worker crosses the street between vat and
   frame with the deliberate stride of someone carrying

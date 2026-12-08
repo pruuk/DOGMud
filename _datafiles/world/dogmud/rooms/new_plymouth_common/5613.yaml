@@ -61,6 +61,9 @@ nouns:
     its weight across a floor that should be empty,
     pauses as if it has heard you listening, and then
     continues.
+noun_labels:
+  washing lines: Lines
+  barricaded stairwell: Stair- well
 idlemessages:
 - A window opens two floors up; an arm reaches out,
   shakes something that billows briefly, and withdraws.
