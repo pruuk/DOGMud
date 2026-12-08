@@ -22,9 +22,6 @@ nouns:
   rungs: Iron rungs driven into the stone at regular intervals, forming a
     crude ladder. The metal is worn smooth from climbing. The shaft above
     is too narrow to carry anything bulky, so goods must come down on ropes.
-  shaft: The shaft rises at a steep angle, too narrow for anything but a
-    single climber. Fresh air flows down from the top, so the exit must
-    open somewhere beyond the city walls.
 idlemessages:
 - Fresh air flows down the shaft, carrying the smell of open ground.
 - An iron rung creaks faintly as the stone around it shifts.

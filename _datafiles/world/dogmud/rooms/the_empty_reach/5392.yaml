@@ -14,7 +14,13 @@ description: >
   well above the flood line, a mass of flood debris is wedged in the exposed
   roots: grey driftwood and smaller things the water brought and left. Below,
   the dry streambed floor shows its history plainly in cracked mud and
-  water-cut walls and the patient accumulation of seasons.
+  water-cut walls and the patient accumulation of seasons. The mud has
+  cracked into plates each the width of a hand, lifting at their edges in
+  the heat, and the stones lie in the clean patterns only moving water
+  makes. The steep walls show the land's layers in thin pale strata, and a
+  groove worn into the east wall at knee height marks where the flood runs
+  deepest each season. Between floods the channel holds nothing but dust
+  and heat and wind and the slow spread of its own cracks.
 biome: land
 coord:
   x: -18
@@ -39,20 +45,6 @@ nouns:
     a uniform pale color. The box's split seam still holds.
     Whatever the flood took from somewhere upstream, some
     of it rode this far and stopped here, unclaimed.
-  dry streambed: The channel floor is a record of the water
-    that shaped it. It has cracked mud plates each the width of
-    a hand, lifting at their edges in the heat; water-
-    smoothed stones sorted by size and laid in the clean
-    patterns that only moving water makes. The walls are
-    cut steep and close, showing the layers of the land in
-    thin pale strata. A groove worn into the east wall at
-    knee height marks where the flood runs deepest each
-    season. Between floods the channel holds nothing but
-    dust and heat and wind and the slow expansion of its
-    own cracks.
-  channel: ":dry streambed"
-noun_labels:
-  dry streambed: Chan- nel
 idlemessages:
 - The wind runs down the gully between the cut banks and
   arrives with more force than it had on the flats above.

@@ -11,9 +11,12 @@ description: >
   candles burn on a ledge inside, a handful at different heights,
   their light pooled together in the dim recess. The lane's worn
   step at the threshold is hollowed in the
-  centre by generations of feet pausing here before entering. No
-  sound carries in from the street beyond; the lane holds its quiet
-  as though it always has.
+  centre by generations of feet pausing here before entering. The
+  lane is a short spur off North Market Street, the buildings pressing
+  close enough on both sides that there is no through-route. Its
+  cobbles are well-laid and swept clean near the shrine, dust and grit
+  building back up toward the open street. No sound carries in from
+  the street beyond; the lane holds its quiet as though it always has.
 biome: city_backstreet
 coord:
   x: -17
@@ -43,11 +46,6 @@ nouns:
     of feet pausing here, perhaps to remove a hat, to press a palm
     to the stone, or simply to stand still a moment before the
     business of the day resumes. The stone is clean and swept.
-  lane: The lane runs only this far. It is a short, quiet spur off North
-    Market Street, the buildings pressing close enough on both sides
-    that there is no through-route. Its cobbles are well-laid and
-    swept clean near the shrine end, dust and grit building back up
-    toward the open street.
 noun_labels:
   candles: Can- dles
 idlemessages:

@@ -8,7 +8,9 @@ description: >
   cables and roofed by a canopy of them so dense and so high that it
   makes a false sky, pricked with the pale points where anchor-knots
   catch the light. The cold sweet air stands almost still here,
-  pooled, heavy. This is a made place, a throne-space, and everything
+  pooled, heavy. This is a made and kept place, a throne-space: a
+  floor for a ruler to sit at the head of, to be approached across, to
+  watch a long approach from. Everything
   in the warren above was only the road to it: every fold and circle
   and doubled door was a fold in the one long road that ends on this
   floor. A single fold-gate at the court's
@@ -27,12 +29,6 @@ exits:
     roomid: 6437
     mapdirection: down
 nouns:
-  court: >
-    A hall's-worth of packed silk, level and broad, ringed by the
-    converging cables of the whole weave and roofed by a false sky of
-    them. It has the stillness of a made and kept place: a floor for
-    a ruler to sit at the head of, to be approached across, to watch
-    a long approach from.
   fold gate: >
     A single passage at the court's head, hung with drawn silk like a
     curtain over a door, leading in and down. The air past it is the

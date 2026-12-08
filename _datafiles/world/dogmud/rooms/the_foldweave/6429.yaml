@@ -3,7 +3,7 @@ zone: The Foldweave
 title: The Overlong Strand
 description: >
   The shaft from the gallery drops into a tunnel so narrow it is
-  barely a tunnel at all: a crawl-height throat of stone with a
+  barely a tunnel at all: a crawl-height throat of wet basalt with a
   single great guide-strand running its
   length, thick as a wrist, that you follow because there is nothing
   else to follow. And you follow it, and follow it. The
@@ -33,11 +33,6 @@ nouns:
     Pay it out hand over hand and the payout does not end where the
     stone ahead says it must. Something spun this to be walked, and
     spun more of it than the walking needs.
-  tunnel: >
-    A low throat of wet basalt, no more than twenty paces mouth to
-    mouth by the eye. The eye and the legs disagree. The mouth ahead
-    holds its distance, patient, and the strand keeps feeding through
-    your hands long after twenty paces are spent.
 idlemessages:
 - The guide-strand tightens under your hand and hums a single low note
   that goes on longer than a note should.

@@ -8,7 +8,9 @@ description: >
   because there is nothing in it that holds still to be measured
   against, only silk, silk in every direction folded through itself
   so that the near is the far and the far is near, a single chamber
-  wearing the shape of a warren. Underfoot the packed silk is warm.
+  wearing the shape of a warren. Turn in it and the turning does not
+  take you anywhere, because everywhere here is already here, folded
+  close. Underfoot the packed silk is warm.
   Overhead and around and somehow also below, the
   nest-heart hangs: the oldest weave,
   the first fold, the seed the whole overlong warren was spun outward
@@ -26,11 +28,6 @@ exits:
     roomid: 6436
     mapdirection: up
 nouns:
-  heart: >
-    A space with no measure to it: silk folded through silk until
-    near and far change places and a single chamber holds the reach of
-    a whole warren. Turn in it and the turning does not take you
-    anywhere, because everywhere here is already here, folded close.
   nest heart: >
     The oldest silk in the warren, hung at the fold's center: a dense
     dark seed of weave, layered past counting, from which every strand

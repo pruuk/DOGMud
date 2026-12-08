@@ -19,7 +19,14 @@ description: >
   who needed to leave something at the edge of the empty.
   The bare track runs on
   northward into the Empty Reach, the last waymark behind
-  you, the next nowhere visible.
+  you, the next nowhere visible. It runs due north, wide
+  enough for a single cart, its surface cracked in the dry
+  season into small plates that shift faintly underfoot. No
+  drainage, no grading, no marker naming the distance to the
+  next thing: just land shaped by use, running on into a
+  country that offers nothing except more of itself, the
+  distant capital waiting without urgency somewhere past the
+  visible horizon.
 biome: land
 coord:
   x: -18
@@ -44,17 +51,6 @@ nouns:
     The sage has crumbled to dust. The coin bears a profile
     worn smooth past recognition. The stones balance; the
     offerings remain; no name has been carved anywhere.
-  bare track: Where the gravel ends the earth takes over,
-    pale and hardpacked, carrying the pressure of enough
-    passage to make itself a road without anyone's help.
-    The track runs due north, wide enough for a single cart,
-    its surface cracked in the dry season into small plates
-    that shift faintly underfoot. No drainage. No grading.
-    No marker naming the distance to the next thing. Just
-    the land shaped by use, running on into a country that
-    offers nothing except more of itself; somewhere
-    past the visible horizon, the distant capital waiting
-    without urgency.
 noun_labels:
   boundary cairn: Cairn
 idlemessages:

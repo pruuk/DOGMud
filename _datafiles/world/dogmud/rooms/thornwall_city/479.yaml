@@ -7,8 +7,12 @@ description: The easternmost point of the city opens into a circular plaza surro
   than the limestone of the city buildings. Its gate is sealed with iron doors that
   have not opened in living memory, and the windows above are dark. The plaza itself
   is wide and mostly empty, used as an overflow market on busy days and a gathering
-  place for public announcements. A weathered board near the east road out of
-  the city is papered with notices and handbills. The citadel watches over it all with the patience of something that was old when the city was young.
+  place for public announcements. Its cobbles are grey, and at its center an
+  ancient mosaic has been worn nearly flat by foot traffic. The pattern might
+  once have shown a map or a sigil; now it is just a disc of coloured stone. A
+  weathered board near the east road out of the city is papered with notices
+  and handbills. The citadel watches over it all with the patience of
+  something that was old when the city was young.
 biome: city_thoroughfare
 coord:
   x: 7
@@ -43,10 +47,6 @@ nouns:
     at the rocky shelf, east out of the city. Hazard pay negotiable.
     Signed, R. Thorne, Geological Society.' The two notices have been pinned
     over each other several times, each side refusing to yield the better spot.
-  plaza: A circular cobblestoned plaza, its center marked with an ancient mosaic
-    that has been worn nearly flat by foot traffic. The mosaic's pattern might
-    once have depicted a map or a sigil, but now it is just a disc of coloured
-    stone set into grey cobbles.
 noun_labels:
   citadel: Cita- del
 idlemessages:

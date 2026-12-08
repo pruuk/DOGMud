@@ -21,7 +21,16 @@ description: >
   worn by hands and the press of offerings over years.
   The northern road runs on
   from here into the haze, direct and purposeful, toward
-  smoke that grows no closer as you watch it.
+  smoke that grows no closer as you watch it. It is the same
+  road that has carried grain wagons south through the vale
+  for generations, but here its character changes: the
+  surface heavier-maintained, the wheel-ruts deeper and
+  fresher, the verge cut back wider for the larger loads
+  coming south from the works. It crests the near ridge and
+  drops from view. The sound of the grain country falls away
+  almost at once, and in its place a low irregular percussion
+  arrives on the wind in fragments from the distance: quarry
+  work, or the stamp of mills.
 biome: farmland
 coord:
   x: -18
@@ -49,21 +58,6 @@ nouns:
     a couple of copper coins, a stub of candle, a sprig
     of dried grain from the fields behind, placed face-down
     on the stone's foot.
-  northern road: The road running north from this point
-    is the same road that has carried grain wagons south
-    through the vale for generations, but here its
-    character changes. The surface is heavier-maintained,
-    the wheel-ruts deeper and fresher, the verge cut back
-    wider to accommodate larger loads coming south from
-    the works. The road crests the near ridge and drops
-    from view, the haze above the descent thickening with
-    smoke and pale stone-dust. The sound of the grain
-    country falls away almost at once. What replaces it
-    is a low irregular percussion from distance, quarry
-    work, or the stamp of mills, arriving on the wind
-    in fragments.
-noun_labels:
-  northern road: Road
 idlemessages:
 - The smoke above the northern horizon shifts in the wind
   and for a moment thickens, then disperses to a pale
