@@ -150,8 +150,8 @@ topics:
   label: What is a command?
   text: Everything you do here, you do by typing. A command is a word you type to
     act, and then you press Enter. Some commands work alone. Look is one. Many
-    take a thing to act on, the way a sentence has a verb and an object. Look guide
-    looks at the guide. Get token picks up the token. You have typed several
+    take a thing to act on, the way a sentence has a verb and an object. Look dewey
+    looks at Dewey. Get token picks up the token. You have typed several
     already, and every one of them was a command.
   hints: To see every command the game knows, type help.
   marked: true

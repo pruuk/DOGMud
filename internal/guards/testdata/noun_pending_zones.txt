@@ -25,7 +25,6 @@ new_plymouth_old_quarter
 new_plymouth_outskirts
 new_plymouth_sewers
 new_plymouth_temple
-newcomer_antechamber
 north_road
 north_road_north
 pothole_coulee

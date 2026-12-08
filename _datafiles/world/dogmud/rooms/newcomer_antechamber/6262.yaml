@@ -16,18 +16,10 @@ spawninfo:
     message: A fresh straw effigy is set on the post, faceless and patient.
     narraterespawn: true
 nouns:
-  effigy: >-
-    A man-shape of bound straw on a fixed post, charcoal smudges for eyes. It
-    jerks and flails on its pivot when struck, but there is no strength behind
-    it. It could never land a blow worth feeling. The safest sparring partner
-    you will ever have.
   ring: >-
     A rough circle scuffed into the grey floor by countless feet. Every soul
     who came through here learned to throw a punch, a spell, a shout in this
     same ring. The wear is oddly comforting.
-  dewey: >-
-    Dewey rolls both shoulders loose and nods you toward the effigy. 'No one
-    ever died against this fellow. Best place there is to make your mistakes.'
 idlemessages:
   - The effigy sways on its post and settles, straw whispering.
 y: -4

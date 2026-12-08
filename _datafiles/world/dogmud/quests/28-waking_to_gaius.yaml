@@ -42,10 +42,10 @@ steps:
   - id: looked
     description: "You took in the room around you."
     hint: "Words shown in a different color in a room are things you can
-      look at. Type look guide."
+      look at. Type look hands."
   - id: examined
-    description: "You looked closely at your guide. Reading is the first
-      survival skill."
+    description: "You looked closely at what was in front of you. Reading is
+      the first survival skill."
     # The stone is optional (Dewey's line offers it); the walk north is the
     # step, so the hint names both, as Dewey does.
     hint: "A close look often shows more. Type look stone to look closer,
@@ -170,7 +170,7 @@ rewards:
     a little proud. You are awake now, and the world is real.
 
 triggers:
-  # ── 6258 The Threshold: greet, hint, look, look guide, north ──
+  # ── 6258 The Threshold: greet, hint, look, look hands, north ──
   # The greeting grants nothing (#375 phase 7): quest 28 starts at Dewey's
   # offer topic waking_offer (dialogue/newcomer_antechamber/9491.yaml). A
   # newcomer has never played a MUD (R24, owner 2026-10-21), so Dewey says
@@ -223,15 +223,16 @@ triggers:
             - {delay: 0, text: "Good. Now take stock of where you stand. Look
                 shows you the room around you. Type look."}
 
-  # The room-noun lesson (owner ruling 2026-10-17): "guide" is a room noun
-  # of 6258 and its description names it, so it shows highlighted. The step
-  # keys on the action, never on the words typed (O14, 2026-12-04): a look
-  # at Dewey by any means (look dewey, a button's look #N) raises command
-  # look aimed at him, inside the look, and the room word guide is the
-  # look_at trigger below (O19). One action per step (#375 phase 7): a
-  # player who types look guide before a bare look is taught look first by
-  # the bare-look trigger below (both of these need 28-looked, so neither
-  # fires yet), then looks at the guide again.
+  # The room-noun lesson (owner ruling 2026-10-17; moved to "hands" 2026-12-07,
+  # "Drop all, move the lesson"): "hands" is a room noun of 6258 and its
+  # description names it, so it shows highlighted. The step keys on the
+  # action, never on the words typed (O14, 2026-12-04): a look at Dewey by any
+  # means (look dewey, a button's look #N) raises command look aimed at him,
+  # inside the look, and the room word hands is the look_at trigger below
+  # (O19). One action per step (#375 phase 7): a player who types look hands
+  # before a bare look is taught look first by the bare-look trigger below
+  # (both of these need 28-looked, so neither fires yet), then looks at their
+  # hands again.
   - event: command          # O14: looking at Dewey, typed or pressed
     command: look
     mob: 9491
@@ -249,24 +250,23 @@ triggers:
                 look often shows you more than the room did. Try the stone
                 under your feet. Type look stone."}
 
-  # O19: the room word `guide` finishes the step too. A look_at that fires
+  # O19: the room word `hands` finishes the step too. A look_at that fires
   # ends the command, so its text stands in for the look and must stay the
-  # guide noun's text in rooms/newcomer_antechamber/6258.yaml (a test holds
+  # hands noun's text in rooms/newcomer_antechamber/6258.yaml (a test holds
   # the two equal).
   - event: look_at
     room: 6258
-    noun: guide
+    noun: hands
     conditions:
       has: [28-looked]
       missing: [28-examined]
     actions:
       - grant: 28-examined
       - actor: >-
-          Wiry, plain-dressed, patient, and warm in a way nothing else here is. This
-          is Dewey, your guide, who came through this grey place once as frightened and
-          brand-new as you are now, and never quite left the threshold. Someone has to
-          catch the next ones as they wake. He watches you with the easy attention of
-          a person who has done this many times and still means every bit of it.
+          You turn your hands over. They are half-there: the grey light shows
+          through them at the edges, firming up even as you watch, as if you are
+          being remembered back into a body. Whatever this place is, you are not
+          finished arriving.
       - npc_say:
           mob: 9491
           lines:
@@ -276,9 +276,9 @@ triggers:
                 look often shows you more than the room did. Try the stone
                 under your feet. Type look stone."}
 
-  # The bare look. It matches look guide and look dewey too; the look at
+  # The bare look. It matches look hands and look dewey too; the look at
   # Dewey is raised inside the look and command_issued after it, and the
-  # guide look_at ends the command, so neither can follow this grant in the
+  # hands look_at ends the command, so neither can follow this grant in the
   # same command.
   - event: command_issued
     command: look
@@ -292,13 +292,13 @@ triggers:
           lines:
             - {delay: 0, text: "Good. See the words shown in a different
                 color? Those are things you can look at more closely. Try
-                one. Type look guide."}
+                one. Type look hands."}
 
   # The look lesson's reward (#375 phase 3a, owner ruling 9): a close look
   # at the threshold stone finds the names of everyone who woke here, Dewey's
   # among the oldest. A look_at trigger, so look, l, examine, exam
   # and read all reach it; its text replaces the stone's noun text, which
-  # hints at the find (ruling 7). Only after the guide lesson: a handled
+  # hints at the find (ruling 7). Only after the hands lesson: a handled
   # look_at skips command_issued, so an earlier `look stone` must stay
   # an ordinary look that the bare-look lesson above can count. Not a step:
   # the walk north is still the step, so Dewey's line ends with it.

@@ -6,8 +6,8 @@ description: >
   except for one worn stone. There are no walls here and no far distance,
   only a soft, formless hush, the pale
   in-between of a place that is not yet anywhere. And you are not alone in it.
-  Your guide stands close by, warm and solid where all else is vapor, watching
-  you wake with patient, friendly eyes. Even your own hands look only
+  Dewey, your guide, stands close by, warm and solid where all else is vapor,
+  watching you wake with patient, friendly eyes. Even your own hands look only
   half-there.
 biome: ether
 exits:
@@ -16,12 +16,6 @@ exits:
 spawninfo:
   - mobid: 9491
 nouns:
-  guide: >-
-    Wiry, plain-dressed, patient, and warm in a way nothing else here is. This
-    is Dewey, your guide, who came through this grey place once as frightened and
-    brand-new as you are now, and never quite left the threshold. Someone has to
-    catch the next ones as they wake. He watches you with the easy attention of
-    a person who has done this many times and still means every bit of it.
   hands: >-
     You turn your hands over. They are half-there: the grey light shows
     through them at the edges, firming up even as you watch, as if you are
@@ -37,10 +31,6 @@ nouns:
     feel. Its surface is polished to a shine, hollowed slightly at the center
     by the passage of every soul who ever woke here and stepped through. Fine
     lines run all around its edge, too neat and even to be wear.
-  dewey: >-
-    Wiry, plain-dressed, patient, and warm in a way nothing else here is.
-    Dewey watches you with the easy attention of someone who has done this
-    many times and still means it every time.
 idlemessages:
   - The grey light pulses, slow and soundless, like a breath.
 plane: 6
