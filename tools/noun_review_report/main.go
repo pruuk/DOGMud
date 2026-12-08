@@ -792,9 +792,6 @@ func reportRoom(zone string, r *rooms.Room, world map[int]*rooms.Room, tagged ma
 			}
 		}
 		note := ``
-		if r.RoomId == 468 && n.key == `portal` {
-			note = `TestThornwallTemplePortalLeadsBackToEsk (internal/guards/esk_return_portal_test.go) requires the noun "portal": removing it changes that guard (the owner's call)`
-		}
 		add(zone, `L6-leftoff`, zone, room, n.key, yn(n.hidden), why, reaches, yn(len(places) > 0), note)
 		if n.hidden {
 			st.leftOffHidden++

@@ -9,7 +9,8 @@ description: A natural alcove in the ridge's eastern face, sheltered
   scratched marks on the wall that might be tallies or crude maps.
   The space is dry, sheltered, and defensible. A travel-worn
   lockbox is wedged into a crack
-  near the back wall, half-hidden by the overhang's shadow.
+  near the back wall, half-hidden by the overhang's shadow. It is
+  Halix the steppe forager's, bound in waxed leather and iron strapwork.
 biome: cliffs
 coord:
   x: 16
@@ -35,10 +36,6 @@ nouns:
     Charred bone fragments and a few rusty nail heads lie in the
     debris. Whoever camped here was here long enough to eat
     several meals.
-  lockbox: A travel-worn lockbox bound in waxed leather and iron
-    strapwork. It is Halix the steppe forager's, secured against
-    weather and wandering hands alike. The latch is well-oiled
-    but the keyway shows the faint scratch-marks of long use.
 spawninfo:
 - mobid: 240
 - mobid: 372        # Halix, Steppe Forager (Stage 3.1)

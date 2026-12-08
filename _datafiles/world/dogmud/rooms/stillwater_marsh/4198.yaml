@@ -16,6 +16,7 @@ description: >
   own silence has soaked in. An ironbound
   lockbox sits tucked beneath the bedding
   pallet, hand-cut hardwood with a brass hasp worn smooth from use.
+  Tova keeps the overflow of her cycles in it.
 biome: swamp
 coord:
   x: -21
@@ -46,11 +47,6 @@ nouns:
     boils her tea here when she comes home from the marsh; the stone
     holds a little warmth even when the fire is out, and a handful of
     dry reed will catch it quickly again.
-  lockbox: |
-    A small ironbound lockbox tucked beneath the bedding pallet.
-    It is Tova the marsh forager's, hand-cut hardwood with a brass hasp and
-    a lock kept well-oiled but worn smooth from patient use. She keeps
-    the overflow of her cycles here.
 noun_labels:
   stilted hut: Hut
   bedding pallet: Pallet

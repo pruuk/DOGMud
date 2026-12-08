@@ -12,6 +12,8 @@ description: >
   south to West Shore Path and the track that runs north to Stargazer Cut.
   A small iron lockbox is chained to the
   post nearest the shore, its keyhole scratched bright by practice picks.
+  It holds nothing worth taking, and it locks itself again a little while
+  after someone opens it.
 biome: shore
 coord:
   x: 44
@@ -39,10 +41,6 @@ nouns:
     and thick enough to hide a wading body. They whisper and lean when the
     wind comes down the coulee. Dragonflies rest on the upper stalks
     between their darting runs over the open water.
-  lockbox: A small iron lockbox chained to the post nearest the shore. It
-    holds nothing worth taking. Its keyhole is scratched bright from years
-    of practice picks, and it locks itself again a little while after
-    someone opens it.
 noun_labels:
   coracle: Cor- acle
 spawninfo:

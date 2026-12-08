@@ -19,7 +19,8 @@ description: >
   in slow patient curing. The clearing has the unhurried
   quietness of a place lived in by one careful hand. A small
   ironbound lockbox sits tucked
-  beneath the lean-to's bedding pallet.
+  beneath the lean-to's bedding pallet. It is Kessa the fernway
+  forager's, and she keeps the surplus of her cycles in it.
 biome: forest
 coord:
   x: -16
@@ -53,11 +54,6 @@ nouns:
     pruning is old and well-healed, the trees tall enough that
     their canopies meet overhead and break the wind on three
     sides. The clearing is sheltered without being closed-in.
-  lockbox: |
-    A small ironbound lockbox tucked beneath the lean-to's
-    bedding pallet. It is Kessa the fernway forager's, a hand-cut
-    hardwood box with a brass hasp and a lock worn smooth
-    from patient use. She keeps the surplus of her cycles here.
 noun_labels:
   firepit: Fire- pit
 mutators:

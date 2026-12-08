@@ -24,10 +24,6 @@ exits:
   south:
     roomid: 3083
 nouns:
-  bones: A grim scatter of prey animal remains in varying
-    states of decay. Fresh bones with scraps of meat still
-    attached lie near older, sun-bleached specimens. Skulls,
-    leg bones, and rib cages predominate.
   ground: Dark-stained earth, the soil saturated with old blood.
     Shallow scrapes where wolves have buried meat for later
     are visible as disturbed patches of earth.

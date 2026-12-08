@@ -42,11 +42,6 @@ nouns:
   candles: Iron candle stands line the walls, each holding a thick tallow candle.
     The wax has dripped and pooled at the bases, building up in layered formations.
     The light they give is steady and warm.
-  portal: A ring of dark basalt stands on the slate beside the door, as tall
-    as a person and smooth as river stone. The air inside it shimmers silver
-    and hums faintly. It is made of the same stone as the old arch in the
-    Pothole Coulee, and it leads back to that arch, where Warden Esk keeps
-    watch. Type <ansi fg="command">enter portal</ansi> to go through.
   ring: A ring of dark basalt stands on the slate beside the door, as tall
     as a person and smooth as river stone. The air inside it shimmers silver
     and hums faintly. It is a portal back to the Pothole Coulee. Type

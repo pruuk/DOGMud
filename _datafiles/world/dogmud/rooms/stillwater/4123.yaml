@@ -18,7 +18,9 @@ description: >
   leads into the healer's alcove; a door south opens onto
   the herb garden behind. A worn iron-banded
   lockbox sits half-hidden
-  behind one of the altar's flanking columns.
+  behind one of the altar's flanking columns. It is Tova the
+  marsh forager's, kept here by some long-standing arrangement
+  with the temple.
 biome: interior
 mapsymbol: '+'
 maplegend: Temple
@@ -82,12 +84,6 @@ nouns:
     for as long as anyone remembers, and that the
     present building sits where it does because the
     spring sat there first.
-  lockbox: A sturdy iron-banded oak lockbox tucked
-    behind one of the altar's flanking columns,
-    Tova the marsh forager's, by some long-standing
-    arrangement with the temple. The lid latches
-    flush, the hasp worn smooth from years of
-    careful keying.
 noun_labels:
   candles: Can- dles
   windows: Win- dows
