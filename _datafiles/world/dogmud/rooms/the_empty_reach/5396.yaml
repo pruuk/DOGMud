@@ -48,6 +48,9 @@ nouns:
     on the rock edges and a thin scatter of ground grit mark
     where others have stepped. There is no margin for wandering.
     The field on either side promises a turned ankle at best.
+noun_labels:
+  columns: Col- umns
+  fissure: Fis- sure
 idlemessages:
 - The basalt clicks faintly, releasing the heat it stored by day.
 - A dry wind crosses the rock field, carrying grit and nothing else.

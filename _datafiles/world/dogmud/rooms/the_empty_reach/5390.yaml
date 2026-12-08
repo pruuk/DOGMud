@@ -55,6 +55,8 @@ nouns:
     offers nothing except more of itself; somewhere
     past the visible horizon, the distant capital waiting
     without urgency.
+noun_labels:
+  boundary cairn: Cairn
 idlemessages:
 - A hawk circles once above the track's first bend, drops
   a wing to look, and drifts south without descending.

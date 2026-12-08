@@ -60,6 +60,8 @@ nouns:
     tramped down by regular traffic going both directions.
     Shod-hoof prints mark the ground near the verge. The road
     is used daily here. What comes next is a real road again.
+noun_labels:
+  milestone: Mile- stone
 idlemessages:
 - The smoke thread rises, bends at altitude, disperses.
   A second follows. Someone is keeping that fire going.
@@ -68,7 +70,7 @@ idlemessages:
 - A breath of wind at the fold's crest carries something
   faint beneath the scrub smell. It is woodsmoke at the very
   edge of perception.
-- A wagon track branches west off the road for fifty paces
+- A wagon trail branches west off the road for fifty paces
   and ends at a low pile of stone that was once a wall.
   Nothing remains to explain what it held.
 x: -8

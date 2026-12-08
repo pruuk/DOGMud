@@ -41,6 +41,8 @@ nouns:
     eye. You know it continues. You can see a faint scar in the
     scrub on the far side of the shimmer, but the distance between
     here and there has a discouraging quality to it.
+noun_labels:
+  fencepost: Fence- post
 idlemessages:
 - The heat-shimmer ripples along the track like standing water.
 - A dust-devil spins up in the scrub, travels thirty feet, and dies.

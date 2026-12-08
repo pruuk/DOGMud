@@ -43,6 +43,8 @@ nouns:
     frame is rotten enough that the whole thing would crumble at a
     touch. It was a decent shelter once, built with some care. It
     has been empty a very long time.
+noun_labels:
+  campsite: Camp- site
 idlemessages:
 - Cold ash sits in the fire-ring. No warmth left in it at all.
 - The lean-to canvas stirs in a breath of wind, then falls still.

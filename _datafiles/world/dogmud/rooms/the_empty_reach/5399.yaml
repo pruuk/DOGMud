@@ -52,6 +52,8 @@ nouns:
     hollow, perhaps a handspan deep and clear to the bottom.
     Someone laid that stone to catch what the draw offered. The
     water is cold and clean.
+noun_labels:
+  stunted junipers: Juni- pers
 idlemessages:
 - A wren moves through the sage below the east verge. It is visible
   for a moment between two grey branches, and then simply part

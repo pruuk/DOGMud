@@ -50,6 +50,9 @@ nouns:
     season. Between floods the channel holds nothing but
     dust and heat and wind and the slow expansion of its
     own cracks.
+  channel: ":dry streambed"
+noun_labels:
+  dry streambed: Chan- nel
 idlemessages:
 - The wind runs down the gully between the cut banks and
   arrives with more force than it had on the flats above.

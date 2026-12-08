@@ -2,7 +2,6 @@
 # and the label guard skip them. One zone folder under _datafiles/world/dogmud/rooms per line,
 # sorted. Only the 3n controller edits this list; it only shrinks.
 the_confluence
-the_empty_reach
 the_foldweave
 thornwall_city
 thornwall_outskirts
