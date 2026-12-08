@@ -7,8 +7,8 @@ description: >
   bird somewhere among the buildings. The road bends here and
   the first rooftops of a small hamlet come into view above the
   wheat line, thatched and close together, with a smear of hearth smoke
-  rising from one chimney. The dust on the road thickens where
-  foot traffic has been working the approach. Ahead, the hamlet
+  rising from one chimney. The dust on the road ahead thickens where
+  foot traffic has been working the approach. Farther on, the hamlet
   offers its shade between the close-set houses.
 biome: farmland
 coord: {x: 15, y: -67, z: 0}
@@ -33,6 +33,8 @@ nouns:
     prints heading west. The hamlet's mouth is visible from
     here, the lane narrowing between the close-set buildings
     into shadow.
+noun_labels:
+  the rooftops: Roof- tops
 idlemessages:
 - The sound of the hamlet carries ahead of the sight of it.
 - Hearth smoke rises straight and flat from a chimney ahead.

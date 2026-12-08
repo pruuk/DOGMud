@@ -36,6 +36,8 @@ nouns:
     The builders stopped where the stone was and picked up on
     the other side of it. The wall is younger than the stone
     it works around.
+noun_labels:
+  waystone: Way- stone
 idlemessages:
 - The wheat grows close to the waystone on all sides.
 - The stone is grey and still, worn to a soft weathered finish.

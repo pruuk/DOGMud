@@ -34,6 +34,8 @@ nouns:
     heavy and gold, the stalks dry. On the plateau the
     wind that crosses it is unimpeded and the whole field
     moves at once.
+noun_labels:
+  the plateau: Pla- teau
 idlemessages:
 - The dry wind crosses the wheat with a papery, rustling sound.
 - No shade anywhere. The heat presses down on the open road.

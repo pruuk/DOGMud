@@ -45,6 +45,8 @@ nouns:
     for the shift. The booth is built for occupancy and
     it is occupied. The toll collection is clearly not
     an afterthought.
+noun_labels:
+  the staging area: Area
 idlemessages:
 - The bridge piers stand in the current with total indifference.
 - Cart tracks in the staging area are deep from many seasons.

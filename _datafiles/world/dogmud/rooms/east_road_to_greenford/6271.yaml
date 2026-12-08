@@ -2,7 +2,7 @@ roomid: 6271
 zone: East Road to Greenford
 title: The Lonely Milepost
 description: >
-  A carved stone post stands at the road's center, sunk deep
+  A carved stone milepost stands at the road's center, sunk deep
   and left when the road improvements moved on past it. The
   distance marks are worn but readable. Around the post the
   plateau offers nothing overhead. The sun has the road
@@ -44,6 +44,9 @@ nouns:
     found it first and has no intention of giving it up.
     It lies across the stone in a single loose coil, scales
     warm, eyes open.
+noun_labels:
+  the milepost: Mile- post
+  the carter's rig: Rig
 idlemessages:
 - The horse at the stopped cart shifts its weight and blows.
 - The snake on the road-stone does not acknowledge you.

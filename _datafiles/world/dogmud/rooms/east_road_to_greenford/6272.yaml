@@ -3,8 +3,8 @@ zone: East Road to Greenford
 title: The Falling Ground
 description: >
   The plateau tips here, not sharply, but you feel it in
-  your legs after a mile of flat: the road is descending
-  into lower country. The wheat continues on both sides but
+  your legs after a mile of flat. The descending road carries
+  you into lower country. The wheat continues on both sides but
   the crop here is different, the stalks shorter, the heads
   thinner, the color less committed. The soil is changing.
   Ahead, the horizon drops and the sky beyond it brightens
@@ -30,6 +30,9 @@ nouns:
     running on land that has not dried out. Somewhere below
     and ahead, water is doing its work on the landscape and
     the landscape is doing its work on the air above it.
+noun_labels:
+  the descending road: Road
+  the horizon: Hori- zon
 idlemessages:
 - The road tilts forward slightly. Your stride adjusts without thought.
 - The wheat on the descending slope is shorter and less gold.
