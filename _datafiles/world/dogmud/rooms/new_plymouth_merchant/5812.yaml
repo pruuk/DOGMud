@@ -55,6 +55,8 @@ nouns:
     plate-glass in an iron frame, bolted to the wall at an
     angle calculated for the customer's viewing rather
     than the fitter's convenience.
+noun_labels:
+  fitting space: Space
 idlemessages:
 - The tap of Brun's small hammer against a breastplate
   edge rings once and then stops. The adjustment was

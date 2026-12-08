@@ -66,6 +66,8 @@ nouns:
     The edge is a clean tear rather than a scissors
     cut. The rest of whatever this came from is not
     on the floor.
+noun_labels:
+  velvet curtain: Cur- tain
 idlemessages:
 - The velvet curtain shifts at the hem as someone
   moves in the corridor beyond.

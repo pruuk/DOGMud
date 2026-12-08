@@ -47,6 +47,9 @@ nouns:
     a new gorget design with three alternative shoulder
     connections sketched in the margins. Two have been
     crossed out. The third is circled.
+noun_labels:
+  pattern shelf: Shelf
+  design drawings: Draw- ings
 idlemessages:
 - The floor is warm. The shop below has been active
   all day and the building holds it.

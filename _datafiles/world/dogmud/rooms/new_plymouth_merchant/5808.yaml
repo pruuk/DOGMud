@@ -60,6 +60,9 @@ nouns:
     intervals. They are not highlighted. They are not
     hidden, either. Falk's hand is consistent
     throughout.
+noun_labels:
+  auction block: Block
+  property roll: Roll
 idlemessages:
 - A prospective buyer examines the property-roll with
   the focused attention of someone who came here

@@ -47,6 +47,8 @@ nouns:
     accumulated from the pressure of thousands of
     crossings each day. In wet weather this stretch is
     known for its grip.
+noun_labels:
+  cobbles: Cob- bles
 idlemessages:
 - The crowd here has learned to flow around the barrow's
   obstruction without acknowledging that it exists.

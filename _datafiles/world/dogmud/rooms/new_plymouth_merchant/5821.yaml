@@ -57,6 +57,8 @@ nouns:
     gives an event roughly a hundred and forty years
     past. What the event was is not recorded here.
     The date was considered sufficient.
+noun_labels:
+  civic fountain: Foun- tain
 idlemessages:
 - The fountain's steady water-sound is audible all
   the way to the auction house end of the plaza.

@@ -52,6 +52,8 @@ nouns:
     the same house-colors. The house behind the wall
     is visible only as a roofline and an upper window.
     They do not respond to approach.
+noun_labels:
+  liveried watcher: Watch- er
 idlemessages:
 - The liveried-watcher at the lane entrance holds a
   position that takes in both the lane and the Permit

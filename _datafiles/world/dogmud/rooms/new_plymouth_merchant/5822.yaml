@@ -63,6 +63,9 @@ nouns:
     anything lies beneath it at a given time is a
     question for someone who uses this alley regularly
     and has occasion to check.
+noun_labels:
+  changers desk: Desk
+  drainage grate: Grate
 idlemessages:
 - The changers-desk clerk does a transaction without
   looking up. The rate is remembered, the coin

@@ -52,6 +52,8 @@ nouns:
     open racks use, this cabinet's contents are not
     indexed on any list visible in the room. The lock
     is good quality. The cabinet does not rattle.
+noun_labels:
+  sealed cabinet: Cabi- net
 idlemessages:
 - The filing-racks hold more paper than the room's
   size would suggest. The system is efficient but

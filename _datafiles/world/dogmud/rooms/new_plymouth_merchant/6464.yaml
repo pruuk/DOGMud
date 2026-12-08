@@ -33,6 +33,9 @@ nouns:
     account book, chained to the counter by a short brass
     leash. The pages are ruled in a hand too neat to belong
     to anyone but a career clerk.
+  boxes: ":strongboxes"
+noun_labels:
+  strongboxes: Boxes
 idlemessages:
 - A clerk in a grey coat squares a stack of receipts against
   the counter edge before filing them.

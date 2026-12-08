@@ -48,6 +48,8 @@ nouns:
     basket. Someone has left a cup on the sill here,
     its interior stained by whatever was in it. Cold
     now.
+noun_labels:
+  hallway table: Table
 idlemessages:
 - The corridor carries no sound from the floor below
   The inn's construction is deliberate about this.

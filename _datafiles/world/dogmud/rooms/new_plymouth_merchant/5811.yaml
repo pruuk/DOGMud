@@ -45,6 +45,8 @@ nouns:
     no diplomatic padding. The bottom line of the top
     sheet reads "do not offer less" without elaborating
     on the consequences of the instruction.
+noun_labels:
+  weapons stand: Stand
 idlemessages:
 - The floor is quiet. From the shop below, faintly,
   the sound of metal against a mounting bracket.

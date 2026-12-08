@@ -54,6 +54,9 @@ nouns:
     blotter, waiting for a signature or already past
     the need of one. From this distance, it is
     impossible to say which.
+noun_labels:
+  transaction table: Table
+  principals counter: Coun- ter
 idlemessages:
 - A clerk at the transaction-table counts coins with
   the flat quick movements of someone who has done

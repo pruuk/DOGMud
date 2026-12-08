@@ -44,6 +44,8 @@ nouns:
     beneath, appears in the margins of seven of the
     next nine scheduled lots. It is not a code that
     appears anywhere in the property-roll downstairs.
+noun_labels:
+  lot calendar: Calen- dar
 idlemessages:
 - The desk lamp is clean and well-trimmed. Falk has
   not left it to run low.

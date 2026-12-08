@@ -66,6 +66,9 @@ nouns:
     the square from daily washing; it is understood to
     be the city's symbolic center, though that
     understanding is not written anywhere official.
+noun_labels:
+  proclamation post: Post
+  crossing eye: Eye
 idlemessages:
 - A city crier at the proclamation-post reads a new
   notice aloud in a carrying voice; most of the square

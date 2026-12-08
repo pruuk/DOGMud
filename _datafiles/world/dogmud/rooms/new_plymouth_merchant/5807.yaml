@@ -49,6 +49,8 @@ nouns:
     gaps in the sequence. The most recent volume is
     pulled slightly out from the shelf at a useful
     working angle.
+noun_labels:
+  ledgers: Ledg- ers
 idlemessages:
 - From below, the muffled sounds of the transaction
   floor, with coins, a stamp, a chair.

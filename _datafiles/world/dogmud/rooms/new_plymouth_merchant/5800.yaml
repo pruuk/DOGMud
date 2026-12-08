@@ -48,6 +48,8 @@ nouns:
     still just readable, the old charter phrase. All who
     pass here are within our covenant. Few who cross it
     know it says anything.
+noun_labels:
+  threshold stone: Stone
 idlemessages:
 - A merchants' watch officer steps through the arch
   heading west, checking something in the Crafting
