@@ -61,6 +61,16 @@ func ShortLabel(label string, cellChars int) string {
 	return lines[0] + "\n" + strings.TrimRight(last, ` -`) + labelEllipsis + tail
 }
 
+// NarrowestCellChars is the narrowest deck cell a label must fit, in
+// characters a line: the narrowest shipped phone deck, the S21's 6. Each
+// client reports its own width (connections.DeckReport.CellChars, stored by
+// users.StoreReportedDeck and worked out by touchdeck.js cellCharsFor; 48px
+// and 44px buttons at the 12px --deck-label both give six), so the server
+// lays a live label out at the reported width; the label guards, the 3n
+// noun review report and tests that mean "fits every shipped deck" measure
+// at this one.
+const NarrowestCellChars = 6
+
 // FitsAsWritten reports whether text fits a cell of cellChars on its own
 // breaks: ShortLabel cuts nothing, and its line break falls where the text
 // has a space or straight after a hyphen the text writes ("Ban- ners",

@@ -778,7 +778,7 @@ func TestCast_TheRepeatItemIsCheckedAtThePress(t *testing.T) {
 // one level read alike once shortened. The spell words are held from data
 // by internal/guards (TestTouchLabels_EverySpellWordFitsOneLine).
 func TestCast_SchoolAndRhetoricWordsFitOneLine(t *testing.T) {
-	const cellChars = 6 // the web client's cell line (touchdeck.js cellCharsFor)
+	const cellChars = buttons.NarrowestCellChars // the web client's cell line (touchdeck.js cellCharsFor)
 	schools := []string{rhetoricSchool.word}
 	for _, sc := range castSchools {
 		schools = append(schools, sc.word)

@@ -23,7 +23,8 @@
 //	L2-lights       a noun lit in an idle line or a noun's own text where no
 //	                tag stood before (N3)
 //	L3-unplaced     a noun the finder does not place in the description or
-//	                another noun's text, with the nearest wording
+//	                a placed noun's text (Room.PlacedNouns), with the nearest
+//	                wording
 //	L4a-words       Task 11's "not a noun" and "partial" tagged words
 //	L4b-sentences   every sentence that held a removed tag (N5)
 //	L5-collisions   Task 9's failure lines
@@ -59,10 +60,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
-
-// cellChars is what every device reports for one line of a deck button
-// (internal/guards touchCellChars, a test constant with no production twin).
-const cellChars = 6
 
 // list is one report list: its file stem and header.
 type list struct {
@@ -342,11 +339,11 @@ func newStats() *stats {
 func capText(s string) string { return messaging.CapitalizeStart(s) }
 
 // fitsText reads the deck's own fit check (buttons.FitsAsWritten).
-func fitsText(s string) bool { return buttons.FitsAsWritten(capText(s), cellChars) }
+func fitsText(s string) bool { return buttons.FitsAsWritten(capText(s), buttons.NarrowestCellChars) }
 
 // cutsText reports whether the deck's ShortLabel cuts s with an ellipsis.
 func cutsText(s string) bool {
-	return strings.Contains(buttons.ShortLabel(capText(s), cellChars), "…")
+	return strings.Contains(buttons.ShortLabel(capText(s), buttons.NarrowestCellChars), "…")
 }
 
 // groupOf is the spec's rule A group of a noun key: 1 whole words fit, 2 one
@@ -621,21 +618,21 @@ func reportRoom(zone string, r *rooms.Room, world map[int]*rooms.Room, tagged ma
 	for _, n := range all {
 		leftOff[n.key] = r.NounLeftOffDeck(nil, n.key, figures)
 		if !leftOff[n.key] {
-			t := buttons.ShortLabel(capText(r.NounButtonText(n.key)), cellChars)
+			t := buttons.ShortLabel(capText(r.NounButtonText(n.key)), buttons.NarrowestCellChars)
 			byText[t] = append(byText[t], n.key)
 		}
 	}
 	for _, n := range all {
 		text := items.NameWithoutArticle(n.key)
 		g := groupOf(text)
-		short := strings.ReplaceAll(buttons.ShortLabel(capText(text), cellChars), "\n", ` / `)
+		short := strings.ReplaceAll(buttons.ShortLabel(capText(text), buttons.NarrowestCellChars), "\n", ` / `)
 		fits := fitsText(text)
 		clash := ``
 		if !leftOff[n.key] {
 			// A clash is two nouns whose buttons read alike once shortened
 			// (the spec's "two nouns in one room alike": 6088 "memorial
 			// markers" and "newest markers" both cut to the same cell).
-			if same := byText[buttons.ShortLabel(capText(r.NounButtonText(n.key)), cellChars)]; len(same) > 1 {
+			if same := byText[buttons.ShortLabel(capText(r.NounButtonText(n.key)), buttons.NarrowestCellChars)]; len(same) > 1 {
 				var others []string
 				for _, o := range same {
 					if o != n.key {
@@ -646,7 +643,7 @@ func reportRoom(zone string, r *rooms.Room, world map[int]*rooms.Room, tagged ma
 				st.clashRooms[r.RoomId] = true
 				st.clashNouns++
 			}
-			if !buttons.FitsAsWritten(capText(r.NounButtonText(n.key)), cellChars) {
+			if !buttons.FitsAsWritten(capText(r.NounButtonText(n.key)), buttons.NarrowestCellChars) {
 				st.noFitShown++
 				if !n.hidden {
 					st.noFitVisible++
@@ -995,7 +992,7 @@ func writeSummary(outDir string, zones []string, rows map[string]zoneRows, st *s
 		_ = key
 		listed++
 	}
-	p("L3 unplaced nouns: %d rows = %d listed + %d left off the deck (the plan: 180 = 179 + 1); %d of them are lit only in an idle line (the plan: 45)", listed, st.unplacedList, st.unplacedLeft, st.idleOnlyRows)
+	p("L3 unplaced nouns: %d rows = %d listed + %d left off the deck (the plan: 182 = 181 + 1 since Task 10c's placement walk; 180 before); %d of them are lit only in an idle line (the plan: 45)", listed, st.unplacedList, st.unplacedLeft, st.idleOnlyRows)
 	if err := reconcileIdleOnly(&sb, idleOnlyPath, idleLit, unplaced); err != nil {
 		return err
 	}

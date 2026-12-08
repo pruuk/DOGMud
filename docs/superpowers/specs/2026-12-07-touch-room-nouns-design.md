@@ -59,7 +59,10 @@ Builds after plan 3d (PR #1009) merges and before plan 3b.
   plural lights). Under the owner's idle rule (2026-12-08, section 3: an idle line alone
   does not place a noun) 180 stay unplaced by the description and other nouns' text:
   179 listed plus 1 left-out, 45 named only in an idle line out and 31 named only in
-  another noun's text in (label guard and a second probe, 2026-12-08).
+  another noun's text in (label guard and a second probe, 2026-12-08). With placement
+  a walk from the description (Task 10c), 2 of those 31 are named only in an unplaced
+  noun's text (4004 "grassland", 6135 "the foundation stone"), so 182 stay unplaced:
+  181 listed plus 1 left-out (label guard and the Task 12 report, 2026-12-08).
 
 Rule A: drop a leading "the", "a", "an" or "some"; show the rest if it fits two lines of
 six on whole words. (No shipped noun key opens with "some", so the counts below hold.)
@@ -420,11 +423,17 @@ It fails when:
   (an alias has no button);
 - a label is blank or holds markup;
 - a shown noun's written label, typed, does not reach that noun (owner 2026-12-08,
-  "Neither of those are great outcomes. Add both please"): the label's words, a syllable
-  break written at its line break joined, go through look's resolver for a player who
-  has found every hidden noun. A label word that is not a word of the key ("letters" for
-  "the correspondence") therefore needs an alias entry (`letters: ":the
-  correspondence"`), so the word on the button is a word the room answers to;
+  "Neither of those are great outcomes. Add both please"). The label as typed (a
+  syllable break written at its line break joined, lower-cased) must do both: (a) reach
+  that noun through look's resolver for a player who has found every hidden noun, and
+  (b) be whole words of the noun's names, each word a word of its key or of one of its
+  aliases, or a singular or plural spelling of one (`NounNamedBy`'s word test,
+  `rooms.WordsOfNames`; for a hidden noun, of its key). Part (b) refuses the fragments
+  look's lenient fallbacks still reach ("ell" or "w" for "old well", "R" for the hidden
+  "root-gap"), and an article alone ("The") names nothing; the verdict does not depend
+  on the label's case. A label word that is not a word of the key ("letters" for "the
+  correspondence") therefore needs an alias entry (`letters: ":the correspondence"`),
+  so the word on the button is a word the room answers to;
 - a room's description, noun text, hidden noun text or idle messages carry a hand
   colour tag (any `<ansi ...>` open tag, whatever its attributes) whose fg is other than
   `mobname` or `command` (section 4);
@@ -432,7 +441,12 @@ It fails when:
   noun's text (a room noun's text other than its own, or a hidden noun's look text):
   an idle line alone does not place a noun (owner 2026-12-08, the same call), so every
   noun is highlighted somewhere a player reads by choice, never only in a line that shows
-  at random (hidden nouns excepted). A lit idle word stays lit;
+  at random (hidden nouns excepted). A lit idle word stays lit. The other noun must
+  itself be placed: placement is a walk from the description and the hidden nouns'
+  look texts through the texts of nouns already placed (`Room.PlacedNouns`, Task 10c),
+  so two nouns that only name each other place neither, and a noun named only in an
+  unplaced noun's text is unplaced (4004 "grassland", named only by "horizon"; 6135
+  "the foundation stone", named only by "the mark");
 - (world test) a noun's key is a creature's whole name or the last word of it, in any
   spelling, for a creature the room spawns;
 - (world test) a noun or hidden noun key is an item's full name, or an item's noun key
@@ -451,7 +465,7 @@ Done by agents zone by zone on the slice's branch, the guard run on each zone.
   do not fit;
 - the room text or key fixes for the nouns whose full name the description and other
   nouns' text never spell (180 measured by the label guard 2026-12-08 under the owner's
-  idle rule, on the basis "The content, measured" gives; 45 of them are named today only
+  idle rule, 182 once placement walks from the description, Task 10c; on the basis "The content, measured" gives; 45 of them are named today only
   in an idle line): name the noun in full in the description or another noun's text, or
   rename the visible noun to the words the text uses ("the feuding farmers" where the
   text says "two grizzled farmers");

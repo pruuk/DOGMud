@@ -252,4 +252,26 @@ func TestPlacedNouns(t *testing.T) {
 	if !got["gate"] || !got["bell"] || got["drum"] {
 		t.Errorf("PlacedNouns = %v: gate (description) and bell (the gate's text) are placed; drum is named only in its own text and an idle line", got)
 	}
+	// Task 10c: placement is a walk from the description, so two nouns
+	// naming each other, neither in the description, place neither.
+	r = &Room{
+		Description: "A bare room.",
+		Nouns:       map[string]string{"forge": "The anvil is by it.", "anvil": "The forge is by it."},
+	}
+	if got := r.PlacedNouns(); got["forge"] || got["anvil"] {
+		t.Errorf("PlacedNouns = %v: forge and anvil only name each other, and a player reading the room reaches neither", got)
+	}
+	// A chain from the description places every link (room 6470: the
+	// stair, whose text names the opening, whose text names the trapdoor).
+	r = &Room{
+		Description: "Cool air rises at the foot of the stair.",
+		Nouns: map[string]string{
+			"stair":    "Steep wooden steps climb through a square opening.",
+			"opening":  "A square opening, where the trapdoor stands open.",
+			"trapdoor": "The trapdoor stands open.",
+		},
+	}
+	if got := r.PlacedNouns(); !got["stair"] || !got["opening"] || !got["trapdoor"] {
+		t.Errorf("PlacedNouns = %v: stair (description), opening (the stair's text) and trapdoor (the opening's text) are all placed", got)
+	}
 }

@@ -259,7 +259,10 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   `util.SplitString` would otherwise break as "lake'" and "s", or past a
   run of spaces and punctuation it glues to the word unlit ("saplings (",
   room 4160), and
-  `ReleaseNounContractions` puts it back after, so lighting never moves a
+  `ReleaseNounContractions` puts it back after (trimming a held run's
+  trailing space only at a fold, never at a paragraph's end, as
+  `util.SplitString` does; `WrapLitText` wraps each paragraph on its own so
+  release knows the last line), so lighting never moves a
   fold (`TestShippedRooms_LitDescriptionsWrapAsUnlit` holds it over the
   shipped rooms). `WrapLitText(text, width)` is the one chain (hold,
   `util.SplitString`, release, balance) for any lit text:
@@ -276,7 +279,9 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   sentence that mentions a noun names nothing. Its words compare in
   `NameForm` (a leading article optional, case and apostrophes ignored), so
   `potters wheel` and `potter's wheel` both name `the potter's wheel`, as
-  look's `FindLookNoun` reaches it. Quest triggers match on it
+  look's `FindLookNoun` reaches it. Its word test is `WordsOfNames(phrase,
+  names...)`, which the 3n label guard also runs over a hidden noun's key.
+  Quest triggers match on it
   (`questengine.EventDetails.RoomNoun`), so a quest written with the room's
   noun key accepts every name the room accepts.
   A hyphen matches a space on both sides (`util.NounHyphenFold`): the room
@@ -302,8 +307,10 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   report), and `NounStandsForCreature(key, creature)` is the owner's creature
   rule (the creature's whole name or last word, either number) the world test
   and the report share. `Room.PlacedNouns()` (`noun_find.go`) is each noun the
-  finder places in the description or another noun's text (an idle line
-  alone does not), read by the label guard and the report.
+  finder places by a walk from the description and the hidden nouns' look
+  texts through the texts of nouns already placed (an idle line alone does
+  not place one, and two nouns naming only each other are placed by
+  neither), read by the label guard and the report.
   `NounReadingOrder` lists the noun keys (aliases out) in the order the
   finder places them in the description, then the rest by
   `NounButtonText` (the `noun_labels:` entry, `Room.NounLabels`, else the

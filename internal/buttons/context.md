@@ -367,7 +367,11 @@ breaks only at a space or straight after a written hyphen (3n: the noun
 label guard and the label report hold room noun button text to it).
 `TypedLabel(text, cellChars)` is such a text as a player types it: a
 syllable break written at its line break ("Ban- ners") joined ("Banners");
-the noun label guard checks that it reaches the label's own noun. In a
+the noun label guard checks that it reaches the label's own noun and is
+whole words of its names (`rooms.WordsOfNames`). `NarrowestCellChars` (6,
+the S21's) is the narrowest shipped deck cell: the label guards, the 3n
+noun review report and tests meaning "fits every shipped deck" measure at
+it, while a live label uses the client's reported width. In a
 built level two items never show the same label: `distinctLabels` numbers a
 clash by place in cell order (B5), and the aria takes the same number. A
 screen reader change (the connection's report or the account setting)

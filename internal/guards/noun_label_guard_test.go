@@ -14,8 +14,8 @@ import (
 
 // Which zones are checked, the room files and the game data come from
 // noun_zones_test.go (Task 9), shared with the world test: one pending list,
-// one NOUN_GUARD_ZONE, one loader. The cell width is touchCellChars
-// (touch_label_guard_test.go) and the fit check buttons.FitsAsWritten.
+// one NOUN_GUARD_ZONE, one loader. The cell width is
+// buttons.NarrowestCellChars and the fit check buttons.FitsAsWritten.
 
 // A hand colour tag in room text is any <ansi ...> open tag
 // (rooms.ColourTags, the finder's own reading of a tag). Only those whose fg
@@ -81,9 +81,9 @@ func roomNounProblems(r *rooms.Room) []string {
 			return // no button shows it (Task 7, the same rule), so fit, clash and name do not apply; the review lists it (Task 12 list 6)
 		}
 		text := messaging.CapitalizeStart(r.NounButtonText(key))
-		fits := buttons.FitsAsWritten(text, touchCellChars)
+		fits := buttons.FitsAsWritten(text, buttons.NarrowestCellChars)
 		if !fits {
-			out = append(out, fmt.Sprintf("room %d: %q shows %q, which does not fit two lines of %d on its own breaks: add or fix its noun_labels entry", r.RoomId, key, text, touchCellChars))
+			out = append(out, fmt.Sprintf("room %d: %q shows %q, which does not fit two lines of %d on its own breaks: add or fix its noun_labels entry", r.RoomId, key, text, buttons.NarrowestCellChars))
 		}
 		if other, ok := shown[text]; ok {
 			out = append(out, fmt.Sprintf("room %d: %q and %q both show %q", r.RoomId, other, key, text))
@@ -92,13 +92,20 @@ func roomNounProblems(r *rooms.Room) []string {
 		// A label says what the noun is called (owner 2026-12-08, "Neither of
 		// those are great outcomes. Add both please"): typing it, a written
 		// syllable break joined (buttons.TypedLabel), reaches its own noun
-		// through look's resolver. A plain word for the noun needs an alias
-		// entry (letters: ":the correspondence"). A label that does not fit
-		// is fixed first: its break form is not yet known.
+		// through look's resolver, and every word of it is a word of one of
+		// the noun's names (Task 10c: look's lenient fallbacks also reach a
+		// fragment, "ell" or "w" for "old well"). Both halves compare in
+		// lower case, so the verdict never depends on the label's case. A
+		// plain word for the noun needs an alias entry (letters: ":the
+		// correspondence"). A label that does not fit is fixed first: its
+		// break form is not yet known.
 		if written && fits {
-			typed := buttons.TypedLabel(label, touchCellChars)
-			if got, _, gotHidden := r.FindLookNoun(seer, rooms.TrimLookFiller(typed)); got != key || gotHidden != hidden {
-				out = append(out, fmt.Sprintf("room %d: %q is labelled %q, but typing %q reaches %s: a label names its noun; for a plain word add an alias entry (%s: \":%s\")", r.RoomId, key, label, typed, lookReaches(got), strings.ToLower(typed), key))
+			typed := strings.ToLower(buttons.TypedLabel(label, buttons.NarrowestCellChars))
+			phrase := rooms.TrimLookFiller(typed)
+			if got, _, gotHidden := r.FindLookNoun(seer, phrase); got != key || gotHidden != hidden {
+				out = append(out, fmt.Sprintf("room %d: %q is labelled %q, but typing %q reaches %s: a label names its noun; for a plain word add an alias entry (%s: \":%s\")", r.RoomId, key, label, typed, lookReaches(got), typed, key))
+			} else if named := (hidden && rooms.WordsOfNames(phrase, key)) || (!hidden && r.NounNamedBy(phrase) == key); !named {
+				out = append(out, fmt.Sprintf("room %d: %q is labelled %q, but %q is not words of its name: a label is whole words of the noun's key or an alias; for a plain word add an alias entry (%s: \":%s\")", r.RoomId, key, label, typed, typed, key))
 			}
 		}
 	}
@@ -233,7 +240,7 @@ func TestNounLabels_EachRule(t *testing.T) {
 		{`a label word swapped for a plain word, no alias`,
 			room{desc: `A heap of correspondence.`, nouns: map[string]string{`the correspondence`: `Letters.`},
 				labels: map[string]string{`the correspondence`: `Let- ters`}},
-			`"the correspondence" is labelled "Let- ters", but typing "Letters" reaches nothing`},
+			`"the correspondence" is labelled "Let- ters", but typing "letters" reaches nothing`},
 		{`a label word swapped for a plain word, with its alias`,
 			room{desc: `A heap of correspondence.`, nouns: map[string]string{`the correspondence`: `Letters.`, `letters`: `:the correspondence`},
 				labels: map[string]string{`the correspondence`: `Let- ters`}}, ``},
@@ -247,6 +254,50 @@ func TestNounLabels_EachRule(t *testing.T) {
 			room{desc: `Tree roots.`, nouns: map[string]string{`tree roots`: `Roots.`}, hidden: []string{`root-gap`},
 				labels: map[string]string{`root-gap`: `roots`}},
 			`"root-gap" is labelled "roots", but typing "roots" reaches the noun "tree roots"`},
+		// Task 10c: the label's every word is a word of one of the noun's
+		// names (spec section 3), so a fragment look's lenient fallbacks
+		// reach (a substring, a prefix) fails, in any case; an article alone
+		// names nothing.
+		{`a substring label "ell"`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`}, labels: map[string]string{`old well`: `ell`}},
+			`"old well" is labelled "ell"`},
+		{`a substring label "Ell"`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`}, labels: map[string]string{`old well`: `Ell`}},
+			`"old well" is labelled "Ell"`},
+		{`a one-letter label "w"`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`}, labels: map[string]string{`old well`: `w`}},
+			`"old well" is labelled "w"`},
+		{`a label of two fragments "Ol el"`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`}, labels: map[string]string{`old well`: `Ol el`}},
+			`"old well" is labelled "Ol el"`},
+		{`a substring label "rket"`,
+			room{desc: `The market cross.`, nouns: map[string]string{`the market cross`: `A cross.`}, labels: map[string]string{`the market cross`: `rket`}},
+			`"the market cross" is labelled "rket"`},
+		{`an article alone "The"`,
+			room{desc: `The market cross.`, nouns: map[string]string{`the market cross`: `A cross.`}, labels: map[string]string{`the market cross`: `The`}},
+			`"the market cross" is labelled "The"`},
+		{`a hidden noun's prefix label "R"`,
+			room{desc: `Roots.`, nouns: map[string]string{`roots`: `Roots.`}, hidden: []string{`root-gap`}, labels: map[string]string{`root-gap`: `R`}},
+			`"root-gap" is labelled "R"`},
+		{`a hidden noun's prefix label "Roo"`,
+			room{desc: `Tree.`, nouns: map[string]string{`tree`: `A tree.`}, hidden: []string{`root-gap`}, labels: map[string]string{`root-gap`: `Roo`}},
+			`"root-gap" is labelled "Roo"`},
+		{`a syllable break "Chann- els"`,
+			room{desc: `The channels run.`, nouns: map[string]string{`channels`: `Water.`}, labels: map[string]string{`channels`: `Chann- els`}}, ``},
+		{`a hyphenated label "Root-gap" on a visible noun`,
+			room{desc: `A root-gap opens.`, nouns: map[string]string{`root-gap`: `A gap.`}, labels: map[string]string{`root-gap`: `Root-gap`}}, ``},
+		{`a hyphenated label "Root-gap" on a hidden noun`,
+			room{desc: `Roots.`, nouns: map[string]string{`roots`: `Roots.`}, hidden: []string{`root-gap`}, labels: map[string]string{`root-gap`: `Root-gap`}}, ``},
+		{`a capitalised label "WELL"`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`}, labels: map[string]string{`old well`: `WELL`}}, ``},
+		{`a label "Well"`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`}, labels: map[string]string{`old well`: `Well`}}, ``},
+		{`a label "Cross"`,
+			room{desc: `The market cross.`, nouns: map[string]string{`the market cross`: `A cross.`}, labels: map[string]string{`the market cross`: `Cross`}}, ``},
+		{`a label "Pail" through its alias`,
+			room{desc: `A bucket.`, nouns: map[string]string{`bucket`: `A bucket.`, `pail`: `:bucket`}, labels: map[string]string{`bucket`: `Pail`}}, ``},
+		{`a possessive syllable break "Pot- ter's"`,
+			room{desc: `The potter's wheel.`, nouns: map[string]string{`the potter's wheel`: `A wheel.`}, labels: map[string]string{`the potter's wheel`: `Pot- ter's`}}, ``},
 		{`a stray noun_labels key`,
 			room{desc: `The anvil.`, nouns: map[string]string{`anvil`: `An anvil.`}, labels: map[string]string{`forge`: `forge`}},
 			`noun_labels key "forge" is not a noun or hidden noun here`},

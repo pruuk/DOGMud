@@ -351,8 +351,18 @@ const (
 // item texts call it (owner 2026-12-08, "yes, please do"). It goes with
 // #1012 (touch arc roadmap slice 6) together with BalanceNounTags, when
 // SplitString is folded into messaging.WrapAnsi.
+//
+// Each paragraph ("\n"-separated) is wrapped and released on its own, so
+// ReleaseNounContractions knows its last line, which SplitString never
+// trims. SplitString keeps no state from one paragraph to the next, so the
+// lines are the ones the whole text gives; a held run never holds "\n"
+// (runAfterNoun), and a noun span never crosses a line break.
 func WrapLitText(text string, width int) []string {
-	return BalanceNounTags(ReleaseNounContractions(util.SplitString(HoldNounContractions(text), width)))
+	var lines []string
+	for para := range strings.SplitSeq(HoldNounContractions(text), "\n") {
+		lines = append(lines, ReleaseNounContractions(util.SplitString(para, width))...)
+	}
+	return BalanceNounTags(lines)
 }
 
 // BalanceNounTags closes a noun tag the wrap left open at a line's end and
@@ -397,8 +407,10 @@ var contractionAfterNoun = regexp.MustCompile(`^(?:['’]\w+)+`)
 
 // heldNounClose is a noun close tag moved past the contraction after the
 // noun (HoldNounContractions). It is still a tag to util.SplitString (its
-// pattern </?ansi[^>]*>, zero width) and carries the contraction's byte
-// length, so ReleaseNounContractions puts the close back exactly. A noun
+// pattern </?ansi[^>]*>, zero width) and carries the byte length of what it
+// holds less any trailing spaces, so ReleaseNounContractions puts the close
+// back exactly whether or not the wrap kept those spaces (it drops them
+// after a word wider than the line, Task 10c: "well - " at 6 lit "wel"). A noun
 // key that itself ends in "'s" has its own close straight after the "'s",
 // never held, so it is never moved.
 var heldNounClose = regexp.MustCompile(`</ansi held="(\d+)">`)
@@ -474,7 +486,7 @@ func HoldNounContractions(lit string) string {
 		}
 		b.WriteString(rest[:c])
 		b.WriteString(suffix)
-		b.WriteString(`</ansi held="` + strconv.Itoa(len(suffix)) + `">`)
+		b.WriteString(`</ansi held="` + strconv.Itoa(len(strings.TrimRight(suffix, ` `))) + `">`)
 		rest = after[len(suffix):]
 	}
 	b.WriteString(rest)
@@ -483,9 +495,14 @@ func HoldNounContractions(lit string) string {
 
 // ReleaseNounContractions puts each close HoldNounContractions moved back
 // before its contraction or run, on each wrapped line. The held text and the
-// held close are one word to the wrap, so they share a line. A line that
-// ends in a held close loses the spaces the close kept util.SplitString from
-// trimming (a run " - " at a fold), as the unlit line does.
+// held close are one word to the wrap, so they share a line; the close
+// steps back over any spaces before it, then over the held length
+// (heldNounClose). lines are one paragraph's util.SplitString lines. A line
+// that ends in a held close loses the spaces the close kept SplitString from
+// trimming only where SplitString trims, at a fold (every line but the
+// last; Task 10c). The paragraph's last line keeps them, as the unlit line
+// does ("the old stone well - "). After a word wider than the line
+// SplitString drops the spaces itself, so there is nothing left to trim.
 func ReleaseNounContractions(lines []string) []string {
 	for i, l := range lines {
 		locs := heldNounClose.FindAllStringSubmatchIndex(l, -1)
@@ -496,7 +513,9 @@ func ReleaseNounContractions(lines []string) []string {
 		last := 0
 		for _, m := range locs {
 			n, _ := strconv.Atoi(l[m[2]:m[3]])
-			start := max(m[0]-n, last)
+			before := l[last:m[0]]
+			spaces := len(before) - len(strings.TrimRight(before, ` `))
+			start := max(m[0]-spaces-n, last)
 			b.WriteString(l[last:start])
 			b.WriteString(nounTagClose)
 			b.WriteString(l[start:m[0]])
@@ -504,7 +523,7 @@ func ReleaseNounContractions(lines []string) []string {
 		}
 		b.WriteString(l[last:])
 		lines[i] = b.String()
-		if last == len(l) {
+		if last == len(l) && i < len(lines)-1 {
 			lines[i] = strings.TrimRight(lines[i], ` `)
 		}
 	}
@@ -524,25 +543,35 @@ func (r *Room) TextNounSpans(text string) []NounSpan {
 // outcomes. Add both please"): it shows at random, and a lit idle word stays
 // lit, but the noun must be named where a player can find it. A noun's own
 // text does not place it: a player reaches that text only through the noun.
-// The label guard and the Task 12 report both read it.
+//
+// It is a walk from what a player reads without a noun to look at (Task
+// 10c, review M4): the description and each hidden noun's look text (a
+// hidden noun is reached by search, not through text) place the nouns they
+// name, and the text of a placed noun places the nouns it names, and so on.
+// Two nouns that only name each other are placed by neither. The label
+// guard and the Task 12 report both read it.
 func (r *Room) PlacedNouns() map[string]bool {
 	placed := map[string]bool{}
-	for _, s := range r.TextNounSpans(r.Description) {
-		placed[s.Key] = true
-	}
-	for key, v := range r.Nouns {
-		if strings.HasPrefix(v, `:`) {
-			continue // an alias's ":target" is no text
-		}
-		for _, s := range r.TextNounSpans(v) {
-			if s.Key != key {
+	var next []string
+	place := func(text string) {
+		for _, s := range r.TextNounSpans(text) {
+			if !placed[s.Key] {
 				placed[s.Key] = true
+				next = append(next, s.Key)
 			}
 		}
 	}
-	for _, h := range r.HiddenNouns {
-		for _, s := range r.TextNounSpans(h.Description) {
-			placed[s.Key] = true
+	place(r.Description)
+	for _, key := range r.HiddenNounKeys() {
+		place(r.HiddenNouns[key].Description)
+	}
+	for len(next) > 0 {
+		key := next[0]
+		next = next[1:]
+		// A span's key is the noun the text names (an alias lit as its
+		// target), so its text is never an alias's ":target".
+		if v := r.Nouns[key]; !strings.HasPrefix(v, `:`) {
+			place(v)
 		}
 	}
 	return placed

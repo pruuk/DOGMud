@@ -80,11 +80,11 @@ func TestNouns_LabelsAriasAndKeys(t *testing.T) {
 	}
 	farmers, cross := got["look the feuding farmers"], got["look the market cross"]
 	require.Equal(t, "Farm- ers", farmers.Label)
-	require.Equal(t, "Farm-\ners", buttons.ShortLabel(farmers.Label, 6))
+	require.Equal(t, "Farm-\ners", buttons.ShortLabel(farmers.Label, buttons.NarrowestCellChars))
 	require.Equal(t, "Look at the feuding farmers", farmers.Aria)
 	require.Equal(t, "noun:the feuding farmers", farmers.Key)
 	require.Equal(t, "Market cross", cross.Label)
-	require.Equal(t, "Market\ncross", buttons.ShortLabel(cross.Label, 6))
+	require.Equal(t, "Market\ncross", buttons.ShortLabel(cross.Label, buttons.NarrowestCellChars))
 	require.Equal(t, "Look at the market cross", cross.Aria)
 }
 

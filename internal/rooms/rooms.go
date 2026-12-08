@@ -2940,18 +2940,36 @@ func (r *Room) NounNamedBy(phrase string) string {
 	if key == "" {
 		return ""
 	}
-	words := map[string]bool{}
+	var names []string
 	for name, desc := range r.Nouns {
-		if name != key && desc != ":"+key {
-			continue
+		if name == key || desc == ":"+key {
+			names = append(names, name)
 		}
+	}
+	if !WordsOfNames(phrase, names...) {
+		return ""
+	}
+	return key
+}
+
+// WordsOfNames reports whether every word of phrase is a word of one of
+// names, or a singular or plural spelling of one (util.NounNumberVariants),
+// all compared in NameForm (a leading article dropped, case and apostrophes
+// ignored, hyphen or space). A phrase with no words names nothing, and an
+// article alone keeps its word ("the" is no word of "the market cross").
+// It is NounNamedBy's word test over a noun's key and aliases, and the 3n
+// label guard's over a hidden noun's key (Task 10c: a label is words of its
+// noun's names, never a fragment look's lenient fallbacks reach).
+func WordsOfNames(phrase string, names ...string) bool {
+	words := map[string]bool{}
+	for _, name := range names {
 		for w := range strings.FieldsSeq(NameForm(name)) {
 			words[w] = true
 		}
 	}
 	typed := NameForm(phrase)
 	if typed == "" {
-		return ""
+		return false
 	}
 	for w := range strings.FieldsSeq(typed) {
 		if words[w] {
@@ -2965,10 +2983,10 @@ func (r *Room) NounNamedBy(phrase string) string {
 			}
 		}
 		if !named {
-			return ""
+			return false
 		}
 	}
-	return key
+	return true
 }
 
 func (r *Room) FindExitByName(exitNameSearch string) (exitName string, exitRoomId int) {

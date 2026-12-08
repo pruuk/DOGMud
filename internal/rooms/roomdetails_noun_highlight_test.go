@@ -257,6 +257,9 @@ func TestGetDetails_AContractionAfterANounWrapsAsOneWord(t *testing.T) {
 		{"a paren after a contraction", "lake", "the lake's", " (east) wall.", `<ansi fg="noun">lake</ansi>'s`},
 		{"a spaced dash after the noun", "well", "the well", " - dry now.", `<ansi fg="noun">well</ansi> - dry`},
 		{"a spaced dash at the fold", "well", "the well - ", "dry now.", `<ansi fg="noun">well</ansi> -`},
+		// Task 10c: SplitString trims a line at a fold, never a paragraph's
+		// last line, so a run that ends the text keeps its space lit too.
+		{"a spaced dash ends the text", "well", "the old stone well - ", "", `<ansi fg="noun">well</ansi> - `},
 	}
 	for _, c := range cases {
 		for _, w := range []int{33, 34, 49, 50} {

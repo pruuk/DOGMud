@@ -2,7 +2,10 @@ package rooms
 
 import (
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 func TestHighlightNouns_FindsNounsAsTheMatcherDoes(t *testing.T) {
@@ -155,7 +158,8 @@ func TestHoldNounContractions_RoundTripsAndMovesOnlyHeldCloses(t *testing.T) {
 		// a close (punctuation, not first) is held; one that starts with
 		// punctuation, or follows a word holding an apostrophe, is not.
 		{open + "saplings" + closeTag + " (oak", open + "saplings (" + `</ansi held="2">` + "oak"},
-		{open + "well" + closeTag + " - dry", open + "well - " + `</ansi held="3">` + "dry"},
+		// a run's trailing spaces are not counted in held (Task 10c)
+		{open + "well" + closeTag + " - dry", open + "well - " + `</ansi held="2">` + "dry"},
 		{open + "well" + closeTag + ", dry", open + "well" + closeTag + ", dry"},
 		{open + "well" + closeTag + " dry", open + "well" + closeTag + " dry"},
 		{open + "candlemaker's" + closeTag + " (shop", open + "candlemaker's" + closeTag + " (shop"},
@@ -177,9 +181,50 @@ func TestHoldNounContractions_RoundTripsAndMovesOnlyHeldCloses(t *testing.T) {
 	}
 	// A held close that ends its line no longer shields the run's trailing
 	// space from the wrap's trim.
-	got = ReleaseNounContractions([]string{"the " + open + "well - " + `</ansi held="3">`, "dry"})
+	got = ReleaseNounContractions([]string{"the " + open + "well - " + `</ansi held="2">`, "dry"})
 	if want := []string{"the " + open + "well" + closeTag + " -", "dry"}; !slices.Equal(got, want) {
 		t.Errorf("release at a line end = %q, want %q", got, want)
+	}
+	// Task 10c: a paragraph's last line keeps the space, as SplitString
+	// does; a run whose space the wrap dropped (after a word wider than the
+	// line) still puts the close straight after the noun.
+	got = ReleaseNounContractions([]string{"x", "the " + open + "well - " + `</ansi held="2">`})
+	if want := []string{"x", "the " + open + "well" + closeTag + " - "}; !slices.Equal(got, want) {
+		t.Errorf("release at a paragraph end = %q, want %q", got, want)
+	}
+	got = ReleaseNounContractions([]string{open + "well -" + `</ansi held="2">`})
+	if want := []string{open + "well" + closeTag + " -"}; !slices.Equal(got, want) {
+		t.Errorf("release with the space dropped = %q, want %q", got, want)
+	}
+}
+
+// WrapLitText trims a held run's trailing space only where util.SplitString
+// trims, at a fold, never at a paragraph's end (Task 10c, review M1): the
+// lit lines show what the unlit lines show.
+func TestWrapLitText_KeepsAParagraphEndAsSplitStringDoes(t *testing.T) {
+	r := &Room{Nouns: map[string]string{"well": "x"}}
+	for _, c := range []struct {
+		text  string
+		width int
+	}{
+		{"the old stone well - ", 40},
+		{"the old stone well - \nNext line here.", 40},
+		{"the old stone well - dry now and for good.", 20},
+		{"the old stone well - ", 10},
+		// a word wider than the line ("well - " at 6): SplitString trims it,
+		// last line or not
+		{"the old stone well - ", 6},
+		{"the old stone well - \nNext line here.", 6},
+	} {
+		lit := WrapLitText(r.HighlightText(c.text), c.width)
+		want := util.SplitString(c.text, c.width)
+		if got := visibleLines(lit); !slices.Equal(got, want) {
+			t.Errorf("%q at %d: lit %q, unlit %q", c.text, c.width, got, want)
+		}
+		// The close goes back after the noun, not into it.
+		if !slices.ContainsFunc(lit, func(l string) bool { return strings.Contains(l, `<ansi fg="noun">well</ansi>`) }) {
+			t.Errorf("%q at %d: the noun is not lit whole: %q", c.text, c.width, lit)
+		}
 	}
 }
 
