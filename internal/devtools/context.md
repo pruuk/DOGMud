@@ -16,8 +16,8 @@ system.
 - **consistency.go** — `CheckZoneConsistency`.
 - **api.go** — the JSON request/response wrapper.
 - **nounworld.go**: `LoadNounWorldData`, the world data the 3n room noun
-  checks and tools load before reading rooms (keywords, item specs, mob
-  specs alone). It writes nothing.
+  checks and tools load before reading rooms (keywords, item specs with
+  their attack and defence messages, mob specs alone). It writes nothing.
 
 ## API
 
@@ -37,7 +37,9 @@ func LoadNounWorldData(dataFiles string) (restore func(), err error)
 `configs.GetFilePathsConfig().DataFiles` already names `dataFiles`: set it
 first (`configs.SetConfigForTest` in a test, `configs.AddOverlayOverrides` in
 a tool, as `cmd/dialoguecheck` does). Call `restore` when done: it puts back
-the keyword table, item specs and mob specs it replaced. Read rooms after it
+the keyword table, item specs, attack and defence messages and mob specs it
+replaced. The logger stays as it set it (`mudlog.SetupLogger`, stderr at
+`LOW`): mudlog has no getter to restore the old one. Read rooms after it
 with `fileloader.LoadAllFlatFiles[int, *rooms.Room]` and
 `rooms.RoomFilePattern`, boot's own pattern.
 

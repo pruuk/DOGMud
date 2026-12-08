@@ -145,12 +145,15 @@ func TestNounShadowed(t *testing.T) {
 		t.Error(`"crate" beside a sealed crate must be shadowed`)
 	}
 
-	// "a lockbox": TrimLookFiller keeps the "a", and the container lookup
-	// (util.FindMatchIn) does not settle on "lockbox" for "a lockbox", so
-	// the chain goes on to the nouns: recorded, not shadowed (2026-12-08).
+	// "a lockbox": an article key shares the container's name as its bare
+	// name does (spec section 2), so it is shadowed and left off the deck;
+	// the key is also tried without its article (items.NameWithoutArticle).
 	r.Containers["lockbox"] = Container{}
-	if r.NounShadowed(nil, "a lockbox") {
-		t.Error(`"a lockbox" beside a visible container "lockbox": recorded as not shadowed`)
+	if !r.NounShadowed(nil, "a lockbox") {
+		t.Error(`"a lockbox" beside a visible container "lockbox" must be shadowed`)
+	}
+	if !r.NounLeftOffDeck(nil, "a lockbox", nil) {
+		t.Error(`"a lockbox" beside a visible container "lockbox" must be left off the deck`)
 	}
 }
 

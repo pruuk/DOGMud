@@ -163,7 +163,6 @@ func ResolveLook(actor Actor, lookAt string) LookResolution {
 		return res
 	}
 	res.LookAt, res.ExitName, res.ExitRoomId = obj.LookAt, obj.Name, obj.ExitRoomId
-	exitName, exitRoomId := obj.Name, obj.ExitRoomId
 
 	// Seeing THROUGH an exit needs more light than seeing the room you are
 	// standing in (messaging.SeesThroughExit). When the light refuses, heat
@@ -171,10 +170,10 @@ func ResolveLook(actor Actor, lookAt string) LookResolution {
 	// owner ruling O6), through an exit that is not locked.
 	if !messaging.SeesThroughExit(char, room) {
 		res.Kind = LookExitTooDark
-		if next := rooms.LoadRoom(exitRoomId); next != nil && messaging.SensesHeatThroughExit(char, room, next) {
-			if info, _ := room.GetExitInfo(exitName); info.Lock.IsLocked() {
+		if next := rooms.LoadRoom(res.ExitRoomId); next != nil && messaging.SensesHeatThroughExit(char, room, next) {
+			if info, _ := room.GetExitInfo(res.ExitName); info.Lock.IsLocked() {
 				res.Kind = LookExitLocked
-			} else if exitQuestGated(actor, room, exitRoomId) {
+			} else if exitQuestGated(actor, room, res.ExitRoomId) {
 				res.Kind, res.ExitGated = LookExitLocked, true
 			} else {
 				res.Kind = LookExitShapes
@@ -182,11 +181,11 @@ func ResolveLook(actor Actor, lookAt string) LookResolution {
 		}
 		return res
 	}
-	if info, _ := room.GetExitInfo(exitName); info.Lock.IsLocked() {
+	if info, _ := room.GetExitInfo(res.ExitName); info.Lock.IsLocked() {
 		res.Kind = LookExitLocked
 		return res
 	}
-	if exitQuestGated(actor, room, exitRoomId) {
+	if exitQuestGated(actor, room, res.ExitRoomId) {
 		res.Kind, res.ExitGated = LookExitLocked, true
 		return res
 	}

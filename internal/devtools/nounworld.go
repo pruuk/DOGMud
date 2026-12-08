@@ -15,13 +15,16 @@ import (
 // LoadNounWorldData loads what the 3n world checks and tools call into from
 // the world at dataFiles: the keyword table (findExitByName calls
 // keywords.TryDirectionAlias, which panics on an unloaded table), the item
-// specs, and the mob specs alone (mobs.LoadDataFiles would also build
+// specs with the attack and defence messages items.LoadDataFilesE loads
+// beside them, and the mob specs alone (mobs.LoadDataFiles would also build
 // relationships, facts and conversations). The caller points the config at
 // dataFiles first (the item and keyword loaders read it): the guard with
 // configs.SetConfigForTest, a tool as cmd/dialoguecheck does. A dataFiles
 // the config does not name is refused, loading nothing. restore puts back
 // what each load replaced, in reverse; on an error part way, what was
-// already replaced is put back before it returns.
+// already replaced is put back before it returns. The logger is the one
+// thing left as set: the loaders log, so it is set to stderr at LOW, and
+// mudlog has no getter to put the old one back.
 func LoadNounWorldData(dataFiles string) (restore func(), err error) {
 	if got := configs.GetFilePathsConfig().DataFiles.String(); got != dataFiles {
 		return func() {}, fmt.Errorf("LoadNounWorldData(%q): the config names %q; set FilePaths.DataFiles first", dataFiles, got)
@@ -44,7 +47,10 @@ func LoadNounWorldData(dataFiles string) (restore func(), err error) {
 		return fail(e)
 	}
 
-	restores = append(restores, items.SeedItemsForTest(nil))
+	// LoadDataFilesE swaps the attack and defence messages in with the
+	// item specs; each seed returns the map it replaced.
+	restores = append(restores, items.SeedItemsForTest(nil),
+		items.SeedAttackMessagesForTest(nil), items.SeedDefenseMessagesForTest(nil))
 	if e := items.LoadDataFilesE(); e != nil {
 		return fail(fmt.Errorf("item specs: %w", e))
 	}

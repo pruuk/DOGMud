@@ -578,17 +578,7 @@ func searchWholeRoom(actor Actor, room *rooms.Room, opts SearchOptions, searchSc
 	nounKeys := room.HiddenNounKeys()
 	reachable := make(map[string]bool, len(nounKeys))
 	for _, nounKey := range nounKeys {
-		reachable[nounKey] = true
-		on := strings.TrimSpace(room.HiddenNouns[nounKey].On)
-		if on == `` {
-			continue
-		}
-		for _, key := range nounKeys {
-			if strings.EqualFold(key, on) {
-				reachable[nounKey] = room.HiddenNounKnownTo(char, key)
-				break
-			}
-		}
+		reachable[nounKey] = hiddenNounReachable(room, char, nounKeys, nounKey)
 	}
 	for _, nounKey := range nounKeys {
 		if char.HasDiscovery(room.RoomId, nounKey) || !reachable[nounKey] {
@@ -621,6 +611,23 @@ func searchWholeRoom(actor Actor, room *rooms.Room, opts SearchOptions, searchSc
 		}
 	}
 	return rolledAgainstSomething
+}
+
+// hiddenNounReachable reports whether a plain search may find the hidden
+// noun nounKey: its On names no hidden noun of the room (nounKeys, the
+// room's HiddenNounKeys), or names one char has found
+// (rooms.Room.HiddenNounKnownTo, the one found check).
+func hiddenNounReachable(room *rooms.Room, char *characters.Character, nounKeys []string, nounKey string) bool {
+	on := strings.TrimSpace(room.HiddenNouns[nounKey].On)
+	if on == `` {
+		return true
+	}
+	for _, key := range nounKeys {
+		if strings.EqualFold(key, on) {
+			return room.HiddenNounKnownTo(char, key)
+		}
+	}
+	return true
 }
 
 // searchFeatureSecrets is `search <feature>`: it rolls only the undiscovered

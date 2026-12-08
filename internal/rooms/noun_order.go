@@ -135,8 +135,18 @@ func (r *Room) LookObjectBeforeNouns(char *characters.Character, phrase string) 
 // missing button never hints at one. A nil char knows no secret exit and
 // has found no hidden container (room data alone: the world test and the
 // label guard; a sealed crate is runtime state, so room data has none).
+// The key is also tried without its article (items.NameWithoutArticle, the
+// finder's strip), so "a lockbox" beside the container "lockbox" is
+// shadowed as "lockbox" is (spec section 2).
 func (r *Room) NounShadowed(char *characters.Character, key string) bool {
-	return r.LookObjectBeforeNouns(char, TrimLookFiller(key)).Kind != LookNoObject
+	phrase := TrimLookFiller(key)
+	if r.LookObjectBeforeNouns(char, phrase).Kind != LookNoObject {
+		return true
+	}
+	if bare := items.NameWithoutArticle(phrase); bare != phrase {
+		return r.LookObjectBeforeNouns(char, bare).Kind != LookNoObject
+	}
+	return false
 }
 
 // NounLeftOffDeck reports whether Look's long press leaves the noun key out

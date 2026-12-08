@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/GoMudEngine/GoMud/internal/baubles"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 )
@@ -437,27 +438,32 @@ func TestSearchFeature_TooHeavyIsLeftOnTheFeature(t *testing.T) {
 	}
 }
 
-// TestFindSearchFeature_LeadWordsAgreeWithLook holds that search's own wider
-// lead-word trim (normalizeFeatureName: "under", "behind" and the rest, its
-// grammar) and look's (rooms.TrimLookFiller) reach the same noun through the
-// one resolver, rooms.Room.FindLookNoun, on every phrase look's trim trims
-// (skeptics A-013, 3n). "in" alone is left out: search drops it whole and
-// refuses the empty name.
-func TestFindSearchFeature_LeadWordsAgreeWithLook(t *testing.T) {
-	room := newSearchTestRoom(9610)
+// TestFindSearchFeature_ReachesWhatLookReaches holds that search's resolver,
+// FindSearchFeature with its own wider lead-word trim (normalizeFeatureName:
+// "under", "behind" and the rest, its grammar), reaches the same noun as
+// look (rooms.Room.FindLookNoun on rooms.TrimLookFiller) on every phrase
+// look's trim trims, a found hidden noun included: "root-gap" beside the
+// visible "root tangle" (4161; skeptics A-013, Task 6 review I2, 3n). "in"
+// alone is left out: search drops it whole and refuses the empty name.
+func TestFindSearchFeature_ReachesWhatLookReaches(t *testing.T) {
+	room := newSearchTestRoom(9611)
 	room.Nouns = map[string]string{
-		"strongbox":  "A heavy iron strongbox.",
-		"inn keeper": "A carved figure of an inn keeper.",
+		"strongbox":   "A heavy iron strongbox.",
+		"inn keeper":  "A carved figure of an inn keeper.",
+		"root tangle": "Roots knot over the bank.",
 	}
+	room.HiddenNouns = map[string]rooms.HiddenNoun{"root-gap": {Description: "A gap under the roots."}}
+	char := &characters.Character{}
+	char.AddDiscovery(room.RoomId, "root-gap")
 	for _, x := range []string{
 		`strongbox`, `in strongbox`, `inside strongbox`, `in the strongbox`,
 		`at the strongbox`, `at strongbox`, `the strongbox`, `In Strongbox`,
-		`inn keeper`, `at the gate`, `the gate`, `a strongbox`,
+		`a strongbox`, `inn keeper`, `root-gap`, `the root gap`, `at root-gap`,
 	} {
-		bySearch, _, _ := room.FindLookNoun(nil, normalizeFeatureName(x))
-		byLook, _, _ := room.FindLookNoun(nil, rooms.TrimLookFiller(x))
-		if bySearch != byLook {
-			t.Errorf("%q: search reaches %q, look reaches %q", x, bySearch, byLook)
+		feature, _ := FindSearchFeature(char, room, x)
+		byLook, _, _ := room.FindLookNoun(char, rooms.TrimLookFiller(x))
+		if feature.Name != byLook {
+			t.Errorf("%q: search reaches %q, look reaches %q", x, feature.Name, byLook)
 		}
 	}
 }

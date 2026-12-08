@@ -287,7 +287,9 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   `LookObjectBeforeNouns(char, phrase) LookObject` is the one statement of
   look's steps between the creatures and the nouns (sealed crate, visible
   container, known exit, its direction alias); `actions.ResolveLook` calls
-  it. `NounShadowed` runs it on `TrimLookFiller(key)`, and
+  it. `NounShadowed` runs it on `TrimLookFiller(key)` and again on that
+  without its article (`items.NameWithoutArticle`, so "a lockbox" beside
+  the container "lockbox" is shadowed), and
   `NounLeftOffDeck(char, key, figures)` adds a figure named exactly the key
   (`NamedExactly`); `SpawnedMobNames` gives data-only checks their figures.
   `NounReadingOrder` lists the noun keys (aliases out) in the order the

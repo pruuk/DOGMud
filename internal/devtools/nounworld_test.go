@@ -1,9 +1,11 @@
 package devtools
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
+	"github.com/GoMudEngine/GoMud/internal/combatvocab"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/keywords"
@@ -64,5 +66,42 @@ func TestLoadNounWorldData_LoadsAndRestores(t *testing.T) {
 	}
 	if got := keywords.TryDirectionAlias("n"); got != "n" {
 		t.Errorf(`after restore, "n" = %q, want the seeded empty table's "n"`, got)
+	}
+}
+
+// TestLoadNounWorldData_RestoresCombatMessages holds that restore also puts
+// back the attack and defence messages items.LoadDataFilesE swaps in beside
+// the item specs (Task 6 review I3, 3n): seeded empty, they are the world's
+// while loaded and empty again after restore.
+func TestLoadNounWorldData_RestoresCombatMessages(t *testing.T) {
+	const world = `../../_datafiles/world/dogmud`
+	cfg := configs.GetConfig()
+	cfg.FilePaths.DataFiles = configs.ConfigString(world)
+	configs.SetConfigForTest(t, cfg)
+	t.Cleanup(items.SeedAttackMessagesForTest(nil))
+	t.Cleanup(items.SeedDefenseMessagesForTest(nil))
+
+	attack := func() items.AttackOptions { return items.GetPreAttackMessage(items.Generic, items.Prepare) }
+	defence := func() items.DefenseMessageTriad {
+		return items.RenderDefenseMessage(items.DefencePoolFor(combatvocab.DefenceDodge), false, 0.5, nil, 0)
+	}
+	if !reflect.ValueOf(attack()).IsZero() || defence() != (items.DefenseMessageTriad{}) {
+		t.Fatal("seeded empty, the attack and defence messages must be empty")
+	}
+
+	restore, err := LoadNounWorldData(world)
+	if err != nil {
+		t.Fatalf("LoadNounWorldData: %v", err)
+	}
+	if reflect.ValueOf(attack()).IsZero() || defence() == (items.DefenseMessageTriad{}) {
+		t.Fatal("loaded, the world's attack and defence messages must be in place")
+	}
+
+	restore()
+	if !reflect.ValueOf(attack()).IsZero() {
+		t.Error("restore must put back the seeded empty attack messages")
+	}
+	if defence() != (items.DefenseMessageTriad{}) {
+		t.Error("restore must put back the seeded empty defence messages")
 	}
 }
