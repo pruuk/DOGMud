@@ -16,7 +16,7 @@ description: >
   lettering of the older labels fading toward the
   left end of the shelf. A small oil lamp sits at
   the register's left side, positioned to illuminate
-  the page without glare. The room has a single
+  the open columns without glare. The room has a single
   function: the formal entry of arriving keepers
   into the record. Its arrangement reflects
   this without apology. A single torn page
@@ -62,10 +62,13 @@ nouns:
     nine years ago. The gap is not labeled. The
     desk-keeper, asked about it, gives a complete
     answer about the shelf-numbering system.
+noun_labels:
+  intake register: Regis- ter
+  register shelf: Shelf
 idlemessages:
-- The intake register lies open to the current
-  page, a column of recent entries, the last few
-  lines still fresh.
+- The intake register lies open at today's
+  entries, a column of recent arrivals, the last
+  few lines still fresh.
 - The lamp at the register's edge burns without
   movement in the still air of the desk room.
 - From the hall beyond the door, the sound of

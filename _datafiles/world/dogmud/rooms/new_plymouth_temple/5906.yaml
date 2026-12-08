@@ -63,6 +63,8 @@ nouns:
     the position a person stands to warm their
     hands; there is a slight depression there, or
     the suggestion of one.
+noun_labels:
+  numbered coats: Coats
 idlemessages:
 - A keeper in a numbered coat moves through the
   hall with purpose, not pausing.

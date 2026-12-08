@@ -62,6 +62,8 @@ nouns:
     when no burning has occurred in recent
     hours. The canon has a settled explanation
     for this.
+noun_labels:
+  offering basin: Basin
 idlemessages:
 - The censers in the court sway in a very
   slight arc, the residual movement of a

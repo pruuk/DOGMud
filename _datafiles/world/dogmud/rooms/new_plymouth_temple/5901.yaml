@@ -86,6 +86,9 @@ nouns:
     practiced here. Read along the row, the hand positions have the
     deliberate look of a sequence someone meant to be counted, not
     merely admired.
+noun_labels:
+  threshold stone: Stone
+  processional reliefs: Re- liefs
 idlemessages:
 - The nave-lamps burn without visible flicker
   through a draft that should move them.

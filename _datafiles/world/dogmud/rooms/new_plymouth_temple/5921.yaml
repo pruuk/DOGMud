@@ -61,6 +61,9 @@ nouns:
     what the almonry had, though this has
     occurred. The current year's volume is
     about half full.
+noun_labels:
+  distribution counter: Coun- ter
+  almonry ledger: Ledger
 idlemessages:
 - The almonry is between distributions. The
   counter is clear, the bread is on its shelf, and

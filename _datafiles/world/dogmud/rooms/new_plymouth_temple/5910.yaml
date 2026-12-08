@@ -67,6 +67,8 @@ nouns:
     about outcomes rather than credit. No entry
     distinguishes the origin, standing, or means
     of the person tended.
+noun_labels:
+  healing altar: Altar
 idlemessages:
 - The healing-altar lamps burn without moving,
   steady in the chapel's still air.

@@ -40,7 +40,7 @@ nouns:
     lectern's sides, where the teacher holds
     it during the longer passages, are worn
     to a different finish from the reading
-    surface, slightly more polished, the mark
+    surface, slightly more polished, the sign
     of emphasis rather than weight. The lectern
     holds, when occupied, the primary teaching
     text of the faith, a bound volume kept
@@ -63,6 +63,10 @@ nouns:
     It has not been removed. Possibly whoever
     is responsible for removing things has not
     decided what category this falls into.
+  mark: ":question scratch"
+noun_labels:
+  teaching lectern: Lec- tern
+  question scratch: Mark
 idlemessages:
 - The benches of the study hall face the lectern
   in two rows. The wood is worn to a patina by

@@ -58,6 +58,9 @@ nouns:
     anyway. The healers' practice is to write
     them regardless, and to read them aloud on
     the daily round.
+noun_labels:
+  water cabinet: Cabi- net
+  recovery notes: Notes
 idlemessages:
 - The recovery room is quiet, the kind of quiet
   that is actively produced by a room built for

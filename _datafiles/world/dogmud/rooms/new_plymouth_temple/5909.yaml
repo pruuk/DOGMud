@@ -58,6 +58,8 @@ nouns:
     of notes, and the arrangement says something
     precise about how conversations in this room
     are conducted.
+noun_labels:
+  service record: Record
 idlemessages:
 - The warden's desk is empty. Whatever the day
   required has been completed and set aside.

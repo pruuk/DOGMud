@@ -71,6 +71,8 @@ nouns:
     A protective roof was added after the main
     precinct was built; its wood is maintained but
     not replaced, and the shingle has gaps.
+noun_labels:
+  precinct board: Board
 idlemessages:
 - The two scholars beneath the board reach a pause
   in their disagreement and then begin again from

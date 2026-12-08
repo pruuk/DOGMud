@@ -55,6 +55,8 @@ nouns:
     hostel look out before sleep and after waking,
     orienting themselves to the precinct below
     before they descend to it.
+noun_labels:
+  pilgrims cots: Cots
 idlemessages:
 - The hostel is quiet at this hour. The cots are
   mostly empty, the blankets folded.

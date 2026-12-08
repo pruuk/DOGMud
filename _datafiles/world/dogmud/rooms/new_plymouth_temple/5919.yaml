@@ -63,6 +63,10 @@ nouns:
     identified, and the catalog's location
     entries for that section are marked as
     approximate.
+  shelf: ":archive shelves"
+noun_labels:
+  catalog index: Index
+  archive shelves: Shelf
 idlemessages:
 - The stacks are quiet, the kind of quiet
   that belongs to rooms where the ratio of

@@ -58,6 +58,9 @@ nouns:
     a small repair in the lower corner, neatly
     done in a different weight of material
     from the original.
+noun_labels:
+  standing cross: Cross
+  oratory window: Window
 idlemessages:
 - The oratory is silent in a way that is
   specific to height. The city below is at a

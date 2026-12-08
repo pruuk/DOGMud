@@ -51,6 +51,9 @@ nouns:
     board on the archive wall is readable if you
     know what you are looking for. The window
     latch is stiff and requires both hands.
+noun_labels:
+  lodging corridor: Corri- dor
+  corridor window: Window
 idlemessages:
 - A keeper's door opens and closes along the
   corridor, with the brief sound of someone organizing

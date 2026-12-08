@@ -57,6 +57,8 @@ nouns:
     is complete without captions. The edges of
     each panel are worn to near-abstraction; the
     center cuts remain.
+noun_labels:
+  dedicatory panel: Panel
 idlemessages:
 - A priest moves around the altar-table with the
   unhurried efficiency of long routine, with cloth

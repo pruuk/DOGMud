@@ -51,6 +51,8 @@ nouns:
     column moves (a foot from each edge, worn in two
     parallel tracks). Both uses are present every day.
     The road accommodates them without differentiation.
+noun_labels:
+  waystone: Way- stone
 idlemessages:
 - A pilgrim passes you on the grade, moving at the
   measured pace of someone who has come a considerable

@@ -71,6 +71,8 @@ nouns:
     a matter of public record. The shelf has
     been arranged this way since before the
     current canon held this office.
+noun_labels:
+  canon volumes: Vol- umes
 idlemessages:
 - The canon-ledger lies open on the desk. Its
   columns hold the decisions of this office in

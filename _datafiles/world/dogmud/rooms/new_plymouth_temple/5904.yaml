@@ -58,6 +58,9 @@ nouns:
     handprint worn into the stone at one end marks
     where many hands have rested on the way down
     or up.
+noun_labels:
+  cloister columns: Col- umns
+  cloister bench: Bench
 idlemessages:
 - A novice passes along the walk at a purposeful
   pace, carrying folded cloth, eyes forward.
