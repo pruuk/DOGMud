@@ -23,6 +23,9 @@ nouns:
   strongbox: A squat iron strongbox, its lock a heavy long-shank
     mechanism gone dull with age. It is bolted through the floorboards
     into the stone beneath, and does not budge when nudged.
+  box: ":strongbox"
+noun_labels:
+  strongbox: Box
 idlemessages:
 - The strongbox sits heavy and silent behind the counter.
 - A draft finds its way in and stirs the dust on the stone floor.

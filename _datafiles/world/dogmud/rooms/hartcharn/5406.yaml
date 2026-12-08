@@ -50,6 +50,8 @@ nouns:
     row of clay jugs lines the back wall, each stoppered with
     a twist of cloth. Below the counter, a locked chest holds
     the day's takings out of sight.
+noun_labels:
+  counter: Coun- ter
 idlemessages:
 - A roar of laughter goes up from one of the long tables and fades
   back into the general din before you can catch the reason for it.

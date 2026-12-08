@@ -48,6 +48,8 @@ nouns:
     that there is no through-route. Its cobbles are well-laid and
     swept clean near the shrine end, dust and grit building back up
     toward the open street.
+noun_labels:
+  candles: Can- dles
 idlemessages:
 - A resident passes from the street without stopping, with just a glance
   toward the shrine and a dip of the head

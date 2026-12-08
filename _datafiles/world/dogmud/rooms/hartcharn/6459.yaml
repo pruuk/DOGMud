@@ -22,6 +22,8 @@ nouns:
   cooking fire: A wide stone hearth banked with glowing coals, a black
     kettle hung over it on an iron arm. Soot streaks the stone above it
     in a long dark fan reaching toward the chimney draw.
+noun_labels:
+  cooking fire: Fire
 idlemessages:
 - The cooking fire pops and settles beneath the kettle.
 - Woodsmoke curls up toward the chimney draw.

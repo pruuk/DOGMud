@@ -44,6 +44,8 @@ nouns:
     miniature, with coaches and horses and the figures of ostlers
     going about their work. A latch holds the window shut; the
     glass rattles faintly when the wind finds the gap in the frame.
+noun_labels:
+  washstand: Wash- stand
 idlemessages:
 - From somewhere behind the nearest door, a rope-strung bed creaks
   under shifting weight and then goes quiet.

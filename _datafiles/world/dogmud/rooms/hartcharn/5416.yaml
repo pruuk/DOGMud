@@ -43,6 +43,8 @@ nouns:
     the run of the lane's last few yards. It is not barking. It is
     watching. Its food bowl, to one side, is empty and has been for
     some time.
+noun_labels:
+  woodpile: Wood- pile
 idlemessages:
 - The dog at the end of the lane shifts on its haunches, the chain
   going taut for a moment and then slack.

@@ -38,6 +38,8 @@ nouns:
     manifests, freight bookings, and letters from the capital coach
     authority fill their pages. The current ledger lies open at the
     desk, the most recent entries still fresh.
+noun_labels:
+  ledgers: Ledg- ers
 idlemessages:
 - A pen scratches quietly at the desk, adding figures to a manifest.
 - The routes board shifts faintly in the draft when the north door opens.

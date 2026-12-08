@@ -33,6 +33,8 @@ nouns:
     beside traces dark with neatsfoot oil, spare bridles coiled on their
     pegs in order of size. A hook at the far end holds a folded canvas
     tarpaulin for wet weather. Most pegs are full; a few hang bare.
+noun_labels:
+  coaches: Coach- es
 idlemessages:
 - An ostler leads a fresh team through the yard gate, the horses blowing.
 - Harness brass jingles as a collar is buckled tight for the road ahead.

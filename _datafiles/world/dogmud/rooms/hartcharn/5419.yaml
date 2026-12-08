@@ -39,6 +39,8 @@ nouns:
     TOLLFORD CROSSING at 4 leagues, NEW PLYMOUTH at 18 leagues. The
     base of the stone is pocked with old graffiti, initials cut by
     travellers who stopped here years before you came through.
+noun_labels:
+  milestone: Mile- stone
 idlemessages:
 - A cart passes through the gate with a brief exchange at the booth, then on.
 - The gatekeeper leans in the booth doorway, watching the road north.

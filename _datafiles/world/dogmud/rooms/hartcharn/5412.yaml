@@ -4,8 +4,8 @@ title: North Market Street
 description: >
   The noise of the square softens as the street runs north, with fewer
   stalls and fewer voices, the cobbles a little less worn underfoot.
-  A mixed run of buildings lines either side: part shopfront, part
-  dwelling, some hard to tell at a glance. A narrow cooper's shed
+  A mixed run of shopfronts and dwellings lines either side, some
+  hard to tell apart at a glance. A narrow cooper's shed
   sits behind patched gates; a chandler's has its shutters propped;
   two plain row-houses look out from upper windows over the street.
   A stone trough is set flush into the kerb
@@ -46,6 +46,8 @@ nouns:
     house-wall that clearly still has people in it. The line between
     trade and residence dissolved here long before anyone thought to
     draw it.
+noun_labels:
+  shopfronts: Shop- fronts
 idlemessages:
 - A woman crosses the street with a yoke across her shoulders, two
   pails swinging, heading for the trough.

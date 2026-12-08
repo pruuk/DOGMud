@@ -27,6 +27,8 @@ nouns:
     and a rack of small clay jars. Dark rings mark where countless
     tinctures have been left to cool, and a set of brass scales sits
     bolted to one corner.
+noun_labels:
+  alchemy bench: Bench
 idlemessages:
 - A kettle simmers quietly over the coals in the corner.
 - The smell of crushed hill sage drifts from a bundle overhead.

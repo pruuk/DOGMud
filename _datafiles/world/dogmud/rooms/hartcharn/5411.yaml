@@ -35,6 +35,9 @@ nouns:
     polished to a dull gleam. The weight set beside them runs from a
     quarter-ounce to two pounds. Dry goods sold by measure are weighed
     here, such as salt, dried beans, grain flour, and the like.
+  shelf: ":shelves"
+noun_labels:
+  shelves: Shelf
 idlemessages:
 - Something shifts on the shelves with a soft wooden knock, settling.
 - The smell of lamp oil and rope drifts through the room in waves.

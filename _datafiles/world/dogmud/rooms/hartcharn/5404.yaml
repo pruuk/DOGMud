@@ -61,6 +61,8 @@ nouns:
     interior warm and orange with forge-glow. The hammering comes
     in triplets (two light, one heavy), then a pause, then again.
     Even at this distance you can feel the heat when the wind shifts.
+noun_labels:
+  coaching inn: Inn
 idlemessages:
 - A coach team swings into the square from the north road, its
   iron-shod wheels cracking loud on the cobbles.

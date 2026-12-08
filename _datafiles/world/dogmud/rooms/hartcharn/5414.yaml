@@ -42,6 +42,8 @@ nouns:
     worn smooth. A tabby cat has arranged itself across the full
     width of it and shows no intention of moving for the street or
     anyone on it.
+noun_labels:
+  washing: Wash- ing
 idlemessages:
 - The loom in the cottage sets up its rhythm again with a clack, a thud,
   a pause, then runs through three quick passes before falling quiet.
