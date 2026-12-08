@@ -20,7 +20,8 @@ description: >
   deer-tracks branch from the glade at the
   path-junction, one east, one
   west, one south. They are beaten deep into the leaf-litter by
-  small feet over many seasons.
+  small feet over many seasons, and they run with the purpose
+  of long-established routes.
 biome: forest
 coord:
   x: -14
@@ -55,15 +56,8 @@ nouns:
     as the wind works through the leaves above. In places the
     light collects into something almost warm; in others the
     shade is deep enough that the moss stays damp.
-  path junction: |
-    Worn deer-tracks branch from the glade's edge in three
-    directions (east, west, and south), beaten into the
-    beech-mast by years of small regular feet. They run with
-    the purpose of long-established routes, not casual
-    wandering.
 noun_labels:
   dappled light: Light
-  path junction: Junc- tion
 idlemessages:
 - a beech-nut falls and bounces off a root
 - ''

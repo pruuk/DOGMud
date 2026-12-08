@@ -5,10 +5,14 @@ description: >
   A rock overhang opens to the south at the head of a
   short scramble from the road below: low-ceilinged,
   dry, deep enough to shelter against the wind that
-  runs through the gap at night. Under the
-  overhang
-  a
-  fire
+  runs through the gap at night. The rock projects from
+  the cliff face in a natural lean, low enough to duck
+  under and wide enough for a person to sleep at full
+  length with room beside them. Its underside is smoked
+  black in one long stain from years of fire, and it
+  sheds rain completely; the dry back wall has been
+  leaned against so many times that the stone is worn
+  smooth at shoulder height. Under the overhang a fire
   is banked low in a ring of blackened stones, the ash
   grey and old around a small live core. Someone has
   been here a long time. The signs are everywhere:
@@ -26,16 +30,6 @@ exits:
   south:
     roomid: 6337
 nouns:
-  overhang: >
-    The rock projects out from the cliff face in a
-    natural lean, low enough to duck under, wide enough
-    for a person to sleep at full length with room
-    beside them. The underside is smoked black in one
-    long stain from years of fire. The back wall is
-    dry: the overhang sheds rain completely, and the
-    stone there has been leaned against so many times
-    that the surface is worn smooth at shoulder height.
-    This has been someone's shelter for a long time.
   fire: >
     A low ring of blackened stones, the ash inside deep
     and packed from many seasons of use. The fire is
@@ -44,8 +38,6 @@ nouns:
     been laid nearby where it can be reached without
     moving far. The warmth it gives is modest. The
     care taken to keep it is not.
-noun_labels:
-  overhang: Over- hang
 idlemessages:
 - The fire breathes once, softly, and settles.
 - Wind crosses the gap below but does not reach into

@@ -21,7 +21,13 @@ description: >
   grit and small pale bones. The road
   threads through on the west side, the gravel thinning where
   it crosses not good compacted earth but the basalt's own
-  broken chips.
+  broken chips. Those stones are larger and sharper-edged than
+  the gravel further south, angular basalt fragments rather than
+  river-worn pebbles, and the road's margins are set by the
+  outcrop itself: two thrusting slabs of stone channel it
+  through the gap between them. Beyond the shoulder to the north
+  the gravel reasserts itself briefly, but what comes next will
+  be thinner country.
 biome: land
 coord:
   x: -18
@@ -47,17 +53,6 @@ nouns:
     travelers, have pressed themselves in against them. The
     space at the back is large enough to tuck something away
     and have it stay dry and out of the weather.
-  road: The gravel surface narrows and thins visibly as it
-    crosses the basalt shoulder, laid on the rock's own broken
-    chips where the builders ran out of good compacted earth.
-    The individual stones are larger and sharper-edged than
-    those further south, angular fragments of the same basalt
-    rather than river-worn gravel. The road's margins are
-    defined not by cut verges but by the outcrop itself, two
-    thrusting slabs of stone channeling the path through the
-    gap between them. Beyond the shoulder, north, the gravel
-    reasserts itself briefly, but the road has declared itself
-    already. What comes next will be thinner country.
 noun_labels:
   crevice: Cre- vice
 idlemessages:

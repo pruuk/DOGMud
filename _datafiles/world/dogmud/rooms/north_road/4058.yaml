@@ -7,7 +7,11 @@ description: >
   pale wood, not yet weathered, their cut faces still oozing
   sap that catches the light in amber beads. Deep drag marks
   score the track where logs have been hauled out, stripping
-  bark and gouging the earth. The air here carries the sharp
+  bark and gouging the earth. The track is wide enough for a
+  man dragging a log but not for a cart, and boot prints
+  overlap in the soft ground, deep-heeled and heavy-footed:
+  whoever works here makes multiple trips each day. The air
+  here carries the sharp
   clean bite of split wood and pine resin. Further east, the
   forest closes in and the light goes green and close.
 biome: forest
@@ -30,12 +34,6 @@ nouns:
     sap has run it has begun to crystallise into small
     amber drops along the cut edge. Insects have already
     found them.
-  path: The track is narrow, wide enough for a man
-    dragging a log, not wide enough for a cart. The earth
-    is stripped bare and scored with long gouges where
-    timber has been hauled through. Boot prints overlap in
-    the soft ground, deep-heeled, heavy-footed. Whoever
-    works here makes multiple trips each day.
 idlemessages:
 - The rhythmic thud of an axe carries from somewhere
   deeper in the trees, then stops.

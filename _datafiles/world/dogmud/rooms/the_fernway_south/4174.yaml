@@ -15,8 +15,10 @@ description: >
   coming from below the treeline, carrying with it the first
   faint smell of open grass instead of leaf-mold. The
   drying-soil underfoot is noticeably
-  sandier than the deep leaf-litter of the northern wood; the
-  steppe is close. Trails branch west toward the earth-bank,
+  sandier than the deep leaf-litter of the northern wood, its
+  top layer crumbling instead of compressing underfoot; the
+  woodland is giving ground, and the steppe is close. Trails
+  branch west toward the earth-bank,
   east toward a pocket of wildflowers, and south toward open
   ground.
 biome: forest
@@ -50,11 +52,6 @@ nouns:
     past the hawthorn. It is drier than the forest air and carrying
     a hint of grass-smell from the open steppe beyond the
     trees. It moves intermittently, not a constant breeze.
-  drying soil: |
-    The soil underfoot is noticeably drier and sandier than
-    the leaf-litter of the deeper forest, a sign the woodland
-    is giving ground to the steppe. The top layer crumbles
-    instead of compressing underfoot.
 noun_labels:
   hawthorn: Haw- thorn
 idlemessages:

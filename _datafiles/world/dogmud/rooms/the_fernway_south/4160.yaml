@@ -8,7 +8,9 @@ description: >
   burn-scar itself is still legible in
   the charred faces of old stumps and the black streaks up the
   surviving oaks, though the fire was long enough ago that moss
-  has softened the worst of it. Across the clearing,
+  has softened the worst of it. Dark wedges sit low on the bark
+  where the heat climbed, and a few standing deadwood spars are
+  too burnt to host a beetle. Across the clearing,
   downed-timber from trees that fell
   in the heat lies in long grey rolls, half-rotted and bright with
   patches of pale-capped mushrooms
@@ -34,13 +36,6 @@ exits:
   west:
     roomid: 4162
 nouns:
-  burn scar: |
-    The blackened stumps and char-streaked oaks that mark the
-    old fire's reach are still clear if you know what you're
-    looking at: dark wedges low on the bark where the heat
-    climbed, and a few standing deadwood spars too burnt to
-    host a beetle. The years have softened it; moss runs
-    across the charred faces and the smell is almost gone.
   downed timber: |
     Long grey logs lie across the clearing at the angles they
     fell, the bark long since gone and the wood going punky

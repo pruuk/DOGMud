@@ -6,7 +6,10 @@ description: The road climbs a low ridge that gives a commanding view of the sur
   the south, the land drops into broken terrain of gullies and dry washes, good
   country for ambush. An eastern fork splits from the main road here, marked by a
   weathered milestone. The ridge itself is windswept and bare, with only short grass
-  clinging to the stony soil.
+  clinging to the stony soil. It runs roughly east-west, a spine of harder
+  stone that resisted the erosion that carved the gullies to the south.
+  From here you can see for miles in every direction. A good place for a
+  lookout. Or a target.
 biome: plains
 coord:
   x: -10
@@ -27,9 +30,6 @@ nouns:
   milestone: A squared stone pillar, knee-high, with directions carved into two faces.
     The south face reads "Bandit Country" in fresh scratches, someone's unofficial
     addition. The east face reads "Watchers Crossing" in older, more careful lettering.
-  ridge: The ridge runs roughly east-west, a spine of harder stone that resisted the
-    erosion that carved the gullies to the south. From here you can see for miles in
-    every direction. A good place for a lookout. Or a target.
 noun_labels:
   milestone: Mile- stone
 idlemessages:

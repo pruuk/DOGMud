@@ -18,7 +18,12 @@ description: >
   cold, heaped with the charcoal stubs of many previous fires.
   This is where road-travelers and drovers have always
   exchanged news; the muddy ground holds the record of every
-  passing herd.
+  passing herd. Every blade of grass is beaten out of it, fine
+  dust when dry and grey mud when wet, written over with hooves,
+  boots and cartwheel ruts pressed one over another into a
+  single illegible record. On the north edge a low bank of
+  nettles has been left to grow, marking the pull-off's limit as
+  clearly as any fence.
 biome: farmland
 coord:
   x: -17
@@ -57,16 +62,6 @@ nouns:
     clasp, a half-burned scrap of waxed paper, and a flattened
     copper slug that might once have been a coin. The pit holds
     the memory of a hundred fires. Tonight it is cold.
-  ground: The pull-off's earth has been worked flat by long
-    use. Every blade of grass is beaten out of it, and what remains
-    is a mix of fine dust when dry and grey mud when wet. The
-    surface is written over with the layered tracks of hooves,
-    boots, and cartwheel ruts pressed one over another until
-    they form a single illegible record. The smell of the place
-    (dung, trampled vegetation, cold ash) is as much a
-    signature as the hurdles or the trough. On the north edge
-    a low bank of nettles has been left to grow, marking the
-    pull-off's limit as clearly as any fence.
 noun_labels:
   hurdles: Hur- dles
   firepit: Fire- pit

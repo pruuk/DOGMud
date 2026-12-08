@@ -8,7 +8,11 @@ description: Three roads meet here at a broad junction of packed earth,
   Confluence." East reads "Ashwick, the Basin Retreats." Southwest
   reads "Stillwater, New Plymouth." The ground is scuffed and rutted
   from every angle, wheel tracks overlapping in a pattern that would
-  take a tracker hours to unravel. This is where the spur road ends
+  take a tracker hours to unravel. The roughly circular junction is
+  beaten flat and hard; at its edges the packed earth gives way to
+  softer ground where grass has been worn away but not yet compacted,
+  and a few flat stones have been set into the ground as stepping
+  points. This is where the spur road ends
   and the wider world begins.
 biome: farmland
 coord:
@@ -34,15 +38,8 @@ nouns:
     has been repainted recently, its letters crisp, reading "Watchers Crossing,
     1 day. Thornwall, 2 days." The others are faded but legible. Someone
     maintains these posts, though not all with equal care.
-  junction: The roads converge on a roughly circular area of packed earth,
-    beaten flat and hard by years of traffic. Wheel ruts overlap from
-    every direction, cutting grooves that cross and recross in a dense
-    web. At the edges, the packed earth gives way to softer ground where
-    grass has been worn away but not yet compacted. A few flat stones
-    have been set into the ground as stepping points.
 noun_labels:
   signposts: Sign- posts
-  junction: Junc- tion
 idlemessages:
 - A wagon rolls through the crossroads heading south, wheels grinding
   on the packed earth.

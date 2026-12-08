@@ -19,7 +19,12 @@ description: >
   verge on both sides is stripped
   bare, with no shelter, no shade, the pale earth cracking in the
   dry season, the grass retreating to whatever patches it can
-  still find a grip.
+  still find a grip. The cracks run parallel and close, each
+  plate the width of a hand. The road threads on through the
+  scrub, north and south, until both ends vanish into the same
+  undifferentiated distance, and there is a feeling, standing
+  here, that the world has very quietly declined to accompany
+  you any further.
 biome: land
 coord:
   x: -18
@@ -44,17 +49,6 @@ nouns:
     left there by a hand that came this way before. The
     milestone leans slightly north, as if it has spent years
     straining toward the place it names.
-  verge: The road's verge here is all the landscape offers. It is a
-    strip of bare pale earth on both sides, the grass reduced to
-    patchy clumps where it has managed to hold on against the
-    wind and dry. The surface is cracked in the dry season, the
-    cracks running parallel and close, each plate the width of
-    a hand. No shade anywhere along it. No landmark in either
-    direction, just the road threading on through the scrub,
-    north and south, until both ends vanish into the same
-    undifferentiated distance. There is a feeling, standing
-    here, that the world has very quietly declined to accompany
-    you any further.
 noun_labels:
   milestone: Mile- stone
 idlemessages:

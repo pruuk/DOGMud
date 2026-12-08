@@ -12,7 +12,11 @@ description: >
   irrigation channels stitched faint across it. A
   drystone wall runs along the western verge,
   tumbled in one place where something heavy went over it, and the dust of
-  many hooves lies thick in the road's worn centre.
+  many hooves lies thick in the road's worn centre. This is the drovers'
+  road, scuffed to chalk down its middle by generations of driven beasts,
+  and the dust holds a cast of prints if you stoop to it: cloven sheep,
+  broad cattle, and over them all the deep twin ruts of laden carts
+  rolling down empty and coming back heavy.
 biome: land
 coord: {x: -8, y: -15, z: 0}
 exits:
@@ -31,11 +35,6 @@ nouns:
     enough to step through, and the grass beyond is cropped low. Sheep
     have been using the breach as a gate, and the wall's keeper has plainly
     given up mending it.
-  road: >
-    The drovers' road, scuffed to chalk down its middle by generations
-    of driven beasts. The dust holds a cast of prints if you stoop to it:
-    cloven sheep, broad cattle, and over them all the deep twin ruts of
-    laden carts rolling down empty and coming back heavy.
 noun_labels:
   milestone: Mile- stone
   drystone wall: Wall

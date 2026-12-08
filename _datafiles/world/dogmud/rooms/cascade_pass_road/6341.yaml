@@ -17,7 +17,12 @@ description: >
   recognizable. The
   road
   ends where the pass does: the last cut stone buried
-  under highland drift a few paces back. East of here
+  under highland drift a few paces back, the line it
+  followed disappearing into the scrub. What continues
+  east is not a path exactly, more the absence of scrub
+  where something has passed often enough to keep it
+  clear, and that trace fades within a short distance
+  and does not resume. East of here
   is not road. East of here is ground.
 biome: mountains
 coord: {x: -4, y: 61, z: 3}
@@ -37,14 +42,6 @@ nouns:
     been looked at once: surveyed, named, notated,
     and still being entirely indifferent to that
     attention.
-  road: >
-    The road from the lower pass ends here: its last
-    cut stones buried under highland drift, the line
-    it followed disappearing into the scrub. What
-    continues east is not a path exactly, more the
-    absence of scrub where something has passed often
-    enough to keep it clear. That trace fades within
-    a short distance and does not resume.
 noun_labels:
   eastern reach: Reach
 idlemessages:

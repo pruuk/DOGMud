@@ -3,7 +3,10 @@ zone: Marches Spur Road
 title: Descending Track
 description: The road drops from the ridge in a long, gradual descent
   toward the inn below, between fields of dark soil. The surface is
-  well-packed and graveled, made for heavy traffic. A wagon passes heading north, its driver nodding
+  well-packed and graveled, made for heavy traffic, wide enough for two
+  wagons to pass abreast, the gravel rolled flat and drainage ditches
+  cut along both sides. The ground is worn smooth and hard as stone in
+  places. A wagon passes heading north, its driver nodding
   without slowing. The sound of activity grows closer, with voices, the
   creak of harness, the thump of something being loaded or unloaded.
   The crossroads ahead draws traffic the way a river draws streams.
@@ -18,10 +21,6 @@ exits:
   south:
     roomid: 4011
 nouns:
-  road: The road here is well-maintained and wide enough for two wagons
-    to pass abreast. Gravel has been packed into the surface and rolled
-    flat, with drainage ditches cut along both sides. This stretch sees
-    heavy use. The ground is worn smooth and hard as stone in places.
   fields: Farmland stretches on both sides of the descending road, fields
     of dark soil marked off by low stone walls. Some lie fallow, others
     show the green lines of crops. A scarecrow tilts in the nearest
