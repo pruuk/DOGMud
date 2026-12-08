@@ -8,14 +8,10 @@ crash_site_interior
 dustwalk_road
 east_road_to_greenford
 eastern_highlands
-endless_trashheap
 ferries
 greenford
 greywater_flats
 hartcharn
-instance_arena
-instance_jail_cell
-instance_planar_oasis
 ironwind_steppe
 kilnreach_works
 kingsbarrow_vale
@@ -35,11 +31,9 @@ north_road
 north_road_north
 pothole_coulee
 river_road
-shadow_realm
 south_road
 stillwater
 stillwater_marsh
-test_arena
 the_confluence
 the_empty_reach
 the_fernway
@@ -48,4 +42,3 @@ the_foldweave
 thornwall_city
 thornwall_outskirts
 watchers_crossing
-world_road

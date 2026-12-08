@@ -102,6 +102,21 @@ func TestNounLines_EveryNounLineReachesItsNoun(t *testing.T) {
 	}
 }
 
+// zoneNounLineProblems is the N1 check of one zone's rooms
+// (roomNounLineProblems per room), for TestNounPendingZones_NoneIsClean.
+// The caller loads the world first (loadNounWorldData).
+func zoneNounLineProblems(t *testing.T, zone string) []string {
+	t.Helper()
+	specs := sortedItemSpecs()
+	rs, _ := nounRoomFiles(t, zone)
+	var problems []string
+	for _, room := range rs {
+		p, _ := roomNounLineProblems(room, specs)
+		problems = append(problems, p...)
+	}
+	return problems
+}
+
 // sortedItemSpecs is every loaded item spec, by id, so failures come in a
 // fixed order.
 func sortedItemSpecs() []items.ItemSpec {

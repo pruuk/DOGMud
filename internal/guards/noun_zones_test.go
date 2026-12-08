@@ -120,6 +120,24 @@ func nounRoomFiles(t *testing.T, zone string) (rs []*rooms.Room, onDisk int) {
 	return rs, onDisk
 }
 
+// TestNounPendingZones_NoneIsClean fails on a pending zone that both world
+// checks pass, so the list only shrinks. A drafter's run
+// (NOUN_GUARD_ZONE set) skips it: the drafter's own zone stays on the list
+// until the controller takes it off (BAR round 5).
+func TestNounPendingZones_NoneIsClean(t *testing.T) {
+	if os.Getenv(`NOUN_GUARD_ZONE`) != `` {
+		t.Skip(`a drafter's one-zone run`)
+	}
+	loadNounWorldData(t)
+	for z := range nounPendingZones(t) {
+		labels, _, _ := zoneNounProblems(t, z)
+		lines := zoneNounLineProblems(t, z)
+		if len(labels) == 0 && len(lines) == 0 {
+			t.Errorf("zone %s is clean: remove it from testdata/noun_pending_zones.txt", z)
+		}
+	}
+}
+
 // loadNounWorldData loads, for this test only, what the world checks call
 // into, from the shipped dogmud world, through devtools.LoadNounWorldData
 // (keywords, item specs, mob specs: the loader Tasks 11 and 12's tools call

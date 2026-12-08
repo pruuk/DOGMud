@@ -1,0 +1,209 @@
+package guards
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
+)
+
+// Which zones are checked, the room files and the game data come from
+// noun_zones_test.go (Task 9), shared with the world test: one pending list,
+// one NOUN_GUARD_ZONE, one loader. The cell width is touchCellChars
+// (touch_label_guard_test.go) and the fit check buttons.FitsAsWritten.
+
+// roomTextTag is a hand colour tag in room text. Only the tags
+// rooms.KeptRoomTextTags names (mobname, a creature; command, a command to
+// type) may stay; every other colour gave way to the noun finder (owner
+// 2026-12-07: "convert them", "Keep creature names").
+var roomTextTag = regexp.MustCompile(`<ansi\s+fg="([^"]+)"`)
+
+func TestNounLabels_EveryNounFitsIsNamedAndIsTheOnlyHighlight(t *testing.T) {
+	loadNounWorldData(t) // keywords: the exit check calls findExitByName; mob specs: SpawnedMobNames
+	zones, checked := nounZonesToCheck(t)
+	for _, z := range zones {
+		problems, loaded, onDisk := zoneNounProblems(t, z)
+		if loaded != onDisk {
+			t.Errorf("%s: loaded %d rooms of %d room files on disk: a file was skipped", z, loaded, onDisk)
+		}
+		if !checked[z] {
+			continue
+		}
+		for _, p := range problems {
+			t.Errorf("%s: %s", z, p)
+		}
+	}
+}
+
+// zoneNounProblems is every 3n label rule the rooms of zone break, with how
+// many rooms loaded and how many room files are on disk (nounRoomFiles).
+func zoneNounProblems(t *testing.T, zone string) (problems []string, loaded, onDisk int) {
+	t.Helper()
+	rs, onDisk := nounRoomFiles(t, zone)
+	for _, r := range rs {
+		problems = append(problems, roomNounProblems(r)...)
+	}
+	return problems, len(rs), onDisk
+}
+
+// roomNounProblems is every 3n rule r breaks.
+func roomNounProblems(r *rooms.Room) []string {
+	var out []string
+	placed := map[string]bool{}
+	// A noun is placed by the room description, or by one of the room's own
+	// idle lines (a noun made from an idle word, owner 2026-12-07, may be
+	// named only there). Zone-config and borrowed idle sets hold no colour
+	// tag and no idle-born noun today (BAR round 4 checked both); the spec
+	// says so, and the guard reads the room's own lines only.
+	for _, text := range append([]string{r.Description}, r.IdleMessages...) {
+		for _, s := range r.TextNounSpans(text) {
+			placed[s.Key] = true
+		}
+	}
+	shown := map[string]string{}
+	figures := r.SpawnedMobNames()
+	check := func(key string, hidden bool) {
+		// Placement first, for every noun a left-out one included (skeptics
+		// A-006: spec section 3 makes no exception for it).
+		if !hidden && !placed[key] {
+			out = append(out, fmt.Sprintf("room %d: %q is not found in the room description or its idle lines, so it is never lit: name it in the text or rename it", r.RoomId, key))
+		}
+		if r.NounLeftOffDeck(nil, key, figures) {
+			return // no button shows it (Task 7, the same rule), so fit and clash do not apply; the review lists it (Task 12 list 6)
+		}
+		text := messaging.CapitalizeStart(r.NounButtonText(key))
+		if !buttons.FitsAsWritten(text, touchCellChars) {
+			out = append(out, fmt.Sprintf("room %d: %q shows %q, which does not fit two lines of %d on its own breaks: add or fix its noun_labels entry", r.RoomId, key, text, touchCellChars))
+		}
+		if other, ok := shown[text]; ok {
+			out = append(out, fmt.Sprintf("room %d: %q and %q both show %q", r.RoomId, other, key, text))
+		}
+		shown[text] = key
+	}
+	for key, v := range r.Nouns {
+		if !strings.HasPrefix(v, ":") {
+			check(key, false)
+		}
+	}
+	for key := range r.HiddenNouns {
+		check(key, true)
+	}
+	for key := range r.NounLabels {
+		_, n := r.Nouns[key]
+		_, h := r.HiddenNouns[key]
+		if !n && !h {
+			out = append(out, fmt.Sprintf("room %d: noun_labels key %q is not a noun or hidden noun here", r.RoomId, key))
+		}
+	}
+	texts := append([]string{r.Description}, r.IdleMessages...)
+	for _, v := range r.Nouns {
+		texts = append(texts, v)
+	}
+	for _, s := range texts {
+		for _, m := range roomTextTag.FindAllStringSubmatch(s, -1) {
+			if !rooms.IsKeptRoomTextTag(m[1]) {
+				out = append(out, fmt.Sprintf("room %d: a hand colour tag fg=%q in its text: remove it; the noun finder lights nouns, and a word worth lighting is made a noun", r.RoomId, m[1]))
+			}
+		}
+	}
+	return out
+}
+
+// TestNounLabels_EachRule pins each rule of roomNounProblems on a hand-built
+// room: every room but the passing ones breaks exactly one rule, and the
+// problem names it.
+func TestNounLabels_EachRule(t *testing.T) {
+	loadNounWorldData(t) // keywords for the exit check; a mob spec for the creature rule
+	templates := mobs.AllMobTemplates()
+	if len(templates) == 0 {
+		t.Fatal("no mob specs loaded: the creature cases would test nothing")
+	}
+	mobId := int(templates[0].MobId) // renamed per spawn by SpawnInfo.Name
+
+	type room struct {
+		desc   string
+		idle   []string
+		nouns  map[string]string
+		hidden []string
+		labels map[string]string
+		mob    string // a spawned creature's name
+	}
+	build := func(c room) *rooms.Room {
+		r := &rooms.Room{RoomId: 9100, Title: `Test`, Description: c.desc, IdleMessages: c.idle, Nouns: c.nouns, NounLabels: c.labels}
+		if len(c.hidden) > 0 {
+			r.HiddenNouns = map[string]rooms.HiddenNoun{}
+			for _, h := range c.hidden {
+				r.HiddenNouns[h] = rooms.HiddenNoun{Description: `Hidden.`}
+			}
+		}
+		if c.mob != `` {
+			r.SpawnInfo = []rooms.SpawnInfo{{MobId: mobId, Name: c.mob}}
+		}
+		return r
+	}
+
+	for _, tc := range []struct {
+		name string
+		room room
+		want string // the one problem's text; "" for none
+	}{
+		{`a clean room`,
+			room{desc: `The market cross stands by the gate.`, nouns: map[string]string{`the market cross`: `A cross.`, `the gate`: `A gate.`}}, ``},
+		{`a label that does not fit`,
+			room{desc: `A heap of correspondence.`, nouns: map[string]string{`correspondence`: `Letters.`}},
+			`"correspondence" shows "Correspondence", which does not fit`},
+		{`a hyphen the label did not write`,
+			room{desc: `The banners hang.`, nouns: map[string]string{`the banners`: `Cloth.`}, labels: map[string]string{`the banners`: `ban-ners`}},
+			`"the banners" shows "Ban-ners", which does not fit`},
+		{`"Root-gap" fits as written`,
+			room{desc: `Roots.`, nouns: map[string]string{`roots`: `Roots.`}, hidden: []string{`root-gap`}}, ``},
+		{`written labels "ban- ners" and "farm- ers" fit`,
+			room{desc: `The banners hang over the feuding farmers.`,
+				nouns:  map[string]string{`the banners`: `Cloth.`, `the feuding farmers`: `Farmers.`},
+				labels: map[string]string{`the banners`: `ban- ners`, `the feuding farmers`: `farm- ers`}}, ``},
+		{`two nouns showing the same text`,
+			room{desc: `An old well and a stone well.`,
+				nouns:  map[string]string{`old well`: `A well.`, `stone well`: `A well.`},
+				labels: map[string]string{`old well`: `well`, `stone well`: `well`}},
+			`both show "Well"`},
+		{`a noun not named in its text`,
+			room{desc: `A bare room.`, nouns: map[string]string{`anvil`: `An anvil.`}},
+			`"anvil" is not found in the room description or its idle lines`},
+		{`a noun named only in an idle line`,
+			room{desc: `A bare room.`, idle: []string{`The anvil rings.`}, nouns: map[string]string{`anvil`: `An anvil.`}}, ``},
+		{`a stray noun_labels key`,
+			room{desc: `The anvil.`, nouns: map[string]string{`anvil`: `An anvil.`}, labels: map[string]string{`forge`: `forge`}},
+			`noun_labels key "forge" is not a noun or hidden noun here`},
+		{`a cyan tag in an idle line`,
+			room{desc: `The anvil.`, idle: []string{`A <ansi fg="cyan">spark</ansi> flies.`}, nouns: map[string]string{`anvil`: `An anvil.`}},
+			`a hand colour tag fg="cyan" in its text`},
+		{`a mobname tag stays`,
+			room{desc: `The anvil.`, idle: []string{`The <ansi fg="mobname">smith</ansi> hums.`}, nouns: map[string]string{`anvil`: `An anvil.`}}, ``},
+		{`a text holding only the plural`,
+			room{desc: `Stones lie about.`, nouns: map[string]string{`stone`: `A stone.`}},
+			`"stone" is not found in the room description`},
+		{`a text holding one word of the name`,
+			room{desc: `A cross stands here.`, nouns: map[string]string{`market cross`: `A cross.`}},
+			`"market cross" is not found in the room description`},
+		{`a noun named like a spawned creature is left off: no fit or clash check`,
+			room{desc: `A heron stalks the shallows.`, nouns: map[string]string{`heron`: `A heron.`},
+				labels: map[string]string{`heron`: `great- grey- heron`}, mob: `Heron`}, ``},
+		{`a left-off noun is still checked for placement`,
+			room{desc: `Reeds stir in the shallows.`, nouns: map[string]string{`heron`: `A heron.`},
+				labels: map[string]string{`heron`: `great- grey- heron`}, mob: `Heron`},
+			`"heron" is not found in the room description`},
+	} {
+		got := roomNounProblems(build(tc.room))
+		switch {
+		case tc.want == `` && len(got) > 0:
+			t.Errorf("%s: want no problem, got %q", tc.name, got)
+		case tc.want != `` && (len(got) != 1 || !strings.Contains(got[0], tc.want)):
+			t.Errorf("%s: want one problem holding %q, got %q", tc.name, tc.want, got)
+		}
+	}
+}
