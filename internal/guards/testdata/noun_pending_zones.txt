@@ -8,7 +8,6 @@ crash_site_interior
 dustwalk_road
 east_road_to_greenford
 eastern_highlands
-ferries
 greenford
 greywater_flats
 hartcharn

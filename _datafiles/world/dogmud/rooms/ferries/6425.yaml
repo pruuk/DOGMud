@@ -19,6 +19,9 @@ nouns:
     until the original cloth is hard to find under all the patches.
   rope wrapped pin: A stern pin gone smooth and dark, wound about with
     rope so old it has stiffened into the shape of its own coils.
+noun_labels:
+  patched tarps: Tarps
+  rope wrapped pin: Pin
 idlemessages:
 - The old hull groans and settles as the Broadbeam takes on a wake.
 - A patched tarp flaps loose at one corner until someone reties it.

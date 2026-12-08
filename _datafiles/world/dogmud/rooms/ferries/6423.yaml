@@ -19,6 +19,9 @@ nouns:
   benches: Plank benches worn smooth, bolted to the deck. Initials
     have been knifed into the undersides where the crew does not
     bother to sand.
+noun_labels:
+  deckhouse: Deck- house
+  benches: Bench- es
 idlemessages:
 - The rigging creaks as the packet takes a swell at a shallow angle.
 - A line snaps taut, thrums, and goes slack again.
