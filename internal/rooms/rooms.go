@@ -2926,7 +2926,9 @@ func findNounIn(nouns map[string]string, noun string) (foundNoun string, nounDes
 // compare in NameForm, the one full-name comparison (a leading article
 // optional, case and apostrophes ignored, hyphen or space), so it agrees with
 // FindLookNoun: "potters wheel" and "potter's wheel" both name "the potter's
-// wheel" (owner 2026-12-08, 3n). Quest triggers match on it
+// wheel" (owner 2026-12-08, 3n). A contraction can name a noun whose letters
+// it spells ("we'll" names "well", "she'll" names "shell"), as look does.
+// Quest triggers match on it
 // (questengine.EventDetails.RoomNoun), and every command's words reach them,
 // so a sentence must not.
 func (r *Room) NounNamedBy(phrase string) string {

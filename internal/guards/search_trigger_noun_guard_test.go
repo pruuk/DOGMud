@@ -140,6 +140,16 @@ func TestSearchTriggerNounGuard_CanFail(t *testing.T) {
 			t.Errorf("noun %q wrongly reported: %v", ok, got)
 		}
 	}
+	// A visible noun reached only by part of the trigger's words is not a
+	// hidden noun: look's lenient resolver takes "loose cache" to "loose
+	// flagstones", but the strict NounNamedBy does not, so the trigger can
+	// never fire and must be reported (pins hiddenNounReachedOnceFound's
+	// "key found and hidden", Task 5b review minor).
+	visibleOnly := &rooms.Room{Nouns: map[string]string{"loose flagstones": "Uneven."}}
+	visibleLookup := func(int) *rooms.Room { return visibleOnly }
+	if got := checkSearchTriggerNouns([]quests.Quest{mk(1, "loose cache")}, visibleLookup); len(got) != 1 {
+		t.Errorf("a trigger reaching a visible noun only by look's lenient match not reported: %v", got)
+	}
 	// A look trigger is not this guard's business.
 	look := quests.Quest{Triggers: []quests.TriggerDef{{Event: quests.EventLookAt, Room: 1, Noun: "chandelier"}}}
 	if got := checkSearchTriggerNouns([]quests.Quest{look}, lookup); len(got) != 0 {

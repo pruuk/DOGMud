@@ -15,6 +15,8 @@ func TestNounNamedBy(t *testing.T) {
 			"floor board":    ":floorboard",
 			"old guild mark": "a faded mark",
 			"stock ledger":   "a bound account book",
+
+			"the potter's wheel": "a kick wheel",
 		},
 	}
 	tests := []struct {
@@ -31,6 +33,14 @@ func TestNounNamedBy(t *testing.T) {
 		{"mark", "old guild mark"},
 		{"old guild mark", "old guild mark"},
 		{"ledger", "stock ledger"},
+		// Words compare in NameForm (owner 2026-12-08, 3n): a leading
+		// article optional, an apostrophe optional; "the" alone, or "the"
+		// after a word, is no name of anything.
+		{"the board", "floorboard"},
+		{"potters wheel", "the potter's wheel"},
+		{"potter's wheel", "the potter's wheel"},
+		{"the", ""},
+		{"wheel the", ""},
 		// A sentence that mentions a noun names nothing.
 		{"i found the board", ""},
 		{"loose board", ""},
