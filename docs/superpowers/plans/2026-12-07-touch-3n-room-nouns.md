@@ -24,8 +24,8 @@ under a guard, reviewed by the owner whole or by sample.
 
 **Tech Stack:** Go 1.25, YAML room files, `internal/buttons` labels, the 3d target selector.
 
-**Spec:** `docs/superpowers/specs/2026-12-07-touch-room-nouns-design.md` (a draft for the
-owner's review, not yet approved: revised through BAR round 8 and the skeptics review of
+**Spec:** `docs/superpowers/specs/2026-12-07-touch-room-nouns-design.md` (owner-approved
+2026-12-08, with this plan: revised through BAR round 8 and the skeptics review of
 2026-12-07, with the owner's calls). Issue #779; the matcher's wider unification stays
 with #403.
 

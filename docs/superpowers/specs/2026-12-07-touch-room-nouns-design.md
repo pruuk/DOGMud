@@ -1,6 +1,6 @@
 # Touch slice 3n: room nouns on the deck, and one noun highlighter
 
-Issue: #779 (touch arc, command bar). Status: draft for the owner's review, 2026-12-07.
+Issue: #779 (touch arc, command bar). Status: owner-approved 2026-12-08 (written 2026-12-07).
 Builds after plan 3d (PR #1009) merges and before plan 3b.
 
 ## What a player gets
