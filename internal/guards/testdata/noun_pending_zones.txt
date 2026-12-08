@@ -4,4 +4,3 @@
 the_confluence
 the_foldweave
 thornwall_city
-watchers_crossing
