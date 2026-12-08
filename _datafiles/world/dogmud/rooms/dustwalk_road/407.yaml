@@ -23,7 +23,7 @@ spawninfo:
   message: A figure rises from behind the cold fire ring, hand on a crude blade.
   respawnrate: 5 real minutes
 nouns:
-  firepit: A ring of blackened stones, cold to the touch. The ashes are old but the
+  fire ring: A ring of blackened stones, cold to the touch. The ashes are old but the
     ground around it is scuffed with fresh boot prints. Whoever camped here last did
     not bother to clean up.
   debris: Torn canvas, splintered wood, and the scattered remains of a meal. Among

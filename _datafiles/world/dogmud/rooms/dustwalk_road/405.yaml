@@ -31,6 +31,10 @@ nouns:
   shelter: Solid stone walls on three sides with an open front facing the road. The
     roof is flat stone slabs. Inside, a bedroll, supplies, and a small writing desk
     suggest someone lives here semi-permanently.
+noun_labels:
+  signpost: Sign- post
+  reports: Re- ports
+  shelter: Shel- ter
 idlemessages:
 - The signpost creaks as the wind shifts direction.
 - A patrol report flutters under its stone weight, pages riffling.

@@ -35,6 +35,8 @@ nouns:
   overhang: Eroded sandstone forming a natural shelter perhaps ten feet deep. The
     ceiling is blackened with cook smoke and the floor is packed hard from use. This
     has been a hideout for weeks, at least.
+noun_labels:
+  overhang: Over- hang
 idlemessages:
 - The overhang traps the smell of stale smoke and sweat.
 - Something clinks among the stolen goods as the breeze shifts a loose tarp.
