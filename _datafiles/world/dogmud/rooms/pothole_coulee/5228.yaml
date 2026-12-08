@@ -32,6 +32,8 @@ nouns:
     rack. It keeps the worst of the sun off the borrowed arms.
   canvas: Sun-bleached canvas, patched and re-patched, lashed to the poles
     with knotted cord. It snaps softly when the canyon wind comes through.
+noun_labels:
+  weapons: Weap- ons
 spawninfo:
 - mobid: 9109
   message: A spare dummy is dragged off the rack and propped up under the lean-to.

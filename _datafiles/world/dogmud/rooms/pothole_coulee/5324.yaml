@@ -38,6 +38,8 @@ nouns:
   longhouse: The longhouse is the oldest structure on the homestead,
     its roof-ridge bowed slightly with age but sound, the timbers
     well-jointed and maintained. A warm light shows at the door.
+noun_labels:
+  longhouse: Long- house
 idlemessages:
 - The yard holds the quiet between tasks, the air
   smelling of dry earth and recent work.

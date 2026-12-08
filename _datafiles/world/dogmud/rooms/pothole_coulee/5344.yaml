@@ -35,6 +35,8 @@ nouns:
     the angle of your head. The material is similar to the rest of
     the shrine's stone but not identical. Whoever quarried this knew
     what they were looking for.
+noun_labels:
+  stonework: Stone- work
 idlemessages:
 - The silence in the vault is complete. Sound stops at the
   threshold and does not resume.

@@ -40,6 +40,8 @@ nouns:
   rubble: Broken stone shed from the bluff and the ruin above, drifted
     across the climb in loose treacherous slides. It turns underfoot and
     grinds, and it makes the last approach as loud as it is steep.
+noun_labels:
+  watchtower: Watch- tower
 idlemessages:
 - Light shifts in a dark window of the tower above, there and then gone, like something turning away.
 x: 54

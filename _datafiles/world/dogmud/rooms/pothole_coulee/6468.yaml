@@ -23,6 +23,8 @@ nouns:
   smell: Fresh cave air, and underneath it, impossibly, cooking. Bread,
     or something close to bread. The longer you stand in it, the more
     certain you become that you have smelled it before.
+noun_labels:
+  opening: Open- ing
 idlemessages:
 - The smell from deeper in strengthens for a moment, then thins.
 - Cool air slides out of the opening and moves past you.

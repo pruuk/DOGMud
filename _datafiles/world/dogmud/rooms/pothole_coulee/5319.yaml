@@ -3,7 +3,7 @@ zone: Pothole Coulee
 title: The Unraveling
 description: >
   The world is coming undone here. Not collapsing, unraveling, slowly,
-  like a cloth whose thread has been caught and pulled. Threads of light
+  like a cloth caught on a nail and pulled loose. Threads of light
   and matter lift free at the edges of things (the stone, the air, the
   boundary where sky meets ground) and drift upward in long slow spirals
   before vanishing at a height you cannot judge. The unraveling is not
@@ -33,6 +33,10 @@ nouns:
     lift, the air between solid things grows thin and uncertain. It
     is not destruction (nothing is gone yet), but the structure of
     the place is slowly becoming optional.
+  thread: ":threads"
+noun_labels:
+  threads: Thread
+  unraveling: Unrav- eling
 idlemessages:
 - A new thread lifts free of the stone near your feet and spirals slowly
   upward, fading before it reaches eye height.

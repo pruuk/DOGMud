@@ -39,6 +39,8 @@ nouns:
     dark green and glossy, impossible to walk past without releasing a
     sharp, clean smell that lingers on your fingers long after you have
     moved on.
+noun_labels:
+  shallows: Shal- lows
 idlemessages:
 - The shallows hold so still that the reflection of the reeds above is perfect and unbroken.
 - A clam shifts slightly in the silt, sending a slow curl of white clouding toward the deeper water.

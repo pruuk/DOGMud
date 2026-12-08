@@ -3,8 +3,8 @@ zone: Pothole Coulee
 title: Tower Base
 description: >
   Through the doorway the tower's base opens into its hollow heart: a round
-  shaft of grey stone climbing up into gloom, wide and empty at the floor.
-  A broken stair spirals the inner wall, cut from the same stone and
+  shaft of grey stonework climbing up into gloom, wide and empty at the floor.
+  A broken stair spirals the inner wall, cut from the same stonework and
   half-eaten by the years: whole flights of it stand, then a span has
   fallen clean away, then it picks up again higher, winding toward a pale
   smudge of daylight far up the throat of the shaft. Loose stone shifts
@@ -24,7 +24,7 @@ exits:
     roomid: 5241
 nouns:
   stair:
-    A spiral of stone steps cut into the inner wall, winding up the shaft
+    A spiral of narrow steps cut into the inner wall, winding up the shaft
     toward the light. It is a ruin of a stair. Whole flights stand sound,
     then a span is simply gone, fallen into the dark, and the climber must
     trust the broken gap and the courses past it. Going up means going up
@@ -34,7 +34,7 @@ nouns:
     grinds underfoot, sure of nothing. There is no crossing this ground
     quietly, and no firm place to set a foot on the first steps of the
     climb. The way up is precarious from the very base.
-  base: The hollow heart of the tower, a round shaft of grey stone open
+  base: The hollow heart of the tower, a round shaft of grey stonework open
     floor to broken crown. Empty at the foot, climbing into gloom above,
     it funnels every sound up the throat of it, a footfall here is heard
     at the top, and whatever waits at the top knows you are coming.

@@ -39,6 +39,8 @@ nouns:
     enough to break the long sightlines from the south and create a
     shadow zone that neither end can fully cover. It is the kind of
     bend that benefits whoever knows it better.
+noun_labels:
+  rockfall: Rock- fall
 idlemessages:
 - Loose grit shifts somewhere in the rockfall, weight redistributing
   through the settled mass of stone.

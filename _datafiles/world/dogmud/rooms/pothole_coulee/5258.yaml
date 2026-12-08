@@ -37,6 +37,8 @@ nouns:
     give no purchase for water or time to work on. They are the
     reason the mine goes where it goes. The columns dictate the
     drift, not the other way around.
+noun_labels:
+  columns: Col- umns
 spawninfo:
 - mobid: 9122
   message: A stone-crusted lurker peels away from the basalt it had been mistaken for.

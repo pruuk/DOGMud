@@ -46,6 +46,8 @@ nouns:
     dark and cold to the touch. The mine mouth cuts through it at
     ground level. Above, the bluff runs up past sight without a seam
     or ledge worth attempting.
+noun_labels:
+  shoulder: Shoul- der
 spawninfo:
 - mobid: 9118
   message: A scree scavenger picks its way across the high shoulder.

@@ -35,6 +35,8 @@ nouns:
   bluff: A shoulder of stone where the canyon narrows to a throat, lifting
     the ruined tower above the wash. Nothing reaches that height without a
     hard scramble up the climbing ground.
+noun_labels:
+  watchtower: Watch- tower
 idlemessages:
 - Light shifts across the far tower, and for a moment its broken crown seems to lean.
 x: 49

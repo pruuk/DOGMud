@@ -38,8 +38,12 @@ nouns:
   stilts: South along the shore, the stilt-houses perch on long timber
     legs sunk into the mud of the shallows, lifting their floors clear of
     the water. Ropes and washing-lines sag between them, and a faint blue
-    cookfire-smoke threads up from the gaps. The stilts have stood long
-    enough that the tide-line on them has gone green with weed.
+    cookfire-smoke threads up from the gaps where a pot hangs on the boil.
+    The stilts have stood long enough that the tide-line on them has gone
+    green with weed.
+  pot: You cannot see the pot from here, only smell it, fish and onion
+    stewing slowly over a cookfire somewhere among the stilt-houses to the
+    south. Its smoke drifts north along the shore on the breeze.
 idlemessages:
 - Cookfire-smoke drifts north along the shore, carrying the smell of a pot on the boil.
 - A reed bows, springs back, and the moorhens go quiet all at once.

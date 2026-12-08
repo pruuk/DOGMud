@@ -32,6 +32,9 @@ nouns:
   branches: Bare and clawing, interlocked overhead into a canopy
     that lets nothing through cleanly. They creak in no wind, just
     the slow settlement of dead wood under its own weight.
+noun_labels:
+  thicket: Thick- et
+  branches: Bran- ches
 idlemessages:
 - Something moves in the water between the roots,
   slow and without ripple.

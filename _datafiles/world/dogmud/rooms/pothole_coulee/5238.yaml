@@ -44,6 +44,8 @@ nouns:
     behind you in one long fall to the pale wash below. There is no line of
     retreat here but the climb you came up, a thing the gate's keepers
     know as well as you do.
+noun_labels:
+  gatehouse: Gate- house
 spawninfo:
 - mobid: 9113
   message: A hulking bandit bruiser plants himself in the broken gateway.

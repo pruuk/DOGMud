@@ -36,6 +36,9 @@ nouns:
   baskets: Wide, low-sided baskets woven from split reed rest on the
     ground below the racks, heaped with the day's gathered roots and
     leaves. They smell of fresh-cut plant and dark earth.
+noun_labels:
+  bottles: Bot- tles
+  baskets: Bas- kets
 idlemessages:
 - A breeze stirs through the hollow and the herb bundles on the racks sway together, releasing a sharp green smell.
 - One of the bottles catches the light at an angle, throwing a small amber patch across the stone wall.

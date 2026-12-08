@@ -35,6 +35,8 @@ nouns:
     for counts and trade, ledger-books for the seasons, loose sheets
     for things that did not fit neatly into either. They are worn but
     legible, consulted often and carefully maintained.
+noun_labels:
+  records: Rec- ords
 idlemessages:
 - The hearth ticks as the banked coals settle, radiating a
   steady and unhurried warmth.

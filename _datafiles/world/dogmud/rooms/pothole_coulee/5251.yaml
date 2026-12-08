@@ -47,6 +47,9 @@ nouns:
     immediately ended. The walls are scored with pick marks, dark and
     damp, and the floor is covered in broken chips. The rest of the cut
     is behind the rubble, gone.
+noun_labels:
+  collapse: Col- lapse
+  timbers: Tim- bers
 spawninfo:
 - mobid: 9117
 idlemessages:

@@ -30,6 +30,11 @@ nouns:
     a ring no wider than a person lying outstretched. The center stone is
     worn concave, smooth from long use by those who knelt here to focus
     while the world worked against them.
+  trees: Pale trunks lean in over the clearing from every side, their
+    branches almost touching above the stones. Their murmur rises and
+    falls like speech heard through a wall.
+noun_labels:
+  clearing: Clear- ing
 idlemessages:
 - The trees at the clearing edge lean together, and for a moment
   something almost resolves in the murmur.

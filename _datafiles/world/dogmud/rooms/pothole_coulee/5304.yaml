@@ -35,6 +35,9 @@ nouns:
     as a pot, are scattered where they rolled when the orrery fell. Each
     one is etched with a pattern of lines, a map of something, or a symbol
     of something, worn smooth at the poles from being handled.
+  sphere: ":spheres"
+noun_labels:
+  spheres: Sphere
 idlemessages:
 - One of the brass rings shifts a finger's width across the floor with a low metallic sigh.
 - The silence here has a quality to it. Full, like a held breath, like something waiting to be understood.

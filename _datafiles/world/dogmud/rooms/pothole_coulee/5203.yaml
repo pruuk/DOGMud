@@ -5,7 +5,7 @@ description: >
   The town's heart opens out here across flat basalt slabs, worn smooth
   by more feet than anyone has bothered to count. A weathered notice post
   stands square in the middle, its boards layered thick with the crier's
-  latest word and a hundred older ones gone soft beneath. Busy or quiet,
+  latest notice and a hundred older ones gone soft beneath. Busy or quiet,
   the square never feels empty: it holds the kept-breath hum of a place where news breaks and gossip travels, where the day's
   first word and its last both get spoken aloud. Ways run off in every
   direction: north toward the pool, south to the market, west along the
@@ -47,6 +47,8 @@ nouns:
     passing feet. Rain pools in the shallow dishes worn into the busiest of
     them. Where the slabs meet, tough little weeds have found the seams and
     made a home.
+noun_labels:
+  notices: No- tices
 spawninfo:
 - mobid: 9106
 idlemessages:

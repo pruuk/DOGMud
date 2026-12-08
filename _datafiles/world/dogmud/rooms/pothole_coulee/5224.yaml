@@ -36,6 +36,8 @@ nouns:
   opening: A gap in the west wall of the cut, narrow and low, its edges
     worn round rather than freshly cut. Cool air comes out of it, and
     on the air something faintly warm that does not match the stone.
+noun_labels:
+  opening: Open- ing
 idlemessages:
 - For a breath the air in the cut seems to pull taut, then eases.
 x: 43

@@ -29,6 +29,8 @@ nouns:
   remains: A long windrow of fur, bone, and scattered debris pressed
     against the dead end of the gully. Whatever came in here did not
     leave. Some of it is old; some of it is not.
+noun_labels:
+  remains: Re- mains
 idlemessages:
 - The clay walls show deep gouges where something scrabbled for
   purchase it never found.

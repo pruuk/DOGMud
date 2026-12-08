@@ -43,6 +43,11 @@ nouns:
     stalks thick and dark at the waterline, seed-heads brushing together
     overhead in a faint dry whisper. They make the hollow feel enclosed
     and private, cut off from the wider marsh.
+  bottles: Rows of small glass bottles stand at one end of the bench,
+    some empty, some holding dark tinctures. They chime against one
+    another when the air moves.
+noun_labels:
+  bottles: Bot- tles
 idlemessages:
 - The pool surface catches a slant of light and throws it across the reeds in a pale trembling web.
 - Glass bottles on the bench chime softly against one another as the air stirs.

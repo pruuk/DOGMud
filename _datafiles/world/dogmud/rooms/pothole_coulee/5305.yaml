@@ -49,6 +49,8 @@ nouns:
     walls don't. Your own breath comes back to you half a beat after
     you take it. The chamber was built to hold focus, to let nothing
     scatter outward.
+noun_labels:
+  chamber: Cham- ber
 idlemessages:
 - The air inside the mark is a degree cooler than the rest of the chamber.
 - A faint crackle runs along the frost in the northern quarter and goes still again.

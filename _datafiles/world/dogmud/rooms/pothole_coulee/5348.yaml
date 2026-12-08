@@ -30,6 +30,9 @@ nouns:
   scree: Loose chips of limestone have piled at the outer angle of the
     turn where the step edges have shed material over the years. The
     scree shifts underfoot and needs to be crossed with care.
+  turn: ":switchback"
+noun_labels:
+  switchback: Turn
 idlemessages:
 - Loose scree at the outer edge of the switchback shifts and
   ticks down the bluff face.

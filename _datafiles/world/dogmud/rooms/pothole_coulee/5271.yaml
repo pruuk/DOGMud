@@ -31,6 +31,9 @@ nouns:
   camp: A rough arrangement of bent-willow frames, a hanging pot, and
     bundles of dried marsh herbs. Whoever made it knew their plants;
     the herb bundles are sorted and carefully tied.
+noun_labels:
+  cattails: Cat- tails
+  hummock: Hum- mock
 idlemessages:
 - The dried camp herbs rustle when the breeze
   moves through the cattails.

@@ -28,9 +28,12 @@ nouns:
   cattails: Brown-headed marsh reeds packed thick along the water's edge,
     their velvet seed-heads bursting open at the top. The white down
     catches in your clothes when you brush against them.
+noun_labels:
+  causeway: Cause- way
+  cattails: Cat- tails
 idlemessages:
-- A drift of white cattail down floats past
-  on a breath of air and settles on the water.
+- A drift of white down from the cattails floats
+  past on a breath of air and settles on the water.
 - One of the logs in the causeway shifts and
   settles with a wet groan.
 x: 46

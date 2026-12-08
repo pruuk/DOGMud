@@ -28,6 +28,8 @@ nouns:
     equal indifference.
   tracks: Long strides pressed into the clay, a single animal, big,
     and not hurrying.
+noun_labels:
+  thornbrush: Thorn- brush
 idlemessages:
 - Something shifts in the draws below, a sound between a step and
   a slide, then nothing.

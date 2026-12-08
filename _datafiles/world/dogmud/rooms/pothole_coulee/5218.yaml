@@ -43,6 +43,8 @@ nouns:
     holds nothing worth taking. Its keyhole is scratched bright from years
     of practice picks, and it locks itself again a little while after
     someone opens it.
+noun_labels:
+  coracle: Cor- acle
 spawninfo:
 - mobid: 9126
 - mobid: 9127

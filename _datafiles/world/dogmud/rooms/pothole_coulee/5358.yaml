@@ -37,6 +37,8 @@ nouns:
     narrowing, a rising of walls, a closure. The rock here has a
     finality to it. The whole slot funneled toward this point and the
     point goes nowhere except up.
+noun_labels:
+  chimney: Chim- ney
 idlemessages:
 - Sound rises up the chimney and comes back down changed, pitched
   higher, stripped of its lower registers.

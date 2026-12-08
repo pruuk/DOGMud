@@ -34,6 +34,8 @@ nouns:
   leather: Coils of cured leather strip, pliable and dark, smelling
     of tannin and old grease. This is the kind used for handle-wrap
     and bellows-patch, narrow, strong, and clean.
+noun_labels:
+  leather: Leath- er
 idlemessages:
 - A bit of coal dust shifts and settles off the nearest sack in the still air.
 x: 38

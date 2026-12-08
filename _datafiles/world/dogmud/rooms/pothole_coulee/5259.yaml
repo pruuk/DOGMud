@@ -36,6 +36,8 @@ nouns:
     light you carry, flat walls swallowed, ceiling gone, the
     source of the breathing ahead unlocatable by sight. It is not
     emptiness. Something in the dark knows exactly where you are.
+noun_labels:
+  gallery: Gal- lery
 spawninfo:
 - mobid: 9120
   message: A pale mine crawler pours out of a crack in the gallery wall, too

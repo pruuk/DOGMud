@@ -44,6 +44,9 @@ nouns:
     cold and slightly damp, sweating in the shadow. This is the tightest
     point in the whole canyon, a chokepoint that anyone moving south
     must pass through, single-file, exposed.
+noun_labels:
+  sightline: Sight- line
+  narrows: Nar- rows
 idlemessages:
 - The narrows carry sound in both directions without losing any of it.
 - Something shifts at the far end of the sightline, a shadow adjusting

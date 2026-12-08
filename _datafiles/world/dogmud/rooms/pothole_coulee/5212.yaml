@@ -46,6 +46,8 @@ nouns:
     run pale between the workshops, and the figures of the Opened move
     small and slow about their day. Seen from up here it all looks safe
     and whole, a single quiet place cupped in the broken land.
+noun_labels:
+  benches: Bench- es
 idlemessages:
 - The wind gusts across the shelf and snatches at the empty benches.
 - Far below, the basin lies spread and small, the pool a dark and unblinking eye.

@@ -31,6 +31,8 @@ nouns:
   surface: Flat as poured pitch, and darker. Nothing breaks it.
     Looking at it too long produces an unease that is not fear of
     drowning but something older and less nameable.
+noun_labels:
+  surface: Sur- face
 idlemessages:
 - The surface of the mere
   does not move, and somehow that is worse than if it did.

@@ -36,6 +36,8 @@ nouns:
     portion lost to weathering and distance. The narrative they tell
     is dense and detailed enough that the tradition-keeper spends time
     here most days, still learning it.
+noun_labels:
+  carvings: Carv- ings
 idlemessages:
 - The shadow of the tall stone stretches north across the green
   and marks, briefly, the exact center of the mustering space.

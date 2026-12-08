@@ -51,10 +51,13 @@ nouns:
     warming at its lip, older cures than the school across the water ever
     learned to brew, and the heat of it reaches every corner of the snug
     little room.
+  wicker: ":wickerwork"
+noun_labels:
+  wickerwork: Wicker
 spawninfo:
 - mobid: 9105
 idlemessages:
 - The wickerwork walls creak and settle as the wind leans on the cottage, then ease.
-- A charm turns on its thread in the hearth-draft and taps softly against another.
+- One of the charms turns on its thread in the hearth-draft and taps softly against another.
 x: 42
 y: 19

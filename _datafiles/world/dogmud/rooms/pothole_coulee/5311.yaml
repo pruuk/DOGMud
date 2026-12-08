@@ -32,6 +32,8 @@ nouns:
   hollow: A natural depression in the grove floor, the hollow holds its
     cold and its rippling air independent of weather. The earth at the
     center is bare. Nothing grows in the space where the veil thins most.
+  air: Cold and still, it hangs in the hollow without drifting. At the
+    edges it ripples like heat-haze, though it gives off no heat at all.
 idlemessages:
 - The air at the hollow's center ripples, slow and cold, then
   smooths again.

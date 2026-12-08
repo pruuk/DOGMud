@@ -36,6 +36,8 @@ nouns:
     The break cuts the constant lateral wind without blocking the
     sightlines to the south and east. Someone spent an hour on this.
     More than one arrow has been shot from behind it.
+noun_labels:
+  windbreak: Wind- break
 idlemessages:
 - The windbreak cuts the worst of the gusts here. Behind it the air
   is almost still, a pocket of quiet in all the exposure.

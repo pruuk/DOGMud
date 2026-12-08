@@ -50,6 +50,11 @@ nouns:
     pair of them delighted and going nowhere in particular. His eyes catch
     the light with a flat gold shine, like a cat's in a doorway at dusk. He
     grins at you in passing and is gone, the dog skidding after him.
+  song: Someone behind one of the open doors hums an old tune over their
+    chores, half under their breath. The words never quite come, but the
+    tune is slow and easy, the kind a body sings without knowing it.
+noun_labels:
+  boardwalk: Board- walk
 idlemessages:
 - A pot is scraped clean somewhere behind an open door, and a song trails off.
 - Glass floats knock together on the railing as the breeze shifts.

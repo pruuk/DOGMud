@@ -40,6 +40,9 @@ nouns:
   recess: The deep shadowed back of the hollow where the wall overhangs.
     The dark of it holds a stillness that is plainly not emptiness, the
     quiet of someone forted up, watching the mouth, waiting you out.
+noun_labels:
+  wreckage: Wreck- age
+  barricade: Barri- cade
 spawninfo:
 - mobid: 9112
 idlemessages:

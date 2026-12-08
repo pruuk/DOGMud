@@ -38,6 +38,8 @@ nouns:
     approach exposed. Taking this position means committing to it.
     Giving it up means crossing open ground under fire. It is not
     a position you abandon lightly.
+noun_labels:
+  overlook: Over- look
 idlemessages:
 - The overlook gives you everything at once, the whole coulee, the
   far walls, the country beyond. It is a great deal of world to

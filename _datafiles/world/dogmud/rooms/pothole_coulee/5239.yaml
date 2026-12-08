@@ -38,6 +38,11 @@ nouns:
     sleep, soaked years deep into stone that gets no wind. It is the smell
     of a place men live in but do not keep, and it tells you this crew has
     held the gate a long time.
+  chest: ":strongbox"
+noun_labels:
+  barracks: Bar- racks
+  bedrolls: Bed- rolls
+  strongbox: Chest
 spawninfo:
 - mobid: 9114
   message: A bandit lieutenant rises from the barracks wreckage, sword leveled.

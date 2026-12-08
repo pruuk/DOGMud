@@ -38,6 +38,8 @@ nouns:
     flattened arcs in the grass tell you what uses this space and
     how it moves, circling, cutting off retreat, running prey down
     from every angle. This is where hunts end.
+noun_labels:
+  clearing: Clear- ing
 idlemessages:
 - Something has passed through here recently. The turned earth at the
   clearing's edge is still moist.

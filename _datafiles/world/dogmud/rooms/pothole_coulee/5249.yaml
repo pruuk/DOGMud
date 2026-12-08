@@ -40,6 +40,8 @@ nouns:
     broken-handled tools heaped at the base of a frost-heaved slab.
     Whoever sorted through this took everything of worth. What remains
     is a lesson, the talus gives up nothing for free.
+noun_labels:
+  leavings: Leav- ings
 spawninfo:
 - mobid: 9118
   message: A scree scavenger scuttles out from under a loose plate, mandibles working.

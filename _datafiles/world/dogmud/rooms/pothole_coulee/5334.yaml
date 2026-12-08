@@ -32,6 +32,8 @@ nouns:
     connect to chevrons connect to figurative scenes in a sequence that
     reads left to right (or possibly right to left), covering what
     looks like several generations of the coulee folk's story.
+noun_labels:
+  carvings: Carv- ings
 idlemessages:
 - Kneeling beside the fallen menhir, you notice a detail in
   the carvings that you missed at first, a small figure

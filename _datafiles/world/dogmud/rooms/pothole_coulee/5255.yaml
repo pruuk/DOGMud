@@ -37,10 +37,12 @@ nouns:
     shapes still hold, then nothing the eye can use, only the cold
     air moving. Whatever lives deeper in has lived in this a long
     time and can navigate it better than you.
+noun_labels:
+  footing: Foot- ing
 spawninfo:
 - mobid: 9125
 idlemessages:
-- Somewhere west in the dark, something shifts its footing and the sound carries clean.
+- Somewhere west in the dark, something shifts its weight and the sound carries clean.
 - A slow drip falls from the shored timber above and rings off the wet footing like a struck note.
 x: 34
 y: 18

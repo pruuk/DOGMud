@@ -39,6 +39,8 @@ nouns:
     learns to stoop. Bunches of dried herbs and a few glass floats hang
     from them on cord. They give the room the snug, held-in feeling of a
     boat's hull turned over for shelter.
+noun_labels:
+  blankets: Blan- kets
 idlemessages:
 - The cooling roof ticks softly overhead, and the warm peat-smell drifts up through the boards.
 x: 43

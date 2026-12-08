@@ -9,7 +9,7 @@ description: >
   in the bluff face, cut wide enough for two abreast and tall enough
   to clear a laden pack, a working mouth, not a prospect hole. Old
   shoring frames the entrance in a timber arch, the posts set in rock
-  and spiked crosswise, dark with age and with the slow moisture that
+  and spiked crosswise, black with age and with the slow moisture that
   seeps through basalt from above. The wood has checked and greyed but
   it holds. Past the frame, grey daylight follows the tunnel floor a
   little way down and then gives out, and out of the dark beyond it the
@@ -37,7 +37,7 @@ nouns:
     of tunnel; what lies past that is real mine work, weight-bearing
     stone and old workings, and no light at all.
   shoring: The timber arch framing the entrance, posts set deep in the
-    bluff and crosspieces spiked through them, the whole frame dark
+    bluff and crosspieces spiked through them, the whole frame black
     with age and the seeping moisture from above. The wood has checked
     and greyed but has not given up its hold. Someone drove these
     timbers to last, and so far they have.
@@ -45,6 +45,8 @@ nouns:
     daylight from the mouth thins out on the tunnel floor. Beyond it
     the eyes find nothing to work with. Only the cold comes out, steady
     enough to say the dark is not empty, only deep.
+noun_labels:
+  shoring: Shor- ing
 idlemessages:
 - Cold air pushes steadily out of the adit, smelling of wet clay and old stone, and raises the fine hairs on your arms.
 - Somewhere in the dark below, loose grit trickles down the tunnel, and the shoring timbers tick with some slow internal settling.
