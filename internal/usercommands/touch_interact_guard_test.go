@@ -276,6 +276,14 @@ var touchScenes = []touchScene{
 	// scene, tells legalTarget's raise half from that tap.
 	{name: "a raiser whose last cast was a raise at a corpse", setup: raiserScene,
 		offers: []string{"cast raise-skeleton corpse!"}},
+	// 3n: a room of nouns and a found hidden noun; Look's long press lists
+	// them and each noun's line runs as typed. The user's finds are put
+	// back when t ends (keepDiscoveries).
+	{name: "a room of nouns", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+		setNouns(t, r)
+		keepDiscoveries(t, u.Character)
+		u.Character.AddDiscovery(r.RoomId, "loose stone")
+	}, succeed: []string{"look the market cross", "look the stalls", "look loose stone"}, offers: []string{"look the market cross", "look loose stone"}},
 }
 
 // raiserScene is the caster scene with the last cast Raise Skeleton at the
@@ -621,6 +629,22 @@ func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l p
 			require.Equal(t, item, found.ShorthandId(), "%q must find the item it names", l.line)
 			require.Equal(t, l.key, item, "%q must take the item its button showed", l.line)
 			return
+		}
+		// A room noun or found hidden noun (3n) has no Ref, so the check
+		// below alone would pass whatever the line reached: look's own noun
+		// resolver must find the key the button showed, and nothing look
+		// checks first may take the line (its header names the noun, by
+		// rooms.NounWithTheLit as look prints it). The check below then
+		// holds that no figure, container or exit takes it either.
+		if want, ok := strings.CutPrefix(l.key, `noun:`); ok && verb == `look` {
+			key, _, _ := room.FindLookNoun(user.Character, rooms.TrimLookFiller(rest))
+			require.Equal(t, want, key, "%q must find the noun its button showed", l.line)
+			events.DrainQueuedMessagesForTest(user.UserId)
+			handled, err := Look(rest, user, room, 0)
+			require.NoError(t, err, l.line)
+			require.True(t, handled, l.line)
+			out := strings.Join(events.DrainQueuedMessagesForTest(user.UserId), "\n")
+			require.Contains(t, out, `You look at `+rooms.NounWithTheLit(want)+`:`, "%q must look at the noun its button showed", l.line)
 		}
 		require.Equal(t, l.ref, resolveHere(user, room, rest), "%q must find what its button showed", l.line)
 	case `talk`, `consider`, `steal`, `loot`, `assess`, `salvage`:
