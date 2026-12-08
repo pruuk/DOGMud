@@ -40,6 +40,8 @@ nouns:
     sitting that it is cold. It has been cold
     for as long as the building has stood, and
     will continue to be.
+noun_labels:
+  waiting bench: Bench
 idlemessages:
 - The antechamber is empty at present.
   This does not mean the wait is over.

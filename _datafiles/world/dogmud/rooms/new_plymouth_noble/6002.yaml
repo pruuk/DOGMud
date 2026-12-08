@@ -52,6 +52,9 @@ nouns:
     of generations of regular passage by people who
     could afford coaches in a city where most could
     not.
+noun_labels:
+  gated frontages: Front- ages
+  carriage track: Track
 idlemessages:
 - A coach emerges from one of the northern gates,
   crosses the Way without hurry, and enters the gate

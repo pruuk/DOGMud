@@ -55,6 +55,9 @@ nouns:
     attention that maintains the civic-lamps on the
     Processional, with more care than the work
     strictly requires.
+noun_labels:
+  viewing rail: Rail
+  founding plaque: Plaque
 idlemessages:
 - A small group listens while a guide reads portions
   of the founding-plaque aloud, pointing to sections

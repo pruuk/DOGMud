@@ -52,6 +52,9 @@ nouns:
     The current line is not yet initialed. The
     expected delivery is slightly late but not yet
     overdue.
+noun_labels:
+  loading platform: Plat- form
+  service roster: Roster
 idlemessages:
 - A cart pulls into the service court from
   behind the building. The driver and a court

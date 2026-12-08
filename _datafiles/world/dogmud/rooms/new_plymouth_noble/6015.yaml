@@ -64,6 +64,9 @@ nouns:
     guide will draw the comparison. The bloodline
     considers the whole question unremarkable and is
     not pressed on it.
+noun_labels:
+  processional paving: Paving
+  bloodline cipher: Cipher
 idlemessages:
 - A pair of watchers in full quarter-livery
   pace the Processional from north to south,

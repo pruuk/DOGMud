@@ -59,6 +59,9 @@ nouns:
     no insignia beyond the Quarter's cipher at the
     breast, and the watchers do not introduce
     themselves.
+noun_labels:
+  central basin: Basin
+  liveried watchers: Watch- ers
 idlemessages:
 - One of the liveried-watchers shifts his weight
   without turning his head, tracking a pedestrian

@@ -64,6 +64,9 @@ nouns:
     visible in the same panel, is not the position
     of New Plymouth. The official history has a
     founding location. This is not it.
+noun_labels:
+  bloodline portraits: Por- traits
+  older paintings: Paint- ings
 idlemessages:
 - The older paintings between the bloodline
   portraits receive no guided attention.

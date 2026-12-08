@@ -59,6 +59,10 @@ nouns:
     (its dust-gap is newer than the others) and
     returned to its position with slightly less
     precision than the rest.
+  shelf: ":reference shelves"
+noun_labels:
+  analysis table: Table
+  reference shelves: Shelf
 idlemessages:
 - The raking-light lamps on the analysis table
   are adjusted to serve a specific painting on

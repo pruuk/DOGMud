@@ -59,6 +59,9 @@ nouns:
     that names a household rather than a person.
     The mannequin wears it well. It was not made
     for the mannequin.
+noun_labels:
+  cutting table: Table
+  modiste mannequins: Manne- quins
 idlemessages:
 - The atelier is quiet in the way of rooms
   whose work requires concentration. The

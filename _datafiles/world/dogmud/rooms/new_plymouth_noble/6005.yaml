@@ -46,6 +46,8 @@ nouns:
     to the left, the center kept clear for
     consultation. The table has no decorative
     elements. It does not require any.
+noun_labels:
+  central worktable: Work- table
 idlemessages:
 - Papers are moved from one end of the central
   table to the other in an order that is the

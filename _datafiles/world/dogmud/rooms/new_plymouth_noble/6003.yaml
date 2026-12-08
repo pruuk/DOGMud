@@ -54,6 +54,8 @@ nouns:
     not corrections. They look more like reminders
     to pause, to let the words settle before
     continuing.
+noun_labels:
+  founding history: His- tory
 idlemessages:
 - The founding-history hangs straight and level; the
   nail-shadow on the wall behind the frame is a

@@ -50,6 +50,8 @@ nouns:
     detailed enough to count. Whether the meaning is
     territory, order, or enclosure probably depends
     on who is looking.
+noun_labels:
+  precinct posts: Posts
 idlemessages:
 - A man in a dark coat descends from the north at
   a measured pace, glancing at you once without
