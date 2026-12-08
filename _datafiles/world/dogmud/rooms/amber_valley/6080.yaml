@@ -6,7 +6,12 @@ description: >
   What light leaks down from the mouth above is grey and useless; you find your
   way by the cold and the sound. Water drips somewhere in the blackness: a slow,
   patient ticking that the stone catches and throws back doubled, so the whole
-  chamber seems to whisper to itself. The floor is
+  chamber seems to whisper to itself. It is a rounded room of damp grey stone,
+  its ceiling lost in dark above the reach of any light you carry, and the
+  walls sweat. Every small sound (a drip, a breath, a scuff of your own boot)
+  comes back off the curved rock a half-second late, so the place feels both
+  close around you and impossibly larger than it is. The cold is the steady,
+  even cold of a country that never feels the sun. The floor is
   cool and faintly greasy underfoot. Where the dimness gathers, pale
   cave life clings to the damp walls, blanched and
   blind. The throat goes on down, deeper.
@@ -16,13 +21,6 @@ exits:
   up: {roomid: 6079}
   down: {roomid: 6081}
 nouns:
-  the chamber: >
-    A rounded room of damp grey stone, its ceiling lost in dark above the reach
-    of any light you carry. The walls sweat. Every small sound (a drip, a
-    breath, a scuff of your own boot) comes back to you off the curved rock a
-    half-second late, so the place feels both close around you and impossibly
-    larger than it is. The cold here is the steady, even cold of a country that
-    never feels the sun.
   the cave life: >
     On the wet walls, where a little of the daylight from above still reaches,
     blanched things grow: colourless lichen, pale leggy moulds, soft fungus the
@@ -35,8 +33,6 @@ nouns:
     each drop striking stone with a small clear note that the chamber repeats and
     repeats. It is the loudest thing here, and the most patient. The whole cave is
     being built and unbuilt, one drop at a time, on a clock with no hands.
-noun_labels:
-  the chamber: Cham- ber
 idlemessages:
 - A drip falls in the dark and the chamber repeats it, doubled, fading.
 - Cold damp air moves across the back of your neck and is gone.

@@ -7,7 +7,9 @@ description: >
   comes up off the hot stone in a steady, buzzing shimmer; cicadas saw the air
   to rags. The ground is all sun-cracked dirt and pale rubble, threaded by a
   thin foot track that came up out of the lane to the east and runs on west
-  along the rim. Overhead a lone hawk wheels on the
+  along the rim: a goat-beaten thread, dust over stone, and the only easy
+  footing in a landscape that otherwise wants to turn an ankle. Overhead a
+  lone hawk wheels on the
   rising heat, and a side path drops away south to some old broken stonework.
 biome: land
 coord: {x: -9, y: -39, z: 0}
@@ -27,10 +29,6 @@ nouns:
     managed to bury. By midmorning it is too hot to sit on. Heat-haze lifts off
     it in visible ribbons, and tough silver-leaved scrub clings in every crack
     where a little shade and a little dust have collected.
-  the foot track: >
-    A goat-beaten thread of a path, dust over stone, running east back down to
-    the valley lane and west along the dry rim of the country. It is the only
-    easy footing in a landscape that otherwise wants to turn an ankle.
 idlemessages:
 - Cicadas saw the hot air into a steady, droning rasp.
 - Heat shivers up off the bare stone in visible ribbons.

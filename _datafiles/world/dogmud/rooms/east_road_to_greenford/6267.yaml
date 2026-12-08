@@ -8,8 +8,12 @@ description: >
   the first rooftops of a small hamlet come into view above the
   wheat line, thatched and close together, with a smear of hearth smoke
   rising from one chimney. The dust on the road ahead thickens where
-  foot traffic has been working the approach. Farther on, the hamlet
-  offers its shade between the close-set houses.
+  foot traffic has been working the approach. The ruts are deep
+  and recent: a loaded cart went through not long before, the
+  wheel-marks sharp-edged in the dust, and something with hooves
+  came the other way, its prints heading west. Farther on, the
+  hamlet offers its shade between the close-set houses, where
+  the lane at its mouth narrows into shadow.
 biome: farmland
 coord: {x: 15, y: -67, z: 0}
 exits:
@@ -26,13 +30,6 @@ nouns:
     chimney is cooking-fire smoke, flat and grey in the still
     air, not the rolling column of a forge or kiln. Someone
     is preparing a meal in there.
-  the road ahead: >
-    The ruts here are deep and recent. A loaded cart went
-    through not long before, the wheel-marks sharp-edged in
-    the dust. Something with hooves came the other way, the
-    prints heading west. The hamlet's mouth is visible from
-    here, the lane narrowing between the close-set buildings
-    into shadow.
 noun_labels:
   the rooftops: Roof- tops
 idlemessages:

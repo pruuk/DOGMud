@@ -11,9 +11,14 @@ description: >
   watch. Ahead to the south, the lane closes
   on its last house, marked plainly by the
   spread of a large overgrown yew above the
-  front wall. The lane runs east and north,
-  and ahead to the south toward the yew.
-  Examine the gardens or the lane.
+  front wall, its branches reaching well out into
+  the lane. The lane is at its narrowest here,
+  the older terraces closing in, and quiet
+  enough that birdsong from the gardens carries
+  easily. Nothing moves quickly at this end of
+  the quarter. The lane runs east and north
+  (back toward College Row), and ahead to the
+  south toward the yew. Examine the gardens.
 biome: city_backstreet
 coord: {x: 21, y: -86, z: 2}
 exits:
@@ -33,16 +38,6 @@ nouns:
     grow at their own pace. The one with the
     open gate has a lilac coming into its last
     week of flower.
-  the lane: >
-    The lane at its narrowest, the older terraces
-    closing in on either side. Looking south:
-    the lane ends in a clear stop, a large yew
-    overhanging the last front wall, its branches
-    spread well out into the lane. Looking north:
-    the way back toward College Row. The lane is
-    quiet enough here that birdsong from the
-    gardens carries easily. Nothing moves quickly
-    at this end of the residential quarter.
 noun_labels:
   the gardens: Gar- dens
 spawninfo:

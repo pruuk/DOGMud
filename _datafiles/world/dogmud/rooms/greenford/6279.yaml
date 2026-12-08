@@ -7,7 +7,10 @@ description: >
   barge hands have walked the same line for a generation.
   A flat-bottomed barge sits tied at the lower ring, its
   cargo of sawn timber and grain sacks half-unloaded onto
-  the dock. The smell is river-mud and resin and wet hemp.
+  the dock. The quay's lower courses are green with
+  river-moss where the water rises and falls with the
+  season; it is working stone, and every part of it has
+  been used. The smell is river-mud and resin and wet hemp.
   West, the mill wheel turns behind its timber housing; the
   lane east carries into Riverside Row. Examine the mooring
   rings or the cargo to see what the river trade runs here.
@@ -19,15 +22,6 @@ exits:
   east: {roomid: 6282}
   south: {roomid: 6283}
 nouns:
-  the quay: >
-    Stone-flag paving sloped down to the waterline, the
-    flags polished glassy-smooth by decades of foot traffic
-    at the river's edge. Mooring rings are set at intervals
-    along the lip: iron, old, worn bright where ropes have
-    run against them. The lower courses are green with river-
-    moss where the water level rises and falls with the
-    season. The quay is working stone; every part of it
-    has been used.
   the barge: >
     A flat-bottomed river craft, broad in the beam and low
     in the water under its load. The planking is stained

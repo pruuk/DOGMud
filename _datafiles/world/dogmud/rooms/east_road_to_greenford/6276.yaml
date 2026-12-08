@@ -10,7 +10,10 @@ description: >
   smooth. A toll-booth stands on the far bank, its
   pipe-brazier smoking, which shows the warden is at the post.
   The staging area's earth is cut with deep cart tracks
-  from the traffic of many seasons.
+  from the traffic of many seasons, heavy loads going both
+  ways; the earth is leveled and the verge pushed back to
+  give carts room to maneuver. A log seat is set into the
+  bank at the side for travelers who wait.
 biome: farmland
 coord: {x: 21, y: -69, z: 0}
 exits:
@@ -28,14 +31,6 @@ nouns:
     joints. It is the kind of bridge that has been repaired
     in the same way for two hundred years and will be
     repaired for two hundred more.
-  the staging area: >
-    A widened section of road at the bridge's approach, the
-    earth leveled and the verge pushed back to give carts
-    room to maneuver before the crossing. The cart tracks
-    here are deep and varied, made by heavy loads going both ways.
-    A log seat is set into the bank at the side for
-    travelers who wait. This crossing has been in use for
-    a long time.
   toll booth: >
     A small stone structure on the far bank, a guard post
     with a pipe-brazier mounted outside, the brazier lit
@@ -45,8 +40,6 @@ nouns:
     for the shift. The booth is built for occupancy and
     it is occupied. The toll collection is clearly not
     an afterthought.
-noun_labels:
-  the staging area: Area
 idlemessages:
 - The bridge piers stand in the current with total indifference.
 - Cart tracks in the staging area are deep from many seasons.

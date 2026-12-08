@@ -4,7 +4,9 @@ title: The Riverside Green
 description: >
   A small square of open ground kept clear between the
   river buildings, grass worn thin in the center from
-  use, but thicker at the edges. A gnarled elm
+  use, but thicker at the edges. Children play here in
+  the mornings; the afternoon belongs to anyone who wants
+  a moment out of the river noise. A gnarled elm
   stands at the far corner, its lower branches lopped
   flat where they would have blocked the river-light.
   Beneath the elm, a low stone set upright in the ground
@@ -48,13 +50,6 @@ nouns:
     base, left from earlier visits. The practice is
     clearly ongoing. No one seems to have organized it.
     It simply continues.
-  the green: >
-    A worn square of ground between the buildings, the
-    grass thin and much-trodden in the center but
-    persisting at the edges. Children play here in the
-    mornings; the afternoon belongs to anyone who wants
-    a moment out of the river noise. The elm makes the
-    shade. The stone makes the focus. The rest is open.
 spawninfo:
   - mobid: 9506
     respawnrate: "20 real minutes"

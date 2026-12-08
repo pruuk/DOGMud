@@ -7,13 +7,19 @@ description: >
   and the rear wall of the library to the east,
   paved with the same flagging as the cloister walk
   but rougher-maintained: a service lane as much as
-  a passage. The lane opens at its south end to the
+  a passage. Tree-roots have cracked the paving in
+  places, patched in a different stone, and a drain
+  runs down the centre. The lane serves deliveries to
+  the college kitchen, the groundskeeper's cart, and
+  the odd student avoiding the quad; it is not
+  picturesque and has never tried to be.
+  The lane opens at its south end to the
   college's back gate, its timber planks standing
   open onto Back Gate Lane and the residential
   quarter beyond: faculty houses, quiet, morning
   fires already at the chimneys. The gate is
   unbolted; the streets begin on the other side.
-  Examine the back gate or the lane.
+  Examine the back gate.
 biome: city_backstreet
 coord: {x: 22, y: -83, z: 2}
 exits:
@@ -32,16 +38,6 @@ nouns:
     streets. The back gate is how the faculty
     mostly come and go. Unremarkable, much used,
     and not watched.
-  the lane: >
-    The back lane runs between the common-room range
-    to the west and the library's east face, the
-    paving cracked in places where tree-roots have
-    shifted it, patched in a different stone. A
-    drain runs down the centre. The lane serves
-    deliveries to the college kitchen, the
-    groundskeeper's cart, and the occasional student
-    avoiding the quad. It is not picturesque and
-    has never tried to be.
   the residential streets: >
     Visible beyond the back gate: a short lane
     opening onto the residential streets of the

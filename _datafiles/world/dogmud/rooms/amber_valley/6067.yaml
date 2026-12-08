@@ -7,7 +7,10 @@ description: >
   hillside in tidy ranks, their broad leaves going gold at the edges, their
   fruit hanging in dense purple clusters just beginning to fog with bloom. The
   earth between the rows is baked pale and cracked, radiating the day's stored
-  heat. A line of tasting stakes marks where the
+  heat. The slope faces the long afternoon sun and holds its warmth past
+  dusk, the stones underfoot still tepid at midnight. This is why the wine
+  here is good: the land works a second shift after the growers have gone
+  home. A line of tasting stakes marks where the
   grower walks each evening to thumb a berry and judge the season.
 biome: land
 coord: {x: -8, y: -35, z: 0}
@@ -25,10 +28,6 @@ nouns:
     a riot of new green every spring. The grapes hang heavy and close, dusted
     with a pale waxy bloom that smudges at a touch. Pinch one and the smell of
     the whole coming vintage bursts across your fingers.
-  the slope: >
-    The hillside faces the long afternoon sun and holds its warmth past dusk,
-    the stones underfoot still tepid at midnight. This is why the wine here is
-    good: the land works a second shift after the growers have gone home.
 noun_labels:
   the tasting stakes: Stakes
 idlemessages:
