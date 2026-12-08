@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/GoMudEngine/GoMud/internal/items"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
@@ -71,16 +72,13 @@ func foldForSearch(text string) string {
 }
 
 // joinsWord reports whether r, the character beside a match, makes it part
-// of a longer word: an ASCII letter or digit, a hyphen, or any non-ASCII
-// character except the typographic quotes and dashes U+2018, U+2019, U+2013
-// and U+2014, which are punctuation (skeptics A-009). A match must not touch
-// one on either side.
+// of a longer word: a word character by messaging.IsNameRune (any letter or
+// digit, or an underscore), or a hyphen. Every other mark, curly quotes,
+// typographic dashes, an ellipsis or a no-break space among them, is
+// punctuation (skeptics A-009; Task 1 review: one word character test). A
+// match must not touch a joining character on either side.
 func joinsWord(r rune) bool {
-	switch r {
-	case '‘', '’', '–', '—':
-		return false
-	}
-	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r >= utf8.RuneSelf
+	return messaging.IsNameRune(r) || r == '-'
 }
 
 // findNounSpans places each noun of nouns in text where the text spells its
@@ -136,21 +134,17 @@ func findNounSpans(text string, nouns map[string]string, exactOnly bool) []NounS
 	// noun claims the earliest free occurrence of any of its forms, the
 	// longer form at an equal start, so it is lit at its first mention
 	// (BAR round 7: an alias found later must not beat the noun's own
-	// earlier mention). Nouns claim in order of their longest form, longest
-	// first, so "deep water" is placed before "water" can split it.
+	// earlier mention). Among the nouns, the longest claim found in the text
+	// goes first (ties to the key sorted first), and the rest are placed
+	// again around it, so "deep water" is placed before "water" can split
+	// it. The length is that of the form the noun would claim, never of a
+	// longer alias the text does not hold (Task 1 review: "floor" with the
+	// alias "worn flagstones" must not claim before "stone floor").
 	byNoun := map[string][]nounForm{}
 	for _, f := range forms {
 		byNoun[f.noun] = append(byNoun[f.noun], f)
 	}
-	longest := func(n string) int {
-		m := 0
-		for _, f := range byNoun[n] {
-			m = max(m, len(f.form))
-		}
-		return m
-	}
 	nounOrder := slices.Sorted(maps.Keys(byNoun))
-	sort.SliceStable(nounOrder, func(a, b int) bool { return longest(nounOrder[a]) > longest(nounOrder[b]) })
 	// firstFree is the first free whole-word occurrence of f, or -1.
 	firstFree := func(f nounForm) int {
 		for from := 0; from+len(f.form) <= len(low); {
@@ -180,22 +174,35 @@ func findNounSpans(text string, nouns map[string]string, exactOnly bool) []NounS
 		}
 		return -1
 	}
-	spans := []NounSpan{}
-	for _, noun := range nounOrder {
-		bestStart, bestLen := -1, 0
+	// claim is the noun's earliest free mention by any of its forms, the
+	// longer form at an equal start; start -1 when the text holds none.
+	claim := func(noun string) (start, length int) {
+		start = -1
 		for _, f := range byNoun[noun] {
 			s := firstFree(f)
-			if s >= 0 && (bestStart < 0 || s < bestStart || s == bestStart && len(f.form) > bestLen) {
-				bestStart, bestLen = s, len(f.form)
+			if s >= 0 && (start < 0 || s < start || s == start && len(f.form) > length) {
+				start, length = s, len(f.form)
 			}
 		}
-		if bestStart < 0 {
-			continue
+		return start, length
+	}
+	spans := []NounSpan{}
+	for len(nounOrder) > 0 {
+		pick, pickStart, pickLen := -1, -1, 0
+		for i, noun := range nounOrder {
+			s, l := claim(noun)
+			if s >= 0 && l > pickLen {
+				pick, pickStart, pickLen = i, s, l
+			}
 		}
-		for j := bestStart; j < bestStart+bestLen; j++ {
+		if pick < 0 {
+			break
+		}
+		for j := pickStart; j < pickStart+pickLen; j++ {
 			blocked[j] = true
 		}
-		spans = append(spans, NounSpan{Start: bestStart, End: bestStart + bestLen, Key: noun})
+		spans = append(spans, NounSpan{Start: pickStart, End: pickStart + pickLen, Key: nounOrder[pick]})
+		nounOrder = slices.Delete(nounOrder, pick, pick+1)
 	}
 	sort.Slice(spans, func(a, b int) bool { return spans[a].Start < spans[b].Start })
 	return spans

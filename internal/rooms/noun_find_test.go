@@ -38,6 +38,9 @@ func TestHighlightNouns_FindsNounsAsTheMatcherDoes(t *testing.T) {
 		// BAR round 7: the longer alias, found later, must not beat the
 		// noun's own earlier mention.
 		{"lit at its first mention, by any of its names", "the floor, then flagstones", map[string]string{"floor": "x", "flagstones": ":floor"}, "the " + tag("floor") + ", then flagstones"},
+		// Task 1 review: a short noun with a long alias must not claim before
+		// a longer noun; the longest form found in the text claims first.
+		{"a long alias does not lend its length to a short find", "the stone floor", map[string]string{"floor": "x", "worn flagstones": ":floor", "stone floor": "y"}, "the " + tag("stone floor")},
 		{"a hyphenated key is lit whole only", "open to the south; a lean-to", map[string]string{"lean-to": "x"}, "open to the south; a " + tag("lean-to")},
 		{"apostrophe key", "the potter's wheel turns", map[string]string{"the potter's wheel": "x"}, "the " + tag("potter's wheel") + " turns"},
 		// The shipped case: 6411's literal "grate" text breaks "knotted / rope".
@@ -49,6 +52,13 @@ func TestHighlightNouns_FindsNounsAsTheMatcherDoes(t *testing.T) {
 		// punctuation, not a letter (no shipped room text holds one today).
 		{"curly quotes around a noun", "a ‘well’ here", map[string]string{"well": "x"}, "a ‘" + tag("well") + "’ here"},
 		{"an em or en dash beside a noun", "the gate—and the cairn–beyond", map[string]string{"gate": "x", "cairn": "y"}, "the " + tag("gate") + "—and the " + tag("cairn") + "–beyond"},
+		// Task 1 review: word characters are messaging.IsNameRune's, so any
+		// non-letter mark beside a noun is punctuation and any letter joins.
+		{"curly double quotes around a noun", "a “well” here", map[string]string{"well": "x"}, "a “" + tag("well") + "” here"},
+		{"an ellipsis after a noun", "the well… gone", map[string]string{"well": "x"}, "the " + tag("well") + "… gone"},
+		{"a no-break space before a noun", "the well here", map[string]string{"well": "x"}, "the " + tag("well") + " here"},
+		{"an ASCII letter before a noun joins it", "élgate", map[string]string{"gate": "x"}, "élgate"},
+		{"a non-ASCII letter before a noun joins it", "a égate", map[string]string{"gate": "x"}, "a égate"},
 	}
 	for _, c := range cases {
 		if got := HighlightNouns(c.text, c.nouns); got != c.want {

@@ -184,25 +184,26 @@ func insideTag(text string, pos int) bool {
 // name that begins or ends with a name character may not touch another one.
 func standsAsWord(text string, start, end int, name string) bool {
 	first, _ := utf8.DecodeRuneInString(name)
-	if isNameRune(first) && start > 0 {
+	if IsNameRune(first) && start > 0 {
 		prev, _ := utf8.DecodeLastRuneInString(text[:start])
-		if isNameRune(prev) {
+		if IsNameRune(prev) {
 			return false
 		}
 	}
 	last, _ := utf8.DecodeLastRuneInString(name)
-	if isNameRune(last) && end < len(text) {
+	if IsNameRune(last) && end < len(text) {
 		next, _ := utf8.DecodeRuneInString(text[end:])
-		if isNameRune(next) {
+		if IsNameRune(next) {
 			return false
 		}
 	}
 	return true
 }
 
-// isNameRune reports whether r can be part of a character name. Underscore is a
-// legal name character, so it joins words here too.
-func isNameRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' }
+// IsNameRune reports whether r can be part of a character name. Underscore is a
+// legal name character, so it joins words here too. It is the game's one word
+// character test: the room noun finder (rooms.joinsWord) builds on it.
+func IsNameRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' }
 
 // atSentenceStart reports whether text placed at byte pos begins a sentence,
 // scanning backwards through spaces and tags: the start of the text, the start
