@@ -1,8 +1,8 @@
 package guards
 
 import (
+	"cmp"
 	"fmt"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -17,11 +17,12 @@ import (
 // one NOUN_GUARD_ZONE, one loader. The cell width is touchCellChars
 // (touch_label_guard_test.go) and the fit check buttons.FitsAsWritten.
 
-// roomTextTag is a hand colour tag in room text. Only the tags
+// A hand colour tag in room text is any <ansi ...> open tag
+// (rooms.ColourTags, the finder's own reading of a tag). Only those whose fg
 // rooms.KeptRoomTextTags names (mobname, a creature; command, a command to
-// type) may stay; every other colour gave way to the noun finder (owner
-// 2026-12-07: "convert them", "Keep creature names").
-var roomTextTag = regexp.MustCompile(`<ansi\s+fg="([^"]+)"`)
+// type) may stay, whatever other attributes they carry; every other colour
+// gave way to the noun finder (owner 2026-12-07: "convert them", "Keep
+// creature names").
 
 func TestNounLabels_EveryNounFitsIsNamedAndIsTheOnlyHighlight(t *testing.T) {
 	loadNounWorldData(t) // keywords: the exit check calls findExitByName; mob specs: SpawnedMobNames
@@ -73,6 +74,16 @@ func roomNounProblems(r *rooms.Room) []string {
 		if !hidden && !placed[key] {
 			out = append(out, fmt.Sprintf("room %d: %q is not found in the room description or its idle lines, so it is never lit: name it in the text or rename it", r.RoomId, key))
 		}
+		// A written label that shows nothing or holds markup (Task 10b).
+		// NounButtonText already falls back to the key for a blank one.
+		if l, ok := r.NounLabels[key]; ok {
+			if strings.TrimSpace(l) == `` {
+				out = append(out, fmt.Sprintf("room %d: %q has a blank label: write the button text or drop the noun_labels entry", r.RoomId, key))
+			} else if strings.Contains(l, `<`) {
+				out = append(out, fmt.Sprintf("room %d: %q has a label holding markup (%q): a label is plain text", r.RoomId, key, l))
+				return // its fit and clash would only measure the markup
+			}
+		}
 		if r.NounLeftOffDeck(nil, key, figures) {
 			return // no button shows it (Task 7, the same rule), so fit and clash do not apply; the review lists it (Task 12 list 6)
 		}
@@ -94,20 +105,31 @@ func roomNounProblems(r *rooms.Room) []string {
 		check(key, true)
 	}
 	for key := range r.NounLabels {
-		_, n := r.Nouns[key]
+		v, n := r.Nouns[key]
 		_, h := r.HiddenNouns[key]
-		if !n && !h {
+		switch {
+		case !n && !h:
 			out = append(out, fmt.Sprintf("room %d: noun_labels key %q is not a noun or hidden noun here", r.RoomId, key))
+		case n && strings.HasPrefix(v, `:`):
+			// An alias entry gets no button (lineKeys), so its label is never
+			// shown (Task 10b).
+			out = append(out, fmt.Sprintf("room %d: noun_labels key %q is an alias (%q), which has no button: label its target", r.RoomId, key, v))
 		}
 	}
+	// Every room text a player reads: the description, idle lines, noun
+	// text and hidden noun text (both a hidden noun's look text and its
+	// found line; Task 10b). An alias's ":target" holds no tag.
 	texts := append([]string{r.Description}, r.IdleMessages...)
 	for _, v := range r.Nouns {
 		texts = append(texts, v)
 	}
+	for _, h := range r.HiddenNouns {
+		texts = append(texts, h.Description, h.HiddenDescription)
+	}
 	for _, s := range texts {
-		for _, m := range roomTextTag.FindAllStringSubmatch(s, -1) {
-			if !rooms.IsKeptRoomTextTag(m[1]) {
-				out = append(out, fmt.Sprintf("room %d: a hand colour tag fg=%q in its text: remove it; the noun finder lights nouns, and a word worth lighting is made a noun", r.RoomId, m[1]))
+		for _, tag := range rooms.ColourTags(s) {
+			if !rooms.IsKeptRoomTextTag(tag.Fg) {
+				out = append(out, fmt.Sprintf("room %d: a hand colour tag %s in its text: remove it; the noun finder lights nouns, and a word worth lighting is made a noun", r.RoomId, s[tag.Start:tag.End]))
 			}
 		}
 	}
@@ -132,13 +154,17 @@ func TestNounLabels_EachRule(t *testing.T) {
 		hidden []string
 		labels map[string]string
 		mob    string // a spawned creature's name
+		// each hidden noun's Description (default "Hidden.") and
+		// HiddenDescription
+		hiddenDesc, hiddenFound string
 	}
 	build := func(c room) *rooms.Room {
 		r := &rooms.Room{RoomId: 9100, Title: `Test`, Description: c.desc, IdleMessages: c.idle, Nouns: c.nouns, NounLabels: c.labels}
 		if len(c.hidden) > 0 {
 			r.HiddenNouns = map[string]rooms.HiddenNoun{}
+			desc := cmp.Or(c.hiddenDesc, `Hidden.`)
 			for _, h := range c.hidden {
-				r.HiddenNouns[h] = rooms.HiddenNoun{Description: `Hidden.`}
+				r.HiddenNouns[h] = rooms.HiddenNoun{Description: desc, HiddenDescription: c.hiddenFound}
 			}
 		}
 		if c.mob != `` {
@@ -181,9 +207,36 @@ func TestNounLabels_EachRule(t *testing.T) {
 			`noun_labels key "forge" is not a noun or hidden noun here`},
 		{`a cyan tag in an idle line`,
 			room{desc: `The anvil.`, idle: []string{`A <ansi fg="cyan">spark</ansi> flies.`}, nouns: map[string]string{`anvil`: `An anvil.`}},
-			`a hand colour tag fg="cyan" in its text`},
+			`a hand colour tag <ansi fg="cyan"> in its text`},
 		{`a mobname tag stays`,
 			room{desc: `The anvil.`, idle: []string{`The <ansi fg="mobname">smith</ansi> hums.`}, nouns: map[string]string{`anvil`: `An anvil.`}}, ``},
+		// Task 10b: a tag is any <ansi ...> open tag, kept by its fg value
+		// whatever other attributes it carries.
+		{`a bg-only tag`,
+			room{desc: `The anvil.`, idle: []string{`A <ansi bg="red">spark</ansi> flies.`}, nouns: map[string]string{`anvil`: `An anvil.`}},
+			`a hand colour tag <ansi bg="red"> in its text`},
+		{`a bg tag before a plain fg`,
+			room{desc: `The anvil.`, idle: []string{`A <ansi bg="red" fg="cyan">spark</ansi> flies.`}, nouns: map[string]string{`anvil`: `An anvil.`}},
+			`a hand colour tag <ansi bg="red" fg="cyan"> in its text`},
+		{`a mobname tag with a bg stays`,
+			room{desc: `The anvil.`, idle: []string{`The <ansi bg="black" fg="mobname">smith</ansi> hums.`}, nouns: map[string]string{`anvil`: `An anvil.`}}, ``},
+		{`a tag in a hidden noun's text`,
+			room{desc: `The anvil.`, nouns: map[string]string{`anvil`: `An anvil.`}, hidden: []string{`root-gap`}, hiddenDesc: `A <ansi fg="yellow">gap</ansi>.`},
+			`a hand colour tag <ansi fg="yellow"> in its text`},
+		{`a tag in a hidden noun's found line`,
+			room{desc: `The anvil.`, nouns: map[string]string{`anvil`: `An anvil.`}, hidden: []string{`root-gap`}, hiddenFound: `You find a <ansi fg="yellow">gap</ansi>.`},
+			`a hand colour tag <ansi fg="yellow"> in its text`},
+		{`a command tag in a hidden noun's found line stays`,
+			room{desc: `The anvil.`, nouns: map[string]string{`anvil`: `An anvil.`}, hidden: []string{`root-gap`}, hiddenFound: `Try <ansi fg="command">look gap</ansi>.`}, ``},
+		{`a blank label`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`}, labels: map[string]string{`old well`: `   `}},
+			`"old well" has a blank label`},
+		{`a label holding markup`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`}, labels: map[string]string{`old well`: `<ansi fg="red">well</ansi>`}},
+			`"old well" has a label holding markup`},
+		{`a label on an alias entry`,
+			room{desc: `The cloth hangs.`, nouns: map[string]string{`cloth`: `Cloth.`, `rag`: `:cloth`}, labels: map[string]string{`rag`: `rag`}},
+			`noun_labels key "rag" is an alias`},
 		{`a text holding only the plural`,
 			room{desc: `Stones lie about.`, nouns: map[string]string{`stone`: `A stone.`}},
 			`"stone" is not found in the room description`},

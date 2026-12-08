@@ -43,12 +43,13 @@ func (r *Room) NounReadingOrder() []string {
 
 // NounButtonText is the deck's text for noun key, as written: its
 // noun_labels entry, else the key without a leading "the", "a", "an" or
-// "some" (items.NameWithoutArticle). The deck capitalises its first letter
-// and shortens it to the cell (buttons.ShortLabel);
-// internal/guards/noun_label_guard_test.go holds that every shipped room's
-// text fits on its own breaks.
+// "some" (items.NameWithoutArticle). A label that trims to nothing is no
+// label, so no button is blank (the label guard fails it too). The deck
+// capitalises its first letter and shortens it to the cell
+// (buttons.ShortLabel); internal/guards/noun_label_guard_test.go holds that
+// every shipped room's text fits on its own breaks.
 func (r *Room) NounButtonText(key string) string {
-	if l, ok := r.NounLabels[key]; ok && l != `` {
+	if l, ok := r.NounLabels[key]; ok && strings.TrimSpace(l) != `` {
 		return l
 	}
 	return items.NameWithoutArticle(key)

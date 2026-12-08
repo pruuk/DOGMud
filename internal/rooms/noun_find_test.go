@@ -49,6 +49,10 @@ func TestHighlightNouns_FindsNounsAsTheMatcherDoes(t *testing.T) {
 		// The shipped case: 6411's literal "grate" text breaks "knotted / rope".
 		{"never across a literal text's line end", "The knotted\nrope hangs.", map[string]string{"knotted rope": "x"}, "The knotted\nrope hangs."},
 		{"never inside a kept command tag", `type <ansi fg="command">enter portal</ansi> by the portal`, map[string]string{"portal": "x"}, `type <ansi fg="command">enter portal</ansi> by the ` + tag("portal")},
+		// Task 10b: a kept tag with other attributes, after or before its fg,
+		// still blocks (every shipped kept tag is the plain form).
+		{"never inside a kept tag with a bg after its fg", `type <ansi fg="command" bg="black">look anvil</ansi> by the anvil`, map[string]string{"anvil": "x"}, `type <ansi fg="command" bg="black">look anvil</ansi> by the ` + tag("anvil")},
+		{"never inside a kept tag with a bg before its fg", `type <ansi bg="black" fg="command">look anvil</ansi> by the anvil`, map[string]string{"anvil": "x"}, `type <ansi bg="black" fg="command">look anvil</ansi> by the ` + tag("anvil")},
 		{"never inside a creature name", `<ansi fg="mobname">the gate guard</ansi> at the gate`, map[string]string{"gate": "x"}, `<ansi fg="mobname">the gate guard</ansi> at the ` + tag("gate")},
 		{"nothing to find", "plain text", map[string]string{"cave": "x"}, "plain text"},
 		// Skeptics A-009: a typographic quote or dash beside a word is

@@ -100,9 +100,36 @@ type nounForm struct {
 	written string
 }
 
-// keptTagText marks text inside a kept tag (KeptRoomTextTags) as blocked:
-// a command to type and a creature's name are never lit as nouns.
-var keptTagText = regexp.MustCompile(`(?s)<ansi\s+fg="(?:` + strings.Join(KeptRoomTextTags, `|`) + `)">.*?</ansi>`)
+// ColourTag is one <ansi ...> open tag in a text: bytes [Start, End) of the
+// text, and its fg value ("" when it has none).
+type ColourTag struct {
+	Start, End int
+	Fg         string
+}
+
+// ansiOpenTag is an <ansi ...> open tag with its attributes in any order
+// (fg, bg, or both); ansiFgAttr is its fg attribute.
+var (
+	ansiOpenTag = regexp.MustCompile(`<ansi\s[^>]*>`)
+	ansiFgAttr  = regexp.MustCompile(`\sfg="([^"]*)"`)
+)
+
+// ColourTags is each <ansi ...> open tag in text, in text order, with its fg
+// value: one reading of a tag for the finder, which never lights inside a
+// kept one, and the label guard, which fails any other (IsKeptRoomTextTag
+// decides by the fg value alone, so `<ansi fg="command" bg="black">` is kept
+// and `<ansi bg="red">` is not; Task 10b).
+func ColourTags(text string) []ColourTag {
+	var out []ColourTag
+	for _, loc := range ansiOpenTag.FindAllStringIndex(text, -1) {
+		fg := ``
+		if m := ansiFgAttr.FindStringSubmatch(text[loc[0]:loc[1]]); m != nil {
+			fg = m[1]
+		}
+		out = append(out, ColourTag{Start: loc[0], End: loc[1], Fg: fg})
+	}
+	return out
+}
 
 // foldForSearch is text lower-cased (ASCII only, so byte offsets hold) with
 // each hyphen read as a space: util.NounFold's folding, byte for byte, except
@@ -163,8 +190,17 @@ func findNounSpans(text string, nouns map[string]string, exactOnly bool) []NounS
 			inTag = false
 		}
 	}
-	for _, loc := range keptTagText.FindAllStringIndex(text, -1) {
-		for j := loc[0]; j < loc[1]; j++ {
+	// A kept tag (a command to type, a creature's name) blocks through its
+	// close: neither is ever lit as a noun.
+	for _, tag := range ColourTags(text) {
+		if !IsKeptRoomTextTag(tag.Fg) {
+			continue
+		}
+		c := strings.Index(text[tag.End:], nounTagClose)
+		if c < 0 {
+			continue
+		}
+		for j := tag.Start; j < tag.End+c+len(nounTagClose); j++ {
 			blocked[j] = true
 		}
 	}

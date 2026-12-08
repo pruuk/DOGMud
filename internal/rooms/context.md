@@ -246,7 +246,10 @@ The `internal/rooms` package is the core world management system for GoMud, hand
 - **Noun highlighting**: `Room.HighlightText` (the finder,
   `FindNounSpans`, through `HighlightNouns`) lights each noun once, at its
   first full-name mention in a part's unwrapped text, never inside tag
-  markup. `BalanceNounTags` then closes a noun tag the wrap split at the
+  markup nor inside a kept tag (`KeptRoomTextTags`: `command`, `mobname`).
+  `ColourTags(text)` is the one reading of an `<ansi ...>` open tag and its
+  fg value, attributes in any order: the finder blocks a kept one through
+  its close, and the label guard fails any other in room text. `BalanceNounTags` then closes a noun tag the wrap split at the
   line's end and reopens it on the next line, so every line holds whole
   tags before any modifier colour pattern (which leaves whole tags alone)
   and before the minimap joins the line: nouns stay highlighted under a
@@ -295,7 +298,7 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   `NounReadingOrder` lists the noun keys (aliases out) in the order the
   finder places them in the description, then the rest by
   `NounButtonText` (the `noun_labels:` entry, `Room.NounLabels`, else the
-  key without its article). `HiddenNounKeys` is the one sorted hidden list
+  key without its article; a label that trims to nothing counts as none). `HiddenNounKeys` is the one sorted hidden list
   (look, search and `hiddenNounKeysKnownTo` walk it), and
   `HiddenNounKnownTo` the one found check.
 

@@ -41,8 +41,9 @@ func TestHiddenNounKeys_Sorted(t *testing.T) {
 }
 
 func TestNounButtonText_WrittenLabelElseTheKeyWithoutItsArticle(t *testing.T) {
-	r := &Room{NounLabels: map[string]string{"the banners": "ban- ners"}}
-	for key, want := range map[string]string{"the banners": "ban- ners", "the gate": "gate", "cache": "cache"} {
+	// A label that trims to nothing is no label (Task 10b): the key shows.
+	r := &Room{NounLabels: map[string]string{"the banners": "ban- ners", "old well": "   ", "the gate": ""}}
+	for key, want := range map[string]string{"the banners": "ban- ners", "the gate": "gate", "cache": "cache", "old well": "old well"} {
 		if got := r.NounButtonText(key); got != want {
 			t.Errorf("NounButtonText(%q) = %q, want %q", key, got, want)
 		}
