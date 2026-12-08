@@ -36,15 +36,15 @@ nouns:
     ahead is looking at what is already behind you, and looking
     behind is looking at what is ahead, and between the two there
     is only the same continuing grey, patient and whole and
-    without any feature to hang a hope of an ending on.
-  flank: >
-    The long side of the surface leans from the swept ground and
-    runs south beside you, level and unbroken, a companion that
-    never changes and never tires and never arrives anywhere. To
-    walk it is to make no progress you can feel, because there is
-    nothing to make progress against, only more of the same, kept
-    always at the same lean, off the same shoulder, for as long as
-    the legs will go.
+    without any feature to hang a hope of an ending on. Its long
+    flank leans from the swept ground and runs south beside you,
+    level and unbroken, a companion that never changes and never
+    tires and never arrives anywhere. To walk it is to make no
+    progress you can feel, because there is nothing to make
+    progress against, only more of the same, kept always at the
+    same lean, off the same shoulder, for as long as the legs will
+    go.
+  flank: ":surface"
   air: >
     Close to the grey the air keeps its charge, that crawling
     prickle that finds the arms and the eyes and the roots of the

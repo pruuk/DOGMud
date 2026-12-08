@@ -35,7 +35,13 @@ nouns:
     might meet another part, because there do not seem to be
     parts. It is one thing, continuing, and the continuing is
     steady and patient and does not care that you are here to
-    watch it.
+    watch it. Its near shoulder, the flank, rises from the swept
+    ground at a shallow lean, neither wall nor floor but the long
+    curved side of something too large to be either. The eye
+    keeps going back to it, as if looking might at last turn up
+    the seam that would let the mind file the thing away and be
+    done. There is no seam. There is only more of the flank,
+    leaning on into the soil.
   air: >
     The air within a pace or two of the grey does not feel like
     air. It has a charge in it, a crawling prickle that finds the
@@ -45,15 +51,7 @@ nouns:
     and yet everything in the body reads it as harm coming, harm
     that is only waiting on time. Step back and it eases. Step in
     and it returns at once.
-  flank: >
-    The near shoulder of the surface rises from the swept ground
-    at a shallow lean, neither wall nor floor but the long curved
-    side of something too large to be either. It is where the
-    crawling in the air is strongest. It is also, somehow, the
-    place the eye keeps going back to, as if looking might at last
-    turn up the seam that would let the mind file the thing away
-    and be done. There is no seam. There is only more of the
-    flank, leaning on into the soil.
+  flank: ":surface"
 noun_labels:
   surface: Sur- face
 idlemessages:

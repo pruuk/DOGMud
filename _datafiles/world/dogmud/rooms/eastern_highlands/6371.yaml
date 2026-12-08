@@ -6,6 +6,11 @@ description: >
   vault
   itself, deep and square and cold, its smooth grey walls going up past
   the reach of any light into a dark that holds its ceiling out of sight.
+  It is jointless and sealed against the world, and its walls give back no
+  sound and no warmth. Whatever this chamber was made to hold, it was made
+  to hold it forever, and the making has not failed. The cold in it is the
+  even, sourceless cold of everything the grey thing owns, and under the
+  cold is the plain fact that this place has a purpose and you are not it.
   The air is old here in a way that has nothing to do with dust. Nothing
   rots in this place. Nothing has been let in to rot. And the chamber is
   not made to stand empty. The far wall is cut into a vast upright berth,
@@ -21,13 +26,6 @@ exits:
   west:
     roomid: 6369
 nouns:
-  vault: >
-    Square, deep, and jointless, cut into the heart of the buried thing
-    and sealed against the world. The walls give back no sound and no
-    warmth. Whatever this chamber was made to hold, it was made to hold it
-    forever, and the making has not failed. The cold in it is the even,
-    sourceless cold of everything the grey thing owns, and under the cold
-    is the plain fact that this place has a purpose and you are not it.
   watcher: >
     The berth is vast and upright, cut to fit a thing that was made to stand
     here and wait, with room high in it for one round eye. Nothing about it

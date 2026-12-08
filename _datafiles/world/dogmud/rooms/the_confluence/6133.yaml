@@ -12,24 +12,18 @@ description: >
   and tolls, logging every barge that pays to moor on the Long
   Quay. The building smells of old paper and tallow candles and
   the faint damp of the river that is never entirely out of the
-  stone here.
+  stone here. Cut stone and heavy roof timbers: the guild expected
+  to be here a long time. The charters run back further than anyone
+  living can place, and some name merchants whose families are still
+  on the quay. The rope-knot carving above the door is a guild mark,
+  sign that a riverman is under the hall's authority and protection
+  when he trades here. The Weighmaster's tolls, the Factor's rates,
+  the Steward's ledgers: the guild sets them all and argues about
+  them at length.
 biome: water
 coord: {x: -7, y: -60, z: 0}
 exits:
   east: {roomid: 6127}
-nouns:
-  the guildhall: >
-    Built to last: cut stone and heavy roof timbers, the kind of
-    building that says the guild expected to be here a long time.
-    The charter documents on the walls run back further than anyone
-    living can place; some name merchants whose families are still
-    on the quay. The rope-knot carving above the door is a guild
-    mark, sign that a riverman is under the hall's authority and
-    protection when he trades here. The Weighmaster's tolls, the
-    Factor's rates, the Steward's ledgers: the guild sets them
-    all and argues about them at length.
-noun_labels:
-  the guildhall: Guild- hall
 spawninfo:
   - mobid: 9432
     respawnrate: "20 real minutes"

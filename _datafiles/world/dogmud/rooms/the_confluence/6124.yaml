@@ -10,23 +10,19 @@ description: >
   bales being swung up from holds, casks rolled down planks to
   waiting carts. The factor's voice carries over it all, steady
   and carrying the full authority of the quay. The river works here.
-  It always has.
+  It always has. The wharf is close-fitted stone and heavy timber,
+  rebuilt and extended so many times the seams show different stone
+  in different ages. Iron rings are set every four paces for mooring,
+  and at each one a vessel of some kind is always tied. The boards of
+  the loading section are dark with old oil and river silt. The sound
+  is constant: the creak of rope against iron, the thump of a bale
+  going down, the water under the planking never quite still.
 biome: water
 coord: {x: -4, y: -60, z: 0}
 exits:
   west: {roomid: 6123}
   east: {roomid: 6125}
   south: {roomid: 6128}
-nouns:
-  the wharf: >
-    The Long Quay's main trading face, built of close-fitted stone
-    and heavy timber, rebuilt and extended so many times the seams
-    show different stone in different ages. Iron rings are set every
-    four paces for mooring; at each one a vessel of some kind is
-    always tied. The boards of the loading section are dark with old
-    oil and river silt. The sound is constant: the creak of rope
-    against iron, the thump of a bale going down, the water under
-    the planking never quite still.
 spawninfo:
   - mobid: 9427
     respawnrate: "20 real minutes"

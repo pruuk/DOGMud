@@ -20,7 +20,10 @@ description: >
   continuous and the drop stays visible on one
   side. South descends into the cut. East continues
   along the rim toward country that offers nothing
-  better than this.
+  better than this. The highland continues to the
+  north of the rim. The rim is not comfortable, but
+  it is passable, which is the best the eastern
+  reach has offered.
 biome: mountains
 coord: {x: 0, y: 61, z: 3}
 exits:
@@ -41,14 +44,6 @@ nouns:
     shadow and loose scree. The smell from it is old
     and sourced in stone that was wet for a long
     time and has been dry for longer.
-  gully rim: >
-    A stretch of more continuous rock along the
-    gully's eastern edge, where the ground is firm
-    enough to walk without testing each step. The
-    drop to the gully floor stays visible on the
-    south side. The highland continues on the north.
-    The rim is not comfortable, but it is passable,
-    which is the best the eastern reach has offered.
 idlemessages:
 - Wind finds the gully from somewhere below and rises
   from it carrying the smell of old stone.

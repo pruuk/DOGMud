@@ -13,17 +13,14 @@ description: >
   kept forgotten. And it is not unkept. One shape stands over the cache,
   taller and stiller than any warden above, and it does not turn to the
   light the way the others do. It was already facing the way in. It has
-  been facing the way in a very long time. The only way out is back west.
+  been facing the way in a very long time. Whatever the vault locked away
+  last, the place never came back for it. It has the hush of a thing that
+  was meant never to be opened, and its sole guard has kept that meaning
+  perfectly. The only way out is back west.
 exits:
   west:
     roomid: 6389
 nouns:
-  vault: >
-    A small sealed strongroom worked deep into the grey, its walls
-    thickened, its light dimmed and stilled, the place's quietest quiet,
-    kept for whatever it locked away last and never came back for. It has
-    the hush of a thing that was meant never to be opened, and the sole
-    guard on it has kept that meaning perfectly.
   cache: >
     A fitted bank of shut recesses set into the far wall, a few cracked
     open at last along their hairline seams. Inside, ranked and gleaming

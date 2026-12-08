@@ -37,16 +37,15 @@ nouns:
     the air feels different, cooler and stiller, as though the
     surface keeps its own weather. It has been buried here long
     enough to become part of the country. It has not become
-    part of the country.
-  flank:
-    >
-    The buried flank runs north and south from where you stand
-    and gives no sign of ending in either direction. Following
-    it with the eye toward the north, it diminishes and does not
-    stop. Following it south, the same. The length refuses to
-    be measured. At a certain distance the mind quietly declines
-    to keep counting and the eye lets the whole of it blur into
-    one grey line that has no end that anyone here could walk to.
+    part of the country. The buried flank runs north and south
+    from where you stand and gives no sign of ending in either
+    direction. Following it with the eye toward the north, it
+    diminishes and does not stop. Following it south, the same.
+    The length refuses to be measured. At a certain distance the
+    mind quietly declines to keep counting and the eye lets the
+    whole of it blur into one grey line that has no end that
+    anyone here could walk to.
+  flank: ":surface"
 noun_labels:
   surface: Sur- face
 idlemessages:

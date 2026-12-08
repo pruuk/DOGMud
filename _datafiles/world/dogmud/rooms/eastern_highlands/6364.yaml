@@ -15,7 +15,11 @@ description: >
   leaves. Someone stood here. Someone came back to this spot enough
   times to wear it smooth, and worked at the great grey surface that
   rises jointless out of the highland ahead, and the evidence of that
-  working is everywhere and old. The
+  working is everywhere and old. The hollow is a shallow bowl,
+  sheltered a little from the highland wind by the folds around it,
+  its floor packed and level and its sides cut back by hand. It has
+  the shape a place takes when one person uses it over and over for
+  a long stretch of time and then stops. The
   made thing
   itself takes no notice. It is the same as it has been the whole
   way, vast and seamless and buried and unbothered, but the ground
@@ -29,13 +33,6 @@ exits:
   south:
     roomid: 6365
 nouns:
-  hollow: >
-    A shallow bowl worn into the banked earth, sheltered a little
-    from the highland wind by the folds around it. It did not come
-    to be by chance. The floor of it is packed and level, the sides
-    cut back by hand, and the whole of it has the shape a place
-    takes when one person uses it over and over for a long stretch
-    of time and then stops.
   worked ground: >
     Underfoot the earth is packed hard and flat, beaten smooth by
     feet that went the same short ways again and again: from here to

@@ -5,7 +5,10 @@ description: >
   The buried face opens here into a shallow made hollow: a recess cut
   square and clean into the vast grey flank, its
   walls
-  going back smooth and seamless into shadow. This is a threshold of its
+  going back smooth and seamless into shadow. They show no tool-mark, no
+  seam, no mortar-line, no sign of the labour that raised any wall the
+  eye has ever known. They simply are, cut clean and cold, and they go
+  back into a dark they were plainly made to guard. This is a threshold of its
   own, an outer chamber to something sealed deeper in, and the charged air
   that has followed you is worse here, closer, turned inward and watchful
   in a way the open field was not. Cold pours out of the
@@ -25,13 +28,6 @@ exits:
   east:
     roomid: 6371
 nouns:
-  walls: >
-    Cut square and true into the buried face, the walls of the recess are
-    the same smooth jointless grey as everything the made thing shows the
-    world: no tool-mark, no seam, no mortar-line, no sign of the labour
-    that any wall the eye has ever known was raised by. They simply are,
-    cut clean and cold, and they go back into a dark they were plainly
-    made to guard.
   dark: >
     The black at the back of the recess is not the ordinary dark of a cave
     or a cellar. Light entering it does not travel. It stops, a little

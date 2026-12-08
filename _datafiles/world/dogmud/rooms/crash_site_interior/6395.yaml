@@ -9,7 +9,8 @@ description: >
   grey walls but hangs in the great dark like something the room breathes.
   At the centre of all that space, where every line of the place has been
   bending you since the breach, stands the thing it was all built to
-  keep. It is a keeper as the wardens are keepers, but it is to them what
+  keep. This is the centre, the room the whole broken deck was built
+  around. It is a keeper as the wardens are keepers, but it is to them what
   the sea is to a cup: vast, and slow, and terribly whole, wrought in the
   same grey and past all the patterns you have fought, so old and so
   wholly itself that the air seems to bend around the fact of it. It has
@@ -29,12 +30,6 @@ exits:
   west:
     roomid: 6442
 nouns:
-  vault: >
-    A hollow at the very heart of the made thing, too vast for the cold
-    light to floor or ceiling, so that the glow hangs in the dark like
-    breath. Every corridor since the breach has been bending you here.
-    This is the centre. This is what the whole broken deck was built
-    around, and around this, the thing that keeps it.
   light: >
     Not the flat steady glow of the halls but something that hangs and
     stirs in the great dark, pooling and thinning as though the vault
