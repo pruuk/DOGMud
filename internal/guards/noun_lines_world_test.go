@@ -83,13 +83,11 @@ func TestNounLines_EveryNounLineReachesItsNoun(t *testing.T) {
 		if !checked[zone] {
 			continue
 		}
-		for _, room := range rs {
-			p, s := roomNounLineProblems(room, specs)
-			problems = append(problems, p...)
-			shortNames = append(shortNames, s...)
-			roomsChecked++
-			nounsChecked += len(lineKeys(room))
-		}
+		p, s, n := roomsNounLineProblems(rs, specs)
+		problems = append(problems, p...)
+		shortNames = append(shortNames, s...)
+		roomsChecked += len(rs)
+		nounsChecked += n
 	}
 
 	t.Logf("checked %d of %d zones, %d rooms, %d nouns; %d problems", len(checked), len(zones), roomsChecked, nounsChecked, len(problems))
@@ -107,14 +105,22 @@ func TestNounLines_EveryNounLineReachesItsNoun(t *testing.T) {
 // The caller loads the world first (loadNounWorldData).
 func zoneNounLineProblems(t *testing.T, zone string) []string {
 	t.Helper()
-	specs := sortedItemSpecs()
 	rs, _ := nounRoomFiles(t, zone)
-	var problems []string
-	for _, room := range rs {
-		p, _ := roomNounLineProblems(room, specs)
-		problems = append(problems, p...)
-	}
+	problems, _, _ := roomsNounLineProblems(rs, sortedItemSpecs())
 	return problems
+}
+
+// roomsNounLineProblems is the N1 check of rooms (roomNounLineProblems per
+// room), with how many noun lines it checked: the one loop the world test
+// and zoneNounLineProblems share.
+func roomsNounLineProblems(rs []*rooms.Room, specs []items.ItemSpec) (problems, shortNames []string, nouns int) {
+	for _, room := range rs {
+		p, s := roomNounLineProblems(room, specs)
+		problems = append(problems, p...)
+		shortNames = append(shortNames, s...)
+		nouns += len(lineKeys(room))
+	}
+	return problems, shortNames, nouns
 }
 
 // sortedItemSpecs is every loaded item spec, by id, so failures come in a
