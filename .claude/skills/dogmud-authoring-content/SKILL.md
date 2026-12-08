@@ -140,14 +140,15 @@ block-scalar `description:` and `hidden_description:` fields (using `>` or
 `|`) are safe since YAML treats their colons as literal text; the danger is
 indented continuation lines under `nouns:` and `hidden_nouns:` keys.
 
-[[feedback_ansi_plural_inside_tag]]: when a room description highlights a
-plural noun with `<ansi fg="itemname">...</ansi>`, the trailing "s" (or
-"es") must be inside the closing tag, not after it. An orphaned plural "s"
-outside the tag renders as highlighted text the player can see but cannot
-`look` at, because the noun lookup key is the unsuffixed singular. Either
-move the "s" inside the tag so the rendered word matches the noun key
-exactly, or add the plural form as its own `nouns:` alias pointing at the
-same prose (both fixes can be combined).
+**Room nouns follow `docs/worldbuilding/noun-label-rulings.md`** (touch
+3n, #779). Room text carries no hand colour tags: the engine highlights a
+noun wherever the text spells its full name, once, so write the key the way
+the text writes the thing. A noun is a notable thing in the room, never the
+room itself, an exit, a container or a creature the room spawns, and never
+an item's full name. Every noun is named in the description or another
+noun's text (an idle line alone does not count), and a noun too long for a
+deck cell carries a `noun_labels:` entry whose words reach it. The guards in
+`internal/guards/noun_*_test.go` fail a room that breaks these.
 
 **A builder save rewrites the whole file, so a diff lies about deletions.**
 `rooms.SaveRoomTemplate`, `items.SaveItemSpec` and `mobs.SaveMobSpec`
@@ -183,9 +184,9 @@ quest steps, help) and any mob script that walks it.
 space-separated (`notice board`), not hyphenated (`notice-board`). The
 engine auto-aliases each word in a space-separated key so `look notice`,
 `look board`, and `look notice board` all resolve; a hyphenated key only
-matches the literal hyphenated string. The ANSI highlight tag in the
-description body must use the same space form the noun key uses, so what
-the player sees matches what they can type. Hyphens are still fine inside
+matches the literal hyphenated string. The description must spell the noun
+in the same space form, because a noun is never highlighted inside a
+hyphenated compound. Hyphens are still fine inside
 description prose for adjective compounds (`lake-stone`, `lake-wind`);
 the rule is about noun target keys, not prose.
 
