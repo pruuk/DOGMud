@@ -39,6 +39,9 @@ nouns:
     schedules for commercial goods, then a column of wanted notices with
     rough descriptions and offered rewards. Someone has added a small
     caricature at the bottom that no one officially acknowledges.
+  board: ":noticeboard"
+noun_labels:
+  noticeboard: Board
 idlemessages:
 - A guard waves a cart out of the line for a closer inspection.
 - A tout presses a folded pamphlet into the hand of anyone who slows.

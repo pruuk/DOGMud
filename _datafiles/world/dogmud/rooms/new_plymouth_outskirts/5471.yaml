@@ -36,6 +36,9 @@ nouns:
     window facing the gate traffic. A duty sergeant sits behind a ledger
     and a stamp. Papers go in; a mark goes on them; people go through.
     The ledger is very thick. Each entry in it is someone's crossing.
+noun_labels:
+  portcullis: Port- cullis
+  guardpost: Guard- post
 idlemessages:
 - A guard holds out a hand for papers, not a greeting.
 - A traveller argues at the checkpoint, then accepts the answer and steps aside.

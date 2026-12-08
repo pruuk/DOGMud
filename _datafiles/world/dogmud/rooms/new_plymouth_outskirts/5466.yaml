@@ -48,6 +48,8 @@ nouns:
     Other offerings are pushed into the crack at the base.
     Someone has scratched a small hand pointing north into the
     stone below the old inscription.
+noun_labels:
+  waystone: Way- stone
 idlemessages:
 - A hawker with a basket of hot pies shoulders through the
   crowd, calling prices in a voice pitched to carry over the noise.

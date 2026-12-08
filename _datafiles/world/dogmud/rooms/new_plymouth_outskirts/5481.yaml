@@ -38,6 +38,9 @@ nouns:
     and women who have been here longer than they planned. The
     floor-space sleepers have the look of those who arrived with
     nothing and are still accounting for it.
+noun_labels:
+  lockbox: Lock- box
+  lodgers: Lodg- ers
 idlemessages:
 - A sleeper turns over and the rope-bed creaks under the shift.
 - Someone coughs in the dark and no one else stirs.

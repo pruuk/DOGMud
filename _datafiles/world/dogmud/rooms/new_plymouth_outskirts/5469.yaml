@@ -38,6 +38,9 @@ nouns:
     coil of rope, sealed clay jars and rags bundled by type. It is the
     Shambles rendered in miniature, everything useful that no one else
     wanted. Something worth having may well be buried in the pile.
+noun_labels:
+  tenements: Tene- ments
+  handcart: Hand- cart
 idlemessages:
 - A child darts between adult legs and vanishes through a ground-floor door.
 - From above, two neighbours shout at each other about a shared wall.

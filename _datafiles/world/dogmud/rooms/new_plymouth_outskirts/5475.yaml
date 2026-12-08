@@ -39,6 +39,8 @@ nouns:
     own coat for a blanket and no cot provided. Those who paid are
     already arranged there, coats pulled close, faces to the wall.
     The company does not invite scrutiny and offers none.
+noun_labels:
+  corners: Cor- ners
 idlemessages:
 - The tapster refills a cup without being asked and sets it back on the bar.
 - Someone near the wall shifts in their sleep and goes still again.

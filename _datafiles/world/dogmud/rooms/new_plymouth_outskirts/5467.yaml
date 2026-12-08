@@ -48,6 +48,8 @@ nouns:
     contents shift under the ladle in ways that suggest more
     than is visible. A wooden box beside the fire holds the
     day's supply of bowls and a tin of coarse salt.
+noun_labels:
+  cookpot: Cook- pot
 idlemessages:
 - A hawker climbs onto a barrel and shouts about his imported
   spices, drawing a ring of curious onlookers around his pitch.

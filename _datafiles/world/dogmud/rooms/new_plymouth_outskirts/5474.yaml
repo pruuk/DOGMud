@@ -41,6 +41,9 @@ nouns:
     or small parcels, others apparently employed in nothing visible
     at all. All move with the particular alertness of those whose
     income depends on noticing things before being noticed.
+noun_labels:
+  barrows: Bar- rows
+  children: Chil- dren
 idlemessages:
 - A hawker adjusts a cloth over his barrow as a nearby hand lingers too long.
 - A knot of children scatter from the corner and reform two stalls over.

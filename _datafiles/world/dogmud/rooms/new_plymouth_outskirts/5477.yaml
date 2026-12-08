@@ -8,7 +8,7 @@ description: >
   Workshops crowd shoulder to shoulder: a
   back-street smith hammering behind a half-shut door, a still
   bubbling in an open lean-to, a counterfeiter's establishment
-  presenting only a nailed-shut shutter and a smell of wax and acid.
+  presenting only a shuttered door and a smell of wax and acid.
   A crate of goods with no shipper's mark
   stands wedged against the nearest door. The trades here pay no
   guild-dues and answer no summons. They work in the margin between
@@ -39,6 +39,9 @@ nouns:
     it can be secured from inside. The smell seeping around the
     frame is sharp and chemical, with an undercut of hot metal.
     Someone is working behind it and does not want to be interrupted.
+noun_labels:
+  workshops: Work- shops
+  shuttered door: Door
 idlemessages:
 - A rhythmic hammering sounds from behind a half-shut door, then stops abruptly.
 - Someone drags a heavy crate across stone, a scraping that echoes and then cuts off.
