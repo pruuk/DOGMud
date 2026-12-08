@@ -256,7 +256,9 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   recolour (wildfire), inside a coloured modifier, and never rewrite a map
   tag's attribute (#455). Before the wrap, `HoldNounContractions` moves a
   noun's close tag past a contraction straight after it ("lake's"), which
-  `util.SplitString` would otherwise break as "lake'" and "s", and
+  `util.SplitString` would otherwise break as "lake'" and "s", or past a
+  run of spaces and punctuation it glues to the word unlit ("saplings (",
+  room 4160), and
   `ReleaseNounContractions` puts it back after, so lighting never moves a
   fold (`TestShippedRooms_LitDescriptionsWrapAsUnlit` holds it over the
   shipped rooms). `WrapLitText(text, width)` is the one chain (hold,

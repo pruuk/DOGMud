@@ -151,6 +151,15 @@ func TestHoldNounContractions_RoundTripsAndMovesOnlyHeldCloses(t *testing.T) {
 		{open + "stalls" + closeTag + "' awnings", open + "stalls" + closeTag + "' awnings"},
 		{open + "candlemaker's" + closeTag + " shop", open + "candlemaker's" + closeTag + " shop"},
 		{`<ansi fg="itemname">lake</ansi>'s`, `<ansi fg="itemname">lake</ansi>'s`},
+		// Task 10b: a run SplitString glues to the word unlit but not across
+		// a close (punctuation, not first) is held; one that starts with
+		// punctuation, or follows a word holding an apostrophe, is not.
+		{open + "saplings" + closeTag + " (oak", open + "saplings (" + `</ansi held="2">` + "oak"},
+		{open + "well" + closeTag + " - dry", open + "well - " + `</ansi held="3">` + "dry"},
+		{open + "well" + closeTag + ", dry", open + "well" + closeTag + ", dry"},
+		{open + "well" + closeTag + " dry", open + "well" + closeTag + " dry"},
+		{open + "candlemaker's" + closeTag + " (shop", open + "candlemaker's" + closeTag + " (shop"},
+		{open + "lake" + closeTag + "'s (east", open + "lake's" + `</ansi held="2">` + " (east"},
 	}
 	for _, c := range cases {
 		held := HoldNounContractions(c.lit)
@@ -165,6 +174,12 @@ func TestHoldNounContractions_RoundTripsAndMovesOnlyHeldCloses(t *testing.T) {
 	got := ReleaseNounContractions([]string{"x " + open + "market", `cross's</ansi held="2"> here`})
 	if want := []string{"x " + open + "market", "cross" + closeTag + "'s here"}; !slices.Equal(got, want) {
 		t.Errorf("split release = %q, want %q", got, want)
+	}
+	// A held close that ends its line no longer shields the run's trailing
+	// space from the wrap's trim.
+	got = ReleaseNounContractions([]string{"the " + open + "well - " + `</ansi held="3">`, "dry"})
+	if want := []string{"the " + open + "well" + closeTag + " -", "dry"}; !slices.Equal(got, want) {
+		t.Errorf("release at a line end = %q, want %q", got, want)
 	}
 }
 

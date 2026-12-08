@@ -403,14 +403,47 @@ var contractionAfterNoun = regexp.MustCompile(`^(?:['’]\w+)+`)
 // never held, so it is never moved.
 var heldNounClose = regexp.MustCompile(`</ansi held="(\d+)">`)
 
-// HoldNounContractions moves each noun's close tag past a contraction
-// straight after it, so the wrap sees "lake's" as one word as it does in
-// unlit text: util.SplitString keeps \w+'\w+ together only when no tag sits
-// inside it, so "lake</ansi>'s" broke into "lake'" and "s" at a fold (room
-// 4113 at width 50; Task 2 review). A bare apostrophe after a plural
-// ("stalls'") is left alone: SplitString already glues punctuation after a
-// close tag (#603). ReleaseNounContractions undoes it after the wrap, so
-// what is lit does not change.
+// runAfterNoun is the run of text util.SplitString's wordRegex reads as one
+// token after a noun's last word: anything but a word character, "<", a CJK
+// character or (SplitString wraps each line on its own) a line break.
+var runAfterNoun = regexp.MustCompile(`^[^\w<\n\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]+`)
+
+// lastWordHoldsApostrophe reports whether the last word of span, as
+// util.SplitString's wordRegex reads a word (\w+ then any run of an
+// apostrophe and \w+), holds an apostrophe ("candlemaker's").
+var lastWordHoldsApostrophe = regexp.MustCompile(`\w+['’]\w+$`)
+
+// gluedRunAfterNoun is the run after a noun's close tag that
+// util.SplitString glues to the noun's last word in unlit text but not
+// across the close: SplitString glues to a word the token after it when
+// that token holds any punctuation (its punctuationRegex, \p{P}, matched
+// anywhere), and across a close tag only a token that starts with
+// punctuation (startsWithPunctuation). So the run counts when it holds
+// punctuation and does not start with it (" (", " - ", ` "`). A last word
+// holding an apostrophe is itself glued to the token before it in unlit
+// text and takes no run, so none is held for it (span is the noun's text).
+func gluedRunAfterNoun(span, after string) string {
+	run := runAfterNoun.FindString(after)
+	if run == `` || lastWordHoldsApostrophe.MatchString(span) {
+		return ``
+	}
+	first, _ := utf8.DecodeRuneInString(run)
+	if unicode.IsPunct(first) || !strings.ContainsFunc(run, unicode.IsPunct) {
+		return ``
+	}
+	return run
+}
+
+// HoldNounContractions moves each noun's close tag past what util.SplitString
+// glues to the noun's last word in unlit text, so the lit text wraps as the
+// unlit does: a contraction straight after it ("lake's"; SplitString keeps
+// \w+'\w+ together only when no tag sits inside it, so "lake</ansi>'s" broke
+// into "lake'" and "s" at a fold, room 4113 at width 50, Task 2 review), or
+// else the run of spaces and punctuation gluedRunAfterNoun names
+// ("saplings (", room 4160; Task 10b). A run that starts with punctuation
+// (", ", "' " after a plural) is left alone: SplitString already glues it
+// after a close tag (#603). ReleaseNounContractions undoes it after the wrap,
+// so what is lit does not change.
 //
 // Like BalanceNounTags it repairs util.SplitString and goes with #1012,
 // which folds SplitString into messaging.WrapAnsi; #1012 should check that
@@ -432,6 +465,9 @@ func HoldNounContractions(lit string) string {
 		after := rest[c+len(nounTagClose):]
 		suffix := contractionAfterNoun.FindString(after)
 		if suffix == `` {
+			suffix = gluedRunAfterNoun(rest[o+len(nounTagOpen):c], after)
+		}
+		if suffix == `` {
 			b.WriteString(rest[:c+len(nounTagClose)])
 			rest = after
 			continue
@@ -446,8 +482,10 @@ func HoldNounContractions(lit string) string {
 }
 
 // ReleaseNounContractions puts each close HoldNounContractions moved back
-// before its contraction, on each wrapped line. The contraction and the
-// held close are one word to the wrap, so they share a line.
+// before its contraction or run, on each wrapped line. The held text and the
+// held close are one word to the wrap, so they share a line. A line that
+// ends in a held close loses the spaces the close kept util.SplitString from
+// trimming (a run " - " at a fold), as the unlit line does.
 func ReleaseNounContractions(lines []string) []string {
 	for i, l := range lines {
 		locs := heldNounClose.FindAllStringSubmatchIndex(l, -1)
@@ -466,6 +504,9 @@ func ReleaseNounContractions(lines []string) []string {
 		}
 		b.WriteString(l[last:])
 		lines[i] = b.String()
+		if last == len(l) {
+			lines[i] = strings.TrimRight(lines[i], ` `)
+		}
 	}
 	return lines
 }

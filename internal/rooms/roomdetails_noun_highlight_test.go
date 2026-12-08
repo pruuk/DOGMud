@@ -248,6 +248,15 @@ func TestGetDetails_AContractionAfterANounWrapsAsOneWord(t *testing.T) {
 		{"curly ’s", "lake", "the lake’", "s eastern retaining wall.", `<ansi fg="noun">lake</ansi>’s`},
 		{"'ll", "lake", "the lake'", "ll freeze by winter.", `<ansi fg="noun">lake</ansi>'ll`},
 		{"plural possessive", "stalls", "the stalls", "' awnings flap.", `<ansi fg="noun">stalls</ansi>'`},
+		// Task 10b: SplitString glues a word to the run of spaces and
+		// punctuation after it ("saplings (", room 4160; "marsh-water (",
+		// 4177) only when no tag sits between, so the noun's close moved the
+		// fold. A word holding an apostrophe ("lake's") is glued to the run
+		// before it instead and keeps no run after it, lit or not.
+		{"a paren after the noun", "saplings", "the saplings", " (oak and birch both).", `<ansi fg="noun">saplings</ansi> (oak`},
+		{"a paren after a contraction", "lake", "the lake's", " (east) wall.", `<ansi fg="noun">lake</ansi>'s`},
+		{"a spaced dash after the noun", "well", "the well", " - dry now.", `<ansi fg="noun">well</ansi> - dry`},
+		{"a spaced dash at the fold", "well", "the well - ", "dry now.", `<ansi fg="noun">well</ansi> -`},
 	}
 	for _, c := range cases {
 		for _, w := range []int{33, 34, 49, 50} {

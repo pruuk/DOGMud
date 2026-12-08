@@ -51,33 +51,12 @@ func TestShippedRooms_LitDescriptionsWrapAsUnlit(t *testing.T) {
 	}
 	sort.Ints(ids)
 	for _, id := range ids {
-		r := loaded[id]
-		diffs := litWrapDiffs(r)
-		if litBeforeParenSkips[id] {
-			if len(diffs) == 0 {
-				t.Errorf("room %d is skipped but its lit wrap now matches the unlit one: drop it from litBeforeParenSkips", id)
-			}
-			continue
-		}
-		for _, d := range diffs {
+		for _, d := range litWrapDiffs(loaded[id]) {
 			t.Error(d)
 		}
 	}
-	t.Logf("%d rooms checked at 8 widths; %d skipped (litBeforeParenSkips)", len(ids)-len(litBeforeParenSkips), len(litBeforeParenSkips))
+	t.Logf("%d rooms checked at 8 widths, none skipped", len(ids))
 }
-
-// litBeforeParenSkips are the shipped rooms whose lit description wraps
-// differently from the unlit one with the hand colour tags gone: a lit noun
-// directly before a parenthesis ("saplings (oak and birch both)", 4160;
-// "marsh-water (peaty-brown, ...)", 4177). util.SplitString keeps a word
-// with the "(" after it on one line when no tag sits between, so unlit text
-// breaks before "saplings" and lit text, with the noun's close tag between,
-// breaks before "(oak". Task 11's tag conversion removed the authored tags
-// this list was first written for (4140 is gone); these two stay, because the
-// finder lights the noun there. Each entry must still differ, so the list
-// cannot hide another kind of break. The fix belongs to #1012 (SplitString
-// folded into messaging.WrapAnsi), not to this list.
-var litBeforeParenSkips = map[int]bool{4160: true, 4177: true}
 
 // litWrapDiffs is the first differing line of r's lit and unlit description
 // wraps, at each width a phone or a terminal uses ("45 is the width the review
