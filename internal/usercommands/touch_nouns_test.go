@@ -192,6 +192,26 @@ func TestNouns_ANounNamedLikeAContainerIsLeftOut(t *testing.T) {
 	require.False(t, lookLists(t, user, room, "look the lockbox"), "the noun is left out beside the container")
 }
 
+// The same rule holds for a found hidden noun: one keyed like a listed
+// container is left out, so Look's level lists "look lockbox" once (the
+// container's), not twice.
+func TestNouns_AFoundHiddenNounNamedLikeAContainerIsLeftOut(t *testing.T) {
+	user, room := nounRoom(t)
+	containers, hidden := room.Containers, room.HiddenNouns
+	t.Cleanup(func() { room.Containers, room.HiddenNouns = containers, hidden })
+	room.Containers = map[string]rooms.Container{"lockbox": {}}
+	room.HiddenNouns = map[string]rooms.HiddenNoun{"lockbox": {Description: "A lockbox.", HiddenDescription: "You find a lockbox."}}
+	user.Character.AddDiscovery(room.RoomId, "lockbox")
+	require.True(t, room.HiddenNounKnownTo(user.Character, "lockbox"), "premise: the hidden noun is found")
+	count := 0
+	for _, it := range lookItems(t, user, room) {
+		if it.Line == "look lockbox" {
+			count++
+		}
+	}
+	require.Equal(t, 1, count, "only the container's button names the lockbox")
+}
+
 // A figure seen here by a name the noun's key names exactly leaves the noun
 // out (owner 2026-12-07: a name typed exactly still wins, and the list
 // already shows that figure); a name that only holds the noun's word does

@@ -1,6 +1,7 @@
 package usercommands
 
 import (
+	"os"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
@@ -54,8 +55,14 @@ func costOf(f func()) (allocs float64, bytes int64) {
 // TestNounCost_Measured logs what the noun finder costs on each of its
 // callers in the eleven-noun room against the same room with no nouns
 // (spec N2, plan Task 8). It measures; it never fails on a number. The
-// per-round bound is the round-build cost guards' in modules/gmcp.
+// per-round bound is the round-build cost guards' in modules/gmcp. It takes
+// about 12 s, so it runs only when asked:
+//
+//	DOGMUD_MEASURE_NOUN_COST=1 go test ./internal/usercommands/ -run TestNounCost_Measured -v -count=1
 func TestNounCost_Measured(t *testing.T) {
+	if os.Getenv(`DOGMUD_MEASURE_NOUN_COST`) == `` {
+		t.Skip("set DOGMUD_MEASURE_NOUN_COST=1 to measure the noun finder's cost")
+	}
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	keepDiscoveries(t, user.Character)
