@@ -58,8 +58,8 @@ nouns:
     in the peat.
   rat runs: |
     Small worn paths lead in and out of the hollow's rim at
-    several points. These are marsh-rat trails, pressed firm by regular
-    use. The rats themselves stay invisible in the cover but
+    several points. Each rat run is a marsh-rat trail, pressed firm
+    by regular use. The rats themselves stay invisible in the cover but
     the runs show fresh traffic. The foragers know to check
     the runs for signs of what else has been through here.
   rim: |
@@ -69,6 +69,9 @@ nouns:
     paces in any direction. The marsh-rats nest in it for
     that reason; the sundews colonize the wet interior it
     encloses for the same.
+noun_labels:
+  sundews: Sun- dews
+  dewdrops: Dew- drops
 idlemessages:
 - a small fly lands on a sundew and is briefly held
 - ''

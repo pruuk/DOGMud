@@ -55,14 +55,16 @@ nouns:
     south from the trail junction when the light is poor.
   rust stains: |
     Rust-orange stains mark every stone the seep-water has
-    touched for any length of time. They are distinctive enough that
-    a forager can find the seep by following the stained rocks
-    south from the trail junction when the light is poor.
+    touched for any length of time. When the light is poor, a
+    forager can find the seep by following one rust stain to the
+    next, south from the trail junction.
   mineral water: |
     The seep-water tastes faintly of iron and salt. It is drinkable
     in small amounts, though it stains a clay flask inside and
     out within a day. The foragers say it clears the head when
     taken cold; the healer says the same with less enthusiasm.
+noun_labels:
+  mineral water: Water
 idlemessages:
 - a single bubble rises from a deeper part of the seep
 - ''

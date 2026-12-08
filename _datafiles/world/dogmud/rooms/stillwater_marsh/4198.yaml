@@ -51,6 +51,9 @@ nouns:
     It is Tova the marsh forager's, hand-cut hardwood with a brass hasp and
     a lock kept well-oiled but worn smooth from patient use. She keeps
     the overflow of her cycles here.
+noun_labels:
+  stilted hut: Hut
+  bedding pallet: Pallet
 mutators:
 - mutatorid: sanctuary
 idlemessages:

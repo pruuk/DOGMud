@@ -55,6 +55,9 @@ nouns:
     at the surface, darker and more compacted beneath,
     holding water like a saturated cloth. Step into it and
     cold water wells up around the boot.
+noun_labels:
+  quaking ground: Ground
+  sphagnum carpet: Carpet
 idlemessages:
 - the ground trembles briefly under your weight and stills
 - ''

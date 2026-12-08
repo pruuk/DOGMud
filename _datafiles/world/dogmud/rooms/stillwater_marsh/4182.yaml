@@ -56,6 +56,9 @@ nouns:
     the mud where the willows take over and nothing has bothered
     to walk further west. There is nothing west of here you can
     reach today.
+noun_labels:
+  willows: Wil- lows
+  leaf shimmer: Shim- mer
 idlemessages:
 - willow-leaves shimmer briefly silver in a passing breeze
 - ''

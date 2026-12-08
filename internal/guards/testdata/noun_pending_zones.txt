@@ -31,7 +31,6 @@ pothole_coulee
 river_road
 south_road
 stillwater
-stillwater_marsh
 the_confluence
 the_empty_reach
 the_fernway

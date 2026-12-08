@@ -59,6 +59,10 @@ nouns:
     Much smaller than the deeper Spring Pool to the north,
     and easier to overlook. The water is clear and still,
     the bottom visible as dark fissured stone.
+  berries: ":waxberries"
+noun_labels:
+  waxberry: Wax- berry
+  waxberries: Ber- ries
 idlemessages:
 - a single bubble rises silently in the pocket-pool
 - ''

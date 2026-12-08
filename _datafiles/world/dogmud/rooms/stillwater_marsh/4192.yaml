@@ -33,18 +33,6 @@ exits:
   south:
     roomid: 4194
 nouns:
-  dragonfly: |
-    A large dragonfly working the pool, with a body the length of
-    a finger, wings clear and shimmering, colours metallic
-    blue and copper and dark green depending on the angle.
-    It moves with bursts of speed and abrupt stops,
-    repositioning mid-air without apparent effort.
-  dragonflies: |
-    Large dragonflies work the pool in overlapping arcs.
-    Each body is the length of a finger, wings clear and shimmering,
-    colours metallic blue and copper and dark green depending
-    on the angle. They move with bursts of speed and abrupt
-    stops, repositioning mid-air without apparent effort.
   iridescence: |
     The dragonflies catch the light in brief metallic
     flashes: blue from one angle, green from another,
@@ -63,6 +51,10 @@ nouns:
     the day. The relief is immediate on entering the glade.
     Foragers know to rest here when the biting elsewhere
     becomes oppressive.
+  sheen: ":iridescence"
+noun_labels:
+  iridescence: Sheen
+  mosquito thinning: Thin- ning
 idlemessages:
 - a dragonfly intercepts something tiny mid-air with a small click
 - ''

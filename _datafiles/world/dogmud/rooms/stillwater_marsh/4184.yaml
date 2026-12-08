@@ -65,6 +65,11 @@ nouns:
     clouds above, the tussocks reflected upside-down between them.
     A passing reed-warbler moving across the surface belongs to two
     skies at once until a ripple breaks it apart.
+  mirror: ":sky reflection"
+noun_labels:
+  tussock: Tus- sock
+  tussocks: Tus- socks
+  sky reflection: Mirror
 idlemessages:
 - a heron call drifts across the pond from somewhere unseen
 - ''

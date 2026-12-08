@@ -8,7 +8,7 @@ description: >
   over a bed of flat-stones dark as old iron.
   The shallow-creek speaks steadily, a low
   riffling note against the marsh's general stillness. Along both banks
-  watercress grows in dense low mats, the
+  a watercress bed spreads in dense low mats, the
   leaves pungent and peppery even from arm's length. The
   peat-bank on either side is springy
   underfoot where you step off the boards, holding the shape of a boot
@@ -26,8 +26,8 @@ exits:
     roomid: 4180
 nouns:
   shallow creek: |
-    The creek runs perhaps a hand's breadth deep over a flat
-    stone bed, slow but clear, cold enough to numb a hand after
+    The creek runs perhaps a hand's breadth deep over a
+    flat stone bed, slow but clear, cold enough to numb a hand after
     a few seconds of immersion. The current is gentle, barely
     more than a drift, but it is moving water, not marsh-stand,
     and it carries a faint mineral clarity the standing water
@@ -44,7 +44,7 @@ nouns:
     of the larger ones break the surface just enough to step on
     without getting your boots wet, if you choose your footing
     carefully.
-  watercress: |
+  watercress bed: |
     Watercress grows in thick low mats along both banks, rooted
     in the peat at the water's edge and trailing into the current
     at the margins. The smell is sharp and peppery even from
@@ -57,6 +57,10 @@ nouns:
     every bootful of water; a line of old deer-slots marks where
     the animals come to drink, their edges blurred by several
     rainfalls but still plain to read.
+  cress bed: ":watercress bed"
+noun_labels:
+  shallow creek: Creek
+  watercress bed: Cress bed
 idlemessages:
 - a watercress leaf detaches and rides north on the creek
 - ''

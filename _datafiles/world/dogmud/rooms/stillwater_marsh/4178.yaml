@@ -7,10 +7,10 @@ description: >
   Cattails close in on both sides,
   standing head-high, their brown sausage-shaped seed-heads ripe
   and splitting where the season is furthest along. Tufts of
-  cattail-down drift in the still air
+  cattail fluff drift in the still air
   at eye-level, slow as cottonwood, settling on shoulders and
   hair. Where the cattails thin at the
-  verges, ragged patches of lake-mint
+  verges, ragged mint beds
   take hold, low and silver-green, releasing a sharp green smell
   with every step that crushes a leaf. The
   mud-track underfoot is darker and
@@ -42,18 +42,19 @@ nouns:
     enough of it.
   cattails: |
     Tall cattails stand head-high on both sides of the trail,
-    the brown sausage-shaped seed-heads ripe and splitting open
-    in places. The silky down they release drifts slowly in
+    each cattail crowned by a brown sausage-shaped seed-head
+    that is ripe and splitting open in places. The silky down
+    they release drifts slowly in
     any movement of air. Stillwater spinners work the down into
     thread for cold-weather cloak linings when the season brings
     enough of it.
-  cattail down: |
+  cattail fluff: |
     Drifts of soft cattail-down hang in the air at this time of
     season, released from split seed-heads and drifting slowly
     in any breath of wind. The tufts are fine and clinging; they
     settle on dark cloth and hair and do not brush free easily.
-  lake mint: |
-    Patches of lake-mint grow at the verges where the cattails
+  mint beds: |
+    Beds of lake-mint grow at the verges where the cattails
     thin. It is low and persistent, the small leaves silver-green and
     pungent when crushed underfoot. The smell is sharp and clean
     against the background peat of the marsh.
@@ -62,6 +63,10 @@ nouns:
     narrower and softer underfoot. The marsh swallows the boards
     if the millers do not replace them often enough, and this
     stretch has not seen new timber in some time.
+noun_labels:
+  cattail: Cat- tail
+  cattails: Cat- tails
+  cattail fluff: Fluff
 idlemessages:
 - a tuft of cattail-down drifts past at head-height
 - ''

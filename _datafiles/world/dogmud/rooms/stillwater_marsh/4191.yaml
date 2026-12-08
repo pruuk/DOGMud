@@ -54,8 +54,12 @@ nouns:
   rat trails: |
     Small worn paths pressed into the sphagnum by countless
     small fast feet. The marsh-rats travel the same routes
-    through the cover day after day until the paths are
+    through the cover day after day until each rat trail is
     packed smooth.
+noun_labels:
+  hummock: Hum- mock
+  sphagnum moss: Moss
+  droppings: Drop- pings
 idlemessages:
 - something small rustles in the moss at the hummock-edge
 - ''

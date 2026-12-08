@@ -54,6 +54,9 @@ nouns:
     next. The foragers say the change is older than the
     watermill, older than Stillwater town, older than
     anyone can usefully remember.
+noun_labels:
+  upland shoulder: Shoul- der
+  south horizon: Hori- zon
 idlemessages:
 - south wind moves the pale-grass in long even waves
 - ''

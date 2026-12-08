@@ -29,8 +29,8 @@ exits:
     roomid: 4184
 nouns:
   seed heads: |
-    The cattail seed-heads at the bend are older than those at the
-    Cattail Verge to the north. Many are already split and shedding
+    The cattail seed-heads at the bend are older than those on the
+    verge to the north. Many are already split and shedding
     white fluff that drifts onto the boards and the water-surface
     in slow drifts.
   peat shadow: |
@@ -50,14 +50,14 @@ nouns:
     Marsh just a short distance west, the first real widening in
     the zone.
   cattail: |
-    A second stand of cattails here, less uniform than the Cattail
-    Verge to the north. The seed-heads are older and many have
+    A second stand of cattails here, less uniform than the stand on
+    the verge to the north. The seed-heads are older and many have
     already split, shedding white fluff that settles on the trail
     and on the water's surface in small drifts. The stalks are
     shorter here, knee-to-waist height rather than head-high.
   cattails: |
-    A second stand of cattails here, less uniform than the Cattail
-    Verge to the north. The seed-heads are older and many have
+    A second stand of cattails here, less uniform than the stand on
+    the verge to the north. The seed-heads are older and many have
     already split, shedding white fluff that settles on the trail
     and on the water's surface in small drifts. The stalks are
     shorter here, knee-to-waist height rather than head-high.
@@ -75,8 +75,11 @@ nouns:
   trail boards: |
     The boards at the bend are the oldest section of the boardwalk.
     They are pale and warped, replaced piece by piece over the years when
-    they rotted through. One end has lifted from the peat underneath,
-    rocking slightly underfoot, but the plank itself holds.
+    they rotted through. One trail board has lifted from the peat at one
+    end, rocking slightly underfoot, but the plank itself holds.
+noun_labels:
+  cattail: Cat- tail
+  cattails: Cat- tails
 idlemessages:
 - a frog plops from the trail-edge into the still water
 - ''
