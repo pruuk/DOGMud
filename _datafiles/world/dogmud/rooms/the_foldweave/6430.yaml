@@ -38,6 +38,9 @@ nouns:
     vault opened onto. Two mouths there, one throat here. Walk it and
     you will fetch up at the egg vault by whichever of its faces the
     weave prefers today.
+noun_labels:
+  web anchors: An- chors
+  passage: Pas- sage
 idlemessages:
 - The converging strands overhead draw a fraction tighter, all
   together, and the pull of them presses faintly against your chest.

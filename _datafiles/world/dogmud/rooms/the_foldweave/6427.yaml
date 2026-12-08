@@ -7,8 +7,8 @@ description: >
   It is sheet after grey sheet of them, layered close enough that the
   torchlight dies three curtains deep and the far end of the gallery
   is only a rumor of paler dark. The floor underfoot is a matted
-  felt of old silk, and it gives the wrong sound: a step here lands
-  softer and later than the foot expects, as though the ground were
+  web felt of old silk, and it gives the wrong sound: a step here
+  lands softer and later than the foot expects, as though the ground were
   a little further down than it looks. Two ways lead on from the
   gallery's throat: one north through
   a slashed rent in the curtains, one dropping away steeply where
@@ -39,6 +39,8 @@ nouns:
     slightly warm. It swallows sound and returns it late. Where it has
     torn, the tear drops away into a shaft that the felt's edge
     curtains over, hiding how far down the fall would be.
+noun_labels:
+  web curtains: Cur- tains
 idlemessages:
 - The rank of web-curtains sways in slow sequence though no air stirred
   them, the last one moving long after the first.

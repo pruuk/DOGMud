@@ -42,6 +42,8 @@ nouns:
     A raw vertical drop in the floor, unspun and honest stone for once,
     falling toward the coldest sweetest reach of the air. Whatever the
     weave keeps deepest, it keeps down there.
+noun_labels:
+  chimney: Chim- ney
 idlemessages:
 - Both feeds of the fold carry the same tremor at the same instant, up
   from the crawl and down from the chamber, meeting at your feet.

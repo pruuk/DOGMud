@@ -27,13 +27,13 @@ exits:
     roomid: 6434
 nouns:
   far side: >
-    A shelf across the gulf, near enough to see the grain of the silk
+    A ledge across the gulf, near enough to see the grain of the silk
     on it, hung with a pale store of packed shapes. Near enough to
     call across. There is no strand that reaches it. Every line that
     sets out toward it folds back partway and returns, so that across
     stays across no matter how you go.
   store: >
-    Packed pale shapes heaped along the far shelf, kept and folded and
+    Packed pale shapes heaped along the far side, kept and folded and
     set apart, a hoard of something the weaver values, laid up where
     only the weaver's own long legs and folded roads can reach it. From
     here it is a thing to want and not to have.
@@ -46,11 +46,11 @@ nouns:
 idlemessages:
 - A strand leaves the shelf toward the far side, bends partway across,
   and comes gently back to rest at your feet.
-- The far shelf holds its distance exactly, near enough to see the pale
+- The far side holds its distance exactly, near enough to see the pale
   store on it, too far by every road to reach.
 - The gulf between the shelves breathes cold and sweet, and carries no
   sound across from the other side though the store seems to shift.
-- For a moment the far shelf seems to be the shelf you stand on, seen
+- For a moment the far side seems to be the shelf you stand on, seen
   from across, and then the wrongness passes.
 hidden_nouns:
   fold-seam:
@@ -58,7 +58,7 @@ hidden_nouns:
     description: |
       Along the shelf's underlip, where the hard silk curls back, a
       seam has been spun that does not match the rest: a folded pocket
-      pressed flat and shut, holding a length of the weaver's own store
+      pressed flat and shut, holding a length of the weaver's own silk
       laid up close to hand and forgotten, or kept in reserve. The
       weave hoards even from itself.
     hidden_description: |
