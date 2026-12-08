@@ -31,12 +31,8 @@ nouns:
     something upright and waiting. Most stand open now, their keepers
     loosed and gathered. The few still sealed give back only the cold
     light and the sense of something behind them not yet asked to wake.
-  frame: >
-    A heavier grey shape among the wardens, low and broad and slow, built
-    to a different pattern: for holding, for barring, for the weight of
-    keeping rather than the reach of it. It does not hurry. It does not
-    need to. It was made to be in the way, and it is very good at being in
-    the way.
+noun_labels:
+  recesses: Re- cesses
 idlemessages:
 - The cold light lies over the ranked recesses and the shapes beneath them.
 - A tall warden turns a fraction toward the sound of you and holds, and waits.

@@ -31,6 +31,8 @@ nouns:
     arcs the narrow way in silent sheets, thickening toward the hold ahead,
     leaving the air scorched and drawn tight. Where the corridors behind
     only bit at the careless, this bites at everyone, and it means to.
+noun_labels:
+  gauntlet: Gaunt- let
 idlemessages:
 - A sheet of blue-white arcs the narrow way and is gone; the air scorches.
 - The ranked charge runs the walls and thickens toward the waiting hold ahead.

@@ -20,14 +20,7 @@ exits:
   east:
     roomid: 6379
 nouns:
-  orbital display: >
-    Four pale rounds wheel in slow order above the basin, held in the cold
-    light, each on its worn path about the center. Three are whole and
-    bright. The fourth is dark down one side and stutters as it comes
-    round, dragging at the figure it belongs to. The display shows it
-    faithfully, again and again, and does not explain it, and cannot fix
-    it. Whatever it is a picture of, the picture has been broken a very
-    long time.
+  orbital display: ":display"
   display: >
     Four pale rounds wheel in slow order above the basin, held in the cold
     light, each on its worn path about the center. Three are whole and
@@ -41,6 +34,8 @@ nouns:
     lifts the turning shapes. Looking down into it is like looking into a
     well with no water and no bottom, only the slow pale rounds hanging in
     it, wheeling, wheeling, and the one that is broken coming round again.
+noun_labels:
+  display: Dis- play
 idlemessages:
 - The four pale shapes wheel on in slow order, and the broken one drags.
 - The dark fourth round stutters as it comes about, and the figure holds.

@@ -36,6 +36,8 @@ nouns:
     you know. You cannot read it outright, and still something in it sits
     just past the edge of understanding, as though the shapes were meant
     for eyes like yours after all, only long ago.
+noun_labels:
+  records: Rec- ords
 idlemessages:
 - An oracle-stone wakes as the light crosses it, its face drifting with marks.
 - The room is close and still and kept, older than old, guarding nothing now.

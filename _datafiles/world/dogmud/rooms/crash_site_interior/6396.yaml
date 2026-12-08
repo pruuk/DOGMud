@@ -43,6 +43,9 @@ nouns:
     not the steady cold glow. It moves, and it has colours in it, and it
     lays a stir of pale radiance across the deck floor toward your feet.
     Whatever is in there is lit as nothing else below is lit.
+noun_labels:
+  stations: Sta- tions
+  gallery: Gal- lery
 idlemessages:
 - The cold light runs clean and even here, as though this room never fell.
 - From the west gallery a strange living light spills pale across the floor.

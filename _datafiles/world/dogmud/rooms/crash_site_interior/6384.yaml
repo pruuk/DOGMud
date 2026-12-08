@@ -10,8 +10,8 @@ description: >
   stand ranked and waiting, each worked with fine grooves that run to
   small dark drains, each fitted at wrist and ankle and throat with
   restraints that were never meant for the willing. Along one wall a face
-  of the grey holds ranks of small even marks, cataloguing something in a
-  reckoning you cannot read. Whatever was studied here was studied a long
+  of the grey holds records in ranks of small even marks, cataloguing
+  something in a reckoning you cannot read. Whatever was studied here was studied a long
   time, and carefully, and not once was it asked whether it wished to be.
   A Cold-Light Sentinel keeps the place still. The way on lies west.
 exits:
@@ -38,6 +38,10 @@ nouns:
     brought here and whatever was done. You cannot read it. You are not
     sure you would want the reading. It has the calm of a ledger that
     balanced every column and closed.
+  clamps: ":restraints"
+noun_labels:
+  restraints: Clamps
+  records: Rec- ords
 idlemessages:
 - The cold white light lies even over the ranked slabs and their fittings.
 - A restraint sits open on the nearest slab, sized for a throat, and waiting.

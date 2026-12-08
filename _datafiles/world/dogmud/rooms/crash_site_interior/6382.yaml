@@ -32,6 +32,8 @@ nouns:
     the width of the landing. It is the first honest damage you have seen
     in the place, proof that even a made thing made to last forever can
     be moved, if the thing that moves it is large enough.
+noun_labels:
+  landing: Land- ing
 idlemessages:
 - The cold light pools in the low side of the tilt and thins across the ridge.
 - A grey shape holds the canted floor and tracks the light to you.

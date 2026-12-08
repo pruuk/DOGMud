@@ -29,14 +29,6 @@ exits:
   west:
     roomid: 6442
 nouns:
-  guardian: >
-    The core's own keeper, built past every warden below it as a fortress
-    is built past a wall: vast, jointed past counting, wrought in the
-    grey and grown terrible with age, moving with the slow whole certainty
-    of a thing that has never yet needed to hurry. It was set at the heart
-    of the buried place to keep the answer from anyone who came for it, and
-    it has kept it, and it is the last keeping between you and the truth.
-    It does not threaten. It simply will not let you past while it stands.
   vault: >
     A hollow at the very heart of the made thing, too vast for the cold
     light to floor or ceiling, so that the glow hangs in the dark like

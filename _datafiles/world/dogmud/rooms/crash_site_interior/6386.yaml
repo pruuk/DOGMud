@@ -8,8 +8,9 @@ description: >
   others, but shut deliberately, a fitted door worked flush into the wall
   and closed on whatever lies past it. It hums. Under the palm the grey
   around the seam carries a faint live thrum, and the fittings of the lock
-  are threaded through with the same dead machinery that crawls the rest
-  of the place, waiting behind the mechanism the way a held breath waits.
+  are threaded through a conduit of the same dead machinery that crawls
+  the rest of the place, waiting behind the mechanism the way a held
+  breath waits.
   Whatever is kept beyond was worth the keeping, once. The lock can be
   worked by a knowing and careful hand. But a hand that slips will wake
   the charge coiled in the fittings, and the charge does not forgive. The
@@ -40,6 +41,8 @@ nouns:
     threaded through with the live machinery of the place. A careful hand
     can read its working. A careless one wakes what waits in the fittings.
     The choice, and the risk, are yours alone.
+noun_labels:
+  conduit: Con- duit
 idlemessages:
 - The sealed door hums faintly east, live where the rest of the grey lies dead.
 - Under the palm the grey around the lock carries a patient, waiting thrum.

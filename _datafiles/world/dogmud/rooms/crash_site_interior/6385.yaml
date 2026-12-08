@@ -29,6 +29,9 @@ nouns:
     hold the small vessels and nothing else. They were a store, an
     archive of drawn-off things, kept in order against a need that never
     came again. The order holds yet. Only the keepers are gone.
+  shelf: ":shelves"
+noun_labels:
+  shelves: Shelf
 idlemessages:
 - A clear vial catches the cold light and gives it back a shade wrong.
 - The clouded vessels stand ranked and settled and give back nothing.
