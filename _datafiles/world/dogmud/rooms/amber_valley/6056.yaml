@@ -10,14 +10,11 @@ description: >
   At the center stands the old market cross, and around its base a low
   well-trough catches channel-water that townsfolk dip from in passing. Stalls
   ring the open space, fruit and cloth and pottery under faded awnings, and folk
-  drift between them in no particular hurry. Two grizzled farmers have squared
-  off near the trough, jabbing fingers at each other over some boundary ditch.
-  It is a quarrel so well-worn it draws more grins than concern. A boy weaves
-  through with a basket on his head, the soft pale down covering his arms
-  catching the light like frost.
-
-  The market cross rises at the heart of it all, and
-  the well-trough circles its foot.
+  drift between them in no particular hurry. Near the trough the feuding farmers
+  have squared off, two grizzled old men jabbing fingers at each other over some
+  boundary ditch. It is a quarrel so well-worn it draws more grins than concern.
+  A boy weaves through with a basket on his head, the soft pale down covering
+  his arms catching the light like frost.
 biome: land
 coord: {x: -8, y: -30, z: 0}
 exits:
@@ -47,6 +44,8 @@ nouns:
     apricots and plums, coiled rope, fired clay, bolts of plain dyed cloth.
     Nothing fancy, all of it good. The vendors call prices more out of habit
     than haggle, and slip an extra fruit to children without being asked.
+noun_labels:
+  the feuding farmers: Farm- ers
 idlemessages:
 - The two old farmers' voices rise to a crescendo, then collapse into laughter.
 - A dipper clinks against the rim of the well-trough.

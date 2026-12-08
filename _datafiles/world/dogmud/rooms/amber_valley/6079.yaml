@@ -4,11 +4,11 @@ title: Cave Mouth
 description: >
   Three steps down off the bright ridge and the world changes. The sun stops
   dead at the lip of the cave mouth as though it were
-  a curtain, and beyond it the air turns cool and damp and still, smelling of wet
+  a curtain, and beyond it the cool air hangs damp and still, smelling of wet
   stone after the dust outside. Your own breathing sounds suddenly loud. The
   throat of the cave goes back and down into the hill, a cool dark drinking the
-  daylight a few feet in and giving nothing back. Behind you the white scrub
-  glares; ahead, the dark slopes away below.
+  daylight a few feet past the threshold and giving nothing back. Behind you
+  the white scrub glares; ahead, the dark slopes away below.
 biome: land
 coord: {x: -11, y: -40, z: 0}
 exits:
@@ -32,6 +32,8 @@ nouns:
     goes no further. Past it you would be feeling your way. Lichen and a few
     blanched, leggy plants crowd the very edge of the light, leaning toward it,
     and stop where it stops.
+noun_labels:
+  the threshold: Thres- hold
 idlemessages:
 - Cold air pours steadily up out of the dark and past you.
 - Far down in the hill, a drip falls and echoes, and falls again.

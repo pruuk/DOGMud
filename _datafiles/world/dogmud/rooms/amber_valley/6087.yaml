@@ -58,6 +58,9 @@ nouns:
     standing stones, the memorial markers of the valley's most remembered
     Bloomings. Each names a person and the change that took them. The path
     invites a slow walk and a slower reading.
+noun_labels:
+  Blooming: Bloom- ing
+  markers: Mark- ers
 idlemessages:
 - The high canopy shifts and the pooled gold light trembles across the moss without ever leaving it.
 - A deep, resin-warm stillness settles over the clearing, as though the old trees had drawn a slow breath.

@@ -4,10 +4,10 @@ title: Ayres' Holding
 description: >
   Cool, green, and quietly defensive. The difference is almost an insult after
   the dust to the east. This is the upstream holding, the one the channel
-  reaches first, and it shows: lush rows of greens, fat-leaved squash sprawling
-  over black damp earth, an orchard corner heavy and shining. Little runnels of
-  water thread the beds, fed straight off the western branch. Yet the place
-  doesn't feel easy. A makeshift barricade of stakes
+  reaches first, and it shows: lush green rows of chard and beans, fat-leaved
+  squash sprawling over black damp earth, an orchard corner heavy and shining.
+  Little runnels of water thread the beds, fed straight off the western branch.
+  Yet the place doesn't feel easy. A makeshift barricade of stakes
   and thorn guards the path back toward the head-gate, and the
   water share-board nailed to the well-house has been
   reworked to argue a point.
@@ -38,6 +38,10 @@ nouns:
     a stone's throw east are glossy here and fat with water. Nothing about the
     soil or the sun is different between the two farms. Only the gate is
     different.
+noun_labels:
+  the water share board: Board
+  the barricade: Barri- cade
+  the runnels: Run- nels
 idlemessages:
 - Water chuckles cool and steady through the runnels between the beds.
 - A broad squash-leaf nods under the weight of its own shade.

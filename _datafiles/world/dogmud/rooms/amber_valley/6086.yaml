@@ -43,6 +43,8 @@ nouns:
     planted them in any line; they were here, and the path was made to pass
     between them, and so they became a gate. Their bark is deeply furrowed
     and warm to the touch where the afternoon sun has rested on it.
+noun_labels:
+  threshold mark: Mark
 idlemessages:
 - A breath of wind moves through the joined canopy and the two old trees seem, for a moment, to lean closer.
 - Light slides along the underside of the lintel-stone, finding the places worn smooth by passing heads.

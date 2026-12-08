@@ -3,7 +3,7 @@ zone: Amber Valley
 title: Valley's South Lane
 description: >
   The lane reaches its southern edge, where the cultivated land falls away to
-  open scrub and the long drop of country beyond. The
+  scrub and the long drop of the open country beyond. The
   south road runs on from here now, the wash-out
   bridged over at last, a fresh-cut roadbed angled down toward the river
   country below. New mortar still pales between the stones. West, a faint
@@ -34,6 +34,8 @@ nouns:
     A thin pale track climbing west out of the lane into the foothills, beaten
     by goats and the people who chase them. It is the only way on that the
     flood didn't take.
+noun_labels:
+  the open country: Coun- try
 idlemessages:
 - The open wind gusts up over the lip of the valley, dry and restless.
 - The new bridge stones pale against the old road, mortar not yet weathered.

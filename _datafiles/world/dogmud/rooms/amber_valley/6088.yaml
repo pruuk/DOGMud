@@ -48,6 +48,10 @@ nouns:
     name, leaving it, finding the next. There is no hurry in it. It seems to
     read the markers the way a mourner might, lingering, unwilling to skip a
     single one.
+  new stones: ":newest markers"
+noun_labels:
+  memorial markers: Mark- ers
+  newest markers: New stones
 idlemessages:
 - Dappled light slides along a row of carved names and then moves gently on to the next stone.
 - The moss at the base of an old marker holds a single bead of light like a held tear.

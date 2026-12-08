@@ -9,7 +9,8 @@ description: >
   cold that gets into the bones. Off to one side a
   dripstone basin catches the ceiling's slow seep,
   brimming clear and cold. The water gives back no reflection, only depth. Beyond
-  the pool the floor falls away, and the way down continues into the dark.
+  the pool the falling-away floor drops in dark ledges, and the way down
+  continues into the dark.
 biome: land
 coord: {x: -12, y: -40, z: -2}
 exits:
@@ -35,6 +36,9 @@ nouns:
     even deeper chamber, and a colder, closer draught comes up from it carrying a
     rank animal smell (den-smell) that the clean water has masked until now.
     The way down lies that way, and something below knows you are coming.
+noun_labels:
+  the dripstone basin: Basin
+  the falling-away floor: Floor
 idlemessages:
 - A drip strikes the black pool and rings it with slow spreading silver.
 - The dripstone basin overflows a single bead that falls without a sound.

@@ -43,10 +43,12 @@ nouns:
     cupped hands hold something fragile and not quite owned.
   hush:
     >
-    The quiet here has a different grain than the bright clearing's. That
-    hush is a welcome; this one is a waiting. It does not feel unfriendly.
-    It feels patient, the way deep water is patient, and very old, and not
+    The quiet here has a different grain than the bright clearing's. The
+    clearing's quiet is a welcome; this hush is a waiting. It does not feel
+    unfriendly. It feels patient, the way deep water is patient, and very old, and not
     yet finished with whatever it began.
+noun_labels:
+  weathered marker: Mark- er
 idlemessages:
 - The deep moss drinks every sound, and the silence settles back heavier than before.
 - A thin blade of light reaches the worn marker, lingers on the faint ringed symbol, and slips away.

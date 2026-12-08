@@ -2,7 +2,7 @@ roomid: 6076
 zone: Amber Valley
 title: Dry Scrub Slope
 description: >
-  The rim widens here into a long slope of thornbrush and sun-cracked earth, the
+  The rim widens here into a long slope of thornbrush and cracked earth, the
   kind of ground that grabs at your shins and gives back nothing but dust. Dry
   thornbrush stands in stiff grey clumps, each one
   ticking with insects, and the dirt between them has split into a crazed mosaic
@@ -32,6 +32,10 @@ nouns:
     fitted stone: the upper reach of an irrigation channel, old work, that once
     carried water down off the heights to the farms. From here you cannot tell
     if it still runs. The path climbs north toward it.
+noun_labels:
+  the thornbrush: Thorn- brush
+  the cracked earth: Earth
+  the old stone channel: Chan- nel
 idlemessages:
 - A dry wind hisses through the thornbrush and dies.
 - Something small rustles deep in the grey scrub and goes still.

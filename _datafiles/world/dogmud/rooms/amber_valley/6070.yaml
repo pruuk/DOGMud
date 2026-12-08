@@ -32,6 +32,8 @@ nouns:
     thistle, dry broom, a few wind-stunted thorns. It marks the boundary of
     what the channel can still keep alive, and the boundary keeps creeping
     north.
+noun_labels:
+  the thirsty fields: Fields
 idlemessages:
 - A dry gust lifts a curl of dust off the track and lets it sift back down.
 - Heat shimmers over the cracked fields, bending the far fence-line.

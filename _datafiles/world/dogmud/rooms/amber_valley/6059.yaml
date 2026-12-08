@@ -16,7 +16,7 @@ description: >
   anyone who asks. Finished work leans and stacks along the walls, drying in
   the sun.
 
-  the cooper's shed stands open on the left, and
+  The cooper's shed stands open on the left, and
   the potter's wheel turns on the right.
 biome: land
 coord: {x: -9, y: -30, z: 0}
@@ -43,6 +43,10 @@ nouns:
     pipe for the irrigation channels. Each piece carries a maker's mark scratched
     in the base, and beside several, a second small mark, the Blooming-sign of
     a crafter proud of the hands that made it.
+noun_labels:
+  the cooper's shed: Shed
+  the potter's wheel: Wheel
+  the finished work: Work
 idlemessages:
 - A drawknife rasps, and a long pale curl of wood drops to the floor.
 - The potter's wheel hums round, steady as a heartbeat.

@@ -17,7 +17,7 @@ description: >
   ducks between the benches with a tray, a fan of soft feather-down at her nape
   catching the firelight as she passes.
 
-  the long table dominates the room, and over
+  The long table dominates the room, and over
   the hearth hangs a carved bough.
 biome: interior
 coord: {x: -6, y: -30, z: 0}
@@ -42,6 +42,8 @@ nouns:
     its base: the regulars' own cups, kept here so they need never drink from a
     stranger's vessel. A few have a second, smaller mark beside the name: the
     Blooming-sign of someone who wanted it remembered with their cup.
+noun_labels:
+  the tankards: Tank- ards
 idlemessages:
 - The banked hearth-fire pops and settles.
 - Laughter rolls down the long table and someone thumps the wood for emphasis.

@@ -35,6 +35,8 @@ nouns:
     each drop striking stone with a small clear note that the chamber repeats and
     repeats. It is the loudest thing here, and the most patient. The whole cave is
     being built and unbuilt, one drop at a time, on a clock with no hands.
+noun_labels:
+  the chamber: Cham- ber
 idlemessages:
 - A drip falls in the dark and the chamber repeats it, doubled, fading.
 - Cold damp air moves across the back of your neck and is gone.

@@ -39,6 +39,9 @@ nouns:
     Footprints and cart-ruts beaten into the bank from east, west, and north,
     overlapping and churned. Some come and go at a walk. A few sets arrive
     fast, dig in hard at the gate, and leave faster.
+noun_labels:
+  the channel: Chan- nel
+  the splitting stone: Stone
 idlemessages:
 - Water hisses down the western branch; the eastern bed only cracks wider.
 - The wind carries a snatch of shouting from one of the farms, then drops it.
