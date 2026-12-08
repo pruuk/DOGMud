@@ -12,8 +12,8 @@ description: >
   university tower is barely above the treeline in the
   east. This is a place you come back to with a pack and
   a reason. The road to New Plymouth is another journey
-  for another day. Examine the
-  road-ahead or the treeline.
+  for another day. Examine the road ahead or the
+  treeline.
 biome: land
 coord: {x: 18, y: -78, z: 1}
 exits:
@@ -42,6 +42,8 @@ nouns:
     can see why travelers coming from the west miss the
     turn: the town hides. The road in is obvious, but the
     town itself is modest from distance.
+noun_labels:
+  the treeline: Tree- line
 idlemessages:
 - The road bends away west, its surface clear and well-marked from here.
 - A lone rider appears around the bend heading east, dusty from the road.

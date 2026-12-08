@@ -43,6 +43,8 @@ nouns:
     quiet enough here that birdsong from the
     gardens carries easily. Nothing moves quickly
     at this end of the residential quarter.
+noun_labels:
+  the gardens: Gar- dens
 spawninfo:
   - mobid: 9528
     respawnrate: "20 real minutes"

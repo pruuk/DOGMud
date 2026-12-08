@@ -2,7 +2,7 @@ roomid: 6280
 zone: Greenford
 title: The Watermill
 description: >
-  The mill wheel turns outside the east wall: a broad
+  The millwheel turns outside the east wall: a broad
   wooden wheel fed by a sluiced channel from the river,
   its paddles dripping and dark, pulling with steady
   weight. The sound is constant: the knock and rush of
@@ -52,6 +52,9 @@ nouns:
     in hours, not days. It tastes of grain when it
     catches the back of your throat. The miller does not
     try to fight it. The dust is the mill working.
+noun_labels:
+  the millwheel: Mill- wheel
+  the millstone: Mill- stone
 spawninfo:
   - mobid: 9502
     respawnrate: "20 real minutes"

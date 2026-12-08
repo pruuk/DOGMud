@@ -3,8 +3,8 @@ zone: Greenford
 title: The Jeweler's Bench
 description: >
   The Jeweler's Bench occupies the last shop on the row, a
-  small, well-lit room built around a single sturdy bench
-  fitted with files, pliers, and small setting-tools in
+  small, well-lit room built around a single sturdy jeweler
+  bench fitted with files, pliers, and small setting-tools in
   their own pockets. A magnifying lens on a brass arm hangs
   over the bench, and a shallow tray of raw stones and wire
   sits within easy reach. The room is quiet, suited to close
@@ -28,6 +28,8 @@ nouns:
     A magnifying lens on a brass arm, swung over the bench
     and angled to the light. The glass is kept spotless;
     everything else in the room is merely tidy.
+noun_labels:
+  the jeweler bench: Bench
 spawninfo:
   - mobid: 9594
 idlemessages:

@@ -1,7 +1,6 @@
 # Zones whose 3n writing pass has not landed: the noun line check (noun_lines_world_test.go)
 # and the label guard skip them. One zone folder under _datafiles/world/dogmud/rooms per line,
 # sorted. Only the 3n controller edits this list; it only shrinks.
-greenford
 ironwind_steppe
 kilnreach_works
 kingsbarrow_vale

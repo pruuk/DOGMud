@@ -8,8 +8,8 @@ description: >
   them, dry and pale above. A line of crab pots rests on
   the ledge below, their willow-weave swollen from long
   use in the water; beside them, a pair of rod-holders
-  cut into the bank hold two lines running out into the
-  steady current. The river here is wide and deep-green.
+  cut into the bank hold two fishing lines running out
+  into the steady current. The river here is wide and deep-green.
   Good water. The crab pots will tell you what the river
   runs this season, if you examine them.
 biome: water
@@ -52,6 +52,8 @@ nouns:
     grey mud. This reach has good fish. The pots and
     the lines are the evidence. The water keeps its
     own count.
+noun_labels:
+  the fishing lines: Lines
 spawninfo:
   - mobid: 9503
     respawnrate: "20 real minutes"

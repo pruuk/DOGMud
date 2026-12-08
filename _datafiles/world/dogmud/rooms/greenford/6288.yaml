@@ -59,6 +59,8 @@ nouns:
     twice. In plain letters below: THE CARTOGRAPHER'S
     REST. The name is practical, the way inn names in
     university towns tend to be.
+noun_labels:
+  the university tower: Tower
 idlemessages:
 - Earth-smell hangs on the still air around the stalls.
 - A scholar crosses the square without looking up from a page.

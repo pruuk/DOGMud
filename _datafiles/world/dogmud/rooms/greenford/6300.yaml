@@ -60,6 +60,11 @@ nouns:
     replaced the south rows were difficult after
     midday. The current students have no memory
     of that problem and are therefore not grateful.
+noun_labels:
+  the blackboard: Black- board
+  the benches: Bench- es
+  the demonstration floor: Floor
+  the windows: Win- dows
 spawninfo:
   - mobid: 9520
     respawnrate: "20 real minutes"

@@ -40,6 +40,8 @@ nouns:
     treeline, the university tower distinguishable above
     the rest. The road connects them. The verge is the
     space between.
+noun_labels:
+  the milepost: Mile- post
 idlemessages:
 - A laden cart passes east toward Greenford, moving well on the good road.
 - The milepost stone leans a degree east; it has leaned there a long time.

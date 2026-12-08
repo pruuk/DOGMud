@@ -11,11 +11,9 @@ description: >
   across many decades of fieldwork: nested rings,
   drawn by different hands over different years,
   which the archive has never explained and not
-  quite agreed to ignore. A
-  filed-survey
-  lies open on the reading-stand. The restricted
-  collection is east. Examine the filed-survey or
-  the shelves.
+  quite agreed to ignore. A filed survey lies open
+  on the reading stand. The restricted collection
+  is east. Examine the filed survey or the shelves.
 biome: interior
 coord: {x: 23, y: -83, z: 2}
 exits:
@@ -70,6 +68,10 @@ nouns:
     The ones that have are not hard to identify:
     their spines are a different shade of faded,
     from the handling.
+  shelf: ":the shelves"
+noun_labels:
+  the shelves: Shelf
+  the reading stand: Stand
 spawninfo:
   - mobid: 9517
     respawnrate: "20 real minutes"

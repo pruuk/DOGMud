@@ -31,6 +31,8 @@ nouns:
     A wide front window angled to catch the morning light
     at the best working angle, its sill dusted with lint
     that never quite gets swept away.
+noun_labels:
+  the baskets: Bas- kets
 spawninfo:
   - mobid: 9591
 idlemessages:

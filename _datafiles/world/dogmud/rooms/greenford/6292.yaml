@@ -10,9 +10,10 @@ description: >
   occupied, judging by the boots set out in the hall.
   A window at the corridor's east end looks out over
   the lane and the square's edge below, the river a
-  dark line visible between the far buildings. A shelf
-  beside the window holds a small collection of things
-  guests have left behind and no one has claimed.
+  dark line visible between the far buildings. A lost
+  and found shelf beside the window holds a small
+  collection of things guests have left behind and no
+  one has claimed.
   Examine the shelf or the window.
 biome: interior
 coord: {x: 23, y: -76, z: 2}
@@ -57,6 +58,8 @@ nouns:
     final useful state. The inn has not replaced
     it, which is either economy or sentiment.
     Both are possible.
+noun_labels:
+  the lost and found shelf: Shelf
 idlemessages:
 - A floorboard creaks in the room behind the nearest door.
 - A draft from the east window stirs along the corridor floor.

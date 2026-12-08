@@ -49,6 +49,8 @@ nouns:
     choice. The supervised-use arrangement was
     designed to be sufficient rather than pleasant,
     and has been both, in that order.
+noun_labels:
+  the reading table: Table
 idlemessages:
 - The lamp in the anteroom burns without a flicker; no draft reaches this far.
 - 'The iron door is solid and quiet: nothing from behind it carries through.'

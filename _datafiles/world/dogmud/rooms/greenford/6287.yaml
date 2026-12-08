@@ -59,6 +59,9 @@ nouns:
     level. The university is at the crown of the hill,
     a short walk from the market above. The town between
     is worth taking slowly.
+noun_labels:
+  the bookshop: Book- shop
+  the university tower: Tower
 idlemessages:
 - Voices carry down the stair on the still air.
 - The bookshop sign swings once in a draft from the lane below.

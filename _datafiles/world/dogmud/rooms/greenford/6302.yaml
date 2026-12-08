@@ -5,7 +5,7 @@ description: >
   A quieter room than the main stacks: the reading
   room is fitted with long oak tables and fixed
   reading-stands, lamp-brackets along the walls
-  supplementing the natural light. The hush here
+  supplementing the natural light. The quiet here
   is a studied thing, kept by convention and by
   walls thick enough to take most of the noise
   from the quad. Readers work at the tables: one
@@ -64,6 +64,9 @@ nouns:
     What carries is paper, lamplight, and the
     particular silence of people thinking in the
     same room.
+noun_labels:
+  the reading stands: Stands
+  the lamp brackets: Brack- ets
 idlemessages:
 - A page turns at the south table; the sound carries no further than three feet.
 - Someone sets a volume down with careful quiet, spine first, and opens another.

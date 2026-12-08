@@ -70,6 +70,10 @@ nouns:
     two buildings are old and have been painted over
     with newer ones; both layers are still legible
     at the right angle.
+noun_labels:
+  the scribe's shop: Shop
+  the pigeonhole board: Board
+  the chandler: Chand- ler
 spawninfo:
   - mobid: 9515
     respawnrate: "20 real minutes"

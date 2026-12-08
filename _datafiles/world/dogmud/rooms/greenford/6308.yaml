@@ -51,6 +51,9 @@ nouns:
     These streets are where the university actually
     lives, beyond the official precinct. The back
     gate is the way to them, and it stands open.
+  street: ":the residential streets"
+noun_labels:
+  the residential streets: Street
 idlemessages:
 - A groundskeeper's cart rattles through the lane, coming from the kitchen.
 - The back gate stands ajar; a delivered package sits against the wall beside it.

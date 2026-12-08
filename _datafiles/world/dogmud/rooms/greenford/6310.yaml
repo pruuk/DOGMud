@@ -45,6 +45,8 @@ nouns:
     something seasonal. The gardening here is the
     kind that happens in the margins of a working
     life, and shows it.
+noun_labels:
+  the gardens: Gar- dens
 spawninfo:
   - mobid: 9526
     respawnrate: "20 real minutes"

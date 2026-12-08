@@ -50,6 +50,8 @@ nouns:
     against them all day. The rope burns on the near rings
     are bright from recent use. The river trade passes
     through here regularly.
+noun_labels:
+  the mooring rings: Rings
 spawninfo:
   - mobid: 9504
     respawnrate: "20 real minutes"
