@@ -147,11 +147,7 @@ func roomNounLineProblems(room *rooms.Room, specs []items.ItemSpec) (problems, s
 		problems = append(problems, fmt.Sprintf("room %d: ", room.RoomId)+fmt.Sprintf(format, args...))
 	}
 
-	// One seer per room who has found every hidden noun.
-	seer := &characters.Character{}
-	for _, k := range room.HiddenNounKeys() {
-		seer.AddDiscovery(room.RoomId, k)
-	}
+	seer := seerWhoFoundAll(room)
 	figures := room.SpawnedMobNames()
 	floorNames := floorItemNames(room)
 
@@ -246,6 +242,16 @@ func roomNounLineProblems(room *rooms.Room, specs []items.ItemSpec) (problems, s
 		}
 	}
 	return problems, shortNames
+}
+
+// seerWhoFoundAll is a character who has found every hidden noun of room:
+// the one seer both 3n world checks resolve a typed name with.
+func seerWhoFoundAll(room *rooms.Room) *characters.Character {
+	seer := &characters.Character{}
+	for _, k := range room.HiddenNounKeys() {
+		seer.AddDiscovery(room.RoomId, k)
+	}
+	return seer
 }
 
 // floorItemNames is the name of each item on the room's floor: its items,

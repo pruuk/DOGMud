@@ -240,3 +240,21 @@ func TestFitsAsWritten(t *testing.T) {
 		require.Equal(t, want, FitsAsWritten(text, 6), "%q gives %q", text, ShortLabel(text, 6))
 	}
 }
+
+// 3n (owner 2026-12-08, "Add both please"): a label's words as a player
+// types them. A syllable break the label writes at its line break ("ban-
+// ners") joins; a hyphenated word's own hyphen stays; a hyphen and space that
+// is not the line break stays as written.
+func TestTypedLabel(t *testing.T) {
+	for text, want := range map[string]string{
+		"Ban- ners":     "Banners",
+		"farm- ers":     "farmers",
+		"Root-gap":      "Root-gap",
+		"Market cross":  "Market cross",
+		"Gate":          "Gate",
+		"a- b":          "a- b",    // fits one line: no break to join
+		"  Let-  ters ": "Letters", // spaces folded first, as the deck does
+	} {
+		require.Equal(t, want, TypedLabel(text, 6), "%q (ShortLabel %q)", text, ShortLabel(text, 6))
+	}
+}

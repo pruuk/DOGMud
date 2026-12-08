@@ -52,10 +52,14 @@ Builds after plan 3d (PR #1009) merges and before plan 3b.
   case-sensitive match the highlighter needs; 751 with case ignored). With the finder of
   section 1 in (full names only, case ignored, article optional, hyphen or space, never
   inside a hyphenated compound), 166 stay unplaced by the description and the room's own idle lines (BAR round 8,
-  2026-12-07, after "Full names only": the label guard's "not found" rule over every
-  zone with left-out nouns skipped, matched by a second, independent count; the earlier
+  2026-12-07, after "Full names only"; remeasured by the label guard 2026-12-08 over
+  every zone with every noun counted, left-out nouns included: 164 listed plus 2
+  left-out, matched by the Tasks 9/10 reviewer's independent count; the earlier
   170 was a single probe on another basis, and 125, 84 and 91 counted last-word and
-  plural lights).
+  plural lights). Under the owner's idle rule (2026-12-08, section 3: an idle line alone
+  does not place a noun) 180 stay unplaced by the description and other nouns' text:
+  179 listed plus 1 left-out, 45 named only in an idle line out and 31 named only in
+  another noun's text in (label guard and a second probe, 2026-12-08).
 
 Rule A: drop a leading "the", "a", "an" or "some"; show the rest if it fits two lines of
 six on whole words. (No shipped noun key opens with "some", so the counts below hold.)
@@ -136,8 +140,10 @@ label.
   its full name (case ignored, a leading "the"/"a"/"an"/"some" optional, a hyphen or space
   between words). No last word, no plural or singular spelling. What is lit is always
   what a player can type. 166 of 3,109 nouns then need their text or key fixed in
-  the writing pass (BAR round 8, with a noun never lit inside a hyphenated compound and
-  left-out nouns not counted). Pets: "Same rule", as for creatures and players; look already resolves a
+  the writing pass (BAR round 8, with a noun never lit inside a hyphenated compound; the
+  basis corrected 2026-12-08: every noun counted, left-out ones included, 166 being 164
+  listed plus 2 left-out, measured by the label guard 2026-12-08; 180 under the owner's
+  2026-12-08 idle rule, below). Pets: "Same rule", as for creatures and players; look already resolves a
   pet after room nouns, so this holds today and the plan pins it (BAR round 8).
 - Never inside a hyphenated compound, never across a paragraph break (added while
   applying BAR round 7, then shown to the owner): "The change you made, however, I don't
@@ -177,7 +183,7 @@ label.
       possessive" (owner 2026-12-08). A possessive common noun takes "the" ("Look at the
       jeweler's bench", "the cooper's yard"); "Elgar's grave" still takes none, by its
       capital letter.
-  - During the build (2026-12-08), two more calls:
+  - During the build (2026-12-08), four more calls:
     - The look and search lines name a noun by the same rule as the button: "yes". Look's
       "You look at the <key>:", the onlooker's "is examining the <key>." and search's lines
       leave "the" off where the screen-reader text does (room 4140's "Elgar's grave" reads
@@ -188,6 +194,21 @@ label.
       one helper, `rooms.WrapLitText`, allowed by the one-wrapper guard until #1012 retires
       it with `BalanceNounTags`: "yes, please do". Room descriptions and look's noun and item
       texts call it; no inline copy.
+    - After the Tasks 9 and 10 review showed a label could pass the guard while naming
+      another noun or nothing ("old well" labelled "bucket"), and a noun could be placed
+      by an idle line alone, both were put to the owner: "Neither of those are great
+      outcomes. Add both please". So:
+      - **A label says what the noun is called.** Typing a noun's written label, a
+        syllable break written at its line break joined ("ban- ners" is typed
+        "banners"), reaches that noun through look's resolver. A label word that is not
+        a word of the key needs an alias entry, so typing the button's word reaches the
+        noun ("letters" for "the correspondence" comes with
+        `letters: ":the correspondence"`). Section 3.
+      - **An idle line alone does not place a noun.** A noun is named in the room
+        description or in another noun's text (a room noun's text, or a hidden noun's
+        look text); the "noun made from an idle word" exception is gone. A lit idle word
+        stays lit. 45 nouns named today only in an idle line need a mention there
+        (section 4). Section 3.
 
 ## 1. One noun finder, one highlighter
 
@@ -395,20 +416,31 @@ It fails when:
   written hyphens as the only breaks (an ellipsis, or a break the writer did not write;
   "Root-gap" showing "Root-" over "gap" fits);
 - two nouns in one room show the same label (rule A or written);
-- a `noun_labels` key is not a noun or hidden noun of that room;
-- a room's description, noun text or idle messages carry a hand colour tag other than
+- a `noun_labels` key is not a noun or hidden noun of that room, or is an alias entry
+  (an alias has no button);
+- a label is blank or holds markup;
+- a shown noun's written label, typed, does not reach that noun (owner 2026-12-08,
+  "Neither of those are great outcomes. Add both please"): the label's words, a syllable
+  break written at its line break joined, go through look's resolver for a player who
+  has found every hidden noun. A label word that is not a word of the key ("letters" for
+  "the correspondence") therefore needs an alias entry (`letters: ":the
+  correspondence"`), so the word on the button is a word the room answers to;
+- a room's description, noun text, hidden noun text or idle messages carry a hand
+  colour tag (any `<ansi ...>` open tag, whatever its attributes) whose fg is other than
   `mobname` or `command` (section 4);
-- a noun is not found by the noun finder in its own room description, or, for a noun made
-  from an idle word, in one of the room's own idle messages (hidden nouns excepted; no
-  zone-config or borrowed idle set holds an idle-born noun or a colour tag today), so
-  every noun is highlighted somewhere a player reads;
+- a noun is not found by the noun finder in its own room description or in another
+  noun's text (a room noun's text other than its own, or a hidden noun's look text):
+  an idle line alone does not place a noun (owner 2026-12-08, the same call), so every
+  noun is highlighted somewhere a player reads by choice, never only in a line that shows
+  at random (hidden nouns excepted). A lit idle word stays lit;
 - (world test) a noun's key is a creature's whole name or the last word of it, in any
   spelling, for a creature the room spawns;
 - (world test) a noun or hidden noun key is an item's full name, or an item's noun key
   (owner 2026-12-08, "renamed them").
 
-`dogmud-authoring-content` gains the rule: a new noun must be named in its room text and
-fit a deck cell, or carry a label.
+`dogmud-authoring-content` gains the rule: a new noun must be named in its room
+description or another noun's text and fit a deck cell, or carry a label whose words
+reach it.
 
 ## 4. The writing pass
 
@@ -417,9 +449,12 @@ Done by agents zone by zone on the slice's branch, the guard run on each zone.
 **What gets written:**
 - labels for groups 2 to 5 (1,072 nouns), the clashes, and the three hidden nouns that
   do not fit;
-- the room text or key fixes for the nouns whose full name the text never spells (166
-  measured, BAR round 8, on the basis "The content, measured" gives): name the noun in full in the text, or rename the visible noun to the words
-  the text uses ("the feuding farmers" where the text says "two grizzled farmers");
+- the room text or key fixes for the nouns whose full name the description and other
+  nouns' text never spell (180 measured by the label guard 2026-12-08 under the owner's
+  idle rule, on the basis "The content, measured" gives; 45 of them are named today only
+  in an idle line): name the noun in full in the description or another noun's text, or
+  rename the visible noun to the words the text uses ("the feuding farmers" where the
+  text says "two grizzled farmers");
 - new keys for the 10 nouns named exactly like an item ("watercress bed" for
   "watercress"), each a section 3 row (owner 2026-12-08, "renamed them");
 - rewording of the three literal texts where a noun runs across a line break, so the
@@ -431,8 +466,9 @@ Done by agents zone by zone on the slice's branch, the guard run on each zone.
   then lit by the finder; a tagged word that is not a noun becomes one, with a short
   description, in every room that shows the text (7 idle words today: 5201 pot, 5216
   song, 5245 tongs, 5247 forge, 5265 bottles, 5282 grass, 4105 bell; the description
-  list comes from the conversion). The guard then fails on any `fg="itemname"` tag in
-  those fields;
+  list comes from the conversion), and an idle word made a noun is also named in the
+  room description or another noun's text (owner 2026-12-08, section 3). The guard then
+  fails on any `fg="itemname"` tag in those fields;
 - the other hand colours in the same fields go the same way (owner 2026-12-07, "Keep
   creature names"): 145 plain colour tags in idle lines (cyan 111, yellow 24, white 7,
   and a few others) and 6 invented-colour tags in descriptions (5469 to 5471) are removed
@@ -458,6 +494,9 @@ owner sees it as a section 3 row.
   in that room;
 - for a noun that cannot fit, choose case by case between a short plain word ("letters"
   for "the correspondence") and an abbreviation, and flag each;
+- a label says what the noun is called (owner 2026-12-08, section 3): typed, it reaches
+  the noun, so a plain word or an abbreviation that is not a word of the key comes with
+  an alias entry (`letters: ":the correspondence"`);
 - where a shorter noun would read as well, propose a rename: the new key, its new words
   in the room text, and every reference moved with it (quest `noun:` triggers, hidden
   noun `on:`, `:` aliases), following `dogmud-player-copy`.
@@ -525,14 +564,16 @@ or sample it:
 | Look, search and an unknown verb's noun fallback share one resolver; the fallback keeps its every-word rule | They disagreed on room 4161's "root-gap" (BAR round 8); the fallback reads whole sentences, so a loose match there would act on chatter | Keep three resolvers and accept that search and look can name different things |
 | The field is `noun_labels:`, a map beside `nouns:`, holding hidden noun labels too | One place per room; no change to the noun map or the `:` alias convention | A different name is a rename across the written labels |
 | A label's line break is written as a space ("ban- ners") | `ShortLabel` already breaks at spaces; a hyphen alone does not steer it (probe) | A different marker needs a layout rule of its own in `internal/buttons` |
-| The guard requires every noun to be found in its room text | The owner wants every noun highlighted; a noun the text never names cannot be | Drop that one check; the 166 text or key fixes go |
+| The guard requires every noun to be found in its room text | The owner wants every noun highlighted; a noun the text never names cannot be | Drop that one check; the 180 text or key fixes go (166 before the owner's 2026-12-08 idle rule) |
 | ~~The last-word fallback is part of the finder~~ | Overruled 2026-12-07: "Full names only" (rulings list) | |
 | Found hidden nouns stay unhighlighted in room text | Unchanged behaviour; the slice does not widen it | Add them to the finder's input per viewer |
 | Item descriptions move to the same finder | "Consolidate the code" names one highlighter; item nouns are the same shape | Keep the item highlight exact and list it as the one exception |
 | Sampled rulings live in `docs/worldbuilding/noun-label-rulings.md`, and the authoring skill points to it | A ruling is recorded where it is used: the drafters read it, and so does anyone writing a new room | Move them into the authoring skill itself |
 | The build waits for 3d to merge | The nouns join 3d's selector | None (3d merged 2026-12-07, `7cd8d645d`) |
 | Unplaced nouns sort by their button text, not their key | The player reads the button ("sky", not "the sky") | Sort by key |
-| A noun made from an idle word must be found in an idle line the room shows, not in its description | The owner made such words nouns; their only mention is the idle line (5216 "a song trails off") | Require a description edit for each, reviewed in section 4 |
+| ~~A noun made from an idle word must be found in an idle line the room shows, not in its description~~ | Overruled 2026-12-08: "Neither of those are great outcomes. Add both please" (rulings list): an idle line alone does not place a noun | |
+| "Another noun's text" is a room noun's text other than the noun's own, and a hidden noun's look text (`description`); a hidden noun's found line (`hidden_description`) does not place a noun | Both texts counted are lit by the finder when looked at; the found line is sent unlit (`search.go:594`), and a noun's own text is reached only through the noun | Count the found line too, once it is lit; or count a noun's own text |
+| The label rule is checked only for a shown noun whose label fits; a label that does not fit is fixed first. "Typing the label" joins a syllable break written at the line break (`buttons.TypedLabel`, beside `FitsAsWritten`) and drops look's leading filler (`TrimLookFiller`) | A left-out noun has no button; an unfitting label has no settled line break to join; one helper beside the fit check keeps the break form in one place | Check every written label, and report the fit and the name together |
 | An alias is lit as its target, once | "Whole words, once" applies per noun, not per alias | Light each alias separately |
 
 ## Owner exception: `noun_labels` writers (2026-12-08)

@@ -79,6 +79,22 @@ func FitsAsWritten(text string, cellChars int) bool {
 	return first+` `+second == text || (strings.HasSuffix(first, `-`) && first+second == text)
 }
 
+// TypedLabel is text as a player types the word it shows, for a text that
+// fits as written (FitsAsWritten): when ShortLabel breaks it at a syllable
+// break the text writes, a hyphen then a space ("Ban- ners", spec 3n
+// section 3: a line break is written as a space), the two halves join
+// ("Banners"); every other hyphen, a hyphenated word's own ("Root-gap")
+// among them, stays. The 3n noun label guard checks that typing it reaches
+// the label's own noun (owner 2026-12-08, "Add both please").
+func TypedLabel(text string, cellChars int) string {
+	text = strings.Join(strings.Fields(text), ` `)
+	first, second, ok := strings.Cut(ShortLabel(text, cellChars), "\n")
+	if ok && strings.HasSuffix(first, `-`) && first+` `+second == text {
+		return strings.TrimSuffix(first, `-`) + second
+	}
+	return text
+}
+
 // distinctLabels is each item's label as one built level sends it (short)
 // and its full text (full: the aria when the item has none of its own; an item
 // with its own aria gets the same " #N" tail appended by buildLevel). Two

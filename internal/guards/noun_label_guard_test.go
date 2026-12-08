@@ -52,49 +52,86 @@ func zoneNounProblems(t *testing.T, zone string) (problems []string, loaded, onD
 	return problems, len(rs), onDisk
 }
 
-// roomNounProblems is every 3n rule r breaks.
-func roomNounProblems(r *rooms.Room) []string {
-	var out []string
+// placedNouns is each noun key the finder places where a player reads it
+// for good: the room description, or another noun's text (a room noun's
+// text, or a hidden noun's look text; both are lit when looked at). An idle
+// line alone does not place a noun (owner 2026-12-08, "Neither of those are
+// great outcomes. Add both please"): it shows at random, and a lit idle word
+// stays lit, but the noun must be named where a player can find it. A noun's
+// own text does not place it: a player reaches that text only through the
+// noun.
+func placedNouns(r *rooms.Room) map[string]bool {
 	placed := map[string]bool{}
-	// A noun is placed by the room description, or by one of the room's own
-	// idle lines (a noun made from an idle word, owner 2026-12-07, may be
-	// named only there). Zone-config and borrowed idle sets hold no colour
-	// tag and no idle-born noun today (BAR round 4 checked both); the spec
-	// says so, and the guard reads the room's own lines only.
-	for _, text := range append([]string{r.Description}, r.IdleMessages...) {
-		for _, s := range r.TextNounSpans(text) {
+	for _, s := range r.TextNounSpans(r.Description) {
+		placed[s.Key] = true
+	}
+	for key, v := range r.Nouns {
+		if strings.HasPrefix(v, `:`) {
+			continue // an alias's ":target" is no text
+		}
+		for _, s := range r.TextNounSpans(v) {
+			if s.Key != key {
+				placed[s.Key] = true
+			}
+		}
+	}
+	for _, h := range r.HiddenNouns {
+		for _, s := range r.TextNounSpans(h.Description) {
 			placed[s.Key] = true
 		}
 	}
+	return placed
+}
+
+// roomNounProblems is every 3n rule r breaks.
+func roomNounProblems(r *rooms.Room) []string {
+	var out []string
+	placed := placedNouns(r)
 	shown := map[string]string{}
 	figures := r.SpawnedMobNames()
+	seer := seerWhoFoundAll(r)
 	check := func(key string, hidden bool) {
 		// Placement first, for every noun a left-out one included (skeptics
 		// A-006: spec section 3 makes no exception for it).
 		if !hidden && !placed[key] {
-			out = append(out, fmt.Sprintf("room %d: %q is not found in the room description or its idle lines, so it is never lit: name it in the text or rename it", r.RoomId, key))
+			out = append(out, fmt.Sprintf("room %d: %q is not found in the room description or another noun's text (an idle line alone does not place a noun): name it there or rename it", r.RoomId, key))
 		}
 		// A written label that shows nothing or holds markup (Task 10b).
 		// NounButtonText already falls back to the key for a blank one.
-		if l, ok := r.NounLabels[key]; ok {
-			if strings.TrimSpace(l) == `` {
+		label, written := r.NounLabels[key]
+		if written {
+			if strings.TrimSpace(label) == `` {
 				out = append(out, fmt.Sprintf("room %d: %q has a blank label: write the button text or drop the noun_labels entry", r.RoomId, key))
-			} else if strings.Contains(l, `<`) {
-				out = append(out, fmt.Sprintf("room %d: %q has a label holding markup (%q): a label is plain text", r.RoomId, key, l))
-				return // its fit and clash would only measure the markup
+				written = false
+			} else if strings.Contains(label, `<`) {
+				out = append(out, fmt.Sprintf("room %d: %q has a label holding markup (%q): a label is plain text", r.RoomId, key, label))
+				return // its fit, clash and name would only measure the markup
 			}
 		}
 		if r.NounLeftOffDeck(nil, key, figures) {
-			return // no button shows it (Task 7, the same rule), so fit and clash do not apply; the review lists it (Task 12 list 6)
+			return // no button shows it (Task 7, the same rule), so fit, clash and name do not apply; the review lists it (Task 12 list 6)
 		}
 		text := messaging.CapitalizeStart(r.NounButtonText(key))
-		if !buttons.FitsAsWritten(text, touchCellChars) {
+		fits := buttons.FitsAsWritten(text, touchCellChars)
+		if !fits {
 			out = append(out, fmt.Sprintf("room %d: %q shows %q, which does not fit two lines of %d on its own breaks: add or fix its noun_labels entry", r.RoomId, key, text, touchCellChars))
 		}
 		if other, ok := shown[text]; ok {
 			out = append(out, fmt.Sprintf("room %d: %q and %q both show %q", r.RoomId, other, key, text))
 		}
 		shown[text] = key
+		// A label says what the noun is called (owner 2026-12-08, "Neither of
+		// those are great outcomes. Add both please"): typing it, a written
+		// syllable break joined (buttons.TypedLabel), reaches its own noun
+		// through look's resolver. A plain word for the noun needs an alias
+		// entry (letters: ":the correspondence"). A label that does not fit
+		// is fixed first: its break form is not yet known.
+		if written && fits {
+			typed := buttons.TypedLabel(label, touchCellChars)
+			if got, _, gotHidden := r.FindLookNoun(seer, rooms.TrimLookFiller(typed)); got != key || gotHidden != hidden {
+				out = append(out, fmt.Sprintf("room %d: %q is labelled %q, but typing %q reaches %s: a label names its noun; for a plain word add an alias entry (%s: \":%s\")", r.RoomId, key, label, typed, lookReaches(got), strings.ToLower(typed), key))
+			}
+		}
 	}
 	for key, v := range r.Nouns {
 		if !strings.HasPrefix(v, ":") {
@@ -192,16 +229,55 @@ func TestNounLabels_EachRule(t *testing.T) {
 			room{desc: `The banners hang over the feuding farmers.`,
 				nouns:  map[string]string{`the banners`: `Cloth.`, `the feuding farmers`: `Farmers.`},
 				labels: map[string]string{`the banners`: `ban- ners`, `the feuding farmers`: `farm- ers`}}, ``},
+		// Two written labels that clash also fail the label rule below (one
+		// word reaches one noun), so the clash is pinned on two keys whose
+		// text rule A gives alike.
 		{`two nouns showing the same text`,
-			room{desc: `An old well and a stone well.`,
-				nouns:  map[string]string{`old well`: `A well.`, `stone well`: `A well.`},
-				labels: map[string]string{`old well`: `well`, `stone well`: `well`}},
+			room{desc: `A well and the well again.`,
+				nouns: map[string]string{`the well`: `A well.`, `well`: `A well.`}},
 			`both show "Well"`},
 		{`a noun not named in its text`,
 			room{desc: `A bare room.`, nouns: map[string]string{`anvil`: `An anvil.`}},
-			`"anvil" is not found in the room description or its idle lines`},
+			`"anvil" is not found in the room description or another noun's text`},
+		// Owner 2026-12-08 ("Neither of those are great outcomes. Add both
+		// please"): an idle line alone does not place a noun; the room
+		// description or another noun's text must name it.
 		{`a noun named only in an idle line`,
-			room{desc: `A bare room.`, idle: []string{`The anvil rings.`}, nouns: map[string]string{`anvil`: `An anvil.`}}, ``},
+			room{desc: `A bare room.`, idle: []string{`The anvil rings.`}, nouns: map[string]string{`anvil`: `An anvil.`}},
+			`"anvil" is not found in the room description or another noun's text`},
+		{`a noun named in the description`,
+			room{desc: `The anvil rings.`, idle: []string{`The anvil rings.`}, nouns: map[string]string{`anvil`: `An anvil.`}}, ``},
+		{`a noun named only in another noun's text`,
+			room{desc: `A forge glows.`, nouns: map[string]string{`forge`: `The anvil sits by it.`, `anvil`: `An anvil.`}}, ``},
+		{`a noun named only in a hidden noun's text`,
+			room{desc: `A forge glows.`, nouns: map[string]string{`forge`: `A forge.`, `anvil`: `An anvil.`}, hidden: []string{`root-gap`}, hiddenDesc: `It runs under the anvil.`}, ``},
+		{`a noun named only in its own text`,
+			room{desc: `A forge glows.`, nouns: map[string]string{`forge`: `A forge.`, `anvil`: `An anvil.`}},
+			`"anvil" is not found in the room description or another noun's text`},
+		// Owner 2026-12-08, the same call: a label says what the noun is
+		// called; typing the label reaches its own noun.
+		{`a label naming another noun`,
+			room{desc: `An old well beside a bucket.`,
+				nouns:  map[string]string{`old well`: `A well.`, `bucket`: `A bucket.`, `pail`: `:bucket`},
+				labels: map[string]string{`old well`: `bucket`, `bucket`: `pail`}},
+			`"old well" is labelled "bucket", but typing "bucket" reaches the noun "bucket"`},
+		{`a label word swapped for a plain word, no alias`,
+			room{desc: `A heap of correspondence.`, nouns: map[string]string{`the correspondence`: `Letters.`},
+				labels: map[string]string{`the correspondence`: `Let- ters`}},
+			`"the correspondence" is labelled "Let- ters", but typing "Letters" reaches nothing`},
+		{`a label word swapped for a plain word, with its alias`,
+			room{desc: `A heap of correspondence.`, nouns: map[string]string{`the correspondence`: `Letters.`, `letters`: `:the correspondence`},
+				labels: map[string]string{`the correspondence`: `Let- ters`}}, ``},
+		{`a label that is a word of the key`,
+			room{desc: `The market cross stands.`, nouns: map[string]string{`the market cross`: `A cross.`},
+				labels: map[string]string{`the market cross`: `Cross`}}, ``},
+		{`a hidden noun's label reaches it`,
+			room{desc: `Roots.`, nouns: map[string]string{`roots`: `Roots.`}, hidden: []string{`root-gap`},
+				labels: map[string]string{`root-gap`: `gap`}}, ``},
+		{`a hidden noun's label naming a visible noun`,
+			room{desc: `Tree roots.`, nouns: map[string]string{`tree roots`: `Roots.`}, hidden: []string{`root-gap`},
+				labels: map[string]string{`root-gap`: `roots`}},
+			`"root-gap" is labelled "roots", but typing "roots" reaches the noun "tree roots"`},
 		{`a stray noun_labels key`,
 			room{desc: `The anvil.`, nouns: map[string]string{`anvil`: `An anvil.`}, labels: map[string]string{`forge`: `forge`}},
 			`noun_labels key "forge" is not a noun or hidden noun here`},

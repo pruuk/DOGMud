@@ -364,7 +364,10 @@ package has no word loop of its own (guard `TestNoNewWordWrapper`). `cellChars` 
 label whole. Faces, items and Back send it; aria keeps the full text.
 `FitsAsWritten(text, cellChars)` reports that `ShortLabel` cuts nothing and
 breaks only at a space or straight after a written hyphen (3n: the noun
-label guard and the label report hold room noun button text to it). In a
+label guard and the label report hold room noun button text to it).
+`TypedLabel(text, cellChars)` is such a text as a player types it: a
+syllable break written at its line break ("Ban- ners") joined ("Banners");
+the noun label guard checks that it reaches the label's own noun. In a
 built level two items never show the same label: `distinctLabels` numbers a
 clash by place in cell order (B5), and the aria takes the same number. A
 screen reader change (the connection's report or the account setting)
