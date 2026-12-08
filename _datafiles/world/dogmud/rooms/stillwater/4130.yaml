@@ -4,7 +4,13 @@ title: Bone Shoals
 description: >
   A small dry alcove off the cave's western branch, the
   floor a low gravel shoal
-  rising clear of the water. The alcove is rimmed and
+  rising clear of the water. It is perhaps four paces by
+  three, the ceiling low enough to brush a tall person's
+  head, and dry enough to sit above the water's higher
+  seasons. The shoal's pebbles are smaller and finer than
+  the lake's strands above; water pools shallow around its
+  edge and drains slowly back through the gravel. The
+  alcove is rimmed and
   scattered with bones: fish
   bones mostly, picked clean and small, but among them
   the longer pale arc of what might be a wading-bird's
@@ -12,7 +18,9 @@ description: >
   to identify confidently. A small basalt
   cairn at the back of the
   alcove looks placed rather than natural: someone, or
-  something, has been here long enough to make habits.
+  something, has been here long enough to make habits. The
+  bones suggest a den or a larder for something living
+  deeper in.
 biome: cave
 coord:
   x: -15
@@ -24,12 +32,6 @@ exits:
   north:
     roomid: 4129
 nouns:
-  shoal: A low gravel rise that lifts the alcove's
-    floor clear of the surrounding water, the
-    pebbles smaller and finer than the lake's
-    pebbled strands above. Water pools shallow
-    around the shoal's edge and drains slowly back
-    through the gravel.
   bones: Fish bones mostly, picked clean and
     scattered in small drifts around the shoal's
     edge, pike, carp, and the smaller bones of
@@ -47,13 +49,6 @@ nouns:
     appendages and a settled habit. The cairn's
     base hides a small natural depression in the
     floor.
-  alcove: A small dry pocket off the cave's western
-    branch, perhaps four paces by three, the
-    ceiling low enough to brush a tall person's
-    head. The dryness suggests the alcove sits
-    above the water's higher seasons; the bones
-    suggest it has been used as a den or a
-    larder by something living deeper in.
 hidden_nouns:
   cache:
     on: cairn

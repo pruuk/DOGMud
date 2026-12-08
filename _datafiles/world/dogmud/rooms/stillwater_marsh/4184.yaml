@@ -41,12 +41,7 @@ nouns:
     in the zone. The cattails and reed-trails east of here leave
     no room for a view. The pond feeds west to where Otter Slide
     meets the bank and drains slowly south toward the Black Pool.
-  tussock: |
-    Round grass-tussocks rise from the pond's shallow bottom like
-    small green islands: a heron's stalking ground, a frog's
-    hideaway, a useful landmark when the reflection fools the eye.
-    Each tussock is a tight knot of sedge-grass, the stems dense
-    enough to stand on if you do not mind wet boots.
+  tussock: ":tussocks"
   tussocks: |
     Round grass-tussocks rise from the pond's shallow bottom like
     small green islands: a heron's stalking ground, a frog's
@@ -67,7 +62,6 @@ nouns:
     skies at once until a ripple breaks it apart.
   mirror: ":sky reflection"
 noun_labels:
-  tussock: Tus- sock
   tussocks: Tus- socks
   sky reflection: Mirror
 idlemessages:

@@ -4,9 +4,12 @@ title: Temple Garden
 description: >
   Behind the temple, a small walled garden
   catches the southern sun and shelters from the
-  lake-wind. Narrow gravel paths between raised
+  lake-wind. It is perhaps thirty paces by twenty, the
+  temple to the north and a low stone wall on the other
+  three sides. Narrow gravel paths run between raised
   beds of culinary and medicinal
-  herbs, each bed labelled in a careful round hand. The
+  herbs, each bed labelled in a careful round hand on a
+  small slate driven into its near edge. The
   smell is layered: rosemary and thyme dominant near the
   wall, marsh-sage and lake-mint in the wetter beds nearer
   the back, and something sweeter that resolves itself into
@@ -26,13 +29,6 @@ exits:
   west:
     roomid: 4115
 nouns:
-  garden: A small walled garden of perhaps thirty
-    paces by twenty, sheltered from the lake-wind by
-    the temple to the north and a low stone wall on
-    the other three sides. Narrow gravel paths divide
-    raised beds of culinary and medicinal herbs, each
-    bed labelled in a careful round hand on a small
-    slate driven into the bed's near edge.
   beds: Half a dozen raised beds of timber and turned
     earth, each labelled, rosemary and thyme nearest
     the temple wall, marsh-sage and lake-mint in the

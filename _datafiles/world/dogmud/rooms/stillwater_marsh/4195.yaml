@@ -7,7 +7,9 @@ description: >
   ground rises sharply onto a dry
   upland-shoulder, firm
   underfoot for the first time since the marshland entry,
-  the change as abrupt as a threshold. Open sky replaces
+  the change as abrupt as a threshold: wet quaking mat gives
+  over to dry packed earth and grass, and after the bog the
+  ground feels remarkably solid. Open sky replaces
   the close marsh canopy; the
   pale-grass of the steppe
   bends in a constant south wind, the same pale tan grass
@@ -29,13 +31,6 @@ exits:
   north:
     roomid: 4194
 nouns:
-  upland shoulder: |
-    A low shoulder of dry firm upland rising sharply from
-    the bog edge. The transition is dramatic, a band
-    perhaps two paces wide where wet quaking mat gives
-    over to dry packed earth and grass. The ground here
-    does not move underfoot. After the bog it feels
-    remarkably solid.
   pale grass: |
     Knee-high pale tan upland grass bends in the south
     wind, the blades moving in long even waves. It is the
@@ -55,7 +50,6 @@ nouns:
     watermill, older than Stillwater town, older than
     anyone can usefully remember.
 noun_labels:
-  upland shoulder: Shoul- der
   south horizon: Hori- zon
 idlemessages:
 - south wind moves the pale-grass in long even waves

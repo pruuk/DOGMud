@@ -10,7 +10,10 @@ description: >
   The road's loose gravel gives way underfoot to dark
   blue-grey flagstone laid in a
   long-ago paving, the seams worn deep, holding rainwater
-  in their grooves. A wet, mineral coolness slips between
+  in their grooves. The herringbone has long since gone
+  uneven and a pale film of algae glazes the joints:
+  whoever paved this road did it well, and whoever has
+  kept it since has done less. A wet, mineral coolness slips between
   the cottages from somewhere east; the lake is closer than
   it sounds. A waist-high milestone
   stands at the road's shoulder, half-buried in moss.
@@ -35,19 +38,12 @@ nouns:
     blank. Stillwater stops being a milestone-worth here.
     The base is wrapped in moss thick enough that a finger
     sinks in.
-  flagstone: Dark blue-grey paving stones, set in a herringbone
-    pattern that has long since gone uneven. The seams hold
-    standing water from the last rain, and a pale film of
-    algae glazes the joints. Whoever paved this road did it
-    once and did it well; whoever has maintained it since has
-    done less.
   cottages: Modest single-story houses of plank and mortar,
     backs turned to the road. Kitchen-smoke threads up from
     half a dozen chimneys. Through one open shutter, a woman
     is humming as she works dough on a board.
 noun_labels:
   milestone: Mile- stone
-  flagstone: Flag- stone
   cottages: Cot- tages
 idlemessages:
 - A woman's voice, low and tuneless, drifts from a kitchen window, a working-song without words.

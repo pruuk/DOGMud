@@ -48,11 +48,7 @@ nouns:
     foragers bring to the Stillwater smith, who pays a premium
     for a good sack and uses them in fine work where ordinary
     iron-stock will not serve.
-  rust stain: |
-    Rust-orange stains mark every stone the seep-water has
-    touched for any length of time. They are distinctive enough that
-    a forager can find the seep by following the stained rocks
-    south from the trail junction when the light is poor.
+  rust stain: ":rust stains"
   rust stains: |
     Rust-orange stains mark every stone the seep-water has
     touched for any length of time. When the light is poor, a

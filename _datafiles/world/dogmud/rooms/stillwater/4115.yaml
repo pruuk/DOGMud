@@ -4,7 +4,10 @@ title: Crab-Trap Beach
 description: >
   Pebbles roll and click underfoot on a narrow strand of
   black basalt and water-rounded gravel, the lake lapping
-  in slow tongues at your boots. A row of lobed wicker
+  in slow tongues at your boots. Each step sounds louder
+  than your weight should warrant, and flat palm-sized
+  skipping-stones lie everywhere, perfect for long arcing
+  throws. A row of lobed wicker
   crab traps sits drying along
   the high-water line, woven from soaked withies and weighted
   with stones. It is the local way of catching the freshwater
@@ -57,12 +60,6 @@ nouns:
     one end are too big for a crayfish. On its landward
     side a smaller piece of wood sits wedged against it,
     more neatly than any wave would leave it.
-  pebbles: A narrow strand of black basalt and
-    water-rounded gravel, rolling and clicking
-    underfoot. Each step sounds louder than your
-    weight should warrant. Skipping-stones in
-    abundance, flat, palm-sized, perfect for the
-    long arcing throws.
 hidden_nouns:
   loose driftwood:
     on: log
@@ -77,7 +74,6 @@ hidden_nouns:
       too neat to be the lake's work.
 noun_labels:
   freshwater clams: Clams
-  pebbles: Peb- bles
   loose driftwood: Drift- wood
 idlemessages:
 - A pebble shifts under the lap of a small wave with a flat dry click.

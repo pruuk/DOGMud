@@ -6,7 +6,11 @@ description: >
   where a small creek drains south into the lake. The
   reeds reach over your head in places, and the path
   threads between them on a series of flat plank
-  duckboards. The smell is wet earth, marsh-sage, and the
+  duckboards. Laid on rough timber sleepers and kept up by
+  whoever fishes the channel that week, the planks are
+  silvered with age and slick where moss has crept in. Walk
+  steady: the southernmost plank is loose and one end is
+  missing entirely. The smell is wet earth, marsh-sage, and the
   faint sweet rot of last year's growth. Tall stands of
   cattails dominate the wet
   ground, their seedheads fat and brown. Slender grey
@@ -50,19 +54,12 @@ nouns:
     steady-hand tonics; bruise a leaf and the smell
     redoubles. Several leaves on the edge of the patch
     show fresh pinch-marks.
-  duckboards: A run of flat plank boards laid on rough
-    timber sleepers across the wettest ground, kept up
-    by whoever fishes the channel that week. The
-    timber is silvered with age and slick where the
-    moss has crept in. Walk steady, the southernmost
-    plank is loose and one end is missing entirely.
   creek: A small clear creek runs south through the
     foreshore on its way to the lake, the bottom dark
     with peat. Frogs cluster in the slower bends. The
     water tastes faintly of marsh-iron at the source.
 noun_labels:
   cattails: Cat- tails
-  duckboards: Duck- boards
 idlemessages:
 - A bullfrog throats a long bass note from somewhere in the reeds, then is answered by another.
 - A red-winged <ansi fg="mobname">blackbird</ansi> rasps from a swaying cattail, then drops out of sight.

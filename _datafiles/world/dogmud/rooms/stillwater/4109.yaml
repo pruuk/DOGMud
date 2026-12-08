@@ -12,7 +12,10 @@ description: >
   southern side and the stone faces of small
   houses on the others. A worn
   flagstone path leads east to the constabulary's front
-  door; the road continues north to the gate.
+  door; the road continues north to the gate. The paving
+  wears differently from the lakefront square's: clear
+  paths to the constabulary, to the north gate, and to one
+  particular door on the western side. Domestic traffic.
 biome: city_thoroughfare
 coord:
   x: -18
@@ -39,11 +42,6 @@ nouns:
     larger bird turning a slow circle in the air above
     the roof. None of them seem concerned about your
     presence.
-  flagstone: The same blue-grey paving as the lakefront
-    square below, but the wear pattern is different, a
-    clear path to the constabulary, another to the north
-    gate, another to a particular door on the western
-    side. Domestic traffic.
   houses: Small stone-and-plank houses line the square on
     its northern and western sides, their fronts facing
     inward, neat shutters, painted doors, a hanging
@@ -52,7 +50,6 @@ nouns:
 noun_labels:
   dovecote: Dove- cote
   pigeons: Pi- geons
-  flagstone: Flag- stone
 idlemessages:
 - A pigeon launches from the dovecote with a sudden clap of wings.
 - A door on the western side opens, and a woman shakes out a rug into the square.

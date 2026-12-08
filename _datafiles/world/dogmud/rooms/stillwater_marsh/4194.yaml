@@ -6,10 +6,17 @@ description: >
   without warning. The standing water gives way to
   bog, acidic and quaking, a
   different world underfoot from the open pond-marsh to
-  the north. Every step on the
+  the north: the pond-marsh is alkaline, and the bog is still.
+  The plants shift accordingly: cotton-grass, low cranberry,
+  and sphagnum dominant where the reeds thin out, and the bog
+  has its own smell, darker and older than the marsh. Every
+  step on the
   quaking-ground sends a slight
   tremor through the living mat; the whole surface moves
-  together as one piece. Water shows in every depression as
+  together as one piece, a thick floating mat of living plant
+  matter over deeper water. Step too far from the firm edge and the
+  mat could open; the foragers test ahead with a pole. Water
+  shows in every depression as
   a dark tea-coloured pool, the
   acid-water of true bog, stained
   by the sphagnum and undrinkable, famously preserving
@@ -30,19 +37,6 @@ exits:
   south:
     roomid: 4195
 nouns:
-  bog: |
-    True bog underfoot now: acidic, still, very different
-    from the alkaline pond-marsh to the north. The plants
-    here shift accordingly: cotton-grass, low cranberry,
-    sphagnum dominant where the reeds thin out. The bog
-    has its own smell, different from the marsh: darker
-    and older.
-  quaking ground: |
-    The ground trembles slightly with every step. The bog
-    is a thick floating mat of living plant matter over
-    deeper water, and your weight moves the whole mat as
-    one piece. Step too far from the firm edge and the
-    mat could open. The foragers test ahead with a pole.
   acid water: |
     Tea-coloured water shows in every depression. It is strongly
     acidic from the sphagnum, undrinkable but famously
@@ -56,7 +50,6 @@ nouns:
     holding water like a saturated cloth. Step into it and
     cold water wells up around the boot.
 noun_labels:
-  quaking ground: Ground
   sphagnum carpet: Carpet
 idlemessages:
 - the ground trembles briefly under your weight and stills

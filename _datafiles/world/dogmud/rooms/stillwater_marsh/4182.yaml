@@ -29,18 +29,14 @@ exits:
   east:
     roomid: 4181
 nouns:
-  willow: |
-    A grey-barked marsh-willow, its trunk leaning over the
-    standing water at the grove's edge, the same species the
-    Stillwater healer harvests for stronger pain-medicines than
-    the common marsh herbs provide. The bark is finely furrowed
-    and bitter to the tongue.
+  willow: ":willows"
   willows: |
     Six or seven grey-barked marsh-willows form a small grove
     at the trail's end, leaning out over standing water at
     angles that suggest the ground beneath has been settling
     for decades. The same species the Stillwater healer
-    harvests for stronger pain-medicines.
+    harvests for stronger pain-medicines than the common marsh
+    herbs provide.
   willow bark: |
     The bark is greyish and finely furrowed, bitter to the
     tongue and known to ease aches and reduce fevers when
@@ -51,11 +47,6 @@ nouns:
     undersides; in any breeze the grove shimmers as the leaves
     turn, the canopy flashing briefly pale before the wind
     drops and the leaves settle green again.
-  trail end: |
-    The trail simply ends here, the last plank-foot lost in
-    the mud where the willows take over and nothing has bothered
-    to walk further west. There is nothing west of here you can
-    reach today.
 noun_labels:
   willows: Wil- lows
   leaf shimmer: Shim- mer

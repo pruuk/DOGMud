@@ -35,11 +35,7 @@ nouns:
     marsh, weathered to a dull warm-grey. The stones hold
     heat well; on a clear afternoon these basking rocks are
     noticeably warmer than the surrounding peat.
-  slough skin: |
-    A papery shed snake-skin on the stones, translucent
-    and intricate, the scale-pattern visible in fine relief.
-    Bog adder, moulted here in safety. Several seasons'
-    worth lie scattered across the rim.
+  slough skin: ":slough skins"
   slough skins: |
     Papery shed snake-skins on the stones. Each slough skin is
     translucent and intricate, the scale-pattern visible in fine
@@ -58,14 +54,9 @@ nouns:
     sun-station. An oily sheen marks where the snake's
     scales have crossed it repeatedly. Approach the stone
     carefully.
-  basking rocks: |
-    The flat slate stones of the rim, the largest of which
-    is polished smooth by years of use. It is the adder's
-    preferred sun-station. An oily sheen marks where the
-    snake's scales have crossed it repeatedly.
+  basking rocks: ":basking rock"
 noun_labels:
   basking rock: Rock
-  basking rocks: Rocks
 idlemessages:
 - a slough-skin rustles in a passing breeze
 - ''

@@ -6,7 +6,12 @@ description: >
   swings sharply west here, forced around a dense stand of
   cattails whose seed-heads are already
   breaking open, white fluff drifting low across the planks in
-  any breath of air. The air is heavier here than at the entry,
+  any breath of air. It is the same split-cedar trail, laid
+  two-wide, that begins at the entry, and the cattails reach
+  too far into the water for it to run straight. From the bend
+  you can see the open water of Heron Marsh a short distance
+  west, the first real widening in the zone. The air is heavier
+  here than at the entry,
   closer and wetter, as though the marsh has been holding it still
   all morning. Off the trail's east edge a pair of shallow
   frog-spawn pools sit motionless in
@@ -38,23 +43,7 @@ nouns:
     nearly black. Light absorbs into the peat-stained water rather
     than reflecting from it, so the trail's shadow reads as a deeper
     band of darkness in already-dark water.
-  board trail: |
-    Split-cedar boards laid two-wide across the soft marsh ground.
-    It is the same board-trail that begins at the entry; here it bends
-    sharply west to skirt the cattail stand. A few of the boards
-    at the bend itself are warped or pulled.
-  bend: |
-    The trail makes a sharp swing west here, pressed around a dense
-    stand of cattails that extends too far into the water to go
-    straight. From the bend you can see the open water of Heron
-    Marsh just a short distance west, the first real widening in
-    the zone.
-  cattail: |
-    A second stand of cattails here, less uniform than the stand on
-    the verge to the north. The seed-heads are older and many have
-    already split, shedding white fluff that settles on the trail
-    and on the water's surface in small drifts. The stalks are
-    shorter here, knee-to-waist height rather than head-high.
+  cattail: ":cattails"
   cattails: |
     A second stand of cattails here, less uniform than the stand on
     the verge to the north. The seed-heads are older and many have
@@ -67,18 +56,13 @@ nouns:
     dozens of egg-masses piled together in the still water. The
     bullfrogs have been busy this season; the pools are thick with
     it, and the smell is faintly sweet and faintly wrong.
-  trail board: |
-    The boards at the bend are the oldest section of the boardwalk.
-    They are pale and warped, replaced piece by piece over the years when
-    they rotted through. One end has lifted from the peat underneath,
-    rocking slightly underfoot, but the plank itself holds.
+  trail board: ":trail boards"
   trail boards: |
     The boards at the bend are the oldest section of the boardwalk.
     They are pale and warped, replaced piece by piece over the years when
     they rotted through. One trail board has lifted from the peat at one
     end, rocking slightly underfoot, but the plank itself holds.
 noun_labels:
-  cattail: Cat- tail
   cattails: Cat- tails
 idlemessages:
 - a frog plops from the trail-edge into the still water

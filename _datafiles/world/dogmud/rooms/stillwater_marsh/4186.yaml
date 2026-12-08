@@ -29,12 +29,7 @@ exits:
   south:
     roomid: 4190
 nouns:
-  clam bed: |
-    A wide flat bed of soft sand under a hand's depth of clear
-    water, dimpled all across with the small ridges of buried
-    freshwater clams pressing up from below. The clams are
-    numerous enough that careful wading is worth it. A practiced
-    forager can fill a pack-basket in a short morning here.
+  clam bed: ":clam beds"
   clam beds: |
     A wide flat bed of soft sand under a hand's depth of clear
     water, dimpled all across with the small ridges of buried
@@ -49,12 +44,7 @@ nouns:
     accumulating over generations in this hollow where the current
     loses its energy. The texture is silky underfoot, firm enough
     to stand on without sinking.
-  clam shell: |
-    Empty clam-shells lie in drifts at the bed's high-water edge.
-    They are pale grey-blue, from thumbnail-size to the size of an open
-    palm. The mussel-shells among them are prized by the carver
-    in Stillwater for buttons and inlays; a pocketful is worth
-    bringing back when gathering clams.
+  clam shell: ":clam shells"
   clam shells: |
     Empty clam-shells lie in drifts at the bed's high-water edge.
     Each clam shell is pale grey-blue, from thumbnail-size to the

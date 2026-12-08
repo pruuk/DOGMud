@@ -5,7 +5,11 @@ description: >
   A flat trampled clearing just
   outside the town's north gate, where wagon parties
   paused for years now have worn the grass to bare earth
-  in three or four predictable circles. Two
+  in three or four predictable circles. The clearing is
+  perhaps fifty paces across, its hard-packed soil showing
+  years of boot and wheel marks. By long custom the camp is the travelers'
+  own ground while they stay, and the townspeople do not
+  cross into it without asking. Two
   fire rings of fieldstone are
   spaced along the clearing's edge, each holding a bed of
   cold grey ash with a flat stone at the lip for cooking.
@@ -30,15 +34,6 @@ exits:
   southeast:
     roomid: 4111
 nouns:
-  clearing: A flat trampled clearing of perhaps fifty
-    paces across, the grass worn to bare earth in
-    three or four predictable circles where wagon
-    parties have stopped year after year. The
-    underlying soil is hard-packed and shows years of
-    boot and wheel marks. The townspeople do not
-    cross into the clearing without asking; the camp
-    is by long custom the travelers' own ground for
-    the duration of their stay.
   fire rings: Two rings of fieldstone spaced along
     the clearing's edge, each holding a bed of cold
     grey ash with a flat stone at the lip that
@@ -70,7 +65,6 @@ nouns:
     name-plate on the harness reads "Patience" in
     the same painted hand as the wagon.
 noun_labels:
-  clearing: Clear- ing
   hitching post: Post
 idlemessages:
 - A small breeze stirs the cold ash in the nearest fire ring and lifts a thin grey thread.

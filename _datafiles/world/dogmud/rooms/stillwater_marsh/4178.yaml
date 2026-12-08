@@ -3,7 +3,9 @@ zone: Stillwater Marsh
 title: Cattail Verge
 description: >
   West of Marsh Track the board-trail narrows to a packed-mud
-  track and the character of the marsh changes.
+  track and the character of the marsh changes. The marsh
+  swallows the boards if the millers do not replace them often
+  enough, and this stretch has not seen new timber in some time.
   Cattails close in on both sides,
   standing head-high, their brown sausage-shaped seed-heads ripe
   and splitting where the season is furthest along. Tufts of
@@ -33,13 +35,7 @@ nouns:
     stalk. They are ripe at this season, many already split open and
     bleeding silky cattail-down into the air. The shape is
     distinctive enough that even a townsfolk-child can name them.
-  cattail: |
-    Tall cattails stand head-high on both sides of the trail,
-    the brown sausage-shaped seed-heads ripe and splitting open
-    in places. The silky down they release drifts slowly in
-    any movement of air. Stillwater spinners work the down into
-    thread for cold-weather cloak linings when the season brings
-    enough of it.
+  cattail: ":cattails"
   cattails: |
     Tall cattails stand head-high on both sides of the trail,
     each cattail crowned by a brown sausage-shaped seed-head
@@ -58,13 +54,7 @@ nouns:
     thin. It is low and persistent, the small leaves silver-green and
     pungent when crushed underfoot. The smell is sharp and clean
     against the background peat of the marsh.
-  mud track: |
-    The board-trail gives over here to a packed-mud track,
-    narrower and softer underfoot. The marsh swallows the boards
-    if the millers do not replace them often enough, and this
-    stretch has not seen new timber in some time.
 noun_labels:
-  cattail: Cat- tail
   cattails: Cat- tails
   cattail fluff: Fluff
 idlemessages:

@@ -32,43 +32,30 @@ exits:
   south:
     roomid: 4193
 nouns:
-  sundew: |
-    A small carnivorous sundew plant, a flat red-tinged rosette
-    the size of a coin, each leaf armed with sticky dewdrops
-    that catch and hold small insects. The hollow's wet acid
-    peat suits them perfectly; they cover the interior of the
-    rim completely, leaving no bare ground to step on without
-    crushing a plant or two.
+  sundew: ":sundews"
   sundews: |
     Small carnivorous sundew plants colonize the hollow's wet
     peat in a continuous mat of flat red-tinged rosettes the
     size of a coin, each leaf studded with sticky dewdrops.
     Insects landing on any part of the mat are caught and slowly
     digested; the hollow smells faintly sweet and faintly wrong.
+    The wet acid peat suits them perfectly: they cover the
+    interior of the rim completely, leaving no bare ground to
+    step on without crushing a plant or two.
   dewdrops: |
     The sundew-droplets sparkle in any sunlight, sticky and
     surprisingly tough, deceptively water-like in appearance.
     They are the trap mechanism for small flies and midges; a
     finger pressed to one comes away with a thin strand of gum.
-  rat run: |
-    A small worn path through the rim cover, a marsh-rat trail,
-    pressed firm by regular use. The runs lead in and out of
-    the hollow's rim at several points; following one inward
-    usually ends at a nest of dry grass pressed into a nook
-    in the peat.
+  rat run: ":rat runs"
   rat runs: |
     Small worn paths lead in and out of the hollow's rim at
     several points. Each rat run is a marsh-rat trail, pressed firm
     by regular use. The rats themselves stay invisible in the cover but
     the runs show fresh traffic. The foragers know to check
     the runs for signs of what else has been through here.
-  rim: |
-    A low rim of slightly drier peat surrounds the hollow,
-    barely ankle-high above the surrounding marsh, but enough
-    to make this the closest thing to dry ground for thirty
-    paces in any direction. The marsh-rats nest in it for
-    that reason; the sundews colonize the wet interior it
-    encloses for the same.
+    Following one inward usually ends at a nest of dry grass
+    pressed into a nook in the peat.
 noun_labels:
   sundews: Sun- dews
   dewdrops: Dew- drops

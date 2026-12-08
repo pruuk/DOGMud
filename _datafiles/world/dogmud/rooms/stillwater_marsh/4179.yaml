@@ -32,12 +32,7 @@ nouns:
     more than a drift, but it is moving water, not marsh-stand,
     and it carries a faint mineral clarity the standing water
     south of here lacks.
-  flat stone: |
-    The creek-bed is paved with flat dark stones, visible through
-    the shallow water and worn smooth by long slow current. A few
-    of the larger ones break the surface just enough to step on
-    without getting your boots wet, if you choose your footing
-    carefully.
+  flat stone: ":flat stones"
   flat stones: |
     The creek-bed is paved with flat dark stones, visible through
     the shallow water and worn smooth by long slow current. A few
