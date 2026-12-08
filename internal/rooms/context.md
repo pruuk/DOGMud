@@ -247,7 +247,11 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   `util.SplitString` would otherwise break as "lake'" and "s", and
   `ReleaseNounContractions` puts it back after, so lighting never moves a
   fold (`TestShippedRooms_LitDescriptionsWrapAsUnlit` holds it over the
-  shipped rooms). All three go when #1012 folds `util.SplitString` into
+  shipped rooms). `WrapLitText(text, width)` is the one chain (hold,
+  `util.SplitString`, release, balance) for any lit text:
+  `wrapDescriptionParts` and look's noun and item texts call it, and the
+  one-wrapper guard allows it by name (owner 2026-12-08, "yes, please do").
+  It and all three helpers go when #1012 folds `util.SplitString` into
   `messaging.WrapAnsi`, which reopens tags itself; #1012 checks that
   `WrapAnsi` keeps such a contraction whole.
 - **Noun lookup**: `FindNoun` resolves what a player typed to a noun key

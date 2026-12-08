@@ -114,10 +114,9 @@ The `internal/usercommands` package implements the complete command system for p
     hood; looking at an item highlights its `ItemSpec.Nouns` before wrapping
     (`rooms.HighlightItemNouns`: only where the text is the key as written),
     and a room noun's text is lit for every looker, sneaking or not, by
-    `Room.HighlightText` (3n). Both wrap with the room description's chain
-    (`rooms.HoldNounContractions`, `util.SplitString`,
-    `rooms.ReleaseNounContractions`, `rooms.BalanceNounTags`), so a lit noun
-    keeps a contraction after it on its line at a fold.
+    `Room.HighlightText` (3n). Both wrap with `rooms.WrapLitText`, the room
+    description's one lit-text chain, so a lit noun keeps a contraction after
+    it on its line at a fold; no inline copy of the chain.
     `trimLookFiller` drops a leading `at`, `in` or `inside` and then `the`
     from what a look names, so `look in strongbox` reads as `look strongbox`
     (a room container is tried before a room noun) and the dispatcher raises

@@ -276,6 +276,18 @@ const (
 	nounTagClose = `</ansi>`
 )
 
+// WrapLitText is the one chain for text the noun finder lit and
+// util.SplitString wraps: it holds a noun's close past a contraction after
+// it (HoldNounContractions), wraps (SplitString treats tags as zero width),
+// puts those closes back (ReleaseNounContractions) and balances the noun
+// tags per line (BalanceNounTags). Room descriptions and look's noun and
+// item texts call it (owner 2026-12-08, "yes, please do"). It goes with
+// #1012 (touch arc roadmap slice 6) together with BalanceNounTags, when
+// SplitString is folded into messaging.WrapAnsi.
+func WrapLitText(text string, width int) []string {
+	return BalanceNounTags(ReleaseNounContractions(util.SplitString(HoldNounContractions(text), width)))
+}
+
 // BalanceNounTags closes a noun tag the wrap left open at a line's end and
 // reopens it at the next line's start, so every line holds whole tags: the
 // colour wrapper shields only whole tags (colorpatterns.ApplyColors) and the

@@ -68,10 +68,14 @@ var oneWrapperAllowed = map[string]string{
 		"rejoins into exactly the input (byte counts, single spaces only, refuses a word wider " +
 		"than the line); a file-format job, not text sent to a player.",
 	"internal/rooms.wrapDescriptionParts": "Wraps each description part, its nouns already lit, " +
-		"with util.SplitString (not its own word loop), balances the noun tags the wrap split " +
-		"(rooms.BalanceNounTags) and colours each line; it moves to messaging.WrapAnsi when " +
-		"SplitString is folded in (#1012), and rooms.BalanceNounTags goes with it, since " +
-		"WrapAnsi already closes and reopens open tags at a fold.",
+		"with rooms.WrapLitText (util.SplitString, not its own word loop) and colours each line; " +
+		"it moves to messaging.WrapAnsi when SplitString is folded in (#1012), and " +
+		"rooms.WrapLitText and rooms.BalanceNounTags go with it, since WrapAnsi already closes " +
+		"and reopens open tags at a fold.",
+	"internal/rooms.WrapLitText": "Wraps text that the noun finder lit, with util.SplitString " +
+		"(not its own word loop): holds a contraction after a noun tag on its word, then releases " +
+		"it and balances the noun tags per line. Owner 2026-12-08 ('yes, please do'); it goes " +
+		"with BalanceNounTags when SplitString is folded into messaging.WrapAnsi (#1012).",
 	"internal/templates.wrapBreak": "Its loop only splits a word wider than a whole line into " +
 		"line-wide pieces (player-written signs and runes); the wrapping itself is wrapText, " +
 		"which is messaging.WrapAnsi.",

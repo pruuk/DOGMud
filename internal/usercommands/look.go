@@ -404,15 +404,12 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 		// is the key as written (FindItemNoun matches exactly; 3n), then
 		// wrap, the same order the room-noun branch below uses, so a
 		// multi-word noun is never split by a wrap before it can be matched.
-		// The wrap is rooms.wrapDescriptionParts' chain: util.SplitString
-		// breaks "hood</ansi>'s" at a fold, so each noun's close is held past
-		// a contraction for the wrap and put back after
-		// (rooms.HoldNounContractions; Task 2 review), and a noun tag the
-		// wrap split or left empty at a line's end is balanced per line
-		// (rooms.BalanceNounTags). All of it goes with #1012.
+		// The wrap is rooms.WrapLitText, the one lit-text chain room
+		// descriptions use (contraction hold, util.SplitString, release, noun
+		// tags balanced per line); it goes with #1012.
 		itemDesc := rooms.HighlightItemNouns(lookItem.LongDescriptionFor(user.UserId), lookItem.GetSpec().Nouns)
-		user.SendText(messaging.CategoryRoomDescription, strings.Join(rooms.BalanceNounTags(
-			rooms.ReleaseNounContractions(util.SplitString(rooms.HoldNounContractions(itemDesc), user.WrapWidth()))), term.CRLFStr))
+		user.SendText(messaging.CategoryRoomDescription,
+			strings.Join(rooms.WrapLitText(itemDesc, user.WrapWidth()), term.CRLFStr))
 
 		// Show potion aging info based on alchemy skill
 		lookSpec := lookItem.GetSpec()
@@ -484,9 +481,9 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 			)
 		}
 
-		// Wrapped as an item's text is above (contraction hold, balanced tags).
-		user.SendText(messaging.CategoryRoomDescription, strings.Join(rooms.BalanceNounTags(
-			rooms.ReleaseNounContractions(util.SplitString(rooms.HoldNounContractions(foundDesc), user.WrapWidth()))), term.CRLFStr))
+		// Wrapped as an item's text is above (rooms.WrapLitText).
+		user.SendText(messaging.CategoryRoomDescription,
+			strings.Join(rooms.WrapLitText(foundDesc, user.WrapWidth()), term.CRLFStr))
 
 		user.SendBlankLine(messaging.CategoryRoomDescription)
 

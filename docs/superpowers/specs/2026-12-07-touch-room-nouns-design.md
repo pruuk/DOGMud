@@ -173,6 +173,15 @@ label.
   - A noun button's screen-reader text: "seems good" to "Look at the <key>", with "the"
     left off a key that already starts with an article (the, a, an, some), starts with a
     capital letter, or is possessive (holds 's or s') (section 2).
+  - During the build (2026-12-08), two more calls:
+    - The look and search lines name a noun by the same rule as the button: "yes". Look's
+      "You look at the <key>:", the onlooker's "is examining the <key>." and search's lines
+      leave "the" off where the screen-reader text does (room 4140's "Elgar's grave" reads
+      "You look at Elgar's grave:"). One helper decides it for every place a noun is named.
+    - The lit-text wrap chain (hold the contraction, `util.SplitString`, release, balance) is
+      one helper, `rooms.WrapLitText`, allowed by the one-wrapper guard until #1012 retires
+      it with `BalanceNounTags`: "yes, please do". Room descriptions and look's noun and item
+      texts call it; no inline copy.
 
 ## 1. One noun finder, one highlighter
 
