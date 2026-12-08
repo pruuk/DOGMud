@@ -57,8 +57,8 @@ Builds after plan 3d (PR #1009) merges and before plan 3b.
   170 was a single probe on another basis, and 125, 84 and 91 counted last-word and
   plural lights).
 
-Rule A: drop a leading "the", "a" or "an"; show the rest if it fits two lines of six on
-whole words.
+Rule A: drop a leading "the", "a", "an" or "some"; show the rest if it fits two lines of
+six on whole words. (No shipped noun key opens with "some", so the counts below hold.)
 
 | Group | Rule A gives | Nouns | Examples |
 |---|---|---|---|
@@ -133,7 +133,7 @@ label.
   sending `look` to a carried item or a present player, the owner asked "Why would we
   ever light a partial word?" (the last-word fallback was a decision taken without asking,
   never a ruling), then chose "Full names only": a noun is lit only where the text spells
-  its full name (case ignored, a leading "the"/"a"/"an" optional, a hyphen or space
+  its full name (case ignored, a leading "the"/"a"/"an"/"some" optional, a hyphen or space
   between words). No last word, no plural or singular spelling. What is lit is always
   what a player can type. 166 of 3,109 nouns then need their text or key fixed in
   the writing pass (BAR round 8, with a noun never lit inside a hyphenated compound and
@@ -146,6 +146,33 @@ label.
   Hooded Lantern is "lantern"; herbs, stone in 6258, notice, ledger), not 9 as counted
   by full names: "Noun wins". Only an item's full name counts as named exactly; a
   short-name or part match gives way to a room noun named in full (section 1.1).
+  (Recounted 2026-12-08 in the plan's one name form: 97 nouns match an item's short name
+  and no item's full name, and 10 match an item's full name; the ruling stands.)
+- After the skeptics review was verified against source (2026-12-08), seven calls:
+  - A room noun whose key is an item's full name (10 by the recount: watercress in 4148,
+    4164 and 4179, lake mint in 4114 and 4178, cattail down in 4178, blood moss in 4166,
+    oak bark in 4171, spent wax wrapper in 5521, cut flowers in 5603), where a carried
+    item named exactly wins and the deck button would show the item: "renamed them". The
+    writing pass gives each a new key ("watercress bed"), reviewed by the owner, and the
+    world test fails any noun or hidden noun key that is an item's full name (section 3).
+  - A noun split by a line break in a literal (`|`) text: "that seems like a small cost.
+    Pay it". A noun is never lit across any line break in the text (section 1); the
+    writing pass rewords the three such texts (6411, 4179, 4169).
+  - A floor item against a room noun: "Seems fine". Only the item's full name, typed
+    exactly, beats a room noun; a short name ("lamp oil" for the Clay Bottle of Lamp Oil
+    in 6293, beside the noun "the lamp oil") reaches the noun, and the item is still
+    reached by its short name when no noun takes it (section 1.1).
+  - Apostrophes: "As long as both reach the name (both with and without the
+    apostrophe)". `look potter's wheel` and `look potters wheel` both reach "the potter's
+    wheel", and an item's full name is reached either way (section 1.1).
+  - The mob look trims "at", "in", "inside" and "the" in any case, as the player look
+    does: "ok, sure".
+  - The noun highlight keeps its own per-line tag repair (`BalanceNounTags`) beside
+    `util.SplitString`: "that seems fine". It goes with #1012, the one-word-wrapper slice
+    (touch arc roadmap slice 6), which folds `SplitString` into `messaging.WrapAnsi`.
+  - A noun button's screen-reader text: "seems good" to "Look at the <key>", with "the"
+    left off a key that already starts with an article (the, a, an, some), starts with a
+    capital letter, or is possessive (holds 's or s') (section 2).
 
 ## 1. One noun finder, one highlighter
 
@@ -153,11 +180,14 @@ label.
 full name occurs in a text, so what is highlighted is always what a player can type
 (owner 2026-12-07, "Full names only"):
 
-- the key with a leading "the", "a" or "an" dropped, and only that form: the article is
-  never lit ("the stalls" lights "stalls");
+- the key with a leading "the", "a", "an" or "some" dropped (the game's one article
+  stripper, `items.NameWithoutArticle`), and only that form: the article is never lit
+  ("the stalls" lights "stalls");
 - case ignored;
-- a hyphen, a space and a line break between words all match each other
-  (`util.NounHyphenFold`), so "well-trough" lights "well trough" and the reverse;
+- a hyphen and a space between words match each other (`util.NounHyphenFold`), so
+  "well-trough" lights "well trough" and the reverse; a line break in the text (a
+  literal `|` text's line end, or a paragraph break) is never crossed (owner
+  2026-12-08, "Pay it");
 - nothing else: no singular or plural spelling, and never one word of a longer name.
   "The feuding farmers" is lit only where the text says "feuding farmers"; a room whose
   text says "two grizzled farmers" gets a text or key fix in the writing pass (section
@@ -175,7 +205,7 @@ full name occurs in a text, so what is highlighted is always what a player can t
   markup (today's rules, kept).
 
 **It runs on the unwrapped text**, then the text is wrapped, so a noun across a line
-break still lights. A noun tag the wrap splits is closed at the line's end and reopened
+break the wrap makes still lights. A noun tag the wrap splits is closed at the line's end and reopened
 at the next line's start, so every line carries balanced tags: the colour wrapper
 (`colorpatterns.ApplyColorPattern`) shields only whole tags, and the minimap is appended
 to each line beside the text (`roomdetails.go:143-156`).
@@ -228,7 +258,9 @@ The same principle across `look`'s chain (owner 2026-12-07, after BAR round 2):
   match, which counts the short name, does not decide.
   "No hint": nothing tells the player an item was passed over; typing more of its name
   reaches it (551 keys share a word with some item, quest pages, ledgers and maps among
-  them).
+  them). No room noun's key is an item's full name (owner 2026-12-08, "renamed them":
+  the 10 that were are renamed in the writing pass), so a noun button never reaches a
+  carried item.
 - **Creatures and players:** "Same rule as items": a noun named in full beats a creature
   or player matched only by part of its name (`look bar` shows the bar, not Neva the
   barmaid; 37 shipped nouns collide with a creature their room spawns, and any player's
@@ -240,13 +272,18 @@ The same principle across `look`'s chain (owner 2026-12-07, after BAR round 2):
   review lists one that names its creature by a title ("foreman" beside Camp-Foreman
   Bertt) (owner, after BAR
   round 4: "We don't need a room noun for a mob that may or may not be there anyways").
-- Exits and a floor item named in full keep their place before nouns; the plan's world
-  test (N1) lists any noun one of them reaches first, as a content row.
+- Exits keep their place before nouns. A floor item keeps it only when its full name
+  (`Item.Name()`) is typed exactly, in more than one word (owner 2026-12-08, "Seems
+  fine"): `look lamp oil` in 6293 reaches the noun "the lamp oil", not the Clay Bottle
+  of Lamp Oil on the floor, which a player reaches by its full name, or by its short
+  name when no noun takes it. The plan's world test (N1) lists any noun one of them
+  reaches first, as a content row.
 - **One matcher:** the named-in-full step lives inside `findNounIn`, so `look`, search,
   get, the mob look, the parser and quest events (`NounNamedBy`) all agree on which noun
   a phrase names. A key counts as named in full by its own words (article optional, case
   and apostrophes ignored as the game's other name matches ignore them, as typed or
-  hyphen-folded: "potters wheel" reaches "the potter's wheel"); a singular or plural
+  hyphen-folded: "potter's wheel" and "potters wheel" both reach "the potter's wheel",
+  owner 2026-12-08); a singular or plural
   spelling counts only when the phrase is not a word of another key, so `look grave` in
   4140 still reaches "Elgar's grave", where quest 20 sends players, not "graves". One
   comparison decides "named in full" everywhere: the matcher, the item and creature
@@ -284,7 +321,11 @@ search names, "on the <noun>") and drop the article where they build the text.
   their buttons show.
 - **Sight:** nouns follow typed `look`: listed unless the player is in pitch dark or
   blind (`NoSightLine`), at any sight above that.
-- **A tap** sends `look <full noun key>`. The aria reads "Look at <full noun key>".
+- **A tap** sends `look <full noun key>`. The aria reads "Look at the <full noun key>",
+  with "the" left off a key that already starts with an article (the, a, an, some),
+  starts with a capital letter, or is possessive (holds 's or s'): "Look at the loose
+  stone", "Look at a cache", "Look at Elgar's grave", "Look at the market cross" (owner
+  2026-12-08, "seems good").
 - **Label:** the written `noun_labels` entry when there is one; else rule A; its first
   letter capitalised, as containers already are ("Gate", "Market / cross"; owner
   2026-12-07).
@@ -346,7 +387,9 @@ It fails when:
   zone-config or borrowed idle set holds an idle-born noun or a colour tag today), so
   every noun is highlighted somewhere a player reads;
 - (world test) a noun's key is a creature's whole name or the last word of it, in any
-  spelling, for a creature the room spawns.
+  spelling, for a creature the room spawns;
+- (world test) a noun or hidden noun key is an item's full name, or an item's noun key
+  (owner 2026-12-08, "renamed them").
 
 `dogmud-authoring-content` gains the rule: a new noun must be named in its room text and
 fit a deck cell, or carry a label.
@@ -361,6 +404,12 @@ Done by agents zone by zone on the slice's branch, the guard run on each zone.
 - the room text or key fixes for the nouns whose full name the text never spells (166
   measured, BAR round 8, on the basis "The content, measured" gives): name the noun in full in the text, or rename the visible noun to the words
   the text uses ("the feuding farmers" where the text says "two grizzled farmers");
+- new keys for the 10 nouns named exactly like an item ("watercress bed" for
+  "watercress"), each a section 3 row (owner 2026-12-08, "renamed them");
+- rewording of the three literal texts where a noun runs across a line break, so the
+  noun sits on one line (6411's "grate" text for "knotted rope", 4179's "shallow creek"
+  text for "flat stone", 4169's "mineral seep" text for "mineral seep"; owner 2026-12-08,
+  "Pay it");
 - the hand-tag conversion: every `fg="itemname"` tag in a room file's description, noun
   text and idle messages is removed (1,391, 2 and 137); a tagged word that is a noun is
   then lit by the finder; a tagged word that is not a noun becomes one, with a short
@@ -431,8 +480,8 @@ or sample it:
 
 - The guard in section 3.
 - Noun finder table test: key forms (article, case, hyphen, longest first, tag markup
-  skipped, a noun across a line break) and what is never lit (a plural spelling, one
-  word of a longer name), each seen red once.
+  skipped) and what is never lit (a plural spelling, one word of a longer name, a noun
+  across a line break in the text), each seen red once.
 - The highlight guard in section 1.
 - Deck: the golden record gains noun cells; Look's list order (people, nouns in reading
   order, found hidden nouns); a hidden noun absent before `AddDiscovery` and present
@@ -457,10 +506,7 @@ or sample it:
 | Decision | Why | If wrong |
 |---|---|---|
 | The slice is called 3n | 3h was used by the old split the roadmap says section 14 replaced | Rename in the roadmap and plan; nothing else changes |
-| "Named in full" ignores apostrophes, so "potters wheel" reaches "the potter's wheel" (BAR round 8 asked for one comparison built on the game's own name match, which drops apostrophes) | One comparison for the matcher, the give-way rules, the deck and the creature rule; the game's other name matches already ignore apostrophes | A player-visible widening no ruling named: if the owner says no, the comparison keeps apostrophes and typing them stays required |
 | Look, search and an unknown verb's noun fallback share one resolver; the fallback keeps its every-word rule | They disagreed on room 4161's "root-gap" (BAR round 8); the fallback reads whole sentences, so a loose match there would act on chatter | Keep three resolvers and accept that search and look can name different things |
-| The mob look trims "at", "in", "inside" and "the" in any case, as the player look does | One trim (BAR round 8); the mob look's own trim was "at" and "the", case-sensitive | Keep the mob trim; a scripted mob "look in X" then reads "in X" |
-| The noun highlight keeps its own per-line tag repair (`BalanceNounTags`) beside the old wrapper until that wrapper is folded into the game's main one | Folding the old wrapper changes text across the game and is its own reviewed change | Fold the wrapper first, and the repair goes with it |
 | The field is `noun_labels:`, a map beside `nouns:`, holding hidden noun labels too | One place per room; no change to the noun map or the `:` alias convention | A different name is a rename across the written labels |
 | A label's line break is written as a space ("ban- ners") | `ShortLabel` already breaks at spaces; a hyphen alone does not steer it (probe) | A different marker needs a layout rule of its own in `internal/buttons` |
 | The guard requires every noun to be found in its room text | The owner wants every noun highlighted; a noun the text never names cannot be | Drop that one check; the 166 text or key fixes go |
@@ -472,4 +518,12 @@ or sample it:
 | Unplaced nouns sort by their button text, not their key | The player reads the button ("sky", not "the sky") | Sort by key |
 | A noun made from an idle word must be found in an idle line the room shows, not in its description | The owner made such words nouns; their only mention is the idle line (5216 "a song trails off") | Require a description edit for each, reviewed in section 4 |
 | An alias is lit as its target, once | "Whole words, once" applies per noun, not per alias | Light each alias separately |
-| The web builder and admin `room noun` cannot set `noun_labels`; a noun they add or rename without one fails the guard in CI | Builder support is its own work; the guard catches the gap before a deploy | Add `noun_labels` to the builder (a follow-up issue) |
+
+## Owner exception: `noun_labels` writers (2026-12-08)
+
+The web builder and admin `room noun` cannot set or prune `noun_labels`, and stay so in
+this slice. Owner, 2026-12-08: "The web builder stuff can wait until we fix the web
+builder... I am the only admin, so can we make that work out of scope for this plan, but
+add it to the existing issue for fixing all of the web builder issues&reworking it". The
+work is recorded on #377 (Web builder rework arc). Until then a noun either writer adds,
+renames or deletes can leave the label guard red in CI.
