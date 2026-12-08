@@ -59,6 +59,10 @@ nouns:
     record, it is gone. The dust remembers the shape of
     what stood in it. That is all that remains of the
     work he did here.
+  tools: ":instruments"
+noun_labels:
+  shelter: Shel- ter
+  instruments: Tools
 idlemessages:
 - The fire ring holds no heat. It has not held heat for
   a long time.

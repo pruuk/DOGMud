@@ -44,6 +44,8 @@ nouns:
     it should. The sound of a boot on the stone arrives
     too sharp, too complete. The flat does not echo. It
     absorbs and returns nothing in kind.
+noun_labels:
+  silence: Si- lence
 idlemessages:
 - The wind is constant here. Absolutely constant. It does
   not gust or ease or shift direction. This is not what

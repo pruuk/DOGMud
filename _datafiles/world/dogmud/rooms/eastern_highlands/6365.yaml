@@ -31,8 +31,9 @@ exits:
 nouns:
   lean-to: >
     The poles have come down across the bedding, and the rotted cloth has
-    settled over what lies under it like a second coat. It would take only
-    a careful search to see.
+    settled over what lies under it like a second coat. Under it lie the
+    remains of a man, and the strap of his satchel. It would take only
+    a careful search to see more.
   remains: >
     What is left of him lies under the fallen poles, on his side, facing the
     grey. Nobody has moved him. A careful search would show the rest.
@@ -57,7 +58,8 @@ nouns:
     bank, gone grey, half-fallen. A ring of fire-stones sits cold at
     its mouth, the ash long since blown to nothing. A few small
     things are set about with a care that outlived their owner: a
-    tin cup, a bundle that was bedding once. On one of the lean-to
+    tin cup, a bundle that was bedding once, a flat hearthstone with a
+    chisel laid beside it. On one of the lean-to
     poles, low down, where a hand at rest by the fire could reach it,
     a name has been cut into the wood with a knife, careful and deep
     and often gone over (MAREN) as though the cutting of it were a
@@ -70,6 +72,12 @@ nouns:
     down in the small deliberate arrangement of someone who worked
     every day and expected to work again, and then one day did not,
     and never came to put them away.
+  stone: ":hearthstone"
+noun_labels:
+  remains: Re- mains
+  satchel: Satch- el
+  hearthstone: Stone
+  cleared face: Face
 idlemessages:
 - Wind moves the slack grey cloth of the lean-to a little and lets it
   fall. Nothing else here moves at all.

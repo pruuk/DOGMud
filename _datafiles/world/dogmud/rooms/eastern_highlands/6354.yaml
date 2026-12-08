@@ -58,6 +58,8 @@ nouns:
     finds no bottom and no flaw and no edge, and comes back with
     the same report every time, which is that there is nothing
     here it knows how to see.
+noun_labels:
+  surface: Sur- face
 idlemessages:
 - The surface holds the light without a flicker. Nothing moves on
   it because there is nothing on it that can move.

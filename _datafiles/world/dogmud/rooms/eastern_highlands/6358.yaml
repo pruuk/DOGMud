@@ -47,6 +47,8 @@ nouns:
     be measured. At a certain distance the mind quietly declines
     to keep counting and the eye lets the whole of it blur into
     one grey line that has no end that anyone here could walk to.
+noun_labels:
+  surface: Sur- face
 idlemessages:
 - The surface runs on north and it runs on south. Neither
   direction offers an end. The mind keeps reaching for one

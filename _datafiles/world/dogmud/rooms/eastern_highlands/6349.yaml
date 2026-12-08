@@ -44,6 +44,8 @@ nouns:
     base: a single clean cleft, as though the cairn was
     designed to demonstrate what was inside it. The inside
     is just stone. Solid all the way through.
+noun_labels:
+  lightning scar: Scar
 idlemessages:
 - The wind off the scoured flat to the east arrives without
   warmth. It has been coming from that direction for a

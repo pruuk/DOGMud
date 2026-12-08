@@ -30,13 +30,16 @@ nouns:
     is the plain fact that this place has a purpose and you are not it.
   watcher: >
     The berth is vast and upright, cut to fit a thing that was made to stand
-    here and wait. Nothing about it was meant to be left. It has the patience
+    here and wait, with room high in it for one round eye. Nothing about it
+    was meant to be left. It has the patience
     of a mountain and none of a mountain's innocence, and the longer you look
     the surer you are that what this place keeps watch with can be made again.
   eye: >
     High in the cut of the berth the wall leaves room for one round eye,
     turned toward the way you came in. The aim of it is exact, and standing
     in its line you feel seen, whether or not anything is looking.
+noun_labels:
+  watcher: Watch- er
 idlemessages:
 - The great berth faces the doorway, and nothing in this vault has ever asked
   it to face anywhere else.

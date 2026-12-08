@@ -47,6 +47,8 @@ nouns:
     of sight that no stone in this world was ever known to give.
     It does not flicker. It does not fade with the light. It is
     simply how the made thing meets the day.
+noun_labels:
+  surface: Sur- face
 idlemessages:
 - The light shifts a little and the sheen shifts with it,
   always wrong, never resolving into anything the eye can call

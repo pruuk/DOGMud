@@ -48,6 +48,8 @@ nouns:
     is the first place on the highland that has felt like being
     indoors, and it is not a building, and that is its own kind
     of wrong.
+noun_labels:
+  surface: Sur- face
 idlemessages:
 - The plateau line stands higher with every step. You are
   walking down under the level of the country now.

@@ -53,6 +53,8 @@ nouns:
     it the more the body insists on the harm it reads there, harm
     without a wound, a warning that only ever waits and never
     quite comes and never quite lets up.
+noun_labels:
+  surface: Sur- face
 idlemessages:
 - One more span of grey, and then one more, each the same as the
   last, and the sameness is worse than any change could be.

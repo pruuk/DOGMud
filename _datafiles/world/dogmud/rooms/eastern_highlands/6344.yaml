@@ -49,6 +49,8 @@ nouns:
     Between the basalt sheets, no tracks mark it.
     Whatever does not come here, does not come
     to these patches first.
+noun_labels:
+  cracked basalt: Basalt
 idlemessages:
 - A section of basalt shifts at the edge of a step
   and does not shift back to where it was.

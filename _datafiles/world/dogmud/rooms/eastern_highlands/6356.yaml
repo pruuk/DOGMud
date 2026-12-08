@@ -54,6 +54,8 @@ nouns:
     to follow. Most who reach a thing like this would already be
     walking the other way. The bend goes on regardless of which
     way anyone walks.
+noun_labels:
+  surface: Sur- face
 idlemessages:
 - The curve leans away to the south, so shallow it barely reads,
   and the shallowness is the whole of the horror, a bend that

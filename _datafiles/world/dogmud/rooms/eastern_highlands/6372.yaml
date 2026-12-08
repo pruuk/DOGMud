@@ -36,13 +36,6 @@ spawninfo:
   - mobid: 9553
     respawnrate: "30 real minutes"
 nouns:
-  keeper: >
-    A gaunt weathered figure at the foot of the door, keeping a small fire
-    in a place nothing living should want to be. Where you feel the wrong
-    of it in your teeth, the keeper feels nothing at all, long past
-    frightened, settled here like a spider at the one thread the whole
-    country runs to. She looks at you and weighs you, and does not get up.
-    Talk to her if you mean to go in.
   door: >
     Seamless, jointless, immense: a single made shape set into the grey
     face and closed so completely that it might be part of the face and not
@@ -71,6 +64,9 @@ nouns:
     and the hollow says, which is that a way in exists, and that it is not
     open to you, and that the shape of the key is the shape of the
     emptiness before your eyes.
+  hollow: ":depression"
+noun_labels:
+  depression: Hollow
 idlemessages:
 - The door stands shut across the end of the road, seamless and patient,
   and gives no sign that it knows you are there.

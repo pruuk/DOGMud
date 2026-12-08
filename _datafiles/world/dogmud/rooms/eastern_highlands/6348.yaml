@@ -47,6 +47,9 @@ nouns:
     the ground falls away south toward other, stranger
     country. Nothing moves at any distance the eye can
     account for. The highland does not encourage accounting.
+noun_labels:
+  columns: Col- umns
+  highland: High- land
 idlemessages:
 - The wind passes between the columns in complete silence.
   This is not a sheltered space. There is no reason for

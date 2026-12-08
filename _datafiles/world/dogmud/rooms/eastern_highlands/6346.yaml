@@ -58,6 +58,8 @@ nouns:
     inside is smoothed in a way the surrounding
     scree is not. The gap goes back further than
     the available light shows.
+noun_labels:
+  low opening: Open- ing
 idlemessages:
 - The smell is heavier near the south wall and the
   low opening. The wind down here does not dilute it.

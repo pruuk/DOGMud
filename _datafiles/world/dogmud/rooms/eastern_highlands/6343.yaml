@@ -48,6 +48,8 @@ nouns:
     none. At the horizon the sky and the ground
     resolve into the same texture and become
     indistinguishable.
+noun_labels:
+  highland floor: Floor
 idlemessages:
 - The wind crosses the open ground without obstruction
   and without warmth. It arrives and it continues.

@@ -48,6 +48,8 @@ nouns:
     From here it is no longer at arm's length. It is just ahead,
     and the way leads to it, and there is no other way to go but
     down and in after it.
+noun_labels:
+  descent: De- scent
 idlemessages:
 - The made thing bends down toward the east and the ground rises
   to close over it. Just past here it goes in.

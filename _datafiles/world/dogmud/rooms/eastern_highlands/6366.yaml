@@ -52,6 +52,9 @@ nouns:
     noticed you, and its noticing has a temperature, and the
     temperature is cold. Every animal part of you agrees on one thing
     only, which is to be elsewhere.
+noun_labels:
+  recesses: Re- cesses
+  attention: Atten- tion
 idlemessages:
 - The air over the nearest recess prickles sharp against your skin
   and does not ease while you stand within reach of it.
