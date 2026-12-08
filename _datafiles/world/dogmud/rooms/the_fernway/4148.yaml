@@ -10,10 +10,10 @@ description: >
   somewhere upstream. Mossed
   stepping stones mark the dry
   passage for those who want to keep their boots clean.
-  Patches of bright green watercress
-  cluster at the creek's slower bends; small brown
-  trout-shadows hold against the current near the deeper
-  pools.
+  A bright green watercress bed
+  spreads along the creek's slower bends; small brown
+  trout hold like shadows against the current near the
+  deeper pools.
 biome: forest
 coord:
   x: -10
@@ -38,7 +38,7 @@ nouns:
     manage. The moss on their tops is worn pale where
     boots have crossed; the moss on their sides is full
     deep green.
-  watercress: Bright green leafy clusters of watercress
+  watercress bed: Bright green leafy clusters of watercress
     grow in the creek's slower bends, the kind kitchen-
     gardens cultivate but here growing wild and abundant.
     Foragers gather it for salads and for the slight
@@ -51,6 +51,10 @@ nouns:
     disturbance and return slowly. Local children spend
     summer afternoons trying to tickle them into a basket;
     they are mostly unsuccessful.
+  cress bed: ":watercress bed"
+noun_labels:
+  stepping stones: Stones
+  watercress bed: Cress bed
 idlemessages:
 - The creek burbles steadily over the ford-stones.
 - A trout darts briefly into the shallows, then retreats.

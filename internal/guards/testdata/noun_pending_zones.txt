@@ -5,7 +5,6 @@ pothole_coulee
 south_road
 the_confluence
 the_empty_reach
-the_fernway
 the_foldweave
 thornwall_city
 thornwall_outskirts

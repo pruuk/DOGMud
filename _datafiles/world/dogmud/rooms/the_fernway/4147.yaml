@@ -49,6 +49,8 @@ nouns:
     Ashwick, packed earth between hedge-rows, leading to
     the hamlet's familiar fields. Ahead, the path
     narrows.
+noun_labels:
+  bracken: Brack- en
 idlemessages:
 - A wood pigeon calls twice from somewhere deep in the bracken, then is silent.
 - A breeze stirs the fern-tops into a long slow ripple.

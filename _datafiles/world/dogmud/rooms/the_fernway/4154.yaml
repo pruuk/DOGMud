@@ -53,6 +53,9 @@ nouns:
     rusted in the ash. Whoever scavenged the cottage
     after the family left took the iron arm but
     missed the hook in the ash.
+noun_labels:
+  farmstead: Farm- stead
+  kitchen garden: Garden
 idlemessages:
 - A breeze stirs the wild rosemary and the smell rises briefly across the yard.
 - A small bird picks at the sour apples and flies away unsatisfied.

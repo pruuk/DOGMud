@@ -52,6 +52,8 @@ nouns:
     forever and will keep walking forever, pleasant
     rather than alarming, the kind of pace that lets
     the mind unspool.
+noun_labels:
+  bracken: Brack- en
 idlemessages:
 - A breeze ripples the bracken-tops into a long slow wave that runs the length of the trail.
 - A small dry crackle from somewhere off the path. Something small is moving.

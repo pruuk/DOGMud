@@ -54,6 +54,8 @@ nouns:
     impressions where deer have bedded, and a few
     smaller impressions where foxes have done the
     same.
+noun_labels:
+  foxglove: Fox- glove
 idlemessages:
 - The wind moves through the foxglove flowers and the bells nod in unison.
 - A pheasant calls once from somewhere east in the glade and is silent.

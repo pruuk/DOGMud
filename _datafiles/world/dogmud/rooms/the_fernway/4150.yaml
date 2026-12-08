@@ -54,6 +54,9 @@ nouns:
     harvested by healers for pain-medicine; the
     flexible withies are cut by basket-weavers in
     spring.
+noun_labels:
+  backwater: Back- water
+  willows: Wil- lows
 idlemessages:
 - The heron shifts its weight from one leg to the other and freezes again.
 - A frog plunks into the shallows from somewhere on the southern bank.

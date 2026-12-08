@@ -52,6 +52,8 @@ nouns:
     occasional use but not maintained. A weathered
     wooden marker reads simply WEDDELL, perhaps the name
     of the family that once held the land down that way.
+noun_labels:
+  foxglove: Fox- glove
 idlemessages:
 - A jay screams from somewhere high in the oaks' canopy and is answered by another.
 - An acorn drops from above and clicks softly down through the branches.

@@ -47,6 +47,9 @@ nouns:
     ends, a wider track of packed earth and gravel
     visible past the trailhead, running west through
     open country toward the lake-town beyond.
+noun_labels:
+  elderberry: Elder- berry
+  pasture: Pas- ture
 idlemessages:
 - A bumblebee works its slow careful way through the elderberry flowers.
 - A breeze brings the smell of cut hay briefly across the trailhead from the west.
