@@ -36,6 +36,8 @@ nouns:
     history of the inn in its wood.
 spawninfo:
 - mobid: 251
+noun_labels:
+  fireplace: Fire- place
 idlemessages:
 - The fire shifts in the hearth, casting dancing shadows across the room.
 - A low murmur of conversation rises and falls among the tables.

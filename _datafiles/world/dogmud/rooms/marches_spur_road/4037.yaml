@@ -28,6 +28,7 @@ nouns:
     shorthand scratched into the wood. Some jars pulse faintly
     with chrysalis energy. Others are deliberately sealed with
     wax and stored facing the wall.
+  shelf: ":shelves"
   table: >
     A heavy oak table that has seen decades of use. The surface
     is a palimpsest of chemical burns, knife scores, and reagent
@@ -47,6 +48,8 @@ nouns:
     for channeling chrysalis energy. The accidental ones are
     larger and more chaotic. Experiments that did not go as
     planned.
+noun_labels:
+  shelves: Shelf
 idlemessages:
 - A sealed jar on the highest shelf pulses once with pale light,
   then goes dark.

@@ -71,6 +71,8 @@ nouns:
     a threadbare blanket. A staff leans against the wall beside
     it, within arm's reach. The blanket is worn thin but clean.
     Whoever sleeps here does so lightly.
+noun_labels:
+  cottage: Cot- tage
 idlemessages:
 - Coals shift in the fire pit, sending up a brief curl of herbal smoke.
 - A page turns in one of the crumbling books, stirred by a draught.

@@ -42,6 +42,8 @@ spawninfo:
 - itemid: 40039
   container: crates
   respawnrate: 5 real minutes
+noun_labels:
+  firepit: Fire- pit
 idlemessages:
 - The remaining roof beams creak and groan as the wind pushes against them.
 - A rat scurries along the base of the wall and disappears into the rubble.

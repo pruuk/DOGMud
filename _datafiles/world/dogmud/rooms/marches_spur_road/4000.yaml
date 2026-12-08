@@ -30,6 +30,8 @@ nouns:
     than the deep-cut tracks on the main road north. Whatever traffic
     passes this way is lighter and less frequent. Dust has settled into
     the grooves, softening their edges.
+noun_labels:
+  signpost: Sign- post
 idlemessages:
 - Wind rattles the signpost arms, making them creak on their bolts.
 - A tuft of dried grass tumbles across the fork and catches in the ruts.
