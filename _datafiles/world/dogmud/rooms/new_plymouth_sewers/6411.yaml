@@ -32,8 +32,8 @@ nouns:
     shadow already in it.
   grate: |-
     A dock grate sitting unfastened in its collar, worn smooth
-    underneath by the hands that shove it aside. The knotted
-    rope hanging from its bars does the rest of the arguing.
+    underneath by the hands that shove it aside. The
+    knotted rope hanging from its bars does the rest of the arguing.
   knotted rope: Hemp gone grey-black with handling, knotted at
     forearm intervals for climbing, made fast to the grate's bars
     above. It is a tool in daily use, supple, sound, and not
@@ -44,6 +44,9 @@ nouns:
     sea-scoured and dark; above it, ordinary sewer brick. The tide
     comes exactly this far, every day, twice, and has done so long
     enough to grow its own boundary marker.
+noun_labels:
+  knotted rope: Rope
+  barnacle line: Line
 idlemessages:
 - A gull's cry drops through the loose grate, absurdly bright
   against the tunnel's gloom.

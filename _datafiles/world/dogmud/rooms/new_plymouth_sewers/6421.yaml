@@ -34,6 +34,8 @@ nouns:
     nothing, not the coursing, not the module, not the stone.
     They simply filled what needed filling and moved on. The
     joins between the two ages are plain as a scar.
+noun_labels:
+  current: Cur- rent
 idlemessages:
 - The braided current parts around a fallen block and closes over
   again on the far side.

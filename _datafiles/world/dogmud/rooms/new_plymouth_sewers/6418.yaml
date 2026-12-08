@@ -47,6 +47,9 @@ nouns:
     whoever made it walked into the stone. Low down, where the track
     ends, the dust on the wall has been rubbed away in a small patch,
     about the height of a knee.
+noun_labels:
+  collapse: Col- lapse
+  coopers mark: Mark
 idlemessages:
 - The dry air out of the collapse keeps up its faint, steady
   draw.

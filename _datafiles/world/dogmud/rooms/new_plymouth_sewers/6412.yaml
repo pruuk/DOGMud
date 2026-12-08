@@ -32,6 +32,8 @@ nouns:
     its story plainly. The traffic came up and down this stair
     long before the brick arrived to meet it, and the brick, when
     it came, simply stopped where the older work began.
+noun_labels:
+  stonework: Stone- work
 idlemessages:
 - The air draws out of the west along the passage, even and
   unhurried, never varying its pace.

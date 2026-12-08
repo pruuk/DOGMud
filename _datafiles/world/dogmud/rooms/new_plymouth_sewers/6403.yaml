@@ -42,6 +42,10 @@ nouns:
     east wall, tinted the exact brown of the tanning vats. Where it
     strikes the channel it raises a thin steam that smells of lime
     and old hide. The brick beneath the pipe has been eaten soft.
+  runoff: ":run-off"
+noun_labels:
+  channel: Chan- nel
+  run-off: Run- off
 idlemessages:
 - The column of drain-light shifts as something passes over the cap
   in the yard above.

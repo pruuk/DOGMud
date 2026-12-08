@@ -39,6 +39,10 @@ nouns:
     share or continue. It is plainly older than the vault, older than
     the quarter, and the water has been failing to wear it down for
     all that time.
+  flows: ":confluence"
+noun_labels:
+  confluence: Flows
+  old stonework: Stone- work
 idlemessages:
 - The three flows shift their balance and the vault's voice changes
   pitch, settling into a new agreement.

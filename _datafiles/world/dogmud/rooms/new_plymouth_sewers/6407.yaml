@@ -45,6 +45,9 @@ nouns:
   daylight: What passes for it, a grey suggestion filtering through
     the packed grate, enough to silver the water's surface and no
     more. It is the closest thing to open air this tunnel is offered.
+noun_labels:
+  standing water: Water
+  daylight: Day- light
 idlemessages:
 - Cart wheels cross the grate overhead with a sound like slow thunder,
   and grit sifts down onto the water.

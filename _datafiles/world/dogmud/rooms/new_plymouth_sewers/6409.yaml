@@ -39,6 +39,10 @@ nouns:
     side of every ring. Whatever got hauled through here came up
     from the harbor, not down to it, in a working age that ended
     long before the landing's present tenants took up their trade.
+noun_labels:
+  channel: Chan- nel
+  walkway: Walk- way
+  hauling rings: Rings
 idlemessages:
 - The channel's rush deepens for a moment as some greater volume
   comes through from the junction and hurries past.

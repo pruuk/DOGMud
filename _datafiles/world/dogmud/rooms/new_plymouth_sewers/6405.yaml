@@ -32,6 +32,9 @@ nouns:
     men, now chiseled to an hourglass waist by patient teeth. The
     tooth-marks overlap in layers, oldest darkened, newest pale.
     It still holds. It will not hold forever.
+noun_labels:
+  walkway: Walk- way
+  droppings: Drop- pings
 idlemessages:
 - A skitter of small claws crosses the brick somewhere beyond the
   lamplight, hurried and then abruptly silent.

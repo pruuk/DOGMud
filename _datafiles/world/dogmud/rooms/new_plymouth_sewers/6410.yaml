@@ -49,6 +49,8 @@ nouns:
     third tread down lies a single long white scale, dry and
     horn-hard, big as a thumbnail three times over. Something shed
     it on the way up. The stair was here first. It goes down.
+noun_labels:
+  lantern: Lan- tern
 idlemessages:
 - Water laps at the tide-marks in the alcove, checking its old
   measurements.
