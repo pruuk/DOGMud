@@ -199,11 +199,29 @@ func TestLook_ANounNamedInFullBeatsAnItemNotNamedInFull(t *testing.T) {
 		setLamp(t, user, room, 90, messaging.SightFull)
 		carry(t, user, items.New(c.itemId))
 		old := room.Nouns
+		t.Cleanup(func() { room.Nouns = old })
 		room.Nouns = map[string]string{c.word: "Something of the room alone."}
 		require.Contains(t, lookOutput(t, user, room, c.word), "Something of the room alone.", c.name)
-		require.Contains(t, strings.ToLower(lookOutput(t, user, room, c.name)), strings.ToLower(c.name), c.name)
-		room.Nouns = old
+		out := lookOutput(t, user, room, c.name)
+		require.Contains(t, strings.ToLower(out), strings.ToLower(c.name), c.name)
+		require.NotContains(t, out, "Something of the room alone.", c.name)
 	}
+}
+
+// A carried item named by its full name still wins over a room noun of the
+// same name: `look iron sword` shows the sword, not the noun "iron sword".
+func TestLook_AnItemNamedExactlyBeatsANounOfItsName(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	setLamp(t, user, room, 90, messaging.SightFull)
+	carry(t, user, items.New(10001)) // the seeded Iron Sword
+	old := room.Nouns
+	t.Cleanup(func() { room.Nouns = old })
+	room.Nouns = map[string]string{"iron sword": "A sword-shaped scorch on the wall."}
+
+	out := lookOutput(t, user, room, "iron sword")
+	require.Contains(t, out, `You look at the <ansi fg="item">`)
+	require.NotContains(t, out, "A sword-shaped scorch on the wall.")
 }
 
 // Both spellings reach a noun with an apostrophe (owner 2026-12-08: "As long
@@ -214,7 +232,9 @@ func TestLook_ANounWithAnApostropheIsReachedWithOrWithoutIt(t *testing.T) {
 	setLamp(t, user, room, 90, messaging.SightFull)
 	old := room.Nouns
 	t.Cleanup(func() { room.Nouns = old })
-	room.Nouns = map[string]string{"the potter's wheel": "A wheel."}
+	// The sibling "wheel" makes the test mean something: a matcher that loses
+	// the whole name falls back to the word and reaches the cart wheel.
+	room.Nouns = map[string]string{"the potter's wheel": "A wheel.", "wheel": "A cart wheel."}
 	for _, typed := range []string{"potter's wheel", "potters wheel"} {
 		require.Contains(t, lookOutput(t, user, room, typed), `You look at the <ansi fg="noun">potter's wheel</ansi>:`, typed)
 	}

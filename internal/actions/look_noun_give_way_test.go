@@ -35,6 +35,20 @@ func TestResolveLook_ACreatureMatchedInPartGivesWay(t *testing.T) {
 	assert.NotEqual(t, LookCreature, ResolveLook(s.actor("mob"), "bar").Kind, "a mob looker")
 }
 
+// A creature named exactly still wins over a noun of the same name: a mob
+// named "Well" in a room with the noun "well" (the spec's own example).
+func TestResolveLook_ACreatureNamedExactlyBeatsANounOfItsName(t *testing.T) {
+	t.Cleanup(keywords.SeedKeywordsForTest())
+	s := newGateScene(t, gateLit)
+	s.mob.Character.Name = "Well"
+	s.room.Nouns = map[string]string{"well": "A mossy well."}
+	me := s.actor("player")
+
+	res := ResolveLook(me, "well")
+	require.Equal(t, LookCreature, res.Kind, "look well gave the mob named Well away to the noun")
+	assert.False(t, res.Target.IsPlayer())
+}
+
 func TestResolveLook_APlayerMatchedInPartGivesWay(t *testing.T) {
 	t.Cleanup(keywords.SeedKeywordsForTest())
 	s := newGateScene(t, gateLit)

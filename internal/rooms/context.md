@@ -266,7 +266,10 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   of a multi-word name, singular/plural spellings; it is lenient for `look`
   and settles for any one word it recognises. `NounNamedBy` returns the key
   only when every typed word is a word of one of that noun's names, so a
-  sentence that mentions a noun names nothing. Quest triggers match on it
+  sentence that mentions a noun names nothing. Its words compare in
+  `NameForm` (a leading article optional, case and apostrophes ignored), so
+  `potters wheel` and `potter's wheel` both name `the potter's wheel`, as
+  look's `FindLookNoun` reaches it. Quest triggers match on it
   (`questengine.EventDetails.RoomNoun`), so a quest written with the room's
   noun key accepts every name the room accepts.
   A hyphen matches a space on both sides (`util.NounHyphenFold`): the room
@@ -274,7 +277,8 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   finds it; a key typed exactly as authored (`bench-vise`) is taken as is
   first. `FindNoun` folds the keys and alias targets (`foldedNouns`), runs
   the lookup (`findNounIn`) and maps the result back to the authored key;
-  `NounNamedBy` and `FindHiddenNoun` fold the same way.
+  `NounNamedBy` and the hidden-noun match (`findHiddenNounIn`, over the
+  found keys only, in `FindLookNoun`) fold the same way.
 
 ### Biome System (`biomes.go`)
 - **BiomeInfo**: Environmental definitions affecting room behavior

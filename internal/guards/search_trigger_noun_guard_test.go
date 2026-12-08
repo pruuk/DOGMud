@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/quests"
@@ -17,7 +18,8 @@ import (
 // for `search` on a noun its room does not have. A search trigger with a noun
 // the room neither shows (a room noun, matched the way the engine matches it:
 // rooms.Room.NounNamedBy, hyphen and plural folding included) nor hides (a
-// hidden noun key) can never fire, and nothing else reports it. A trigger
+// hidden noun search reaches once found, hiddenNounReachedOnceFound) can
+// never fire, and nothing else reports it. A trigger
 // with no noun listens to the whole room and is not checked.
 func checkSearchTriggerNouns(qs []quests.Quest, roomLookup func(int) *rooms.Room) []string {
 	var bad []string
@@ -35,13 +37,25 @@ func checkSearchTriggerNouns(qs []quests.Quest, roomLookup func(int) *rooms.Room
 			if r.NounNamedBy(tr.Noun) != "" {
 				continue
 			}
-			if _, _, ok := r.FindHiddenNoun(tr.Noun); ok {
+			if hiddenNounReachedOnceFound(r, tr.Noun) {
 				continue
 			}
 			bad = append(bad, where+": the room has no such noun or hidden noun")
 		}
 	}
 	return bad
+}
+
+// hiddenNounReachedOnceFound reports whether noun reaches one of r's hidden
+// nouns through search's own resolver (rooms.Room.FindLookNoun) for a
+// character who has found every hidden noun of the room.
+func hiddenNounReachedOnceFound(r *rooms.Room, noun string) bool {
+	char := &characters.Character{}
+	for key := range r.HiddenNouns {
+		char.AddDiscovery(r.RoomId, key)
+	}
+	key, _, hidden := r.FindLookNoun(char, noun)
+	return key != "" && hidden
 }
 
 func countSearchTriggers(qs []quests.Quest) int {

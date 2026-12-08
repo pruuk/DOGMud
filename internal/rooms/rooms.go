@@ -2615,20 +2615,6 @@ func (r *Room) hiddenNounKeysKnownTo(char *characters.Character) []string {
 	return known
 }
 
-// FindHiddenNoun looks up a hidden noun by key, over every hidden key
-// (findHiddenNounIn). Returns the noun key, the HiddenNoun, and true if
-// found. Returns empty values and false if not.
-func (r *Room) FindHiddenNoun(search string) (string, HiddenNoun, bool) {
-	if r.HiddenNouns == nil {
-		return "", HiddenNoun{}, false
-	}
-	key := findHiddenNounIn(slices.Sorted(maps.Keys(r.HiddenNouns)), search)
-	if key == `` {
-		return "", HiddenNoun{}, false
-	}
-	return key, r.HiddenNouns[key], true
-}
-
 // findHiddenNounIn is the key of keys search names: the key itself, else
 // util.FindMatchIn's exact then close match, then the same over the
 // hyphen-folded keys (a hyphen matches a space on both sides, see FindNoun).
@@ -2928,9 +2914,13 @@ func findNounIn(nouns map[string]string, noun string) (foundNoun string, nounDes
 // is lenient for `look` and settles for any one word it recognises, the
 // result counts only when every word of phrase is a word of one of that
 // noun's names (or a singular/plural spelling of one): "floor board" names
-// `floorboard` through its alias, "i found the board" names nothing. Quest
-// triggers match on it (questengine.EventDetails.RoomNoun), and every
-// command's words reach them, so a sentence must not.
+// `floorboard` through its alias, "i found the board" names nothing. Words
+// compare in NameForm, the one full-name comparison (a leading article
+// optional, case and apostrophes ignored, hyphen or space), so it agrees with
+// FindLookNoun: "potters wheel" and "potter's wheel" both name "the potter's
+// wheel" (owner 2026-12-08, 3n). Quest triggers match on it
+// (questengine.EventDetails.RoomNoun), and every command's words reach them,
+// so a sentence must not.
 func (r *Room) NounNamedBy(phrase string) string {
 	phrase = util.NounHyphenFold(strings.ToLower(strings.TrimSpace(phrase)))
 	if phrase == "" || len(r.Nouns) == 0 {
@@ -2945,11 +2935,15 @@ func (r *Room) NounNamedBy(phrase string) string {
 		if name != key && desc != ":"+key {
 			continue
 		}
-		for w := range strings.FieldsSeq(util.NounHyphenFold(strings.ToLower(name))) {
+		for w := range strings.FieldsSeq(NameForm(name)) {
 			words[w] = true
 		}
 	}
-	for w := range strings.FieldsSeq(phrase) {
+	typed := NameForm(phrase)
+	if typed == "" {
+		return ""
+	}
+	for w := range strings.FieldsSeq(typed) {
 		if words[w] {
 			continue
 		}
