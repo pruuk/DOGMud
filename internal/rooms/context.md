@@ -231,15 +231,19 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   figures or empty. It replaced the unused `Mob.QuestFlags` star (#375 R9).
 - **Description modifiers**: `descriptionWithModifiers` applies each active
   mutator's prepend, append or replace text BEFORE the wrap, and
-  `wrapDescriptionParts` wraps each part as plain text, highlights nouns,
-  then colours each line, so a long modifier (the sanctuary line) wraps
-  with the description and beside the minimap (#455).
-- **Noun highlighting**: `highlightNouns` tags the first visible occurrence
-  of each room noun per line, longest noun first, never inside tag markup.
-  It runs on the plain wrapped line, before any modifier colour pattern
-  (which leaves existing tags alone) and before the minimap joins the line,
-  so nouns stay highlighted under a recolour (wildfire), inside a coloured
-  modifier, and never rewrite a map tag's attribute (#455).
+  `wrapDescriptionParts` lights each part's nouns, wraps it, balances the
+  noun tags per line, then colours each line, so a long modifier (the
+  sanctuary line) wraps with the description and beside the minimap (#455).
+- **Noun highlighting**: `Room.HighlightText` (the finder,
+  `FindNounSpans`, through `HighlightNouns`) lights each noun once, at its
+  first full-name mention in a part's unwrapped text, never inside tag
+  markup. `BalanceNounTags` then closes a noun tag the wrap split at the
+  line's end and reopens it on the next line, so every line holds whole
+  tags before any modifier colour pattern (which leaves whole tags alone)
+  and before the minimap joins the line: nouns stay highlighted under a
+  recolour (wildfire), inside a coloured modifier, and never rewrite a map
+  tag's attribute (#455). `BalanceNounTags` goes when #1012 folds
+  `util.SplitString` into `messaging.WrapAnsi`, which reopens tags itself.
 - **Noun lookup**: `FindNoun` resolves what a player typed to a noun key
   and description: exact key, data alias (`board: ":floorboard"`), a word
   of a multi-word name, singular/plural spellings; it is lenient for `look`
@@ -977,8 +981,7 @@ Every sender passes `UserRecord.WrapWidth()` as the pipeline's width.
 `GetDetails` wraps the description to the viewer's `WrapWidth()`, and to
 that less the minimap's 7 columns beside a minimap. A viewer 42 columns wide
 or narrower (`minimapAboveWidth`) gets the minimap above the prose instead,
-and the prose takes the whole width. `GetDescriptionFormatted` uses the width
-it is given.
+and the prose takes the whole width.
 
 ## Special Considerations
 - **Memory management**: Rooms automatically unload when empty to conserve memory

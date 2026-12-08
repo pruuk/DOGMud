@@ -2,7 +2,6 @@ package rooms
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
@@ -122,11 +121,10 @@ func GetDetails(r *Room, user *users.UserRecord, tinymap ...[]string) RoomTempla
 	// admin-only by accident. Discoverability for everyone beats a
 	// vestigial perk.
 	//
-	// Nouns are highlighted on each wrapped plain line, before any colour
-	// pattern and before the minimap joins the line: a noun the description
-	// lacks ("water") otherwise matched inside a map tag's attribute and
-	// broke the tag (#455).
-	nouns := r.Nouns
+	// Nouns are lit on each part's unwrapped text (wrapDescriptionParts),
+	// before any colour pattern and before the minimap joins the line: a
+	// noun the description lacks ("water") otherwise matched inside a map
+	// tag's attribute and broke the tag (#455).
 
 	// A mutator's description modifier joins the description BEFORE the
 	// wrap, so a long modifier wraps with the rest (#455).
@@ -138,12 +136,12 @@ func GetDetails(r *Room, user *users.UserRecord, tinymap ...[]string) RoomTempla
 		// the prose takes the full width. Only telnet reaches here; the web
 		// client never draws the minimap (look.go).
 		lines := append([]string{}, tinymap[0]...)
-		lines = append(lines, wrapDescriptionParts(descParts, user.WrapWidth(), nouns)...)
+		lines = append(lines, wrapDescriptionParts(descParts, user.WrapWidth(), r)...)
 		details.Description = strings.Join(lines, "\n")
 	} else if len(tinymap) > 0 {
 		desclineWidth := user.WrapWidth() - 7 // 7 is the width of the tinymap
 		padding := 1
-		description := wrapDescriptionParts(descParts, desclineWidth-padding, nouns)
+		description := wrapDescriptionParts(descParts, desclineWidth-padding, r)
 
 		for i := 0; i < len(tinymap[0]); i++ {
 			if i > len(description)-1 {
@@ -157,7 +155,7 @@ func GetDetails(r *Room, user *users.UserRecord, tinymap ...[]string) RoomTempla
 		details.Description = strings.Join(description, "\n")
 	} else {
 
-		roomDesc := wrapDescriptionParts(descParts, user.WrapWidth(), nouns)
+		roomDesc := wrapDescriptionParts(descParts, user.WrapWidth(), r)
 
 		details.Description = strings.Join(roomDesc, "\n")
 	}
@@ -616,104 +614,18 @@ func descriptionWithModifiers(r *Room, description string) []descriptionPart {
 	return parts
 }
 
-// wrapDescriptionParts wraps each part to width as plain text, highlights
-// the room nouns on each wrapped line, then colours it. A colour pattern
-// tags every rune, so wrapping the tagged text could break a word in two
-// and highlighting it could never match a noun; doing both on the plain
-// line cannot. ApplyColorPattern leaves the noun tags it finds alone, so a
-// noun keeps its highlight in the description and in any modifier, coloured
-// or not (#455).
-func wrapDescriptionParts(parts []descriptionPart, width int, nouns map[string]string) []string {
+// wrapDescriptionParts lights each part's nouns on its unwrapped text
+// (HighlightNouns, the one highlighter), wraps it (util.SplitString treats
+// tags as zero width), balances any noun tag the wrap split
+// (BalanceNounTags), then colours each line. ApplyColorPattern leaves whole
+// noun tags alone, so a noun keeps its highlight in the description and in
+// any modifier, coloured or not (#455).
+func wrapDescriptionParts(parts []descriptionPart, width int, r *Room) []string {
 	var lines []string
 	for _, p := range parts {
-		for _, line := range util.SplitString(p.text, width) {
-			line = highlightNouns(line, nouns)
+		for _, line := range BalanceNounTags(util.SplitString(r.HighlightText(p.text), width)) {
 			lines = append(lines, colorpatterns.ApplyColorPattern(line, p.colorPattern))
 		}
 	}
 	return lines
-}
-
-// highlightNouns wraps the first visible occurrence of each room noun on one
-// description line in a noun colour tag. Only text outside tag markup can
-// match, so a noun never lands inside an attribute such as
-// fg="map-deep-water" (#455). Longer nouns claim their span first, so "deep
-// water" is not split by "water", and a noun an author already tagged
-// (">noun</ansi>") is left alone.
-func highlightNouns(line string, nouns map[string]string) string {
-	if len(nouns) == 0 {
-		return line
-	}
-
-	// blocked marks every byte that is tag markup or already claimed.
-	blocked := make([]bool, len(line))
-	inTag := false
-	for i := 0; i < len(line); i++ {
-		if line[i] == '<' {
-			inTag = true
-		}
-		blocked[i] = inTag
-		if line[i] == '>' {
-			inTag = false
-		}
-	}
-
-	ordered := make([]string, 0, len(nouns))
-	for noun := range nouns {
-		if noun != `` {
-			ordered = append(ordered, noun)
-		}
-	}
-	sort.Slice(ordered, func(a, b int) bool {
-		if len(ordered[a]) != len(ordered[b]) {
-			return len(ordered[a]) > len(ordered[b])
-		}
-		return ordered[a] < ordered[b]
-	})
-
-	type span struct{ start, end int }
-	var spans []span
-	for _, noun := range ordered {
-		if strings.Contains(line, `>`+noun+`</ansi>`) {
-			continue
-		}
-		for from := 0; from <= len(line)-len(noun); {
-			idx := strings.Index(line[from:], noun)
-			if idx < 0 {
-				break
-			}
-			start, end := from+idx, from+idx+len(noun)
-			free := true
-			for j := start; j < end; j++ {
-				if blocked[j] {
-					free = false
-					break
-				}
-			}
-			if free {
-				for j := start; j < end; j++ {
-					blocked[j] = true
-				}
-				spans = append(spans, span{start, end})
-				break
-			}
-			from = start + 1
-		}
-	}
-	if len(spans) == 0 {
-		return line
-	}
-
-	sort.Slice(spans, func(a, b int) bool { return spans[a].start < spans[b].start })
-	var b strings.Builder
-	last := 0
-	for _, s := range spans {
-		b.WriteString(line[last:s.start])
-		b.WriteString(`<ansi fg="noun">`)
-		b.WriteString(line[s.start:s.end])
-		b.WriteString(`</ansi>`)
-		last = s.end
-	}
-	b.WriteString(line[last:])
-	return b.String()
 }

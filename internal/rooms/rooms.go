@@ -2159,19 +2159,6 @@ func (r *Room) HasVisited(id int, vType VisitorType) bool {
 	return ok
 }
 
-func (r *Room) GetDescriptionFormatted(lineSplit int, highlightNouns bool) string {
-
-	desc := util.SplitStringNL(r.GetDescription(), lineSplit)
-
-	if highlightNouns {
-		for noun := range r.Nouns {
-			desc = strings.ReplaceAll(desc, noun, fmt.Sprintf(`<ansi fg="noun">%s</ansi>`, noun))
-		}
-	}
-
-	return desc
-}
-
 func (r *Room) GetDescription() string {
 	return r.Description
 }

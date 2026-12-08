@@ -254,6 +254,41 @@ const (
 	nounTagClose = `</ansi>`
 )
 
+// BalanceNounTags closes a noun tag the wrap left open at a line's end and
+// reopens it at the next line's start, so every line holds whole tags: the
+// colour wrapper shields only whole tags (colorpatterns.ApplyColors) and the
+// minimap is appended to each line beside the text. An open tag the wrap
+// left with nothing after it (util.SplitString keeps a zero-width tag on
+// the line before a word it moves down, BAR round 2) moves to the next
+// line, with the space before it, so no empty tag is written. A noun span
+// never holds "<" (FindNounSpans skips markup), so the first close after
+// an open is its own.
+//
+// It repairs util.SplitString's lines and measures no width (owner
+// 2026-12-08: a second copy beside the wrapper, "that seems fine"). It goes
+// with #1012, which folds SplitString into messaging.WrapAnsi; WrapAnsi
+// closes and reopens open tags at a fold itself (wrap.go:53-57), and that
+// fold awaits its own snapshot review (one_word_wrapper_guard_test.go:57-61).
+func BalanceNounTags(lines []string) []string {
+	carry := false
+	for i, l := range lines {
+		if carry {
+			l = nounTagOpen + l
+		}
+		if before, bare := strings.CutSuffix(l, nounTagOpen); bare {
+			lines[i], carry = strings.TrimRight(before, ` `), true
+			continue
+		}
+		o := strings.LastIndex(l, nounTagOpen)
+		carry = o >= 0 && !strings.Contains(l[o+len(nounTagOpen):], nounTagClose)
+		if carry {
+			l += nounTagClose
+		}
+		lines[i] = l
+	}
+	return lines
+}
+
 // TextNounSpans are the spans HighlightText lights in room text (its
 // description, a noun's text, an idle line).
 func (r *Room) TextNounSpans(text string) []NounSpan {

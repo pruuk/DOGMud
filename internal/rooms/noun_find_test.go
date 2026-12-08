@@ -1,6 +1,9 @@
 package rooms
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestHighlightNouns_FindsNounsAsTheMatcherDoes(t *testing.T) {
 	tag := func(s string) string { return `<ansi fg="noun">` + s + `</ansi>` }
@@ -106,6 +109,31 @@ func TestNounSpans_AreSortedAndKeyedByTheNoun(t *testing.T) {
 	spans = FindNounSpans("a floor board creaks", map[string]string{"floorboard": "x", "floor board": ":floorboard"})
 	if len(spans) != 1 || spans[0].Key != "floorboard" {
 		t.Fatalf("alias spans = %+v", spans)
+	}
+}
+
+func TestBalanceNounTags(t *testing.T) {
+	const open, closeTag = `<ansi fg="noun">`, `</ansi>`
+	cases := []struct {
+		name  string
+		lines []string
+		want  []string
+	}{
+		{"a tag over three lines",
+			[]string{"x " + open + "old", "market", "cross" + closeTag + " here"},
+			[]string{"x " + open + "old" + closeTag, open + "market" + closeTag, open + "cross" + closeTag + " here"}},
+		{"a bare open tag at a line's end moves down",
+			[]string{"x the " + open, "market cross" + closeTag + " here"},
+			[]string{"x the", open + "market cross" + closeTag + " here"}},
+		{"whole tags and untagged lines are unchanged",
+			[]string{"plain line", "a " + open + "well" + closeTag + " here", ""},
+			[]string{"plain line", "a " + open + "well" + closeTag + " here", ""}},
+	}
+	for _, c := range cases {
+		got := BalanceNounTags(append([]string{}, c.lines...))
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		}
 	}
 }
 

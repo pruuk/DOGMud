@@ -67,9 +67,11 @@ var oneWrapperAllowed = map[string]string{
 	"internal/rooms.wrapProse": "Folds authored room YAML prose into lines that YAML folding " +
 		"rejoins into exactly the input (byte counts, single spaces only, refuses a word wider " +
 		"than the line); a file-format job, not text sent to a player.",
-	"internal/rooms.wrapDescriptionParts": "Wraps each description part with util.SplitString " +
-		"(not its own word loop), then highlights nouns and colours each plain line; it moves " +
-		"to messaging.WrapAnsi when SplitString is folded in.",
+	"internal/rooms.wrapDescriptionParts": "Wraps each description part, its nouns already lit, " +
+		"with util.SplitString (not its own word loop), balances the noun tags the wrap split " +
+		"(rooms.BalanceNounTags) and colours each line; it moves to messaging.WrapAnsi when " +
+		"SplitString is folded in (#1012), and rooms.BalanceNounTags goes with it, since " +
+		"WrapAnsi already closes and reopens open tags at a fold.",
 	"internal/templates.wrapBreak": "Its loop only splits a word wider than a whole line into " +
 		"line-wide pieces (player-written signs and runes); the wrapping itself is wrapText, " +
 		"which is messaging.WrapAnsi.",

@@ -1418,25 +1418,6 @@ func TestRoom_AddTemporaryExit(t *testing.T) {
 	})
 }
 
-// ─── GetDescriptionFormatted ────────────────────────────────────────────────
-
-func TestRoom_GetDescriptionFormatted(t *testing.T) {
-	t.Run("no nouns", func(t *testing.T) {
-		r := &Room{Description: "A simple room."}
-		desc := r.GetDescriptionFormatted(80, false)
-		assert.Contains(t, desc, "A simple room.")
-	})
-
-	t.Run("with noun highlighting", func(t *testing.T) {
-		r := &Room{
-			Description: "There is a torch on the wall.",
-			Nouns:       map[string]string{"torch": "a fiery torch"},
-		}
-		desc := r.GetDescriptionFormatted(80, true)
-		assert.Contains(t, desc, `<ansi fg="noun">torch</ansi>`)
-	})
-}
-
 // ─── GetAllRoomIds ──────────────────────────────────────────────────────────
 
 func TestGetAllRoomIds(t *testing.T) {
@@ -2144,19 +2125,6 @@ func TestRoom_AddSign_MultiplePrivate(t *testing.T) {
 	replaced := r.AddSign("Rune A2", 10, 7)
 	assert.True(t, replaced)
 	assert.Len(t, r.Signs, 2)
-}
-
-// ─── Room.GetDescriptionFormatted with long text ────────────────────────────
-
-func TestRoom_GetDescriptionFormatted_NoNouns(t *testing.T) {
-	r := &Room{
-		Description: "Short room.",
-		Nouns:       map[string]string{"something": "desc"},
-	}
-	// With highlight but noun not in text
-	desc := r.GetDescriptionFormatted(80, true)
-	assert.Contains(t, desc, "Short room.")
-	assert.NotContains(t, desc, "<ansi")
 }
 
 // ─── Room.FindOnFloor with multiple items ───────────────────────────────────

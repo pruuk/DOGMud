@@ -227,8 +227,8 @@ func TestQuest28_FightLinesAreWhispered(t *testing.T) {
 // TestQuest28_LookLessonIsAHighlightedNoun: the room-noun lesson (owner
 // ruling 2026-10-17) asks for `look guide` and Dewey points at the words
 // shown in a different color, so "guide" must be a noun of room 6258 that
-// its description names (rooms.highlightNouns colors only a noun the
-// visible text contains, case-sensitive).
+// its description names (rooms.HighlightNouns colors only a noun the
+// visible text spells in full, as whole words).
 func TestQuest28_LookLessonIsAHighlightedNoun(t *testing.T) {
 	var room struct {
 		Description string            `yaml:"description"`

@@ -178,8 +178,9 @@ slug; with ansitags v1.1.0 a spaced `fg="map-deep water"` matches no alias
 and the tile only loses its colour. The tags that printed as raw text in the
 #455 playtest came from room noun highlighting rewriting a word inside a map
 tag's attribute (`fg="map-deep-<ansi fg="noun">water</ansi>"`);
-`rooms.highlightNouns` now matches visible text only and runs before the
-minimap joins the line. `ColorizeLegendLine` walks a line
+`rooms.HighlightNouns` now matches visible text only and lights each
+description part on its unwrapped text; the wrapped lines get their noun tags
+balanced per line (`rooms.BalanceNounTags`) before the minimap joins them. `ColorizeLegendLine` walks a line
 once, rune by rune, so a symbol inside a tag it already wrote is never
 rewritten. `usercommands/look.go` (minimap), `usercommands/skill.map.go` and
 the `mapslug` template function use it; `maps/map.template`,
