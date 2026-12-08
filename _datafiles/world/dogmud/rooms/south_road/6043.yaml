@@ -39,6 +39,9 @@ nouns:
     to rot, gone hard and brown as walnuts. Wasps work the few that split,
     drunk and slow in the heat. They crunch like gravel if you tread on
     them.
+noun_labels:
+  abandoned cart: Cart
+  windfalls: Wind- falls
 idlemessages:
 - A dry branch creaks overhead in the heat, though no wind moves it.
 - The far rumble of cartwheels rises briefly from the valley road and fades.

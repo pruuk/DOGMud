@@ -39,6 +39,8 @@ nouns:
     Under a slab you find a coil of binding-twine, a blunt pruning-knife,
     and a stoppered gourd of water gone warm, the small kit a vineyard hand
     leaves where it will be wanted again tomorrow.
+noun_labels:
+  drystone gap: Gap
 idlemessages:
 - A lizard suns itself motionless on the warm coping of the wall, then is
   gone too fast to follow.

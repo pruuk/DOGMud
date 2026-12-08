@@ -36,6 +36,8 @@ nouns:
     your fingers in it and you feel where the valley's wealth comes from:
     snowmelt led patiently down from the high country to wake the warm dry
     ground.
+noun_labels:
+  picking ladder: Lad- der
 idlemessages:
 - A ripe fig drops from a laden branch and bursts soft on the road.
 - The irrigation ditch chuckles past, and somewhere down the rows a picker

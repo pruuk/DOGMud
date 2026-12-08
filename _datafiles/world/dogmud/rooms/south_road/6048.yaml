@@ -39,6 +39,9 @@ nouns:
     layered pale clay over bands of iron-red stone. They hold the heat long
     after the sun has moved on, so the descent stays warm into the evening,
     and swallows nest in holes drilled all along the upper bands.
+noun_labels:
+  wayside shrine: Shrine
+  cuttings: Cut- tings
 idlemessages:
 - Heat shimmers up off the red rock of the cutting, bending the air above
   the road.

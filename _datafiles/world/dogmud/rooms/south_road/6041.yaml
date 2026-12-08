@@ -36,6 +36,9 @@ nouns:
     of driven beasts. The dust holds a cast of prints if you stoop to it:
     cloven sheep, broad cattle, and over them all the deep twin ruts of
     laden carts rolling down empty and coming back heavy.
+noun_labels:
+  milestone: Mile- stone
+  drystone wall: Wall
 idlemessages:
 - A hot wind moves up the road from the valley, carrying dust and the far
   sound of bells.

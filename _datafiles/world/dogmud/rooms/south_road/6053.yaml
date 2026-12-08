@@ -46,6 +46,10 @@ nouns:
     walls ringed pale where the level has dropped week by week. A wooden lid
     leans beside it, no longer needed. There is nothing in it worth guarding
     any more, and that is the whole tragedy of the place.
+noun_labels:
+  dried channel: Chan- nel
+  farmwife: Farm- wife
+  cracked cistern: Cis- tern
 idlemessages:
 - The farmstead dog starts up again, throws itself to the end of its chain,
   and is hauled back to silence.

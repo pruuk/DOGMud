@@ -37,6 +37,10 @@ nouns:
     lawn by the flocks and starred with the yellow of tormentil. From up
     here the sheep look like scattered chalk; their bells carry better than
     they do, a sound that means someone, somewhere below, is watching them.
+noun_labels:
+  drystone fold: Fold
+  whitethorn: White- thorn
+  pasture: Pas- ture
 idlemessages:
 - A scatter of sheep-bells swells as the flock shifts, then settles back to
   its lazy clonking.

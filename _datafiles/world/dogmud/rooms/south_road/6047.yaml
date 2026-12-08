@@ -39,6 +39,8 @@ nouns:
     walls and roofs catches the afternoon light: the valley's market town,
     a long day's easy walk down the descending road. Even at this distance
     you can make out the dark stipple of orchards crowding close around it.
+noun_labels:
+  irrigation channels: Chan- nels
 idlemessages:
 - A hawk hangs motionless on the updraft below the overlook, level with your
   eyes, then peels away over the valley.

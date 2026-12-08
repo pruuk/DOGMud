@@ -32,6 +32,8 @@ nouns:
     the other, facing the orchards, an apple. Whoever set it understood
     the road as a seam between two harvests, and meant anyone passing to
     feel the change underfoot.
+noun_labels:
+  boundary stone: Stone
 idlemessages:
 - A dry warmth rolls up the road from the south, and the orchard leaves
   behind you stir without quite cooling you.

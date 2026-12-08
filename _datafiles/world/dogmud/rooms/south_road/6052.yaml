@@ -39,6 +39,8 @@ nouns:
     back. It dies in stripes that follow the dry channels, a slow map of
     where the water no longer goes. This is proof, if any were needed, that
     drought here is a thing done by a person, not the sky.
+noun_labels:
+  boundary ditch: Ditch
 idlemessages:
 - A dry-soil wind lifts a curl of pale dust off the cracked field and walks
   it across the road.

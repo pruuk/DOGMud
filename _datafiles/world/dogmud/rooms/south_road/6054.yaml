@@ -41,6 +41,10 @@ nouns:
     the worn apple of the orchard country you have left a long hot day
     behind you. You have walked the whole seam, top to bottom, and here it
     closes.
+noun_labels:
+  gateway: Gate- way
+  toll keeper's lodge: Lodge
+  boundary marker: Mark- er
 idlemessages:
 - A laden cart rumbles in through the gateway from the town, the carter
   nodding to no one in particular.
