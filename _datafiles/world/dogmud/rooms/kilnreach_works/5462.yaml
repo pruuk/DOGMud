@@ -56,6 +56,8 @@ nouns:
     ends with rope. A chalked board propped against the wheel
     records the load's destination and the levy due at the
     city gate, countersigned by the yard-clerk.
+noun_labels:
+  sawpits: Saw- pits
 idlemessages:
 - A pit-saw starts with a rising shriek and settles into its
   long back-and-forth rhythm.

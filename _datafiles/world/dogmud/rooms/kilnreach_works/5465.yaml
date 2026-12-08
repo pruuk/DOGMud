@@ -61,6 +61,8 @@ nouns:
     not invite itself. Hard people, not unfriendly, but not
     waiting for company either. They are here to spend the
     edge off the shift, not to be sociable.
+noun_labels:
+  drinkers: Drink- ers
 idlemessages:
 - A tin cup slams on the bar and a voice calls for another
   without looking up from the table.

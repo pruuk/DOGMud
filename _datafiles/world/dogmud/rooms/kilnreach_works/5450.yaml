@@ -70,6 +70,8 @@ nouns:
     edge is dark with weather and the papers at the bottom
     of the stack are too blurred to read, though their
     seals are still visible, red wax and official.
+noun_labels:
+  works boundary post: Post
 idlemessages:
 - A gust from the north brings the smell of hot stone sharp
   for a moment, cutting through everything else, then the

@@ -64,6 +64,8 @@ nouns:
     first suggestion of country reasserting itself on a strip
     too thin to matter. The straightest road in the long run
     from Thornwall, and nearly at its end.
+noun_labels:
+  milestone: Mile- stone
 idlemessages:
 - The wind shifts from the north and brings it briefly.
   First coal-smoke, then something organic and close, the

@@ -66,6 +66,8 @@ nouns:
     quite different from the red dust above. Rope rigs at the
     pit-rim haul the filled corves up to the moulding-sheds
     in a continuous slow chain.
+noun_labels:
+  moulding sheds: Sheds
 idlemessages:
 - A kiln vents a slow billow of pale smoke and the wind
   carries it flat across the yard.

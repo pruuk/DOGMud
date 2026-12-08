@@ -60,6 +60,10 @@ nouns:
     too short for a sheet, so it hangs doubled and folded,
     unable to fully dry. The drip from the nearest line
     has worn a small channel in the cobblestones below.
+noun_labels:
+  cottages: Cot- tages
+  standpipe: Stand- pipe
+  washing: Wash- ing
 idlemessages:
 - Someone thumps a wall from the inside and a voice goes
   quiet on the other side of it.

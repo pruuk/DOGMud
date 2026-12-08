@@ -2,7 +2,7 @@ roomid: 5454
 zone: Kilnreach Works
 title: Foundry Lane
 description: >
-  Cinders crunch underfoot. The lane-floor is black with them,
+  Cinders crunch underfoot. The lane-floor is black cinder ground,
   decades of ash-fall compacted under boot-traffic until it gives
   like something between gravel and soot, gritty and permanent,
   recording every footfall in a faint grey print that will not
@@ -13,7 +13,8 @@ description: >
   with the blurred sound of voices in low argument. The Furnace
   and Flagon is the works tavern, wedged between two of the
   foundry's outbuildings by the logic of wherever a building could
-  go, not wherever a builder would want one. The lane itself is
+  go, not wherever a builder would want one. A weathered sign
+  hangs on two chains above its door. The lane itself is
   tight and shadowed, the outbuildings pressing close on the south
   side, the timber yard's plank fence making the north side a
   grey-split wall. A stack of cast
@@ -68,6 +69,8 @@ nouns:
     The sign has not been repainted in some time. Nobody who drinks
     at the Furnace and Flagon required a cleaner sign to find the
     place.
+noun_labels:
+  ironwork: Iron- work
 idlemessages:
 - The timber yard's saws rise to a shriek, bite through something
   thick, and go briefly quiet before starting again.

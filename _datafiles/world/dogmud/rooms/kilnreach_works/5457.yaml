@@ -68,8 +68,11 @@ nouns:
     and does not look back. The long journey from the south
     ends here in the simplest possible way, by walking into
     the city without being asked permission.
+noun_labels:
+  boundary stone: Stone
+  city outskirts: Out- skirts
 idlemessages:
-- A stone-laden wagon from the quarry road comes down and
+- A stone-laden wagon from the quarries comes down and
   turns north, its team working steadily, the dressed blocks
   chained and straw-padded on the flatbed. The driver does
   not look at the boundary stone as he passes it.

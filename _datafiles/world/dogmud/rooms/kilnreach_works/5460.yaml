@@ -55,6 +55,9 @@ nouns:
     that finishing work will sharpen. Most of it is bound for
     New Plymouth by the end of the week. A growing city
     swallows iron without pause, and the foundry obliges it.
+noun_labels:
+  furnace: Fur- nace
+  castings: Cast- ings
 idlemessages:
 - Sparks burst from the nearest casting channel as the iron
   meets a cool spot in the mould, scattering bright points

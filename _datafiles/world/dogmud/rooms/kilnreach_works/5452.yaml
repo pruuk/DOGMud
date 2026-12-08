@@ -84,6 +84,8 @@ nouns:
     stops. The cottages' windows facing the kilns are small
     and set high, a practical choice, whether against the
     heat or the glare.
+noun_labels:
+  workers' cottages: Cot- tages
 idlemessages:
 - The wind backs from the west and the full weight of the
   kiln-heat comes across the street at once. It is dry and close,
