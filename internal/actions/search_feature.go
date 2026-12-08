@@ -110,31 +110,24 @@ func normalizeFeatureName(s string) string {
 }
 
 // FindSearchFeature resolves what a player typed after `search` to a
-// feature of the room they can search. Room nouns come first (the same
-// lookup `look` uses, aliases and plurals included), then hidden nouns this
-// character has discovered, then containers they can see. A hidden noun or
-// container they have not discovered NEVER matches.
+// feature of the room they can search. Room nouns and the hidden nouns this
+// character has discovered come first, through look's own resolver
+// (rooms.Room.FindLookNoun: a noun named in full, then a word of a room
+// noun, aliases and plurals included, then a found hidden noun by part),
+// then containers they can see. A hidden noun or container they have not
+// discovered NEVER matches.
 func FindSearchFeature(char *characters.Character, room *rooms.Room, typed string) (SearchFeature, bool) {
 	name := normalizeFeatureName(typed)
 	if name == `` || room == nil {
 		return SearchFeature{}, false
 	}
 
-	if noun, desc := room.FindNoun(name); noun != `` {
-		return SearchFeature{Name: noun, Kind: FeatureNoun, Description: desc}, true
-	}
-
-	if char != nil && len(room.HiddenNouns) > 0 {
-		known := make([]string, 0, len(room.HiddenNouns))
-		for key := range room.HiddenNouns {
-			if char.HasDiscovery(room.RoomId, key) {
-				known = append(known, key)
-			}
+	if key, desc, hidden := room.FindLookNoun(char, name); key != `` {
+		kind := FeatureNoun
+		if hidden {
+			kind = FeatureHiddenNoun
 		}
-		sort.Strings(known)
-		if key := bestMatch(name, known); key != `` {
-			return SearchFeature{Name: key, Kind: FeatureHiddenNoun, Description: room.HiddenNouns[key].Description}, true
-		}
+		return SearchFeature{Name: key, Kind: kind, Description: desc}, true
 	}
 
 	if len(room.Containers) > 0 {

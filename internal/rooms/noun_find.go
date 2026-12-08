@@ -18,6 +18,27 @@ import (
 // items.NameWithoutArticle, the game's one article stripper: the key "the
 // stalls" is found as "Stalls" (3n; no stripper of its own).
 
+// NameForm is s as two names are compared when a player names a thing in
+// full: a leading "the", "a", "an" or "some" dropped
+// (items.NameWithoutArticle), then util.NounNameForm (lower case,
+// apostrophes dropped, a hyphen read as a space, one space between words).
+// namedInFull, NamedExactly, the deck's figure check and the world test's
+// creature rule all compare in it (3n).
+func NameForm(s string) string {
+	return util.NounNameForm(items.NameWithoutArticle(strings.TrimSpace(s)))
+}
+
+// NamedExactly reports whether typed names name in full: typed less a "#N"
+// or "N." instance mark (util.GetMatchNumber), both sides in NameForm. The
+// one comparison for "a creature, player or carried item named exactly"
+// (ResolveLook, look's own-item and floor-item steps, the touch deck and the
+// world test).
+func NamedExactly(name, typed string) bool {
+	bare, _ := util.GetMatchNumber(typed)
+	n := NameForm(name)
+	return n != `` && n == NameForm(bare)
+}
+
 // KeptRoomTextTags are the hand colour tags room text keeps (owner
 // 2026-12-07, "Keep creature names"): mobname, a creature, and command, a
 // command to type. The finder never lights inside one, the label guard fails

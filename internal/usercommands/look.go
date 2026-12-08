@@ -371,6 +371,16 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	// Check for anything in their backpack they might want to look at
 	//
 	lookItem, lookDestination, foundItem := user.Character.FindItem(lookAt)
+	// A room noun named in full beats an item not named by its full name
+	// (owner 2026-12-07, "Noun in full wins"; after BAR round 8, "Noun
+	// wins": a short name such as the Hooded Lantern's "lantern" gives way
+	// too). "look stone" in a room with a stone shows the stone, not a
+	// carried sunstone. An item named by its full name still wins.
+	if foundItem && !rooms.NamedExactly(lookItem.Name(), lookAt) {
+		if _, _, _, named := room.NounNamedInFull(user.Character, lookAt); named {
+			foundItem = false
+		}
+	}
 
 	if foundItem {
 
@@ -447,16 +457,11 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	//
 	// Look for any nouns in the room info
 	//
-	foundNoun, foundDesc := room.FindNoun(lookAt)
-	if foundNoun == "" && user != nil {
-		// Check discovered hidden nouns
-		if key, hn, ok := room.FindHiddenNoun(lookAt); ok {
-			if user.Character.HasDiscovery(room.RoomId, key) {
-				foundNoun = key
-				foundDesc = hn.Description
-			}
-		}
-	}
+	// One resolver for a room noun or a hidden noun this character has found
+	// (rooms.Room.FindLookNoun; 3n): a noun named in full, then a word of a
+	// room noun, then a found hidden noun by part. A hidden noun comes back
+	// with its Description.
+	foundNoun, foundDesc, _ := room.FindLookNoun(user.Character, lookAt)
 	if len(foundNoun) > 0 {
 
 		user.SendBlankLine(messaging.CategoryRoomDescription)
@@ -620,15 +625,18 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 // looked at: a corpse, or a figure (`look figure`, owner ruling 2026-10-17).
 const lookShapeOnlyLine = `You can make out no more than its shape.`
 
-// floorItemNamedInFull finds a floor item the words name in full, as more
-// than one word ("arch lantern"). A multi-word full name is specific: it
-// outranks a room noun or a carried item that only one of its words matches.
+// floorItemNamedInFull finds a floor item the words name by its full name
+// (rooms.NamedExactly), in more than one word ("arch lantern"). A multi-word
+// full name is specific: it outranks a room noun or a carried item that only
+// one of its words matches. Only the full name counts (owner 2026-12-08,
+// "Seems fine"): a short name such as "lamp oil" falls through to the room
+// nouns and, if none takes it, to FindOnFloor.
 func floorItemNamedInFull(room *rooms.Room, lookAt string) (items.Item, bool) {
 	if !strings.Contains(strings.TrimSpace(lookAt), ` `) {
 		return items.Item{}, false
 	}
 	for i := range room.Items {
-		if _, full := room.Items[i].NameMatch(lookAt, false); full {
+		if rooms.NamedExactly(room.Items[i].Name(), lookAt) {
 			return room.Items[i], true
 		}
 	}

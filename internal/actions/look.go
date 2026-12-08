@@ -3,6 +3,7 @@ package actions
 import (
 	"strings"
 
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
@@ -134,7 +135,11 @@ func ResolveLook(actor Actor, lookAt string) LookResolution {
 		if err != nil && actor.GetUserId() > 0 {
 			target, err = ResolveTargetActor(room, lookAt, ResolveTargetOptions{Viewer: char})
 		}
-		if err == nil {
+		// A creature or player matched only by part of its name gives way to
+		// a room noun named in full (owner 2026-12-07, "Same rule as items";
+		// 3n): "look bar" is the bar, not Neva the barmaid. The noun is
+		// reached later in each look's chain; a name typed exactly still wins.
+		if err == nil && !lookNounBeatsCreature(char, room, target, lookAt) {
 			res.Kind, res.Target = LookCreature, target
 			return res
 		}
@@ -208,6 +213,17 @@ func exitQuestGated(actor Actor, room *rooms.Room, destRoomId int) bool {
 func ShotExitClosed(actor Actor, room *rooms.Room, exitName string, destRoomId int) bool {
 	info, _ := room.GetExitInfo(exitName)
 	return info.Lock.IsLocked() || exitQuestGated(actor, room, destRoomId)
+}
+
+// lookNounBeatsCreature reports whether a room noun (or a hidden noun char
+// has found) named in full takes lookAt from target, a creature or player
+// lookAt did not name exactly (rooms.NamedExactly).
+func lookNounBeatsCreature(char *characters.Character, room *rooms.Room, target Actor, lookAt string) bool {
+	if rooms.NamedExactly(target.GetName(), lookAt) {
+		return false
+	}
+	_, _, _, named := room.NounNamedInFull(char, lookAt)
+	return named
 }
 
 // lookNamesAnObject reports a sealed crate or a room container the looker

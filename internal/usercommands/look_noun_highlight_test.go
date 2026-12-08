@@ -7,6 +7,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/pets"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
@@ -119,6 +120,76 @@ func TestLook_ALitNounKeepsItsContractionAtAFold(t *testing.T) {
 	require.Contains(t, plain, strings.Join(util.SplitString(text, 40), "\r\n"),
 		"the lit text must wrap as the unlit text does: %q", out)
 	require.NotContains(t, plain, "\r\ns rim", "a contraction split at the fold: %q", out)
+}
+
+// A room noun named in full beats a pet matched by part of its name, and the
+// pet's own name still reaches it (owner 2026-12-07, "Same rule as items").
+// Both look commands read the pet only at their own pet step, after the room
+// nouns, so this held before 3n Task 4 (a regression pin, Step 1a).
+func TestLook_ANounNamedInFullBeatsAPetMatchedInPart(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	setLamp(t, user, room, 90, messaging.SightFull)
+	oldPet := user.Character.Pet
+	t.Cleanup(func() { user.Character.Pet = oldPet })
+	user.Character.Pet = pets.Pet{Name: "Barnaby", Type: "dog", Capacity: 2}
+	oldNouns := room.Nouns
+	t.Cleanup(func() { room.Nouns = oldNouns })
+	room.Nouns = map[string]string{"barn": "Something of the room alone."}
+
+	out := lookOutput(t, user, room, "barn")
+	require.Contains(t, out, "Something of the room alone.")
+	require.Contains(t, out, `You look at the <ansi fg="noun">barn</ansi>:`)
+
+	out = lookOutput(t, user, room, "barnaby")
+	require.Contains(t, out, "You look at "+user.Character.Pet.DisplayName())
+	require.NotContains(t, out, "Something of the room alone.")
+}
+
+// A room noun named in full beats a carried item matched by part of its
+// name or by its short name; an item named by its full name still wins (3n:
+// owner 2026-12-07, "Noun in full wins"; after BAR round 8, "Noun wins").
+func TestLook_ANounNamedInFullBeatsAnItemNotNamedInFull(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	// SeedItemsForTest replaces the whole catalogue, so the seeded sword and
+	// mail are carried over beside the shipped lantern's name and short name
+	// (20097-hooded_lantern.yaml:2-3).
+	t.Cleanup(items.SeedItemsForTest(map[int]*items.ItemSpec{
+		10001:  items.GetItemSpec(10001),
+		20001:  items.GetItemSpec(20001),
+		999951: {ItemId: 999951, Name: "Hooded Lantern", NameSimple: "lantern", Type: items.Light, Subtype: items.Wearable, Description: "A lantern."},
+	}))
+	for _, c := range []struct {
+		itemId     int
+		name, word string
+	}{
+		{20001, "Chain Mail", "mail"},         // a word of the name (no NameSimple)
+		{10001, "Iron Sword", "sword"},        // the short name "Sword"
+		{999951, "Hooded Lantern", "lantern"}, // the shipped lantern's short name
+	} {
+		user, room := getTestUserAndRoom(t)
+		setLamp(t, user, room, 90, messaging.SightFull)
+		carry(t, user, items.New(c.itemId))
+		old := room.Nouns
+		room.Nouns = map[string]string{c.word: "Something of the room alone."}
+		require.Contains(t, lookOutput(t, user, room, c.word), "Something of the room alone.", c.name)
+		require.Contains(t, strings.ToLower(lookOutput(t, user, room, c.name)), strings.ToLower(c.name), c.name)
+		room.Nouns = old
+	}
+}
+
+// Both spellings reach a noun with an apostrophe (owner 2026-12-08: "As long
+// as both reach the name (both with and without the apostrophe)").
+func TestLook_ANounWithAnApostropheIsReachedWithOrWithoutIt(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	setLamp(t, user, room, 90, messaging.SightFull)
+	old := room.Nouns
+	t.Cleanup(func() { room.Nouns = old })
+	room.Nouns = map[string]string{"the potter's wheel": "A wheel."}
+	for _, typed := range []string{"potter's wheel", "potters wheel"} {
+		require.Contains(t, lookOutput(t, user, room, typed), `You look at the <ansi fg="noun">potter's wheel</ansi>:`, typed)
+	}
 }
 
 // An item's text wraps the same way: a lit item noun before 's stays whole.

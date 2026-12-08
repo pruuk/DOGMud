@@ -73,6 +73,24 @@ func TestFindSearchFeature(t *testing.T) {
 	}
 }
 
+// Search reaches what look reaches (3n, BAR round 8: look, search and read
+// disagreed in room 4161): before the find, "root-gap" is a word of the
+// visible "root tangle"; once found, the hidden noun named in full wins.
+func TestFindSearchFeature_FollowsLook(t *testing.T) {
+	room := newSearchTestRoom(9604)
+	room.Nouns = map[string]string{"root tangle": "Roots."}
+	room.HiddenNouns = map[string]rooms.HiddenNoun{"root-gap": {Description: "A gap."}}
+	actor := newSearchFakeActor("Delver", room, true, 7604)
+
+	if f, ok := FindSearchFeature(actor.char, room, "root-gap"); !ok || f.Name != "root tangle" || f.Kind != FeatureNoun {
+		t.Fatalf("before the find: %+v %v", f, ok)
+	}
+	actor.char.AddDiscovery(room.RoomId, "root-gap")
+	if f, ok := FindSearchFeature(actor.char, room, "root-gap"); !ok || f.Name != "root-gap" || f.Kind != FeatureHiddenNoun || f.Description != "A gap." {
+		t.Fatalf("after the find: %+v %v", f, ok)
+	}
+}
+
 // Words that name no feature (an undiscovered hidden noun among them) are
 // a plain search, exactly as `search <anything>` always was: every tier,
 // the room's bauble roll, and identical words to the player either way.
