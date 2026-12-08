@@ -5,6 +5,9 @@ description: >
   The trunk tunnel runs broad and straight here, the main artery of the
   quarter's underside. A raised walkway of worn brick keeps you a hand's width
   above the channel, which slides past dark and businesslike on its way south.
+  It runs the tunnel's length, wide enough for one person walking carefully or
+  two people who trust each other, its surface worn smooth down the center.
+  Feet have used this route for a long time, and not only rat feet.
   The rats own this stretch and have not troubled to hide it: droppings line
   the walkway's edge in drifts, the gnawed timber of an old shoring post has
   been chiseled nearly through by generations of teeth, and the shadows along
@@ -20,10 +23,6 @@ exits:
   south:
     roomid: 6406
 nouns:
-  walkway: A raised brick shelf running the tunnel's length, wide
-    enough for one person walking carefully or two people who trust
-    each other. Its surface is worn smooth down the center. Feet
-    have used this route for a long time, and not only rat feet.
   droppings: Drifted along the wall's base in quantities that suggest
     a population rather than a visitor. Some are old and grey, some
     are not old at all. The colony is large, established, and by all
@@ -33,7 +32,6 @@ nouns:
     tooth-marks overlap in layers, oldest darkened, newest pale.
     It still holds. It will not hold forever.
 noun_labels:
-  walkway: Walk- way
   droppings: Drop- pings
 idlemessages:
 - A skitter of small claws crosses the brick somewhere beyond the

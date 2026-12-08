@@ -10,7 +10,11 @@ description: >
   snuffed. Their light fills the stairwell without reaching much beyond it.
   The stone steps are worn at the center, the wear of careful descent over a
   long period, the tread compressed where the foot finds its place in the
-  dark. The cold deepens on the way down; by the seventh step the temperature
+  dark. Each step is cut from the same dark stone as the walls, pre-colonial
+  work in the same tight-fitted courses, and only the centers are worn; the
+  edges are still sharp. Whoever used them came and went regularly, at the
+  same careful pace, and did not rush the descent. The cold deepens on the way
+  down; by the seventh step the temperature
   has dropped several degrees and the air is completely still. The passage
   west opens at the bottom.
 biome: dungeon
@@ -34,14 +38,6 @@ nouns:
     steady. This deep, there is no draft to trouble
     them. Their light makes the stairwell navigable
     and the world beyond it dark.
-  stone steps: Seven steps, each cut from the same
-    dark stone as the walls around them. It is pre-colonial
-    work at this depth, the same tight-fitted courses.
-    The center of each tread is worn smooth by use,
-    the edges still sharp. The wear pattern is
-    consistent. Whoever used these steps came and
-    went regularly, in the same careful pace, and
-    did not rush on the descent.
 idlemessages:
 - The oil lamp at the stair top burns without
   flickering. No movement of air reaches this

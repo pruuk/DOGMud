@@ -5,7 +5,10 @@ description: >
   A dry channel runs through this reach of the deep: a watercourse
   that has not carried water in a long age, its
   bed floored in hard silt gone over to
-  cracked plates. On the south wall the stone has failed. A
+  cracked plates that shift and knock faintly underfoot. Water
+  shaped every inch of this channel and then, at some point the
+  deep kept no record of, stopped coming. On the south wall the
+  stone has failed. A
   collapse chokes what was once an
   opening there, the rubble part-cleared and then let alone, and
   through the gaps between the fallen blocks you can make out
@@ -30,10 +33,6 @@ exits:
     roomid: 6419
     secret: true
 nouns:
-  bed: Hard-packed silt dried and shrunk into a floor of cracked
-    plates that shift and knock faintly underfoot. Water shaped
-    every inch of this channel and then, at some point the deep
-    kept no record of, stopped coming.
   collapse: Fallen blocks jammed and settled into one another,
     past any moving. Someone worked at clearing this once. The
     smaller rubble stands stacked aside in a tidy line, and they gave

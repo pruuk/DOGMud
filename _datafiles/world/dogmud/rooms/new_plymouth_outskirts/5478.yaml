@@ -8,7 +8,11 @@ description: >
   runs north along the base of the city wall, following the waterway.
   The path is unpaved and shows its traffic:
   packed mud, boot-prints, a groove worn by something dragged
-  repeatedly. The wall rises on the right hand, tall and close and
+  repeatedly. The boot-prints come in all sizes, and none of them are
+  a guard's boots. The track is narrow and unmarked, connecting
+  nowhere official to nowhere official; whoever keeps this route
+  does so without declaring it a route. It is just a path, if the
+  wrong person asks. The wall rises on the right hand, tall and close and
   unwatched from this angle. Reeds and scrub press in on the left.
   This is the way taken by those who would rather not be counted at
   the gate, and the path does not judge.
@@ -24,12 +28,6 @@ exits:
   north:
     roomid: 5479
 nouns:
-  path: A narrow track worn into the riverbank mud, unpaved and
-    unmarked, connecting nowhere official to nowhere official. The
-    boot-prints in the soft ground come in all sizes, and none of
-    them are a guard's boots. Whoever keeps this route does so
-    without declaring it a route. It is just a path, if the wrong
-    person asks.
   cache: A bundle of oilcloth wedged between the reeds and the
     base of the wall, pushed just far enough under the water's edge
     to vanish in a quick glance. Empty now, or recently emptied,

@@ -6,7 +6,9 @@ description: >
   harbor with real intent. The channel has cut itself a voice: a hard,
   hurrying rush that fills the tunnel and leaves no room for other sounds. The
   walkway narrows to a boot-width shelf along the east wall, forcing you to
-  face the brick and mind your feet, and at intervals along it iron
+  face the brick and mind your feet. The shelf is slick with spray; whoever
+  uses this stretch regularly has learned to do it sideways, with a hand on
+  the wall and no opinions about hurry. At intervals along it iron
   hauling-rings are set into the wall, their inner curves worn bright as new
   silver by rope. Cargo has come up this channel against that current, and
   more than once, enough times to polish iron.
@@ -26,10 +28,6 @@ nouns:
     problem. The surface runs in long muscled swells, and the sound
     it makes is the sound of water that has stopped being drainage
     and become a current.
-  walkway: A shelf of brick a single boot wide, slick with spray,
-    hugging the east wall. Whoever uses this stretch regularly has
-    learned to do it sideways, with a hand on the wall and no
-    opinions about hurry.
   hauling rings: Iron rings the size of a spread hand, leaded into
     the wall at rope-height intervals. Rust owns their outer faces,
     but the inner curve of each one is worn to a bright polish,
@@ -41,7 +39,6 @@ nouns:
     long before the landing's present tenants took up their trade.
 noun_labels:
   channel: Chan- nel
-  walkway: Walk- way
   hauling rings: Rings
 idlemessages:
 - The channel's rush deepens for a moment as some greater volume
