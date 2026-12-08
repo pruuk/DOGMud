@@ -173,11 +173,17 @@ label.
   - A noun button's screen-reader text: "seems good" to "Look at the <key>", with "the"
     left off a key that already starts with an article (the, a, an, some), starts with a
     capital letter, or is possessive (holds 's or s') (section 2).
+    - Later in the build the possessive clause was dropped: "yes, drop that rule for the
+      possessive" (owner 2026-12-08). A possessive common noun takes "the" ("Look at the
+      jeweler's bench", "the cooper's yard"); "Elgar's grave" still takes none, by its
+      capital letter.
   - During the build (2026-12-08), two more calls:
     - The look and search lines name a noun by the same rule as the button: "yes". Look's
       "You look at the <key>:", the onlooker's "is examining the <key>." and search's lines
       leave "the" off where the screen-reader text does (room 4140's "Elgar's grave" reads
       "You look at Elgar's grave:"). One helper decides it for every place a noun is named.
+      - The possessive clause is dropped here too, as for the button ("yes, drop that rule
+        for the possessive", owner 2026-12-08): "You look at the jeweler's bench:".
     - The lit-text wrap chain (hold the contraction, `util.SplitString`, release, balance) is
       one helper, `rooms.WrapLitText`, allowed by the one-wrapper guard until #1012 retires
       it with `BalanceNounTags`: "yes, please do". Room descriptions and look's noun and item
@@ -331,10 +337,11 @@ search names, "on the <noun>") and drop the article where they build the text.
 - **Sight:** nouns follow typed `look`: listed unless the player is in pitch dark or
   blind (`NoSightLine`), at any sight above that.
 - **A tap** sends `look <full noun key>`. The aria reads "Look at the <full noun key>",
-  with "the" left off a key that already starts with an article (the, a, an, some),
-  starts with a capital letter, or is possessive (holds 's or s'): "Look at the loose
-  stone", "Look at a cache", "Look at Elgar's grave", "Look at the market cross" (owner
-  2026-12-08, "seems good").
+  with "the" left off a key that starts with an article (the, a, an, some) or a capital
+  letter: "Look at the loose stone", "Look at a cache", "Look at Elgar's grave", "Look
+  at the market cross", "Look at the jeweler's bench" (owner 2026-12-08, "seems good";
+  the possessive clause dropped later that day, "yes, drop that rule for the
+  possessive").
 - **Label:** the written `noun_labels` entry when there is one; else rule A; its first
   letter capitalised, as containers already are ("Gate", "Market / cross"; owner
   2026-12-07).

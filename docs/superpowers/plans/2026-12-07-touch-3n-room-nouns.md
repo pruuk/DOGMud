@@ -1780,9 +1780,10 @@ func TestNouns_LabelsAriasAndKeys(t *testing.T) {
 }
 
 // Owner 2026-12-08, "seems good": "the" before a bare key, never before a
-// key with its own article, a capitalised key, or a possessive one. The
-// aria names a noun by rooms.NounWithThe, the one "the" rule look's and
-// search's lines use (owner 2026-12-08, "yes"; Task 3b).
+// key with its own article or a capitalised key. A possessive common noun
+// takes "the" (owner 2026-12-08, "yes, drop that rule for the possessive";
+// Task 5b). The aria names a noun by rooms.NounWithThe, the one "the" rule
+// look's and search's lines use (owner 2026-12-08, "yes"; Task 3b).
 func TestNouns_AriaAddsTheOnlyToABareKey(t *testing.T) {
 	for key, want := range map[string]string{
 		"loose stone":      "the loose stone",
@@ -1790,6 +1791,7 @@ func TestNouns_AriaAddsTheOnlyToABareKey(t *testing.T) {
 		"Elgar's grave":    "Elgar's grave",
 		"the market cross": "the market cross",
 		"Blooming":         "Blooming",
+		"cooper's yard":    "the cooper's yard",
 	} {
 		require.Equal(t, want, rooms.NounWithThe(key), key)
 	}
@@ -2561,7 +2563,7 @@ EOF
   11. **A lockbox room:** one Lockbox button, not two.
   12. **A sideways phone** (or the S21): Look's long press shows the same nouns in the sideways column.
   13. **Regression, as in the 3d list:** Interact then Look, Get, Talk, Attack and Cast each still act as before.
-  14. **Screen reader (optional, if Malia has one on):** a bare noun reads "Look at the loose stone"-style; a capitalised or possessive one reads as written.
+  14. **Screen reader (optional, if Malia has one on):** a bare noun reads "Look at the loose stone"-style, and so does a possessive common noun ("Look at the jeweler's bench"); a capitalised one reads as written ("Look at Elgar's grave").
 
   Anything that shows a different thing than the line says is a finding: note the step and what was seen.
 - [ ] Push, open the PR with `gh pr create --repo pruuk/DOGMud` (what players get, the review counts, Task 8's numbers, no closing keyword for #779 or #403), wait for green CI, run the hands-on device pass, then merge.

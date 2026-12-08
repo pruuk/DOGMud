@@ -31,16 +31,16 @@ func NameForm(s string) string {
 
 // NounWithThe is noun key as a line names it, the one "the" rule wherever a
 // noun is named (owner 2026-12-08, "yes"): the key as written when it starts
-// with its own article (the, a, an or some, items.NameWithoutArticle), with
-// a capital letter (a proper name) or is possessive ('s or s', straight or
-// typographic), otherwise "the " + key. "the loose stone", "a cache",
-// "Elgar's grave". Look's and search's lines and the deck's screen-reader
-// text all name a noun through it; a container keeps its own wording.
+// with its own article (the, a, an or some, items.NameWithoutArticle) or
+// with a capital letter (a proper name), otherwise "the " + key. "the loose
+// stone", "a cache", "Elgar's grave", "the jeweler's bench": a possessive
+// common noun takes "the" like any other (owner 2026-12-08, "yes, drop that
+// rule for the possessive"). Look's and search's lines and the deck's
+// screen-reader text all name a noun through it; a container keeps its own
+// wording.
 func NounWithThe(key string) string {
 	first, _ := utf8.DecodeRuneInString(key)
-	possessive := strings.Contains(key, `'s`) || strings.Contains(key, `s'`) ||
-		strings.Contains(key, `’s`) || strings.Contains(key, `s’`)
-	if items.NameWithoutArticle(key) != key || unicode.IsUpper(first) || possessive {
+	if items.NameWithoutArticle(key) != key || unicode.IsUpper(first) {
 		return key
 	}
 	return `the ` + key

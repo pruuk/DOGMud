@@ -68,7 +68,8 @@ type SearchFeature struct {
 // as shown after its name: "on the bookshelf", or "beside the chest" for a
 // container (the find lies in the room, not inside the container). A noun is
 // named by rooms.NounWithThe, the one "the" rule: "the old well" reads "on
-// the old well", "Elgar's grave" reads "on Elgar's grave" (3n).
+// the old well", "Elgar's grave" reads "on Elgar's grave", "cooper's yard"
+// reads "on the cooper's yard" (3n).
 func (f SearchFeature) Spot() string {
 	if f.Name == `` {
 		return ``

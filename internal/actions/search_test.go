@@ -344,9 +344,11 @@ func TestSearch_TheRoomHearsOneArticle(t *testing.T) {
 	}
 }
 
-// A possessive noun key is named with no "the" in the searcher's line and
-// the room's (rooms.NounWithThe; owner 2026-12-08, "yes").
-func TestSearch_APossessiveNounTakesNoThe(t *testing.T) {
+// A noun key that opens with a capital (a proper name) is named with no
+// "the" in the searcher's line and the room's (rooms.NounWithThe; owner
+// 2026-12-08, "yes"). A possessive common noun takes "the" (owner
+// 2026-12-08, "yes, drop that rule for the possessive").
+func TestSearch_AProperNameNounTakesNoThe(t *testing.T) {
 	pinConfigForTest(t)
 	baubles.ResetWindow(9411)
 	room := newSearchTestRoom(9411)

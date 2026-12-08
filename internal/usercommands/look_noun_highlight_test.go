@@ -78,15 +78,18 @@ func TestLook_TheRoomHearsOneArticle(t *testing.T) {
 
 // Room 4140's "Elgar's grave" is named with no "the", as the button's
 // screen-reader text names it, in look's header and the room's line; a bare
-// key still takes "the" (owner 2026-12-08, "yes"; rooms.NounWithThe).
+// key still takes "the" (owner 2026-12-08, "yes"; rooms.NounWithThe), and so
+// does a possessive common noun (owner 2026-12-08, "yes, drop that rule for
+// the possessive"): "You look at the jeweler's bench:" (room 6466).
 func TestLook_ANounIsNamedByTheButtonsTheRule(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	setLamp(t, user, room, 90, messaging.SightFull)
 	old := room.Nouns
 	room.Nouns = map[string]string{
-		"Elgar's grave": "Set apart near the eastern wall, a grave.",
-		"loose stone":   "A stone.",
+		"Elgar's grave":   "Set apart near the eastern wall, a grave.",
+		"loose stone":     "A stone.",
+		"jeweler's bench": "A bench.",
 	}
 	t.Cleanup(func() { room.Nouns = old })
 	watcher := users.GetByUserId(2)
@@ -102,6 +105,11 @@ func TestLook_ANounIsNamedByTheButtonsTheRule(t *testing.T) {
 	heard = strings.Join(events.DrainQueuedMessagesForTest(watcher.UserId), "\n")
 	require.Contains(t, out, `You look at the <ansi fg="noun">loose stone</ansi>:`)
 	require.Contains(t, heard, `is examining the <ansi fg="noun">loose stone</ansi>.`)
+
+	out = lookOutput(t, user, room, "jeweler's bench")
+	heard = strings.Join(events.DrainQueuedMessagesForTest(watcher.UserId), "\n")
+	require.Contains(t, out, `You look at the <ansi fg="noun">jeweler's bench</ansi>:`)
+	require.Contains(t, heard, `is examining the <ansi fg="noun">jeweler's bench</ansi>.`)
 }
 
 // An item's text lights its nouns only where the text is the key as

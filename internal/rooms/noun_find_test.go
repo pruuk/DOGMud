@@ -177,19 +177,23 @@ func TestKeptRoomTextTags_AreTheFindersSkipList(t *testing.T) {
 }
 
 // One "the" rule wherever a noun is named (owner 2026-12-08, "yes"): "the "
-// before a bare key, none before a key with its own article, a proper name
-// or a possessive.
+// before a bare key, none before a key with its own article or a capital
+// letter. A possessive common noun takes "the" like any other (owner
+// 2026-12-08, "yes, drop that rule for the possessive"): "the jeweler's
+// bench", while "Elgar's grave" keeps none by its capital.
 func TestNounWithThe(t *testing.T) {
 	for key, want := range map[string]string{
-		"loose stone":      "the loose stone",
-		"a cache":          "a cache",
-		"the market cross": "the market cross",
-		"Elgar's grave":    "Elgar's grave",
-		"Blooming":         "Blooming",
-		"cooper's yard":    "cooper's yard",
-		"some herbs":       "some herbs",
-		"stalls' awnings":  "stalls' awnings",
-		"Elgar’s grave":    "Elgar’s grave",
+		"loose stone":       "the loose stone",
+		"a cache":           "a cache",
+		"the market cross":  "the market cross",
+		"Elgar's grave":     "Elgar's grave",
+		"Blooming":          "Blooming",
+		"cooper's yard":     "the cooper's yard",
+		"jeweler's bench":   "the jeweler's bench",
+		"workers' cottages": "the workers' cottages",
+		"some herbs":        "some herbs",
+		"stalls' awnings":   "the stalls' awnings",
+		"Elgar’s grave":     "Elgar’s grave",
 	} {
 		if got := NounWithThe(key); got != want {
 			t.Errorf("NounWithThe(%q) = %q, want %q", key, got, want)
@@ -205,6 +209,7 @@ func TestNounWithTheLit(t *testing.T) {
 		"the market cross": `the <ansi fg="noun">market cross</ansi>`,
 		"a cache":          `a <ansi fg="noun">cache</ansi>`,
 		"Elgar's grave":    `<ansi fg="noun">Elgar's grave</ansi>`,
+		"cooper's yard":    `the <ansi fg="noun">cooper's yard</ansi>`,
 	} {
 		if got := NounWithTheLit(key); got != want {
 			t.Errorf("NounWithTheLit(%q) = %q, want %q", key, got, want)

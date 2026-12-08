@@ -220,9 +220,13 @@ func TestSearchFeature_SpotNamesTheNounOnce(t *testing.T) {
 		t.Errorf("container spot: got %q", got)
 	}
 	// One "the" rule wherever a noun is named (rooms.NounWithThe; owner
-	// 2026-12-08): a possessive key takes no "the", a bare one does.
+	// 2026-12-08): a proper name takes no "the", a bare key or a possessive
+	// common noun does.
 	if got := (SearchFeature{Name: "Elgar's grave", Kind: FeatureHiddenNoun}).Spot(); got != "on Elgar's grave" {
-		t.Errorf("possessive spot: got %q", got)
+		t.Errorf("proper name spot: got %q", got)
+	}
+	if got := (SearchFeature{Name: "cooper's yard", Kind: FeatureNoun}).Spot(); got != "on the cooper's yard" {
+		t.Errorf("possessive common noun spot: got %q", got)
 	}
 	if got := (SearchFeature{Name: "hearth", Kind: FeatureNoun}).Spot(); got != "on the hearth" {
 		t.Errorf("bare spot: got %q", got)

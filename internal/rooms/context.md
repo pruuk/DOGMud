@@ -236,8 +236,10 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   sanctuary line) wraps with the description and beside the minimap (#455).
 - **Naming a noun in a line**: `NounWithThe(key)` is the one "the" rule
   wherever a noun is named (owner 2026-12-08, "yes"): the key as written when
-  it has its own article (`items.NameWithoutArticle`), opens with a capital
-  or is possessive ('s or s', straight or curly), else "the " + key.
+  it has its own article (`items.NameWithoutArticle`) or opens with a capital
+  letter, else "the " + key; a possessive common noun takes "the" ("the
+  jeweler's bench"; owner 2026-12-08, "yes, drop that rule for the
+  possessive").
   `NounWithTheLit(key)` is the same phrase with the name in the noun tag and
   the article outside it. Look's header and room line, the mob look, `get`'s
   refusal, every search line and the companion's fixture emote call them.
