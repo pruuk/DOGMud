@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/GoMudEngine/GoMud/internal/items"
@@ -26,6 +27,36 @@ import (
 // creature rule all compare in it (3n).
 func NameForm(s string) string {
 	return util.NounNameForm(items.NameWithoutArticle(strings.TrimSpace(s)))
+}
+
+// NounWithThe is noun key as a line names it, the one "the" rule wherever a
+// noun is named (owner 2026-12-08, "yes"): the key as written when it starts
+// with its own article (the, a, an or some, items.NameWithoutArticle), with
+// a capital letter (a proper name) or is possessive ('s or s', straight or
+// typographic), otherwise "the " + key. "the loose stone", "a cache",
+// "Elgar's grave". Look's and search's lines and the deck's screen-reader
+// text all name a noun through it; a container keeps its own wording.
+func NounWithThe(key string) string {
+	first, _ := utf8.DecodeRuneInString(key)
+	possessive := strings.Contains(key, `'s`) || strings.Contains(key, `s'`) ||
+		strings.Contains(key, `’s`) || strings.Contains(key, `s’`)
+	if items.NameWithoutArticle(key) != key || unicode.IsUpper(first) || possessive {
+		return key
+	}
+	return `the ` + key
+}
+
+// NounWithTheLit is NounWithThe(key) with the key's name in the noun tag and
+// any article before it, untagged, as the finder never lights an article:
+// `the <ansi fg="noun">loose stone</ansi>`, `<ansi fg="noun">Elgar's
+// grave</ansi>`.
+func NounWithTheLit(key string) string {
+	phrase := NounWithThe(key)
+	name := items.NameWithoutArticle(key)
+	if !strings.HasSuffix(phrase, name) { // a lead NameWithoutArticle kept
+		return nounTagOpen + phrase + nounTagClose
+	}
+	return phrase[:len(phrase)-len(name)] + nounTagOpen + name + nounTagClose
 }
 
 // NamedExactly reports whether typed names name in full: typed less a "#N"

@@ -232,11 +232,10 @@ func Search(actor Actor, opts SearchOptions) SearchResult {
 	if actor.IsPlayer() {
 		if hasFeature {
 			actor.SendText(messaging.CategorySystem,
-				fmt.Sprintf("You search the <ansi fg=\"noun\">%s</ansi> and snoop around for a bit...\n", feature.Name))
+				fmt.Sprintf("You search %s and snoop around for a bit...\n", feature.NamedLit()))
 			room.SendTextVisualHidingNames(messaging.CategoryMobEmote,
-				// No noun tag follows "the " here, so the pipeline's article
-				// stage cannot drop a noun key's own article; drop it here (3n).
-				fmt.Sprintf(`<ansi fg="username">%s</ansi> is searching the %s.`, char.Name, items.NameWithoutArticle(feature.Name)),
+				// The one "the" rule (SearchFeature.Named, rooms.NounWithThe; 3n).
+				fmt.Sprintf(`<ansi fg="username">%s</ansi> is searching %s.`, char.Name, feature.Named()),
 				[]string{char.Name},
 				actor.GetUserId(),
 			)
@@ -674,12 +673,13 @@ func thoroughFindLine(on, noun string) string {
 	if on == `` {
 		return thoroughSearchLead + ` You find ` + found + `.`
 	}
-	return thoroughSearchLead + ` Tucked into the <ansi fg="noun">` + on + `</ansi>, you find ` + found + `.`
+	return thoroughSearchLead + ` Tucked into ` + rooms.NounWithTheLit(on) + `, you find ` + found + `.`
 }
 
 // thoroughSpotLine announces a quest search spot a plain search found. The
-// quest's own text, which follows, says what is there.
+// quest's own text, which follows, says what is there. The spot names a
+// room noun, so it takes the one "the" rule (rooms.NounWithTheLit).
 func thoroughSpotLine(spot string) string {
 	return strings.TrimSuffix(thoroughSearchLead, `.`) +
-		`, and your search leads you to the <ansi fg="noun">` + spot + `</ansi>.`
+		`, and your search leads you to ` + rooms.NounWithTheLit(spot) + `.`
 }

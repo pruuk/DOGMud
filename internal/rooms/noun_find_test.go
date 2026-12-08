@@ -175,3 +175,39 @@ func TestKeptRoomTextTags_AreTheFindersSkipList(t *testing.T) {
 		t.Error("IsKeptRoomTextTag disagrees with KeptRoomTextTags")
 	}
 }
+
+// One "the" rule wherever a noun is named (owner 2026-12-08, "yes"): "the "
+// before a bare key, none before a key with its own article, a proper name
+// or a possessive.
+func TestNounWithThe(t *testing.T) {
+	for key, want := range map[string]string{
+		"loose stone":      "the loose stone",
+		"a cache":          "a cache",
+		"the market cross": "the market cross",
+		"Elgar's grave":    "Elgar's grave",
+		"Blooming":         "Blooming",
+		"cooper's yard":    "cooper's yard",
+		"some herbs":       "some herbs",
+		"stalls' awnings":  "stalls' awnings",
+		"Elgar’s grave":    "Elgar’s grave",
+	} {
+		if got := NounWithThe(key); got != want {
+			t.Errorf("NounWithThe(%q) = %q, want %q", key, got, want)
+		}
+	}
+}
+
+// The lit form keeps the article out of the noun tag, as the finder never
+// lights an article.
+func TestNounWithTheLit(t *testing.T) {
+	for key, want := range map[string]string{
+		"loose stone":      `the <ansi fg="noun">loose stone</ansi>`,
+		"the market cross": `the <ansi fg="noun">market cross</ansi>`,
+		"a cache":          `a <ansi fg="noun">cache</ansi>`,
+		"Elgar's grave":    `<ansi fg="noun">Elgar's grave</ansi>`,
+	} {
+		if got := NounWithTheLit(key); got != want {
+			t.Errorf("NounWithTheLit(%q) = %q, want %q", key, got, want)
+		}
+	}
+}

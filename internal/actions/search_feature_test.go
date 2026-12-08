@@ -219,6 +219,27 @@ func TestSearchFeature_SpotNamesTheNounOnce(t *testing.T) {
 	if got := (SearchFeature{Name: "lockbox", Kind: FeatureContainer}).Spot(); got != "beside the lockbox" {
 		t.Errorf("container spot: got %q", got)
 	}
+	// One "the" rule wherever a noun is named (rooms.NounWithThe; owner
+	// 2026-12-08): a possessive key takes no "the", a bare one does.
+	if got := (SearchFeature{Name: "Elgar's grave", Kind: FeatureHiddenNoun}).Spot(); got != "on Elgar's grave" {
+		t.Errorf("possessive spot: got %q", got)
+	}
+	if got := (SearchFeature{Name: "hearth", Kind: FeatureNoun}).Spot(); got != "on the hearth" {
+		t.Errorf("bare spot: got %q", got)
+	}
+}
+
+// A plain search's find lines name a noun by the same rule.
+func TestThoroughSearchLines_NameANounByTheOneRule(t *testing.T) {
+	if got := thoroughFindLine("Elgar's grave", "loose turf"); !strings.Contains(got, `Tucked into <ansi fg="noun">Elgar's grave</ansi>,`) {
+		t.Errorf("find line: %q", got)
+	}
+	if got := thoroughFindLine("the old well", "loose turf"); !strings.Contains(got, `Tucked into the <ansi fg="noun">old well</ansi>,`) {
+		t.Errorf("find line, keyed article: %q", got)
+	}
+	if got := thoroughSpotLine("Elgar's grave"); !strings.Contains(got, `leads you to <ansi fg="noun">Elgar's grave</ansi>.`) {
+		t.Errorf("spot line: %q", got)
+	}
 }
 
 func TestRoomSearchFeatures(t *testing.T) {

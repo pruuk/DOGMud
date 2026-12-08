@@ -8,7 +8,6 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/baubles"
 	"github.com/GoMudEngine/GoMud/internal/characters"
-	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/util"
@@ -67,10 +66,9 @@ type SearchFeature struct {
 
 // Spot is where a find from this feature lies when it is left in the room,
 // as shown after its name: "on the bookshelf", or "beside the chest" for a
-// container (the find lies in the room, not inside the container). A noun
-// key's own article is dropped, so "the old well" reads "on the old well"
-// (3n): the spot is shown with no noun tag straight after "the", where the
-// pipeline's article stage cannot reach it.
+// container (the find lies in the room, not inside the container). A noun is
+// named by rooms.NounWithThe, the one "the" rule: "the old well" reads "on
+// the old well", "Elgar's grave" reads "on Elgar's grave" (3n).
 func (f SearchFeature) Spot() string {
 	if f.Name == `` {
 		return ``
@@ -78,7 +76,25 @@ func (f SearchFeature) Spot() string {
 	if f.Kind == FeatureContainer {
 		return `beside the ` + f.Name
 	}
-	return `on the ` + items.NameWithoutArticle(f.Name)
+	return `on ` + f.Named()
+}
+
+// Named is the feature as a line names it after a verb: a noun or hidden
+// noun by rooms.NounWithThe (owner 2026-12-08, "yes"), a container as "the "
+// and its name.
+func (f SearchFeature) Named() string {
+	if f.Kind == FeatureContainer {
+		return `the ` + f.Name
+	}
+	return rooms.NounWithThe(f.Name)
+}
+
+// NamedLit is Named with the name in the noun tag (rooms.NounWithTheLit).
+func (f SearchFeature) NamedLit() string {
+	if f.Kind == FeatureContainer {
+		return `the <ansi fg="noun">` + f.Name + `</ansi>`
+	}
+	return rooms.NounWithTheLit(f.Name)
 }
 
 // WindowName is the feature's roll-window key: its canonical name, lower
@@ -187,7 +203,7 @@ func searchFeatureForBauble(actor Actor, room *rooms.Room, feature SearchFeature
 		return false, true
 	}
 	actor.SendText(messaging.CategorySystem,
-		fmt.Sprintf(`Something glints about the <ansi fg="noun">%s</ansi>. You set about working it loose...`, feature.Name))
+		fmt.Sprintf(`Something glints about %s. You set about working it loose...`, feature.NamedLit()))
 	startBaubleFind(actor.GetUserId(), room, tier, baubles.SourceSearch, feature, household)
 	return true, true
 }

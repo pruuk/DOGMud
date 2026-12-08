@@ -18,10 +18,11 @@ var itemNameAfterWord = regexp.MustCompile(`\b([Tt]he|[Tt]his|[Yy]our|[Tt]heir|[
 // at Soren's Iron Pin". Item data keeps its names; about 75 sites format "the
 // <item>", and this is the one place every tagged name passes, as with
 // LowerMidSentenceNameArticles. Only a name inside an item tag or the noun
-// tag changes. A room noun key's own article goes too: "You look at the the
-// market cross" reads "You look at the market cross" (3n), on every line that
-// prints "the " before a noun key. A noun key never takes the proper-name
-// rule below: it is not an item name.
+// tag changes. A noun key's own article after "the" goes too: "the the
+// market cross" reads "the market cross" (3n). The game's noun lines name a
+// noun by rooms.NounWithThe (owner 2026-12-08) and write no "the" of their
+// own, so this is a net for a line that does. A noun key never takes the
+// proper-name rule below: it is not an item name.
 func DropDoubledItemArticles(text string) string {
 	if !strings.Contains(text, `<ansi fg="item`) && !strings.Contains(text, `<ansi fg="noun"`) {
 		return text

@@ -360,7 +360,7 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	//
 	if noun, desc, ok := user.Character.FindItemNoun(lookAt); ok {
 		user.SendBlankLine(messaging.CategoryRoomDescription)
-		user.SendText(messaging.CategoryRoomDescription, fmt.Sprintf(`You look at the <ansi fg="noun">%s</ansi>:`, noun))
+		user.SendText(messaging.CategoryRoomDescription, fmt.Sprintf(`You look at %s:`, rooms.NounWithTheLit(noun)))
 		user.SendBlankLine(messaging.CategoryRoomDescription)
 		user.SendText(messaging.CategoryRoomDescription, util.SplitStringNL(desc, user.WrapWidth()))
 		user.SendBlankLine(messaging.CategoryRoomDescription)
@@ -464,7 +464,9 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 		user.SendBlankLine(messaging.CategoryRoomDescription)
 
 		user.SendText(messaging.CategoryRoomDescription,
-			fmt.Sprintf(`You look at the <ansi fg="noun">%s</ansi>:`, foundNoun),
+			// The one "the" rule the button's screen-reader text uses
+			// (rooms.NounWithTheLit; owner 2026-12-08, "yes").
+			fmt.Sprintf(`You look at %s:`, rooms.NounWithTheLit(foundNoun)),
 		)
 
 		user.SendBlankLine(messaging.CategoryRoomDescription)
@@ -475,7 +477,7 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 
 		if !isSneaking {
 			room.SendTextVisualHidingNames(messaging.CategoryMobEmote,
-				fmt.Sprintf(`<ansi fg="username">%s</ansi> is examining the <ansi fg="noun">%s</ansi>.`, user.Character.Name, foundNoun),
+				fmt.Sprintf(`<ansi fg="username">%s</ansi> is examining %s.`, user.Character.Name, rooms.NounWithTheLit(foundNoun)),
 				[]string{user.Character.Name},
 				user.UserId,
 			)

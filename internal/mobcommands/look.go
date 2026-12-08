@@ -102,7 +102,7 @@ func Look(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 	if foundNoun, _ := room.FindNoun(rest); len(foundNoun) > 0 {
 		if !isSneaking {
 			room.SendTextVisualHidingNames(messaging.CategoryMobEmote,
-				fmt.Sprintf(`<ansi fg="username">%s</ansi> is examining the <ansi fg="noun">%s</ansi>.`, name, foundNoun), []string{name})
+				fmt.Sprintf(`<ansi fg="username">%s</ansi> is examining %s.`, name, rooms.NounWithTheLit(foundNoun)), []string{name})
 		}
 		return true, nil
 	}

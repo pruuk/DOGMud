@@ -654,7 +654,8 @@ func (m *AICompanionModule) lookAt(c *controller, mob *mobs.Mob, room *rooms.Roo
 		emote = fmt.Sprintf(`looks closely at the %s.`, t.Name)
 	case `fixture`:
 		desc = t.FixtureDesc
-		emote = fmt.Sprintf(`takes a long look at the %s.`, t.Name)
+		// A fixture is a room noun key: the one "the" rule (3n).
+		emote = fmt.Sprintf(`takes a long look at %s.`, rooms.NounWithThe(t.Name))
 	case `npc`:
 		if tm := mobs.GetInstance(t.MobInstanceId); tm != nil {
 			d, _ := characters.ResolveDescriptionToken(tm.Character.Description)

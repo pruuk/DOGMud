@@ -344,6 +344,37 @@ func TestSearch_TheRoomHearsOneArticle(t *testing.T) {
 	}
 }
 
+// A possessive noun key is named with no "the" in the searcher's line and
+// the room's (rooms.NounWithThe; owner 2026-12-08, "yes").
+func TestSearch_APossessiveNounTakesNoThe(t *testing.T) {
+	pinConfigForTest(t)
+	baubles.ResetWindow(9411)
+	room := newSearchTestRoom(9411)
+	room.Lamp = rooms.LampPtr(90)
+	room.SkyLight = rooms.SkyLightPtr(0)
+	room.Nouns = map[string]string{"Elgar's grave": "A grave."}
+	actor := newSearchFakeActor("Delver", room, true, 7412)
+	stubBaubleSearch(t, false, actor)
+	const watcherId = 7413
+	t.Cleanup(users.SeedUsersForTest(map[int]*users.UserRecord{
+		watcherId: users.NewTestUser(watcherId, "watcher", "Watcher", 97413),
+	}))
+	room.AddPlayer(watcherId)
+	events.DrainQueuedMessagesForTest(watcherId)
+
+	result := Search(actor, SearchOptions{Feature: "Elgar's grave"})
+	if result.Feature != "Elgar's grave" {
+		t.Fatalf("premise: the search reaches the noun: %+v", result)
+	}
+	heard := strings.Join(events.DrainQueuedMessagesForTest(watcherId), "\n")
+	if !strings.Contains(heard, "is searching Elgar's grave.") {
+		t.Fatalf("the room line: %q", heard)
+	}
+	if !searchSaid(actor, `You search <ansi fg="noun">Elgar's grave</ansi>`) {
+		t.Fatal("the searcher's line names the grave with no \"the\"")
+	}
+}
+
 // searchSaid reports whether any message the actor received contains want.
 func searchSaid(a *searchFakeActor, want string) bool {
 	for _, m := range a.sent {

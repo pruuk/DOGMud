@@ -716,7 +716,7 @@ func Get(rest string, user *users.UserRecord, room *rooms.Room, flags events.Eve
 		foundNoun, _ := room.FindNoun(rest)
 		if len(foundNoun) > 0 {
 
-			user.SendText(messaging.CategoryRefusal, fmt.Sprintf(`You can't get the <ansi fg="noun">%s</ansi>`, foundNoun))
+			user.SendText(messaging.CategoryRefusal, fmt.Sprintf(`You can't get %s`, rooms.NounWithTheLit(foundNoun)))
 			room.SendTextVisual(messaging.CategoryLoot, fmt.Sprintf(`<ansi fg="username">%s</ansi> is grasping at the air.`, user.Character.Name), user.UserId)
 
 			return true, nil

@@ -173,7 +173,7 @@ with #403.
 | A noun tag split by the wrap is closed at the line's end and reopened on the next line | `ApplyColors` shields only whole tags and the minimap is appended per line | None found |
 | A shared word goes first to a key whose last word it is, then to the key sorted first | Owner ruling: "whole phrase first" keeps single words; their map-order randomness must go for the guard to pin anything; the head noun keeps today's usual answer ("oak" to "old oak", 4171, BAR round 4) | Plain sorted order |
 | Item text lights only text that is an item noun's key as written, case ignored (no article key, no hyphen fold) | `FindItemNoun` matches the typed word exactly; lighting what it cannot reach breaks the noun colour's promise | Move `FindItemNoun` onto the shared matcher (#403) |
-| "the the" is fixed on every line that prints a noun key (look, mob look, get, search), in one place: `messaging.DropDoubledItemArticles` also reads the noun tag; the two lines with no noun tag after "the " (`search.go:237`, `SearchFeature.Spot()`) call `items.NameWithoutArticle` at the site | The owner's "Fix it" applied as its principle (spec 1.2); the pipeline already runs that stage on every send, so no call site is edited and a new line cannot miss it (BAR round 8) | Narrow to look's two lines |
+| "the the" is fixed on every line that prints a noun key (look, mob look, get, search), in one place: `messaging.DropDoubledItemArticles` also reads the noun tag; the two lines with no noun tag after "the " (`search.go:237`, `SearchFeature.Spot()`) call `items.NameWithoutArticle` at the site. Superseded in the build (owner 2026-12-08, "yes"; Task 3b): every such line names the noun by `rooms.NounWithThe`/`NounWithTheLit` and writes no "the" of its own; the pipeline stage stays as a net | The owner's "Fix it" applied as its principle (spec 1.2); the pipeline already runs that stage on every send, so no call site is edited and a new line cannot miss it (BAR round 8) | Narrow to look's two lines |
 | `DropDoubledItemArticles`' proper-name branch (`items.IsProperName`) stays item-only; a noun tag only loses a leading article | A noun key is not an item name, and `IsProperName` reads the item catalogue | Let noun keys take the proper-name rule too |
 | Look's steps between the creatures and the nouns live in one rooms method, `Room.LookObjectBeforeNouns(char, phrase) LookObject` (sealed crate, visible container, known exit, its direction alias); `ResolveLook` calls it and hands the result to the player look in `LookResolution.Object`; `NounShadowed` is that method on `TrimLookFiller(key)` | The deck, the world test and look ran three hand copies of this order (BAR round 8, D C1); rooms is the one package all of actions, usercommands and guards import | Keep the order in `actions` and have the deck call `actions` (it already imports it) |
 | One resolver for "a room noun or a found hidden noun": `Room.FindLookNoun(char, phrase)`; `actions.FindSearchFeature` calls it for its noun steps, and `featureNamedBy` calls `NounNamedInFull` before `NounNamedBy`; `Room.HiddenNounKnownTo(char, key)` replaces every hand-written found check; the fuzzy hidden match runs over the found keys only | look, search and read disagreed on 4161 "root-gap" (BAR round 8, D M1); filtering first means an unfound key never shadows a found one (`look.go:447-448` today fuzzy-matches all keys first) | Keep each command's own resolver and test that they agree |
@@ -1780,7 +1780,9 @@ func TestNouns_LabelsAriasAndKeys(t *testing.T) {
 }
 
 // Owner 2026-12-08, "seems good": "the" before a bare key, never before a
-// key with its own article, a capitalised key, or a possessive one.
+// key with its own article, a capitalised key, or a possessive one. The
+// aria names a noun by rooms.NounWithThe, the one "the" rule look's and
+// search's lines use (owner 2026-12-08, "yes"; Task 3b).
 func TestNouns_AriaAddsTheOnlyToABareKey(t *testing.T) {
 	for key, want := range map[string]string{
 		"loose stone":      "the loose stone",
@@ -1789,7 +1791,7 @@ func TestNouns_AriaAddsTheOnlyToABareKey(t *testing.T) {
 		"the market cross": "the market cross",
 		"Blooming":         "Blooming",
 	} {
-		require.Equal(t, want, nounAriaName(key), key)
+		require.Equal(t, want, rooms.NounWithThe(key), key)
 	}
 	user, room := nounRoom(t)
 	user.Character.AddDiscovery(room.RoomId, "loose stone")
@@ -1936,26 +1938,12 @@ In `eachCandidate`'s `tkLookable` case, after the things loop:
 ```go
 // nounCandidate is room's noun key as a Look candidate (3n).
 func nounCandidate(room *rooms.Room, key string) candidate {
-	return candidate{ref: key, name: messaging.CapitalizeStart(room.NounButtonText(key)), ariaName: nounAriaName(key), noun: true, check: holdsNoun}
+	// What a screen reader hears after "Look at" (owner 2026-12-08, "seems
+	// good"): rooms.NounWithThe, the one "the" rule look's and search's lines
+	// use (owner 2026-12-08, "yes"; Task 3b). "the loose stone", "a cache",
+	// "Elgar's grave", "the market cross".
+	return candidate{ref: key, name: messaging.CapitalizeStart(room.NounButtonText(key)), ariaName: rooms.NounWithThe(key), noun: true, check: holdsNoun}
 }
-
-// nounAriaName is what a screen reader hears after "Look at" for noun key
-// (owner 2026-12-08, "seems good"): "the " + key, unless the key already
-// starts with an article (items.NameWithoutArticle drops one: the, a, an,
-// some), starts with a capital letter (a proper name), or is possessive
-// (holds 's or s', straight or typographic): "the loose stone", "a cache",
-// "Elgar's grave", "the market cross".
-func nounAriaName(key string) string {
-	first, _ := utf8.DecodeRuneInString(key)
-	possessive := strings.Contains(key, `'s`) || strings.Contains(key, `s'`) || strings.Contains(key, `’s`) || strings.Contains(key, `s’`)
-	if items.NameWithoutArticle(key) != key || unicode.IsUpper(first) || possessive {
-		return key
-	}
-	return `the ` + key
-}
-
-// (touch_targets.go already imports strings and items; add unicode and
-// unicode/utf8.)
 
 // namedFigures is the name of each creature and player this player sees here
 // in full, for Room.NounLeftOffDeck: a name typed exactly still wins (owner
@@ -2535,7 +2523,7 @@ EOF
 - [ ] `internal/buttons/context.md` "Labels (`label.go`)": `FitsAsWritten(text, cellChars)` beside `ShortLabel` (a label shows as written: nothing cut, breaks only at its spaces or after a written hyphen; the 3n label guard and the Task 12 report call it).
 - [ ] `internal/devtools/context.md`: `nounworld.go` in Files, `LoadNounWorldData(dataFiles) (restore, err)` in API (keywords, item specs and mob specs for the 3n world checks and tools; the caller points `FilePaths.DataFiles` at the world first), and that it reads files, never writes them.
 - [ ] `internal/messaging/context.md`: `DropDoubledItemArticles` covers the noun tag (one article on every noun line; the proper-name branch is item-only).
-- [ ] `internal/usercommands/context.md` "Targets: start here": `tkLookable` lists nouns and found hidden nouns, leaving out those `Room.NounLeftOffDeck` names (shadowed, or a creature seen in full named exactly); `nounCandidate`, `nounAriaName` (the aria's "the" rule, owner 2026-12-08), `namedFigures`, `holdsNoun`/`hasNoun`; the `noun:` cell key; look's own-item rule (only `Item.Name()` named in full wins, "Noun wins"), `FindLookNoun`, `featureNamedBy` on `NounNamedInFull`, and the one-article lines; `trimLookFiller` moved to `rooms.TrimLookFiller`.
+- [ ] `internal/usercommands/context.md` "Targets: start here": `tkLookable` lists nouns and found hidden nouns, leaving out those `Room.NounLeftOffDeck` names (shadowed, or a creature seen in full named exactly); `nounCandidate` (its aria names the noun by `rooms.NounWithThe`, the one "the" rule, owner 2026-12-08), `namedFigures`, `holdsNoun`/`hasNoun`; the `noun:` cell key; look's own-item rule (only `Item.Name()` named in full wins, "Noun wins"), `FindLookNoun`, `featureNamedBy` on `NounNamedInFull`, and the one-article lines; `trimLookFiller` moved to `rooms.TrimLookFiller`.
 - [ ] `internal/guards/context.md`: the new guards and world checks (`noun_highlight_guard_test.go`, `noun_label_guard_test.go`, `noun_lines_world_test.go`, `noun_zones_test.go` and its `loadNounWorldData` wrapper over `devtools.LoadNounWorldData`, the fit check `buttons.FitsAsWritten` at `touchCellChars`, the pending list, `NOUN_GUARD_ZONE`, `NOUN_PENDING_FILE`), and the wrapper allowlist key now `internal/rooms.WrapProse`.
 - [ ] `internal/actions/context.md`: `ResolveLook`'s creature step (a creature or player not named in full gives way to a room noun named in full, via `rooms.NamedExactly`), its crate, container and exit steps now `Room.LookObjectBeforeNouns` with `LookResolution.Object`, `lookNamesAnObject` and `sortedHiddenNouns` gone, and `FindSearchFeature` resolving through `FindLookNoun`. `internal/mobcommands/context.md`: the mob look trims with `rooms.TrimLookFiller`. `internal/hooks/context.md`: idle lines lit by `Room.HighlightText`.
 - [ ] `.claude/skills/dogmud-authoring-content/SKILL.md`: a new noun must be named in its room text (or, for a noun made from an idle word, an idle line) and fit a deck cell, else carry a `noun_labels:` entry (a space is the line break); a hidden noun key is never renamed once shipped (saves hold it); room text (description, noun text, idle messages) carries no hand colour but `mobname` and `command`: the finder lights nouns, a highlight means "you can look at this", and a word worth lighting is made a noun (owner 2026-12-07); replace the `feedback_ansi_plural_inside_tag` paragraph and the highlight-tag advice in `feedback_noun_keys_space_separated` (`SKILL.md:182-190`) accordingly; point to the rulings file. `.claude/commands/sketch-quest.md:119` (it tells authors nouns are "ANSI-tagged in description"): fix to match.

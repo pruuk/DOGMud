@@ -116,7 +116,11 @@ The `internal/usercommands` package implements the complete command system for p
     and a room noun's text is lit for every looker, sneaking or not, by
     `Room.HighlightText` (3n). Both wrap with `rooms.WrapLitText`, the room
     description's one lit-text chain, so a lit noun keeps a contraction after
-    it on its line at a fold; no inline copy of the chain.
+    it on its line at a fold; no inline copy of the chain. Look's header
+    ("You look at ...:", for a room noun and a worn item's noun), its room
+    line ("is examining ...") and `get`'s refusal name the noun by
+    `rooms.NounWithTheLit`: "You look at Elgar's grave:", "You look at the
+    loose stone:" (owner 2026-12-08).
     `trimLookFiller` drops a leading `at`, `in` or `inside` and then `the`
     from what a look names, so `look in strongbox` reads as `look strongbox`
     (a room container is tried before a room noun) and the dispatcher raises
