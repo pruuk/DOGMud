@@ -36,6 +36,9 @@ nouns:
     tussocky in-between ground, splashed to the hock with grey mud. They
     lift their heads to watch you pass with the slow suspicion of animals
     that see few strangers, then go back to the grass.
+noun_labels:
+  ditches: Ditch- es
+  drainage marker: Marker
 idlemessages:
 - A thin trickle of marsh-water runs steadily down one of the new ditches.
 - A muddy beast lifts its head, regards you without interest, and grazes on.

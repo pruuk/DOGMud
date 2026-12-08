@@ -39,6 +39,8 @@ nouns:
     release the water. It is new work, the timber barely greyed, the iron
     of its winch not yet rusted. A padlock the size of a fist secures the
     winch against meddling.
+noun_labels:
+  drainage cut: Cut
 idlemessages:
 - Water trickles steadily through the sluice gate, draining the marsh away.
 - The wind carries the seal's proclamation a faint rattling tug against its nails.

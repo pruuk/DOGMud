@@ -2,8 +2,8 @@ roomid: 5427
 zone: Greywater Flats
 title: The North Bank
 description: >
-  You come up dripping onto the firmer north bank, the ford and its
-  ledger-keeping post behind you, and the flats resume ahead, but
+  You come up dripping out of the river onto the firmer north bank, the
+  ford and its ledger-keeping post behind you, and the flats resume ahead, but
   changed. The reeds are cut back from the road in a clean margin, the
   verges trimmed, a milestone set square and
   upright where the south bank had only a drowned and forgotten one.
@@ -41,6 +41,8 @@ nouns:
     stakes leaning in a crooked line across it. On this side the bank is
     trodden and worked and tidied; on the far side the wild reeds press
     right to the water. The river is a border in more ways than one.
+noun_labels:
+  milestone: Mile- stone
 idlemessages:
 - River-wind carries the sharp smell of curing fish off the drying rack.
 - A gull drops in to test the covered creel, finds the stone, and flaps off.

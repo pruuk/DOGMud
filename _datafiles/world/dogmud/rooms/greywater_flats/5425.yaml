@@ -34,6 +34,8 @@ nouns:
     glistening mud by uncounted crossings, printed over with the marks of
     hoof and wheel and boot. A discarded broken trace and a single lost
     boot lie trodden half into it.
+noun_labels:
+  landing: Land- ing
 idlemessages:
 - The waiting wagon's oxen shift and blow, unhappy at the water's edge.
 - The river slides past without a sound, smooth and grey and endless.

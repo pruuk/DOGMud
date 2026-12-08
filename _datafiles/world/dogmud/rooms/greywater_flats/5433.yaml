@@ -40,6 +40,8 @@ nouns:
     by a power that needs the grain moved and the carts rolling. It is a
     different road from the one that crossed the wilds; this one has
     somewhere important to be.
+noun_labels:
+  granaries: Gran- aries
 idlemessages:
 - A string of laden grain-wagons rolls north on the road ahead, dwindling toward the granaries.
 - The wind carries the faint deep groan of a distant windmill's sails.

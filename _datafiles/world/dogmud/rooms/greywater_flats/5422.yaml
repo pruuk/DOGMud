@@ -36,6 +36,9 @@ nouns:
     pewter pool, the huge sky pressing down on it and doubled in every
     standing pool. A line of birds crosses it, very far off. Nothing in
     it stands taller than a reed.
+noun_labels:
+  boundary marker: Marker
+  country: Coun- try
 idlemessages:
 - A moorhen calls once from the reeds, a sharp wet note, and goes quiet.
 - The wind shifts and the whole reed-bed leans and hisses together.

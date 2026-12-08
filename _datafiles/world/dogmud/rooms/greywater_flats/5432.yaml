@@ -38,6 +38,8 @@ nouns:
     there a field-hand bends to the work, small and far off. Every hedge
     and gate and furrow says the same thing, this land is owned, and
     worked, and counted to the sheaf.
+noun_labels:
+  farmstead: Farm- stead
 idlemessages:
 - A dog barks once, far off at the farmstead, and is answered by another.
 - A loaded hay-wain creaks slowly along a distant field-track.

@@ -2,7 +2,6 @@
 # and the label guard skip them. One zone folder under _datafiles/world/dogmud/rooms per line,
 # sorted. Only the 3n controller edits this list; it only shrinks.
 greenford
-greywater_flats
 hartcharn
 ironwind_steppe
 kilnreach_works

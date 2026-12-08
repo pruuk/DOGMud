@@ -36,6 +36,8 @@ nouns:
     skeins and squabbling crowds, rising, settling, calling. Now and then
     the whole flat seems to lift at once for no reason you can see, then
     settle again, the racket never quite stopping.
+noun_labels:
+  waterfowl: Water- fowl
 idlemessages:
 - A skein of geese beats up off the water in a sudden roar of wings.
 - Something heavy moves through the reeds nearby and is gone before you see it.

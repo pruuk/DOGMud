@@ -37,6 +37,9 @@ nouns:
     away on both sides until reed and pool and sky blur into one. Its
     surface breaks now and then in the slow widening ring of a rising
     fish. There is no telling how deep it runs.
+noun_labels:
+  causeway: Cause- way
+  drowned milestone: Mile- stone
 idlemessages:
 - A fish rises beside the causeway with a soft plop, ringing the still water.
 - The wind crosses the open water unbroken and tugs at your clothes.
