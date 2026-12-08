@@ -40,6 +40,8 @@ nouns:
     ceremonial colors, gold, green, and deep violet. They
     are from the most recent Autumnal Rite, drying slowly
     in the open air. A few petals have fallen to the grass.
+noun_labels:
+  garlands: Gar- lands
 idlemessages:
 - Wind stirs the garlands on their poles, releasing a faint
   scent of dried sage.

@@ -5,7 +5,7 @@ description: >
   A working farm tucked south of the hamlet road. A fenced
   paddock holds a few goats and a patient draft horse that
   watches you with mild interest. A small barn stands open,
-  tools hanging on pegs inside. Rows of root vegetables
+  tools hanging on pegs inside. Rows of root crops
   stretch behind the house in neat lines, recently weeded,
   the work of someone maintaining this place alone. Farmer
   Hesta's home, sturdy and practical, with none of the
@@ -34,6 +34,8 @@ nouns:
     turned between the rows. The work is meticulous but
     the scale is small, one person's labor, stretched
     across what two or three once managed.
+noun_labels:
+  paddock: Pad- dock
 spawninfo:
 - mobid: 261
 idlemessages:

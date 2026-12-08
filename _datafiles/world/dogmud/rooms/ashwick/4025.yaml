@@ -30,6 +30,8 @@ nouns:
     covered in lichen. Beyond them, the plowed earth ends
     and wild grass begins. The boundary is more tradition
     than barrier, everyone knows where Ashwick stops.
+noun_labels:
+  boundary: Boun- dary
 idlemessages:
 - Wind sweeps across the empty fields, bending the wild grass
   beyond the boundary stones.

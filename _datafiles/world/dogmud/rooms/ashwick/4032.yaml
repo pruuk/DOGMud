@@ -37,6 +37,8 @@ nouns:
     richer and more potent than anything in Delia's garden.
     The clearing is perhaps fifteen paces across, a bright
     island in the dim forest.
+noun_labels:
+  clearing: Clear- ing
 spawninfo:
 - mobid: 265
 idlemessages:

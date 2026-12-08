@@ -36,6 +36,8 @@ nouns:
     the hinges, no fingerprints in the dust on the sills.
     The stillness is not abandonment exactly, more like a
     slow withdrawal. These homes had people once.
+noun_labels:
+  shutters: Shut- ters
 spawninfo:
 - mobid: 266
 idlemessages:

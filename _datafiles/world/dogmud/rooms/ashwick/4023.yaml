@@ -4,12 +4,12 @@ title: Maren's Cottage
 description: >
   An abandoned cottage standing apart from the rest of Ashwick,
   its garden gone wild and a faded "for sale" sign nailed to
-  the door. The shutters are closed from inside, though a gap
-  in one lets a thin blade of light cut across the dusty
+  the door. The windows are shuttered from inside, though a
+  gap in one lets a thin blade of light cut across the dusty
   interior. The silence here is specific: not empty but
   vacated, the particular quiet of a place someone left on
-  purpose. Inside, bare shelves line the walls with dust
-  outlines where books once stood. A cold hearth sits against
+  purpose. Inside, a long shelf runs along one wall, nearly
+  bare, with dust outlines where books once stood. A cold hearth sits against
   the far wall, its stone cut with a deliberate pattern of
   hearth-marks that no fire ever made.
   A loose stone near the hearth base looks slightly displaced.
@@ -81,6 +81,9 @@ nouns:
     something nearer a diagram, its edges worn where a thumb has
     traced them again and again. It answers the last pages of the
     journal exactly. Nothing about it says it ever worked.
+noun_labels:
+  windows: Win- dows
+  journal: Jour- nal
 spawninfo:
 - mobid: 267
 idlemessages:
