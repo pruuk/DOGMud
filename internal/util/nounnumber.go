@@ -46,6 +46,21 @@ func NounHyphenFold(s string) string {
 	return strings.ReplaceAll(s, "-", " ")
 }
 
+// NounFold is the one form the noun finder and the name comparisons build
+// on: lower case, a hyphen read as a space (NounHyphenFold), any run of white
+// space as one space, trimmed. The noun finder looks for a key in this form,
+// so a form never holds two spaces in a row (3n).
+func NounFold(s string) string {
+	return strings.Join(strings.Fields(NounHyphenFold(strings.ToLower(s))), " ")
+}
+
+// NounNameForm is NounFold with apostrophes dropped (NormalizeForMatch): the
+// form two names are compared in when a player names a thing in full, since
+// players never type an apostrophe ("potters wheel" names "potter's wheel").
+func NounNameForm(s string) string {
+	return NounFold(NormalizeForMatch(s))
+}
+
 // NounsDifferOnlyByNumber reports whether a and b are different spellings of
 // one noun's number: b is one of a's NounNumberVariants or the reverse.
 func NounsDifferOnlyByNumber(a, b string) bool {

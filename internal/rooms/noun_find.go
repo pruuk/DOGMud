@@ -1,0 +1,259 @@
+package rooms
+
+import (
+	"maps"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/GoMudEngine/GoMud/internal/items"
+	"github.com/GoMudEngine/GoMud/internal/util"
+)
+
+// A noun key's leading "the", "a", "an" or "some" is dropped with
+// items.NameWithoutArticle, the game's one article stripper: the key "the
+// stalls" is found as "Stalls" (3n; no stripper of its own).
+
+// KeptRoomTextTags are the hand colour tags room text keeps (owner
+// 2026-12-07, "Keep creature names"): mobname, a creature, and command, a
+// command to type. The finder never lights inside one, the label guard fails
+// any other in room text, and the Task 11 conversion removes every other: one
+// list for all three.
+var KeptRoomTextTags = []string{`command`, `mobname`}
+
+// IsKeptRoomTextTag reports whether a room text tag fg=name stays.
+func IsKeptRoomTextTag(name string) bool {
+	return slices.Contains(KeptRoomTextTags, name)
+}
+
+// NounSpan is one noun found in a text: bytes [Start, End) of the text, and
+// the noun key that found it.
+type NounSpan struct {
+	Start, End int
+	Key        string
+}
+
+// nounForm is the one spelling the finder looks for under a map entry: the
+// entry's key without its leading article, in util.NounFold (lower case,
+// hyphen as space, one space between words). noun is the key it lights (the
+// entry's own key, or an alias's target); written is the entry's key as
+// written, for exactOnly.
+type nounForm struct {
+	form    string
+	noun    string
+	written string
+}
+
+// keptTagText marks text inside a kept tag (KeptRoomTextTags) as blocked:
+// a command to type and a creature's name are never lit as nouns.
+var keptTagText = regexp.MustCompile(`(?s)<ansi\s+fg="(?:` + strings.Join(KeptRoomTextTags, `|`) + `)">.*?</ansi>`)
+
+// foldForSearch is text lower-cased (ASCII only, so byte offsets hold) with
+// each hyphen read as a space: util.NounFold's folding, byte for byte, except
+// that a line break stays "\n". A form never holds "\n" (NounFold joins its
+// words with single spaces), so no noun is lit across any line break in the
+// text: a folded paragraph break or a literal (|) text's line end (owner
+// 2026-12-08, "Pay it"). Apostrophes are kept (a dropped one would light
+// "we'll" as "well"), so the finder is NounFold, not NounNameForm.
+func foldForSearch(text string) string {
+	b := []byte(text)
+	for i, c := range b {
+		switch {
+		case c >= 'A' && c <= 'Z':
+			b[i] = c + ('a' - 'A')
+		case c == '-':
+			b[i] = ' '
+		}
+	}
+	return string(b)
+}
+
+// joinsWord reports whether r, the character beside a match, makes it part
+// of a longer word: an ASCII letter or digit, a hyphen, or any non-ASCII
+// character except the typographic quotes and dashes U+2018, U+2019, U+2013
+// and U+2014, which are punctuation (skeptics A-009). A match must not touch
+// one on either side.
+func joinsWord(r rune) bool {
+	switch r {
+	case '‘', '’', '–', '—':
+		return false
+	}
+	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r >= utf8.RuneSelf
+}
+
+// findNounSpans places each noun of nouns in text where the text spells its
+// full name: the key without a leading "the"/"a"/"an"/"some", case ignored, a
+// hyphen or space between words matching each other, never across a line
+// break in the text (foldForSearch), whole words only, never inside tag markup ("<...>") or a kept command/mobname
+// tag. One span per noun, at the first free occurrence; longer names claim
+// first, so "deep water" is not split by "water". An alias entry
+// (":target") is found by its own words but claims and carries its target,
+// so a noun is lit once however many names it has (an alias whose target is
+// missing is skipped). With exactOnly (item nouns: Character.FindItemNoun
+// matches the typed word exactly, and the typed word has lost any leading
+// "the"), a span counts only when its text is the entry's key as written,
+// case ignored; a key with a leading article never passes that, since a span
+// never holds the article. The spans come back in text order.
+func findNounSpans(text string, nouns map[string]string, exactOnly bool) []NounSpan {
+	if len(nouns) == 0 || text == `` {
+		return nil
+	}
+	low := foldForSearch(text)
+	blocked := make([]bool, len(text))
+	inTag := false
+	for i := 0; i < len(text); i++ {
+		if text[i] == '<' {
+			inTag = true
+		}
+		blocked[i] = inTag
+		if text[i] == '>' {
+			inTag = false
+		}
+	}
+	for _, loc := range keptTagText.FindAllStringIndex(text, -1) {
+		for j := loc[0]; j < loc[1]; j++ {
+			blocked[j] = true
+		}
+	}
+	forms := []nounForm{}
+	for key, v := range nouns {
+		noun := key
+		if target, alias := strings.CutPrefix(v, `:`); alias {
+			if tv, ok := nouns[target]; !ok || strings.HasPrefix(tv, `:`) {
+				continue
+			}
+			noun = target
+		}
+		form := util.NounFold(items.NameWithoutArticle(strings.TrimSpace(key)))
+		if form == `` {
+			continue
+		}
+		forms = append(forms, nounForm{form: form, noun: noun, written: strings.TrimSpace(key)})
+	}
+	// Group the forms by the noun they light (a noun and its aliases); a
+	// noun claims the earliest free occurrence of any of its forms, the
+	// longer form at an equal start, so it is lit at its first mention
+	// (BAR round 7: an alias found later must not beat the noun's own
+	// earlier mention). Nouns claim in order of their longest form, longest
+	// first, so "deep water" is placed before "water" can split it.
+	byNoun := map[string][]nounForm{}
+	for _, f := range forms {
+		byNoun[f.noun] = append(byNoun[f.noun], f)
+	}
+	longest := func(n string) int {
+		m := 0
+		for _, f := range byNoun[n] {
+			m = max(m, len(f.form))
+		}
+		return m
+	}
+	nounOrder := slices.Sorted(maps.Keys(byNoun))
+	sort.SliceStable(nounOrder, func(a, b int) bool { return longest(nounOrder[a]) > longest(nounOrder[b]) })
+	// firstFree is the first free whole-word occurrence of f, or -1.
+	firstFree := func(f nounForm) int {
+		for from := 0; from+len(f.form) <= len(low); {
+			idx := strings.Index(low[from:], f.form)
+			if idx < 0 {
+				return -1
+			}
+			start, end := from+idx, from+idx+len(f.form)
+			// whole words: a hyphen in the text joins too, so "lake" is not
+			// lit inside "lake-wind" (owner, after BAR round 7); a hyphen
+			// inside the match ("well-trough") is the key's own. The rune on
+			// each side is decoded, so a curly quote or dash reads as
+			// punctuation (joinsWord).
+			before, _ := utf8.DecodeLastRuneInString(text[:start])
+			after, _ := utf8.DecodeRuneInString(text[end:])
+			free := (start == 0 || !joinsWord(before)) && (end == len(text) || !joinsWord(after))
+			for j := start; free && j < end; j++ {
+				free = !blocked[j]
+			}
+			if free && exactOnly {
+				free = strings.EqualFold(text[start:end], f.written)
+			}
+			if free {
+				return start
+			}
+			from = start + 1
+		}
+		return -1
+	}
+	spans := []NounSpan{}
+	for _, noun := range nounOrder {
+		bestStart, bestLen := -1, 0
+		for _, f := range byNoun[noun] {
+			s := firstFree(f)
+			if s >= 0 && (bestStart < 0 || s < bestStart || s == bestStart && len(f.form) > bestLen) {
+				bestStart, bestLen = s, len(f.form)
+			}
+		}
+		if bestStart < 0 {
+			continue
+		}
+		for j := bestStart; j < bestStart+bestLen; j++ {
+			blocked[j] = true
+		}
+		spans = append(spans, NounSpan{Start: bestStart, End: bestStart + bestLen, Key: noun})
+	}
+	sort.Slice(spans, func(a, b int) bool { return spans[a].Start < spans[b].Start })
+	return spans
+}
+
+// FindNounSpans places each noun of nouns in text where the text spells its
+// full name (findNounSpans). It is the one answer to "where is this noun
+// lit": the highlighter, the deck's reading order, the label guard and the
+// report tools all read it (a room through Room.TextNounSpans).
+func FindNounSpans(text string, nouns map[string]string) []NounSpan {
+	return findNounSpans(text, nouns, false)
+}
+
+// highlightNounSpans is text with each span wrapped in the noun colour, as
+// the text spells it.
+func highlightNounSpans(text string, spans []NounSpan) string {
+	if len(spans) == 0 {
+		return text
+	}
+	var b strings.Builder
+	last := 0
+	for _, s := range spans {
+		b.WriteString(text[last:s.Start])
+		b.WriteString(nounTagOpen)
+		b.WriteString(text[s.Start:s.End])
+		b.WriteString(nounTagClose)
+		last = s.End
+	}
+	b.WriteString(text[last:])
+	return b.String()
+}
+
+// HighlightNouns is text with each noun FindNounSpans places wrapped in the
+// noun colour: each noun once, at its first mention. It is the game's one
+// noun highlighter for room text (through Room.HighlightText).
+func HighlightNouns(text string, nouns map[string]string) string {
+	return highlightNounSpans(text, FindNounSpans(text, nouns))
+}
+
+// HighlightItemNouns is an item's text lit with its nouns, each only where
+// the text is the key as written (findNounSpans' exactOnly).
+func HighlightItemNouns(text string, nouns map[string]string) string {
+	return highlightNounSpans(text, findNounSpans(text, nouns, true))
+}
+
+// The noun tag the highlighter writes and BalanceNounTags repairs.
+const (
+	nounTagOpen  = `<ansi fg="noun">`
+	nounTagClose = `</ansi>`
+)
+
+// TextNounSpans are the spans HighlightText lights in room text (its
+// description, a noun's text, an idle line).
+func (r *Room) TextNounSpans(text string) []NounSpan {
+	return FindNounSpans(text, r.Nouns)
+}
+
+// HighlightText is room text lit with the room's nouns.
+func (r *Room) HighlightText(text string) string {
+	return highlightNounSpans(text, r.TextNounSpans(text))
+}

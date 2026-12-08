@@ -1,0 +1,112 @@
+package rooms
+
+import "testing"
+
+func TestHighlightNouns_FindsNounsAsTheMatcherDoes(t *testing.T) {
+	tag := func(s string) string { return `<ansi fg="noun">` + s + `</ansi>` }
+	cases := []struct {
+		name  string
+		text  string
+		nouns map[string]string
+		want  string
+	}{
+		{"article dropped, case ignored", "Stalls ring the space.", map[string]string{"the stalls": "x"}, tag("Stalls") + " ring the space."},
+		// items.NameWithoutArticle is the one article stripper: "some" too.
+		{"some is an article too", "a few barrels", map[string]string{"some barrels": "x"}, "a few " + tag("barrels")},
+		{"the article is never lit", "Walk past the stalls.", map[string]string{"the stalls": "x"}, "Walk past the " + tag("stalls") + "."},
+		{"hyphen matches space", "a low well-trough catches", map[string]string{"the well trough": "x"}, "a low " + tag("well-trough") + " catches"},
+		{"space matches hyphen", "the nave lamps glow", map[string]string{"nave-lamps": "x"}, "the " + tag("nave lamps") + " glow"},
+		// Owner 2026-12-07, "Full names only": a plural or singular spelling
+		// and one word of a longer name are never lit.
+		{"a plural is never lit", "two old barrels", map[string]string{"barrel": "x"}, "two old barrels"},
+		{"a singular is never lit", "one barrel", map[string]string{"barrels": "x"}, "one barrel"},
+		{"one word of a longer name is never lit", "two grizzled farmers argue", map[string]string{"the feuding farmers": "x"}, "two grizzled farmers argue"},
+		{"the full name lit, a lone word not", "the old market cross and a cross", map[string]string{"the market cross": "x"}, "the old " + tag("market cross") + " and a cross"},
+		{"whole words only", "you cannot afford it", map[string]string{"ford": "x"}, "you cannot afford it"},
+		{"never inside a hyphenated compound", "the lake-wind blows", map[string]string{"lake": "x"}, "the lake-wind blows"},
+		// Owner 2026-12-08, "Pay it": no noun spans any line break in the
+		// text. A folded YAML paragraph break parses to one "\n"; a literal
+		// (|) text keeps each line end as "\n". foldForSearch leaves "\n" as
+		// it is and no form holds one (util.NounFold), so neither is crossed.
+		{"never across a paragraph break", "the old\nwell stands", map[string]string{"old well": "x"}, "the old\nwell stands"},
+		{"longest first", "Still deep water here, and water.", map[string]string{"water": "", "deep water": ""}, "Still " + tag("deep water") + " here, and " + tag("water") + "."},
+		{"lit once per text", "a stone, a stone", map[string]string{"stone": "x"}, "a " + tag("stone") + ", a stone"},
+		{"never inside markup", `<ansi fg="map-deep-water">~</ansi> water`, map[string]string{"water": "x"}, `<ansi fg="map-deep-water">~</ansi> ` + tag("water")},
+		{"a key and a longer key ending in it", "a bench and a patient bench", map[string]string{"bench": "x", "patient bench": "y"}, "a " + tag("bench") + " and a " + tag("patient bench")},
+		{"alias keys are found too", "a floor board creaks", map[string]string{"floorboard": "x", "floor board": ":floorboard"}, "a " + tag("floor board") + " creaks"},
+		{"a noun and its alias lit once", "the flagstones and the floor", map[string]string{"floor": "x", "flagstones": ":floor"}, "the " + tag("flagstones") + " and the floor"},
+		// BAR round 7: the longer alias, found later, must not beat the
+		// noun's own earlier mention.
+		{"lit at its first mention, by any of its names", "the floor, then flagstones", map[string]string{"floor": "x", "flagstones": ":floor"}, "the " + tag("floor") + ", then flagstones"},
+		{"a hyphenated key is lit whole only", "open to the south; a lean-to", map[string]string{"lean-to": "x"}, "open to the south; a " + tag("lean-to")},
+		{"apostrophe key", "the potter's wheel turns", map[string]string{"the potter's wheel": "x"}, "the " + tag("potter's wheel") + " turns"},
+		// The shipped case: 6411's literal "grate" text breaks "knotted / rope".
+		{"never across a literal text's line end", "The knotted\nrope hangs.", map[string]string{"knotted rope": "x"}, "The knotted\nrope hangs."},
+		{"never inside a kept command tag", `type <ansi fg="command">enter portal</ansi> by the portal`, map[string]string{"portal": "x"}, `type <ansi fg="command">enter portal</ansi> by the ` + tag("portal")},
+		{"never inside a creature name", `<ansi fg="mobname">the gate guard</ansi> at the gate`, map[string]string{"gate": "x"}, `<ansi fg="mobname">the gate guard</ansi> at the ` + tag("gate")},
+		{"nothing to find", "plain text", map[string]string{"cave": "x"}, "plain text"},
+		// Skeptics A-009: a typographic quote or dash beside a word is
+		// punctuation, not a letter (no shipped room text holds one today).
+		{"curly quotes around a noun", "a ‘well’ here", map[string]string{"well": "x"}, "a ‘" + tag("well") + "’ here"},
+		{"an em or en dash beside a noun", "the gate—and the cairn–beyond", map[string]string{"gate": "x", "cairn": "y"}, "the " + tag("gate") + "—and the " + tag("cairn") + "–beyond"},
+	}
+	for _, c := range cases {
+		if got := HighlightNouns(c.text, c.nouns); got != c.want {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestHighlightItemNouns_LightsTheKeyAsWritten(t *testing.T) {
+	// Character.FindItemNoun matches the typed word exactly, so only text
+	// that is the key as written (case ignored) is lit.
+	tag := func(s string) string { return `<ansi fg="noun">` + s + `</ansi>` }
+	cases := []struct {
+		text  string
+		nouns map[string]string
+		want  string
+	}{
+		{"Its Hood is up.", map[string]string{"hood": "x"}, "Its " + tag("Hood") + " is up."},
+		{"Two hoods hang here.", map[string]string{"hood": "x"}, "Two hoods hang here."},
+		{"Its hood is up.", map[string]string{"the hood": "x"}, "Its hood is up."},
+		{"a chain-mail shirt", map[string]string{"chain-mail": "x"}, "a " + tag("chain-mail") + " shirt"},
+		{"a chain mail shirt", map[string]string{"chain-mail": "x"}, "a chain mail shirt"},
+	}
+	for _, c := range cases {
+		if got := HighlightItemNouns(c.text, c.nouns); got != c.want {
+			t.Errorf("%q %v:\n got %q\nwant %q", c.text, c.nouns, got, c.want)
+		}
+	}
+}
+
+func TestRoomHighlightText_IsTheFinderOnTheRoomsNouns(t *testing.T) {
+	r := &Room{Nouns: map[string]string{"the iron gate": "x"}}
+	text := "The iron gate creaks beyond the gate."
+	if got, want := r.HighlightText(text), HighlightNouns(text, r.Nouns); got != want {
+		t.Fatalf("HighlightText = %q, want %q", got, want)
+	}
+}
+
+func TestNounSpans_AreSortedAndKeyedByTheNoun(t *testing.T) {
+	spans := FindNounSpans("Stalls ring the old market cross.", map[string]string{"the stalls": "", "the market cross": ""})
+	if len(spans) != 2 || spans[0].Key != "the stalls" || spans[1].Key != "the market cross" || spans[0].Start != 0 {
+		t.Fatalf("spans = %+v", spans)
+	}
+	// an alias's span carries the noun it names
+	spans = FindNounSpans("a floor board creaks", map[string]string{"floorboard": "x", "floor board": ":floorboard"})
+	if len(spans) != 1 || spans[0].Key != "floorboard" {
+		t.Fatalf("alias spans = %+v", spans)
+	}
+}
+
+func TestKeptRoomTextTags_AreTheFindersSkipList(t *testing.T) {
+	for _, fg := range KeptRoomTextTags {
+		text := `<ansi fg="` + fg + `">gate</ansi> by the gate`
+		if got := HighlightNouns(text, map[string]string{"gate": "x"}); got != `<ansi fg="`+fg+`">gate</ansi> by the <ansi fg="noun">gate</ansi>` {
+			t.Errorf("kept tag %q: %q", fg, got)
+		}
+	}
+	if IsKeptRoomTextTag(`itemname`) || !IsKeptRoomTextTag(`mobname`) {
+		t.Error("IsKeptRoomTextTag disagrees with KeptRoomTextTags")
+	}
+}
