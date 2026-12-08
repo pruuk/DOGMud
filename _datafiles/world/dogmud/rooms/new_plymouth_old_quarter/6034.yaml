@@ -49,6 +49,9 @@ nouns:
     than the work above. The stair descends through
     something older than what surrounds it at street
     level, and the descent makes the age of it physical.
+noun_labels:
+  water surface: Sur- face
+  deep stonework: Stone- work
 idlemessages:
 - The cold air from below rises in a thin current
   around the stair rail. It is steady, not drafting,

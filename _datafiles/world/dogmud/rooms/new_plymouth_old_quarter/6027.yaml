@@ -46,6 +46,9 @@ nouns:
     its light through the opening and does not
     illuminate much of what is inside; the room
     beyond requires its own lamp, which it has.
+noun_labels:
+  stone passage: Pas- sage
+  south opening: Open- ing
 idlemessages:
 - The two lamps burn at the same pace, with the same
   flame height, the same oil level as each other.

@@ -47,6 +47,8 @@ nouns:
     here (the pattern-knock, the recognition) has
     ended. The room beyond is low and dark and quiet,
     and the way into it stands open.
+noun_labels:
+  open threshold: Thres- hold
 idlemessages:
 - The iron door holds the position where it was
   left, not fully open, not quite closed, as

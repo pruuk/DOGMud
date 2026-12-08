@@ -61,6 +61,9 @@ nouns:
     the lintel symbol is not determinable from the
     incision alone. It was placed precisely in this
     corner.
+noun_labels:
+  gray material: Mate- rial
+  canal end wall: End wall
 idlemessages:
 - The canal water holds its level at the gray seam,
   rising no higher, going no further west.

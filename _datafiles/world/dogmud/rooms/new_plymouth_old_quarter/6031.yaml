@@ -47,6 +47,9 @@ nouns:
     reserve keeps it current. The kit has the feel of
     professional equipment maintained to a standard
     rather than simply owned.
+noun_labels:
+  sleeping pallet: Pallet
+  tending kit: Kit
 idlemessages:
 - The lamp on the shelf burns without wavering.
   No draft reaches this room through the narrow

@@ -50,6 +50,10 @@ nouns:
     suggests regular use. The light reaches perhaps a
     body-length in either direction before the dark of
     the buried street takes it back.
+noun_labels:
+  old lintels: Lin- tels
+  drowned threshold: Thres- hold
+  guttering lamp: Lamp
 idlemessages:
 - The canal water touches the stone wall in a slow
   patient knock, very close to where you stand.

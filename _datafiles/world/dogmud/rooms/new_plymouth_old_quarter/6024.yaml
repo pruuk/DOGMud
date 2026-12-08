@@ -47,6 +47,10 @@ nouns:
     directions over a long time. The stone here is
     clean of the fine mineral dust that coats the
     lintels above, which is worth noting.
+noun_labels:
+  old lintels: Lin- tels
+  dark windows: Win- dows
+  worn threshold: Thres- hold
 idlemessages:
 - The silence here is a chosen silence, the kind
   that requires someone to be maintaining it.

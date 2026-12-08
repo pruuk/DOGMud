@@ -55,6 +55,10 @@ nouns:
     historical high mark, which is either reassuring
     or simply informative, depending on how long you
     intend to stay.
+noun_labels:
+  standing water: Water
+  drowned sills: Sills
+  waterline band: Band
 idlemessages:
 - The standing water does not move. No ripple
   crosses it from wall to wall.

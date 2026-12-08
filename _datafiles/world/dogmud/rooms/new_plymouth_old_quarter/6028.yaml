@@ -56,6 +56,8 @@ nouns:
     arrangement of something in regular use, kept
     closed up between times. The room does not smell
     of anything.
+noun_labels:
+  apparatus: Appa- ratus
 idlemessages:
 - The apparatus holds its arrangement in the
   lamp-light, glass and copper and wax, still in their

@@ -56,6 +56,8 @@ nouns:
     precision, as a designed interior surface, by
     whoever built the original structure, for whatever
     the original structure was for.
+noun_labels:
+  gallery walls: Walls
 idlemessages:
 - The gray facing carries the lamplight without
   reflecting it. The surface absorbs the glow

@@ -52,6 +52,10 @@ nouns:
     What they provide is not privacy exactly but the
     closed-door arrangement that gives people the
     sense of it, which is close enough down here.
+noun_labels:
+  washing lines: Lines
+  pair of boots: Boots
+  salvaged timber: Timber
 idlemessages:
 - The washing lines stir once (a draft from the
   court below) and then go still again.

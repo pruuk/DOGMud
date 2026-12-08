@@ -49,6 +49,10 @@ nouns:
     beyond has been inaccessible for a long time,
     and the sealed face shows no evidence of recent
     attempt.
+noun_labels:
+  old lintels: Lin- tels
+  clay brickwork: Brick- work
+  sealed doorway: Door- way
 idlemessages:
 - The street holds a particular silence here, denser
   than the lower reaches, less empty.

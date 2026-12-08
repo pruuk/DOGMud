@@ -48,6 +48,9 @@ nouns:
     line the stone is stained darker; above it slightly
     cleaner, though both have had time to accumulate
     what they carry.
+noun_labels:
+  bridge underside: Under- side
+  old waterline: Water- line
 idlemessages:
 - Under the arch the sound of movement changes.
   The stone catches it and returns it slightly

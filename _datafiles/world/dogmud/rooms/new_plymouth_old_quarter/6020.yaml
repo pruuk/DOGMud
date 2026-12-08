@@ -45,6 +45,8 @@ nouns:
     simply enters and is absorbed, as though the dead
     canal had been waiting for exactly this much and
     no more, for a very long time.
+noun_labels:
+  pre-colonial stonework: Stone- work
 idlemessages:
 - The canal surface holds perfectly still, not a
   ripple reaches it even as the bilge flow enters

@@ -56,6 +56,9 @@ nouns:
     integral element and has been there since the
     courses were laid. The colony has not encountered
     it because the colony has never dug this deep.
+noun_labels:
+  dressed courses: Cour- ses
+  gray material: Mate- rial
 idlemessages:
 - The vault overhead is dry. The floor is not, but
   the vault does not seem to know it.

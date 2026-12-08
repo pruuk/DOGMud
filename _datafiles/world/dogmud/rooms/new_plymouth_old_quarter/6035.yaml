@@ -43,6 +43,8 @@ nouns:
     read what was cut into it. The rod is bent slightly
     from long use. The brush is worn at the bristle
     ends from the same work.
+noun_labels:
+  salvaged stone: Stone
 idlemessages:
 - The lamp in the vault burns its low flame onto
   the shelf and the water alike, touching both.
