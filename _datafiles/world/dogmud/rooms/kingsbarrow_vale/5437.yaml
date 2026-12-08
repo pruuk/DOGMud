@@ -48,6 +48,10 @@ nouns:
     herbs hanging inside the sills. There is nothing spare or
     ornamental about any of them; they are the homes of people
     whose work starts at first light and ends when the light goes.
+noun_labels:
+  cottages: Cot- tages
+  granary roofs: Roofs
+  roadside oven: Oven
 idlemessages:
 - A woman in a flour-dusty apron steps from one of the cottages,
   glances at the oven, and goes back inside without a word.

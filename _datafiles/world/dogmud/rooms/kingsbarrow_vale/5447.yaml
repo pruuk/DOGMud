@@ -60,6 +60,8 @@ nouns:
     ringer grips, and the stone floor directly below has a
     shallow groove worn by the feet of whoever pulls, always
     in the same spot, for a very long time.
+noun_labels:
+  harvest altar: Altar
 idlemessages:
 - One of the candles on the harvest altar dims without any
   breath of air you can feel, then rights itself, the flame

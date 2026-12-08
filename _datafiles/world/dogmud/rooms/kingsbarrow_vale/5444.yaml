@@ -57,6 +57,9 @@ nouns:
     base and is raked into a barrow that stands half-full nearby.
     The birds are grain-fed; the grain-fed birds are, in their
     season, eaten. Nothing goes to waste at Barleywick.
+noun_labels:
+  threshing floor: Floor
+  dovecote: Dove- cote
 idlemessages:
 - A threshing hand pauses mid-swing, shakes chaff from a
   leather apron, and lifts the flail again without a word.

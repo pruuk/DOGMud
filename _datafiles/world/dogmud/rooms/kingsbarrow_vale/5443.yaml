@@ -62,6 +62,8 @@ nouns:
     is a low irregular percussion from distance, quarry
     work, or the stamp of mills, arriving on the wind
     in fragments.
+noun_labels:
+  northern road: Road
 idlemessages:
 - The smoke above the northern horizon shifts in the wind
   and for a moment thickens, then disperses to a pale

@@ -67,6 +67,8 @@ nouns:
     a readiness to honk that is not quite a threat, not yet.
     A larger gander keeps a little apart from the rest, head
     held higher, tracking movement near the cross.
+noun_labels:
+  duckpond: Duck- pond
 idlemessages:
 - The gander on the green stretches his neck and sends a long
   honk across the common. The others look up, find no cause,

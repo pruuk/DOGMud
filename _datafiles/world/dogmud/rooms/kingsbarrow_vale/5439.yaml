@@ -58,6 +58,9 @@ nouns:
     saturates the rest of the street. A rack of finished barrels
     stands ready beside the gate, their staves still pale and
     tight-grained before the first use seasons them dark.
+noun_labels:
+  millstream: Mill- stream
+  cooper's yard: Yard
 idlemessages:
 - The mill wheel turns over with a long groan and a rush of
   water, the rhythm of it a steady bass note under every other

@@ -63,6 +63,8 @@ nouns:
     the axle carries the motion inward through the wall to
     the millstones inside, the whole mechanism one long
     unbroken thought from moving water to ground flour.
+noun_labels:
+  millstones: Mill- stones
 idlemessages:
 - The vibration in the floor shifts character for a moment,
   deeper, slightly arrhythmic, then settles back into its

@@ -48,6 +48,8 @@ nouns:
     safe storage. The shrine's base is hollow, and the gap at
     its foot holds a small scattering of coins left by travellers,
     copper mostly, one worn silver piece among them.
+noun_labels:
+  harvest shrine: Shrine
 idlemessages:
 - A farm cart passes heading south, its flatbed piled with empty
   grain sacks, the driver nodding from the bench without slowing.

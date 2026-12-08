@@ -58,6 +58,8 @@ nouns:
     currently standing open on its latch. Seen through the gap
     in the hedge, the grass grows thin in two long parallel
     lines, as though something once passed that way often.
+noun_labels:
+  roadside hedge: Hedge
 idlemessages:
 - The nearest grain wagon jolts over a rut in the road,
   the sacks shifting with a dry rustle before settling.

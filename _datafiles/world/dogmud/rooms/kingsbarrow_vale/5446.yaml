@@ -56,6 +56,9 @@ nouns:
     on a small iron hook, each entry dated in the same hand that
     labels the bins, recording the opening, its purpose, and the
     weight of any movement.
+noun_labels:
+  staddle stones: Stones
+  granary doors: Doors
 idlemessages:
 - A sparrow slips in through the gap below a staddle-stone
   cap and hops across the floor, then back out again.

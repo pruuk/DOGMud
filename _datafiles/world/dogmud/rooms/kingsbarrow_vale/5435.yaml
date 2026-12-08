@@ -46,6 +46,8 @@ nouns:
     bend. The quality of the approach, with no ruts, no loose stones,
     and the drainage channels cut clear, reflects a holding that
     treats its entrance as a statement.
+noun_labels:
+  gatepost: Gate- post
 idlemessages:
 - A heavy wagon rolls out through the gateposts from the estate
   drive, its flatbed loaded with baled grain, the driver calling
