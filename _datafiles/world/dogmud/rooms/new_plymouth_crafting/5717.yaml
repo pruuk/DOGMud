@@ -53,6 +53,9 @@ nouns:
     The bench surface carries the accumulated staining
     of the work, a layered record that no amount of
     washing fully removes.
+noun_labels:
+  stretching frames: Frames
+  preparation bench: Bench
 idlemessages:
 - The smell of the tannery is present and constant,
   tanning bark and hides in process and the labor.

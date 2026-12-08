@@ -45,6 +45,8 @@ nouns:
     paper gone yellow at the edges to crisp recent
     work. The newest sketch has a line crossed out
     and redrawn twice.
+noun_labels:
+  tool sketches: Sket- ches
 idlemessages:
 - The floor is noticeably warm underfoot, the forge
   heat rising through the boards from below.

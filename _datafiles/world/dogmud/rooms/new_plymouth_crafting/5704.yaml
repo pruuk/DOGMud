@@ -47,6 +47,8 @@ nouns:
     city surveyor's seal on what appears to be a public
     posting. The date is from before the last building
     work on the street. Someone was warning of something.
+noun_labels:
+  paste residue: Resi- due
 idlemessages:
 - The junction at the east end is quieter than the stall-
   stretch. Foot-traffic crosses rather than lingering.

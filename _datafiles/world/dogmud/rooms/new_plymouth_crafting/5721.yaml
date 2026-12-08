@@ -44,6 +44,8 @@ nouns:
     versions. A faint cold rises through the cracks
     in the boards below it, which gives the notice
     a kind of authority.
+noun_labels:
+  boarding: Board- ing
 idlemessages:
 - From below the boarding, the particular silence of
   closed water. A faint cold rises through the cracks.

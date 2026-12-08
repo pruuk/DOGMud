@@ -47,6 +47,8 @@ nouns:
     impossible to say more. The case has a lock on it.
     Dust has settled thick on the glass top; the objects
     inside are undisturbed.
+noun_labels:
+  display case: Case
 idlemessages:
 - The boarded door does not rattle in the wind the way
   boards do when they are just boards.

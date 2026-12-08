@@ -51,6 +51,9 @@ nouns:
     dry now and serving as a visual seam down the middle
     of the Inkwalk. After heavy rain, someone says,
     it runs black.
+noun_labels:
+  stall awnings: Awn- ings
+  cobblestone channel: Chan- nel
 idlemessages:
 - The lane is quieter than the Long Market. Voices
   here are kept moderate, which here passes for silence.

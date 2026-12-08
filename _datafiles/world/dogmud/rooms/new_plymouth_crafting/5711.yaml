@@ -68,6 +68,9 @@ nouns:
     scratched out again, a single word remains legible,
     "canal". Whoever wrote it did not set down where
     the goods truly go. Only where they suspected.
+noun_labels:
+  glassware racks: Racks
+  consignment slip: Slip
 idlemessages:
 - The reagent-stone burner gives off a low controlled
   heat and a faint sweet-chemical smell.

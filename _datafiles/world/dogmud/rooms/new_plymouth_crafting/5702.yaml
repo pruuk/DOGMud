@@ -49,6 +49,9 @@ nouns:
     busiest yard in the quarter. Someone patches the worst
     of it before each winter; they always patch it
     imprecisely.
+noun_labels:
+  direction board: Board
+  crossing stones: Stones
 idlemessages:
 - A hand-cart rattles through the crossing, its driver
   calling ahead for room without slowing.

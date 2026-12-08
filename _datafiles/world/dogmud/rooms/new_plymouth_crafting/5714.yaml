@@ -48,6 +48,9 @@ nouns:
     near the west end, still readable. The soapstone
     does not crack and does not pass heat quickly,
     which is why it is here.
+noun_labels:
+  annealing oven: Oven
+  cooling bench: Bench
 idlemessages:
 - The annealing oven holds its temperature slowly,
   heat bleeding from the ceramic walls at its own pace.

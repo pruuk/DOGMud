@@ -30,6 +30,9 @@ nouns:
   display cloth: A velvet cloth folded at the bench's corner,
     its nap worn thin at the fold lines from being unrolled
     and rolled again more times than anyone has counted.
+noun_labels:
+  jeweler's bench: Bench
+  display cloth: Cloth
 idlemessages:
 - A loupe is lifted from the rack, checked against the light,
   and set back in its place.

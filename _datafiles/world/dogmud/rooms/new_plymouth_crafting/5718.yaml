@@ -51,6 +51,8 @@ nouns:
     same dark color as the tannery's stretching-frames.
     It has been in this yard long enough to be
     saturated through.
+noun_labels:
+  rinsing rack: Rack
 idlemessages:
 - The bark-vat liquor is still, dark brown at the
   surface, rich and particular in smell.

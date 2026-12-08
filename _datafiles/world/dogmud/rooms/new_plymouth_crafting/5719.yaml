@@ -42,6 +42,8 @@ nouns:
     the weight. Two of the four mounting bolts have been
     replaced more recently than the others. Someone
     maintained this rack even after the workshop closed.
+noun_labels:
+  old guild mark: Guild mark
 idlemessages:
 - The front door shifts slightly in a gust, its broken
   hinge giving a soft scrape against the threshold.

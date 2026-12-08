@@ -43,6 +43,9 @@ nouns:
     recently replaced, the old wax still pooled in the
     socket beneath. At night this lamp is probably the
     only light visible on the Inkwalk.
+noun_labels:
+  writing desk: Desk
+  lamp bracket: Brack- et
 idlemessages:
 - A creak from the roof-beams overhead as the building settles.
 - The north window admits a strip of grey sky and the

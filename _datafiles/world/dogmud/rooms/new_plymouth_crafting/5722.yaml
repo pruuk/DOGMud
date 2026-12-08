@@ -31,6 +31,7 @@ exits:
   north:
     roomid: 5719
 nouns:
+  well: ":well housing"
   well housing: The stone coping has been repaired at
     least three times by different hands with different
     mortar in slightly different colors. The bucket-rope
@@ -48,6 +49,8 @@ nouns:
     of paper on the east end, a broadsheet or a bill,
     that has been there long enough to weather to
     the same pale tone as the stone.
+noun_labels:
+  well housing: Well
 idlemessages:
 - Someone draws a bucket from the well, fills a wide-
   mouthed jug, and heads east without breaking stride.

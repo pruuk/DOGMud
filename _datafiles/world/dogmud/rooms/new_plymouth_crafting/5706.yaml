@@ -48,6 +48,8 @@ nouns:
     labels identify each precisely. One volume sits out
     from the shelf by a finger's width, recently returned
     or recently consulted.
+noun_labels:
+  bound volumes: Vol- umes
 idlemessages:
 - Orin moves along the shelves adjusting the position
   of volumes with small, particular movements.

@@ -47,6 +47,8 @@ nouns:
     the building faces, replaced periodically; the
     brackets are original and show it, pitted and stained
     with long use.
+noun_labels:
+  canvas awnings: Awn- ings
 idlemessages:
 - A buyer and a stall-holder argue the price of something
   in low, practiced tones. Both seem comfortable.

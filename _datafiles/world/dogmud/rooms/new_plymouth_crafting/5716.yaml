@@ -43,6 +43,8 @@ nouns:
     A child's coat folded at the bottom with a hem pin
     still in it. The basket fills at approximately the
     rate it empties.
+noun_labels:
+  mending basket: Bas- ket
 idlemessages:
 - The south window looks down onto Craftwell Square.
   The well and the converging lanes are visible.

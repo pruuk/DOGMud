@@ -34,6 +34,7 @@ exits:
 nouns:
   # Aliases: "look floor board" finds the loose floorboard too.
   floor board: ":loose floorboard"
+  carving: ":bench inscription"
   heading knife: A wide curved blade in its bracket on
     the wall above the east bench, the tool for shaping
     barrel-head stock. The blade is clean and oiled, the
@@ -54,6 +55,10 @@ nouns:
     of the rest, the nails near one end backed out and re-seated more than
     once. It has been lifted before, and recently. Something is kept beneath
     it.
+noun_labels:
+  bench inscription: Carv- ing
+  loose floorboard: Floor- board
+  heading knife: Knife
 idlemessages:
 - The tools on the wall are cold but clean. They have
   been oiled recently, and you can smell it.

@@ -47,6 +47,8 @@ nouns:
     are mounted with the tip ends outward, ready to
     take rather than to give back, which is a habit
     that speaks to how often they are in use.
+noun_labels:
+  iron pipe rack: Pipe rack
 idlemessages:
 - The glory-hole radiates heat in a continuous wave
   even with the kiln drawn down to working temperature.

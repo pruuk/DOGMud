@@ -50,6 +50,9 @@ nouns:
     recent. The system has been in use for years without
     reorganization, which makes it larger and more
     comprehensive than most.
+noun_labels:
+  cutting bench: Bench
+  pattern wall: Wall
 idlemessages:
 - Fabric stirs slightly on the nearest bolt as someone
   passes outside the south window.
