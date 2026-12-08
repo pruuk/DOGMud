@@ -30,13 +30,15 @@ nouns:
   reeds: Flattened cattails and rushes, crushed by rolling
     boar bodies. The vegetation is battered into a muddy
     pulp around each wallow.
+noun_labels:
+  wallows: Wal- lows
 spawninfo:
 - mobid: 207
 - mobid: 207
 - mobid: 208
 - mobid: 216
 idlemessages:
-- A boar wallows contentedly, mud oozing over its broad back.
+- A boar rolls contentedly in the mud, which oozes over its broad back.
 - Flies buzz in thick clouds over the muddy wallows.
 - A deep grunt of satisfaction rumbles from a mud-filled pit.
 x: 24

@@ -2,7 +2,7 @@ roomid: 3003
 zone: Ironwind Steppe
 title: Overgrown Track
 description: The wagon track narrows here as grass encroaches from both
-  sides. Wildflowers, small yellow and white blossoms, dot the
+  sides. Small yellow and white flowers dot the
   verge where the soil is less trampled. The ground is still firm
   underfoot but the transition from city outskirts to open steppe is
   nearly complete. A collapsed stone cairn sits beside the track,
@@ -29,6 +29,8 @@ nouns:
   flowers: Small hardy wildflowers growing along the track edges,
     yellow buttercups and white clover, the kind that thrives in
     poor soil and full sun.
+noun_labels:
+  flowers: Flow- ers
 spawninfo:
 - mobid: 203
 - mobid: 204

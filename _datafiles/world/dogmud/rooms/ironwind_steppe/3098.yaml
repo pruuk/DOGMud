@@ -28,6 +28,9 @@ nouns:
   bedding: Piles of crushed grass and broken branches where
     boars have bedded down. The grass is matted flat and
     mixed with coarse bristly hair.
+noun_labels:
+  thicket: Thick- et
+  bedding: Bed- ding
 spawninfo:
 - mobid: 216
 - mobid: 208

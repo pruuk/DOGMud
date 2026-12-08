@@ -33,6 +33,9 @@ spawninfo:
 - mobid: 217
 - mobid: 218
 - mobid: 222
+noun_labels:
+  markings: Mark- ings
+  chamber: Cham- ber
 idlemessages:
 - The crude markings on the wall look freshly scratched.
 - A pebble clatters down one of the passages, thrown or dislodged?

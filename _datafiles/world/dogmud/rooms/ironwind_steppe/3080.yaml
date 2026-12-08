@@ -28,6 +28,8 @@ spawninfo:
 - mobid: 205
 - mobid: 206
 - mobid: 236
+noun_labels:
+  boulder: Boul- der
 idlemessages:
 - Water trickles briefly across exposed stone before vanishing again.
 - Claw marks on the boulder are worn deep by years of sharpening.

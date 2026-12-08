@@ -28,6 +28,8 @@ nouns:
     winds over uncountable years, running east to west. They
     are barely a finger's width deep but unmistakably deliberate
     in their alignment.
+noun_labels:
+  grooves: Groove
 spawninfo:
 - mobid: 239
 idlemessages:

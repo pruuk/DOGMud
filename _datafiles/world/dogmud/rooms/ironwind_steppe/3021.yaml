@@ -27,6 +27,8 @@ nouns:
   lichen: Patches of crusty lichen in shades of green, orange, and
     grey, covering the north faces of the boulders where moisture
     lingers longest.
+noun_labels:
+  boulders: Boul- ders
 spawninfo:
 - mobid: 206
 - mobid: 230

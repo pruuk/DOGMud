@@ -30,6 +30,8 @@ nouns:
   dust: Fine, pale dust that covers the hard-packed soil between the
     grass clumps. It rises in clouds with every gust of wind and
     coats everything in a thin gritty layer.
+noun_labels:
+  sagebrush: Sage- brush
 spawninfo:
 - mobid: 206
 - mobid: 230

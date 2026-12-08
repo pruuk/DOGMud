@@ -27,6 +27,8 @@ nouns:
   boulders: Large stones embedded in the slope, providing stable
     footing and small sheltered spots where grass and wildflowers
     grow in the accumulated soil.
+noun_labels:
+  boulders: Boul- ders
 spawninfo:
 - mobid: 212
 - mobid: 232

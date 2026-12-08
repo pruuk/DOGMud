@@ -30,6 +30,8 @@ nouns:
 spawninfo:
 - mobid: 209
 - mobid: 230
+noun_labels:
+  outcrop: Out- crop
 idlemessages:
 - The basin below shimmers in the heat, distance blurring the details.
 - A hawk launches from the outcrop edge and plummets toward the basin.

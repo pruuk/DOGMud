@@ -1,8 +1,8 @@
 roomid: 3053
 zone: Ironwind Steppe
 title: Boar Wallow Approach
-description: The creek basin floor is churned to deep mud here where
-  boars have been wallowing. The ground is torn up by heavy hooves,
+description: The creek basin floor is churned into deep mud wallows
+  here where boars come to roll. The ground is torn up by heavy hooves,
   and pools of stagnant water sit in the deepest ruts. The stench
   of boar musk is thick and rank. Broken reeds and flattened
   vegetation mark where the animals have rolled and scraped,
@@ -34,6 +34,8 @@ spawninfo:
 - mobid: 207
 - mobid: 208
 - mobid: 216
+noun_labels:
+  wallows: Wal- lows
 idlemessages:
 - The mud squelches as something heavy shifts just out of sight.
 - The rank smell of boar musk is nearly overwhelming.

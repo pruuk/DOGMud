@@ -29,6 +29,8 @@ nouns:
     coughed up by raptors. Each is a record of a meal, such as mouse
     skulls, beetle wings, and tiny rib cages compressed into
     dense grey cylinders.
+noun_labels:
+  pellets: Pel- lets
 spawninfo:
 - mobid: 209
 - mobid: 209

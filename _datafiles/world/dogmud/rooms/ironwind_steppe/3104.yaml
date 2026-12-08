@@ -28,6 +28,8 @@ nouns:
     across the cave floor, the remains of crawler meals and
     growth cycles. Some are surprisingly large, suggesting the
     crawlers can grow to considerable size.
+noun_labels:
+  residue: Resi- due
 spawninfo:
 - mobid: 224
 - mobid: 224

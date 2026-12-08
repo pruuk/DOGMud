@@ -33,6 +33,8 @@ nouns:
     the upstream bank, deposited by some past flood and dried to grey
     bone in the sun. The wood is light and brittle, the bark long gone,
     the grain raised and split by sun and cold.
+noun_labels:
+  deadwood: Dead- wood
 idlemessages:
 - Your boot finds a loose stone in the wash bed and sends it skittering.
 - The bleached deadwood pops faintly as it dries.

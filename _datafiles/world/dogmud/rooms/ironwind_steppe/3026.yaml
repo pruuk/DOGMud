@@ -24,6 +24,8 @@ nouns:
   sagebrush: Sagebrush along the path has been broken, trampled,
     and rubbed against by passing animals. Some bushes have been
     uprooted entirely, leaving bare dirt.
+noun_labels:
+  sagebrush: Sage- brush
 spawninfo:
 - mobid: 207
 - mobid: 208

@@ -32,6 +32,8 @@ spawninfo:
 - mobid: 205
 - mobid: 208
 - mobid: 234
+noun_labels:
+  junction: Junc- tion
 idlemessages:
 - A ground squirrel perches on a driftwood pile, chirping alarm.
 - The wide junction feels exposed, with nowhere to hide.

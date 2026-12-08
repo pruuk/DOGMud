@@ -31,6 +31,8 @@ nouns:
     narrow slits to openings wide enough for two people abreast.
     Cool air flows from each one, carrying the smell of deep
     stone and moisture.
+noun_labels:
+  openings: Open- ings
 spawninfo:
 - mobid: 221
 - mobid: 224

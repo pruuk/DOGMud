@@ -29,6 +29,8 @@ nouns:
   hawthorns: Twisted hawthorn trees with dense, thorny branches.
     Small red berries cluster among the thorns in season. The
     branches are so tangled that even the wind cannot penetrate.
+noun_labels:
+  hawthorns: Haw- thorns
 spawninfo:
 - mobid: 214
 - mobid: 239

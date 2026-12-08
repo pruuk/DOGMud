@@ -29,6 +29,8 @@ spawninfo:
 - mobid: 209
 - mobid: 232
 - mobid: 230
+noun_labels:
+  coulees: Cou- lees
 idlemessages:
 - The view from the rise shows the creek winding below like a scar.
 - Dark volcanic rock gleams in the eastern distance.

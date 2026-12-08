@@ -33,6 +33,8 @@ nouns:
     moisture concentrates, thorn-armed, close-branched, the kind that
     makes passage difficult if you leave the trail. Game paths thread
     through it at intervals, narrow and low.
+noun_labels:
+  channel: Chan- nel
 idlemessages:
 - The coulee air is cooler and damper than the open steppe above.
 - Brush rustles along the channel margin as something small moves

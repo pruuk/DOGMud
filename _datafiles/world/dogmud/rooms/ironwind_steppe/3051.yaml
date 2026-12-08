@@ -33,6 +33,8 @@ spawninfo:
 - mobid: 208
 - mobid: 235
 - mobid: 231
+noun_labels:
+  driftwood: Drift- wood
 idlemessages:
 - Driftwood creaks as it settles in the heat.
 - The basin traps warmth, making the air noticeably hotter.

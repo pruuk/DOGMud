@@ -34,6 +34,9 @@ nouns:
     are coated in sticky aromatic resin. In the heat of the day they
     release a sharp, medicinal smell. They are the first plants willing
     to live here, and nearly the last.
+noun_labels:
+  hardpan: Hard- pan
+  creosote: Creo- sote
 idlemessages:
 - The hardpan crunches under your weight, each step ringing slightly
   hollow.

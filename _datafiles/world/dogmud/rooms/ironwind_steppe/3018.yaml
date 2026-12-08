@@ -31,6 +31,9 @@ nouns:
   feathers: Scattered feathers caught on sagebrush twigs,
     brown and grey, probably from grouse or hawks. Mixed with
     tufts of grey and brown fur from rabbits and rodents.
+noun_labels:
+  thicket: Thick- et
+  feathers: Feath- ers
 spawninfo:
 - mobid: 211
 - mobid: 213

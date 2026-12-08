@@ -37,6 +37,10 @@ nouns:
     crystal catches the light. It hums faintly and feels warm
     to the touch, distinctly different from the surrounding
     stone. A geomancer would recognize this as windstone.
+noun_labels:
+  overhang: Over- hang
+  crystal: Crys- tal
+  windstone: Wind- stone
 containers:
   veins: {}
 spawninfo:

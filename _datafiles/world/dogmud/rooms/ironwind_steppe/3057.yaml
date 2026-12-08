@@ -33,6 +33,8 @@ nouns:
 spawninfo:
 - mobid: 221
 - mobid: 211
+noun_labels:
+  boulders: Boul- ders
 idlemessages:
 - The steep banks muffle the wind, creating an eerie silence.
 - Water stains on the walls remind you this place floods.

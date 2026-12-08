@@ -31,6 +31,8 @@ spawninfo:
 - mobid: 222
 - mobid: 217
 - mobid: 218
+noun_labels:
+  barricades: Barri- cades
 idlemessages:
 - A goblin sentry peers over the barricade, then ducks back.
 - Harsh, guttural voices bark orders deeper in the camp.

@@ -34,6 +34,8 @@ spawninfo:
 - mobid: 217
 - mobid: 218
 - mobid: 222
+noun_labels:
+  shelter: Shel- ter
 idlemessages:
 - The stink of goblin habitation hangs in the confined space.
 - A crude goblin totem of stacked stones watches the approach.

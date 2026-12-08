@@ -27,6 +27,8 @@ nouns:
     feet deep and filled with dark, silty water. The mud at the
     bottom is thick as clay. These prime wallows are contested
     by the largest boars.
+noun_labels:
+  wallows: Wal- lows
 spawninfo:
 - mobid: 216
 - mobid: 207

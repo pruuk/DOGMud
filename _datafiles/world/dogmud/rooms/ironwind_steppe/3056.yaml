@@ -33,6 +33,8 @@ spawninfo:
 - mobid: 208
 - mobid: 238
 - mobid: 204
+noun_labels:
+  cattails: Cat- tails
 idlemessages:
 - Frogs chorus from the hidden pools, a rhythmic croaking.
 - A dragonfly hovers motionless, then darts away in a blue flash.
