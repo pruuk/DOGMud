@@ -42,8 +42,13 @@ singular and its plural, two names on one text, one text saying "see" the other)
 and an alias, so the deck shows one button and `look` answers to either word:
 `reeds: ":reed"`. Review only.
 
-**A hidden noun's key is never renamed** (owner 2026-12-07, "Both"): quests and `search` find it
-by that key.
+**A hidden noun's key is renamed only with the owner's yes** (owner 2026-12-07, "Both"): quests
+and `search` find it by that key. 6435's "fold-seam" became "seam" at his request (2026-12-08,
+"pick something else that isn't a hyphenated name please"). A hidden noun is always tucked into a
+visible noun of its room (`on:`, #375 rulings 6 and 7; test
+`internal/guards/hidden_noun_on_guard_test.go`), so when its anchor is dropped as the room itself,
+it moves to a real thing in the room: 6435's shelf went, and the seam now sits in the "underlip"
+(owner, "A works fine").
 
 **Dropping a noun never drops what the room says.** Owner, 2026-12-08: "Just because we're
 removing the word from the list of room nouns doesn't mean we should be removing it from the
