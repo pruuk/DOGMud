@@ -1627,7 +1627,9 @@ searched in full, and the room's ordinary roll is offered instead
 limit never locks a player out of a quest item. On a find the request names the feature
 (`GenRequest.Container`), carries its authored description
 (`ContainerDescription`), and `SearchFeature.Spot()` ("on the bookshelf",
-"beside the chest" for a container) is where it lies if left in the room.
+"beside the chest" for a container) is where it lies if left in the room;
+a noun key's own article is dropped there and in the room's "is searching
+the" line (`items.NameWithoutArticle`, 3n), since no noun tag follows "the ".
 Rules:
 
 - Anti-oracle: an undiscovered hidden noun or container never matches, so it

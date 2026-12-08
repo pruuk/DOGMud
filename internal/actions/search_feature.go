@@ -8,6 +8,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/baubles"
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/util"
@@ -66,7 +67,10 @@ type SearchFeature struct {
 
 // Spot is where a find from this feature lies when it is left in the room,
 // as shown after its name: "on the bookshelf", or "beside the chest" for a
-// container (the find lies in the room, not inside the container).
+// container (the find lies in the room, not inside the container). A noun
+// key's own article is dropped, so "the old well" reads "on the old well"
+// (3n): the spot is shown with no noun tag straight after "the", where the
+// pipeline's article stage cannot reach it.
 func (f SearchFeature) Spot() string {
 	if f.Name == `` {
 		return ``
@@ -74,7 +78,7 @@ func (f SearchFeature) Spot() string {
 	if f.Kind == FeatureContainer {
 		return `beside the ` + f.Name
 	}
-	return `on the ` + f.Name
+	return `on the ` + items.NameWithoutArticle(f.Name)
 }
 
 // WindowName is the feature's roll-window key: its canonical name, lower

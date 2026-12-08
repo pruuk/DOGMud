@@ -192,6 +192,17 @@ func TestSearchFeature_MobSearchesTheRoom(t *testing.T) {
 	}
 }
 
+// A noun key may carry its own article ("the old well"); the spot names it
+// once (3n). A container's spot keeps its own words.
+func TestSearchFeature_SpotNamesTheNounOnce(t *testing.T) {
+	if got := (SearchFeature{Name: "the old well", Kind: FeatureNoun}).Spot(); got != "on the old well" {
+		t.Errorf("noun spot: got %q", got)
+	}
+	if got := (SearchFeature{Name: "lockbox", Kind: FeatureContainer}).Spot(); got != "beside the lockbox" {
+		t.Errorf("container spot: got %q", got)
+	}
+}
+
 func TestRoomSearchFeatures(t *testing.T) {
 	got := RoomSearchFeatures(featureRoom(9606))
 	want := []string{"barrel", "hearth", "loose brick", "strongbox", "writing table"}

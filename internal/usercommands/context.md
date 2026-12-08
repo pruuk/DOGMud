@@ -111,7 +111,13 @@ The `internal/usercommands` package implements the complete command system for p
     before it went out (#220).
   - `look` (`look.go`) tries `Character.FindItemNoun` (exact noun on a worn or
     carried item) BEFORE item matching, so `look hood` reaches the lantern's
-    hood; looking at an item highlights its `ItemSpec.Nouns` before wrapping.
+    hood; looking at an item highlights its `ItemSpec.Nouns` before wrapping
+    (`rooms.HighlightItemNouns`: only where the text is the key as written),
+    and a room noun's text is lit for every looker, sneaking or not, by
+    `Room.HighlightText` (3n). Both wrap with the room description's chain
+    (`rooms.HoldNounContractions`, `util.SplitString`,
+    `rooms.ReleaseNounContractions`, `rooms.BalanceNounTags`), so a lit noun
+    keeps a contraction after it on its line at a fold.
     `trimLookFiller` drops a leading `at`, `in` or `inside` and then `the`
     from what a look names, so `look in strongbox` reads as `look strongbox`
     (a room container is tried before a room noun) and the dispatcher raises

@@ -234,7 +234,9 @@ func Search(actor Actor, opts SearchOptions) SearchResult {
 			actor.SendText(messaging.CategorySystem,
 				fmt.Sprintf("You search the <ansi fg=\"noun\">%s</ansi> and snoop around for a bit...\n", feature.Name))
 			room.SendTextVisualHidingNames(messaging.CategoryMobEmote,
-				fmt.Sprintf(`<ansi fg="username">%s</ansi> is searching the %s.`, char.Name, feature.Name),
+				// No noun tag follows "the " here, so the pipeline's article
+				// stage cannot drop a noun key's own article; drop it here (3n).
+				fmt.Sprintf(`<ansi fg="username">%s</ansi> is searching the %s.`, char.Name, items.NameWithoutArticle(feature.Name)),
 				[]string{char.Name},
 				actor.GetUserId(),
 			)

@@ -6,12 +6,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/baubles"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
+	"github.com/GoMudEngine/GoMud/internal/users"
 )
 
 // ---------------------------------------------------------------------------
@@ -309,6 +312,35 @@ func TestSearch_EmptyAndFruitlessRoomsAreIndistinguishable(t *testing.T) {
 	}
 	if len(empty.awards) != 0 {
 		t.Errorf("the bare-room search produced %d awards, want 0", len(empty.awards))
+	}
+}
+
+// A targeted search of a noun whose key carries its own article tells the
+// room "is searching the old well." with one article (3n): the line has no
+// noun tag after "the ", so the pipeline's article stage cannot reach it.
+func TestSearch_TheRoomHearsOneArticle(t *testing.T) {
+	pinConfigForTest(t)
+	baubles.ResetWindow(9410)
+	room := newSearchTestRoom(9410)
+	room.Lamp = rooms.LampPtr(90)
+	room.SkyLight = rooms.SkyLightPtr(0)
+	room.Nouns = map[string]string{"the old well": "A well, long dry."}
+	actor := newSearchFakeActor("Delver", room, true, 7410)
+	stubBaubleSearch(t, false, actor)
+	const watcherId = 7411
+	t.Cleanup(users.SeedUsersForTest(map[int]*users.UserRecord{
+		watcherId: users.NewTestUser(watcherId, "watcher", "Watcher", 97411),
+	}))
+	room.AddPlayer(watcherId)
+	events.DrainQueuedMessagesForTest(watcherId)
+
+	result := Search(actor, SearchOptions{Feature: "old well"})
+	if result.Feature != "the old well" {
+		t.Fatalf("premise: the search reaches the noun: %+v", result)
+	}
+	heard := strings.Join(events.DrainQueuedMessagesForTest(watcherId), "\n")
+	if !strings.Contains(heard, "is searching the old well.") || strings.Contains(heard, "the the") {
+		t.Fatalf("the room line: %q", heard)
 	}
 }
 

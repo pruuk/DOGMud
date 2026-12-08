@@ -21,6 +21,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/templates"
+	"github.com/GoMudEngine/GoMud/internal/term"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
@@ -389,14 +390,19 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 			)
 		}
 
-		// Highlight the item's nouns, then wrap, the same order the room-noun
-		// branch below uses, so a multi-word noun is never split by a wrap
-		// before it can be matched.
-		itemDesc := lookItem.LongDescriptionFor(user.UserId)
-		for noun := range lookItem.GetSpec().Nouns {
-			itemDesc = strings.Replace(itemDesc, noun, `<ansi fg="noun">`+noun+`</ansi>`, 1)
-		}
-		user.SendText(messaging.CategoryRoomDescription, util.SplitStringNL(itemDesc, user.WrapWidth()))
+		// Light the item's nouns by the one finder, each only where the text
+		// is the key as written (FindItemNoun matches exactly; 3n), then
+		// wrap, the same order the room-noun branch below uses, so a
+		// multi-word noun is never split by a wrap before it can be matched.
+		// The wrap is rooms.wrapDescriptionParts' chain: util.SplitString
+		// breaks "hood</ansi>'s" at a fold, so each noun's close is held past
+		// a contraction for the wrap and put back after
+		// (rooms.HoldNounContractions; Task 2 review), and a noun tag the
+		// wrap split or left empty at a line's end is balanced per line
+		// (rooms.BalanceNounTags). All of it goes with #1012.
+		itemDesc := rooms.HighlightItemNouns(lookItem.LongDescriptionFor(user.UserId), lookItem.GetSpec().Nouns)
+		user.SendText(messaging.CategoryRoomDescription, strings.Join(rooms.BalanceNounTags(
+			rooms.ReleaseNounContractions(util.SplitString(rooms.HoldNounContractions(itemDesc), user.WrapWidth()))), term.CRLFStr))
 
 		// Show potion aging info based on alchemy skill
 		lookSpec := lookItem.GetSpec()
@@ -461,22 +467,11 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 
 		user.SendBlankLine(messaging.CategoryRoomDescription)
 
+		// Nouns in a noun's own text are lit for every looker (3n; universal
+		// since 2026-06-12), by the one finder.
+		foundDesc = room.HighlightText(foundDesc)
+
 		if !isSneaking {
-
-			// Noun highlighting is universal (2026-06-12). It was formerly
-			// gated on the room.nouns role permission or a pet with the
-			// SeeNouns condition flag — but the default user role can never hold
-			// permissions and no dogmud-world condition carries see-nouns, so the
-			// gate made the feature admin-only by accident. Discoverability
-			// for everyone beats a vestigial perk.
-			renderNouns := true
-
-			if renderNouns && len(room.Nouns) > 0 {
-				for noun := range room.Nouns {
-					foundDesc = strings.Replace(foundDesc, noun, `<ansi fg="noun">`+noun+`</ansi>`, 1)
-				}
-			}
-
 			room.SendTextVisualHidingNames(messaging.CategoryMobEmote,
 				fmt.Sprintf(`<ansi fg="username">%s</ansi> is examining the <ansi fg="noun">%s</ansi>.`, user.Character.Name, foundNoun),
 				[]string{user.Character.Name},
@@ -484,7 +479,9 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 			)
 		}
 
-		user.SendText(messaging.CategoryRoomDescription, util.SplitStringNL(foundDesc, user.WrapWidth()))
+		// Wrapped as an item's text is above (contraction hold, balanced tags).
+		user.SendText(messaging.CategoryRoomDescription, strings.Join(rooms.BalanceNounTags(
+			rooms.ReleaseNounContractions(util.SplitString(rooms.HoldNounContractions(foundDesc), user.WrapWidth()))), term.CRLFStr))
 
 		user.SendBlankLine(messaging.CategoryRoomDescription)
 

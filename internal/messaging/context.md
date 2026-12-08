@@ -568,7 +568,10 @@ Functions:
 - `DropDoubledItemArticles(text string) string`: Normalize's second stage, never
   skipped (#667, `item_article.go`). "the" or "their" before an item tag loses the
   name's own article ("the Folded Page"), and "the" before a possessive name goes
-  ("Soren's Iron Pin"). Only a name inside an `item` or `itemname` tag changes.
+  ("Soren's Iron Pin"). Only a name inside an `item` or `itemname` tag or the
+  noun tag changes: a room noun key's own article goes too, so "You look at
+  the the market cross" reads "the market cross" on every line that prints
+  "the " before a noun key (3n). A noun key never takes the proper-name rule.
 - `CapitalizeStart(text string) string`: the normalizer's capitalize stage,
   uppercasing the first character after any leading `<ansi>` tags. A sender
   on a category that skips that stage (`CategoryNPCDialogue`) calls it on a
