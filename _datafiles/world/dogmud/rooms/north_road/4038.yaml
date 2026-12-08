@@ -38,6 +38,8 @@ nouns:
     and its flanks burned with a caravan's seal. Foragers from the
     Fernway leave loads in it for the caravan to collect; the seal
     opens only to the caravan's hand.
+noun_labels:
+  signpost: Sign- post
 idlemessages:
 - A cold gust funnels down the highway, carrying the smell of
   distant rain.

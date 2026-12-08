@@ -23,7 +23,7 @@ exits:
   north:
     roomid: 4062
 nouns:
-  firepits: Three rings of fieldstone, each holding a
+  fire rings: Three rings of fieldstone, each holding a
     bed of cold grey ash. The rings are well-made,
     stones chosen for flatness, set level, the ground
     inside cleared of grass. Each one has a flat stone
@@ -39,6 +39,8 @@ nouns:
     bare wood, polished smooth. A short length of frayed
     rope dangles from the lowest ring, left behind by
     whoever was here last.
+noun_labels:
+  hitching post: Post
 spawninfo:
   - mobid: 329
     respawnrate: 1s

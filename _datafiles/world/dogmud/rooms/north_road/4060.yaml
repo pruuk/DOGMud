@@ -37,6 +37,9 @@ nouns:
     someone has scratched a second line in a different
     hand that reads SAFE ROAD. Whether that is a reassurance or a
     warning is not clear.
+noun_labels:
+  outcrop: Out- crop
+  milestone: Mile- stone
 spawninfo:
   - mobid: 327
     respawnrate: 4h

@@ -40,6 +40,9 @@ nouns:
     wheels in exactly the same tracks. The grooves are
     nearly an inch deep at the centre, shallower at the
     edges where the stone is harder.
+  groove: ":grooves"
+noun_labels:
+  grooves: Groove
 idlemessages:
 - Water rushes loud beneath the bridge, loud enough to
   cover quiet footsteps.

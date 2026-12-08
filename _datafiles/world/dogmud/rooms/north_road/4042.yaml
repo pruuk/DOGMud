@@ -41,6 +41,8 @@ nouns:
     stands on a fence post, surveying his domain with the
     absolute confidence of a creature that has never been
     challenged.
+noun_labels:
+  chickens: Chick- ens
 idlemessages:
 - The tavern door opens briefly, releasing a gust of warm air
   and the murmur of conversation before swinging shut.

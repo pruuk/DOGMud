@@ -36,6 +36,10 @@ nouns:
     sit beside the nearest bedroll. One bedroll is notably better
     than the others, set slightly apart, with a saddlebag beside
     it.
+noun_labels:
+  firepit: Fire- pit
+  supplies: Sup- plies
+  bedrolls: Bed- rolls
 idlemessages:
 - Embers shift in the firepit, a brief glow then dark again.
 - Wind flaps the oilcloth lean-to, snapping it taut then slack.
