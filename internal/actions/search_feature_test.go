@@ -432,3 +432,28 @@ func TestSearchFeature_TooHeavyIsLeftOnTheFeature(t *testing.T) {
 		t.Fatalf("messages: %q", actor.sent)
 	}
 }
+
+// TestFindSearchFeature_LeadWordsAgreeWithLook holds that search's own wider
+// lead-word trim (normalizeFeatureName: "under", "behind" and the rest, its
+// grammar) and look's (rooms.TrimLookFiller) reach the same noun through the
+// one resolver, rooms.Room.FindLookNoun, on every phrase look's trim trims
+// (skeptics A-013, 3n). "in" alone is left out: search drops it whole and
+// refuses the empty name.
+func TestFindSearchFeature_LeadWordsAgreeWithLook(t *testing.T) {
+	room := newSearchTestRoom(9610)
+	room.Nouns = map[string]string{
+		"strongbox":  "A heavy iron strongbox.",
+		"inn keeper": "A carved figure of an inn keeper.",
+	}
+	for _, x := range []string{
+		`strongbox`, `in strongbox`, `inside strongbox`, `in the strongbox`,
+		`at the strongbox`, `at strongbox`, `the strongbox`, `In Strongbox`,
+		`inn keeper`, `at the gate`, `the gate`, `a strongbox`,
+	} {
+		bySearch, _, _ := room.FindLookNoun(nil, normalizeFeatureName(x))
+		byLook, _, _ := room.FindLookNoun(nil, rooms.TrimLookFiller(x))
+		if bySearch != byLook {
+			t.Errorf("%q: search reaches %q, look reaches %q", x, bySearch, byLook)
+		}
+	}
+}

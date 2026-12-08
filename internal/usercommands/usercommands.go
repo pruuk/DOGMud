@@ -392,7 +392,7 @@ func TryCommand(cmd string, rest string, userId int, flags events.EventFlag) (bo
 		// sends nothing.
 		if !skipScript && alias == `look` {
 			if room := rooms.LoadRoom(user.Character.RoomId); room != nil {
-				lookedAt := trimLookFiller(strings.TrimSpace(rest))
+				lookedAt := rooms.TrimLookFiller(strings.TrimSpace(rest))
 				if notifyRoomFeature(user, room, quests.EventLookAt, lookedAt, room.NounNamedBy(lookedAt)) {
 					return true, nil
 				}

@@ -1,11 +1,8 @@
 package actions
 
 import (
-	"strings"
-
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/items"
-	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/state/perception"
@@ -67,15 +64,19 @@ type LookResolution struct {
 	// TouchItem is the worn or carried item a looker who sees nothing found
 	// by touch (LookOwnGearByTouch).
 	TouchItem items.Item
+	// Object is LookOther's crate or container the look reached
+	// (rooms.LookObjectBeforeNouns); Kind rooms.LookNoObject otherwise.
+	Object rooms.LookObject
 }
 
 // ResolveLook is the shared look resolution for players and mobs. Order is
 // the player's: sight, no target, a figure by the aim word for a player at
 // shapes (LookFigure), creature (resolved with the looker as
 // viewer, so a creature it does not perceive cannot be named), then a sealed
-// crate or a known container defers to the wrapper (LookOther) before any
-// exit does, then the exit (with direction aliases), through-sight, lock.
-// It has no side effects.
+// crate or a known container defers to the wrapper (LookOther, with
+// LookResolution.Object) before any exit does, then the exit (with direction
+// aliases), through-sight, lock; the crate, container and exit steps are
+// rooms.LookObjectBeforeNouns. It has no side effects.
 func ResolveLook(actor Actor, lookAt string) LookResolution {
 	char := actor.GetCharacter()
 	room := actor.GetRoom()
@@ -149,24 +150,20 @@ func ResolveLook(actor Actor, lookAt string) LookResolution {
 		}
 	}
 
-	if lookNamesAnObject(actor, lookAt) {
+	// The sealed crate, a container the looker can see, then an exit it
+	// knows: one statement of the order (rooms.LookObjectBeforeNouns), which
+	// the touch deck and the 3n world test read too.
+	obj := room.LookObjectBeforeNouns(char, lookAt)
+	switch obj.Kind {
+	case rooms.LookSealedCrateAt, rooms.LookContainerAt:
+		res.Kind, res.Object = LookOther, obj
+		return res
+	case rooms.LookNoObject:
 		res.Kind = LookOther
 		return res
 	}
-
-	exitName, exitRoomId := room.FindKnownExitByName(char, lookAt)
-	if exitName == `` {
-		if alias := keywords.TryDirectionAlias(lookAt); alias != lookAt {
-			if exitName, exitRoomId = room.FindKnownExitByName(char, alias); exitName != `` {
-				res.LookAt = alias
-			}
-		}
-	}
-	if exitName == `` {
-		res.Kind = LookOther
-		return res
-	}
-	res.ExitName, res.ExitRoomId = exitName, exitRoomId
+	res.LookAt, res.ExitName, res.ExitRoomId = obj.LookAt, obj.Name, obj.ExitRoomId
+	exitName, exitRoomId := obj.Name, obj.ExitRoomId
 
 	// Seeing THROUGH an exit needs more light than seeing the room you are
 	// standing in (messaging.SeesThroughExit). When the light refuses, heat
@@ -224,14 +221,4 @@ func lookNounBeatsCreature(char *characters.Character, room *rooms.Room, target 
 	}
 	_, _, _, named := room.NounNamedInFull(char, lookAt)
 	return named
-}
-
-// lookNamesAnObject reports a sealed crate or a room container the looker
-// knows of: the player resolves those between the creature and the exit.
-func lookNamesAnObject(actor Actor, lookAt string) bool {
-	room := actor.GetRoom()
-	if room.MatchesSealedCrate(strings.ToLower(lookAt)) {
-		return true
-	}
-	return room.FindVisibleContainerByName(actor.GetCharacter(), lookAt) != ``
 }

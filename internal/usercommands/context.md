@@ -121,8 +121,9 @@ The `internal/usercommands` package implements the complete command system for p
     line ("is examining ...") and `get`'s refusal name the noun by
     `rooms.NounWithTheLit`: "You look at Elgar's grave:", "You look at the
     loose stone:" (owner 2026-12-08).
-    `trimLookFiller` drops a leading `at`, `in` or `inside` and then `the`
-    from what a look names, so `look in strongbox` reads as `look strongbox`
+    `rooms.TrimLookFiller` (the one look trim, shared with the mob look)
+    drops a leading `at`, `in` or `inside` and then `the` from what a look
+    names, so `look in strongbox` reads as `look strongbox`
     (a room container is tried before a room noun) and the dispatcher raises
     `look_at` on the same trimmed words (#761).
 

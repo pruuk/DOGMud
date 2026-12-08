@@ -121,6 +121,7 @@ type Room struct {
 	ExitsTemp         map[string]exit.TemporaryRoomExit `yaml:"-"`                                      // Temporary exits that will be removed after a certain time. Don't bother saving on sever shutting down.
 	Nouns             map[string]string                 `yaml:"nouns,omitempty" instance:"skip"`        // Interesting nouns to highlight in the room or reveal on succesful searches.
 	HiddenNouns       map[string]HiddenNoun             `yaml:"hidden_nouns,omitempty" instance:"skip"` // Nouns invisible until discovered via search.
+	NounLabels        map[string]string                 `yaml:"noun_labels,omitempty" instance:"skip"`  // A noun's or hidden noun's deck button text when its key minus "the/a/an" does not fit a cell on whole words (3n). A space is the line break: "ban- ners".
 	Items             []items.Item                      `yaml:"items,omitempty"`                        // Items on the floor
 	Stash             []items.Item                      `yaml:"stash,omitempty"`                        // list of items in the room that are not visible to players
 	Corpses           []Corpse                          `yaml:"-"`                                      // Any corpses laying around from recent deaths
@@ -2603,11 +2604,18 @@ func (r *Room) HiddenNounKnownTo(char *characters.Character, key string) bool {
 	return char.HasDiscovery(r.RoomId, key)
 }
 
+// HiddenNounKeys is the room's hidden noun keys, sorted: the one list look,
+// search and hiddenNounKeysKnownTo walk, so rolls and output come in a fixed
+// order.
+func (r *Room) HiddenNounKeys() []string {
+	return slices.Sorted(maps.Keys(r.HiddenNouns))
+}
+
 // hiddenNounKeysKnownTo is the room's hidden noun keys char has found
-// (HiddenNounKnownTo), sorted.
+// (HiddenNounKnownTo), sorted (HiddenNounKeys).
 func (r *Room) hiddenNounKeysKnownTo(char *characters.Character) []string {
 	var known []string
-	for _, key := range slices.Sorted(maps.Keys(r.HiddenNouns)) {
+	for _, key := range r.HiddenNounKeys() {
 		if r.HiddenNounKnownTo(char, key) {
 			known = append(known, key)
 		}

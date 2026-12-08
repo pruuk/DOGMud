@@ -2,7 +2,6 @@ package actions
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
@@ -573,10 +572,23 @@ func searchWholeRoom(actor Actor, room *rooms.Room, opts SearchOptions, searchSc
 	// tucked, and must not name a secret not yet found. Which ones are
 	// reachable is fixed before any roll, so a find in this search does not
 	// open the next step of its chain in the same search.
-	nounKeys := sortedHiddenNouns(room)
+	// A plain search may find a hidden noun unless its On names another
+	// hidden noun of the room the searcher has not found
+	// (rooms.Room.HiddenNounKnownTo, the one found check).
+	nounKeys := room.HiddenNounKeys()
 	reachable := make(map[string]bool, len(nounKeys))
 	for _, nounKey := range nounKeys {
-		reachable[nounKey] = tuckedIntoSomethingKnown(char, room, room.HiddenNouns[nounKey])
+		reachable[nounKey] = true
+		on := strings.TrimSpace(room.HiddenNouns[nounKey].On)
+		if on == `` {
+			continue
+		}
+		for _, key := range nounKeys {
+			if strings.EqualFold(key, on) {
+				reachable[nounKey] = room.HiddenNounKnownTo(char, key)
+				break
+			}
+		}
 	}
 	for _, nounKey := range nounKeys {
 		if char.HasDiscovery(room.RoomId, nounKey) || !reachable[nounKey] {
@@ -618,7 +630,7 @@ func searchWholeRoom(actor Actor, room *rooms.Room, opts SearchOptions, searchSc
 func searchFeatureSecrets(actor Actor, room *rooms.Room, feature SearchFeature, searchScore, hiddenDifficulty float64, result *SearchResult) bool {
 	char := actor.GetCharacter()
 	rolled := false
-	for _, nounKey := range sortedHiddenNouns(room) {
+	for _, nounKey := range room.HiddenNounKeys() {
 		hiddenNoun := room.HiddenNouns[nounKey]
 		if !strings.EqualFold(strings.TrimSpace(hiddenNoun.On), feature.Name) || char.HasDiscovery(room.RoomId, nounKey) {
 			continue
@@ -633,33 +645,6 @@ func searchFeatureSecrets(actor Actor, room *rooms.Room, feature SearchFeature, 
 		}
 	}
 	return rolled
-}
-
-// sortedHiddenNouns lists the room's hidden noun keys in a fixed order, so
-// rolls and output are deterministic.
-func sortedHiddenNouns(room *rooms.Room) []string {
-	keys := make([]string, 0, len(room.HiddenNouns))
-	for k := range room.HiddenNouns {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-// tuckedIntoSomethingKnown reports whether a plain search may find this
-// hidden noun: always, unless its On names another hidden noun of the room
-// that the searcher has not found yet.
-func tuckedIntoSomethingKnown(char *characters.Character, room *rooms.Room, hn rooms.HiddenNoun) bool {
-	on := strings.TrimSpace(hn.On)
-	if on == `` {
-		return true
-	}
-	for key := range room.HiddenNouns {
-		if strings.EqualFold(key, on) {
-			return char.HasDiscovery(room.RoomId, key)
-		}
-	}
-	return true
 }
 
 // thoroughSearchLead opens every line a plain search uses to announce a

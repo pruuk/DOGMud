@@ -26,34 +26,15 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
-// trimLookFiller drops the filler words that lead what a look names: a
-// preposition ("at", "in", "inside") and then "the". "look in strongbox" must
-// name the strongbox, not the three words "in strongbox", which the noun
-// matcher would otherwise settle for one word of and so read the room noun
-// out from under a container of the same name (#761). The look_at quest
-// event is raised on the same trimmed words (TryCommand), so "look in x" and
-// "look x" fire the same triggers.
-func trimLookFiller(rest string) string {
-	for _, prep := range []string{`at `, `inside `, `in `} {
-		if strings.HasPrefix(strings.ToLower(rest), prep) && len(rest) > len(prep) {
-			rest = rest[len(prep):]
-			break
-		}
-	}
-	if strings.HasPrefix(strings.ToLower(rest), `the `) && len(rest) > len(`the `) {
-		rest = rest[len(`the `):]
-	}
-	return rest
-}
-
 func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.EventFlag) (bool, error) {
 
 	secretLook := flags.Has(events.CmdSecretly)
 
 	isSneaking := user.Character.IsHidden()
 
-	// trim off some fluff
-	rest = trimLookFiller(rest)
+	// trim off some fluff (the one look trim, shared with the mob look and
+	// the look_at event)
+	rest = rooms.TrimLookFiller(rest)
 
 	lookAt := rest
 
@@ -252,15 +233,17 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	}
 	// fall through to container / noun / pet lookup branches below (LookOther)
 
-	if room.MatchesSealedCrate(strings.ToLower(lookAt)) {
+	// The crate or container ResolveLook reached (rooms.LookObjectBeforeNouns),
+	// so the order is computed once.
+	if res.Object.Kind == rooms.LookSealedCrateAt {
 		user.SendText(messaging.CategoryRoomDescription, `A heavy iron-banded shipping crate sits at the roadside, its lid`+
 			` latched shut and its sides marked with the caravan's burned-in seal.`+
 			` The wood is weather-stained and the latch is recently oiled.`)
 		return true, nil
 	}
 
-	containerName := room.FindVisibleContainerByName(characterOf(user), lookAt)
-	if containerName != `` {
+	if res.Object.Kind == rooms.LookContainerAt {
+		containerName := res.Object.Name
 
 		itemNames := []string{}
 		itemNamesFormatted := []string{}
@@ -807,18 +790,10 @@ func lookRoom(user *users.UserRecord, roomId int, secretLook bool) {
 	// user is already dereferenced above (mapper config, template calls).
 	// The old check here was unreachable and made the earlier dereferences
 	// look like bugs to static analysis.
-	if room.HiddenNouns != nil {
-		hiddenKeys := make([]string, 0, len(room.HiddenNouns))
-		for k := range room.HiddenNouns {
-			hiddenKeys = append(hiddenKeys, k)
-		}
-		sort.Strings(hiddenKeys)
-		for _, key := range hiddenKeys {
-			if user.Character.HasDiscovery(room.RoomId, key) {
-				hn := room.HiddenNouns[key]
-				if hn.HiddenDescription != "" {
-					user.SendText(messaging.CategoryRoomDescription, hn.HiddenDescription)
-				}
+	for _, key := range room.HiddenNounKeys() {
+		if room.HiddenNounKnownTo(user.Character, key) {
+			if hn := room.HiddenNouns[key]; hn.HiddenDescription != "" {
+				user.SendText(messaging.CategoryRoomDescription, hn.HiddenDescription)
 			}
 		}
 	}

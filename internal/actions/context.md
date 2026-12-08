@@ -720,9 +720,11 @@ so `Scan` can use it).
 LookResolution` (`:49`) is the shared look body, in the player's exact order:
 sight first, then no-target (the room), then a creature (resolved with the
 looker itself as `ResolveTargetOptions.Viewer`, so nothing it does not
-perceive can be named), then a sealed crate or a known room container
-(`lookNamesAnObject`, `:116`), then an exit (direction alias resolved, then
-through-sight, then lock). `LookKind` (`:12`) is `LookBlind`, `LookTooDark`,
+perceive can be named), then a sealed crate or a known room container, then
+an exit (direction alias resolved), all three in one rooms method,
+`rooms.Room.LookObjectBeforeNouns` (3n), whose crate or container comes back
+to the player look in `LookResolution.Object`; then the exit's
+through-sight, then lock. `LookKind` (`:12`) is `LookBlind`, `LookTooDark`,
 `LookRoom`, `LookCreature`, `LookExit`, `LookExitTooDark`, `LookExitLocked`,
 `LookExitShapes`, `LookOther`, `LookOwnGearByTouch`, `LookFigure`. `LookFigure` (owner
 ruling 2026-10-17) is a player at shapes naming a figure by the aim word

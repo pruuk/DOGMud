@@ -279,6 +279,21 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   the lookup (`findNounIn`) and maps the result back to the authored key;
   `NounNamedBy` and the hidden-noun match (`findHiddenNounIn`, over the
   found keys only, in `FindLookNoun`) fold the same way.
+- **Look's chain and the deck's nouns** (`noun_order.go`, 3n):
+  `TrimLookFiller` is the one look trim (a leading `at`/`in`/`inside`, then
+  `the`; the player look, the mob look and the `look_at` event call it).
+  `LookObjectBeforeNouns(char, phrase) LookObject` is the one statement of
+  look's steps between the creatures and the nouns (sealed crate, visible
+  container, known exit, its direction alias); `actions.ResolveLook` calls
+  it. `NounShadowed` runs it on `TrimLookFiller(key)`, and
+  `NounLeftOffDeck(char, key, figures)` adds a figure named exactly the key
+  (`NamedExactly`); `SpawnedMobNames` gives data-only checks their figures.
+  `NounReadingOrder` lists the noun keys (aliases out) in the order the
+  finder places them in the description, then the rest by
+  `NounButtonText` (the `noun_labels:` entry, `Room.NounLabels`, else the
+  key without its article). `HiddenNounKeys` is the one sorted hidden list
+  (look, search and `hiddenNounKeysKnownTo` walk it), and
+  `HiddenNounKnownTo` the one found check.
 
 ### Biome System (`biomes.go`)
 - **BiomeInfo**: Environmental definitions affecting room behavior
