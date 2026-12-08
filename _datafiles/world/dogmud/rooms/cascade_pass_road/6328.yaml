@@ -52,6 +52,8 @@ nouns:
     nothing moved it afterward. The leaf-litter around
     it carries the faint sweet-rank smell of recent
     feeding.
+noun_labels:
+  picked clean bone: Bone
 idlemessages:
 - The canopy overhead is absolutely still. No wind
   reaches the ground here.

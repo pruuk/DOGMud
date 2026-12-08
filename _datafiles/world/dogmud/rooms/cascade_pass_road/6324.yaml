@@ -50,6 +50,8 @@ nouns:
     lifted the verge stones in long slow curves, growing
     over and around them without hurry. These trees were
     old when this road was new.
+noun_labels:
+  treeline: Tree- line
 idlemessages:
 - From somewhere in the vale behind you, a cart-wheel
   creaks over a stone. The sound carries clearly. Ahead,

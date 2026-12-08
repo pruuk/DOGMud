@@ -54,6 +54,8 @@ nouns:
     ground is worn smooth by long use. Someone lives up
     the short scramble to the north, and has for a long
     time.
+noun_labels:
+  rock overhang: Over- hang
 idlemessages:
 - The wind runs through the gap steady and loud,
   absorbing everything smaller than itself.

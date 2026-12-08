@@ -49,6 +49,8 @@ nouns:
     is no wind to push it. The light on it is softer
     than the light up here. It is already smaller than
     it was an hour ago, and it will be smaller still.
+noun_labels:
+  settled valley: Valley
 idlemessages:
 - The wind arrives off the bare rock above in long
   cold pulses, carrying nothing but altitude.

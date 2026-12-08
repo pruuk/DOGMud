@@ -50,6 +50,8 @@ nouns:
     the wood heavier and darker at the exposed root-collar.
     They have not been marked for cutting, not blazed,
     not ringed. There is no indication of why.
+noun_labels:
+  eastern trees: Trees
 idlemessages:
 - A wood-chip lies pale-side-up in the verge grass, still
   fresh enough to smell of pitch when you pass it.

@@ -45,6 +45,9 @@ nouns:
     lower right. The cuts are irregular in spacing
     but consistent in depth. The stone is hard. What
     made those marks was harder, and pressed.
+noun_labels:
+  erosion gullies: Gul- lies
+  scored boulder: Boul- der
 idlemessages:
 - A loose stone shifts underfoot and settles at a
   different angle. The ground here does not hold

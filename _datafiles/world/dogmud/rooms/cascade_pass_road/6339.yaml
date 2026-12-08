@@ -44,6 +44,8 @@ nouns:
     been laid nearby where it can be reached without
     moving far. The warmth it gives is modest. The
     care taken to keep it is not.
+noun_labels:
+  overhang: Over- hang
 idlemessages:
 - The fire breathes once, softly, and settles.
 - Wind crosses the gap below but does not reach into

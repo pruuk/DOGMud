@@ -52,6 +52,9 @@ nouns:
     or the silence, or the quality of the air. The
     mind catches up eventually. By then you are
     usually already looking west.
+noun_labels:
+  highland: High- land
+  eastern ground: Ground
 idlemessages:
 - The wind off the eastern reach arrives without
   warning and passes without diminishing.

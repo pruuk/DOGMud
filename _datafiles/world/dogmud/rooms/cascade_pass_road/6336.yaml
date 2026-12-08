@@ -73,6 +73,9 @@ nouns:
     were watching for, from this height, looking east,
     that question has no answer anyone living can
     supply.
+noun_labels:
+  watchtower: Watch- tower
+  drystone: Dry- stone
 idlemessages:
 - The wind finds the narrow window and passes through
   it in a low sound that does not quite become a note.

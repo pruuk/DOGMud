@@ -45,6 +45,8 @@ nouns:
     absence of scrub where something has passed often
     enough to keep it clear. That trace fades within
     a short distance and does not resume.
+noun_labels:
+  eastern reach: Reach
 idlemessages:
 - The wind off the plateau is steady and carries no
   variation. It has come a long way to get here.

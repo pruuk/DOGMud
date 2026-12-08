@@ -49,6 +49,8 @@ nouns:
     with wind-blown grit and almost no plant life. The
     rock is solid underfoot where you test it. Cold, and
     very old, and indifferent to the distinction.
+noun_labels:
+  treeline: Tree- line
 idlemessages:
 - Wind comes off the heights in a long cold pulse, moves
   through the scrub at the treeline, and passes.

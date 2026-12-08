@@ -63,6 +63,8 @@ nouns:
     more than once until nothing but raw wood remains.
     Whoever did this was not in a hurry, and they made
     certain nothing could be read there.
+noun_labels:
+  collapsed roof: Roof
 idlemessages:
 - Wind passes through the gap where the roof fell and
   lifts old leaf-litter across the hearthstone.

@@ -56,6 +56,9 @@ nouns:
     reads as old: not abandoned, not ruined, but old
     in a way that predates both. Something in it
     settles in the chest and does not lift.
+noun_labels:
+  settled country: Coun- try
+  grey highland: High- land
 idlemessages:
 - The wind runs unobstructed from east to west here,
   loud in the open, carrying nothing familiar.
