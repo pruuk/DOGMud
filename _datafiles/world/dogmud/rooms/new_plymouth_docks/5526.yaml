@@ -40,10 +40,12 @@ nouns:
     anyone who is not already looking for it. Beneath it, a cutout
     in the sub-floor holds something. Whether that something is
     still there depends on who has been in this room recently.
+noun_labels:
+  floorboard: Floor- board
 idlemessages:
 - The ledger sits open on the desk with the look of something
   that has been closed and re-opened several times today.
-- A floorboard elsewhere in the room settles with a soft tick.
+- Elsewhere in the room a plank settles with a soft tick.
   Not the proud one; a different one, which is less interesting.
 - From below, through the floor, the constable's post is quiet,
   either empty or conducting itself quietly at the desk.

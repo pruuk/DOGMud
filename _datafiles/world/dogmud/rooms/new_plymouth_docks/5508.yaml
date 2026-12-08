@@ -45,6 +45,8 @@ nouns:
     hangs from pegs, light running-line, medium general-purpose,
     and the heavy stuff near the wall that is sold by the fathom and
     takes two hands to lift a coil of.
+noun_labels:
+  tar barrels: Bar- rels
 idlemessages:
 - The tar smell intensifies for a moment when someone opens the
   back storage door, then closes again.

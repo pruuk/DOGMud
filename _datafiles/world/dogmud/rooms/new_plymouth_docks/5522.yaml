@@ -48,6 +48,9 @@ nouns:
     carts was never quite the straight line the street's geometry
     would imply; the drivers knew something about the slope that
     the layout does not show.
+noun_labels:
+  boundary stone: Stone
+  handcart ruts: Ruts
 idlemessages:
 - A loaded handcart crosses the junction, its wheels dropping
   into the ruts with a familiar clunk and climbing out again.

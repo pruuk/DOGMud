@@ -51,6 +51,8 @@ nouns:
     should for the oil remaining, which is never quite out.
     The lampman who services it, if there is one, leaves
     no evidence of having been here.
+noun_labels:
+  door lantern: Lan- tern
 idlemessages:
 - The sounds from inside swell briefly as the door swings
   open, then cut off as it falls shut.

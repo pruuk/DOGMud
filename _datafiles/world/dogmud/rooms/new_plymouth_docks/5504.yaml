@@ -45,6 +45,8 @@ nouns:
     near end, its edge kept up, its handle worn smooth. The drain
     groove along the slab's far side runs to a gap in the planking
     and the river takes what it's given.
+noun_labels:
+  gutting slab: Slab
 idlemessages:
 - A gull drops from the market eave and snatches something from
   below the lowest rack before anyone can object.

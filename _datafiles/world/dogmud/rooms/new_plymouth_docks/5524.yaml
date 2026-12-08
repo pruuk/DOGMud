@@ -38,6 +38,8 @@ nouns:
     come through, a word, a pause, a chair moved, a door closing.
     None of it resolves into anything you can act on; all of it
     suggests people with reasons to keep their voices down.
+noun_labels:
+  wax sealed crates: Crates
 idlemessages:
 - From the wall at the far side, a voice, low, brief, inconclusive,
   surfaces and drops back into the building noise.

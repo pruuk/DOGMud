@@ -43,6 +43,8 @@ nouns:
     wood. A ring-bolt in the wall at ankle height has a groove
     worn in the stone around it from years of use. The cell is
     empty at present. The lock is a good one.
+noun_labels:
+  holding cell: Cell
 idlemessages:
 - A constable comes in from the lane, reads something on the
   notice board, makes a note in a ledger, and goes back out.

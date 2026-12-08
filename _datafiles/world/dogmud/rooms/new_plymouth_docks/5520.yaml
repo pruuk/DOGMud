@@ -44,6 +44,9 @@ nouns:
     better left unidentified. The channel disappears under the far
     wall without apparent destination; whatever it drains into,
     the draining takes its time.
+noun_labels:
+  rotten pilings: Pil- ings
+  bilge channel: Chan- nel
 idlemessages:
 - Something drips from a board-joint above and hits the water
   with a sound that carries too far in the close dark.

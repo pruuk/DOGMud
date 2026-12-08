@@ -42,6 +42,8 @@ nouns:
     they were doing. A bar of soap sits on the bracket
     beside it, worn to a thin wedge. The water is clean
     enough if you do not examine it too closely.
+noun_labels:
+  washbasin: Wash- basin
 idlemessages:
 - From below the sound of the taproom rises and falls like
   something breathing.

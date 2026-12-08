@@ -50,6 +50,8 @@ nouns:
     loaves along its base, compressed into a permanent
     record of all the meals served here and not recorded
     anywhere else.
+noun_labels:
+  cookpot: Cook- pot
 idlemessages:
 - The pot bubbles once, slowly, and settles.
 - A dock-hand comes in, receives a bowl without asking

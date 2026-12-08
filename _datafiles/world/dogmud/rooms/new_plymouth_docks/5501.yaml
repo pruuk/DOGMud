@@ -43,6 +43,9 @@ nouns:
     dragged under tension. One bollard has a name chiseled into
     the flange, MARRICK. It is too deep to be recent, too exact to be
     idle. The name means nothing obvious.
+noun_labels:
+  gangplank: Gang- plank
+  mooring bollards: Bol- lards
 idlemessages:
 - A barge-hand calls out a count; the rest of the chain responds
   without looking up.

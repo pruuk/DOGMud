@@ -46,6 +46,8 @@ nouns:
     have been marked DEPARTED. Two more are PENDING. One at the
     bottom reads HELD, NO CLEARANCE and has been underlined twice
     in a different chalk than the rest.
+noun_labels:
+  loading dock: Dock
 idlemessages:
 - A handcart comes in from the east at a jog and the runner calls
   out a load number before it's fully stopped.

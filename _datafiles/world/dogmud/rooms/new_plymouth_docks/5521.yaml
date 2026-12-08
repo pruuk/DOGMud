@@ -11,8 +11,9 @@ description: >
   and the floor is dark with accumulated damp. On the nearest piling face, at
   about shoulder height, scratched tally-marks have been worked into the
   timber. Someone has been counting something here, one cut at a time, for a
-  long time. Below them, half-buried in the silt, a spent wax wrapper still
-  carries a ghost of that copper-flower smell. The only way out is west.
+  long time. Below them, half-buried in the silt, a wrapper of wax cloth
+  still carries a ghost of that copper-flower smell. The only way out is
+  west.
 biome: sewer
 coord:
   x: -19
@@ -31,7 +32,7 @@ nouns:
     which means this is not as old as it looks, or someone has been
     adding to it recently. The last group has four marks and no
     fifth.
-  spent wax wrapper: A fold of pale wax cloth, small enough to
+  wax cloth: A fold of pale wax cloth, small enough to
     close in one hand, carrying the copper-flower smell even now.
     It is the packaging, not the contents. Whatever it held is
     long gone. The wax is thin and slightly iridescent where the
@@ -40,6 +41,8 @@ nouns:
     who come to this corner call the substance the Bloom, if they
     call it anything at all. They do not use the name in front of
     anyone who might write it down.
+noun_labels:
+  scratched tally marks: Tally marks
 idlemessages:
 - The copper-flower smell intensifies for a moment on a shift of
   the underground air, then recedes to its background level.
@@ -49,7 +52,7 @@ idlemessages:
   briefly. Then the quiet of the underdock resumes.
 - The tally-marks catch the edge of whatever light reaches this
   corner and hold it, one cut at a time.
-- The wax wrapper shifts slightly in a current that has no
+- The wax cloth shifts slightly in a current that has no
   obvious source.
 spawninfo:
   - mobid: 9317

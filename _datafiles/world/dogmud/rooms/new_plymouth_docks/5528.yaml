@@ -40,6 +40,9 @@ nouns:
     this in the manifest. It is possible the assessor has
     not noticed. It is also possible the assessor has been
     instructed not to note it.
+noun_labels:
+  impounded cargo: Cargo
+  customs manifest: Mani- fest
 idlemessages:
 - The shed is quiet in the way of places where things are
   waiting, a specific, held quality of stillness.

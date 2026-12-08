@@ -37,6 +37,8 @@ nouns:
     a sandal with its strap gone, the skeleton of a small fish
     spread flat and translucent as paper. Somewhere in the tangle
     a crab picks at something with systematic patience.
+noun_labels:
+  milepost: Mile- post
 idlemessages:
 - The river smell thickens for a moment on a gust, then settles back
   to its ordinary weight.

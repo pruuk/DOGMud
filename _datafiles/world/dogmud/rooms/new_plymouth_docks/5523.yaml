@@ -53,6 +53,9 @@ nouns:
     often than shelf-storage requires, by more people than a
     bolt-count would warrant. It is barred from inside, and it
     opens only to a knock that someone has to teach you.
+noun_labels:
+  remnant bolts: Bolts
+  cupboard door: Door
 idlemessages:
 - The shop is quiet, as fabric shops usually are, but the quiet
   here has a quality of attention in it.

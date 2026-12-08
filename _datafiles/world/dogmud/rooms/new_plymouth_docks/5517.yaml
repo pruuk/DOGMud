@@ -46,6 +46,9 @@ nouns:
     mechanism of the kind made in the Crafting Quarter a
     generation ago. The box is large enough to hold a week's
     payroll, which is generally what it does.
+  box: ":strongbox"
+noun_labels:
+  strongbox: Box
 idlemessages:
 - From above the office comes the sound of boots on bare
   floorboards, someone moving through the rooms above.

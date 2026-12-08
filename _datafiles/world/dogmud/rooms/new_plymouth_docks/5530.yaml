@@ -20,6 +20,9 @@ nouns:
   shallow shelves: Shelves one hand deep, built to hold very little. A few
     wax-wrapped squares sit on the lowest, spaced apart so that a glance tells
     how many are left.
+  shelf: ":shallow shelves"
+noun_labels:
+  shallow shelves: Shelf
 idlemessages:
 - Someone in the shop beyond the door moves a bolt of cloth and sets it down.
 - The shaded lamp does not flicker. Someone trims it on a schedule.

@@ -48,6 +48,8 @@ nouns:
     here longer than the buildings flanking it. You can see
     where the stones around it have been relaid twice and the
     channel has not moved.
+noun_labels:
+  sellers post: Post
 idlemessages:
 - A woman leans from an upper window and shakes a cloth out
   over the street, apparently without noticing you below.

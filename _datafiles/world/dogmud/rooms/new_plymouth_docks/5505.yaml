@@ -10,13 +10,11 @@ description: >
   boarded and their doors iron-hinged and padlocked during off-
   hours; right now two of them stand open and men move in and out
   with barrow-loads in the steady rhythm of work that does not
-  stop for conversation. Against the near wall a stack of
-  stacked crates rises to chest
-  height, each one stenciled with a port-mark and a count. On the
-  end wall a manifest chalkboard
-  spans the full width of the board, its chalk columns dense with
-  arrivals and tallies, the docks' memory of what came in and
-  what has yet to move on.
+  stop for conversation. Against the near wall stacked crates
+  rise to chest height, each one stenciled with a port-mark and a
+  count. On the end wall a manifest chalkboard spans the full width
+  of the board, its chalk columns dense with arrivals and tallies,
+  the docks' memory of what came in and what has yet to move on.
 biome: city_backstreet
 coord:
   x: -19
@@ -49,6 +47,9 @@ nouns:
     carry the circle. One hull name, MAREN'S TIDE, has been
     struck through and written over, SETTLED. The name underneath
     is still legible if you look for it.
+noun_labels:
+  stacked crates: Crates
+  manifest chalkboard: Chalk- board
 idlemessages:
 - A barrow wheel squeals as it rounds the corner from the open
   warehouse door. Nobody oils it.

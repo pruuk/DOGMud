@@ -48,6 +48,8 @@ nouns:
     bloodline, and that the harbormaster's authority to collect them
     comes from the same source. The wax is renewed each quarter.
     The impression never varies.
+noun_labels:
+  bloodline seal: Seal
 idlemessages:
 - The clerk turns a ledger page with two fingers, makes a small
   notation, and turns another.

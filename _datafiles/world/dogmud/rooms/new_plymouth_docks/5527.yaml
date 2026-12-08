@@ -43,6 +43,8 @@ nouns:
     unpleasant exactly, but emphatic. The nets are treated in
     rotation; these are fresh from the kettle and will be down
     by morning, replaced by the next batch.
+noun_labels:
+  tar kettles: Ket- tles
 idlemessages:
 - A slow bubble surfaces in the nearer tar kettle and closes
   without sound, leaving a brief flat circle on the surface.

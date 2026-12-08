@@ -47,6 +47,9 @@ nouns:
     beside it, a full set, from grain-weights to the heavy
     pound. They are used for everything here that can be
     weighed, and some things that strictly cannot.
+  shelf: ":shelves"
+noun_labels:
+  shelves: Shelf
 idlemessages:
 - The shelves creak once as the building settles.
   Nothing falls.
