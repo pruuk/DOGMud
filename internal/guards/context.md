@@ -139,6 +139,41 @@ package main.
   recipe's station is carried by some room, every player spell's school is
   one of the five Cast lists. `touch_label_guard_test.go` gains the spell
   words (one line, apart within a school), read from the spell data.
+- **Room noun guards** (#779 slice 3n). They hold the owner's noun rulings,
+  whose authority is `docs/worldbuilding/noun-label-rulings.md` (a noun is a
+  thing in the room, never the room itself; never an exit or container of
+  its room; never a spawned creature nor an item's full name; two nouns for
+  one thing become one noun and an alias; dropping a noun never drops what
+  the room says). Every check calls the game's own code, never a copy.
+  `noun_highlight_guard_test.go` pins, per Go file, how many times the noun
+  colour tag may be written: room text is lit only by `rooms.HighlightNouns`
+  (`noun_find.go` is the one writer around room text).
+  `noun_shadow_guard_test.go` (owner 2026-12-08, "exits and containers
+  should never be room nouns") fails a noun or hidden noun of any zone that
+  takes the name of its room's exit or container, by `Room.LookObjectOfKey`
+  for a character who has found every secret; the pending list does not
+  apply to a ruling. `noun_lines_world_test.go` checks that every noun
+  button's line reaches its noun through look's chain
+  (`Room.FindLookNoun` on `rooms.TrimLookFiller`), that no key is a spawned
+  creature's name or an item's full name or item noun, and that every span
+  the finder lights reaches its noun when typed. `noun_label_guard_test.go`
+  checks each noun is placed (`Room.PlacedNouns`: named in the description
+  or another placed noun's text, never an idle line alone), that its button
+  text fits `buttons.NarrowestCellChars` by `buttons.FitsAsWritten`, that a
+  written `noun_labels:` entry reaches its noun when typed
+  (`buttons.TypedLabel`) and shortens its name (`rooms.ShortensName`), that
+  no two buttons of a room match, and that room text holds no hand colour
+  tag but those `rooms.IsKeptRoomTextTag` keeps. `noun_zones_test.go` is the
+  two world checks' shared plumbing: the pending list
+  (`testdata/noun_pending_zones.txt`, which only shrinks;
+  `TestNounPendingZones_NoneIsClean` fails a clean zone still on it, and it
+  holds no zone at merge), `NOUN_GUARD_ZONE=<zone>` for one zone,
+  `NOUN_PENDING_FILE` for a scratch list, the room files by
+  `rooms.RoomFilePattern`, and `loadNounWorldData`, a wrapper over
+  `devtools.LoadNounWorldData` that pins the dogmud world and restores
+  everything when the test ends. The one-wrapper guard allows
+  `internal/rooms.WrapProse` (a YAML fold, not player text) and
+  `internal/rooms.WrapLitText` by name.
 
 A guard that walks or globs must prove its input is not empty (a floor on
 files scanned, or a probe it must find), so a broken path fails instead of

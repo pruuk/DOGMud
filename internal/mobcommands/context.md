@@ -185,7 +185,10 @@ The `internal/mobcommands` package implements the AI command system for non-play
 - **Environmental interaction**: `look`, `show` - Awareness and demonstration.
   `look` (`look.go`) resolves through `actions.ResolveLook` (sight gates
   parity, slice 5a), the same body `usercommands.Look` uses, so a mob checks
-  the dark, a locked exit and a hidden target by the player's own rules. Every
+  the dark, a locked exit and a hidden target by the player's own rules. It
+  trims what it names with `rooms.TrimLookFiller`, the player look's own
+  trim, and names a room noun in its room line by `rooms.NounWithTheLit`
+  (3n). Every
   room line it sends goes through `Room.SendTextVisualHidingNames`, so an
   observer who only sees shapes reads "a figure" instead of the mob's name.
 - **Magic usage**: `cast`, `portal` - Spellcasting AI with tactical considerations.

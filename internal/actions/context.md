@@ -720,11 +720,16 @@ so `Scan` can use it).
 LookResolution` (`:49`) is the shared look body, in the player's exact order:
 sight first, then no-target (the room), then a creature (resolved with the
 looker itself as `ResolveTargetOptions.Viewer`, so nothing it does not
-perceive can be named), then a sealed crate or a known room container, then
+perceive can be named; 3n: a creature or player the words did not name in
+full, by `rooms.NamedExactly`, gives way to a room noun or found hidden noun
+named in full, `Room.NounNamedInFull`, in `lookNounBeatsCreature`; owner
+2026-12-07, "Same rule as items"), then a sealed crate or a known room
+container, then
 an exit (direction alias resolved), all three in one rooms method,
 `rooms.Room.LookObjectBeforeNouns` (3n), whose crate or container comes back
 to the player look in `LookResolution.Object`; then the exit's
-through-sight, then lock. `LookKind` (`:12`) is `LookBlind`, `LookTooDark`,
+through-sight, then lock. The old `lookNamesAnObject` is gone into that
+method. `LookKind` (`:12`) is `LookBlind`, `LookTooDark`,
 `LookRoom`, `LookCreature`, `LookExit`, `LookExitTooDark`, `LookExitLocked`,
 `LookExitShapes`, `LookOther`, `LookOwnGearByTouch`, `LookFigure`. `LookFigure` (owner
 ruling 2026-10-17) is a player at shapes naming a figure by the aim word
@@ -1609,9 +1614,13 @@ stands down. So a player told
 **Targeted search (`search_feature.go`).** `SearchOptions.Feature` is what a
 player typed after `search`. Empty searches the room as above. Otherwise,
 BEFORE the cooldown, `FindSearchFeature` resolves it (leading articles and prepositions dropped, so
-`search under the table` works) to a room noun (`room.FindNoun`, aliases and
-plurals included), then a hidden noun THIS character has discovered, then a
-container they can see. No match sets `SearchResult.FeatureNotFound` and the
+`search under the table` works) through look's own resolver,
+`rooms.Room.FindLookNoun` (3n): a room noun or a hidden noun THIS character
+has discovered named in full, then a word of a room noun (aliases and
+plurals included), then a found hidden noun by part; then a container they
+can see. So `search X` reaches what `look X` reaches. The plain search walks
+the hidden nouns in `Room.HiddenNounKeys` order (the old `sortedHiddenNouns`
+is gone) and checks a find with `Room.HiddenNounKnownTo`. No match sets `SearchResult.FeatureNotFound` and the
 search runs as a plain room search, as `search <anything>` always did. A
 searcher whose sight here is `messaging.SightNone` (lighting plan 5c, the
 test `look` refuses on) names no feature at all: what they typed is treated

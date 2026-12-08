@@ -150,6 +150,22 @@ noun's text (an idle line alone does not count), and a noun too long for a
 deck cell carries a `noun_labels:` entry whose words reach it. The guards in
 `internal/guards/noun_*_test.go` fail a room that breaks these.
 
+In practice:
+- Room text (description, noun text, idle messages) carries no hand colour
+  tag except `mobname` and `command`. A highlight means "you can look at
+  this", so a word worth lighting is made a noun (owner 2026-12-07).
+- A noun label is two lines of six characters, and a space in it is the
+  line break: `banners: "Ban- ners"`. Its words, typed, must reach the
+  noun. A plain word that is not a word of the key gets an alias entry
+  too, `letters: ":the correspondence"` (owner 2026-12-08).
+- One thing, one noun: a singular and its plural, or two names for one
+  thing, become one noun and an alias (`reeds: ":reed"`).
+- A hidden noun's key is renamed only with the owner's yes: saves, quests
+  and `search` hold it by that key.
+- Dropping a noun never drops what the room says: the word stays in the
+  description and every fact its text held moves into the description or a
+  kept noun's text.
+
 **A builder save rewrites the whole file, so a diff lies about deletions.**
 `rooms.SaveRoomTemplate`, `items.SaveItemSpec` and `mobs.SaveMobSpec`
 re-marshal in struct order with sorted map keys, so a moved block reads as
@@ -286,7 +302,9 @@ Folded memory files:
 - [[feedback_zone_coord_planning]]
 - [[feedback_no_name_recycling_no_js]]
 - [[feedback-room-cartesian-consistency]]
-- [[feedback_ansi_plural_inside_tag]]
+- [[feedback_ansi_plural_inside_tag]], retired 2026-12-08: room text holds
+  no hand highlight tags since touch 3n, so its rule has nothing to apply
+  to (see "Room nouns follow" above)
 - The semantic-compare memory (builder saves canonicalize), folded into
   "YAML traps" and retired 2026-10-15
 - [[reference_world_coordinate_frame_crawl]]

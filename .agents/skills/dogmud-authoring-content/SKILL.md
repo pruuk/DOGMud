@@ -140,14 +140,31 @@ block-scalar `description:` and `hidden_description:` fields (using `>` or
 `|`) are safe since YAML treats their colons as literal text; the danger is
 indented continuation lines under `nouns:` and `hidden_nouns:` keys.
 
-[[feedback_ansi_plural_inside_tag]]: when a room description highlights a
-plural noun with `<ansi fg="itemname">...</ansi>`, the trailing "s" (or
-"es") must be inside the closing tag, not after it. An orphaned plural "s"
-outside the tag renders as highlighted text the player can see but cannot
-`look` at, because the noun lookup key is the unsuffixed singular. Either
-move the "s" inside the tag so the rendered word matches the noun key
-exactly, or add the plural form as its own `nouns:` alias pointing at the
-same prose (both fixes can be combined).
+**Room nouns follow `docs/worldbuilding/noun-label-rulings.md`** (touch
+3n, #779). Room text carries no hand colour tags: the engine highlights a
+noun wherever the text spells its full name, once, so write the key the way
+the text writes the thing. A noun is a notable thing in the room, never the
+room itself, an exit, a container or a creature the room spawns, and never
+an item's full name. Every noun is named in the description or another
+noun's text (an idle line alone does not count), and a noun too long for a
+deck cell carries a `noun_labels:` entry whose words reach it. The guards in
+`internal/guards/noun_*_test.go` fail a room that breaks these.
+
+In practice:
+- Room text (description, noun text, idle messages) carries no hand colour
+  tag except `mobname` and `command`. A highlight means "you can look at
+  this", so a word worth lighting is made a noun (owner 2026-12-07).
+- A noun label is two lines of six characters, and a space in it is the
+  line break: `banners: "Ban- ners"`. Its words, typed, must reach the
+  noun. A plain word that is not a word of the key gets an alias entry
+  too, `letters: ":the correspondence"` (owner 2026-12-08).
+- One thing, one noun: a singular and its plural, or two names for one
+  thing, become one noun and an alias (`reeds: ":reed"`).
+- A hidden noun's key is renamed only with the owner's yes: saves, quests
+  and `search` hold it by that key.
+- Dropping a noun never drops what the room says: the word stays in the
+  description and every fact its text held moves into the description or a
+  kept noun's text.
 
 **A builder save rewrites the whole file, so a diff lies about deletions.**
 `rooms.SaveRoomTemplate`, `items.SaveItemSpec` and `mobs.SaveMobSpec`
@@ -183,9 +200,9 @@ quest steps, help) and any mob script that walks it.
 space-separated (`notice board`), not hyphenated (`notice-board`). The
 engine auto-aliases each word in a space-separated key so `look notice`,
 `look board`, and `look notice board` all resolve; a hyphenated key only
-matches the literal hyphenated string. The ANSI highlight tag in the
-description body must use the same space form the noun key uses, so what
-the player sees matches what they can type. Hyphens are still fine inside
+matches the literal hyphenated string. The description must spell the noun
+in the same space form, because a noun is never highlighted inside a
+hyphenated compound. Hyphens are still fine inside
 description prose for adjective compounds (`lake-stone`, `lake-wind`);
 the rule is about noun target keys, not prose.
 
@@ -285,7 +302,9 @@ Folded memory files:
 - [[feedback_zone_coord_planning]]
 - [[feedback_no_name_recycling_no_js]]
 - [[feedback-room-cartesian-consistency]]
-- [[feedback_ansi_plural_inside_tag]]
+- [[feedback_ansi_plural_inside_tag]], retired 2026-12-08: room text holds
+  no hand highlight tags since touch 3n, so its rule has nothing to apply
+  to (see "Room nouns follow" above)
 - The semantic-compare memory (builder saves canonicalize), folded into
   "YAML traps" and retired 2026-10-15
 - [[reference_world_coordinate_frame_crawl]]
