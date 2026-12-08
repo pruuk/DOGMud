@@ -1,0 +1,68 @@
+package devtools
+
+import (
+	"testing"
+	"time"
+
+	"github.com/GoMudEngine/GoMud/internal/configs"
+	"github.com/GoMudEngine/GoMud/internal/items"
+	"github.com/GoMudEngine/GoMud/internal/keywords"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
+)
+
+// TestLoadNounWorldData_LoadsAndRestores holds what the 3n world checks and
+// tools call into (skeptics A-002): the keyword table, the item specs and
+// the mob specs of the shipped world load, and restore puts back what was
+// seeded before.
+func TestLoadNounWorldData_LoadsAndRestores(t *testing.T) {
+	const world = `../../_datafiles/world/dogmud`
+	cfg := configs.GetConfig()
+	cfg.FilePaths.DataFiles = configs.ConfigString(world)
+	configs.SetConfigForTest(t, cfg)
+
+	const seededItem, seededMob = 99901, 99902
+	t.Cleanup(keywords.SeedKeywordsForTest())
+	t.Cleanup(items.SeedItemsForTest(map[int]*items.ItemSpec{seededItem: {ItemId: seededItem, Name: "seeded thing"}}))
+	t.Cleanup(mobs.SeedMobsForTest(map[int]*mobs.Mob{seededMob: {MobId: seededMob}}, map[int]*mobs.Mob{}))
+
+	if _, err := LoadNounWorldData(`../../_datafiles/world/elsewhere`); err == nil {
+		t.Fatal("a dataFiles the config does not name must be refused")
+	}
+	if items.GetItemSpec(seededItem) == nil || mobs.GetMobSpec(seededMob) == nil {
+		t.Fatal("a refused call must load nothing")
+	}
+
+	start := time.Now()
+	restore, err := LoadNounWorldData(world)
+	if err != nil {
+		t.Fatalf("LoadNounWorldData: %v", err)
+	}
+	t.Logf("LoadNounWorldData took %v", time.Since(start))
+
+	if got := keywords.TryDirectionAlias("n"); got != "north" {
+		t.Errorf(`direction alias "n" = %q, want "north"`, got)
+	}
+	if items.GetItemSpec(20097) == nil {
+		t.Error("Hooded Lantern (20097) is not an item spec")
+	}
+	if mobs.GetMobSpec(9491) == nil {
+		t.Error("Dewey (9491) is not a mob spec")
+	}
+	if items.GetItemSpec(seededItem) != nil || mobs.GetMobSpec(seededMob) != nil {
+		t.Error("the seeded item and mob must give way to the world's")
+	}
+
+	restore()
+	if items.GetItemSpec(seededItem) == nil {
+		t.Error("restore must put the seeded item back")
+	}
+	if mobs.GetMobSpec(seededMob) == nil {
+		t.Error("restore must put the seeded mob back")
+	}
+	if items.GetItemSpec(20097) != nil || mobs.GetMobSpec(9491) != nil {
+		t.Error("restore must take the world's specs away")
+	}
+	if got := keywords.TryDirectionAlias("n"); got != "n" {
+		t.Errorf(`after restore, "n" = %q, want the seeded empty table's "n"`, got)
+	}
+}

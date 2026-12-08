@@ -15,6 +15,9 @@ system.
 - **linkzones.go** — `LinkRooms`.
 - **consistency.go** — `CheckZoneConsistency`.
 - **api.go** — the JSON request/response wrapper.
+- **nounworld.go**: `LoadNounWorldData`, the world data the 3n room noun
+  checks and tools load before reading rooms (keywords, item specs, mob
+  specs alone). It writes nothing.
 
 ## API
 
@@ -26,7 +29,17 @@ func CheckZoneConsistency(zoneName string) (report string, issueCount int, err e
 type APIRequest struct  { /* op + args */ }
 type APIResponse struct { /* result or error */ }
 func HandleJSON(input string) string
+
+func LoadNounWorldData(dataFiles string) (restore func(), err error)
 ```
+
+`LoadNounWorldData` refuses (loading nothing) unless
+`configs.GetFilePathsConfig().DataFiles` already names `dataFiles`: set it
+first (`configs.SetConfigForTest` in a test, `configs.AddOverlayOverrides` in
+a tool, as `cmd/dialoguecheck` does). Call `restore` when done: it puts back
+the keyword table, item specs and mob specs it replaced. Read rooms after it
+with `fileloader.LoadAllFlatFiles[int, *rooms.Room]` and
+`rooms.RoomFilePattern`, boot's own pattern.
 
 `GenerateGrid` returns the id range it allocated — record it, because that is
 the only report of which ids are now taken.
@@ -50,7 +63,8 @@ the only report of which ids are now taken.
 
 ## Dependencies
 
-`rooms`, `exit`, `configs`, `util`, plus direct filesystem access.
+`rooms`, `exit`, `configs`, `util`, plus direct filesystem access;
+`nounworld.go` adds `fileloader`, `items`, `keywords`, `mobs`, `mudlog`.
 
 ## Consumers
 

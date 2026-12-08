@@ -361,7 +361,10 @@ cell (P18, `Deck.CellChars`): the lines are laid out by
 hyphen), a cut is made by display columns (`runewidth.Truncate`) and ends in
 an ellipsis, and a trailing ` #N` is kept whole so twins stay apart. The
 package has no word loop of its own (guard `TestNoNewWordWrapper`). `cellChars` 0 sends the
-label whole. Faces, items and Back send it; aria keeps the full text. In a
+label whole. Faces, items and Back send it; aria keeps the full text.
+`FitsAsWritten(text, cellChars)` reports that `ShortLabel` cuts nothing and
+breaks only at a space or straight after a written hyphen (3n: the noun
+label guard and the label report hold room noun button text to it). In a
 built level two items never show the same label: `distinctLabels` numbers a
 clash by place in cell order (B5), and the aria takes the same number. A
 screen reader change (the connection's report or the account setting)

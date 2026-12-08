@@ -61,6 +61,24 @@ func ShortLabel(label string, cellChars int) string {
 	return lines[0] + "\n" + strings.TrimRight(last, ` -`) + labelEllipsis + tail
 }
 
+// FitsAsWritten reports whether text fits a cell of cellChars on its own
+// breaks: ShortLabel cuts nothing, and its line break falls where the text
+// has a space or straight after a hyphen the text writes ("Ban- ners",
+// "Root-gap"), never inside a word ("ban-ners" gives "ban-n-" "ners"). The
+// 3n noun label guard and the Task 12 label report call it.
+func FitsAsWritten(text string, cellChars int) bool {
+	text = strings.Join(strings.Fields(text), ` `)
+	short := ShortLabel(text, cellChars)
+	if short == text {
+		return true
+	}
+	first, second, ok := strings.Cut(short, "\n")
+	if !ok || strings.Contains(second, "\n") {
+		return false
+	}
+	return first+` `+second == text || (strings.HasSuffix(first, `-`) && first+second == text)
+}
+
 // distinctLabels is each item's label as one built level sends it (short)
 // and its full text (full: the aria when the item has none of its own; an item
 // with its own aria gets the same " #N" tail appended by buildLevel). Two

@@ -225,3 +225,18 @@ func TestShortLabelHyphenatedNameBreaksOnce(t *testing.T) {
 	require.NotContains(t, got, "--", "label %q", got)
 	require.Equal(t, "Scab-\nHo… #1", got)
 }
+
+// 3n: a noun's button text fits as written when ShortLabel cuts nothing and
+// breaks only where the text has a space or straight after a written hyphen.
+func TestFitsAsWritten(t *testing.T) {
+	for text, want := range map[string]bool{
+		"Ban- ners":                    true,
+		"Market cross":                 true,
+		"Root-gap":                     true,
+		"Gate":                         true,
+		"ban-ners":                     false, // ShortLabel gives "ban-n-\ners"
+		"Weathered harbourmaster bell": false, // cut with an ellipsis
+	} {
+		require.Equal(t, want, FitsAsWritten(text, 6), "%q gives %q", text, ShortLabel(text, 6))
+	}
+}
