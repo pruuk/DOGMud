@@ -15,16 +15,12 @@ import (
 // shippedRoomsDir is the dogmud world's room folder, from this package.
 const shippedRoomsDir = `../../_datafiles/world/dogmud/rooms`
 
-// shippedRoomPattern is boot's room file pattern (save_and_load.go's
-// LoadAllFlatFiles call; Task 6 exports it as one constant).
-const shippedRoomPattern = `[0-9]*.yaml`
-
 // Lighting nouns never changes where a shipped room's description wraps:
 // at every width a phone or a terminal uses, the visible text of
 // wrapDescriptionParts' lines is util.SplitString's on the unlit text,
 // line for line (Task 2 review: "lake's" broke into "lake'" and "s").
 func TestShippedRooms_LitDescriptionsWrapAsUnlit(t *testing.T) {
-	loaded, err := fileloader.LoadAllFlatFiles[int, *Room](shippedRoomsDir, shippedRoomPattern)
+	loaded, err := fileloader.LoadAllFlatFiles[int, *Room](shippedRoomsDir, RoomFilePattern)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +29,7 @@ func TestShippedRooms_LitDescriptionsWrapAsUnlit(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if ok, _ := filepath.Match(shippedRoomPattern, d.Name()); ok && !d.IsDir() {
+		if ok, _ := filepath.Match(RoomFilePattern, d.Name()); ok && !d.IsDir() {
 			onDisk++
 		}
 		return nil
