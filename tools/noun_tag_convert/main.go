@@ -18,7 +18,9 @@
 // Each changed file is written under -out, mirroring the zone folders; the
 // caller copies them over the room files. -report is a TSV of every removed
 // tag: zone, room, field, colour, text, whether the finder places a noun over
-// exactly that text (noun), part of it (partial) or none (not a noun), a mark
+// exactly that text, less any white space and leading article (noun), part of
+// it (partial), the same words lit earlier in the text (lit elsewhere) or none
+// (not a noun), a mark
 // for the review, and its sentence. -check reads the room files in place and
 // fails on any tag but the kept ones in the three fields.
 //
@@ -45,6 +47,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/devtools"
 	"github.com/GoMudEngine/GoMud/internal/fileloader"
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/util"
@@ -52,9 +55,6 @@ import (
 )
 
 var (
-	// tagRe is one hand colour tag; (?s) lets the open tag and its text run
-	// over line breaks.
-	tagRe = regexp.MustCompile(`(?s)<ansi\s+fg="([^"]+)">(.*?)</ansi>`)
 	// keyLine is a top-level key: a line starting with a lower case word and a colon.
 	keyLine = regexp.MustCompile(`(?m)^[a-z_]+:`)
 	// spaces is a run of spaces, which the proof reads as one space.
@@ -63,6 +63,41 @@ var (
 	// fields are the three blocks the conversion reads.
 	fields = []string{`description:`, `nouns:`, `idlemessages:`}
 )
+
+// tagMatch is one hand colour tag in a text: the open tag, its text and its
+// close tag, as byte offsets (start to end spans all three; the text is
+// [innerStart, innerEnd)).
+type tagMatch struct {
+	start, end, innerStart, innerEnd int
+	colour                           string
+}
+
+// ansiClose is the close tag of a hand colour tag.
+const ansiClose = `</ansi>`
+
+// findTags is each complete hand colour tag in s, in order. The open tags are
+// read by rooms.ColourTags, the one reader of them (the finder and the label
+// guard use it too); the text runs to the next close tag, over line breaks
+// and past a nested open tag, which the caller refuses. An open tag with no
+// fg value, or no close tag after it, is not a match, and a tag that opens
+// inside an earlier match is part of that match's text.
+func findTags(s string) []tagMatch {
+	var out []tagMatch
+	prev := 0
+	for _, t := range rooms.ColourTags(s) {
+		if t.Start < prev || t.Fg == `` {
+			continue
+		}
+		c := strings.Index(s[t.End:], ansiClose)
+		if c < 0 {
+			continue
+		}
+		m := tagMatch{start: t.Start, end: t.End + c + len(ansiClose), innerStart: t.End, innerEnd: t.End + c, colour: t.Fg}
+		out = append(out, m)
+		prev = m.end
+	}
+	return out
+}
 
 // main reads the flags and runs the conversion or the check.
 func main() {
@@ -288,14 +323,14 @@ func runCheck(files []roomFile) error {
 				continue
 			}
 			covered := 0
-			for _, m := range tagRe.FindAllStringSubmatch(blk, -1) {
+			for _, m := range findTags(blk) {
 				covered++
-				if rooms.IsKeptRoomTextTag(m[1]) {
+				if rooms.IsKeptRoomTextTag(m.colour) {
 					kept++
 					continue
 				}
 				problems++
-				fmt.Printf("TAG %s: %s still holds fg=%q around %q\n", f.rel, b.key, m[1], clip(m[2]))
+				fmt.Printf("TAG %s: %s still holds fg=%q around %q\n", f.rel, b.key, m.colour, clip(blk[m.innerStart:m.innerEnd]))
 			}
 			if open := strings.Count(blk, `<ansi`); open != covered {
 				problems++
@@ -383,34 +418,34 @@ func convertBlock(key, blk string) (string, int, bool, error) {
 	var sb strings.Builder
 	last, removed, keptTags := 0, 0, 0
 	var joins []int // offsets in the new block where an open tag's line break was removed
-	for _, m := range tagRe.FindAllStringSubmatchIndex(blk, -1) {
-		colour := blk[m[2]:m[3]]
-		inner := blk[m[4]:m[5]]
+	for _, m := range findTags(blk) {
+		colour := m.colour
+		inner := blk[m.innerStart:m.innerEnd]
 		if strings.Contains(inner, `<ansi`) {
 			return ``, 0, false, fmt.Errorf("a tag is nested inside another (fg=%q around %q): not guessed at", colour, clip(inner))
 		}
 		if rooms.IsKeptRoomTextTag(colour) {
 			keptTags++
-			sb.WriteString(blk[last:m[1]])
-			last = m[1]
+			sb.WriteString(blk[last:m.end])
+			last = m.end
 			continue
 		}
-		sb.WriteString(blk[last:m[0]])
+		sb.WriteString(blk[last:m.start])
 		// In a folded description any tag over a line break can leave a line
 		// joined, empty or indented past its paragraph (a close tag that
 		// began a line): re-fold. In the plain scalars of nouns and idle
 		// lines a continuation line's indent is ignored, so only an open tag
 		// over a break (none shipped) is refused below.
-		if key == `description:` && strings.Contains(blk[m[0]:m[1]], "\n") {
+		if key == `description:` && strings.Contains(blk[m.start:m.end], "\n") {
 			joins = append(joins, sb.Len())
-		} else if strings.Contains(blk[m[0]:m[4]], "\n") {
+		} else if strings.Contains(blk[m.start:m.innerStart], "\n") {
 			return ``, 0, false, fmt.Errorf("an open tag spans lines in %s, which is not a folded description: not guessed at", key)
 		}
 		sb.WriteString(inner)
-		if key == `description:` && strings.Contains(blk[m[0]:m[1]], "\n") {
+		if key == `description:` && strings.Contains(blk[m.start:m.end], "\n") {
 			joins = append(joins, sb.Len()) // the close tag's end, in a paragraph of its own if the text crossed a break
 		}
-		last = m[1]
+		last = m.end
 		removed++
 	}
 	sb.WriteString(blk[last:])
@@ -608,13 +643,19 @@ func firstDifference(want, got rooms.Room) string {
 // stripTags is s without its non-kept tags, by the same pattern the
 // conversion uses.
 func stripTags(s string) string {
-	return tagRe.ReplaceAllStringFunc(s, func(m string) string {
-		sm := tagRe.FindStringSubmatch(m)
-		if rooms.IsKeptRoomTextTag(sm[1]) {
-			return m
+	var sb strings.Builder
+	last := 0
+	for _, m := range findTags(s) {
+		sb.WriteString(s[last:m.start])
+		if rooms.IsKeptRoomTextTag(m.colour) {
+			sb.WriteString(s[m.start:m.end])
+		} else {
+			sb.WriteString(s[m.innerStart:m.innerEnd])
 		}
-		return sm[2]
-	})
+		last = m.end
+	}
+	sb.WriteString(s[last:])
+	return sb.String()
 }
 
 // foldSpaces is s with each run of spaces as one space; a line break stays.
@@ -697,22 +738,22 @@ func convertTexts(texts []namedText) ([]convertedText, int, error) {
 		var sb strings.Builder
 		var tags []removedTag
 		last := 0
-		for _, m := range tagRe.FindAllStringSubmatchIndex(t.text, -1) {
-			colour := t.text[m[2]:m[3]]
-			inner := t.text[m[4]:m[5]]
+		for _, m := range findTags(t.text) {
+			colour := m.colour
+			inner := t.text[m.innerStart:m.innerEnd]
 			if strings.Contains(inner, `<ansi`) {
 				return nil, 0, fmt.Errorf("%s: a tag is nested inside another (fg=%q)", t.field, colour)
 			}
 			if rooms.IsKeptRoomTextTag(colour) {
-				sb.WriteString(t.text[last:m[1]])
-				last = m[1]
+				sb.WriteString(t.text[last:m.end])
+				last = m.end
 				continue
 			}
-			sb.WriteString(t.text[last:m[0]])
+			sb.WriteString(t.text[last:m.start])
 			start := sb.Len()
 			sb.WriteString(inner)
 			tags = append(tags, removedTag{colour: colour, start: start, end: sb.Len()})
-			last = m[1]
+			last = m.end
 		}
 		sb.WriteString(t.text[last:])
 		total += len(tags)
@@ -740,24 +781,64 @@ func rowsFor(zone string, r *rooms.Room, field string, c convertedText) []report
 	spans := rooms.FindNounSpans(c.text, r.Nouns)
 	var rows []reportRow
 	for _, t := range c.tags {
+		// The finder never lights an article or a space, so the tag's text is
+		// judged without them.
+		start, end := trimTagSpan(c.text, t.start, t.end)
+		x := strings.Join(strings.Fields(c.text[start:end]), ` `)
 		placed := `not a noun`
 		for _, s := range spans {
-			if s.Start == t.start && s.End == t.end {
+			if s.Start == start && s.End == end {
 				placed = `noun`
 				break
 			}
-			if s.Start < t.end && t.start < s.End {
+			if s.Start < end && start < s.End {
 				placed = `partial`
 			}
 		}
-		x := strings.Join(strings.Fields(c.text[t.start:t.end]), ` `)
 		mark := ``
 		if placed != `noun` {
 			mark = markFor(r, x)
+			// The finder lights each noun once per text, at its first
+			// mention: a later one is lit already, so it needs no fix. A word
+			// look reaches as an exit, container or creature stays never a
+			// noun.
+			if mark != `never a noun` && litElsewhere(c.text, spans, start, end) {
+				placed, mark = `lit elsewhere`, `lit elsewhere`
+			}
 		}
-		rows = append(rows, reportRow{zone, r.RoomId, field, t.colour, x, placed, mark, sentenceAround(c.text, t.start, t.end)})
+		rows = append(rows, reportRow{zone, r.RoomId, field, t.colour, x, placed, mark, sentenceAround(c.text, start, end)})
 	}
 	return rows
+}
+
+// trimTagSpan narrows [start, end) of text to what the finder can light:
+// without surrounding white space or a leading article (the finder's own
+// strip, items.NameWithoutArticle).
+func trimTagSpan(text string, start, end int) (int, int) {
+	trim := func() {
+		for start < end && strings.ContainsRune(" \t\r\n", rune(text[start])) {
+			start++
+		}
+		for end > start && strings.ContainsRune(" \t\r\n", rune(text[end-1])) {
+			end--
+		}
+	}
+	trim()
+	start += len(text[start:end]) - len(items.NameWithoutArticle(text[start:end]))
+	trim()
+	return start, end
+}
+
+// litElsewhere reports whether the finder lights, outside [start, end), a span
+// that spells the same words as text[start:end].
+func litElsewhere(text string, spans []rooms.NounSpan, start, end int) bool {
+	want := util.NounFold(text[start:end])
+	for _, s := range spans {
+		if (s.End <= start || s.Start >= end) && util.NounFold(text[s.Start:s.End]) == want {
+			return true
+		}
+	}
+	return false
 }
 
 // markFor is the review hint for a tagged word the finder does not place

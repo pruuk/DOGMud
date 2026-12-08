@@ -46,8 +46,8 @@ import (
 // wrap a little under that.
 const proseWrapWidth = 78
 
-// ProseWrapWidth is proseWrapWidth for the Task 11 conversion tool, which
-// re-folds with WrapProse at the width a room save uses.
+// ProseWrapWidth is the width a room save folds prose to (proseWrapWidth),
+// for a caller outside the package that re-folds with WrapProse.
 const ProseWrapWidth = proseWrapWidth
 
 // proseFoldSentinelFormat builds the placeholder written into a working copy of

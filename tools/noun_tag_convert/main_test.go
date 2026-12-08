@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"gopkg.in/yaml.v2"
 )
@@ -84,6 +85,50 @@ func TestConvert_ANestedTagIsAnErrorNotAGuess(t *testing.T) {
 	src := "description: >\n  a <ansi fg=\"cyan\">big <ansi fg=\"itemname\">cart</ansi> here</ansi>\n"
 	if _, err := convertFile([]byte(src)); err == nil {
 		t.Fatal("a nested tag must stop the run")
+	}
+}
+
+// judge converts one description holding hand tags and returns the report
+// rows for a room whose nouns are nouns.
+func judge(t *testing.T, nouns map[string]string, desc string) []reportRow {
+	t.Helper()
+	defer keywords.SeedKeywordsForTest()()
+	conv, _, err := convertTexts([]namedText{{`description`, desc}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(conv) != 1 {
+		t.Fatalf("want one converted text, got %d", len(conv))
+	}
+	r := &rooms.Room{RoomId: 1, Nouns: nouns}
+	return rowsFor(`zone`, r, `description`, conv[0])
+}
+
+func TestReport_ALaterMentionOfALitNounIsLitElsewhere(t *testing.T) {
+	rows := judge(t, map[string]string{`market cross`: `x`},
+		`The <ansi fg="itemname">market cross</ansi> rises. Beside the <ansi fg="itemname">market cross</ansi> a stall.`)
+	if len(rows) != 2 || rows[0].placed != `noun` || rows[0].mark != `` {
+		t.Fatalf("first mention: %+v", rows)
+	}
+	if rows[1].placed != `lit elsewhere` || rows[1].mark != `lit elsewhere` {
+		t.Errorf("later mention: placed %q mark %q, want lit elsewhere for both", rows[1].placed, rows[1].mark)
+	}
+}
+
+func TestReport_ALeadingArticleOrSpaceInTheTagIsNotPartial(t *testing.T) {
+	for _, tag := range []string{`the welcome stone`, ` welcome stone `, `A welcome stone`} {
+		rows := judge(t, map[string]string{`welcome stone`: `x`}, `Beside the gate, <ansi fg="itemname">`+tag+`</ansi> leans.`)
+		if len(rows) != 1 || rows[0].placed != `noun` || rows[0].mark != `` {
+			t.Errorf("tag %q: %+v, want placed noun and no mark", tag, rows)
+		}
+	}
+}
+
+func TestReport_APartOfANounTheFinderDoesNotLightIsATextFix(t *testing.T) {
+	rows := judge(t, map[string]string{`blood moss`: `x`},
+		`Thick <ansi fg="itemname">moss</ansi> hangs. Blood moss grows lower down.`)
+	if len(rows) != 1 || rows[0].placed != `not a noun` || rows[0].mark != `text fix` {
+		t.Errorf("got %+v, want not a noun / text fix", rows)
 	}
 }
 
