@@ -24,7 +24,7 @@ nouns:
     or something close to bread. The longer you stand in it, the more
     certain you become that you have smelled it before.
 idlemessages:
-- The <ansi fg="itemname">smell</ansi> from deeper in strengthens for a moment, then thins.
-- Cool air slides out of the <ansi fg="itemname">opening</ansi> and moves past you.
+- The smell from deeper in strengthens for a moment, then thins.
+- Cool air slides out of the opening and moves past you.
 x: 42
 y: 17

@@ -4,7 +4,7 @@ title: The Warden's Cell
 description: >
   The room is small and has been arranged once
   and not rearranged since. A
-  <ansi fg="itemname">service-record</ansi> above
+  service-record above
   the desk lists in columns the warden's formal
   duties and the dates of their last performance.
   The list is long. The current entry runs to
@@ -15,7 +15,7 @@ description: >
   desk is clean in the way of a person who
   resolves each day before sleeping: nothing
   pending, nothing left mid-task. A single
-  <ansi fg="itemname">warden-chair</ansi> faces
+  warden-chair faces
   the desk across a bare working surface; an
   identical chair on the other side tells you
   something about how this room is used when

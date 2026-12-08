@@ -13,17 +13,17 @@ description: >
   drovers eating without looking up, a pair of merchants bent
   over an unrolled map at the middle table, and a lean traveler who
   has not moved from her seat by the wall in hours.
-  The <ansi fg="itemname">hearth</ansi> commands the far end of
+  The hearth commands the far end of
   the room, wide enough to roast an ox, a cauldron swinging low
   over banked coals on an iron arm; the innkeeper works her
-  <ansi fg="itemname">counter</ansi> just beside it, moving
+  counter just beside it, moving
   through a steady stream of orders with the efficiency of long
   habit. Past the end of the counter a steep wooden
-  <ansi fg="itemname">stair</ansi> drops through an open trapdoor
-  to the cellar. A broad <ansi fg="itemname">notice board</ansi> hangs
+  stair drops through an open trapdoor
+  to the cellar. A broad notice board hangs
   beside the outer door, dense with traveler notices and a
   week-old market sheet from Thornwall. Under the newest sheets the
-  corner of a torn <ansi fg="itemname">page</ansi> still shows, pinned
+  corner of a torn page still shows, pinned
   there by someone with no more use for it.
 biome: interior
 coord:

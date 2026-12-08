@@ -46,6 +46,10 @@ import (
 // wrap a little under that.
 const proseWrapWidth = 78
 
+// ProseWrapWidth is proseWrapWidth for the Task 11 conversion tool, which
+// re-folds with WrapProse at the width a room save uses.
+const ProseWrapWidth = proseWrapWidth
+
 // proseFoldSentinelFormat builds the placeholder written into a working copy of
 // the room in place of a value we intend to fold. It is deliberately all
 // letters and digits so yaml.v2 always emits it as a short, unquoted, plain
@@ -297,7 +301,7 @@ func applyProseFolds(out []byte, bodies map[string]string) ([]byte, []string, er
 			continue
 		}
 
-		wrapped, ok := wrapProse(trimmed, proseWrapWidth-contentIndent)
+		wrapped, ok := WrapProse(trimmed, proseWrapWidth-contentIndent)
 		if !ok {
 			dropped = append(dropped, sentinel)
 			continue
@@ -337,7 +341,7 @@ func applyProseFolds(out []byte, bodies map[string]string) ([]byte, []string, er
 	return []byte(strings.Join(final, "\n")), nil, nil
 }
 
-// wrapProse greedily breaks body into lines of at most width characters,
+// WrapProse greedily breaks body into lines of at most width characters,
 // breaking only at single spaces. It reports false when the break points
 // cannot be chosen without altering the value, which is the case when a single
 // token is wider than the line.
@@ -345,7 +349,7 @@ func applyProseFolds(out []byte, bodies map[string]string) ([]byte, []string, er
 // The final guard is the important one: the lines must rejoin with single
 // spaces back into exactly the input, which is precisely what YAML folding
 // will do when the value is read again.
-func wrapProse(body string, width int) ([]string, bool) {
+func WrapProse(body string, width int) ([]string, bool) {
 
 	if width < 20 || body == `` {
 		return nil, false

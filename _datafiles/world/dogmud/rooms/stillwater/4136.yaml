@@ -7,16 +7,16 @@ description: >
   brewing somewhere on the back wall. Mistress Vella
   Thorne's cottage is a single long room that doubles as
   her front office and her stillroom, with patients waiting on
-  a low padded <ansi fg="itemname">bench</ansi> by the
-  hearth, the working <ansi fg="itemname">bench</ansi> with
+  a low padded bench by the
+  hearth, the working bench with
   its mortar and pestle and brass scales running the
   northern wall, and the alchemy
-  <ansi fg="itemname">still</ansi> standing on a slate
+  still standing on a slate
   shelf by the hearth where the smoke can carry off the
-  vapour. Bunches of <ansi fg="itemname">herbs</ansi> hang
+  vapour. Bunches of herbs hang
   from every rafter: marsh-sage, lake-mint, willow-bark,
   elderberry, a dozen others. A row of small labelled
-  earthenware <ansi fg="itemname">jars</ansi> lines the
+  earthenware jars lines the
   shelf above the hearth.
 biome: interior
 station: alchemy_bench

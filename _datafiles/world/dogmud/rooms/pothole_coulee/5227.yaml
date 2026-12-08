@@ -61,6 +61,6 @@ spawninfo:
   narraterespawn: true
   respawnrate: 1 real minute
 idlemessages:
-- The <ansi fg="itemname">dummy</ansi> creaks a slow half-turn on its weighted pivot, then settles still again.
+- The dummy creaks a slow half-turn on its weighted pivot, then settles still again.
 x: 48
 y: 19

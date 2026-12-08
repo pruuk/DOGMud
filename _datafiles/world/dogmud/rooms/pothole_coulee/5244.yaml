@@ -35,6 +35,6 @@ nouns:
     a forge kept burning. It bends west in the canyon draft and
     vanishes.
 idlemessages:
-- A breath of forge-smoke drifts down the <ansi fg="itemname">path</ansi>, warm against the cold rock smell.
+- A breath of forge-smoke drifts down the path, warm against the cold rock smell.
 x: 40
 y: 19

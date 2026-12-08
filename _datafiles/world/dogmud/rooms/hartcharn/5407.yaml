@@ -10,9 +10,9 @@ description: >
   The air holds clean linen and tallow wax, with an undersmell of
   sawdust and old rope that no amount of scrubbing quite shifts. A
   single lamp at the corridor's far end keeps the last few doors in
-  soft amber half-dark. A <ansi fg="itemname">washstand</ansi> sits in
+  soft amber half-dark. A washstand sits in
   the alcove beside the stairhead, its basin and ewer in plain white
-  ceramic. A small <ansi fg="itemname">window</ansi> at the hall's end
+  ceramic. A small window at the hall's end
   looks out over the coaching yard below.
 biome: interior
 coord:
@@ -53,7 +53,7 @@ idlemessages:
   travels up through the floorboards, and fades.
 - Boots on the staircase, heavy and slow, as someone climbs to their
   room, done with the noise below.
-- The <ansi fg="itemname">washstand</ansi> ewer catches the lamplight;
+- The washstand ewer catches the lamplight;
   the water inside has gone still and clear.
 x: -6
 y: -32

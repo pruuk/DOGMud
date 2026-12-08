@@ -278,7 +278,7 @@ func TestWrapProse(t *testing.T) {
 	body := "A narrow cut climbs north through the cliffs toward the steppe rim, " +
 		"where a broken silhouette stands black against the sky."
 
-	lines, ok := wrapProse(body, 40)
+	lines, ok := WrapProse(body, 40)
 	require.True(t, ok)
 	require.Greater(t, len(lines), 1)
 	for _, l := range lines {
@@ -287,15 +287,15 @@ func TestWrapProse(t *testing.T) {
 	}
 	assert.Equal(t, body, strings.Join(lines, " "), "folding must rebuild the input exactly")
 
-	_, ok = wrapProse("short enough", 40)
+	_, ok = WrapProse("short enough", 40)
 	assert.False(t, ok, "a single line needs no folding")
 
-	_, ok = wrapProse("word "+strings.Repeat("x", 60)+" word", 40)
+	_, ok = WrapProse("word "+strings.Repeat("x", 60)+" word", 40)
 	assert.False(t, ok, "a token wider than the line cannot be broken safely")
 
-	_, ok = wrapProse("double  space here and some more words to force a wrap", 20)
+	_, ok = WrapProse("double  space here and some more words to force a wrap", 20)
 	assert.False(t, ok, "runs of spaces are refused")
 
-	_, ok = wrapProse(body, 5)
+	_, ok = WrapProse(body, 5)
 	assert.False(t, ok, "an absurdly narrow width is refused")
 }

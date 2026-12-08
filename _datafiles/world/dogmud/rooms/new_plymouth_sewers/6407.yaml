@@ -2,17 +2,16 @@ roomid: 6407
 zone: New Plymouth Sewers
 title: Beneath Sweeper's Corner
 description: >
-  The tunnel floor dips here and the water has taken advantage:
-  <ansi fg="itemname">standing water</ansi> spreads wall to wall,
-  shin-deep and reluctant, going nowhere in particular. Above it, grey
-  daylight finds its way down through one clear corner of the <ansi
-  fg="itemname">gutter-grate</ansi> of Sweeper's Corner, the rest of
-  the lattice packed with the quarter's compacted leavings, and what
-  arrives is less light than the rumor of light. The street comes down with it:
-  cart wheels on flagstone, a voice hailing another voice, the ordinary
-  traffic of the Common overhead. The surface feels very close and
-  very far at once, the way a shore feels from under water. The trunk
-  continues north, and a lower passage angles away southwest.
+  The tunnel floor dips here and the water has taken advantage: standing water
+  spreads wall to wall, shin-deep and reluctant, going nowhere in particular.
+  Above it, grey daylight finds its way down through one clear corner of the
+  gutter-grate of Sweeper's Corner, the rest of the lattice packed with the
+  quarter's compacted leavings, and what arrives is less light than the rumor
+  of light. The street comes down with it: cart wheels on flagstone, a voice
+  hailing another voice, the ordinary traffic of the Common overhead. The
+  surface feels very close and very far at once, the way a shore feels from
+  under water. The trunk continues north, and a lower passage angles away
+  southwest.
 biome: sewer
 skylight: 0.15
 coord:

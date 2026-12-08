@@ -59,7 +59,7 @@ spawninfo:
   message: The bandit captain turns from the arrow loop to face you, unhurried.
   respawnrate: 10 real minutes
 idlemessages:
-- Wind pours through the <ansi fg="itemname">breach</ansi> and stirs the chalked stones on the table, nudging one a hair across the map.
+- Wind pours through the breach and stirs the chalked stones on the table, nudging one a hair across the map.
 x: 55
 y: 17
 z: 2

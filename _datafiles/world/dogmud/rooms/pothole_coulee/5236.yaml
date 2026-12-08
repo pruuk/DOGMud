@@ -50,6 +50,6 @@ spawninfo:
   message: A bandit squatter shoulders into the open, spoiling for a fight.
   respawnrate: 5 real minutes
 idlemessages:
-- Wind crosses the open <ansi fg="itemname">wash</ansi> and worries the grey brush of the lean-to with a dry rattle.
+- Wind crosses the open wash and worries the grey brush of the lean-to with a dry rattle.
 x: 53
 y: 18

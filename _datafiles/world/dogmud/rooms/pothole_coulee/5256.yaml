@@ -37,7 +37,7 @@ nouns:
     strip is the fighting ground, wide enough to move in, the
     shoring posts spacing it into thirds that can be used for cover.
 idlemessages:
-- The <ansi fg="itemname">timbers</ansi> groan once, low and settling, and a thin rain of grit sifts down from the joints.
+- The timbers groan once, low and settling, and a thin rain of grit sifts down from the joints.
 - Cold air rises out of the shaft below, carrying the smell of wet stone from the lower workings.
 x: 33
 y: 18

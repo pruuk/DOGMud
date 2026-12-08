@@ -16,8 +16,8 @@ description: >
   rippling beneath the skin of their hands as a Blooming comes on. The valley gives
   such ones this corner, and lets them be.
 
-  <ansi fg="itemname">the old well</ansi> waits at the center, and over the wall
-  leans <ansi fg="itemname">the fig tree</ansi>.
+  the old well waits at the center, and over the wall
+  leans the fig tree.
 biome: land
 coord: {x: -7, y: -32, z: 0}
 exits:

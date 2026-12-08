@@ -43,8 +43,8 @@ spawninfo:
   message: The stone-blooded beast lifts its fused-stone head from the den floor and fixes on you.
   respawnrate: 10 real minutes
 idlemessages:
-- The stink of the <ansi fg="itemname">den</ansi> thickens when the air stirs, musk and old blood and something underneath that has no name.
-- One of the <ansi fg="itemname">bones</ansi> rocks under a shifting column section and cracks against the wall, and the sound of it travels back through the gallery.
+- The stink of the den thickens when the air stirs, musk and old blood and something underneath that has no name.
+- One of the bones rocks under a shifting column section and cracks against the wall, and the sound of it travels back through the gallery.
 x: 31
 y: 18
 z: -2

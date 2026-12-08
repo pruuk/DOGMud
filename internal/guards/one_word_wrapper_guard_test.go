@@ -64,7 +64,7 @@ var oneWrapperAllowed = map[string]string{
 	"internal/usercommands.wrapPrompt": "Wraps a raw prompt TEMPLATE for the `set` status screen, " +
 		"breaking only at a space or before a `{` so no {token} is split; messaging.WrapPrompt " +
 		"wraps rendered text and would break inside a token.",
-	"internal/rooms.wrapProse": "Folds authored room YAML prose into lines that YAML folding " +
+	"internal/rooms.WrapProse": "Folds authored room YAML prose into lines that YAML folding " +
 		"rejoins into exactly the input (byte counts, single spaces only, refuses a word wider " +
 		"than the line); a file-format job, not text sent to a player.",
 	"internal/rooms.wrapDescriptionParts": "Wraps each description part, its nouns already lit, " +

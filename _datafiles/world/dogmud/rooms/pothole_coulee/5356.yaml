@@ -50,10 +50,10 @@ nouns:
     slot is a shooting gallery and you are standing in the middle of it.
 idlemessages:
 - A loose stone somewhere in the canyon produces a single tap. The
-  <ansi fg="cyan">floor</ansi> sends back five versions of it from five different angles.
+  floor sends back five versions of it from five different angles.
 - The raider shifts position, two steps left, and the sound of it
   fills the chamber entirely before dying away.
-- The <ansi fg="cyan">slot</ansi> carries a breath of air from the south, cool and clean,
+- The slot carries a breath of air from the south, cool and clean,
   moving fast through the narrows and dispersing here.
 - Your own shadow pools at your feet in the open floor, nowhere to go,
   nothing to hide behind.

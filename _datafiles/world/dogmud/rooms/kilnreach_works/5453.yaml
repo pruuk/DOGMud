@@ -14,16 +14,16 @@ description: >
   ore-wagons abreast and churned by the passage of ten thousand
   such loads into a grey-brown mire that is neither road nor field
   but something rawer than either. The
-  <ansi fg="itemname">work sheds</ansi> crowd the way on both
+  work sheds crowd the way on both
   sides, squat timber-and-iron structures with their doors flung
   wide against the heat, smoke and noise spilling out in roughly
   equal measure. A
-  <ansi fg="itemname">notice board</ansi> stands nailed to the
+  notice board stands nailed to the
   frame of the nearest shed, its surface thick with wage sheets,
   hazard warnings in red ink, and a foreman's handwritten orders
   from this morning, the edges of older notices curling away
   beneath the new. The
-  <ansi fg="itemname">ore wagons</ansi> come and go without pause,
+  ore wagons come and go without pause,
   their wheels sinking hub-deep in the worst of the mud, their
   teamsters driving them with the grim purpose of men who have made
   this same crossing ten thousand times. Hard-bitten labourers fill
@@ -75,7 +75,7 @@ nouns:
     and every surface within reach of a passing hand has been worn
     smooth by years of it.
 idlemessages:
-- One of the <ansi fg="itemname">ore wagons</ansi> grinds hub-deep
+- One of the ore wagons grinds hub-deep
   into the mud, and the teamster drops from the seat to dig the
   wheel free with a broad-bladed spade.
 - The foundry-roar to the east rises sharply for a moment as a new
@@ -83,7 +83,7 @@ idlemessages:
 - A labourer pushes through with a barrow of coal slack, not
   looking up, not slowing, leaving a black trail in the mud.
 - Someone has pinned a new sheet to the
-  <ansi fg="itemname">notice board</ansi> and is reading an old
+  notice board and is reading an old
   one as they walk away.
 - The tannery-stench rolls across the crossroads as the wind turns,
   heavy and close, then passes as the air shifts back.

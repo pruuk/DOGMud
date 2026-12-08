@@ -13,7 +13,7 @@ description: >
   shelters against the north post, a log bench beside it
   worn flat with use. East, the lane returns to the hall
   steps and the square. Examine the
-  <ansi fg="itemname">distance-board</ansi> or the gateposts.
+  distance-board or the gateposts.
 biome: city_thoroughfare
 coord: {x: 21, y: -78, z: 1}
 exits:

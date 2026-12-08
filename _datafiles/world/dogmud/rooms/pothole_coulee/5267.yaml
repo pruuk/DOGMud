@@ -37,7 +37,7 @@ nouns:
     ground below the racks, heaped with the day's gathered roots and
     leaves. They smell of fresh-cut plant and dark earth.
 idlemessages:
-- A breeze stirs through the hollow and the herb bundles on the <ansi fg="itemname">racks</ansi> sway together, releasing a sharp green smell.
-- One of the <ansi fg="itemname">bottles</ansi> catches the light at an angle, throwing a small amber patch across the stone wall.
+- A breeze stirs through the hollow and the herb bundles on the racks sway together, releasing a sharp green smell.
+- One of the bottles catches the light at an angle, throwing a small amber patch across the stone wall.
 x: 45
 y: 23

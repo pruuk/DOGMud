@@ -14,8 +14,8 @@ description: >
   pavilion ahead. Off to one side a woman sits mending a banner, her needle moving
   in a hand with one too many graceful fingers, and she hums as she works.
 
-  <ansi fg="itemname">The banners</ansi> line the way, and underfoot lie
-  <ansi fg="itemname">the processional stones</ansi>.
+  The banners line the way, and underfoot lie
+  the processional stones.
 biome: land
 coord: {x: -8, y: -31, z: 0}
 exits:

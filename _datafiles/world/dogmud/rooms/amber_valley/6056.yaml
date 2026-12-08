@@ -16,8 +16,8 @@ description: >
   through with a basket on his head, the soft pale down covering his arms
   catching the light like frost.
 
-  <ansi fg="itemname">The market cross</ansi> rises at the heart of it all, and
-  <ansi fg="itemname">the well-trough</ansi> circles its foot.
+  The market cross rises at the heart of it all, and
+  the well-trough circles its foot.
 biome: land
 coord: {x: -8, y: -30, z: 0}
 exits:

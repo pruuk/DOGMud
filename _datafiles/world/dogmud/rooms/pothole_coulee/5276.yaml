@@ -36,9 +36,9 @@ nouns:
     edges slick with seep-water. The drop below is short but the
     hollow it opens into smells of foul air and standing water.
 idlemessages:
-- One of the <ansi fg="itemname">vents</ansi> lets out a long hiss and
+- One of the vents lets out a long hiss and
   goes briefly quiet, as though catching a breath.
-- The <ansi fg="itemname">crust</ansi> groans beneath your weight, and
+- The crust groans beneath your weight, and
   a crack runs an arm's length toward the sinkhole.
 x: 46
 y: 30

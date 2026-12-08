@@ -7,9 +7,9 @@ description: >
   reaches first, and it shows: lush rows of greens, fat-leaved squash sprawling
   over black damp earth, an orchard corner heavy and shining. Little runnels of
   water thread the beds, fed straight off the western branch. Yet the place
-  doesn't feel easy. A makeshift <ansi fg="itemname">barricade</ansi> of stakes
+  doesn't feel easy. A makeshift barricade of stakes
   and thorn guards the path back toward the head-gate, and the
-  <ansi fg="itemname">water share-board</ansi> nailed to the well-house has been
+  water share-board nailed to the well-house has been
   reworked to argue a point.
 biome: land
 coord: {x: -9, y: -36, z: 0}

@@ -5,16 +5,16 @@ description: >
   This is the end of the road. There is no further east. The buried face
   stands sheer across the whole of the way ahead, and set into it, close
   enough now to touch, is a
-  <ansi fg="itemname">door</ansi>:
+  door:
   a great made shape, taller than a standing man and wider than the road,
   shut so perfectly into the grey that the line of its closing is less a
   seam than the memory of one. It does not open. There is no handle on it,
   no hinge the eye can find, no bar to lift and no lock to pick. At its
   centre, waist-high and plain, the smooth face is cut with a shallow
-  <ansi fg="itemname">depression</ansi>:
+  depression:
   a round, dished hollow, shaped with the same seamless certainty as
   everything here, and pressed deep into the heart of it is a
-  <ansi fg="itemname">symbol</ansi>
+  symbol
   you have seen before, on Reth's markers, all the long way here. The
   hollow is a shape meant to be filled. It is the shape of a disc, and it
   is empty, and it is waiting, and it will go on waiting. You press your
@@ -24,7 +24,7 @@ description: >
   open for hands. It opens for the disc. Only the disc. And at the foot of
   it, tending a small banked fire as though this were any hearth in the
   world, sits a lone
-  <ansi fg="itemname">keeper</ansi>,
+  keeper,
   who watches you the way the door will not, and who knows, it seems, how
   the thing is done.
 biome: cliffs

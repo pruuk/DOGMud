@@ -3,11 +3,11 @@ zone: Eastern Highlands
 title: The Curve
 description: >
   The
-  <ansi fg="itemname">surface</ansi>
+  surface
   bends away to the south and keeps bending, and in the bending
   the mind is finally made to do the thing it has been refusing.
   It grasps the
-  <ansi fg="itemname">scale</ansi>.
+  scale.
   Not a boulder shrugged half out of the hillside. Not an outcrop
   worn round. The curve is too shallow, too even, too patient. It
   is the curve of something so large that this near stretch reads
@@ -18,7 +18,7 @@ description: >
   of distance but of amount: there is simply that much of it,
   more than the country was shaped to hold. To keep with the grey
   you must turn south now and take the
-  <ansi fg="itemname">bend</ansi>,
+  bend,
   keeping the surface off your left hand, and the walking will
   not shorten what you are walking beside.
 biome: cliffs

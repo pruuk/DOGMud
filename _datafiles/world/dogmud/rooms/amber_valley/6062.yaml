@@ -14,8 +14,8 @@ description: >
   the counter's foot, scoops buried in them to the handle. The whole place has the
   comfortable density of a shop that has never once thrown anything useful away.
 
-  <ansi fg="itemname">the shelves</ansi> climb every wall, and at the back stands
-  <ansi fg="itemname">the counter</ansi> with its scale and ledger.
+  the shelves climb every wall, and at the back stands
+  the counter with its scale and ledger.
 biome: interior
 coord: {x: -10, y: -30, z: 0}
 exits:

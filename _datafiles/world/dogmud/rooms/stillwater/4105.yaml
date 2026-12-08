@@ -7,13 +7,13 @@ description: >
   a long timber building, the bait-and-tackle counter taking
   up the eastern half where the lake-wind can carry the
   smell of fish-scraps out the back. A wall of
-  <ansi fg="itemname">tackle</ansi> hangs on iron pegs from
+  tackle hangs on iron pegs from
   floor to ceiling along the eastern wall, hooks of every
   gauge sorted into shallow cedar drawers. The western wall
   holds the dry stock: sacks of meal, jars of preserves,
   ropes of dried apple, oilcloth-wrapped salt. A scarred
-  plank <ansi fg="itemname">counter</ansi> divides the
-  room, the <ansi fg="itemname">slate</ansi> behind it
+  plank counter divides the
+  room, the slate behind it
   scrawled over with the current prices.
 biome: interior
 coord:
@@ -62,7 +62,7 @@ idlemessages:
 - The scrape of a chalk-stub against slate as someone updates a price.
 - A spool of waxed line ticks once against another, then is still.
 - The smell of the lake briefly strengthens as the back door opens and shuts.
-- A small brass <ansi fg="itemname">bell</ansi> on the counter pings as something brushes it.
+- A small brass bell on the counter pings as something brushes it.
 - Outside, a wagon creaks past on the road, but the driver does not stop.
 spawninfo:
 - mobid: 341

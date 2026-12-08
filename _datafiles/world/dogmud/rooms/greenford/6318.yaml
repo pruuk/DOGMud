@@ -12,7 +12,7 @@ description: >
   in the hedgerow; a traveler's shrine-post rises at
   the field's margin to the south, half in the long
   grass. The road bends on west toward the milepost.
-  Examine the <ansi fg="itemname">stable-gate</ansi> or the verge.
+  Examine the stable-gate or the verge.
 biome: land
 coord: {x: 20, y: -78, z: 1}
 exits:

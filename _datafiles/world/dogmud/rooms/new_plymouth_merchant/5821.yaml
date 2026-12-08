@@ -6,7 +6,7 @@ description: >
   the auction house block. It is a roughly square space
   paved in the same dressed stone as the Walk, broken
   at the center by the
-  <ansi fg="itemname">civic-fountain</ansi>
+  civic-fountain
   that gives it its informal name. The fountain is
   older than the Walk. It is a four-sided basin of grey
   limestone with a central column that once carried a
@@ -20,7 +20,7 @@ description: >
   crowd, who arrive early and use this space as the
   commercial district's meeting room without walls.
   A
-  <ansi fg="itemname">carved-date</ansi>
+  carved-date
   on the basin's south face is the oldest text in this
   part of the quarter; the event it commemorates has
   been forgotten but the date has not.

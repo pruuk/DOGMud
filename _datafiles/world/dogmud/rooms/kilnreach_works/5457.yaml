@@ -18,9 +18,9 @@ description: >
   works, and the city is no longer ahead of you but around you,
   beginning. The road runs north without hesitation, straight
   into all of it, and at the right-hand verge a
-  <ansi fg="itemname">boundary stone</ansi> names the ground
+  boundary stone names the ground
   ahead in full, without abbreviation, the
-  <ansi fg="itemname">city outskirts</ansi> already visible
+  city outskirts already visible
   beyond it pressing up beneath the smoke-heavy sky.
 biome: land
 coord:

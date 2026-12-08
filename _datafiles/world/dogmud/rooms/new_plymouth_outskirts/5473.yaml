@@ -8,9 +8,9 @@ description: >
   shabby end of the outer market, where the desperate sell and the
   careful poor buy. A knife-grinder works his stone wheel at one
   corner, sparks falling in a steady drizzle of orange light. A
-  charm-seller has spread his <ansi fg="itemname">tray</ansi> with knotted amulets and
+  charm-seller has spread his tray with knotted amulets and
   dried-herb bunches of dubious curative worth. The bulk of the row
-  is the rag-and-bone trade, a long <ansi fg="itemname">salvage</ansi> heap of bent
+  is the rag-and-bone trade, a long salvage heap of bent
   metal, cracked leather, old fabric, and broken tools, presided over
   by a seller who will name a price for anything a hand touches.
 biome: city_thoroughfare
@@ -40,8 +40,8 @@ nouns:
     to the wheel with a thin shriek of steel on stone that cuts through
     even the market noise.
 idlemessages:
-- The <ansi fg="itemname">grinder</ansi>'s wheel raises a shriek of steel on stone, then quiets.
-- A thin man lifts something from the <ansi fg="itemname">salvage</ansi> heap, turns it over, sets it back.
+- The grinder's wheel raises a shriek of steel on stone, then quiets.
+- A thin man lifts something from the salvage heap, turns it over, sets it back.
 - The charm-seller addresses the crowd; the crowd addresses itself elsewhere.
 - A child tugs at a coat sleeve, releases it, and vanishes into the crowd.
 - The smell of rancid grease drifts from a bundle of old rags at the row's end.

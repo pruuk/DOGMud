@@ -9,12 +9,12 @@ description: >
   of townhouses built side by side on the west fringe of the street
   grid: whitewashed lower walls, tiled roofs pitched low against
   the wind, a shared alley between them that gets no sun. Lines of
-  <ansi fg="itemname">washing</ansi> hang between the upper gables on
+  washing hang between the upper gables on
   both sides: shirts, linen, and heavier cloth all pegged out and
-  moving slowly in the air. A <ansi fg="itemname">loom</ansi> sits
+  moving slowly in the air. A loom sits
   visible through the open cottage door, its heddle raised mid-pass
   and a length of half-finished cloth across the breast beam. A
-  tabby cat is stretched across a stone <ansi fg="itemname">step</ansi>
+  tabby cat is stretched across a stone step
   in a patch of warmth, one ear tracking the street.
 biome: city_backstreet
 coord:
@@ -49,7 +49,7 @@ idlemessages:
   back, still damp at the cuffs.
 - A child leans from an upper window to check the washing, pokes at
   a sleeve, and withdraws again.
-- The tabby on the <ansi fg="itemname">step</ansi> opens one eye,
+- The tabby on the step opens one eye,
   decides nothing has changed, and shuts it again.
 - From one of the upper windows a voice calls a name. The sound
   carries down the row without an answer coming back.

@@ -46,7 +46,7 @@ nouns:
 spawninfo:
 - mobid: 9116
 idlemessages:
-- The <ansi fg="itemname">forge</ansi> ticks and breathes, coals settling with a soft crunch.
-- Heat shimmer makes the rack of <ansi fg="itemname">tongs</ansi> and hammers ripple like a reflection in water.
+- The forge ticks and breathes, coals settling with a soft crunch.
+- Heat shimmer makes the rack of tongs and hammers ripple like a reflection in water.
 x: 39
 y: 19

@@ -40,10 +40,10 @@ nouns:
     moves from dark to bright as the sun travels. At night, you could
     lie on the floor and watch a thin river of stars drift slowly past.
 idlemessages:
-- Wind passes over the <ansi fg="cyan">crack</ansi> in the dome and makes a low, hollow note.
+- Wind passes over the crack in the dome and makes a low, hollow note.
 - A fragment of stone the size of a thumbnail lets go of the dome's edge and clicks across the floor.
-- The strip of sky visible through the <ansi fg="cyan">dome</ansi>'s crack shifts from pale gray to a clearer blue.
-- The fallen <ansi fg="yellow">telescope</ansi> creaks once, very faintly, as the structure settles around it.
+- The strip of sky visible through the dome's crack shifts from pale gray to a clearer blue.
+- The fallen telescope creaks once, very faintly, as the structure settles around it.
 x: 42
 y: 16
 z: 2

@@ -6,9 +6,9 @@ description: >
   What light leaks down from the mouth above is grey and useless; you find your
   way by the cold and the sound. Water drips somewhere in the blackness: a slow,
   patient ticking that the stone catches and throws back doubled, so the whole
-  <ansi fg="itemname">chamber</ansi> seems to whisper to itself. The floor is
+  chamber seems to whisper to itself. The floor is
   cool and faintly greasy underfoot. Where the dimness gathers, pale
-  <ansi fg="itemname">cave life</ansi> clings to the damp walls, blanched and
+  cave life clings to the damp walls, blanched and
   blind. The throat goes on down, deeper.
 biome: land
 coord: {x: -11, y: -40, z: -1}

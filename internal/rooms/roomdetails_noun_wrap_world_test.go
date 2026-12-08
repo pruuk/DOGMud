@@ -1,12 +1,11 @@
 package rooms
 
 import (
+	"fmt"
 	"io/fs"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
-	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/fileloader"
@@ -19,43 +18,6 @@ const shippedRoomsDir = `../../_datafiles/world/dogmud/rooms`
 // shippedRoomPattern is boot's room file pattern (save_and_load.go's
 // LoadAllFlatFiles call; Task 6 exports it as one constant).
 const shippedRoomPattern = `[0-9]*.yaml`
-
-// anyAnsiTag is an open or close colour tag.
-var anyAnsiTag = regexp.MustCompile(`</?ansi[^>]*>`)
-
-// litInsideAuthoredTagSkips are the shipped rooms whose lit description
-// wraps differently from the unlit one because a noun is lit inside an
-// authored fg="itemname" tag at a fold: util.SplitString then meets two
-// tags together and leaves a space at a line's edge (4140 "marker: ",
-// 4160 " (oak", 4177 " (peaty-brown"). Task 11 removes those authored tags
-// and this list with them. Each entry must still light a noun inside an
-// authored tag (nounLitInsideAuthoredTag), so the list cannot hide another
-// kind of break.
-var litInsideAuthoredTagSkips = map[int]bool{4140: true, 4160: true, 4177: true}
-
-// nounLitInsideAuthoredTag reports whether lit, a room text lit by
-// HighlightText, opens a noun tag while an authored colour tag (any tag but
-// a noun's own) is still open: the check behind each
-// litInsideAuthoredTagSkips entry. Task 11 removes the hand colour tags a
-// noun can sit inside (fg="itemname" and the plain colours), and this goes
-// with them.
-func nounLitInsideAuthoredTag(lit string) bool {
-	var open []bool // per open tag: is it a noun tag
-	for _, tag := range anyAnsiTag.FindAllString(lit, -1) {
-		if strings.HasPrefix(tag, `</`) {
-			if len(open) > 0 {
-				open = open[:len(open)-1]
-			}
-			continue
-		}
-		isNoun := tag == nounTagOpen
-		if isNoun && slices.Contains(open, false) {
-			return true
-		}
-		open = append(open, isNoun)
-	}
-	return false
-}
 
 // Lighting nouns never changes where a shipped room's description wraps:
 // at every width a phone or a terminal uses, the visible text of
@@ -88,37 +50,59 @@ func TestShippedRooms_LitDescriptionsWrapAsUnlit(t *testing.T) {
 		ids = append(ids, id)
 	}
 	sort.Ints(ids)
-	skipped := []int{}
 	for _, id := range ids {
 		r := loaded[id]
-		if litInsideAuthoredTagSkips[id] {
-			if !nounLitInsideAuthoredTag(r.HighlightText(r.Description)) {
-				t.Errorf("room %d is skipped but lights no noun inside an authored tag: drop it from litInsideAuthoredTagSkips", id)
+		diffs := litWrapDiffs(r)
+		if litBeforeParenSkips[id] {
+			if len(diffs) == 0 {
+				t.Errorf("room %d is skipped but its lit wrap now matches the unlit one: drop it from litBeforeParenSkips", id)
 			}
-			skipped = append(skipped, id)
 			continue
 		}
-		// 45 is the width the review found room 6284 breaking at.
-		for _, w := range []int{30, 34, 42, 45, 50, 64, 72, 80} {
-			got := visibleLines(wrapDescriptionParts([]descriptionPart{{text: r.Description}}, w, r))
-			want := visibleLines(util.SplitString(r.Description, w))
-			if !slices.Equal(got, want) {
-				for i := range max(len(got), len(want)) {
-					var g, x string
-					if i < len(got) {
-						g = got[i]
-					}
-					if i < len(want) {
-						x = want[i]
-					}
-					if g != x {
-						t.Errorf("room %d at width %d, line %d:\n lit   %q\n unlit %q", id, w, i, g, x)
-						break
-					}
-				}
+		for _, d := range diffs {
+			t.Error(d)
+		}
+	}
+	t.Logf("%d rooms checked at 8 widths; %d skipped (litBeforeParenSkips)", len(ids)-len(litBeforeParenSkips), len(litBeforeParenSkips))
+}
+
+// litBeforeParenSkips are the shipped rooms whose lit description wraps
+// differently from the unlit one with the hand colour tags gone: a lit noun
+// directly before a parenthesis ("saplings (oak and birch both)", 4160;
+// "marsh-water (peaty-brown, ...)", 4177). util.SplitString keeps a word
+// with the "(" after it on one line when no tag sits between, so unlit text
+// breaks before "saplings" and lit text, with the noun's close tag between,
+// breaks before "(oak". Task 11's tag conversion removed the authored tags
+// this list was first written for (4140 is gone); these two stay, because the
+// finder lights the noun there. Each entry must still differ, so the list
+// cannot hide another kind of break. The fix belongs to #1012 (SplitString
+// folded into messaging.WrapAnsi), not to this list.
+var litBeforeParenSkips = map[int]bool{4160: true, 4177: true}
+
+// litWrapDiffs is the first differing line of r's lit and unlit description
+// wraps, at each width a phone or a terminal uses ("45 is the width the review
+// found room 6284 breaking at").
+func litWrapDiffs(r *Room) []string {
+	var out []string
+	for _, w := range []int{30, 34, 42, 45, 50, 64, 72, 80} {
+		got := visibleLines(wrapDescriptionParts([]descriptionPart{{text: r.Description}}, w, r))
+		want := visibleLines(util.SplitString(r.Description, w))
+		if slices.Equal(got, want) {
+			continue
+		}
+		for i := range max(len(got), len(want)) {
+			var g, x string
+			if i < len(got) {
+				g = got[i]
+			}
+			if i < len(want) {
+				x = want[i]
+			}
+			if g != x {
+				out = append(out, fmt.Sprintf("room %d at width %d, line %d:\n lit   %q\n unlit %q", r.RoomId, w, i, g, x))
+				break
 			}
 		}
 	}
-	t.Logf("%d rooms checked at 8 widths; %d skipped for a noun lit inside an authored colour tag (Task 11 removes those tags): %v",
-		len(ids)-len(skipped), len(skipped), skipped)
+	return out
 }

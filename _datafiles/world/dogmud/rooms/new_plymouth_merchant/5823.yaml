@@ -10,7 +10,7 @@ description: >
   facing out for quick access; the ground around them
   is worn smooth by the particular turning pattern of
   a cart maneuvered in a small space. A
-  <ansi fg="itemname">tally-post</ansi>
+  tally-post
   stands at the yard's center: a waist-high bollard
   with a rotating head carrying a chalkboard surface,
   used by the dock's informal tally-man to record
@@ -23,7 +23,7 @@ description: >
   sightline that the dock handles goods across regularly,
   including deliveries that stop at the watcher's
   position and turn back. The
-  <ansi fg="itemname">hand-carts</ansi>
+  hand-carts
   know more about this block's supply lines than
   anything else here.
 biome: city_backstreet

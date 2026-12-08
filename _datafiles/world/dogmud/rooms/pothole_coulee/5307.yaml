@@ -39,9 +39,9 @@ nouns:
     exactly, but less distinct, as if the grove exists at a slight angle
     to the rest of the world.
 idlemessages:
-- The <ansi fg="green">wind</ansi> surges up from the coulee below, warm for just a moment, then cold again.
-- Somewhere in the <ansi fg="green">grove</ansi> to the north, a branch moves without any wind to explain it.
-- The view from the <ansi fg="cyan">rim</ansi> is very wide. You can see the shadow of cloud moving across the marsh far below.
+- The wind surges up from the coulee below, warm for just a moment, then cold again.
+- Somewhere in the grove to the north, a branch moves without any wind to explain it.
+- The view from the rim is very wide. You can see the shadow of cloud moving across the marsh far below.
 - The light inside the grove does something at the edge of your vision that it doesn't do when you look directly at it.
 x: 42
 y: 15

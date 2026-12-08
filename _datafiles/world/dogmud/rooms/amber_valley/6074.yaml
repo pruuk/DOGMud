@@ -8,8 +8,8 @@ description: >
   hang so thick along the trellises that the leaves can barely hold the light
   between them, the grapes split-ripe and weeping sugar where the wasps have
   found them. At the foot of the rows squats a low open-fronted
-  <ansi fg="itemname">pressing-shed</ansi>, and beside it a cool dark
-  <ansi fg="itemname">vine-hollow</ansi> dug back into the bank.
+  pressing-shed, and beside it a cool dark
+  vine-hollow dug back into the bank.
 biome: land
 coord: {x: -7, y: -37, z: 0}
 exits:

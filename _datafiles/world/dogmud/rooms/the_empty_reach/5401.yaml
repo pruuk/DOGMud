@@ -2,7 +2,7 @@ roomid: 5401
 zone: The Empty Reach
 title: The Reach's End
 description: >
-  The first <ansi fg="itemname">fence</ansi> appears without
+  The first fence appears without
   ceremony: three weathered posts and a run of rusted wire
   at the track's right hand, the kind of boundary set when
   worked land meets land not yet worked. Nothing more than
@@ -12,11 +12,11 @@ description: >
 
   The track has widened and smoothed, the ruts deeper and
   more regular, with daily use, both directions, more than one
-  kind of wheel. A <ansi fg="itemname">marker stone</ansi>
+  kind of wheel. A marker stone
   stands at the west verge where the fence line begins,
   carrying the district seal and the name of the road
   authority. Beyond the wire, the ground of the first
-  <ansi fg="itemname">worked field</ansi> has been turned at
+  worked field has been turned at
   some point and left to recover: darker soil, different
   weeds, the pattern of cultivation still visible in its
   fallow state. The road runs north through a gap in the

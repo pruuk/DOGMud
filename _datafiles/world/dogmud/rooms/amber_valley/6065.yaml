@@ -7,7 +7,7 @@ description: >
   The lane runs south out of town between trees so heavy with fruit their
   branches are propped on forked stakes, and the ground is bruised and sticky
   with windfall nobody has gathered yet. Wasps stagger drunk across the fallen
-  apples. A weathered <ansi fg="itemname">orchard ladder</ansi> leans against
+  apples. A weathered orchard ladder leans against
   the nearest trunk, left mid-pick.
 biome: land
 coord: {x: -8, y: -33, z: 0}

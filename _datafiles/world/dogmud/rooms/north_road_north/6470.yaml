@@ -6,11 +6,11 @@ description: >
   stone, spilled ale and old apples. The cellar runs under the whole common
   room, low enough that a tall traveler has to stoop, and the voices above
   come through the boards as a steady murmur. Ale
-  <ansi fg="itemname">casks</ansi> stand in a double row along one wall. In
+  casks stand in a double row along one wall. In
   the far corner someone has laid a plank across two empty barrels to make a
-  <ansi fg="itemname">counter</ansi>, and a tin
-  <ansi fg="itemname">lantern</ansi> hangs from the beam above it. Whoever
-  trades down here keeps the <ansi fg="itemname">stair</ansi> in view.
+  counter, and a tin
+  lantern hangs from the beam above it. Whoever
+  trades down here keeps the stair in view.
 biome: interior
 coord:
   x: -17

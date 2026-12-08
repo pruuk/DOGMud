@@ -18,8 +18,8 @@ description: >
   vendors only shrug and fan it off; in this valley the sweet and the sour have
   always lived as near neighbors.
 
-  <ansi fg="itemname">the fruit baskets</ansi> crowd every surface, and a
-  <ansi fg="itemname">straw beehive</ansi> sits humming at the lane's edge.
+  the fruit baskets crowd every surface, and a
+  straw beehive sits humming at the lane's edge.
 biome: land
 coord: {x: -7, y: -30, z: 0}
 exits:

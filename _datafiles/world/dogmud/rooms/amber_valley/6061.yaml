@@ -17,8 +17,8 @@ description: >
   ducks between the benches with a tray, a fan of soft feather-down at her nape
   catching the firelight as she passes.
 
-  <ansi fg="itemname">the long table</ansi> dominates the room, and over
-  <ansi fg="itemname">the hearth</ansi> hangs a carved bough.
+  the long table dominates the room, and over
+  the hearth hangs a carved bough.
 biome: interior
 coord: {x: -6, y: -30, z: 0}
 exits:

@@ -30,9 +30,9 @@ nouns:
     from the mud. The leather has gone black and stiff; the buckles are
     corroded beyond use. Whatever was inside is long gone.
 idlemessages:
-- The <ansi fg="itemname">mudflat</ansi> shifts and bubbles softly where
+- The mudflat shifts and bubbles softly where
   something passes beneath the surface.
 - A slow gas bubble rises through the mud near the sunken
-  <ansi fg="itemname">gear</ansi> and breaks with a faint sulphur hiss.
+  gear and breaks with a faint sulphur hiss.
 x: 47
 y: 26

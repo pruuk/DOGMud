@@ -3,14 +3,14 @@ zone: Stillwater
 title: Bone Shoals
 description: >
   A small dry alcove off the cave's western branch, the
-  floor a low gravel <ansi fg="itemname">shoal</ansi>
+  floor a low gravel shoal
   rising clear of the water. The alcove is rimmed and
-  scattered with <ansi fg="itemname">bones</ansi>: fish
+  scattered with bones: fish
   bones mostly, picked clean and small, but among them
   the longer pale arc of what might be a wading-bird's
   leg, and one or two pieces too large or oddly shaped
   to identify confidently. A small basalt
-  <ansi fg="itemname">cairn</ansi> at the back of the
+  cairn at the back of the
   alcove looks placed rather than natural: someone, or
   something, has been here long enough to make habits.
 biome: cave

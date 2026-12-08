@@ -6,7 +6,7 @@ description: >
   let out. Cobblestones worn smooth by ten thousand wheels and
   twice that many boots, and above it a sky unbroken by rooflines
   for the width of a city block. This is Hartcharn's heart, the
-  place everything converges. A stone <ansi fg="itemname">well</ansi>
+  place everything converges. A stone well
   stands at the center, its capped lip polished bright by the lean
   of hauling arms, and it draws a slow steady traffic of townsfolk,
   drovers, and travelers filling cups, casks, and horse-troughs.
@@ -16,7 +16,7 @@ description: >
   across the cobbles in measured triplets. West, a narrow door bears
   a painted coach-wheel above its lintel. Between the well and the
   north road, a heavy iron-posted
-  <ansi fg="itemname">notice board</ansi> is papered and chalked
+  notice board is papered and chalked
   with the business of the town.
 biome: city_thoroughfare
 coord:

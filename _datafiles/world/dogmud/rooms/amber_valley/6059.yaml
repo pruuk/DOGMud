@@ -16,8 +16,8 @@ description: >
   anyone who asks. Finished work leans and stacks along the walls, drying in
   the sun.
 
-  <ansi fg="itemname">the cooper's shed</ansi> stands open on the left, and
-  <ansi fg="itemname">the potter's wheel</ansi> turns on the right.
+  the cooper's shed stands open on the left, and
+  the potter's wheel turns on the right.
 biome: land
 coord: {x: -9, y: -30, z: 0}
 exits:

@@ -2,20 +2,17 @@ roomid: 5506
 zone: New Plymouth Docks
 title: The Caravan Depot
 description: >
-  A broad covered platform where the docks hand off their cargo
-  to the city's interior, the hinge between water and road. A
-  <ansi fg="itemname">parked wagon</ansi> stands half-loaded
-  near the depot's center, its team not yet harnessed, its bed
-  holding a mix of lashed barrels and loose-packed grain sacks that
-  someone has arranged with more speed than care. Handcarts move
-  in from the east laden with warehouse stock and return empty, a
-  circuit that has been running since before dawn and will run
-  until the light goes. At the south end of the platform the depot
-  opens back toward the Long Quay, and to the north the supply
-  road leads toward the city's commercial quarters: everything
-  the docks receive, the depot sends forward. The <ansi
-  fg="itemname">loading dock</ansi> proper runs the depot's
-  west side, its tally-slate nailed to the post where the wagon
+  A broad covered platform where the docks hand off their cargo to the city's
+  interior, the hinge between water and road. A parked wagon stands
+  half-loaded near the depot's center, its team not yet harnessed, its bed
+  holding a mix of lashed barrels and loose-packed grain sacks that someone
+  has arranged with more speed than care. Handcarts move in from the east
+  laden with warehouse stock and return empty, a circuit that has been running
+  since before dawn and will run until the light goes. At the south end of the
+  platform the depot opens back toward the Long Quay, and to the north the
+  supply road leads toward the city's commercial quarters: everything the
+  docks receive, the depot sends forward. The loading dock proper runs the
+  depot's west side, its tally-slate nailed to the post where the wagon
   marshal can read it from the seat.
 biome: city_thoroughfare
 coord:

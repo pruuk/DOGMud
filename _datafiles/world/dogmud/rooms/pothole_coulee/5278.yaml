@@ -34,9 +34,9 @@ nouns:
     green and dim in the hollow's air, filling the space with a
     haze that is not quite fog but behaves like one.
 idlemessages:
-- The <ansi fg="itemname">air</ansi> presses close, and the smell of
+- The air presses close, and the smell of
   sweet rot deepens without warning.
-- From somewhere in the <ansi fg="itemname">hollow</ansi>, a slow
+- From somewhere in the hollow, a slow
   bubble of gas breaks the surface of the mire and is gone.
 x: 46
 y: 30

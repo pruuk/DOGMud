@@ -8,10 +8,10 @@ description: >
   dwelling, some hard to tell at a glance. A narrow cooper's shed
   sits behind patched gates; a chandler's has its shutters propped;
   two plain row-houses look out from upper windows over the street.
-  A stone <ansi fg="itemname">trough</ansi> is set flush into the kerb
+  A stone trough is set flush into the kerb
   on the east side, fed by a pipe in the wall that drips a slow thread
   of water. It is worn pale around the rim by daily use. A short
-  <ansi fg="itemname">lane</ansi> cuts east between the end-gables, and
+  lane cuts east between the end-gables, and
   a matching gap to the west opens between a close row of townhouses.
   The street pushes on northward into quieter residential blocks.
 biome: city_thoroughfare
@@ -48,7 +48,7 @@ nouns:
     draw it.
 idlemessages:
 - A woman crosses the street with a yoke across her shoulders, two
-  pails swinging, heading for the <ansi fg="itemname">trough</ansi>.
+  pails swinging, heading for the trough.
 - A child darts out of a doorway, pelts north a few paces, then
   turns back as a voice calls from inside.
 - A cat picks its way along the top of the garden wall to the west,

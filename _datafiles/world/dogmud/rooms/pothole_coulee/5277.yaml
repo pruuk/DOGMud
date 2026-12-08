@@ -33,9 +33,9 @@ nouns:
     that lets nothing through cleanly. They creak in no wind, just
     the slow settlement of dead wood under its own weight.
 idlemessages:
-- Something moves in the water between the <ansi fg="itemname">roots</ansi>,
+- Something moves in the water between the roots,
   slow and without ripple.
-- The <ansi fg="itemname">branches</ansi> shift with a dry creak, though
+- The branches shift with a dry creak, though
   there is no wind here.
 x: 46
 y: 31

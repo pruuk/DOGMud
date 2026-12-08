@@ -40,15 +40,15 @@ nouns:
     points toward it. The worn convex surface holds the faint impressions
     of countless hands, not carved, but pressed in over centuries.
 idlemessages:
-- The <ansi fg="cyan">circle</ansi> is quieter than the open land around it. Sound
+- The circle is quieter than the open land around it. Sound
   arrives here slightly shortened, as though the stones are keeping it.
 - A breath of wind moves through the ring and stirs the offerings on
-  the <ansi fg="cyan">altar</ansi>, lifting the edge of the folded cloth before setting
+  the altar, lifting the edge of the folded cloth before setting
   it back down.
 - The carvings on the inner faces of the stones catch the light at a
   low angle and resolve for a moment into a sequence before fading back
   to pattern.
-- Somewhere in the arrangement of the <ansi fg="cyan">circle</ansi>, something is
+- Somewhere in the arrangement of the circle, something is
   aligned (sun or star or season) that you cannot quite name.
 x: 43
 y: 10

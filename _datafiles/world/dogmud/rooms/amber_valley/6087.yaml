@@ -16,8 +16,8 @@ description: >
   marked one cursed. Here they read it otherwise: that the world itself
   reached out and chose this person, set its hand on them, asked them to
   carry something the rest cannot. At the clearing's center stands a smooth
-  <ansi fg="itemname">naming stone</ansi> where each new Bloom is welcomed,
-  and a path of <ansi fg="itemname">markers</ansi> leads east among the
+  naming stone where each new Bloom is welcomed,
+  and a path of markers leads east among the
   trees.
 biome: land
 coord: {x: -5, y: -38, z: 0}

@@ -42,6 +42,6 @@ spawninfo:
   message: A second scout circles in from the gravel, cutting off your retreat.
   respawnrate: 5 real minutes
 idlemessages:
-- Loose <ansi fg="itemname">scree</ansi> trickles down the inner wall with a dry whisper and settles again.
+- Loose scree trickles down the inner wall with a dry whisper and settles again.
 x: 52
 y: 18

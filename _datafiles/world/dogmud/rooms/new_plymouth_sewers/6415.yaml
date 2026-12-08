@@ -3,12 +3,12 @@ zone: New Plymouth Sewers
 title: The Wallow
 description: >
   The passage drops into a sunken chamber, and the chamber is a
-  <ansi fg="itemname">wallow</ansi>: a wide pool of dark water
+  wallow: a wide pool of dark water
   worn smooth at its rim where something hauls itself out, and in,
-  and out again. A broad <ansi fg="itemname">silt-shelf</ansi>
+  and out again. A broad silt-shelf
   stands above the waterline along the east wall, and what lies on
   the shelf tells you whose room this is.
-  <ansi fg="itemname">Bones</ansi>, cracked open, sorted by no
+  Bones, cracked open, sorted by no
   current, carried here and left. Fresh kills over old ones, old
   ones over older. The drag-marks from the junction all run down
   into the water and end there. This is a kept room, kept the way

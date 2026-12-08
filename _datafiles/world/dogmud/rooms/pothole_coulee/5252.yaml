@@ -52,7 +52,7 @@ spawninfo:
   message: A dead prospector's leather vest lies half-buried in the ore rubble, still wearable.
   respawnrate: 10 real minutes
 idlemessages:
-- A loose plate in the <ansi fg="itemname">rubble</ansi> tips and resettles with a low grinding sound, then the pocket goes quiet.
-- The wind drops into the <ansi fg="itemname">pocket</ansi> and swirls, carrying the chalky mineral smell of fresh-broken <ansi fg="itemname">ore</ansi> up from the heap.
+- A loose plate in the rubble tips and resettles with a low grinding sound, then the pocket goes quiet.
+- The wind drops into the pocket and swirls, carrying the chalky mineral smell of fresh-broken ore up from the heap.
 x: 36
 y: 19

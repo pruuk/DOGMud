@@ -12,7 +12,7 @@ description: >
   is of the same dark pre-Founding stone as the piers
   in the vault behind you. The Keepers found this
   space and made it their burial room. The
-  <ansi fg="itemname">crypt-tablets</ansi>
+  crypt-tablets
   cover most of the visible wall. The vault is east;
   the passage continues west.
 biome: dungeon

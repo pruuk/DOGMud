@@ -35,7 +35,7 @@ nouns:
     Hare, mostly, by the width and the way they jink. Some cross; some
     run arrow-straight toward the sage flat to the west.
 idlemessages:
-- A raptor hangs above the <ansi fg="itemname">rise</ansi>, riding the updraft without moving its wings.
-- The <ansi fg="itemname">trails</ansi> below shift in the wind as the grass leans, then settle again.
+- A raptor hangs above the rise, riding the updraft without moving its wings.
+- The trails below shift in the wind as the grass leans, then settle again.
 x: 42
 y: 22

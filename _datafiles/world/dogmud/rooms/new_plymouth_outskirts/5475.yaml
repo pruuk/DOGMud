@@ -6,9 +6,9 @@ description: >
   old smoke, and the close press of too many bodies in a room with
   low beams and no ventilation worth mentioning. The common room of
   the Broken Gate resolves out of the dimness as a low-ceilinged
-  space of rough tables, mismatched stools, and a <ansi fg="itemname">bar</ansi> of raw
-  timber spanning one end. A <ansi fg="itemname">board</ansi> beside the door is thick
-  with pinned notices in several hands. The <ansi fg="itemname">corners</ansi> are
+  space of rough tables, mismatched stools, and a bar of raw
+  timber spanning one end. A board beside the door is thick
+  with pinned notices in several hands. The corners are
   already occupied by those who paid for a spot on the floor and
   the right to sleep on it without questions. A copper buys a night
   here, and no questions asked is part of the arrangement.
@@ -42,7 +42,7 @@ nouns:
 idlemessages:
 - The tapster refills a cup without being asked and sets it back on the bar.
 - Someone near the wall shifts in their sleep and goes still again.
-- A figure studies the <ansi fg="itemname">board</ansi>, copies something onto a scrap, and leaves.
+- A figure studies the board, copies something onto a scrap, and leaves.
 - Two drinkers at a table converse in voices that don't carry past them.
 - The ale-smell thickens when the tap is opened and lingers long after.
 spawninfo:

@@ -11,11 +11,11 @@ description: >
   purpose. Inside, bare shelves line the walls with dust
   outlines where books once stood. A cold hearth sits against
   the far wall, its stone cut with a deliberate pattern of
-  <ansi fg="itemname">hearth-marks</ansi> that no fire ever made.
+  hearth-marks that no fire ever made.
   A loose stone near the hearth base looks slightly displaced.
-  A small <ansi fg="itemname">bedside table</ansi> sits against the
+  A small bedside table sits against the
   wall, its single drawer swollen with damp, and on its surface a
-  field <ansi fg="itemname">journal</ansi> lies open, thick with the
+  field journal lies open, thick with the
   years of one careful hand.
 biome: farmland
 coord:

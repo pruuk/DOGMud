@@ -40,8 +40,8 @@ nouns:
 spawninfo:
 - mobid: 9125
 idlemessages:
-- Somewhere west in the <ansi fg="itemname">dark</ansi>, something shifts its footing and the sound carries clean.
-- A slow drip falls from the shored timber above and rings off the wet <ansi fg="itemname">footing</ansi> like a struck note.
+- Somewhere west in the dark, something shifts its footing and the sound carries clean.
+- A slow drip falls from the shored timber above and rings off the wet footing like a struck note.
 x: 34
 y: 18
 z: -1

@@ -5,14 +5,14 @@ description: >
   Pebbles roll and click underfoot on a narrow strand of
   black basalt and water-rounded gravel, the lake lapping
   in slow tongues at your boots. A row of lobed wicker
-  <ansi fg="itemname">crab traps</ansi> sits drying along
+  crab traps sits drying along
   the high-water line, woven from soaked withies and weighted
   with stones. It is the local way of catching the freshwater
   crayfish that scuttle through the shallows here. The
-  <ansi fg="itemname">water line</ansi> is marked with a
+  water line is marked with a
   long ribbon of dried weed and small bleached bivalve
   shells, evidence of richer days. A single weathered grey
-  <ansi fg="itemname">log</ansi> of driftwood, smoothed
+  log of driftwood, smoothed
   glass-pale by the lake, lies just beyond the high water.
 biome: water
 coord:
@@ -36,7 +36,7 @@ nouns:
     the older traps show weed-tangled bait still
     clinging in the bottom.
   water line: A long ribbon of dried weed, small
-    bleached <ansi fg="itemname">freshwater clams</ansi>,
+    bleached freshwater clams,
     and a few crayfish-claw fragments, marking where
     the lake reached at last full water. The clams are
     the kind harvested by anyone with patience and a

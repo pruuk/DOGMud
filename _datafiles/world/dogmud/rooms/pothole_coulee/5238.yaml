@@ -52,6 +52,6 @@ spawninfo:
   message: A scout scrambles up onto the rubble beside him, knife out.
   respawnrate: 5 real minutes
 idlemessages:
-- Loose stone shifts somewhere in the slumped <ansi fg="itemname">gatehouse</ansi> and settles, and the quiet comes back heavier.
+- Loose stone shifts somewhere in the slumped gatehouse and settles, and the quiet comes back heavier.
 x: 55
 y: 18

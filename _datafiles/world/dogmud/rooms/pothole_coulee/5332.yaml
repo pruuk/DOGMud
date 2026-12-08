@@ -32,12 +32,12 @@ nouns:
     old organic matter. This ground has been undisturbed for a very
     long time.
 idlemessages:
-- The wind crosses the open <ansi fg="cyan">scrub</ansi> and bends the grass in a long
+- The wind crosses the open scrub and bends the grass in a long
   wave moving east, toward the ring.
 - The fallen stone's smooth face catches the light and for a moment
   you think you see an outline in it (a curve, a mark) and then
   the angle changes and it is blank again.
 - A small bird lands on the edge of the fallen stone, studies the
-  <ansi fg="grass">grass</ansi> nearby, and departs without explanation.
+  grass nearby, and departs without explanation.
 x: 43
 y: 11

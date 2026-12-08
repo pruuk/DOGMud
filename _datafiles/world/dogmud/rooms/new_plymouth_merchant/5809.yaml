@@ -9,9 +9,9 @@ description: >
   by any door that visitors could find. The room is the
   workspace of a man who handles information as much as
   goods, with a desk dominated by the current
-  <ansi fg="itemname">bid-book</ansi>,
+  bid-book,
   shelves of indexed correspondence, and a wall-mounted
-  <ansi fg="itemname">lot-calendar</ansi>
+  lot-calendar
   where the next several weeks of scheduled sales are
   marked with client codes rather than names. A single
   armchair faces the street-side window, positioned for

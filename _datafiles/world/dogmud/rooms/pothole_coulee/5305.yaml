@@ -50,9 +50,9 @@ nouns:
     you take it. The chamber was built to hold focus, to let nothing
     scatter outward.
 idlemessages:
-- The air inside the <ansi fg="cyan">mark</ansi> is a degree cooler than the rest of the chamber.
+- The air inside the mark is a degree cooler than the rest of the chamber.
 - A faint crackle runs along the frost in the northern quarter and goes still again.
-- The <ansi fg="cyan">chamber</ansi> holds a hush that feels less like absence and more like attention.
+- The chamber holds a hush that feels less like absence and more like attention.
 - Scorch and frost and the old branching of a lightning-crack. The floor is a record of work done here.
 x: 43
 y: 16

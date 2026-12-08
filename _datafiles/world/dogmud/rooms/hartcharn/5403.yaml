@@ -13,9 +13,9 @@ description: >
   nails, cooking pottery, and the kind of rough clothing a traveler
   ruins in the first week and must replace. To the east, a painted
   sign marks the general store. A battered
-  <ansi fg="itemname">handcart</ansi> sits against the wall to one
+  handcart sits against the wall to one
   side, its plank bed stacked with crated goods that still want
-  unloading; the <ansi fg="itemname">stalls</ansi> on either side
+  unloading; the stalls on either side
   run on up the slope toward the square.
 biome: city_thoroughfare
 coord:

@@ -37,6 +37,6 @@ nouns:
     worn round rather than freshly cut. Cool air comes out of it, and
     on the air something faintly warm that does not match the stone.
 idlemessages:
-- For a breath the air in the <ansi fg="itemname">cut</ansi> seems to pull taut, then eases.
+- For a breath the air in the cut seems to pull taut, then eases.
 x: 43
 y: 17

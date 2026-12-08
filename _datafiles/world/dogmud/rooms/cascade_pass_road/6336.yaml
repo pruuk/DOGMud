@@ -2,10 +2,10 @@ roomid: 6336
 zone: Cascade Pass Road
 title: The Crumbling Watchtower
 description: >
-  A <ansi fg="itemname">watchtower</ansi> stands
+  A watchtower stands
   here, or the remains of one. The far wall has
   fallen outward in a low spread of
-  <ansi fg="itemname">drystone</ansi>, the courses
+  drystone, the courses
   long since separated and scattered, the individual
   stones sitting where they landed and having been
   there long enough to have lichen on them now. What
@@ -14,7 +14,7 @@ description: >
   stand in.
 
   The one intact feature is a narrow
-  <ansi fg="itemname">window</ansi> in the east wall:
+  window in the east wall:
   a single vertical slot cut clean through the
   stone, facing east. Not toward the road behind you,
   not toward the settled country below: east, onto

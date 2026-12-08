@@ -34,7 +34,7 @@ nouns:
     standing sharp in the morning light. Rain would wash it all clean,
     but rain has not come lately.
 idlemessages:
-- Something moved through here recently. The <ansi fg="itemname">tracks</ansi> still have sharp edges.
-- A gust skims the <ansi fg="itemname">dust</ansi>, softening the older prints at the margins.
+- Something moved through here recently. The tracks still have sharp edges.
+- A gust skims the dust, softening the older prints at the margins.
 x: 42
 y: 23

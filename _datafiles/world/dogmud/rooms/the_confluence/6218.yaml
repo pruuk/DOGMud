@@ -15,7 +15,7 @@ description: >
   occupant managing the easy traffic of scholars coming
   and going between the archive and the Quarter's halls.
   A wooden
-  <ansi fg="itemname">notice-board</ansi>
+  notice-board
   is pegged with rosters and duty schedules.
 biome: interior
 coord:

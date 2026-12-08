@@ -8,12 +8,12 @@ description: >
   to air out. Long trestle tables fill the room in two close rows,
   every bench crowded with travelers, carters, and road-worn locals
   comparing the road south with the last place they slept. A great
-  stone <ansi fg="itemname">hearth</ansi> dominates the far wall, its
+  stone hearth dominates the far wall, its
   fire built high and hot, iron pots hanging on a spit-arm above the
   flames, grease dripping into the coals with a steady hiss. Behind
   a worn timber counter, an innkeeper moves without pause, filling
   cups, settling accounts, cutting bread from a long loaf with a
-  blade worn smooth from use. A <ansi fg="itemname">board</ansi> is
+  blade worn smooth from use. A board is
   pinned to the pillar nearest the counter, thick with folded papers,
   road notices, and messages left for travelers passing through.
   The door east leads to the lodging wing.
@@ -55,9 +55,9 @@ idlemessages:
   back into the general din before you can catch the reason for it.
 - The innkeeper slides a filled cup across the counter without looking
   up, takes the coin, and is already reaching for the jug again.
-- Grease drips into the <ansi fg="itemname">hearth</ansi> coals with a
+- Grease drips into the hearth coals with a
   sharp hiss and the smell of cooking thickens for a moment.
-- Someone pins a new paper to the <ansi fg="itemname">board</ansi> and
+- Someone pins a new paper to the board and
   steps back to read it, blocking the view of the next person behind.
 - A wiry man with a fiddle tucked under his arm works his way between
   the tables, playing something quick that nobody is quite listening to.

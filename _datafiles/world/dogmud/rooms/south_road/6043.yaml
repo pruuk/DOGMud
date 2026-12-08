@@ -11,8 +11,8 @@ description: >
   travellers pause: northbound merchants coming up from the valley often
   rest their teams in the last shade before the long climb, and the verge
   is scuffed bare where wheels have stood. An
-  <ansi fg="itemname">abandoned cart</ansi> tilts in the ditch with one
-  wheel gone, and a row of dead <ansi fg="itemname">apple trees</ansi>
+  abandoned cart tilts in the ditch with one
+  wheel gone, and a row of dead apple trees
   marks the orchard's final boundary.
 biome: land
 coord: {x: -8, y: -17, z: 0}

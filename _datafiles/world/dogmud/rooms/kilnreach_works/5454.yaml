@@ -17,7 +17,7 @@ description: >
   tight and shadowed, the outbuildings pressing close on the south
   side, the timber yard's plank fence making the north side a
   grey-split wall. A stack of cast
-  <ansi fg="itemname">ironwork</ansi> leans against that fence:
+  ironwork leans against that fence:
   grilles, mounting brackets, and pipe-lengths fresh from the
   mould, chalked with collection dates, bound for the wagons at
   the crossroads south. Between shifts the lane is where the
@@ -77,7 +77,7 @@ idlemessages:
   stopping as quickly as it started.
 - A boy hauls a handcart loaded with sand-moulds through the lane,
   his wheels cutting fresh tracks in the
-  <ansi fg="itemname">cinder ground</ansi>.
+  cinder ground.
 - The foundry-clang sharpens, and a wave of heat rolls down the
   lane from the east a moment later.
 x: -8

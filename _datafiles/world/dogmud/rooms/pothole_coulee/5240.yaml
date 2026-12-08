@@ -44,6 +44,6 @@ nouns:
     lets the sky in. The climb runs the whole height of it, exposed the
     whole way to anything looking down.
 idlemessages:
-- A pebble works loose somewhere up the <ansi fg="itemname">stair</ansi> and rattles down through the dark to the floor.
+- A pebble works loose somewhere up the stair and rattles down through the dark to the floor.
 x: 55
 y: 17

@@ -7,7 +7,7 @@ description: >
   glare. This is where the water stops reaching. The trees thin and dwindle to
   scrub, the grass yellows to straw, and the track ahead runs pale with dust
   that lifts at every step and hangs in the still air. A line of
-  <ansi fg="itemname">thirsty fields</ansi> stretches off to either side,
+  thirsty fields stretches off to either side,
   cracked and waiting on a rain that keeps not coming.
 biome: land
 coord: {x: -8, y: -38, z: 0}

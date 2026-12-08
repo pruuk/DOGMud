@@ -37,6 +37,6 @@ spawninfo:
   message: A spare dummy is dragged off the rack and propped up under the lean-to.
   respawnrate: 1 real minute
 idlemessages:
-- The canvas of the <ansi fg="itemname">lean-to</ansi> bellies and snaps once in the dry wind.
+- The canvas of the lean-to bellies and snaps once in the dry wind.
 x: 49
 y: 19
