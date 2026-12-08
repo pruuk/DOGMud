@@ -67,6 +67,9 @@ nouns:
     signature as the hurdles or the trough. On the north edge
     a low bank of nettles has been left to grow, marking the
     pull-off's limit as clearly as any fence.
+noun_labels:
+  hurdles: Hur- dles
+  firepit: Fire- pit
 idlemessages:
 - A crow drops into the empty pen, examines the fouled ground
   with professional attention, and departs.

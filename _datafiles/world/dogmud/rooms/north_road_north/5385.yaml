@@ -55,6 +55,9 @@ nouns:
     travelers having come this way in recent seasons. The road
     is still the fastest path through the sage flats, but it no
     longer pretends to be more than what it is.
+noun_labels:
+  sagebrush: Sage- brush
+  horizon: Hori- zon
 idlemessages:
 - A jackrabbit sits motionless in the sage twenty paces off
   the road, watching, then simply vanishes into the brush.

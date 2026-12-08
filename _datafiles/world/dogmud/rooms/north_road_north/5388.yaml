@@ -55,6 +55,8 @@ nouns:
     undifferentiated distance. There is a feeling, standing
     here, that the world has very quietly declined to accompany
     you any further.
+noun_labels:
+  milestone: Mile- stone
 idlemessages:
 - The wind crosses open country from the north without having
   encountered anything to warm it, and arrives cold and direct.

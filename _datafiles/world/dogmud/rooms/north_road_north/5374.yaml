@@ -44,6 +44,8 @@ nouns:
     league to the journey but saves the toll coin. The first
     fifty paces are visible before the track bends behind a
     hedge and disappears from the road.
+noun_labels:
+  milepost: Mile- post
 idlemessages:
 - The milepost's shadow falls long across the road, pointing
   back toward Stillwater.

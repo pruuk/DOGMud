@@ -55,6 +55,11 @@ nouns:
     hangs from the rafter above. Worn into the door frame with
     long use is the carved shape of a hand holding three coins,
     the tollkeeper's guild mark or a private joke.
+  box: ":strongbox"
+noun_labels:
+  barrier: Bar- rier
+  strongbox: Box
+  tollhouse: Toll- house
 idlemessages:
 - The barrier swings up smoothly on its rope and drops back
   with a clack as a traveler clears through.

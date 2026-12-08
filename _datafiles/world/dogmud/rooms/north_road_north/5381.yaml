@@ -65,6 +65,8 @@ nouns:
     corner the rails have been stacked rather than
     fixed, a temporary measure long since become
     permanent.
+noun_labels:
+  farmstead: Farm- stead
 idlemessages:
 - The dog behind the farmstead barks twice and goes
   quiet, the silence after it somehow larger than

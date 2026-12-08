@@ -58,6 +58,8 @@ nouns:
     gap between them. Beyond the shoulder, north, the gravel
     reasserts itself briefly, but the road has declared itself
     already. What comes next will be thinner country.
+noun_labels:
+  crevice: Cre- vice
 idlemessages:
 - A hawk circles high over the basalt shoulder, riding the
   thermal off the hot stone, and does not come down.

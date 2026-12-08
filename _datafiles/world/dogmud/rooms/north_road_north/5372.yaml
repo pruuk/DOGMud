@@ -5,9 +5,9 @@ description: >
   The sounds of Stillwater (the square's low murmur, the bell
   on the lakefront) thin quickly behind you once you clear the
   arch. The road is pressed gravel now, the town paving ending
-  just south at the gate; here the lane runs between tall
-  hedgerows of hawthorn and elder
-  that close the verge to arm's reach on both sides. The
+  just south at the gate; here a tall hedgerow of hawthorn and
+  elder runs along each side of the lane, closing the verge to
+  arm's reach. The
   lake-wind still pushes this far, carrying the cold iron smell
   of the water. A gap in the eastern hedge frames the last clear
   lakeview a northbound traveler
@@ -38,6 +38,9 @@ nouns:
     cedar arch of the North Gate half-visible at the road's
     southward bend. Another minute of walking north and the
     hedgerow closes and this view ends.
+noun_labels:
+  hedgerow: Hedge- row
+  lakeview: Lake- view
 idlemessages:
 - The town bell tolls the hour behind you, muffled and already
   farther away than it sounds.

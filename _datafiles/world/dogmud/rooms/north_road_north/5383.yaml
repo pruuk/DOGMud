@@ -67,6 +67,8 @@ nouns:
     the warmth comes through immediately, the stone
     beneath the thin soil giving back everything
     the sun put in.
+noun_labels:
+  wayshrine: Way- shrine
 idlemessages:
 - Dust rises from the wheel-ruts in a low thin haze
   that settles almost before it lifts.

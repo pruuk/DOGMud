@@ -64,6 +64,8 @@ nouns:
     pinned on top with a new nail, is a hand-lettered card
     offering guide-work north toward the Thornwall pass.
     Several older notices below are too rain-blurred to read.
+noun_labels:
+  stables: Sta- bles
 idlemessages:
 - The inn sign swings and settles on its chain as the breeze comes and goes.
 - A stable hand crosses the yard with an empty bucket, nodding

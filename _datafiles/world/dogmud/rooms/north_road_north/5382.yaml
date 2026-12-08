@@ -66,6 +66,8 @@ nouns:
     way north the dark line of a ridgeline breaks the
     horizon, the first suggestion that the scrubland
     ends somewhere.
+noun_labels:
+  sagebrush: Sage- brush
 idlemessages:
 - The wind finds the gap between collar and neck and
   settles there. South of here it was a breeze; here

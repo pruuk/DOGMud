@@ -58,6 +58,8 @@ nouns:
     enough passage to carry the weight of the claim. What came
     back from the Empty Reach, and what did not, is not
     recorded here.
+noun_labels:
+  boundary stone: Stone
 idlemessages:
 - The wind comes off the empty country to the north, dry and
   without the smell of anything that grows or lives nearby.

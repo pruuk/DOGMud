@@ -86,6 +86,9 @@ nouns:
     The middle table belongs to the merchants and their map;
     the map is annotated in two different hands and the
     disagreement shows no sign of resolution.
+noun_labels:
+  trapdoor: Trap- door
+  counter: Coun- ter
 idlemessages:
 - A hand of cards hits the back table hard; the player who
   laid it grins without looking up.

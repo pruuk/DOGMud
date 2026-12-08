@@ -59,6 +59,9 @@ nouns:
     with no one to cut it back. There is no one on the road in
     either direction. No sound of a cart. No smoke on the
     horizon. This is the edge of the maintained world.
+noun_labels:
+  waystone: Way- stone
+  offerings: Offer- ings
 idlemessages:
 - A hawk hangs motionless over the scrubland to the east,
   then slides sideways on the wind and is gone.

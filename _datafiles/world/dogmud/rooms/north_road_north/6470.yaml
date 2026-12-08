@@ -36,6 +36,11 @@ nouns:
   trapdoor: The trapdoor at the top of the stair stands open, its heavy
     lid folded back out of sight. Through it you can see the beams of the
     common room and the glow of its hearth.
+noun_labels:
+  counter: Coun- ter
+  lantern: Lan- tern
+  opening: Open- ing
+  trapdoor: Trap- door
 idlemessages:
 - Footsteps cross the boards overhead, and a little dust sifts down through
   the gaps.
