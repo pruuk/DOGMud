@@ -1,7 +1,6 @@
 package guards
 
 import (
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -11,9 +10,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/devtools"
-	"github.com/GoMudEngine/GoMud/internal/fileloader"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
-	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 // The shared plumbing of the two 3n world checks (noun_lines_world_test.go
@@ -49,16 +46,10 @@ func nounPendingZones(t *testing.T) map[string]bool {
 func nounZonesToCheck(t *testing.T) (zones []string, checked map[string]bool) {
 	t.Helper()
 	dir := filepath.Join(configs.GetFilePathsConfig().DataFiles.String(), `rooms`)
-	entries, err := os.ReadDir(dir)
+	zones, err := devtools.NounWorldZones(configs.GetFilePathsConfig().DataFiles.String())
 	if err != nil {
 		t.Fatalf("listing %s: %v", dir, err)
 	}
-	for _, e := range entries {
-		if e.IsDir() {
-			zones = append(zones, e.Name())
-		}
-	}
-	slices.Sort(zones)
 	if len(zones) == 0 {
 		t.Fatalf("no zone folders under %s: the check would read nothing", dir)
 	}
@@ -95,27 +86,12 @@ func nounZonesToCheck(t *testing.T) (zones []string, checked map[string]bool) {
 // attached at boot only, and Task 6 pins the crate case in memory.
 func nounRoomFiles(t *testing.T, zone string) (rs []*rooms.Room, onDisk int) {
 	t.Helper()
-	dir := filepath.Join(configs.GetFilePathsConfig().DataFiles.String(), `rooms`, zone)
-	loaded, err := fileloader.LoadAllFlatFiles[int, *rooms.Room](dir, rooms.RoomFilePattern)
+	loaded, onDisk, err := devtools.LoadNounZoneRooms(configs.GetFilePathsConfig().DataFiles.String(), zone)
 	if err != nil {
-		t.Fatalf("loading %s: %v", dir, err)
+		t.Fatal(err)
 	}
 	for _, id := range slices.Sorted(maps.Keys(loaded)) {
 		rs = append(rs, loaded[id])
-	}
-	err = util.WalkDirTolerant(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() {
-			if ok, _ := filepath.Match(rooms.RoomFilePattern, d.Name()); ok {
-				onDisk++
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("counting %s: %v", dir, err)
 	}
 	return rs, onDisk
 }

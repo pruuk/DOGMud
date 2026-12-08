@@ -13,7 +13,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
-	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 // TestNounLines_EveryNounLineReachesItsNoun holds spec 3n N1: every noun
@@ -166,13 +165,7 @@ func roomNounLineProblems(room *rooms.Room, specs []items.ItemSpec) (problems, s
 		// The owner's creature rule: never a noun for a creature the room
 		// spawns (left-out nouns included: "the town crier" is named exactly).
 		for _, f := range figures {
-			whole := rooms.NameForm(f)
-			words := strings.Fields(whole)
-			if len(words) == 0 {
-				continue
-			}
-			last := words[len(words)-1]
-			if form == whole || form == last || util.NounsDifferOnlyByNumber(form, whole) || util.NounsDifferOnlyByNumber(form, last) {
+			if rooms.NounStandsForCreature(key, f) {
 				fail("noun %q stands for the creature %s; remove it", key, f)
 			}
 		}

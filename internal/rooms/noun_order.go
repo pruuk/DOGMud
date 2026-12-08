@@ -8,6 +8,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 // NounReadingOrder is the room's noun keys, alias entries left out, in the
@@ -140,14 +141,23 @@ func (r *Room) LookObjectBeforeNouns(char *characters.Character, phrase string) 
 // finder's strip), so "a lockbox" beside the container "lockbox" is
 // shadowed as "lockbox" is (spec section 2).
 func (r *Room) NounShadowed(char *characters.Character, key string) bool {
+	return r.LookObjectOfKey(char, key).Kind != LookNoObject
+}
+
+// LookObjectOfKey is the room's own thing `look` reaches before the noun
+// key, as NounShadowed reads it: LookObjectBeforeNouns on
+// TrimLookFiller(key), then on the key without its article. The Task 12
+// report names it (the container or exit that takes the noun's name).
+func (r *Room) LookObjectOfKey(char *characters.Character, key string) LookObject {
 	phrase := TrimLookFiller(key)
-	if r.LookObjectBeforeNouns(char, phrase).Kind != LookNoObject {
-		return true
+	obj := r.LookObjectBeforeNouns(char, phrase)
+	if obj.Kind != LookNoObject {
+		return obj
 	}
 	if bare := items.NameWithoutArticle(phrase); bare != phrase {
-		return r.LookObjectBeforeNouns(char, bare).Kind != LookNoObject
+		return r.LookObjectBeforeNouns(char, bare)
 	}
-	return false
+	return obj
 }
 
 // NounLeftOffDeck reports whether Look's long press leaves the noun key out
@@ -168,6 +178,22 @@ func (r *Room) NounLeftOffDeck(char *characters.Character, key string, figures [
 		}
 	}
 	return false
+}
+
+// NounStandsForCreature reports whether the noun key stands for the creature
+// named creature: its NameForm is the creature's whole name or its last
+// word, in either number (util.NounsDifferOnlyByNumber). The owner's creature
+// rule (2026-12-07, "keep the rule, remove the dupes"): the world test fails
+// such a noun in a room that spawns the creature, and the Task 12 report
+// lists it.
+func NounStandsForCreature(key, creature string) bool {
+	form, whole := NameForm(key), NameForm(creature)
+	words := strings.Fields(whole)
+	if len(words) == 0 {
+		return false
+	}
+	last := words[len(words)-1]
+	return form == whole || form == last || util.NounsDifferOnlyByNumber(form, whole) || util.NounsDifferOnlyByNumber(form, last)
 }
 
 // SpawnedMobNames is the name of each creature the room's spawninfo places,

@@ -44,7 +44,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/devtools"
 	"github.com/GoMudEngine/GoMud/internal/fileloader"
 	"github.com/GoMudEngine/GoMud/internal/items"
@@ -112,18 +111,6 @@ func main() {
 	}
 }
 
-// setDataFiles points FilePaths.DataFiles at dir in memory only, as
-// cmd/dialoguecheck does, and checks it took.
-func setDataFiles(dir string) error {
-	if err := configs.AddOverlayOverrides(map[string]any{"FilePaths.DataFiles": dir}); err != nil {
-		return err
-	}
-	if got := string(configs.GetFilePathsConfig().DataFiles); got != dir {
-		return fmt.Errorf("could not point FilePaths.DataFiles at %s (it reads %s; does config-overrides.yaml set it?)", dir, got)
-	}
-	return nil
-}
-
 // roomFile is one boot room file: its zone folder and path under rooms/.
 type roomFile struct {
 	zone, rel, path string
@@ -167,12 +154,7 @@ func run(data, outDir, reportPath string, check bool) error {
 	data = filepath.ToSlash(absData)
 
 	mudlog.SetupLogger(nil, "LOW", "", false)
-	if _, err := os.Stat(filepath.Join("_datafiles", "config.yaml")); err == nil {
-		if err := configs.ReloadConfig(); err != nil {
-			return err
-		}
-	}
-	if err := setDataFiles(data); err != nil {
+	if err := devtools.PointWorldAt(data); err != nil {
 		return err
 	}
 	files, err := bootRoomFiles(data)
@@ -806,7 +788,7 @@ func rowsFor(zone string, r *rooms.Room, field string, c convertedText) []report
 				placed, mark = `lit elsewhere`, `lit elsewhere`
 			}
 		}
-		rows = append(rows, reportRow{zone, r.RoomId, field, t.colour, x, placed, mark, sentenceAround(c.text, start, end)})
+		rows = append(rows, reportRow{zone, r.RoomId, field, t.colour, x, placed, mark, devtools.SentenceAround(c.text, start, end)})
 	}
 	return rows
 }
@@ -867,26 +849,6 @@ func markFor(r *rooms.Room, x string) string {
 		}
 	}
 	return ``
-}
-
-// sentenceAround is the sentence of text holding [start, end), on one line.
-func sentenceAround(text string, start, end int) string {
-	a := start
-	for a > 0 {
-		if strings.ContainsRune(`.!?`, rune(text[a-1])) && (a == len(text) || text[a] == ' ' || text[a] == '\n') {
-			break
-		}
-		a--
-	}
-	b := end
-	for b < len(text) {
-		if strings.ContainsRune(`.!?`, rune(text[b])) {
-			b++
-			break
-		}
-		b++
-	}
-	return strings.Join(strings.Fields(text[a:b]), ` `)
 }
 
 // writeReport writes rows as a TSV with a header line.

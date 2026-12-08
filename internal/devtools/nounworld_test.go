@@ -2,6 +2,7 @@ package devtools
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,6 +12,33 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 )
+
+// TestLoadNounZoneRooms reads one shipped zone with boot's loader and counts
+// its room files on disk by its own walk: they agree, and a missing zone is
+// an error.
+func TestLoadNounZoneRooms(t *testing.T) {
+	const world = `../../_datafiles/world/dogmud`
+	zones, err := NounWorldZones(world)
+	if err != nil || len(zones) < 40 {
+		t.Fatalf("NounWorldZones = %d zones, %v", len(zones), err)
+	}
+	loaded, onDisk, err := LoadNounZoneRooms(world, `amber_valley`)
+	if err != nil || len(loaded) == 0 || len(loaded) != onDisk {
+		t.Fatalf("loaded %d rooms, %d files on disk, %v", len(loaded), onDisk, err)
+	}
+	if _, _, err := LoadNounZoneRooms(world, `no_such_zone`); err == nil {
+		t.Error("a zone folder that does not exist must be an error")
+	}
+}
+
+// TestSentenceAround holds the one-line sentence the 3n tools quote.
+func TestSentenceAround(t *testing.T) {
+	text := "First one.\nThe  market\ncross rises. Last?"
+	i := strings.Index(text, "cross")
+	if got := SentenceAround(text, i, i+5); got != "The market cross rises." {
+		t.Errorf("got %q", got)
+	}
+}
 
 // TestLoadNounWorldData_LoadsAndRestores holds what the 3n world checks and
 // tools call into (skeptics A-002): the keyword table, the item specs and

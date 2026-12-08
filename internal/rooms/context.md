@@ -297,6 +297,13 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   the container "lockbox" is shadowed), and
   `NounLeftOffDeck(char, key, figures)` adds a figure named exactly the key
   (`NamedExactly`); `SpawnedMobNames` gives data-only checks their figures.
+  `LookObjectOfKey(char, key)` is the `LookObject` behind a `NounShadowed`
+  answer (which container or exit takes the noun's name, for the Task 12
+  report), and `NounStandsForCreature(key, creature)` is the owner's creature
+  rule (the creature's whole name or last word, either number) the world test
+  and the report share. `Room.PlacedNouns()` (`noun_find.go`) is each noun the
+  finder places in the description or another noun's text (an idle line
+  alone does not), read by the label guard and the report.
   `NounReadingOrder` lists the noun keys (aliases out) in the order the
   finder places them in the description, then the rest by
   `NounButtonText` (the `noun_labels:` entry, `Room.NounLabels`, else the

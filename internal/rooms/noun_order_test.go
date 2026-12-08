@@ -216,3 +216,40 @@ func TestTrimLookFiller(t *testing.T) {
 		}
 	}
 }
+
+// TestNounStandsForCreature pins the owner's creature rule (2026-12-07): a
+// key is the creature's whole name or its last word, in either number, in
+// NameForm (article, case and hyphen ignored); a middle word is not it.
+func TestNounStandsForCreature(t *testing.T) {
+	for _, c := range []struct {
+		key, creature string
+		want          bool
+	}{
+		{"the town crier", "A Town Crier", true},
+		{"crier", "A Town Crier", true},
+		{"criers", "A Town Crier", true},
+		{"warden prime", "Warden-Prime", true},
+		{"wardens", "Hull Warden", true},
+		{"gate", "City Gate Guard", false},
+		{"town", "A Town Crier", false},
+		{"", "", false},
+	} {
+		if got := NounStandsForCreature(c.key, c.creature); got != c.want {
+			t.Errorf("NounStandsForCreature(%q, %q) = %v, want %v", c.key, c.creature, got, c.want)
+		}
+	}
+}
+
+// TestPlacedNouns: a noun is placed by the description or another noun's
+// text, never by an idle line or its own text.
+func TestPlacedNouns(t *testing.T) {
+	r := &Room{
+		Description:  "A stone gate.",
+		Nouns:        map[string]string{"gate": "A gate, by the bell.", "bell": "A bell.", "drum": "A drum beats the drum.", "horn": ":bell"},
+		IdleMessages: []string{"The drum beats."},
+	}
+	got := r.PlacedNouns()
+	if !got["gate"] || !got["bell"] || got["drum"] {
+		t.Errorf("PlacedNouns = %v: gate (description) and bell (the gate's text) are placed; drum is named only in its own text and an idle line", got)
+	}
+}

@@ -517,6 +517,37 @@ func (r *Room) TextNounSpans(text string) []NounSpan {
 	return FindNounSpans(text, r.Nouns)
 }
 
+// PlacedNouns is each noun key the finder places where a player reads it for
+// good: the room description, or another noun's text (a room noun's text, or
+// a hidden noun's look text; both are lit when looked at). An idle line alone
+// does not place a noun (owner 2026-12-08, "Neither of those are great
+// outcomes. Add both please"): it shows at random, and a lit idle word stays
+// lit, but the noun must be named where a player can find it. A noun's own
+// text does not place it: a player reaches that text only through the noun.
+// The label guard and the Task 12 report both read it.
+func (r *Room) PlacedNouns() map[string]bool {
+	placed := map[string]bool{}
+	for _, s := range r.TextNounSpans(r.Description) {
+		placed[s.Key] = true
+	}
+	for key, v := range r.Nouns {
+		if strings.HasPrefix(v, `:`) {
+			continue // an alias's ":target" is no text
+		}
+		for _, s := range r.TextNounSpans(v) {
+			if s.Key != key {
+				placed[s.Key] = true
+			}
+		}
+	}
+	for _, h := range r.HiddenNouns {
+		for _, s := range r.TextNounSpans(h.Description) {
+			placed[s.Key] = true
+		}
+	}
+	return placed
+}
+
 // HighlightText is room text lit with the room's nouns.
 func (r *Room) HighlightText(text string) string {
 	return highlightNounSpans(text, r.TextNounSpans(text))

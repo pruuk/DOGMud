@@ -18,6 +18,10 @@ system.
 - **nounworld.go**: `LoadNounWorldData`, the world data the 3n room noun
   checks and tools load before reading rooms (keywords, item specs with
   their attack and defence messages, mob specs alone). It writes nothing.
+- **nounrooms.go**: what the 3n world checks and tools share for reading
+  rooms: `PointWorldAt` (the config overlay, as `cmd/dialoguecheck` sets it),
+  `NounWorldZones`, `LoadNounZoneRooms` (boot's loader and pattern for one
+  zone folder, with the count of room files on disk) and `SentenceAround`.
 
 ## API
 
@@ -66,7 +70,8 @@ the only report of which ids are now taken.
 ## Dependencies
 
 `rooms`, `exit`, `configs`, `util`, plus direct filesystem access;
-`nounworld.go` adds `fileloader`, `items`, `keywords`, `mobs`, `mudlog`.
+`nounworld.go` adds `fileloader`, `items`, `keywords`, `mobs`, `mudlog`;
+`nounrooms.go` adds `fileloader` and `util.WalkDirTolerant`.
 
 ## Consumers
 
