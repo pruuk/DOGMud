@@ -4,9 +4,9 @@ title: Old Waystone Rise
 description: >
   A low rise detached from the bluff to the east, reachable by a worn
   path through river grass. The ground here is old and dry, the soil
-  thin over a shelf of grey rock. At the center of the rise stands a
-  squat stone marker, set so deep it has not shifted in a very long
-  time. Pilgrims passing on the river road below have worn a faint
+  thin over a shelf of grey rock. At the center of the rise stands the
+  waystone, a squat stone marker set so deep it has not shifted in a
+  very long time. Pilgrims passing on the river road below have worn a faint
   track up to it; offerings of river pebbles are piled at the base.
   There is nothing else on the rise, only the stone and the wide sky.
 biome: land
@@ -17,7 +17,7 @@ nouns:
   the waystone: >
     A squat stone column, waist-high, set in a collar of fitted stones
     that have sunk with the rise over many decades. The face has been
-    dressed flat and then covered in work: shallow-carved rings,
+    dressed flat and then carved with a single symbol: shallow rings,
     concentric and overlapping, the lines worn almost level with the
     surface. River moss has settled into the carving but not obscured it.
     Whatever road this marked, it is older than the road you came by.
@@ -29,6 +29,8 @@ nouns:
     motif, the transformation at the center, the unbroken rings of before
     and after. But the stone pre-dates any Chrysalis teaching here.
     Whatever it meant, it was meant first by someone else.
+noun_labels:
+  the waystone: Way- stone
 idlemessages:
 - The wind off the bluff moves through the grass on the rise, cold and clean.
 - A river pebble at the waystone's base was placed by a more recent hand.

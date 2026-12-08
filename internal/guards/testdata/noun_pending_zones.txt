@@ -3,7 +3,6 @@
 # sorted. Only the 3n controller edits this list; it only shrinks.
 north_road_north
 pothole_coulee
-river_road
 south_road
 stillwater
 the_confluence
