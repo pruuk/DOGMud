@@ -51,6 +51,8 @@ nouns:
     to the public temple; the Keepers bar them from
     within only after the last rite, when the temple is
     given back to the water and the dark.
+noun_labels:
+  weathered symbol: Symbol
 spawninfo:
   - mobid: 9454
     respawnrate: "20 real minutes"

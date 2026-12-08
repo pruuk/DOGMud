@@ -39,6 +39,8 @@ nouns:
     They are not collected or cleared; they sit until
     time and weather reduce them, which takes longer in
     here than you might expect.
+noun_labels:
+  offering bowl: Bowl
 idlemessages:
 - A pilgrim sets a handful of dried river-grass in one
   of the offering bowls and steps back without speaking.

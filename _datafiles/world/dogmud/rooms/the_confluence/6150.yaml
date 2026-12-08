@@ -38,6 +38,8 @@ nouns:
     specific way of a shop whose customers are the
     city's own offices and who would quickly hear
     about it otherwise.
+noun_labels:
+  counter: Coun- ter
 spawninfo:
   - mobid: 9437
     respawnrate: "20 real minutes"

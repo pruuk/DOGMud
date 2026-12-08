@@ -51,6 +51,10 @@ nouns:
     junction and its environs from a variety of periods
     and approaches. Rarely do two agree in every detail.
     The Margin keeps records of the disagreements.
+  tools: ":the instruments"
+noun_labels:
+  the instruments: Tools
+  the surveys: Sur- veys
 idlemessages:
 - The cartographer at the draughting table adjusts
   a divider setting without looking up from the work.

@@ -10,8 +10,8 @@ description: >
   rested and picked up again for years. The room is
   empty at this hour but the desks are not clean.
   Papers and open books are spread across three of
-  them: a scholar's morning session abandoned rather
-  than concluded, the notes still legible in the pale
+  them: a scholar's morning session left unfinished,
+  the abandoned notes still legible in the pale
   window light. A wooden rack near the door holds
   blank folio sheets and a small jar of drawing pins.
   The room's quiet is the kind that holds the shape
@@ -35,6 +35,8 @@ nouns:
     answered. The book the segments were traced from
     is still open to the relevant page, held with a
     folded strip of cloth. The scholar will return.
+noun_labels:
+  the abandoned notes: Notes
 idlemessages:
 - North light falls through the windows and across
   the empty desks in clean, useful angles.

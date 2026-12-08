@@ -49,6 +49,8 @@ nouns:
     who paused here. The offerings are simple: a candle
     stub, a braid of river-grass, the sort of thing
     carried a long way and set down carefully.
+noun_labels:
+  offering brazier: Bra- zier
 spawninfo:
   - mobid: 9457
     respawnrate: "20 real minutes"

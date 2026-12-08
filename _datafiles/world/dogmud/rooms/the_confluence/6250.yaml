@@ -35,6 +35,8 @@ nouns:
     clear enough. Beyond this marker the road runs
     into open country. It is a long walk, and people
     who travel it prepare first.
+noun_labels:
+  milestone: Mile- stone
 idlemessages:
 - The paving runs east from the gate, firm and even,
   the road's first stretch out of the city well kept.

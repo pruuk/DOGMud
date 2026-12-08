@@ -46,6 +46,14 @@ nouns:
     several seasons: barge tolls, warehouse rents, a few
     larger entries in red ink that carry no names, only
     account numbers.
+  box: ":the strongbox"
+  the sign: >
+    A wooden sign hung low over the door, carved with an
+    anchor and a pair of scales: the river trade and an honest
+    weight. Any barge-hand can read it without letters.
+noun_labels:
+  the counter: Coun- ter
+  the strongbox: Box
 spawninfo:
   - mobid: 9595
 idlemessages:

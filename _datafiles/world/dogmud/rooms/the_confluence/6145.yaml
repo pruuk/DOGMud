@@ -41,6 +41,8 @@ nouns:
     the first thing a rider sees on arrival, and the
     Three Waters is a house that considers what its
     guests see first.
+noun_labels:
+  mounting block: Block
 idlemessages:
 - A stable-hand leads a road-weary horse under the
   eave stalls, speaking to it in low unhurried tones.

@@ -53,6 +53,8 @@ nouns:
     with a clay plug. The bricks have taken the
     orange-brown of long use and the ground around
     the base is grey with old ash.
+noun_labels:
+  the greenware: Green- ware
 idlemessages:
 - The potter's hands work a lump of clay on the wheel
   without apparent effort, the shape rising steadily.

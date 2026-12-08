@@ -46,6 +46,8 @@ nouns:
     character as the other three. The chart has no
     visible date; the cartouche is among the damaged
     areas.
+noun_labels:
+  damaged chart: Chart
 idlemessages:
 - The bookseller moves along the shelves behind the
   counter, pulling volumes to check their condition.

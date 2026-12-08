@@ -7,8 +7,7 @@ description: >
   rolled names of the appointed. A long table of dark
   wood runs the room's length, its chairs stiff-backed
   and deliberate. On a slanted reading-stand at the head
-  of the table, the temple's
-  consecration-record
+  of the table, the temple's consecration record
   lies open: the formal account of the founding, the
   first Keepers' names, and the words of the consecration
   rite. Aldric presides here. The North Walk is back
@@ -33,6 +32,8 @@ nouns:
     the site", as though the ground had received a name
     it already answered to, and the rite was a recognition
     rather than a beginning.
+noun_labels:
+  consecration record: Record
 spawninfo:
   - mobid: 9464
     respawnrate: "20 real minutes"

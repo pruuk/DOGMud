@@ -38,8 +38,8 @@ nouns:
     scholars' feet have worn the gravel clear around
     its base but no one tends the stone itself. On the
     face that leans toward the wall, sheltered from the
-    worst of the weather, a pattern is still legible
-    under the lichen.
+    worst of the weather, a carved mark is still
+    legible under the lichen.
   the mark: >
     Carved into the sheltered face of the old boundary-
     stone: concentric rings, the outermost clear, the
@@ -53,9 +53,11 @@ nouns:
     scholars who walk this path daily have not made the
     connection in any record that survives. The moss
     grows up to the carved lines but not into them.
+noun_labels:
+  the boundary stone: Stone
 idlemessages:
 - The gravel walk lies undisturbed; no one has come
-  this way recently enough to leave a mark.
+  this way recently enough to leave a footprint.
 - Moss advances through the wall-joints slowly, in
   the unhurried way of things with no deadline.
 - The boundary-stone leans at its slight angle, as

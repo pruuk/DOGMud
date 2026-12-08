@@ -33,6 +33,10 @@ nouns:
     small trays, jars of binding paste, and settings not yet
     fitted to anything. Everything is labelled in a small,
     precise hand.
+  shelf: ":the shelves"
+noun_labels:
+  the enchanting circle: Circle
+  the shelves: Shelf
 spawninfo:
   - mobid: 9597
 idlemessages:

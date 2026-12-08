@@ -40,6 +40,8 @@ nouns:
     with cord and stacked under the overhang. The wood
     is still green in places and will need another
     month before it can be worked into a full cask.
+noun_labels:
+  the barrels: Bar- rels
 idlemessages:
 - The cooper sets a hoop around a new stave-ring and
   drives it down with quick mallet-strokes.

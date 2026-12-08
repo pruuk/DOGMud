@@ -51,6 +51,8 @@ nouns:
     of who placed it or when. The plinth is old. The
     names cut into it are older than most of the
     buildings visible from where you stand.
+noun_labels:
+  the monument: Monu- ment
 spawninfo:
   - mobid: 9440
     respawnrate: "20 real minutes"

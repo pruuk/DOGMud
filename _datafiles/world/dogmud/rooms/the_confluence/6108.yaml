@@ -29,6 +29,9 @@ nouns:
     upper sash that can close the whole front window with a clang.
     It is open now. A set of balance scales occupies one end, the
     brass pans polished by use.
+noun_labels:
+  the ledgers: Ledg- ers
+  the counter: Coun- ter
 spawninfo:
   - mobid: 9422
     respawnrate: "20 real minutes"

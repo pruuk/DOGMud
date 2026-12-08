@@ -41,6 +41,9 @@ nouns:
     offices are real and the length of service is
     accurate and the placard was commissioned by the
     occupant personally.
+noun_labels:
+  the doorstep: Door- step
+  the placard: Plac- ard
 idlemessages:
 - The doorstep has been swept so recently that the chalk
   marks are still sharp at the edges.

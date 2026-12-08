@@ -2,11 +2,12 @@ roomid: 6133
 zone: The Confluence
 title: The Rivermen's Guildhall
 description: >
-  A wide low building of cut stone set back from the market row,
-  its door framed by carved rope-knots in the stone lintel. Old
-  work, worn smooth by years of hands. Inside, the walls are hung
-  with the charter documents of the river-trade guilds, framed in
-  dark wood, the ink faded to brown. A long counter runs across
+  The guildhall is a wide low building of cut stone set back from
+  the market row, its door framed by carved rope-knots in the stone
+  lintel. Old work, worn smooth by years of hands. Inside, the
+  walls are hung with the charter documents of the river-trade
+  guilds, framed in dark wood, the ink faded to brown. A long
+  counter runs across
   the far side where the Guild Steward works the ledgers of charters
   and tolls, logging every barge that pays to moor on the Long
   Quay. The building smells of old paper and tallow candles and
@@ -27,6 +28,8 @@ nouns:
     protection when he trades here. The Weighmaster's tolls, the
     Factor's rates, the Steward's ledgers: the guild sets them
     all and argues about them at length.
+noun_labels:
+  the guildhall: Guild- hall
 spawninfo:
   - mobid: 9432
     respawnrate: "20 real minutes"

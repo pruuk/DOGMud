@@ -23,6 +23,8 @@ nouns:
     is good. These go to the warehouses and to the barge dock
     both, packed with salt fish, lamp oil, or river tar depending
     on the bond.
+noun_labels:
+  the barrels: Bar- rels
 spawninfo:
   - mobid: 9426
     respawnrate: "20 real minutes"

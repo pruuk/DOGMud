@@ -6,8 +6,8 @@ description: >
   open along most of its length to a wide channel cut
   directly into the floor: the three rivers run here,
   joined into one, moving through this level as a dark
-  and steady joined-channel
-  before they find the earth and rock below. You are
+  and steady joined channel before they find the earth
+  and rock below. You are
   beneath the iron grate in the temple's great hall;
   what the hall presents as a religious monument is
   here simply a fact of water and stone. The hall is
@@ -42,6 +42,8 @@ nouns:
     haste. The Keepers above built an iron grate and
     called it holy. Down here it is only a river,
     going where water goes.
+noun_labels:
+  joined channel: Chan- nel
 idlemessages:
 - The sound of the joined channel is the loudest
   thing at this depth, a low continuous motion

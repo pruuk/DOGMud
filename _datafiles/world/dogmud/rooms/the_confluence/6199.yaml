@@ -8,9 +8,8 @@ description: >
   switching once before the lamplight fails to follow.
   Cool air rises from below, carrying the smell of still
   water and deep stone. Whatever lies beneath is quiet.
-  The descending-stair drops
-  away into the dark below; the corridor is back to the
-  west.
+  The descending stair drops away into the dark below;
+  the corridor is back to the west.
 biome: interior
 coord:
   x: 10
@@ -29,6 +28,8 @@ nouns:
     than the temple, worn shallow at the center by feet the
     records do not name. Cool, water-smelling air comes up
     them in a slow steady draught. They go down a long way.
+noun_labels:
+  descending stair: Stair
 idlemessages:
 - 'Cool air comes steadily up the stair: below, the
   island sits directly on the water and the rock.'

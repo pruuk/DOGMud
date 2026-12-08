@@ -31,6 +31,8 @@ nouns:
     a rack sized for pots, not pans. The chimney above it is
     patched brick, clearly punched through the roof well after
     the building went up.
+noun_labels:
+  cooking fire: Fire
 idlemessages:
 - A pot on the rack simmers down another degree, thickening
   toward whatever it is meant to become.

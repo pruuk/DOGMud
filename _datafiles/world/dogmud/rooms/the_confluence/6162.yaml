@@ -40,6 +40,9 @@ nouns:
     A careful reader who has seen the old river surveys
     might find the confidence a little too tidy to sit
     beside the evidence without question.
+noun_labels:
+  founding relief: Relief
+  official plaque: Plaque
 spawninfo:
   - mobid: 9449
     respawnrate: "20 real minutes"

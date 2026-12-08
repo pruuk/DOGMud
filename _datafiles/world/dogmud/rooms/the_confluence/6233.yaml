@@ -48,6 +48,8 @@ nouns:
     or if they do, they have long since stopped
     mentioning it. Traffic goes up and down it often
     enough that it is clearly not abandoned.
+noun_labels:
+  the signboards: Sign- boards
 idlemessages:
 - A delivery man pulls up short outside the cooperage
   and checks a wax tablet before going in.

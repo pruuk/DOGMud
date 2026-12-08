@@ -9,11 +9,9 @@ description: >
   of a hall in long active use. Filing shelves line the
   walls between the windows. The floor is worn pale at
   the paths traffic takes most often. On the wall facing
-  the benches, a large framed
-  map
-  of the Confluence and its three rivers is hung where
-  all who wait may consult it; a faded
-  marginal-note in an older hand
+  the benches, a large framed map of the Confluence and
+  its three rivers is hung where all who wait may
+  consult it; a faded marginal note in an older hand
   crowds one edge of the chart. A hall-clerk manages the
   counter at the room's north end with the unhurried
   efficiency of someone who has heard most questions
@@ -60,6 +58,8 @@ nouns:
     ink: the surveyors could not agree. It is the civic record's own
     admission that the count of the waters was once in dispute, hung in
     plain public view, and unremarked for so long that no one sees it.
+noun_labels:
+  marginal note: Note
 spawninfo:
   - mobid: 9434
     respawnrate: "20 real minutes"

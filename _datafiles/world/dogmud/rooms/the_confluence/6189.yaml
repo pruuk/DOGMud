@@ -6,8 +6,7 @@ description: >
   ledgers and map-drawers, kept dim to spare the ink.
   Brother Cael works here among the building records:
   the accounts of the temple's raising, generation by
-  generation. One bound
-  building-ledger
+  generation. One bound building ledger
   lies open on a reading-stand, turned to the earliest
   pages. The North Walk is back to the west; a low door
   east leads to the head Keeper's study.
@@ -31,6 +30,8 @@ nouns:
     received rather than built. A reader with a reason
     to look would find the silence louder than the
     figures.
+noun_labels:
+  building ledger: Ledger
 spawninfo:
   - mobid: 9465
     respawnrate: "20 real minutes"
