@@ -14,7 +14,13 @@
 // LookObjectOfKey), the label fit (buttons.ShortLabel, FitsAsWritten) and the
 // creature rule (rooms.NounStandsForCreature). What it adds are report
 // heuristics, named where they are used: the nearest wording, the sentence
-// share of a tag and the capitalised mid-sentence test.
+// share of a tag, the capitalised mid-sentence test, the lower-case-later
+// test, the clash flag (a drafter hint: two nouns whose cut button text is
+// alike, where the label guard compares the uncut text and reports none) and
+// the master-lit test (masterLitSpans, what master's noun look lit).
+//
+// What `look` reaches with a creature present (L8's look_reaches_now) is not
+// a heuristic: lookNow calls actions.ResolveLook.
 //
 // The lists:
 //
@@ -41,6 +47,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -51,13 +58,16 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/devtools"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
@@ -70,7 +80,7 @@ type list struct {
 // lists is every per-zone list, in the order the summary prints them.
 var lists = []list{
 	{`L1-nouns`, "zone\troom\tnoun\thidden\tleft_off\tgroup\trule_a_text\tshortlabel\tfits\tclash\tlabel"},
-	{`L2-lights`, "zone\troom\tfield\tword\tnoun\town_text\told_exact_lit\tsentence"},
+	{`L2-lights`, "zone\troom\tfield\tword\tnoun\town_text\tlit_on_master\tsentence"},
 	{`L3-unplaced`, "zone\troom\tnoun\tleft_off\tidle_only\tnearest_wording\tkey_words_held\twhere\tsentence"},
 	{`L4a-words`, "zone\troom\tfield\tcolour\ttext\tplaced\tmark\tsentence"},
 	{`L4b-sentences`, "zone\troom\tfield\ttagged_words\ttag_count\ttag_share\tmostly_tag\tsentence"},
@@ -270,6 +280,7 @@ func readCollisions(path string, roomZone map[int]string, add func(zone, listID 
 		return 0, err
 	}
 	in, n := false, 0
+	seen := map[string]bool{} // a room that spawns a creature twice repeats its line
 	for line := range strings.SplitSeq(string(b), "\n") {
 		if strings.HasPrefix(line, `## `) {
 			in = strings.HasPrefix(line, `## FAILURES`)
@@ -279,9 +290,10 @@ func readCollisions(path string, roomZone map[int]string, add func(zone, listID 
 			continue
 		}
 		m := collisionLine.FindStringSubmatch(line)
-		if m == nil {
+		if m == nil || seen[line] {
 			continue
 		}
+		seen[line] = true
 		room, _ := strconv.Atoi(m[1])
 		zone, ok := roomZone[room]
 		if !ok {
@@ -301,41 +313,47 @@ func readCollisions(path string, roomZone map[int]string, add func(zone, listID 
 
 // stats are the counts the summary reconciles.
 type stats struct {
-	nouns          int            // non-alias, non-hidden nouns in L1
-	hiddenNouns    int            // hidden nouns in L1
-	groups         [6]int         // visible nouns per group (index 1 to 5)
-	hiddenGroups   [6]int         // hidden nouns per group
-	noFitShown     int            // shown (not left off) nouns, hidden included, that do not fit as written
-	noFitVisible   int            // the same, visible only
-	clashRooms     map[int]bool   // rooms with a clash
-	clashNouns     int            // nouns in a clash
-	lights         int            // L2 rows
-	lightsNoun     int            // of them, in a noun's own text
-	lightsNewNoun  int            // of those, not lit by the old exact match
-	unplacedList   int            // L3 rows, not left off
-	unplacedLeft   int            // L3 rows, left off
-	idleOnlyRows   int            // L3 rows lit only in an idle line
-	leftOff        int            // L6 rows, visible
-	leftOffHidden  int            // L6 rows, hidden
-	leftOffLit     int            // L6b rows
-	leftOffLitExit int            // L6b rows reaching an exit
-	capital        int            // L7 rows
-	capitalLower   int            // L7 rows with the lower case form later
-	creatureStands int            // L8 stands-for rows
-	creatureShares int            // L8 shares-a-word rows
-	creatureWords  map[string]int // distinct mob words shared, by word
-	itemRows       [][]string
-	itemsWithNouns int
-	itemGain       int
-	itemLoss       int
+	nouns           int             // non-alias, non-hidden nouns in L1
+	hiddenNouns     int             // hidden nouns in L1
+	groups          [6]int          // visible nouns per group (index 1 to 5)
+	hiddenGroups    [6]int          // hidden nouns per group
+	noFitShown      int             // shown (not left off) nouns, hidden included, that do not fit as written
+	noFitVisible    int             // the same, visible only
+	clashRooms      map[int]bool    // rooms with a clash
+	clashNouns      int             // nouns in a clash
+	lights          int             // L2 rows
+	lightsNoun      int             // of them, in a noun's own text
+	lightsNewNoun   int             // of those, not lit on master (masterLitSpans)
+	lightsHidden    int             // of the L2 rows, in a hidden noun's text
+	lightsNewHidden int             // of those, not lit on master
+	hyphenBreak     []string        // visible group 1 nouns that fit only by a break after a written hyphen ("room|key")
+	unplacedList    int             // L3 rows, not left off
+	unplacedLeft    int             // L3 rows, left off
+	idleOnlyRows    int             // L3 rows lit only in an idle line
+	leftOff         int             // L6 rows, visible
+	leftOffHidden   int             // L6 rows, hidden
+	leftOffLit      int             // L6b rows
+	leftOffLitExit  int             // L6b rows reaching an exit
+	capital         int             // L7 rows
+	capitalLower    int             // L7 rows with the lower case form later
+	creatureStands  int             // L8 stands-for rows
+	creatureShares  int             // L8 shares-a-word rows
+	creatureWords   map[string]int  // distinct mob words shared, by word
+	standsNouns     map[string]bool // "room|key" of nouns standing for a creature
+	sharesNouns     map[string]bool // "room|key" of nouns sharing a word with a creature
+	itemRows        [][]string
+	itemsWithNouns  int
+	itemGain        int
+	itemLoss        int
 }
 
 // newStats is an empty set of counts.
 func newStats() *stats {
-	return &stats{clashRooms: map[int]bool{}, creatureWords: map[string]int{}}
+	return &stats{clashRooms: map[int]bool{}, creatureWords: map[string]int{}, standsNouns: map[string]bool{}, sharesNouns: map[string]bool{}}
 }
 
-// cap is the deck's capitalised text.
+// capText is s as the deck capitalises a button's text
+// (messaging.CapitalizeStart).
 func capText(s string) string { return messaging.CapitalizeStart(s) }
 
 // fitsText reads the deck's own fit check (buttons.FitsAsWritten).
@@ -343,7 +361,7 @@ func fitsText(s string) bool { return buttons.FitsAsWritten(capText(s), buttons.
 
 // cutsText reports whether the deck's ShortLabel cuts s with an ellipsis.
 func cutsText(s string) bool {
-	return strings.Contains(buttons.ShortLabel(capText(s), buttons.NarrowestCellChars), "…")
+	return strings.Contains(buttons.ShortLabel(capText(s), buttons.NarrowestCellChars), buttons.LabelEllipsis)
 }
 
 // groupOf is the spec's rule A group of a noun key: 1 whole words fit, 2 one
@@ -496,25 +514,51 @@ func midSentence(text string, start int) bool {
 }
 
 // lowerLater reports whether the words of text[start:end] are spelled in
-// lower case, at word boundaries, somewhere else in text (a report
+// lower case, at word boundaries, later in text, after the span (a report
 // heuristic: the exact lower-case spelling, no hyphen or space variant).
 func lowerLater(text string, start, end int) bool {
 	want := strings.ToLower(text[start:end])
 	if want == text[start:end] {
 		return false
 	}
-	for from := 0; ; {
+	for from := end; from <= len(text); {
 		i := strings.Index(text[from:], want)
 		if i < 0 {
 			return false
 		}
 		i += from
 		j := i + len(want)
-		if i != start && (i == 0 || !isLetter(text, i-1)) && (j >= len(text) || !isLetter(text, j)) {
+		if (i == 0 || !isLetter(text, i-1)) && (j >= len(text) || !isLetter(text, j)) {
 			return true
 		}
 		from = i + 1
 	}
+	return false
+}
+
+// masterLitSpans are the byte ranges of body that master's noun look lit
+// (internal/usercommands/look.go on origin/master, the `You look at the`
+// block): for each key of the room's nouns, aliases included, the key's first
+// byte-for-byte occurrence, case-sensitive, no word boundary, once. Keys are
+// taken in sorted order (master ranged over the map); a key that sits inside
+// another's lit text, which only master's tag insertion could move, is not
+// modelled.
+func masterLitSpans(body string, nouns map[string]string) [][2]int {
+	var spans [][2]int
+	for _, k := range slices.Sorted(maps.Keys(nouns)) {
+		if k == `` {
+			continue
+		}
+		if i := strings.Index(body, k); i >= 0 {
+			spans = append(spans, [2]int{i, i + len(k)})
+		}
+	}
+	return spans
+}
+
+// masterLit reports whether one of spans holds [start, end).
+func masterLit(spans [][2]int, start, end int) bool {
+	return slices.ContainsFunc(spans, func(s [2]int) bool { return s[0] <= start && end <= s[1] })
 }
 
 // isLetter reports whether text[i] is part of a word: a letter, digit or
@@ -578,16 +622,20 @@ func reportRoom(zone string, r *rooms.Room, world map[int]*rooms.Room, tagged ma
 			own, old := ``, ``
 			if l.t.kind == `noun` || l.t.kind == `hidden` {
 				own = yn(l.span.Key == l.t.owner)
-				if l.t.kind == `noun` {
-					old = yn(strings.Contains(l.t.body, l.span.Key))
-				}
+				old = yn(masterLit(masterLitSpans(l.t.body, r.Nouns), l.span.Start, l.span.End))
 			}
 			add(zone, `L2-lights`, zone, room, l.t.field, word, l.span.Key, own, old, sentence)
 			st.lights++
-			if l.t.kind == `noun` {
+			switch l.t.kind {
+			case `noun`:
 				st.lightsNoun++
 				if old == `` {
 					st.lightsNewNoun++
+				}
+			case `hidden`:
+				st.lightsHidden++
+				if old == `` {
+					st.lightsNewHidden++
 				}
 			}
 		}
@@ -625,13 +673,19 @@ func reportRoom(zone string, r *rooms.Room, world map[int]*rooms.Room, tagged ma
 	for _, n := range all {
 		text := items.NameWithoutArticle(n.key)
 		g := groupOf(text)
-		short := strings.ReplaceAll(buttons.ShortLabel(capText(text), buttons.NarrowestCellChars), "\n", ` / `)
+		shortRaw := buttons.ShortLabel(capText(text), buttons.NarrowestCellChars)
+		short := strings.ReplaceAll(shortRaw, "\n", ` / `)
 		fits := fitsText(text)
+		if g == 1 && !n.hidden && strings.Contains(shortRaw, "-\n") {
+			st.hyphenBreak = append(st.hyphenBreak, room+`|`+n.key)
+		}
 		clash := ``
 		if !leftOff[n.key] {
-			// A clash is two nouns whose buttons read alike once shortened
-			// (the spec's "two nouns in one room alike": 6088 "memorial
-			// markers" and "newest markers" both cut to the same cell).
+			// A clash is two nouns whose buttons read alike once cut (a report
+			// heuristic: the spec's "two nouns in one room alike", 5904
+			// "cloister bench" and "cloister columns" both cut to "Clois- /
+			// ter..."). The label guard compares the uncut text, so it reports
+			// none of these.
 			if same := byText[buttons.ShortLabel(capText(r.NounButtonText(n.key)), buttons.NarrowestCellChars)]; len(same) > 1 {
 				var others []string
 				for _, o := range same {
@@ -739,7 +793,7 @@ func reportRoom(zone string, r *rooms.Room, world map[int]*rooms.Room, tagged ma
 		}
 		note := ``
 		if r.RoomId == 468 && n.key == `portal` {
-			note = `internal/guards/esk_return_portal_test.go:74 requires the noun "portal": removing it changes that guard (the owner's call)`
+			note = `TestThornwallTemplePortalLeadsBackToEsk (internal/guards/esk_return_portal_test.go) requires the noun "portal": removing it changes that guard (the owner's call)`
 		}
 		add(zone, `L6-leftoff`, zone, room, n.key, yn(n.hidden), why, reaches, yn(len(places) > 0), note)
 		if n.hidden {
@@ -758,8 +812,10 @@ func reportRoom(zone string, r *rooms.Room, world map[int]*rooms.Room, tagged ma
 	}
 
 	// L8: nouns that stand for, or share a word with, a creature the room spawns.
+	// A creature spawned twice is one name in the room, so one row.
+	creatures := slices.Compact(slices.Sorted(slices.Values(figures)))
 	for _, n := range all {
-		for _, f := range figures {
+		for _, f := range creatures {
 			form := rooms.NameForm(n.key)
 			var relation string
 			stands := rooms.NounStandsForCreature(n.key, f)
@@ -775,23 +831,16 @@ func reportRoom(zone string, r *rooms.Room, world map[int]*rooms.Room, tagged ma
 					relation = `stands for it: the last word of its name, other number`
 				}
 				st.creatureStands++
+				st.standsNouns[room+`|`+n.key] = true
 			} else if w := sharedWord(form, rooms.NameForm(f)); w != `` {
 				relation = `shares the word "` + w + `"`
 				st.creatureShares++
+				st.sharesNouns[room+`|`+n.key] = true
 				st.creatureWords[w]++
 			} else {
 				continue
 			}
-			reaches := ``
-			if got, _, h := r.FindLookNoun(seer, rooms.TrimLookFiller(n.key)); got != `` {
-				reaches = `the noun "` + got + `"`
-				if h {
-					reaches = `the hidden noun "` + got + `"`
-				}
-			}
-			if rooms.NamedExactly(f, n.key) {
-				reaches = `the creature (named in full)`
-			}
+			reaches := lookNow(r, n.key, creatures)
 			after := ``
 			if stands {
 				after = reachesWithout(r, seer, n.key)
@@ -820,6 +869,66 @@ func sharedWord(noun, creature string) string {
 		}
 	}
 	return ``
+}
+
+// lookMobIdBase and lookUserId number the fixture's creatures and seer: far
+// above any instance the loaded world holds.
+const (
+	lookMobIdBase = 900000
+	lookUserId    = 899999
+)
+
+// lookNow is what `look <key>` reaches in room r with the given creatures
+// standing in it, by the game's own resolver (actions.ResolveLook, then the
+// noun step the deck's line check reads, Room.FindLookNoun), never a rule
+// re-derived here. The room is a lit copy of r's nouns, containers and exits
+// seen by a player who has found r's hidden nouns; a creature named only by
+// part of its name gives way to a noun named in full inside ResolveLook.
+func lookNow(r *rooms.Room, key string, figures []string) string {
+	room := &rooms.Room{
+		RoomId: r.RoomId, Nouns: r.Nouns, HiddenNouns: r.HiddenNouns,
+		Containers: r.Containers, Exits: r.Exits,
+		SkyLight: rooms.SkyLightPtr(0), Lamp: rooms.LampPtr(90),
+	}
+	for i, name := range figures {
+		id := lookMobIdBase + i
+		mc := characters.New()
+		mc.Name, mc.RoomId, mc.Health = name, r.RoomId, 100
+		mc.HealthMax.Value = 100
+		m := &mobs.Mob{InstanceId: id, Character: *mc}
+		m.Character.MobInstanceId = id
+		mobs.SetInstanceForTest(id, m)
+		defer mobs.SetInstanceForTest(id, nil)
+		room.AddMob(id)
+	}
+	// A test record is the one way to a player whose sight machinery is whole.
+	u := users.NewTestUser(lookUserId, `looker`, `Looker`, uint64(lookUserId))
+	u.Character.RoomId = r.RoomId
+	for _, k := range r.HiddenNounKeys() {
+		u.Character.AddDiscovery(r.RoomId, k)
+	}
+	res := actions.ResolveLook(actions.NewUserActorInRoom(u, room), rooms.TrimLookFiller(key))
+	switch res.Kind {
+	case actions.LookCreature:
+		return `the creature "` + res.Target.GetName() + `"`
+	case actions.LookOther:
+		switch res.Object.Kind {
+		case rooms.LookSealedCrateAt:
+			return `the sealed crate`
+		case rooms.LookContainerAt:
+			return `the container "` + res.Object.Name + `"`
+		}
+		if got, _, hidden := room.FindLookNoun(u.Character, res.LookAt); got != `` {
+			if hidden {
+				return `the hidden noun "` + got + `"`
+			}
+			return `the noun "` + got + `"`
+		}
+		return `nothing in the room`
+	case actions.LookExit, actions.LookExitLocked, actions.LookExitShapes, actions.LookExitTooDark:
+		return `the exit "` + res.ExitName + `"`
+	}
+	return fmt.Sprintf(`look kind %d (the fixture's seer cannot look)`, res.Kind)
 }
 
 // reachesWithout is what `look <key>` reaches once the noun key is removed
@@ -978,33 +1087,35 @@ func writeSummary(outDir string, zones []string, rows map[string]zoneRows, st *s
 	p("%s", strings.Join(tl, "\t"))
 	p("")
 
-	p("L1 groups (rule A, visible nouns; the spec's table: 1: 2,037, 2: 663, 3: 271, 4: 136, 5: 2, total 3,109):")
+	groups25 := st.groups[2] + st.groups[3] + st.groups[4] + st.groups[5]
+	p("L1 groups (rule A, fits as written, visible nouns; the spec's table, measured 2026-12-08: 1: 2,046, 2: 654, 3: 271, 4: 136, 5: 2, total 3,109):")
 	p("  visible %d = %d + %d + %d + %d + %d (groups 1 to 5)", st.nouns, st.groups[1], st.groups[2], st.groups[3], st.groups[4], st.groups[5])
 	p("  hidden %d = %d + %d + %d + %d + %d", st.hiddenNouns, st.hiddenGroups[1], st.hiddenGroups[2], st.hiddenGroups[3], st.hiddenGroups[4], st.hiddenGroups[5])
-	p("  groups 2 to 5, visible: %d (the spec says 1,072)", st.groups[2]+st.groups[3]+st.groups[4]+st.groups[5])
+	p("  groups 2 to 5, visible: %d; the first count (before the fit-as-written rule) was 1,072, and the %d nouns between are the break-after-a-written-hyphen nouns that FitsAsWritten fits (\"Lean- / to\"), group 1 here, group 2 then: %s", groups25, len(st.hyphenBreak), strings.Join(st.hyphenBreak, ", "))
 	p("  shown nouns (not left off) that do not fit as written, hidden included: %d (the label guard's count: 1,058); visible only: %d", st.noFitShown, st.noFitVisible)
-	p("  clash: %d nouns in %d rooms (the spec: 3 rooms)", st.clashNouns, len(st.clashRooms))
+	clashRooms := slices.Sorted(maps.Keys(st.clashRooms))
+	p("  clash (a drafter hint: two nouns whose CUT button text is alike): %d nouns in %d rooms %v (the spec: 3 rooms). The label guard compares the UNCUT text and reports 0.", st.clashNouns, len(st.clashRooms), clashRooms)
 	p("")
-	p("L2 lights where no tag stood before: %d rows; %d in a noun's own text (%d of them not lit by the old exact match); the rest in idle lines and hidden noun text", st.lights, st.lightsNoun, st.lightsNewNoun)
+	newInIdle := st.lights - st.lightsNoun - st.lightsHidden
+	p("L2 lights where no tag stood before: %d rows = %d in idle lines (never lit on master) + %d in noun text + %d in hidden noun text", st.lights, newInIdle, st.lightsNoun, st.lightsHidden)
+	p("  not lit on master (masterLitSpans: each key's first byte-exact occurrence, once): %d noun-text + %d hidden-text + %d idle = %d new lights of %d", st.lightsNewNoun, st.lightsNewHidden, newInIdle, st.lightsNewNoun+st.lightsNewHidden+newInIdle, st.lights)
 	p("")
-	listed := 0
-	for key := range unplaced {
-		_ = key
-		listed++
-	}
+	listed := len(unplaced)
 	p("L3 unplaced nouns: %d rows = %d listed + %d left off the deck (the plan: 182 = 181 + 1 since Task 10c's placement walk; 180 before); %d of them are lit only in an idle line (the plan: 45)", listed, st.unplacedList, st.unplacedLeft, st.idleOnlyRows)
 	if err := reconcileIdleOnly(&sb, idleOnlyPath, idleLit, unplaced); err != nil {
 		return err
 	}
 	p("")
-	p("L4a/L4b/L5 come from Task 11's and Task 9's files: L4a %d words, L4b %d sentences, L5 %d rows read (%d in the file's failures section; the plan: 32)", totals[3], totals[4], totals[5], collisionRows)
+	p("L4a/L4b/L5 come from Task 11's and Task 9's files: L4a %d words, L4b %d sentences, L5 %d rows read (%d in the file's failures section; the file holds 32 lines, 6380 spawns two Hull Wardens and repeats its line, so 31 distinct)", totals[3], totals[4], totals[5], collisionRows)
 	p("")
 	p("L6 nouns the deck leaves out: %d visible (the plan: 24), %d hidden", st.leftOff, st.leftOffHidden)
 	p("L6b of those lit in the description or an idle line: %d (the plan: 22), %d of them reaching an exit (owner's mark before ship)", st.leftOffLit, st.leftOffLitExit)
 	p("")
 	p("L7 capitalised words lit mid-sentence: %d; %d also match in lower case later in that text (the Task 14 question's input)", st.capital, st.capitalLower)
 	p("")
-	p("L8 creature rows: %d stand for a creature (the plan: 22 failure lines), %d share another word of a creature's name", st.creatureStands, st.creatureShares)
+	p("L8 creature rows, one per noun and creature name: %d stand for a creature, %d share another word of a creature's name", st.creatureStands, st.creatureShares)
+	p("  distinct nouns: %d stand for a creature, %d share a word (the plan's 22 and 54 counted a creature spawned twice once per spawn: 6380 \"wardens\", 3047 and 3090 \"mud\", 6427 \"web curtains\" and \"web felt\"; a noun beside two differently named creatures has two rows)", len(st.standsNouns), len(st.sharesNouns))
+	p("  look_reaches_now is actions.ResolveLook's answer with the room's creatures present")
 	var words []string
 	for w, n := range st.creatureWords {
 		words = append(words, fmt.Sprintf("%s (%d)", w, n))

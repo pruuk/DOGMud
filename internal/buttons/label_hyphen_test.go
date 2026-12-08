@@ -65,7 +65,7 @@ func TestHyphenatedBreakNeverPutsAHyphenOnEachSide(t *testing.T) {
 			require.Empty(t, hyphenBreakProblems(name, packed, false), "PackUnitsHyphenated %q at %d", name, width)
 
 			short := ShortLabel(name, width)
-			require.Empty(t, hyphenBreakProblems(name, strings.Split(short, "\n"), strings.Contains(short, labelEllipsis)),
+			require.Empty(t, hyphenBreakProblems(name, strings.Split(short, "\n"), strings.Contains(short, LabelEllipsis)),
 				"ShortLabel %q at %d: %q", name, width, short)
 		}
 	}

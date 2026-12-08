@@ -19,7 +19,9 @@ system.
   checks and tools load before reading rooms (keywords, item specs with
   their attack and defence messages, mob specs alone). It writes nothing.
 - **nounrooms.go**: what the 3n world checks and tools share for reading
-  rooms: `PointWorldAt` (the config overlay, as `cmd/dialoguecheck` sets it),
+  rooms: `PointWorldAt` (the shipped config, then the data-root overlay;
+  `cmd/dialoguecheck` calls it too) and `PointDataFilesAt` (the overlay alone,
+  for a tool that moves between data roots after the first),
   `NounWorldZones`, `LoadNounZoneRooms` (boot's loader and pattern for one
   zone folder, with the count of room files on disk) and `SentenceAround`.
 

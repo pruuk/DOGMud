@@ -69,12 +69,19 @@ six on whole words. (No shipped noun key opens with "some", so the counts below 
 
 | Group | Rule A gives | Nouns | Examples |
 |---|---|---|---|
-| 1 | whole words, fits | 2,037 | "the gate" → "gate"; "the market cross" → "market / cross" |
-| 2 | one word broken by the breaker | 663 | "the channels" → "chann- / els" |
+| 1 | whole words, fits | 2,046 | "the gate" → "gate"; "the market cross" → "market / cross" |
+| 2 | one word broken by the breaker | 654 | "the channels" → "chann- / els" |
 | 3 | fits only as the last word, whole | 271 | "the welcome stone" → "stone" |
 | 4 | fits only as the last word, broken | 136 | "the feuding farmers" → "farme- / rs" |
 | 5 | cut even then | 2 | "the correspondence", "exoskeletons" |
-| clash | two nouns in one room alike | 3 rooms | 6088 "memorial markers" and "newest markers" |
+| clash | two nouns in one room alike | 3 rooms | 5904 "cloister bench" and "cloister columns" |
+
+Basis for the counts (fits as written, `buttons.FitsAsWritten` at six, measured 2026-12-08 by
+the Task 12 report): groups 1 and 2 moved by nine, the "lean-to" nouns (3005, 4031, 4059,
+4197, 5228, 5236, 5395, 5723, 6365), which break straight after the hyphen they write
+("Lean- / to") and so fit as written; the first count had them in group 2. The clash column
+is the report's drafter hint (two nouns whose cut button text is alike); the label guard
+compares the uncut text and reports none.
 
 Hidden nouns: "old ruts", "loose stone", "buried marker", "cache", "root-gap",
 "brood-cache", "fold-seam" fit; "coopers mark", "loose driftwood", "disturbance" need a
@@ -461,7 +468,7 @@ reach it.
 Done by agents zone by zone on the slice's branch, the guard run on each zone.
 
 **What gets written:**
-- labels for groups 2 to 5 (1,072 nouns), the clashes, and the three hidden nouns that
+- labels for groups 2 to 5 (1,063 nouns), the clashes, and the three hidden nouns that
   do not fit;
 - the room text or key fixes for the nouns whose full name the description and other
   nouns' text never spell (180 measured by the label guard 2026-12-08 under the owner's

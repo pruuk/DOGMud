@@ -14,17 +14,24 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
-// PointWorldAt points FilePaths.DataFiles at dataFiles in memory only, as
-// cmd/dialoguecheck does (no config-overrides.yaml write, unlike
-// configs.SetVal), after loading the shipped config when the working
-// directory holds one, and checks it took. The 3n tools call it before
-// LoadNounWorldData.
+// PointWorldAt points FilePaths.DataFiles at dataFiles in memory only (no
+// config-overrides.yaml write, unlike configs.SetVal), after loading the
+// shipped config when the working directory holds one, and checks it took.
+// The 3n tools and cmd/dialoguecheck call it before loading the world.
 func PointWorldAt(dataFiles string) error {
 	if _, err := os.Stat(filepath.Join("_datafiles", "config.yaml")); err == nil {
 		if err := configs.ReloadConfig(); err != nil {
 			return err
 		}
 	}
+	return PointDataFilesAt(dataFiles)
+}
+
+// PointDataFilesAt is PointWorldAt without the config reload: it points
+// FilePaths.DataFiles at dataFiles in memory only and checks it took. A tool
+// that moves between data roots after PointWorldAt (cmd/dialoguecheck reads
+// the dialogue folder, then the world) calls it for each move.
+func PointDataFilesAt(dataFiles string) error {
 	if err := configs.AddOverlayOverrides(map[string]any{"FilePaths.DataFiles": dataFiles}); err != nil {
 		return err
 	}

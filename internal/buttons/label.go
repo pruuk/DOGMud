@@ -15,8 +15,9 @@ import (
 // then an ellipsis, the full text in aria).
 const labelLines = 2
 
-// labelEllipsis ends a label cut short.
-const labelEllipsis = `…`
+// LabelEllipsis ends a label cut short (the 3n noun review report names a cut
+// label by it).
+const LabelEllipsis = `…`
 
 // labelOrdinal matches a label's trailing " #N": D19's duplicate number
 // ("Gate Guard #2") and B12's twin shop row ("Iron Sword #2").
@@ -58,7 +59,7 @@ func ShortLabel(label string, cellChars int) string {
 	}
 	room := cellChars - util.VisibleWidth(tail) - 1 // one column for the ellipsis
 	last := runewidth.Truncate(lines[labelLines-1], room, ``)
-	return lines[0] + "\n" + strings.TrimRight(last, ` -`) + labelEllipsis + tail
+	return lines[0] + "\n" + strings.TrimRight(last, ` -`) + LabelEllipsis + tail
 }
 
 // NarrowestCellChars is the narrowest deck cell a label must fit, in

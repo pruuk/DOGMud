@@ -57,6 +57,46 @@ func TestLowerLater(t *testing.T) {
 	}
 }
 
+// The column says "later in that text": a lower-case form that comes only
+// before the span does not count.
+func TestLowerLater_OnlyAfterTheSpan(t *testing.T) {
+	text := "The road runs. The Road bends."
+	i := strings.Index(text, "Road")
+	if lowerLater(text, i, i+4) {
+		t.Error("the lower-case \"road\" stands before the span, not after it")
+	}
+	if !lowerLater("The Road runs; a road bends.", 4, 8) {
+		t.Error("the lower-case \"road\" after the span must count")
+	}
+}
+
+// old_exact_lit is what master lit: its noun look lit each key's first
+// byte-for-byte occurrence in the text, case-sensitive, once.
+func TestReportRoom_OldExactLitIsMastersFirstOccurrence(t *testing.T) {
+	r := &rooms.Room{
+		RoomId:      9,
+		Description: "A hall.",
+		Nouns:       map[string]string{"bell": "Bell here. A bell and another bell.", "gate": "Pass the gate."},
+	}
+	var words, old []string
+	for _, row := range reportOne(t, r, map[string]bool{})["L2-lights"] {
+		switch row[2] {
+		case "nouns:bell":
+			words, old = append(words, row[3]), append(old, row[6])
+		case "nouns:gate":
+			if row[3] != "gate" || row[6] != "yes" {
+				t.Errorf("master lit \"gate\" in this text: %v", row)
+			}
+		}
+	}
+	// The finder lights the capitalised "Bell" that opens the text; master lit
+	// the first lower-case "bell" (the key's first exact occurrence), a
+	// different span, so this light is new.
+	if strings.Join(words, "|") != "Bell" || strings.Join(old, "|") != "" {
+		t.Errorf("words %v, old_exact_lit %v: master lit \"bell\" later, not this span", words, old)
+	}
+}
+
 func TestNearest_TheLongestRunOfKeyWords(t *testing.T) {
 	body := "Two grizzled farmers have squared off near the trough. The fruit seller waves."
 	run, n, s, e := nearest("the feuding farmers", body)
@@ -84,6 +124,21 @@ func TestSharedWord(t *testing.T) {
 	}
 	if got := sharedWord("the", "the guard"); got != "" {
 		t.Errorf("a stop word is no shared word, got %q", got)
+	}
+}
+
+// A room that spawns a creature twice gets its failure line twice (6380's two
+// Hull Wardens); the list holds the noun once.
+func TestReadCollisions_ARepeatedLineIsOneRow(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "c.txt")
+	line := "room 5: noun \"wardens\" stands for the creature Hull Warden; remove it\n"
+	if err := os.WriteFile(p, []byte("## FAILURES (x)\n"+line+line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	got, err := readCollisions(p, map[int]string{5: "a"}, func(zone, id string, cols ...string) { n++ })
+	if err != nil || got != 1 || n != 1 {
+		t.Errorf("returned %d, wrote %d rows, err %v; want 1 and 1", got, n, err)
 	}
 }
 
@@ -202,6 +257,63 @@ func TestReportRoom_ALightThatWasATagIsNotNew(t *testing.T) {
 	}
 	if len(words) != 1 || words[0] != "drum" {
 		t.Errorf("only the untagged idle light is new, got %v", words)
+	}
+}
+
+// reportMobs is reportOne with the given creature names spawned in the room,
+// one spec per distinct name (id 1 up); a name repeated is a repeated spawn.
+func reportMobs(t *testing.T, r *rooms.Room, names ...string) map[string][][]string {
+	t.Helper()
+	t.Cleanup(keywords.SeedKeywordsForTest())
+	specs := map[int]*mobs.Mob{}
+	ids := map[string]int{}
+	for _, n := range names {
+		id, ok := ids[n]
+		if !ok {
+			id = len(ids) + 1
+			ids[n] = id
+			specs[id] = &mobs.Mob{MobId: mobs.MobId(id), Character: characters.Character{Name: n}}
+		}
+		r.SpawnInfo = append(r.SpawnInfo, rooms.SpawnInfo{MobId: id})
+	}
+	t.Cleanup(mobs.SeedMobsForTest(specs, map[int]*mobs.Mob{}))
+	got := map[string][][]string{}
+	reportRoom("z", r, map[int]*rooms.Room{r.RoomId: r}, map[string]bool{}, func(zone, id string, cols ...string) {
+		got[id] = append(got[id], cols)
+	}, newStats(), map[string]bool{}, map[string]bool{})
+	return got
+}
+
+// L8's look_reaches_now is what actions.ResolveLook answers with the room's
+// creatures present, never a rule re-derived here: a noun named in full beats
+// a creature matched only by part of its name (owner 2026-12-07), and a
+// creature named exactly beats the noun. The first three rows are the
+// review's disputed ones (446 "gate", 6269 "the well", 6327 "foreman").
+func TestReportRoom_L8ReachesNowIsWhatResolveLookAnswers(t *testing.T) {
+	for _, c := range []struct{ noun, creature, relation, want string }{
+		{"gate", "City Gate Guard", `shares the word "gate"`, `the noun "gate"`},
+		{"the well", "A Well-Woman", `shares the word "well"`, `the noun "the well"`},
+		{"foreman", "Camp-Foreman Bertt", `shares the word "foreman"`, `the noun "foreman"`},
+		{"wally watchman", "Wally Watchman", `stands for it: its whole name`, `the creature "Wally Watchman"`},
+		// 6392: the name is the noun's whole name, yet the creature lookup does not
+		// match a hyphenated name, so look reaches the noun (the old column said
+		// the creature).
+		{"warden prime", "Warden-Prime", `stands for it: its whole name`, `the noun "warden prime"`},
+	} {
+		r := &rooms.Room{RoomId: 9, Description: "A yard.", Nouns: map[string]string{c.noun: "A thing."}}
+		l8 := reportMobs(t, r, c.creature)["L8-creatures"]
+		if len(l8) != 1 || l8[0][5] != c.relation || l8[0][6] != c.want {
+			t.Errorf("%q beside %q: rows %v, want relation %q and look_reaches_now %q", c.noun, c.creature, l8, c.relation, c.want)
+		}
+	}
+}
+
+// A creature spawned twice is one creature name in the room: one L8 row per
+// noun and name, not one per spawn.
+func TestReportRoom_L8OneRowPerCreatureName(t *testing.T) {
+	r := &rooms.Room{RoomId: 9, Description: "A pen.", Nouns: map[string]string{"mud": "Mud."}}
+	if l8 := reportMobs(t, r, "Mud Boar", "Mud Boar")["L8-creatures"]; len(l8) != 1 {
+		t.Errorf("two spawns of one name gave %d rows: %v", len(l8), l8)
 	}
 }
 
