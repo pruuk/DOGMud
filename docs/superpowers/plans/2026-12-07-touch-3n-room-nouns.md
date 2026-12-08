@@ -2559,7 +2559,23 @@ EOF
 
 - [ ] Gate: `go build ./...`, `go test ./... -count=1` (usercommands unshuffled; touch tests shuffled), the gated root run (Starting point: `DOGMUD_BOOT_SMOKE=1 go test . -count=1`, which holds CI's boot smoke and the spine walk and quest 28 smokes), `go test ./modules/gmcp/ -count=1` with Task 8's three cost tests named, `tools/lint.sh`, `gofmt -l .` empty, `internal/guards/testdata/noun_pending_zones.txt` empty, Task 9's world test passing, and every Task 12 list 6b row that sends `look` to an exit marked by the owner (Task 14 Step 4b).
 - [ ] A local server on a private port from the worktree (dogmud-playtesting: kill only by PID). Screenshots at phone width: the Market Square's text (typed client), Look's long press there, a room with a found hidden noun, the eleven-noun room (two pages). Saved in the main checkout's root as `3n-*.png`.
-- [ ] A punchlist for the owner and Malia, ordinary player steps only (a new character, no admin): the Market Square's highlights, hold Look and tap each noun, `look hearth marks`-style names in full, search for a hidden noun then find it in the list, a dark room shows none, an idle message's highlight, a room with a lockbox showing one Lockbox button. Untracked in the main checkout's root as `touch-3n-punchlist.md`.
+- [ ] **The punchlist for the owner and Malia** (the hands-on test before merge, owner 12-05), untracked in the main checkout's root as `touch-3n-punchlist.md`, in the shape of `_archive/notes/touch-3d-punchlist.md`: on a phone, a fresh character made with `new`, ordinary player steps only (no admin, teleport or spawn). Every line names a real room (its name as the player sees it, never only an id), the walk to it from where the step before ends, and what the player should see. The controller walks every line on the local server first and drops or replaces any it cannot reach as a new character; a step that needs an item says where a new character gets it. The lines, at least:
+  1. **Newcomer room (6258):** the text reads "Dewey, your guide, stands close by"; `look guide` answers not-found; `look hands` gives the look lesson; Dewey's dialogue teaches `look dewey`.
+  2. **Market Square:** the text's nouns are highlighted, each once; hold Look and tap each noun button: each shows that noun's text. A page with more nouns than fit shows a second page.
+  3. **A noun named in full:** a two-word noun (a `look hearth marks`-style name) typed in full shows the noun, and the button does the same.
+  4. **An apostrophe noun:** `look <name with 's>` and the same name without the apostrophe both reach it.
+  5. **A renamed noun** (one of Task 13's ten, e.g. the watercress room): carry the item of that name (forage it there), tap the renamed noun's button: it shows the room noun, not your item; `look watercress` shows your item.
+  6. **A floor item with a short name beside a noun** (the 6293 lamp oil case, if a new character can buy the bottle; otherwise another shipped pair from Task 9's 97-row log): drop it, `look lamp oil` shows the noun, the item's full name shows the item.
+  7. **Your own item with a short name** where a room noun shares that word: `look <word>` shows the noun; typing more of the item's name shows the item (the patch note's advice).
+  8. **A hidden noun:** search for it; once found, it appears in Look's list.
+  9. **A dark room:** no noun is highlighted and Look's list has no nouns.
+  10. **An idle message** that names a noun: it is highlighted when it appears.
+  11. **A lockbox room:** one Lockbox button, not two.
+  12. **A sideways phone** (or the S21): Look's long press shows the same nouns in the sideways column.
+  13. **Regression, as in the 3d list:** Interact then Look, Get, Talk, Attack and Cast each still act as before.
+  14. **Screen reader (optional, if Malia has one on):** a bare noun reads "Look at the loose stone"-style; a capitalised or possessive one reads as written.
+
+  Anything that shows a different thing than the line says is a finding: note the step and what was seen.
 - [ ] Push, open the PR with `gh pr create --repo pruuk/DOGMud` (what players get, the review counts, Task 8's numbers, no closing keyword for #779 or #403), wait for green CI, run the hands-on device pass, then merge.
 
 ## Self-review against the spec
