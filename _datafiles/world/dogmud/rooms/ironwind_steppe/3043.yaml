@@ -7,7 +7,9 @@ description: A broad, flat outcrop on the ridge's south face provides
   in the otherwise dry landscape, the banks of the seasonal creek
   supporting denser vegetation. Further south, the terrain breaks
   into the boar wallows and wolf ravines. The wind is steady but
-  not violent here, blocked partially by the ridge above.
+  not violent here, blocked partially by the ridge above. The outcrop is
+  a level slab of basalt about ten paces across, warm from the sun,
+  its fracture lines looking almost like a road map.
 biome: cliffs
 coord:
   x: 16
@@ -19,10 +21,6 @@ exits:
   south:
     roomid: 3044
 nouns:
-  outcrop: A flat slab of basalt jutting from the ridge face,
-    about ten paces across and remarkably level. The stone is
-    warm from the sun and the surface is etched with natural
-    fracture patterns that look almost like a road map.
   basin: The dry creek basin spread out below, a winding channel
     of sandy banks and occasional green patches where water
     collects. Even from here you can see animal tracks along
@@ -30,8 +28,6 @@ nouns:
 spawninfo:
 - mobid: 209
 - mobid: 230
-noun_labels:
-  outcrop: Out- crop
 idlemessages:
 - The basin below shimmers in the heat, distance blurring the details.
 - A hawk launches from the outcrop edge and plummets toward the basin.

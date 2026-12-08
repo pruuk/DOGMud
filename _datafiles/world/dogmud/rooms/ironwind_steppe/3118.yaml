@@ -11,7 +11,9 @@ description: >-
   land shrubs cluster at its edges where some soil accumulates. The
   flat is exposed in every direction; there is no cover and no shelter
   from the steppe wind. The slope you descended stands east, and the
-  terrain begins to break up again to the north.
+  terrain begins to break up again to the north. The cracks run several
+  inches deep and are filled with windblown silt, and pressing between
+  them gives a faint hollow tap.
 biome: land
 coord:
   x: 26
@@ -23,19 +25,12 @@ exits:
   north:
     roomid: 3119
 nouns:
-  hardpan: The cracked caliche surface of the flat, pale and faintly
-    chalky underfoot. The shrinkage cracks run several inches deep and
-    are filled with wind-deposited silt. Pressing on the surface between
-    the cracks produces a faint hollow tap, as if there is empty space
-    beneath, and there may be. The mineral rings left by evaporated
-    pooling describe the absent water's maximum extent.
   creosote: Low, widely-spaced shrubs clinging to the perimeter of
     the hardpan where a little soil accumulates. Their small leaves
     are coated in sticky aromatic resin. In the heat of the day they
     release a sharp, medicinal smell. They are the first plants willing
     to live here, and nearly the last.
 noun_labels:
-  hardpan: Hard- pan
   creosote: Creo- sote
 idlemessages:
 - The hardpan crunches under your weight, each step ringing slightly

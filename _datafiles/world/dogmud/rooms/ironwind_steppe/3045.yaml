@@ -7,7 +7,9 @@ description: A shallow ravine opens here where seasonal rains once
   steep, cut into the steppe soil by years of water flow. Exposed
   tree roots reach across the banks like grasping fingers, and
   clumps of coarse grass grow wherever moisture lingers in the
-  sand. The ravine winds south, deepening as it goes.
+  sand. The ravine winds south, deepening as it goes. The stones run
+  from pebble-sized to fist-sized, and dark watermarks stain the banks
+  at various heights.
 biome: land
 coord:
   x: 12
@@ -21,10 +23,6 @@ exits:
   south:
     roomid: 3046
 nouns:
-  bed: A dry creek bed of pale sand and smooth, rounded stones.
-    The stones range from pebble-sized to fist-sized, all worn
-    smooth by water that no longer flows here. Dark watermarks
-    stain the bank walls at various heights.
   roots: Exposed tree roots reaching across the eroded bank,
     their bark worn smooth by seasonal flooding. Some form
     natural handholds for climbing in and out of the ravine.

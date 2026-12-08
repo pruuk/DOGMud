@@ -8,7 +8,8 @@ description: The sagebrush grows unusually dense here, the bushes
   in any direction. The sage scent is overwhelming, thick and
   medicinal, and the buzzing of insects fills the air. Feathers
   and tufts of fur caught on branches show this is heavily
-  trafficked by wildlife.
+  trafficked by wildlife. These are the oldest and tallest bushes on the
+  flats, and they give good cover to small and mid-sized animals.
 biome: land
 coord:
   x: 13
@@ -24,15 +25,10 @@ exits:
   south:
     roomid: 3047
 nouns:
-  thicket: A dense tangle of mature sagebrush, the oldest and
-    tallest on the flats. The bushes have grown together into
-    a near-impenetrable mass that provides excellent cover for
-    small and medium-sized animals.
   feathers: Scattered feathers caught on sagebrush twigs,
     brown and grey, probably from grouse or hawks. Mixed with
     tufts of grey and brown fur from rabbits and rodents.
 noun_labels:
-  thicket: Thick- et
   feathers: Feath- ers
 spawninfo:
 - mobid: 211

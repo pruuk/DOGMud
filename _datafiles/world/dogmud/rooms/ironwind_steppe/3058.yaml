@@ -6,7 +6,9 @@ description: The dry creek basin widens and shallows here as the
   gentle slopes, and the creek bed spreads into a broad wash of
   sand and gravel. Beyond, the land opens into the lower regions
   of the steppe, with boar wallows to the southwest and wolf ravines
-  to the south. The ground is drier here, the sand pale and fine.
+  to the south. The ground is drier here, the sand pale and fine. Past
+  floods sorted the wash, coarse gravel near the banks and fine sand
+  toward the center, and tracks pattern its smooth surface.
 biome: land
 coord:
   x: 13
@@ -17,11 +19,6 @@ exits:
     roomid: 3057
   south:
     roomid: 3081
-nouns:
-  wash: A broad fan of deposited sand and gravel where the creek
-    basin opens out. The material is sorted by past floods, with
-    coarser gravel near the banks, fine sand toward the center.
-    Footprints and tracks pattern the smooth surface.
 spawninfo:
 - mobid: 207
 - mobid: 206

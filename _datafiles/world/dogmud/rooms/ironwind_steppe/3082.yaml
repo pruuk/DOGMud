@@ -8,7 +8,8 @@ description: A clearing in the ravine where the wolves bring their
   in places where wolves have buried surplus meat. A small
   totem juts from the stained earth nearby. The smell
   is strong and primal. Crows and other scavengers hop around
-  the edges, waiting for the wolves to finish.
+  the edges, waiting for the wolves to finish. The soil is saturated
+  with old blood.
 biome: land
 coord:
   x: 13
@@ -24,9 +25,6 @@ exits:
   south:
     roomid: 3083
 nouns:
-  ground: Dark-stained earth, the soil saturated with old blood.
-    Shallow scrapes where wolves have buried meat for later
-    are visible as disturbed patches of earth.
   totem: Half-buried among the bones and debris, a small wooden
     carving juts from the stained earth. It depicts a wolf mid-howl,
     carved from steppe cedar with a leather cord at the base. It

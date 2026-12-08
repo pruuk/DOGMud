@@ -7,7 +7,8 @@ description: A narrow trail switchbacks up the western face of the
   drop on the other. Tough, low-growing plants cling to the
   rocky soil, and the occasional pine offers a handhold. The
   view to the west is already impressive. The sagebrush flats
-  spread out below like a rumpled grey-green carpet.
+  spread out below like a rumpled grey-green carpet. The trail itself is
+  packed earth and bare stone, worn smooth in places.
 biome: cliffs
 coord:
   x: 14
@@ -23,9 +24,6 @@ exits:
   east:
     roomid: 3036
 nouns:
-  trail: A narrow switchback trail worn into the ridge face by
-    the passage of animals over many years. The surface is a mix
-    of packed earth and exposed stone, worn smooth in places.
   view: The western view reveals the full expanse of the sagebrush
     flats, stretching back toward the distant pale line of
     Thornwall's city walls. The scale of the steppe is immense

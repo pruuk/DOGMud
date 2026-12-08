@@ -8,7 +8,9 @@ description: A broad shelf of exposed rock juts from the ridge's western
   The shelf offers commanding views of the flats below and is
   sheltered from above by an overhang of darker stone. Raptor
   droppings and scraps of prey streak the rock, and deep scratches
-  from talons score the surface near the edge.
+  from talons score the surface near the edge. The stone is remarkably
+  level, and its quartz veins glitter in the light. Raptors clearly
+  use the shelf as a perch and feeding station.
 biome: cliffs
 coord:
   x: 14
@@ -22,10 +24,6 @@ exits:
   west:
     roomid: 3012
 nouns:
-  shelf: A flat expanse of wind-polished stone, naturally formed
-    and remarkably level. The quartz veins catch the light and
-    glitter. This is clearly a popular raptor perch and feeding
-    station.
   overhang: Dark basalt overhanging the shelf, providing shelter
     from rain and sun. The underside is smooth, carved by
     centuries of wind-driven grit.
@@ -33,14 +31,10 @@ nouns:
     crystal catches the light. It hums faintly and feels warm
     to the touch, distinctly different from the surrounding
     stone. A geomancer would recognize this as windstone.
-  windstone: Among the white quartz veins, a streak of pale blue
-    crystal catches the light. It hums faintly and feels warm
-    to the touch, distinctly different from the surrounding
-    stone. A geomancer would recognize this as windstone.
+  windstone: ":crystal"
 noun_labels:
   overhang: Over- hang
   crystal: Crys- tal
-  windstone: Wind- stone
 containers:
   veins: {}
 spawninfo:

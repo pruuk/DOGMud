@@ -7,7 +7,8 @@ description: A narrow gully cuts through the ground here, carved by
   and exposed roots. The bottom is sandy and dry except after rain.
   Small animals have burrowed into the gully walls, leaving a
   network of holes. The surrounding steppe grass grows tall along
-  the gully's lip, providing cover for anything hiding below.
+  the gully's lip, providing cover for anything hiding below. Gravel
+  mixes with the sand on the gully bottom.
 biome: land
 coord:
   x: 10
@@ -17,10 +18,6 @@ exits:
   north:
     roomid: 3007
 nouns:
-  gully: A natural drainage channel about four feet deep, with walls
-    of packed earth. Tree roots poke from the sides in places. The
-    bottom is a mix of sand and gravel, dry now but clearly a
-    watercourse during heavy rains.
   holes: Small burrow entrances dot the gully walls, round, clean-
     edged holes the width of a fist. Scratch marks around some of
     them suggest active use.

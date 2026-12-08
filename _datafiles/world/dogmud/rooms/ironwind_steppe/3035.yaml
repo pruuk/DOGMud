@@ -8,7 +8,9 @@ description: You stand on the narrow crest of Ironwind Ridge, the
   west, the sagebrush flats stretch to the distant walls of
   Thornwall; to the east, the land drops away into broken coulees
   and ravines. The ridge runs north-south, its crest a jagged
-  line of dark stone against the sky.
+  line of dark stone against the sky. The basalt is worn smooth on top
+  and warm underfoot from the sun, and the slope drops away steeply on
+  either side.
 biome: cliffs
 coord:
   x: 15
@@ -24,10 +26,6 @@ exits:
   east:
     roomid: 3041
 nouns:
-  crest: The narrow spine of the ridge, a blade of dark basalt
-    worn smooth on top by wind and weather. The rock is warm
-    underfoot from absorbed sunlight. On either side the slope
-    drops away steeply.
   view: From the ridge crest, the entire Ironwind Steppe is laid
     out before you. To the west, the grey-green flats and the
     distant city. To the east, dark volcanic coulees and deep

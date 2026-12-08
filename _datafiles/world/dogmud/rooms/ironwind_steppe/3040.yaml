@@ -11,6 +11,8 @@ description: A natural alcove in the ridge's eastern face, sheltered
   lockbox is wedged into a crack
   near the back wall, half-hidden by the overhang's shadow. It is
   Halix the steppe forager's, bound in waxed leather and iron strapwork.
+  The overhang reaches several feet out, and the sand floor is packed
+  hard by use.
 biome: cliffs
 coord:
   x: 16
@@ -24,10 +26,6 @@ exits:
   south:
     roomid: 3041
 nouns:
-  alcove: A natural hollow in the rock face, deep enough to provide
-    real shelter from wind and rain. The overhang extends several
-    feet out, keeping the interior dry. The sand floor is packed
-    hard by use.
   marks: Scratches in the rock wall, some clearly tallies (groups
     of five with a cross-stroke), others more ambiguous. One set
     might be a crude map showing the ridge and surrounding terrain.
