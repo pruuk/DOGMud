@@ -56,6 +56,9 @@ nouns:
     the bramble provides, brown and curl-edged and damp
     underneath. The smell is of slow cold decay, not
     unpleasant, just the forest floor doing its work.
+noun_labels:
+  bramble: Bram- ble
+  thorn windfall: Wind- fall
 idlemessages:
 - a wren flushes from the bramble and is gone
 - ''

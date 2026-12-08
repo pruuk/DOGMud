@@ -42,7 +42,8 @@ import (
 //     recount 10 do (5603 cut flowers, 5521 spent wax wrapper, 4114 and 4178
 //     lake mint, 4178 cattail down, 4148, 4164 and 4179 watercress, 4166
 //     blood moss, 4171 oak bark); Task 13 renames them and their zones stay
-//     pending until it does. 4166's item is "Blood-moss": FindItem's
+//     pending until it does (4164, 4166 and 4171 renamed with
+//     the_fernway_south). 4166's item is "Blood-moss": FindItem's
 //     util.NormalizeForMatch keeps the hyphen, so today `look blood moss`
 //     happens to reach the noun, but the names are one name in NameForm and
 //     the rule counts names, not one matcher's accident.

@@ -38,8 +38,8 @@ nouns:
     by years of small hooves gathering here.
   mineral seep: |
     The ground here tastes faintly of salt and iron
-    where the soil is damp. It is a slow underground mineral
-    seep that brings trace salts to the surface year-
+    where the soil is damp. It is a slow underground
+    mineral seep that brings trace salts to the surface year-
     round, keeping the patch wet and drawing deer even
     when salt is scarce elsewhere in the forest.
   deer trails: |
@@ -56,6 +56,8 @@ nouns:
     surface, the grain of the soil polished in the
     direction of each stroke, older and deeper at the
     center of the lick.
+noun_labels:
+  mineral seep: Seep
 idlemessages:
 - a doe and her fawn appear at the lick edge, then are gone
 - ''

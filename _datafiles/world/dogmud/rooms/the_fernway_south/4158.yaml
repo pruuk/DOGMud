@@ -50,6 +50,8 @@ nouns:
     the shaded forest floor around it. The bees work the
     sun-patch's edge as much as the tree, gathering from the
     low clover that grows where the light reaches.
+noun_labels:
+  honeycomb: Honey- comb
 idlemessages:
 - a single bee hovers in front of you, then is gone
 - ''

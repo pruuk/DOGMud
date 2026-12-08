@@ -9,10 +9,9 @@ description: >
   most of the eddy, dense and ankle-deep at the bank's
   edge. The smell of it is strong and peppery, the kind of
   green pungency that sharpens the nose. Along the muddy
-  bank, where the watercress gives way to open ground,
-  patches of dark red-brown
-  blood-moss carpet the earth
-  in low spreading mats. It is a dyer's ingredient and an
+  bank, where the watercress gives way to open ground, a
+  dark red-brown blood-moss bed carpets the earth in low
+  spreading mats. It is a dyer's ingredient and an
   alchemist's staple, found only where the ground stays
   perpetually wet. The soft-mud
   underfoot gives with every step and holds boot-prints
@@ -38,7 +37,7 @@ nouns:
     floating thick at the surface and rooted in the mud
     below. It is pungent and peppery, ready to harvest by the
     handful, the leaves broad and dark green.
-  blood moss: |
+  blood moss bed: |
     Patches of dark red-brown blood-moss spread across the
     soft mud at the eddy's bank. It is low and flat, the color
     of old rust, keeping the soil together where the ground
@@ -49,6 +48,10 @@ nouns:
     The watercress roots hold the soil together where it
     grows, but beyond the mat's edge the ground is bare
     and gives freely.
+  cress mat: ":watercress mat"
+noun_labels:
+  watercress mat: Cress mat
+  blood moss bed: Moss bed
 idlemessages:
 - the eddy turns slowly, watercress drifting
 - ''

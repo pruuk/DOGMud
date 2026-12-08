@@ -3,7 +3,7 @@ zone: The Fernway South
 title: Tangled Bracken
 description: >
   The trail narrows here to a single dark line pressed through
-  a wall of bracken-wall that rises
+  a bracken wall that rises
   well above head-height on both sides, green and dense and
   close, the fronds arching overhead until the sky is little
   more than a shifting green ribbon above the path. The smell
@@ -49,6 +49,8 @@ nouns:
     flies and beetles and smaller things living in the fern-shade
     where the light never quite reaches. It is not loud but it
     is constant, the sound of the bracken being alive.
+noun_labels:
+  bracken wall: Wall
 idlemessages:
 - a fern frond brushes your arm
 - ''

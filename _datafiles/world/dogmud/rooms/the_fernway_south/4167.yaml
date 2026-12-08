@@ -51,6 +51,8 @@ nouns:
     browse-line's edge: the neat, pellet-form sign of
     animals that passed through casually, grazing as they
     moved, unhurried.
+noun_labels:
+  droppings: Drop- pings
 idlemessages:
 - a doe steps into the open, freezes, and is gone
 - ''

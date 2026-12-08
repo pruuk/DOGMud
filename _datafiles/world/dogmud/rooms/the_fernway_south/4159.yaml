@@ -12,7 +12,7 @@ description: >
   ground a network of hare-paths
   threads through the cover: low cropped passages through
   the grass, packed by small fast feet into hard smooth
-  channels. The earth inside each run is cool and damp even
+  channels. The earth inside each hare path is cool and damp even
   in dry weather, the soil finely patterned with tiny
   prints. Fresh droppings lie in
   small clusters along the path edges. The meadow is in
@@ -56,6 +56,8 @@ nouns:
     of sky and to let the light come in flat and whole rather
     than filtered through leaves. A hawk's thermal might use
     this gap; their shadows cross it often enough.
+noun_labels:
+  droppings: Drop- pings
 idlemessages:
 - a hare freezes briefly at the meadow edge, then bolts
 - ''

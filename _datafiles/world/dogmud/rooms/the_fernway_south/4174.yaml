@@ -55,6 +55,8 @@ nouns:
     the leaf-litter of the deeper forest, a sign the woodland
     is giving ground to the steppe. The top layer crumbles
     instead of compressing underfoot.
+noun_labels:
+  hawthorn: Haw- thorn
 idlemessages:
 - south wind moves the hawthorn briefly
 - ''

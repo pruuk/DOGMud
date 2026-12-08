@@ -51,6 +51,8 @@ nouns:
     the wallow, drawn by the smell and the standing water.
     They take no particular notice of anything; brushed
     away they drift back without apparent annoyance.
+noun_labels:
+  scratching tree: Tree
 idlemessages:
 - a fly lands and is brushed off
 - ''

@@ -51,6 +51,8 @@ nouns:
     spaced and deliberate, the stride of a bird in no
     hurry. Recent enough that they have not filled with
     water.
+noun_labels:
+  minnows: Min- nows
 idlemessages:
 - minnows scatter and re-form in the pool
 - ''

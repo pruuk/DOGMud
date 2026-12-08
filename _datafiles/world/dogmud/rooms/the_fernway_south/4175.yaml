@@ -48,6 +48,9 @@ nouns:
     the steppe meets the sky. The Dustwalk lies somewhere out
     there beyond sight. You do not go that way today; the
     forest path behind you leads back to safety.
+noun_labels:
+  scoured stones: Stones
+  south horizon: Hori- zon
 idlemessages:
 - south wind moves the pale-grass in long even waves
 - ''

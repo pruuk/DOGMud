@@ -36,7 +36,6 @@ stillwater_marsh
 the_confluence
 the_empty_reach
 the_fernway
-the_fernway_south
 the_foldweave
 thornwall_city
 thornwall_outskirts

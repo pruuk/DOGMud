@@ -59,6 +59,9 @@ nouns:
     still too thin and scattered to shade out the competition
     below. In another decade they will close the gap; for now
     they race each other for the sky.
+noun_labels:
+  mushrooms: Mush- rooms
+  saplings: Sap- lings
 idlemessages:
 - a woodpecker drums briefly somewhere east
 - ''

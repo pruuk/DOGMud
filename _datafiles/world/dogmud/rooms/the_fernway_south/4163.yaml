@@ -61,6 +61,9 @@ nouns:
     beech-mast by years of small regular feet. They run with
     the purpose of long-established routes, not casual
     wandering.
+noun_labels:
+  dappled light: Light
+  path junction: Junc- tion
 idlemessages:
 - a beech-nut falls and bounces off a root
 - ''

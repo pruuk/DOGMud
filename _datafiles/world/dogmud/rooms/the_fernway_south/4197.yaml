@@ -58,6 +58,8 @@ nouns:
     bedding pallet. It is Kessa the fernway forager's, a hand-cut
     hardwood box with a brass hasp and a lock worn smooth
     from patient use. She keeps the surplus of her cycles here.
+noun_labels:
+  firepit: Fire- pit
 mutators:
 - mutatorid: sanctuary
 idlemessages:

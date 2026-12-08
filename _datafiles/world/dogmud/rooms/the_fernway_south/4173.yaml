@@ -44,11 +44,15 @@ nouns:
     dusted pale with pollen. They move without urgency, the
     methodical pace of creatures doing exactly what they came
     here to do.
+  bees: ":bumblebees"
   sun warmth: |
     The clearing catches direct afternoon sun and holds it.
     It is a warmth that settles between the foxglove spikes and
     collects in the still air. It is a comfortable place to
     rest; the warmth is real and the smell is pleasant.
+noun_labels:
+  foxglove: Fox- glove
+  bumblebees: Bees
 idlemessages:
 - a bumblebee emerges from a foxglove and lands on the next one
 - ''
