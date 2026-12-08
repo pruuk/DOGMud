@@ -63,6 +63,9 @@ nouns:
     well, another from the well west toward the inn yard.
     People have walked here often enough to leave a record
     in stone.
+noun_labels:
+  retaining wall: Wall
+  flagstone: Flag- stone
 idlemessages:
 - A pail clangs against the well's stone lip as someone draws water.
 - Two <ansi fg="mobname">gulls</ansi> wheel low over the square, shouting at each other.

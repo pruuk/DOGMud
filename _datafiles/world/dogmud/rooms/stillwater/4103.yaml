@@ -5,14 +5,14 @@ description: >
   Warm yellow lamplight, the smell of frying butter, and the
   low murmur of voices fill the inn's common room, a long
   low space under a beamed ceiling, with a long pine
-  bar running the northern wall
-  and a stone hearth on the
-  eastern that radiates heat across the room even at midday.
+  bar running the northern wall, the inn's kitchen through
+  an arch behind it, and a stone hearth on the eastern
+  that radiates heat across the room even at midday.
   Half a dozen tables of mixed
   sizes scatter the dark-plank floor, with a slate of the
   day's fare hung beside the bar. The front door stands open
   onto the inn's yard, a
-  packed-earth waiting space hung with weathered fishing-net
+  packed-earth waiting space hung with weathered net
   bunting and bordered by a hitching rail, a carved
   sign of a leaping pike swaying
   over the threshold. A plank
@@ -99,6 +99,10 @@ nouns:
     with a smooth river-stone the size of a fist. The frame
     above it bears the carved leaping-pike sign; through
     the opening, the yard and the road beyond.
+noun_labels:
+  kitchen: Kit- chen
+  hitching rail: Rail
+  net bunting: Bunt- ing
 idlemessages:
 - A log shifts in the hearth, sending up a small puff of sparks.
 - Someone at the corner table laughs softly at a joke nobody else can hear.

@@ -67,6 +67,11 @@ nouns:
     along which a finished hull is launched into the
     water. Currently empty between launches; the
     next launch is perhaps three weeks out.
+noun_labels:
+  slipway: Slip- way
+  shavings: Shav- ings
+  patterns: Pat- terns
+  brazier: Bra- zier
 idlemessages:
 - A drawknife pulls along an oak plank with a long satisfying scrape.
 - The pitch in the iron pot mutters faintly as the brazier shifts.

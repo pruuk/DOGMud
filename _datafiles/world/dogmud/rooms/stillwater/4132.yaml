@@ -57,6 +57,8 @@ nouns:
     skinned over. Heated and brushed into the seams
     of a finished cask to seal them watertight. The
     smell is faintly tarry.
+noun_labels:
+  cottages: Cot- tages
 idlemessages:
 - The cooper's adze rasps against oak, pauses, and rasps again.
 - A drawknife pulls along a stave with a long satisfying scrape.

@@ -55,6 +55,9 @@ nouns:
     plinth beside the trough, the handle's paint long
     worn to bare iron. A few firm pulls bring up cold
     lake-aquifer water.
+noun_labels:
+  hayloft: Hay- loft
+  paddock: Pad- dock
 idlemessages:
 - A horse stamps in one of the stalls and blows a long breath through its nose.
 - A few wisps of straw drift down from the hayloft's edge.

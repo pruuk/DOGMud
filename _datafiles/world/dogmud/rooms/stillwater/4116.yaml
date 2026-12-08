@@ -70,6 +70,10 @@ nouns:
     them was the project of the last constable's third
     summer, and most of the older ones are stamped with
     a smith's mark you can almost make out.
+  wharf: ":wharves"
+noun_labels:
+  wharves: Wharf
+  pilings: Pil- ings
 idlemessages:
 - A skiff's mooring rope creaks slowly against an iron bollard.
 - A gull drops to the table, snatches a scrap, and lifts away.

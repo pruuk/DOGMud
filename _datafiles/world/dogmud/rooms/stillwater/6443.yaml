@@ -21,6 +21,13 @@ coord:
 exits:
   up:
     roomid: 4107
+nouns:
+  enchanting circle: A wide ring of fitted stone set into the
+    floor, with thin channels cut into it in curves that meet at
+    the centre. The channels are stained dark where catalyst has
+    spilled and soaked in over the years.
+noun_labels:
+  enchanting circle: Circle
 spawninfo:
 - mobid: 9588
 x: -10

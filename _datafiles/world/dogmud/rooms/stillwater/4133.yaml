@@ -7,7 +7,7 @@ description: >
   creek at the western edge of
   town: Mill Creek, fed from the sluice pond above the
   watermill and running south here to empty into the lake
-  beyond. The bridge's hand-rails are worn smooth where
+  beyond. The bridge's rails are worn smooth where
   generations of millers and water-haulers have leaned
   against them. The water below is shallow and clear, the
   bottom dark with peat. A stone bench
@@ -56,6 +56,8 @@ nouns:
     degree or two. A small school of minnows holds
     against the current near the western bank,
     occasionally dispersing and reforming.
+noun_labels:
+  footbridge: Foot- bridge
 idlemessages:
 - The creek runs steadily under the bridge with a low constant burble.
 - A dipper-bird darts down to the water, vanishes briefly under the surface, and lifts away.

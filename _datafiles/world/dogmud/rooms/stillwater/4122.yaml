@@ -60,6 +60,12 @@ nouns:
     party of pilgrims from up the road. None of them
     linger here long; the pillars are an entry, not
     a destination.
+  prayer: ":inscription"
+  faithful: ":worshippers"
+noun_labels:
+  inscription: Prayer
+  pillars: Pil- lars
+  worshippers: Faith- ful
 idlemessages:
 - An old woman with a basket of cut flowers walks past you toward the temple, head bent.
 - A wind-bell hung somewhere out of sight rings once, very faintly.

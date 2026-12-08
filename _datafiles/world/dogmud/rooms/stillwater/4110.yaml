@@ -9,8 +9,8 @@ description: >
   A long pine counter divides the
   room front-to-back, and behind it a heavy iron
   strongbox sits bolted to the
-  floor in the corner. The northern wall holds a layered
-  bounty board, a patchwork of
+  floor in the corner. The northern wall holds a bounty
+  board amid layered postings, a patchwork of
   wanted notices, bounty offers, public-record entries, and
   faded curling sheets that no one has been bothered to take
   down. The back of the room is closed off by a row of thick
@@ -98,6 +98,11 @@ nouns:
     just below the eaves. It lets in lake-light and a
     steady cool draft, and is too small for a grown person
     to climb through.
+  box: ":strongbox"
+noun_labels:
+  counter: Coun- ter
+  strongbox: Box
+  postings: Post- ings
 idlemessages:
 - A page on the postings-wall lifts in the draft and settles back.
 - A scratchy-pen sound comes briefly from where the constable works at his ledger.

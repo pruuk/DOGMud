@@ -71,6 +71,8 @@ nouns:
     worn glassy where the carver sits for long
     hours. A small footrest runs the length of the
     bench at stool-height for the same reason.
+noun_labels:
+  windows: Win- dows
 idlemessages:
 - A small file scrapes briefly against silver somewhere along the bench, then stops.
 - The temple's font-trickle is faintly audible from below.

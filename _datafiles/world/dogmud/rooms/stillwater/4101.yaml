@@ -45,6 +45,10 @@ nouns:
     backs turned to the road. Kitchen-smoke threads up from
     half a dozen chimneys. Through one open shutter, a woman
     is humming as she works dough on a board.
+noun_labels:
+  milestone: Mile- stone
+  flagstone: Flag- stone
+  cottages: Cot- tages
 idlemessages:
 - A woman's voice, low and tuneless, drifts from a kitchen window, a working-song without words.
 - Pale woodsmoke catches the breeze and bends sideways above the slate roofs.

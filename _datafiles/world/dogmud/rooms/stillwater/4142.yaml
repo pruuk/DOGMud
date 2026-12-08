@@ -69,6 +69,9 @@ nouns:
     polished within the last month. A small wooden
     name-plate on the harness reads "Patience" in
     the same painted hand as the wagon.
+noun_labels:
+  clearing: Clear- ing
+  hitching post: Post
 idlemessages:
 - A small breeze stirs the cold ash in the nearest fire ring and lifts a thin grey thread.
 - The mule shifts its weight against the hitch and blows a long breath through its nose.

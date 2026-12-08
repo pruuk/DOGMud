@@ -88,6 +88,9 @@ nouns:
     arrangement with the temple. The lid latches
     flush, the hasp worn smooth from years of
     careful keying.
+noun_labels:
+  candles: Can- dles
+  windows: Win- dows
 idlemessages:
 - The font's overflow runs in its steady soft sheet, the same sound it has always made.
 - A candle on the altar gutters once and recovers.

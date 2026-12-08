@@ -73,6 +73,14 @@ nouns:
     of a counting house in any harbor town. Someone
     has scratched a small pearl into the anchor's ring
     in fresher work, local amendment.
+  bell: A small brass bell at the end of the counter, its
+    dome polished by many thumbs. One light tap brings
+    the clerk to the counter.
+  box: ":strongbox"
+noun_labels:
+  anchor and scales: Scales
+  counter: Coun- ter
+  strongbox: Box
 spawninfo:
 - mobid: 356
   message: The counting house clerk looks up from the ledger.

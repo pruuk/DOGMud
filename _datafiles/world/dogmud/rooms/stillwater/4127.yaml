@@ -59,6 +59,8 @@ nouns:
     you can make out faint long parallel
     scratch-marks on the lower courses, recent,
     not lichen-filled.
+noun_labels:
+  passage: Pas- sage
 idlemessages:
 - The steady drip from somewhere ahead sounds again.
 - A small wave of disturbed water laps faintly against the basalt.

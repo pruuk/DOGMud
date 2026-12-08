@@ -75,6 +75,10 @@ hidden_nouns:
     hidden_description: |
       A wedge of smaller driftwood is set just inside the larger log,
       too neat to be the lake's work.
+noun_labels:
+  freshwater clams: Clams
+  pebbles: Peb- bles
+  loose driftwood: Drift- wood
 idlemessages:
 - A pebble shifts under the lap of a small wave with a flat dry click.
 - A gull drops onto the driftwood log, considers you, and lifts away.

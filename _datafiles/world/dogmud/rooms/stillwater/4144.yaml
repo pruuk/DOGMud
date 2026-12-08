@@ -68,6 +68,9 @@ nouns:
     hollow's floor is gentler ground than the stone
     around it; an early settler chose this spot for
     reasons of shelter and approach.
+noun_labels:
+  foundation: Foun- dation
+  doorpost: Door- post
 idlemessages:
 - The lake-wind passes through the broken doorframe with a low even sound.
 - A piece of old mortar gives way somewhere in the foundation and clicks down through the moss.

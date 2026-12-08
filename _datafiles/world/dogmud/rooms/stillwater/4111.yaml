@@ -6,7 +6,8 @@ description: >
   simple arch set across the
   road's northern shoulder. Beyond the arch, the paving
   gives way to pressed gravel, and the road runs northward
-  into rolling country before bending out of sight. A
+  into rolling country before bending out of sight, a wide
+  view of pasture and hedgerow. A
   weathered milestone stands at
   the road's shoulder under the arch, its inscribed face
   turned northward, naming a destination most travelers in
@@ -56,6 +57,8 @@ nouns:
     a clear day a smudge of distant smoke on the
     northern horizon might be a farmstead; on a cloudy
     day it is just the cloud.
+noun_labels:
+  milestone: Mile- stone
 idlemessages:
 - The lake-wind whistles softly between the arch's posts.
 - A wagon passes on the road north, the driver lifting a hand to the constable's lantern as he goes under.

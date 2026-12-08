@@ -90,6 +90,11 @@ hidden_nouns:
     hidden_description: |
       The turf at the foot of Elgar's marker is slightly raised, as if
       disturbed and patted back not long ago. Try <ansi fg="command">look disturbance</ansi>.
+noun_labels:
+  cemetery: Ceme- tery
+  monument: Monu- ment
+  Elgar's grave: Grave
+  disturbance: Distu- rbance
 idlemessages:
 - The lake-wind moves through the cemetery with a low constant rush.
 - A piece of old lichen frays loose from a marker and is carried briefly across the gravel.

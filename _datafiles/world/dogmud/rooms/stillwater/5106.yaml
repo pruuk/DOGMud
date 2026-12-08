@@ -49,6 +49,9 @@ nouns:
     center has no handle on this side, only a keyhole, visible but
     unreachable. The bars are polished smooth at shoulder-height where
     every occupant has eventually stood and gripped them.
+  marks: ":scratches"
+noun_labels:
+  scratches: Marks
 idlemessages:
 - Footsteps cross the floor above, slow and unhurried.
 - A draft slips through the window slit, carrying the cold smell of the lake.

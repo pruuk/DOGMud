@@ -70,6 +70,8 @@ nouns:
     soft. The eye almost recognises the patterns
     before deciding not to. Renn could tell you what
     they were if you asked, and probably will not.
+noun_labels:
+  wardstones: Ward- stones
 idlemessages:
 - The lake-wind moves between the wardstones with a low resonant sound, almost a chord.
 - Smoke threads steady from the hut's small chimney.

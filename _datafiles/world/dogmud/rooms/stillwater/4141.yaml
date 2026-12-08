@@ -71,6 +71,8 @@ nouns:
     small flat slab of stone serves as a kneeling
     pad at the water-edge; an iron crook drives into
     the bank beside it for hanging a bucket.
+noun_labels:
+  willows: Wil- lows
 idlemessages:
 - The pond's surface is perfectly still, then a single ring expands from a fish coming up after a bug.
 - The sluice gate's flow trickles steadily over its top edge with a low constant murmur.

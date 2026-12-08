@@ -53,6 +53,9 @@ nouns:
     holding a chipped enamel basin and a clay jug of water.
     A folded square of rough towel is draped over the rim
     of the basin. Functional, uncomplicated.
+noun_labels:
+  bedsteads: Bed- steads
+  washstand: Wash- stand
 idlemessages:
 - The shutter at the gable knocks softly against the frame in the lake-wind.
 - Below, in the common room, a low murmur of voices rises briefly, then settles.

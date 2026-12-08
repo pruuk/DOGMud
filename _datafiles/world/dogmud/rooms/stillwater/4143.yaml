@@ -69,6 +69,8 @@ nouns:
     tapestry-bone, a small pair of shears. The basket
     is older than the shuttles; the willow has gone
     silver-pale with handling.
+noun_labels:
+  shuttle: Shut- tle
 idlemessages:
 - The loom-shuttle clacks once across the warp, pauses, and clacks back the other way.
 - A small thread is bitten off with a small dry sound.

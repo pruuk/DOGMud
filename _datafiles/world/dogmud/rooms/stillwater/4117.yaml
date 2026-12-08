@@ -6,8 +6,8 @@ description: >
   fills the small fenced yard north of the docks, a long
   open space with two rows of tall A-shaped
   frames spread with mended
-  fishing nets stretched taut to dry. Wooden
-  shuttle-needles and balls of
+  fishing nets stretched taut to dry. A wooden
+  shuttle and balls of
   waxed twine sit in a basket beside a low working
   bench, where the day's mending
   is done in long patient sessions. A bucket of
@@ -57,6 +57,8 @@ nouns:
     bench. The thinnest is for fine work, repairing
     fly-tackle and small mesh; the heaviest could
     moor a barge.
+noun_labels:
+  shuttle: Shut- tle
 idlemessages:
 - A drying frame creaks once as the wind catches the netting.
 - Somewhere in the yard a wooden shuttle clicks against a frame.

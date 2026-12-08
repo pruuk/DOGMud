@@ -55,7 +55,8 @@ nouns:
     half-fleshed mottled lake-eel hide is currently
     pinned to the bench, the fleshing only partly
     done. It is Garth's afternoon work, set aside when
-    the bell rang for noon.
+    the bell rang for noon. The tanner's tools hang on
+    leather loops above it.
   tools: A row of fleshing-knives, scrapers, and
     bone-handled awls hang from leather loops above
     the scraping bench. The blades are kept honed
@@ -68,6 +69,8 @@ nouns:
     business end is dark with years of use; the
     handle is wrapped in a tight binding of waxed
     leather where the tanner grips it.
+noun_labels:
+  scraping bench: Bench
 idlemessages:
 - A drop falls from one of the steeping hides into a small puddle on the floor.
 - The tannin vat is briefly stirred by the paddle, then settles back to a dark mirror.

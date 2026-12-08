@@ -31,7 +31,7 @@ nouns:
     at the docks when winter shuts the lake down for working.
     The greens and ambers catch any low light and throw it
     back as muted colour. Even a soft wind sets them tapping
-    against each other, and the ringing carries, a sound
+    against each other, and the ringing carries, a chime
     travelers learn to listen for on the road north, the
     first sign Stillwater is close.
   chime: (See fishing floats. The chime is the same string
@@ -51,6 +51,8 @@ nouns:
     The keystone bears a worn carving of a leaping pike, the
     town's old sigil, predating the current bloodline by some
     generations. Lichen has filled the deeper grooves.
+noun_labels:
+  fishing floats: Floats
 idlemessages:
 - The fishing floats above the arch tap against each other and ring in the lake-wind.
 - A wagon rumbles past on the road, the driver lifting a hand before turning into town.

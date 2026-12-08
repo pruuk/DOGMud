@@ -49,6 +49,8 @@ nouns:
     nearly black from generations of forge-smoke blowing
     across in the lake-wind. Most have their rear shutters
     firmly closed.
+noun_labels:
+  cottages: Cot- tages
 hidden_nouns:
   loose stone:
     on: wall

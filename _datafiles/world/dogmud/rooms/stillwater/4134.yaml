@@ -59,6 +59,9 @@ nouns:
     grandfather set the prices generations ago and
     her father swore on his deathbed not to raise
     them, and she has kept the oath.
+noun_labels:
+  chimney: Chim- ney
+  counter: Coun- ter
 idlemessages:
 - The smell of fresh bread strengthens briefly as the oven door is opened and shut.
 - The baker's wooden peel scrapes briefly across the brick floor of the oven.

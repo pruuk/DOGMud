@@ -59,6 +59,8 @@ nouns:
     Lakewind Packet to New Plymouth and the Grey Heron
     to the Confluence, rubbed clean and rewritten every
     time the wind changes its mind.
+noun_labels:
+  sailings board: Board
 idlemessages:
 - A skiff bumps gently against the pier with a hollow timber knock.
 - The bronze bell trembles in a stronger gust but does not ring.

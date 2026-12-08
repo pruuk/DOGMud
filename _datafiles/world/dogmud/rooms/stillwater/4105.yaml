@@ -14,7 +14,8 @@ description: >
   ropes of dried apple, oilcloth-wrapped salt. A scarred
   plank counter divides the
   room, the slate behind it
-  scrawled over with the current prices.
+  scrawled over with the current prices. Wide shutters stand
+  open along the storefront to let in the lake-light.
 biome: interior
 coord:
   x: -18
@@ -42,7 +43,8 @@ nouns:
     knife slipped, a darker stain where someone spilled
     tar and the surface never quite recovered. The slate
     behind it is chalked with current prices in a small,
-    neat hand.
+    neat hand. A small brass bell waits at one end for
+    customers to ring.
   provisions: Sacks and jars and oilcloth bundles stacked
     along the western wall, meal, salt-pork, dried apple,
     hard biscuit, preserves of last summer's berries in
@@ -58,6 +60,13 @@ nouns:
     the lake-light in and the smell of dried herbs out.
     They are propped on iron hooks against the outer
     wall.
+  bell: A small brass shop bell on a curl of iron, set at
+    the end of the counter. Its clapper is loose enough
+    that a brushing sleeve can make it ring.
+noun_labels:
+  counter: Coun- ter
+  provisions: Provi- sions
+  shutters: Shut- ters
 idlemessages:
 - The scrape of a chalk-stub against slate as someone updates a price.
 - A spool of waxed line ticks once against another, then is still.

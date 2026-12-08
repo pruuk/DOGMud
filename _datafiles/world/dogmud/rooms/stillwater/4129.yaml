@@ -55,6 +55,8 @@ nouns:
     invisible. The water here has a faint mineral
     edge the pool did not, something is dissolved
     in it that wasn't in the pool above.
+noun_labels:
+  current: Cur- rent
 idlemessages:
 - A wave of disturbed water laps faintly against the ledge and recedes.
 - The net-mesh on the snag stirs once in the current and is still.

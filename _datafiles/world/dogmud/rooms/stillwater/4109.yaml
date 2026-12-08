@@ -49,6 +49,10 @@ nouns:
     inward, neat shutters, painted doors, a hanging
     basket of marsh-mint at one window. People live here,
     but the square does not feel like theirs alone.
+noun_labels:
+  dovecote: Dove- cote
+  pigeons: Pi- geons
+  flagstone: Flag- stone
 idlemessages:
 - A pigeon launches from the dovecote with a sudden clap of wings.
 - A door on the western side opens, and a woman shakes out a rug into the square.

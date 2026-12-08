@@ -13,7 +13,7 @@ description: >
   marsh willow saplings rise
   from the firmer hummocks, their bark traditionally
   stripped for poultice work. Closer to the path, a
-  lake mint patch crowds the
+  mint patch crowds the
   edge of the duckboards. Bruise a leaf and the smell
   doubles in the air.
 biome: swamp
@@ -43,7 +43,7 @@ nouns:
     has ever spent a winter on the lake. A few saplings
     near the path show fresh ring-cuts where a forager
     has been at them.
-  lake mint: A patch of low ground-hugging mint crowds
+  mint patch: A patch of low ground-hugging lake mint crowds
     the path's edge near the foreshore, with bright green
     leaves with a darker vein, and a sharper, colder
     smell than garden mint. Used by alchemists for
@@ -60,6 +60,9 @@ nouns:
     foreshore on its way to the lake, the bottom dark
     with peat. Frogs cluster in the slower bends. The
     water tastes faintly of marsh-iron at the source.
+noun_labels:
+  cattails: Cat- tails
+  duckboards: Duck- boards
 idlemessages:
 - A bullfrog throats a long bass note from somewhere in the reeds, then is answered by another.
 - A red-winged <ansi fg="mobname">blackbird</ansi> rasps from a swaying cattail, then drops out of sight.

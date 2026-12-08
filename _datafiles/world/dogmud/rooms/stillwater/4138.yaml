@@ -63,6 +63,9 @@ nouns:
     of mark someone makes when they want to remember a
     thing without explaining it. Whoever scratched it
     here knew the symbol meant something.
+noun_labels:
+  carving: Carv- ing
+  sawdust: Saw- dust
 idlemessages:
 - A drift of sawdust lifts from the bench in a soft draft and resettles.
 - The window's prop-stick creaks faintly as the wind catches the sash.

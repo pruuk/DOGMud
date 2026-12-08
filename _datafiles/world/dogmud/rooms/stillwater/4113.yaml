@@ -58,6 +58,8 @@ nouns:
     plank wharves jutting into the shallows, a
     fishmonger's table, drying racks, the steady creak
     of moored boats.
+noun_labels:
+  retaining wall: Wall
 idlemessages:
 - A pair of <ansi fg="mobname">gulls</ansi> wheel low past the wall, shouting at each other.
 - The lake-wind shifts and the smell of drying fish carries up from the docks below.

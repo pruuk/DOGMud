@@ -57,6 +57,9 @@ nouns:
     anvil-stump, the surface filmed with grey ash and a
     faint iridescence from quenched oil. Used for
     tempering hot work.
+noun_labels:
+  bellows: Bel- lows
+  scuttle: Scut- tle
 idlemessages:
 - A coal in the forge cracks softly and settles deeper into the bed.
 - The bellows-arm creaks faintly even at rest, swaying in the heat-currents.

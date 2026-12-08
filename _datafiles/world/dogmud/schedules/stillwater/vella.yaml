@@ -7,7 +7,7 @@ segments:
     activity: craft
     idlecommands:
       - emote sets the still to a slow simmer.
-      - emote checks the patient bench is clean and ready.
+      - emote checks the padded bench is clean and ready.
       - say Earliest hours are for the work that can't wait.
   - start: 9
     end: 11

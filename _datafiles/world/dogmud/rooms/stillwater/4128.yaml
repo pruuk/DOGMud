@@ -2,7 +2,7 @@ roomid: 4128
 zone: Stillwater
 title: Pool Chamber
 description: >
-  The cavern opens into a wide low-ceilinged chamber
+  The cavern opens into a wide chamber under a low ceiling,
   half-filled by a deep, very still
   pool of black water, the far
   edge lost in the dark. A narrow stone
@@ -62,6 +62,10 @@ nouns:
     darker stone where the ledge becomes a series
     of stepping-stones above water that does not
     look promising to fall into.
+noun_labels:
+  surface: Sur- face
+  ceiling: Ceil- ing
+  passage: Pas- sage
 idlemessages:
 - A pale shape glides briefly under the pool's surface and is gone.
 - A drip from the ceiling lands in the pool and sends a slow ring outward.

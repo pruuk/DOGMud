@@ -58,6 +58,8 @@ nouns:
     or when a patient is cold. Warm enough to make
     the alcove distinctly less drafty than the main
     sanctuary outside.
+noun_labels:
+  brazier: Bra- zier
 idlemessages:
 - The candle on the bench gutters once and recovers.
 - The kettle on its hook clicks softly as the brazier shifts.

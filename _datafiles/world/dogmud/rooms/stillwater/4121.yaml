@@ -59,6 +59,8 @@ nouns:
     caught on the same snag, suggesting this is not
     the first time something has come and gone this
     way.
+noun_labels:
+  fishing line: Line
 idlemessages:
 - A long slow exhale of cool wet air sighs out of the cave's mouth.
 - A drop of water inside the cave sounds and echoes faintly.

@@ -66,6 +66,8 @@ nouns:
     ground is also chalked here, a plain
     transparency that the farmers in the area have
     appreciated for two generations.
+noun_labels:
+  millstones: Mill- stones
 idlemessages:
 - The millstones grind on with their slow deep rumble.
 - The water wheel's paddles drip back into the creek as the wheel turns.
