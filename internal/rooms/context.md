@@ -242,8 +242,14 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   tags before any modifier colour pattern (which leaves whole tags alone)
   and before the minimap joins the line: nouns stay highlighted under a
   recolour (wildfire), inside a coloured modifier, and never rewrite a map
-  tag's attribute (#455). `BalanceNounTags` goes when #1012 folds
-  `util.SplitString` into `messaging.WrapAnsi`, which reopens tags itself.
+  tag's attribute (#455). Before the wrap, `HoldNounContractions` moves a
+  noun's close tag past a contraction straight after it ("lake's"), which
+  `util.SplitString` would otherwise break as "lake'" and "s", and
+  `ReleaseNounContractions` puts it back after, so lighting never moves a
+  fold (`TestShippedRooms_LitDescriptionsWrapAsUnlit` holds it over the
+  shipped rooms). All three go when #1012 folds `util.SplitString` into
+  `messaging.WrapAnsi`, which reopens tags itself; #1012 checks that
+  `WrapAnsi` keeps such a contraction whole.
 - **Noun lookup**: `FindNoun` resolves what a player typed to a noun key
   and description: exact key, data alias (`board: ":floorboard"`), a word
   of a multi-word name, singular/plural spellings; it is lenient for `look`

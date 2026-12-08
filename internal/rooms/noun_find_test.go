@@ -137,6 +137,33 @@ func TestBalanceNounTags(t *testing.T) {
 	}
 }
 
+func TestHoldNounContractions_RoundTripsAndMovesOnlyHeldCloses(t *testing.T) {
+	const open, closeTag = `<ansi fg="noun">`, `</ansi>`
+	cases := []struct{ lit, held string }{
+		{"the " + open + "lake" + closeTag + "'s wall", "the " + open + "lake's" + `</ansi held="2">` + " wall"},
+		{open + "lake" + closeTag + "’s", open + "lake’s" + `</ansi held="4">`},
+		{open + "lake" + closeTag + "'ll've go", open + "lake'll've" + `</ansi held="6">` + " go"},
+		// a plural's bare apostrophe, a key ending in 's, an authored close
+		{open + "stalls" + closeTag + "' awnings", open + "stalls" + closeTag + "' awnings"},
+		{open + "candlemaker's" + closeTag + " shop", open + "candlemaker's" + closeTag + " shop"},
+		{`<ansi fg="itemname">lake</ansi>'s`, `<ansi fg="itemname">lake</ansi>'s`},
+	}
+	for _, c := range cases {
+		held := HoldNounContractions(c.lit)
+		if held != c.held {
+			t.Errorf("Hold(%q) = %q, want %q", c.lit, held, c.held)
+		}
+		if got := ReleaseNounContractions([]string{held}); got[0] != c.lit {
+			t.Errorf("Release(%q) = %q, want %q", held, got[0], c.lit)
+		}
+	}
+	// Each line is released on its own: a noun split by the wrap.
+	got := ReleaseNounContractions([]string{"x " + open + "market", `cross's</ansi held="2"> here`})
+	if want := []string{"x " + open + "market", "cross" + closeTag + "'s here"}; !slices.Equal(got, want) {
+		t.Errorf("split release = %q, want %q", got, want)
+	}
+}
+
 func TestKeptRoomTextTags_AreTheFindersSkipList(t *testing.T) {
 	for _, fg := range KeptRoomTextTags {
 		text := `<ansi fg="` + fg + `">gate</ansi> by the gate`

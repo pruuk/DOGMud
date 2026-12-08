@@ -2,6 +2,7 @@ package rooms
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/mutators"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
+	"github.com/GoMudEngine/ansitags"
 )
 
 // tagInsideTag matches an ansi open tag whose attributes hold another '<',
@@ -128,11 +130,43 @@ func TestGetDetails_NounsHighlightInsideAColouredModifier(t *testing.T) {
 func assertBalancedNounTags(t *testing.T, desc string) {
 	t.Helper()
 	for line := range strings.SplitSeq(desc, "\n") {
-		if o, c := strings.Count(line, `<ansi fg="noun">`), strings.Count(line, `</ansi>`); o > c {
+		if !nounTagsClosed(line) {
 			t.Errorf("unbalanced noun tag on line %q", line)
 		}
 		if tagInsideTag.MatchString(line) {
 			t.Errorf("tag inside a tag on line %q", line)
+		}
+	}
+}
+
+// nounTagsClosed reports whether every noun open on line has its own close:
+// the next tag after it is </ansi>, since a noun span holds no "<". A stray
+// authored close elsewhere on the line does not count.
+func nounTagsClosed(line string) bool {
+	for rest := line; ; {
+		_, after, found := strings.Cut(rest, `<ansi fg="noun">`)
+		if !found {
+			return true
+		}
+		if !strings.HasPrefix(after[strings.IndexByte(after+"<", '<'):], `</ansi>`) {
+			return false
+		}
+		rest = after
+	}
+}
+
+func TestNounTagsClosed_CountsOnlyTheNounsOwnClose(t *testing.T) {
+	for line, want := range map[string]bool{
+		`a <ansi fg="noun">well</ansi> here`:                         true,
+		`a <ansi fg="noun">well here`:                                false,
+		`<ansi fg="noun">well <ansi fg="itemname">bucket</ansi>`:     false,
+		`stray</ansi> and a <ansi fg="noun">well`:                    false,
+		`<ansi fg="noun">a</ansi> <ansi fg="noun">b</ansi>`:          true,
+		`<ansi fg="noun">a</ansi> <ansi fg="noun">b`:                 false,
+		`<ansi fg="itemname"><ansi fg="noun">page</ansi></ansi> has`: true,
+	} {
+		if got := nounTagsClosed(line); got != want {
+			t.Errorf("nounTagsClosed(%q) = %v, want %v", line, got, want)
 		}
 	}
 }
@@ -188,6 +222,57 @@ func TestGetDetails_ANounAcrossTheWrapIsLitOnBothLines(t *testing.T) {
 	for line := range strings.SplitSeq(desc, "\n") {
 		if util.VisibleWidth(line) > viewer.WrapWidth() {
 			t.Errorf("line over the wrap width: %q", line)
+		}
+	}
+}
+
+// visibleLines is desc's lines with every tag stripped (the game's own
+// stripper, ansitags.StripTags).
+func visibleLines(lines []string) []string {
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = ansitags.Parse(l, ansitags.StripTags)
+	}
+	return out
+}
+
+// A lit noun with a contraction straight after it ("lake's", room 4113)
+// wraps as one word, as it does unlit: util.SplitString keeps \w+'\w+
+// together only when no tag sits inside it, so "lake</ansi>'s" broke into
+// "lake'" and "s" at a fold (Task 2 review). The span lit is still the noun.
+func TestGetDetails_AContractionAfterANounWrapsAsOneWord(t *testing.T) {
+	cases := []struct {
+		name, noun, head, tail, lit string
+	}{
+		{"straight 's", "lake", "the lake'", "s eastern retaining wall.", `<ansi fg="noun">lake</ansi>'s`},
+		{"curly ’s", "lake", "the lake’", "s eastern retaining wall.", `<ansi fg="noun">lake</ansi>’s`},
+		{"'ll", "lake", "the lake'", "ll freeze by winter.", `<ansi fg="noun">lake</ansi>'ll`},
+		{"plural possessive", "stalls", "the stalls", "' awnings flap.", `<ansi fg="noun">stalls</ansi>'`},
+	}
+	for _, c := range cases {
+		for _, w := range []int{33, 34, 49, 50} {
+			// The head ends exactly at the fold: "x " pairs fill the rest.
+			gap := w - util.VisibleWidth(c.head)
+			if gap%2 != 0 {
+				continue
+			}
+			r, viewer := nounHighlightRoom(t)
+			viewer.LineWidth = w
+			r.Nouns = map[string]string{c.noun: "x"}
+			r.Description = strings.Repeat("x ", gap/2) + c.head + c.tail
+			got := strings.Split(GetDetails(r, viewer).Description, "\n")
+			want := util.SplitString(r.Description, w)
+			if !slices.Equal(visibleLines(got), visibleLines(want)) {
+				t.Errorf("%s at %d: the lit text wraps differently\n got %q\nwant %q", c.name, w, got, want)
+			}
+			if joined := strings.Join(got, "\n"); !strings.Contains(joined, c.lit) {
+				t.Errorf("%s at %d: want %s in %q", c.name, w, c.lit, joined)
+			}
+			for _, l := range got {
+				if !nounTagsClosed(l) {
+					t.Errorf("%s at %d: unbalanced noun tag on %q", c.name, w, l)
+				}
+			}
 		}
 	}
 }

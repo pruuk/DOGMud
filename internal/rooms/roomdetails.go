@@ -615,15 +615,18 @@ func descriptionWithModifiers(r *Room, description string) []descriptionPart {
 }
 
 // wrapDescriptionParts lights each part's nouns on its unwrapped text
-// (HighlightNouns, the one highlighter), wraps it (util.SplitString treats
-// tags as zero width), balances any noun tag the wrap split
-// (BalanceNounTags), then colours each line. ApplyColorPattern leaves whole
-// noun tags alone, so a noun keeps its highlight in the description and in
-// any modifier, coloured or not (#455).
+// (r.HighlightText, the one highlighter), holds a noun's close past a
+// contraction after it (HoldNounContractions), wraps it (util.SplitString
+// treats tags as zero width), puts those closes back
+// (ReleaseNounContractions), balances any noun tag the wrap split
+// (BalanceNounTags), then colours each line. Lighting never moves a fold.
+// ApplyColorPattern leaves whole noun tags alone, so a noun keeps its
+// highlight in the description and in any modifier, coloured or not (#455).
 func wrapDescriptionParts(parts []descriptionPart, width int, r *Room) []string {
 	var lines []string
 	for _, p := range parts {
-		for _, line := range BalanceNounTags(util.SplitString(r.HighlightText(p.text), width)) {
+		wrapped := util.SplitString(HoldNounContractions(r.HighlightText(p.text)), width)
+		for _, line := range BalanceNounTags(ReleaseNounContractions(wrapped)) {
 			lines = append(lines, colorpatterns.ApplyColorPattern(line, p.colorPattern))
 		}
 	}

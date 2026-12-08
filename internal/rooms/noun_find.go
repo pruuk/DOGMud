@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -285,6 +286,86 @@ func BalanceNounTags(lines []string) []string {
 			l += nounTagClose
 		}
 		lines[i] = l
+	}
+	return lines
+}
+
+// contractionAfterNoun is the rest of a contraction straight after a noun's
+// close tag ('s, 'll, ’s, 's'll), as util.SplitString's wordRegex reads one
+// word: \w+ then any run of an apostrophe and \w+ (util.go wordRegex).
+var contractionAfterNoun = regexp.MustCompile(`^(?:['’]\w+)+`)
+
+// heldNounClose is a noun close tag moved past the contraction after the
+// noun (HoldNounContractions). It is still a tag to util.SplitString (its
+// pattern </?ansi[^>]*>, zero width) and carries the contraction's byte
+// length, so ReleaseNounContractions puts the close back exactly. A noun
+// key that itself ends in "'s" has its own close straight after the "'s",
+// never held, so it is never moved.
+var heldNounClose = regexp.MustCompile(`</ansi held="(\d+)">`)
+
+// HoldNounContractions moves each noun's close tag past a contraction
+// straight after it, so the wrap sees "lake's" as one word as it does in
+// unlit text: util.SplitString keeps \w+'\w+ together only when no tag sits
+// inside it, so "lake</ansi>'s" broke into "lake'" and "s" at a fold (room
+// 4113 at width 50; Task 2 review). A bare apostrophe after a plural
+// ("stalls'") is left alone: SplitString already glues punctuation after a
+// close tag (#603). ReleaseNounContractions undoes it after the wrap, so
+// what is lit does not change.
+//
+// Like BalanceNounTags it repairs util.SplitString and goes with #1012,
+// which folds SplitString into messaging.WrapAnsi; #1012 should check that
+// WrapAnsi keeps a contraction whole when a tag closes inside it.
+func HoldNounContractions(lit string) string {
+	var b strings.Builder
+	rest := lit
+	for {
+		o := strings.Index(rest, nounTagOpen)
+		if o < 0 {
+			break
+		}
+		// A noun span holds no "<", so the next close is its own.
+		c := strings.Index(rest[o:], nounTagClose)
+		if c < 0 {
+			break
+		}
+		c += o
+		after := rest[c+len(nounTagClose):]
+		suffix := contractionAfterNoun.FindString(after)
+		if suffix == `` {
+			b.WriteString(rest[:c+len(nounTagClose)])
+			rest = after
+			continue
+		}
+		b.WriteString(rest[:c])
+		b.WriteString(suffix)
+		b.WriteString(`</ansi held="` + strconv.Itoa(len(suffix)) + `">`)
+		rest = after[len(suffix):]
+	}
+	b.WriteString(rest)
+	return b.String()
+}
+
+// ReleaseNounContractions puts each close HoldNounContractions moved back
+// before its contraction, on each wrapped line. The contraction and the
+// held close are one word to the wrap, so they share a line.
+func ReleaseNounContractions(lines []string) []string {
+	for i, l := range lines {
+		locs := heldNounClose.FindAllStringSubmatchIndex(l, -1)
+		if locs == nil {
+			continue
+		}
+		var b strings.Builder
+		last := 0
+		for _, m := range locs {
+			n, _ := strconv.Atoi(l[m[2]:m[3]])
+			start := max(m[0]-n, last)
+			b.WriteString(l[last:start])
+			b.WriteString(nounTagClose)
+			b.WriteString(l[start:m[0]])
+			last = m[1]
+		}
+		b.WriteString(l[last:])
+		lines[i] = b.String()
 	}
 	return lines
 }
