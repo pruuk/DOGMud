@@ -68,7 +68,7 @@ func TestShortLabel_NeverRunsOver(t *testing.T) {
 func TestLabels_TheDeckSendsShortLabelsAndFullAria(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
 	deck := upright
-	deck.CellChars = 6
+	deck.CellChars = NarrowestCellChars
 	ctx := ctxFor(viewer, room, deck)
 	t.Cleanup(RegisterForTest(FuncProvider{SlotName: RoleInteract,
 		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Interact", Opens: true}, true },
@@ -96,7 +96,7 @@ func TestLabels_TheDeckSendsShortLabelsAndFullAria(t *testing.T) {
 func TestLevels_TwoItemsNeverShowTheSameLabel(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
 	deck := upright
-	deck.CellChars = 6
+	deck.CellChars = NarrowestCellChars
 	ctx := ctxFor(viewer, room, deck)
 	t.Cleanup(RegisterForTest(FuncProvider{SlotName: RoleInteract,
 		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Interact", Opens: true}, true },
@@ -184,7 +184,7 @@ func TestButtons_LabelsAndAriasReachTheClientWithoutTags(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
 	t.Cleanup(RegisterForTest(taggedProbe()))
 	deck := upright
-	deck.CellChars = 6
+	deck.CellChars = NarrowestCellChars
 	ctx := ctxFor(viewer, room, deck)
 	var words []string
 	var interact Button

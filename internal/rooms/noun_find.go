@@ -503,6 +503,11 @@ func HoldNounContractions(lit string) string {
 // last; Task 10c). The paragraph's last line keeps them, as the unlit line
 // does ("the old stone well - "). After a word wider than the line
 // SplitString drops the spaces itself, so there is nothing left to trim.
+// That last case holds only where the noun and its run end a paragraph:
+// mid-paragraph at widths 6 to 12 a line after an over-long word still
+// differs from the unlit one, as it did before Task 10c, at widths no
+// player reaches (a web session wraps at users.MinWrapWidth, 30, or wider,
+// and `set linewidth` refuses under 40).
 func ReleaseNounContractions(lines []string) []string {
 	for i, l := range lines {
 		locs := heldNounClose.FindAllStringSubmatchIndex(l, -1)

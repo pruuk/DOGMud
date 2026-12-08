@@ -106,6 +106,12 @@ func roomNounProblems(r *rooms.Room) []string {
 				out = append(out, fmt.Sprintf("room %d: %q is labelled %q, but typing %q reaches %s: a label names its noun; for a plain word add an alias entry (%s: \":%s\")", r.RoomId, key, label, typed, lookReaches(got), typed, key))
 			} else if named := (hidden && rooms.WordsOfNames(phrase, key)) || (!hidden && r.NounNamedBy(phrase) == key); !named {
 				out = append(out, fmt.Sprintf("room %d: %q is labelled %q, but %q is not words of its name: a label is whole words of the noun's key or an alias; for a plain word add an alias entry (%s: \":%s\")", r.RoomId, key, label, typed, typed, key))
+			} else if !rooms.ShortensName(typed, labelNames(r, key, hidden)...) {
+				// Task 10d (owner 2026-12-08: a label says what the noun is
+				// called): the label as typed, no look filler stripped, is the
+				// key's or one alias key's words in order with words left out,
+				// keeping the head noun. A hidden noun has no alias entry.
+				out = append(out, fmt.Sprintf("room %d: %q is labelled %q, but %q is not its name shortened: a label is the key's (or an alias key's) words in order and keeps its last word, the head noun", r.RoomId, key, label, typed))
 			}
 		}
 	}
@@ -147,6 +153,16 @@ func roomNounProblems(r *rooms.Room) []string {
 		}
 	}
 	return out
+}
+
+// labelNames is the names a label of key is judged against: a hidden
+// noun's key alone (a hidden noun has no alias entry), else the room noun's
+// key and alias keys (Room.NounNames).
+func labelNames(r *rooms.Room, key string, hidden bool) []string {
+	if hidden {
+		return []string{key}
+	}
+	return r.NounNames(key)
 }
 
 // TestNounLabels_EachRule pins each rule of roomNounProblems on a hand-built
@@ -296,8 +312,41 @@ func TestNounLabels_EachRule(t *testing.T) {
 			room{desc: `The market cross.`, nouns: map[string]string{`the market cross`: `A cross.`}, labels: map[string]string{`the market cross`: `Cross`}}, ``},
 		{`a label "Pail" through its alias`,
 			room{desc: `A bucket.`, nouns: map[string]string{`bucket`: `A bucket.`, `pail`: `:bucket`}, labels: map[string]string{`bucket`: `Pail`}}, ``},
-		{`a possessive syllable break "Pot- ter's"`,
-			room{desc: `The potter's wheel.`, nouns: map[string]string{`the potter's wheel`: `A wheel.`}, labels: map[string]string{`the potter's wheel`: `Pot- ter's`}}, ``},
+		// Task 10d: "Potter's" alone is a modifier without the head noun.
+		{`a possessive syllable break "Pot- ter's" without the head noun`,
+			room{desc: `The potter's wheel.`, nouns: map[string]string{`the potter's wheel`: `A wheel.`}, labels: map[string]string{`the potter's wheel`: `Pot- ter's`}},
+			`"the potter's wheel" is labelled "Pot- ter's", but "potter's" is not its name shortened`},
+		{`a possessive syllable break "Pot- ter's" through its alias`,
+			room{desc: `The potter's wheel.`, nouns: map[string]string{`the potter's wheel`: `A wheel.`, `potter's`: `:the potter's wheel`}, labels: map[string]string{`the potter's wheel`: `Pot- ter's`}}, ``},
+		// Task 10d (owner 2026-12-08: a label says what the noun is called):
+		// the typed label, no filler stripped, is one name's words in order
+		// with words left out, and keeps the head noun (the name's last word).
+		{`an adjective alone "Old"`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`}, labels: map[string]string{`old well`: `Old`}},
+			`"old well" is labelled "Old", but "old" is not its name shortened`},
+		{`an adjective alone "Market"`,
+			room{desc: `The market cross.`, nouns: map[string]string{`the market cross`: `A cross.`}, labels: map[string]string{`the market cross`: `Market`}},
+			`"the market cross" is labelled "Market", but "market" is not its name shortened`},
+		{`words out of order "Well old"`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`}, labels: map[string]string{`old well`: `Well old`}},
+			`"old well" is labelled "Well old", but "well old" is not its name shortened`},
+		{`a word repeated "Well well"`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`}, labels: map[string]string{`old well`: `Well well`}},
+			`"old well" is labelled "Well well", but "well well" is not its name shortened`},
+		{`filler look strips "In well"`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`}, labels: map[string]string{`old well`: `In well`}},
+			`"old well" is labelled "In well", but "in well" is not its name shortened`},
+		{`filler look strips "At the well"`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`}, labels: map[string]string{`old well`: `At the well`}},
+			`"old well" is labelled "At the well", but "at the well" is not its name shortened`},
+		{`the whole name "Old well"`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`}, labels: map[string]string{`old well`: `Old well`}}, ``},
+		{`the name less its article "Market cross"`,
+			room{desc: `The market cross.`, nouns: map[string]string{`the market cross`: `A cross.`}, labels: map[string]string{`the market cross`: `Market cross`}}, ``},
+		{`the head noun's plural "Wells"`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`}, labels: map[string]string{`old well`: `Wells`}}, ``},
+		{`"Pail" through an alias of a two-word key`,
+			room{desc: `An old well.`, nouns: map[string]string{`old well`: `A well.`, `pail`: `:old well`}, labels: map[string]string{`old well`: `Pail`}}, ``},
 		{`a stray noun_labels key`,
 			room{desc: `The anvil.`, nouns: map[string]string{`anvil`: `An anvil.`}, labels: map[string]string{`forge`: `forge`}},
 			`noun_labels key "forge" is not a noun or hidden noun here`},

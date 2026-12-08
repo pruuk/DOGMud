@@ -280,7 +280,11 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   `NameForm` (a leading article optional, case and apostrophes ignored), so
   `potters wheel` and `potter's wheel` both name `the potter's wheel`, as
   look's `FindLookNoun` reaches it. Its word test is `WordsOfNames(phrase,
-  names...)`, which the 3n label guard also runs over a hidden noun's key.
+  names...)`, which the 3n label guard also runs over a hidden noun's key;
+  a noun's names are `NounNames(key)` (the key and its alias keys). The
+  label guard also holds a label to `ShortensName(phrase, names...)`: one
+  name's words in order with words left out, keeping the head noun (its
+  last word), so "Old" or "Well old" is no label for "old well" (Task 10d).
   Quest triggers match on it
   (`questengine.EventDetails.RoomNoun`), so a quest written with the room's
   noun key accepts every name the room accepts.

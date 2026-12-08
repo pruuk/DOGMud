@@ -435,12 +435,18 @@ It fails when:
   that noun through look's resolver for a player who has found every hidden noun, and
   (b) be whole words of the noun's names, each word a word of its key or of one of its
   aliases, or a singular or plural spelling of one (`NounNamedBy`'s word test,
-  `rooms.WordsOfNames`; for a hidden noun, of its key). Part (b) refuses the fragments
-  look's lenient fallbacks still reach ("ell" or "w" for "old well", "R" for the hidden
-  "root-gap"), and an article alone ("The") names nothing; the verdict does not depend
-  on the label's case. A label word that is not a word of the key ("letters" for "the
-  correspondence") therefore needs an alias entry (`letters: ":the correspondence"`),
-  so the word on the button is a word the room answers to;
+  `rooms.WordsOfNames`; for a hidden noun, of its key), and keeps the head noun, in the
+  key's word order: the label as typed, with no look filler stripped, is the words of
+  the key or of one alias key in order with words left out, and keeps that name's last
+  word (Task 10d, owner 2026-12-08: a label says what the noun is called;
+  `rooms.ShortensName`). Part (b) refuses the fragments look's lenient fallbacks still
+  reach ("ell" or "w" for "old well", "R" for the hidden "root-gap"), an adjective
+  alone ("Old", "Market"), words out of order or repeated ("Well old", "Well well") and
+  filler look strips ("In well", "At the well"), and an article alone ("The") names
+  nothing; the verdict does not depend on the label's case. A label word that is not a
+  word of the key ("letters" for "the correspondence") therefore needs an alias entry
+  (`letters: ":the correspondence"`), so the word on the button is a word the room
+  answers to;
 - a room's description, noun text, hidden noun text or idle messages carry a hand
   colour tag (any `<ansi ...>` open tag, whatever its attributes) whose fg is other than
   `mobname` or `command` (section 4);
@@ -472,10 +478,11 @@ Done by agents zone by zone on the slice's branch, the guard run on each zone.
   do not fit;
 - the room text or key fixes for the nouns whose full name the description and other
   nouns' text never spell (180 measured by the label guard 2026-12-08 under the owner's
-  idle rule, 182 once placement walks from the description, Task 10c; on the basis "The content, measured" gives; 45 of them are named today only
-  in an idle line): name the noun in full in the description or another noun's text, or
-  rename the visible noun to the words the text uses ("the feuding farmers" where the
-  text says "two grizzled farmers");
+  idle rule, 182 once placement walks from the description, Task 10c; on the basis "The
+  content, measured" gives; 45 of them are named today only in an idle line): name the
+  noun in full in the description or another noun's text, or rename the visible noun to
+  the words the text uses ("the feuding farmers" where the text says "two grizzled
+  farmers");
 - new keys for the 10 nouns named exactly like an item ("watercress bed" for
   "watercress"), each a section 3 row (owner 2026-12-08, "renamed them");
 - rewording of the three literal texts where a noun runs across a line break, so the

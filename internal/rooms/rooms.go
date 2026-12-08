@@ -2940,16 +2940,62 @@ func (r *Room) NounNamedBy(phrase string) string {
 	if key == "" {
 		return ""
 	}
+	if !WordsOfNames(phrase, r.NounNames(key)...) {
+		return ""
+	}
+	return key
+}
+
+// NounNames is the room noun key and every alias key that points at it
+// (`board: ":floorboard"`), in no fixed order; none when key is no noun
+// here. NounNamedBy reads a noun's names from it, and so does the 3n label
+// guard's ShortensName check.
+func (r *Room) NounNames(key string) []string {
 	var names []string
 	for name, desc := range r.Nouns {
 		if name == key || desc == ":"+key {
 			names = append(names, name)
 		}
 	}
-	if !WordsOfNames(phrase, names...) {
-		return ""
+	return names
+}
+
+// ShortensName reports whether phrase is one of names shortened: that
+// name's words in order with words left out, keeping its head noun (the
+// name's last word). Each word may be a singular or plural spelling of the
+// name's word (util.NounNumberVariants), and all compare in NameForm, as
+// WordsOfNames does. Each name is judged alone, so a label reached through
+// an alias is judged against that alias key ("pail" for `pail: ":old
+// well"`), and words of two names never mix. It is the 3n label guard's
+// rule beside WordsOfNames (Task 10d, owner 2026-12-08: a label says what
+// the noun is called): an adjective alone ("old" for "old well"), words out
+// of order or repeated, and a word the name lacks ("in well") all fail.
+func ShortensName(phrase string, names ...string) bool {
+	typed := strings.Fields(NameForm(phrase))
+	if len(typed) == 0 {
+		return false
 	}
-	return key
+	sameWord := func(t, w string) bool {
+		return t == w || slices.Contains(util.NounNumberVariants(t), w)
+	}
+	for _, name := range names {
+		words := strings.Fields(NameForm(name))
+		if len(words) == 0 || !sameWord(typed[len(typed)-1], words[len(words)-1]) {
+			continue
+		}
+		// The words before the head: in order, each name word used at most
+		// once (greedy earliest match decides whether a subsequence exists).
+		i := 0
+		for _, w := range words[:len(words)-1] {
+			if i < len(typed)-1 && sameWord(typed[i], w) {
+				i++
+			}
+		}
+		if i == len(typed)-1 {
+			return true
+		}
+	}
+	return false
 }
 
 // WordsOfNames reports whether every word of phrase is a word of one of

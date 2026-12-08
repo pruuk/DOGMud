@@ -120,7 +120,7 @@ func TestChoiceTop_AMarkerButtonReadsLikeItsTextLine(t *testing.T) {
 	entries = append(entries, menu.Entry{Id: "twelve", Marker: menu.MarkerQuest, Label: "The twelfth"})
 	for name, deck := range map[string]connections.DeckReport{"upright": upright, "sideways": sideways} {
 		t.Run(name, func(t *testing.T) {
-			deck.CellChars = 6
+			deck.CellChars = NarrowestCellChars
 			viewer, room := deckFixture(t, 60)
 			openFor(t, viewer, menu.Menu{Heading: "Talking with the Gate Guard", Leave: "Leave", Entries: entries})
 			cells := cellsOf(BuildTop(ctxFor(viewer, room, deck)))
@@ -297,7 +297,7 @@ func TestChoiceTop_PagesBeforeACardShowNextAndChoose(t *testing.T) {
 	viewer.EndReply()
 	require.True(t, viewer.PagesWaiting(), "premise: the reply pages")
 	s21 := upright
-	s21.CellChars = 6
+	s21.CellChars = NarrowestCellChars
 	top := BuildTop(ctxFor(viewer, room, s21))
 	require.Equal(t, StatePages, top.State)
 	cells := cellsOf(top)

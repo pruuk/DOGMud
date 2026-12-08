@@ -368,7 +368,8 @@ label guard and the label report hold room noun button text to it).
 `TypedLabel(text, cellChars)` is such a text as a player types it: a
 syllable break written at its line break ("Ban- ners") joined ("Banners");
 the noun label guard checks that it reaches the label's own noun and is
-whole words of its names (`rooms.WordsOfNames`). `NarrowestCellChars` (6,
+whole words of its names (`rooms.WordsOfNames`), one name shortened with
+its head noun kept (`rooms.ShortensName`). `NarrowestCellChars` (6,
 the S21's) is the narrowest shipped deck cell: the label guards, the 3n
 noun review report and tests meaning "fits every shipped deck" measure at
 it, while a live label uses the client's reported width. In a

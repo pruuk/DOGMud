@@ -475,7 +475,7 @@ type pressedLine struct {
 func walkScene(t *testing.T, sc touchScene, user *users.UserRecord, room *rooms.Room) []pressedLine {
 	t.Helper()
 	deck := uprightDeck
-	deck.CellChars = 6
+	deck.CellChars = buttons.NarrowestCellChars
 	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: deck, ScreenReader: sc.sr}
 	var out []pressedLine
 	buttons.Walk(ctx, func(v buttons.Visit) {
