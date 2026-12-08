@@ -23,6 +23,9 @@ nouns:
     them happy about it.
   bedrolls: Thin wool bedrolls laid directly on the stone. They smell
     of mildew and sweat. Nobody sleeps well down here.
+noun_labels:
+  supplies: Sup- plies
+  bedrolls: Bed- rolls
 idlemessages:
 - The water barrel drips steadily onto the stone floor.
 - A bedroll lies twisted, as if its last occupant left in a hurry.

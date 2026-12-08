@@ -51,6 +51,9 @@ nouns:
     as a person and smooth as river stone. The air inside it shimmers silver
     and hums faintly. It is a portal back to the Pothole Coulee. Type
     <ansi fg="command">enter portal</ansi> to go through.
+noun_labels:
+  pillars: Pil- lars
+  candles: Can- dles
 spawninfo:
 - mobid: 95
 idlemessages:

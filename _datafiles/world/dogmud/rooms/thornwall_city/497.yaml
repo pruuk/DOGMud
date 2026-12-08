@@ -27,6 +27,8 @@ nouns:
     The handwriting is precise and educated.
   curtain: A heavy curtain of oiled canvas, hung from iron rings on a rod.
     It blocks both light and sound from the room beyond.
+noun_labels:
+  curtain: Cur- tain
 idlemessages:
 - Oil lamps flicker in their wall niches, casting steady light.
 - The curtain sways faintly, disturbed by a draught from below.

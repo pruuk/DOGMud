@@ -50,7 +50,7 @@ nouns:
     not purchased or found. They were removed from their owners. The
     brass badge has a dent that might be a thumbprint pressed hard
     into soft metal by a very strong hand.
-  merchant seals: >
+  guild seal: >
     A bronze merchant guild seal, still attached to its original
     ribbon of crimson cloth. The ribbon has a rust-coloured stain
     at one end. This was taken at close range from someone who did
@@ -60,12 +60,14 @@ nouns:
     The noble crest on the guard, a stylized tree over crossed
     keys, is from a house that had guards posted on the east
     commercial road. Had. Past tense.
-  chrysalis whorls: >
+  whorls: >
     The surface of the throne is covered in these: natural patterns
     in the chitin, each unique, each shifting colour depending on
     angle and light. Looking at them too long produces a mild
     disorientation. The mutation energy in this room seems to
     concentrate near the throne.
+noun_labels:
+  trophies: Tro- phies
 idlemessages:
 - The throne's surface shifts colour in the corner of your eye, then settles
   when you look directly at it.

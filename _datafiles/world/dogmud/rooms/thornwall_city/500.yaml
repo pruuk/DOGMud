@@ -43,6 +43,8 @@ nouns:
     the grate's edge. They fill the gaps between bars and frame
     like a secondary seal. Someone wanted this passage to hold
     scent in as well as intruders out.
+noun_labels:
+  scratch marks: Marks
 idlemessages:
 - Warm air seeps up through the grate, carrying a faintly sweet organic smell.
 - The chrysalis resin along the bars glints faintly in any available light.

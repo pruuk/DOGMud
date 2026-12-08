@@ -29,6 +29,8 @@ nouns:
   barrels: Old ale barrels, mostly empty. A few still hold dregs that have
     gone vinegary. The dust on them is undisturbed. Marek has not been
     down here in a while.
+noun_labels:
+  barrels: Bar- rels
 idlemessages:
 - Water drips somewhere below the grate, echoing off stone.
 - A faint draught rises from the opening, carrying the smell of wet earth.

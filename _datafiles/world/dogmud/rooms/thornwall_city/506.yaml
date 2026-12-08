@@ -2,11 +2,11 @@ roomid: 506
 zone: Thornwall City
 title: Resin Armory
 description: >
-  A compact alcove packed with chrysalis-hardened equipment. Racks along
-  both walls hold daggers with resin-coated blades and gauntlets studded
-  with crystallized chrysalis nodes. A workbench dominates the center,
-  its surface dusted with chrysalis shavings and gritty with cured resin
-  powder. A small pot of binding paste sits open beside iron molds still
+  A compact alcove packed with chrysalis-hardened equipment. Weapon racks
+  along both walls hold daggers with resin-coated blades and gauntlets
+  studded with crystallized chrysalis nodes. A workbench dominates the
+  center, its surface dusted with chrysalis shavings and gritty with cured
+  resin powder. A small paste pot sits open beside iron molds still
   bearing impressions of knuckle weapons. Everything here was made, not
   looted. It was crafted to a standard by someone who knows exactly what they
   want their tools to do. The air smells of heated metal and the sharp
@@ -31,7 +31,7 @@ nouns:
     the natural kind, but processed, refined to a consistency that
     hardens on contact with air. The coating preserves the edge and
     adds a faint amber sheen. A few of the racks are empty, their
-    weapons already distributed.
+    weapons already distributed, but the nearest dagger rack is full.
   workbench: >
     A heavy plank bench scarred with cuts and burns. The surface
     near the center is dusted with chrysalis shavings: fine
@@ -59,6 +59,9 @@ nouns:
     leather. Each blade has a faint iridescent sheen from the resin
     coat and a simple wrapped handle. They are not decorated. They
     are tools, made to kill cleanly and leave no identifying marks.
+noun_labels:
+  workbench: Work- bench
+  shavings: Shav- ings
 idlemessages:
 - The paste pot's surface skins over where it meets the air, wrinkling slowly.
 - Chrysalis shavings on the floor catch the faint light and scatter it.

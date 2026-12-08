@@ -27,6 +27,8 @@ nouns:
   brazier: A portable iron brazier on wheels, its coals glowing orange. Skewered
     meat sizzles over the heat, the fat dripping and hissing. The smell is
     irresistible.
+noun_labels:
+  brazier: Bra- zier
 spawninfo:
 - mobid: 103
 idlemessages:

@@ -28,6 +28,11 @@ nouns:
   ledgers: Rows of leather-bound ledgers, their spines cracked with
     use. The most recent one lies open, its pages dense with neat
     columns of figures.
+  box: ":strongbox"
+noun_labels:
+  counter: Coun- ter
+  strongbox: Box
+  ledgers: Ledg- ers
 spawninfo:
 - mobid: 120
   message: A bank clerk looks up from behind the counter.
