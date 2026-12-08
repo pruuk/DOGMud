@@ -28,6 +28,8 @@ nouns:
   figures: Angular stick figures. Some carry what might be weapons. Others are shown
     lying flat. A few larger figures are scratched with heavy, angry strokes and
     surrounded by smaller ones.
+noun_labels:
+  figures: Fig- ures
 idlemessages:
 - Your shoulder scrapes the wall and dislodges a flake of stone from the scratched surface.
 - The passage ahead is perfectly silent. That feels worse than noise.

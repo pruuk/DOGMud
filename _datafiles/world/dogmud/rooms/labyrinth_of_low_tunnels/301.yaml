@@ -33,6 +33,9 @@ nouns:
     dim light.
   symbols: Crude pictograms scratched into the stone. Shapes that might be figures,
     crude circles, angular slashes. A language, or something trying to become one.
+noun_labels:
+  scratches: Scrat- ches
+  symbols: Sym- bols
 idlemessages:
 - The scratching sound is louder here, coming from more than one direction.
 - Greasy smoke drifts through the junction from somewhere deeper in the tunnels.
