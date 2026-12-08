@@ -4,7 +4,9 @@ title: Heart of the Mire
 description: >
   The mire is deepest here, and the water itself seems to gather
   rather than merely collect, to arrive, as though called. The
-  ground does not hold footfall so much as absorb it, and the slow
+  ground is more mire than earth, soft and deep and certain to swallow
+  anything left still for long. It does not hold footfall so much as
+  absorb it, and the slow
   pulse of the mire against boot-leather has the rhythm of something
   breathing. The air tastes of iron and sweetness together, wrong in
   a way the body recognizes before the mind does. Everything here
@@ -27,10 +29,6 @@ nouns:
     around every low point, slow to move and reluctant to leave.
     The surface holds an oily sheen that shifts without wind, and
     the smell rising off it is both sweet and wrong.
-  mire: The ground is more mire than earth at the heart, soft and
-    deep and certain to swallow anything left still for long. It
-    breathes in its slow way, and the rhythm of it is unsettling
-    once noticed.
 idlemessages:
 - The mire exhales a long slow bubble that
   breaks the surface in silence and leaves a dark ring spreading.

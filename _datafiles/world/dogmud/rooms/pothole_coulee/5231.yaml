@@ -9,7 +9,9 @@ description: >
   swept earth, blunted arms, the quiet of practice. Ahead the gravel falls
   away east into country no drillmaster keeps. Out there the wash is held by
   folk who fight back in earnest, and nothing wrapped in leather will
-  answer for you. This is the edge. Past it, you are on your own.
+  answer for you. This is the edge: one side is kept and the other is
+  not, and you can feel the difference in the air, the way a held breath
+  feels different from a let one. Past it, you are on your own.
 biome: cliffs
 coord:
   x: 51
@@ -23,15 +25,12 @@ exits:
   east:
     roomid: 5232
 nouns:
-  marker: The boundary stone reads as a marker more than a wall, a single
-    upright slab planted at the lip of the safe ground. Whoever set it
-    meant it as a promise. This far, the coulee keeps you. No further.
-  stone: A weathered upright slab, grey and lichen-spotted, its carved mark
-    rubbed nearly featureless by wind and reaching hands. It marks the last
-    safe footing before the open wash.
-  edge: The exact lip where swept training ground gives way to raw canyon
-    floor. One side is kept; the other is not. You can feel the difference
-    in the air, the way a held breath feels different from a let one.
+  stone: A weathered upright slab, grey and lichen-spotted, planted at the
+    lip of the safe ground, its carved mark rubbed nearly featureless by
+    wind and reaching hands. It reads as a marker more than a wall, the
+    last safe footing before the open wash, and whoever set it meant it as
+    a promise. This far, the coulee keeps you. No further.
+  marker: ":stone"
   wash: The gravel wash falls away east past the marker, climbing on toward
     the distant tower through ground no one here will promise to keep you
     safe in. Out there things fight back, and they do not pull the blow.

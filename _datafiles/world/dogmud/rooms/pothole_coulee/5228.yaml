@@ -29,9 +29,10 @@ nouns:
     drill.
   lean-to: A simple shelter of canvas stretched from leaning poles, its
     cloth bleached and patched, throwing a long band of shade over the
-    rack. It keeps the worst of the sun off the borrowed arms.
-  canvas: Sun-bleached canvas, patched and re-patched, lashed to the poles
-    with knotted cord. It snaps softly when the canyon wind comes through.
+    rack. It keeps the worst of the sun off the borrowed arms. The canvas
+    is lashed to the poles with knotted cord, and it snaps softly when the
+    canyon wind comes through.
+  canvas: ":lean-to"
 noun_labels:
   weapons: Weap- ons
 spawninfo:

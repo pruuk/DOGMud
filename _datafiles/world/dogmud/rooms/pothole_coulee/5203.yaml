@@ -6,11 +6,15 @@ description: >
   by more feet than anyone has bothered to count. A weathered notice post
   stands square in the middle, its boards layered thick with the crier's
   latest notice and a hundred older ones gone soft beneath. Busy or quiet,
-  the square never feels empty: it holds the kept-breath hum of a place where news breaks and gossip travels, where the day's
-  first word and its last both get spoken aloud. Ways run off in every
-  direction: north toward the pool, south to the market, west along the
-  stilt-walk, east to the squat strongbox-house. Stand here a spell and
-  the town will find you on its own.
+  the square never feels empty: it holds the kept-breath hum of a place
+  where news breaks and gossip travels, where the day's first word and
+  its last both get spoken aloud. It is the one flat, gathered place in
+  a town pitched against the coulee walls, where folk drift to trade a
+  rumor, settle an argument or simply be seen, and the ground was worn
+  by waiting and talking long before the houses around it stood. Ways
+  run off in every direction: north toward the pool, south to the
+  market, west along the stilt-walk, east to the squat strongbox-house.
+  Stand here a spell and the town will find you on its own.
 biome: city_thoroughfare
 coord:
   x: 45
@@ -28,27 +32,20 @@ exits:
   east:
     roomid: 5208
 nouns:
-  square: The open square is the one flat, gathered place in a town
-    otherwise pitched against the coulee walls. It is where folk drift to
-    trade a rumor, settle an argument, or simply be seen. Something about
-    the worn ground tells you feet have stood here, waiting and talking,
-    far longer than the houses around it have stood.
-  notice post: &noticepost A stout post of grey driftwood stands at the
+  notice post: A stout post of grey driftwood stands at the
     square's center, its broad face crusted with notices nailed one atop
     another. The crier pins the fresh word here, work wanted, strangers
     expected, a warning or a wedding, and nobody troubles to pull the old
     ones, so the layers go down years deep. You could read the town's whole
     recent memory off it if you had the patience to peel.
-  post: *noticepost
-  notice: *noticepost
-  notices: *noticepost
+  post: ":notice post"
+  notice: ":notice post"
+  notices: ":notice post"
   slabs: The square is floored in great slabs of basalt, flood-laid and
     fitted close, their surfaces buffed to a dull shine by generations of
     passing feet. Rain pools in the shallow dishes worn into the busiest of
     them. Where the slabs meet, tough little weeds have found the seams and
     made a home.
-noun_labels:
-  notices: No- tices
 spawninfo:
 - mobid: 9106
 idlemessages:

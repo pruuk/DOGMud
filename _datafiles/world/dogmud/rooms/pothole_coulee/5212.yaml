@@ -3,7 +3,9 @@ zone: Pothole Coulee
 title: School Shelf
 description: >
   The basalt shelf runs out flat and open above the pool, a natural
-  landing of dark stone scoured bare by the weather. A few plank benches
+  landing of dark stone scoured bare by the weather and stained by old
+  water, high enough that the noise of the town below never quite reaches
+  it. At its lip the stone simply ends. A few plank benches
   sit in a rough half-ring near the lip, set out so a class can take its
   lessons under the open sky rather than cooped in the hall. From the edge
   the whole basin falls away below in one clear view: the dark eye of
@@ -32,13 +34,6 @@ nouns:
     turn a row of children toward the world to make a lesson of it. Wind
     has worked the grain into soft ridges, and old jackknife letters mark
     the seats where bored hands have whiled away a dull morning.
-  shelf:
-    The shelf is a broad tongue of basalt thrust out flat from the bowl's
-    upper wall, swept clean of soil by the wind and stained dark by old
-    water. It makes a natural platform, steady underfoot and open to the
-    sky, high enough that the noise of the town below never quite reaches
-    it. At its lip the stone simply ends, and the air opens out over the
-    long drop to the pool.
   view:
     From the edge the whole basin lies open below, near enough to read and
     far enough to hold all at once. The pool sits at the center, a flat

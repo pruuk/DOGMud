@@ -6,7 +6,10 @@ description: >
   wetting your knees, its bottom a pale silt that holds no print for
   long. The water is glass-still in this sheltered corner, barely a
   tremor on its surface, and through it the silt glows faintly pale
-  in the filtered light. Freshwater clams work themselves slowly into
+  in the filtered light. Most of it barely reaches the ankle, clear
+  enough to show every grain of the bottom; where it meets the deeper
+  pool to the west, the color shifts from near-white to a cold,
+  translucent blue-grey. Freshwater clams work themselves slowly into
   the mud along the margin, their shells the color of old ivory. At the
   waterline, mint has taken hold between the stones, growing in flat
   mats that release their smell the moment you brush them: sharp and
@@ -24,10 +27,6 @@ exits:
   west:
     roomid: 5265
 nouns:
-  shallows: The water here barely reaches ankle-deep over pale silt, so
-    clear that every grain of the bottom is visible. Where the shallows
-    meet the deeper pool to the west, the color shifts from near-white
-    to a cold, translucent blue-grey.
   silt: The pale silt bottom is undisturbed except where clams have
     worked their way into it, leaving small raised mounds and the faint
     trails of their passage. It clouds in slow white billows if you step
@@ -39,8 +38,6 @@ nouns:
     dark green and glossy, impossible to walk past without releasing a
     sharp, clean smell that lingers on your fingers long after you have
     moved on.
-noun_labels:
-  shallows: Shal- lows
 idlemessages:
 - The shallows hold so still that the reflection of the reeds above is perfect and unbroken.
 - A clam shifts slightly in the silt, sending a slow curl of white clouding toward the deeper water.

@@ -10,7 +10,9 @@ description: >
   smudge of daylight far up the throat of the shaft. Loose stone shifts
   underfoot across the whole floor, shed from the stair and the courses
   above, treacherous and grinding. There is no quiet way to cross it and
-  no sure footing on the climb. The gate lies back south; the stair winds
+  no sure footing on the climb. The shaft funnels every sound up its
+  throat: a footfall here is heard at the top, and whatever waits there
+  knows you are coming. The gate lies back south; the stair winds
   up into the dark.
 biome: ruins
 coord:
@@ -34,10 +36,6 @@ nouns:
     grinds underfoot, sure of nothing. There is no crossing this ground
     quietly, and no firm place to set a foot on the first steps of the
     climb. The way up is precarious from the very base.
-  base: The hollow heart of the tower, a round shaft of grey stonework open
-    floor to broken crown. Empty at the foot, climbing into gloom above,
-    it funnels every sound up the throat of it, a footfall here is heard
-    at the top, and whatever waits at the top knows you are coming.
   shaft:
     The round throat of the tower rising overhead, ringed by the winding
     stair, narrowing to a far pale smudge of daylight where the broken crown

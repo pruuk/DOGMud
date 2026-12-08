@@ -3,7 +3,10 @@ zone: Pothole Coulee
 title: Reed Jetty
 description: >
   A short fishing jetty pushes out through the reeds, its weathered planks
-  ending in open water where the green stalks thin and give way. A coracle
+  ending in open water where the green stalks thin and give way. The grey,
+  weather-split boards creak and give underfoot but hold, and the far end
+  is worn pale and smooth where folk sit with their lines in the water,
+  out where the fishing is good. A coracle
   of hide and bent willow rides tied to the last post, bobbing whenever
   the water remembers to move. Dragonflies stitch the air above the reeds,
   blue and copper, in no particular hurry to be anywhere. Nothing happens
@@ -27,11 +30,6 @@ exits:
   north:
     roomid: 5224
 nouns:
-  jetty: The jetty is a narrow run of grey, weather-split planks set on
-    posts driven into the shallows, reaching out past the reeds to where
-    the fishing is good. It creaks and gives underfoot but holds. The far
-    end is worn pale and smooth where folk sit with their lines in the
-    water.
   coracle: A small round coracle is tied to the last post, a bowl of
     oiled hide stretched over bent willow ribs, light enough for one body
     to lift and carry. It rides high and bobs at the least motion of the

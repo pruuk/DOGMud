@@ -31,14 +31,12 @@ nouns:
     The faces are glassy where they fractured clean; the joints
     between them are dark seams the width of a finger. This is old
     rock and very hard, and the effort it took to open even this
-    small gallery shows in every chipped edge.
-  columns: The great hexagonal pillars locked together in the walls
-    and ceiling overhead, so tightly fitted they need no mortar and
-    give no purchase for water or time to work on. They are the
-    reason the mine goes where it goes. The columns dictate the
-    drift, not the other way around.
-noun_labels:
-  columns: Col- umns
+    small gallery shows in every chipped edge. The great pillars lock
+    together in the walls and ceiling overhead, so tightly fitted they
+    need no mortar and give no purchase for water or time to work on.
+    They are the reason the mine goes where it goes. The columns
+    dictate the drift, not the other way around.
+  columns: ":basalt"
 spawninfo:
 - mobid: 9122
   message: A stone-crusted lurker peels away from the basalt it had been mistaken for.

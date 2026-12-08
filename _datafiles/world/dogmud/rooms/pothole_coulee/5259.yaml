@@ -12,7 +12,9 @@ description: >
   see it but the gallery relays every sound as if it were a bell, and
   what you hear west is not dripping water and settling stone. It is
   slow and deep and deliberate, the respiration of something that
-  has made this space its own for a long time. The footing will not
+  has made this space its own for a long time. The echo cuts both ways:
+  whatever holds the west end has the same advantage, and has been
+  listening to this ground far longer than you have. The footing will not
   let you move quietly and the dark will not let you see past twenty
   feet. The gallery continues west; the lower drift lies back east.
 biome: cave
@@ -26,18 +28,10 @@ exits:
   west:
     roomid: 5260
 nouns:
-  gallery: The broad natural void opened in the basalt, wider than
-    any worked space in the mine, high enough at the center that the
-    ceiling is simply gone into the dark above. It amplifies every
-    sound and sends it back, a quality that cuts both ways, because
-    whatever occupies the west end of it has the same advantage and
-    has been listening to this ground far longer than you have.
   dark: The absolute black of the gallery beyond the edge of any
     light you carry, flat walls swallowed, ceiling gone, the
     source of the breathing ahead unlocatable by sight. It is not
     emptiness. Something in the dark knows exactly where you are.
-noun_labels:
-  gallery: Gal- lery
 spawninfo:
 - mobid: 9120
   message: A pale mine crawler pours out of a crack in the gallery wall, too

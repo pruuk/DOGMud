@@ -5,7 +5,9 @@ description: >
   The thicket here is half-drowned, black water standing at the height
   of a man's knee among the stems, the branches overhead clawing
   together into a low canopy that shuts out what grey light the swamp
-  allows. Dead wood leans against dead wood. Among the roots, where
+  allows. Dead wood leans against dead wood, and the footing between the
+  stems is treacherous: root, mud and soft rot where solid ground ought
+  to be. Among the roots, where
   the tangle of old growth meets the waterline, something has caught:
   a darker shape, still, threaded through by pale roots that have
   grown around and through it over the slow years. The water between
@@ -21,10 +23,6 @@ exits:
 spawninfo:
 - mobid: 9133
 nouns:
-  thicket: A close press of dead growth, stems and branches locked
-    together, the whole mass leaning over the standing water below.
-    The footing between them is treacherous. Root, mud, and soft
-    rot where solid ground ought to be.
   roots: Old root-mass, pale where the bark has gone, threaded
     through by newer growth that has had years to work. Something is
     caught there, held close to the waterline where the roots are
@@ -33,7 +31,6 @@ nouns:
     that lets nothing through cleanly. They creak in no wind, just
     the slow settlement of dead wood under its own weight.
 noun_labels:
-  thicket: Thick- et
   branches: Bran- ches
 idlemessages:
 - Something moves in the water between the roots,

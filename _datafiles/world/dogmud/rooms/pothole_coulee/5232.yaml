@@ -5,7 +5,11 @@ description: >
   The ground tips down and the safe shelf is behind you now. Underfoot the
   wash is a dry river of grey gravel, ground smooth by floods that come
   only in the wet, and the canyon walls lean up on either hand to close
-  out half the sky. Off to one side a fire pit sits cold, a ring of
+  out half the sky. It is the road up to the tower, and it is held by
+  people who do not welcome company. The stones run the size of knuckles
+  and fists, packed and shifting, and every step grinds and announces
+  you; there is no walking this ground in silence, and whoever holds the
+  wash knows it. Off to one side a fire pit sits cold, a ring of
   blackened stones banked with old ash and a gnawed bone or two. Picked-
   over gear lies scattered past it: a split pack, a strap, a boot with
   no mate, the leavings of folk who took what was worth taking and left
@@ -25,13 +29,6 @@ exits:
   south:
     roomid: 5234
 nouns:
-  wash: A wide floor of dry grey gravel running the length of the canyon,
-    swept smooth by floodwater that comes only in the wet season. It is
-    the road up to the tower, and it is held by people who do not welcome
-    company.
-  gravel: Rounded stones the size of knuckles and fists, packed and shifting
-    underfoot. Every step grinds and announces you. There is no walking
-    this ground in silence, and whoever holds the wash knows it.
   fire pit: A ring of fire-blackened stones banked with cold ash. Someone
     cooked and slept here not long ago. The ash is dead now, but the camp
     was not abandoned in a hurry. They left because they meant to come

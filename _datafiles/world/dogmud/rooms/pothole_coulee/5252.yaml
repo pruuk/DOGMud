@@ -11,7 +11,10 @@ description: >
   a fist show the dark close-grained texture of workable iron, and the faint
   orange blush of oxide marks the better pieces. Salvagers work this pocket
   between proper mining runs, pulling out what the slope has already broken
-  free. At the near edge of the bowl a flat plate makes a natural anvil
+  free. It runs no more than a dozen paces across, but the ore gathers here
+  so that a short hour of picking fills a sack where the open scree above
+  would take a day. At the near edge of the bowl a flat plate makes a
+  natural anvil
   stone, scored with the marks of work already done here. East is the
   collapsed cut; north climbs back to the scree field.
 biome: mountains
@@ -30,11 +33,6 @@ nouns:
     plates, all tumbled together. The heap shifts underfoot, but the
     richer chunks sit on top where the lighter waste has settled around
     them. There is workable iron here for anyone willing to pick through.
-  pocket: The hollow itself, the bend of the hillside that caught and
-    held everything the slope discarded. It runs no more than a dozen
-    paces across, but in that space the ore accumulates so that a short
-    hour of picking fills a sack where the open scree above would take
-    a day.
   ore: Dark, close-grained chunks of basalt-iron scattered through the
     rubble, heavier than the surrounding scree and distinguished from it
     by a faint orange oxide blush on the freshly broken faces. The best

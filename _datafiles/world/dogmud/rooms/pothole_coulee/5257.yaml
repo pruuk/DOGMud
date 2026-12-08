@@ -23,11 +23,6 @@ exits:
   east:
     roomid: 5256
 nouns:
-  sump: The flooded dead end, a knee-deep pool of black water filling
-    the pocket wall to wall where the floor has dissolved away by
-    years of seepage. There is no dry crossing and no telling where
-    the bottom is past the near edge, only the cold and the dark
-    below the surface, and whatever lies in it.
   water: Black, still, and very cold, the sump pool carries no
     reflection worth reading. Below its surface the rock crevices
     are magnified and shifted and impossible to place. What glints

@@ -10,7 +10,9 @@ description: >
   slow deep sound that travels the whole drift and comes back changed.
   The floor has been leveled by old work, a strip of reasonably flat
   stone down the center where the carts once ran, though the rails are
-  long gone. The drift runs west to where it pinches back to a tunnel,
+  long gone. That flat strip is the fighting ground, wide enough to move
+  in, the shoring posts spacing it into thirds that can be used for cover.
+  The drift runs west to where it pinches back to a tunnel,
   and a side-branch drops away into the lower workings. East the way
   back up is still open.
 biome: cave
@@ -31,11 +33,6 @@ nouns:
     (or have held) but the groan they make when the mountain
     settles is the sound of something under load for too long. Each
     one is the only thing between the roof and your head.
-  drift: The worked horizontal gallery, wider than the access tunnel
-    east of it, a proper working space once, where crews swung
-    picks and ran carts down a rail now vanished. The flat center
-    strip is the fighting ground, wide enough to move in, the
-    shoring posts spacing it into thirds that can be used for cover.
 noun_labels:
   timbers: Tim- bers
 idlemessages:
