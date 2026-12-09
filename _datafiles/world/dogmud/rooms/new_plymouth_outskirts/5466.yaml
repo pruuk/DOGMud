@@ -5,7 +5,7 @@ description: >
   The kilns and yards of the works fall behind and the road
   broadens into a proper paved avenue. Ahead, filling the
   northern sky from edge to edge, the
-  <ansi fg="itemname">city walls</ansi> of New Plymouth rise
+  city walls of New Plymouth rise
   in smoke-crowned stone, taller and vaster than anything on
   the long road, the grey face pressing the horizon flat
   beneath the great gatehouse and the slow dark plume of the
@@ -13,7 +13,7 @@ description: >
   pause. Laden carts grind south, foot passengers shoulder
   north toward the gate, and pedlars work the crowd's edges with
   trays of cheap goods. At the road's edge a worn
-  <ansi fg="itemname">waystone</ansi> marks the city's formal
+  waystone marks the city's formal
   boundary, smoothed by a thousand passing hands. After the
   long empty miles, the press and noise and smell of the crowd
   is a physical thing. You have arrived at the capital.
@@ -48,6 +48,8 @@ nouns:
     Other offerings are pushed into the crack at the base.
     Someone has scratched a small hand pointing north into the
     stone below the old inscription.
+noun_labels:
+  waystone: Way- stone
 idlemessages:
 - A hawker with a basket of hot pies shoulders through the
   crowd, calling prices in a voice pitched to carry over the noise.

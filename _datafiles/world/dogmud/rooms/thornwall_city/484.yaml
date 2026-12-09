@@ -33,6 +33,8 @@ nouns:
     surface crosshatched with decades of idle knife work. Rings from wet cups
     overlap like chain mail. Someone has carved a crude crown into one edge,
     though whether as a joke or a claim is unclear.
+noun_labels:
+  curtain: Cur- tain
 spawninfo:
 - mobid: 114
   respawnrate: 15 real minutes

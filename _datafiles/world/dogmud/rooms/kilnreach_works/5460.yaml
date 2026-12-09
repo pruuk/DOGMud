@@ -3,7 +3,7 @@ zone: Kilnreach Works
 title: The Foundry
 description: >
   The light registers first: the white-hot glow of the great
-  <ansi fg="itemname">furnace</ansi> at the chamber's far wall,
+  furnace at the chamber's far wall,
   its brightness washing out shadow and colour alike, reducing
   everything near it to a trembling dazzle. The air shimmers
   in visible layers above the casting-sand, wavering with a
@@ -16,7 +16,7 @@ description: >
   across the floor. The clangour of the work is near-constant:
   hammers striking castings free, the shunt and scrape of
   blowpipes, the hiss of steam rising from cooling metal. A
-  rack of finished <ansi fg="itemname">castings</ansi> stands
+  rack of finished castings stands
   to one side, cooled pieces in rough grey iron (axle-hubs,
   wheel-flanges, flat bar-stock) stacked on a heavy timber
   frame. The founders work without pause, blackened to the
@@ -55,6 +55,9 @@ nouns:
     that finishing work will sharpen. Most of it is bound for
     New Plymouth by the end of the week. A growing city
     swallows iron without pause, and the foundry obliges it.
+noun_labels:
+  furnace: Fur- nace
+  castings: Cast- ings
 idlemessages:
 - Sparks burst from the nearest casting channel as the iron
   meets a cool spot in the mould, scattering bright points

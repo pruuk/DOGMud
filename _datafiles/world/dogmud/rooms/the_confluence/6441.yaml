@@ -4,7 +4,7 @@ title: The Reduction Hearth
 description: >
   The smallest of the annex rooms, given over almost entirely to
   a stone
-  <ansi fg="itemname">cooking fire</ansi>
+  cooking fire
   vented through a crude chimney hacked through the workshop's
   original roof, a later addition, by the look of the
   brickwork, and not one anybody sanctioned. A rack of reduction
@@ -31,6 +31,8 @@ nouns:
     a rack sized for pots, not pans. The chimney above it is
     patched brick, clearly punched through the roof well after
     the building went up.
+noun_labels:
+  cooking fire: Fire
 idlemessages:
 - A pot on the rack simmers down another degree, thickening
   toward whatever it is meant to become.

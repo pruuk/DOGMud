@@ -5,18 +5,27 @@ description: >
   A low building of pale lake-stone squeezed into the lane
   between the general store and the constabulary road, its
   narrow facade marked by a single carved
-  <ansi fg="itemname">anchor-and-scales</ansi> above the
-  door. Inside, the room is small and deliberate: a
-  scarred <ansi fg="itemname">counter</ansi> of dark pine
-  spans the width of the space, and behind it a
-  floor-to-ceiling <ansi fg="itemname">rack</ansi> of
+  anchor-and-scales above the door, the traditional sign of
+  a counting house in any harbor town: a ship's anchor
+  crossed with a merchant's beam-balance on a wood panel
+  weathered to bare grain in patches, a small pearl
+  scratched into the anchor's ring in fresher work by some
+  local hand. Inside, the room is small and deliberate: a
+  scarred counter of dark pine spans the width of the
+  space, its public face worn smooth by elbows and the backs
+  of hands, a groove along its far edge where the clerk rests
+  a pen between entries, and old ink stained into it at the
+  writing end that no sanding has lifted. A small brass bell
+  at one end, its dome polished by many thumbs, brings the
+  clerk with one light tap. Behind the counter a
+  floor-to-ceiling rack of
   pigeonholes holds folded documents secured with cord and
   wax. Most of the seals visible from the public side are
   inked with the silhouette of a pearl in an open shell.
   The air smells of beeswax, old paper, and the faint
   brine that always finds its way inland when the lake
   wind shifts. A heavy
-  <ansi fg="itemname">strongbox</ansi> of lake-iron sits
+  strongbox of lake-iron sits
   bolted low to the floor behind the counter, and a
   ledger the size of a small door lies open on the
   writing slope beside it. This is the town's bank, not
@@ -34,15 +43,6 @@ exits:
   west:
     roomid: 4105
 nouns:
-  counter: A long counter of dark pine, the public face
-    worn smooth by elbows and the backs of hands over
-    many seasons. A small brass
-    <ansi fg="itemname">bell</ansi> sits at one end for
-    summoning attention; a shallow groove along the far
-    edge is where the clerk rests a pen between entries.
-    The surface nearest the ledger is stained faintly
-    with old ink that no amount of sanding has fully
-    lifted.
   rack: A floor-to-ceiling array of narrow pigeonholes
     behind the counter, every slot holding a folded
     document tied with waxed cord. Most seals bear the
@@ -66,13 +66,9 @@ nouns:
     ink that carry no names, only account numbers.
     The oldest pages at the back are water-stained and
     the ink has faded to the colour of marsh water.
-  anchor and scales: A carved wood panel above the
-    door, painted once and now weathered to bare grain
-    in patches. It shows a ship's anchor crossed with
-    a merchant's beam-balance, the traditional sign
-    of a counting house in any harbor town. Someone
-    has scratched a small pearl into the anchor's ring
-    in fresher work, local amendment.
+  box: ":strongbox"
+noun_labels:
+  strongbox: Box
 spawninfo:
 - mobid: 356
   message: The counting house clerk looks up from the ledger.

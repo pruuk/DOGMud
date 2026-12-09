@@ -32,6 +32,8 @@ spawninfo:
 - mobid: 205
 - mobid: 215
 - mobid: 223
+noun_labels:
+  undergrowth: Under- growth
 idlemessages:
 - The deep ravine is dim and close, the sky a narrow strip above.
 - Undergrowth rustles continuously as unseen animals move through it.

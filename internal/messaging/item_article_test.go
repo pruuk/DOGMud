@@ -78,3 +78,36 @@ func TestDropDoubledItemArticles(t *testing.T) {
 		}
 	}
 }
+
+// TestDropDoubledItemArticles_ANounTagLosesItsOwnArticle: a room noun key
+// may carry its own article ("the market cross"), and every line that puts
+// "the " before it read "the the" (3n). The noun tag loses a leading
+// article as an item tag does, but never takes the proper-name rule: a noun
+// key is not an item name.
+func TestDropDoubledItemArticles_ANounTagLosesItsOwnArticle(t *testing.T) {
+	defer items.SeedItemsForTest(map[int]*items.ItemSpec{
+		91801: {ItemId: 91801, Name: "Soren's Iron Pin", ProperName: true},
+	})()
+	cases := []struct{ name, in, want string }{
+		{"the before the",
+			`You look at the <ansi fg="noun">the market cross</ansi>:`,
+			`You look at the <ansi fg="noun">market cross</ansi>:`},
+		{"the before a",
+			`is examining the <ansi fg="noun">a cache</ansi>.`,
+			`is examining the <ansi fg="noun">cache</ansi>.`},
+		{"a key with no article is unchanged",
+			`Walk past the <ansi fg="noun">stalls</ansi>.`,
+			`Walk past the <ansi fg="noun">stalls</ansi>.`},
+		{"a noun named like a proper item keeps its the",
+			`You look at the <ansi fg="noun">Soren's Iron Pin</ansi>:`,
+			`You look at the <ansi fg="noun">Soren's Iron Pin</ansi>:`},
+		{"the same name in an item tag still loses it",
+			`You look at the <ansi fg="item">Soren's Iron Pin</ansi>:`,
+			`You look at <ansi fg="item">Soren's Iron Pin</ansi>:`},
+	}
+	for _, c := range cases {
+		if got := DropDoubledItemArticles(c.in); got != c.want {
+			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
+		}
+	}
+}

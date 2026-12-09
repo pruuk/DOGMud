@@ -2911,8 +2911,10 @@ death and sets `DeathQueued`, so no tick reaches them.
   `gossip_common_test.go` pins it.
 - `NewRound_RoomIdle.go`: `roomIdleChancePer10k` (`RoomIdleChancePct`,
   room -1 four times, zone `ambientmultiplier`) and `sendRoomIdleLine`
-  (budget, and a one-line room shows its line once per visit). The line rides
-  `messaging.CategoryRoomIdle`, so the pipeline wraps it for each reader.
+  (budget, and a one-line room shows its line once per visit). The line is
+  lit with the showing room's nouns by `Room.HighlightText` (3n; the ambient
+  key stays the authored text) and rides `messaging.CategoryRoomIdle`, so the
+  pipeline wraps it for each reader with `messaging.WrapAnsi`.
 - `UserRoundTick` calls `ambient.RoundTick` each round.
 - `BroadcastTips` reads `TipIntervalRounds` (0 off).
 - `conversationStartRoll` (`ConversationBaseChancePct`, 0 never); a

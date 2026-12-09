@@ -4,15 +4,19 @@ title: Marsh Track
 description: >
   West of the footbridge the cultivated edge of Stillwater falls
   away within a dozen paces, the plank-track of the bridge giving
-  over to a <ansi fg="itemname">board-trail</ansi> of split cedar
-  laid two-wide across soft ground. The planks sway a little underfoot
-  and the gaps between them show dark <ansi fg="itemname">marsh-water</ansi>
+  over to a board-trail of split cedar
+  laid two-wide across soft ground. The planks sway a little underfoot,
+  dark with old damp, some ends sunk a finger's depth into the
+  peat. The trail is sound enough to walk without thinking, but
+  a step to either side would put you ankle-deep before you
+  caught yourself. The gaps between the planks show dark
+  marsh-water
   (peaty-brown, still, knee-deep at most) standing in every hollow
   off the trail's edges. Dense stands of
-  <ansi fg="itemname">reeds</ansi> rise either side, their pale
+  reeds rise either side, their pale
   seed-heads barely moving in the southerly wind even as the smell
   of peat and cold wet earth arrives plainly on it. Somewhere east
-  the <ansi fg="itemname">creek-sound</ansi> of the millstream
+  the creek-sound of the millstream
   continues, a familiar murmur that already feels farther away
   than it should.
 biome: water
@@ -31,12 +35,6 @@ exits:
   south:
     roomid: 4183
 nouns:
-  board trail: |
-    Split-cedar boards laid two-wide across the soft marsh ground,
-    the planks dark with old damp and some of the ends sunk a
-    finger's depth into the peat. The trail is sound enough to
-    walk without thinking, but steps to either side would put you
-    ankle-deep before you caught yourself.
   marsh water: |
     Standing water fills every depression off the trail's edges.
     It is peaty-brown and slow, cold to the touch even in mild weather.
@@ -47,16 +45,12 @@ nouns:
     The pale brown seed-heads of the marsh-reeds nod at head height
     along the trail. Single tassels split open at this season,
     releasing fine seed-fluff into any wind that finds the gap.
-  reed: |
-    Tall marsh-reeds stand in dense stands either side of the
-    trail, the stems thick as a finger and the seed-heads pale
-    brown and steady in the wind. Up close the reeds have a dry
-    papery smell entirely unlike the peat-water beneath them.
+  reed: ":reeds"
   reeds: |
     Tall marsh-reeds stand in dense stands either side of the
     trail, the stems thick as a finger and the seed-heads pale
-    brown and steady in the wind. Up close the reeds have a dry
-    papery smell entirely unlike the peat-water beneath them.
+    brown and steady in the wind. Up close a single reed has a dry
+    papery smell entirely unlike the peat-water beneath it.
   creek sound: |
     East, just out of sight past the footbridge, the millstream
     runs its course from the sluice pond to the lake. It is a low

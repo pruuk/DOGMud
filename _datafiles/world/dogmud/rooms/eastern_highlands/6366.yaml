@@ -3,17 +3,17 @@ zone: Eastern Highlands
 title: The Warded Recesses
 description: >
   Set into the buried face along this stretch are
-  <ansi fg="itemname">recesses</ansi>:
+  recesses:
   shallow even hollows in the grey, too regular to be anything the
   ground shaped, spaced along the surface with a sameness that makes
   the skin crawl. And something over them is awake. The
-  <ansi fg="itemname">air</ansi>
+  air
   above the recesses bites: a thin sharp charge to it, a prickle
   along the arms and the back of the neck, the particular animal
   certainty of being looked at by a thing you cannot see. It is not
   weather. It does not come and go with the wind. It sits over the
   hollows steady and cold and attentive, an
-  <ansi fg="itemname">attention</ansi>
+  attention
   that has not switched off in all the long dark it has been down
   here, and it does not like you near. The made thing all around is
   the same seamless grey it has been the whole way: indifferent,
@@ -52,6 +52,9 @@ nouns:
     noticed you, and its noticing has a temperature, and the
     temperature is cold. Every animal part of you agrees on one thing
     only, which is to be elsewhere.
+noun_labels:
+  recesses: Re- cesses
+  attention: Atten- tion
 idlemessages:
 - The air over the nearest recess prickles sharp against your skin
   and does not ease while you stand within reach of it.

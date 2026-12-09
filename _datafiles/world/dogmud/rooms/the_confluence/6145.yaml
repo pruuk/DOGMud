@@ -8,7 +8,7 @@ description: >
   difficulty, cobbles kept clean by yard staff who
   understand that the first thing a guest sees sets
   a tone. A
-  <ansi fg="itemname">mounting-block</ansi>
+  mounting-block
   of dressed stone stands at the yard's entrance, its
   tether-ring recently re-mortared. The stable eaves
   run along the north side; the smell of horse and
@@ -41,6 +41,8 @@ nouns:
     the first thing a rider sees on arrival, and the
     Three Waters is a house that considers what its
     guests see first.
+noun_labels:
+  mounting block: Block
 idlemessages:
 - A stable-hand leads a road-weary horse under the
   eave stalls, speaking to it in low unhurried tones.

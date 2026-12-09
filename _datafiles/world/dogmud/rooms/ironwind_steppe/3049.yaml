@@ -34,6 +34,8 @@ spawninfo:
 - mobid: 205
 - mobid: 216
 - mobid: 211
+noun_labels:
+  undercut: Under- cut
 idlemessages:
 - Something shifts in the hollow beneath the bank.
 - Loose earth trickles from the undercut ceiling.

@@ -36,7 +36,12 @@ func sendRoomIdleLine(room *rooms.Room, msg string, singleLine bool) {
 		Exclude:   already,
 		Key:       ambient.LineKey(`room`, room.RoomId, msg),
 	})
-	sendVisualRoomText(room, messaging.CategoryRoomIdle, msg, plan.Exclude...)
+	// Idle text is room text: lit by the one finder with the nouns of the
+	// room that shows it (a borrowed set included), so a lit word is one the
+	// player can look at here (3n). The ambient key stays the authored text.
+	// The pipeline wraps it with messaging.WrapAnsi, which closes and
+	// reopens a tag at a fold and keeps a contraction after a noun whole.
+	sendVisualRoomText(room, messaging.CategoryRoomIdle, room.HighlightText(msg), plan.Exclude...)
 	if singleLine {
 		ambient.MarkSingleLineHeard(room.RoomId, plan.Delivered)
 	}

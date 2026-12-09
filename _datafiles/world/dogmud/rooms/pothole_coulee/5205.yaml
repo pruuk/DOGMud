@@ -26,9 +26,9 @@ exits:
   up:
     roomid: 5206
 nouns:
-  lantern: The Drowned Lantern that names the house is no ordinary lamp
-    but a whole diving-bell, salvaged green and dented from the deep and
-    hung from the central beam on iron chain. A flame burns caged in its
+  lantern: This lantern, which gives the house its name, is no ordinary
+    lamp but a whole diving-bell, salvaged green and dented from the deep
+    and hung from the central beam on iron chain. A flame burns caged in its
     throat, and the bronze throws the light back down strange and watery,
     so the whole room seems lit from under a pond. Folk say the bell came
     up from a wreck older than the town and chose to keep on shining.
@@ -43,10 +43,12 @@ nouns:
     particular brown-sweet smell of burning bog, and a steady warmth that
     fills the room without ever roaring. Someone keeps it fed, and the
     basket of dried peat beside the hearth is freshly stacked.
+noun_labels:
+  lantern: Lan- tern
 spawninfo:
 - mobid: 9101
 idlemessages:
-- The peat <ansi fg="itemname">fire</ansi> settles with a soft collapse and sends up a curl of brown smoke.
-- The <ansi fg="itemname">lantern</ansi> sways a hand's width on its chain and the watery light slides across the tables.
+- The peat fire settles with a soft collapse and sends up a curl of brown smoke.
+- The lantern sways a hand's width on its chain and the watery light slides across the tables.
 x: 43
 y: 21

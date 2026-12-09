@@ -3,7 +3,7 @@ zone: Eastern Highlands
 title: The First Recess
 description: >
   Set into the buried surface here is a
-  <ansi fg="itemname">recess</ansi>:
+  recess:
   a hollow shaped into the greyness, smooth-walled and
   deliberate, going in a short way before the light gives out.
   It is not a crack and not a wear-mark. Nothing weathers into
@@ -12,7 +12,7 @@ description: >
   eye reads the intention plainly and reads nothing of what the
   intention was. That not-knowing has a taste, and it is
   not one the body has a name for. The
-  <ansi fg="itemname">air</ansi>
+  air
   standing over the hollow is colder than the air a pace back,
   and stiller, and it bites at the skin in a thin steady way
   that feels less like weather than like attention. Something

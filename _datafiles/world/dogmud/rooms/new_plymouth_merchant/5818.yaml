@@ -7,7 +7,7 @@ description: >
   notice in the bloodline's typeface stating that entry
   is restricted to authorized personnel. The room is
   given over entirely to storage, with
-  <ansi fg="itemname">filing-racks</ansi>
+  filing-racks
   floor to ceiling on three walls, their contents
   divided by year, by permit type, and by a third
   category that is not labeled in any publicly visible
@@ -15,7 +15,7 @@ description: >
   with a lamp and a chair for reviewing files; the
   chair's cushion has the permanent depression of
   regular use. A
-  <ansi fg="itemname">sealed-cabinet</ansi>
+  sealed-cabinet
   stands against the north wall, separate from the open
   racks. Its drawer handles are blank, its wood darker
   than the surrounding shelves, and it carries a lock
@@ -52,6 +52,8 @@ nouns:
     open racks use, this cabinet's contents are not
     indexed on any list visible in the room. The lock
     is good quality. The cabinet does not rattle.
+noun_labels:
+  sealed cabinet: Cabi- net
 idlemessages:
 - The filing-racks hold more paper than the room's
   size would suggest. The system is efficient but

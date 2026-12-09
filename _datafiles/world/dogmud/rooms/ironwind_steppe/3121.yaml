@@ -11,7 +11,9 @@ description: >-
   proper, where channels cut predictable routes through the steppe, is
   near enough that its character is already apparent in the way the land
   begins to fold. East climbs back up toward the stone bench; west the
-  trail descends toward the first definable coulee edge.
+  trail descends toward the first definable coulee edge. The grass holds
+  better here, with longer roots and denser cover, and the ground is
+  firmer underfoot.
 biome: land
 coord:
   x: 22
@@ -28,10 +30,6 @@ nouns:
     drainages for reliable water and cover. It is not cut deep. The
     steppe does not hold impressions well, but it reads clearly as
     the path of least resistance and that is enough.
-  slopes: The long, moderate rises of packed earth and embedded stone
-    that replace the sharp badland terrain. The grass here has a better
-    hold (longer roots, denser cover) and the ground is firmer
-    underfoot. The landscape is becoming country rather than terrain.
 idlemessages:
 - The game trail bends west, following the subtle draw of lower ground.
 - A hawk circles overhead, riding the updraft off the warming slope.

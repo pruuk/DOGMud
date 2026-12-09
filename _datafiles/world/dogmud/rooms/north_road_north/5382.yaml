@@ -7,14 +7,14 @@ description: >
   coming low and steady off the open north with nothing
   left to check it. The cause is plain in a single glance.
   On the south side the last rye runs up to a low bank
-  of green <ansi fg="itemname">grass</ansi> that marks
+  of green grass that marks
   where cultivation ends; on the north side of that line,
   barely a step away, the ground shifts to pale dry earth
   and the first loose clumps of
-  <ansi fg="itemname">sagebrush</ansi> push up between
+  sagebrush push up between
   the stones. The change is sharp enough to seem deliberate,
   a boundary drawn in the soil itself, not on any map.
-  The <ansi fg="itemname">sky</ansi> above opens wide, the
+  The sky above opens wide, the
   cloud layer high and thin, the blue to the north clear
   and pale and carrying no promise of rain. The road
   continues north into the scrub, the gravel narrowing as
@@ -66,6 +66,8 @@ nouns:
     way north the dark line of a ridgeline breaks the
     horizon, the first suggestion that the scrubland
     ends somewhere.
+noun_labels:
+  sagebrush: Sage- brush
 idlemessages:
 - The wind finds the gap between collar and neck and
   settles there. South of here it was a breeze; here

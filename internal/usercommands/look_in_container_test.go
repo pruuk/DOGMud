@@ -15,24 +15,8 @@ import (
 // #761: room 498 has a noun and a container both named `strongbox`. `look
 // strongbox` showed the container, but `look in strongbox` read the noun's
 // text, because the words "in strongbox" were never trimmed to "strongbox"
-// and the noun matcher settles for any one word it knows.
-func TestTrimLookFiller(t *testing.T) {
-	for in, want := range map[string]string{
-		`strongbox`:        `strongbox`,
-		`in strongbox`:     `strongbox`,
-		`inside strongbox`: `strongbox`,
-		`in the strongbox`: `strongbox`,
-		`at the strongbox`: `strongbox`,
-		`at strongbox`:     `strongbox`,
-		`the strongbox`:    `strongbox`,
-		`In Strongbox`:     `Strongbox`,
-		`in`:               `in`,
-		`inn keeper`:       `inn keeper`,
-	} {
-		assert.Equal(t, want, trimLookFiller(in), in)
-	}
-}
-
+// and the noun matcher settles for any one word it knows. The trim's table
+// test lives with the trim (rooms.TestTrimLookFiller).
 func seedStrongboxRoom(t *testing.T) (*rooms.Room, func(string)) {
 	t.Helper()
 	t.Cleanup(seedAllRegistries())

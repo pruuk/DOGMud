@@ -12,7 +12,7 @@ description: >
   buildings above them, a tell that this open
   space predates the current precinct's
   organization. A
-  <ansi fg="itemname">precinct-board</ansi> on
+  precinct-board on
   the archive wall carries chalked notices: the
   reading-room schedule, a roster of keepers in
   residence, a list of names some of which are
@@ -21,7 +21,7 @@ description: >
   conduct a disagreement in the tone of people
   who have been at this particular point for
   longer than today. The
-  <ansi fg="itemname">yard-well</ansi> at the
+  yard-well at the
   courtyard's center has served the precinct
   longer than the buildings around it. Pilgrims
   cross diagonally without stopping, their
@@ -71,6 +71,8 @@ nouns:
     A protective roof was added after the main
     precinct was built; its wood is maintained but
     not replaced, and the shingle has gaps.
+noun_labels:
+  precinct board: Board
 idlemessages:
 - The two scholars beneath the board reach a pause
   in their disagreement and then begin again from

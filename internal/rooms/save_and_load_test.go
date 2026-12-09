@@ -248,3 +248,22 @@ func TestLoadRoomInstance_AppliesNonSkipFields(t *testing.T) {
 	// Cleanup
 	delete(roomManager.roomIdToFileCache, 101)
 }
+
+// TestRoomFilePattern_IsBootsPattern pins the one room file pattern (3n,
+// skeptics A-002): a numbered file is a room boot loads; shadow_realm's
+// -1.yaml and a zone config are not.
+func TestRoomFilePattern_IsBootsPattern(t *testing.T) {
+	for name, want := range map[string]bool{
+		"6258.yaml":        true,
+		"-1.yaml":          false,
+		"zone-config.yaml": false,
+	} {
+		got, err := filepath.Match(RoomFilePattern, name)
+		if err != nil {
+			t.Fatalf("filepath.Match(%q, %q): %v", RoomFilePattern, name, err)
+		}
+		if got != want {
+			t.Errorf("filepath.Match(RoomFilePattern, %q) = %v, want %v", name, got, want)
+		}
+	}
+}

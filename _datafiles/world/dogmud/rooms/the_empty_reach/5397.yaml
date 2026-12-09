@@ -8,15 +8,15 @@ description: >
 
   The Empty Reach rolls out to every horizon, brown and grey and
   pale under a sky that accounts for more of the world than the
-  land does. The <ansi fg="itemname">road</ansi> north is a pale
+  land does. The road north is a pale
   thread across the scrub that the distance swallows before it
   reaches anything. You cannot see New Plymouth. You cannot see
   anything ahead but more of the same vast patience, laid out flat
   and unhurried between you and wherever it ends.
 
-  At the summit, a rough <ansi fg="itemname">cairn</ansi> of
+  At the summit, a rough cairn of
   stacked stones marks what travellers have agreed to call the
-  high point. The <ansi fg="itemname">view</ansi> south shows how
+  high point. The view south shows how
   far you have come. Neither distance is encouraging.
 biome: land
 coord:

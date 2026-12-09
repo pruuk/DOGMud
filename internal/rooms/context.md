@@ -231,21 +231,86 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   figures or empty. It replaced the unused `Mob.QuestFlags` star (#375 R9).
 - **Description modifiers**: `descriptionWithModifiers` applies each active
   mutator's prepend, append or replace text BEFORE the wrap, and
-  `wrapDescriptionParts` wraps each part as plain text, highlights nouns,
-  then colours each line, so a long modifier (the sanctuary line) wraps
-  with the description and beside the minimap (#455).
-- **Noun highlighting**: `highlightNouns` tags the first visible occurrence
-  of each room noun per line, longest noun first, never inside tag markup.
-  It runs on the plain wrapped line, before any modifier colour pattern
-  (which leaves existing tags alone) and before the minimap joins the line,
-  so nouns stay highlighted under a recolour (wildfire), inside a coloured
-  modifier, and never rewrite a map tag's attribute (#455).
+  `wrapDescriptionParts` lights each part's nouns, wraps it, balances the
+  noun tags per line, then colours each line, so a long modifier (the
+  sanctuary line) wraps with the description and beside the minimap (#455).
+- **Naming a noun in a line**: `NounWithThe(key)` is the one "the" rule
+  wherever a noun is named (owner 2026-12-08, "yes"): the key as written when
+  it has its own article (`items.NameWithoutArticle`) or opens with a capital
+  letter, else "the " + key; a possessive common noun takes "the" ("the
+  jeweler's bench"; owner 2026-12-08, "yes, drop that rule for the
+  possessive").
+  `NounWithTheLit(key)` is the same phrase with the name in the noun tag and
+  the article outside it. Look's header and room line, the mob look, `get`'s
+  refusal, every search line and the companion's fixture emote call them.
+- **Noun highlighting** (`noun_find.go`, 3n): `FindNounSpans(text, nouns)`
+  is the one answer to "where is this noun lit" (`NounSpan{Start, End,
+  Key}`, in text order); the highlighter, the deck's reading order, the
+  label guard and the report tools all read it, a room through
+  `Room.TextNounSpans`. Full names only (owner 2026-12-07, "Full names
+  only"): the key less a leading "the", "a", "an" or "some", case ignored,
+  a hyphen and a space matching each other, whole words, never inside a
+  hyphenated compound and never across a line break; longer names claim
+  first, and an alias entry is found by its own words but lights its
+  target, so each noun is lit once. `HighlightNouns` wraps those spans in
+  the noun colour and is the game's one noun highlighter for room text;
+  `HighlightItemNouns` lights an item's nouns only where the text is the
+  key as written (`Character.FindItemNoun` matches exactly). The old
+  per-line `highlightNouns` and `GetDescriptionFormatted` are gone.
+  `Room.HighlightText` (the finder,
+  `FindNounSpans`, through `HighlightNouns`) lights each noun once, at its
+  first full-name mention in a part's unwrapped text, never inside tag
+  markup nor inside a kept tag (`KeptRoomTextTags`: `command`, `mobname`;
+  `IsKeptRoomTextTag(name)` is the test the finder, the label guard and
+  `tools/noun_tag_convert` share).
+  `ColourTags(text)` is the one reading of an `<ansi ...>` open tag and its
+  fg value, attributes in any order: the finder blocks a kept one through
+  its close, and the label guard fails any other in room text. `BalanceNounTags` then closes a noun tag the wrap split at the
+  line's end and reopens it on the next line, so every line holds whole
+  tags before any modifier colour pattern (which leaves whole tags alone)
+  and before the minimap joins the line: nouns stay highlighted under a
+  recolour (wildfire), inside a coloured modifier, and never rewrite a map
+  tag's attribute (#455). Before the wrap, `HoldNounContractions` moves a
+  noun's close tag past a contraction straight after it ("lake's"), which
+  `util.SplitString` would otherwise break as "lake'" and "s", or past a
+  run of spaces and punctuation it glues to the word unlit ("saplings (",
+  room 4160), and
+  `ReleaseNounContractions` puts it back after (trimming a held run's
+  trailing space only at a fold, never at a paragraph's end, as
+  `util.SplitString` does; `WrapLitText` wraps each paragraph on its own so
+  release knows the last line), so lighting never moves a
+  fold (`TestShippedRooms_LitDescriptionsWrapAsUnlit` holds it over the
+  shipped rooms). `WrapLitText(text, width)` is the one chain (hold,
+  `util.SplitString`, release, balance) for any lit text:
+  `wrapDescriptionParts` and look's noun and item texts call it, and the
+  one-wrapper guard allows it by name (owner 2026-12-08, "yes, please do").
+  It and all three helpers go when #1012 folds `util.SplitString` into
+  `messaging.WrapAnsi`, which reopens tags itself; #1012 checks that
+  `WrapAnsi` keeps such a contraction whole.
+- **Naming in full**: `NameForm(s)` is the one form two names are compared
+  in when a player names a thing in full: `items.NameWithoutArticle`, then
+  `util.NounNameForm` (lower case, hyphen as space, one space, apostrophes
+  dropped). The finder itself folds with `util.NounFold`, which keeps
+  apostrophes so "we'll" never reads as "well". `NamedExactly(name,
+  typed)` is the one full-name comparison (typed less a `#N` or `N.`
+  instance mark, both sides in `NameForm`): look's own-item, floor-item and
+  creature steps, the deck's figure check (`NounLeftOffDeck`) and the
+  noun line world test call it.
 - **Noun lookup**: `FindNoun` resolves what a player typed to a noun key
   and description: exact key, data alias (`board: ":floorboard"`), a word
   of a multi-word name, singular/plural spellings; it is lenient for `look`
   and settles for any one word it recognises. `NounNamedBy` returns the key
   only when every typed word is a word of one of that noun's names, so a
-  sentence that mentions a noun names nothing. Quest triggers match on it
+  sentence that mentions a noun names nothing. Its words compare in
+  `NameForm` (a leading article optional, case and apostrophes ignored), so
+  `potters wheel` and `potter's wheel` both name `the potter's wheel`, as
+  look's `FindLookNoun` reaches it. Its word test is `WordsOfNames(phrase,
+  names...)`, which the 3n label guard also runs over a hidden noun's key;
+  a noun's names are `NounNames(key)` (the key and its alias keys). The
+  label guard also holds a label to `ShortensName(phrase, names...)`: one
+  name's words in order with words left out, keeping the head noun (its
+  last word), so "Old" or "Well old" is no label for "old well" (Task 10d).
+  Quest triggers match on it
   (`questengine.EventDetails.RoomNoun`), so a quest written with the room's
   noun key accepts every name the room accepts.
   A hyphen matches a space on both sides (`util.NounHyphenFold`): the room
@@ -253,7 +318,80 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   finds it; a key typed exactly as authored (`bench-vise`) is taken as is
   first. `FindNoun` folds the keys and alias targets (`foldedNouns`), runs
   the lookup (`findNounIn`) and maps the result back to the authored key;
-  `NounNamedBy` and `FindHiddenNoun` fold the same way.
+  `NounNamedBy` and the hidden-noun match (`findHiddenNounIn`, over the
+  found keys only, in `FindLookNoun`) fold the same way.
+- **The whole phrase first** (3n, spec section 1.1): `findNounIn` tries
+  `namedInFull` before any single word, so "hearth marks" is the hearth
+  marks, never the hearth by its first word. `namedInFull` takes a key equal
+  to the phrase as typed (an exact `bench-vise` beats `bench vise`), then a
+  key whose `NameForm` is the phrase's, then a singular or plural spelling
+  of a key unless the phrase is a word of another key ("grave" reaches
+  "Elgar's grave", not "graves"); an alias names its target, and keys are
+  tried sorted so a tie resolves the same way every time.
+  `Room.NounNamedInFull(char, phrase)` runs it over the visible nouns, then
+  over the hidden nouns `char` has found (`hidden` reports which): a noun
+  named in full beats an own item, creature or player not named in full
+  (owner 2026-12-07, "Noun in full wins"; "Noun wins" for an item's short
+  name), and a found hidden noun named in full beats a word of a visible
+  noun ("Both"). `Room.FindLookNoun(char, phrase)` is what `look <phrase>`
+  reaches among the nouns: `NounNamedInFull`, then `FindNoun`, then the
+  fuzzy hidden match over the found keys only, so an unfound key never
+  shadows a found one. Look, search (`actions.FindSearchFeature`), the
+  deck's line check and the noun guards resolve through `FindLookNoun`;
+  the unknown-verb nudge (`usercommands.featureNamedBy`) takes
+  `NounNamedInFull` and then the strict `NounNamedBy`, so a sentence names
+  nothing.
+- **Look's chain and the deck's nouns** (`noun_order.go`, 3n):
+  `TrimLookFiller` is the one look trim (a leading `at`/`in`/`inside`, then
+  `the`; the player look, the mob look and the `look_at` event call it).
+  `LookObjectBeforeNouns(char, phrase) LookObject` is the one statement of
+  look's steps between the creatures and the nouns (sealed crate, visible
+  container, known exit, its direction alias); `actions.ResolveLook` calls
+  it. `NounShadowed` runs it on `TrimLookFiller(key)` and again on that
+  without its article (`items.NameWithoutArticle`, so "a lockbox" beside
+  the container "lockbox" is shadowed), and
+  `NounLeftOffDeck(char, key, figures)` adds a figure named exactly the key
+  (`NamedExactly`); `SpawnedMobNames` gives data-only checks their figures.
+  `LookObjectOfKey(char, key)` is the `LookObject` behind a `NounShadowed`
+  answer (which container or exit takes the noun's name, for the Task 12
+  report), and `NounStandsForCreature(key, creature)` is the owner's creature
+  rule (the creature's whole name or last word, either number) the world test
+  and the report share. `Room.PlacedNouns()` (`noun_find.go`) is each noun the
+  finder places by a walk from the description and the hidden nouns' look
+  texts through the texts of nouns already placed (an idle line alone does
+  not place one, and two nouns naming only each other are placed by
+  neither), read by the label guard and the report.
+  `NounReadingOrder` lists the noun keys (aliases out) in the order the
+  finder places them in the description, then the rest by
+  `NounButtonText` (the `noun_labels:` entry, `Room.NounLabels`, else the
+  key without its article; a label that trims to nothing counts as none). `HiddenNounKeys` is the one sorted hidden list
+  (look, search and `hiddenNounKeysKnownTo` walk it), and
+  `HiddenNounKnownTo` the one found check (look, search, the nudge and the
+  touch deck call it).
+- **What a room noun may be** follows the owner's rulings in
+  `docs/worldbuilding/noun-label-rulings.md`, the authority on them: a noun
+  is a thing in the room, never the room itself; never the name of an exit
+  or container of its own room (owner 2026-12-08); never a creature the room
+  spawns nor an item's full name; two nouns for one thing become one noun
+  and an alias; and dropping a noun never drops what the room says. The
+  guards in `internal/guards` hold the testable ones:
+  `noun_count_guard_test.go` (at most five nouns a room, counted by
+  `NounReadingOrder`),
+  `noun_shadow_guard_test.go` (exits and containers, by `LookObjectOfKey`),
+  `noun_lines_world_test.go` (every noun button's line reaches its noun;
+  creature and item names), `noun_label_guard_test.go` (placement, label
+  fit and words, no hand colour tag) and `noun_highlight_guard_test.go`
+  (`noun_find.go` is the one writer of the noun tag around room text).
+  This package's own `roomdetails_noun_wrap_world_test.go` holds that
+  lighting never moves a fold of a shipped room.
+- **Shared with the tools**: `RoomFilePattern` (`save_and_load.go`,
+  `[0-9]*.yaml`) is the room files boot loads; the 3n world checks,
+  `internal/devtools` and both noun tools read rooms with it.
+  `WrapProse(body, width)` and `ProseWrapWidth` (`prose_wrap.go`) are
+  exported for `tools/noun_tag_convert`, which re-folds a description
+  paragraph at the width a room save uses; the one-wrapper guard allows
+  `internal/rooms.WrapProse` by name, as a file-format fold, not text sent
+  to a player.
 
 ### Biome System (`biomes.go`)
 - **BiomeInfo**: Environmental definitions affecting room behavior
@@ -787,7 +925,9 @@ When writing hidden noun descriptions:
 | `lighting.go` | `Room.LightLevel()`, `Room.IsLit()`, `Room.LightTerms()` (plan 3d), and the sky/lamp/mutator/carried-light and carried-darkness composition (`composeLight`, `composeLightExcluding`, `composeWith`, `carriedTerms`; darkness plan 5d) |
 | `light_trim.go` | `Room.TrimLightFor` (lighting plan 5a, darkness 5d): trims an arrival's adjustable lights and darknesses to their eyes; called from `MoveToRoom` and `AddMob` only |
 | `save_and_load.go` | Room YAML + instance-save persistence, `restoreSkipTaggedFields` |
-| `prose_wrap.go` | Re-folds long prose into wrapped `>` block scalars on template save |
+| `prose_wrap.go` | Re-folds long prose into wrapped `>` block scalars on template save; `WrapProse` and `ProseWrapWidth` exported for `tools/noun_tag_convert` |
+| `noun_find.go` | The noun finder and one highlighter (3n): `FindNounSpans`, `HighlightNouns`, `HighlightItemNouns`, `Room.HighlightText`, `Room.PlacedNouns`, `NameForm`, `NamedExactly`, `NounWithThe`/`NounWithTheLit`, `KeptRoomTextTags`, `ColourTags`, and the lit-text wrap chain (`WrapLitText`, `HoldNounContractions`, `ReleaseNounContractions`, `BalanceNounTags`) |
+| `noun_order.go` | The deck's nouns and look's steps before them (3n): `NounReadingOrder`, `NounButtonText`, `TrimLookFiller`, `LookObjectBeforeNouns`, `NounShadowed`, `LookObjectOfKey`, `NounLeftOffDeck`, `NounStandsForCreature`, `SpawnedMobNames` |
 | `roomdetails.go` | Assembled per-look detail payload |
 | `known_exits.go` | `KnownExits` and the known-exit filters: the one rule for the exits a character knows (#781) |
 | `npcmarker.go` | The `NpcMarker` hook: the viewer's talk marker before an NPC's name (#375) |
@@ -977,8 +1117,7 @@ Every sender passes `UserRecord.WrapWidth()` as the pipeline's width.
 `GetDetails` wraps the description to the viewer's `WrapWidth()`, and to
 that less the minimap's 7 columns beside a minimap. A viewer 42 columns wide
 or narrower (`minimapAboveWidth`) gets the minimap above the prose instead,
-and the prose takes the whole width. `GetDescriptionFormatted` uses the width
-it is given.
+and the prose takes the whole width.
 
 ## Special Considerations
 - **Memory management**: Rooms automatically unload when empty to conserve memory

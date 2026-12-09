@@ -3,7 +3,13 @@ zone: North Road North
 title: The Old Waystone
 description: >
   The road runs straight here, a pale ribbon across open
-  scrubland, and the eye catches on the waystone before anything
+  scrubland, thinner and less maintained than the stretch south
+  of the last farmstead: the gravel has spread, the drainage
+  ditch along the east side has silted up and vanished, and the
+  verge has gone to sage and bunchgrass with no one to cut it
+  back. There is no one on the road in either direction, no
+  sound of a cart, no smoke on the horizon. This is the edge of
+  the maintained world, and the eye catches on the waystone before anything
   else. It is the only vertical thing for half a mile in any
   direction. The stone stands at the road's east verge, waist-
   high and tilted slightly toward the south as though the earth
@@ -13,12 +19,12 @@ description: >
   lost, their outlines surviving only as shallow grooves traced
   more by feel than sight. Travelers have been leaving things
   at its base for as long as the stone has stood. A scatter
-  of small <ansi fg="itemname">offerings</ansi> sits tucked
+  of small offerings sits tucked
   against the stone's foot, smooth river pebbles and a
   tarnished coin and a stub of wax candle and a folded scrap
   of cloth with something written inside. Names and rough
   scratches crowd the lower face where the carvings end.
-  Examine the <ansi fg="itemname">waystone</ansi> itself and
+  Examine the waystone itself and
   the country around it stretches sage and still to every
   horizon.
 biome: land
@@ -52,13 +58,9 @@ nouns:
     too faded now to read. Nothing here has market value. The
     custom of leaving something is old enough that it requires
     no explanation. You understand it or you do not.
-  road: Out here the road is thinner and less maintained than
-    the stretch south of the last farmstead. The gravel has
-    spread, the drainage ditch along the east side has silted
-    up and vanished, the verge has gone to sage and bunchgrass
-    with no one to cut it back. There is no one on the road in
-    either direction. No sound of a cart. No smoke on the
-    horizon. This is the edge of the maintained world.
+noun_labels:
+  waystone: Way- stone
+  offerings: Offer- ings
 idlemessages:
 - A hawk hangs motionless over the scrubland to the east,
   then slides sideways on the wind and is gone.

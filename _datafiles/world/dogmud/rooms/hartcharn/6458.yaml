@@ -2,7 +2,7 @@ roomid: 6458
 zone: Hartcharn
 title: The Gem Hut
 description: >
-  A tidy little hut with a single well-lit workbench set beneath the
+  A tidy little hut with a single well-lit jeweler bench set beneath the
   window. Trays of polished stones and coils of thin wire are arranged
   in careful rows, and a magnifying lens on a brass stand looms over
   the bench like a patient onlooker. The floor is swept bare of the
@@ -21,6 +21,8 @@ nouns:
   jeweler bench: A narrow workbench lit by the window above it, its
     surface scattered with tiny files, pliers, and a scattering of
     polished stone chips too small to bother sweeping up.
+noun_labels:
+  jeweler bench: Bench
 idlemessages:
 - Light catches briefly on a tray of polished stones.
 - A coil of fine wire glints where it rests on the bench.

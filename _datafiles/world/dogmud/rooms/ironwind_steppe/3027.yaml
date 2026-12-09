@@ -5,9 +5,9 @@ description: A shallow depression in the steppe, sheltered on three
   sides by low earthen banks and a thick stand of sagebrush. The
   hollow is out of the worst of the wind, and the temperature is
   noticeably warmer. Flattened grass shows where animals bed down
-  regularly, and the sheltered banks are riddled with burrow
-  entrances. A natural gathering spot for wildlife seeking respite
-  from the relentless steppe wind.
+  regularly, and the sheltered banks are riddled with
+  burrows. A natural gathering spot for wildlife seeking respite
+  from the relentless steppe wind. The hollow is about knee-deep.
 biome: land
 coord:
   x: 12
@@ -21,12 +21,11 @@ exits:
   north:
     roomid: 3028
 nouns:
-  hollow: A natural depression about knee-deep, protected from the
-    wind by earthen banks. The grass on the bottom is thick and
-    matted from use as a bedding area.
   burrows: Small holes in the earthen banks, leading to underground
     dens. The entrances are worn smooth by frequent use and the
     soil around them is packed hard.
+noun_labels:
+  burrows: Bur- rows
 spawninfo:
 - mobid: 208
 - mobid: 213

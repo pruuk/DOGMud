@@ -20,6 +20,8 @@ nouns:
     alone on the flat steppe. Its surface is covered with pale
     lichen and the scratches of sharpening claws. The wind has
     carved shallow grooves into the softer stone.
+noun_labels:
+  boulder: Boul- der
 spawninfo:
 - mobid: 205
 - mobid: 206

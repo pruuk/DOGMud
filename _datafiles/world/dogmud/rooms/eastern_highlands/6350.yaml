@@ -5,12 +5,12 @@ description: >
   Bare rock stretches in all directions without interruption.
   There is no soil in the cracks, no scrub, no moss, nothing that
   would anchor or soften the surface. Whatever the
-  <ansi fg="itemname">wind</ansi>
+  wind
   has been doing to this shelf, it has been doing it long
   enough that nothing holds. The wind does not stop. It is
   not gusty or variable. It is a continuous pressure from
   the east, and nested inside it, beneath it, is a
-  <ansi fg="itemname">silence</ansi>
+  silence
   that should not be there: a held stillness under the
   moving air, as though the wind is travelling over something
   that does not participate in the sound. The rock underfoot
@@ -44,6 +44,8 @@ nouns:
     it should. The sound of a boot on the stone arrives
     too sharp, too complete. The flat does not echo. It
     absorbs and returns nothing in kind.
+noun_labels:
+  silence: Si- lence
 idlemessages:
 - The wind is constant here. Absolutely constant. It does
   not gust or ease or shift direction. This is not what

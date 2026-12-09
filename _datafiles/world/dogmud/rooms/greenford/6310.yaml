@@ -11,9 +11,16 @@ description: >
   house on that side; through its front window,
   maps and folios are visible in mid-stack. To
   the east, the tea house has already opened, its
-  window fogged with morning steam. The street
-  continues south toward the quieter end. Examine
-  the street or the gardens.
+  window fogged with morning steam. This is the
+  main artery of the residential quarter, where the
+  faculty live rather than work. The cobbles are
+  swept more carefully than the back lane's; the
+  residents take some pride in the row, and it is
+  narrow enough that neighbours notice each other's
+  choices. Between the tea house and the quieter
+  terrace, the row is respectable, habituated and
+  unhurried. The street continues south toward the
+  quieter end. Examine the gardens.
 biome: city_backstreet
 coord: {x: 22, y: -85, z: 2}
 exits:
@@ -22,18 +29,6 @@ exits:
   east: {roomid: 6312}
   south: {roomid: 6316}
 nouns:
-  the street: >
-    College Row runs east to west as well as north
-    and south here, the main artery of the
-    residential quarter, where the faculty actually
-    live rather than work. The cobbles are swept
-    more carefully than the back lane; the residents
-    take some pride in the row's appearance, and the
-    narrowness of it means neighbours are aware of
-    each other's choices. The tea house to the east
-    and the quieter terrace to the west mark the
-    character of the row: respectable, habituated,
-    unhurried.
   the gardens: >
     Front gardens behind low walls and iron railings
     along both sides of the row, each modest enough
@@ -45,6 +40,8 @@ nouns:
     something seasonal. The gardening here is the
     kind that happens in the margins of a working
     life, and shows it.
+noun_labels:
+  the gardens: Gar- dens
 spawninfo:
   - mobid: 9526
     respawnrate: "20 real minutes"

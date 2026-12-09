@@ -68,7 +68,7 @@ func TestShortLabel_NeverRunsOver(t *testing.T) {
 func TestLabels_TheDeckSendsShortLabelsAndFullAria(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
 	deck := upright
-	deck.CellChars = 6
+	deck.CellChars = NarrowestCellChars
 	ctx := ctxFor(viewer, room, deck)
 	t.Cleanup(RegisterForTest(FuncProvider{SlotName: RoleInteract,
 		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Interact", Opens: true}, true },
@@ -96,7 +96,7 @@ func TestLabels_TheDeckSendsShortLabelsAndFullAria(t *testing.T) {
 func TestLevels_TwoItemsNeverShowTheSameLabel(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
 	deck := upright
-	deck.CellChars = 6
+	deck.CellChars = NarrowestCellChars
 	ctx := ctxFor(viewer, room, deck)
 	t.Cleanup(RegisterForTest(FuncProvider{SlotName: RoleInteract,
 		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Interact", Opens: true}, true },
@@ -184,7 +184,7 @@ func TestButtons_LabelsAndAriasReachTheClientWithoutTags(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
 	t.Cleanup(RegisterForTest(taggedProbe()))
 	deck := upright
-	deck.CellChars = 6
+	deck.CellChars = NarrowestCellChars
 	ctx := ctxFor(viewer, room, deck)
 	var words []string
 	var interact Button
@@ -224,4 +224,37 @@ func TestShortLabelHyphenatedNameBreaksOnce(t *testing.T) {
 	got := ShortLabel("Scab-Hound #1", 6)
 	require.NotContains(t, got, "--", "label %q", got)
 	require.Equal(t, "Scab-\nHo… #1", got)
+}
+
+// 3n: a noun's button text fits as written when ShortLabel cuts nothing and
+// breaks only where the text has a space or straight after a written hyphen.
+func TestFitsAsWritten(t *testing.T) {
+	for text, want := range map[string]bool{
+		"Ban- ners":                    true,
+		"Market cross":                 true,
+		"Root-gap":                     true,
+		"Gate":                         true,
+		"ban-ners":                     false, // ShortLabel gives "ban-n-\ners"
+		"Weathered harbourmaster bell": false, // cut with an ellipsis
+	} {
+		require.Equal(t, want, FitsAsWritten(text, 6), "%q gives %q", text, ShortLabel(text, 6))
+	}
+}
+
+// 3n (owner 2026-12-08, "Add both please"): a label's words as a player
+// types them. A syllable break the label writes at its line break ("ban-
+// ners") joins; a hyphenated word's own hyphen stays; a hyphen and space that
+// is not the line break stays as written.
+func TestTypedLabel(t *testing.T) {
+	for text, want := range map[string]string{
+		"Ban- ners":     "Banners",
+		"farm- ers":     "farmers",
+		"Root-gap":      "Root-gap",
+		"Market cross":  "Market cross",
+		"Gate":          "Gate",
+		"a- b":          "a- b",    // fits one line: no break to join
+		"  Let-  ters ": "Letters", // spaces folded first, as the deck does
+	} {
+		require.Equal(t, want, TypedLabel(text, 6), "%q (ShortLabel %q)", text, ShortLabel(text, 6))
+	}
 }

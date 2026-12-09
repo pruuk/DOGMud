@@ -7,7 +7,8 @@ description: >
   the ground to either side scuffed and tracked where things pause
   or turn. Tracks of every size cross and overlay: hoof, pad,
   claw. The brush crowds the edges, high enough to shelter a waiting
-  shape. The trail is a gift and a trap in equal measure.
+  shape. It is the easiest path, and the most watched: the trail is a
+  gift and a trap in equal measure.
 biome: land
 coord:
   x: 43
@@ -21,8 +22,6 @@ exits:
   west:
     roomid: 5290
 nouns:
-  trail: A hard-packed strip worn down by hooves, pads, and claws
-    over many seasons, the easiest path, and the most watched.
   tracks: Prints of every shape and size pressed into the soft
     margins, hoof, pad, claw, overlapping without order.
 idlemessages:

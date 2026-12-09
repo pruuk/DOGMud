@@ -4,12 +4,15 @@ title: Tollford Crossing
 description: >
   Cold grey water closes around your boots as the road runs down into the
   river: the ford is a paved causeway laid just below the surface, marked
-  by withy stakes, shallow enough to wade or cart across if you keep to the
-  line. The current pushes steady and cold against your shins, smelling of
-  silt and cold stone. On the far landing stands a small toll-and-survey
+  by leaning withy stakes thrust into the bed, shallow enough to wade or
+  cart across if you keep to the line. Keep to the stakes and it is an easy
+  crossing; stray off them and the bottom drops away. The water runs
+  shin-deep and braided over the stones, the current pushing steady and
+  cold against your shins, fast enough to lean against, smelling of silt
+  and cold stone. On the far landing stands a small toll-and-survey
   post, and on it the first hard sign of who governs this country: a
-  <ansi fg="itemname">survey marker</ansi> cut with a seal you do not yet
-  know, and beside it a posted <ansi fg="itemname">notice</ansi> in the
+  survey marker cut with a seal you do not yet
+  know, and beside it a posted notice in the
   flat language of authority. A bored official keeps a ledger of who
   crosses, and where they are bound.
 biome: water
@@ -35,11 +38,6 @@ nouns:
     passage, and warns that all who cross may be asked their name and
     business. The capital, it seems, begins here, a long way yet from its
     walls.
-  ford: A paved underwater causeway across the river, its line marked by
-    leaning withy stakes thrust into the bed. The water runs shin-deep and
-    cold and braided over the stones, fast enough to lean against. Keep to
-    the stakes and it is an easy crossing. Stray off them and the bottom
-    drops away.
 idlemessages:
 - The cold current pushes steadily against your legs, smelling of silt.
 - The official glances up from the ledger, takes your measure, and looks down again.

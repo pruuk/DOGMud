@@ -4,15 +4,18 @@ title: Crab-Trap Beach
 description: >
   Pebbles roll and click underfoot on a narrow strand of
   black basalt and water-rounded gravel, the lake lapping
-  in slow tongues at your boots. A row of lobed wicker
-  <ansi fg="itemname">crab traps</ansi> sits drying along
+  in slow tongues at your boots. Each step sounds louder
+  than your weight should warrant, and flat palm-sized
+  skipping-stones lie everywhere, perfect for long arcing
+  throws. A row of lobed wicker
+  crab traps sits drying along
   the high-water line, woven from soaked withies and weighted
   with stones. It is the local way of catching the freshwater
   crayfish that scuttle through the shallows here. The
-  <ansi fg="itemname">water line</ansi> is marked with a
+  water line is marked with a
   long ribbon of dried weed and small bleached bivalve
   shells, evidence of richer days. A single weathered grey
-  <ansi fg="itemname">log</ansi> of driftwood, smoothed
+  log of driftwood, smoothed
   glass-pale by the lake, lies just beyond the high water.
 biome: water
 coord:
@@ -36,7 +39,7 @@ nouns:
     the older traps show weed-tangled bait still
     clinging in the bottom.
   water line: A long ribbon of dried weed, small
-    bleached <ansi fg="itemname">freshwater clams</ansi>,
+    bleached freshwater clams,
     and a few crayfish-claw fragments, marking where
     the lake reached at last full water. The clams are
     the kind harvested by anyone with patience and a
@@ -57,12 +60,6 @@ nouns:
     one end are too big for a crayfish. On its landward
     side a smaller piece of wood sits wedged against it,
     more neatly than any wave would leave it.
-  pebbles: A narrow strand of black basalt and
-    water-rounded gravel, rolling and clicking
-    underfoot. Each step sounds louder than your
-    weight should warrant. Skipping-stones in
-    abundance, flat, palm-sized, perfect for the
-    long arcing throws.
 hidden_nouns:
   loose driftwood:
     on: log
@@ -75,6 +72,9 @@ hidden_nouns:
     hidden_description: |
       A wedge of smaller driftwood is set just inside the larger log,
       too neat to be the lake's work.
+noun_labels:
+  freshwater clams: Clams
+  loose driftwood: Drift- wood
 idlemessages:
 - A pebble shifts under the lap of a small wave with a flat dry click.
 - A gull drops onto the driftwood log, considers you, and lifts away.

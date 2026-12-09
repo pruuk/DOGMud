@@ -10,11 +10,11 @@ description: >
   entered the tannery trades. The street runs between
   the working fronts of three or four tanning operations,
   their
-  <ansi fg="itemname">soaking pits</ansi> ranged along
+  soaking pits ranged along
   the building edges behind low stone walls. They are open vats
   of dark liquor with hides submerged and weighted down.
   On frames above them, past the pit stage, the
-  <ansi fg="itemname">stretched hides</ansi> are pegged
+  stretched hides are pegged
   out flat and drying, their pale inner faces turned to
   the sky. Workers pass between pits and frames in oiled
   aprons, unhurried, accustomed to the smell in the way
@@ -56,6 +56,9 @@ nouns:
     irregular light, and the smell at this stage is
     less acute than the pits, with more leather and less
     animal, which is relative comfort.
+noun_labels:
+  soaking pits: Pits
+  stretched hides: Hides
 idlemessages:
 - A tannery worker crosses the street between vat and
   frame with the deliberate stride of someone carrying

@@ -9,8 +9,8 @@ description: >
   the third from the bottom rocks underfoot, which
   everyone in town knows and strangers invariably
   comment on. The door is heavy and has a brass knocker
-  cast as a closed fist. A board to the left of the door
-  carries civic notices in a formal hand: meeting records,
+  cast as a closed fist. A civic board to the left of the
+  door carries notices in a formal hand: meeting records,
   rate schedules, public announcements. The lane continues
   south toward the university; west, a quiet lane leads
   out to the edge of town. Examine the board or the
@@ -66,6 +66,8 @@ nouns:
     The knocker is heavy and makes a satisfying
     sound when used. Most people do not knock;
     they simply open the door.
+noun_labels:
+  the brass knocker: Knock- er
 idlemessages:
 - An official emerges from the town hall door and checks the civic board.
 - Pigeons have claimed the top step and hold it without contest.

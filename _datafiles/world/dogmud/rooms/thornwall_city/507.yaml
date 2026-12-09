@@ -3,10 +3,10 @@ zone: Thornwall City
 title: The Listening Post
 description: >
   A narrow niche carved into the rock east of the den, separated from it
-  by a thin wall with a horizontal slit at eye height, enough to watch
+  by a thin wall. A horizontal wall slit at eye height is enough to watch
   the entire chamber below without being seen. A crude speaking tube of
   fitted copper pipe runs up through the rock and terminates in a funnel,
-  bringing sound from somewhere above. Maps of Thornwall's sewer system
+  bringing sound from somewhere above. Sewer maps of Thornwall's tunnels
   cover one wall, pinned with chrysalis resin tacks and annotated in a
   cramped, careful hand: entry points circled, patrol routes marked in
   different inks, guard post locations crossed out and redrawn over months
@@ -49,6 +49,8 @@ nouns:
     small amber circle. They hold better than iron, and unlike
     nails, they leave no permanent hole that would betray a hidden
     room to someone looking at the wrong side of the wall.
+noun_labels:
+  speaking tube: Tube
 idlemessages:
 - The speaking tube catches faint sounds from above, such as footsteps, voices,
   street noise. The city goes about its business, unaware of what listens.

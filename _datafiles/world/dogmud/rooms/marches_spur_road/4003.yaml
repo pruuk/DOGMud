@@ -34,6 +34,8 @@ nouns:
     sacking. Everyday supplies for farms and homesteads.
 spawninfo:
 - mobid: 250
+noun_labels:
+  firepit: Fire- pit
 idlemessages:
 - The lean-to canvas flaps in a gust of wind, snapping taut.
 - Coals shift in the firepit, releasing a brief curl of smoke.

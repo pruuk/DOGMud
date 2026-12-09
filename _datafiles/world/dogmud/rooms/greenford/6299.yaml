@@ -64,6 +64,9 @@ nouns:
     are kept from the paths by thin stone kerbs, laid
     in the old way, slightly proud of the surface,
     to stop the gravel spreading.
+noun_labels:
+  the sundial: Sun- dial
+  the planted borders: Bor- ders
 spawninfo:
   - mobid: 9521
     respawnrate: "20 real minutes"

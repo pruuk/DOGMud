@@ -12,6 +12,9 @@ description: >
   prey alone. There are tool hafts in the litter, a boot heel,
   the flat disc of a helmet dome with the bowl bitten in. Whatever
   holds this den has eaten things that arrived here armed and certain.
+  The place has the shape of a lair, ordered by instinct over a long time
+  into something that serves its keeper perfectly and everything else not
+  at all.
   The den opens west toward something glinting in the deep rock; the
   gallery lies back east and is the only way out if the den's keeper
   is away.
@@ -26,12 +29,6 @@ exits:
   west:
     roomid: 5261
 nouns:
-  den: The fouled inner chamber, swept clear at the center by the
-    body that sleeps and turns and sleeps here, walls ringed with
-    pushed rubble and the litter of many meals. It has the shape of
-    a lair, a place organized by instinct over a long time into
-    something that serves the occupant perfectly and everything else
-    not at all.
   bones: Cracked and gnawed across the den floor, the picked remains
     of the beast's meals. Most are animal, the long bones of
     something hunted in the upper workings. But not all. A tool
@@ -43,8 +40,8 @@ spawninfo:
   message: The stone-blooded beast lifts its fused-stone head from the den floor and fixes on you.
   respawnrate: 10 real minutes
 idlemessages:
-- The stink of the <ansi fg="itemname">den</ansi> thickens when the air stirs, musk and old blood and something underneath that has no name.
-- One of the <ansi fg="itemname">bones</ansi> rocks under a shifting column section and cracks against the wall, and the sound of it travels back through the gallery.
+- The stink of the den thickens when the air stirs, musk and old blood and something underneath that has no name.
+- One of the bones rocks under a shifting column section and cracks against the wall, and the sound of it travels back through the gallery.
 x: 31
 y: 18
 z: -2

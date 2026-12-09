@@ -9,12 +9,12 @@ description: >
   in the Crafting Quarter, but the critical work of
   sizing, adjusting, and certifying happens on this
   floor. A row of
-  <ansi fg="itemname">plate-stands</ansi>
+  plate-stands
   runs the east wall, each holding a completed or
   in-progress chest piece at body-height for assessment.
   The stands articulate at the shoulder to simulate
   movement. The center of the floor is the
-  <ansi fg="itemname">fitting-space</ansi>,
+  fitting-space,
   a marked area of bare board where customers stand
   while Brun works around them with measuring cord and
   steel gauge. The sound in here is the ring of small
@@ -55,6 +55,8 @@ nouns:
     plate-glass in an iron frame, bolted to the wall at an
     angle calculated for the customer's viewing rather
     than the fitter's convenience.
+noun_labels:
+  fitting space: Space
 idlemessages:
 - The tap of Brun's small hammer against a breastplate
   edge rings once and then stops. The adjustment was

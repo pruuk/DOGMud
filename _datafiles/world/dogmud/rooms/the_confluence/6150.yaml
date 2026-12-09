@@ -7,7 +7,7 @@ description: >
   has been in this business long enough that the word
   STORES is cut into the stone above the door rather
   than painted on wood. A broad
-  <ansi fg="itemname">counter</ansi>
+  counter
   runs the shop's width, its surface marked with the
   accumulated business of years. Shelves behind run
   floor to ceiling with the sundry of city life:
@@ -38,6 +38,8 @@ nouns:
     specific way of a shop whose customers are the
     city's own offices and who would quickly hear
     about it otherwise.
+noun_labels:
+  counter: Coun- ter
 spawninfo:
   - mobid: 9437
     respawnrate: "20 real minutes"

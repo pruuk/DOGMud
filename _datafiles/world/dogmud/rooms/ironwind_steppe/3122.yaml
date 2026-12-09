@@ -12,7 +12,9 @@ description: >-
   on. The eastern approach trail arrives from the broken badland country
   and reaches the coulee floor here. To the west the coulee becomes the
   Eastern Coulee Edge, where the channel meets more defined volcanic
-  terrain.
+  terrain. The channel floor is packed silt over sandstone, damp in the
+  shade and cracked in the open, and runoff has slightly undercut its
+  low, vertical walls.
 biome: land
 coord:
   x: 19
@@ -24,11 +26,6 @@ exits:
   west:
     roomid: 3074
 nouns:
-  channel: The first definite coulee channel, shallow compared to the
-    deep basalt-walled coulees further west, but unmistakably a drainage
-    cut into the steppe by persistent seasonal flow. The floor is packed
-    silt over sandstone, damp in the shade and cracked in the open.
-    The walls are low but vertical, the edges undercut slightly by runoff.
   brush: Dense, low brush colonizing the channel margins where seasonal
     moisture concentrates, thorn-armed, close-branched, the kind that
     makes passage difficult if you leave the trail. Game paths thread

@@ -4,17 +4,25 @@ title: Fishing Docks
 description: >
   Brine, wet wood, fish-oil, and tar: the working dock's
   smell hits before the sound of mooring rope creaking
-  against bollards reaches you. Three plank
-  <ansi fg="itemname">wharves</ansi> jut into the shallows
-  on rust-flaked iron pilings, fishing-skiffs moored two and
-  three to a wharf, the lake-light bouncing under their
-  hulls. A long oak <ansi fg="itemname">table</ansi> on
+  against bollards reaches you. Three plank wharves, dark
+  with old fish-water and slick in the early morning, jut
+  into the shallows on iron pilings flaked rust-orange at
+  the waterline and crusted with small freshwater barnacles
+  below. Replacing them was the project of the last
+  constable's third summer, and most of the older ones are
+  stamped with a smith's mark you can almost make out.
+  Working skiffs lie moored bow-and-stern along two of the
+  wharves, the lake-light bouncing under their hulls; the
+  third holds only a coiled mooring rope and a small heap
+  of mended net. A long oak table on
   trestles serves as the fishmonger's gutting and selling
   bench, sluiced clean with lake water at the end of every
-  day. A row of <ansi fg="itemname">drying racks</ansi> at
-  the southern end of the dock holds rows of split fish
-  curing in the lake-wind. Most striking, and most
-  troubling, is the bundle of torn <ansi fg="itemname">nets</ansi>
+  day. A row of timber drying racks at the southern end of
+  the dock holds rows of split fish curing in the
+  lake-wind, pike mostly, gutted and salted for trade up
+  the road in winter, with a small wooden tally of chalked
+  numbers hung at one end. Most striking, and most
+  troubling, is the bundle of torn nets
   laid out on the planks for inspection, the tears too clean
   and too wide to be ordinary wear.
 biome: water
@@ -30,13 +38,6 @@ exits:
   east:
     roomid: 4146
 nouns:
-  wharves: Three parallel plank wharves jutting into the
-    shallows on iron pilings flaked rust-orange at the
-    waterline. Two of them carry working skiffs moored
-    bow-and-stern; the third is currently empty save for
-    a coiled mooring rope and a small heap of mended net.
-    The planks are dark with old fish-water and slick
-    in the early morning.
   table: A long oak gutting-and-selling bench on heavy
     trestles, the surface scarred by a thousand
     knife-cuts and stained dark by the work. A canvas
@@ -44,12 +45,6 @@ nouns:
     customer side. Sluiced clean every evening with two
     buckets of lake water; smells, regardless, of fish
     no matter the hour.
-  drying racks: A row of timber racks at the southern
-    end of the dock, holding rows of split fish curing
-    in the lake-wind, pike mostly, gutted and salted,
-    drying for trade up the road in winter. A small
-    wooden tally hangs at one end with chalked numbers
-    that mean fish to whoever counts them.
   nets: A bundle of torn fishing-nets laid out on the
     planks for inspection. The tears are too clean and
     too wide for ordinary wear, long parallel rents in
@@ -64,12 +59,6 @@ nouns:
     over the gunnels. Most carry the small leaping-pike
     sigil burned into the bow that marks them as
     Stillwater-built. A few carry no sigil at all.
-  pilings: Iron piles driven into the lake's gravel
-    bed, flaked rust-orange at the waterline and crusted
-    with small freshwater barnacles below. Replacing
-    them was the project of the last constable's third
-    summer, and most of the older ones are stamped with
-    a smith's mark you can almost make out.
 idlemessages:
 - A skiff's mooring rope creaks slowly against an iron bollard.
 - A gull drops to the table, snatches a scrap, and lifts away.

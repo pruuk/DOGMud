@@ -14,8 +14,8 @@ description: >
   still panels; west a gallery from which a strange living light spills
   across the floor toward you; north a shut side-hold where the light runs
   wrong. This was the nerve of the buried thing, the room from which it
-  was steered and known, and it is yours now to walk unhindered, if you
-  can bear what the walking shows.
+  was steered and watched and known, and it is yours now to walk
+  unhindered, if you can bear what the walking shows.
 exits:
   south:
     roomid: 6395
@@ -33,16 +33,14 @@ nouns:
     shape of a place from which the whole made thing was steered. The
     hands that stood here are ten thousand years gone, and the posts have
     kept their places since.
-  deck: >
-    The mind of the buried place, broad and low and ringed with stations,
-    the cold light even and unbroken as nowhere else below. From here the
-    whole thing was steered and watched and known. It is quiet now, its
-    guarding done, and every deeper room opens off it, waiting.
   gallery: >
     West the grey gives onto a long room from which a light spills that is
     not the steady cold glow. It moves, and it has colours in it, and it
     lays a stir of pale radiance across the deck floor toward your feet.
     Whatever is in there is lit as nothing else below is lit.
+noun_labels:
+  stations: Sta- tions
+  gallery: Gal- lery
 idlemessages:
 - The cold light runs clean and even here, as though this room never fell.
 - From the west gallery a strange living light spills pale across the floor.

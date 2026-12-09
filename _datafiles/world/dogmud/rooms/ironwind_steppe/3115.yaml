@@ -34,6 +34,8 @@ nouns:
     vivid against the grey-green sage of the surrounding steppe.
     It grows in a perfect circle defined by the standing stones,
     as though the boundary has meaning to the earth itself.
+noun_labels:
+  offerings: Offer- ings
 spawninfo:
 - mobid: 241
 idlemessages:

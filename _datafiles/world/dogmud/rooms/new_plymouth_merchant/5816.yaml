@@ -10,14 +10,14 @@ description: >
   hall itself is carpeted in a heavy runner that has
   seen better decades but has been cleaned into a kind
   of dignity anyway. A
-  <ansi fg="itemname">hallway-table</ansi>
+  hallway-table
   against the north wall holds a lamp on a timer-wick
   and a flat tray carrying a folded note. It is
   unsealed, with no name written on the outside, and
   was left for someone who has not yet collected it
   or has not yet arrived.
   At the far end of the corridor a
-  <ansi fg="itemname">window-seat</ansi>
+  window-seat
   looks out over the Gilded Walk below; someone has
   left a cup on the sill, cold now. The floor is quiet
   in the specific way that expensive walls make things
@@ -48,6 +48,8 @@ nouns:
     basket. Someone has left a cup on the sill here,
     its interior stained by whatever was in it. Cold
     now.
+noun_labels:
+  hallway table: Table
 idlemessages:
 - The corridor carries no sound from the floor below
   The inn's construction is deliberate about this.

@@ -8,9 +8,13 @@ description: |
   was anything above to map it. A current of air moves through
   the chamber with no source you can put a direction to,
   arriving and leaving on its own schedule. From the west comes
-  the sound of water, low and continuous. The way south is
-  different. The <ansi fg="itemname">silt</ansi> across its threshold is scored with
-  long <ansi fg="itemname">drag-marks</ansi>, broad and repeated, and the air out of
+  the sound of water, low and continuous. A fine dark silt
+  lies evenly across the chamber floor, deep enough to hold a
+  print, and it records everything that crosses it. What it
+  records most is the traffic through the south passage, the
+  same broad track laid down over itself, again and again.
+  The way south is different. The silt across its threshold is scored with
+  long drag-marks, broad and repeated, and the air out of
   that passage carries a smell the other two do not. The
   gallery lies back to the northeast.
 biome: sewer
@@ -26,11 +30,6 @@ exits:
   west:
     roomid: 6417
 nouns:
-  silt: A fine dark sediment laid evenly across the chamber floor,
-    deep enough to hold a print. It records everything that
-    crosses it, and what it records most is the traffic through
-    the south passage, the same broad track, laid down over
-    itself, again and again.
   drag marks: Broad furrows pressed into the silt, deeper at the
     center than any boot or barrow could account for, all of them
     running through the south passage and none of them anywhere

@@ -28,6 +28,9 @@ nouns:
     their floors in shadow. The coulees look like the land was
     cracked and pulled apart by some ancient force, leaving
     deep, narrow channels between walls of black stone.
+noun_labels:
+  terraces: Ter- races
+  coulees: Cou- lees
 spawninfo:
 - mobid: 210
 - mobid: 232

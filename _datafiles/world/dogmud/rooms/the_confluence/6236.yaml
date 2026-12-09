@@ -6,14 +6,14 @@ description: >
   doorstep has a permanent grey dusting of it that no
   amount of sweeping entirely removes. The shop front
   gives onto a workroom where a heavy
-  <ansi fg="itemname">wheel</ansi>
+  wheel
   sits in the center of a tamped-earth floor, its head
   still damp from the morning's work. Rows of
-  <ansi fg="itemname">greenware</ansi>,
+  greenware,
   such as bowls, jars, and narrow-necked bottles, stand on
   boards to either side, waiting for the dryness that
   precedes the
-  <ansi fg="itemname">kiln</ansi>
+  kiln
   in the yard. The finished pieces on the front shelf
   are plain but good: the kind of work a household
   buys once and keeps for twenty years. The craft row
@@ -53,6 +53,8 @@ nouns:
     with a clay plug. The bricks have taken the
     orange-brown of long use and the ground around
     the base is grey with old ash.
+noun_labels:
+  the greenware: Green- ware
 idlemessages:
 - The potter's hands work a lump of clay on the wheel
   without apparent effort, the shape rising steadily.

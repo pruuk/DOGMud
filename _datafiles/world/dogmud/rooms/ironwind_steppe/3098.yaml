@@ -7,7 +7,8 @@ description: A dense thicket of thorny bushes that the boars have
   the vegetation. The interior is littered with bristly hair and
   boar bedding, such as piles of crushed grass where the animals sleep.
   The thicket provides shade, shelter from wind, and a measure
-  of security from the wolves that patrol nearby.
+  of security from the wolves that patrol nearby. The branches form a
+  canopy about waist-high over a cave-like space beneath.
 biome: land
 coord:
   x: 15
@@ -21,13 +22,11 @@ exits:
   west:
     roomid: 3087
 nouns:
-  thicket: A dense tangle of thorny bushes, partially destroyed
-    by boar traffic but still providing shelter. The branches
-    form a canopy at about waist height, creating a cave-like
-    space beneath.
   bedding: Piles of crushed grass and broken branches where
     boars have bedded down. The grass is matted flat and
     mixed with coarse bristly hair.
+noun_labels:
+  bedding: Bed- ding
 spawninfo:
 - mobid: 216
 - mobid: 208

@@ -8,14 +8,14 @@ description: >
   It is the kind of place people arrive at when they
   have run out of other options, and someone has
   anticipated this. A
-  <ansi fg="itemname">curtained door</ansi> breaks
+  curtained door breaks
   the north wall, a healer's mark chalked in a
   small careful circle beside the frame. It is the sign
   that whoever is inside does not ask where you have
   been or what put you in this condition. Above the
   lintel a bunch of dried herbs hangs by a loop of
   twine, the
-  <ansi fg="itemname">herb-bunch</ansi> brittle now
+  herb-bunch brittle now
   but still holding enough scent to be purposeful.
   It is a declaration of trade and a mild guarantee of
   competence. The alley continues east toward an
@@ -55,6 +55,8 @@ nouns:
     is old enough to have dried to brittleness but
     not old enough to have lost its meaning, which
     suggests the clinic behind the door is active.
+noun_labels:
+  curtained door: Door
 idlemessages:
 - The curtain in the door shifts in a draft from
   inside, and the herb-scent strengthens briefly.

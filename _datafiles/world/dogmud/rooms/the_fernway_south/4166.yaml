@@ -3,20 +3,22 @@ zone: The Fernway South
 title: Watercress Bend
 description: >
   The brook bends sharply here and loses most of its speed,
-  curling into a slow <ansi fg="itemname">eddy</ansi> where
+  curling into a slow eddy where
   the current barely moves and the surface is almost glass.
-  A <ansi fg="itemname">watercress-mat</ansi> floats across
+  A watercress-mat floats across
   most of the eddy, dense and ankle-deep at the bank's
   edge. The smell of it is strong and peppery, the kind of
   green pungency that sharpens the nose. Along the muddy
-  bank, where the watercress gives way to open ground,
-  patches of dark red-brown
-  <ansi fg="itemname">blood-moss</ansi> carpet the earth
-  in low spreading mats. It is a dyer's ingredient and an
+  bank, where the watercress gives way to open ground, a
+  dark red-brown blood-moss bed carpets the earth in low
+  spreading mats. It is a dyer's ingredient and an
   alchemist's staple, found only where the ground stays
-  perpetually wet. The <ansi fg="itemname">soft-mud</ansi>
+  perpetually wet. The soft-mud
   underfoot gives with every step and holds boot-prints
-  clean and deep; the deer-trail does not continue south,
+  clean and deep, the mud cold and heavy. The watercress
+  roots hold the soil together where they grow, but beyond
+  the mat's edge the ground is bare and gives freely. The
+  deer-trail does not continue south,
   and the brook disappears into a thicket of willow-scrub
   with no path through.
 biome: forest
@@ -38,17 +40,15 @@ nouns:
     floating thick at the surface and rooted in the mud
     below. It is pungent and peppery, ready to harvest by the
     handful, the leaves broad and dark green.
-  blood moss: |
+  blood moss bed: |
     Patches of dark red-brown blood-moss spread across the
     soft mud at the eddy's bank. It is low and flat, the color
     of old rust, keeping the soil together where the ground
     stays wet. Useful to alchemists and dyers both.
-  soft mud: |
-    The bank here is soft enough that every step leaves a
-    clean deep print, the mud cold and heavy underfoot.
-    The watercress roots hold the soil together where it
-    grows, but beyond the mat's edge the ground is bare
-    and gives freely.
+  cress mat: ":watercress mat"
+noun_labels:
+  watercress mat: Cress mat
+  blood moss bed: Moss bed
 idlemessages:
 - the eddy turns slowly, watercress drifting
 - ''

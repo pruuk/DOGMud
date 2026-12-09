@@ -125,6 +125,57 @@ func TestRoomIdle_WrapsForEachReader(t *testing.T) {
 	require.Equal(t, 1, strings.Count(strings.TrimRight(plainText(wide[0]), "\n"), "\n"), "two lines at 80: %q", wide[0])
 }
 
+// An idle line is room text: the room's nouns are lit in it by the one
+// finder (3n), while the ambient budget keys on the authored text.
+func TestRoomIdle_LightsTheRoomsNouns(t *testing.T) {
+	roomIdleFixture(t, []string{"unused"}, 0, 0)
+	room := rooms.LoadRoom(1)
+	old := room.Nouns
+	t.Cleanup(func() { room.Nouns = old })
+	room.Nouns = map[string]string{"the notice board": "x"}
+	cfg := configs.GetConfig()
+	cfg.Balance.AmbientRepeatLimit = 1
+	cfg.Balance.AmbientRepeatWindowRounds = 900
+	configs.SetConfigForTest(t, cfg)
+	util.SetRoundCountForTest(2000)
+
+	const msg = "Wind rattles the notice-board."
+	sendRoomIdleLine(room, msg, false)
+	got := events.DrainQueuedMessagesForTest(2)
+	require.Len(t, got, 1)
+	require.Contains(t, got[0], `<ansi fg="noun">notice-board</ansi>`)
+
+	// The ambient key is the authored line: a line keyed on msg now counts
+	// as a repeat for the reader, which a key on the lit text would not.
+	plan := ambient.Plan(ambient.Line{Room: room, Source: ambient.SourceRoomIdle, Key: ambient.LineKey(`room`, room.RoomId, msg)})
+	require.Contains(t, plan.Exclude, 2, "the repeat limit keys on the authored line")
+}
+
+// An idle line wraps through messaging.WrapAnsi (the pipeline's wrap stage),
+// which closes and reopens a tag at a fold: a lit noun before a contraction
+// keeps the contraction on its own line (the hazard util.SplitString had,
+// Task 2 review).
+func TestRoomIdle_ALitNounKeepsItsContractionAtAFold(t *testing.T) {
+	roomIdleFixture(t, []string{"unused"}, 0, 0)
+	room := rooms.LoadRoom(1)
+	old := room.Nouns
+	t.Cleanup(func() { room.Nouns = old })
+	room.Nouns = map[string]string{"the well": "x"}
+	users.GetByUserId(2).LineWidth = 40
+	t.Cleanup(func() { users.GetByUserId(2).LineWidth = 0 })
+	// "at the well'" ends exactly at the fold, as in Task 2's room test.
+	const head = "at the well'"
+	sendRoomIdleLine(room, strings.Repeat("x ", (40-len(head))/2)+head+"s rim drips.", false)
+	got := events.DrainQueuedMessagesForTest(2)
+	require.Len(t, got, 1)
+	require.Contains(t, got[0], `<ansi fg="noun">well</ansi>'s`)
+	for line := range strings.SplitSeq(strings.TrimRight(plainText(got[0]), "\n"), "\n") {
+		require.LessOrEqual(t, len([]rune(line)), 40, "%q", line)
+		require.False(t, strings.HasPrefix(strings.TrimSpace(line), "s rim"), "a contraction split at the fold: %q", got[0])
+	}
+	require.Contains(t, plainText(got[0]), "well's rim drips.")
+}
+
 func TestRoomIdleChancePer10k(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	cfg := configs.GetConfig()

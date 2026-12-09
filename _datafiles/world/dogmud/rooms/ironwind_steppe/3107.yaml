@@ -30,6 +30,8 @@ nouns:
   marks: Deep scratches and gouge marks in the stone, made by
     gnawer teeth over many generations. The gnawers seem able
     to chew through even hard stone given enough time.
+noun_labels:
+  tunnels: Tun- nels
 spawninfo:
 - mobid: 226
 - mobid: 226

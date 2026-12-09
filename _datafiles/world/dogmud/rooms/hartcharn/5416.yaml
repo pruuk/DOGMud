@@ -6,9 +6,9 @@ description: >
   of moss on damp stone. This is the narrow cut behind the cottage
   row, the route for slop buckets, ash pits, and everything that
   belongs away from the front street. Into the angle of the nearest
-  wall is stacked a <ansi fg="itemname">woodpile</ansi>, timber
+  wall is stacked a woodpile, timber
   split and roughly sorted, the cut ends still pale. Farther along,
-  a <ansi fg="itemname">crock</ansi> with a weighted stone lid sits
+  a crock with a weighted stone lid sits
   under the overhang of a back door, the brine smell making its
   contents fairly plain. A dog chained to the far wall has been
   watching since you arrived.
@@ -43,6 +43,8 @@ nouns:
     the run of the lane's last few yards. It is not barking. It is
     watching. Its food bowl, to one side, is empty and has been for
     some time.
+noun_labels:
+  woodpile: Wood- pile
 idlemessages:
 - The dog at the end of the lane shifts on its haunches, the chain
   going taut for a moment and then slack.

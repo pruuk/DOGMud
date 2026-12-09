@@ -35,6 +35,8 @@ nouns:
     or gathered material. The snapped branches are consistent
     in height and direction, the same person making the same
     trip repeatedly.
+noun_labels:
+  undergrowth: Under- growth
 spawninfo:
 - mobid: 263
 - mobid: 265

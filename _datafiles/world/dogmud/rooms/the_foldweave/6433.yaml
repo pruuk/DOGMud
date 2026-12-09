@@ -2,14 +2,14 @@ roomid: 6433
 zone: The Foldweave
 title: The Same Passage Again
 description: >
-  You come north into a chamber and stop, because it is the circling
+  You come into a chamber and stop, because it is the circling
   passage: the same ribbed curve, the same close silk, and if you
   went looking you would find the same torn snag at eye height. Except
   it is not; it only wears the passage's face. Go
-  <ansi fg="itemname">north</ansi> from here and the weave will fold
+  north from here and the weave will fold
   you straight back into the circle to try you again, patient, willing
   to spend your whole strength on walking. But the floor here has a
-  flaw the true passage lacks: a <ansi fg="itemname">split</ansi> in
+  flaw the true passage lacks: a split in
   the silk-crust where the stone beneath has dropped away, and cold
   sweet air comes up through it out of the real deep. Down is the only
   direction in this whole warren that has meant, every time, down.
@@ -30,11 +30,6 @@ nouns:
     air rises through it, thicker than the circling passage ever
     breathed. This is the flaw the weave could not fold shut: the
     one honest way down.
-  north: >
-    The way north looks like onward and is not: take it and the fold
-    delivers you back into the circling passage to walk the same bend
-    past the same torn mark. The weave would keep you here forever, if
-    forever were what you were willing to spend.
 idlemessages:
 - The chamber wears the circling passage's face so exactly that for a
   moment you are sure you never left it.

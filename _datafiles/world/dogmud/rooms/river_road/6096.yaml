@@ -23,12 +23,15 @@ nouns:
     darker, coming in from hills beyond sight. Where they press together
     the water goes opaque for a moment, surface eddies spinning, and
     then clears to a single unhurried southward flow.
+  meeting: ":the meeting of waters"
   the rivers: >
     From this bluff both channels are visible at once: the river of the
     road, running south from the valley, and the eastern tributary
     broadening to join it. The joined waters fill the valley floor ahead,
     running on toward the spires of a city beginning to show on the
     horizon.
+noun_labels:
+  the meeting of waters: Meet- ing
 spawninfo:
   - mobid: 9417
     respawnrate: "10 real minutes"

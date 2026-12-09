@@ -12,7 +12,9 @@ description: >-
   place and anywhere. The bench itself is clear of brush and offers a
   moment of flat footing after the scrambled terrain below. Descent
   continues north toward lower ground; east the way climbs back into
-  the wash country.
+  the wash country. Its underside is rough where it broke from the
+  hillside, and its surface holds the sun's warmth long after shade
+  falls. It is wide enough to rest on safely.
 biome: cliffs
 coord:
   x: 22
@@ -24,12 +26,6 @@ exits:
   north:
     roomid: 3121
 nouns:
-  bench: The flat protrusion of volcanic rock, worn smooth on the upper
-    surface and rough-fractured on its underside where it broke away
-    from the hillside. It is solid underfoot, a rare thing on this
-    stretch of trail, and wide enough to rest on without risk of a
-    footing mistake. The surface is warm from the sun and holds the
-    heat long after shade falls.
   steppe: The broad grassland and coulee country visible to the west
     from the bench, a wide, rolling distance that shows the land's
     true scale. From here the separate elements resolve into a single

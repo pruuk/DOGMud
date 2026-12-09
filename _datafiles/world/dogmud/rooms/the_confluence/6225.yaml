@@ -44,6 +44,10 @@ nouns:
     accumulated ghost-marks of ink that went through
     thin paper over many sessions. Most are empty.
     The one at the far end is occupied.
+  shelf: ":the locked shelves"
+noun_labels:
+  the locked shelves: Shelf
+  the carrels: Car- rels
 idlemessages:
 - The reader at the far carrel makes a note without
   looking up from the folio.

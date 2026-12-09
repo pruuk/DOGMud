@@ -18,7 +18,11 @@ description: >
   from here: a faint crest-trail runs the rim east toward a broken
   watchtower on the far height. Standing beside it is
   enough to feel that the accounting of this place is not yet
-  finished.
+  finished. The crown is perhaps twenty paces across, its surface
+  close-cropped grass and exposed stone in roughly equal measure.
+  Nothing grows tall here; the wind keeps everything low and honest.
+  The edges fall away gradually in all directions, giving a sense of
+  height that is greater than the actual elevation.
 biome: land
 coord:
   x: 43
@@ -31,21 +35,15 @@ exits:
   tower:
     roomid: 5243
 nouns:
-  rise: The crown of the rise is perhaps twenty paces across, its
-    surface close-cropped grass and exposed stone in roughly equal
-    measure. Nothing grows tall here; the wind keeps everything low
-    and honest. The edges fall away gradually in all directions,
-    giving a sense of height that is greater than the actual
-    elevation.
   marker: The marker stone is waist-high, set deep enough that it
     does not shift in the wind. Its cut faces are weathered smooth.
     Whatever was on it (text, symbol, figure) is gone. It
     stands facing northwest as though it is still watching for
     something that was expected to come from that direction.
 idlemessages:
-- The wind on the <ansi fg="cyan">rise</ansi> arrives from the northwest and holds
+- The wind on the rise arrives from the northwest and holds
   steady. It carries nothing particular, just space.
-- The <ansi fg="cyan">marker</ansi> casts a short shadow at this hour, pointing
+- The marker casts a short shadow at this hour, pointing
   back toward the shrine below as though indicating a direction.
 - Far below, the coulee floor catches the light differently than
   the steppe beyond, something in the soil, or the way the

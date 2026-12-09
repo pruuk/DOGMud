@@ -27,6 +27,8 @@ nouns:
   pilings: The bridge pilings are massive blocks of fitted stone, green with centuries
     of moss and river spray. They are solid and square, built to last, but the
     mortar between the blocks is soft and crumbling in places.
+noun_labels:
+  pilings: Pil- ings
 spawninfo:
 - mobid: 87
   respawnrate: 6 real minutes

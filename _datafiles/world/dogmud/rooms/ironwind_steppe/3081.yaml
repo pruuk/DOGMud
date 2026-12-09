@@ -35,6 +35,8 @@ spawninfo:
 - mobid: 206
 - mobid: 205
 - mobid: 234
+noun_labels:
+  thornbrush: Thorn- brush
 idlemessages:
 - Thorns catch at your clothing as you push through the brush.
 - Small birds chitter an alarm from deep within the thornbrush.

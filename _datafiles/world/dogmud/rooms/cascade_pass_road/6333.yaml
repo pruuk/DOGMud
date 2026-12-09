@@ -6,14 +6,14 @@ description: >
   their trunks torqued by decades of wind that has
   not relented. They thin quickly and then stop, the
   transition abrupt: a handful of
-  <ansi fg="itemname">bent pines</ansi> marking the
+  bent pines marking the
   boundary, then bare rock and open sky running upward
   without cover. The wind that the forest held back
   arrives here in full: steady, cold, carrying
   altitude and nothing else.
 
   Behind and below, the
-  <ansi fg="itemname">settled valley</ansi> opens
+  settled valley opens
   out: fields, dark timber, the pale threads of
   roads diminishing to the scale of something seen
   from a height. The light on it is softer than the
@@ -49,6 +49,8 @@ nouns:
     is no wind to push it. The light on it is softer
     than the light up here. It is already smaller than
     it was an hour ago, and it will be smaller still.
+noun_labels:
+  settled valley: Valley
 idlemessages:
 - The wind arrives off the bare rock above in long
   cold pulses, carrying nothing but altitude.

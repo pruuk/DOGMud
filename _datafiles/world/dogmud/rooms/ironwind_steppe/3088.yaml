@@ -7,7 +7,8 @@ description: This stretch of open ground between Wolf Run and the
   by frequent conflict, and dark stains on the earth speak of
   past encounters. Both wolf and boar tracks crisscross the
   area, and the tension in the air is palpable. Neither species
-  has established dominance here.
+  has established dominance here. Tufts of bristly boar hair and grey
+  wolf fur lie scattered in the torn grass.
 biome: land
 coord:
   x: 14
@@ -18,12 +19,6 @@ exits:
     roomid: 3087
   west:
     roomid: 3086
-nouns:
-  ground: Torn-up earth and trampled grass marking past
-    territorial disputes. Cloven hoofprints and wolf
-    pawprints overlap, neither clearly dominant. Tufts
-    of bristly boar hair and grey wolf fur lie scattered
-    among the damaged grass.
 spawninfo:
 - mobid: 205
 - mobid: 207

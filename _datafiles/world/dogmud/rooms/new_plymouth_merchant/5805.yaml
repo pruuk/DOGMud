@@ -7,12 +7,12 @@ description: >
   fronts rather than stall-awnings, the kind of
   commercial street where the neighbors have a covenant
   about appearances and keep it. The
-  <ansi fg="itemname">shop-fronts</ansi> carry carved
+  shop-fronts carry carved
   signs in dark wood set with brass lettering, each
   presenting its trade with the quiet confidence of an
   establishment that expects customers to come to it
   rather than being lured in. A
-  <ansi fg="itemname">lamp-bracket</ansi> jutting from
+  lamp-bracket jutting from
   the corner building holds a lantern that burns
   longer-oil. You can tell by the steadier, more
   golden waver of the flame through the glass. East,
@@ -51,6 +51,8 @@ nouns:
     bolt-holes, but sound. It has been there since before
     the current building was built, outlasting at least
     one owner and several tenants.
+noun_labels:
+  lamp bracket: Brack- et
 idlemessages:
 - A shop-front shutter along this stretch moves with a familiar creak; inside, someone is clearing a counter.
 - The lamp-bracket's flame bends in a gust and steadies;

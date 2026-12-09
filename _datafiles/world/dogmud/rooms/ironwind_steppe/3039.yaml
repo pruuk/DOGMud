@@ -26,6 +26,8 @@ nouns:
   trail: A faint trail threading between the boulders, marked
     by scuff marks on the rock and the occasional cairn of
     small stones. It descends northward toward the cave country.
+noun_labels:
+  boulders: Boul- ders
 spawninfo:
 - mobid: 210
 - mobid: 221

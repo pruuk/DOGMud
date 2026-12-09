@@ -29,6 +29,8 @@ nouns:
     the lower courses. Graffiti has been scratched into the softer mortar, such as
     names, crude drawings, and what might be directional marks for those who
     know how to read them.
+noun_labels:
+  curtain: Cur- tain
 spawninfo:
 - mobid: 105
   respawnrate: 5 real minutes

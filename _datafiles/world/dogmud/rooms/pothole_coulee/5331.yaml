@@ -31,11 +31,13 @@ nouns:
     patches that suggest great age. Up close the patterns almost resolve
     into repeating motifs (circles, spirals, angles) before the eye
     loses the thread again.
+noun_labels:
+  megaliths: Mega- liths
 idlemessages:
-- The wind passes through the gaps between the <ansi fg="cyan">megaliths</ansi> and
+- The wind passes through the gaps between the megaliths and
   shifts pitch slightly as it does, a low note that fades as quickly
   as it arrives.
-- A patch of <ansi fg="cyan">lichen</ansi> on the nearest stone seems a different colour
+- A patch of lichen on the nearest stone seems a different colour
   than it was a moment ago, though the light has not changed.
 - Standing at the threshold between the outer stones, you feel the air
   inside the ring press back very slightly against you.

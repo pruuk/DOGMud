@@ -35,6 +35,10 @@ nouns:
   flowstone: Smooth mineral deposits coating the walls in flowing
     sheets, built up over centuries by thin films of water. The
     flowstone is cream-colored with bands of rust and orange.
+  cones: ":stalagmites"
+noun_labels:
+  stalagmites: Cones
+  flowstone: Flow- stone
 spawninfo:
 - mobid: 224
 - mobid: 225

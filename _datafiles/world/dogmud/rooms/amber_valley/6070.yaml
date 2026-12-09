@@ -6,8 +6,11 @@ description: >
   gritty crunch, and the cool of the orchard drops behind you into a flat dry
   glare. This is where the water stops reaching. The trees thin and dwindle to
   scrub, the grass yellows to straw, and the track ahead runs pale with dust
-  that lifts at every step and hangs in the still air. A line of
-  <ansi fg="itemname">thirsty fields</ansi> stretches off to either side,
+  that lifts at every step and hangs in the still air. It is fine pale grit
+  that the orchard's shade had been keeping at bay, and it films your boots,
+  your lips, the back of your throat. You can taste the difference between
+  watered land and this: one is sweet, the other is chalk. A line of
+  thirsty fields stretches off to either side,
   cracked and waiting on a rain that keeps not coming.
 biome: land
 coord: {x: -8, y: -38, z: 0}
@@ -22,16 +25,13 @@ nouns:
     cracked into a crazed mosaic you could lose a coin down. These farms sit
     below the head-gate's eastern branch, the branch that runs dry. Their owners
     watch the western farms stay lush and say little, loudly.
-  the dust: >
-    Fine pale grit that the orchard's shade had been keeping at bay. It films
-    your boots, your lips, the back of your throat, and lifts in a little ghost
-    at every footfall. You can taste the difference between watered land and
-    this: one is sweet, the other is chalk.
   the scrub: >
     Hardy grey-green stuff that has given up on the orchard's generosity:
     thistle, dry broom, a few wind-stunted thorns. It marks the boundary of
     what the channel can still keep alive, and the boundary keeps creeping
     north.
+noun_labels:
+  the thirsty fields: Fields
 idlemessages:
 - A dry gust lifts a curl of dust off the track and lets it sift back down.
 - Heat shimmers over the cracked fields, bending the far fence-line.

@@ -11,11 +11,8 @@ description: >
   soft hollows by bare feet. They are old, these stones, older than the houses,
   and they have been walked the same way so many times that the path almost steers
   you on its own. A faint smell of beeswax and crushed herbs drifts up from the
-  pavilion ahead. Off to one side a woman sits mending a banner, her needle moving
-  in a hand with one too many graceful fingers, and she hums as she works.
-
-  <ansi fg="itemname">The banners</ansi> line the way, and underfoot lie
-  <ansi fg="itemname">the processional stones</ansi>.
+  pavilion ahead. Off to one side a mender sits at work on a banner, her needle
+  moving in a hand with one too many graceful fingers, and she hums as she works.
 biome: land
 coord: {x: -8, y: -31, z: 0}
 exits:
@@ -39,6 +36,9 @@ nouns:
     finger, long and deft, and she uses it to hold the cloth taut while the others
     sew. She hums something old and tuneless and pays you a friendly, unbothered
     glance.
+noun_labels:
+  the banners: Ban- ners
+  the processional stones: Stones
 idlemessages:
 - A banner stirs, just barely, in a breath of warm air.
 - The smell of beeswax drifts up from the pavilion.

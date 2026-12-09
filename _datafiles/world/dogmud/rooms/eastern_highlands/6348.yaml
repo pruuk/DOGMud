@@ -9,16 +9,22 @@ description: >
   uneven where the stone fractured up through the earth, and
   the spacing that looked even is not even, and what the mind
   assembled disassembles. The
-  <ansi fg="itemname">columns</ansi>
+  columns
   are what they are: cooled basalt, cracked along planes no
   hand directed, the heights irregular, the gaps between them
   almost but not quite consistent. Standing among them, they
   are entirely natural. Whatever shaped this
-  <ansi fg="itemname">highland</ansi>
+  highland
   also shaped these, by the same geological process along the
   same grain. The regularity is a coincidence. The wind moves
   between them without the change in pitch that wind makes when
-  it moves between things, which is not a coincidence.
+  it moves between things, which is not a coincidence. Around the
+  colonnade the reach runs on east and south: grey rock, low scrub,
+  the same flat cold light that has been present since the pass.
+  The columns are the one vertical thing on this part of the ridge.
+  Beyond them the ground falls away south toward other, stranger
+  country. Nothing moves at any distance the eye can account for.
+  The highland does not encourage accounting.
 biome: mountains
 coord: {x: 2, y: 61, z: 3}
 exits:
@@ -39,14 +45,8 @@ nouns:
     country where something slow and enormous shaped the rock
     into patterns it was not trying to make. The columns did
     not choose to stand in rows. They simply do.
-  highland: >
-    The reach continues east and south from the colonnade:
-    grey rock, low scrub, the same flat cold light that has
-    been present since the pass. The columns are the one
-    vertical thing on this part of the ridge. Beyond them
-    the ground falls away south toward other, stranger
-    country. Nothing moves at any distance the eye can
-    account for. The highland does not encourage accounting.
+noun_labels:
+  columns: Col- umns
 idlemessages:
 - The wind passes between the columns in complete silence.
   This is not a sheltered space. There is no reason for

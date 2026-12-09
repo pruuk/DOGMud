@@ -20,6 +20,8 @@ nouns:
   wallows: Small, shallow wallows at the territory's edge,
     barely used and half-dried. The mud is thin and cracked,
     evidence that the boars rarely venture this far south.
+noun_labels:
+  wallows: Wal- lows
 spawninfo:
 - mobid: 208
 - mobid: 231

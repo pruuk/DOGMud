@@ -53,6 +53,9 @@ nouns:
     eats well. The bread is good, the flour local. A
     hand-lettered card in the window: SCHOLAR'S LOAF
     HALF-PRICE FRIDAY. Someone specified the day.
+noun_labels:
+  the counter: Coun- ter
+  the bakehouse: Bake- house
 spawninfo:
   - mobid: 9505
     respawnrate: "20 real minutes"

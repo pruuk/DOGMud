@@ -4,15 +4,15 @@ title: The Pike & Lantern, Lodging Loft
 description: >
   The smell up here is altogether different: clean linen,
   beeswax candle, and the faint mineral cool of lake-air
-  through a half-shuttered <ansi fg="itemname">window</ansi>
+  through a half-shuttered window
   in the eastern gable. The loft runs the long axis of the
   inn beneath a steep timbered roof, the rafters hung with
-  drying <ansi fg="itemname">herbs</ansi> and a tarred rope
+  drying herbs and a tarred rope
   long enough to lower a trunk down to the yard. Plain
-  rope-strung <ansi fg="itemname">bedsteads</ansi> stand in
+  rope-strung bedsteads stand in
   two rows, each with a folded grey blanket and a small
   lockable travel-chest at its foot. A
-  <ansi fg="itemname">washstand</ansi> against the southern
+  washstand against the southern
   wall holds a chipped enamel basin and a clay jug. The
   plank floor is swept and the boards creak honestly.
 biome: interior
@@ -53,6 +53,9 @@ nouns:
     holding a chipped enamel basin and a clay jug of water.
     A folded square of rough towel is draped over the rim
     of the basin. Functional, uncomplicated.
+noun_labels:
+  bedsteads: Bed- steads
+  washstand: Wash- stand
 idlemessages:
 - The shutter at the gable knocks softly against the frame in the lake-wind.
 - Below, in the common room, a low murmur of voices rises briefly, then settles.

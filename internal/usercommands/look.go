@@ -21,29 +21,10 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/templates"
+	"github.com/GoMudEngine/GoMud/internal/term"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
-
-// trimLookFiller drops the filler words that lead what a look names: a
-// preposition ("at", "in", "inside") and then "the". "look in strongbox" must
-// name the strongbox, not the three words "in strongbox", which the noun
-// matcher would otherwise settle for one word of and so read the room noun
-// out from under a container of the same name (#761). The look_at quest
-// event is raised on the same trimmed words (TryCommand), so "look in x" and
-// "look x" fire the same triggers.
-func trimLookFiller(rest string) string {
-	for _, prep := range []string{`at `, `inside `, `in `} {
-		if strings.HasPrefix(strings.ToLower(rest), prep) && len(rest) > len(prep) {
-			rest = rest[len(prep):]
-			break
-		}
-	}
-	if strings.HasPrefix(strings.ToLower(rest), `the `) && len(rest) > len(`the `) {
-		rest = rest[len(`the `):]
-	}
-	return rest
-}
 
 func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.EventFlag) (bool, error) {
 
@@ -51,8 +32,9 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 
 	isSneaking := user.Character.IsHidden()
 
-	// trim off some fluff
-	rest = trimLookFiller(rest)
+	// trim off some fluff (the one look trim, shared with the mob look and
+	// the look_at event)
+	rest = rooms.TrimLookFiller(rest)
 
 	lookAt := rest
 
@@ -251,15 +233,17 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	}
 	// fall through to container / noun / pet lookup branches below (LookOther)
 
-	if room.MatchesSealedCrate(strings.ToLower(lookAt)) {
+	// The crate or container ResolveLook reached (rooms.LookObjectBeforeNouns),
+	// so the order is computed once.
+	if res.Object.Kind == rooms.LookSealedCrateAt {
 		user.SendText(messaging.CategoryRoomDescription, `A heavy iron-banded shipping crate sits at the roadside, its lid`+
 			` latched shut and its sides marked with the caravan's burned-in seal.`+
 			` The wood is weather-stained and the latch is recently oiled.`)
 		return true, nil
 	}
 
-	containerName := room.FindVisibleContainerByName(characterOf(user), lookAt)
-	if containerName != `` {
+	if res.Object.Kind == rooms.LookContainerAt {
+		containerName := res.Object.Name
 
 		itemNames := []string{}
 		itemNamesFormatted := []string{}
@@ -359,7 +343,7 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	//
 	if noun, desc, ok := user.Character.FindItemNoun(lookAt); ok {
 		user.SendBlankLine(messaging.CategoryRoomDescription)
-		user.SendText(messaging.CategoryRoomDescription, fmt.Sprintf(`You look at the <ansi fg="noun">%s</ansi>:`, noun))
+		user.SendText(messaging.CategoryRoomDescription, fmt.Sprintf(`You look at %s:`, rooms.NounWithTheLit(noun)))
 		user.SendBlankLine(messaging.CategoryRoomDescription)
 		user.SendText(messaging.CategoryRoomDescription, util.SplitStringNL(desc, user.WrapWidth()))
 		user.SendBlankLine(messaging.CategoryRoomDescription)
@@ -370,6 +354,16 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	// Check for anything in their backpack they might want to look at
 	//
 	lookItem, lookDestination, foundItem := user.Character.FindItem(lookAt)
+	// A room noun named in full beats an item not named by its full name
+	// (owner 2026-12-07, "Noun in full wins"; after BAR round 8, "Noun
+	// wins": a short name such as the Hooded Lantern's "lantern" gives way
+	// too). "look stone" in a room with a stone shows the stone, not a
+	// carried sunstone. An item named by its full name still wins.
+	if foundItem && !rooms.NamedExactly(lookItem.Name(), lookAt) {
+		if _, _, _, named := room.NounNamedInFull(user.Character, lookAt); named {
+			foundItem = false
+		}
+	}
 
 	if foundItem {
 
@@ -389,14 +383,16 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 			)
 		}
 
-		// Highlight the item's nouns, then wrap, the same order the room-noun
-		// branch below uses, so a multi-word noun is never split by a wrap
-		// before it can be matched.
-		itemDesc := lookItem.LongDescriptionFor(user.UserId)
-		for noun := range lookItem.GetSpec().Nouns {
-			itemDesc = strings.Replace(itemDesc, noun, `<ansi fg="noun">`+noun+`</ansi>`, 1)
-		}
-		user.SendText(messaging.CategoryRoomDescription, util.SplitStringNL(itemDesc, user.WrapWidth()))
+		// Light the item's nouns by the one finder, each only where the text
+		// is the key as written (FindItemNoun matches exactly; 3n), then
+		// wrap, the same order the room-noun branch below uses, so a
+		// multi-word noun is never split by a wrap before it can be matched.
+		// The wrap is rooms.WrapLitText, the one lit-text chain room
+		// descriptions use (contraction hold, util.SplitString, release, noun
+		// tags balanced per line); it goes with #1012.
+		itemDesc := rooms.HighlightItemNouns(lookItem.LongDescriptionFor(user.UserId), lookItem.GetSpec().Nouns)
+		user.SendText(messaging.CategoryRoomDescription,
+			strings.Join(rooms.WrapLitText(itemDesc, user.WrapWidth()), term.CRLFStr))
 
 		// Show potion aging info based on alchemy skill
 		lookSpec := lookItem.GetSpec()
@@ -441,50 +437,38 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	//
 	// Look for any nouns in the room info
 	//
-	foundNoun, foundDesc := room.FindNoun(lookAt)
-	if foundNoun == "" && user != nil {
-		// Check discovered hidden nouns
-		if key, hn, ok := room.FindHiddenNoun(lookAt); ok {
-			if user.Character.HasDiscovery(room.RoomId, key) {
-				foundNoun = key
-				foundDesc = hn.Description
-			}
-		}
-	}
+	// One resolver for a room noun or a hidden noun this character has found
+	// (rooms.Room.FindLookNoun; 3n): a noun named in full, then a word of a
+	// room noun, then a found hidden noun by part. A hidden noun comes back
+	// with its Description.
+	foundNoun, foundDesc, _ := room.FindLookNoun(user.Character, lookAt)
 	if len(foundNoun) > 0 {
 
 		user.SendBlankLine(messaging.CategoryRoomDescription)
 
 		user.SendText(messaging.CategoryRoomDescription,
-			fmt.Sprintf(`You look at the <ansi fg="noun">%s</ansi>:`, foundNoun),
+			// The one "the" rule the button's screen-reader text uses
+			// (rooms.NounWithTheLit; owner 2026-12-08, "yes").
+			fmt.Sprintf(`You look at %s:`, rooms.NounWithTheLit(foundNoun)),
 		)
 
 		user.SendBlankLine(messaging.CategoryRoomDescription)
 
+		// Nouns in a noun's own text are lit for every looker (3n; universal
+		// since 2026-06-12), by the one finder.
+		foundDesc = room.HighlightText(foundDesc)
+
 		if !isSneaking {
-
-			// Noun highlighting is universal (2026-06-12). It was formerly
-			// gated on the room.nouns role permission or a pet with the
-			// SeeNouns condition flag — but the default user role can never hold
-			// permissions and no dogmud-world condition carries see-nouns, so the
-			// gate made the feature admin-only by accident. Discoverability
-			// for everyone beats a vestigial perk.
-			renderNouns := true
-
-			if renderNouns && len(room.Nouns) > 0 {
-				for noun := range room.Nouns {
-					foundDesc = strings.Replace(foundDesc, noun, `<ansi fg="noun">`+noun+`</ansi>`, 1)
-				}
-			}
-
 			room.SendTextVisualHidingNames(messaging.CategoryMobEmote,
-				fmt.Sprintf(`<ansi fg="username">%s</ansi> is examining the <ansi fg="noun">%s</ansi>.`, user.Character.Name, foundNoun),
+				fmt.Sprintf(`<ansi fg="username">%s</ansi> is examining %s.`, user.Character.Name, rooms.NounWithTheLit(foundNoun)),
 				[]string{user.Character.Name},
 				user.UserId,
 			)
 		}
 
-		user.SendText(messaging.CategoryRoomDescription, util.SplitStringNL(foundDesc, user.WrapWidth()))
+		// Wrapped as an item's text is above (rooms.WrapLitText).
+		user.SendText(messaging.CategoryRoomDescription,
+			strings.Join(rooms.WrapLitText(foundDesc, user.WrapWidth()), term.CRLFStr))
 
 		user.SendBlankLine(messaging.CategoryRoomDescription)
 
@@ -623,15 +607,18 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 // looked at: a corpse, or a figure (`look figure`, owner ruling 2026-10-17).
 const lookShapeOnlyLine = `You can make out no more than its shape.`
 
-// floorItemNamedInFull finds a floor item the words name in full, as more
-// than one word ("arch lantern"). A multi-word full name is specific: it
-// outranks a room noun or a carried item that only one of its words matches.
+// floorItemNamedInFull finds a floor item the words name by its full name
+// (rooms.NamedExactly), in more than one word ("arch lantern"). A multi-word
+// full name is specific: it outranks a room noun or a carried item that only
+// one of its words matches. Only the full name counts (owner 2026-12-08,
+// "Seems fine"): a short name such as "lamp oil" falls through to the room
+// nouns and, if none takes it, to FindOnFloor.
 func floorItemNamedInFull(room *rooms.Room, lookAt string) (items.Item, bool) {
 	if !strings.Contains(strings.TrimSpace(lookAt), ` `) {
 		return items.Item{}, false
 	}
 	for i := range room.Items {
-		if _, full := room.Items[i].NameMatch(lookAt, false); full {
+		if rooms.NamedExactly(room.Items[i].Name(), lookAt) {
 			return room.Items[i], true
 		}
 	}
@@ -803,18 +790,10 @@ func lookRoom(user *users.UserRecord, roomId int, secretLook bool) {
 	// user is already dereferenced above (mapper config, template calls).
 	// The old check here was unreachable and made the earlier dereferences
 	// look like bugs to static analysis.
-	if room.HiddenNouns != nil {
-		hiddenKeys := make([]string, 0, len(room.HiddenNouns))
-		for k := range room.HiddenNouns {
-			hiddenKeys = append(hiddenKeys, k)
-		}
-		sort.Strings(hiddenKeys)
-		for _, key := range hiddenKeys {
-			if user.Character.HasDiscovery(room.RoomId, key) {
-				hn := room.HiddenNouns[key]
-				if hn.HiddenDescription != "" {
-					user.SendText(messaging.CategoryRoomDescription, hn.HiddenDescription)
-				}
+	for _, key := range room.HiddenNounKeys() {
+		if room.HiddenNounKnownTo(user.Character, key) {
+			if hn := room.HiddenNouns[key]; hn.HiddenDescription != "" {
+				user.SendText(messaging.CategoryRoomDescription, hn.HiddenDescription)
 			}
 		}
 	}

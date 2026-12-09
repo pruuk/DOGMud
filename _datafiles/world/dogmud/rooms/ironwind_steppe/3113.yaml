@@ -30,6 +30,9 @@ nouns:
   ripples: Slow, deliberate ripples that cross the pool's surface
     with no visible cause. Something large moves in the deep
     water, disturbing the surface at irregular intervals.
+noun_labels:
+  cistern: Cis- tern
+  ripples: Rip- ples
 spawninfo:
 - mobid: 227
 - mobid: 225

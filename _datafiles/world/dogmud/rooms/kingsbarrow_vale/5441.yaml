@@ -11,11 +11,11 @@ description: >
   away to the horizon, gold and dense, shivering where
   the breeze catches it in long running waves. Ahead on
   the road a string of laden
-  <ansi fg="itemname">grain wagons</ansi> works north,
+  grain wagons works north,
   the horses pulling steadily at the grade, the high-piled
   sacks roped down tight over the boards, all of it bound
   for the capital's granaries before the first frost. The
-  <ansi fg="itemname">roadside hedge</ansi> runs unbroken
+  roadside hedge runs unbroken
   on both flanks, old thorn and hazel grown head-high,
   the hedge-base loud with sparrows and the creak of small
   birds moving through dense cover.
@@ -58,6 +58,8 @@ nouns:
     currently standing open on its latch. Seen through the gap
     in the hedge, the grass grows thin in two long parallel
     lines, as though something once passed that way often.
+noun_labels:
+  roadside hedge: Hedge
 idlemessages:
 - The nearest grain wagon jolts over a rut in the road,
   the sacks shifting with a dry rustle before settling.

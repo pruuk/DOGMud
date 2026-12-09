@@ -5,14 +5,18 @@ description: >
   The shore opens out and the air goes a degree colder as
   the wind comes off the open water unobstructed by docks
   or buildings. The flagstone path gives way to a
-  pebbled <ansi fg="itemname">strand</ansi> of small dark
-  stones, with a low rocky <ansi fg="itemname">cairn</ansi>
+  pebbled strand of small dark
+  stones, with a low rocky cairn
   raised at the path's bend by some long-passed pilgrim
   marking the spot where the lake first comes into clear
-  view from the north. A grey <ansi fg="itemname">log</ansi>
+  view from the north. A grey log
   of bleached driftwood lies beyond the high water. The
-  lake here is more itself: fewer skiffs, fewer voices,
-  more wind, more sky.
+  strand slopes gently to the waterline, its stones clicking
+  and shifting with each small wave, and it holds fewer
+  footprints than the southern beach: the town fishes off
+  the docks, and this stretch is quiet. The lake here is
+  more itself: fewer skiffs, fewer voices, more wind, more
+  sky.
 biome: water
 coord:
   x: -16
@@ -24,12 +28,6 @@ exits:
   east:
     roomid: 4120
 nouns:
-  strand: A narrow pebbled strand of small dark
-    water-rounded stones, sloping gently to the
-    waterline. The stones click and shift with each
-    small wave. Fewer footprints here than at the
-    southern beach, as most of the town's fishing
-    happens off the docks; this stretch is quiet.
   cairn: A small rocky cairn raised on a flat slab at
     the path's bend, perhaps thirty stones tall, the
     topmost ones placed recently. Pilgrim's work, the

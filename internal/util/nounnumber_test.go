@@ -67,3 +67,16 @@ func TestNounsDifferOnlyByNumber(t *testing.T) {
 		}
 	}
 }
+
+func TestNounFoldAndNounNameForm(t *testing.T) {
+	for in, want := range map[string]string{"The  Well-Trough ": "the well trough", "potter's wheel": "potter's wheel", "a\nb": "a b"} {
+		if got := NounFold(in); got != want {
+			t.Errorf("NounFold(%q) = %q, want %q", in, got, want)
+		}
+	}
+	for in, want := range map[string]string{"Potter's Wheel": "potters wheel", "Healer’s  Root": "healers root", "Warden-Prime": "warden prime"} {
+		if got := NounNameForm(in); got != want {
+			t.Errorf("NounNameForm(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

@@ -5,7 +5,7 @@ description: >
   The track lifts over a low fold in the ground, barely a
   rise, barely worth naming, and at the crest the view to the
   north opens. There, far out at the edge of the visible world,
-  a thread of grey <ansi fg="itemname">smoke</ansi> rises
+  a thread of grey smoke rises
   against the pale sky in a line so thin it might be a scratch
   on glass. It climbs, bends once where a high wind catches it,
   and disperses. A second thread follows.
@@ -14,10 +14,14 @@ description: >
   will light another tonight. After the empty country the sight
   lands like a promise: a half-day on still, further than it
   looks, but real. The coaching town has not yet shown itself,
-  but it is burning wood. The <ansi fg="itemname">track</ansi>
+  but it is burning wood. The track
   here shows more use than it did a mile back: the ruts
-  fresher, the verge more worn. At the fold's crest an old
-  <ansi fg="itemname">milestone</ansi> stands tilted at the
+  fresher, deeper and more even, the gravel maintained within
+  the last season, the verge tramped down by traffic going both
+  directions, with shod-hoof prints near its edge. The road is
+  used daily here, and what comes next is a real road again.
+  At the fold's crest an old
+  milestone stands tilted at the
   road's west side, its face worn but readable.
 biome: land
 coord:
@@ -54,12 +58,8 @@ nouns:
     Smoothed flat it shows two lines in two different hands,
     one careful, one rough. The careful one says the road north
     is sound. The rough one adds that the inn keeps a good fire.
-  track: The road surface has improved noticeably at this fold,
-    with the ruts deeper and more consistent than a mile back,
-    the gravel maintained within the last season, the verge
-    tramped down by regular traffic going both directions.
-    Shod-hoof prints mark the ground near the verge. The road
-    is used daily here. What comes next is a real road again.
+noun_labels:
+  milestone: Mile- stone
 idlemessages:
 - The smoke thread rises, bends at altitude, disperses.
   A second follows. Someone is keeping that fire going.
@@ -68,7 +68,7 @@ idlemessages:
 - A breath of wind at the fold's crest carries something
   faint beneath the scrub smell. It is woodsmoke at the very
   edge of perception.
-- A wagon track branches west off the road for fifty paces
+- A wagon trail branches west off the road for fifty paces
   and ends at a low pile of stone that was once a wall.
   Nothing remains to explain what it held.
 x: -8

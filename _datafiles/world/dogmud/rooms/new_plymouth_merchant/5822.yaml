@@ -7,7 +7,7 @@ description: >
   kind that develops behind every row of commercial
   frontage, where secondary and unofficial business
   happens. The
-  <ansi fg="itemname">changers-desk</ansi>
+  changers-desk
   operates here: a folding table under a permanent
   awning at the north wall, staffed by a clerk who
   provides a money-changing service that the Exchange
@@ -19,7 +19,7 @@ description: >
   courtesy to manage, and the traffic of porters and
   factors through the day means the courtesy gets
   considerable exercise. A
-  <ansi fg="itemname">drainage-grate</ansi>
+  drainage-grate
   in the center of the alley paving serves its drainage
   function and additionally serves as an informal
   message-drop, its lip worn by a generation of specific
@@ -63,6 +63,9 @@ nouns:
     anything lies beneath it at a given time is a
     question for someone who uses this alley regularly
     and has occasion to check.
+noun_labels:
+  changers desk: Desk
+  drainage grate: Grate
 idlemessages:
 - The changers-desk clerk does a transaction without
   looking up. The rate is remembered, the coin

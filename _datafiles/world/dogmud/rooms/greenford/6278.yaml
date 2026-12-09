@@ -4,7 +4,7 @@ title: The Greenford Gate
 description: >
   The toll-gate stands open at the river end of the bridge,
   the timber bar raised and hooked back clear of the road.
-  The warden's booth is occupied: smoke from the brazier,
+  The warden's gatehouse is occupied: smoke from the brazier,
   the window unshuttered, a lantern bracket polished to a
   working shine. The gate has always been here; it has not
   always been staffed. Past it, the riverfront opens: low
@@ -53,6 +53,8 @@ nouns:
     stone rail at either side, the far bank where the East
     Road continues north. From here the crossing looks
     short. It is longer than it looks.
+noun_labels:
+  the gatehouse: Gate- house
 spawninfo:
   - mobid: 9501
     respawnrate: "20 real minutes"

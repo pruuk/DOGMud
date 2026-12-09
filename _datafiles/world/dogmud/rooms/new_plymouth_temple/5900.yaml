@@ -11,17 +11,25 @@ description: >
   by degrees here; ahead, the grade climbs gently
   toward the pale stonework of the temple precinct.
   At the roadside a
-  <ansi fg="itemname">waystone</ansi> stands where
+  waystone stands where
   the pilgrim way begins in earnest, an old marker
   whose base has gone dark with the accumulation of
   small offerings set against it over many years,
   most of them dry and colorless now. The
-  <ansi fg="itemname">road-paving</ansi> itself
+  road-paving itself
   holds a record: worn in the center on the lower
   stretch, worn toward the edges on the upper, where
   pilgrims have tended to walk two abreast rather
   than single file. Whatever the road was built for,
   it has been a pilgrim way long enough to show it.
+  The stone has the same general cut as the merchant
+  quarter's flags and differs by intent rather than
+  material: laid with tighter joints, and replaced in
+  whole sections rather than patched. The daily
+  foot-traffic wears the center smooth; the pilgrim
+  column wears two parallel tracks a foot from each
+  edge. Both uses are present every day, and the road
+  accommodates them without differentiation.
 biome: city_thoroughfare
 coord:
   x: -8
@@ -41,16 +49,8 @@ nouns:
     crack in the stone. None of these are recent enough
     to have color. Whatever the practice of leaving them
     means, it predates anyone who currently performs it.
-  road paving: The dressed stone of the Processional
-    differs from the merchant quarter's flags by
-    intent rather than material. It has the same general
-    cut, but laid with tighter joints and replaced in
-    whole sections rather than patched. The wear
-    pattern shows where the daily foot-traffic runs
-    (center, compressed, smooth) and where the pilgrim
-    column moves (a foot from each edge, worn in two
-    parallel tracks). Both uses are present every day.
-    The road accommodates them without differentiation.
+noun_labels:
+  waystone: Way- stone
 idlemessages:
 - A pilgrim passes you on the grade, moving at the
   measured pace of someone who has come a considerable

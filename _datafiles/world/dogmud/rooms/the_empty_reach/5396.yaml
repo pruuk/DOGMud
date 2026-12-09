@@ -14,11 +14,13 @@ description: >
   silence is the silence of a place that burned out its sound a
   long time ago and never needed it back.
 
-  Two <ansi fg="itemname">columns</ansi> of fractured basalt flank
+  Two columns of fractured basalt flank
   the track ahead, dark as cooled iron. At your feet, a long
-  <ansi fg="itemname">fissure</ansi> cleaves the flow field, with cool
-  air rising from the dark below. The <ansi fg="itemname">track</ansi>
+  fissure cleaves the flow field, with cool
+  air rising from the dark below. The track
   picks its way through the worst of the broken slabs by long habit.
+  Boot-scrapes on the rock edges and a thin scatter of ground grit mark
+  where others have stepped. There is no margin for wandering.
 biome: land
 coord:
   x: -18
@@ -43,11 +45,9 @@ nouns:
     A bone, or a smooth pale rock, or something else left by
     someone who also stopped here to look. The dark below it
     offers no answer.
-  track: The path threads through the worst of the broken slabs
-    by a route worn into habit by many careful feet. Boot-scrapes
-    on the rock edges and a thin scatter of ground grit mark
-    where others have stepped. There is no margin for wandering.
-    The field on either side promises a turned ankle at best.
+noun_labels:
+  columns: Col- umns
+  fissure: Fis- sure
 idlemessages:
 - The basalt clicks faintly, releasing the heat it stored by day.
 - A dry wind crosses the rock field, carrying grit and nothing else.

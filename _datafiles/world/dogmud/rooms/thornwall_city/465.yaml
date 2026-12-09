@@ -27,6 +27,8 @@ nouns:
     set into the corners suggest it once served a darker purpose, but now it is
     used for auctions and announcements. A merchant is currently showing bolts of
     dyed cloth to a small crowd.
+noun_labels:
+  platform: Plat- form
 spawninfo:
 - mobid: 102
 - mobid: 106

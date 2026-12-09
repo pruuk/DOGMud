@@ -4,19 +4,19 @@ title: The First Surface
 description: >
   Here the earth has fallen away (or been shrugged off) and
   something that was under it stands open to the air. A
-  <ansi fg="itemname">surface</ansi>.
+  surface.
   It comes up out of the ground smooth, a smoothness the world
   does not offer anywhere you have been, without grain, without
   seam, without the joint or fracture or bedding that every stone
   in every country carries somewhere on its face. It holds the
-  <ansi fg="itemname">light</ansi>,
+  light,
   not the way wet rock holds light and not the way ice does, but
   as though the light belonged to it, an even grey sheen that
   never catches on a flaw because there is no flaw for it to catch
   on. The eye keeps trying to make it stone. It reaches for grain
   and finds none. It reaches for a crack and finds none, and each
   time it fails it fails a little worse, and slides off the
-  <ansi fg="itemname">sheen</ansi>
+  sheen
   with nothing to hold. The body understands first, the way it has
   understood things all through this country, and what the body
   understands is simple and complete. This was MADE. Not weathered
@@ -58,6 +58,8 @@ nouns:
     finds no bottom and no flaw and no edge, and comes back with
     the same report every time, which is that there is nothing
     here it knows how to see.
+noun_labels:
+  surface: Sur- face
 idlemessages:
 - The surface holds the light without a flicker. Nothing moves on
   it because there is nothing on it that can move.

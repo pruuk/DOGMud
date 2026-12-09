@@ -5,9 +5,9 @@ description: >
   The Noble Way runs north from the plaza in a broad
   corridor of grey stone, the frontages on either side
   set behind high walls whose
-  <ansi fg="itemname">gated-frontages</ansi> are closed
+  gated-frontages are closed
   and whose hinges show the dull gleam of frequent use.
-  The <ansi fg="itemname">carriage-track</ansi> worn
+  The carriage-track worn
   into the center of the paving is a precise record of
   the weight and routing habits of the families that
   live here: two parallel grooves, exact and unvarying,
@@ -52,6 +52,9 @@ nouns:
     of generations of regular passage by people who
     could afford coaches in a city where most could
     not.
+noun_labels:
+  gated frontages: Front- ages
+  carriage track: Track
 idlemessages:
 - A coach emerges from one of the northern gates,
   crosses the Way without hurry, and enters the gate

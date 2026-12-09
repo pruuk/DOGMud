@@ -29,9 +29,9 @@ nouns:
     an old bruise, with an oily film riding the surface that catches
     the light wrong.
 idlemessages:
-- Something drips in the <ansi fg="itemname">trees</ansi> with a sound
+- Something drips in the trees with a sound
   too wet and deliberate for rain.
-- The <ansi fg="itemname">water</ansi> in the nearest pool shifts, slow
+- The water in the nearest pool shifts, slow
   and thick, though nothing visible disturbs it.
 x: 46
 y: 29

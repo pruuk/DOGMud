@@ -6,7 +6,7 @@ description: >
   walls here are lined in a hatch-pattern of fine wire, and the
   floor is scored with concentric warding-lines in chalk gone
   permanent under repeated tracing. At the center, an
-  <ansi fg="itemname">enchanting circle</ansi>
+  enchanting circle
   is worked directly into the floorboards, its rings inlaid
   rather than painted over, and a low hum rides just under
   hearing whenever anything sits inside it. The air carries a
@@ -30,6 +30,8 @@ nouns:
     could manage. The pattern does not repeat cleanly: small
     corrections and rerouted lines mark places where the design
     was fixed mid-work rather than planned from the start.
+noun_labels:
+  enchanting circle: Circle
 idlemessages:
 - The wire lining the walls ticks faintly, though nothing here
   is warm enough to explain it.

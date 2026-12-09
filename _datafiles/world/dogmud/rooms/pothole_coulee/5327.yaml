@@ -36,10 +36,10 @@ nouns:
     where order yields to abundance, plants crowding into each other,
     flowering at their own pace, kept only by regular harvest.
 idlemessages:
-- The <ansi fg="yellow">beds</ansi> hum with bees working the herb flowers in long
+- The beds hum with bees working the herb flowers in long
   looping passes.
 - A row of carrot-tops trembles where something small moves along
-  the soil between the <ansi fg="yellow">rows</ansi>.
+  the soil between the rows.
 - The smell of turned earth and growing things is strong here.
 x: 45
 y: 13

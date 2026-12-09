@@ -6,14 +6,14 @@ description: >
   cottages. The smell explains the distance, sharp with
   oak-bark tannin and the underlying organic note of
   curing hide that the Stillwater wind never quite carries
-  away. Stretched <ansi fg="itemname">hides</ansi> hang on
+  away. Stretched hides hang on
   upright wooden frames along the western wall in
   graduated stages of cure, from raw fresh-skinned at one
   end to fully tanned russet leather at the other. A long
-  <ansi fg="itemname">vat</ansi> of tannin solution
+  vat of tannin solution
   dominates the centre of the shed, the surface dark with
   oak-bark steeped to its working strength. A
-  <ansi fg="itemname">scraping bench</ansi> against the
+  scraping bench against the
   northern wall holds the half-fleshed lake-eel hide that
   the cave-divers brought in last week, the latest in a
   long row of unusual hides Garth Peltman has been quietly
@@ -55,7 +55,8 @@ nouns:
     half-fleshed mottled lake-eel hide is currently
     pinned to the bench, the fleshing only partly
     done. It is Garth's afternoon work, set aside when
-    the bell rang for noon.
+    the bell rang for noon. The tanner's tools hang on
+    leather loops above it.
   tools: A row of fleshing-knives, scrapers, and
     bone-handled awls hang from leather loops above
     the scraping bench. The blades are kept honed
@@ -68,6 +69,8 @@ nouns:
     business end is dark with years of use; the
     handle is wrapped in a tight binding of waxed
     leather where the tanner grips it.
+noun_labels:
+  scraping bench: Bench
 idlemessages:
 - A drop falls from one of the steeping hides into a small puddle on the floor.
 - The tannin vat is briefly stirred by the paddle, then settles back to a dark mirror.

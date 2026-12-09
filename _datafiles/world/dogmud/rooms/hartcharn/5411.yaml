@@ -4,11 +4,11 @@ title: The General Store
 description: >
   The mingled smell of the store hits at the threshold: rope, lamp oil,
   dried herbs, beeswax, and smoked meat all pressed together in a space
-  too small for everything it holds. Bowed <ansi fg="itemname">shelves</ansi>
+  too small for everything it holds. Bowed shelves
   line every wall from floor to rafter, creaking under the weight of
-  crates, bundles, crocks, and sacks. A <ansi fg="itemname">barrel</ansi>
+  crates, bundles, crocks, and sacks. A barrel
   beside the door holds salted fish under a weighted lid. A worn counter
-  spans the far end of the room, and brass <ansi fg="itemname">scales</ansi>
+  spans the far end of the room, and brass scales
   at the centre handle dry goods sold by measure: salt, beans, and
   grain weighed out to order.
 biome: interior
@@ -35,6 +35,9 @@ nouns:
     polished to a dull gleam. The weight set beside them runs from a
     quarter-ounce to two pounds. Dry goods sold by measure are weighed
     here, such as salt, dried beans, grain flour, and the like.
+  shelf: ":shelves"
+noun_labels:
+  shelves: Shelf
 idlemessages:
 - Something shifts on the shelves with a soft wooden knock, settling.
 - The smell of lamp oil and rope drifts through the room in waves.

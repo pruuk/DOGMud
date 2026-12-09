@@ -2,24 +2,25 @@ roomid: 5392
 zone: The Empty Reach
 title: The Dry Wash
 description: >
-  The track drops into a gully and the world closes in:
-  steep earth banks on both sides, near enough to feel
-  confining after the open country above. Loose stones
-  shift underfoot with the particular sound of ground that
-  does not hold, and the wind, funneled hard between the
-  cut banks, arrives here with a direction and a voice it
-  lacked on the flats. This is a dry streambed, scoured by
-  flash floods that come perhaps once a year and in those
-  hours can kill the unwary. Now it is bone-dry: cracked
-  pale mud, water-smoothed stones sorted by the violence
-  that shaped them, the air carrying mineral earth and the
-  cold memory of water. High on the east bank, well above
-  the flood line, a mass of <ansi fg="itemname">flood
-  debris</ansi> is wedged in the exposed roots: grey
-  driftwood and smaller things the water brought and left.
-  Below, the <ansi fg="itemname">dry streambed</ansi>
-  floor shows its history plainly in cracked mud and
-  water-cut walls and the patient accumulation of seasons.
+  The track drops into a gully and the world closes in: steep earth banks on
+  both sides, near enough to feel confining after the open country above.
+  Loose stones shift underfoot with the particular sound of ground that does
+  not hold, and the wind, funneled hard between the cut banks, arrives here
+  with a direction and a voice it lacked on the flats. This is a dry
+  streambed, scoured by flash floods that come perhaps once a year and in
+  those hours can kill the unwary. Now it is bone-dry: cracked pale mud,
+  water-smoothed stones sorted by the violence that shaped them, the air
+  carrying mineral earth and the cold memory of water. High on the east bank,
+  well above the flood line, a mass of flood debris is wedged in the exposed
+  roots: grey driftwood and smaller things the water brought and left. Below,
+  the dry streambed floor shows its history plainly in cracked mud and
+  water-cut walls and the patient accumulation of seasons. The mud has
+  cracked into plates each the width of a hand, lifting at their edges in
+  the heat, and the stones lie in the clean patterns only moving water
+  makes. The steep walls show the land's layers in thin pale strata, and a
+  groove worn into the east wall at knee height marks where the flood runs
+  deepest each season. Between floods the channel holds nothing but dust
+  and heat and wind and the slow spread of its own cracks.
 biome: land
 coord:
   x: -18
@@ -44,17 +45,6 @@ nouns:
     a uniform pale color. The box's split seam still holds.
     Whatever the flood took from somewhere upstream, some
     of it rode this far and stopped here, unclaimed.
-  dry streambed: The channel floor is a record of the water
-    that shaped it. It has cracked mud plates each the width of
-    a hand, lifting at their edges in the heat; water-
-    smoothed stones sorted by size and laid in the clean
-    patterns that only moving water makes. The walls are
-    cut steep and close, showing the layers of the land in
-    thin pale strata. A groove worn into the east wall at
-    knee height marks where the flood runs deepest each
-    season. Between floods the channel holds nothing but
-    dust and heat and wind and the slow expansion of its
-    own cracks.
 idlemessages:
 - The wind runs down the gully between the cut banks and
   arrives with more force than it had on the flats above.

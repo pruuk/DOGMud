@@ -6,7 +6,9 @@ description: A low rise on the eastern bank of the creek basin provides
   see the winding course of the dry creek, the muddy boar wallows,
   and the dark line of volcanic rock where the basalt coulees begin
   to the east. The transition between terrain types is stark, with soft
-  earth and sand giving way abruptly to hard, dark volcanic stone.
+  earth and sand giving way abruptly to hard, dark volcanic stone. The
+  grass on top is short and wind-cropped, and a few stones make
+  natural seats.
 biome: land
 coord:
   x: 15
@@ -18,9 +20,6 @@ exits:
   east:
     roomid: 3060
 nouns:
-  rise: A gentle hill on the basin's eastern edge, high enough
-    to see over the creek banks. The grass on top is short and
-    wind-cropped, and a few stones provide natural seats.
   coulees: The basalt coulees are visible to the east as a dark,
     broken landscape of volcanic rock channels and overhangs,
     looking like the earth cracked and split apart. The
@@ -29,6 +28,8 @@ spawninfo:
 - mobid: 209
 - mobid: 232
 - mobid: 230
+noun_labels:
+  coulees: Cou- lees
 idlemessages:
 - The view from the rise shows the creek winding below like a scar.
 - Dark volcanic rock gleams in the eastern distance.

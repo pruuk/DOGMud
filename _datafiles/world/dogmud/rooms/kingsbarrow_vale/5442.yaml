@@ -15,10 +15,10 @@ description: >
   sight beyond the ridge, making itself known by smoke
   and dust and a low irregular sound the wind carries
   down when it comes from the north. At the field-edge
-  a squared <ansi fg="itemname">boundary stone</ansi>
+  a squared boundary stone
   leans into its setting, old enough to have weathered
   to the land's colour. Across the nearest field a tall
-  <ansi fg="itemname">hay rick</ansi> stands thatched
+  hay rick stands thatched
   and square, a dark shape anchored in the gold.
 biome: farmland
 coord:
@@ -52,6 +52,8 @@ nouns:
     a linen bag of tools, a folded coat, and a small clay
     jug are tucked under the rick's south edge, someone's
     working day stowed there until needed.
+noun_labels:
+  boundary stone: Stone
 idlemessages:
 - A long wave of movement crosses the nearest field as
   the wind shifts, the whole crop shivering at once from

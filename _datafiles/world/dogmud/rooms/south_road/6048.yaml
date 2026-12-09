@@ -10,9 +10,9 @@ description: >
   floor that no longer lies below you but ahead, rising to meet you. The
   cuttings on either hand show the land's bones: pale baked clay and bands
   of rust-red rock, radiating the day's heat back at you. A
-  <ansi fg="itemname">spring</ansi> seeps from the foot of one cutting,
+  spring seeps from the foot of one cutting,
   the first running water of the descent, and beside the road a
-  <ansi fg="itemname">wayside shrine</ansi> stands in a niche cut from the
+  wayside shrine stands in a niche cut from the
   living rock.
 biome: land
 coord: {x: -8, y: -22, z: 0}
@@ -39,6 +39,9 @@ nouns:
     layered pale clay over bands of iron-red stone. They hold the heat long
     after the sun has moved on, so the descent stays warm into the evening,
     and swallows nest in holes drilled all along the upper bands.
+noun_labels:
+  wayside shrine: Shrine
+  cuttings: Cut- tings
 idlemessages:
 - Heat shimmers up off the red rock of the cutting, bending the air above
   the road.

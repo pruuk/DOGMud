@@ -2,26 +2,19 @@ roomid: 6028
 zone: New Plymouth Old Quarter
 title: The Production Room
 description: >
-  A stone room, roughly eight paces by six, the
-  dimensions of something measured before it was built,
-  not found. The floor is bare stone except for a <ansi
-  fg="itemname">drain</ansi> at the center, a hand-span
-  across, cut into the flags with the same precision as
-  everything else here. Against the near wall, a bare
-  <ansi fg="itemname">pallet</ansi>, with no blanket, no
-  pad, the ticking marked with the outline of long
-  unmoving occupation, pushed to one side as though
-  the person who lay on it left without arranging it.
-  Along the far wall, the <ansi
-  fg="itemname">apparatus</ansi> remains in place:
-  glass vessels of several sizes, copper tubing jointed
-  and sealed with soft metal at every fitting, wax-sealed
-  clay pots stacked in a wooden rack below the bench.
-  Everything is cold. The apparatus is cold. The pallet
-  is empty. Whoever belonged on it is not here. The
-  drain is dry and clean in the particular way drains
-  are clean when they are used consistently and
-  scrubbed afterward.
+  A stone room, roughly eight paces by six, the dimensions of something
+  measured before it was built, not found. The floor is bare stone except for
+  a drain at the center, a hand-span across, cut into the flags with the same
+  precision as everything else here. Against the near wall, a bare pallet,
+  with no blanket, no pad, the ticking marked with the outline of long
+  unmoving occupation, pushed to one side as though the person who lay on it
+  left without arranging it. Along the far wall, the apparatus remains in
+  place: glass vessels of several sizes, copper tubing jointed and sealed with
+  soft metal at every fitting, wax-sealed clay pots stacked in a wooden rack
+  below the bench. Everything is cold. The apparatus is cold. The pallet is
+  empty. Whoever belonged on it is not here. The drain is dry and clean in the
+  particular way drains are clean when they are used consistently and scrubbed
+  afterward.
 biome: dungeon
 coord:
   x: -27
@@ -63,6 +56,8 @@ nouns:
     arrangement of something in regular use, kept
     closed up between times. The room does not smell
     of anything.
+noun_labels:
+  apparatus: Appa- ratus
 idlemessages:
 - The apparatus holds its arrangement in the
   lamp-light, glass and copper and wax, still in their

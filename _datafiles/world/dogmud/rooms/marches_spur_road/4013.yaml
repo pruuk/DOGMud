@@ -7,7 +7,10 @@ description: The road south of the inn carries steady traffic as it
   from the field. The farmer glances at passersby without much interest,
   used to the flow of strangers. The road is wide and well-maintained
   here, packed earth with gravel patches, built for the volume of trade
-  that a crossroads demands.
+  that a crossroads demands. Hoofprints and wheel ruts overlap in the
+  packed earth, the verges are worn bare from travelers stepping aside
+  to let wagons pass, and small stones have been kicked to the edges by
+  traffic.
 biome: farmland
 coord:
   x: -8
@@ -25,10 +28,6 @@ nouns:
     farmer sits on the cart's bench, chewing something and watching
     the road with the patient disinterest of someone who has seen
     every kind of traveler pass.
-  road: The road is broad and busy this close to the crossroads. Hoofprints
-    and wheel ruts overlap in the packed earth, and the verges are worn
-    bare from travelers stepping aside to let wagons pass. Small stones
-    have been kicked to the edges by traffic.
 spawninfo:
 - mobid: 257
 idlemessages:

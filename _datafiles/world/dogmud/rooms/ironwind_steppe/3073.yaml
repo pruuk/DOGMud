@@ -30,6 +30,8 @@ spawninfo:
 - mobid: 217
 - mobid: 221
 - mobid: 232
+noun_labels:
+  outcrops: Out- crops
 idlemessages:
 - The wind returns as the coulee walls fall away.
 - Dark stone fingers reach from the earth like buried claws.

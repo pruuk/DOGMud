@@ -8,11 +8,11 @@ description: >
   from the lamps below and quiet in the way of rooms
   where the work never stops but also rarely raises
   its voice. A
-  <ansi fg="itemname">strong-box</ansi>
+  strong-box
   occupies the north wall, iron-banded and floor-bolted,
   its double keyhole prominent and unadorned. The east
   wall runs entirely to shelving, with
-  <ansi fg="itemname">ledgers</ansi>
+  ledgers
   stacked in chronological order, their spines dated
   in a small consistent hand going back more than a
   decade. The desk in the center of the room is the
@@ -49,6 +49,8 @@ nouns:
     gaps in the sequence. The most recent volume is
     pulled slightly out from the shelf at a useful
     working angle.
+noun_labels:
+  ledgers: Ledg- ers
 idlemessages:
 - From below, the muffled sounds of the transaction
   floor, with coins, a stamp, a chair.

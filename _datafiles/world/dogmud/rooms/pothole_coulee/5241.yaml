@@ -10,6 +10,7 @@ description: >
   floor at the shaft's center has fallen clean through, leaving a black
   ragged drop straight down the throat of the tower to the rubble at its
   base; the stair skirts the edge of it on a span no wider than your boots.
+  There is no rail and no margin; the climb is all balance from here up.
   This is the held breath of the climb: past it, only the top remains.
   The stair drops away below; it climbs on above toward the light.
 biome: ruins
@@ -23,25 +24,20 @@ exits:
   up:
     roomid: 5242
 nouns:
-  stair: The winding stone stair at its midpoint, narrowed here to a span
-    that skirts the open drop on a ledge barely a boot wide. Below it falls
-    back to the base; above it climbs the last turns to the crown. There is
-    no rail and no margin. The climb is all balance from here up.
   slits: Tall thin slots cut through the curved wall, made for archers to
     loose down on the wash without showing themselves. The dead left them
     empty; through them the canyon shows in pale slivers, the whole long
-    climb small and far below. Anything posted here commands the approach
-    blind.
-  arrow slits: The same narrow loopholes pierced in the wall for bowmen long
-    gone. They frame the wash in vertical slices of light and let the wind
-    through with a low steady whistle. A bow set in one of these covers the
-    climb and shows the archer to no one.
+    climb small and far below, and the wind comes through with a low
+    steady whistle. Anything posted here commands the approach blind; a
+    bow set in one of these covers the climb and shows the archer to no
+    one.
+  arrow slits: ":slits"
   drop: The black ragged hole where the shaft's center floor has fallen
     away, plunging straight down the throat of the tower to the broken stone
     far below. The stair skirts its very lip. A misstep here ends the climb
     the short way, and the dark gives back no bottom.
 idlemessages:
-- Wind moans low through the <ansi fg="itemname">slits</ansi> and the cold air off the drop pulls steadily at your back.
+- Wind moans low through the slits and the cold air off the drop pulls steadily at your back.
 x: 55
 y: 17
 z: 1

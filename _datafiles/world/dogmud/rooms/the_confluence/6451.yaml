@@ -2,13 +2,13 @@ roomid: 6451
 zone: The Confluence
 title: The Riverside Forge
 description: >
-  The Riverside Forge sits just north of the supply stall,
+  This riverside smithy sits just north of the supply stall,
   its wide doorway propped open to let the heat and the
   hammer-noise roll out over the lane. A stone
-  <ansi fg="itemname">forge</ansi>
+  forge
   dominates the back wall, coals banked orange beneath a
   soot-blackened hood, and an
-  <ansi fg="itemname">anvil</ansi>
+  anvil
   sits bedded on a river-log section worn smooth from years
   of strikes. Racks of tongs and half-finished blade-blanks
   line the near wall, close enough to the door that river

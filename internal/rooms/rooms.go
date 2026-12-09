@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -120,6 +121,7 @@ type Room struct {
 	ExitsTemp         map[string]exit.TemporaryRoomExit `yaml:"-"`                                      // Temporary exits that will be removed after a certain time. Don't bother saving on sever shutting down.
 	Nouns             map[string]string                 `yaml:"nouns,omitempty" instance:"skip"`        // Interesting nouns to highlight in the room or reveal on succesful searches.
 	HiddenNouns       map[string]HiddenNoun             `yaml:"hidden_nouns,omitempty" instance:"skip"` // Nouns invisible until discovered via search.
+	NounLabels        map[string]string                 `yaml:"noun_labels,omitempty" instance:"skip"`  // A noun's or hidden noun's deck button text when its key minus "the/a/an" does not fit a cell on whole words (3n). A space is the line break: "ban- ners".
 	Items             []items.Item                      `yaml:"items,omitempty"`                        // Items on the floor
 	Stash             []items.Item                      `yaml:"stash,omitempty"`                        // list of items in the room that are not visible to players
 	Corpses           []Corpse                          `yaml:"-"`                                      // Any corpses laying around from recent deaths
@@ -2159,19 +2161,6 @@ func (r *Room) HasVisited(id int, vType VisitorType) bool {
 	return ok
 }
 
-func (r *Room) GetDescriptionFormatted(lineSplit int, highlightNouns bool) string {
-
-	desc := util.SplitStringNL(r.GetDescription(), lineSplit)
-
-	if highlightNouns {
-		for noun := range r.Nouns {
-			desc = strings.ReplaceAll(desc, noun, fmt.Sprintf(`<ansi fg="noun">%s</ansi>`, noun))
-		}
-	}
-
-	return desc
-}
-
 func (r *Room) GetDescription() string {
 	return r.Description
 }
@@ -2601,29 +2590,55 @@ func (r *Room) FindVisibleContainerByName(char *characters.Character, containerN
 	return name
 }
 
-// FindHiddenNoun looks up a hidden noun by key. Returns the noun key,
-// the HiddenNoun, and true if found. Returns empty values and false if not.
-func (r *Room) FindHiddenNoun(search string) (string, HiddenNoun, bool) {
-	if r.HiddenNouns == nil {
-		return "", HiddenNoun{}, false
+// HiddenNounKnownTo reports whether char has found the room's hidden noun
+// key: the room has it and char.HasDiscovery. A nil char has found none.
+// The one statement of the rule, as ContainerVisibleTo is for containers:
+// look, search, the nudge and the touch deck call it (3n).
+func (r *Room) HiddenNounKnownTo(char *characters.Character, key string) bool {
+	if char == nil {
+		return false
 	}
-	// Try exact match first
-	if hn, ok := r.HiddenNouns[search]; ok {
-		return search, hn, true
+	if _, ok := r.HiddenNouns[key]; !ok {
+		return false
 	}
-	// Build candidate list for fuzzy matching
-	keys := make([]string, 0, len(r.HiddenNouns))
-	for k := range r.HiddenNouns {
-		keys = append(keys, k)
+	return char.HasDiscovery(r.RoomId, key)
+}
+
+// HiddenNounKeys is the room's hidden noun keys, sorted: the one list look,
+// search and hiddenNounKeysKnownTo walk, so rolls and output come in a fixed
+// order.
+func (r *Room) HiddenNounKeys() []string {
+	return slices.Sorted(maps.Keys(r.HiddenNouns))
+}
+
+// hiddenNounKeysKnownTo is the room's hidden noun keys char has found
+// (HiddenNounKnownTo), sorted (HiddenNounKeys).
+func (r *Room) hiddenNounKeysKnownTo(char *characters.Character) []string {
+	var known []string
+	for _, key := range r.HiddenNounKeys() {
+		if r.HiddenNounKnownTo(char, key) {
+			known = append(known, key)
+		}
+	}
+	return known
+}
+
+// findHiddenNounIn is the key of keys search names: the key itself, else
+// util.FindMatchIn's exact then close match, then the same over the
+// hyphen-folded keys (a hyphen matches a space on both sides, see FindNoun).
+// "" when it names none. keys come sorted, so a tie resolves the same way
+// every time.
+func findHiddenNounIn(keys []string, search string) string {
+	if slices.Contains(keys, search) {
+		return search
 	}
 	exact, close := util.FindMatchIn(search, keys...)
 	if exact != "" {
-		return exact, r.HiddenNouns[exact], true
+		return exact
 	}
 	if close != "" {
-		return close, r.HiddenNouns[close], true
+		return close
 	}
-	// A hyphen matches a space on both sides (see FindNoun).
 	foldedKeys := make([]string, 0, len(keys))
 	back := make(map[string]string, len(keys))
 	for _, k := range keys {
@@ -2636,12 +2651,12 @@ func (r *Room) FindHiddenNoun(search string) (string, HiddenNoun, bool) {
 	}
 	exact, close = util.FindMatchIn(util.NounHyphenFold(search), foldedKeys...)
 	if exact != "" {
-		return back[exact], r.HiddenNouns[back[exact]], true
+		return back[exact]
 	}
 	if close != "" {
-		return back[close], r.HiddenNouns[back[close]], true
+		return back[close]
 	}
-	return "", HiddenNoun{}, false
+	return ""
 }
 
 // foldedNouns returns nouns with every key (and alias target) hyphen-folded
@@ -2683,20 +2698,157 @@ func (r *Room) FindNoun(noun string) (foundNoun string, nounDescription string) 
 	return back[key], desc
 }
 
+// resolveNounName is name's entry in roomNouns: a direct match, or a
+// single-level alias (":target") whose target is a direct entry. An alias
+// whose target is itself an alias, or missing, names nothing, so a circular
+// pair never loops.
+func resolveNounName(roomNouns map[string]string, name string) (key, desc string, ok bool) {
+	desc, ok = roomNouns[name]
+	if !ok {
+		return ``, ``, false
+	}
+	if target, isAlias := strings.CutPrefix(desc, ":"); isAlias {
+		td, ok2 := roomNouns[target]
+		if !ok2 || strings.HasPrefix(td, ":") {
+			return ``, ``, false
+		}
+		return target, td, true
+	}
+	return name, desc, true
+}
+
+// namedInFull is the key of nouns that phrase names by the key's own words:
+// a key equal to phrase as typed (lower-cased) first, so an exact
+// "bench-vise" beats "bench vise"; then a key whose NameForm is phrase's
+// (article optional, case and apostrophes ignored, hyphen or space); then a
+// singular or plural spelling of a key (util.NounsDifferOnlyByNumber on the
+// two NameForms), but only when phrase's NameForm is not a word of another
+// key's (so "grave" reaches "Elgar's grave" by its word, as quest 20 sends
+// players, not "graves" by spelling). An alias key names its target
+// (resolveNounName). Keys are tried sorted, so a tie resolves the same way
+// every time. Spec 3n section 1.1; #403 owns the wider rule.
+func namedInFull(nouns map[string]string, phrase string) (key, desc string, ok bool) {
+	phrase = strings.TrimSpace(phrase)
+	if len(phrase) >= 2 && phrase[0] == '"' && phrase[len(phrase)-1] == '"' {
+		phrase = strings.TrimSpace(phrase[1 : len(phrase)-1])
+	}
+	if phrase == `` || len(nouns) == 0 {
+		return ``, ``, false
+	}
+	if key, desc, ok := resolveNounName(nouns, strings.ToLower(phrase)); ok {
+		return key, desc, true
+	}
+	want := NameForm(phrase)
+	if want == `` {
+		return ``, ``, false
+	}
+	keys := slices.Sorted(maps.Keys(nouns))
+	forms := make([]string, len(keys))
+	for i, k := range keys {
+		forms[i] = NameForm(k)
+	}
+	for i, k := range keys {
+		if forms[i] != want {
+			continue
+		}
+		if key, desc, ok := resolveNounName(nouns, k); ok {
+			return key, desc, true
+		}
+	}
+	for i, k := range keys {
+		if !util.NounsDifferOnlyByNumber(forms[i], want) || wordOfAnotherForm(forms, i, want) {
+			continue
+		}
+		if key, desc, ok := resolveNounName(nouns, k); ok {
+			return key, desc, true
+		}
+	}
+	return ``, ``, false
+}
+
+// wordOfAnotherForm reports whether word is one word of any of forms but
+// forms[skip].
+func wordOfAnotherForm(forms []string, skip int, word string) bool {
+	for i, f := range forms {
+		if i != skip && slices.Contains(strings.Fields(f), word) {
+			return true
+		}
+	}
+	return false
+}
+
+// NounNamedInFull is the room noun, or hidden noun char has found, that
+// phrase names in full (namedInFull over the visible nouns, then over the
+// found hidden keys). hidden reports a hidden noun. Owner 2026-12-07: a noun
+// named in full beats an own item, creature or player not named in full
+// ("Noun in full wins", "Same rule as items", "Noun wins") and, when found,
+// a hidden noun named in full beats a word of a visible noun ("Both").
+func (r *Room) NounNamedInFull(char *characters.Character, phrase string) (key, desc string, hidden, ok bool) {
+	if key, desc, ok := namedInFull(r.Nouns, phrase); ok {
+		return key, desc, false, true
+	}
+	known := r.hiddenNounKeysKnownTo(char)
+	if len(known) == 0 {
+		return ``, ``, false, false
+	}
+	// A hidden noun's text is never an alias: each key stands for itself.
+	self := make(map[string]string, len(known))
+	for _, k := range known {
+		self[k] = k
+	}
+	if key, _, ok := namedInFull(self, phrase); ok {
+		return key, r.HiddenNouns[key].Description, true, true
+	}
+	return ``, ``, false, false
+}
+
+// FindLookNoun is what `look <phrase>` reaches among the room's nouns and
+// the hidden nouns char has found: NounNamedInFull, then FindNoun, then the
+// fuzzy hidden match over the found keys only (findHiddenNounIn), so an
+// unfound key never shadows a found one. hidden reports a hidden noun, whose
+// desc is its Description. look, search (FindSearchFeature) and the touch
+// deck's line check all resolve through it.
+func (r *Room) FindLookNoun(char *characters.Character, phrase string) (key, desc string, hidden bool) {
+	if key, desc, hidden, ok := r.NounNamedInFull(char, phrase); ok {
+		return key, desc, hidden
+	}
+	if key, desc := r.FindNoun(phrase); key != `` {
+		return key, desc, false
+	}
+	if key := findHiddenNounIn(r.hiddenNounKeysKnownTo(char), phrase); key != `` {
+		return key, r.HiddenNouns[key].Description, true
+	}
+	return ``, ``, false
+}
+
 func findNounIn(nouns map[string]string, noun string) (foundNoun string, nounDescription string) {
-	// Flatten the room nouns and create single-word aliases for multi-word nouns
-	roomNouns := map[string]string{}
-	for originalNoun, originalDesc := range nouns {
-		roomNouns[originalNoun] = originalDesc
+	// The whole name first (3n): "hearth marks" is the hearth marks, never
+	// the hearth by its first word.
+	if key, desc, ok := namedInFull(nouns, noun); ok {
+		return key, desc
+	}
+
+	// Flatten the room nouns and create single-word aliases for multi-word
+	// nouns, over sorted keys so a shared word resolves the same way every
+	// time: first to a key whose last word it is ("oak" to "old oak", not
+	// "oak bark"), then to the key sorted first.
+	keys := slices.Sorted(maps.Keys(nouns))
+	roomNouns := maps.Clone(nouns)
+	addWordAlias := func(part, originalNoun string) {
+		if _, exists := roomNouns[part]; exists {
+			return
+		}
+		roomNouns[part] = ":" + originalNoun
+	}
+	for _, originalNoun := range keys {
+		if i := strings.LastIndex(originalNoun, " "); i >= 0 {
+			addWordAlias(originalNoun[i+1:], originalNoun)
+		}
+	}
+	for _, originalNoun := range keys {
 		if strings.Contains(originalNoun, " ") {
 			for part := range strings.SplitSeq(originalNoun, " ") {
-				if _, exists := nouns[part]; exists {
-					continue
-				}
-				if _, exists := roomNouns[part]; exists {
-					continue
-				}
-				roomNouns[part] = ":" + originalNoun
+				addWordAlias(part, originalNoun)
 			}
 		}
 	}
@@ -2718,46 +2870,29 @@ func findNounIn(nouns map[string]string, noun string) (foundNoun string, nounDes
 	for _, cand := range testNouns {
 		newNoun := strings.ToLower(strings.TrimSpace(cand))
 
-		// Direct match or single-level alias
-		if desc, ok := roomNouns[newNoun]; ok {
-			if strings.HasPrefix(desc, ":") {
-				target := desc[1:]
-				if targetDesc, ok2 := roomNouns[target]; ok2 && !strings.HasPrefix(targetDesc, ":") {
-					return target, targetDesc
-				}
-				// alias->alias or missing target => ignore
-			} else {
-				return newNoun, desc
-			}
+		// Direct match or single-level alias (alias->alias or a missing
+		// target is ignored).
+		if key, desc, ok := resolveNounName(roomNouns, newNoun); ok {
+			return key, desc
 		}
 
 		// Singular/plural spellings of the typed word, in precedence order.
 		for _, tn := range util.NounNumberVariants(newNoun) {
-			if desc, ok := roomNouns[tn]; ok {
-				if strings.HasPrefix(desc, ":") {
-					target := desc[1:]
-					if targetDesc, ok2 := roomNouns[target]; ok2 && !strings.HasPrefix(targetDesc, ":") {
-						return target, targetDesc
-					}
-				} else {
-					return tn, desc
-				}
+			if key, desc, ok := resolveNounName(roomNouns, tn); ok {
+				return key, desc
 			}
 		}
 	}
 
+	allNames := slices.Sorted(maps.Keys(roomNouns))
+
 	// Multi-word noun match
-	for full, desc := range roomNouns {
+	for _, full := range allNames {
 		if strings.Contains(full, " ") {
 			for _, part := range testNouns {
 				if strings.Contains(full, part) {
-					if strings.HasPrefix(desc, ":") {
-						target := desc[1:]
-						if td, ok := roomNouns[target]; ok && !strings.HasPrefix(td, ":") {
-							return target, td
-						}
-					} else {
-						return full, desc
+					if key, desc, ok := resolveNounName(roomNouns, full); ok {
+						return key, desc
 					}
 				}
 			}
@@ -2765,17 +2900,12 @@ func findNounIn(nouns map[string]string, noun string) (foundNoun string, nounDes
 	}
 
 	// Single-word match for multi-word nouns
-	for full, desc := range roomNouns {
+	for _, full := range allNames {
 		if !strings.Contains(full, " ") {
 			for _, part := range testNouns {
 				if part == full {
-					if strings.HasPrefix(desc, ":") {
-						target := desc[1:]
-						if td, ok := roomNouns[target]; ok && !strings.HasPrefix(td, ":") {
-							return target, td
-						}
-					} else {
-						return full, desc
+					if key, desc, ok := resolveNounName(roomNouns, full); ok {
+						return key, desc
 					}
 				}
 			}
@@ -2792,9 +2922,15 @@ func findNounIn(nouns map[string]string, noun string) (foundNoun string, nounDes
 // is lenient for `look` and settles for any one word it recognises, the
 // result counts only when every word of phrase is a word of one of that
 // noun's names (or a singular/plural spelling of one): "floor board" names
-// `floorboard` through its alias, "i found the board" names nothing. Quest
-// triggers match on it (questengine.EventDetails.RoomNoun), and every
-// command's words reach them, so a sentence must not.
+// `floorboard` through its alias, "i found the board" names nothing. Words
+// compare in NameForm, the one full-name comparison (a leading article
+// optional, case and apostrophes ignored, hyphen or space), so it agrees with
+// FindLookNoun: "potters wheel" and "potter's wheel" both name "the potter's
+// wheel" (owner 2026-12-08, 3n). A contraction can name a noun whose letters
+// it spells ("we'll" names "well", "she'll" names "shell"), as look does.
+// Quest triggers match on it
+// (questengine.EventDetails.RoomNoun), and every command's words reach them,
+// so a sentence must not.
 func (r *Room) NounNamedBy(phrase string) string {
 	phrase = util.NounHyphenFold(strings.ToLower(strings.TrimSpace(phrase)))
 	if phrase == "" || len(r.Nouns) == 0 {
@@ -2804,16 +2940,84 @@ func (r *Room) NounNamedBy(phrase string) string {
 	if key == "" {
 		return ""
 	}
-	words := map[string]bool{}
+	if !WordsOfNames(phrase, r.NounNames(key)...) {
+		return ""
+	}
+	return key
+}
+
+// NounNames is the room noun key and every alias key that points at it
+// (`board: ":floorboard"`), in no fixed order; none when key is no noun
+// here. NounNamedBy reads a noun's names from it, and so does the 3n label
+// guard's ShortensName check.
+func (r *Room) NounNames(key string) []string {
+	var names []string
 	for name, desc := range r.Nouns {
-		if name != key && desc != ":"+key {
+		if name == key || desc == ":"+key {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// ShortensName reports whether phrase is one of names shortened: that
+// name's words in order with words left out, keeping its head noun (the
+// name's last word). Each word may be a singular or plural spelling of the
+// name's word (util.NounNumberVariants), and all compare in NameForm, as
+// WordsOfNames does. Each name is judged alone, so a label reached through
+// an alias is judged against that alias key ("pail" for `pail: ":old
+// well"`), and words of two names never mix. It is the 3n label guard's
+// rule beside WordsOfNames (Task 10d, owner 2026-12-08: a label says what
+// the noun is called): an adjective alone ("old" for "old well"), words out
+// of order or repeated, and a word the name lacks ("in well") all fail.
+func ShortensName(phrase string, names ...string) bool {
+	typed := strings.Fields(NameForm(phrase))
+	if len(typed) == 0 {
+		return false
+	}
+	sameWord := func(t, w string) bool {
+		return t == w || slices.Contains(util.NounNumberVariants(t), w)
+	}
+	for _, name := range names {
+		words := strings.Fields(NameForm(name))
+		if len(words) == 0 || !sameWord(typed[len(typed)-1], words[len(words)-1]) {
 			continue
 		}
-		for w := range strings.FieldsSeq(util.NounHyphenFold(strings.ToLower(name))) {
+		// The words before the head: in order, each name word used at most
+		// once (greedy earliest match decides whether a subsequence exists).
+		i := 0
+		for _, w := range words[:len(words)-1] {
+			if i < len(typed)-1 && sameWord(typed[i], w) {
+				i++
+			}
+		}
+		if i == len(typed)-1 {
+			return true
+		}
+	}
+	return false
+}
+
+// WordsOfNames reports whether every word of phrase is a word of one of
+// names, or a singular or plural spelling of one (util.NounNumberVariants),
+// all compared in NameForm (a leading article dropped, case and apostrophes
+// ignored, hyphen or space). A phrase with no words names nothing, and an
+// article alone keeps its word ("the" is no word of "the market cross").
+// It is NounNamedBy's word test over a noun's key and aliases, and the 3n
+// label guard's over a hidden noun's key (Task 10c: a label is words of its
+// noun's names, never a fragment look's lenient fallbacks reach).
+func WordsOfNames(phrase string, names ...string) bool {
+	words := map[string]bool{}
+	for _, name := range names {
+		for w := range strings.FieldsSeq(NameForm(name)) {
 			words[w] = true
 		}
 	}
-	for w := range strings.FieldsSeq(phrase) {
+	typed := NameForm(phrase)
+	if typed == "" {
+		return false
+	}
+	for w := range strings.FieldsSeq(typed) {
 		if words[w] {
 			continue
 		}
@@ -2825,10 +3029,10 @@ func (r *Room) NounNamedBy(phrase string) string {
 			}
 		}
 		if !named {
-			return ""
+			return false
 		}
 	}
-	return key
+	return true
 }
 
 func (r *Room) FindExitByName(exitNameSearch string) (exitName string, exitRoomId int) {

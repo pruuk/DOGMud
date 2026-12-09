@@ -8,10 +8,10 @@ description: >
   at some point and clove it from cap to base, the stones
   on either side of the split tumbled outward and left where
   they fell. What remains of the
-  <ansi fg="itemname">cairn</ansi>
+  cairn
   still stands, divided but not fully collapsed, old enough
   that the
-  <ansi fg="itemname">lightning scar</ansi>
+  lightning scar
   has weathered smooth, the break face darkened to the same
   grey as the surrounding rock. Anyone following written
   directions into this country would recognise this landmark.
@@ -44,6 +44,8 @@ nouns:
     base: a single clean cleft, as though the cairn was
     designed to demonstrate what was inside it. The inside
     is just stone. Solid all the way through.
+noun_labels:
+  lightning scar: Scar
 idlemessages:
 - The wind off the scoured flat to the east arrives without
   warmth. It has been coming from that direction for a

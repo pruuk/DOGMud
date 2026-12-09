@@ -30,6 +30,9 @@ nouns:
   tumbleweeds: Dry, skeletal balls of dead plant matter, tangled
     in the sagebrush. They rattle in the wind, straining to
     break free and continue their rolling journey.
+  weeds: ":tumbleweeds"
+noun_labels:
+  tumbleweeds: Weeds
 spawninfo:
 - mobid: 209
 - mobid: 214

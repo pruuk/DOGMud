@@ -11,7 +11,9 @@ description: >
   loose; it runs the walls in ranked threads, thickening as you go, arcing
   across the narrow way in silent blue-white sheets that leave the air
   scorched and tight. This is a made approach to a made thing that matters,
-  and everything about it says turn back. Ahead, past the last of the arcs,
+  and everything about it says turn back. It was made as a last hard mile
+  before whatever the place set its deepest keeper to guard, and nothing
+  built it to be walked lightly. Ahead, past the last of the arcs,
   the corridor opens into a broad and waiting hold, and something very
   large is patient in it. The only ways are forward and back.
 exits:
@@ -20,12 +22,6 @@ exits:
   north:
     roomid: 6392
 nouns:
-  gauntlet: >
-    The straight grim run north, narrow and coverless, walled its whole
-    length with the opened machinery. It was made as an approach: a last
-    hard mile before whatever the place set its deepest keeper to guard.
-    And the charge that runs it now makes the making plain. Nothing built
-    this to be walked lightly.
   charge: >
     Here it does not crawl. It runs the ranked threads of the walls and
     arcs the narrow way in silent sheets, thickening toward the hold ahead,

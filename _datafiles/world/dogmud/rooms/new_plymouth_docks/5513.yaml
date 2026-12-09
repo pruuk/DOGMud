@@ -9,10 +9,10 @@ description: >
   that nobody fixes it. The kind of lodging that asks only
   that you are gone by morning-bell and have left the linen
   approximately where you found it. A row of
-  <ansi fg="itemname">cots</ansi> occupies the open space at the
+  cots occupies the open space at the
   corridor's end, the overflow provision when the rooms are
   full, which they often are. At the far wall a
-  <ansi fg="itemname">washbasin</ansi> sits on an iron
+  washbasin sits on an iron
   bracket, cracked along one side and sealed with a line of
   grey wax that holds well enough. The water in it is from
   this morning or possibly yesterday; it is hard to say.
@@ -42,6 +42,8 @@ nouns:
     they were doing. A bar of soap sits on the bracket
     beside it, worn to a thin wedge. The water is clean
     enough if you do not examine it too closely.
+noun_labels:
+  washbasin: Wash- basin
 idlemessages:
 - From below the sound of the taproom rises and falls like
   something breathing.

@@ -8,7 +8,7 @@ description: >
   the internal doors to the recovery ward and the
   canon's corridor are plainly visible, and the
   room offers its purpose without assessment.
-  The <ansi fg="itemname">healing-altar</ansi>
+  The healing-altar
   against the east wall is the chapel's own, a
   low table of pale stone with fresh cloth on it,
   oil lamps burning continuously, and a small
@@ -20,7 +20,7 @@ description: >
   south wall are not for the sick but for those
   who need to sit before they can stand, or stand
   before they can walk. A
-  <ansi fg="itemname">healer-list</ansi> on the
+  healer-list on the
   wall beside the altar records who has been
   tended here and when, without assessment of
   their worth or standing. The offering of this
@@ -67,6 +67,8 @@ nouns:
     about outcomes rather than credit. No entry
     distinguishes the origin, standing, or means
     of the person tended.
+noun_labels:
+  healing altar: Altar
 idlemessages:
 - The healing-altar lamps burn without moving,
   steady in the chapel's still air.

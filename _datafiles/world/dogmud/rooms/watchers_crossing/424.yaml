@@ -25,6 +25,9 @@ nouns:
     partially unpacked.
   scale: A brass balance scale, well-maintained and true. The weights are stamped
     with official marks. The abacus beside it shows signs of heavy daily use.
+  shelf: ":shelves"
+noun_labels:
+  shelves: Shelf
 spawninfo:
 - mobid: 85
 idlemessages:

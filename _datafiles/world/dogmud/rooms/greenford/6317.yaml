@@ -12,8 +12,8 @@ description: >
   the south post in a steady hand. The warden's lean-to
   shelters against the north post, a log bench beside it
   worn flat with use. East, the lane returns to the hall
-  steps and the square. Examine the
-  <ansi fg="itemname">distance-board</ansi> or the gateposts.
+  steps and the square. Examine the distance board or
+  the gateposts.
 biome: city_thoroughfare
 coord: {x: 21, y: -78, z: 1}
 exits:
@@ -41,6 +41,9 @@ nouns:
     stands taller than a man by a handspan. The road-
     warden has carved a tally mark into the north post's
     base, its meaning private.
+noun_labels:
+  distance board: Board
+  the gateposts: Gate- posts
 spawninfo:
   - mobid: 9530
     respawnrate: "20 real minutes"

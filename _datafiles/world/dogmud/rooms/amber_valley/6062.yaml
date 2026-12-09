@@ -6,16 +6,13 @@ description: >
   dried beans and twine, lamp-oil and soap, the dusty sweetness of grain in open
   sacks. Motes drift in the bars of sun that slant through a small front window.
 
-  Every wall of the general store is shelved to the ceiling, and every shelf is
-  full: bolts of cloth, coils of rope, crocks of preserved fruit, candles, nails,
-  needles, the small necessary things a farming valley can't grow for itself. A
+  The shelves of the general store climb every wall to the ceiling, and every
+  shelf is full: bolts of cloth, coils of rope, crocks of preserved fruit,
+  candles, nails, needles, the small necessary things a farming valley can't grow for itself. A
   scarred wooden counter runs across the back, a brass scale balanced on one end and
   a ledger open on the other. Sacks of dried apricot and shelled bean slump against
   the counter's foot, scoops buried in them to the handle. The whole place has the
   comfortable density of a shop that has never once thrown anything useful away.
-
-  <ansi fg="itemname">the shelves</ansi> climb every wall, and at the back stands
-  <ansi fg="itemname">the counter</ansi> with its scale and ledger.
 biome: interior
 coord: {x: -10, y: -30, z: 0}
 exits:
@@ -37,6 +34,9 @@ nouns:
     apricot, shelled bean, barley, and coarse salt. A hand-lettered card on each
     gives the price by the measure, weighed out fresh on the brass scale. The grain
     smells warm and faintly nutty in the dim.
+noun_labels:
+  the shelves: Shel- ves
+  the counter: Coun- ter
 idlemessages:
 - Dust turns slowly in a shaft of light from the front window.
 - The brass scale's pans tick gently as they settle.

@@ -2,11 +2,11 @@ roomid: 4004
 zone: Marches Spur Road
 title: Open Country
 description: The scrub thins and the land flattens into broad, open
-  country. Tall dry grass stretches in every direction, seed-heavy
+  grassland. Tall dry grass stretches in every direction, seed-heavy
   heads bending in the wind like a pale golden sea. The road is a
   narrow pale line drawn across the landscape, its edges blurred where
   grass encroaches. To the north, the crossing's bridge is barely
-  visible as a dark line against the sky. To the south, the first
+  visible as a dark line on the horizon. To the south, the first
   suggestion of tilled earth appears, with faint geometric lines that
   hint at fenced fields and cultivation ahead.
 biome: plains
@@ -32,6 +32,9 @@ nouns:
 spawninfo:
 - mobid: 257
 - mobid: 255
+noun_labels:
+  grassland: Grass- land
+  horizon: Hori- zon
 idlemessages:
 - The wind bends the grass in long waves, rippling south to north.
 - A field sparrow bursts from the grass beside the road and arcs away.

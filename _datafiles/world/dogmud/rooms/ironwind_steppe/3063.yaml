@@ -31,6 +31,8 @@ spawninfo:
 - mobid: 217
 - mobid: 218
 - mobid: 222
+noun_labels:
+  overhang: Over- hang
 idlemessages:
 - Old ash stirs in a gust, revealing gnawed bones beneath.
 - Crude marks on the overhang ceiling suggest goblin territory.

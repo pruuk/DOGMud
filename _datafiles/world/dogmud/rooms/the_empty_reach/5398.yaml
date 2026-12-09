@@ -10,18 +10,22 @@ description: >
   through in places, punching into soft grey mud that smells of
   minerals and very old standing water.
 
-  At the pan's far edges, a <ansi fg="itemname">mirage</ansi> of
+  At the pan's far edges, a mirage of
   false water glimmers on the horizon in every direction, flat
   and perfectly convincing, retreating at exactly the pace you
   approach. Heat reflects off the white crust in a second wave
   from below. The air is hot from both directions at once.
   Nothing lives here. Nothing has for a long time.
 
-  Near the northern edge, a <ansi fg="itemname">wagon</ansi> lists
+  Near the northern edge, a wagon lists
   half-sunk in the pan: an axle snapped, a frame bleached and
-  splitting. The <ansi fg="itemname">crust</ansi> underfoot shows
+  splitting. The crust underfoot shows
   where the pan is thinnest, the salt plates lifting at their
-  edges like something trying to peel away.
+  edges like something trying to peel away. Step too hard there
+  and your boot breaks through to cold grey mud, unsettling
+  underfoot. The crust's edge is sharp enough to cut, and put
+  your tongue to it if you want: it is intensely, immediately,
+  unpleasantly salt. You will not want to do it twice.
 biome: land
 coord:
   x: -18
@@ -41,13 +45,6 @@ nouns:
     stiff with salt, and under the tilted bed, sheltered from the
     worst of the sun, a leather satchel that has outlasted
     everything else here. It is not empty.
-  crust: The alkali surface is thinner here, the plates lifting
-    at their edges like peeling skin. Step too hard and your boot
-    breaks through to soft grey mud beneath. It is cold, mineral-
-    smelling, unsettling underfoot. The crust's edge is sharp
-    enough to cut. Put your tongue to it if you want. It is intensely,
-    immediately, unpleasantly salt. You will not want to do it
-    twice.
   mirage: False water glimmers at the pan's edges in every
     direction, perhaps two hundred paces away. It is flat and clear
     and entirely convincing until you watch it move. It retreats

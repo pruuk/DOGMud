@@ -5,13 +5,13 @@ description: >
   Bread: the smell hits before the sight, warm and yeasty
   and almost solid in the air around a low stone-built
   bakehouse with smoke rising steady from a tall stone
-  <ansi fg="itemname">chimney</ansi> at the back. The
+  chimney at the back. The
   shopfront is just a wide sill and a wooden serving
-  <ansi fg="itemname">counter</ansi> facing the lane, with
+  counter facing the lane, with
   the day's bake stacked behind glass: round country
   loaves, a few darker rye rounds, hand-shaped buns, a
   short row of small pastries. Through the open door
-  behind the counter a brick <ansi fg="itemname">oven</ansi>
+  behind the counter a brick oven
   glows orange in the gloom, its iron door propped open
   with a long peel. The baker's slate hangs above the
   counter listing the prices in copper. Bread is cheap
@@ -59,6 +59,9 @@ nouns:
     grandfather set the prices generations ago and
     her father swore on his deathbed not to raise
     them, and she has kept the oath.
+noun_labels:
+  chimney: Chim- ney
+  counter: Coun- ter
 idlemessages:
 - The smell of fresh bread strengthens briefly as the oven door is opened and shut.
 - The baker's wooden peel scrapes briefly across the brick floor of the oven.

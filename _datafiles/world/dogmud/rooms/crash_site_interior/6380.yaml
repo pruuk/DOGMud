@@ -24,12 +24,8 @@ nouns:
     keepers loosed. The few still sealed give back only the cold light and
     the sense of something behind them that has not yet been asked to
     wake.
-  wardens: >
-    Grey jointed shapes, cold and unhurried, made in a form that answers
-    no animal you know: too even, too patient, moving only when there is
-    a reason to move. They do not threaten. They do not need to. They were
-    set here to keep the deeper place from anyone who came, and the keeping
-    is the whole of what they are.
+noun_labels:
+  recesses: Re- cesses
 idlemessages:
 - A grey shape shifts in its recess, tracking you with no face to track by.
 - The cold light lies over the ranked recesses and the things that hold them.

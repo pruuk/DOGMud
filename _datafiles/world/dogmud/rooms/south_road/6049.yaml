@@ -3,15 +3,14 @@ zone: South Road
 title: The First Orchards
 description: >
   The smell tells you you've reached the valley floor before your feet are
-  sure of it: a wave of ripening fruit, sweet and heavy and green, rolling
-  up the road to meet the dry descent. The scrub ends as abruptly as the
-  orchard did far above, and irrigated green comes back all at once: rows
-  of low trained <ansi fg="itemname">fruit trees</ansi> march off on either
-  side, dark-leaved and laden, their feet running with water from a ditch
-  that murmurs along the verge. After the long dry miles the shade and the
-  damp are a physical relief. The road runs level here for the first time,
-  soft with fallen blossom and trodden fruit, and a <ansi fg="itemname">
-  picking-ladder</ansi> leans forgotten against a tree at the row's end.
+  sure of it: a wave of ripening fruit, sweet and heavy and green, rolling up
+  the road to meet the dry descent. The scrub ends as abruptly as the orchard
+  did far above, and irrigated green comes back all at once: rows of low
+  trained fruit trees march off on either side, dark-leaved and laden, their
+  feet running with water from a ditch that murmurs along the verge. After the
+  long dry miles the shade and the damp are a physical relief. The road runs
+  level here for the first time, soft with fallen blossom and trodden fruit,
+  and a picking-ladder leans forgotten against a tree at the row's end.
 biome: land
 coord: {x: -8, y: -23, z: 0}
 exits:
@@ -37,6 +36,8 @@ nouns:
     your fingers in it and you feel where the valley's wealth comes from:
     snowmelt led patiently down from the high country to wake the warm dry
     ground.
+noun_labels:
+  picking ladder: Lad- der
 idlemessages:
 - A ripe fig drops from a laden branch and bursts soft on the road.
 - The irrigation ditch chuckles past, and somewhere down the rows a picker

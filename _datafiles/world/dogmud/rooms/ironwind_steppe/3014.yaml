@@ -27,6 +27,8 @@ nouns:
   sand: Patches of pale, fine-grained sand between the sagebrush
     clumps. The sand holds heat well and attracts basking insects
     and reptiles.
+noun_labels:
+  anthills: Ant- hills
 spawninfo:
 - mobid: 212
 - mobid: 231

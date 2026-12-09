@@ -6,11 +6,11 @@ description: >
   sweet and animal. The yard is packed earth gone to dust
   in the high traffic-paths, fenced on three sides by a
   three-rail timber paddock and on the fourth by the long
-  flank of a low <ansi fg="itemname">stable</ansi> building.
-  A <ansi fg="itemname">water trough</ansi> of mossed stone
+  flank of a low stable building.
+  A water trough of mossed stone
   stands against the stable's wall, kept full from a hand
   pump worked by whoever is on stable duty that hour. A
-  <ansi fg="itemname">hayloft</ansi> hangs out over the
+  hayloft hangs out over the
   stable's front, the loose straw of last winter's bedding
   still littering the loft's edge.
 biome: city_backstreet
@@ -55,6 +55,9 @@ nouns:
     plinth beside the trough, the handle's paint long
     worn to bare iron. A few firm pulls bring up cold
     lake-aquifer water.
+noun_labels:
+  hayloft: Hay- loft
+  paddock: Pad- dock
 idlemessages:
 - A horse stamps in one of the stalls and blows a long breath through its nose.
 - A few wisps of straw drift down from the hayloft's edge.

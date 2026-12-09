@@ -3,14 +3,14 @@ zone: New Plymouth Outskirts
 title: The Hawkers' Yard
 description: >
   Dust and noise together: that is the first impression the yard
-  gives, a packed-earth clearing where a dozen <ansi fg="itemname">barrows</ansi>
+  gives, a packed-earth clearing where a dozen barrows
   and loaded trays have mustered at odd angles, all of them talking
   at once. The goods on offer have a look about them, an uncertainty
   of origin that the sellers do not invite questions about. Against
   the back wall a knot of men occupies a narrow space where a
-  different sort of trade runs quiet and quick at the <ansi fg="itemname">corner</ansi>.
+  different sort of trade runs quiet and quick at the corner.
   Threaded through the whole scene a shifting cluster of
-  <ansi fg="itemname">children</ansi> from roughly seven to roughly fourteen carry
+  children from roughly seven to roughly fourteen carry
   messages, run parcels, and occasionally carry something else that
   did not belong to them a moment before.
 biome: city_backstreet
@@ -41,10 +41,13 @@ nouns:
     or small parcels, others apparently employed in nothing visible
     at all. All move with the particular alertness of those whose
     income depends on noticing things before being noticed.
+noun_labels:
+  barrows: Bar- rows
+  children: Chil- dren
 idlemessages:
 - A hawker adjusts a cloth over his barrow as a nearby hand lingers too long.
-- A knot of <ansi fg="itemname">children</ansi> scatter from the corner and reform two stalls over.
-- Two men transact something at the <ansi fg="itemname">corner</ansi> too quickly to follow.
+- A knot of children scatter from the corner and reform two stalls over.
+- Two men transact something at the corner too quickly to follow.
 - A woman at a loaded tray names a price that sounds too low to be honest.
 - Dust rises from the yard's packed earth as a barrow is wheeled to a new spot.
 x: -7

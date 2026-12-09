@@ -19,6 +19,8 @@ nouns:
   pines: Stunted, wind-bent pines growing in the shelter of rock
     outcrops. Their trunks lean away from the prevailing wind
     and their branches grow only on the sheltered side.
+noun_labels:
+  outcrops: Out- crops
 spawninfo:
 - mobid: 209
 - mobid: 212

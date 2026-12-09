@@ -10,12 +10,12 @@ description: >
   building at head height, the latter running circuits
   and calling back and forth in the high shorthand of
   games you don't know the rules to. A
-  <ansi fg="itemname">dry fountain</ansi> stands at
+  dry fountain stands at
   the court's center, its basin long since stopped.
   Someone has filled it with soil and planted herbs that
   look better than they have any right to. Worn into
   the flagstones nearby, a
-  <ansi fg="itemname">chalk hopscotch</ansi> grid has
+  chalk hopscotch grid has
   been renewed so many times that the lines have pressed
   faintly into the stone itself, independent of whatever
   chalk is currently on them.
@@ -50,6 +50,9 @@ nouns:
     Two children are playing it now, the rules clearly
     modified from whatever the original was. One
     disputes the other's count. The dispute is not new.
+noun_labels:
+  dry fountain: Foun- tain
+  chalk hopscotch: Hop- scotch
 idlemessages:
 - The children's game reaches its disputed turn and
   breaks into a short argument, then resumes without

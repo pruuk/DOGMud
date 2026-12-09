@@ -1,5 +1,12 @@
 # DOGMud Patch Notes
 
+## 2026-12-08: Things to look at
+
+- Every thing in a room that you can look at is now highlighted in the room's text, once, where the text first names it. Any highlighted word is one you can `look` at.
+- `look` finds the room's thing you name in full, even when you carry an item with that word in its name, or such an item lies on the floor. To look at your own item, type more of its name, such as `look hooded lantern`.
+- On a phone or tablet, press and hold Look to see the things in the room, then tap one to look at it. Things you have found by searching join the list too.
+- Some rooms were rewritten so that every highlighted word leads somewhere.
+
 ## 2026-12-07: Enchanting by touch
 
 - On a phone or tablet, enchanting a ring, bracer, weapon or shield when you wear two now asks which one.

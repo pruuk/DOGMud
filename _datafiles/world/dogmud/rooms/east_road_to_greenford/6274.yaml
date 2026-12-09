@@ -10,7 +10,7 @@ description: >
   bank below. Willows line the lower verge and their shade
   falls across the road. In the hillside cut above the road
   a stone
-  <ansi fg="itemname">niche</ansi>
+  niche
   has been worked into the rock face, old road-craft,
   a waymark for travelers.
 biome: farmland
@@ -42,6 +42,9 @@ nouns:
     the air off the water. The shade under them is deep
     and damp. After the plateau, it is the first real
     shade since the hamlet.
+noun_labels:
+  the hillside: Hill- side
+  the willows: Wil- lows
 idlemessages:
 - The river smell comes up cool off the bank below the road.
 - The willows move in the air off the water, slow and heavy.

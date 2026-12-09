@@ -7,10 +7,10 @@ description: >
   onto trestle-tables along both sides of the street,
   and the noise and press of it is constant. Sea-import
   goods come up from the Docks most mornings; by midday
-  the <ansi fg="itemname">stall-tables</ansi> hold a
+  the stall-tables hold a
   working mixture of raw materials and finished goods,
   priced in chalk on small boards and renegotiated
-  constantly. Above the stalls, <ansi fg="itemname">canvas-awnings</ansi>
+  constantly. Above the stalls, canvas-awnings
   in faded guild-stripes shade the merchandise and the
   buyers in equal measure, their ropes strung from
   bracket to bracket across the street. What is sold
@@ -47,6 +47,8 @@ nouns:
     the building faces, replaced periodically; the
     brackets are original and show it, pitted and stained
     with long use.
+noun_labels:
+  canvas awnings: Awn- ings
 idlemessages:
 - A buyer and a stall-holder argue the price of something
   in low, practiced tones. Both seem comfortable.

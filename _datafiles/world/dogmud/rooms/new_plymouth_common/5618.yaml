@@ -8,13 +8,13 @@ description: >
   A dead pocket behind the tannery's north wall, it
   catches everything the morning current brings. The
   gutter run beside the seat of the
-  <ansi fg="itemname">gutter-grate</ansi> at the
+  gutter-grate at the
   corner's low point is packed thick with the
   quarter's leavings, dense enough that it has ceased
   to drain properly and the water stands in a shallow
   pool over run and grate alike. The sweeper keeps his findings arranged along
   the base of the wall, a
-  <ansi fg="itemname">hoard</ansi> of salvaged things,
+  hoard of salvaged things,
   sorted in a logic only he understands: lengths of good
   string, a bent copper spoon, a fragment of something
   grey and dense that sits differently from stone, as if
@@ -50,10 +50,7 @@ nouns:
     Something about the corner's standing water troubles
     the light in a way you cannot account for simply
     by its depth.
-  grate: |-
-    An iron grate set into the corner flag, its bars dark
-    with the residue of years. It lifts free of its seat,
-    and a line of iron rungs goes down the shaft beneath.
+  grate: ":gutter grate"
   hoard: Arranged along the base of the wall with the
     care of someone who takes their finds seriously.
     It holds a coil of string of varying thickness, a copper

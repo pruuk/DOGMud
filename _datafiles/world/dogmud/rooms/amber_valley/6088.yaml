@@ -3,7 +3,7 @@ zone: Amber Valley
 title: The Markers' Walk
 description: >
   A narrow path winds east among the old trunks, and it is lined on both
-  sides with standing stones, the <ansi fg="itemname">memorial markers</ansi>
+  sides with standing stones, the memorial markers
   of the valley's most remembered Bloomings. They are not graves. No one is
   buried here; the marked ones lived long lives and many are living still.
   The stones are remembrances, raised so the change each person carried is
@@ -12,7 +12,7 @@ description: >
   grows thick at every base. To walk here slowly, reading, is a kind of
   prayer the valley teaches without ever saying so. The stones nearest the
   clearing are gray with great age and their carving nearly smoothed away;
-  the <ansi fg="itemname">newest markers</ansi>, set further along, are
+  the newest markers, set further along, are
   sharper-cut and still pale at the edges.
 biome: land
 coord: {x: -4, y: -38, z: 0}
@@ -48,6 +48,10 @@ nouns:
     name, leaving it, finding the next. There is no hurry in it. It seems to
     read the markers the way a mourner might, lingering, unwilling to skip a
     single one.
+  new stones: ":newest markers"
+noun_labels:
+  memorial markers: Mark- ers
+  newest markers: New stones
 idlemessages:
 - Dappled light slides along a row of carved names and then moves gently on to the next stone.
 - The moss at the base of an old marker holds a single bead of light like a held tear.

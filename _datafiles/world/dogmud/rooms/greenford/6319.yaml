@@ -49,6 +49,8 @@ nouns:
     rack from right to left each morning, checking each
     set methodically. Some of the harness has been
     repaired; none of it has been neglected.
+noun_labels:
+  the harness: Har- ness
 spawninfo:
   - mobid: 9531
     respawnrate: "20 real minutes"

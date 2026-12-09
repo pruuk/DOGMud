@@ -27,6 +27,9 @@ nouns:
   channels: Stone-lined drainage channels run along both sides of the road,
     carrying rainwater and runoff away from the paved surface. The engineering
     is solid. Thornwall takes its roads seriously.
+noun_labels:
+  milestone: Mile- stone
+  channels: Chan- nels
 spawninfo:
 - mobid: 90
   respawnrate: 6 real minutes

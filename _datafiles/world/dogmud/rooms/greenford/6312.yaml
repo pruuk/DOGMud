@@ -42,6 +42,8 @@ nouns:
     built into the wall at the counter's back
     and has been in use since before the tea
     house opened this morning.
+noun_labels:
+  the counter: Coun- ter
 spawninfo:
   - mobid: 9525
     respawnrate: "20 real minutes"

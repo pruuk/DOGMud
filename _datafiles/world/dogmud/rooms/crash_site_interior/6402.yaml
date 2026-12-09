@@ -26,18 +26,13 @@ nouns:
     the broken grey, the only light in the hall, and a hurt in the air that
     prickles and stings with every breath drawn under it. It grows no
     kinder the longer you stay.
-  drifter: >
-    A thing grown strange in the long black, drifting the dark the light
-    gave up on: no keeper, with no post and no charge, only a patient
-    wrongness that has learned this fallen hall the way water learns a low
-    place. It comes toward the sound of you unhurried, wanting nothing you
-    could name but the meeting, and it is between you and nothing worth
-    having.
   dark: >
     Complete a few steps in, past where the approach light gives out, held
     down by the buckled grey and lit only by the snapping discharge. It is
     older and stiller than the guarded dark above, a place the made thing
     let fall and forgot, and something has made it home.
+noun_labels:
+  discharge: Dis- charge
 idlemessages:
 - The torn seams snap and weep their stinging discharge along the broken grey.
 - The dark closes complete a few steps in, lit only by the flicker of the seams.

@@ -53,15 +53,6 @@ nouns:
     numbers. Everything here was moved at first light
     this morning. By midday the stalls will be lighter
     and the sellers will be calculating.
-  the town crier: >
-    The town crier works the cross end of the market
-    on most mornings: a stocky man with a good bell
-    arm and a carrying voice, though the voice is
-    quiet for the moment. His satchel holds the day's
-    announcements. He reads them once with the bell
-    at the hour, then again on request for anyone who
-    missed it. The rest of the time he keeps an ear
-    on the square.
 spawninfo:
   - mobid: 9512
     respawnrate: "20 real minutes"

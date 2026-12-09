@@ -49,8 +49,8 @@ nouns:
     A small paved court visible through the arches:
     stone-flagged, its centre given to the single
     quince tree of considerable age. The court is
-    quiet and not especially used. On fine days a
-    bench just inside the arches holds a reader or
+    quiet and not especially used. On fine days the
+    benches just inside the arches hold a reader or
     two until the cold from the stone makes itself
     felt. The court gives no shelter from the wind;
     it gives light and a tree and a certain quality
@@ -67,6 +67,8 @@ nouns:
     about bench choice in a cloister walk follows
     from light and warmth, which are not much of
     either here.
+noun_labels:
+  the benches: Bench- es
 spawninfo:
   - mobid: 9523
     respawnrate: "20 real minutes"

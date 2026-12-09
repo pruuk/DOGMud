@@ -7,11 +7,11 @@ description: >
   particular sound of people watching something with
   concentrated attention, the kind that goes briefly
   louder and then settles back to its steady level. The
-  <ansi fg="itemname">iron gate</ansi> is set into a
+  iron gate is set into a
   heavy frame of dressed stone, its bars thick and
   close-spaced, a lock the size of your fist bolted
   through the hasp. In front of it the
-  <ansi fg="itemname">bouncer</ansi> stands with his
+  bouncer stands with his
   arms folded and the settled look of a man who has had
   this same conversation with strangers many times today
   and has made his peace with repeating it. The fighting
@@ -51,6 +51,8 @@ nouns:
     his expression is more bored than hostile. He looks
     at you the way a door looks at someone who has not
     yet noticed it is locked.
+noun_labels:
+  bouncer: Boun- cer
 idlemessages:
 - The crowd-sound from below rises a half-tone and
   then subsides. Something happened, or almost

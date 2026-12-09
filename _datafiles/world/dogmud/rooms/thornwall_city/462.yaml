@@ -27,6 +27,8 @@ nouns:
     worn figure too weathered to identify, surrounded by a circular basin. The
     plumbing failed long ago. The basin is dry, its floor covered in a layer of
     notices, lost buttons, and pigeon droppings.
+noun_labels:
+  fountain: Foun- tain
 spawninfo:
 - mobid: 101
 idlemessages:

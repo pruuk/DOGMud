@@ -14,10 +14,8 @@ import (
 	"gopkg.in/yaml.v2"
 )
 
-// touchCellChars is what the web client reports for one line of a deck
-// button at both sizes (touchdeck.js cellCharsFor: 48px and 44px at the
-// 12px --deck-label both give six).
-const touchCellChars = 6
+// Every label here is measured at buttons.NarrowestCellChars, the narrowest
+// shipped deck cell.
 
 // nameLine is a top-level YAML name field (spells, recipes and items carry
 // their name at the top level: 64, 127 and 480 files, every one).
@@ -121,8 +119,8 @@ func TestTouchLabels_EveryShippedNameFitsItsCell(t *testing.T) {
 	for _, n := range names {
 		labels = append(labels, n, n+" #2", n+" #12")
 	}
-	requireNoLabelProblems(t, "label runs over its cell", labelProblems(labels, touchCellChars, buttons.ShortLabel))
-	requireNoLabelProblems(t, "twins read alike", twinClashes(names, touchCellChars, buttons.ShortLabel))
+	requireNoLabelProblems(t, "label runs over its cell", labelProblems(labels, buttons.NarrowestCellChars, buttons.ShortLabel))
+	requireNoLabelProblems(t, "twins read alike", twinClashes(names, buttons.NarrowestCellChars, buttons.ShortLabel))
 }
 
 // requireNoLabelProblems fails with the count and the first twenty problems.
@@ -169,10 +167,10 @@ func TestTouchLabels_EverySpellWordFitsOneLine(t *testing.T) {
 	require.Greater(t, n, 50, "only %d player spells read: the reader is not seeing the data", n)
 	var problems []string
 	for school, words := range bySchool {
-		problems = append(problems, oneLineProblems(words, touchCellChars)...)
+		problems = append(problems, oneLineProblems(words, buttons.NarrowestCellChars)...)
 		seen := map[string]string{}
 		for _, w := range words {
-			s := buttons.ShortLabel(w, touchCellChars)
+			s := buttons.ShortLabel(w, buttons.NarrowestCellChars)
 			if prev, ok := seen[s]; ok {
 				problems = append(problems, school+": "+prev+" and "+w+" both read "+s)
 			}
@@ -184,15 +182,15 @@ func TestTouchLabels_EverySpellWordFitsOneLine(t *testing.T) {
 
 // The one-line check can fail: a word wider than the cell is named.
 func TestTouchLabels_OneLineCanFail(t *testing.T) {
-	require.Empty(t, oneLineProblems([]string{"Spike", "Vampir"}, touchCellChars))
-	require.Len(t, oneLineProblems([]string{"Vampire"}, touchCellChars), 1)
+	require.Empty(t, oneLineProblems([]string{"Spike", "Vampir"}, buttons.NarrowestCellChars))
+	require.Len(t, oneLineProblems([]string{"Vampire"}, buttons.NarrowestCellChars), 1)
 }
 
 // The label guard can fail: an unshortened label runs over, and a
 // shortener that drops the ordinal makes twins read alike.
 func TestTouchLabels_CanFail(t *testing.T) {
 	keep := func(l string, _ int) string { return l }
-	require.Equal(t, []string{"Interact: Interact"}, labelProblems([]string{"Interact"}, touchCellChars, keep))
+	require.Equal(t, []string{"Interact: Interact"}, labelProblems([]string{"Interact"}, buttons.NarrowestCellChars, keep))
 	cut := func(l string, n int) string { return l[:min(len(l), n)] }
-	require.NotEmpty(t, twinClashes([]string{"Gate Guard"}, touchCellChars, cut))
+	require.NotEmpty(t, twinClashes([]string{"Gate Guard"}, buttons.NarrowestCellChars, cut))
 }

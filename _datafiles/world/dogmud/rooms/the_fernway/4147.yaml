@@ -4,15 +4,15 @@ title: Fernway, Eastern Trailhead
 description: >
   The packed-earth road from Ashwick narrows abruptly here
   to a single-file footpath winding into a country of
-  shoulder-high <ansi fg="itemname">bracken</ansi> and
+  shoulder-high bracken and
   scattered alder. The cultivated edge of the hamlet falls
   away within a dozen paces; the air smells suddenly of
   damp earth, fern-must, and the green-cool weight of leaf
-  litter. A weathered <ansi fg="itemname">trail marker</ansi>
+  litter. A weathered trail marker
   of split cedar leans at the path's mouth, its painted
   arrow nearly faded out, the destination "STILLWATER" still
   legible. A scattering of last year's
-  <ansi fg="itemname">alder cones</ansi> lies where the
+  alder cones lies where the
   brush opens.
 biome: forest
 coord:
@@ -49,6 +49,8 @@ nouns:
     Ashwick, packed earth between hedge-rows, leading to
     the hamlet's familiar fields. Ahead, the path
     narrows.
+noun_labels:
+  bracken: Brack- en
 idlemessages:
 - A wood pigeon calls twice from somewhere deep in the bracken, then is silent.
 - A breeze stirs the fern-tops into a long slow ripple.

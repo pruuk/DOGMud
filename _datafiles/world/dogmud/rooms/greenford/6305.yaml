@@ -9,11 +9,10 @@ description: >
   A broad desk occupies most of the room, its
   surface productive-disordered: field journals,
   indexed correspondence, rolled charts in their
-  tubes. The wall behind the desk holds
-  <ansi fg="itemname">old-maps</ansi>:
+  tubes. The wall behind the desk holds old maps:
   survey sheets covering the region and its
   margins, pinned and overlapping, annotated in
-  several hands. Examine the old-maps or the desk.
+  several hands. Examine the old maps or the desk.
 biome: interior
 coord: {x: 21, y: -82, z: 2}
 exits:
@@ -71,6 +70,10 @@ nouns:
     that prompt further questions. The correspondence
     has the character of an ongoing inquiry rather
     than a concluded one.
+  letters: ":the correspondence"
+noun_labels:
+  the field journals: Jour- nals
+  the correspondence: Let- ters
 spawninfo:
   - mobid: 9516
     respawnrate: "20 real minutes"

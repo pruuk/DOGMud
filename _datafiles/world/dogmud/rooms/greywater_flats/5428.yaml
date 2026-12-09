@@ -5,10 +5,10 @@ description: >
   Here the noise of the open meadows falls away into a deep green
   stillness. A backwater marsh lies beside the road, screened by alder and
   reed-mace, its still water skinned with weed and floating lily, and in
-  the shallows the grey <ansi fg="itemname">herons</ansi> stand, one and
+  the shallows the grey herons stand, one and
   another and another, motionless as carved posts, each waiting on its own
   patience. Frogs creak. A dragonfly stitches the air. Nothing hurries
-  here; the wild has simply set itself to wait. A rotting <ansi fg="itemname">duckblind</ansi>
+  here; the wild has simply set itself to wait. A rotting duckblind
   leans half-collapsed at the water's edge, slowly going back to the marsh
   that made it.
 biome: shore
@@ -22,11 +22,6 @@ exits:
   north:
     roomid: 5429
 nouns:
-  herons: Grey herons, a half-dozen of them spaced across the shallows,
-    each standing on one folded leg as still as a thing made of stone and
-    old smoke. They do not acknowledge you, or each other. Then one, with
-    no warning, uncoils and stabs and lifts a struggling silver thing, and
-    is still again, as if it had never moved.
   duckblind: A fowler's hide of woven withies and reed-thatch, set at the
     water's edge a long time ago and long since abandoned, the roof fallen
     in, the whole thing settling back into the marsh. A few rusted hooks
@@ -36,6 +31,9 @@ nouns:
     pad broken only where a fish or frog disturbs it. Dragonflies hang and
     dart above it. It looks shallow and is not; an alder branch thrust in
     finds no bottom.
+noun_labels:
+  duckblind: Duck- blind
+  backwater: Back- water
 idlemessages:
 - A heron stabs the shallows and comes up with something silver and writhing.
 - Frogs creak in slow chorus from the weed, fall silent, then begin again.

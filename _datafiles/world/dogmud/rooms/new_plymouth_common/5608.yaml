@@ -10,11 +10,11 @@ description: >
   corrugated clay-tile roof over the collection basin
   the city runs off the upper rooftops when it rains.
   The
-  <ansi fg="itemname">cistern lid</ansi> is a hinged
+  cistern lid is a hinged
   plank of seasoned timber fitted with an iron ring, and
   beside it hangs a long-handled iron dipper worn bright
   at the bowl. A rank of
-  <ansi fg="itemname">washboards</ansi> occupies the
+  washboards occupies the
   outer wall. There are a dozen of them, in different sizes,
   rigged over a trough of standing water, and at this hour
   most of them are occupied, the sound of wet cloth slapping
@@ -57,6 +57,9 @@ nouns:
     warm at the near end and grey and cooler at the far
     end, and the women have opinions about which end
     is better.
+noun_labels:
+  cistern lid: Lid
+  washboards: Wash- boards
 idlemessages:
 - Wet cloth slaps the washboard in a hard rhythm, pauses,
   slaps again.

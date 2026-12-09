@@ -10,15 +10,15 @@ description: >
   and it shows in small corrections: a bent downpipe
   straightened, a crack filled before it became a gap.
   The
-  <ansi fg="itemname">rent-board</ansi> is mounted
+  rent-board is mounted
   beside the entrance in a small glass-fronted case,
   chalk names and figures legible through the pane.
   Above the first landing, a
-  <ansi fg="itemname">watchful window</ansi> looks down
+  watchful window looks down
   onto the street. Someone is always there, at all
   hours, watching who comes and goes. Tenants feel
   looked-after. Visitors feel assessed. Inside the door a
-  <ansi fg="itemname">stair</ansi> climbs past the first
+  stair climbs past the first
   landing toward the condemned floors, a chair stood
   across its foot.
 biome: city_backstreet
@@ -57,6 +57,8 @@ nouns:
     woman in the afternoons, one or the other through
     the evening. The building's tenants seem to find
     this reassuring. It is less clear whether you do.
+noun_labels:
+  watchful window: Window
 idlemessages:
 - The rent-board's glass catches a reflection of the
   street and throws it back crooked.

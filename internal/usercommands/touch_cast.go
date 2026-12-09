@@ -491,46 +491,79 @@ func (s *castScan) repeatOpens() (opens, ok, dim bool) {
 	return rep.opens, ok, spellDim(cs, rep)
 }
 
+// underCast reports whether anything is listed under Cast (shows: a
+// castable spell or a Rhetoric move) and whether any of it is lit (lit: a
+// spell whose item is lit, spellLit, or a Rhetoric move not greyed while the
+// special-move timer is free). It stops at the first lit spell, so while
+// nothing cools a round reads one spell (guard 9).
+func (s *castScan) underCast() (shows, lit bool) {
+	castable, ready := s.spellsReady()
+	if ready {
+		return true, true
+	}
+	rhetoric := s.anyRhetoric()
+	return castable || rhetoric, rhetoric && actions.SpecialMoveReady(s.ctx.User.Character) && s.anyRhetoricLit()
+}
+
+// tapRepeat is the repeat the face's tap sends or opens: the repeat while
+// its own item is lit, or while it is dim and nothing else under Cast is
+// lit (the face is then dim, and the game refuses the repeat, P6). ok false
+// when there is no repeat, or when the repeat is dim and something else is
+// lit: the tap then opens the schools (owner ruling 2026-12-08).
+func (s *castScan) tapRepeat() (castTap, bool) {
+	rep, ok := s.repeat()
+	if !ok || !spellDim(rep.cs, rep) {
+		return rep, ok
+	}
+	if _, lit := s.underCast(); lit {
+		return castTap{}, false
+	}
+	return rep, true
+}
+
 // Face: dim with no castable spell and no Rhetoric move (M1; its long press
 // opens nothing). Otherwise a tap that repeats the last cast (or opens that
 // spell's target list, when its own tap would and no target was recorded:
 // identify's items, a raise with none named) with the long press opening the
-// schools; with
-// nothing to repeat the tap opens the schools and the face has no corner
-// mark, since the long press would open the same level. The hazard edge
-// while a cast is at risk (E8). A screen reader (M14): no corner mark, the
-// tap opens the schools, the repeat first among them.
+// schools; with nothing to repeat the tap opens the schools and the face has
+// no corner mark, since the long press would open the same level. The
+// hazard edge while a cast is at risk (E8). A screen reader (M14): no corner
+// mark, the tap opens the schools, the repeat first among them.
 //
-// The face greys while its tap would be refused (owner 2026-12-05, as the
-// move cells dim while the special-move timer runs, K7): with a repeat,
-// while CastReadiness defers the repeat's spell (its cooldown, a cast in
-// progress, too little conviction); without one, while nothing under Cast is
-// ready (every castable spell's item dim, deferred or with nothing to act
-// on, spellLit; and no Rhetoric move listed while the special-move timer is
-// free). A dim Cast still presses (P6): the
-// repeat runs and the game refuses it with its own line, or the schools
-// open with their dim items; the long press still opens the schools.
+// Owner ruling 2026-12-08: "'Cast should grey out if you can't use it'
+// applies to casting, not repeating the last cast you did. ... If you can
+// cast at all (i.e. have cp, can act, cooldown is up, there are valid
+// targets for one of your spells, etc) you should have a lit up cast
+// button." So the face is dim only while nothing under Cast is lit (every
+// castable spell's item dim, deferred or with nothing to act on, spellLit;
+// and no Rhetoric move lit while the special-move timer is free), whatever
+// the repeat's state. While the repeat's own item is dim (its spell
+// deferred, or nothing to act on) and something else is lit, the tap opens
+// the schools instead of sending the refused repeat (tapRepeat); the long
+// press still opens them. A dim Cast still presses (P6): the repeat runs and
+// the game refuses it with its own line, or the schools open with their dim
+// items.
 func (castProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	if ctx == nil || ctx.User == nil || ctx.Room == nil {
 		return buttons.Face{}, false
 	}
 	s := castScanOf(ctx)
-	// The repeat is asked first: a repeat means its spell is castable and
-	// carries its readiness, so the spells are asked only without one (one
-	// readiness read a round while nothing cools, guard 9).
+	// The repeat is asked first: a lit repeat lights the face, so the spells
+	// are asked only when there is none or it is dim (one readiness read a
+	// round while nothing cools and the repeat can go, guard 9).
 	opens, repeats, dim := false, false, false
 	if !ctx.ScreenReader {
 		opens, repeats, dim = s.repeatOpens()
 	}
-	if !repeats {
-		castable, ready := s.spellsReady()
-		if !ready {
-			shows := s.anyRhetoric()
-			if !castable && !shows {
-				return buttons.Face{Label: `Cast`, Dim: true}, true
-			}
-			dim = !shows || !actions.SpecialMoveReady(ctx.User.Character) || !s.anyRhetoricLit()
+	if !repeats || dim {
+		shows, lit := s.underCast()
+		if !shows {
+			return buttons.Face{Label: `Cast`, Dim: true}, true
 		}
+		if repeats && lit {
+			opens = true // the dim repeat gives way: the tap opens the schools
+		}
+		dim = !lit
 	}
 	f := buttons.Face{Label: `Cast`, Opens: true, Dim: dim, Warn: warnIfAtRisk(ctx.User.Character)}
 	if repeats {
@@ -540,13 +573,13 @@ func (castProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	return f, true
 }
 
-// Line is the repeat, read again at the press: a tap that opens runs
-// nothing, and a long press always opens.
+// Line is the face's tap, read again at the press (tapRepeat): a tap that
+// opens runs nothing, and a long press always opens.
 func (castProvider) Line(ctx *buttons.Context, long bool) (string, bool) {
 	if long || ctx == nil || ctx.User == nil || ctx.Room == nil || ctx.ScreenReader {
 		return ``, false
 	}
-	rep, ok := newCastScan(ctx.Fresh()).repeat()
+	rep, ok := newCastScan(ctx.Fresh()).tapRepeat()
 	if !ok || rep.opens {
 		return ``, false
 	}
@@ -591,18 +624,19 @@ func (castProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (buttons.L
 }
 
 // tapLevel is the face's tap level: on a screen reader the schools with the
-// repeat first (M14); otherwise the last spell's target list when the
-// repeat opens it, else the schools.
+// repeat first (M14), dim or not; otherwise the last spell's target list
+// when the face's tap repeats (tapRepeat) and the repeat opens it, else the
+// schools.
 func (s *castScan) tapLevel() (buttons.LevelFace, bool) {
-	rep, ok := s.repeat()
 	if s.ctx.ScreenReader {
+		rep, ok := s.repeat()
 		lf, _ := s.schoolsLevel()
 		if ok {
 			lf.Items = append([]buttons.Item{s.repeatItem(rep)}, lf.Items...)
 		}
 		return lf, len(lf.Items) > 0
 	}
-	if ok && rep.opens {
+	if rep, ok := s.tapRepeat(); ok && rep.opens {
 		return s.targetLevel(rep.cs)
 	}
 	return s.schoolsLevel()

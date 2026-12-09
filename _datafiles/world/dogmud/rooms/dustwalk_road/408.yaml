@@ -2,9 +2,13 @@ roomid: 408
 zone: Dustwalk Road
 title: Bandit Hollow
 description: The gully dead-ends at a shallow overhang of eroded sandstone where the
-  bandits have made their base. Stolen <ansi fg="itemname">goods</ansi> are stacked against the back wall.
+  bandits have made their base. Stolen goods are stacked against the back wall.
   There are crates, bundles, and a few items that are clearly too fine for their current owners.
-  The overhang provides shade and shelter from above, and the narrow approach means
+  The crates bear merchant marks from at least three trading houses, and a
+  few small lockboxes lie pried open and emptied.
+  The overhang provides shade and shelter from above, perhaps ten feet deep,
+  its ceiling blackened with cook smoke and its floor packed hard from use;
+  this has been a hideout for weeks, at least. The narrow approach means
   only one or two people can enter at a time. It is a defensible position, chosen by
   someone who knows how to pick ground. The smell of unwashed bodies and stale cook
   smoke hangs in the still air.
@@ -28,13 +32,6 @@ spawninfo:
   respawnrate: 10 real minutes
 containers:
   goods: {}
-nouns:
-  goods: Crates and bundles bearing merchant marks from at least three different
-    trading houses. Bolts of dyed cloth, sealed jars of preserved food, and a few
-    small lockboxes that have been pried open and emptied. Someone has been busy.
-  overhang: Eroded sandstone forming a natural shelter perhaps ten feet deep. The
-    ceiling is blackened with cook smoke and the floor is packed hard from use. This
-    has been a hideout for weeks, at least.
 idlemessages:
 - The overhang traps the smell of stale smoke and sweat.
 - Something clinks among the stolen goods as the breeze shifts a loose tarp.

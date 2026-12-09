@@ -392,7 +392,7 @@ func TryCommand(cmd string, rest string, userId int, flags events.EventFlag) (bo
 		// sends nothing.
 		if !skipScript && alias == `look` {
 			if room := rooms.LoadRoom(user.Character.RoomId); room != nil {
-				lookedAt := trimLookFiller(strings.TrimSpace(rest))
+				lookedAt := rooms.TrimLookFiller(strings.TrimSpace(rest))
 				if notifyRoomFeature(user, room, quests.EventLookAt, lookedAt, room.NounNamedBy(lookedAt)) {
 					return true, nil
 				}
@@ -604,23 +604,18 @@ func notifyRoomFeature(user *users.UserRecord, room *rooms.Room, event, typed, r
 	}, bridge, bridge).Handled
 }
 
-// featureNamedBy returns the key of the room feature typed names: a room
-// noun, or a hidden noun this character has already discovered (an
-// undiscovered one is never confirmed). "" when it names none.
+// featureNamedBy returns the key of the room feature typed names, in look's
+// order: a room noun or a hidden noun this character has already discovered,
+// named in full (rooms.Room.NounNamedInFull; visible before hidden, and an
+// undiscovered one is never confirmed), then a room noun every typed word
+// names (NounNamedBy). "" when it names none. It stays strict, unlike look's
+// lenient FindLookNoun: it answers an unknown verb's whole rest, so a
+// sentence must name nothing.
 func featureNamedBy(user *users.UserRecord, room *rooms.Room, typed string) string {
-	if noun := room.NounNamedBy(typed); noun != `` {
-		return noun
+	if key, _, _, ok := room.NounNamedInFull(user.Character, typed); ok {
+		return key
 	}
-	want := util.NounHyphenFold(strings.ToLower(strings.TrimSpace(typed)))
-	if want == `` {
-		return ``
-	}
-	for key := range room.HiddenNouns {
-		if util.NounHyphenFold(strings.ToLower(key)) == want && user.Character.HasDiscovery(room.RoomId, key) {
-			return key
-		}
-	}
-	return ``
+	return room.NounNamedBy(typed)
 }
 
 // InteractNudgeText answers an unknown verb typed at a room feature: look

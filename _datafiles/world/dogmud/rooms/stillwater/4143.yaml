@@ -6,15 +6,15 @@ description: >
   front room of a cottage at the town's northern edge:
   Weaver Edda at her work, weaving the wool blanket
   trade Stillwater is quietly known for among the road's
-  travelers. A heavy oak <ansi fg="itemname">loom</ansi>
+  travelers. A heavy oak loom
   dominates the southern half of the room, the warp
   threads stretched taut in long parallel rows and the
   shuttle currently parked mid-pass. A long working
-  <ansi fg="itemname">bench</ansi> against the western
+  bench against the western
   wall holds the day's hand-stitching: a folded shirt
   needing collar-work, a pile of mended fishing-net,
   three pairs of patched trousers awaiting collection. A
-  rack of finished <ansi fg="itemname">cloth</ansi>
+  rack of finished cloth
   stands ready by the door: bolts of plain wool, a
   shorter row of cattail-down lined cloaks for the cold
   travel north, and a small folded stack of dyed lake-mint
@@ -69,6 +69,8 @@ nouns:
     tapestry-bone, a small pair of shears. The basket
     is older than the shuttles; the willow has gone
     silver-pale with handling.
+noun_labels:
+  shuttle: Shut- tle
 idlemessages:
 - The loom-shuttle clacks once across the warp, pauses, and clacks back the other way.
 - A small thread is bitten off with a small dry sound.

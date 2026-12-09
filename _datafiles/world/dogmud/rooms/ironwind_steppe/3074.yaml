@@ -7,7 +7,8 @@ description: The easternmost coulee channel opens here onto a broad
   ancient geological forces. The view east shows more broken
   terrain, but the coulee walls end here. Below, a game trail
   winds south toward the wolf ravines. The ground is unstable,
-  a mix of loose stone and packed earth.
+  a mix of loose stone and packed earth. The slope descends southeast,
+  with tufts of grass in sheltered spots between the stones.
 biome: cliffs
 coord:
   x: 18
@@ -18,11 +19,6 @@ exits:
     roomid: 3073
   east:
     roomid: 3122
-nouns:
-  slope: A broad slope of mixed stone and earth, descending
-    southeast toward lower terrain. The footing is uncertain,
-    with loose rocks shifting underfoot. Tufts of grass grow
-    in sheltered spots between the stones.
 spawninfo:
 - mobid: 220
 - mobid: 221

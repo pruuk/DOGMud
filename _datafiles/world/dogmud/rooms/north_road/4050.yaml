@@ -40,6 +40,8 @@ nouns:
     side of the farmhouse. At night, moonlight would stripe
     the floor. You could hear a conversation at the back door
     from here, if someone were having one.
+noun_labels:
+  bedroll: Bed- roll
 idlemessages:
 - One of the cows shifts in its stall, straw rustling.
 - The donkey snorts and looks away, apparently disgusted.

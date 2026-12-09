@@ -5,7 +5,7 @@ description: >
   The Coachman's Rest fills the whole north side of the market
   square: three storeys of heavy timber framing and whitewashed
   render, the upper floors cantilevered out on stout oak brackets
-  above the entrance. A painted <ansi fg="itemname">sign</ansi> hangs
+  above the entrance. A painted sign hangs
   from a wrought-iron arm over the arched doorway: a coach-wheel in
   gold leaf on deep green, the inn's name scrolled beneath in bold
   lettering. Brass lamp-brackets flank the broad door, each holding
@@ -52,7 +52,7 @@ nouns:
 idlemessages:
 - A coach swings in from the west, iron wheels cracking hard over
   cobblestone, and two ostlers hurry out to take the traces.
-- The painted <ansi fg="itemname">sign</ansi> sways on its iron arm
+- The painted sign sways on its iron arm
   as a gust cuts across the square, then hangs still.
 - A traveler pushes through the entrance door heading east, pack
   heavy on both shoulders, boots thick with road dust.

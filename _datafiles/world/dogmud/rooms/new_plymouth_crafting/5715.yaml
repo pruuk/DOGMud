@@ -7,10 +7,10 @@ description: >
   skylight in the way the trade requires. Bolts of
   fabric range on deep shelves along the north wall:
   wool, linen, heavier canvas toward the back. The
-  <ansi fg="itemname">cutting-bench</ansi> at the
+  cutting-bench at the
   room's center holds a half-finished piece pinned to
   a fresh cutting board. Along the south wall, the
-  <ansi fg="itemname">pattern-wall</ansi> carries a grid
+  pattern-wall carries a grid
   of iron pegs from floor to near-ceiling, each peg
   holding a labeled paper pattern in a system entirely
   consistent within itself. A stair at the back leads
@@ -50,6 +50,9 @@ nouns:
     recent. The system has been in use for years without
     reorganization, which makes it larger and more
     comprehensive than most.
+noun_labels:
+  cutting bench: Bench
+  pattern wall: Wall
 idlemessages:
 - Fabric stirs slightly on the nearest bolt as someone
   passes outside the south window.

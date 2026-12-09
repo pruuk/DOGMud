@@ -31,6 +31,8 @@ nouns:
     offerings sits a recent addition, a small carved wooden prayer
     tablet asking for safe passage for freight wagons on the south road.
     The carving is fresh, the wood still pale.
+noun_labels:
+  offerings: Offer- ings
 idlemessages:
 - A dried flower crumbles in the breeze and scatters across the road.
 - The copper coins at the shrine's base wink as the light shifts.

@@ -9,7 +9,7 @@ description: >
   cart-grease on the tethering post at the roadside. The post
   carries a rope-ring worn smooth from use. Propped beside it
   in the shade, a
-  <ansi fg="itemname">canvas sack</ansi>
+  canvas sack
   leans against the post, tied at the neck, left by someone
   who may not be coming back for it.
 biome: farmland
@@ -41,6 +41,8 @@ nouns:
     The rope-ring at its face, the worn ground at its base,
     and the cart-grease stain down one side tell the full
     story of a place where drovers stop, rest, and move on.
+noun_labels:
+  the tethering post: Post
 idlemessages:
 - The ruts in the road run east and west, deep and even.
 - The animal smell here hangs thick in the still air.

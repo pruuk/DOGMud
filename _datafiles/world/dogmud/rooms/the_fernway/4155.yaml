@@ -3,16 +3,16 @@ zone: The Fernway
 title: Heron Pond
 description: >
   The faint trail down from Heron Reach ends at the soft
-  southern bank of the <ansi fg="itemname">pond</ansi>
+  southern bank of the pond
   itself, a wider, more sheltered view of the same dark
   still water you saw from above. The bottom drops away
   quickly here; the water is deeper than at the trail-side
   view and darker still. Stands of
-  <ansi fg="itemname">cattails</ansi> and bullrushes line
+  cattails and bullrushes line
   the bank in dense clumps, and a flash of bright green
   along the waterline marks
-  <ansi fg="itemname">marsh chamomile</ansi> in low
-  flower. A flat <ansi fg="itemname">stone</ansi> by the
+  marsh chamomile in low
+  flower. A flat stone by the
   bank has been worn smooth by generations of fishermen
   and forager's knees.
 biome: swamp
@@ -53,6 +53,9 @@ nouns:
     stone's southern face are too weathered to read
     cleanly, though the patient hand that carved
     them is unmistakable across the years.
+noun_labels:
+  cattails: Cat- tails
+  marsh chamomile: Chamo- mile
 idlemessages:
 - The pond's surface ripples once at its center, the source invisible.
 - A bullfrog throats a long bass note from the cattails.

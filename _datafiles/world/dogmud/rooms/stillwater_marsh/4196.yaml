@@ -4,18 +4,18 @@ title: Hidden Spring
 description: >
   A small pocket south of Mossy Hummock where the bog-rim
   dips around a clear rising source, the
-  <ansi fg="itemname">hidden-spring</ansi>, perhaps a
+  hidden-spring, perhaps a
   forearm deep at the source, cold water rising visibly
   from a fissure in dark stone below the surface. The
   foragers know it; few others do. Low
-  <ansi fg="itemname">waxberries</ansi> cluster at the
+  waxberries cluster at the
   rim in grey-blue bunches, faintly sweet, a small reward
   for anyone who finds the pocket. A stand of
-  <ansi fg="itemname">bog-myrtle</ansi> surrounds the
+  bog-myrtle surrounds the
   spring's edge, releasing a sweet aromatic smell when
   brushed that carries on even the lightest air. The
   Stillwater brewer uses the leaves in a particular
-  season ale. The <ansi fg="itemname">pocket-pool</ansi>
+  season ale. The pocket-pool
   itself is small, perhaps two paces across at most,
   easy to walk past in the reeds if you do not know
   to look.
@@ -35,12 +35,7 @@ nouns:
     below. Cold and pure where the surrounding bog water
     is dark and acidic. The foragers fill their flasks
     here rather than at the black-pool.
-  waxberry: |
-    A low waxberry shrub at the spring's edge. It has small
-    grey-blue waxy berries clustered at the branch-tips,
-    edible and faintly sweet. A forager's reward for
-    finding the pocket; the berries do not grow farther
-    north in the wetter marsh.
+  waxberry: ":waxberries"
   waxberries: |
     Low waxberry shrubs at the spring's edge. They have small
     grey-blue waxy berries clustered at the branch-tips,
@@ -59,6 +54,9 @@ nouns:
     Much smaller than the deeper Spring Pool to the north,
     and easier to overlook. The water is clear and still,
     the bottom visible as dark fissured stone.
+  berries: ":waxberries"
+noun_labels:
+  waxberries: Ber- ries
 idlemessages:
 - a single bubble rises silently in the pocket-pool
 - ''

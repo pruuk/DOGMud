@@ -47,8 +47,8 @@ import (
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/behaviortree"
-	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
+	"github.com/GoMudEngine/GoMud/internal/devtools"
 	"github.com/GoMudEngine/GoMud/internal/dialogue"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
@@ -78,18 +78,6 @@ func main() {
 		os.Exit(2)
 	}
 	os.Exit(code)
-}
-
-// setDataFiles points FilePaths.DataFiles at dir in memory only (no
-// config-overrides.yaml write, unlike configs.SetVal) and checks it took.
-func setDataFiles(dir string) error {
-	if err := configs.AddOverlayOverrides(map[string]any{"FilePaths.DataFiles": dir}); err != nil {
-		return err
-	}
-	if got := string(configs.GetFilePathsConfig().DataFiles); got != dir {
-		return fmt.Errorf("could not point FilePaths.DataFiles at %s (it reads %s; does config-overrides.yaml set it?)", dir, got)
-	}
-	return nil
 }
 
 func loadRegistries() (err error) {
@@ -126,12 +114,7 @@ func run(out io.Writer, o options) (int, error) {
 	}
 
 	mudlog.SetupLogger(nil, "LOW", "", false)
-	if _, err := os.Stat(filepath.Join("_datafiles", "config.yaml")); err == nil {
-		if err := configs.ReloadConfig(); err != nil {
-			return 0, err
-		}
-	}
-	if err := setDataFiles(filepath.ToSlash(data)); err != nil {
+	if err := devtools.PointWorldAt(filepath.ToSlash(data)); err != nil {
 		return 0, err
 	}
 	if err := loadRegistries(); err != nil {
@@ -186,11 +169,11 @@ func run(out io.Writer, o options) (int, error) {
 	}
 
 	// The real loader, pointed at the folder under test.
-	if err := setDataFiles(filepath.ToSlash(filepath.Dir(dlg))); err != nil {
+	if err := devtools.PointDataFilesAt(filepath.ToSlash(filepath.Dir(dlg))); err != nil {
 		return 0, err
 	}
 	world, probs := dialogue.RegistryWorld(behaviorTopics)
-	if err := setDataFiles(filepath.ToSlash(data)); err != nil {
+	if err := devtools.PointDataFilesAt(filepath.ToSlash(data)); err != nil {
 		return 0, err
 	}
 	if plan != nil {

@@ -4,14 +4,17 @@ title: The Long Furlong
 description: >
   The wind owns this stretch. It comes straight up the open road off the
   valley floor, steady and warm and full of grit, and it never stops. It
-  presses at your back going down and shoves at your chest coming up, and
-  it fills your ears with a low continuous rush that swallows every other
-  sound. There is nothing to break it here: the pasture has fallen behind,
-  the scrub has thinned to bare stony ground, and the road simply runs, a
-  long straight pale furlong of it, dwindling to a point against the gold
-  below. The only marks of man are a roadside <ansi fg="itemname">cairn</ansi>
-  heaped at the verge and a leaning row of <ansi fg="itemname">withy
-  stakes</ansi> that once held a fence and now hold only the wind.
+  presses at your back going down and shoves at your chest coming up, and it
+  fills your ears with a low continuous rush that swallows every other sound.
+  There is nothing to break it here: the pasture has fallen behind, the scrub
+  has thinned to bare stony ground, and the road simply runs, a long straight
+  pale furlong of it, dwindling to a point against the gold below. It is
+  chalk-and-flint, worn into a shallow trough by the centuries of traffic
+  the wind keeps swept clean; looking south along it, the eye is dragged
+  all the way down to where it pricks out against the valley's gold and is
+  lost. The only
+  marks of man are a roadside cairn heaped at the verge and a leaning row of
+  withy stakes that once held a fence and now hold only the wind.
 biome: land
 coord: {x: -8, y: -20, z: 0}
 exits:
@@ -31,11 +34,6 @@ nouns:
     ground, leaning all the same way like men walking into the wind. The
     wire and withies that once wove them into a fence are long gone; only
     the posts remain, whistling faintly where the gale finds a crack.
-  road: >
-    Pale chalk-and-flint, dead straight for a full furlong, worn into a
-    shallow trough by the centuries of traffic the wind keeps swept clean.
-    Looking south along it, the eye is dragged all the way down to where it
-    pricks out against the valley's gold and is lost.
 idlemessages:
 - The wind gusts hard up the furlong, snatching at your clothes and flinging
   grit against your skin.

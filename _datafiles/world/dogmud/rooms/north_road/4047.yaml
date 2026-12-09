@@ -22,7 +22,7 @@ nouns:
   flagstone: One of the flagstones is cracked down the center,
     the edges sharp and recent compared to the worn smoothness
     of the others. Something heavy landed here, or someone
-    dropped from the window above. At the base of the wall
+    dropped from the window above. At the foot of the tavern
     beneath the kitchen window, a scuff mark where a boot
     scraped stone on a bad landing. The stumble went left.
   barrels: Three ale barrels stacked against the east wall,
@@ -35,6 +35,9 @@ nouns:
     to climb over. A wooden gate in the south section leads to
     an alley and the road beyond, but it is jammed shut with
     rust and disuse.
+noun_labels:
+  flagstone: Flag- stone
+  barrels: Bar- rels
 idlemessages:
 - Water drips from the eaves onto the flagstones with a slow,
   steady rhythm.

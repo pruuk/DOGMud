@@ -4,17 +4,17 @@ title: Slag Lane
 description: >
   The lane is narrow enough to touch both walls at once. It is a
   cramped close of back-to-back
-  <ansi fg="itemname">cottages</ansi> built from the works'
+  cottages built from the works'
   own brick and roofed with its own tile, the brick long since
   gone grey with lime-wash and smoke. The smell here is
   overlaid: coal smoke above, boiled greens and wet mortar
   beneath, and under both the close animal warmth of too many
   people in too little space. Lines of
-  <ansi fg="itemname">washing</ansi> hang between the upper
+  washing hang between the upper
   windows on both sides, gone grey-white from the kilns'
   smoke and heavy enough with damp to drip on the lane below.
   At the midpoint, a cast-iron
-  <ansi fg="itemname">standpipe</ansi> serves the whole row,
+  standpipe serves the whole row,
   the cobbles around its base mossy and worn hollow by the
   feet of the water-carriers. Doors are packed close together,
   each with its shallow step and its collection of boots and
@@ -60,6 +60,10 @@ nouns:
     too short for a sheet, so it hangs doubled and folded,
     unable to fully dry. The drip from the nearest line
     has worn a small channel in the cobblestones below.
+noun_labels:
+  cottages: Cot- tages
+  standpipe: Stand- pipe
+  washing: Wash- ing
 idlemessages:
 - Someone thumps a wall from the inside and a voice goes
   quiet on the other side of it.

@@ -2,7 +2,7 @@ roomid: 4027
 zone: Ashwick
 title: Delia's Cottage
 description: >
-  A tidy cottage facing the central green, herb bundles
+  A tidy cottage facing the central green, bundles of herbs
   hanging from every beam inside. The door is open and the
   extraordinary smell hits before anything else: sage,
   feverfew, comfrey, dried lavender, a dozen scents layered
@@ -42,6 +42,8 @@ nouns:
     dried preparations, others empty and waiting. The
     workspace of someone unable to work at full capacity,
     supplies outpacing ability to restock.
+noun_labels:
+  worktable: Work- table
 station: alchemy_bench
 spawninfo:
 - mobid: 259

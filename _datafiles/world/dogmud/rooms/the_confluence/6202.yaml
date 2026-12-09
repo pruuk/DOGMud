@@ -11,8 +11,7 @@ description: >
   walls they are set into are not: the whole chamber
   is of the same dark pre-Founding stone as the piers
   in the vault behind you. The Keepers found this
-  space and made it their burial room. The
-  <ansi fg="itemname">crypt-tablets</ansi>
+  space and made it their burial room. The crypt tablets
   cover most of the visible wall. The vault is east;
   the passage continues west.
 biome: dungeon
@@ -34,6 +33,8 @@ nouns:
     Keepers, a few honored with longer inscriptions,
     most given only their name and years. None of the
     tablets comment on the walls they are set into.
+noun_labels:
+  crypt tablets: Tab- lets
 idlemessages:
 - The niches go in three rows, floor to ceiling, on
   three sides of the chamber.

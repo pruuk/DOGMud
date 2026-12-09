@@ -3,7 +3,7 @@ zone: North Road
 title: Betta's Path
 description: >
   A dirt track leads west from the road through a field of
-  harvested turnip rows, the soil dark and freshly turned. A
+  harvested turnips, the soil dark and freshly turned. A
   quarter-mile ahead, a low farmstead hunches against the wind,
   its stone walls the same grey as the sky. Sheep dot the near
   field, their wool thick for winter, heads down in the grass.
@@ -32,6 +32,8 @@ nouns:
     soil. They watch you with the flat, untroubled gaze of
     animals that have never been given a reason to be afraid
     of people. One stamps a hoof and returns to grazing.
+noun_labels:
+  turnips: Tur- nips
 idlemessages:
 - A sheep bleats, and another answers from across the field.
 - The farmstead chimney sends a thin column of smoke straight

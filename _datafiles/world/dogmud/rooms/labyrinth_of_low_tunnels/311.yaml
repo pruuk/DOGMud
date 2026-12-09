@@ -29,6 +29,9 @@ nouns:
     climb this shaft regularly, and fast.
   residue: A thin, greasy film on every surface, body oil, accumulated over years
     of contact. It makes the stone treacherously slick for anyone without claws.
+noun_labels:
+  grooves: Groove
+  residue: Resi- due
 idlemessages:
 - Guttural chattering echoes from below, distorted by the stone into something almost musical.
 - The greasy walls of the shaft glisten faintly in the dim light.

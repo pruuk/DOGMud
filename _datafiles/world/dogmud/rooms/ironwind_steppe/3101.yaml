@@ -31,6 +31,8 @@ nouns:
     entrance, with dry leaves, feathers, sand, and small animal
     bones. The wind pushes it in but the cave's sheltered
     interior traps it here.
+noun_labels:
+  archway: Arch- way
 spawninfo:
 - mobid: 224
 - mobid: 224

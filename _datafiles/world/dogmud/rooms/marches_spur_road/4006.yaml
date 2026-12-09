@@ -32,6 +32,8 @@ nouns:
 spawninfo:
 - mobid: 256
 - mobid: 258
+noun_labels:
+  hedgerows: Hedge- rows
 idlemessages:
 - A crow lands in the nearest field and begins picking at the turned earth.
 - The smell of fresh soil rises on the warm air, rich and damp.

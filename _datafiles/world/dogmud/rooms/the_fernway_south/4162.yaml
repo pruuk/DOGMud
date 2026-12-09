@@ -5,17 +5,17 @@ description: >
   The ground west of the burn scar drops into a shallow hollow
   where the soil stays wet long after rain, and something has
   taken full advantage of that fact. The
-  <ansi fg="itemname">wallow-mud</ansi> at the hollow's lowest
+  wallow-mud at the hollow's lowest
   point is churned grey-brown and knee-deep in the centre,
   stinking faintly of pig and old wet earth. The
-  <ansi fg="itemname">hoof-prints</ansi> around the wallow's
+  hoof-prints around the wallow's
   edge are cloven and deep-set in the softer ground, some of
   them fresh enough that the rim is still sharp. An old oak
   at the hollow's edge wears a long polished patch at boar-
-  shoulder height: the <ansi fg="itemname">scratching-tree</ansi>,
+  shoulder height: the scratching-tree,
   its bark smooth and dark where years of coarse-haired backs
   have worked against it. A persistent low cloud of small
-  <ansi fg="itemname">flies</ansi> hangs over the wallow;
+  flies hangs over the wallow;
   brushed away, they return without hurry. Whether the pigs
   themselves are here or gone, the hollow is unmistakably
   theirs.
@@ -51,6 +51,8 @@ nouns:
     the wallow, drawn by the smell and the standing water.
     They take no particular notice of anything; brushed
     away they drift back without apparent annoyance.
+noun_labels:
+  scratching tree: Tree
 idlemessages:
 - a fly lands and is brushed off
 - ''

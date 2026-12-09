@@ -4,12 +4,12 @@ title: The Sunken Course
 description: >
   The way follows the made thing as it goes down, and you go
   down with it. Whether the ground is rising to meet the
-  <ansi fg="itemname">surface</ansi>
+  surface
   or the surface is sinking to meet the ground is a question the
   eye cannot settle. Both look true and neither feels right.
   Either way the plateau line climbs above you as you walk,
   until you are moving in the
-  <ansi fg="itemname">shadow</ansi>
+  shadow
   the buried flank throws, below the level of the open highland,
   close in against the seamless grey. Close, it is worse. Close,
   the smoothness has no scale to it at all, no feature to hang a
@@ -48,6 +48,8 @@ nouns:
     is the first place on the highland that has felt like being
     indoors, and it is not a building, and that is its own kind
     of wrong.
+noun_labels:
+  surface: Sur- face
 idlemessages:
 - The plateau line stands higher with every step. You are
   walking down under the level of the country now.

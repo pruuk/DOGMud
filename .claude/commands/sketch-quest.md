@@ -116,7 +116,7 @@ to the top of this list and only drop down for genuine reasons.
 | ★★★★ | `attack <obvious hostile mob>` / mob_death of named target | Players fight what's in the room |
 | ★★★ | `<cardinal direction>` to a clearly described room | Players walk through visible exits |
 | ★★★ | `search` (verb only, no noun) in a room with hidden_nouns | Players try `search` in suspicious rooms; trigger on `search_at` (any noun) gated by room and quest tokens |
-| ★★★ | `look <noun in room description>` (regular noun, ANSI-tagged in description) | Players look at things highlighted in room text |
+| ★★★ | `look <noun in room description>` (a room noun named in the description; the engine highlights it, no tag needed, see `docs/worldbuilding/noun-label-rulings.md`) | Players look at things highlighted in room text, and on a phone or tablet Look's long press lists them |
 | ★★ | `look <noun discovered via search>` IF hidden_description includes a literal `look <key>` hint AND the key is a single intuitive word | Players follow explicit hints |
 | ★ | `look <noun>` where the noun key is multi-word, OR is a verbose phrase | Players have to type the exact magic phrase; brittle. Mitigate with multiple trigger entries (one per plausible phrasing) |
 | ☆ | Anything requiring the player to derive a keyword from out-of-band knowledge | DON'T USE — this is the unguessable-magic-word trap |

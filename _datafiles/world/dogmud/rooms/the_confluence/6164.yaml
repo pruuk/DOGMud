@@ -9,7 +9,7 @@ description: >
   above the joining of the rivers, built where the three
   channels finally become one. The bridge itself carries
   age in its lower courses. The
-  <ansi fg="itemname">old-stonework</ansi>
+  old-stonework
   at the crown's base is visibly different from the
   span above: older cut, darker with mineral years,
   the joints between blocks worn to smooth channels.
@@ -39,6 +39,8 @@ nouns:
     it. It could be a maker's mark, or the scar of a
     mooring ring long since removed, or something older.
     The rest of the stonework does not remark on it.
+noun_labels:
+  old stonework: Stone- work
 idlemessages:
 - The view from the crown takes in both banks and the
   open water running away to the southwest below.

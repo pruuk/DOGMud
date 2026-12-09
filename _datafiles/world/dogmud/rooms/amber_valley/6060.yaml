@@ -16,8 +16,8 @@ description: >
   the names of those who have Bloomed are scratched, thousands of them, into the
   soft sandstone of the pillars.
 
-  Along the eastern wall stands a cedar chest holding <ansi fg="itemname">the
-  records</ansi>, and at the center waits <ansi fg="itemname">the dais</ansi>.
+  Along the eastern wall stands a cedar chest holding the records, and at the
+  center waits the dais.
 biome: land
 coord: {x: -8, y: -32, z: 0}
 exits:
@@ -51,6 +51,10 @@ nouns:
     dusty-fragrant with age. Rosemary, lavender, and a pale moth-winged blossom
     that grows only in the valley's high seeps. They are renewed before each Rite
     and left to fade between.
+noun_labels:
+  the pillars: Pil- lars
+  the garlands: Gar- lands
+  the records: Rec- ords
 idlemessages:
 - The breeze passes clean through the open pavilion, stirring the rafter garlands.
 - A loose thread of dust turns slowly in a shaft of light over the dais.

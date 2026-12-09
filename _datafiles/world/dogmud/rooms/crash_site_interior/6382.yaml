@@ -10,7 +10,10 @@ description: >
   light comes uneven now, pooling and thinning across the tilt. Ways run
   off it in three directions: back up the shaft, north into a corridor
   that sags out of true, and east where the grey folds down into a
-  broken junction of passages. Something waits on the landing, unbothered
+  broken junction of passages. The landing was worked flat once and
+  settled under a weight or a wound long ago. Every way off it but the
+  shaft leads only deeper, and nothing here climbs back toward the light
+  of its own accord. Something waits on the landing, unbothered
   by the tilt, turning toward the light that finds you. The heart of the
   place is down here somewhere, and it is still kept.
 exits:
@@ -21,12 +24,6 @@ exits:
   east:
     roomid: 6388
 nouns:
-  landing: >
-    A wide platform where the shaft delivers you, worked once flat and
-    now gone slightly wrong: canted along a ridge where the deck settled
-    under a weight or a wound long ago. The cold light lies uneven across
-    it, and the ways off it lead only deeper. Nothing here climbs back
-    toward the light of its own accord.
   ridge: >
     A slow buckle in the floor where the grey gave and set again, running
     the width of the landing. It is the first honest damage you have seen

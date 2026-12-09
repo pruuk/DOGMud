@@ -72,3 +72,33 @@ func TestQuestTriggerNoun_RoomAliasesReachTheRoomNoun(t *testing.T) {
 		})
 	}
 }
+
+// A look_at trigger on a noun with an apostrophe fires for both spellings,
+// from look and from read (owner 2026-12-08: "As long as both reach the name
+// (both with and without the apostrophe)"; 3n spec 1.1, NounNamedBy compares
+// in rooms.NameForm as look's resolver does).
+func TestQuestTriggerNoun_BothApostropheSpellingsReachTheNoun(t *testing.T) {
+	cases := []struct{ cmd, typed string }{
+		{"look", "potter's wheel"},
+		{"look", "potters wheel"},
+		{"look", "the potters wheel"},
+		{"read", "potters wheel"},
+		{"read", "the potter's wheel"},
+	}
+	for i, tc := range cases {
+		t.Run(tc.cmd+" "+tc.typed, func(t *testing.T) {
+			cleanup := seedAllRegistries()
+			defer cleanup()
+			alice, _, room := speechWrapperScene(t)
+			oldNouns := room.Nouns
+			room.Nouns = map[string]string{"the potter's wheel": "A wheel.", "wheel": "A cart wheel."}
+			t.Cleanup(func() { room.Nouns = oldNouns })
+
+			fired := listenForRoomNoun(t, alice.Character.HasQuest, alice.Character.ClearQuestToken,
+				999320+i, "look_at", room.RoomId, questengine.TriggerDef{Noun: "the potter's wheel"})
+			_, err := TryCommand(tc.cmd, tc.typed, alice.UserId, 0)
+			require.NoError(t, err)
+			require.True(t, fired(), "%s %s", tc.cmd, tc.typed)
+		})
+	}
+}

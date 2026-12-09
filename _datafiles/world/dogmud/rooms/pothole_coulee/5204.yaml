@@ -45,6 +45,8 @@ nouns:
     sun and squall off the goods. They sag where the rain has pooled and
     belly out when the wind funnels down the coulee. Beneath them the lane
     runs in long bands, covered and open by turns.
+noun_labels:
+  awnings: Awn- ings
 idlemessages:
 - An awning bellies and snaps overhead as the breeze gusts down the bowl.
 - Somewhere down the row a cover is tugged tighter over a stall's wares.

@@ -14,12 +14,19 @@ description: >
   held breath in it. This is where civilization ends its
   pretense. The last maintained surface is behind you;
   north is only open. At the edge of the old verge a low
-  <ansi fg="itemname">boundary cairn</ansi> of stacked
+  boundary cairn of stacked
   basalt slabs marks the threshold, built by travelers
   who needed to leave something at the edge of the empty.
-  The <ansi fg="itemname">bare track</ansi> runs on
+  The bare track runs on
   northward into the Empty Reach, the last waymark behind
-  you, the next nowhere visible.
+  you, the next nowhere visible. It runs due north, wide
+  enough for a single cart, its surface cracked in the dry
+  season into small plates that shift faintly underfoot. No
+  drainage, no grading, no marker naming the distance to the
+  next thing: just land shaped by use, running on into a
+  country that offers nothing except more of itself, the
+  distant capital waiting without urgency somewhere past the
+  visible horizon.
 biome: land
 coord:
   x: -18
@@ -44,17 +51,8 @@ nouns:
     The sage has crumbled to dust. The coin bears a profile
     worn smooth past recognition. The stones balance; the
     offerings remain; no name has been carved anywhere.
-  bare track: Where the gravel ends the earth takes over,
-    pale and hardpacked, carrying the pressure of enough
-    passage to make itself a road without anyone's help.
-    The track runs due north, wide enough for a single cart,
-    its surface cracked in the dry season into small plates
-    that shift faintly underfoot. No drainage. No grading.
-    No marker naming the distance to the next thing. Just
-    the land shaped by use, running on into a country that
-    offers nothing except more of itself; somewhere
-    past the visible horizon, the distant capital waiting
-    without urgency.
+noun_labels:
+  boundary cairn: Cairn
 idlemessages:
 - A hawk circles once above the track's first bend, drops
   a wing to look, and drifts south without descending.

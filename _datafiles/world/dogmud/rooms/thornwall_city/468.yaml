@@ -9,8 +9,9 @@ description: The interior of the temple is a single vaulted nave, its ceiling lo
   end, a simple stone altar holds a brass bowl that smokes gently with incense. The
   temple serves no single deity. It is a place for contemplation, community, and
   the management of tithes. Beside the door stands a ring of dark basalt, and
-  the air inside it shimmers silver. It is a portal back to the Pothole Coulee.
-  To the south, the temple doors open onto the Temple District, and past it
+  the air inside it shimmers silver. It is a portal back to the Pothole Coulee,
+  to the old arch of the same dark stone, where Warden Esk keeps watch. To the
+  south, the temple doors open onto the Temple District, and past it
   lies Main Street, the heart of Thornwall.
 biome: interior
 coord:
@@ -42,15 +43,13 @@ nouns:
   candles: Iron candle stands line the walls, each holding a thick tallow candle.
     The wax has dripped and pooled at the bases, building up in layered formations.
     The light they give is steady and warm.
-  portal: A ring of dark basalt stands on the slate beside the door, as tall
-    as a person and smooth as river stone. The air inside it shimmers silver
-    and hums faintly. It is made of the same stone as the old arch in the
-    Pothole Coulee, and it leads back to that arch, where Warden Esk keeps
-    watch. Type <ansi fg="command">enter portal</ansi> to go through.
   ring: A ring of dark basalt stands on the slate beside the door, as tall
     as a person and smooth as river stone. The air inside it shimmers silver
     and hums faintly. It is a portal back to the Pothole Coulee. Type
     <ansi fg="command">enter portal</ansi> to go through.
+noun_labels:
+  pillars: Pil- lars
+  candles: Can- dles
 spawninfo:
 - mobid: 95
 idlemessages:

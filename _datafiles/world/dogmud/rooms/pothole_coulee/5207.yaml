@@ -48,6 +48,10 @@ nouns:
     the backs of traders down the coulee. Whatever a newcomer has
     forgotten to bring, the chances are good it waits somewhere on these
     shelves.
+  shelf: ":shelves"
+noun_labels:
+  shelves: Shelf
+  counter: Coun- ter
 spawninfo:
 - mobid: 9104
 idlemessages:

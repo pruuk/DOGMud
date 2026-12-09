@@ -63,6 +63,12 @@ nouns:
     was apparently a deliberate choice of the
     architect and is considered the building's best
     quality by the people who work in it daily.
+  shelf: ":the shelves"
+noun_labels:
+  the card catalogue: Cata- logue
+  the shelves: Shelf
+  the returns cart: Cart
+  the windows: Win- dows
 spawninfo:
   - mobid: 9518
     respawnrate: "20 real minutes"

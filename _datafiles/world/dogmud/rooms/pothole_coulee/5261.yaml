@@ -31,20 +31,21 @@ nouns:
     spread across it covers less than a third of its width, and
     the ore quality shows at a glance in the weight of the color.
     The working face is only the near edge of it; the seam runs
-    on west into untouched rock as far as any tool has probed.
-  seam: The same mineral deposit followed from the first strike
-    through the rock to this, the deepest gallery cut. It threads
-    the floor and climbs the wall and exits through the ceiling
-    to the west, going on into ground no one has opened yet. The
-    rusted tools still wedged in its cracks are the record of the
-    last crew to work it; the work they left unfinished is plain.
+    on west into untouched rock as far as any tool has probed. It is
+    the same deposit followed from the first strike through the rock to
+    this, the deepest gallery cut. It threads the floor and climbs the
+    wall and exits through the ceiling to the west, going on into ground
+    no one has opened yet. The rusted tools still wedged in its cracks
+    are the record of the last crew to work it; the work they left
+    unfinished is plain.
+  seam: ":vein"
 spawninfo:
 - mobid: 9120
   message: A mine crawler skitters out along the seam.
   respawnrate: 5 real minutes
 idlemessages:
-- The <ansi fg="itemname">vein</ansi> catches whatever faint light reaches it and throws back a slow glitter, color shifting as the shadows move.
-- Somewhere in the unbroken rock west of the working face the <ansi fg="itemname">seam</ansi> pops once, thermal stress, or pressure, or the mountain settling into itself.
+- The vein catches whatever faint light reaches it and throws back a slow glitter, color shifting as the shadows move.
+- Somewhere in the unbroken rock west of the working face the seam pops once, thermal stress, or pressure, or the mountain settling into itself.
 x: 30
 y: 18
 z: -2

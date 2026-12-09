@@ -22,17 +22,10 @@ func Look(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 
 	isSneaking := mob.Character.IsHidden()
 
-	// trim off some fluff
-	if len(rest) > 2 {
-		if rest[0:3] == `at ` {
-			rest = rest[3:]
-		}
-	}
-	if len(rest) > 3 {
-		if rest[0:4] == `the ` {
-			rest = rest[4:]
-		}
-	}
+	// trim off some fluff: the player's own look trim (rooms.TrimLookFiller),
+	// so a mob also drops "in "/"inside " and any case (owner 2026-12-08,
+	// "ok, sure").
+	rest = rooms.TrimLookFiller(rest)
 
 	name := mob.Character.Name
 
@@ -102,7 +95,7 @@ func Look(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 	if foundNoun, _ := room.FindNoun(rest); len(foundNoun) > 0 {
 		if !isSneaking {
 			room.SendTextVisualHidingNames(messaging.CategoryMobEmote,
-				fmt.Sprintf(`<ansi fg="username">%s</ansi> is examining the <ansi fg="noun">%s</ansi>.`, name, foundNoun), []string{name})
+				fmt.Sprintf(`<ansi fg="username">%s</ansi> is examining %s.`, name, rooms.NounWithTheLit(foundNoun)), []string{name})
 		}
 		return true, nil
 	}

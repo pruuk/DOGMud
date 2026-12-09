@@ -34,6 +34,8 @@ spawninfo:
 - mobid: 214
 - mobid: 237
 - mobid: 234
+noun_labels:
+  needles: Nee- dles
 idlemessages:
 - Pine needles whisper overhead in a sound like gentle rain.
 - A bird hops between branches, chirping territorial warnings.

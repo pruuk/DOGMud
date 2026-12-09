@@ -27,10 +27,13 @@ nouns:
     stolen trinkets, bits of metal, and colorful stones.
     Each goblin's personal hoard, arranged with surprising
     care beside their sleeping nest.
+  hoards: ":possessions"
 spawninfo:
 - mobid: 217
 - mobid: 218
 - mobid: 218
+noun_labels:
+  possessions: Hoards
 idlemessages:
 - The den smells like a wet dog rolled in compost.
 - A goblin snarls at another for getting too close to its nest.

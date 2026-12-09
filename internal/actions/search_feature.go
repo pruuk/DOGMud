@@ -66,7 +66,10 @@ type SearchFeature struct {
 
 // Spot is where a find from this feature lies when it is left in the room,
 // as shown after its name: "on the bookshelf", or "beside the chest" for a
-// container (the find lies in the room, not inside the container).
+// container (the find lies in the room, not inside the container). A noun is
+// named by rooms.NounWithThe, the one "the" rule: "the old well" reads "on
+// the old well", "Elgar's grave" reads "on Elgar's grave", "cooper's yard"
+// reads "on the cooper's yard" (3n).
 func (f SearchFeature) Spot() string {
 	if f.Name == `` {
 		return ``
@@ -74,7 +77,25 @@ func (f SearchFeature) Spot() string {
 	if f.Kind == FeatureContainer {
 		return `beside the ` + f.Name
 	}
-	return `on the ` + f.Name
+	return `on ` + f.Named()
+}
+
+// Named is the feature as a line names it after a verb: a noun or hidden
+// noun by rooms.NounWithThe (owner 2026-12-08, "yes"), a container as "the "
+// and its name.
+func (f SearchFeature) Named() string {
+	if f.Kind == FeatureContainer {
+		return `the ` + f.Name
+	}
+	return rooms.NounWithThe(f.Name)
+}
+
+// NamedLit is Named with the name in the noun tag (rooms.NounWithTheLit).
+func (f SearchFeature) NamedLit() string {
+	if f.Kind == FeatureContainer {
+		return `the <ansi fg="noun">` + f.Name + `</ansi>`
+	}
+	return rooms.NounWithTheLit(f.Name)
 }
 
 // WindowName is the feature's roll-window key: its canonical name, lower
@@ -106,31 +127,24 @@ func normalizeFeatureName(s string) string {
 }
 
 // FindSearchFeature resolves what a player typed after `search` to a
-// feature of the room they can search. Room nouns come first (the same
-// lookup `look` uses, aliases and plurals included), then hidden nouns this
-// character has discovered, then containers they can see. A hidden noun or
-// container they have not discovered NEVER matches.
+// feature of the room they can search. Room nouns and the hidden nouns this
+// character has discovered come first, through look's own resolver
+// (rooms.Room.FindLookNoun: a noun named in full, then a word of a room
+// noun, aliases and plurals included, then a found hidden noun by part),
+// then containers they can see. A hidden noun or container they have not
+// discovered NEVER matches.
 func FindSearchFeature(char *characters.Character, room *rooms.Room, typed string) (SearchFeature, bool) {
 	name := normalizeFeatureName(typed)
 	if name == `` || room == nil {
 		return SearchFeature{}, false
 	}
 
-	if noun, desc := room.FindNoun(name); noun != `` {
-		return SearchFeature{Name: noun, Kind: FeatureNoun, Description: desc}, true
-	}
-
-	if char != nil && len(room.HiddenNouns) > 0 {
-		known := make([]string, 0, len(room.HiddenNouns))
-		for key := range room.HiddenNouns {
-			if char.HasDiscovery(room.RoomId, key) {
-				known = append(known, key)
-			}
+	if key, desc, hidden := room.FindLookNoun(char, name); key != `` {
+		kind := FeatureNoun
+		if hidden {
+			kind = FeatureHiddenNoun
 		}
-		sort.Strings(known)
-		if key := bestMatch(name, known); key != `` {
-			return SearchFeature{Name: key, Kind: FeatureHiddenNoun, Description: room.HiddenNouns[key].Description}, true
-		}
+		return SearchFeature{Name: key, Kind: kind, Description: desc}, true
 	}
 
 	if len(room.Containers) > 0 {
@@ -190,7 +204,7 @@ func searchFeatureForBauble(actor Actor, room *rooms.Room, feature SearchFeature
 		return false, true
 	}
 	actor.SendText(messaging.CategorySystem,
-		fmt.Sprintf(`Something glints about the <ansi fg="noun">%s</ansi>. You set about working it loose...`, feature.Name))
+		fmt.Sprintf(`Something glints about %s. You set about working it loose...`, feature.NamedLit()))
 	startBaubleFind(actor.GetUserId(), room, tier, baubles.SourceSearch, feature, household)
 	return true, true
 }
