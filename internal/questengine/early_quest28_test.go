@@ -8,16 +8,23 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// earlyOrdered is quest 28's ordered player with a memory.
+// earlyOrdered is a shipped quest's ordered player with a memory.
 type earlyOrdered struct {
 	*orderedPlayer
 	*earlyMemo
 }
 
+// newShippedEarlyWalk is newShippedWalk with a player who remembers actions
+// done early.
+func newShippedEarlyWalk(t *testing.T, file, savedStep string, roomId int) (*Engine, *earlyOrdered, *orderedCtx) {
+	t.Helper()
+	e, p, ctx := newShippedWalk(t, file, savedStep, roomId)
+	return e, &earlyOrdered{orderedPlayer: p, earlyMemo: &earlyMemo{}}, ctx
+}
+
 func newQuest28EarlyWalk(t *testing.T, savedStep string, roomId int) (*Engine, *earlyOrdered, *orderedCtx) {
 	t.Helper()
-	e, p, ctx := newQuest28Walk(t, savedStep, roomId)
-	return e, &earlyOrdered{orderedPlayer: p, earlyMemo: &earlyMemo{}}, ctx
+	return newShippedEarlyWalk(t, "28-waking_to_gaius.yaml", savedStep, roomId)
 }
 
 // lastSay is the last line Dewey will say, of every npc_say queued.
@@ -136,15 +143,11 @@ func TestQuest28Early_LookHandsBeforeTheBareLook(t *testing.T) {
 // 28-start, so it can never come early (the loader refuses it).
 func TestQuest28Early_WhatDoesNotOptIn(t *testing.T) {
 	q := loadQuest28(t)
-	opted := 0
 	for _, tr := range q.Triggers {
 		if tr.Command == "flee" || tr.Command == "hint" || tr.Event == "topic_heard" || tr.Event == "item_gain" ||
 			tr.Event == "room_enter" || (tr.Command == "look" && tr.Mob == 9491) {
 			require.False(t, tr.CountsEarly, "%s %s%s must not count early", tr.Event, tr.Command, tr.Noun)
 		}
-		if tr.CountsEarly {
-			opted++
-		}
 	}
-	require.Equal(t, 16, opted, "the action lessons that can come early")
+	// Which triggers do opt in is pinned by TestEarlyShipped_WhoOptsIn.
 }
