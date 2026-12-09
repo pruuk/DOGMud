@@ -8,6 +8,7 @@ type EvalGuard struct {
 	visited      map[string]bool // trigger IDs visited in this chain
 	granted      map[string]bool // tokens granted in this chain
 	trace        []string        // chain trace for debugging
+	early        earlyPass       // the step-start loop for actions done early; see early.go
 }
 
 func NewEvalGuard(maxDepth int) *EvalGuard {
