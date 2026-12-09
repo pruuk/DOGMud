@@ -156,7 +156,10 @@ func lineFor(verb string) func(string) string {
 // lookItem: a tap looks at the room; a long press opens what is here, and
 // only when something is listed there, so the corner mark never promises an
 // empty level (7.1; Look around, Scan and Track, arrive with plan 3b, and
-// the aria avoids 3b's "Look around").
+// the aria avoids 3b's "Look around"). With the room's nouns listed (3n)
+// the mark shows in nearly every room; for a screen reader the tap still
+// looks at the room, "Look at the room" first, and the long press opens the
+// list (D30, owner 2026-12-07 "accept it").
 func lookItem(s *interactScan) (buttons.Item, bool) {
 	it := buttons.Item{Label: `Look`, Aria: `Look at the room`, Line: `look`}
 	if len(s.selectFor(ruleLook).list) > 0 {
@@ -166,7 +169,8 @@ func lookItem(s *interactScan) (buttons.Item, bool) {
 }
 
 // lookLevel is Look's long level, what is here (ruleLook), each at the sight
-// its look needs; it does not apply when nothing is listed. lookItem reads
+// its look needs, then the room's nouns and found hidden nouns (3n); it does
+// not apply when nothing is listed. lookItem reads
 // the same selection, so the mark and the level agree.
 func lookLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	return s.selPickLevel(rest, s.selectFor(ruleLook), ruleLook.verb)

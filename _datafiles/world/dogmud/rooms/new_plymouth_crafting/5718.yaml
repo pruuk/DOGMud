@@ -5,11 +5,11 @@ description: >
   The yard behind the tannery holds the vats in a row
   along the north wall: cut stone, watertight mortar,
   each filled with oak-bark tanning liquor at a different
-  concentration. The <ansi fg="itemname">bark-vats</ansi>
+  concentration. The bark-vats
   are the oldest part of the works, their coping stained
   deep brown through its full thickness, the smell from
   the dark-liquor vats thick and rich. At the south end
-  of the yard, the <ansi fg="itemname">rinsing-rack</ansi>
+  of the yard, the rinsing-rack
   holds four hides stretched and hung to drain, their
   lower edges still dripping into the stone channel
   below. The yard floor is worn smooth from years of
@@ -51,6 +51,8 @@ nouns:
     same dark color as the tannery's stretching-frames.
     It has been in this yard long enough to be
     saturated through.
+noun_labels:
+  rinsing rack: Rack
 idlemessages:
 - The bark-vat liquor is still, dark brown at the
   surface, rich and particular in smell.

@@ -4,11 +4,11 @@ title: The Collapsed Channel
 description: >
   The path climbs to a shoulder of high ground and stops at a wound in the land.
   Here the old upper irrigation works run out of the hill, and here they have
-  fallen in. A whole stretch of the <ansi fg="itemname">collapsed channel</ansi>
+  fallen in. A whole stretch of the collapsed channel
   lies buried under a grey slide of rock and slumped earth, the fitted stones of
-  the aqueduct snapped and shouldered aside. You can hear water somewhere under
-  the rubble, trapped and muttering, with nowhere to go. Above the slide the
-  channel still runs full and bright; below it, the stone bed lies bone-dry all
+  the aqueduct snapped and shouldered aside. You can hear the trapped water
+  somewhere under the rubble, muttering, with nowhere to go. Above the slide the
+  channel still runs full and bright; below it, the dry bed lies bare stone all
   the way down toward the farms.
 biome: land
 coord: {x: -10, y: -38, z: 0}
@@ -35,6 +35,9 @@ nouns:
     stone bleached and dusty, a thin green stain of long-dead weed along the
     bottom where water used to stand. It points like an accusing finger straight
     down at the farms that are going without.
+noun_labels:
+  the collapsed channel: Chan- nel
+  the trapped water: Water
 idlemessages:
 - Water mutters somewhere deep under the fallen rock, going nowhere.
 - A trickle weeps from the foot of the slide and vanishes into the dust.

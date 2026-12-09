@@ -2,20 +2,20 @@ roomid: 5529
 zone: New Plymouth Docks
 title: The Wharf Steps
 description: >
-  The steps drop away from the tar yard's noise and deliver you to
-  a narrow ledge above the water: stone, old, with the hollow of
-  generations of sitting worked into the <ansi fg="itemname">worn
-  steps</ansi> at their midpoint. The dock noise stays above;
-  something about the angle and the building-backs channels it away,
-  and what arrives down here instead is the sound of the harbor:
-  water on stone, a distant call across the anchorage, the creak
-  of a rope under load somewhere to the west. From this ledge the
-  city falls away upward and the harbor opens, and at the right
-  hour the three moons stand over the anchorage in a line, each one
-  doubled in the <ansi fg="itemname">harbor water</ansi> below:
-  three lights, and three reflections, and the water moving between
-  them without particular interest in the arithmetic. The only way
-  back is east.
+  The steps drop away from the tar yard's noise and deliver you to a narrow
+  ledge above the water: stone, old, with the hollow of generations of sitting
+  worked into the worn steps at their midpoint. People stop here rather than
+  pass through, because the city does not often offer rest. The edges of each
+  step are still angular; only the center has been worn. The dock noise stays
+  above;
+  something about the angle and the building-backs channels it away, and what
+  arrives down here instead is the sound of the harbor: water on stone, a
+  distant call across the anchorage, the creak of a rope under load somewhere
+  to the west. From this ledge the city falls away upward and the harbor
+  opens, and at the right hour the three moons stand over the anchorage in a
+  line, each one doubled in the harbor water below: three lights, and three
+  reflections, and the water moving between them without particular interest
+  in the arithmetic. The only way back is east.
 biome: city_backstreet
 coord:
   x: -20
@@ -25,14 +25,6 @@ exits:
   east:
     roomid: 5527
 nouns:
-  worn steps: Stone steps of old construction, the tread at the
-    midpoint hollowed smooth by years of people sitting where you
-    are sitting now, not passing through but stopping, the way
-    you do when a place offers rest and the city does not often
-    offer it. The edges of each step are still angular; only the
-    center has been worn, which says something about how people
-    have chosen to occupy this particular bit of stone over a
-    long time.
   harbor water: The harbor below the ledge, black at night,
     grey-green in daylight, but always with that particular
     quality of harbor water, which is to say water that has been

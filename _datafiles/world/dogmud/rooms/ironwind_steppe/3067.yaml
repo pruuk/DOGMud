@@ -31,6 +31,8 @@ spawninfo:
 - mobid: 218
 - mobid: 218
 - mobid: 222
+noun_labels:
+  tripwires: Trip- wires
 idlemessages:
 - A pebble drops from above and bounces off the stone floor.
 - The narrow walls feel like they are closing in.

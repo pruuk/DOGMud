@@ -2,18 +2,15 @@ roomid: 6408
 zone: New Plymouth Sewers
 title: The Junction Vault
 description: >
-  Three flows meet beneath a brick <ansi fg="itemname">dome</ansi>
-  here, and the vault gives their meeting a voice: a layered,
-  continuous rush that arrives from every direction at once and makes
-  a stranger of your own footsteps. Water enters from the northeast
-  and from somewhere behind the west wall, folds together in a slow
-  <ansi fg="itemname">confluence</ansi> at the chamber's center, and
-  leaves southwest with its argument settled. Below the familiar
-  colonial brick, at the waterline, runs a course of <ansi
-  fg="itemname">old stonework</ansi>: grey
-  blocks fitted without mortar, tight as a held breath, in a style
-  that matches nothing above them. The brick was built on top of it,
-  the way a thing is built on whatever was already there.
+  Three flows meet beneath a brick dome here, and the vault gives their
+  meeting a voice: a layered, continuous rush that arrives from every
+  direction at once and makes a stranger of your own footsteps. Water enters
+  from the northeast and from somewhere behind the west wall, folds together
+  in a slow confluence at the chamber's center, and leaves southwest with its
+  argument settled. Below the familiar colonial brick, at the waterline, runs
+  a course of old stonework: grey blocks fitted without mortar, tight as a
+  held breath, in a style that matches nothing above them. The brick was built
+  on top of it, the way a thing is built on whatever was already there.
 biome: sewer
 coord:
   x: -16
@@ -42,6 +39,10 @@ nouns:
     share or continue. It is plainly older than the vault, older than
     the quarter, and the water has been failing to wear it down for
     all that time.
+  flows: ":confluence"
+noun_labels:
+  confluence: Flows
+  old stonework: Stone- work
 idlemessages:
 - The three flows shift their balance and the vault's voice changes
   pitch, settling into a new agreement.

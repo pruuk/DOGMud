@@ -3,15 +3,15 @@ zone: Stillwater Marsh
 title: Black Pool
 description: >
   North of the Clam Beds the marsh floor drops without warning
-  into a small deep hollow, the <ansi fg="itemname">black-pool</ansi>,
-  perhaps three paces across, its <ansi fg="itemname">dark-water</ansi>
+  into a small deep hollow, the black-pool,
+  perhaps three paces across, its dark-water
   the colour of strong tea and its bottom invisible regardless of
   the light above. Cool air rises off the surface even in summer,
   a degree or two colder than the surrounding marsh. The
-  <ansi fg="itemname">peat-rim</ansi> at the pool's edge is thick
+  peat-rim at the pool's edge is thick
   and soft. Foragers work it from the rim with long poles, reaching
   down to where they believe the bottom to be. Somewhere in the
-  depths there is a <ansi fg="itemname">mussel-bed</ansi>, visible
+  depths there is a mussel-bed, visible
   only as a darker patch in the dark water when the angle is right.
   These are the particular freshwater mussels that occasionally produce the
   Stillwater black pearl, rare enough that a single find changes a
@@ -63,6 +63,8 @@ nouns:
     water fast. The foragers know to kneel at the firmest
     point and reach with poles rather than leaning over the
     edge. The peat smells of deep time and cold water.
+noun_labels:
+  mussels: Mus- sels
 spawninfo:
 - mobid: 379
 idlemessages:

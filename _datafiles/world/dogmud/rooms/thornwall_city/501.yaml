@@ -45,6 +45,9 @@ nouns:
     are serviceable but coated in a thin film of fresh resin that
     oozes from the walls continuously. Every third hold has a smear
     of something dark, like old blood, or just mud.
+noun_labels:
+  rope fragments: Frag- ments
+  footholds: Foot- holds
 idlemessages:
 - The resin walls pulse faintly with trapped bioluminescence, slow as breath.
 - A bead of fresh resin detaches from the wall and falls into the dark below.

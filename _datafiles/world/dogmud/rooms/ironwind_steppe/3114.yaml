@@ -33,6 +33,9 @@ nouns:
     mounds and ridges, some crystalline, others chalky. Dark
     stains and scratched areas show where the wyrm rests,
     its massive body leaving impressions in the softer stone.
+noun_labels:
+  vibration: Vibra- tion
+  deposits: Depos- its
 spawninfo:
 - mobid: 229
 - mobid: 227

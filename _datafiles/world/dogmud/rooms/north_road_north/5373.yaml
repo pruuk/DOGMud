@@ -4,10 +4,10 @@ title: The Rolling Pasture Road
 description: >
   The hedgerows fall back and the country opens out all at once.
   Broad pasture rolls north and west, stitched together by low
-  <ansi fg="itemname">drystone walls</ansi> and clipped hedge
+  drystone walls and clipped hedge
   lines that stretch to the horizon. On the east shoulder a
-  heavy wooden <ansi fg="itemname">farm gate</ansi> marks where
-  a mud track cuts off into a grazed field. Brown-and-white
+  heavy wooden gate marks where a muddy farm track cuts off
+  into a grazed field. Brown-and-white
   cattle stand in the near distance, motionless as fence posts
   except for the slow turn of a head. The road curves gently
   north around a low rise, wagon ruts pressed deep into the
@@ -43,6 +43,8 @@ nouns:
     road with the mild, incurious patience of animals that
     have seen wagons every day of their lives. One turns its
     head to follow your passage, then looks away.
+noun_labels:
+  drystone walls: Walls
 idlemessages:
 - The wind comes in low from the northwest, bending the
   roadside grass in long slow waves.

@@ -10,11 +10,11 @@ description: >
   the city's need, the turnover higher in winter.
   The room smells of clean wool and the same
   medicinal herb that moves through the chapel's
-  air. A <ansi fg="itemname">water-cabinet</ansi>
+  air. A water-cabinet
   against the north wall holds the healers' working
   materials, such as clean cloth, prepared compounds,
   a ceramic water jar refilled each morning. Small
-  <ansi fg="itemname">recovery-notes</ansi> are
+  recovery-notes are
   tucked beside each occupied bed. They are not medical
   records but instructions for the recovering:
   when to rise, what to eat, what to return for.
@@ -58,6 +58,9 @@ nouns:
     anyway. The healers' practice is to write
     them regardless, and to read them aloud on
     the daily round.
+noun_labels:
+  water cabinet: Cabi- net
+  recovery notes: Notes
 idlemessages:
 - The recovery room is quiet, the kind of quiet
   that is actively produced by a room built for

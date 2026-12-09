@@ -7,14 +7,14 @@ description: >
   approach to non-functional things. The floor is at
   the ambient temperature of the building, which the
   armoury below keeps warmer than the street. A
-  <ansi fg="itemname">weapons-stand</ansi>
+  weapons-stand
   in the east corner holds what are clearly personal
   arms: a short-blade, a buckler, and a longer piece
   in a worn leather scabbard. They are distinct from the shop
   inventory by the conspicuous absence of a price card.
   The desk along the north wall holds ordering records
   and a stack of
-  <ansi fg="itemname">assay-notes</ansi>,
+  assay-notes,
   which are Ostry's written evaluations of pieces brought in
   for valuation, filed in order and marked by outcome.
   The room is spare in the way of someone who spends
@@ -45,6 +45,8 @@ nouns:
     no diplomatic padding. The bottom line of the top
     sheet reads "do not offer less" without elaborating
     on the consequences of the instruction.
+noun_labels:
+  weapons stand: Stand
 idlemessages:
 - The floor is quiet. From the shop below, faintly,
   the sound of metal against a mounting bracket.

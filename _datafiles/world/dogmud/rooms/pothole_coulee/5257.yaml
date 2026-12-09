@@ -23,11 +23,6 @@ exits:
   east:
     roomid: 5256
 nouns:
-  sump: The flooded dead end, a knee-deep pool of black water filling
-    the pocket wall to wall where the floor has dissolved away by
-    years of seepage. There is no dry crossing and no telling where
-    the bottom is past the near edge, only the cold and the dark
-    below the surface, and whatever lies in it.
   water: Black, still, and very cold, the sump pool carries no
     reflection worth reading. Below its surface the rock crevices
     are magnified and shifted and impossible to place. What glints
@@ -39,8 +34,8 @@ spawninfo:
   message: A tunnel brute rises from the black water's edge, guarding what glints beneath.
   respawnrate: 5 real minutes
 idlemessages:
-- A single drop falls from the ceiling into the <ansi fg="itemname">sump</ansi> and the ripple crosses the whole surface before it dies.
-- The <ansi fg="itemname">water</ansi> stirs faintly, as if something below it shifted, and then goes still.
+- A single drop falls from the ceiling into the sump and the ripple crosses the whole surface before it dies.
+- The water stirs faintly, as if something below it shifted, and then goes still.
 x: 32
 y: 18
 z: -1

@@ -5,11 +5,11 @@ description: >
   The tannery's indoor workroom carries the trade's
   smell: tanning bark and oak liquor and the honest
   note of hides in process. It does not apologize
-  for it. Wooden <ansi fg="itemname">stretching-frames</ansi>
+  for it. Wooden stretching-frames
   run both long walls, each holding a hide pinned taut
   at a different stage of curing; the range from pale
   new stock to deep finished tan is a visual record of
-  the process. The <ansi fg="itemname">preparation-bench</ansi>
+  the process. The preparation-bench
   at the center is wet at the edges from beaming and
   fleshing work, the tools racked above in the exact
   order of use. Beyond the east door, the yard and its
@@ -53,6 +53,9 @@ nouns:
     The bench surface carries the accumulated staining
     of the work, a layered record that no amount of
     washing fully removes.
+noun_labels:
+  stretching frames: Frames
+  preparation bench: Bench
 idlemessages:
 - The smell of the tannery is present and constant,
   tanning bark and hides in process and the labor.

@@ -27,6 +27,8 @@ nouns:
   alcoves: Shallow recesses in the tunnel walls, each large enough for a guard to
     stand in. They are empty now, but iron brackets for torches and weapon racks
     remain. The stone is worn smooth where armoured shoulders once leaned.
+noun_labels:
+  alcoves: Al- coves
 idlemessages:
 - Footsteps echo off the stone walls of the gate tunnel.
 - A cool draft flows through the passage, carrying the sounds of the city ahead.

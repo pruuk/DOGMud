@@ -30,6 +30,8 @@ nouns:
   ditches: Shallow irrigation channels run parallel to the road, carrying water from
     somewhere upstream. The engineering is simple but effective. Some channels are
     dry, suggesting fields that are no longer being worked.
+noun_labels:
+  ditches: Ditch- es
 idlemessages:
 - A farm cart creaks along a side track, loaded with bundled straw.
 - Crows wheel over the fields, arguing loudly over territory.

@@ -9,7 +9,12 @@ description: >
   only thin needles of light. It is dark, damp, and cool,
   not hostile but clearly not meant for people. Animal tracks
   circle the hollow but do not enter it, as if by agreement
-  or instinct. Wolf claw marks score the exposed roots. The
+  or instinct: wolf prints, clear and frequent, and whatever
+  keeps the wolves out, it is consistent. The tree may be the
+  oldest in this stretch of forest. Its moss is springy
+  enough to swallow footsteps, and the hollow breathes cool
+  air upward, as if connected to something deeper
+  underground. Wolf claw marks score the exposed roots. The
   path ends here. There is nowhere deeper to go.
 biome: dense_forest
 coord:
@@ -20,14 +25,6 @@ exits:
   south:
     roomid: 4033
 nouns:
-  hollow: A depression between the roots of an enormous old
-    tree, perhaps the oldest in this stretch of forest. Thick
-    moss carpets the hollow in a springy layer that swallows
-    footsteps. Animal tracks (wolf prints, clear and
-    frequent) circle the hollow but none enter it. Whatever
-    instinct keeps the wolves away, it is consistent. The
-    hollow breathes cool air upward, as if connected to
-    something deeper underground.
   roots: Massive roots half-exposed by erosion, thick as a
     person's torso. Claw marks score the bark in parallel
     lines, wolves use these roots as marking posts, dragging

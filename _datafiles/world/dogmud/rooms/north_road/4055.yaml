@@ -36,6 +36,8 @@ nouns:
     The far bank is twenty yards away, lost in the shadow
     of more willows. A log drifts past, slow and deliberate,
     turning in the current.
+noun_labels:
+  willows: Wil- lows
 spawninfo:
   - mobid: 326
     respawnrate: 4h

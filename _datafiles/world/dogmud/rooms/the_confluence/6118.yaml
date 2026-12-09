@@ -23,8 +23,8 @@ nouns:
     it. The surface is smooth from river weather and from the ropes
     that have been tied to it for a very long time. Dockers loop
     their lines around it without a second thought. On the east
-    face, sheltered from the worst of the weather, a pattern is
-    just legible: nested rings, worn almost smooth.
+    face, sheltered from the worst of the weather, a mark is just
+    legible: nested rings, worn almost smooth.
   the mark: >
     Carved into the sheltered east face of the old stone: a series
     of concentric rings, the outermost three clear, the inner work
@@ -33,6 +33,8 @@ nouns:
     carving is deep enough to have survived decades of river weather,
     but no one tends it. The Quayfolk moor their skiffs to the same
     stone daily and do not remark on it.
+noun_labels:
+  the mooring stone: Stone
 idlemessages:
 - The river moves past the mole end without hurry, dark and wide.
 - A skiff line tied to the old mooring-stone shifts and resettles.

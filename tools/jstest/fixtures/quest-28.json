@@ -22,12 +22,12 @@
     {
       "id": "looked",
       "description": "You took in the room around you.",
-      "hint": "Words shown in a different color in a room are things you can look at. Type look guide.",
+      "hint": "Words shown in a different color in a room are things you can look at. Type look hands.",
       "destination": {}
     },
     {
       "id": "examined",
-      "description": "You looked closely at your guide. Reading is the first survival skill.",
+      "description": "You looked closely at what was in front of you. Reading is the first survival skill.",
       "hint": "A close look often shows more. Type look stone to look closer, or type north to walk on.",
       "destination": {}
     },
@@ -312,7 +312,7 @@
     {
       "event": "look_at",
       "room": 6258,
-      "noun": "guide",
+      "noun": "hands",
       "conditions": {
         "has": [
           "28-looked"
@@ -326,7 +326,7 @@
           "grant": "28-examined"
         },
         {
-          "actor": "Wiry, plain-dressed, patient, and warm in a way nothing else here is. This is Dewey, your guide, who came through this grey place once as frightened and brand-new as you are now, and never quite left the threshold. Someone has to catch the next ones as they wake. He watches you with the easy attention of a person who has done this many times and still means every bit of it."
+          "actor": "You turn your hands over. They are half-there: the grey light shows through them at the edges, firming up even as you watch, as if you are being remembered back into a body. Whatever this place is, you are not finished arriving."
         },
         {
           "npc_say": {
@@ -360,7 +360,7 @@
             "mob": 9491,
             "lines": [
               {
-                "text": "Good. See the words shown in a different color? Those are things you can look at more closely. Try one. Type look guide."
+                "text": "Good. See the words shown in a different color? Those are things you can look at more closely. Try one. Type look hands."
               }
             ]
           }

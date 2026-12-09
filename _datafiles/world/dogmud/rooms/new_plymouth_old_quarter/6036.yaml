@@ -2,24 +2,18 @@ roomid: 6036
 zone: New Plymouth Old Quarter
 title: The Pre-Founding Stonework
 description: >
-  The cellar opens westward into a gallery of stonework
-  older than the colony, older than the buried quarter
-  above, older than any structure the colony has
-  catalogued or acknowledged. The <ansi fg="itemname">
-  dressed courses</ansi> are massive: each block a pace
-  or more in length, fitted in dry courses without mortar
-  on a geometry that does not correspond to anything
-  above. The builders used a different module: different
-  proportions, different corner logic. What they
-  built was organized around purposes the colonial plan
-  does not share. The <ansi fg="itemname">vault</ansi>
-  rises higher here than in the cellar, the cut clean
-  and dry despite the depth and the flood at the floor.
-  Along the base of the far wall, where the flood laps,
-  a seam of <ansi fg="itemname">gray material</ansi>
-  runs at the waterline: not stone, not metal, set into
-  the lowest courses as a continuous element that passes
-  through the joints and is not interrupted by them.
+  The cellar opens westward into a gallery of stonework older than the colony,
+  older than the buried quarter above, older than any structure the colony has
+  catalogued or acknowledged. The dressed courses are massive: each block a
+  pace or more in length, fitted in dry courses without mortar on a geometry
+  that does not correspond to anything above. The builders used a different
+  module: different proportions, different corner logic. What they built was
+  organized around purposes the colonial plan does not share. The vault rises
+  higher here than in the cellar, the cut clean and dry despite the depth and
+  the flood at the floor. Along the base of the far wall, where the flood
+  laps, a seam of gray material runs at the waterline: not stone, not metal,
+  set into the lowest courses as a continuous element that passes through the
+  joints and is not interrupted by them.
 biome: dungeon
 coord:
   x: -25
@@ -62,6 +56,9 @@ nouns:
     integral element and has been there since the
     courses were laid. The colony has not encountered
     it because the colony has never dug this deep.
+noun_labels:
+  dressed courses: Cour- ses
+  gray material: Mate- rial
 idlemessages:
 - The vault overhead is dry. The floor is not, but
   the vault does not seem to know it.

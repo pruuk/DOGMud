@@ -7,18 +7,18 @@ description: >
   earth where the ground has been worked and walked to nothing.
   It settles on the tongue and the back of the throat before
   you have taken ten steps. The great
-  <ansi fg="itemname">brick-kilns</ansi> stand at the north
+  brick-kilns stand at the north
   edge. They are squat round towers of their own fired product, each
   breathing pale smoke from its vents in a slow steady
   exhalation, the heat off them a physical weight from three
   paces. Between the kilns and the road, long open
-  <ansi fg="itemname">moulding-sheds</ansi> run east to west,
+  moulding-sheds run east to west,
   the rhythmic slap of clay against board carrying from within.
-  Beyond them, <ansi fg="itemname">clay-pits</ansi> open in
+  Beyond them, clay-pits open in
   the earth, wide and red and wet, their walls shored with
   timbers, ochre water standing in the pit floors. In the open
   ground between the sheds and the kilns,
-  <ansi fg="itemname">drying racks</ansi> carry hundreds of
+  drying racks carry hundreds of
   freshly-struck green bricks set on edge, waiting for the
   kilns to clear.
 biome: land
@@ -66,6 +66,8 @@ nouns:
     quite different from the red dust above. Rope rigs at the
     pit-rim haul the filled corves up to the moulding-sheds
     in a continuous slow chain.
+noun_labels:
+  moulding sheds: Sheds
 idlemessages:
 - A kiln vents a slow billow of pale smoke and the wind
   carries it flat across the yard.

@@ -31,6 +31,9 @@ nouns:
     the skin prickles and every animal part of you says away. It does not
     strike at you on purpose. It does not need to. It is enough to be
     standing where it wants to go.
+  machines: ":machinery"
+noun_labels:
+  machinery: Ma- chines
 idlemessages:
 - A thread of blue-white arcs the passage and is gone, and the air tightens.
 - The dead machinery in the walls crawls and stings and will not settle.

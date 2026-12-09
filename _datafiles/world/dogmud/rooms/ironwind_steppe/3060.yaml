@@ -8,7 +8,8 @@ description: A narrow gap between two walls of dark basalt opens into
   smooth by water and wind. The passage is barely wide enough for
   two people abreast, and the walls block the steppe wind, creating
   a sudden, oppressive stillness. Shadows pool in the narrow
-  channel.
+  channel. The gap's edges are worn smooth by wind and water, and a
+  single person could easily hold it.
 biome: cliffs
 coord:
   x: 16
@@ -26,9 +27,6 @@ nouns:
     pocked with small holes where gas bubbles were trapped as
     the lava cooled. The stone is rough enough to provide
     handholds but too hard to scratch.
-  gap: The entrance to the coulee system, a narrow split in
-    the volcanic rock that could easily be defended by a single
-    person. The edges are worn smooth by wind and water.
 spawninfo:
 - mobid: 217
 - mobid: 220

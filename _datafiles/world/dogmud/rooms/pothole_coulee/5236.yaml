@@ -10,7 +10,8 @@ description: >
   crossing and recrossing in the open. Camp-signs litter the ground:
   more cold fire-rings, picked bones, a lean-to of brush gone grey, a notched
   post where someone has been keeping a tally of something. It is the
-  busiest, and so the most watched, stretch of the wash. Lower ground lies
+  busiest, and so the most watched, stretch of the wash, and the worst
+  place on the climb to be caught alone. Lower ground lies
   west; the cistern sits below to the southwest; the climb to the tower
   goes on east.
 biome: cliffs
@@ -26,9 +27,6 @@ exits:
   east:
     roomid: 5237
 nouns:
-  wash: The broad open pan of gravel where the canyon widens, the hub of
-    all the foot-traffic on the climb. Everything the squatters do crosses
-    this ground, which makes it the worst place to be caught alone.
   trails: Footworn threads beaten pale into the gravel, running off toward
     water and hollow and tower and back. They cross and tangle in the
     open, a map of comings and goings, all of them belonging to people
@@ -50,6 +48,6 @@ spawninfo:
   message: A bandit squatter shoulders into the open, spoiling for a fight.
   respawnrate: 5 real minutes
 idlemessages:
-- Wind crosses the open <ansi fg="itemname">wash</ansi> and worries the grey brush of the lean-to with a dry rattle.
+- Wind crosses the open wash and worries the grey brush of the lean-to with a dry rattle.
 x: 53
 y: 18

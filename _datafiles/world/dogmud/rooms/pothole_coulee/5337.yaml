@@ -36,10 +36,12 @@ nouns:
     portion lost to weathering and distance. The narrative they tell
     is dense and detailed enough that the tradition-keeper spends time
     here most days, still learning it.
+noun_labels:
+  carvings: Carv- ings
 idlemessages:
-- The <ansi fg="cyan">shadow</ansi> of the tall stone stretches north across the green
+- The shadow of the tall stone stretches north across the green
   and marks, briefly, the exact center of the mustering space.
-- Running a hand along the lowest <ansi fg="cyan">carvings</ansi>, you feel the depth
+- Running a hand along the lowest carvings, you feel the depth
   of the cuts. These were made deliberately, meant to last, and
   they have.
 - The wind at the base of the tall stone eddies in a tight circle,

@@ -13,7 +13,10 @@ description: >
   shadows where something very hot passed close, a rind of frost still
   clinging in the northern quarter, a branching crack where
   lightning or something like it once skipped across the floor. A thousand
-  practiced spells have left their signatures here.
+  practiced spells have left their signatures here. The curved walls
+  catch and return sound in a way that flat walls don't: your own
+  breath comes back to you half a beat after you take it. The chamber
+  was built to hold focus, to let nothing scatter outward.
 biome: fort
 # 2026-10-17 newbie quest audit (B1): quest 44 casts at the mote here, and an
 # aimed cast needs full sight. The glowing runes (see the description) light
@@ -45,14 +48,10 @@ nouns:
   runes: The runes are pressed deep into the inner ring, one at each
     cardinal point. Each holds a soft, cold light of its own, steady as
     a lamp, and the light does not flicker or fade.
-  chamber: The curved walls catch and return sound in a way that flat
-    walls don't. Your own breath comes back to you half a beat after
-    you take it. The chamber was built to hold focus, to let nothing
-    scatter outward.
 idlemessages:
-- The air inside the <ansi fg="cyan">mark</ansi> is a degree cooler than the rest of the chamber.
+- The air inside the mark is a degree cooler than the rest of the chamber.
 - A faint crackle runs along the frost in the northern quarter and goes still again.
-- The <ansi fg="cyan">chamber</ansi> holds a hush that feels less like absence and more like attention.
+- The chamber holds a hush that feels less like absence and more like attention.
 - Scorch and frost and the old branching of a lightning-crack. The floor is a record of work done here.
 x: 43
 y: 16

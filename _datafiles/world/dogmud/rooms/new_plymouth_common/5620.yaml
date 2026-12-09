@@ -9,12 +9,12 @@ description: >
   herb-warm and faintly medicinal, with a wood-smoke
   undertone from a small brazier in the corner that
   keeps the room above damp. A low
-  <ansi fg="itemname">cot</ansi> stands against the
+  cot stands against the
   near wall, the blanket folded flat and tight in the
   way of someone who expects to need it quickly and
   cannot afford to have it tangled. Across the room
   a shelf holds a row of
-  <ansi fg="itemname">unlabeled jars</ansi>, stoppered
+  unlabeled jars, stoppered
   clay and green glass and one of clear, all without
   markings, all evidently known by smell and position.
   No questions are asked here. The curtained door leads
@@ -46,6 +46,8 @@ nouns:
     distance. A mortar and pestle sits at the end of
     the shelf with a residue in it that is still faintly
     damp. She was working not long ago.
+noun_labels:
+  unlabeled jars: Jars
 idlemessages:
 - The brazier in the corner puts out a thin, even
   warmth and a smell of something resinous added to

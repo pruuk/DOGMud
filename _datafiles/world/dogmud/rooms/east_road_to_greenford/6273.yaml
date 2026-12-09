@@ -28,7 +28,7 @@ nouns:
     and self-contained, like something that has been
     happening for a very long time without you.
   the river: >
-    Wide and silver below the ridge, the Greenford river
+    Wide and silver below the ridge, the river
     runs with a speed that is visible even from here. You
     can see the current-shear where the main channel meets
     the slower water near the bank. The bridge sits at the
@@ -51,6 +51,10 @@ nouns:
     darkened at the base, lighter where courses were added
     or repaired in later years. From here it looks steady
     and entirely indifferent to the distance between you.
+  univ: ":university"
+noun_labels:
+  greenford: Green- ford
+  university: Univ
 idlemessages:
 - The university tower stands out against the sky, its upper face catching what light there is.
 - The bridge is there below. The town is past it and across.

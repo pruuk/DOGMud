@@ -6,11 +6,11 @@ description: >
   the open stalls taper to a blank wall and a wider
   junction where the road continues toward the Central
   Square and the Merchant Quarter beyond, though that
-  way is not yet open. A lone <ansi fg="itemname">lamp-post</ansi>
+  way is not yet open. A lone lamp-post
   stands at the junction, its iron arm angled to light
   the transition between districts, unlit now in the
   daytime. The wall beside it carries several seasons'
-  worth of broadsheet notices and the <ansi fg="itemname">paste-residue</ansi>
+  worth of broadsheet notices and the paste-residue
   of older ones beneath, a stratigraphic record of the
   quarter's affairs printed in small runs and glued over
   one another without apology. West, the stall-stretch
@@ -47,6 +47,8 @@ nouns:
     city surveyor's seal on what appears to be a public
     posting. The date is from before the last building
     work on the street. Someone was warning of something.
+noun_labels:
+  paste residue: Resi- due
 idlemessages:
 - The junction at the east end is quieter than the stall-
   stretch. Foot-traffic crosses rather than lingering.

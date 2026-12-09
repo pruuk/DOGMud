@@ -3,17 +3,15 @@ zone: South Road
 title: The Vineward Bend
 description: >
   The road swings east around a warm south-facing slope, and the whole
-  hillside above it is given over to vines. They come down almost to the
-  verge in long ordered ranks, gnarled old <ansi fg="itemname">vine
-  stocks</ansi> trained along low wires, their broad leaves cupping the
-  heat and their fruit hanging in tight green clusters just beginning to
-  blush. The smell is of hot leaf and dust and the faint sourness of last
-  year's pressings; the ground between the rows is bone-dry and pale, for
-  the vine, unlike the valley's thirsty crops, is left wanting on purpose
-  to sweeten what it bears. At the bend's outer edge a stone
-  <ansi fg="itemname">field-shrine</ansi> guards the vineyard's corner,
-  and a <ansi fg="itemname">drystone gap</ansi> in the boundary wall lets
-  the pickers' path through to the rows.
+  hillside above it is given over to vines. They come down almost to the verge
+  in long ordered ranks, gnarled old vine stocks trained along low wires,
+  their broad leaves cupping the heat and their fruit hanging in tight green
+  clusters just beginning to blush. The smell is of hot leaf and dust and the
+  faint sourness of last year's pressings; the ground between the rows is
+  bone-dry and pale, for the vine, unlike the valley's thirsty crops, is left
+  wanting on purpose to sweeten what it bears. At the bend's outer edge a
+  stone field-shrine guards the vineyard's corner, and a drystone gap in the
+  boundary wall lets the pickers' path through to the rows.
 biome: land
 coord: {x: -8, y: -25, z: 0}
 exits:
@@ -41,6 +39,8 @@ nouns:
     Under a slab you find a coil of binding-twine, a blunt pruning-knife,
     and a stoppered gourd of water gone warm, the small kit a vineyard hand
     leaves where it will be wanted again tomorrow.
+noun_labels:
+  drystone gap: Gap
 idlemessages:
 - A lizard suns itself motionless on the warm coping of the wall, then is
   gone too fast to follow.

@@ -33,6 +33,8 @@ nouns:
   mycelium: A white mat of fungal threads covering the cave
     floor, soft and slightly springy underfoot. The mycelium
     connects all the visible fungi in an underground network.
+noun_labels:
+  mycelium: Myce- lium
 spawninfo:
 - mobid: 225
 - mobid: 226

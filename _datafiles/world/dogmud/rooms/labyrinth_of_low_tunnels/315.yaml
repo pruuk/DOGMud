@@ -29,6 +29,8 @@ nouns:
   equipment: Scraps of gear taken from the dead or the fled. A bent knife. A torn
     strap. A boot. Nothing intact, nothing valuable. The useful parts have been
     stripped and repurposed. These are the leftovers, mounted as warnings.
+noun_labels:
+  equipment: Equip- ment
 idlemessages:
 - The empty eye sockets of the mounted skulls catch shadows and seem to follow movement.
 - A strip of leather hanging from a bone peg sways gently, though there is no breeze.

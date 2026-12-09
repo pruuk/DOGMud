@@ -7,7 +7,8 @@ description: The ridge's southern slope is gentler than the western
   small stones slide underfoot with every step. A few larger
   boulders provide anchoring points where soil has accumulated
   and grass has taken hold. The wind is blocked by the ridge
-  crest above, making this slope relatively sheltered.
+  crest above, making this slope relatively sheltered. The descent is
+  treacherous and the climb exhausting.
 biome: cliffs
 coord:
   x: 15
@@ -21,12 +22,11 @@ exits:
   east:
     roomid: 3042
 nouns:
-  slope: A gravel-covered slope descending southward, steep enough
-    to require careful footwork. The loose stone shifts and slides,
-    making the descent treacherous but the climb exhausting.
   boulders: Large stones embedded in the slope, providing stable
     footing and small sheltered spots where grass and wildflowers
     grow in the accumulated soil.
+noun_labels:
+  boulders: Boul- ders
 spawninfo:
 - mobid: 212
 - mobid: 232

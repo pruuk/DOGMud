@@ -8,7 +8,10 @@ description: >
   the light into green-gold dapples that shift with the wind.
   The air is cooler here, heavy with the scent of leaf mold
   and damp earth. The path is well-worn by years of foot
-  traffic, beaten smooth and clear of undergrowth. Behind
+  traffic, beaten smooth and clear of undergrowth by
+  foragers, herb-gatherers, and children playing in the
+  woods. The soil is dark and packed, scattered with fallen
+  leaves that are quickly trampled into the earth. Behind
   you, the hamlet is still visible through the trees. Ahead,
   the forest deepens.
 biome: forest
@@ -22,11 +25,6 @@ exits:
   north:
     roomid: 4030
 nouns:
-  path: A narrow but clear trail beaten into the forest floor
-    by years of foot traffic. Foragers, herb-gatherers, and
-    children playing in the woods have worn this track smooth.
-    The soil is dark and packed, scattered with fallen leaves
-    that are quickly trampled into the earth.
   canopy: Mixed hardwood and evergreen branches interlocking
     overhead, forming a nearly continuous ceiling of leaves
     and needles. Light filters through in shifting dapples,

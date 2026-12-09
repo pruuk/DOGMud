@@ -30,10 +30,10 @@ nouns:
     can name. Standing still, you notice it rises and falls on no wind,
     no breath, as though the grove itself is sustaining a long exhalation.
 idlemessages:
-- The <ansi fg="cyan">hum</ansi> rises a half-step, then settles, as though acknowledging you.
+- The hum rises a half-step, then settles, as though acknowledging you.
 - Light drifts down through the canopy a moment too late, pooling where you
   stood a breath before.
-- One of the <ansi fg="cyan">trees</ansi> near the path's edge shifts almost imperceptibly, bark
+- One of the trees near the path's edge shifts almost imperceptibly, bark
   catching no wind.
 x: 42
 y: 14

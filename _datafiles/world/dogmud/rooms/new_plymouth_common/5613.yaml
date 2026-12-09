@@ -8,15 +8,15 @@ description: >
   buildings press close, upper stories leaning until
   the sky between them narrows to a stripe, and across
   that stripe the
-  <ansi fg="itemname">washing lines</ansi> run level
+  washing lines run level
   upon level, every household's week strung out
   overhead in grey and faded color. At street level a
   communal
-  <ansi fg="itemname">stoop</ansi> fronts the nearest
+  stoop fronts the nearest
   block, its steps worn hollow in the center by the
   same boot-weight landing for forty years. Behind
   the ground-floor entrance a
-  <ansi fg="itemname">barricaded stairwell</ansi>
+  barricaded stairwell
   blocks the way up, with planks crossed and a notice nailed,
   but the boards are working loose at one corner, and
   something above shifts its weight as if it has heard
@@ -61,6 +61,9 @@ nouns:
     its weight across a floor that should be empty,
     pauses as if it has heard you listening, and then
     continues.
+noun_labels:
+  washing lines: Lines
+  barricaded stairwell: Stair- well
 idlemessages:
 - A window opens two floors up; an arm reaches out,
   shakes something that billows briefly, and withdraws.

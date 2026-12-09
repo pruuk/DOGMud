@@ -153,10 +153,12 @@ problem the rule above forbids; hints now use a separate `SendText` path.
 [[feedback_hint_voice]]
 
 Discoverability extends past dialogue into room content: quest engine
-`look_at` triggers do an exact string match on the player's typed
-noun, with no fuzzy matching or alias resolution (that forgiveness happens
-in the room's `FindNoun`/`FindHiddenNoun`, which runs after the trigger has
-already fired on the raw noun). Author hidden_noun keys as single intuitive
+`look_at` triggers match the player's typed noun (or its singular/plural
+spelling), or the visible room noun every typed word names
+(`Room.NounNamedBy`: aliases, plurals, a leading article, with or without an
+apostrophe). A hidden noun gets none of that forgiveness: its trigger
+matches only the typed noun, and look's own resolver (`Room.FindLookNoun`)
+runs after the trigger has already fired on it. Author hidden_noun keys as single intuitive
 words (`carving`, not `bench-vise carving`), put a `` Try `look <key>`. ``
 hint at the end of the hidden_description, and write one `look_at`
 trigger per plausible noun variant a player might type (`altar stone`,

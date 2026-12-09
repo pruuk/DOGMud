@@ -11,8 +11,12 @@ description: >
   no gap, and no continuation beyond it. The
   residential streets open north to College Row,
   east toward the walled garden, and west toward
-  the quieter lane. Examine the wall or the
-  lane-end.
+  the quieter lane. Looking back north, College
+  Row opens up toward the tea house and the
+  blue-doored corner; west, the quieter lane
+  branches toward the last houses. This end of
+  the street is where people turn back, not where
+  they find a way through. Examine the wall.
 biome: city_backstreet
 coord: {x: 22, y: -86, z: 2}
 exits:
@@ -32,16 +36,6 @@ nouns:
     need to. The garden behind it is private
     and has always been private, and the wall
     makes this clear without effort.
-  the lane end: >
-    The point where the cobbled lane runs out
-    against the garden wall. The street simply
-    ends here, giving no further passage. Looking
-    back north along College Row, the row opens
-    up toward the tea house and the blue-doored
-    corner. Looking west, the quieter lane
-    branches toward the last houses. This end
-    of the street is where people turn back,
-    not where they find a way through.
 idlemessages:
 - A sparrow picks at the moss on the top course of the wall, unconcerned.
 - Nothing stirs on the other side of the wall; the private garden is quiet.

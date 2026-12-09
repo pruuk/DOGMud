@@ -10,11 +10,11 @@ description: >
   between the root-buttresses underfoot is the only
   evidence of prior passage, and even that looks old.
   Against one of the great trees a set of
-  <ansi fg="itemname">claw marks</ansi> rake the bark
+  claw marks rake the bark
   from above head-height to the base of the trunk:
   four parallel gouges, the exposed wood still pale and
   not yet hardened. Nearby a
-  <ansi fg="itemname">picked-clean bone</ansi> rests in
+  picked-clean bone rests in
   the leaf-litter, its joints cracked open and emptied.
   Whatever ate here was in no hurry to leave. The forest
   around it is quiet in the way that has nothing to do
@@ -52,6 +52,8 @@ nouns:
     nothing moved it afterward. The leaf-litter around
     it carries the faint sweet-rank smell of recent
     feeding.
+noun_labels:
+  picked clean bone: Bone
 idlemessages:
 - The canopy overhead is absolutely still. No wind
   reaches the ground here.

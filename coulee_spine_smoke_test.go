@@ -332,7 +332,7 @@ const (
 	byButtonLines lessonWords = iota
 	// byTypedWords: look dewey, get token, consider effigy, attack effigy.
 	byTypedWords
-	// byRoomWord: look guide (the room word, O19), then typed words.
+	// byRoomWord: look hands (the room word, O19), then typed words.
 	byRoomWord
 )
 
@@ -377,21 +377,21 @@ func (w *spineWalk) floorRef(itemId int) string {
 	return it.ShorthandId()
 }
 
-// lessonsToBy is lessonsTo with the four action lessons (look at the guide,
-// get the token, consider and attack the effigy) run through the command
-// dispatcher by the given words, so each counts only if the command itself
-// raises the event its step keys on (O14).
+// lessonsToBy is lessonsTo with the four action lessons (look at Dewey or
+// your hands, get the token, consider and attack the effigy) run through the
+// command dispatcher by the given words, so each counts only if the command
+// itself raises the event its step keys on (O14).
 func (w *spineWalk) lessonsToBy(last string, by lessonWords) {
 	w.t.Helper()
-	lookAtGuide := func() { w.typed("look", w.creatureRef(spineDewey)) }
+	lookLesson := func() { w.typed("look", w.creatureRef(spineDewey)) }
 	getToken := func() { w.typed("get", w.floorRef(2)) }
 	considerEffigy := func() { w.typed("consider", w.creatureRef(9614)) }
 	attackEffigy := func() { w.typed("attack", w.creatureRef(9614)) }
 	switch by {
 	case byTypedWords, byRoomWord:
-		lookAtGuide = func() { w.npc(spineDewey); w.typed("look", "dewey") }
+		lookLesson = func() { w.npc(spineDewey); w.typed("look", "dewey") }
 		if by == byRoomWord {
-			lookAtGuide = func() { w.typed("look", "guide") }
+			lookLesson = func() { w.typed("look", "hands") }
 		}
 		getToken = func() { w.floorItem(2); w.typed("get", "token") }
 		considerEffigy = func() { w.npc(9614); w.typed("consider", "effigy") }
@@ -403,7 +403,7 @@ func (w *spineWalk) lessonsToBy(last string, by lessonWords) {
 	}{
 		{func() { w.issued("hint", "") }, "hinted"},
 		{func() { w.issued("look", "") }, "looked"},
-		{lookAtGuide, "examined"},
+		{lookLesson, "examined"},
 		{func() { w.walkTo(6259) }, "status_prompt"},
 		{func() { w.issued("status", "") }, "statused"},
 		{func() { w.issued("skills", "") }, "skilled"},
@@ -452,7 +452,7 @@ func (w *spineWalk) handInAtLanding() {
 // action lessons count however the player names what they aim at, the lines
 // the touch buttons send (look #N, get !<itemId>:<uuid>, consider #N, attack
 // #N), their own words (look dewey, get token, consider effigy, attack
-// effigy), or the room word guide for the look lesson.
+// effigy), or the room word hands for the look lesson.
 func TestSmoke_Quest28LessonsByButtonLinesAndTypedWords(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -460,7 +460,7 @@ func TestSmoke_Quest28LessonsByButtonLinesAndTypedWords(t *testing.T) {
 	}{
 		{"button lines", byButtonLines},
 		{"typed words", byTypedWords},
-		{"look guide", byRoomWord},
+		{"look hands", byRoomWord},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w := newSpineWalk(t)
@@ -468,6 +468,41 @@ func TestSmoke_Quest28LessonsByButtonLinesAndTypedWords(t *testing.T) {
 			w.offer(spineDewey, "waking_offer", "28-start")
 			w.lessonsToBy("attacked", c.by)
 		})
+	}
+}
+
+// TestSmoke_Quest28LookGuideTeachesNothing (skeptics A-007): with every
+// Dewey noun gone, guide is no word of 6258, so look guide before the hands
+// lesson reaches no room noun and leaves the look step unfinished. Both
+// checks report on their own: a guide look_at trigger ends the command before
+// any noun header, so only the step check catches that.
+func TestSmoke_Quest28LookGuideTeachesNothing(t *testing.T) {
+	w := newSpineWalk(t)
+	w.npc(spineDewey)
+	w.offer(spineDewey, "waking_offer", "28-start")
+	w.lessonsTo("looked")
+
+	var read []string
+	w.pump() // drop anything queued before the look
+	id := events.RegisterListener(events.Message{}, func(e events.Event) events.ListenerReturn {
+		if m, ok := e.(events.Message); ok && m.UserId == w.user.UserId {
+			read = append(read, m.Text)
+		}
+		return events.Continue
+	})
+	w.typed("look", "guide")
+	events.UnregisterListener(events.Message{}, id)
+
+	out := strings.Join(read, "")
+	if len(read) == 0 {
+		t.Fatal("look guide sent the player nothing, so the check below would prove nothing")
+	}
+	t.Logf("look guide in 6258 reads:\n%s", out)
+	if strings.Contains(out, "You look at the") {
+		t.Errorf("look guide in 6258 reached a room noun:\n%s", out)
+	}
+	if got := w.user.Character.QuestProgress[28]; got != "looked" {
+		t.Errorf("look guide moved quest 28 to %q, want it still at looked", got)
 	}
 }
 

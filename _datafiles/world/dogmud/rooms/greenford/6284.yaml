@@ -3,16 +3,16 @@ zone: Greenford
 title: The Climbing Lane
 description: >
   The lane begins its rise here, the packed-earth surface
-  giving way to old cobble as the grade steepens away from
+  giving way to old cobbles as the grade steepens away from
   the river. The buildings on either side press closer as
   the lane climbs: timber-framed fronts, shuttered windows,
-  a carved lintel here and there that dates the street's
+  carved lintels here and there that date the street's
   age. The river smell fades behind you and something drier
   takes over: sun-warmed stone, beeswax from a candlemaker's
   uphill, a hint of library dust that must be coming from
-  further above. Looking up, the square tower of the
-  university is now fully visible above the rooflines,
-  its upper stonework clear against the sky. The town
+  further above. Looking up, the university tower is now
+  fully visible above the rooflines, its square upper
+  stonework clear against the sky. The town
   is above you, and the lane goes up into it.
 biome: city_thoroughfare
 coord: {x: 22, y: -75, z: 0}
@@ -56,6 +56,12 @@ nouns:
     TO DESK HEIGHT. The specificity is unmistakable:
     desk-height candles, university colours. The scholars'
     needs have been thought about, and at some length.
+  candles: ":the candlemaker"
+noun_labels:
+  the cobbles: Cob- bles
+  the university tower: Tower
+  the carved lintels: Lin- tels
+  the candlemaker: Can- dles
 idlemessages:
 - The cobbles ring underfoot as the lane begins to climb.
 - The university tower shows its full height above the roofline here.

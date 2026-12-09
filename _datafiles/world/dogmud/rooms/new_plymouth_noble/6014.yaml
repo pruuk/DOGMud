@@ -7,7 +7,7 @@ description: >
   accessible from the atelier to the west and the
   servants' stair to the north, where deliveries
   are received away from the Processional's sight-
-  lines. The <ansi fg="itemname">loading-platform</ansi>
+  lines. The loading-platform
   along the court's north wall is worn at the edge
   where crates are set down and lifted, a different
   kind of wear from the Processional's carriage-
@@ -18,7 +18,7 @@ description: >
   supply that the Quarter's public face prefers not
   to be seen receiving, though the Quarter requires
   it no less than anywhere else. A
-  <ansi fg="itemname">service-roster</ansi> hangs
+  service-roster hangs
   in the alcove by the north door, listing today's
   deliveries, times, suppliers, the unpoetic
   logistics of keeping the Noble Quarter running.
@@ -52,6 +52,9 @@ nouns:
     The current line is not yet initialed. The
     expected delivery is slightly late but not yet
     overdue.
+noun_labels:
+  loading platform: Plat- form
+  service roster: Roster
 idlemessages:
 - A cart pulls into the service court from
   behind the building. The driver and a court

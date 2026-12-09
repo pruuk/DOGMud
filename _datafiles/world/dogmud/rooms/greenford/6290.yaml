@@ -10,7 +10,7 @@ description: >
   texts: natural philosophy, survey and measurement,
   cartography in several traditions, a long run of
   history in various states of rebinding. A table
-  near the door holds recent arrivals still to be
+  near the window holds recent arrivals still to be
   shelved. A crate below the table holds titles
   that have been here long enough to become local.
   Examine the shelves or the crate.
@@ -60,6 +60,9 @@ nouns:
     proprietor's current reading: a marked page
     in the grammar, an annotation visible on the
     survey.
+  shelf: ":the shelves"
+noun_labels:
+  the shelves: Shelf
 spawninfo:
   - mobid: 9509
     respawnrate: "20 real minutes"

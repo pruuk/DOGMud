@@ -42,6 +42,8 @@ nouns:
     in the hamlet. The bundles are prepared with skill,
     harvested at the right time and dried properly. Whoever
     gathered these knows herbalism.
+noun_labels:
+  firepit: Fire- pit
 spawninfo:
 - mobid: 262
 idlemessages:

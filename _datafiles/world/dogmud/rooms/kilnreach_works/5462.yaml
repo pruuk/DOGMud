@@ -7,15 +7,15 @@ description: >
   thick resinous smell of fresh-sawn timber, clean and green
   and nothing like the rest of the Works. Inside, sawdust and
   wood-chip cover the ground to the ankle. Ranked rows of
-  <ansi fg="itemname">timber stacks</ansi> fill the yard in
+  timber stacks fill the yard in
   both directions: sawn plank and hewn beam sorted by grade
   and seasoning, each course wedged and pegged, the end-grain
   chalked with a tally-mark and the inspector's mark. Along
-  the far wall, open <ansi fg="itemname">sawpits</ansi> cut
+  the far wall, open sawpits cut
   straight down into the earth, the long two-man saws hanging
   idle on their pegs above the drop when no shift is running.
   At the loading apron near the gate, heavy
-  <ansi fg="itemname">drays</ansi> take on bound timber for
+  drays take on bound timber for
   the city's framers and builders. A tally-clerk marks each
   load off against a board nailed to the gate-post.
 biome: city_backstreet
@@ -56,6 +56,8 @@ nouns:
     ends with rope. A chalked board propped against the wheel
     records the load's destination and the levy due at the
     city gate, countersigned by the yard-clerk.
+noun_labels:
+  sawpits: Saw- pits
 idlemessages:
 - A pit-saw starts with a rising shriek and settles into its
   long back-and-forth rhythm.

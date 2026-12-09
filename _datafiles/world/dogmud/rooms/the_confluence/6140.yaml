@@ -12,7 +12,7 @@ description: >
   runs up from the lowlands. The Confluence was built
   here because this is where the roads were. At the
   center, the civic
-  <ansi fg="itemname">monument</ansi>
+  monument
   stands on its old stone plinth. The Municipal Hall
   occupies the square's west side, its dressed-stone
   face and broad approach stair giving the whole west
@@ -51,6 +51,8 @@ nouns:
     of who placed it or when. The plinth is old. The
     names cut into it are older than most of the
     buildings visible from where you stand.
+noun_labels:
+  the monument: Monu- ment
 spawninfo:
   - mobid: 9440
     respawnrate: "20 real minutes"

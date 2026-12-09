@@ -30,6 +30,8 @@ nouns:
   walls: Glass-smooth cave walls polished by centuries of wind-
     driven grit. The surface reflects what little light reaches
     here, giving the passage a faint, pearl-like sheen.
+noun_labels:
+  fluting: Flut- ing
 spawninfo:
 - mobid: 224
 - mobid: 225

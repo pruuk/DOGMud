@@ -11,10 +11,10 @@ description: >
   which may be the case. Above the door, a painted sign
   shows a wooden bowl tilted just slightly past full. This is
   the
-  <ansi fg="itemname">bowl sign</ansi>, faded but legible,
+  bowl sign, faded but legible,
   repainted whenever someone gets around to it, which is
   every few years. The
-  <ansi fg="itemname">doorway</ansi> is broad and worn,
+  doorway is broad and worn,
   the lintel dark with the oils of ten thousand hands
   that have braced against it, and the doorstep is lower
   than the street by an inch. Either the street rose or
@@ -55,6 +55,8 @@ nouns:
     of the interior come out to meet you with the
     frankness of an establishment that has nothing to
     hide and a great deal to offer.
+noun_labels:
+  doorway: Door- way
 idlemessages:
 - The door swings open and a wave of warmth and noise
   comes out briefly; two people enter and it falls shut

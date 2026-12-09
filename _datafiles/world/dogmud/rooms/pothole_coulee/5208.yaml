@@ -7,8 +7,8 @@ description: >
   heavy door swings shut behind you. Iron-banded strongboxes line the
   walls in stacked rows, each one studded and locked, holding the saved
   coin and kept treasures of folk who would rather not carry such things
-  through a frontier. A ledger desk stands under the room's one shuttered
-  window, its great book closed and squared, an inkpot capped beside it.
+  through a frontier. A desk stands under the room's one shuttered
+  window, its great ledger closed and squared, an inkpot capped beside it.
   Nothing here is loud or bright; the place is quiet the way a vault is
   quiet, faintly forbidding in a manner that turns, once you understand
   it, into something close to comfort. Whatever you set down here will be
@@ -47,6 +47,9 @@ nouns:
     weight. It seals with a deep, final sound that you feel in the floor
     as much as hear. Shut behind you, it makes the room over into
     somewhere apart from the town, hushed and held.
+  chests: ":strongboxes"
+noun_labels:
+  strongboxes: Chests
 spawninfo:
 - mobid: 9103
 idlemessages:

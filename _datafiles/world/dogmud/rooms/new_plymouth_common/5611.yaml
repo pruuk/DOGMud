@@ -11,11 +11,11 @@ description: >
   wall of the corner building. It is a niche cut in old stone,
   a carved shell-and-spiral worn to a smoothness that
   softens rather than erases it, and a brass
-  <ansi fg="itemname">offering bowl</ansi> at the niche's
+  offering bowl at the niche's
   base, its rim dark from hands and its interior holding a
   few petals from the flower stalls and a scattered handful
   of small coins. The
-  <ansi fg="itemname">worn step</ansi> before the niche
+  worn step before the niche
   is lower than the surrounding cobbles, sunk over years
   by people stopping here for a moment that probably
   needed it.
@@ -47,6 +47,8 @@ nouns:
     and move on. The stone records all of it in the
     slight hollow of its center, too gradual to see year
     by year, visible now to anyone who looks.
+noun_labels:
+  offering bowl: Bowl
 idlemessages:
 - A woman stops at the shrine, touches the rim of the
   offering bowl with two fingers, and continues on

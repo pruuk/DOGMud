@@ -31,6 +31,8 @@ nouns:
   pottery: Fragments of broken clay pottery, the glazed kind used
     in Thornwall kitchens. Tossed out with the refuse, they have
     been scattered by weather and animals.
+noun_labels:
+  pottery: Pot- tery
 spawninfo:
 - mobid: 202
 - mobid: 233

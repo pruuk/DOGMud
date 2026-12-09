@@ -28,6 +28,8 @@ nouns:
     precise hand, and he keeps one hand near it.
   garden: A narrow window box holds rosemary and thyme, their sharp scent cutting
     through the damp river air. The plants are well-tended, trimmed back neatly.
+noun_labels:
+  counter: Coun- ter
 spawninfo:
 - mobid: 86
 idlemessages:

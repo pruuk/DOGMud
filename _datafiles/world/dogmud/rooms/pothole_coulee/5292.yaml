@@ -28,6 +28,8 @@ nouns:
     enough to count the toes, and there are many of them, overlapping.
   carcass: A half-eaten body dragged here and left; the ribcage
     sprung and emptied, the hide peeled to the limits of patience.
+noun_labels:
+  carcass: Car- cass
 idlemessages:
 - A long, low sound carries from somewhere close, not a howl,
   not yet, but the breath before one.

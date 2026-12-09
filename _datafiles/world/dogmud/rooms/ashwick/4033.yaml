@@ -5,8 +5,9 @@ description: >
   A deeper grove, less visited than the clearing to the south.
   The herbs here are untouched: no harvest cuts, no trampled
   undergrowth. Older growth, rare varieties that an herbalist
-  would recognize but not expect this close to a hamlet. And
-  something is wrong. The colors are too vivid, greens deeper
+  would recognize but not expect this close to a hamlet, their
+  scent almost overwhelming. And something is wrong. The colors
+  are too vivid, greens deeper
   than they should be, edges of leaves carrying a faint
   bioluminescence visible even in daylight. Stems lean toward
   you as you pass, tracking movement like sunflowers track
@@ -29,13 +30,6 @@ spawninfo:
   container: herbs
   respawnrate: 5 real minutes
 nouns:
-  herbs: Rare medicinal plants growing in profusion, species
-    that Delia would recognize from old texts but not expect
-    to find within a day's walk of Ashwick. The Chrysalis
-    influence has produced something unusual here. Leaves
-    glow faintly at their edges, a bioluminescence that
-    pulses slowly like breathing. The plants are potent,
-    their scent almost overwhelming.
   growth: The plants in this grove are subtly wrong. Colors
     too vivid, greens that seem to pulse with inner light.
     Stems lean toward movement, tracking you as you pass.

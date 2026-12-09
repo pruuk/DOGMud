@@ -12,7 +12,10 @@ description: >-
   in the bed upstream (branches and root masses stripped from the
   banks in some past flood) and now bleaches grey in the sun.
   The south bank leads back toward the hardpan flat; the west bank
-  continues toward denser badland country.
+  continues toward denser badland country. The banks are undercut and
+  gravel lies in fans along the bed. After hard rain the wash runs
+  only briefly, but fast enough to shift the deadwood and cut the
+  banks a little deeper each year.
 biome: land
 coord:
   x: 26
@@ -24,15 +27,12 @@ exits:
   west:
     roomid: 3120
 nouns:
-  wash: The dry channel itself. It has a smooth-polished stone bed, undercut
-    banks, and the ghost of a current marked in waterline stains and
-    deposited gravel fans. It holds water only briefly after hard rain
-    but what water comes moves fast and with enough force to shift the
-    deadwood and cut the banks a little deeper with each passing year.
   deadwood: A tangle of bleached branches and root masses lodged against
     the upstream bank, deposited by some past flood and dried to grey
     bone in the sun. The wood is light and brittle, the bark long gone,
     the grain raised and split by sun and cold.
+noun_labels:
+  deadwood: Dead- wood
 idlemessages:
 - Your boot finds a loose stone in the wash bed and sends it skittering.
 - The bleached deadwood pops faintly as it dries.

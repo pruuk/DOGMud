@@ -2,19 +2,17 @@ roomid: 5528
 zone: New Plymouth Docks
 title: The Customs Shed
 description: >
-  A long low shed that smells of the assembled contents of many
-  different shipments: spice and rope and old canvas and something
-  sharp underneath that none of the official categories cover. The
-  shed holds cargo that the constabulary is not yet done with:
-  questioned consignments, flagged weights, disputed goods waiting
-  for a ruling that may take longer than the goods will keep.
-  Along the walls, a run of <ansi fg="itemname">impounded
-  cargo</ansi> sits with the sullen patience of things that expected
-  to be somewhere else by now. Pinned to the shed's central post,
-  a <ansi fg="itemname">customs manifest</ansi> lists the
-  current inventory in the assessor's hand and notes the reason
-  each item has been held. The reasons given do not always match
-  what is in the crates. The only exit is south to the tar yard.
+  A long low shed that smells of the assembled contents of many different
+  shipments: spice and rope and old canvas and something sharp underneath that
+  none of the official categories cover. The shed holds cargo that the
+  constabulary is not yet done with: questioned consignments, flagged weights,
+  disputed goods waiting for a ruling that may take longer than the goods will
+  keep. Along the walls, a run of impounded cargo sits with the sullen
+  patience of things that expected to be somewhere else by now. Pinned to the
+  shed's central post, a customs manifest lists the current inventory in the
+  assessor's hand and notes the reason each item has been held. The reasons
+  given do not always match what is in the crates. The only exit is south to
+  the tar yard.
 biome: interior
 coord:
   x: -19
@@ -42,6 +40,9 @@ nouns:
     this in the manifest. It is possible the assessor has
     not noticed. It is also possible the assessor has been
     instructed not to note it.
+noun_labels:
+  impounded cargo: Cargo
+  customs manifest: Mani- fest
 idlemessages:
 - The shed is quiet in the way of places where things are
   waiting, a specific, held quality of stillness.

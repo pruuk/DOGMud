@@ -6,7 +6,7 @@ description: >
   It is a walled enclosure open to the sky, its paving
   darkened by years of ash and fragrant residue
   from the offerings burned here. Several
-  <ansi fg="itemname">censer-chains</ansi> hang
+  censer-chains hang
   from iron brackets set into three of the four
   walls, heavy brass censers on long chains,
   their surfaces engraved with the temple's mark,
@@ -16,7 +16,7 @@ description: >
   use; the walls have absorbed it so completely
   that the smell is architectural rather than
   atmospheric. At the court's center, a low
-  <ansi fg="itemname">offering-basin</ansi> of
+  offering-basin of
   iron-black stone is set flush into the paving,
   its rim worn from the hands of those who deposit
   offerings before they are lit. What is burned
@@ -62,6 +62,8 @@ nouns:
     when no burning has occurred in recent
     hours. The canon has a settled explanation
     for this.
+noun_labels:
+  offering basin: Basin
 idlemessages:
 - The censers in the court sway in a very
   slight arc, the residual movement of a

@@ -368,11 +368,13 @@ func casterCostSidesWith(cc casterCase) func(t *testing.T) (check, build func())
 		}
 		top := buttons.BuildTop(buttons.NewContext(viewer, room))
 		require.Equal(t, want, top.State, "premise")
-		// Cast is dim while the timer runs, and for an identify repeat: the
-		// viewer's bow and potion carry inline specs no registry holds, so
-		// holdsAnItem counts nothing and identify's own tap, which a stale
-		// repeat keeps (plan Q3), is dim.
-		wantDim := cc.cooling || last == `identify`
+		// Cast is dim only while the timer runs. An identify repeat's own
+		// item is dim (the viewer's bow and potion carry inline specs no
+		// registry holds, so holdsAnItem counts nothing), but the face stays
+		// lit while another spell under Cast can go (owner 2026-12-08: "If
+		// you can cast at all ... you should have a lit up cast button"),
+		// so that case builds the full spell scan, the dearer path.
+		wantDim := cc.cooling
 		cast := false
 		for _, b := range top.Top {
 			cast = cast || (b.Label == `Cast` && b.Dim == wantDim)

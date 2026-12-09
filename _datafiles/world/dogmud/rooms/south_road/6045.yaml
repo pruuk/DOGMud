@@ -9,9 +9,9 @@ description: >
   flocks, and the air carries lanolin and warm dung and dry grass. The
   vantage here is the best of the descent so far: you can see the road
   thread on down toward the valley floor, and the gold haze of farmland
-  spreading at the bottom. A <ansi fg="itemname">drystone fold</ansi> sits
+  spreading at the bottom. A drystone fold sits
   just off the road where the slope steepens, its gate a single hurdle of
-  bound hazel, and a lone <ansi fg="itemname">whitethorn</ansi> leans over
+  bound hazel, and a lone whitethorn leans over
   the verge, its trunk rubbed smooth by generations of itching sheep.
 biome: land
 coord: {x: -8, y: -19, z: 0}
@@ -37,6 +37,10 @@ nouns:
     lawn by the flocks and starred with the yellow of tormentil. From up
     here the sheep look like scattered chalk; their bells carry better than
     they do, a sound that means someone, somewhere below, is watching them.
+noun_labels:
+  drystone fold: Fold
+  whitethorn: White- thorn
+  pasture: Pas- ture
 idlemessages:
 - A scatter of sheep-bells swells as the flock shifts, then settles back to
   its lazy clonking.

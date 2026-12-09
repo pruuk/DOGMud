@@ -34,6 +34,8 @@ nouns:
     a previous hunter carried into this territory. It went into the
     pit with everything else when the pack was done with them. It has
     been waiting here since.
+noun_labels:
+  carcasses: Car- casses
 idlemessages:
 - The smell from the pit is remarkable. It carries a long way on
   still air.

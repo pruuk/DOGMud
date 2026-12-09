@@ -9,12 +9,12 @@ description: >
   bed against the north wall and a south work-table
   that handles the design side of the trade away from
   the shop floor. A long
-  <ansi fg="itemname">pattern-shelf</ansi>
+  pattern-shelf
   runs the east wall, its surface crowded with wooden
   sizing patterns for every customer whose measurements
   Brun carries on file. It is the record of years of fitting
   work, labeled in chalk renewed as needed. The
-  <ansi fg="itemname">design-drawings</ansi>
+  design-drawings
   covering the work-table are technical work:
   orthographic views of armor components, dimension
   annotations, and material notes, the kind of drawings
@@ -47,6 +47,9 @@ nouns:
     a new gorget design with three alternative shoulder
     connections sketched in the margins. Two have been
     crossed out. The third is circled.
+noun_labels:
+  pattern shelf: Shelf
+  design drawings: Draw- ings
 idlemessages:
 - The floor is warm. The shop below has been active
   all day and the building holds it.

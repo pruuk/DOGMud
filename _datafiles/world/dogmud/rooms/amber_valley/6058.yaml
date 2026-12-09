@@ -10,16 +10,17 @@ description: >
   baskets and crates and spread on cloth: apricots in tumbled heaps, figs going
   dark and soft, grapes still dusty with their own bloom, melons stacked like
   cannonballs. The vendors here keep up a constant gentle patter, splitting a fruit
-  to let you taste, pressing a sample on a passing child. An old man tending the
-  biggest stall has bark-rough skin across the backs of his hands, and he uses the
-  toughened pads of his fingers to twist stems without ever bruising the flesh.
+  to let you taste, pressing a sample on a passing child. The fruit seller at the
+  biggest stall, an old man, has bark-rough skin across the backs of his hands, and
+  he uses the toughened pads of his fingers to twist stems without ever bruising
+  the flesh.
   When the wind swings round from the south it carries the sharp tang of the
   tannery up over the sweetness from Tanner's Row, just down the lane. The
   vendors only shrug and fan it off; in this valley the sweet and the sour have
   always lived as near neighbors.
 
-  <ansi fg="itemname">the fruit baskets</ansi> crowd every surface, and a
-  <ansi fg="itemname">straw beehive</ansi> sits humming at the lane's edge.
+  The fruit baskets crowd every surface, and a
+  straw beehive sits humming at the lane's edge.
 biome: land
 coord: {x: -7, y: -30, z: 0}
 exits:
@@ -44,6 +45,9 @@ nouns:
     blessing, since the toughened pads let him twist stems and turn thorned canes
     bare-handed. He'll split an apricot with his thumbnail and hand you the better
     half before you've decided to buy.
+noun_labels:
+  the fruit baskets: Bas- kets
+  the straw beehive: Bee- hive
 idlemessages:
 - A bee bumbles past, heavy with the day's work.
 - Juice runs down someone's wrist as a vendor splits a ripe fig to offer a taste.

@@ -5,7 +5,11 @@ description: >
   The main road through Ashwick runs east and west between
   rows of fieldstone-and-thatch houses. Packed earth underfoot,
   smooth from generations of use, a single set of cart ruts
-  worn into the surface like old habit. Kitchen gardens peek
+  worn into the surface like old habit, the grooves deep and
+  permanent. The surface is hard enough to shed rain but soft
+  enough to show recent footprints: mostly boots, a few bare
+  feet, and the small prints of chickens wandering freely.
+  Kitchen gardens peek
   over low walls, and the smell of cooking fires and animal
   dung mingles in the still air. It is quiet in the way that
   small places are quiet: not empty, but unhurried. A
@@ -30,12 +34,6 @@ nouns:
     The houses are built close but not crowded, each with its
     own space, the architecture of people who value privacy
     but not isolation.
-  road: Packed earth worn smooth by generations of feet and
-    wheels. A single set of cart ruts runs down the center,
-    the grooves deep and permanent. The surface is hard enough
-    to shed rain but soft enough to show recent footprints,
-    mostly boots, a few bare feet, and the small prints of
-    chickens wandering freely.
 spawninfo:
 - mobid: 266
 idlemessages:

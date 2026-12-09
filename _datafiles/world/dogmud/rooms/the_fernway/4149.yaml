@@ -2,17 +2,17 @@ roomid: 4149
 zone: The Fernway
 title: Twin Oaks Bend
 description: >
-  Two enormous old <ansi fg="itemname">oaks</ansi> rise on
+  Two enormous old oaks rise on
   either side of a sharp bend in the path, twins by the
   look of them, perhaps three centuries old apiece, their
   upper branches interlaced into a single canopy that
   throws cool dappled light onto the trail below. The
   understory is thinner here under the oaks' shade, the
   bracken giving way to ground-hugging
-  <ansi fg="itemname">wood sorrel</ansi> and the occasional
-  flash of <ansi fg="itemname">foxglove</ansi> in pink
+  wood sorrel and the occasional
+  flash of foxglove in pink
   bloom. A small brown
-  <ansi fg="itemname">side-track</ansi> branches south
+  side-track branches south
   toward what looks like an old farmstead.
 biome: forest
 coord:
@@ -52,6 +52,8 @@ nouns:
     occasional use but not maintained. A weathered
     wooden marker reads simply WEDDELL, perhaps the name
     of the family that once held the land down that way.
+noun_labels:
+  foxglove: Fox- glove
 idlemessages:
 - A jay screams from somewhere high in the oaks' canopy and is answered by another.
 - An acorn drops from above and clicks softly down through the branches.

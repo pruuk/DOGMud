@@ -37,6 +37,10 @@ nouns:
     key that never seems to leave the clerk's coat. The
     iron is dull and scarred, but sounds entirely solid
     when a knuckle taps it.
+  box: ":the strongbox"
+noun_labels:
+  the counter: Coun- ter
+  the strongbox: Box
 spawninfo:
   - mobid: 9589
 idlemessages:

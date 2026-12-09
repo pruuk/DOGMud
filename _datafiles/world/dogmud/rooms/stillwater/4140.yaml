@@ -2,23 +2,26 @@ roomid: 4140
 zone: Stillwater
 title: Stillwater Cemetery
 description: >
-  A small walled <ansi fg="itemname">cemetery</ansi> sits
+  A small walled cemetery sits
   at the western edge of town, perhaps forty
-  <ansi fg="itemname">graves</ansi> arranged in patient
+  graves arranged in patient
   rows along narrow gravel paths. The wall is low and
   mossy, the gate iron and propped open. The wind here
   comes off the lake unobstructed, and the silence under
   it is the kind small towns reserve for their dead. Most
   of the markers are small carved lake-stone slabs,
   weathered to varying degrees, the names sometimes still
-  readable. A larger central
-  <ansi fg="itemname">monument</ansi> bears a longer list:
+  readable. The cemetery is older than the present temple:
+  some of the deepest-set markers predate the Chrysalis
+  theology entirely, in a lettering most modern readers
+  cannot parse. A larger central
+  monument bears a longer list:
   the lake's drowned, the sailors and fishermen the
   water has taken back over the years. Near the eastern
   wall, set apart, a smaller plot holds a single newer
-  marker: <ansi fg="itemname">Elgar's grave</ansi>, empty, no
+  marker: Elgar's grave, empty, no
   body ever recovered, the name carved in a hand still
-  heavy with grief. The <ansi fg="itemname">turf</ansi> at
+  heavy with grief. The turf at
   its foot sits a little higher than the rest.
 biome: plains
 coord:
@@ -29,14 +32,6 @@ exits:
   east:
     roomid: 4136
 nouns:
-  cemetery: A small walled cemetery of perhaps forty
-    graves at the western edge of town, the wall low
-    and mossy and the iron gate propped open in fair
-    weather. Narrow gravel paths divide the rows. The
-    cemetery is older than the present temple; some
-    of the deepest-set markers predate the Chrysalis
-    theology entirely, in a lettering most modern
-    readers cannot parse.
   graves: Small carved lake-stone slabs in patient
     rows, weathered to varying degrees by the
     lake-wind. The names on the older slabs are mostly
@@ -90,6 +85,10 @@ hidden_nouns:
     hidden_description: |
       The turf at the foot of Elgar's marker is slightly raised, as if
       disturbed and patted back not long ago. Try <ansi fg="command">look disturbance</ansi>.
+noun_labels:
+  monument: Monu- ment
+  Elgar's grave: Grave
+  disturbance: Distu- rbance
 idlemessages:
 - The lake-wind moves through the cemetery with a low constant rush.
 - A piece of old lichen frays loose from a marker and is carried briefly across the gravel.

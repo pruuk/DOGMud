@@ -5,7 +5,10 @@ description: >
   A narrow track leads west from the road through waist-high grass
   and wild scrub. The path is barely visible, just a faint depression
   where feet have pressed the soil enough times to discourage new
-  growth. Old fence posts from the abandoned claim line the way, leaning
+  growth. Someone walks this route regularly enough to keep it from
+  vanishing entirely, but not often enough to wear it bare, and the
+  soil is soft underfoot, springy with root mat. Old fence posts from
+  the abandoned claim line the way, leaning
   inward as if trying to close the gap. The grass thins ahead where
   a low stone wall comes into view, half-swallowed by creeping vines.
   Smoke rises from somewhere beyond it, thin and pale against the sky.
@@ -21,11 +24,6 @@ exits:
   west:
     roomid: 4036
 nouns:
-  path: >
-    A depression in the grass rather than a proper path. Someone walks
-    this route regularly enough to keep it from vanishing entirely,
-    but not often enough to wear it bare. The soil is soft underfoot,
-    springy with root mat.
   fence posts: >
     The same rotting hardwood posts from the old fence line, but here
     they lean closer together. Vine and wild berry have woven between

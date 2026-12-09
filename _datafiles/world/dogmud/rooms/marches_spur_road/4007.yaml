@@ -9,9 +9,10 @@ description: >
   and animal musk. The south half of the roof still holds, creaking in
   the wind. Someone has been here recently. A firepit of fresh ash
   sits near the entrance, and boot prints track through the dust.
-  Against the back wall, a stack of <ansi fg="itemname">crates</ansi>
+  Against the back wall, a stack of crates
   sits in shadow, their locks broken and road freight markings still
-  visible on the wood.
+  visible on the wood: the shipping labels of merchants along the spur
+  road.
 biome: ruins
 coord:
   x: -9
@@ -32,16 +33,13 @@ nouns:
     warm. Boot prints surround it, two or three sets of different sizes.
     Someone has been sleeping here, and recently. A charred bone and
     the remains of a meal sit at the edge of the stones.
-  crates: Wooden crates stacked against the back wall, partially hidden
-    in shadow. The locks have been forced open and hang broken from their
-    hasps. Road freight markings are stamped on the sides. They are shipping
-    labels from merchants along the spur road. These were not meant to
-    end up in an abandoned barn.
 spawninfo:
 - mobid: 254
 - itemid: 40039
   container: crates
   respawnrate: 5 real minutes
+noun_labels:
+  firepit: Fire- pit
 idlemessages:
 - The remaining roof beams creak and groan as the wind pushes against them.
 - A rat scurries along the base of the wall and disappears into the rubble.

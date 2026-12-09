@@ -7,13 +7,16 @@ description: >
   wall on the eastern side that drops two human-heights to
   the lakeshore. From this height the lake spreads enormous
   to the horizon, flat and silver in the day, the far shore
-  lost in haze. A <ansi fg="itemname">stone well</ansi>
+  lost in haze. A stone well
   stands square in the center of the open paving, its bucket
   on a rope and a long-handled iron dipper hung from a hook
-  on the rim. The smell here is the lake's smell: cold
+  on the rim. The paving's seams have gone uneven, and it
+  keeps a record of feet: one worn path runs from the southern road
+  to the well, another from the well west toward the inn
+  yard. The smell here is the lake's smell: cold
   stone, brackish reed, the faint sweetness of fish drying
   on racks somewhere east. A slate
-  <ansi fg="itemname">map board</ansi> on the well's eastern
+  map board on the well's eastern
   face names the roads that run from this square.
 biome: city_thoroughfare
 coord:
@@ -57,12 +60,8 @@ nouns:
     lakeshore two human-heights below. The capstones are
     polished glassy where children and idle travelers have
     sat to watch the water.
-  flagstone: A broad apron of weathered grey paving, the
-    seams gone uneven over time. Worn paths run through the
-    weathering, a clear track from the southern road to the
-    well, another from the well west toward the inn yard.
-    People have walked here often enough to leave a record
-    in stone.
+noun_labels:
+  retaining wall: Wall
 idlemessages:
 - A pail clangs against the well's stone lip as someone draws water.
 - Two <ansi fg="mobname">gulls</ansi> wheel low over the square, shouting at each other.

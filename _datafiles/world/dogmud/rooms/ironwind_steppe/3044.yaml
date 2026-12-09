@@ -26,6 +26,8 @@ nouns:
 spawninfo:
 - mobid: 212
 - mobid: 221
+noun_labels:
+  vegetation: Vege- tation
 idlemessages:
 - Loose gravel shifts and slides beneath your feet.
 - The transition from ridge stone to volcanic rock is visible in the layers.

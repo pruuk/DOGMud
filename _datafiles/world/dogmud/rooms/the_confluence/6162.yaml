@@ -4,11 +4,11 @@ title: The Hall of the Founding
 description: >
   A modest stone hall off the avenue, given over to the
   temple's account of its own beginning. A long carved
-  <ansi fg="itemname">founding-relief</ansi>
+  founding-relief
   runs the length of one wall: the three rivers, the
   raising of the temple, the first Keepers at the
   water's edge. A brass
-  <ansi fg="itemname">official-plaque</ansi>
+  official-plaque
   beneath it sets out, in confident lettering, what the
   oldest marks in the temple stone are held to mean.
   A keeper attends here through the day to explain it
@@ -40,6 +40,9 @@ nouns:
     A careful reader who has seen the old river surveys
     might find the confidence a little too tidy to sit
     beside the evidence without question.
+noun_labels:
+  founding relief: Relief
+  official plaque: Plaque
 spawninfo:
   - mobid: 9449
     respawnrate: "20 real minutes"

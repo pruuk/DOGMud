@@ -5,7 +5,7 @@ description: >
   The keeper's rooms above the gallery are a working
   scholar's space in the way that implies the scholar
   has been at this for a long time. The
-  <ansi fg="itemname">analysis-table</ansi> at the
+  analysis-table at the
   room's center holds the tools of close inspection:
   magnifying lenses in stands of various focal
   lengths, raking-light lamps whose angles can be
@@ -18,7 +18,7 @@ description: >
   a moment to identify: the quality of a room where
   someone has been thinking very carefully for a
   long time about something they cannot discuss.
-  The <ansi fg="itemname">reference-shelves</ansi>
+  The reference-shelves
   along the east wall contain volumes whose spines
   have been turned inward on the lower two rows.
   The gallery below is accessed via the stair
@@ -59,6 +59,10 @@ nouns:
     (its dust-gap is newer than the others) and
     returned to its position with slightly less
     precision than the rest.
+  shelf: ":reference shelves"
+noun_labels:
+  analysis table: Table
+  reference shelves: Shelf
 idlemessages:
 - The raking-light lamps on the analysis table
   are adjusted to serve a specific painting on

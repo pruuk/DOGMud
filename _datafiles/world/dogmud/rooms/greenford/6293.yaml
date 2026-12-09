@@ -9,7 +9,7 @@ description: >
   covers everything the market stalls and the
   specialist shops between them do not. A counter
   runs the front with a balance scale and a glass jar
-  of boiled sweets that has occupied the same spot
+  of penny sweets that has occupied the same spot
   since before anyone now working here can remember.
   Resin and tallow and the dry-sweet smell of grain
   sacks (the smell of the place) follows you in.
@@ -60,6 +60,10 @@ nouns:
     Greenford regard them as the store's most
     important product. The store-keeper charges
     one penny each and does not negotiate.
+  shelf: ":the shelves"
+noun_labels:
+  the shelves: Shelf
+  the counter: Coun- ter
 spawninfo:
   - mobid: 9511
     respawnrate: "20 real minutes"

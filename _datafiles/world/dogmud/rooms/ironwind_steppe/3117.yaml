@@ -11,7 +11,10 @@ description: >-
   to roll and break, revealing nothing of what lies further on.
   Behind you to the south the badlands flatten briefly before rising
   back toward the coulee country. To the west the shelf drops away
-  to the next stretch of broken ground.
+  to the next stretch of broken ground. Each step is a layer of
+  different stone, volcanic above and sandstone and pale silt below,
+  with crumbly edges and wind-polished faces. The drop between steps
+  is easy to misjudge.
 biome: cliffs
 coord:
   x: 30
@@ -23,11 +26,6 @@ exits:
   west:
     roomid: 3118
 nouns:
-  shelf: The natural terracing of the slope, each step a compressed
-    layer of different stone, with volcanic above, sandstone and pale
-    silt below. The edges are crumbly and the faces are wind-polished
-    smooth. Negotiating them requires care, as the drop between each
-    step is easy enough to misjudge.
   grass: Short, wire-stiff stalks of brown steppe grass, dormant or
     simply resigned to the conditions here. The root masses that hold
     them in are disproportionately large, the visible part of a system

@@ -2,23 +2,21 @@ roomid: 6027
 zone: New Plymouth Old Quarter
 title: The Stone Corridor
 description: >
-  The stairwell opens into a short corridor at the base
-  of the descent: low ceiling continuing from the
-  stair, the same mineral cold, no ventilation except
-  what reaches down from the room above. Two <ansi
-  fg="itemname">wall lamps</ansi> are fixed at the
-  corridor's ends, mirrors of the ones in the stairwell
-  above, clay in iron brackets, both burning at the
-  same low maintained flame. They have not been snuffed.
-  Between them, the <ansi fg="itemname">stone
-  passage</ansi> is perhaps four paces, long enough
-  to walk, short enough to see end to end in the lamp-
-  light. The walls are pre-colonial work, tight-fitted
-  without mortar, the same dark stone as everything
-  below this depth. A <ansi fg="itemname">south
-  opening</ansi> at the corridor's far end gives onto
-  the room beyond. The lamps were lit to serve what
-  lies through that opening.
+  The stairwell opens into a short corridor at the base of the descent: low
+  ceiling continuing from the stair, the same mineral cold, no ventilation
+  except what reaches down from the room above. Two wall lamps are fixed at
+  the corridor's ends, mirrors of the ones in the stairwell above, clay in
+  iron brackets, both burning at the same low maintained flame. They have not
+  been snuffed. Between them, the stone passage is perhaps four paces, long
+  enough to walk, short enough to see end to end in the lamp- light. The walls
+  are pre-colonial work, tight-fitted without mortar, the same dark stone as
+  everything below this depth, the joints still sharp and dry. The corridor's
+  dimensions are precise, not the rough proportions of a utility passage but
+  the measured work of deliberate planning; someone designed this space and
+  built it to be exactly what it is. A south opening at the corridor's far end
+  gives
+  onto the room beyond. The lamps were lit to serve what lies through that
+  opening.
 biome: dungeon
 lamp: 38
 coord:
@@ -38,20 +36,14 @@ nouns:
     space has ended, no one came back to snuff these
     lamps before leaving. They will burn until the
     oil runs out and then the corridor will be dark.
-  stone passage: Pre-colonial construction, with the
-    same dark, tight-fitted stone as the stairwell
-    above, the joints still sharp and dry despite
-    the depth. The corridor's dimensions are precise,
-    not the rough proportions of a utility passage
-    but the measured work of deliberate planning.
-    Someone designed this space and built it to be
-    exactly what it is.
   south opening: A doorway without a door. The
     stone cut cleanly at frame-width, no frame, no
     threshold feature. The lamp nearest it throws
     its light through the opening and does not
     illuminate much of what is inside; the room
     beyond requires its own lamp, which it has.
+noun_labels:
+  south opening: Open- ing
 idlemessages:
 - The two lamps burn at the same pace, with the same
   flame height, the same oil level as each other.

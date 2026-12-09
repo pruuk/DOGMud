@@ -30,6 +30,8 @@ nouns:
     A set of brass scales on the bench, their pans worn
     bright at the edges. A small tin of counterweights
     sits beside them, sorted smallest to largest.
+noun_labels:
+  the alchemy bench: Bench
 spawninfo:
   - mobid: 9592
 idlemessages:

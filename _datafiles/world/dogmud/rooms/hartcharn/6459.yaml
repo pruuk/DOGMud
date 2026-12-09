@@ -3,7 +3,7 @@ zone: Hartcharn
 title: The Cookhouse
 description: >
   A warm, smoky room built around a wide stone
-  <ansi fg="itemname">cooking fire</ansi>, its chimney drawing the
+  cooking fire, its chimney drawing the
   worst of the smoke up through the thatch. Strings of dried herbs and
   hanging pots crowd the low rafters, and a scarred table along one
   wall holds a row of covered crocks. The smell of woodsmoke and
@@ -22,6 +22,8 @@ nouns:
   cooking fire: A wide stone hearth banked with glowing coals, a black
     kettle hung over it on an iron arm. Soot streaks the stone above it
     in a long dark fan reaching toward the chimney draw.
+noun_labels:
+  cooking fire: Fire
 idlemessages:
 - The cooking fire pops and settles beneath the kettle.
 - Woodsmoke curls up toward the chimney draw.

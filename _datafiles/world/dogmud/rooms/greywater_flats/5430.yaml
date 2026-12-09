@@ -3,13 +3,13 @@ zone: Greywater Flats
 title: The Drying Flats
 description: >
   The land firms underfoot, the reeds thinning to rough wet pasture
-  stitched across with more of the ruler-straight <ansi fg="itemname">ditches</ansi>,
+  stitched across with more of the ruler-straight ditches,
   each one bleeding a little more of the wild out of the ground. A few
   lean beasts graze the tussocky grass, and here and there a first proper
   hedge has been laid to mark a field that does not quite exist yet. The
   marsh is losing and knows it. Ahead the ground rises into the clean
   geometry of worked land, the capital's farmland, beginning. A
-  <ansi fg="itemname">drainage marker</ansi> stuck in the turf numbers
+  drainage marker stuck in the turf numbers
   this acre against some distant ledger.
 biome: land
 coord:
@@ -36,6 +36,9 @@ nouns:
     tussocky in-between ground, splashed to the hock with grey mud. They
     lift their heads to watch you pass with the slow suspicion of animals
     that see few strangers, then go back to the grass.
+noun_labels:
+  ditches: Ditch- es
+  drainage marker: Marker
 idlemessages:
 - A thin trickle of marsh-water runs steadily down one of the new ditches.
 - A muddy beast lifts its head, regards you without interest, and grazes on.

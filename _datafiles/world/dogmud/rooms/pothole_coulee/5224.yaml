@@ -2,8 +2,9 @@ roomid: 5224
 zone: Pothole Coulee
 title: Stargazer Cut
 description: >
-  A narrow cut climbs north through the cliffs toward the steppe rim,
-  where a broken silhouette stands black against the sky: a ruin, or the
+  A narrow cut climbs north through the cliffs toward the steppe rim, its
+  walls close enough to touch on either hand. Up on the rim a broken
+  silhouette stands black against the sky: a ruin, or the
   bones of one. The air in the cut sits strange and heavy, folded somehow,
   as though the distance had been pinched shorter than the eye allows.
   Loose stone has been cleared from the path lately, the way still raw
@@ -24,11 +25,6 @@ exits:
   west:
     roomid: 6468
 nouns:
-  cut: The cut is a narrow cleft worked up through the cliff toward the
-    rim, its walls close enough to touch on either hand. The stone here
-    has the raw, pale look of recent clearing, where blocks have been
-    levered out to widen the climb. The air in it hangs heavy and folded,
-    pressing at you in a way plain air does not.
   ruin: Up on the steppe rim a broken shape stands against the sky, too
     far and too weathered to read, a ruin, leaning walls and a fallen
     arch, the bones of something old. The fold in the air seems to gather
@@ -36,7 +32,9 @@ nouns:
   opening: A gap in the west wall of the cut, narrow and low, its edges
     worn round rather than freshly cut. Cool air comes out of it, and
     on the air something faintly warm that does not match the stone.
+noun_labels:
+  opening: Open- ing
 idlemessages:
-- For a breath the air in the <ansi fg="itemname">cut</ansi> seems to pull taut, then eases.
+- For a breath the air in the cut seems to pull taut, then eases.
 x: 43
 y: 17

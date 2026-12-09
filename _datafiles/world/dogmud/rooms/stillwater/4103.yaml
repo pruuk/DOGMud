@@ -5,19 +5,28 @@ description: >
   Warm yellow lamplight, the smell of frying butter, and the
   low murmur of voices fill the inn's common room, a long
   low space under a beamed ceiling, with a long pine
-  <ansi fg="itemname">bar</ansi> running the northern wall
-  and a stone <ansi fg="itemname">hearth</ansi> on the
-  eastern that radiates heat across the room even at midday.
-  Half a dozen <ansi fg="itemname">tables</ansi> of mixed
-  sizes scatter the dark-plank floor, with a slate of the
-  day's fare hung beside the bar. The front door stands open
-  onto the inn's <ansi fg="itemname">yard</ansi>, a
-  packed-earth waiting space hung with weathered fishing-net
-  bunting and bordered by a hitching rail, a carved
-  <ansi fg="itemname">sign</ansi> of a leaping pike swaying
-  over the threshold. A plank
-  <ansi fg="itemname">stair</ansi> climbs the southwestern
-  corner toward the lodging loft above.
+  bar running the northern wall, the inn's galley kitchen
+  through an arch behind it, hung with copper pots and
+  smelling always of butter and onion, and a stone hearth
+  on the eastern wall that radiates heat across the room
+  even at midday. Half a dozen tables of mixed sizes
+  scatter the dark-plank floor: two-seaters near the bar,
+  a long bench-table by the hearth that fills up at
+  nightfall, and a corner table half-screened from the
+  rest, where two people can talk without being part of
+  the room. A slate of the day's fare hangs beside the bar.
+  The front door stands propped open with a fist-sized
+  river-stone onto the inn's yard, a packed-earth waiting
+  space gone to gravel in patches, hung with weathered net
+  bunting and bordered by a hitching rail of peeled birch,
+  its three iron rings set at pony and horse heights and
+  its bare wood rubbed glassy where the ropes run. A muddy
+  wagon-track leads off west to the stable yard. Over the
+  threshold sways a carved cedar sign of a leaping pike,
+  its paint long faded, THE PIKE & LANTERN still there for
+  a careful reader. A worn plank stair climbs the
+  southwestern corner, past a half-landing window onto the
+  yard, toward the lodging loft above.
 biome: interior
 station: cooking_fire
 coord:
@@ -52,36 +61,6 @@ nouns:
     in butter, chowder of clams and river-leek, bread fresh
     this morning, an apple kept from autumn. The prices are
     chalked in copper, not silver.
-  tables: Half a dozen wooden tables of mixed sizes scattered
-    across the room, small two-seaters near the bar, one
-    long bench-table by the hearth that fills up at
-    nightfall, and a corner table half-screened from the
-    rest where two people can talk without being part of
-    the room.
-  stair: A flight of plank stairs in the southwestern corner,
-    the treads worn deep down their middles. It climbs to a
-    half-landing where a window looks out on the yard, then
-    turns and climbs again to the lodging loft above.
-  kitchen: Behind the bar a short open arch leads to a
-    galley kitchen, glimpsed in flashes when the cook moves,
-    a long counter, a row of hanging copper pots, the
-    flicker of the cooking-fire's reflection on the
-    stonework. The smell of butter and onion is constant.
-  yard: Through the open front door, the inn's yard is
-    visible, packed earth gone gravelled in patches,
-    bordered by a low timber hitching rail along its
-    northern edge. A long rectangle of weathered tan
-    fishing-net is strung between the eaves and an iron
-    post at the yard's western corner, dotted with cork
-    floats and small brass bells that tink in any breeze.
-    A muddy wagon-track leads off west to the stable yard.
-  hitching rail: Visible through the open door, a length
-    of peeled birch-trunk set into iron sleeves at either
-    end, chest-high. Three iron rings are driven into the
-    upper face at different heights, one sized for pony,
-    two for working horses. The bark has been rubbed away
-    to pale bare wood at the rope-line, polished almost
-    glassy in places.
   net bunting: Visible through the open door, a rectangle
     of weathered tan fishing-net strung between the inn's
     eaves and a tall iron post at the yard's western
@@ -90,15 +69,8 @@ nouns:
     are told it was hung for a wedding "before the old
     constable's time" and that no one now wants to be the
     one to take it down.
-  sign: Visible above the open door, a weathered plank of
-    cedar carved with a leaping pike, the painted scales
-    long faded and the lettering almost gone. THE PIKE &
-    LANTERN can still be made out by a careful reader, in
-    script that was probably once handsome.
-  door: The inn's main door, propped open in fair weather
-    with a smooth river-stone the size of a fist. The frame
-    above it bears the carved leaping-pike sign; through
-    the opening, the yard and the road beyond.
+noun_labels:
+  net bunting: Bunt- ing
 idlemessages:
 - A log shifts in the hearth, sending up a small puff of sparks.
 - Someone at the corner table laughs softly at a joke nobody else can hear.

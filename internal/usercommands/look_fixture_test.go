@@ -67,6 +67,46 @@ func TestLookFullFixtureNameBeatsAFirstWordRoomNoun(t *testing.T) {
 	assert.NotContains(t, out, "You look at the arch")
 }
 
+// Only a floor item's full name beats a room noun named in full; its short
+// name gives way (owner 2026-12-08, "Seems fine"), and reaches the item again
+// once no noun takes it (FindOnFloor). Room 6293's lamp oil, as shipped
+// (40159-a_clay_bottle_of_lamp_oil.yaml:2-3).
+func TestLookAFloorItemsShortNameGivesWayToANounNamedInFull(t *testing.T) {
+	user, room := seedFixtureRoom(t)
+	useDogmudTemplates(t)
+	const bottleId = 999987
+	t.Cleanup(items.SeedItemsForTest(map[int]*items.ItemSpec{
+		fixtureCmdItemId: items.GetItemSpec(fixtureCmdItemId),
+		pebbleCmdItemId:  items.GetItemSpec(pebbleCmdItemId),
+		bottleId:         {ItemId: bottleId, Name: "A Clay Bottle of Lamp Oil", NameSimple: "lamp oil", Type: items.Object, Weight: 0.1, Value: 1},
+	}))
+	bottle := items.New(bottleId)
+	room.AddItem(bottle, false)
+	t.Cleanup(func() { room.RemoveItem(bottle, false) })
+	orig := room.Nouns
+	t.Cleanup(func() { room.Nouns = orig })
+	room.Nouns = map[string]string{"the lamp oil": "A dark stain of old oil on the boards."}
+	events.DrainQueuedMessagesForTest(user.UserId)
+
+	for _, typed := range []string{"lamp oil", "the lamp oil"} {
+		Look(typed, user, room, 0)
+		out := sentTo(user)
+		assert.Contains(t, out, "A dark stain of old oil on the boards.", typed)
+		assert.NotContains(t, out, `fg="item"`, typed)
+	}
+
+	Look("clay bottle of lamp oil", user, room, 0)
+	out := sentTo(user)
+	assert.Contains(t, out, `<ansi fg="item">`)
+	assert.Contains(t, strings.ToLower(out), "clay bottle of lamp oil")
+	assert.NotContains(t, out, "A dark stain")
+
+	room.Nouns = nil
+	Look("lamp oil", user, room, 0)
+	out = sentTo(user)
+	assert.Contains(t, strings.ToLower(out), "clay bottle of lamp oil", "with no noun, the short name reaches the bottle")
+}
+
 // The room noun is still reachable by its own word.
 func TestLookRoomNounStillWinsForItsOwnWord(t *testing.T) {
 	user, room := seedArchRoom(t)

@@ -7,12 +7,16 @@ description: >
   the grey has no edge within sight and the scrub
   extends on every side without interruption or
   reduction. The
-  <ansi fg="itemname">highland floor</ansi>
+  highland floor
   is scoured to what the weather could not take:
   basalt and grit and thin root-work pressed into
   every crack, the whole surface low and old and
-  indifferent to what passes over it. The
-  <ansi fg="itemname">sky</ansi>
+  indifferent to what passes over it. It looks
+  stable enough, and it is cold to the touch even
+  when the air above it is not. The scrub in its
+  cracks was never planted or encouraged. It looks
+  as though it survived. The
+  sky
   is very large and completely empty. Nothing moves
   in it. Nothing moves anywhere the eye reaches.
   The cold from the threshold has not increased
@@ -29,15 +33,6 @@ exits:
   east:
     roomid: 6344
 nouns:
-  highland floor: >
-    Grit and fractured basalt and scrub-root pressed
-    into every crack. The surface here is what
-    remains after everything yielding has been taken
-    by weather. It looks stable enough. It is cold to
-    the touch even when the air above it is not
-    especially cold. The scrub that grows in the
-    cracks does not look as though it was planted
-    or encouraged. It looks as though it survived.
   sky: >
     The sky over the eastern reach is broad and
     flat-grey without feature, not the sky of a

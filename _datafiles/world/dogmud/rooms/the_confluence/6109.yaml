@@ -2,17 +2,15 @@ roomid: 6109
 zone: The Confluence
 title: The Barge Dock
 description: >
-  A timber dock juts east from the quay road, its planking worn
-  grey and smooth. A broad flat-bottomed barge is moored alongside,
-  hull dark from years on the river, cargo rings and rope coils on
-  its deck. This is the regular run between the Confluence and New
-  Plymouth. The barge works the river channel south, takes freight
-  and passengers both, and knows the way by long habit. The smell
-  of river mud is strong here, and tar, and old wet rope. A second
-  mooring closer to the quay road serves passage only: the Grey
-  Heron bound upriver for Stillwater, the Broadbeam down to New
-  Plymouth, where a chalked <ansi fg="itemname">sailings
-  board</ansi> is kept beside the <ansi fg="mobname">passage
+  A timber dock juts east from the quay road, its planking worn grey and
+  smooth. A broad flat-bottomed barge is moored alongside, hull dark from
+  years on the river, cargo rings and rope coils on its deck. This is the
+  regular run between the Confluence and New Plymouth. The barge works the
+  river channel south, takes freight and passengers both, and knows the way by
+  long habit. The smell of river mud is strong here, and tar, and old wet
+  rope. A second mooring closer to the quay road serves passage only: the Grey
+  Heron bound upriver for Stillwater, the Broadbeam down to New Plymouth,
+  where a chalked sailings board is kept beside the <ansi fg="mobname">passage
   agent</ansi>'s crate.
 biome: water
 coord: {x: -4, y: -54, z: 0}
@@ -34,6 +32,8 @@ nouns:
     upriver aboard the Grey Heron to Stillwater and downriver aboard
     the Broadbeam to New Plymouth, rewritten each time the current
     has its say.
+noun_labels:
+  sailings board: Board
 spawninfo:
   - mobid: 9420
     respawnrate: "20 real minutes"

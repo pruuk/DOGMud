@@ -3,7 +3,7 @@ zone: Greenford
 title: The Sigil Room
 description: >
   The Sigil Room is a dim, close space, its single window
-  shuttered against the light. A ring of pale chalk marks
+  closed behind a shutter against the light. A ring of pale chalk marks
   the floorboards at the room's centre: an enchanting
   circle worn into the wood itself from repeated use.
   Shelves along the walls hold chrysalis shards, binding
@@ -31,6 +31,11 @@ nouns:
     A single shuttered window, kept closed against the
     light. A thin line of daylight leaks through the gap
     at the hinge regardless.
+  shelf: ":the shelves"
+noun_labels:
+  the enchanting circle: Circle
+  the shelves: Shelf
+  the shutter: Shut- ter
 spawninfo:
   - mobid: 9593
 idlemessages:

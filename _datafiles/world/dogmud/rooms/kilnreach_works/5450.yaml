@@ -11,7 +11,7 @@ description: >
   The hedged fields of the breadbasket thin and give out. To
   either side the earth has been broken apart and turned over,
   its skin stripped back to bare pale stone, and
-  <ansi fg="itemname">spoil heaps</ansi> rise from the
+  spoil heaps rise from the
   scarred ground like unburied bones, chalk-white and
   ragged-edged, patched with coarse grass at their flanks
   where wind-scatter has had time to seed. The road itself
@@ -19,7 +19,7 @@ description: >
   wide, the wheel-marks of heavy ore-wagons pressed into
   compacted earth, the verge cut back to accommodate loads
   coming south. On the road's western verge a heavy
-  <ansi fg="itemname">works boundary post</ansi> stands
+  works boundary post stands
   iron-banded and square-set, its faces hung with official
   notices of the Crown Works authority. Beyond it the road
   runs on into the pale haze ahead, and for the first time
@@ -70,6 +70,8 @@ nouns:
     edge is dark with weather and the papers at the bottom
     of the stack are too blurred to read, though their
     seals are still visible, red wax and official.
+noun_labels:
+  works boundary post: Post
 idlemessages:
 - A gust from the north brings the smell of hot stone sharp
   for a moment, cutting through everything else, then the

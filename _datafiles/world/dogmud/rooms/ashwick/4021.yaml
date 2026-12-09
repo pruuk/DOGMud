@@ -9,7 +9,7 @@ description: >
   stand at the cardinal points, draped with drying flower
   garlands: chrysanthemums, sage bundles, dyed cloth in
   Chrysalis colors. One stone near the east edge bears a dark
-  <ansi fg="itemname">scorch mark</ansi> that does not match
+  scorch mark that does not match
   any fire damage. The air here holds a faint charge, like
   the memory of something that almost happened.
 biome: farmland
@@ -40,6 +40,8 @@ nouns:
     ceremonial colors, gold, green, and deep violet. They
     are from the most recent Autumnal Rite, drying slowly
     in the open air. A few petals have fallen to the grass.
+noun_labels:
+  garlands: Gar- lands
 idlemessages:
 - Wind stirs the garlands on their poles, releasing a faint
   scent of dried sage.

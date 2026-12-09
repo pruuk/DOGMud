@@ -31,6 +31,9 @@ spawninfo:
 - mobid: 207
 - mobid: 213
 - mobid: 236
+noun_labels:
+  sandbar: Sand- bar
+  willows: Wil- lows
 idlemessages:
 - Dried willow leaves rattle in the breeze like tiny bones.
 - A fox prints a neat line of tracks across the sandbar.

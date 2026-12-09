@@ -41,6 +41,10 @@ nouns:
     shut, and beyond it the humming approach gives way to a hush you can
     feel from here. Whatever the place set its whole guard to keep, it
     kept it past that door.
+noun_labels:
+  recesses: Re- cesses
+  discharge: Dis- charge
+  threshold: Thres- hold
 idlemessages:
 - The cracked seams overhead spit a thin bright discharge that stings the air.
 - Cold light lies over more jointed keepers than you have met at once below.

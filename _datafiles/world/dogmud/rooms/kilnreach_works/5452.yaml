@@ -23,13 +23,13 @@ description: >
   wind comes from the west the heat from that side is a
   dry wall across the full width of the street. Across the
   narrow way, on the eastern side, the rough
-  <ansi fg="itemname">workers' cottages</ansi> of Slag Lane
+  workers' cottages of Slag Lane
   crowd close, low-walled, practical, their washing greyed
   before it dries and their window-shutters facing the kilns
   with a long, unsurprised familiarity. Between the two sides
   the street is barely wide enough for a laden cart to pass.
   Hard against the near kiln a
-  <ansi fg="itemname">tally shed</ansi> has been built of
+  tally shed has been built of
   reclaimed stone. It is squat and solid, with a sliding shutter over
   its counter-window standing open, a lantern burning inside
   despite the daylight, visible through the gap.
@@ -84,6 +84,8 @@ nouns:
     stops. The cottages' windows facing the kilns are small
     and set high, a practical choice, whether against the
     heat or the glare.
+noun_labels:
+  workers' cottages: Cot- tages
 idlemessages:
 - The wind backs from the west and the full weight of the
   kiln-heat comes across the street at once. It is dry and close,

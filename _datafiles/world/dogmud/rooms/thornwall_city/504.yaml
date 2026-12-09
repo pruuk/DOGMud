@@ -5,8 +5,8 @@ description: >
   A passage so low it forces you to your hands and knees. The walls are
   close enough to brush both shoulders, scored with long scratches. Some
   are made by tools cutting footholds, but others look like fingernail gouges,
-  made by someone dragged through unwillingly. A dark smear on the floor
-  has been partially wiped but not entirely erased. Chrysalis residue is
+  made by someone dragged through unwillingly. Dark drag marks on the
+  floor have been partially wiped but not entirely erased. Chrysalis residue is
   pressed into the scratches and dried brown. Scattered in the dust near
   the west entrance: a set of bone dice with carved pips, and a torn
   playing card showing a figure in a black mask.
@@ -49,6 +49,10 @@ nouns:
     cracks. It has hardened clear, like resin amber, preserving
     whatever was in it. Not a spill. Someone smeared it deliberately
     into the cuts to mark them.
+noun_labels:
+  scratches: Scrat- ches
+  playing card: Card
+  residue: Resi- due
 idlemessages:
 - The passage is silent, sound deadened by the close walls and low ceiling.
 - Dust shifts faintly in the crawl, showing air movement from the room to the south.

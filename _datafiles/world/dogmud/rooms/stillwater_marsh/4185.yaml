@@ -5,13 +5,13 @@ description: >
   West of the open pond the bank steepens briefly, a short dark
   rise of peaty earth that is the only real elevation in the marsh
   interior. Worn smooth into the bank-face is an
-  <ansi fg="itemname">otter-slide</ansi>, a polished groove of
+  otter-slide, a polished groove of
   hard mud curving from the crest down into the water, used so
   often the surface has gone slick and dark. A thin
-  <ansi fg="itemname">fur-musk</ansi> hangs around the slide-mouth,
+  fur-musk hangs around the slide-mouth,
   not unpleasant to those who know what they are smelling: river
   otter, distinctive and close. Wet
-  <ansi fg="itemname">water-tracks</ansi> lead from the slide's
+  water-tracks lead from the slide's
   lower end a few paces along the bank-edge, webbed prints pressed
   clear in the mud before vanishing into the water. Whether the
   otter is here or gone is something the tracks alone cannot settle.
@@ -45,18 +45,13 @@ nouns:
     bank-mouth: river otter, a warm oily scent that catches in
     the throat briefly before the marsh-smell swallows it again.
     Not unpleasant to those who know it; unmistakable once you do.
-  water track: |
-    Wet paw-prints lead from the base of the slide a few paces
-    along the bank-edge before disappearing into the water.
-    They are webbed, four-toed, pressed clear in the soft mud. Fresh enough
-    to show the individual toe-pads. The otter came through here
-    recently.
+  water track: ":water tracks"
   water tracks: |
     Wet paw-prints lead from the base of the slide a few paces
     along the bank-edge before disappearing into the water.
-    They are webbed, four-toed, pressed clear in the soft mud. Fresh enough
-    to show the individual toe-pads. The otter came through here
-    recently.
+    Each water track is webbed, four-toed, pressed clear in the
+    soft mud, fresh enough to show the individual toe-pads. The
+    otter came through here recently.
 idlemessages:
 - a small splash from the water near the slide-bottom
 - ''

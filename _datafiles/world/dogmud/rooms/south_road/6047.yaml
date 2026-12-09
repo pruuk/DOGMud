@@ -7,11 +7,11 @@ description: >
   are worth it for the look of the thing. From this shoulder of high
   ground the valley lies spread like a map thrown down: a great warm bowl
   of farmland hazed gold to the far hills, and across it, stitched in vivid
-  living green, the <ansi fg="itemname">irrigation channels</ansi>, a
+  living green, the irrigation channels, a
   branching silver-green tracery of water carrying the high country's
   snowmelt out across the dry gold fields. Smoke stands up straight from
   far-off steadings; a town glints small and pale where the channels
-  gather. A flat <ansi fg="itemname">vista stone</ansi> juts from the verge
+  gather. A flat vista stone juts from the verge
   at the very lip of the drop, worn smooth by everyone who ever stopped to
   take in the view.
 biome: land
@@ -39,6 +39,8 @@ nouns:
     walls and roofs catches the afternoon light: the valley's market town,
     a long day's easy walk down the descending road. Even at this distance
     you can make out the dark stipple of orchards crowding close around it.
+noun_labels:
+  irrigation channels: Chan- nels
 idlemessages:
 - A hawk hangs motionless on the updraft below the overlook, level with your
   eyes, then peels away over the valley.

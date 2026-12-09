@@ -577,6 +577,11 @@ func RoomsWithoutEntrance() []int {
 	return ids
 }
 
+// RoomFilePattern is the room files boot loads (a numbered file;
+// `shadow_realm/-1.yaml` does not match and is never loaded). The 3n world
+// checks and tools read rooms with it too.
+const RoomFilePattern = "[0-9]*.yaml"
+
 // Goes through all of the rooms and caches key information
 func loadAllRoomZones() error {
 	start := time.Now()
@@ -609,7 +614,7 @@ func loadAllRoomZones() error {
 		}
 	}
 
-	loadedRooms, err := fileloader.LoadAllFlatFiles[int, *Room](configs.GetFilePathsConfig().DataFiles.String()+`/rooms`, "[0-9]*.yaml")
+	loadedRooms, err := fileloader.LoadAllFlatFiles[int, *Room](configs.GetFilePathsConfig().DataFiles.String()+`/rooms`, RoomFilePattern)
 	if err != nil {
 		return err
 	}

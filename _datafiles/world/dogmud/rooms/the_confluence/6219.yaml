@@ -45,6 +45,8 @@ nouns:
     the ones at the bottom already acquiring a faint
     dust-bloom on their edges. The fountain has become
     furniture without anyone formally deciding so.
+noun_labels:
+  the fountain: Foun- tain
 idlemessages:
 - A scholar crosses the court with a rolled survey
   under each arm and does not slow down.

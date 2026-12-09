@@ -4,14 +4,21 @@ title: Uncle's Workshop
 description: >
   Sawdust, fine and grey and undisturbed for years, coats
   every surface in the small upper workshop above Ulla's
-  parlor. The room runs the length of the cottage beneath
-  a steep timbered roof, lit by a small dust-grimed gable
-  window in the western wall. A heavy oak working
-  <ansi fg="itemname">bench</ansi> with a built-in
-  bench-vise stands against the southern wall, tools racked
-  above it in the same patient order in which they were
-  left. A half-finished carved wooden
-  <ansi fg="itemname">bird</ansi> sits in a clamp, the
+  parlor, and lifts in slow soft drifts as you pass.
+  Footprints in it show that Ulla still climbs up here from
+  time to time, though only as far as the bench, and not
+  often. The room runs the length of the cottage beneath a
+  steep timbered roof, lit by a small dust-grimed gable
+  window in the western wall, propped open with a thin stick
+  over an undisturbed sill, looking out on the neighbour's
+  roof and a sliver of the lake beyond. A heavy oak working
+  bench with a built-in bench-vise stands against the
+  southern wall, its tools racked above it in the
+  same patient order in which they were left: gouges in
+  graduated sizes, fine knives, a small mallet, a row of
+  tiny files, and a leather apron on a hook beside them with
+  dust on its shoulders. A half-finished carved wooden
+  bird sits in a clamp, the
   detail-work on one wing complete and the other still
   blocked rough. Ulla's husband died, the neighbors say,
   twelve years ago, on a fishing trip east. Nothing in this
@@ -37,24 +44,6 @@ nouns:
     rough where the carver set down the tool one
     afternoon and never picked it up again. It would
     have been a kingfisher, by the proportions.
-  tools: A row of carving tools racked above the
-    bench in patient order, gouges in graduated
-    sizes, fine knives, a small mallet, a row of tiny
-    files. A leather apron hangs from a hook beside
-    the rack, a fine layer of dust on its shoulders.
-  window: A small grimed gable window in the western
-    wall, propped open with a thin stick. The dust
-    on the sill is undisturbed. From the window you
-    can see the neighbour's roof and a sliver of the
-    lake beyond.
-  sawdust: A fine grey layer of accumulated sawdust
-    coats every horizontal surface in the workshop,
-    the bench, the floor, the tops of the tools.
-    Disturbed by your passing, it lifts in slow soft
-    drifts and resettles. Footprints on the floor
-    show where Ulla still climbs up here from time
-    to time, but only as far as the bench, and not
-    often.
   carving: The cast-iron handle of the bench-vise has a
     small design scratched into the underside, where
     you would not see it without lifting the handle to
@@ -63,6 +52,8 @@ nouns:
     of mark someone makes when they want to remember a
     thing without explaining it. Whoever scratched it
     here knew the symbol meant something.
+noun_labels:
+  carving: Carv- ing
 idlemessages:
 - A drift of sawdust lifts from the bench in a soft draft and resettles.
 - The window's prop-stick creaks faintly as the wind catches the sash.

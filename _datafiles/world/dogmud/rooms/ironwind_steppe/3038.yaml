@@ -8,7 +8,8 @@ description: The highest point of Ironwind Ridge, a broad dome of
   the entire steppe is visible, with every subregion laid out like
   a map. The wind at the summit is relentless and cold, driving
   tears from your eyes and stealing your breath. This is the
-  place that gives the ridge its name.
+  place that gives the ridge its name. The dome is perhaps thirty paces
+  across, and the wind steals the sun's warmth from the stone at once.
 biome: cliffs
 coord:
   x: 15
@@ -20,14 +21,12 @@ exits:
   east:
     roomid: 3039
 nouns:
-  dome: A broad dome of dark basalt, perhaps thirty paces across,
-    worn glassy-smooth by the constant abrasion of wind-carried
-    grit. The surface is warm from the sun but the wind steals
-    the heat instantly.
   grooves: Shallow channels carved into the stone by prevailing
     winds over uncountable years, running east to west. They
     are barely a finger's width deep but unmistakably deliberate
     in their alignment.
+noun_labels:
+  grooves: Groove
 spawninfo:
 - mobid: 239
 idlemessages:

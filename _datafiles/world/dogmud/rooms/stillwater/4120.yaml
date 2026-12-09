@@ -4,11 +4,13 @@ title: Lake Path Bend
 description: >
   The path narrows to a single-file passage where the
   lakeshore is pinched between the open water and a low
-  basalt <ansi fg="itemname">ledge</ansi> rising twice a
+  basalt ledge rising twice a
   human's height on the landward side. The ground
   underfoot turns from pebbled strand to bare wet stone
-  scoured by the lake's higher seasons. A long
-  driftwood <ansi fg="itemname">log</ansi> wedges across
+  scoured by the lake's higher seasons. Boot-prints and
+  small clawed tracks run along the same line, the smaller
+  marks fresher than they should be. A long
+  driftwood log wedges across
   the lake-side of the path here, a slip-or-step decision
   that locals know to navigate without thinking. East,
   the basalt ledge curves out to meet the water and a
@@ -40,12 +42,6 @@ nouns:
     thinking once you've done it once; the first time,
     most travelers test their balance on the wet stone
     underneath before committing.
-  path: The path narrows to single-file here, the
-    ground turning from pebbled strand to bare wet
-    stone scoured smooth by the lake's higher
-    seasons. Boot-prints and small clawed tracks run
-    along the same line, the smaller marks fresher
-    than they should be.
   water: The lake comes right to the path's edge here,
     the bottom dropping off quickly into deeper darker
     water. A few stones of broken basalt show just

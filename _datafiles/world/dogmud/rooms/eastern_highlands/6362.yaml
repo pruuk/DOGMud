@@ -3,13 +3,13 @@ zone: Eastern Highlands
 title: The Descending Curve
 description: >
   Ahead the made thing begins to
-  <ansi fg="itemname">curve</ansi>:
+  curve:
   the long seamless flank that ran level for so much walking
   bending down at last, angling into the highland, going where
   the ground will take it. You can see, not far east now, the
   place the eye has refused to think about for the whole of the
   approach, the
-  <ansi fg="itemname">descent</ansi>
+  descent
   where the surface stops running alongside and starts running
   in, down under the rock, into the earth. This is the end of
   walking beside it. Somewhere just past here it enters the
@@ -48,6 +48,8 @@ nouns:
     From here it is no longer at arm's length. It is just ahead,
     and the way leads to it, and there is no other way to go but
     down and in after it.
+noun_labels:
+  descent: De- scent
 idlemessages:
 - The made thing bends down toward the east and the ground rises
   to close over it. Just past here it goes in.

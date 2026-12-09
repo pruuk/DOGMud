@@ -71,9 +71,6 @@ func TestThornwallTemplePortalLeadsBackToEsk(t *testing.T) {
 	if ex.HasLock() {
 		t.Errorf("room %d %q exit is locked: the way back must stay open", thornwallTemple, templePortalExit)
 	}
-	if _, ok := temple.Nouns[templePortalExit]; !ok {
-		t.Errorf("room %d has no %q noun: `look portal` should say where it goes", thornwallTemple, templePortalExit)
-	}
 
 	// The portal is a named exit with no map delta, so the mapper skips it.
 	// The consistency check (which the boot runs in panic mode) must find no

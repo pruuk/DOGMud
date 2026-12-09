@@ -25,6 +25,9 @@ nouns:
   shelves: Shelves cut straight into the clay wall, each one lined with
     jars of shard-dust that glow faint and steady, and coils of thin
     wire waiting to be bound into something with a purpose.
+  shelf: ":shelves"
+noun_labels:
+  shelves: Shelf
 spawninfo:
   - mobid: 9606
 idlemessages:

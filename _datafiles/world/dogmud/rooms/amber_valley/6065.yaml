@@ -7,7 +7,7 @@ description: >
   The lane runs south out of town between trees so heavy with fruit their
   branches are propped on forked stakes, and the ground is bruised and sticky
   with windfall nobody has gathered yet. Wasps stagger drunk across the fallen
-  apples. A weathered <ansi fg="itemname">orchard ladder</ansi> leans against
+  fruit. A weathered orchard ladder leans against
   the nearest trunk, left mid-pick.
 biome: land
 coord: {x: -8, y: -33, z: 0}
@@ -29,6 +29,8 @@ nouns:
     Old grafted stock, their trunks gnarled and lichened, their crowns so
     freighted with fruit that every limb is shored up on a forked prop. Someone
     has tended these with patience measured in decades, not seasons.
+noun_labels:
+  the orchard ladder: Lad- der
 idlemessages:
 - A ripe apple lets go of its branch and thumps softly into the grass.
 - The drone of the working valley rises and falls like slow breathing.

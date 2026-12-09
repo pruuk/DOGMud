@@ -18,8 +18,8 @@ description: >
   gleaming wet, a Blooming that lets her plunge into the harshest liquor
   without a glove and laugh about it.
 
-  <ansi fg="itemname">the drying frames</ansi> line one wall, and across the lane
-  steam <ansi fg="itemname">the dye-vats</ansi>.
+  The drying frames line one wall, and across the lane
+  steam the dye-vats.
 biome: land
 coord: {x: -7, y: -31, z: 0}
 exits:

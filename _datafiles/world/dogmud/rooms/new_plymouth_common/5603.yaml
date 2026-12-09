@@ -5,10 +5,9 @@ description: >
   The smell reaches you before the stalls do. It is green
   water and crushed stems and the sweetness of flowers
   that were cut this morning, cut in someone's garden or
-  a plot outside the walls, and are now arranged in
-  dripping wooden buckets along both sides of the lane.
-  The
-  <ansi fg="itemname">cut flowers</ansi> run the full
+  a plot outside the walls, and now stand in dripping
+  wooden flower buckets along both sides of the lane.
+  The flowers in them run the full
   range of what the season allows: daisy-bundles tied
   with rush, waxy-petalled things in deep red, stems of
   something small and yellow whose name the vendor will
@@ -17,7 +16,7 @@ description: >
   traffic is heaviest off the Rise, a fortune-teller
   has claimed a corner with a folded cloth and a box
   for a seat, and the
-  <ansi fg="itemname">reading-mat</ansi> spread on the
+  reading-mat spread on the
   cobbles before them is worn to threads at the center
   from the boots of people considering their futures.
 biome: city_thoroughfare
@@ -31,7 +30,7 @@ exits:
   north:
     roomid: 5611
 nouns:
-  cut flowers: Bucket after bucket of stems cut this
+  flower buckets: Bucket after bucket of stems cut this
     morning, field flowers mostly, the kind grown in
     strips along wall-edges and market-garden borders,
     but arranged with a care that makes them look
@@ -51,6 +50,9 @@ nouns:
     The fortune-teller does not acknowledge you until you
     step onto the mat, and then looks up with an expression
     of unsurprised interest.
+noun_labels:
+  flower buckets: Buck- ets
+  reading mat: Mat
 idlemessages:
 - A woman picks up a bundle of yellow stems, considers
   them a moment, and sets them back. Then picks them

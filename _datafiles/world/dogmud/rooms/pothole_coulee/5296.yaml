@@ -34,6 +34,8 @@ nouns:
     gone, the wood silver-gray and interlocked. It holds the tangle
     up where gravity would otherwise collapse it, and it makes the
     whole mass impenetrable to anything that can't go under it.
+noun_labels:
+  deadfall: Dead- fall
 idlemessages:
 - Something moves in the tangle just out of sight. You hear it
   before it stops.

@@ -5,10 +5,10 @@ description: >
   After the noise and smell of the posting yard, the agent's office is
   startlingly quiet. The room is small and low-ceilinged, its walls
   panelled in dark timber that has absorbed years of pipe smoke. The
-  <ansi fg="itemname">routes board</ansi> covers most of the back wall:
+  routes board covers most of the back wall:
   ink on aged linen, pinned flat with brass tacks, its columns recording
   fares and travel times in a small and precise hand. Below the window,
-  a broad desk is heaped with <ansi fg="itemname">ledgers</ansi> and
+  a broad desk is heaped with ledgers and
   red-taped correspondence, the paper edges worn soft with handling. An
   iron strongbox sits padlocked to the floorboards beneath the desk,
   square and going nowhere.
@@ -38,6 +38,8 @@ nouns:
     manifests, freight bookings, and letters from the capital coach
     authority fill their pages. The current ledger lies open at the
     desk, the most recent entries still fresh.
+noun_labels:
+  ledgers: Ledg- ers
 idlemessages:
 - A pen scratches quietly at the desk, adding figures to a manifest.
 - The routes board shifts faintly in the draft when the north door opens.

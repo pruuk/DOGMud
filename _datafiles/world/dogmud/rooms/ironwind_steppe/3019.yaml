@@ -26,6 +26,8 @@ nouns:
   marks: Parallel claw marks gouged into the bark of sagebrush
     trunks, at about wolf shoulder-height. Territory markers,
     refreshed regularly.
+noun_labels:
+  scrapes: Scrape
 spawninfo:
 - mobid: 205
 - mobid: 205

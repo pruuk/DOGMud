@@ -63,6 +63,8 @@ nouns:
     long enough that their owners are no longer on
     the faculty. The books stay. The faculty change.
     The room keeps what it keeps.
+noun_labels:
+  the sideboard: Side- board
 spawninfo:
   - mobid: 9519
     respawnrate: "20 real minutes"

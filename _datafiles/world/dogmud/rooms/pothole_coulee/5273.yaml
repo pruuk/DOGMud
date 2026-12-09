@@ -30,10 +30,12 @@ nouns:
   willows: Old trees with bark gone silver-grey and branches that droop
     low enough to trail in the pool. Their narrow leaves are pale on the
     underside and catch the light when the wind moves them.
+noun_labels:
+  willows: Wil- lows
 idlemessages:
-- A leaf drops from the <ansi fg="itemname">willows</ansi> and drifts
-  on the <ansi fg="itemname">pool</ansi> without sinking.
-- Something rises briefly in the dark <ansi fg="itemname">pool</ansi>
+- A leaf drops from the willows and drifts
+  on the pool without sinking.
+- Something rises briefly in the dark pool
   (a bubble, or an eye) and is gone before you are sure of it.
 x: 46
 y: 27

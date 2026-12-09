@@ -3,11 +3,15 @@ zone: Stillwater
 title: North Gate
 description: >
   The road out of town narrows again as it passes through a
-  simple <ansi fg="itemname">arch</ansi> set across the
+  simple arch set across the
   road's northern shoulder. Beyond the arch, the paving
   gives way to pressed gravel, and the road runs northward
-  into rolling country before bending out of sight. A
-  weathered <ansi fg="itemname">milestone</ansi> stands at
+  into rolling country before bending out of sight, a wide
+  view of pasture and hedgerow. The gravel is well laid and
+  freshly topped near the gate but thins further north, and
+  wagon ruts run deep in the verges: the road carries real
+  traffic in spring and fall. A
+  weathered milestone stands at
   the road's shoulder under the arch, its inscribed face
   turned northward, naming a destination most travelers in
   this town will never see. The lake-wind comes harder
@@ -45,17 +49,14 @@ nouns:
     number of leagues that most travelers will hear
     from a wagon-driver before they ever reach the
     next milestone confirming it.
-  road: Beyond the arch the paving gives way to pressed
-    gravel, well-laid and freshly topped near the gate
-    but visibly thinning further north. Wagon ruts run
-    deep in the verges; the road carries real traffic
-    in spring and fall.
   view: From under the arch the country opens out,
     rolling pasture and hedgerow stretching north until
     the road bends out of sight behind a low rise. On
     a clear day a smudge of distant smoke on the
     northern horizon might be a farmstead; on a cloudy
     day it is just the cloud.
+noun_labels:
+  milestone: Mile- stone
 idlemessages:
 - The lake-wind whistles softly between the arch's posts.
 - A wagon passes on the road north, the driver lifting a hand to the constable's lantern as he goes under.

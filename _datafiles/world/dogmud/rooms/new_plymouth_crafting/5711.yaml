@@ -3,13 +3,13 @@ zone: New Plymouth Crafting
 title: The Alchemist's Lab
 description: >
   The alchemist's workshop is crammed to the ceiling
-  with the working evidence of the craft. Tall <ansi fg="itemname">glassware-racks</ansi>
+  with the working evidence of the craft. Tall glassware-racks
   line both long walls: retorts, flasks, connecting
   tubes in a system that looks improvised but functions.
   The smell in here is complex and layered, burnt
   sulphur underneath, something sweet and chemical
   above, the warm amber note of the reagent-stone
-  burner below everything. The <ansi fg="itemname">main-bench</ansi>
+  burner below everything. The main-bench
   runs the room's full center length, its surface
   scarred with heat marks and chemical stains in a
   palimpsest of past experiments, each zone of the
@@ -22,7 +22,7 @@ description: >
   At the bench's center, a covered
   flask of something pale yellow is held at temperature
   on the reagent-stone burner, and the work is ongoing.
-  Pinned to the shelf-edge above it, a <ansi fg="itemname">consignment-slip</ansi>
+  Pinned to the shelf-edge above it, a consignment-slip
   curls in the rising heat, marked for collection.
 biome: interior
 coord:
@@ -68,6 +68,9 @@ nouns:
     scratched out again, a single word remains legible,
     "canal". Whoever wrote it did not set down where
     the goods truly go. Only where they suspected.
+noun_labels:
+  glassware racks: Racks
+  consignment slip: Slip
 idlemessages:
 - The reagent-stone burner gives off a low controlled
   heat and a faint sweet-chemical smell.

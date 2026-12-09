@@ -24,6 +24,8 @@ nouns:
     is inside shifts with the trade: grain, baled cloth, salted
     river catch, lamp oil, hides. The Quayfolk call the lot "the
     bond," and bonded goods cannot leave without a warden's mark.
+noun_labels:
+  the warehouses: Ware- houses
 idlemessages:
 - The big warehouse doors creak in the river wind, their chains rattling.
 - The smell of old sacking and vinegar seeps from under the warehouse doors.

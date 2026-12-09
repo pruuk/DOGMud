@@ -111,9 +111,34 @@ The `internal/usercommands` package implements the complete command system for p
     before it went out (#220).
   - `look` (`look.go`) tries `Character.FindItemNoun` (exact noun on a worn or
     carried item) BEFORE item matching, so `look hood` reaches the lantern's
-    hood; looking at an item highlights its `ItemSpec.Nouns` before wrapping.
-    `trimLookFiller` drops a leading `at`, `in` or `inside` and then `the`
-    from what a look names, so `look in strongbox` reads as `look strongbox`
+    hood; looking at an item highlights its `ItemSpec.Nouns` before wrapping
+    (`rooms.HighlightItemNouns`: only where the text is the key as written),
+    and a room noun's text is lit for every looker, sneaking or not, by
+    `Room.HighlightText` (3n). Both wrap with `rooms.WrapLitText`, the room
+    description's one lit-text chain, so a lit noun keeps a contraction after
+    it on its line at a fold; no inline copy of the chain. Look's header
+    ("You look at ...:", for a room noun and a worn item's noun), its room
+    line ("is examining ...") and `get`'s refusal name the noun by
+    `rooms.NounWithTheLit`: "You look at Elgar's grave:", "You look at the
+    loose stone:" (owner 2026-12-08). Each such line carries one article:
+    `messaging.DropDoubledItemArticles` also drops a noun key's own article
+    after "the", as a net.
+    Look's order among things named alike (3n): a carried or worn item wins
+    only when `Item.Name()` is named in full (`rooms.NamedExactly`); an item
+    matched by a word or its short name gives way to a room noun named in
+    full (`Room.NounNamedInFull`; owner 2026-12-07, "Noun in full wins", and
+    "Noun wins" for a short name such as the Hooded Lantern's "lantern"), so
+    a player types more of the item's name (`look hooded lantern`) to see
+    their own. A floor item named in full in more than one word
+    (`floorItemNamedInFull`) outranks a noun one of its words matches. The
+    room nouns themselves resolve through `Room.FindLookNoun`, the resolver
+    search shares. The unknown-verb nudge's `featureNamedBy` takes
+    `Room.NounNamedInFull` first and then the strict `NounNamedBy`, so it
+    names what look names and a sentence names nothing.
+    `rooms.TrimLookFiller` (the one look trim, moved from this package in
+    3n and shared with the mob look)
+    drops a leading `at`, `in` or `inside` and then `the` from what a look
+    names, so `look in strongbox` reads as `look strongbox`
     (a room container is tried before a room noun) and the dispatcher raises
     `look_at` on the same trimmed words (#761).
 
@@ -1286,7 +1311,20 @@ line). Rules are package vars (`ruleTalk`, `ruleConsider`, `ruleLook`,
 - `tkCreature`: creatures seen at the rule's `need`.
 - `tkPerson`: creatures, then players, seen clearly (Give).
 - `tkConsider`: creatures at the rule's `need`, players only as shapes.
-- `tkLookable`: figures by name, corpses at a shape, floor items, containers.
+- `tkLookable`: figures by name, corpses at a shape, floor items, containers;
+  then (3n) the room's nouns in `Room.NounReadingOrder` and the hidden
+  nouns this player has found (`Room.HiddenNounKeys`,
+  `Room.HiddenNounKnownTo`), none when look refuses (blind, pitch dark).
+  A noun `Room.NounLeftOffDeck` names is left out: one shadowed by the
+  room's own crate, container or exit, or one named exactly like a creature
+  or player seen here in full (`namedFigures`; a shape reads "a figure" and
+  is never listed there). `nounCandidate` builds each: its label is
+  `Room.NounButtonText` with a capital, its aria names the noun by
+  `rooms.NounWithThe` (the one "the" rule, owner 2026-12-08), its cell key
+  is `noun:` plus the key, and its press-time check is `holdsNoun`
+  (`hasNoun`: the room still has the noun, or the found hidden noun). The
+  rules for what a noun may be are in
+  `docs/worldbuilding/noun-label-rulings.md`.
 - `tkCorpse`: corpses made out at least as shapes.
 - `tkFloorItem`: floor items seen clearly.
 - `tkContainer`: containers seen clearly, labelled with a capital.
@@ -1421,7 +1459,13 @@ These register providers beside their commands, as Interact does.
 - `touch_attack.go`: `attackProvider` for `buttons.RoleAttack`. Its tap acts
   on the one hostile creature (`actions.HostileTo`) or opens a pick; a long
   press opens the special attacks level; a screen reader's pick ends with a
-  "Special attacks" item. In a fight the face opens always and scans nothing
+  "Special attacks" item. Out of a fight with no one to attack, the face is
+  lit and its tap opens the moves level while a move there is lit
+  (`movesTap`, `anyMoveLit`: the special-move timer free and a move the
+  character has, `actions.MoveAvailable`, whose `moveItem` is not dim, such
+  as Venom coat or Cocoon for their mutation's owner); else it is dim and
+  its tap runs a bare attack (owner ruling 2026-12-08, "yes, same fix for
+  Attack. Obviously only moves the character actually has"). In a fight the face opens always and scans nothing
   (guard 9). `attackScanOf` is the per-build scan, shared through
   `Context.Memo`; it holds no list of its own (plan 3d Task 5). Its picks
   read the selector in `touch_targets.go`: `ruleAttack` out of a fight,
@@ -1434,22 +1478,26 @@ These register providers beside their commands, as Interact does.
   mob-only, its components held (`actions.CastComponentsPresent`, read
   first), not rejected by `actions.CastReadiness`, dim while it defers it.
   The face asks the repeat first (`repeatOpens`; a repeat means its spell is
-  castable, and it returns that spell's dim) and `spellsReady` only without
-  one (stopping at the first ready spell), and `find` keeps its last answer
-  for the build, so a round's face reads `CastReadiness` once while nothing
-  cools (guard 9). The face is dim while its tap would be refused (owner
-  2026-12-05): with a repeat, while the repeat's item is dim (`spellDim`: the
-  spell deferred, or a stale repeat's own spell tap with nothing to act on,
-  which stays the repeat, plan Q3, so an old face's press is never stale;
-  when the recorded figure or corpse is gone and the spell's own tap would
-  open its list, the repeat sends the bare cast instead, so the face keeps
-  its shape: owner ruling 2026-12-05, "A is the right move");
-  without
-  one, while every castable spell's item is dim (`spellDim`: deferred, or
-  its tap has nothing to act on; `spellLit` reads the tap only for a spell
-  not deferred) and no Rhetoric move is listed with the special-move timer
-  free. A dim Cast still presses (P6) and its long press
-  still opens the schools; `all`, built for levels only, lists them in `castSchools` order (words
+  castable, and it returns that spell's dim) and `underCast` only without
+  one or while it is dim (`spellsReady`, stopping at the first lit spell,
+  then the Rhetoric moves), and `find` keeps its last answer for the build,
+  so a round's face reads `CastReadiness` once while nothing cools and the
+  repeat can go (guard 9). Owner ruling 2026-12-08: "If you can cast at all
+  (i.e. have cp, can act, cooldown is up, there are valid targets for one of
+  your spells, etc) you should have a lit up cast button." The face is dim
+  only while nothing under Cast is lit (`underCast`: every castable spell's
+  item dim, `spellDim`: deferred, or its tap has nothing to act on;
+  `spellLit` reads the tap only for a spell not deferred; and no Rhetoric
+  move lit with the special-move timer free), whatever the repeat's state.
+  The face's tap is `tapRepeat`: the repeat while its item is lit, or while
+  it is dim and nothing else is (then the face is dim and the tap sends the
+  stale repeat's own spell tap, plan Q3, refused by the game; when the
+  recorded figure or corpse is gone and the spell's own tap would open its
+  list, the repeat sends the bare cast instead: owner ruling 2026-12-05, "A
+  is the right move"); a dim repeat with something else lit gives way, and
+  the tap opens the schools (`Line` and `tapLevel` read `tapRepeat`, so the
+  press agrees with the face). A dim Cast still presses (P6) and its long
+  press still opens the schools; `all`, built for levels only, lists them in `castSchools` order (words
   Elem, Enhan, Manif, Mental, Vital) then by name. The tap repeats
   `buttons.LastCastOf` (`repeat`; `repeatOpens` is the face's cheap form: no
   room scan in a fight, a raise counted in place by `raisableHere`, identify
@@ -1535,7 +1583,7 @@ labels (`actions.VisibleLabels`).
 | `touch_interact_floor.go` | get, loot, corpse and container (`ruleGet`, `ruleLoot`, `ruleCorpse`, `ruleContainer`): `creatureCorpse` (below clear sight every corpse reads alike and gets a creature corpse's rows, B41), `lootable`, `corpseActions`, `containerContents` |
 | `touch_interact_locks.go` | open, give, steal and plant (`ruleLock`, `ruleBackpack`, `ruleRecipient`, `ruleMark`): `lockActions` (Unlock, Pick lock with `findLockpicks`, Lock, Defuse with `actions.DefuseMinRank` and `actions.FindDisarmKit`; Open lists the lock first, then its verbs), `quoteName`, `thief` |
 | `touch_interact_trade.go` | shop, bank, storage, craft and forage: `shopShown` (sends nothing, unlike `actions.RefuseIfShopClosed`), `merchantsHere`, `dealer` (the room's one merchant mob, owner ruling R23; none when any merchant here is not clearly seen), `recipeItems`, `recipeHolds`, `lastCraftHere`, `craftLevel` (Disenchant's items by `ruleDisenchant`; an enchant's slot pick, `slotPickOpens` and `slotLevel` over `enchantRule`), `actions.ForageableBiome` |
-| `touch_targets.go` | the target selector (plan 3d; see "Targets: start here" above): the rules, `selectFor`, `eachCandidate` and the face reads (`countOf`, `listed`, `oneHostileRef`, `oneRaisable`), the item helpers (`selTapItem`, `selPickItems`, `selPickLevel`, `offersMore`), `cellKey` (an item keeps its cell by ref, but a figure seen only as a shape by its `Figure #N` label, so a cell never relabels in a way that tells a player from a creature, B40), the press-time checks `carries`, `carriedAnywhere`, `findsItem` and `inContainer` over `poolHolds`, and `wornHolds` and `bothHold` for the enchant slot pick, `lockTarget` and `holdsKey` (over `keyFor`, the test unlock and lock use), and the spell targets |
+| `touch_targets.go` | the target selector (plan 3d; see "Targets: start here" above): the rules, `selectFor`, `eachCandidate` and the face reads (`countOf`, `listed`, `oneHostileRef`, `oneRaisable`), the item helpers (`selTapItem`, `selPickItems`, `selPickLevel`, `offersMore`), `cellKey` (an item keeps its cell by ref, but a figure seen only as a shape by its `Figure #N` label, so a cell never relabels in a way that tells a player from a creature, B40), the press-time checks `carries`, `carriedAnywhere`, `findsItem` and `inContainer` over `poolHolds`, and `wornHolds` and `bothHold` for the enchant slot pick, `lockTarget` and `holdsKey` (over `keyFor`, the test unlock and lock use), and the spell targets; the room nouns in Look's list (3n: `nounCandidate`, `namedFigures`, `hasNoun`) |
 
 Asleep, Interact's cell is empty (owner ruling R22). The guards that run the
 real provider are in `touch_interact_guard_test.go`: guard 1 (every button's

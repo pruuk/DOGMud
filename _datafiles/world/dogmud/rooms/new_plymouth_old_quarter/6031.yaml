@@ -2,23 +2,17 @@ roomid: 6031
 zone: New Plymouth Old Quarter
 title: Quill's Hovel
 description: >
-  A single room in the old stone: low ceiling, one
-  <ansi fg="itemname">alley window</ansi> cut high and
-  narrow in the back wall, admitting cold air and a
-  thin strip of the quarter's unlit dark. A clay lamp
-  burns on a wall shelf, not guttering and not low,
-  tended. Beneath it, a <ansi fg="itemname">sleeping
-  pallet</ansi> with a folded blanket at one end, the
-  blanket worn clean if not new, the fold deliberate.
-  Along the opposite wall, the tools of a lamp-tender's
-  work arranged on a low shelf: a <ansi
-  fg="itemname">tending kit</ansi> of oil-flask, wick-
-  trimmer, a striker and spare flints, each in its
-  place with the order of someone who finds things in
-  the dark by location rather than sight. The room is
-  poor, and the poverty in it is managed. These are
-  two different conditions, and the difference between
-  them is visible in the arrangement of the shelf.
+  A single room in the old stone: low ceiling, one alley window cut high and
+  narrow in the back wall, admitting cold air and a thin strip of the
+  quarter's unlit dark. A clay lamp burns on a wall shelf, not guttering and
+  not low, tended. Beneath it, a sleeping pallet with a folded blanket at one
+  end, the blanket worn clean if not new, the fold deliberate. Along the
+  opposite wall, the tools of a lamp-tender's work arranged on a low shelf: a
+  tending kit of oil-flask, wick- trimmer, a striker and spare flints, each in
+  its place with the order of someone who finds things in the dark by location
+  rather than sight. The room is poor, and the poverty in it is managed. These
+  are two different conditions, and the difference between them is visible in
+  the arrangement of the shelf.
 biome: dungeon
 lamp: 38
 coord:
@@ -53,6 +47,9 @@ nouns:
     reserve keeps it current. The kit has the feel of
     professional equipment maintained to a standard
     rather than simply owned.
+noun_labels:
+  sleeping pallet: Pallet
+  tending kit: Kit
 idlemessages:
 - The lamp on the shelf burns without wavering.
   No draft reaches this room through the narrow

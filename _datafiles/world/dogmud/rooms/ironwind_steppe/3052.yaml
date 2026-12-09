@@ -32,6 +32,8 @@ spawninfo:
 - mobid: 215
 - mobid: 211
 - mobid: 221
+noun_labels:
+  alcoves: Al- coves
 idlemessages:
 - Wind resonates in the hollowed bluffs with an eerie, fluting sound.
 - Loose sandstone crumbles and patters down the bluff face.

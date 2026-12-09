@@ -9,7 +9,9 @@ description: >
   came before. The trees at the edge seem to lean in and murmur, syllables
   just shy of sense, as though they have been repeating something for so long
   it has worn smooth. The hum is quieter here, pressed down by the weight of
-  what the clearing expects of anyone who stands at its center.
+  what the clearing expects of anyone who stands at its center. Its
+  stillness does not feel natural. Sound arrives slightly muffled here,
+  as though the grove is listening harder than it lets on.
 biome: forest
 coord:
   x: 43
@@ -23,17 +25,17 @@ exits:
 spawninfo:
 - mobid: 9145
 nouns:
-  clearing: Open and mossy, the clearing holds a stillness that does not
-    feel natural. Sound arrives slightly muffled here, as though the grove
-    is listening harder than it lets on.
   circle: The meditation circle. Flat stones set flush with the earth in
     a ring no wider than a person lying outstretched. The center stone is
     worn concave, smooth from long use by those who knelt here to focus
     while the world worked against them.
+  trees: Pale trunks lean in over the clearing from every side, their
+    branches almost touching above the stones. Their murmur rises and
+    falls like speech heard through a wall.
 idlemessages:
-- The <ansi fg="cyan">trees</ansi> at the <ansi fg="cyan">clearing</ansi> edge lean together, and for a moment
+- The trees at the clearing edge lean together, and for a moment
   something almost resolves in the murmur.
-- The moss at the center of the <ansi fg="cyan">circle</ansi> trembles faintly, though you feel
+- The moss at the center of the circle trembles faintly, though you feel
   no breeze.
 - A spiral carved into one of the standing stones catches the light and
   seems, briefly, to move.

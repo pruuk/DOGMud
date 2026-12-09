@@ -5,18 +5,17 @@ description: >
   The deer-track west from Twin Beech Glade drops suddenly into
   a small hollow where the sound changes: the dry forest hush
   replaced by the quiet, constant voice of moving water. A
-  <ansi fg="itemname">brook</ansi> rises here from a moss-rimmed
+  brook rises here from a moss-rimmed
   crack in the bedrock, clear and cold, running a few paces
   south before it disappears into the leaf-litter. The air
-  above the <ansi fg="itemname">spring-pool</ansi> is cooler
+  above the spring-pool is cooler
   than the surrounding wood by several degrees, and a faint
   mineral smell comes off the stone where the water emerges.
   Every exposed rock at the source is mantled in bright
-  <ansi fg="itemname">moss</ansi>, a deep sphagnum that holds
+  moss, a deep sphagnum that holds
   the moisture and keeps the hollow damp even in dry weather.
   At the pool's edge, where the overflow spreads before it
-  gathers itself south, a thick stand of
-  <ansi fg="itemname">watercress</ansi> grows dense and
+  gathers itself south, a thick watercress bed grows dense and
   peppery-scented, the first herb-territory in the valley.
 biome: forest
 coord:
@@ -44,10 +43,13 @@ nouns:
     packed so dense and moist it gives like a sponge underfoot
     It is the kind of moss that holds water for hours after rain
     has stopped.
-  watercress: |
+  watercress bed: |
     Watercress crowds the pool's overflow-edge in a thick,
     ankle-high mat, pungent and peppery, easy to harvest by
     the handful, and a clear sign that the brook runs clean.
+  cress bed: ":watercress bed"
+noun_labels:
+  watercress bed: Cress bed
 idlemessages:
 - a small leaf drifts on the brook and is carried south
 - ''

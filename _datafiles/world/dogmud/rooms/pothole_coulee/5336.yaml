@@ -33,13 +33,13 @@ nouns:
     memory of themselves. The boundary between the two layers is not
     always clean.
 idlemessages:
-- The wind strikes the outer faces of the <ansi fg="cyan">stones</ansi> and makes a
+- The wind strikes the outer faces of the stones and makes a
   low sound that carries into the ring, lower than the gaps in the
   eastern stones produce.
-- Tracing the older <ansi fg="cyan">marks</ansi> with a finger, you find they run
+- Tracing the older marks with a finger, you find they run
   in a continuous line around the stone's girth, not interrupted
   by the newer symbols but woven between them.
-- One of the <ansi fg="cyan">stones</ansi> here leans more than the others, enough
+- One of the stones here leans more than the others, enough
   that its shadow at midday falls across the altar-stone to the east.
 x: 42
 y: 9

@@ -7,8 +7,8 @@ description: >
   sound: caulked and painted, with a covered hold and a long steering
   oar. Mid-channel, a second barge works slowly south under a pole, its
   deck loaded with baled goods. The landing itself is worn plank and mud
-  and the smell of pine tar, the traffic of this stretch written plainly
-  in the grooved wood at the tie-up posts.
+  and the smell of pine tar, the river traffic of this stretch written
+  plainly in the grooved wood at the tie-up posts.
 biome: water
 coord: {x: -8, y: -44, z: 0}
 exits:
@@ -25,6 +25,8 @@ nouns:
     piled with bales. Downriver is the Confluence, the city where the
     waters meet, and beyond it, eventually, New Plymouth. The barge
     traffic runs that way, not back. Nothing is coming north today.
+noun_labels:
+  the river traffic: Traf- fic
 spawninfo:
   - mobid: 9411
     respawnrate: "20 real minutes"

@@ -36,6 +36,9 @@ nouns:
     shaping-bed. The care in the making of it is the same terrible care
     that runs through everything here: a thing built to build, built to
     last, and left holding its breath in the dark.
+noun_labels:
+  fabricator: Fabri- cator
+  apparatus: Appa- ratus
 idlemessages:
 - The silent fabricator hangs mid-reach over its empty bed and does not move.
 - The full racks ring the cradle, a fortune ten thousand years unspent.

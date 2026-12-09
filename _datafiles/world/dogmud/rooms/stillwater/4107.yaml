@@ -5,13 +5,13 @@ description: >
   The alley between the smithy's western wall and the
   cottages behind it is barely wide enough for two people
   to pass without turning sideways. The smithy's stone
-  <ansi fg="itemname">wall</ansi> on your right radiates a
+  wall on your right radiates a
   dry baked heat even at this distance from the forge, and
   a film of dark soot blacks the lower courses of the
-  cottages opposite. A <ansi fg="itemname">slag heap</ansi>
+  cottages opposite. A slag heap
   takes up most of the alley's far end, the smithy's
   accumulated tailings, cooled to glassy black lumps. Wooden
-  <ansi fg="itemname">crates</ansi> of charcoal stacked
+  crates of charcoal stacked
   shoulder-high crowd one wall, the topmost lids cracked
   open. The light is poor here even at noon.
 biome: city_backstreet
@@ -49,6 +49,8 @@ nouns:
     nearly black from generations of forge-smoke blowing
     across in the lake-wind. Most have their rear shutters
     firmly closed.
+noun_labels:
+  cottages: Cot- tages
 hidden_nouns:
   loose stone:
     on: wall

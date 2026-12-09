@@ -6,12 +6,18 @@ description: >
   mud-smell of a working river growing stronger as the dock-basin
   draws nearer. A rough track follows the city wall north along the
   water's edge, the riverway widening and darkening as the current
-  slows. Above the wall-top, <ansi fg="itemname">masts</ansi> show
+  slows. Above the wall-top, masts show
   against the sky, bare spars and rigging that tell you the city's
   trading heart is close on the other side of the stone. The
-  <ansi fg="itemname">river road</ansi> runs on toward the docks,
+  river road runs on toward the docks,
   unpaved and rarely inspected, the route for goods that travel
-  without declaring themselves. The dock quarter and the Temple
+  without declaring themselves. The mud is undrained and shows
+  wheel-ruts and boot-scour, and the road connects the ford crossing
+  to the dock district without passing through any checkpoint. The
+  city maintains it by ignoring it, and the people who use it
+  appreciate the arrangement. Near the wall's base, one flat stone
+  sits a little proud of its neighbours, over a stash. The dock
+  quarter and the Temple
   District lie beyond the wall. The docks open now to the north up the
   road, and the Temple is still sealed beyond.
 biome: road
@@ -27,11 +33,6 @@ exits:
     roomid: 5500
     zone: New Plymouth Docks
 nouns:
-  river road: A working track worn into the riverbank mud, unpaved and
-    undrained, showing wheel-ruts and boot-scour. It connects the
-    ford crossing to the dock district without passing through any
-    checkpoint. The city maintains it by ignoring it. The people
-    who use it appreciate the arrangement.
   masts: The upper rigging of ships moored in the dock-basin shows
     above the wall, with bare spars, furled canvas and the tangle of rope
     and tackle that means active trade. How many ships, and what

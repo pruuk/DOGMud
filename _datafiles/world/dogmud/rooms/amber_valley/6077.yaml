@@ -4,11 +4,11 @@ title: The Ridge Path
 description: >
   This is the dry rim of the whole valley, and from here the land lays itself
   out below you. The path runs along a stony spine where the wind never quite
-  stops, and behind and east the green <ansi fg="itemname">vista</ansi> of the
+  stops, and behind and east the green vista of the
   farms spreads soft and patchworked, hazed gold in the heat: orchard, field,
   and the silver thread of the channels, everything Amber Valley grows. Forward
   is only more dry country. Just below the path, where the ridge breaks away in
-  a tumble of pale rock, a dark <ansi fg="itemname">slot</ansi> gapes in the
+  a tumble of pale rock, a dark slot gapes in the
   stone, and the air that drifts up out of it is startlingly, wrongly cool.
 biome: land
 coord: {x: -11, y: -39, z: 0}

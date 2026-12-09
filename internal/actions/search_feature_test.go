@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/GoMudEngine/GoMud/internal/baubles"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 )
@@ -70,6 +71,24 @@ func TestFindSearchFeature(t *testing.T) {
 	}
 	if f, ok := FindSearchFeature(actor.char, room, "strongbox"); !ok || f.Kind != FeatureContainer {
 		t.Errorf("discovered container: %+v %v", f, ok)
+	}
+}
+
+// Search reaches what look reaches (3n, BAR round 8: look, search and read
+// disagreed in room 4161): before the find, "root-gap" is a word of the
+// visible "root tangle"; once found, the hidden noun named in full wins.
+func TestFindSearchFeature_FollowsLook(t *testing.T) {
+	room := newSearchTestRoom(9604)
+	room.Nouns = map[string]string{"root tangle": "Roots."}
+	room.HiddenNouns = map[string]rooms.HiddenNoun{"root-gap": {Description: "A gap."}}
+	actor := newSearchFakeActor("Delver", room, true, 7604)
+
+	if f, ok := FindSearchFeature(actor.char, room, "root-gap"); !ok || f.Name != "root tangle" || f.Kind != FeatureNoun {
+		t.Fatalf("before the find: %+v %v", f, ok)
+	}
+	actor.char.AddDiscovery(room.RoomId, "root-gap")
+	if f, ok := FindSearchFeature(actor.char, room, "root-gap"); !ok || f.Name != "root-gap" || f.Kind != FeatureHiddenNoun || f.Description != "A gap." {
+		t.Fatalf("after the find: %+v %v", f, ok)
 	}
 }
 
@@ -189,6 +208,42 @@ func TestSearchFeature_MobSearchesTheRoom(t *testing.T) {
 
 	if result.Feature != "" || result.FeatureNotFound || h.rolls != 0 {
 		t.Fatalf("a mob's search is the room search, with no bauble roll: %+v rolls=%d", result, h.rolls)
+	}
+}
+
+// A noun key may carry its own article ("the old well"); the spot names it
+// once (3n). A container's spot keeps its own words.
+func TestSearchFeature_SpotNamesTheNounOnce(t *testing.T) {
+	if got := (SearchFeature{Name: "the old well", Kind: FeatureNoun}).Spot(); got != "on the old well" {
+		t.Errorf("noun spot: got %q", got)
+	}
+	if got := (SearchFeature{Name: "lockbox", Kind: FeatureContainer}).Spot(); got != "beside the lockbox" {
+		t.Errorf("container spot: got %q", got)
+	}
+	// One "the" rule wherever a noun is named (rooms.NounWithThe; owner
+	// 2026-12-08): a proper name takes no "the", a bare key or a possessive
+	// common noun does.
+	if got := (SearchFeature{Name: "Elgar's grave", Kind: FeatureHiddenNoun}).Spot(); got != "on Elgar's grave" {
+		t.Errorf("proper name spot: got %q", got)
+	}
+	if got := (SearchFeature{Name: "cooper's yard", Kind: FeatureNoun}).Spot(); got != "on the cooper's yard" {
+		t.Errorf("possessive common noun spot: got %q", got)
+	}
+	if got := (SearchFeature{Name: "hearth", Kind: FeatureNoun}).Spot(); got != "on the hearth" {
+		t.Errorf("bare spot: got %q", got)
+	}
+}
+
+// A plain search's find lines name a noun by the same rule.
+func TestThoroughSearchLines_NameANounByTheOneRule(t *testing.T) {
+	if got := thoroughFindLine("Elgar's grave", "loose turf"); !strings.Contains(got, `Tucked into <ansi fg="noun">Elgar's grave</ansi>,`) {
+		t.Errorf("find line: %q", got)
+	}
+	if got := thoroughFindLine("the old well", "loose turf"); !strings.Contains(got, `Tucked into the <ansi fg="noun">old well</ansi>,`) {
+		t.Errorf("find line, keyed article: %q", got)
+	}
+	if got := thoroughSpotLine("Elgar's grave"); !strings.Contains(got, `leads you to <ansi fg="noun">Elgar's grave</ansi>.`) {
+		t.Errorf("spot line: %q", got)
 	}
 }
 
@@ -380,5 +435,35 @@ func TestSearchFeature_TooHeavyIsLeftOnTheFeature(t *testing.T) {
 	}
 	if !searchSaid(actor, "leave it beside the barrel") {
 		t.Fatalf("messages: %q", actor.sent)
+	}
+}
+
+// TestFindSearchFeature_ReachesWhatLookReaches holds that search's resolver,
+// FindSearchFeature with its own wider lead-word trim (normalizeFeatureName:
+// "under", "behind" and the rest, its grammar), reaches the same noun as
+// look (rooms.Room.FindLookNoun on rooms.TrimLookFiller) on every phrase
+// look's trim trims, a found hidden noun included: "root-gap" beside the
+// visible "root tangle" (4161; skeptics A-013, Task 6 review I2, 3n). "in"
+// alone is left out: search drops it whole and refuses the empty name.
+func TestFindSearchFeature_ReachesWhatLookReaches(t *testing.T) {
+	room := newSearchTestRoom(9611)
+	room.Nouns = map[string]string{
+		"strongbox":   "A heavy iron strongbox.",
+		"inn keeper":  "A carved figure of an inn keeper.",
+		"root tangle": "Roots knot over the bank.",
+	}
+	room.HiddenNouns = map[string]rooms.HiddenNoun{"root-gap": {Description: "A gap under the roots."}}
+	char := &characters.Character{}
+	char.AddDiscovery(room.RoomId, "root-gap")
+	for _, x := range []string{
+		`strongbox`, `in strongbox`, `inside strongbox`, `in the strongbox`,
+		`at the strongbox`, `at strongbox`, `the strongbox`, `In Strongbox`,
+		`a strongbox`, `inn keeper`, `root-gap`, `the root gap`, `at root-gap`,
+	} {
+		feature, _ := FindSearchFeature(char, room, x)
+		byLook, _, _ := room.FindLookNoun(char, rooms.TrimLookFiller(x))
+		if feature.Name != byLook {
+			t.Errorf("%q: search reaches %q, look reaches %q", x, feature.Name, byLook)
+		}
 	}
 }

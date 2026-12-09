@@ -33,8 +33,8 @@ nouns:
     Rough symbols scratched into the stone at intervals. They are
     not any recognized script. They are more like a personal code, repeated
     glyphs that might mean "danger" or "home" or something with no
-    word in common language. Each symbol has a small smear beneath
-    it, darker than the stone.
+    word in common language. Each symbol is drawn over with
+    blood marks, darker than the stone.
   chrysalis growths: >
     Clusters of hardened chrysalis resin on the walls, shaped over
     time into irregular lumps and ledges. The bioluminescence pulses
@@ -44,6 +44,11 @@ nouns:
     The pigment used to draw the ward symbols. It is dark brown now,
     old and flaking at the edges. Recent additions are darker, and some
     still slightly tacky. Someone keeps maintaining these marks.
+  growth: ":chrysalis growths"
+noun_labels:
+  filaments: Fila- ments
+  ward symbols: Sym- bols
+  chrysalis growths: Growth
 idlemessages:
 - The filaments sway in an imperceptible draught, taut and trembling.
 - Chrysalis growths pulse with cold light, irregular as a sleeping heartbeat.

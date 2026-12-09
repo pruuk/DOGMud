@@ -49,6 +49,7 @@ var knownHoldsBuilders = map[string]string{
 	`bothHold`:        `two checks at once (Task 9's slot item)`,
 	`castable`:        `the spell is still one the deck lists`,
 	`rhetoricHolds`:   `the Rhetoric move is still listed`,
+	`hasNoun`:         `the room still has the noun, or the found hidden noun (3n)`,
 }
 
 // unboundItems are the pressable level items that name no object a test
@@ -110,7 +111,8 @@ func unboundReason(t *testing.T, room *rooms.Room, line string) (string, bool) {
 
 // itemBinding is one object a level item's press depends on, read from the
 // item's text: a room object ("ref"), an item of one of goldenNames' pools
-// ("pool"), or a recipe ("recipe"). id names the object by meaning
+// ("pool"), a recipe ("recipe"), or a room noun or found hidden noun by its
+// key ("noun", 3n). id names the object by meaning
 // (goldenNames: "<creature:2>", "<corpse:3>", "<pack:0>"; a container or a
 // recipe as it is), so a fresh build of the scene, whose corpses and items
 // carry new ids, finds the same object.
@@ -156,7 +158,8 @@ func pressable(v buttons.Visit) bool {
 // its binding behind, so the press goes through and the guard fails): its Ref;
 // every thing seen here that its Line names as a whole word (namesRef: a
 // dropped Ref leaves its binding behind too); every pool item (goldenNames)
-// whose id is in its Line or Key; and for a craft line, its recipe.
+// whose id is in its Line or Key; for a craft line, its recipe; and for an
+// item keyed "noun:<key>", that room noun or found hidden noun (3n).
 func expectedBindings(t *testing.T, it buttons.Item, path []string, seen actions.Visible, names map[string]string) []itemBinding {
 	t.Helper()
 	var out []itemBinding
@@ -186,6 +189,10 @@ func expectedBindings(t *testing.T, it buttons.Item, path []string, seen actions
 	}
 	if verb, rest := SplitInput(it.Line); verb == `craft` {
 		add(itemBinding{`recipe`, recipeOf(t, it, path, rest)})
+	}
+	// A room noun or found hidden noun (3n) is keyed "noun:" + its key.
+	if k, ok := strings.CutPrefix(it.Key, `noun:`); ok {
+		add(itemBinding{`noun`, k})
 	}
 	return out
 }
@@ -266,7 +273,8 @@ func keepRoom(t *testing.T, room *rooms.Room) {
 // removeBinding takes b's object away: a room object by hideRef, a pool
 // item from its pool by its id, a recipe from what the character knows
 // (HasRecipe then fails at a station and with Walking Chrysalis alike,
-// actions/craft.go:115-123). Each is put back when t ends.
+// actions/craft.go:115-123), a noun from the room or a hidden noun's find
+// from the character (3n). Each is put back when t ends.
 func removeBinding(t *testing.T, user *users.UserRecord, room *rooms.Room, b itemBinding, names map[string]string) {
 	t.Helper()
 	c := user.Character
@@ -282,6 +290,22 @@ func removeBinding(t *testing.T, user *users.UserRecord, room *rooms.Room, b ite
 		require.False(t, c.HasRecipe(b.id), "premise: %s forgotten", b.id)
 	case `pool`:
 		removePooled(t, user, room, b.id, rawId(t, names, b.id))
+	case `noun`:
+		// A room noun leaves the room; a found hidden noun's find is
+		// forgotten (Character.Discoveries).
+		if _, ok := room.Nouns[b.id]; ok {
+			nouns := room.Nouns
+			t.Cleanup(func() { room.Nouns = nouns })
+			room.Nouns = maps.Clone(nouns)
+			delete(room.Nouns, b.id)
+			return
+		}
+		require.True(t, room.HiddenNounKnownTo(c, b.id), "premise: %q is a room noun or a found hidden noun", b.id)
+		found := c.Discoveries
+		t.Cleanup(func() { c.Discoveries = found })
+		c.Discoveries = maps.Clone(found)
+		c.Discoveries[room.RoomId] = slices.DeleteFunc(slices.Clone(found[room.RoomId]), func(k string) bool { return k == b.id })
+		require.False(t, room.HiddenNounKnownTo(c, b.id), "premise: %q forgotten", b.id)
 	default:
 		t.Fatalf("no remover for a %q binding", b.kind)
 	}
@@ -411,7 +435,7 @@ func TestTouchGuard_EveryLevelItemGoesStale(t *testing.T) {
 		}
 	}
 	t.Logf("bindings checked: %v; unbound items skipped by verb: %v", checked, skipped)
-	for _, kind := range []string{`ref`, `pool`, `recipe`} {
+	for _, kind := range []string{`ref`, `pool`, `recipe`, `noun`} {
 		require.Positive(t, checked[kind], "premise: some item has a %s binding", kind)
 	}
 }
@@ -602,6 +626,10 @@ var topBuildCosts = map[string]topCost{
 	"an enchanter with two rings / sideways":                      {2, 1, 0},
 	"a raiser whose last cast was a raise at a corpse / upright":  {5, 2, 0},
 	"a raiser whose last cast was a raise at a corpse / sideways": {5, 2, 0},
+	// 3n Task 7, measured 2026-12-08: the nouns cost the top build nothing
+	// (Interact's face reads no Look list).
+	"a room of nouns / upright":  {2, 1, 0},
+	"a room of nouns / sideways": {2, 1, 0},
 }
 
 // topBuildCostOf is topCost for one BuildTop of sc on deck.

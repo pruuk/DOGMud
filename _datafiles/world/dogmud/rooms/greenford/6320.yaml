@@ -9,7 +9,7 @@ description: >
   carvings find. The ground around it is well-trodden
   despite the grass: people stop here. A fitted wooden
   offering-box is mounted at the post's base, its slot
-  worn smooth by generations of coin-edges. Small things
+  worn smooth by generations of coin-edges. Small offerings
   have been left on the box's flat top: a ribbon in road-
   colors, three dried flower stems, a folded paper. The
   road traffic continues on the verge above; down here it
@@ -51,6 +51,9 @@ nouns:
     vary with the season and the direction of travel. The
     shrine-keeper clears the box monthly; the offerings
     always return.
+noun_labels:
+  the offering box: Box
+  the offerings: Offer- ings
 spawninfo:
   - mobid: 9533
     respawnrate: "20 real minutes"

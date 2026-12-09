@@ -9,10 +9,10 @@ description: >
   the university: a laundress with sheets on a line,
   a coal merchant with the hatch standing open, a
   bookbinder in a narrow shop on the far side. The
-  university fills the top of the view now: the tower
-  squared against the sky, the lecture-hall roof below
-  it, the library's long run of arched windows across
-  the upper face. The air smells of old stone and
+  university fills the top of the view now: the
+  university tower squared against the sky, the
+  lecture-hall roof below it, the library windows in a
+  long arched run across the upper face. The air smells of old stone and
   chalk-dust from the windows above. The university
   stair is just ahead. Examine the tower or the lane.
 biome: city_thoroughfare
@@ -60,6 +60,10 @@ nouns:
     work. These steps are the town's acknowledgment
     that the hill continues to be steep regardless
     of what is built on it.
+noun_labels:
+  the university tower: Tower
+  the lecture hall: Hall
+  the library windows: Win- dows
 spawninfo:
   - mobid: 9514
     respawnrate: "20 real minutes"

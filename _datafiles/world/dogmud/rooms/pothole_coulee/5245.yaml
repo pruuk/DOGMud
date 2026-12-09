@@ -43,10 +43,15 @@ nouns:
     nozzle aimed down into the charcoal bed. When it drives air
     through the coals the whole smithy brightens. The hide is stiff
     with heat and age.
+  tongs: Long-handled iron tongs hang from the timber rack beside the
+    hammers, their jaws worn bright where they have gripped hot iron.
+    Each pair is shaped for a different job.
+noun_labels:
+  bellows: Bel- lows
 spawninfo:
 - mobid: 9116
 idlemessages:
-- The <ansi fg="itemname">forge</ansi> ticks and breathes, coals settling with a soft crunch.
-- Heat shimmer makes the rack of <ansi fg="itemname">tongs</ansi> and hammers ripple like a reflection in water.
+- The forge ticks and breathes, coals settling with a soft crunch.
+- Heat shimmer makes the rack of tongs and hammers ripple like a reflection in water.
 x: 39
 y: 19

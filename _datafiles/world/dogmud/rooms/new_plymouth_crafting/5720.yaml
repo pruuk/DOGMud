@@ -5,17 +5,17 @@ description: >
   The workshop floor inside has not been cleared, but
   it has been tidied, which are different things. Planing
   benches run east and west, and above them the cooper's
-  tools hang in their brackets: the <ansi fg="itemname">heading knife</ansi>,
+  tools hang in their brackets: the heading knife,
   croze and flagging iron, each slotted into the
   bracket that was made for it by hands that knew the
   work. At the north end of the floor a partitioned
   corner holds a cot with a folded blanket and a pair
   of boots placed with intention. Whoever lives here
   has organized the space without much room to work
-  with. One <ansi fg="itemname">loose floorboard</ansi> beside
+  with. One loose floorboard beside
   the cot sits slightly proud of its neighbors. Cut along the
   inside edge of the west bench, a
-  <ansi fg="itemname">bench inscription</ansi> reads
+  bench inscription reads
   a name and below it "Master Stave-Hand," the letters
   careful and unhurried, the work of someone who believed
   the bench would outlast them and intended to be in it.
@@ -34,6 +34,7 @@ exits:
 nouns:
   # Aliases: "look floor board" finds the loose floorboard too.
   floor board: ":loose floorboard"
+  carving: ":bench inscription"
   heading knife: A wide curved blade in its bracket on
     the wall above the east bench, the tool for shaping
     barrel-head stock. The blade is clean and oiled, the
@@ -54,6 +55,10 @@ nouns:
     of the rest, the nails near one end backed out and re-seated more than
     once. It has been lifted before, and recently. Something is kept beneath
     it.
+noun_labels:
+  bench inscription: Carv- ing
+  loose floorboard: Floor- board
+  heading knife: Knife
 idlemessages:
 - The tools on the wall are cold but clean. They have
   been oiled recently, and you can smell it.

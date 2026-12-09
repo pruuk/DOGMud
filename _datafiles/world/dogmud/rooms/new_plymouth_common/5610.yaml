@@ -4,7 +4,7 @@ title: Tinker's Lane
 description: >
   The grinding is the first sound, a high sustained
   note that rises and falls as the pedal-driven
-  <ansi fg="itemname">whetstone</ansi> catches iron at
+  whetstone catches iron at
   different angles. The knife-grinder's cart sits at the
   mouth of the lane and has been there long enough that
   the cobbles under the cart's wheels have worn slightly
@@ -13,9 +13,9 @@ description: >
   fixers and people who attend to the things the quarter
   needs attended to but does not much think about. A
   cobbler works from an open doorway. A woman resews
-  a coat's lining on a stool in the open air. At the
+  a coat's lining on an upturned crate in the open air. At the
   lane's center, the barber has set up his
-  <ansi fg="itemname">stool</ansi> and strop in the
+  stool and strop in the
   widest part of the way, a strip of worn leather
   hanging from the corner-post, and is conducting a
   haircut and a conversation with the simultaneous ease
@@ -53,6 +53,8 @@ nouns:
     and is a length of worn leather, soft at the center and
     stiff at the hanging end, used between customers
     with a sound like a slow clock, patient and rhythmic.
+noun_labels:
+  whetstone: Whet- stone
 idlemessages:
 - The whetstone hums up as the grinder puts his foot to
   it; sparks trace a brief arc in the shadow under the

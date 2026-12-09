@@ -8,7 +8,7 @@ description: >
   The back wall is painted in tones of deep ochre and
   umber, a flat river running between dense reeds, the
   water dark with sediment and full of life. Each
-  <ansi fg="itemname">offering-bowl</ansi> along the ledge
+  offering-bowl along the ledge
   holds dried flowers and small handfuls
   of river-clay left by those who made the journey along
   the Brenn's road. The crossing opens to the west; the
@@ -39,6 +39,8 @@ nouns:
     They are not collected or cleared; they sit until
     time and weather reduce them, which takes longer in
     here than you might expect.
+noun_labels:
+  offering bowl: Bowl
 idlemessages:
 - A pilgrim sets a handful of dried river-grass in one
   of the offering bowls and steps back without speaking.

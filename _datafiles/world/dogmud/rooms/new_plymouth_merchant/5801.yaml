@@ -7,14 +7,19 @@ description: >
   climbs: shoulders closer together, pace adjusted,
   each person navigating the press with the unconscious
   economy of daily habit. A costermonger has posted a
-  <ansi fg="itemname">street-barrow</ansi> against the
+  street-barrow against the
   building to the left and is selling parcelled spice
   from it in rapid, repeated phrases; the wheel is
   chocked against rolling with a wedge of cut timber.
-  The <ansi fg="itemname">cobbles</ansi> underfoot are
+  The cobbles underfoot are
   worn to a dark gloss from the volume of daily passage,
   the mortar joints invisible under the polish of feet.
-  East, the noise of the Central Square begins to
+  The paving has been relaid twice, original stone, then
+  a darker replacement, then lighter again, and each
+  layer's edge shows where the mortar has worked loose.
+  The center of the road is worn deepest, where the foot
+  traffic runs, and in wet weather this stretch is known
+  for its grip. East, the noise of the Central Square begins to
   separate itself from the general city sound: more
   layered, more various, the particular register of
   a place where everyone passes through.
@@ -38,15 +43,6 @@ nouns:
     spot long enough that the cobbles beside the wheel-
     chock are slightly more worn than the surrounding
     stones.
-  cobbles: The paving here is old enough to have been
-    relaid twice, from original stone, then a darker
-    replacement, then lighter again. Each layer's edge
-    visible where the mortar has worked loose. The center
-    of the road is worn deepest, where foot-traffic
-    concentrates. The polish is real, not decorative,
-    accumulated from the pressure of thousands of
-    crossings each day. In wet weather this stretch is
-    known for its grip.
 idlemessages:
 - The crowd here has learned to flow around the barrow's
   obstruction without acknowledging that it exists.

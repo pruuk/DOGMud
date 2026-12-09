@@ -25,6 +25,8 @@ nouns:
     floor, forcing anyone human-sized to crouch. The stone is
     smooth and slightly damp, cold to the touch. Scratch marks
     on the rock show where something with claws has passed.
+noun_labels:
+  ceiling: Ceil- ing
 spawninfo:
 - mobid: 227
 - mobid: 225

@@ -3,8 +3,8 @@ zone: Pothole Coulee
 title: The Reliquary
 description: >
   A small back-chamber, probably the oldest part of the structure.
-  The wall-niches here are deeper than those in the nave and have been
-  emptied with care: no debris, no scatter of ash. Whatever stood
+  The niches in the walls here are deeper than those in the nave and
+  have been emptied with care: no debris, no scatter of ash. Whatever stood
   in them was removed deliberately, taken or relocated. The ceiling
   is intact, which makes the room feel sealed, expectant. The
   flagstone floor is the thing that holds the eye. Several flags
@@ -37,9 +37,9 @@ nouns:
     than simple loss.
 idlemessages:
 - The room is very quiet. Sound from the nave does not carry here.
-- The cracked section of <ansi fg="cyan">floor</ansi> settles with a faint tick,
+- The cracked section of floor settles with a faint tick,
   stone shifting on whatever lies beneath.
-- The empty <ansi fg="cyan">niches</ansi> hold shadows that don't quite move when
+- The empty niches hold shadows that don't quite move when
   the light in the room changes.
 - A thin line of pale dust sifts down through the crack in the
   floor and disappears.

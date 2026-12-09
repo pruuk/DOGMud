@@ -9,13 +9,20 @@ description: >
   of deliberate statement. Nothing grows along it;
   no vendor cart, no planted tree, no wall broken by
   a gate or ordinary door. The
-  <ansi fg="itemname">processional-paving</ansi>
+  processional-paving
   runs uninterrupted from here to the Sentry Walk
-  ahead. It is a space that exists to conduct those who
+  ahead. Its flags are larger than the Way's, the joints
+  tighter, fitted with a tolerance that permits no
+  settlement or weed: a surface kept by people who
+  understand that perfection is itself a message. The
+  carriage-grooves of the Way do not continue here;
+  coaches do not travel the Processional, and those
+  summoned to the Palace arrive on foot. It is a space
+  that exists to conduct those who
   have been summoned toward the Palace and to ensure
   that anyone making that approach is visible the
   entire way. The
-  <ansi fg="itemname">bloodline-cipher</ansi>
+  bloodline-cipher
   is carved above each of the four corner pilasters
   at the intersections flanking this stretch, not
   decorative, or not only decorative. The
@@ -37,17 +44,6 @@ exits:
   east:
     roomid: 6010
 nouns:
-  processional paving: The pale stone underfoot is
-    a different cut from the Noble Way, with larger
-    flags, tighter joints, fitted with a tolerance
-    that does not permit settlement or weed. It has
-    the quality of a surface maintained by people
-    who understand that perfection is itself a
-    message. The carriage-grooves of the Way do not
-    continue here; coaches do not travel the
-    Processional. Those summoned to the Palace
-    arrive on foot, visible the entire length
-    of the approach.
   bloodline cipher: The carved device above each
     corner pilaster, a closed form in two
     concentric rings, the inner ring divided at
@@ -64,6 +60,8 @@ nouns:
     guide will draw the comparison. The bloodline
     considers the whole question unremarkable and is
     not pressed on it.
+noun_labels:
+  bloodline cipher: Cipher
 idlemessages:
 - A pair of watchers in full quarter-livery
   pace the Processional from north to south,

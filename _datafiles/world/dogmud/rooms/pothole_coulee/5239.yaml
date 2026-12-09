@@ -11,7 +11,9 @@ description: >
   battered strongbox squats, iron-cornered and scarred with pry-marks, the
   crew's shared hoard of whatever they have taken off the wash. This is the
   soft middle of the held line: the gate keeps the door, and what sleeps
-  here trusts it to. The only way back out is west, through the gate.
+  here trusts it to. A fight that gets past the gate finds soft targets,
+  and the crew knows it, and posts the gate the heavier for knowing. The
+  only way back out is west, through the gate.
 biome: ruins
 coord:
   x: 57
@@ -21,11 +23,6 @@ exits:
   west:
     roomid: 5238
 nouns:
-  barracks: The crew's bunkroom, a half-roofed side chamber off the gate,
-    close and rank with long use. Whoever bars the threshold outside sleeps
-    here behind them, which means a fight that gets past the gate finds
-    soft targets, and the crew knows it, and posts the gate the heavier for
-    knowing.
   bedrolls: Scuffed nests of blanket and hide thrown down across the stone,
     some kicked straight, most left crumpled. They mark out who beds where,
     and how many, more rolls than a small crew, fewer than an army. Enough
@@ -38,6 +35,10 @@ nouns:
     sleep, soaked years deep into stone that gets no wind. It is the smell
     of a place men live in but do not keep, and it tells you this crew has
     held the gate a long time.
+  chest: ":strongbox"
+noun_labels:
+  bedrolls: Bed- rolls
+  strongbox: Chest
 spawninfo:
 - mobid: 9114
   message: A bandit lieutenant rises from the barracks wreckage, sword leveled.
@@ -46,6 +47,6 @@ spawninfo:
   message: A bruiser lumbers out of the shadows to back the lieutenant.
   respawnrate: 5 real minutes
 idlemessages:
-- A draught off the gate stirs the <ansi fg="itemname">bedrolls</ansi> and carries the stale reek of the place a little thicker.
+- A draught off the gate stirs the bedrolls and carries the stale reek of the place a little thicker.
 x: 56
 y: 18

@@ -5,14 +5,14 @@ description: >
   The temple opens out here into its great hall, the
   point the whole island was built to hold. Set into the
   floor at the center is a broad iron
-  <ansi fg="itemname">water-grate</ansi>,
+  water-grate,
   and beneath it the three rivers meet and become one:
   the Aldren from the north, the Brenn from the east, the
   Solt from the southwest, their separate voices closing
   into a single deep sound that fills the hall from below.
   The stone of the floor around the grate is older and
   darker than the temple raised on it. An
-  <ansi fg="itemname">offering-brazier</ansi>
+  offering-brazier
   near the south passage holds candle-ends and woven
   rushes left by those who passed through. The nave runs
   back to the north; the sanctuary lies south; chapels
@@ -49,6 +49,8 @@ nouns:
     who paused here. The offerings are simple: a candle
     stub, a braid of river-grass, the sort of thing
     carried a long way and set down carefully.
+noun_labels:
+  offering brazier: Bra- zier
 spawninfo:
   - mobid: 9457
     respawnrate: "20 real minutes"

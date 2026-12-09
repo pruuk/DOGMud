@@ -27,10 +27,6 @@ exits:
   north:
     roomid: 5218
 nouns:
-  path: The path is plain packed gravel, raked flat by years of coming
-    and going between the houses and the water. It runs north and south
-    along the shore, never far from the pool's edge. Small stones turn
-    underfoot with a dry crunch that follows you the whole length of it.
   reeds: Tall green reeds crowd the shallows to the north, dense enough to
     swallow a wading body to the waist. They rustle and bow when the wind
     comes off the steppe above. Somewhere in among them a moorhen clucks
@@ -38,10 +34,14 @@ nouns:
   stilts: South along the shore, the stilt-houses perch on long timber
     legs sunk into the mud of the shallows, lifting their floors clear of
     the water. Ropes and washing-lines sag between them, and a faint blue
-    cookfire-smoke threads up from the gaps. The stilts have stood long
-    enough that the tide-line on them has gone green with weed.
+    cookfire-smoke threads up from the gaps where a pot hangs on the boil.
+    The stilts have stood long enough that the tide-line on them has gone
+    green with weed.
+  pot: You cannot see the pot from here, only smell it, fish and onion
+    stewing slowly over a cookfire somewhere among the stilt-houses to the
+    south. Its smoke drifts north along the shore on the breeze.
 idlemessages:
-- Cookfire-smoke drifts north along the shore, carrying the smell of a <ansi fg="itemname">pot</ansi> on the boil.
+- Cookfire-smoke drifts north along the shore, carrying the smell of a pot on the boil.
 - A reed bows, springs back, and the moorhens go quiet all at once.
 x: 43
 y: 19

@@ -45,6 +45,10 @@ nouns:
     on a flat stone at the edge, and whatever was in it long
     since evaporated. The ash is old enough that no heat
     remains, but the ground around it is swept clean.
+noun_labels:
+  chopping block: Block
+  cordwood: Cord- wood
+  firepit: Fire- pit
 spawninfo:
   - mobid: 328
     respawnrate: 1s

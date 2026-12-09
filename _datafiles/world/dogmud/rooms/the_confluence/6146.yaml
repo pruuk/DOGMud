@@ -4,7 +4,7 @@ title: The Three Waters
 description: >
   The common room of the Three Waters is wide and warm,
   its great
-  <ansi fg="itemname">hearth</ansi>
+  hearth
   taking up most of the north wall, the settle nearest
   it already occupied by the time most people arrive.
   Long tables run the room's center in the habit of a
@@ -19,7 +19,7 @@ description: >
   decided about the river tariffs this quarter. The
   innkeeper keeps track of all of it from behind the
   bar. A broad
-  <ansi fg="itemname">stair</ansi>
+  stair
   climbs from the east corner to the lodging rooms
   above. A low door beside the stair lets out east:
   the lane runs toward the Brenn bridge and the east

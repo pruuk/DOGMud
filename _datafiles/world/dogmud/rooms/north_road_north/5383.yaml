@@ -3,11 +3,11 @@ zone: North Road North
 title: Cracked Verge
 description: >
   The heat of the stone reaches the skin before anything
-  else. The pale <ansi fg="itemname">basalt</ansi>
+  else. The pale basalt
   pushing through the thin soil here catches the day's sun
   and holds it, giving back warmth long after the air has
   cooled. The ground is dry to the depth of a boot heel
-  and further. Surface <ansi fg="itemname">cracks</ansi>
+  and further. Surface cracks
   run between the rock exposures in a fine irregular
   network, the soil between them pale as ash and powdery
   underfoot. The road is little more than two wheel-ruts
@@ -16,7 +16,7 @@ description: >
   the road's very edge and the air carries the smell of
   sun-warmed sage and hot stone. At the eastern shoulder
   a cluster of stacked stones and sun-bleached offerings
-  marks a <ansi fg="itemname">wayshrine</ansi> built up
+  marks a wayshrine built up
   over many seasons. It is the kind of place where travelers
   leave small things before crossing unfamiliar country.
 biome: land
@@ -67,6 +67,8 @@ nouns:
     the warmth comes through immediately, the stone
     beneath the thin soil giving back everything
     the sun put in.
+noun_labels:
+  wayshrine: Way- shrine
 idlemessages:
 - Dust rises from the wheel-ruts in a low thin haze
   that settles almost before it lifts.

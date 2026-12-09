@@ -7,7 +7,10 @@ description: >
   the first stretch of tunnel and thins to nothing a few steps on.
   The tunnel is raw basalt, crack-edged and close, just wide enough
   to work by, and the footing beneath it is broken stone and wet
-  grit, uneven and treacherous at every step. Old score-marks on the
+  grit, uneven and treacherous at every step, the shed rubble of old work
+  and seeping water mixed together. Nothing sits level. Moving fast in
+  here means falling, and falling means bleeding on rock that does not
+  give. Old score-marks on the
   walls show where picks bit at this rock a long time ago; a split
   timber overhead has been shored up with a wedge of basalt and
   holds, for now. The air has already changed, cool and mineral and
@@ -27,11 +30,6 @@ exits:
   west:
     roomid: 5256
 nouns:
-  footing: Broken stone and wet grit across the tunnel floor, the
-    shed rubble of old work and seeping water mixed together. Nothing
-    sits level; every step finds a different angle. Moving fast in
-    here means falling, and falling means bleeding on rock that does
-    not give.
   dark: Past the grey wash of light from the mouth above, the dark
     begins. It is not a wall but a quick thinning, a few steps where
     shapes still hold, then nothing the eye can use, only the cold
@@ -40,8 +38,8 @@ nouns:
 spawninfo:
 - mobid: 9125
 idlemessages:
-- Somewhere west in the <ansi fg="itemname">dark</ansi>, something shifts its footing and the sound carries clean.
-- A slow drip falls from the shored timber above and rings off the wet <ansi fg="itemname">footing</ansi> like a struck note.
+- Somewhere west in the dark, something shifts its weight and the sound carries clean.
+- A slow drip falls from the shored timber above and rings off the wet footing like a struck note.
 x: 34
 y: 18
 z: -1

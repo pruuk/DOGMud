@@ -4,15 +4,15 @@ title: The Ruined Waypoint
 description: >
   A travellers' shelter once stood here: you can read
   its shape in what remains. The
-  <ansi fg="itemname">collapsed roof</ansi> has fallen
+  collapsed roof has fallen
   inward, the timber rafters rotted through at the eaves
   and lying now in a moss-covered tangle across the
   floor. Against the back wall a
-  <ansi fg="itemname">cold hearth</ansi> survives mostly
+  cold hearth survives mostly
   intact, its fieldstone courses still mortared, the
   firebox choked with years of old bird-nesting and bark
   fall. Beside the entrance a
-  <ansi fg="itemname">name board</ansi> leans against the
+  name board leans against the
   stonework, the kind once posted at road stations to
   list the settlements ahead with their distances. The
   western entries are still legible under fading paint.
@@ -63,6 +63,8 @@ nouns:
     more than once until nothing but raw wood remains.
     Whoever did this was not in a hurry, and they made
     certain nothing could be read there.
+noun_labels:
+  collapsed roof: Roof
 idlemessages:
 - Wind passes through the gap where the roof fell and
   lifts old leaf-litter across the hearthstone.

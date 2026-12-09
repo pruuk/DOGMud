@@ -4,12 +4,12 @@ title: The Vineyard
 description: >
   Down the warm hillside below the dryside farm the vines come into their own,
   and the smell is intoxicating: sun-hot fruit, fermenting windfall, and the
-  sweet-sour breath of the pressing-shed all rolled together. Heavy clusters
-  hang so thick along the trellises that the leaves can barely hold the light
-  between them, the grapes split-ripe and weeping sugar where the wasps have
+  sweet-sour breath of the pressing-shed all rolled together. The heavy fruit
+  hangs in clusters so thick along the trellises that the leaves can barely
+  hold the light between them, the grapes split-ripe and weeping sugar where the wasps have
   found them. At the foot of the rows squats a low open-fronted
-  <ansi fg="itemname">pressing-shed</ansi>, and beside it a cool dark
-  <ansi fg="itemname">vine-hollow</ansi> dug back into the bank.
+  pressing-shed, and beside it a cool dark
+  vine-hollow dug back into the bank.
 biome: land
 coord: {x: -7, y: -37, z: 0}
 exits:
@@ -33,6 +33,8 @@ nouns:
     swags, the skins gone translucent, beading sugar at the splits. Another
     week and they'll be too far gone to do anything but wine. The valley grows
     more than it can ever drink, and turns the rest into something that keeps.
+noun_labels:
+  the pressing shed: Shed
 idlemessages:
 - The drone of wasps over the split fruit rises to a contented roar.
 - A clutch of overripe grapes lets go and patters down through the leaves.

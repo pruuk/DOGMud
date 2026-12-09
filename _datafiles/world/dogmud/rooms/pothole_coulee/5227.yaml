@@ -29,15 +29,11 @@ nouns:
     man and worn smooth at striking height. The top is splintered pale and
     soft, beaten near to pulp by years of patient drilling. This is the
     knocking the whole canyon hears.
-  dummy: A practice dummy of straw bound in cracked leather, strung on a
-    weighted pivot so a hard blow spins it round to swing back at you. Its
-    stuffing leaks at every old gash. Strike it wrong and it will answer.
-  yard: A wide circle of packed earth, swept flat and hard by years of
-    drilling feet. Faint worn rings track where fighters have paced and
-    turned. Nothing grows here. The ground is given over to the work.
   ground: The earth is beaten so hard it rings faintly underfoot, scoured
-    of every stone and weed. Old sweat and old blood have soaked it dark
-    in patches near the post.
+    of every stone and weed. Faint worn rings track where fighters have
+    paced and turned, and nothing grows here; the ground is given over to
+    the work. Old sweat and old blood have soaked it dark in patches near
+    the post.
 spawninfo:
 - mobid: 9108
 - mobid: 9109
@@ -61,6 +57,6 @@ spawninfo:
   narraterespawn: true
   respawnrate: 1 real minute
 idlemessages:
-- The <ansi fg="itemname">dummy</ansi> creaks a slow half-turn on its weighted pivot, then settles still again.
+- The dummy creaks a slow half-turn on its weighted pivot, then settles still again.
 x: 48
 y: 19

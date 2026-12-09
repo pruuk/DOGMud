@@ -39,6 +39,10 @@ nouns:
     scavengers keep well clear of its light.
   carrion: The reek of old kills, thick and particular, that marks
     this flat as something's private table.
+noun_labels:
+  feathers: Feath- ers
+  brazier: Bra- zier
+  carrion: Car- rion
 idlemessages:
 - A dark shape drops from the sky, lands at the far edge of the
   flat, and begins to feed without looking up.

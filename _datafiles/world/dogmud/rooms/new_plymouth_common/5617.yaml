@@ -7,12 +7,12 @@ description: >
   scrapers on wet hide audible from the gate. The smell
   is the street's smell made more concentrated; you are
   in the process now rather than adjacent to it. A
-  <ansi fg="itemname">scraping-beam</ansi> stands at
+  scraping-beam stands at
   the near edge of the yard, a curved timber canted at
   working height, its upper surface worn knife-bright
   where the hide goes and the blade comes across. Against
   the east-facing wall a row of
-  <ansi fg="itemname">lime barrels</ansi> stand with
+  lime barrels stand with
   their lids set askew. The caustic slaked-lime used
   to loosen hair from hides before the pit has left their rims
   furred white with old residue. Workers move between
@@ -51,6 +51,9 @@ nouns:
     back from the rim is not written anywhere because
     everyone who works here already knows, and no one
     else should be close enough to need it.
+noun_labels:
+  scraping beam: Beam
+  lime barrels: Bar- rels
 idlemessages:
 - The scrape of blade on wet hide carries across the
   yard in a long pull, then the hide is repositioned

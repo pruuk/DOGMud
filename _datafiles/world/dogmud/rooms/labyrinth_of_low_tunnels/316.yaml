@@ -31,6 +31,9 @@ nouns:
   splinters: Sharpened fragments of basalt, wedged into the barricade at angles designed
     to catch skin and cloth. Not lethal, but painful. A deterrent built with malice
     and experience.
+noun_labels:
+  barricade: Barri- cade
+  splinters: Splin- ters
 idlemessages:
 - Something shifts behind the barricade. The sound of small feet on stone, deliberate and unhurried.
 - The sharpened splinters jutting from the barricade glint faintly in the dim light.

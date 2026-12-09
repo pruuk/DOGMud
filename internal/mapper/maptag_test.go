@@ -17,7 +17,7 @@ import (
 
 // #455: "Deep Water" put a space inside fg="map-deep water", which matches
 // no colour alias, so the tile lost its colour. (The raw tags the playtest
-// saw came from noun highlighting; see rooms.highlightNouns.)
+// saw came from noun highlighting; see rooms.HighlightNouns.)
 func TestLegendSlug_SpacesBecomeHyphens(t *testing.T) {
 	assert.Equal(t, "deep-water", LegendSlug("Deep Water"))
 	assert.Equal(t, "city-thoroughfare", LegendSlug("City Thoroughfare"))

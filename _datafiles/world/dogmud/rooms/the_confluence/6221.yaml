@@ -56,6 +56,10 @@ nouns:
     at the points where the ladders most often stop,
     lighter elsewhere. The brass has not been polished
     in some time and has taken on a warm brownish cast.
+  shelf: ":the shelves"
+noun_labels:
+  the shelves: Shelf
+  the ladders: Lad- ders
 idlemessages:
 - Above, the Archivist pulls a document box and
   checks the catalogue entry against its contents.

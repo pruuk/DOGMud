@@ -36,10 +36,13 @@ nouns:
     grubs with the focused intensity of creatures that have
     found their calling. A rooster perches on the low wall,
     looking offended by everything.
+noun_labels:
+  chickens: Chick- ens
+  whittling: Whit- tling
 idlemessages:
 - A chicken flutters up to the bench and is shooed away by
   an invisible hand from the doorway.
-- The whittling knife catches a glint of light on the bench.
+- The carving knife catches a glint of light on the bench.
 - Smoke from the chimney shifts direction as the wind changes.
 spawninfo:
   - mobid: 277

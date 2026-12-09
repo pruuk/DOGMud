@@ -2,12 +2,15 @@ roomid: 6084
 zone: Amber Valley
 title: The Old Aqueduct Stub
 description: >
-  The side path drops off the foothill rim and dead-ends here, in a dusty pocket
-  of dry scrub against the hillside, hot and still and going nowhere. The only
-  thing to find is the broken end of the old waterworks: a stub of the
-  <ansi fg="itemname">old aqueduct</ansi> juts from the bank, its channel
+  The side path drops off the foothill rim and ends here at a dead end, a dusty
+  pocket of dry scrub against the hillside, hot and still and going nowhere.
+  The scrub grows close and the wind cannot reach in. It is the kind of
+  forgotten corner where the only traffic is goats and the occasional
+  forager, and where a dropped thing might lie undisturbed for years.
+  The only thing to find is the broken end of the old waterworks: a stub of the
+  old aqueduct juts from the bank, its channel
   snapped clean off and long dry, the last of the highland water never reaching
-  this far. Tough, fragrant <ansi fg="itemname">rock-herbs</ansi> have colonised
+  this far. Tough, fragrant rock-herbs have colonised
   the cracks where a little shade and old damp linger, and the air down here
   smells of hot resin and dust. The path back up to the foothills runs north.
 biome: land
@@ -29,11 +32,8 @@ nouns:
     grey plant that smells sharply of resin when you crush it. The valley
     foragers climb up here for them; they keep, they flavour, and a few of them
     heal. Worth a careful gathering for anyone who knows what to look for.
-  the dead end: >
-    The path simply gives out here against the foot of the hill, in a still hot
-    pocket where the scrub grows close and the wind cannot reach. It is the kind
-    of forgotten corner where the only traffic is goats and the occasional
-    forager, and where a dropped thing might lie undisturbed for years.
+noun_labels:
+  the old aqueduct: Aque- duct
 idlemessages:
 - Heat ticks off the broken aqueduct stones in the dead still air.
 - The sharp resin smell of crushed rock-herb drifts up from underfoot.

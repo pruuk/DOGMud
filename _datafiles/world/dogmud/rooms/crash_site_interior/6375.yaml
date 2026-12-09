@@ -29,6 +29,9 @@ nouns:
     and it stands drawn back now: the grey parted, the cold light running
     on through it into the deeper grey beyond. The way east is open. It
     was not always. The place seems to open only when it is ready to.
+  vessels: ":containers"
+noun_labels:
+  containers: Ves- sels
 idlemessages:
 - A hairline seam in one of the shut vessels catches the cold light.
 - The cold light pools in the round chamber and holds without a flicker.

@@ -3,19 +3,27 @@ zone: Ashwick
 title: Maren's Cottage
 description: >
   An abandoned cottage standing apart from the rest of Ashwick,
-  its garden gone wild and a faded "for sale" sign nailed to
-  the door. The shutters are closed from inside, though a gap
-  in one lets a thin blade of light cut across the dusty
+  its garden gone wild and a faded "for sale" sign nailed
+  crookedly to the door, its nail rusted into the wood, so
+  long there that nobody in Ashwick expects it to work. The
+  door is unlocked, the latch lifting easily as if left that
+  way on purpose, and the hinges squeal thinly when it moves.
+  The windows are shuttered from inside, latched but not
+  locked, though one warped shutter leaves a cobwebbed gap
+  that lets a thin blade of light cut across the dusty
   interior. The silence here is specific: not empty but
   vacated, the particular quiet of a place someone left on
-  purpose. Inside, bare shelves line the walls with dust
-  outlines where books once stood. A cold hearth sits against
-  the far wall, its stone cut with a deliberate pattern of
-  <ansi fg="itemname">hearth-marks</ansi> that no fire ever made.
+  purpose. Inside, a long shelf runs along one wall, nearly
+  bare, with dust outlines where books once stood. A cold
+  hearth sits against the far wall, unlit for years, though
+  the soot says someone once sat very close to it anyway,
+  and a faint smell of old lamp oil lingers. Its face is cut
+  with a deliberate pattern of hearth-marks that no fire
+  ever made.
   A loose stone near the hearth base looks slightly displaced.
-  A small <ansi fg="itemname">bedside table</ansi> sits against the
+  A small bedside table sits against the
   wall, its single drawer swollen with damp, and on its surface a
-  field <ansi fg="itemname">journal</ansi> lies open, thick with the
+  field journal lies open, thick with the
   years of one careful hand.
 biome: farmland
 coord:
@@ -32,37 +40,15 @@ containers:
     items:
       - itemid: 40042
 nouns:
-  sign: A hand-painted "for sale" sign nailed crookedly to
-    the door, its paint faded to a ghost of the original
-    black. It has been here long enough that nobody in
-    Ashwick expects it to work. The nail is rusted into
-    the wood.
-  door: Unlocked, the latch lifting easily as if left that
-    way on purpose. The hinges protest with a thin squeal
-    when moved. No one has locked this door since the
-    occupant left.
-  windows: Shuttered from inside, latched but not locked.
-    One shutter has warped enough to leave a gap where thin
-    light enters, cutting a bright line across the dusty
-    floor. Cobwebs bridge the gap.
   shelf: A row of shelves along one wall, mostly bare. Dust
     outlines show where books once stood, different sizes,
     a small library for a hamlet cottage. One book remains,
     spine cracked, a pressed fennel flower between its pages.
     The rest were taken deliberately.
-  hearth: Cold and unused for years. Soot patterns on the
-    stones suggest someone once sat very close, seeking warmth
-    from a fire not lit, the habit of cold comfort. A faint
-    smell of old lamp oil lingers. The hearthstones are solid
-    except for one near the base.
   stone: A loose stone near the hearth base, slightly displaced
     from its neighbors. The edges are worn smooth as if it has
     been moved and replaced many times. The mortar around it is
     gone, and the crack behind it is darker than the wall should be.
-  table: A small bedside table with a single drawer, swollen
-    with damp and stiff to open. The wood protests as it
-    slides. Inside, a folded page of careful handwriting
-    rests against the drawer bottom.
   journal: The field journal of the man who lived here, page
     after page in a small, driven hand, ink of years laid down
     over years, and all of it one subject. A made thing, ancient
@@ -81,6 +67,8 @@ nouns:
     something nearer a diagram, its edges worn where a thumb has
     traced them again and again. It answers the last pages of the
     journal exactly. Nothing about it says it ever worked.
+noun_labels:
+  journal: Jour- nal
 spawninfo:
 - mobid: 267
 idlemessages:

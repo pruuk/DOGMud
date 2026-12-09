@@ -6,14 +6,14 @@ description: >
   suggests. It is a double-depth room with high ceilings to
   hold the noise of a crowd, fitted with rows of plain wooden
   benches facing a raised
-  <ansi fg="itemname">auction-block</ansi>
+  auction-block
   at the south wall, and a rail separating the viewing
   floor from the principals' area around the block.
   Goods of real value pass through Falk's: estate lots,
   merchant stock sold under obligation, and single items of
   the kind that need a buyer found rather than a price
   named. To the left of the block, the
-  <ansi fg="itemname">property-roll</ansi>
+  property-roll
   is mounted in a glass frame where any interested party
   may inspect the record of what has moved through this
   room. Falk himself is seldom far from the block. He
@@ -60,6 +60,9 @@ nouns:
     intervals. They are not highlighted. They are not
     hidden, either. Falk's hand is consistent
     throughout.
+noun_labels:
+  auction block: Block
+  property roll: Roll
 idlemessages:
 - A prospective buyer examines the property-roll with
   the focused attention of someone who came here

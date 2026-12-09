@@ -2,26 +2,21 @@ roomid: 5444
 zone: Kingsbarrow Vale
 title: Barleywick Yard
 description: >
-  Grain dust is the first thing. It hangs in the light
-  between the buildings and settles on every surface in a
-  pale bloom, the sweet powdery smell of threshed barley
-  announcing scale before the eye has time to measure it.
-  The farmyard of Barleywick is a wide cobbled court running
-  from the gateposts to a north range of barns and byres,
-  alive with beasts and hands and the purposeful noise of a
-  holding that feeds a long reach of countryside. At the
-  centre the broad flagged <ansi fg="itemname">threshing
-  floor</ansi> takes the full daylight, swept to its edges,
-  heaped at the middle with the morning's cut stalks, two
-  hands working flails in a steady alternating rhythm while
-  a third rakes the freed chaff sideways into drifts. Against
-  the north range a long <ansi fg="itemname">field barn</ansi>
-  stands open at both gable ends, its interior dim and stacked
-  with grain in sacking to the tie-beams, a cart backed up
-  to the near opening and half-loaded. At the yard's far
-  corner a round <ansi fg="itemname">dovecote</ansi> rises
-  above the roofline, its whitewashed holes busy with birds
-  arriving low and fast from the fields beyond the wall.
+  Grain dust is the first thing. It hangs in the light between the buildings
+  and settles on every surface in a pale bloom, the sweet powdery smell of
+  threshed barley announcing scale before the eye has time to measure it. The
+  farmyard of Barleywick is a wide cobbled court running from the gateposts to
+  a north range of barns and byres, alive with beasts and hands and the
+  purposeful noise of a holding that feeds a long reach of countryside. At the
+  centre the broad flagged threshing floor takes the full daylight, swept to
+  its edges, heaped at the middle with the morning's cut stalks, two hands
+  working flails in a steady alternating rhythm while a third rakes the freed
+  chaff sideways into drifts. Against the north range a long field barn stands
+  open at both gable ends, its interior dim and stacked with grain in sacking
+  to the tie-beams, a cart backed up to the near opening and half-loaded. At
+  the yard's far corner a round dovecote rises above the roofline, its
+  whitewashed holes busy with birds arriving low and fast from the fields
+  beyond the wall.
 biome: farmland
 coord:
   x: -17
@@ -62,6 +57,9 @@ nouns:
     base and is raked into a barrow that stands half-full nearby.
     The birds are grain-fed; the grain-fed birds are, in their
     season, eaten. Nothing goes to waste at Barleywick.
+noun_labels:
+  threshing floor: Floor
+  dovecote: Dove- cote
 idlemessages:
 - A threshing hand pauses mid-swing, shakes chaff from a
   leather apron, and lifts the flail again without a word.

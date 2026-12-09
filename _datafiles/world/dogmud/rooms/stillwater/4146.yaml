@@ -4,17 +4,24 @@ title: Boat-Builder's Yard
 description: >
   Hot pitch and shaved oak: the smell of a working
   boat-yard hits before the sight of the half-finished
-  <ansi fg="itemname">hull</ansi> on its slipway dominates
+  hull on its slipway dominates
   the open work-yard east of the fishing docks. The hull is
   a new lake-skiff in mid-build, the keel laid and the
   ribs raised but the planking only halfway up. Wood
-  <ansi fg="itemname">shavings</ansi> drift across the
-  yard in any breeze. A long working
-  <ansi fg="itemname">bench</ansi> against the northern
-  wall holds the day's tools: drawknives, planes, a row
-  of carved wooden patterns for the boat's curves. A
-  small <ansi fg="itemname">brazier</ansi> in the corner
-  keeps the pitch warm in a hanging iron pot. Pell Halt
+  shavings drift across the yard in any breeze, long curls
+  from the drawknife and finer pale dust from the plane, and
+  children from the nearby cottages sometimes come by to
+  fill a small basket with them for kindling. A long
+  working bench against the northern wall holds the day's
+  tools in patient order: drawknives in graduated sizes,
+  two long-handled planes, a small set of bronze
+  fastening-pegs, an iron square, a row of carved wooden
+  patterns for the boat's curves, and a leather apron on a
+  hook beside it. A small iron brazier in the eastern
+  corner keeps the pitch warm and slowly molten in a heavy
+  iron pot hung from a wooden tripod, a long-handled brush
+  leaning against it for working the hot pitch into the
+  hull's seams. Pell Halt
   builds boats here; his brother Efren rents them out at
   the pier when they are finished.
 biome: city_backstreet
@@ -35,26 +42,6 @@ nouns:
     been worked into the seams. The bow already
     bears the small leaping-pike sigil burned in
     that marks every Stillwater-built boat.
-  shavings: A loose carpet of wood shavings drifts
-    across the yard in any breeze, long curls from
-    the drawknife's work and finer pale dust from
-    the plane. Children from the nearby cottages
-    sometimes come by to fill a small basket of
-    them for kindling.
-  bench: A long working bench against the northern
-    wall holds the boat-builder's tools in patient
-    order, drawknives in graduated sizes, two
-    long-handled planes, a row of carved wooden
-    patterns for the boat's curves, a small set of
-    bronze fastening-pegs, an iron square. A
-    leather apron hangs from a hook beside the
-    bench.
-  brazier: A small iron brazier in the yard's
-    eastern corner keeps the pitch warm, with a heavy
-    iron pot hangs from a wooden tripod above the
-    coals, the pitch slowly molten. A long-handled
-    brush leans against the tripod for working the
-    hot pitch into the hull's seams.
   patterns: A row of carved wooden patterns hangs on
     pegs above the bench, the curves and shapes a
     Stillwater skiff is built to. Each pattern is
@@ -67,6 +54,9 @@ nouns:
     along which a finished hull is launched into the
     water. Currently empty between launches; the
     next launch is perhaps three weeks out.
+noun_labels:
+  slipway: Slip- way
+  patterns: Pat- terns
 idlemessages:
 - A drawknife pulls along an oak plank with a long satisfying scrape.
 - The pitch in the iron pot mutters faintly as the brazier shifts.

@@ -4,10 +4,10 @@ title: East Edge
 description: >
   The hamlet ends here with an abruptness that feels almost
   intentional. Behind you, the last house on Chapel Lane
-  stands with its back to the wilderness. Ahead, dense mixed
-  woodland begins past the last fence: canopy dark and
-  close, the transition from tended land to wild happening
-  in a single step. A narrow path leads north into the trees.
+  stands with its back to the wilderness. Ahead, the treeline
+  begins past the last fence, dense mixed woodland with its
+  canopy dark and close, the transition from tended land to
+  wild happening in a single step. A narrow path leads north into the trees.
   To the south, a cottage sits apart from the others, its
   garden overgrown and a faded sign on its door.
 biome: farmland
@@ -35,6 +35,8 @@ nouns:
     posts are sturdy but the rails show claw marks from
     animals rubbing against them. Beyond this point, no one
     maintains anything. The fence creaks in the wind.
+noun_labels:
+  treeline: Tree- line
 idlemessages:
 - Bird calls echo from the forest, strange after the hamlet's
   quiet.

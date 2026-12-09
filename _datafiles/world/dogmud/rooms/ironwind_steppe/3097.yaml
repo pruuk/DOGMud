@@ -24,6 +24,8 @@ nouns:
     each a foot or more deep and running for several paces.
     The soil is dark and damp where freshly turned. Grubs
     and worms squirm in the exposed earth.
+noun_labels:
+  furrows: Fur- rows
 spawninfo:
 - mobid: 207
 - mobid: 208

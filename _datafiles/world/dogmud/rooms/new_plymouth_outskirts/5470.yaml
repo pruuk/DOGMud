@@ -6,11 +6,11 @@ description: >
   the east gate of New Plymouth, two towers of dressed stone flanking a
   deep archway, the portcullis raised, the city wall running away on both
   sides as far as you can see. Filling the apron between gate and lane is
-  a <ansi fg="queue">queue</ansi>, a slow press of travellers, carts,
+  a queue, a slow press of travellers, carts,
   merchants with manifests and families with everything they own on their
   backs, all inching forward as the guards process each in turn. Hawkers
   and beggars and touts work the waiting crowd from the margins without
-  sentiment. Near the gate arch, a <ansi fg="noticeboard">noticeboard</ansi>
+  sentiment. Near the gate arch, a noticeboard
   fixed to a heavy post displays gate rules, tariff schedules, and a
   column of wanted notices. The wall above makes everything here feel low
   and watched.
@@ -39,6 +39,9 @@ nouns:
     schedules for commercial goods, then a column of wanted notices with
     rough descriptions and offered rewards. Someone has added a small
     caricature at the bottom that no one officially acknowledges.
+  board: ":noticeboard"
+noun_labels:
+  noticeboard: Board
 idlemessages:
 - A guard waves a cart out of the line for a closer inspection.
 - A tout presses a folded pamphlet into the hand of anyone who slows.

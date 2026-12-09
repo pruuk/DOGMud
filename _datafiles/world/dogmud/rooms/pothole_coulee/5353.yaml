@@ -37,10 +37,10 @@ nouns:
     return from. Voices gain a hollow authority in here. Footsteps become
     a crowd.
 idlemessages:
-- The <ansi fg="cyan">walls</ansi> send back the sound of your breathing, half a beat delayed.
+- The walls send back the sound of your breathing, half a beat delayed.
 - The range-warden tilts her head, listening to something deeper in the
   slot. After a moment she is still again.
-- A faint <ansi fg="cyan">echo</ansi> moves through from north to south, as if something disturbed
+- A faint echo moves through from north to south, as if something disturbed
   the air up the canyon.
 - The moan in the slot rises a note, then drops back to its low drone.
 x: 48

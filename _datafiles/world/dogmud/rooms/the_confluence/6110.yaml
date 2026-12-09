@@ -28,6 +28,8 @@ nouns:
     the day to keep the cold in. A stack of empties by the wall
     shows how the morning has gone: the market is already half
     cleared.
+noun_labels:
+  the baskets: Bas- kets
 spawninfo:
   - mobid: 9421
     respawnrate: "20 real minutes"

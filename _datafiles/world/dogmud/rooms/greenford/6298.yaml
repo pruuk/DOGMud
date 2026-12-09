@@ -61,6 +61,9 @@ nouns:
     and probably the oldest. Both things are true in
     the way that requires no comment from anyone
     who lives here.
+noun_labels:
+  the porter's lodge: Lodge
+  the quadrangle: Quad- rangle
 spawninfo:
   - mobid: 9522
     respawnrate: "20 real minutes"

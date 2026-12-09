@@ -64,7 +64,7 @@ const (
 	tkCreature                           // creatures seen at the rule's need
 	tkPerson                             // creatures, then players, seen clearly (give)
 	tkConsider                           // creatures at any sight, players only as shapes (B40)
-	tkLookable                           // figures by name, corpses at a shape, floor items, containers; each with its own need
+	tkLookable                           // figures by name, corpses at a shape, floor items, containers; each with its own need; then the room's nouns in reading order and found hidden nouns (3n), none when look refuses
 	tkCorpse                             // corpses made out at least as shapes, as Corpse and Loot list them today (a serial-0 corpse included: only the raise rule refuses an empty ref, U19)
 	tkFloorItem                          // floor items seen clearly
 	tkContainer                          // containers seen clearly; label CapitalizeStart(name), key and aria the name
@@ -126,6 +126,7 @@ type candidate struct {
 	idx      int                     // its place in its scan's source: s.locks (tkLock), buildSlotCandidates (tkWornSlot)
 	hostile  bool                    // tkFoe: a creature hostile to the player
 	self     bool                    // tkAlly's "You"
+	noun     bool                    // a room noun or found hidden noun (3n): ref is its key, name its button text, ariaName its key named by rooms.NounWithThe; its cell key "noun:" + ref is made only when an item is (targetItem)
 }
 
 // holdsCheck names the press-time check a candidate is bound by besides its
@@ -140,6 +141,7 @@ const (
 	holdsFinds                         // findsItem(ref): identify still finds it
 	holdsInContainer                   // inContainer(param, ref): still in that container, unlocked
 	holdsWorn                          // wornHolds(param, idx, UUID): still the idx-th worn item of that target type
+	holdsNoun                          // hasNoun(ref): the room still has the noun, or the found hidden noun
 )
 
 // holds is c's press-time check, built from its tag by the check's own
@@ -157,6 +159,8 @@ func (c candidate) holds() func(*buttons.Context) bool {
 		return inContainer(c.param, c.ref)
 	case holdsWorn:
 		return wornHolds(c.param, c.idx, c.item.UUID)
+	case holdsNoun:
+		return hasNoun(c.ref)
 	}
 	return nil
 }
@@ -799,6 +803,31 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 				return
 			}
 		}
+		// Then the room's nouns in reading order and the hidden nouns this
+		// player has found (3n), as typed look reaches them (FindLookNoun):
+		// none when look refuses (blind, pitch dark), and none Look's list
+		// leaves out (Room.NounLeftOffDeck, the one rule). The label is the
+		// button text, first letter capitalised as containers' are.
+		if s.seen().Sight == messaging.SightNone {
+			return
+		}
+		figures := s.namedFigures()
+		for _, key := range s.room.NounReadingOrder() {
+			if s.room.NounLeftOffDeck(s.user.Character, key, figures) {
+				continue
+			}
+			if !yield(nounCandidate(s.room, key)) {
+				return
+			}
+		}
+		for _, key := range s.room.HiddenNounKeys() {
+			if !s.room.HiddenNounKnownTo(s.user.Character, key) || s.room.NounLeftOffDeck(s.user.Character, key, figures) {
+				continue
+			}
+			if !yield(nounCandidate(s.room, key)) {
+				return
+			}
+		}
 	case tkContainerContent:
 		// A container's contents, each bound to the container (the caller's
 		// Ref, seen clearly) and to itself (inContainer). Typed `look in`
@@ -963,6 +992,8 @@ func (s *interactScan) targetItem(r *targetRule, t candidate, aria string) butto
 	case key != ``:
 	case t.thing != nil:
 		key = s.cellKey(*t.thing)
+	case t.noun:
+		key = `noun:` + t.ref
 	default:
 		key = t.ref
 	}
@@ -1049,6 +1080,43 @@ func wornHolds(targetType string, idx int, id uuid.UUID) func(*buttons.Context) 
 		cs := buildSlotCandidates(&ctx.User.Character.Equipment, targetType)
 		return !id.IsNil() && idx < len(cs) && cs[idx].Item.UUID == id
 	}
+}
+
+// hasNoun is a noun item's press-time check: the player's room still has
+// the noun, or the hidden noun and the player has found it
+// (Room.HiddenNounKnownTo), so a press after a room change or a noun's
+// removal is stale.
+func hasNoun(key string) func(*buttons.Context) bool {
+	return func(ctx *buttons.Context) bool {
+		if _, ok := ctx.Room.Nouns[key]; ok {
+			return true
+		}
+		return ctx.Room.HiddenNounKnownTo(ctx.User.Character, key)
+	}
+}
+
+// nounCandidate is room's noun key as a Look candidate (3n).
+func nounCandidate(room *rooms.Room, key string) candidate {
+	// What a screen reader hears after "Look at" (owner 2026-12-08, "seems
+	// good"): rooms.NounWithThe, the one "the" rule look's and search's lines
+	// use (owner 2026-12-08, "yes"; Task 3b). "the loose stone", "a cache",
+	// "Elgar's grave", "the market cross".
+	return candidate{ref: key, name: messaging.CapitalizeStart(room.NounButtonText(key)), ariaName: rooms.NounWithThe(key), noun: true, check: holdsNoun}
+}
+
+// namedFigures is the name of each creature and player this player sees here
+// in full, for Room.NounLeftOffDeck: a name typed exactly still wins (owner
+// 2026-12-07), and the list already shows that figure (a wandering
+// creature, or a player whose name is a noun). A shape is left out: it reads
+// "a figure" (messaging.UnseenNoun), which would match a noun "figure".
+func (s *interactScan) namedFigures() []string {
+	var out []string
+	for _, th := range s.seen().Things {
+		if (th.Kind == actions.VisibleCreature || th.Kind == actions.VisiblePlayer) && th.Sight == messaging.SightFull {
+			out = append(out, th.Name)
+		}
+	}
+	return out
 }
 
 // bothHold is a press-time check requiring a and b: the other one unchanged

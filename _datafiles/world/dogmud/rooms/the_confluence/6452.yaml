@@ -6,9 +6,9 @@ description: >
   supply stall, its single window shuttered against the
   light. A ring of pale chalk marks the floorboards at the
   room's centre, an
-  <ansi fg="itemname">enchanting circle</ansi>
+  enchanting circle
   worn into the wood itself from repeated use.
-  <ansi fg="itemname">Shelves</ansi>
+  Shelves
   along the walls hold chrysalis shards, jars of binding
   paste, and settings not yet fitted to anything. The air
   carries a faint, unplaceable hum that never quite settles.
@@ -33,6 +33,10 @@ nouns:
     small trays, jars of binding paste, and settings not yet
     fitted to anything. Everything is labelled in a small,
     precise hand.
+  shelf: ":the shelves"
+noun_labels:
+  the enchanting circle: Circle
+  the shelves: Shelf
 spawninfo:
   - mobid: 9597
 idlemessages:

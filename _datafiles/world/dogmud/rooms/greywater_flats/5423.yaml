@@ -8,8 +8,8 @@ description: >
   horizon, tall reeds and sedge and standing pools bright as hammered
   pewter, the enormous sky doubled in the water so that you seem to walk
   along a seam between two skies. Beautiful and lonely and deafening with
-  birds. A <ansi fg="itemname">half-sunk punt</ansi> lies abandoned at the
-  road's edge where a wildfowler left it; the <ansi fg="itemname">reeds</ansi>
+  birds. A half-sunk punt lies abandoned at the
+  road's edge where a wildfowler left it; the reeds
   shift and part with the movement of things you cannot see.
 biome: shore
 coord:
@@ -36,6 +36,8 @@ nouns:
     skeins and squabbling crowds, rising, settling, calling. Now and then
     the whole flat seems to lift at once for no reason you can see, then
     settle again, the racket never quite stopping.
+noun_labels:
+  waterfowl: Water- fowl
 idlemessages:
 - A skein of geese beats up off the water in a sudden roar of wings.
 - Something heavy moves through the reeds nearby and is gone before you see it.

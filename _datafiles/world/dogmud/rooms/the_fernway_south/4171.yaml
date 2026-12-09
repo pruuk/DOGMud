@@ -3,18 +3,18 @@ zone: The Fernway South
 title: Old Stand
 description: >
   The bracken gives way here to a cathedral hush. The
-  <ansi fg="itemname">old-oak</ansi> trees that gather in this
+  old-oak trees that gather in this
   stand are the largest in the southern wood. Their trunks are so thick
   three people could not reach around them, their roots
   spreading wide and deep into the dark earth underfoot. The
-  canopy overhead is so dense that <ansi fg="itemname">deep-shade</ansi>
+  canopy overhead is so dense that deep-shade
   holds even in full afternoon, the light reduced to a cold
   diffuse green that makes the ground look like the floor of a
-  still pool. The <ansi fg="itemname">oak-bark</ansi> is deeply
-  furrowed and grey-brown, centuries of weather worked into
-  each ridge and crack. At the base of the largest tree a mass
+  still pool. The bark ridges of the oaks run deep and
+  grey-brown, centuries of weather worked into each furrow
+  and crack. At the base of the largest tree a mass
   of exposed roots has curled and weathered into a natural
-  <ansi fg="itemname">root-throne</ansi> that could seat a
+  root-throne that could seat a
   person comfortably. Generations of foragers have rested
   there before pressing south.
 biome: dense_forest
@@ -34,7 +34,7 @@ nouns:
     their neighbors. The nearest one shows no scar of storm or
     axe. It has simply grown, season after season, until it
     owns this piece of ground.
-  oak bark: |
+  bark ridges: |
     The bark is deeply furrowed and grey-brown, each ridge worn
     smooth in places by decades of weather. The tannin is thick
     in it. Alchemists value bark from oaks this old for the

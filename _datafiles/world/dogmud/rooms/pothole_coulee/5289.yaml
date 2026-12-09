@@ -35,6 +35,8 @@ nouns:
     burns low and steady, and the hunters keep it filled with oil.
   game: Signs of small animals everywhere, runs, pellets, tufts of
     fur, the pressed-flat shapes of resting bodies.
+noun_labels:
+  lantern: Lan- tern
 idlemessages:
 - Something small bolts through the brake just below sight, a
   brief thrashing, then silence.

@@ -30,6 +30,8 @@ nouns:
     posts look weathered but maintained. Someone keeps them legible.
 spawninfo:
 - mobid: 252
+noun_labels:
+  signposts: Sign- posts
 idlemessages:
 - The chimney smoke to the south rises straight and steady in the calm air.
 - A wagon appears on the road below, crawling south toward the crossroads.

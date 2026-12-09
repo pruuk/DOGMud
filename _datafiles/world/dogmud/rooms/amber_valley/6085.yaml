@@ -11,7 +11,7 @@ description: >
   down through high leaves in slow gold coins that shift across the ground.
   The warm resin-smell of the orchards gives way to something older and
   greener here. Beside the track, half-swallowed in moss, leans a
-  weather-grayed <ansi fg="itemname">boundary post</ansi> that marks where
+  weather-grayed boundary post that marks where
   the working land ends and the held land begins.
 biome: land
 coord: {x: -7, y: -38, z: 0}
@@ -39,6 +39,8 @@ nouns:
     a held breath is. You find yourself walking more softly without deciding
     to, and lowering your eyes, and feeling, before you have seen anything
     at all, that you are approaching something the valley loves.
+noun_labels:
+  boundary post: Post
 idlemessages:
 - A single leaf detaches high above and drifts down through the gold light, turning, in no hurry to land.
 - Somewhere behind you, faint and already far, a picker's call rises and is swallowed by the hush.

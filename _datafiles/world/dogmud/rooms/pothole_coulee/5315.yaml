@@ -32,8 +32,8 @@ nouns:
     a sky identical to the one above, as though cutting through the
     stone dropped you out the other side of the world.
 idlemessages:
-- One of the <ansi fg="cyan">slabs</ansi> shifts a hand's width to the left with no sound at all.
-- Light arrives through the <ansi fg="cyan">gaps</ansi> from below, matching the light above perfectly.
+- One of the slabs shifts a hand's width to the left with no sound at all.
+- Light arrives through the gaps from below, matching the light above perfectly.
 - The stone underfoot tilts one degree, corrects, tilts again. You widen
   your stance without meaning to.
 x: 40

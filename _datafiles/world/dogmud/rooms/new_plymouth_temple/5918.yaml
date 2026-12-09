@@ -11,7 +11,7 @@ description: >
   side. It is not locked in the way that things
   that can be unlocked are locked. It does not
   open from this side, and the distinction matters.
-  The <ansi fg="itemname">sealed-door</ansi> is the
+  The sealed-door is the
   boundary. On the other side of it is the temple's
   Restricted Collection, materials gathered over
   three centuries of the faith's presence in this

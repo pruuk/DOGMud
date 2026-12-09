@@ -1,6 +1,10 @@
 package rooms
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/GoMudEngine/GoMud/internal/characters"
+)
 
 // A hyphen matches a space in nouns, on both sides (#375): the room text
 // shows a highlighted `nave-lamps` while the noun key is `nave lamps`.
@@ -64,11 +68,16 @@ func TestNounNamedBy_HyphenMatchesSpace(t *testing.T) {
 	}
 }
 
-func TestFindHiddenNoun_HyphenMatchesSpace(t *testing.T) {
-	r := &Room{HiddenNouns: map[string]HiddenNoun{"secret door": {}, "wall-crack": {}}}
+// A found hidden noun is reached by look's resolver with a hyphen typed as a
+// space and a space typed as a hyphen.
+func TestFindLookNoun_HiddenHyphenMatchesSpace(t *testing.T) {
+	r := &Room{RoomId: 1, HiddenNouns: map[string]HiddenNoun{"secret door": {}, "wall-crack": {}}}
+	char := &characters.Character{}
+	char.AddDiscovery(1, "secret door")
+	char.AddDiscovery(1, "wall-crack")
 	for typed, want := range map[string]string{"secret-door": "secret door", "wall crack": "wall-crack"} {
-		if k, _, ok := r.FindHiddenNoun(typed); !ok || k != want {
-			t.Errorf("FindHiddenNoun(%q) = %q,%v want %q", typed, k, ok, want)
+		if k, _, hidden := r.FindLookNoun(char, typed); !hidden || k != want {
+			t.Errorf("FindLookNoun(%q) = %q,%v want %q", typed, k, hidden, want)
 		}
 	}
 }

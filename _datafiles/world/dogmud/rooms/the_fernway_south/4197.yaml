@@ -4,22 +4,23 @@ title: Forager's Camp
 description: >
   A small clearing tucked off the brook trail just west of the
   heron pool, sheltered from the wind by a half-circle of old
-  <ansi fg="itemname">pines</ansi>
+  pines
   whose lower boughs have been cut and tied back to enlarge the
-  open ground beneath them. A <ansi fg="itemname">lean-to</ansi>
+  open ground beneath them. A lean-to
   of debarked pine and woven cedar stands at the back of the
   clearing, open to the south, with a rolled bedding pallet
-  inside. A round <ansi fg="itemname">firepit</ansi> of banked
+  inside. A round firepit of banked
   fieldstones sends up a thin steady curl of woodsmoke, a tin
   kettle resting on a small swing-arm of black iron above the
   coals. Three hazel-rod
-  <ansi fg="itemname">drying-racks</ansi> stand in a tidy line
+  drying-racks stand in a tidy line
   along the eastern edge of the clearing, hung with strips of
   hide, bundles of herb, and a half-rendered length of sinew
   in slow patient curing. The clearing has the unhurried
   quietness of a place lived in by one careful hand. A small
-  ironbound <ansi fg="itemname">lockbox</ansi> sits tucked
-  beneath the lean-to's bedding pallet.
+  ironbound lockbox sits tucked
+  beneath the lean-to's bedding pallet. It is Kessa the fernway
+  forager's, and she keeps the surplus of her cycles in it.
 biome: forest
 coord:
   x: -16
@@ -53,11 +54,8 @@ nouns:
     pruning is old and well-healed, the trees tall enough that
     their canopies meet overhead and break the wind on three
     sides. The clearing is sheltered without being closed-in.
-  lockbox: |
-    A small ironbound lockbox tucked beneath the lean-to's
-    bedding pallet. It is Kessa the fernway forager's, a hand-cut
-    hardwood box with a brass hasp and a lock worn smooth
-    from patient use. She keeps the surplus of her cycles here.
+noun_labels:
+  firepit: Fire- pit
 mutators:
 - mutatorid: sanctuary
 idlemessages:

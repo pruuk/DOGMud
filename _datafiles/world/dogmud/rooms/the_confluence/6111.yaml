@@ -3,13 +3,13 @@ zone: The Confluence
 title: The Long Wharf
 description: >
   The main cargo wharf of the Landings runs south along the river's
-  edge, its planking broad enough for two carts abreast. Bales and
-  crates are stacked in working rows down the center, chalked with
-  lot marks on their end-boards. Stevedores move between them in
-  a slow and practiced chain, lifting and setting with the economy
-  of people who carry heavy things all day. At the south end the
-  wharf widens into a stone platform; to the east an old stone
-  jetty juts into the channel.
+  edge, its planking broad enough for two carts abreast. The freight
+  is stacked in working rows down the center, bales and crates
+  chalked with lot marks on their end-boards. Stevedores move
+  between them in a slow and practiced chain, lifting and setting
+  with the economy of people who carry heavy things all day. At the
+  south end the wharf widens into a stone platform; to the east an
+  old stone jetty juts into the channel.
 biome: water
 coord: {x: -4, y: -56, z: 0}
 exits:
@@ -25,6 +25,9 @@ nouns:
     just arrived on one. The stevedores move it in a chain without
     hurrying, shifting weight from back to boards to cart in one
     practiced motion.
+  goods: ":the freight"
+noun_labels:
+  the freight: Goods
 spawninfo:
   - mobid: 9425
     respawnrate: "20 real minutes"

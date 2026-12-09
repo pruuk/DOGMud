@@ -12,7 +12,9 @@ description: >
   see it but the gallery relays every sound as if it were a bell, and
   what you hear west is not dripping water and settling stone. It is
   slow and deep and deliberate, the respiration of something that
-  has made this space its own for a long time. The footing will not
+  has made this space its own for a long time. The echo cuts both ways:
+  whatever holds the west end has the same advantage, and has been
+  listening to this ground far longer than you have. The footing will not
   let you move quietly and the dark will not let you see past twenty
   feet. The gallery continues west; the lower drift lies back east.
 biome: cave
@@ -26,12 +28,6 @@ exits:
   west:
     roomid: 5260
 nouns:
-  gallery: The broad natural void opened in the basalt, wider than
-    any worked space in the mine, high enough at the center that the
-    ceiling is simply gone into the dark above. It amplifies every
-    sound and sends it back, a quality that cuts both ways, because
-    whatever occupies the west end of it has the same advantage and
-    has been listening to this ground far longer than you have.
   dark: The absolute black of the gallery beyond the edge of any
     light you carry, flat walls swallowed, ceiling gone, the
     source of the breathing ahead unlocatable by sight. It is not
@@ -46,8 +42,8 @@ spawninfo:
     and slow.
   respawnrate: 5 real minutes
 idlemessages:
-- The <ansi fg="itemname">gallery</ansi> catches a sound from the west, slow and deep and patient, and sends it back to you changed into something larger.
-- In the <ansi fg="itemname">dark</ansi> ahead something shifts its weight and the fractured floor transmits it as a low grinding vibration under your feet.
+- The gallery catches a sound from the west, slow and deep and patient, and sends it back to you changed into something larger.
+- In the dark ahead something shifts its weight and the fractured floor transmits it as a low grinding vibration under your feet.
 x: 32
 y: 18
 z: -2

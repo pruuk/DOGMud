@@ -5,9 +5,10 @@ description: >
   Smoke from a dozen cookfires hangs low and acrid, carrying the
   smell of burned bone-broth, damp wool, and bodies pressed too
   close together. The strip of ground between the city wall and the
-  outer track is claimed entirely by <ansi fg="itemname">lean-tos</ansi>
+  outer track is claimed entirely by lean-tos
   of bent timber and salvaged sacking, close-packed, with canvas sides
-  touching. Small families squat at fires too little for the cold.
+  touching. Small families squat at fires too little for the cold. An
+  alms bowl waits on a flat stone at the camp's edge.
   The old and the sick lie near the wall on spread cloth, and
   children move between the shelters with the quiet, pinched look
   of those who have learned not to ask. These people reached the
@@ -38,6 +39,8 @@ nouns:
     a diminishing chance. Younger men who take care not to draw
     notice from the wall guards. Every face carries the same
     arithmetic, tired and waiting and not yet done waiting.
+noun_labels:
+  families: Fami- lies
 idlemessages:
 - A child reaches toward a cookfire and is pulled back by a quiet hand.
 - Smoke shifts in the wind and stings the eyes before drifting on.

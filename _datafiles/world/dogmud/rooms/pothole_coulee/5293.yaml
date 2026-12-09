@@ -20,10 +20,11 @@ exits:
   south:
     roomid: 5294
 nouns:
-  brush: Stems grown too dense to see through, interlocked overhead,
-    pressing in from both sides as the trail narrows.
+  brush: ":tangle"
   tangle: The interlocked canopy of brush and branch that closes
-    this corridor into shadow, cover for what waits below.
+    this corridor into shadow, cover for what waits below. The stems
+    are grown too dense to see through, and they press in from both
+    sides as the trail narrows.
 idlemessages:
 - The tangle shifts on both sides without wind, a slow, deliberate
   movement that tracks your progress.

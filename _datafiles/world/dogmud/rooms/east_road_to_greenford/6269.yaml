@@ -38,6 +38,8 @@ nouns:
     smoothed and darkened from daily use. Whoever draws
     water here sets it down in the same spot every time.
     The habit has worn the stone under it to a faint hollow.
+noun_labels:
+  the windlass: Wind- lass
 idlemessages:
 - The rope runs through the windlass with a low, even creak.
 - The shadow in the well-shaft is cold and very deep.

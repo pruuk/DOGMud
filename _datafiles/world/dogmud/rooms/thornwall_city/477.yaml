@@ -26,6 +26,8 @@ nouns:
     hung with something (shirts, sheets, stockings) that stirs like a flag of
     domesticity. The arrangement
     suggests an informal system where certain lines belong to certain households.
+noun_labels:
+  laundry: Laun- dry
 spawninfo:
 - mobid: 107
 idlemessages:

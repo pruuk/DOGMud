@@ -20,7 +20,7 @@ description: >
   of this house conducts is conducted on their terms
   and at their invitation, and you have not been
   invited. The
-  <ansi fg="itemname">house-gate</ansi>
+  house-gate
   and the watcher behind it are the full extent of
   what this side of the wall offers.
 biome: city_backstreet

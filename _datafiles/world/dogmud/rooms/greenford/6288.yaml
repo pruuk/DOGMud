@@ -13,7 +13,15 @@ description: >
   the square's far end. Above the roofline the
   university tower is plainly visible now, squared
   against the sky, at its full height at last.
-  Examine the stalls or the inn-sign.
+  This is the upper town's centre, solid and
+  well-used rather than grand: the town keeps it
+  working rather than beautiful. The cobbles are
+  of two generations, an older set worn smooth in
+  the crossing-paths and a newer section at the
+  east end, re-laid a decade back and not yet
+  broken in. A stone trough at the north-west
+  corner holds flowers now; it held running water
+  once. Examine the stalls or the inn-sign.
 biome: city_thoroughfare
 coord: {x: 22, y: -76, z: 1}
 exits:
@@ -22,17 +30,6 @@ exits:
   west: {roomid: 6290}
   east: {roomid: 6291}
 nouns:
-  the square: >
-    The Market Square is the upper town's centre,
-    not grand, but solid and well-used. The cobbles
-    are of two generations: an older set worn smooth
-    in the crossing-paths, and a newer section at
-    the east end re-laid a decade back and not yet
-    broken in. The stone trough at the north-west
-    corner holds flowers now; it held running water
-    once. The town keeps its square functional
-    rather than beautiful, and has done so for a
-    long time.
   the stalls: >
     The morning stalls claim the square's south and
     east edges: canvas awnings, trestle tables,
@@ -59,6 +56,8 @@ nouns:
     twice. In plain letters below: THE CARTOGRAPHER'S
     REST. The name is practical, the way inn names in
     university towns tend to be.
+noun_labels:
+  the university tower: Tower
 idlemessages:
 - Earth-smell hangs on the still air around the stalls.
 - A scholar crosses the square without looking up from a page.

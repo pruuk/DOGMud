@@ -225,25 +225,25 @@ func TestQuest28_FightLinesAreWhispered(t *testing.T) {
 }
 
 // TestQuest28_LookLessonIsAHighlightedNoun: the room-noun lesson (owner
-// ruling 2026-10-17) asks for `look guide` and Dewey points at the words
-// shown in a different color, so "guide" must be a noun of room 6258 that
-// its description names (rooms.highlightNouns colors only a noun the
-// visible text contains, case-sensitive).
+// ruling 2026-10-17, moved to hands 2026-12-07) asks for `look hands` and
+// Dewey points at the words shown in a different color, so "hands" must be
+// a noun of room 6258 that its description names (rooms.HighlightNouns
+// colors only a noun the visible text spells in full, as whole words).
 func TestQuest28_LookLessonIsAHighlightedNoun(t *testing.T) {
 	var room struct {
 		Description string            `yaml:"description"`
 		Nouns       map[string]string `yaml:"nouns"`
 	}
 	require.NoError(t, yaml.Unmarshal(repoFile(t, "_datafiles", "world", "dogmud", "rooms", "newcomer_antechamber", "6258.yaml"), &room))
-	require.Contains(t, room.Nouns, "guide")
-	require.Regexp(t, `\bguide\b`, room.Description, "the description must show the noun it teaches")
+	require.Contains(t, room.Nouns, "hands")
+	require.Regexp(t, `\bhands\b`, room.Description, "the description must show the noun it teaches")
 
 	// O14 and O19: the lesson keys on the action. A look at Dewey (typed
 	// name or a button's #N) raises command look aimed at mob 9491, and the
-	// room word guide is a look_at on 6258. Both grant examined.
+	// room word hands is a look_at on 6258. Both grant examined.
 	q := loadQuest28(t)
-	var lookAtDewey, lookAtGuide int
-	guideText := ""
+	var lookAtDewey, lookAtHands int
+	handsText := ""
 	for _, tr := range q.Triggers {
 		grantsExamined := false
 		for _, a := range tr.Actions {
@@ -257,31 +257,31 @@ func TestQuest28_LookLessonIsAHighlightedNoun(t *testing.T) {
 		switch {
 		case tr.Event == "command" && tr.Command == "look" && tr.Mob == 9491:
 			lookAtDewey++
-		case tr.Event == "look_at" && tr.Room == 6258 && tr.Noun == "guide":
-			lookAtGuide++
+		case tr.Event == "look_at" && tr.Room == 6258 && tr.Noun == "hands":
+			lookAtHands++
 			for _, a := range tr.Actions {
 				if a.SendText != "" {
-					guideText = a.SendText
+					handsText = a.SendText
 				}
 			}
 		}
 	}
 	require.Equal(t, 1, lookAtDewey, "a look at Dewey finishes the lesson (O14)")
-	require.Equal(t, 1, lookAtGuide, "the room word guide finishes the lesson (O19)")
+	require.Equal(t, 1, lookAtHands, "the room word hands finishes the lesson (O19)")
 
 	// A look_at that fires ends the command, so its text stands in for the
-	// look and must stay the guide noun's text (O19).
+	// look and must stay the hands noun's text (O19).
 	fold := func(s string) string { return strings.Join(strings.Fields(s), " ") }
-	require.Equal(t, fold(room.Nouns["guide"]), fold(guideText),
-		"the guide look_at's actor text must equal room 6258's guide noun text")
+	require.Equal(t, fold(room.Nouns["hands"]), fold(handsText),
+		"the hands look_at's actor text must equal room 6258's hands noun text")
 }
 
 // TestQuest28_LookLessonRewardsACloseLook (#375 phase 3a, owner ruling 9):
-// after the guide lesson Dewey shows one new command, look stone, and a
+// after the hands lesson Dewey shows one new command, look stone, and a
 // look_at trigger on the threshold stone rewards it with the names
 // cut into it. The stone is named in the description (so it shows
 // highlighted) and its noun text hints at the find (ruling 7). Before the
-// guide lesson a look at the stone stays an ordinary look, so the bare-look
+// hands lesson a look at the stone stays an ordinary look, so the bare-look
 // lesson still counts it; once the player has walked on, it fires no more.
 func TestQuest28_LookLessonRewardsACloseLook(t *testing.T) {
 	var room struct {
@@ -295,9 +295,9 @@ func TestQuest28_LookLessonRewardsACloseLook(t *testing.T) {
 
 	const showLook = `Type look stone.`
 	q := loadQuest28(t)
-	guideLines := 0
+	handsLines := 0
 	for _, tr := range q.Triggers {
-		if tr.Event != "look_at" || tr.Noun != "guide" {
+		if tr.Event != "look_at" || tr.Noun != "hands" {
 			continue
 		}
 		for _, a := range tr.Actions {
@@ -305,16 +305,16 @@ func TestQuest28_LookLessonRewardsACloseLook(t *testing.T) {
 				continue
 			}
 			last := a.NpcSay.Lines[len(a.NpcSay.Lines)-1].Text
-			guideLines++
-			require.True(t, strings.HasSuffix(last, showLook), "the guide lesson ends on the one new command: %q", last)
+			handsLines++
+			require.True(t, strings.HasSuffix(last, showLook), "the hands lesson ends on the one new command: %q", last)
 			require.Equal(t, 1, strings.Count(strings.ToLower(last), "type "), "one command per line: %q", last)
 		}
 	}
-	require.Equal(t, 1, guideLines, "one guide-lesson trigger carries the line (#375 phase 7: one action per step)")
+	require.Equal(t, 1, handsLines, "one hands-lesson trigger carries the line (#375 phase 7: one action per step)")
 
 	lookStone := EventDetails{UserId: 1, RoomId: 6258, Noun: "stone", RoomNoun: "stone"}
 
-	t.Run("before the guide lesson it is an ordinary look", func(t *testing.T) {
+	t.Run("before the hands lesson it is an ordinary look", func(t *testing.T) {
 		e, p, ctx := newQuest28Walk(t, "hinted", 6258)
 		require.False(t, e.Notify("look_at", lookStone, p, ctx).Handled)
 		e.Notify("command_issued", EventDetails{UserId: 1, RoomId: 6258, Command: "look", Noun: "stone", RoomNoun: "stone"}, p, ctx)
@@ -466,11 +466,11 @@ func TestQuest28_WalksFromTheOfferToTheLanding(t *testing.T) {
 		require.Equal(t, s.want, p.step(), "after %s %s %s", s.event, s.d.Command, s.d.Noun)
 	}
 
-	// O19: the room word `guide` finishes the look lesson as the look at
+	// O19: the room word `hands` finishes the look lesson as the look at
 	// Dewey does, and the look_at that fires ends the command.
 	e, p, ctx = newQuest28Walk(t, "looked", 6258)
-	require.True(t, e.Notify("look_at", EventDetails{UserId: 1, RoomId: 6258, Noun: "guide", RoomNoun: "guide"}, p, ctx).Handled)
-	require.Equal(t, "examined", p.step(), "look guide finishes the look lesson (O19)")
+	require.True(t, e.Notify("look_at", EventDetails{UserId: 1, RoomId: 6258, Noun: "hands", RoomNoun: "hands"}, p, ctx).Handled)
+	require.Equal(t, "examined", p.step(), "look hands finishes the look lesson (O19)")
 }
 
 // TestQuest28_TypedWordsAloneMoveNothing (O14): the four lessons key on the

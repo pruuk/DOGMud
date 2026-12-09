@@ -7,11 +7,11 @@ description: >
   the sweet rot of refuse piled against the leaning walls. The
   market thickens here into narrower lanes between crooked
   structures that are half tent and half shed, the
-  <ansi fg="itemname">shady stalls</ansi> offering goods that
+  shady stalls offering goods that
   are harder to identify and sellers less willing to have them
-  examined closely. Hands stay near purses without anyone
-  admitting why. Above the roofline of the
-  <ansi fg="itemname">shanties</ansi>, the city wall fills the
+  examined closely. Hands in the crowd stay near purses without
+  anyone admitting why. Above the roofline of the
+  shanties, the city wall fills the
   sky to the north, massive and indifferent, and the
   unlicensed inn called the Broken Gate opens its low door to
   the west. Every gap between the stalls holds somebody,
@@ -58,6 +58,8 @@ nouns:
     purpose here is unclear and who prefer it that way. The
     crowd has its own patterns and is not entirely welcoming
     to those who cannot read them.
+noun_labels:
+  shanties: Shan- ties
 idlemessages:
 - A hooded figure leans against a shanty wall and watches the
   lane without appearing to watch anything in particular.

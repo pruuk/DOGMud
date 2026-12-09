@@ -14,6 +14,8 @@ description: >
   broken passages. Grey shapes hold the junction, more than one, moving
   through the arcing light with the flat certainty of things that were
   set here and have not left. Nothing about this crossing is easy now.
+  You pick through the wreck stooped, and the grey shapes that keep it
+  know the tangle better than you ever will.
 exits:
   west:
     roomid: 6382
@@ -24,12 +26,6 @@ exits:
   south:
     roomid: 6389
 nouns:
-  maze: >
-    The collapsed crossing, folded and split into a low tangle of
-    half-passages where the grey came down on itself. It was a clean
-    junction once; now it is a wreck you pick through stooped, and the
-    loose charge crawls the breaks, and the grey shapes that keep it know
-    the tangle better than you ever will.
   charge: >
     Thin blue-white threads jump the folds and breaks of the ruin,
     silent and fast, gone the instant they arc. Where one passes near the

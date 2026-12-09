@@ -31,6 +31,9 @@ nouns:
     chamber floor, some as large as a person's torso. The
     chitinous shells are dark and hard, with a metallic sheen.
     They crunch underfoot like thin armor.
+  shells: ":exoskeletons"
+noun_labels:
+  exoskeletons: Shells
 spawninfo:
 - mobid: 228
 - mobid: 224

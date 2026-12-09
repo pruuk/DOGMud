@@ -4,7 +4,7 @@ title: The Hartcharn Strongbox
 description: >
   A small stone-walled room built into the hillside, cooler than the
   shops above it and smelling faintly of old iron. A squat
-  <ansi fg="itemname">strongbox</ansi> sits bolted to the floor behind
+  strongbox sits bolted to the floor behind
   a plain counter, and a single narrow window lets in just enough light
   to read a ledger by. Hill-town gold does not amount to much, but what
   there is of it rests here, locked down tight and watched close.
@@ -23,6 +23,9 @@ nouns:
   strongbox: A squat iron strongbox, its lock a heavy long-shank
     mechanism gone dull with age. It is bolted through the floorboards
     into the stone beneath, and does not budge when nudged.
+  box: ":strongbox"
+noun_labels:
+  strongbox: Box
 idlemessages:
 - The strongbox sits heavy and silent behind the counter.
 - A draft finds its way in and stirs the dust on the stone floor.

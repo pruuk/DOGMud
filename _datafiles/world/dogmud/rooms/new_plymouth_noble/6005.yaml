@@ -6,7 +6,7 @@ description: >
   occupies a building of the same dressed stone as
   the Processional, its interior arranged for the
   expedient transmission of authority through paper.
-  The <ansi fg="itemname">central-worktable</ansi>
+  The central-worktable
   is long and undecorated, its surface divided by
   invisible convention into distinct working areas:
   correspondence to one end, ledgers to the other,
@@ -46,6 +46,8 @@ nouns:
     to the left, the center kept clear for
     consultation. The table has no decorative
     elements. It does not require any.
+noun_labels:
+  central worktable: Work- table
 idlemessages:
 - Papers are moved from one end of the central
   table to the other in an order that is the

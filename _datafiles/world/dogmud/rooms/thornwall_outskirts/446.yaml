@@ -32,9 +32,6 @@ nouns:
     crest. The iron-bound doors are ancient oak, scarred by weather and, in
     places, by weapons. They stand open now, but the hinges are oiled and the
     mechanism for closing them is clearly maintained.
-  guards: City guards in blue-grey surcoats over chainmail, each carrying a spear and
-    a short sword. They check incoming travellers with a mixture of boredom and
-    suspicion, waving through familiar faces and stopping strangers for questions.
 spawninfo:
 - mobid: 92
 idlemessages:

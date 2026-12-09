@@ -43,7 +43,7 @@ type goldenDeckKind struct {
 // reporting six characters a cell line as the web client does (B24).
 var goldenDecks = func() []goldenDeckKind {
 	up, side := uprightDeck, sidewaysTestDeck
-	up.CellChars, side.CellChars = 6, 6
+	up.CellChars, side.CellChars = buttons.NarrowestCellChars, buttons.NarrowestCellChars
 	return []goldenDeckKind{{`upright`, up}, {`sideways`, side}}
 }()
 

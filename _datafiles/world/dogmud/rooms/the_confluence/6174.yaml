@@ -8,7 +8,7 @@ description: >
   fast and clear. The back wall carries a bas-relief of
   the Aldren's upper reaches: narrow gorge, high stone,
   water running white over exposed bedrock. A
-  <ansi fg="itemname">cold-channel</ansi>
+  cold-channel
   of the same river-water, fed from a source beneath,
   runs in a shallow stone trough along the base of the
   relief wall and disappears back into the floor. The
@@ -37,6 +37,8 @@ nouns:
     the other without any visible outlet. Pilgrims touch
     it on the way through, and some cup their hands
     briefly before moving on.
+noun_labels:
+  cold channel: Chan- nel
 spawninfo:
   - mobid: 9462
     respawnrate: "20 real minutes"

@@ -9,11 +9,11 @@ description: >
   By day its face is ordinary: stained timber, a broad door,
   the faint persistent smell of beer soaked into old wood.
   But after the dock-shift ends, the place becomes the
-  <ansi fg="itemname">tavern sign</ansi>'s promise made
+  tavern sign's promise made
   good: voices and light and the kind of warmth that means
   people who work hard in cold wet places have found each
   other for the evening. A
-  <ansi fg="itemname">door lantern</ansi> hangs from an
+  door lantern hangs from an
   iron bracket to the right of the entrance, guttering
   inside its glass in a way that somehow never goes out.
   Stairs lead down to the taproom and up to the lodging;
@@ -51,6 +51,8 @@ nouns:
     should for the oil remaining, which is never quite out.
     The lampman who services it, if there is one, leaves
     no evidence of having been here.
+noun_labels:
+  door lantern: Lan- tern
 idlemessages:
 - The sounds from inside swell briefly as the door swings
   open, then cut off as it falls shut.

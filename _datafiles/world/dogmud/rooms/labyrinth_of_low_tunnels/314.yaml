@@ -46,6 +46,9 @@ nouns:
     the tunnels. Some are repeated obsessively. Others have been scratched out and
     replaced. This is the record of something, disputes, history, claims. You cannot
     read it.
+noun_labels:
+  bedding: Bed- ding
+  symbols: Sym- bols
 idlemessages:
 - Embers in the hearth stones glow faintly orange beneath the ash. The fire was recent.
 - The territorial symbols on the walls seem to shift in the dim light, though nothing has moved.

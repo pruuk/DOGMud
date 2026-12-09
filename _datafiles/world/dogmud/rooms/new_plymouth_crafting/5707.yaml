@@ -7,9 +7,9 @@ description: >
   were used for something before they were used for living.
   Dark stains run along the north wall, a faint grid of
   ruled lines still visible on the floor beneath the
-  current scatter of belongings. A tilted <ansi fg="itemname">writing-desk</ansi>
+  current scatter of belongings. A tilted writing-desk
   occupies the best corner, angled to catch north light
-  through a narrow window above it. A <ansi fg="itemname">lamp-bracket</ansi>
+  through a narrow window above it. A lamp-bracket
   is fixed to the wall at the desk's left side, its iron arm bent
   from long use into exactly the angle needed to swing
   a lamp over the work surface. Whatever happens here
@@ -43,6 +43,9 @@ nouns:
     recently replaced, the old wax still pooled in the
     socket beneath. At night this lamp is probably the
     only light visible on the Inkwalk.
+noun_labels:
+  writing desk: Desk
+  lamp bracket: Brack- et
 idlemessages:
 - A creak from the roof-beams overhead as the building settles.
 - The north window admits a strip of grey sky and the

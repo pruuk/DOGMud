@@ -15,6 +15,15 @@ system.
 - **linkzones.go** — `LinkRooms`.
 - **consistency.go** — `CheckZoneConsistency`.
 - **api.go** — the JSON request/response wrapper.
+- **nounworld.go**: `LoadNounWorldData`, the world data the 3n room noun
+  checks and tools load before reading rooms (keywords, item specs with
+  their attack and defence messages, mob specs alone). It writes nothing.
+- **nounrooms.go**: what the 3n world checks and tools share for reading
+  rooms: `PointWorldAt` (the shipped config, then the data-root overlay;
+  `cmd/dialoguecheck` calls it too) and `PointDataFilesAt` (the overlay alone,
+  for a tool that moves between data roots after the first),
+  `NounWorldZones`, `LoadNounZoneRooms` (boot's loader and pattern for one
+  zone folder, with the count of room files on disk) and `SentenceAround`.
 
 ## API
 
@@ -26,7 +35,19 @@ func CheckZoneConsistency(zoneName string) (report string, issueCount int, err e
 type APIRequest struct  { /* op + args */ }
 type APIResponse struct { /* result or error */ }
 func HandleJSON(input string) string
+
+func LoadNounWorldData(dataFiles string) (restore func(), err error)
 ```
+
+`LoadNounWorldData` refuses (loading nothing) unless
+`configs.GetFilePathsConfig().DataFiles` already names `dataFiles`: set it
+first (`configs.SetConfigForTest` in a test, `configs.AddOverlayOverrides` in
+a tool, as `cmd/dialoguecheck` does). Call `restore` when done: it puts back
+the keyword table, item specs, attack and defence messages and mob specs it
+replaced. The logger stays as it set it (`mudlog.SetupLogger`, stderr at
+`LOW`): mudlog has no getter to restore the old one. Read rooms after it
+with `fileloader.LoadAllFlatFiles[int, *rooms.Room]` and
+`rooms.RoomFilePattern`, boot's own pattern.
 
 `GenerateGrid` returns the id range it allocated — record it, because that is
 the only report of which ids are now taken.
@@ -50,7 +71,9 @@ the only report of which ids are now taken.
 
 ## Dependencies
 
-`rooms`, `exit`, `configs`, `util`, plus direct filesystem access.
+`rooms`, `exit`, `configs`, `util`, plus direct filesystem access;
+`nounworld.go` adds `fileloader`, `items`, `keywords`, `mobs`, `mudlog`;
+`nounrooms.go` adds `fileloader` and `util.WalkDirTolerant`.
 
 ## Consumers
 

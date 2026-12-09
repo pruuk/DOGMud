@@ -5,16 +5,14 @@ description: >
   The deepest room the stair reaches: a domed chamber
   of pre-Founding stone, dry where everything above
   it wept water. The whole of the far wall is given
-  to a single great carving, the
-  <ansi fg="itemname">orbital-face</ansi>,
-  a map of the sky in concentric rings, cut by a
+  to a single great carving, the orbital face, a map
+  of the sky in concentric rings, cut by a
   hand that worked before the temple was a thought.
   The Keepers built three hundred years of doctrine
   in the rooms above this one. Down here, the wall
   keeps its own older count. Around the outermost ring
-  runs a line of
-  <ansi fg="itemname">ring-inscription</ansi>
-  in a script that is not the temple's. The way back
+  runs a line of ring inscription in a script that is
+  not the temple's. The way back
   is east.
 biome: dungeon
 coord:
@@ -41,6 +39,10 @@ nouns:
     are not decorative. They were placed to be read
     by someone, at some time, for some reason the
     stone no longer explains.
+  script: ":ring inscription"
+noun_labels:
+  orbital face: Face
+  ring inscription: Script
 idlemessages:
 - The chamber is silent in a way the rooms above are
   not, no water, no draft, only stone and the

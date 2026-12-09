@@ -6,7 +6,7 @@ description: >
   broader stretch than the lanes below it, paved in
   rough setts worn down by years of handcart traffic.
   Shopfronts to either side carry painted
-  <ansi fg="itemname">signboards</ansi>:
+  signboards:
   a hoop and stave for the cooperage, a shuttle for
   the weaver, a wheel for the potter, the trades
   announced in the shorthand of a street where everyone
@@ -48,6 +48,8 @@ nouns:
     or if they do, they have long since stopped
     mentioning it. Traffic goes up and down it often
     enough that it is clearly not abandoned.
+noun_labels:
+  the signboards: Sign- boards
 idlemessages:
 - A delivery man pulls up short outside the cooperage
   and checks a wax tablet before going in.

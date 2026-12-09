@@ -37,17 +37,24 @@ func TestGetDetails_MinimapSitsAtTheViewersRightEdge(t *testing.T) {
 	}
 }
 
-// GetDescriptionFormatted used to ignore its width.
-func TestGetDescriptionFormatted_UsesTheWidthItIsGiven(t *testing.T) {
-	r := &Room{Description: strings.Repeat("a quiet stone hall ", 12)}
+// The description follows the width it is wrapped at, lit nouns included:
+// no line passes it and a narrower width makes more lines.
+func TestGetDetails_DescriptionUsesTheWidthItIsGiven(t *testing.T) {
+	r, viewer := modifierWrapRoom(t)
+	r.Description = strings.Repeat("a quiet stone hall ", 12)
+	r.Nouns = map[string]string{"stone hall": "x"}
+	lineCount := map[int]int{}
 	for _, width := range []int{40, 72} {
-		for line := range strings.SplitSeq(strings.ReplaceAll(r.GetDescriptionFormatted(width, false), "\r", ""), "\n") {
+		viewer.LineWidth = width
+		desc := GetDetails(r, viewer).Description
+		for line := range strings.SplitSeq(desc, "\n") {
 			if w := util.VisibleWidth(line); w > width {
 				t.Errorf("width %d: line is %d columns: %q", width, w, line)
 			}
 		}
+		lineCount[width] = strings.Count(desc, "\n")
 	}
-	if strings.Count(r.GetDescriptionFormatted(40, false), "\n") <= strings.Count(r.GetDescriptionFormatted(72, false), "\n") {
-		t.Error("a narrower width must make more lines")
+	if lineCount[40] <= lineCount[72] {
+		t.Errorf("a narrower width must make more lines: %v", lineCount)
 	}
 }

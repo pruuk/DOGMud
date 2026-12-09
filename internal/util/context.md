@@ -153,6 +153,15 @@ quest engine's `noun:` trigger filter both use them, so a noun a player can
 look at is a noun a quest trigger sees. A word ending in `ss` never loses its
 `s`, and one ending in `s` never gains one (`mos` does not reach `moss`).
 
+The noun folds live beside them in `nounnumber.go`. `NounHyphenFold(s)` reads
+a hyphen as a space, so `nave-lamps` in room text matches the key `nave
+lamps`. `NounFold(s)` (3n) is the one form the room noun finder and the name
+comparisons build on: lower case, hyphen as space, any run of white space as
+one space, trimmed. `NounNameForm(s)` is `NounFold` with apostrophes dropped
+(`NormalizeForMatch`), the form two names are compared in when a player names
+a thing in full ("potters wheel" names "potter's wheel"); `rooms.NameForm`
+wraps it. The finder keeps `NounFold`, so "we'll" never reads as "well".
+
 `GetMatchNumber` parses the disambiguation forms (`2.sword`, `sword#2`).
 
 **`ConvertForFilename` is load-bearing.** Data-file names are derived from

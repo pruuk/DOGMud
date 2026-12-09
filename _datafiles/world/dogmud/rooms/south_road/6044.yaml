@@ -7,11 +7,11 @@ description: >
   the dry mile it pulls at you like a hand. The road widens into a swept
   dirt yard before a long, low waystation of grey stone and sun-faded
   thatch, its door wedged open onto a dim common-room where a
-  <ansi fg="itemname">hearth</ansi> burns low even in the heat, more for
+  hearth burns low even in the heat, more for
   the cook-pot than for warmth. Benches and trestle tables fill the cool
   inside; a water-trough and hitching rail line the yard for the teams
-  that stop here. Above the door, an <ansi fg="itemname">inn-sign</ansi>
-  creaks on its iron bracket, and a chalked <ansi fg="itemname">slate</ansi>
+  that stop here. Above the door, an inn-sign
+  creaks on its iron bracket, and a chalked slate
   by the threshold lists what the kitchen has today.
 biome: land
 coord: {x: -8, y: -18, z: 0}

@@ -7,7 +7,9 @@ description: Several coulees intersect here in a wider space where
   in from the surrounding channels. Passages lead in multiple
   directions, each disappearing into shadow between dark stone
   walls. Scratches and crude markings on the wall suggest someone
-  or something uses this junction regularly.
+  or something uses this junction regularly. The chamber is perhaps
+  fifteen paces across, with sunlight reaching its floor and gravel
+  drifted against the walls.
 biome: cliffs
 coord:
   x: 16
@@ -25,14 +27,12 @@ nouns:
     arrows, tally marks, and what might be a rough map of the
     coulee system. The marks are made with a lighter stone
     on the dark basalt. They look deliberately placed.
-  chamber: An open area perhaps fifteen paces across, where
-    multiple coulee channels converge. The walls pull back
-    enough to let sunlight reach the floor. Gravel and debris
-    have accumulated in drifts against the walls.
 spawninfo:
 - mobid: 217
 - mobid: 218
 - mobid: 222
+noun_labels:
+  markings: Mark- ings
 idlemessages:
 - The crude markings on the wall look freshly scratched.
 - A pebble clatters down one of the passages, thrown or dislodged?

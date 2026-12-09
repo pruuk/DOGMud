@@ -15,9 +15,6 @@ description: >
   surface of a drawn bucket: quiet, a little wary, a faint shimmer of new color
   rippling beneath the skin of their hands as a Blooming comes on. The valley gives
   such ones this corner, and lets them be.
-
-  <ansi fg="itemname">the old well</ansi> waits at the center, and over the wall
-  leans <ansi fg="itemname">the fig tree</ansi>.
 biome: land
 coord: {x: -7, y: -32, z: 0}
 exits:
@@ -34,13 +31,6 @@ nouns:
     its broad leaves throwing soft moving shade across the well. Ripe figs split
     and drop unharvested onto the stones, where wasps and birds finish them. It
     scents the whole corner with a warm honeyed musk.
-  the youth: >
-    A young person seated on the well's rim, knees up, half-shaded, turning their
-    hands slowly in the light. Beneath the skin a faint shifting iridescence is
-    surfacing: the first hours of a Blooming, when a body decides what it will
-    become. They watch you arrive with the guarded calm of someone in a fragile,
-    private moment, neither hiding nor inviting. In this valley, the kindest thing
-    is simply to let them sit.
 idlemessages:
 - Deep in the well, water drips and the sound comes back doubled.
 - A ripe fig drops from the leaning tree and bursts soft on the stones.

@@ -10,7 +10,9 @@ description: >
   of seasons of kills dragged back here and stripped and left. To the
   south the ground drops toward a dark gap under a thorn-choked bank:
   the den mouth. The field is a threshold. Stepping further into it
-  means something.
+  means something. There is no way through it that does not announce
+  your presence, and the smell makes clear you are now inside the
+  territory's heart.
 biome: forest
 coord:
   x: 43
@@ -32,11 +34,6 @@ nouns:
     layer. Ribs standing, skulls tilted, long bones crossing. The
     ground crunches where the smaller pieces have broken down. You
     are standing inside the pack's larder and its record.
-  field: Wide open ground turned white by years of the pack's
-    leavings. There is no way through it that does not announce your
-    presence. The bones crunch with every step, and the smell makes
-    clear you are now inside the territory's heart. The den mouth
-    gapes to the south.
   skulls: They face in every direction, tilted at the angles they
     settled into when the flesh was finally gone. Some are large.
     Some are not. None of them belong to the thing that brought them

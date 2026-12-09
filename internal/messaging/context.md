@@ -524,6 +524,11 @@ Functions:
   figure" at shapes and "something" otherwise. `UnseenFigure(d)` is the same
   word in the `combat-anon` tag, for a list entry that stands alone; the room
   roster (`rooms.GetDetails`), `scan` and `search`'s found-hider list use it.
+- `IsNameRune(r rune) bool`: the game's one word character test (any letter
+  or digit, or an underscore). `HideNames` keeps a name whole-word with it,
+  and the room noun finder (`rooms.FindNounSpans`) adds the hyphen to it, so
+  every other mark (curly quotes, dashes, an ellipsis, a no-break space) is
+  punctuation beside a name or a noun (3n).
 - `NameHider` (sight gates slice 5b): the shape `HideNames` and
   `HideSpeakerNames` share (`func(text string, names []string, d
   SightDecision) string`), so a room sender that hides names on the audio
@@ -563,7 +568,12 @@ Functions:
 - `DropDoubledItemArticles(text string) string`: Normalize's second stage, never
   skipped (#667, `item_article.go`). "the" or "their" before an item tag loses the
   name's own article ("the Folded Page"), and "the" before a possessive name goes
-  ("Soren's Iron Pin"). Only a name inside an `item` or `itemname` tag changes.
+  ("Soren's Iron Pin"). Only a name inside an `item` or `itemname` tag or the
+  noun tag changes: a noun key's own article after "the" goes too ("the the
+  market cross" reads "the market cross"). The game's own noun lines no
+  longer write "the " themselves: they name a noun by `rooms.NounWithThe`
+  (owner 2026-12-08), so the noun branch is a net for a line that does. A
+  noun key never takes the proper-name rule.
 - `CapitalizeStart(text string) string`: the normalizer's capitalize stage,
   uppercasing the first character after any leading `<ansi>` tags. A sender
   on a category that skips that stage (`CategoryNPCDialogue`) calls it on a
@@ -753,7 +763,7 @@ The package is the pipeline, one stage per file, plus the fan-out (`trio.go`):
 | `pipeline.go` | Stage ordering: compose, normalize, sight gate, anonymize, color, wrap, deliver |
 | `normalize.go` | Grammar and article normalisation |
 | `anonymize.go` | Replacing names the observer should not see (infrared fallback, whole-line) |
-| `hidenames.go` | `HideNames`, `NameHider`, `HideSpeakerNames` (sight gates slice 5b): replacing specific names in bare prose, longest-first, whole-word |
+| `hidenames.go` | `HideNames`, `NameHider`, `HideSpeakerNames` (sight gates slice 5b): replacing specific names in bare prose, longest-first, whole-word (`IsNameRune`) |
 | `hidenames_tagged.go` | Identity-tag-aware name replacement `HideNames` and `Anonymize` share, including the trailing adjective span |
 | `wrap.go` | `WrapAnsi`, ANSI-aware folding of lines wider than a caller-supplied width measured in display columns; a line that fits is copied byte for byte; called by the pipeline for the categories `shouldWrap` admits, and directly by `motd.go` for its box-bordered banner; and `WrapPrompt`, which keeps a prompt's trailing `": "` on its last line (the login prompts) |
 | `pack.go` | `PackUnits`, `PackUnitsKeepIndent` (plan 3b-3), `PackUnitsHyphenated` (#779 P18): lines that break only between whole units, for the narrow screen forms, the two-line table form and the touch deck's labels |

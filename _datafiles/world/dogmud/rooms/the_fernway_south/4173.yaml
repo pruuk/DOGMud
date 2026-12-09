@@ -3,17 +3,17 @@ zone: The Fernway South
 title: Foxglove Clearing
 description: >
   The trail east of the Twisted Hawthorn opens into a small
-  wildflower meadow where tall <ansi fg="itemname">foxglove</ansi>
+  wildflower meadow where tall foxglove
   spikes dominate the center of the clearing. They are head-high,
   deep purple shading to near-white at the throat, each
-  <ansi fg="itemname">flower-spike</ansi> hung with a column
+  flower-spike hung with a column
   of thimble-shaped blooms. The smell here is pleasantly
   floral, a light sweetness over green grass, entirely unlike
   the forest floor to the north. Heavy fuzzy
-  <ansi fg="itemname">bumblebees</ansi> work the foxgloves
+  bumblebees work the foxgloves
   methodically, half-disappearing into each thimble flower
   in turn and emerging again dusted pale. The clearing holds
-  <ansi fg="itemname">sun-warmth</ansi> well into the afternoon,
+  sun-warmth well into the afternoon,
   the direct light collecting between the foxglove spikes and
   warming the ground underfoot. It is a place to stand still and
   feel the day. There is no trail beyond the clearing's edge;
@@ -44,11 +44,15 @@ nouns:
     dusted pale with pollen. They move without urgency, the
     methodical pace of creatures doing exactly what they came
     here to do.
+  bees: ":bumblebees"
   sun warmth: |
     The clearing catches direct afternoon sun and holds it.
     It is a warmth that settles between the foxglove spikes and
     collects in the still air. It is a comfortable place to
     rest; the warmth is real and the smell is pleasant.
+noun_labels:
+  foxglove: Fox- glove
+  bumblebees: Bees
 idlemessages:
 - a bumblebee emerges from a foxglove and lands on the next one
 - ''

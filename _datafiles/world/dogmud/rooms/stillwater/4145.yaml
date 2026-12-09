@@ -2,18 +2,18 @@ roomid: 4145
 zone: Stillwater
 title: Wardstone Circle
 description: >
-  Seven tall standing <ansi fg="itemname">wardstones</ansi>
+  Seven tall standing wardstones
   of weathered basalt rise in a ragged circle on a low
   rise above the town, each stone roughly twice a person's
   height, each leaning slightly inward toward the
   circle's centre. The grass within the circle is short
   and cropped close in a way no goat could account for.
-  At the centre, a flat carved <ansi fg="itemname">altar slab</ansi>
+  At the centre, a flat carved altar slab
   of darker stone bears a long tight spiral worn deep
   enough to fit a finger into, the carving older than
   the wardstones around it, and the wardstones are old.
   A small simple
-  <ansi fg="itemname">hut</ansi> of split timber and
+  hut of split timber and
   thatched reed leans against the southernmost wardstone,
   smoke threading up steady from a small chimney. Renn
   the Wardweaver lives here; he speaks little and works
@@ -70,6 +70,8 @@ nouns:
     soft. The eye almost recognises the patterns
     before deciding not to. Renn could tell you what
     they were if you asked, and probably will not.
+noun_labels:
+  wardstones: Ward- stones
 idlemessages:
 - The lake-wind moves between the wardstones with a low resonant sound, almost a chord.
 - Smoke threads steady from the hut's small chimney.

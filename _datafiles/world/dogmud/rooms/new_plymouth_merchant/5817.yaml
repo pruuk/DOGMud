@@ -9,7 +9,7 @@ description: >
   function, the service counter positioned where a
   window used to be, the queue-lane running at an
   angle to the original floor plan. A
-  <ansi fg="itemname">notice-board</ansi>
+  notice-board
   covers the east wall from floor to shoulder height.
   It holds permit schedules, fee tables, and regulatory
   announcements in the bloodline's typeface, layered
@@ -20,7 +20,7 @@ description: >
   people working in an institution that does not need
   to hurry because the applicants cannot go elsewhere.
   The
-  <ansi fg="itemname">queue-rope</ansi>
+  queue-rope
   guides arrivals to the correct window in a way that
   is not optional. The air smells of stamp-ink and the
   dry must of official paper accumulated in quantity.

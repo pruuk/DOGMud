@@ -5,11 +5,16 @@ description: >
   The broken stone foundation of a small chapel sits in a
   mossy hollow west of the wardstone circle: three
   surviving courses of mortared lake-stone and a single
-  intact corner where a doorpost still stands. The
-  <ansi fg="itemname">foundation</ansi> outlines a single
+  intact corner where a doorpost still stands. Low ridges
+  of weathered basalt shelter the hollow on three sides;
+  it opens east, where a narrow path runs to the wardstone
+  circle, and its floor is gentler ground than the stone
+  around it, chosen by an early settler for shelter and
+  approach. The
+  foundation outlines a single
   modest room perhaps fifteen paces across, the floor
   long given to grass and creeping moss. A weathered
-  carved <ansi fg="itemname">altar stone</ansi> remains
+  carved altar stone remains
   at the eastern end, the surface inscribed with a long
   tight spiral inside an outer circle, the work of a
   hand that long predates the present temple, in a
@@ -61,13 +66,9 @@ nouns:
     places the moss has begun to fill the cracks
     between courses and slowly lever them apart,
     the patient work of decades.
-  hollow: The chapel sits in a small natural hollow,
-    sheltered on three sides by low ridges of
-    weathered basalt and open to the east where a
-    narrow path runs to the wardstone circle. The
-    hollow's floor is gentler ground than the stone
-    around it; an early settler chose this spot for
-    reasons of shelter and approach.
+noun_labels:
+  foundation: Foun- dation
+  doorpost: Door- post
 idlemessages:
 - The lake-wind passes through the broken doorframe with a low even sound.
 - A piece of old mortar gives way somewhere in the foundation and clicks down through the moss.

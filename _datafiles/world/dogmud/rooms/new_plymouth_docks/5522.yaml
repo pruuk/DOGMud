@@ -7,11 +7,11 @@ description: >
   last warehouse-back and the city proper begins to assert its own
   mixed smell. The quarter's edge announces itself in small ways:
   cobblestones better-set, buildings less salt-grey, and a
-  <ansi fg="itemname">boundary stone</ansi> hard against
+  boundary stone hard against
   the left wall marking the dock ward's limit in lettering that
   time has made approximate. Where loaded carts have crossed this
   junction for decades, a pair of deep
-  <ansi fg="itemname">handcart ruts</ansi> have been worn into the stone:
+  handcart ruts have been worn into the stone:
   two grooves deep enough to catch a boot-toe at the wrong angle,
   a feature the city has repaired twice and that keeps returning.
   South leads back toward the tenements; north continues toward
@@ -48,6 +48,9 @@ nouns:
     carts was never quite the straight line the street's geometry
     would imply; the drivers knew something about the slope that
     the layout does not show.
+noun_labels:
+  boundary stone: Stone
+  handcart ruts: Ruts
 idlemessages:
 - A loaded handcart crosses the junction, its wheels dropping
   into the ruts with a familiar clunk and climbing out again.

@@ -6,7 +6,8 @@ description: A muddy, trampled path winds south through the sagebrush
   hooves and the sagebrush along the path is broken and crushed.
   The mud is pocked with deep hoofprints and the air has a rank,
   musky smell. This is a regular route for boars moving between
-  the wallows to the south and grazing grounds to the north.
+  the wallows to the south and grazing grounds to the north. The cloven
+  hoofprints are each the size of a palm.
 biome: land
 coord:
   x: 13
@@ -18,12 +19,11 @@ exits:
   west:
     roomid: 3028
 nouns:
-  path: A broad track of churned mud and crushed vegetation made
-    by the passage of large animals. The hoofprints are deep
-    and cloven, boar tracks, each the size of a palm.
   sagebrush: Sagebrush along the path has been broken, trampled,
     and rubbed against by passing animals. Some bushes have been
     uprooted entirely, leaving bare dirt.
+noun_labels:
+  sagebrush: Sage- brush
 spawninfo:
 - mobid: 207
 - mobid: 208

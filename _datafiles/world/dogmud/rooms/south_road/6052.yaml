@@ -8,10 +8,10 @@ description: >
   leat, the farmland is going dry. The barley there stands short and
   yellowing, the soil between the rows cracked into a crazed pale crust
   that crunches and puffs dust at a footfall. The
-  <ansi fg="itemname">boundary ditch</ansi> that should water this side runs
+  boundary ditch that should water this side runs
   empty, its bed silted and weed-choked, and you can see how recently the
   green failed: the dying crop is still half-green at the roots, killed
-  within the season. A hand-lettered <ansi fg="itemname">notice board</ansi>
+  within the season. A hand-lettered notice board
   has been driven into the verge where the track turns off east toward the
   thirsty fields.
 biome: land
@@ -39,6 +39,8 @@ nouns:
     back. It dies in stripes that follow the dry channels, a slow map of
     where the water no longer goes. This is proof, if any were needed, that
     drought here is a thing done by a person, not the sky.
+noun_labels:
+  boundary ditch: Ditch
 idlemessages:
 - A dry-soil wind lifts a curl of pale dust off the cracked field and walks
   it across the road.

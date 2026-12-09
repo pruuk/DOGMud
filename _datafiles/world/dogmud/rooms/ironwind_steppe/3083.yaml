@@ -7,7 +7,8 @@ description: The ravine narrows drastically here, the vegetation
   cool and damp. The game trail threads through the tunnel like
   a vein through tissue, the only clear path through the dense
   growth. Wolf scent is everywhere. This is a heavily traveled
-  corridor between different parts of their territory.
+  corridor between different parts of their territory. The ground
+  underfoot is damp and cool in the constant shade.
 biome: land
 coord:
   x: 13
@@ -22,11 +23,6 @@ exits:
     roomid: 3079
   south:
     roomid: 3084
-nouns:
-  tunnel: A natural tunnel formed by dense vegetation growing
-    over the narrow ravine. The interlocking branches block
-    most of the sky, creating a dim, enclosed passage. The
-    ground is damp and cool in the perpetual shade.
 spawninfo:
 - mobid: 206
 - mobid: 206
