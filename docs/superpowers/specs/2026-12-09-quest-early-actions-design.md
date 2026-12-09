@@ -1,6 +1,7 @@
 # Quest actions done early count when their step opens: design
 
-Status: draft for owner review, 2026-12-09.
+Status: approved by the owner 2026-12-09 ("spec lgtm"). Plan 1:
+`docs/superpowers/plans/2026-12-09-quest-early-actions-plan-1.md`.
 Built as two plans (owner, 2026-12-09: "one spec, 2 plans"):
 - Plan 1: the engine helper, the save field, the loader rules and quest 28.
 - Plan 2: the other quests opt in.
@@ -197,9 +198,11 @@ were done early:
 - each remembered lesson's own step start, which skips the early pass
   (level 3).
 
-A nested design would have needed 9 levels. A test lowers the limit to 3 and
-asserts the whole burst still lands, ending at `28-tripped`. A second test
-lowers it to 2 and asserts that tokens which could not fire stay remembered.
+A nested design would have needed 9 levels. A test runs a burst at a limit of
+3 and asserts it lands with no depth exceeded. A second test runs at a limit
+of 1, where the step start itself is cut off, and asserts the tokens stay
+remembered. (Corrected while planning: at a limit of 2 the loop still runs
+and every grant lands; only the nested step starts are skipped.)
 
 ### What the player sees
 
@@ -244,7 +247,10 @@ lowers it to 2 and asserts that tokens which could not fire stay remembered.
      - the depth tests from "Chain depth".
    - Bridge tests through the real character:
      - a remembered step fires;
-     - a shelved and resumed quest fires its remembered step on resume.
+     - a shelved and resumed quest keeps its remembered step, which counts
+       at the next step start after the resume. (Corrected while planning:
+       a remembered step cannot already be open at the resumed step unless
+       the depth limit cut its step start off.)
 4. Quest 28: `counts_early: true` on every lesson trigger that grants a step,
    except `flee`, `topic_heard asked_28` and the `item_gain` token step (held
    items already cover that).
