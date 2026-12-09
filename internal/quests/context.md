@@ -317,7 +317,9 @@ the trigger's own actions. The engine side is `questengine/early.go`.
 step: the memory records the step, not which action happened, so a replay
 would play the first trigger's lines even if the player did the other.
 Opt in one of them. `validateEarly` refuses `early_line` without
-`counts_early`.
+`counts_early`. `TriggerDef.EarlyGrant()` is the step a `counts_early`
+trigger grants ("" for any other trigger); the loader and the engine
+(`questengine` builds its early index from it) both read it.
 
 `unification_equivalence_test.go` freezes the old trigger shape
 (`oldTriggerDef`); `counts_early` and `early_line` are two of its new keys.

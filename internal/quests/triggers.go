@@ -49,6 +49,21 @@ func (t TriggerDef) PlainItemGain() bool {
 		t.Area == "" && t.Zone == "" && t.Count == 0
 }
 
+// EarlyGrant is the step a counts_early trigger grants: its first grant
+// (validateEarly refuses any but exactly one), or "" for a trigger that does
+// not count early.
+func (t TriggerDef) EarlyGrant() string {
+	if !t.CountsEarly {
+		return ""
+	}
+	for _, a := range t.Actions {
+		if a.Grant != "" {
+			return a.Grant
+		}
+	}
+	return ""
+}
+
 // PlainEquip reports whether t is an equip command trigger that asks only
 // which item went on (#986). An item already worn can stand in for one of
 // these at step start; a room, mob, area, zone, noun, target or count asks

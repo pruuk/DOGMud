@@ -26,8 +26,8 @@ type indexedTrigger struct {
 	// for a trigger without a count.
 	countStep string
 	countKey  string
-	// earlyToken is the step a counts_early trigger grants (early.go); empty
-	// for any other trigger.
+	// earlyToken is the step a counts_early trigger grants
+	// (quests.TriggerDef.EarlyGrant, early.go); empty for any other trigger.
 	earlyToken string
 }
 
@@ -84,7 +84,7 @@ func (e *Engine) RegisterQuest(q *QuestDef) {
 		if t.PlainItemGain() || t.PlainEquip() {
 			e.heldByQuest[q.QuestId] = append(e.heldByQuest[q.QuestId], it)
 		}
-		if it.earlyToken = earlyToken(t); it.earlyToken != "" {
+		if it.earlyToken = t.EarlyGrant(); it.earlyToken != "" {
 			e.earlyByQuest[q.QuestId] = append(e.earlyByQuest[q.QuestId], it)
 		}
 	}

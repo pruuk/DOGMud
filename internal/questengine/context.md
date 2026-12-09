@@ -44,9 +44,10 @@ what a trigger *does*, you edit this package.
   starts gets no held-item check; start such a step from a topic or trigger.
   Its line is said through `sayActor`.
 - **early.go**: `EarlyRecorder`, `earlyPass`, `rememberEarly`,
-  `forgetEarly`, `queueEarly`, `drainEarly`, `fireOneEarly`, `earlyToken`:
-  actions done early (`counts_early`, spec 2026-12-09). Everything about the
-  feature is here.
+  `forgetEarly`, `queueEarly`, `drainEarly`, `fireOneEarly`,
+  `lookedThisTurn`: actions done early (`counts_early`, spec 2026-12-09).
+  Everything about the feature is here; a trigger's step comes from
+  `quests.TriggerDef.EarlyGrant`, shared with the loader.
 - **stepstart.go**: `atStepStart`, the one step-start entry point: explore,
   then held, then early, on every `quest_granted`; and `sayActor`, the one
   helper that tells the player a step-start line (the explored, held and early

@@ -40,13 +40,14 @@ func (r *Quest) validateEarly(t TriggerDef) error {
 			return fmt.Errorf("counts_early: has %q is not a step of quest %d; only the trigger's own quest's step starts retry it", tok, r.QuestId)
 		}
 	}
-	grant := ""
+	grant := t.EarlyGrant()
+	granted := false
 	for i, a := range t.Actions {
 		if a.Grant != "" {
-			if grant != "" {
+			if granted {
 				return fmt.Errorf("counts_early: the trigger grants %q and %q; it must grant exactly one step", grant, a.Grant)
 			}
-			grant = a.Grant
+			granted = true
 		}
 		a.Grant, a.SendText, a.NpcSay = "", "", nil
 		if !reflect.ValueOf(a).IsZero() {
@@ -79,18 +80,14 @@ func (r *Quest) validateEarlyQuest() error {
 		if err := r.validateEarly(t); err != nil {
 			return fmt.Errorf("quest %d (%s): trigger %d: %w", r.QuestId, r.Name, i, err)
 		}
-		if !t.CountsEarly {
+		grant := t.EarlyGrant()
+		if grant == "" {
 			continue
 		}
-		for _, a := range t.Actions {
-			if a.Grant == "" {
-				continue
-			}
-			if j, ok := byStep[a.Grant]; ok {
-				return fmt.Errorf("quest %d (%s): triggers %d and %d both count early for step %q; opt in one of them", r.QuestId, r.Name, j, i, a.Grant)
-			}
-			byStep[a.Grant] = i
+		if j, ok := byStep[grant]; ok {
+			return fmt.Errorf("quest %d (%s): triggers %d and %d both count early for step %q; opt in one of them", r.QuestId, r.Name, j, i, grant)
 		}
+		byStep[grant] = i
 	}
 	return nil
 }

@@ -179,18 +179,3 @@ func lookedThisTurn(t *indexedTrigger, rec EarlyRecorder) bool {
 	}
 	return rec.RememberedEarlyAt(t.earlyToken) == util.GetTurnCount()
 }
-
-// earlyToken is the step a counts_early trigger grants: its one grant (the
-// loader refuses any other shape), or "" for a trigger that does not count
-// early.
-func earlyToken(t *TriggerDef) string {
-	if !t.CountsEarly {
-		return ""
-	}
-	for _, a := range t.Actions {
-		if a.Grant != "" {
-			return a.Grant
-		}
-	}
-	return ""
-}
