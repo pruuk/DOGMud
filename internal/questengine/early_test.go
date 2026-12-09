@@ -163,22 +163,9 @@ func sameChain(e *Engine, p PlayerState, ctx ActionContext, guard *EvalGuard, cm
 	}
 }
 
-// cutOff runs each command as its own evaluation with a depth limit of 1, so
-// the command's triggers fire but every step start their grants open is cut
-// off: no early loop runs. (One guard cannot carry two commands past a depth
-// stop: a refused PushDepth leaves its level counted, so every later
-// evaluate under that guard is refused too.)
-func cutOff(t *testing.T, e *Engine, p PlayerState, ctx ActionContext, cmds ...string) {
-	t.Helper()
-	for _, c := range cmds {
-		guard := NewEvalGuard(1)
-		e.evaluate("command", EventDetails{UserId: 1, Command: c, TargetKind: "none"}, p, ctx, guard)
-		require.True(t, guard.DepthExceeded(), "premise: %s's step start was cut off", c)
-	}
-}
-
-// A remembered trigger that fires normally is forgotten by fire itself: with
-// the step start cut off by the depth limit, no early loop runs to sweep it.
+// A remembered trigger that fires normally later in the same chain is
+// forgotten by fire itself: with every step start cut off by the depth limit,
+// no early loop runs to sweep it.
 func TestEarly_ForgottenWhenItFiresNormallyInTheSameChain(t *testing.T) {
 	e := earlyEngine(earlyQuest700(nil))
 	p := newEarlyPlayer()
@@ -186,7 +173,9 @@ func TestEarly_ForgottenWhenItFiresNormallyInTheSameChain(t *testing.T) {
 	doCommand(e, p, ctx, "trip")
 	require.Equal(t, []string{"700-tripped"}, p.tokens)
 
-	cutOff(t, e, p, ctx, "spike", "trip")
+	guard := NewEvalGuard(1)
+	sameChain(e, p, ctx, guard, "spike", "trip")
+	require.True(t, guard.DepthExceeded(), "premise: no step start ran")
 	assert.True(t, p.HasQuest("700-tripped"))
 	assert.Empty(t, p.tokens, "fire forgot it")
 }
@@ -203,7 +192,9 @@ func TestEarly_ForgottenWhenAnotherTriggerGrantsTheStep(t *testing.T) {
 	ctx := newFullMockActionContext(1, p.fullMockPlayer)
 	doCommand(e, p, ctx, "trip")
 
-	cutOff(t, e, p, ctx, "spike", "kick")
+	guard := NewEvalGuard(1)
+	sameChain(e, p, ctx, guard, "spike", "kick")
+	require.True(t, guard.DepthExceeded(), "premise: no step start ran")
 	assert.True(t, p.HasQuest("700-tripped"), "the kick granted the step")
 	assert.Empty(t, p.tokens, "and the remembered trip is forgotten with it")
 }
