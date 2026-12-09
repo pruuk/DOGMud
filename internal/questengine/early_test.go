@@ -353,6 +353,8 @@ func TestEarly_ARefusedGrantInsideABurstEndsTheLoopAndStaysRemembered(t *testing
 	doCommand(e, p, ctx, "trip")
 	require.ElementsMatch(t, []string{"700-fled", "700-tripped"}, p.tokens)
 
+	// In a goroutine with a timeout on purpose: if the loop stops ending, a
+	// plain call would hang the whole suite instead of failing this test.
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
