@@ -453,6 +453,9 @@ func TestCast_RaiseTakesTheOneRaisableCorpse(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	forgetDeck(t, user)
+	// No Rhetoric move, so a dim repeat is all Cast holds and keeps the tap
+	// (owner ruling 2026-12-08). First: a condition caps conviction.
+	noRhetoric(t, user)
 	knowsShippedSpells(t, user, "raise-skeleton")
 	orig := room.Corpses
 	t.Cleanup(func() { room.Corpses = orig })
@@ -547,6 +550,9 @@ func TestCast_IdentifyOpensTheCarriedItems(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	forgetDeck(t, user)
+	// No Rhetoric move, so a dim repeat is all Cast holds and keeps the tap
+	// (owner ruling 2026-12-08). First: a condition caps conviction.
+	noRhetoric(t, user)
 	knowsShippedSpells(t, user, "identify")
 	c := user.Character
 	origItems, origPotions := c.Items, c.PotionItems
@@ -845,11 +851,14 @@ func runOutTimer(t *testing.T, user *users.UserRecord) {
 }
 
 // Owner 2026-12-05 ("cast should grey out if you can't use it, just like
-// other buttons for cooldown skills"), with a repeat: after a cast the face
-// is dim while the cast runs and through the recovery timer, in and out of
-// a fight. It still presses (P6): the tap sends the repeat, and the game
-// refuses it with its recovery line; the long press still opens the
-// schools. The face lights when the timer runs out.
+// other buttons for cooldown skills"), read by owner ruling 2026-12-08 ("If
+// you can cast at all ... you should have a lit up cast button"), with a
+// repeat: after a cast nothing under Cast can go while the cast runs and
+// through the recovery timer (every spell deferred, the Rhetoric moves dim
+// on the same timer), so the face is dim, in and out of a fight. It still
+// presses (P6): the tap sends the repeat, and the game refuses it with its
+// recovery line; the long press still opens the schools. The face lights
+// when the timer runs out.
 func TestCast_TheFaceGreysWhileTheRepeatCannotCast(t *testing.T) {
 	for _, inFight := range []bool{false, true} {
 		name := "out of a fight"
@@ -891,6 +900,70 @@ func TestCast_TheFaceGreysWhileTheRepeatCannotCast(t *testing.T) {
 	}
 }
 
+// Owner ruling 2026-12-08 ("If you can cast at all ... you should have a lit
+// up cast button"): the last cast was Spike, and no one here may be struck,
+// so the repeat cannot go; Chrysalis Glow is known and ready. The face is
+// lit, its tap opens the schools instead of sending the refused repeat, and
+// the long press opens them too. Under the schools Spike's item is dim and
+// Glow's lit. A screen reader's Repeat item stays dim, first in the list.
+func TestCast_TheFaceLightsWhenAnotherSpellCanGoThoughTheRepeatCannot(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	noRhetoric(t, user) // first: adding a condition caps conviction at its pool
+	knowsShippedSpells(t, user, "conviction-spike", "chrysalis-glow")
+	pvpSetTo(t, configs.PVPDisabled)
+	room.RemoveMob(100)
+	t.Cleanup(func() { room.AddMob(100) })
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "conviction-spike", Target: "#100"})
+	require.True(t, spellItemIn(t, user, room, "elemental", "conviction-spike").Dim, "premise: no one to strike, Spike dim")
+	require.False(t, spellItemIn(t, user, room, "mental", "chrysalis-glow").Dim, "premise: Glow ready, lit")
+
+	f := castFace(t, user, room)
+	require.False(t, f.Dim, "Glow can be cast: lit")
+	require.True(t, f.Opens, "the tap opens the schools")
+	require.True(t, f.Long && f.LongOpens, "the long press opens the schools")
+	_, ok := castProvider{}.Line(interactCtx(user, room), false)
+	require.False(t, ok, "the tap sends no repeat")
+	schools := []string{"elemental", "mental", "rhetoric"} // Rhetoric listed, every move greyed
+	require.Equal(t, schools, keysIn(castLevel(t, interactCtx(user, room), false)), "the tap's level is the schools")
+	require.Equal(t, schools, keysIn(castLevel(t, interactCtx(user, room), true)))
+	cast := topByCell(t, user, room, uprightDeck, buttons.RoleCast)[buttons.RoleCast]
+	require.True(t, cast.Opens)
+	require.False(t, buttons.Press(interactCtx(user, room), cast.Id, false).OK, "a tap on an opening face presses nothing")
+
+	sr := interactCtx(user, room)
+	sr.ScreenReader = true
+	srFace, _ := castProvider{}.Face(sr)
+	require.False(t, srFace.Dim, "a screen reader's face is lit too")
+	items := castLevel(t, sr, false)
+	require.Equal(t, castRepeatStep, items[0].Key, "the Repeat item first")
+	require.True(t, items[0].Dim, "the Repeat item stays dim")
+}
+
+// The same record, Spike, with someone to strike but the special-move timer
+// running and nothing else under Cast: nothing can be cast, so the face is
+// dim, and its tap still sends the repeat for the game to refuse (P6).
+func TestCast_TheFaceGreysWhenTheRepeatCoolsAndNothingElseCanGo(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	noRhetoric(t, user)
+	knowsShippedSpells(t, user, "conviction-spike")
+	pvpSetTo(t, configs.PVPDisabled)
+	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "conviction-spike", Target: "#100"})
+	require.False(t, castFace(t, user, room).Dim, "premise: the Skeleton is here, lit")
+
+	require.True(t, actions.ClaimSpecialMove(user.Character), "premise: the timer was free")
+	require.True(t, spellItemIn(t, user, room, "elemental", "conviction-spike").Dim, "premise: Spike cooling, dim")
+	f := castFace(t, user, room)
+	require.True(t, f.Dim, "nothing can be cast: dim")
+	require.False(t, f.Opens, "the tap still repeats")
+	line, ok := castProvider{}.Line(interactCtx(user, room), false)
+	require.True(t, ok, "a dim Cast still presses (P6)")
+	require.Equal(t, "cast conviction-spike #100", line)
+}
+
 // The same with no repeat (none recorded): the face is dim while nothing
 // under Cast is ready, every spell deferred and the Rhetoric moves dim on
 // the same timer; its tap still opens the schools (P6). It lights when the
@@ -930,8 +1003,11 @@ func TestCast_WithNoRepeatTheFaceGreysWhileNothingIsReady(t *testing.T) {
 	}
 }
 
-// A spell with no cooldown left but too little conviction is deferred too:
-// the repeat's face is dim, and its tap still sends the repeat. Without a
+// A spell with no cooldown left but too little conviction is deferred too,
+// so the repeat cannot go. Owner ruling 2026-12-08 ("If you can cast at all
+// ... you should have a lit up cast button"): while a Rhetoric move is
+// ready the face stays lit and its tap opens the schools; with no Rhetoric
+// move the face is dim and its tap still sends the repeat (P6). Without a
 // repeat one ready Rhetoric move keeps the face lit.
 func TestCast_LowConvictionDimsTheRepeat(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
@@ -941,12 +1017,34 @@ func TestCast_LowConvictionDimsTheRepeat(t *testing.T) {
 	buttons.SetLastCast(user.UserId, buttons.LastCast{SpellId: "heal"})
 	require.False(t, castFace(t, user, room).Dim, "premise: conviction to spare, lit")
 	user.Character.Conviction = 0
-	require.True(t, castFace(t, user, room).Dim, "too little conviction: dim")
+	f := castFace(t, user, room)
+	require.False(t, f.Dim, "too little conviction, a Rhetoric move ready: lit")
+	require.True(t, f.Opens, "the tap opens the schools, not the refused repeat")
+	_, ok := castProvider{}.Line(interactCtx(user, room), false)
+	require.False(t, ok)
+
+	noRhetoric(t, user)
+	f = castFace(t, user, room)
+	require.True(t, f.Dim, "too little conviction, no Rhetoric move: dim")
+	require.False(t, f.Opens, "the tap repeats")
 	line, ok := castProvider{}.Line(interactCtx(user, room), false)
 	require.True(t, ok)
 	require.Equal(t, "cast heal", line)
 
 	buttons.Forget(user.UserId)
+	require.True(t, castFace(t, user, room).Dim, "no repeat, no Rhetoric, the one spell short: dim")
+}
+
+// Without a repeat one ready Rhetoric move keeps the face lit; with none
+// and the one spell short of conviction the face is dim.
+func TestCast_LowConvictionWithNoRepeat(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	knowsShippedSpells(t, user, "heal")
+	user.Character.Conviction = 0
+	_, repeats := buttons.LastCastOf(user.UserId)
+	require.False(t, repeats, "premise: no repeat")
 	require.False(t, castFace(t, user, room).Dim, "no repeat: Rhetoric is ready, lit")
 	noRhetoric(t, user)
 	require.True(t, castFace(t, user, room).Dim, "no repeat, no Rhetoric, the one spell short: dim")
@@ -1062,11 +1160,13 @@ func TestCast_WithNoRepeatTheFaceGreysWhenNoSpellHasATarget(t *testing.T) {
 // built before stays a repeat, so its press is not stale: with no one here
 // it sends the spell's own dim tap, the bare cast, and the game refuses it;
 // with one other hostile creature here it casts at that one (Attack's tap
-// rule, E6).
+// rule, E6). No Rhetoric move is ready, so the dim repeat is all Cast
+// holds and keeps the tap (owner ruling 2026-12-08).
 func TestCast_AStaleRepeatPressesTheSpellsOwnTap(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	forgetDeck(t, user)
+	noRhetoric(t, user) // first: a condition caps conviction
 	knowsShippedSpells(t, user, "conviction-spike")
 	pvpSetTo(t, configs.PVPDisabled)
 	c := user.Character
@@ -1214,11 +1314,14 @@ func pvpSetTo(t *testing.T, pvp string) {
 // it before the cast starts. Creatures the player may not harm (immune, the
 // player's companion) are no one; another player counts only where PvP
 // allows. With Sparks the last cast and no one to strike there is no
-// repeat: the face's tap opens the schools, as for a dim foe spell.
+// repeat: the face's tap opens the schools, as for a dim foe spell. No
+// Rhetoric move is ready, so Cast's face follows the spells alone (owner
+// ruling 2026-12-08).
 func TestCast_AnAreaSpellIsDimWithNoOneToStrike(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	forgetDeck(t, user)
+	noRhetoric(t, user) // first: a condition caps conviction
 	knowsShippedSpells(t, user, "sparks")
 	pvpSetTo(t, configs.PVPDisabled)
 	c := user.Character

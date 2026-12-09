@@ -1472,22 +1472,26 @@ These register providers beside their commands, as Interact does.
   mob-only, its components held (`actions.CastComponentsPresent`, read
   first), not rejected by `actions.CastReadiness`, dim while it defers it.
   The face asks the repeat first (`repeatOpens`; a repeat means its spell is
-  castable, and it returns that spell's dim) and `spellsReady` only without
-  one (stopping at the first ready spell), and `find` keeps its last answer
-  for the build, so a round's face reads `CastReadiness` once while nothing
-  cools (guard 9). The face is dim while its tap would be refused (owner
-  2026-12-05): with a repeat, while the repeat's item is dim (`spellDim`: the
-  spell deferred, or a stale repeat's own spell tap with nothing to act on,
-  which stays the repeat, plan Q3, so an old face's press is never stale;
-  when the recorded figure or corpse is gone and the spell's own tap would
-  open its list, the repeat sends the bare cast instead, so the face keeps
-  its shape: owner ruling 2026-12-05, "A is the right move");
-  without
-  one, while every castable spell's item is dim (`spellDim`: deferred, or
-  its tap has nothing to act on; `spellLit` reads the tap only for a spell
-  not deferred) and no Rhetoric move is listed with the special-move timer
-  free. A dim Cast still presses (P6) and its long press
-  still opens the schools; `all`, built for levels only, lists them in `castSchools` order (words
+  castable, and it returns that spell's dim) and `underCast` only without
+  one or while it is dim (`spellsReady`, stopping at the first lit spell,
+  then the Rhetoric moves), and `find` keeps its last answer for the build,
+  so a round's face reads `CastReadiness` once while nothing cools and the
+  repeat can go (guard 9). Owner ruling 2026-12-08: "If you can cast at all
+  (i.e. have cp, can act, cooldown is up, there are valid targets for one of
+  your spells, etc) you should have a lit up cast button." The face is dim
+  only while nothing under Cast is lit (`underCast`: every castable spell's
+  item dim, `spellDim`: deferred, or its tap has nothing to act on;
+  `spellLit` reads the tap only for a spell not deferred; and no Rhetoric
+  move lit with the special-move timer free), whatever the repeat's state.
+  The face's tap is `tapRepeat`: the repeat while its item is lit, or while
+  it is dim and nothing else is (then the face is dim and the tap sends the
+  stale repeat's own spell tap, plan Q3, refused by the game; when the
+  recorded figure or corpse is gone and the spell's own tap would open its
+  list, the repeat sends the bare cast instead: owner ruling 2026-12-05, "A
+  is the right move"); a dim repeat with something else lit gives way, and
+  the tap opens the schools (`Line` and `tapLevel` read `tapRepeat`, so the
+  press agrees with the face). A dim Cast still presses (P6) and its long
+  press still opens the schools; `all`, built for levels only, lists them in `castSchools` order (words
   Elem, Enhan, Manif, Mental, Vital) then by name. The tap repeats
   `buttons.LastCastOf` (`repeat`; `repeatOpens` is the face's cheap form: no
   room scan in a fight, a raise counted in place by `raisableHere`, identify
