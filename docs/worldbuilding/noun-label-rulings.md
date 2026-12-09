@@ -3,7 +3,7 @@
 The rules for writing a room noun (the `nouns:` and `hidden_nouns:` entries of a room file) and
 its short deck label (`noun_labels:`), as the owner ruled them during touch slice 3n (#779,
 2026-12-07 and 2026-12-08). Each rule is a principle; the rooms named are examples, not a closed
-list. The slice's spec, `docs/superpowers/specs/2026-12-07-touch-room-nouns-design.md`, holds the
+list. The slice's spec, `docs/superpowers/specs/completed/2026-12-07-touch-room-nouns-design.md`, holds the
 full record of every call and its reasoning.
 
 Most of these rules are enforced by a test. The test is named after each rule; a rule with no test
