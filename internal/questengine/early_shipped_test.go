@@ -1,11 +1,11 @@
 package questengine
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/textutil"
@@ -41,14 +41,16 @@ func TestEarlyShipped_WhoOptsIn(t *testing.T) {
 			if !tr.CountsEarly {
 				continue
 			}
-			what := tr.Command
+			parts := []string{strconv.Itoa(q.QuestId), tr.Event}
 			if tr.Event == "mob_death" {
-				what = strconv.Itoa(tr.Mob)
+				parts = append(parts, strconv.Itoa(tr.Mob))
+			} else if tr.Command != "" {
+				parts = append(parts, tr.Command)
 			}
 			if tr.Noun != "" {
-				what += " " + tr.Noun
+				parts = append(parts, tr.Noun)
 			}
-			entry := fmt.Sprintf("%d %s %s", q.QuestId, tr.Event, what)
+			entry := strings.Join(parts, " ")
 			if tr.EarlyLine != "" {
 				entry += " line"
 			}
@@ -72,7 +74,7 @@ func TestEarlyShipped_WhoOptsIn(t *testing.T) {
 		"28 command_issued skills",
 		"28 command_issued spells",
 		"28 command_issued status",
-		"28 look_at  hands",
+		"28 look_at hands",
 	}
 	sort.Strings(want)
 	require.Equal(t, want, got)
