@@ -70,8 +70,15 @@ triggers:
           east of Squatter's Hollow, and the hollow is south of the Lower Wash.
           In the cistern, type attack squatter.
 
+  # Counts early (plan 2): kill chain, repeatable. The scout trigger above
+  # cannot opt in, because its has names only the first step, so the loader
+  # refuses it.
   - event: mob_death
     mob: 9111
+    counts_early: true
+    early_line: >-
+      You already took down a squatter, and Garve counts it. Go back to Garve
+      in Squatter's Hollow and type talk garve for your pay.
     conditions:
       has: ["53-firstkill"]
       missing: ["53-culled"]

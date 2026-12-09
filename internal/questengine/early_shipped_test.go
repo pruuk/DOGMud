@@ -94,6 +94,8 @@ func TestEarlyShipped_WhoOptsIn(t *testing.T) {
 		"36 mob_death 9118 line",
 		"36 mob_death 9119 line",
 		"36 command forage line",
+		"53 mob_death 9111 line",
+		"61 mob_death 9178 line",
 	}
 	sort.Strings(want)
 	require.Equal(t, want, got)
@@ -290,6 +292,50 @@ func TestEarlyShipped_36TheSlopeClearedBeforeOvell(t *testing.T) {
 	require.Empty(t, p.tokens)
 	requireCountedEarly(t, *loadShippedQuest(t, file, 36), ctx, "36-scavenger", "36-lurker", "36-ore")
 	require.Contains(t, lastSent(ctx), "type talk ovell")
+}
+
+// Quest 53: the squatter killed before the scout counts when the scout falls.
+func TestEarlyShipped_53SquatterBeforeTheScout(t *testing.T) {
+	runEarlyCase(t, earlyCase{
+		file: "53-cull_the_wash.yaml", id: 53, saved: "start", room: 5235,
+		early:     []earlyEvent{{"mob_death", EventDetails{MobId: 9111}}},
+		tokens:    []string{"53-culled"},
+		opening:   earlyEvent{"mob_death", EventDetails{MobId: 9110}},
+		stepAfter: "culled", contains: "for your pay",
+	})
+}
+
+// Quest 61: the Reach-Touched killed before the hedgerow bandit says Pemberton
+// will count it, and counts when the bandit falls.
+func TestEarlyShipped_61ReachTouchedBeforeTheBandit(t *testing.T) {
+	const file = "61-hedgerow_toll.yaml"
+	e, p, ctx := newShippedEarlyWalk(t, file, "start", 5378)
+	e.Notify("mob_death", EventDetails{UserId: 1, RoomId: 5378, MobId: 9178}, p, ctx)
+	tooSoon := "The Reach-Touched shudders, goes still, and is just a body on the stones. Pemberton will count it once the hedgerow bandit in the reeds at the Mire Cutoff is down too."
+	require.Equal(t, tooSoon, lastSent(ctx))
+	require.Equal(t, "start", p.step())
+	require.Equal(t, []string{"61-reach"}, p.tokens)
+
+	e.Notify("mob_death", EventDetails{UserId: 1, RoomId: 5378, MobId: 9173}, p, ctx)
+	require.Equal(t, "reach", p.step())
+	require.Empty(t, p.tokens)
+	requireCountedEarly(t, *loadShippedQuest(t, file, 61), ctx, "61-reach")
+	require.Contains(t, lastSent(ctx), "type talk pemberton")
+
+	bandit := "The hedgerow bandit folds into the ditch he ambushed from and does not get up. One of the road's two is done."
+	at := func(s string) int {
+		for i, got := range ctx.sentTexts {
+			if got == s {
+				return i
+			}
+		}
+		return -1
+	}
+	require.GreaterOrEqual(t, at(bandit), 0, "the bandit's line was said")
+	require.Less(t, at(bandit), len(ctx.sentTexts)-1, "the bandit's line comes before the early line")
+	for _, s := range ctx.sentTexts {
+		require.NotContains(t, s, "wants the Reach-Touched")
+	}
 }
 
 func TestEarlyShipped_LessonQuests(t *testing.T) {

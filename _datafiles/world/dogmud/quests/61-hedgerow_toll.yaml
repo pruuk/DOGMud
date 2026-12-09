@@ -73,13 +73,18 @@ triggers:
       - grant: "61-bandit"
       - actor: >-
           The hedgerow bandit folds into the ditch he ambushed from and
-          does not get up. One of the road's two is done. The
-          Reach-Touched still haunts the Empty Reach to the north.
+          does not get up. One of the road's two is done.
 
   # ── REACH-TOUCHED defeated second (mob 9178, The Empty Reach) ────────
-  # Needs 61-bandit: the order is fixed (tier 2). Killing it earlier is trigger 2.
+  # Needs 61-bandit: the order is fixed (tier 2). Killing it earlier is
+  # remembered by the too-soon trigger below and counts once the bandit is
+  # down. Counts early (plan 2): kill chain.
   - event: mob_death
     mob: 9178
+    counts_early: true
+    early_line: >-
+      You already put the Reach-Touched down, and Pemberton counts it. Carry
+      the word back to her at the Lake & Ladle: type talk pemberton.
     conditions:
       has: ["61-bandit"]
       missing: ["61-reach"]
@@ -90,7 +95,7 @@ triggers:
           the stones. The road north is clear of both now. Carry the
           word back to Pemberton at the Lake & Ladle.
 
-  # ── REACH-TOUCHED defeated before the bandit: counts for nothing ─────
+  # ── REACH-TOUCHED defeated before the bandit: remembered, and says so ─
   - event: mob_death
     mob: 9178
     conditions:
@@ -99,5 +104,5 @@ triggers:
     actions:
       - actor: >-
           The Reach-Touched shudders, goes still, and is just a body on
-          the stones. It will not stay down long. Pemberton wanted the
-          bandit in the reeds dealt with first.
+          the stones. Pemberton will count it once the hedgerow bandit in
+          the reeds at the Mire Cutoff is down too.

@@ -35,7 +35,7 @@ func TestQuest61ReachFirstGrantsNothingAndSaysSo(t *testing.T) {
 	assert.False(t, p.HasQuest("61-bandit"))
 	assert.False(t, p.HasQuest("61-reach"))
 	assert.Len(t, ctx.sentTexts, 1)
-	assert.Contains(t, ctx.sentTexts[0], "Pemberton wanted the bandit")
+	assert.Contains(t, ctx.sentTexts[0], "Pemberton will count it once the hedgerow bandit")
 
 	// The bandit, then the Reach-Touched again, still finishes.
 	e := NewEngine()
