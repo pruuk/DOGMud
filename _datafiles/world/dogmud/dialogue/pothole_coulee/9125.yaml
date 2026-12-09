@@ -83,7 +83,6 @@ topics:
     into the drift, and close the hood. Then come and tell me what you saw.
   hints: Accept, and Gethin hands you a hooded lantern. Type equip hooded lantern.
   objective: Put the hooded lantern in your light slot. Type equip hooded lantern.
-    If a lantern is already there, use remove lantern first.
   questRequired:
   - 31-end
   questExcluded:

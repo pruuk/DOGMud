@@ -50,10 +50,8 @@ opener:
     questExcluded:
     - 50-equip
     - 50-end
-    text: Still at it. A sling does nothing in your pack. Ready it first. If it is
-      already in your hand, put it away and take it up again so I can see you do it.
-    hints: Type equip sling. If it is already in your hand, that will not work, so
-      first use remove sling to put it back in your pack.
+    text: Still at it. A sling does nothing in your pack. Ready it first.
+    hints: Type equip sling.
   - questRequired:
     - 50-equip
     questExcluded:
@@ -125,11 +123,8 @@ topics:
   text: Then you have the sling, plaited cord and a leather cradle, cheap and honest,
     and a pouch of shot to feed it. Both are yours to keep. Ready the sling first.
     The cradle fills itself while your eye is still on the mark, so there is no second
-    motion to learn. I will walk you through the rest one thing at a time. If the
-    sling is already in your hand, take it off and ready it again, so I can see you
-    do it.
-  hints: Type equip sling. If it is already in your hand, that will not work, so first
-    use remove sling to put it back in your pack.
+    motion to learn. I will walk you through the rest one thing at a time.
+  hints: Type equip sling.
   questRequired:
   - 50-start
   questExcluded:
@@ -144,13 +139,9 @@ topics:
     cheap and honest. A pouch of shot comes with it. Both are yours to keep. Ready
     the sling first. The cradle fills itself while your eye is still on the mark, so
     there is no second motion to learn. I will walk you through the rest one
-    thing at a time. If the sling is already in your hand, take it off and ready
-    it again, so I can see you do it.
-  hints: Accept, and Iden hands you a sling. Type equip sling. If it is already in
-    your hand, that will not work, so first use remove sling to put it back in
-    your pack.
-  objective: Get the sling ready in your hand. Type equip sling. If it is already in
-    your hand, use remove sling first.
+    thing at a time.
+  hints: Accept, and Iden hands you a sling. Type equip sling.
+  objective: Get the sling ready in your hand. Type equip sling.
   questRequired:
   - 31-end
   questExcluded:
@@ -245,10 +236,8 @@ topics:
 - key: coach_start
   kind: info
   label: What do I do with the sling?
-  text: Not yet. A sling does nothing in your pack. Ready it first. If it is already
-    in your hand, take it off and ready it again, so I can see you do it.
-  hints: Type equip sling. If it is already in your hand, that will not work, so first
-    use remove sling to put it back in your pack.
+  text: Not yet. A sling does nothing in your pack. Ready it first.
+  hints: Type equip sling.
   questRequired:
   - 50-met
   questExcluded:

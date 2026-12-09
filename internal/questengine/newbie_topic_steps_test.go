@@ -392,10 +392,10 @@ func TestIden9161_TopicsNameEachStep(t *testing.T) {
 		{f, 50, "cover_shot", "", pre, "shoot_turnin", true},
 	})
 
-	// The trigger cannot see an early equip (Toke hands over the sling and a
-	// newcomer may ready it at once), and equip reads only the pack, so every
-	// line at the sling step names the remove as well.
-	t.Run("a player already holding the sling is told to remove it first", func(t *testing.T) {
+	// A sling already in hand when the met step opens (Toke hands it over and
+	// a newcomer may ready it at once) completes the equip step by itself
+	// (#986), so no line teaches remove sling, then equip it.
+	t.Run("no line tells a player holding the sling to remove it first", func(t *testing.T) {
 		q := loadShippedQuest(t, f, 50)
 		iden := loadCouleeTopics(t, "9161.yaml")
 		_, openerHint := newNpcTalker(iden, playerOn(q, "met", pre...)).opener()
@@ -409,15 +409,15 @@ func TestIden9161_TopicsNameEachStep(t *testing.T) {
 		}
 		for name, line := range map[string]string{
 			"met hint":           questHintFor(t, q, "met"),
-			"met description":    q.Steps[1].Description,
 			"talk step line":     heardLine,
 			"Iden opener":        openerHint,
 			"shoot_lesson hints": iden.FindTopic("shoot_lesson").Hints,
 			"coach_start hints":  iden.FindTopic("coach_start").Hints,
 		} {
-			require.Contains(t, squash(line), "remove sling", name)
+			require.NotContains(t, squash(line), "remove sling", name)
 			require.Contains(t, squash(line), "equip sling", name)
 		}
+		require.NotContains(t, squash(q.Steps[1].Description), "remove sling", "met description")
 	})
 
 	// A shot is aimed at the butt; the lines say what to do when it is down.

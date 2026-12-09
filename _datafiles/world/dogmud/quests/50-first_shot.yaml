@@ -30,10 +30,8 @@
 # A same-room shot starts a fight, and sneak is refused in a fight
 # (actions.Sneak) until the butt falls, so the lines that say sneak say so.
 #
-# A player who already holds the sling in hand at the equip step takes it
-# off (`remove sling`) and readies it again: Toke hands the sling over before
-# Iden is met, equip reads only the pack, and nothing checks an early equip.
-# Every line at the met step says so (see quest 32's wield step).
+# A sling already in hand when 50-met opens completes the equip step by
+# itself (#986; see quest 32's wield step).
 #
 # Every character can sneak from creation (initAllSkills seeds every skill at
 # rank 1).
@@ -66,11 +64,9 @@ steps:
     destination: anywhere
     description: >-
       Iden wants the sling ready in your hand before anything else, and she
-      wants to see you do it. If it is already in your hand, use remove
-      sling to put it back in your pack, then use equip sling.
+      wants to see you do it.
     hint: >-
-      Type equip sling. If it is already in your hand, that will not work:
-      first use remove sling to put it back in your pack.
+      Type equip sling.
   - id: equip
     destination:
       room: 5351
@@ -151,7 +147,6 @@ triggers:
       - grant: "50-met"
       - actor: >-
           Iden is ready to teach you now. Ready the sling: type equip sling.
-          If it is already in your hand, first use remove sling.
 
   # MET: hearing Iden's lesson.
   - event: topic_heard
@@ -164,7 +159,6 @@ triggers:
       - grant: "50-met"
       - actor: >-
           Iden is ready to teach you now. Ready the sling: type equip sling.
-          If it is already in your hand, first use remove sling.
 
   # EQUIP: ready the sling (only the sling, item 10038, counts).
   - event: command

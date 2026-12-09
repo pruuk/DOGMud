@@ -169,9 +169,9 @@ func TestQuest32FirstBlood_OneCommandPerStep(t *testing.T) {
 		})
 	})
 
-	// The trigger cannot see an early wield, and equip reads only the pack, so
-	// every line that tells a player to wield names the remove as well.
-	t.Run("a player already holding the cudgel is told to remove it first", func(t *testing.T) {
+	// A cudgel already in hand when the met step opens completes the wield
+	// step by itself (#986), so no line teaches remove cudgel, then wield it.
+	t.Run("no line tells a player holding the cudgel to remove it first", func(t *testing.T) {
 		vorn := loadCouleeTopics(t, "9108.yaml")
 		_, openerHint := newNpcTalker(vorn, playerOn(q, "met", "30-end", "31-end")).opener()
 		var heardLine string
@@ -184,15 +184,16 @@ func TestQuest32FirstBlood_OneCommandPerStep(t *testing.T) {
 		}
 		for name, line := range map[string]string{
 			"met hint":           questHintFor(t, q, "met"),
-			"met description":    q.Steps[1].Description,
 			"talk step line":     heardLine,
 			"Vorn opener":        openerHint,
 			"drill_arrive hints": vorn.FindTopic("drill_arrive").Hints,
 			"progress_start":     vorn.FindTopic("progress_start").Hints,
 		} {
-			require.Contains(t, squash(line), "remove cudgel", name)
+			require.NotContains(t, squash(line), "remove cudgel", name)
 			require.Contains(t, squash(line), "wield cudgel", name)
 		}
+		require.NotContains(t, squash(q.Steps[1].Description), "remove cudgel", "met description")
+		require.NotContains(t, squash(vorn.FindTopic("progress_start").Text), "already in your hand")
 		require.Contains(t, squash(vorn.FindTopic("cudgel_have").Hints), "type inventory",
 			"the reminder shows with the cudgel in hand, where a wield hint would be refused")
 	})

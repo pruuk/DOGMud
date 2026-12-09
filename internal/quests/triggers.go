@@ -47,6 +47,16 @@ func (t TriggerDef) PlainItemGain() bool {
 		t.Area == "" && t.Zone == "" && t.Count == 0
 }
 
+// PlainEquip reports whether t is an equip command trigger that asks only
+// which item went on (#986). An item already worn can stand in for one of
+// these at step start; a room, mob, area, zone, noun, target or count asks
+// where or how the wield happened, or how many.
+func (t TriggerDef) PlainEquip() bool {
+	return t.Event == "command" && t.Command == "equip" && t.Item > 0 &&
+		t.Room == 0 && t.Mob == 0 && t.Area == "" && t.Zone == "" &&
+		t.Noun == "" && t.Target == "" && t.Count == 0
+}
+
 // CountStep is the step a count trigger counts on: the latest step of its
 // own quest, by step order, that its has condition names. It is "" when has
 // names no step of the quest (Validate refuses such a count trigger).
