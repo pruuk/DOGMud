@@ -173,8 +173,9 @@ rewards:
 # 2026-12-09): one done before its lesson is remembered and counts the moment
 # the lesson opens, so a player who trips the effigy during the spike lesson
 # is not made to trip again. Each lesson's own line names the next lesson, so
-# a burst ends on the live one. The flee, the talk and the room entries do
-# not count early.
+# a burst ends on the live one. Only the triggers marked counts_early count
+# early: the flee, the talk, look dewey, the token pickup and the room
+# entries do not.
 triggers:
   # ── 6258 The Threshold: greet, hint, look, look hands, north ──
   # The greeting grants nothing (#375 phase 7): quest 28 starts at Dewey's
@@ -286,8 +287,10 @@ triggers:
                 under your feet. Type look stone."}
 
   # The bare look. It matches look hands and look dewey too; the look at
-  # Dewey is raised inside the look and command_issued after it, and the
-  # hands look_at ends the command, so neither can follow this grant in the
+  # Dewey is raised inside the look and command_issued after it, so look
+  # dewey cannot follow this grant in the same command. A hands look_at that
+  # fires ends the command; one typed before this lesson is not open yet, so
+  # it is remembered (counts_early) and counts right after this grant, in the
   # same command.
   - event: command_issued
     command: look

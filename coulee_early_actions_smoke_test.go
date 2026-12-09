@@ -3,7 +3,6 @@ package main
 import (
 	"testing"
 
-	"github.com/GoMudEngine/GoMud/internal/behaviortree"
 	"github.com/GoMudEngine/GoMud/internal/questengine"
 )
 
@@ -15,9 +14,7 @@ import (
 func ringFlee(w *spineWalk) bool {
 	w.npc(spineDewey)
 	w.npc(9614)
-	return behaviortree.TryRoomBehavior(6262, behaviortree.EventContext{
-		EventType: "room_command", UserId: w.user.UserId, RoomId: 6262, Command: "flee",
-	})
+	return w.fleeRefusedInTheRing()
 }
 
 // Malia's case: a trip done while Dewey asks for the attack (two lessons
@@ -80,8 +77,13 @@ func TestSmoke_Quest28EveryProvingLessonDoneEarly(t *testing.T) {
 	w.npc(9614)
 	w.typed("attack", "effigy")
 	w.step(28, "checked_cooldowns", "the trip, spike and attack done early")
+	for _, tok := range []string{"28-attacked", "28-cast_spike", "28-tripped"} {
+		if !w.user.Character.RemembersEarly(tok) {
+			t.Fatalf("remembered %v, want the attack, the spike and the trip", w.user.Character.QuestEarly)
+		}
+	}
 	if got := len(w.user.Character.QuestEarly); got != 3 {
-		t.Fatalf("remembered %v, want the attack, the spike and the trip", w.user.Character.QuestEarly)
+		t.Fatalf("remembered %v, want only the attack, the spike and the trip", w.user.Character.QuestEarly)
 	}
 
 	w.npc(9614)
@@ -119,6 +121,12 @@ func TestSmoke_Quest28SayBeforeTheSpeakingRoom(t *testing.T) {
 
 	w.succeeded("say")
 	w.step(28, "helped", "a say before the speaking room")
+	if !w.user.Character.RemembersEarly("28-said") {
+		t.Fatalf("the early say is not remembered: %v", w.user.Character.QuestEarly)
+	}
 	w.walkTo(6261)
 	w.step(28, "said", "walking into the speaking room")
+	if len(w.user.Character.QuestEarly) != 0 {
+		t.Fatalf("remembered after counting: %v", w.user.Character.QuestEarly)
+	}
 }
