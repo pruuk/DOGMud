@@ -563,7 +563,22 @@ quest 28 opted in (owner, 2026-12-09).
   line read is then the live one.
 - A "that does not count yet" line on an opted-in step, for an action the
   player does while holding the quest, is now false: it will count. Reword
-  it to say it will count when its step comes.
+  it to say it will count when its step comes, and name no blocker it cannot
+  be sure of.
+
+Choosing what opts in:
+
+- A plain equip needs no opt-in: the held check already covers it.
+- A search step cannot opt in: a search done early already said it found
+  nothing.
+- Opt in one trigger per step: the one the hint teaches, or the one in the
+  step's `destination` room.
+- A hand-in's early line says "Tell <NPC>: type talk <npc>" and names no place.
+- A step a behaviour tree grants cannot be waited on: questloop's
+  `early-after-tree` rule refuses it.
+
+Who opts in today: `TestEarlyShipped_WhoOptsIn`
+(`internal/questengine/early_shipped_test.go`), the one list.
 
 ## Spell triggers: `spell_landed` and `effect`
 

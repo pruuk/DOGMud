@@ -292,6 +292,11 @@ when its action comes before its step, and fires when the step opens.
   2026-12-09 ("3 is fine"). Tests:
   `TestEarly_ALookCountedInItsOwnTurnLeavesOutItsActorLine` and its two
   siblings in `early_lookturn_test.go`.
+- **`early_shipped_test.go`** holds `TestEarlyShipped_WhoOptsIn`, the one list
+  of who counts early, and `requireCountedEarly`, which checks the lines a
+  player read for each step that counted early. The shipped-quest walks are
+  `newShippedWalk` (`quest28_teaching_steps_test.go`) and `newShippedEarlyWalk`
+  (`early_quest28_test.go`).
 - **Flat, not nested.** `EvalGuard.early` (`earlyPass`) is marked by the
   outermost `atStepStart` on entry; every step start nested inside it
   (opened by a held, explore or remembered grant) runs its own explore and
