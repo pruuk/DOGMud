@@ -31,6 +31,8 @@ type ItemWearer interface {
 	WearsItem(itemId int) bool
 }
 
+// wearsItem reports whether player has itemId in hand or a worn slot; a state
+// that is not an ItemWearer never does.
 func wearsItem(player PlayerState, itemId int) bool {
 	w, ok := player.(ItemWearer)
 	return ok && w.WearsItem(itemId)
