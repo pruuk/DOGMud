@@ -132,7 +132,7 @@ tree:
               type: action
               do: say
               text: >-
-                Ask me all you like. When you are ready to go on, type north.
+                Talk to me all you like. When you are ready to go on, type north.
     - type: action
       event: mob_idle
       do: try_goal_planner
