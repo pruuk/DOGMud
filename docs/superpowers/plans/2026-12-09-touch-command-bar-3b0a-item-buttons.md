@@ -8,6 +8,9 @@
 in small type and a stack count; the panel, `inventory` and the deck stack items by one rule;
 Storage gains Put in and Take out.
 
+**Status:** approved by the owner 2026-12-09 ("A is good. lock that in, mark the plan as
+approved"). Build next session, subagent-driven.
+
 **Spec:** `docs/superpowers/specs/2026-12-09-touch-3b-more-items-design.md`, sections 1.1,
 1.1a, 3.1 (stacking) and 6a (the sanity check), approved 2026-12-09. Plan 3b-0b (Wake, Stand,
 The Void) is separate. Issue #779; #984 is covered here (shop items show icons).
@@ -225,8 +228,8 @@ func (c *Character) SpoiledNow() func(items.Item) bool {
   tiles and the first tile's handle is the first of its own stack. Then, through the tile
   menu's own code path, Drop on the bought-copy tile builds a line naming that tile's
   `@uuid`, not the quest copy's (spec 6a line 3; review A-011).
-- [ ] **Step 4a: the marks (owner question 1 below).** Split tiles must be told apart. Pending
-  the owner's answer, the plan's default: a quest copy and a turned potion carry
+- [ ] **Step 4a: the marks (owner ruling 2026-12-09, option A).** Split tiles must be told
+  apart: a quest copy and a turned potion carry
   inventory's own words ("quest gear", "turned") in a new payload field `mark`, from one
   helper `inventory.go` and the payload both call (move inventory's suffix code,
   `inventory.go:258-260, 377-378, 438-445`, into it). The panel shows the mark under the
@@ -464,7 +467,9 @@ the touch guard tests, `users/storage.go` (find by UUID), tests; `coverage.yaml`
 
 ## Questions for the owner (before building)
 
-1. **Telling split stacks apart.** One stacking rule splits a quest's copy from a bought copy,
+1. ~~Telling split stacks apart~~: answered 2026-12-09, option A ("A is good. lock that in"):
+   inventory's own words, as Task 3 Step 4a describes. Original question:
+   **Telling split stacks apart.** One stacking rule splits a quest's copy from a bought copy,
    and (for an alchemist of rank 6) a turned potion from fresh ones. Today the panel merges
    them into one tile; after this plan they are two tiles that look the same. `inventory`
    already writes "Firebomb (quest gear)" and "Healing Potion (turned)". The plan's default
