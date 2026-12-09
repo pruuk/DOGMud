@@ -484,6 +484,18 @@ with no change. Flags and step counts stay where they are for the resume.
   drops a deleted quest, and `ClearQuestToken` deletes the quest's shelf entry
   so a removed quest cannot come back on the next accept.
 
+### Actions done early (`quest_early.go`, spec 2026-12-09)
+
+`Character.QuestEarly []string` (`questearly` in the save, omitted when
+empty) holds the step tokens of actions done before their step opened, for
+triggers with `counts_early` (`questengine/early.go`). `RememberEarly` (once
+per token), `RemembersEarly`, `ForgetEarly`. A quest's tokens go when its run
+ends: `GiveQuestToken` reaching `end`, `ClearQuestToken` and `MarkOpened`
+(quest 30) call `clearQuestEarly`. A shelve keeps them, as it keeps counts.
+`RenameQuestSteps` moves them through the step-id manifest with the same
+`renamedToken` helper progress and the shelf use (`renameQuestSteps` writes a
+progress entry only when a rename applies to it).
+
 ### Opened without the rite (`quests.go`, `migrations.go`, #375 phase 7)
 
 Quest 30 at `end` is the "Opened" state every gate in Pothole Coulee reads.

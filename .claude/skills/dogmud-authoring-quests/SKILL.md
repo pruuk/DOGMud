@@ -525,6 +525,37 @@ bandolier, worn). Never ask a player to drop an item and pick it up again.
   so give it a `have_it` info topic with `carriesItem` and a `topic_heard`
   trigger that grants the next step.
 
+## Actions done early: `counts_early`
+
+A step whose action a player may well do before it is asked for (a kill in a
+kill chain, a lesson command) gets `counts_early: true`. The action is then
+remembered on the character, across logout, and counts the moment its step
+opens, instead of being thrown away. Malia skipped ahead in the effigy fight,
+could not read the prompt in the flood of fight text, and was stuck until
+quest 28 opted in (owner, 2026-12-09).
+
+- Opt in only where order is not the point. A step that means "after the one
+  before" (a clue the story has not pointed at yet, a hand-in) stays as is.
+  The owner's list of quests that stay is in `internal/quests/context.md`.
+- It counts only while the player holds the quest. An action done before
+  taking the quest, or while it is set aside, is not remembered.
+- The loader refuses it on anything but a command, typed command, look,
+  search or kill; on a count; on any condition but `has` and `missing` (and
+  `has` only on the trigger's own quest); on any action but `grant`, `actor`
+  and `npc_say`; on a branched step; on a quest with no `end` step; and on a
+  second opted-in trigger for the same step (opt in one: `kick` or `trip`,
+  not both).
+- The trigger's own lines play when the step opens, in the room where it
+  opens. If they would read wrong then, write an `early_line`, said first:
+  "You already took down a scout. Next is the squatter, in the Cracked
+  Cistern. Type attack squatter there." An `npc_say` speaks only if the NPC
+  is in that room.
+- Several remembered steps fire together in step order, so make each step's
+  line name the next one; the last line read is then the live one.
+- A "that does not count yet" line on an opted-in step, for an action the
+  player does while holding the quest, is now false: it will count. Reword
+  it to say it will count when its step comes.
+
 ## Spell triggers: `spell_landed` and `effect`
 
 `event: spell_landed` fires when a player's spell actually lands on a target
