@@ -78,7 +78,7 @@ Read on 2026-12-09 from PR #1019's head `b7ad86386` (master `4dc8c1002` plus
 1. **Depth tests.** The spec says a limit of 2 leaves tokens remembered. With
    the flat loop it does not: at limit 2 the loop still runs at level 2 and
    every remembered grant lands; only the nested step starts (level 3) are
-   skipped. The limit that leaves tokens remembered is 1. Task 4 tests limit 3
+   skipped. The limit that leaves tokens remembered is 1. Task 3 tests limit 3
    (the burst lands, nothing exceeded), and limit 1 (nothing fires, the
    tokens stay). The spec's text is corrected in the same commit as this
    plan.
@@ -87,19 +87,45 @@ Read on 2026-12-09 from PR #1019's head `b7ad86386` (master `4dc8c1002` plus
    bridge test therefore asserts what a player can reach: the memory is kept
    across a shelve and a resume, and counts at the next step start after the
    resume. The spec's line is corrected likewise.
+3. **Line order is tested at the engine, not in the smoke test.** The spec
+   asks the worst-case smoke test to assert Dewey's lines in step order. The
+   smoke walk cannot read Dewey's queued lines (they are mob input events
+   with a ready turn). Their order is asserted on the real quest 28 YAML in
+   Task 5 (`TestQuest28Early_EveryProvingLessonDoneEarly`), and `Mob.Command`
+   keeps one mob's commands in order (`mobs.go:964-995`, unchanged here). The
+   worst-case smoke test asserts the step and the flee.
+4. **Two opted-in triggers may not grant one step** (skeptics plan review
+   A-006, A-013). Memory is keyed by step, so a replay fires the first
+   opted-in trigger for it in file order, which may not be the one the player
+   did: its line would be wrong, and its `has` may differ. Quest 28's
+   `look dewey` and `look guide` both grant `28-examined`. The loader now
+   refuses two `counts_early` triggers that grant one step, and quest 28 opts
+   in `look dewey` only. Plan 2 picks one per step (for example `kick` or
+   `trip` for `32-special`). If the owner wants both alternatives to count
+   early, the memory would need to record which action happened; that is a
+   later design. The spec is corrected likewise.
+5. **Forgetting.** The spec says `forgetEarly` is the only place the engine
+   forgets. The plan also forgets, in the early loop, a remembered step the
+   player already holds, which covers a step reached by another route. And
+   `forgetEarly` forgets every step a firing trigger grants, opted in or not,
+   so a step reached through a trigger that does not count early (or no
+   longer does) is forgotten too. The spec is corrected likewise.
 
 ## Decisions taken without asking
 
 | Decision | Why | If wrong |
 |---|---|---|
-| The flat loop drains a queue of quests, not only the quest whose step opened | A remembered step's grant can open another quest's step inside the loop (a `quest_granted` trigger), and that quest's nested step start skips its early pass; without the queue its memory would wait for its next step start | Run the loop for one quest only; the cross-quest test in Task 4 goes |
+| The flat loop drains a queue of quests, not only the quest whose step opened | A remembered step's grant can open another quest's step inside the loop (a `quest_granted` trigger), and that quest's nested step start skips its early pass; without the queue its memory would wait for its next step start | Run the loop for one quest only; the cross-quest test in Task 3 goes |
+| The outermost `atStepStart`, not `earlyAtStepStart`, owns the "running" mark | A held or explore grant at the outer step start opens a nested step start; if that one could run its own loop, the burst would nest a level deeper (skeptics plan review A-005) | None expected |
+| `counts_early` requires the quest to have an `end` step | The memory is cleared at `end` and not remembered after it; a quest without one would keep stale tokens (A-019) | None expected: every shipped quest has `end` |
+| A burst plays Dewey's lines at their normal pace | Owner ruling 3 (the step's own line plays); the step counts at once and the flee works at once | Give quest 28 `early_line`s, or trim the replayed lines: an owner decision after the hands-on test |
 | `rememberEarly` runs only when `fire`'s event is the trigger's own event | `fire` is also called with the synthetic events `held`, `early` and `explore`; a failed replay must not re-remember | None expected; it is a guard |
 | A token is forgotten when the player holds it after the trigger's actions run | That is "the grant landed", read the same way every condition reads it | Forget on `grantedTokens` from `executeActions` instead |
 | "The player holds the quest" is "holds its first step and not `end`" | Every shipped quest ends at `end`; quest 2's first step is not `start`, so the first step is read from the quest | None expected |
 | `hint` opts in with the rest of quest 28 | It is a lesson trigger; it can never be early (it needs only `28-start`), so it changes nothing | Leave it out |
 | The quest editor gets no control for the two fields | Its save keeps every field it has no control for (`questmerge.js`); a checkbox kind is new builder work | Add a `bool` kind and two controls in a later builder slice |
 | `RenameQuestSteps` renames remembered tokens too, through one rename helper shared with progress and the shelf | A saved token for a renamed step would otherwise never match its trigger again; one helper keeps the chain-following in one place | None expected |
-| The skills and the quest 28 comment above `:235` are updated with the content | The comment describes the old behaviour of `look guide` before a bare look | None expected |
+| Quest 28 opts in `look dewey` (`:235`), not `look guide` (`:256`) | One trigger per step (correction 4); the hint lesson and the touch button both lead to looking at Dewey, and the comment above `:235` stays true for `look guide` | Opt in `look guide` instead |
 
 ---
 
@@ -115,7 +141,7 @@ Read on 2026-12-09 from PR #1019's head `b7ad86386` (master `4dc8c1002` plus
 | `internal/characters/character.go` | modify | `QuestEarly []string` save field |
 | `internal/characters/quests.go` | modify | clear at `end` and in `ClearQuestToken`; rename helper shared by `RenameQuestSteps` |
 | `internal/characters/quest_early_test.go` | create | memory, clearing, shelve, rename, YAML round trip |
-| `internal/questengine/early.go` | create | `EarlyRecorder`, `earlyPass`, `rememberEarly`, `forgetEarly`, `earlyAtStepStart`, `fireOneEarly` |
+| `internal/questengine/early.go` | create | `EarlyRecorder`, `earlyPass`, `rememberEarly`, `forgetEarly`, `queueEarly`, `drainEarly`, `fireOneEarly`, `earlyToken` |
 | `internal/questengine/stepstart.go` | create | `atStepStart`: explore, held, early |
 | `internal/questengine/guards.go` | modify | `early earlyPass` field on `EvalGuard` |
 | `internal/questengine/engine.go` | modify | `earlyByQuest` index, `earlyToken` on `indexedTrigger`, `fire` calls, `evaluate` calls `atStepStart` |
@@ -123,7 +149,7 @@ Read on 2026-12-09 from PR #1019's head `b7ad86386` (master `4dc8c1002` plus
 | `internal/questengine/early_test.go` | create | engine unit tests on a small quest |
 | `internal/questengine/early_quest28_test.go` | create | the real quest 28 burst: order of Dewey's lines |
 | `internal/questengine/early_bridge_test.go` | create | the real character through the bridge |
-| `_datafiles/world/dogmud/quests/28-waking_to_gaius.yaml` | modify | `counts_early: true` on 18 triggers, one comment |
+| `_datafiles/world/dogmud/quests/28-waking_to_gaius.yaml` | modify | `counts_early: true` on 17 triggers, a header comment, one comment line |
 | `coulee_early_actions_smoke_test.go` | create | gated spine smoke tests for quest 28 |
 | `internal/quests/context.md`, `internal/questengine/context.md`, `internal/characters/context.md` | modify | how to build with it |
 | `.claude/skills/dogmud-authoring-quests/SKILL.md`, `.agents/skills/dogmud-authoring-quests/SKILL.md` | modify | the authoring rule |
@@ -256,6 +282,33 @@ func TestValidateEarly_RefusesABranchedStep(t *testing.T) {
 	}
 }
 
+// Memory is keyed by step, so two opted-in triggers for one step would
+// replay whichever comes first in the file, not the one the player did.
+func TestValidateEarly_OneOptedInTriggerPerStep(t *testing.T) {
+	q := earlyQuest(nil)
+	kick := q.Triggers[0]
+	kick.Command = "kick"
+	q.Triggers = append(q.Triggers, kick)
+	err := q.Validate()
+	if err == nil || !strings.Contains(err.Error(), `triggers 0 and 1 both count early for step "900-tripped"`) {
+		t.Fatalf("got %v, want two opted-in triggers for one step refused", err)
+	}
+	q.Triggers[1].CountsEarly = false
+	if err := q.Validate(); err != nil {
+		t.Fatalf("control: one opted-in alternative is fine: %v", err)
+	}
+}
+
+// The memory is cleared at end and not remembered after it.
+func TestValidateEarly_NeedsAnEndStep(t *testing.T) {
+	q := earlyQuest(nil)
+	q.Steps = q.Steps[:3]
+	err := q.Validate()
+	if err == nil || !strings.Contains(err.Error(), "counts_early needs the quest to have an end step") {
+		t.Fatalf("got %v, want a quest without end refused", err)
+	}
+}
+
 // The quest editor saves through JSON (quests.SaveQuest); the fields must
 // survive it.
 func TestEarlyFields_SurviveJSON(t *testing.T) {
@@ -365,6 +418,35 @@ func (r *Quest) validateEarly(t TriggerDef) error {
 	if s, _ := r.Step(step); s.Branch != "" {
 		return fmt.Errorf("counts_early: step %q is on branch %q; a remembered action must never choose a branch", step, s.Branch)
 	}
+	if r.stepIndex("end") < 0 {
+		return fmt.Errorf("counts_early needs the quest to have an end step (the memory is cleared there)")
+	}
+	return nil
+}
+
+// validateEarlyQuest runs validateEarly on every trigger, then refuses two
+// counts_early triggers that grant one step: the memory is keyed by step, so
+// a replay would fire whichever comes first in the file, not the action the
+// player did.
+func (r *Quest) validateEarlyQuest() error {
+	byStep := map[string]int{}
+	for i, t := range r.Triggers {
+		if err := r.validateEarly(t); err != nil {
+			return fmt.Errorf("quest %d (%s): trigger %d: %w", r.QuestId, r.Name, i, err)
+		}
+		if !t.CountsEarly {
+			continue
+		}
+		for _, a := range t.Actions {
+			if a.Grant == "" {
+				continue
+			}
+			if j, ok := byStep[a.Grant]; ok {
+				return fmt.Errorf("quest %d (%s): triggers %d and %d both count early for step %q; opt in one of them", r.QuestId, r.Name, j, i, a.Grant)
+			}
+			byStep[a.Grant] = i
+		}
+	}
 	return nil
 }
 ```
@@ -381,10 +463,8 @@ and before `// Room text must name who acted`:
 
 ```go
 	// Actions done early; see early.go.
-	for i, t := range r.Triggers {
-		if err := r.validateEarly(t); err != nil {
-			return fmt.Errorf("quest %d (%s): trigger %d: %w", r.QuestId, r.Name, i, err)
-		}
+	if err := r.validateEarlyQuest(); err != nil {
+		return err
 	}
 ```
 
@@ -406,7 +486,8 @@ step and fires when the step opens. The loader refuses it wherever that
 replay could be wrong: another event kind, a count, a condition other than
 has and missing (or a has on another quest), an action other than grant,
 actor and npc_say, a grant that is not exactly one step of its own quest,
-or a branched step.
+a branched step, a quest with no end step, or a second opted-in trigger
+for the same step.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 EOF
@@ -421,6 +502,45 @@ EOF
 - Create: `internal/characters/quest_early.go`
 - Modify: `internal/characters/quests.go` (`GiveQuestToken`, `ClearQuestToken`, `RenameQuestSteps`, `renameQuestSteps`)
 - Test: `internal/characters/quest_early_test.go`
+
+- [ ] **Step 0: Pin the rename behaviour before the refactor**
+
+Step 5 moves `renameQuestSteps`' chain-following into a shared helper. Pin
+what it does now, first. Create `internal/characters/rename_chains_test.go`:
+
+```go
+package characters
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+// renameQuestSteps follows rename chains and ignores a rename that changes
+// the quest. Pinned before the helper was shared with QuestEarly.
+func TestRenameQuestSteps_Chains(t *testing.T) {
+	renames := map[string]string{
+		"28-a": "28-b", "28-b": "28-c", // two hops
+		"28-x": "28-y", "28-y": "28-x", // a cycle
+		"31-old": "32-new", // into another quest
+		"33-p": "34-q", "34-q": "33-r", // out and back
+	}
+	progress := map[int]string{28: "a", 31: "old", 33: "p"}
+	renameQuestSteps(progress, renames)
+	require.Equal(t, map[int]string{28: "c", 31: "old", 33: "r"}, progress)
+
+	cyc := map[int]string{28: "x"}
+	renameQuestSteps(cyc, renames)
+	require.Contains(t, []string{"x", "y"}, cyc[28], "a cycle stops after len(renames) hops")
+}
+```
+
+Run: `go test ./internal/characters/ -run TestRenameQuestSteps_Chains -count=1 -v`
+on the unchanged code. It must PASS. If an expectation is wrong, correct the
+expectation to what the old code does (this test records behaviour, it does
+not judge it), then note the change in the task report. After Step 5 it
+must still pass unchanged.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -489,6 +609,10 @@ func TestQuestEarly_FollowsAStepRename(t *testing.T) {
 	c.RenameQuestSteps(map[string]string{"28-trip": "28-tripped", "31-old": "32-new"})
 	require.Equal(t, []string{"28-tripped", "28-said", "31-old"}, c.QuestEarly,
 		"a rename moves the token; a rename into another quest is ignored, as for progress")
+
+	c = &Character{QuestEarly: []string{"28-a", "28-c", "28-b"}}
+	c.RenameQuestSteps(map[string]string{"28-a": "28-b", "28-b": "28-c"})
+	require.Equal(t, []string{"28-c"}, c.QuestEarly, "tokens renamed to one step leave it once")
 }
 
 func TestQuestEarly_SurvivesYAMLRoundTrip(t *testing.T) {
@@ -658,7 +782,7 @@ Expected: PASS, including the existing rename tests
 - [ ] **Step 7: Commit**
 
 ```bash
-git add internal/characters/character.go internal/characters/quest_early.go internal/characters/quests.go internal/characters/quest_early_test.go
+git add internal/characters/character.go internal/characters/quest_early.go internal/characters/quests.go internal/characters/quest_early_test.go internal/characters/rename_chains_test.go
 git commit -F - <<'EOF'
 feat(characters): QuestEarly, the saved memory of actions done early
 
@@ -845,21 +969,47 @@ func TestEarly_NotRemembered(t *testing.T) {
 	})
 }
 
-// Two triggers grant one step: either action remembers it, and the first
-// opted-in trigger in file order fires.
-func TestEarly_AlternativesFireInFileOrder(t *testing.T) {
+// sameChain runs commands one after another under one guard, as one event's
+// chain: no fresh evaluation between them.
+func sameChain(e *Engine, p PlayerState, ctx ActionContext, guard *EvalGuard, cmds ...string) {
+	for _, c := range cmds {
+		e.evaluate("command", EventDetails{UserId: 1, Command: c, TargetKind: "none"}, p, ctx, guard)
+	}
+}
+
+// A remembered trigger that fires normally later in the same chain is
+// forgotten by fire itself: with the step start cut off by the depth limit,
+// no early loop runs to sweep it.
+func TestEarly_ForgottenWhenItFiresNormallyInTheSameChain(t *testing.T) {
+	e := earlyEngine(earlyQuest700(nil))
+	p := newEarlyPlayer()
+	ctx := newFullMockActionContext(1, p.fullMockPlayer)
+	doCommand(e, p, ctx, "trip")
+	require.Equal(t, []string{"700-tripped"}, p.tokens)
+
+	guard := NewEvalGuard(1)
+	sameChain(e, p, ctx, guard, "spike", "trip")
+	require.True(t, guard.DepthExceeded(), "premise: no step start ran")
+	assert.True(t, p.HasQuest("700-tripped"))
+	assert.Empty(t, p.tokens, "fire forgot it")
+}
+
+// A step reached through a trigger that does not count early is forgotten
+// too: forgetting goes by the steps a firing trigger grants.
+func TestEarly_ForgottenWhenAnotherTriggerGrantsTheStep(t *testing.T) {
 	e := earlyEngine(earlyQuest700(func(q *QuestDef) {
-		q.Triggers = append(q.Triggers, TriggerDef{Event: "command", Command: "kick", CountsEarly: true,
+		q.Triggers = append(q.Triggers, TriggerDef{Event: "command", Command: "kick",
 			Conditions: Conditions{Has: []string{"700-spike"}, Missing: []string{"700-tripped"}},
-			Actions:    []ActionDef{{Grant: "700-tripped"}, {SendText: "A kick works too."}}})
+			Actions:    []ActionDef{{Grant: "700-tripped"}}})
 	}))
 	p := newEarlyPlayer()
 	ctx := newFullMockActionContext(1, p.fullMockPlayer)
-	doCommand(e, p, ctx, "kick")
-	require.Equal(t, []string{"700-tripped"}, p.tokens)
-	doCommand(e, p, ctx, "spike")
-	assert.True(t, p.HasQuest("700-tripped"))
-	assert.Equal(t, []string{"Spike lands.", "Down it goes."}, ctx.sentTexts)
+	doCommand(e, p, ctx, "trip")
+
+	guard := NewEvalGuard(1)
+	sameChain(e, p, ctx, guard, "spike", "kick")
+	assert.True(t, p.HasQuest("700-tripped"), "the kick granted the step")
+	assert.Empty(t, p.tokens, "and the remembered trip is forgotten with it")
 }
 
 // early_line is said before the trigger's own actions.
@@ -906,6 +1056,42 @@ func TestEarly_ADepthStopKeepsTheMemory(t *testing.T) {
 	doCommand(e, p, ctx, "trip")
 	assert.True(t, p.HasQuest("700-tripped"), "the trip now fires normally")
 	assert.Empty(t, p.tokens, "and its normal fire forgets the memory")
+}
+
+// A held item at the outer step start opens a step before the burst. That
+// nested step start must only queue, not run a loop of its own a level
+// deeper: the burst still fits in 3 levels.
+func TestEarly_AHeldGrantAtTheOuterStepStartDoesNotDeepenTheBurst(t *testing.T) {
+	q := &QuestDef{
+		QuestId: 703, Name: "Pack",
+		Steps: []QuestStep{{Id: "start"}, {Id: "spike"}, {Id: "got"}, {Id: "tripped"}, {Id: "fled"}, {Id: "end"}},
+		Triggers: []TriggerDef{
+			{Event: "command", Command: "spike",
+				Conditions: Conditions{Has: []string{"703-start"}, Missing: []string{"703-spike"}},
+				Actions:    []ActionDef{{Grant: "703-spike"}}},
+			{Event: "item_gain", Item: 55,
+				Conditions: Conditions{Has: []string{"703-spike"}, Missing: []string{"703-got"}},
+				Actions:    []ActionDef{{Grant: "703-got"}}},
+			{Event: "command", Command: "trip", CountsEarly: true,
+				Conditions: Conditions{Has: []string{"703-got"}, Missing: []string{"703-tripped"}},
+				Actions:    []ActionDef{{Grant: "703-tripped"}}},
+			{Event: "command", Command: "flee", CountsEarly: true,
+				Conditions: Conditions{Has: []string{"703-tripped"}, Missing: []string{"703-fled"}},
+				Actions:    []ActionDef{{Grant: "703-fled"}}},
+		},
+	}
+	e := earlyEngine(q)
+	p := &earlyPlayer{fullMockPlayer: newFullMockPlayer(100), earlyMemo: &earlyMemo{}}
+	p.quests["703-start"] = true
+	p.items[55] = true
+	ctx := newFullMockActionContext(1, p.fullMockPlayer)
+	doCommand(e, p, ctx, "flee")
+	doCommand(e, p, ctx, "trip")
+
+	guard := NewEvalGuard(3)
+	sameChain(e, p, ctx, guard, "spike")
+	assert.True(t, p.HasQuest("703-fled"))
+	assert.False(t, guard.DepthExceeded(), "the burst ran at the outer step start, not under the held grant")
 }
 
 // Each step a burst opens still gets its own step-start checks: here the
@@ -992,7 +1178,8 @@ import (
 // action happens before its step opens, and fires the moment the step
 // opens. Everything about it lives in this file: fire calls rememberEarly
 // when the trigger's conditions fail and forgetEarly once its grant has
-// landed, and atStepStart (stepstart.go) calls earlyAtStepStart.
+// landed, and atStepStart (stepstart.go) calls queueEarly at every step
+// start and drainEarly at the outermost one.
 
 // EarlyRecorder is implemented by player states that can remember a step
 // token across events (GameBridge, on the saved character). A state without
@@ -1003,12 +1190,30 @@ type EarlyRecorder interface {
 	ForgetEarly(token string)
 }
 
-// earlyPass is one evaluation's step-start loop. running is set while the
-// outermost loop runs, so a step start nested inside it only queues its
-// quest; queue holds the quests whose steps opened and still need a pass.
+// earlyPass is one evaluation's early loop. running is set by the outermost
+// step start (atStepStart) for as long as it runs, so every step start
+// nested inside it, whether a held, explore or remembered grant opened it,
+// only queues its quest; queue holds the quests whose steps opened and still
+// need a pass.
 type earlyPass struct {
 	running bool
 	queue   []int
+}
+
+// begin marks the outermost step start and reports whether this is it.
+func (p *earlyPass) begin() bool {
+	if p.running {
+		return false
+	}
+	p.running = true
+	return true
+}
+
+// end clears the mark the outermost step start set.
+func (p *earlyPass) end(outer bool) {
+	if outer {
+		p.running = false
+	}
 }
 
 // rememberEarly records t's step when the player did t's action before its
@@ -1031,46 +1236,49 @@ func (e *Engine) rememberEarly(t *indexedTrigger, player PlayerState) {
 		player.HasQuest(quests.PartsToToken(t.questId, "end")) {
 		return
 	}
-	if player.HasQuest(t.earlyToken) || slices.ContainsFunc(t.def.Conditions.Missing, player.HasQuest) {
+	if player.HasQuest(t.earlyToken) || !EvalConditions(Conditions{Missing: t.def.Conditions.Missing}, player) {
 		return
 	}
 	rec.RememberEarly(t.earlyToken)
 }
 
-// forgetEarly drops t's step once its grant has landed, however t fired.
+// forgetEarly drops every remembered step t's grants have now given the
+// player, however t fired and whether or not t counts early: a step reached
+// by another trigger is done too.
 func forgetEarly(t *indexedTrigger, player PlayerState) {
-	if t.earlyToken == "" || !player.HasQuest(t.earlyToken) {
+	rec, ok := player.(EarlyRecorder)
+	if !ok {
 		return
 	}
-	if rec, ok := player.(EarlyRecorder); ok {
-		rec.ForgetEarly(t.earlyToken)
+	for _, a := range t.def.Actions {
+		if a.Grant != "" && rec.RemembersEarly(a.Grant) && player.HasQuest(a.Grant) {
+			rec.ForgetEarly(a.Grant)
+		}
 	}
 }
 
-// earlyAtStepStart fires the remembered triggers of the quest whose step just
-// opened. Only the outermost step start of an evaluation runs the loop; a
-// step start nested inside it (a remembered step's own grant) queues its
-// quest and returns, so every remembered step fires one level below the
-// loop however many there are, and a depth limit cannot strand the rest of
+// queueEarly notes that the quest whose step just opened needs an early
+// pass. atStepStart calls it at every step start.
+func (e *Engine) queueEarly(d EventDetails, guard *EvalGuard) {
+	questId, _ := quests.TokenToParts(d.QuestToken)
+	if len(e.earlyByQuest[questId]) == 0 || slices.Contains(guard.early.queue, questId) {
+		return
+	}
+	guard.early.queue = append(guard.early.queue, questId)
+}
+
+// drainEarly fires the remembered triggers of every queued quest. Only the
+// outermost step start of an evaluation calls it; a step start nested
+// inside (opened by a held, explore or remembered grant) has only queued its
+// quest, so every remembered step fires one level below the outermost step
+// start however many there are, and a depth limit cannot strand the rest of
 // a burst (spec, "No nesting, so depth stays flat").
-func (e *Engine) earlyAtStepStart(d EventDetails, player PlayerState, ctx ActionContext, guard *EvalGuard) NotifyResult {
+func (e *Engine) drainEarly(d EventDetails, player PlayerState, ctx ActionContext, guard *EvalGuard) NotifyResult {
 	rec, ok := player.(EarlyRecorder)
 	if !ok {
+		guard.early.queue = nil
 		return NotifyResult{}
 	}
-	questId, _ := quests.TokenToParts(d.QuestToken)
-	if len(e.earlyByQuest[questId]) == 0 {
-		return NotifyResult{}
-	}
-	if !slices.Contains(guard.early.queue, questId) {
-		guard.early.queue = append(guard.early.queue, questId)
-	}
-	if guard.early.running {
-		return NotifyResult{}
-	}
-	guard.early.running = true
-	defer func() { guard.early.running = false }()
-
 	result := NotifyResult{}
 	for len(guard.early.queue) > 0 {
 		qid := guard.early.queue[0]
@@ -1126,7 +1334,11 @@ func earlyToken(t *TriggerDef) string {
 ```
 
 The loop ends: each pass either fires a trigger, which `fire` marks visited
-for this evaluation so it cannot fire again, or fires none and stops.
+for this evaluation (`guard.MarkVisited` returns false for a second fire,
+and `fire` then returns with `Handled` false), or fires none and stops.
+
+Remove the now-unused `slices` import only if `go vet` says so: `queueEarly`
+still uses `slices.Contains`.
 
 - [ ] **Step 5: Write stepstart.go**
 
@@ -1139,10 +1351,20 @@ package questengine
 // steps already explored (explore.go), the items already held or worn
 // (held.go), and the actions already done (early.go). evaluate calls it on
 // every quest_granted; it is the one place a step start is handled.
+//
+// The outermost step start of an evaluation owns the early loop: every step
+// start nested inside it only queues its quest, and the outermost drains
+// the queue last, once its own explore and held checks are done.
 func (e *Engine) atStepStart(d EventDetails, player PlayerState, ctx ActionContext, guard *EvalGuard) NotifyResult {
+	outer := guard.early.begin()
+	defer guard.early.end(outer)
+
 	result := e.exploreAtStepStart(d, player, ctx, guard)
 	result.merge(e.heldAtStepStart(d, player, ctx, guard))
-	result.merge(e.earlyAtStepStart(d, player, ctx, guard))
+	e.queueEarly(d, guard)
+	if outer {
+		result.merge(e.drainEarly(d, player, ctx, guard))
+	}
 	return result
 }
 ```
@@ -1163,7 +1385,7 @@ In `internal/questengine/engine.go`:
 
 ```go
 	// counts_early triggers by quest id, in file order, read as a step
-	// starts (earlyAtStepStart). They are in triggerIndex too, where the
+	// starts (drainEarly). They are in triggerIndex too, where the
 	// action itself still matches them.
 	earlyByQuest map[int][]*indexedTrigger
 ```
@@ -1258,12 +1480,24 @@ satisfies the interface by accident.
 
 - [ ] **Step 9: Prove the tests can fail**
 
-Comment out the `e.rememberEarly(t, player)` line in `fire`, run
-`go test ./internal/questengine/ -run TestEarly_ -count=1`, and confirm the
-remember-and-fire tests FAIL. Restore the line. Then make `earlyAtStepStart`
-ignore `guard.early.running` (always loop), run
-`TestEarly_ABurstStaysOneLevelDeep`, and confirm it FAILS on
-`DepthExceeded`. Restore. Record both in the task report.
+Make each change below on its own, run
+`go test ./internal/questengine/ -run TestEarly_ -count=1`, confirm the named
+test FAILS, and undo the exact line before the next. Record each failure in
+the task report. A mutation no test catches is a gap: add the test, do not
+skip the row.
+
+| Mutation | Must fail |
+|---|---|
+| Delete the `e.rememberEarly(t, player)` call in `fire` | `TestEarly_RememberedThenFiredWhenTheStepOpens` |
+| Delete the `forgetEarly(t, player)` call in `fire` | `TestEarly_ForgottenWhenItFiresNormallyInTheSameChain` |
+| In `forgetEarly`, forget only when `t.earlyToken == a.Grant` | `TestEarly_ForgottenWhenAnotherTriggerGrantsTheStep` |
+| In `rememberEarly`, drop the first-step (quest held) check | `TestEarly_NotRemembered/quest_not_held` |
+| In `rememberEarly`, drop the `end` check | `TestEarly_NotRemembered/quest_finished` |
+| In `rememberEarly`, drop `player.HasQuest(t.earlyToken)` | `TestEarly_NotRemembered/token_already_held` |
+| In `rememberEarly`, drop the `Missing` check | `TestEarly_NotRemembered/a_missing_condition_blocks_it` |
+| In `atStepStart`, call `drainEarly` when `outer` is false too | `TestEarly_ABurstStaysOneLevelDeep` |
+| In `atStepStart`, set the mark in `drainEarly` instead of at entry (`begin` after `heldAtStepStart`) | `TestEarly_AHeldGrantAtTheOuterStepStartDoesNotDeepenTheBurst` |
+| In `fire`, remember on every event, not only `t.def.Event` | none expected; this one is a guard against replays re-remembering. Note the result |
 
 - [ ] **Step 10: Commit**
 
@@ -1436,15 +1670,20 @@ func lastSay(ctx *orderedCtx) string {
 	return lines[len(lines)-1].Text
 }
 
-// Malia's case on the shipped quest: the trip done during the spike lesson
-// counts when the spike lands, and Dewey's last line asks for the flee.
-func TestQuest28Early_TheTripDoneDuringTheSpikeLesson(t *testing.T) {
-	e, p, ctx := newQuest28EarlyWalk(t, "attacked", 6262)
+// Malia's case on the shipped quest: the trip done during the attack lesson
+// waits through the attack (its step is not open yet), counts when the spike
+// lands, and Dewey's last line asks for the flee.
+func TestQuest28Early_TheTripDoneDuringTheAttackLesson(t *testing.T) {
+	e, p, ctx := newQuest28EarlyWalk(t, "considered", 6262)
 	notify := func(d EventDetails) { d.UserId, d.RoomId = 1, 6262; e.Notify("command", d, p, ctx) }
 
 	notify(EventDetails{Command: "trip"})
-	require.Equal(t, "attacked", p.step())
+	require.Equal(t, "considered", p.step())
 	require.Equal(t, []string{"28-tripped"}, p.tokens)
+
+	notify(EventDetails{Command: "attack", MobId: 9614, TargetKind: "mob"})
+	require.Equal(t, "attacked", p.step(), "the attack counts; the trip's step is not open yet")
+	require.Equal(t, []string{"28-tripped"}, p.tokens, "so the trip stays remembered")
 
 	notify(EventDetails{Command: "cast", Noun: "conviction-spike"})
 	require.Equal(t, "tripped", p.step())
@@ -1497,14 +1736,21 @@ func TestQuest28Early_SayBeforeTheSpeakingRoom(t *testing.T) {
 	require.Equal(t, "said", p.step(), "the say counted as the speaking lesson opened")
 }
 
-// The flee and the talk lesson never count early.
-func TestQuest28Early_FleeAndTalkDoNotOptIn(t *testing.T) {
+// The flee, the talk lesson and look guide never count early: look dewey is
+// the one opted-in trigger for 28-examined.
+func TestQuest28Early_WhatDoesNotOptIn(t *testing.T) {
 	q := loadQuest28(t)
+	opted := 0
 	for _, tr := range q.Triggers {
-		if tr.Command == "flee" || tr.Event == "topic_heard" || tr.Event == "item_gain" || tr.Event == "room_enter" {
-			require.False(t, tr.CountsEarly, "%s %s must not count early", tr.Event, tr.Command)
+		if tr.Command == "flee" || tr.Event == "topic_heard" || tr.Event == "item_gain" ||
+			tr.Event == "room_enter" || (tr.Event == "look_at" && tr.Noun == "guide") {
+			require.False(t, tr.CountsEarly, "%s %s%s must not count early", tr.Event, tr.Command, tr.Noun)
+		}
+		if tr.CountsEarly {
+			opted++
 		}
 	}
+	require.Equal(t, 17, opted, "the 17 action lessons of Task 5 Step 3")
 }
 ```
 
@@ -1523,16 +1769,17 @@ Expected: FAIL at `it is remembered` / `p.tokens` (quest 28 does not opt in yet)
 
 In `_datafiles/world/dogmud/quests/28-waking_to_gaius.yaml`, add the line
 `    counts_early: true` directly above the `    conditions:` line of each of
-these 18 triggers (the line numbers are the `- event:` lines on master):
+these 17 triggers (the line numbers are the `- event:` lines on master):
 
-hint `:213`, look dewey `:235`, look_at guide `:256`, look `:283`, status
-`:365`, skills `:392`, spells `:406`, cast glow `:423`, inventory `:465`,
-help `:478`, say `:513`, warcry `:561`, conditions `:575`, cooldowns `:590`,
-consider `:603`, attack `:625`, cast spike `:645`, trip `:667`.
+hint `:213`, look dewey `:235`, look `:283`, status `:365`, skills `:392`,
+spells `:406`, cast glow `:423`, inventory `:465`, help `:478`, say `:513`,
+warcry `:561`, conditions `:575`, cooldowns `:590`, consider `:603`, attack
+`:625`, cast spike `:645`, trip `:667`.
 
-Not: the room entries, the `item_gain` token step `:452`, the `topic_heard`
-asked step `:530`, the flee `:699`, the `look_at stone` triggers `:309` and
-`:325` (they grant nothing).
+Not: the room entries, `look guide` `:256` (the loader allows one opted-in
+trigger per step, and `look dewey` is it; correction 4), the `item_gain`
+token step `:452`, the `topic_heard` asked step `:530`, the flee `:699`, the
+`look_at stone` triggers `:309` and `:325` (they grant nothing).
 
 Above the `triggers:` line (`:172`), add:
 
@@ -1545,19 +1792,14 @@ Above the `triggers:` line (`:172`), add:
 # not count early.
 ```
 
-Replace the last sentence of the comment above `:235` ("One action per step
-(#375 phase 7): a player who types look guide before a bare look is taught
-look first by the bare-look trigger below (both of these need 28-looked, so
-neither fires yet), then looks at the guide again.") with:
+Leave the comment above `:235` as it is. It says a player who types `look
+guide` before a bare look is taught look first, then looks at the guide
+again; that stays true, because `look guide` (`:256`) does not count early
+(correction 4). Append one line to it:
 
 ```yaml
-  # look aimed at him, inside the look, and the room word guide is the
-  # look_at trigger below (O19). A player who types look guide before a bare
-  # look counts both lessons in that one look: the guide lesson is remembered
-  # (counts_early) and counts as the bare-look trigger below opens it.
+  # Only this trigger counts early for 28-examined (one per step).
 ```
-
-Read the comment's first lines before replacing, and keep its first sentence.
 
 - [ ] **Step 4: Run the quest 28 tests and the boot checks**
 
@@ -1566,7 +1808,7 @@ Expected: PASS, including every existing `TestQuest28_` test (their players
 have no memory).
 
 Run: `go test ./internal/quests/ ./internal/questloop/ ./internal/guards/ -count=1`
-Expected: PASS: the loader accepts the 18 triggers, and the loop rules and
+Expected: PASS: the loader accepts the 17 triggers, and the loop rules and
 guards still hold.
 
 - [ ] **Step 5: Commit**
@@ -1607,18 +1849,39 @@ import (
 // Actions done early (spec 2026-12-09), through the game's own doors: the
 // quest door, the bridge, the saved character and the ring's room tree.
 
-// Malia's case: in The Proving, a trip done while Dewey asks for the spike
-// counts the moment the spike lands, and the ring then lets the flee through.
-func TestSmoke_Quest28TripDoneEarlyCountsWhenTheSpikeLands(t *testing.T) {
+// ringFlee asks The Proving's room tree about a flee; true means refused.
+// The same probe as TestSmoke_FleeInTheRingWaitsForTheLesson.
+func ringFlee(w *spineWalk) bool {
+	w.npc(spineDewey)
+	w.npc(9614)
+	return behaviortree.TryRoomBehavior(6262, behaviortree.EventContext{
+		EventType: "room_command", UserId: w.user.UserId, RoomId: 6262, Command: "flee",
+	})
+}
+
+// Malia's case: a trip done while Dewey asks for the attack (two lessons
+// early) waits through the attack, counts the moment the spike lands, and
+// the ring then lets the flee through.
+func TestSmoke_Quest28TripDoneDuringTheAttackLesson(t *testing.T) {
 	w := newSpineWalk(t)
 	w.npc(spineDewey)
 	w.offer(spineDewey, "waking_offer", "28-start")
-	w.lessonsTo("attacked")
+	w.lessonsTo("considered")
 
 	w.succeeded("trip")
-	w.step(28, "attacked", "a trip before the spike")
+	w.step(28, "considered", "a trip before the attack")
 	if !w.user.Character.RemembersEarly("28-tripped") {
 		t.Fatalf("the early trip is not remembered: %v", w.user.Character.QuestEarly)
+	}
+	if !ringFlee(w) {
+		t.Fatal("premise: the ring lets a flee through before the trip counts")
+	}
+
+	w.npc(9614)
+	w.typed("attack", "effigy")
+	w.step(28, "attacked", "the attack, with the trip remembered")
+	if !w.user.Character.RemembersEarly("28-tripped") {
+		t.Fatal("the trip was dropped before its step opened")
 	}
 
 	w.succeeded("cast", questengine.Target{Noun: "conviction-spike"})
@@ -1626,17 +1889,15 @@ func TestSmoke_Quest28TripDoneEarlyCountsWhenTheSpikeLands(t *testing.T) {
 	if w.user.Character.RemembersEarly("28-tripped") {
 		t.Fatal("the trip is still remembered after it counted")
 	}
-	w.npc(spineDewey)
-	if behaviortree.TryRoomBehavior(6262, behaviortree.EventContext{
-		EventType: "room_command", UserId: w.user.UserId, RoomId: 6262, Command: "flee",
-	}) {
+	if ringFlee(w) {
 		t.Fatal("the ring refused the flee after the early trip counted")
 	}
 }
 
-// The first three Proving lessons done in the room before, then the walk in:
-// all three count as The Proving opens.
-func TestSmoke_Quest28ProvingLessonsDoneBeforeTheRing(t *testing.T) {
+// The worst case: every Proving lesson after the consider done early, in
+// reverse, then the consider. One step start counts the attack, the spike
+// and the trip, and the flee goes through.
+func TestSmoke_Quest28EveryProvingLessonDoneEarly(t *testing.T) {
 	w := newSpineWalk(t)
 	w.npc(spineDewey)
 	w.offer(spineDewey, "waking_offer", "28-start")
@@ -1645,12 +1906,31 @@ func TestSmoke_Quest28ProvingLessonsDoneBeforeTheRing(t *testing.T) {
 	w.succeeded("warcry")
 	w.issued("conditions", "")
 	w.issued("cooldowns", "")
-	w.step(28, "asked", "the Proving lessons before the ring")
+	w.step(28, "asked", "three Proving lessons before the ring")
 
 	w.walkTo(6262)
 	w.step(28, "checked_cooldowns", "walking into The Proving")
+	if !ringFlee(w) {
+		t.Fatal("premise: the ring lets a flee through before the lessons")
+	}
+
+	w.succeeded("trip")
+	w.succeeded("cast", questengine.Target{Noun: "conviction-spike"})
+	w.npc(9614)
+	w.typed("attack", "effigy")
+	w.step(28, "checked_cooldowns", "the trip, spike and attack done early")
+	if got := len(w.user.Character.QuestEarly); got != 3 {
+		t.Fatalf("remembered %v, want the attack, the spike and the trip", w.user.Character.QuestEarly)
+	}
+
+	w.npc(9614)
+	w.typed("consider", "effigy")
+	w.step(28, "tripped", "the consider, with the rest done early")
 	if len(w.user.Character.QuestEarly) != 0 {
 		t.Fatalf("remembered after counting: %v", w.user.Character.QuestEarly)
+	}
+	if ringFlee(w) {
+		t.Fatal("the ring refused the flee after the burst")
 	}
 }
 
@@ -1670,15 +1950,27 @@ func TestSmoke_Quest28SayBeforeTheSpeakingRoom(t *testing.T) {
 
 - [ ] **Step 2: Run them, gated**
 
-Run (Git Bash): `DOGMUD_BOOT_SMOKE=1 go test . -run "TestSmoke_Quest28(TripDoneEarly|ProvingLessonsDoneBefore|SayBefore)" -count=1 -v`
+Run (Git Bash): `DOGMUD_BOOT_SMOKE=1 go test . -run "TestSmoke_Quest28(TripDoneDuring|EveryProvingLesson|SayBefore)" -count=1 -v`
 Expected: PASS.
+
+The attack starts a real fight with the effigy. If the fight's own rounds
+change the step under the test (the effigy is a practice target and should
+not), stop and report: do not loosen a `step` assertion.
 
 - [ ] **Step 3: Prove each can fail**
 
-Remove `counts_early: true` from the trip trigger (`:667`) only, rerun the
-first test, confirm it FAILS at "not remembered"; restore. Do the same with
-the warcry trigger for the second and the say trigger for the third. Record
-the three failures in the task report.
+Each change on its own; undo the exact line before the next; record each
+failure in the task report.
+
+| Change | Must fail, and where |
+|---|---|
+| Remove `counts_early: true` from the trip trigger (`:667`) | the first test, at "not remembered" |
+| Remove `counts_early` from the cast spike trigger (`:645`) | the second test, at the count of 3 |
+| Remove `counts_early` from the attack trigger (`:625`) | the second test, at the count of 3 |
+| Remove `counts_early: true` from the say trigger (`:513`) | the third test |
+
+The flee probe is shown both ways inside the tests themselves: refused at
+the premise, let through after the trip counts.
 
 - [ ] **Step 4: Run the whole gated smoke suite**
 
@@ -1735,9 +2027,19 @@ the trigger's own actions. The engine side is `questengine/early.go`.
   of its own quest (other conditions would be judged when the step opens, not
   when the action happened);
 - its actions are only `grant`, `actor` and `npc_say` (they run when the step
-  opens, in the room where it opened).
+  opens, in the room where it opened);
+- the quest has an `end` step (the memory is cleared there).
 
-It refuses `early_line` without `counts_early`.
+`validateEarlyQuest` also refuses two `counts_early` triggers that grant one
+step: the memory records the step, not which action happened, so a replay
+would play the first trigger's lines even if the player did the other.
+Opt in one of them. It refuses `early_line` without `counts_early`.
+
+**Only while the quest is held.** An action counts early only after the
+quest is taken and before it ends. One done before the player takes the
+quest, or while it is set aside, is not remembered. So a line that promises
+"it will count" fits only a step the player reaches while holding the quest
+(quest 33's "does not count yet" kills need `33-start`).
 
 **When to opt in.** A step whose action can sensibly happen before it is
 asked for: a kill in a kill chain, a lesson command. **When not.** A step that
@@ -1752,10 +2054,8 @@ moment the step opens. An `npc_say` is spoken only if that NPC is in the
 room where the step opens. Give the trigger an `early_line` when its own line
 would read wrong late ("You took down the scout" is fine; "Now go and find
 the scout" is not). Several remembered steps fire in step order, so the last
-line read should name what is live now.
-
-**Two triggers for one step.** Either one remembers the step; when it opens,
-the first opted-in trigger for it, in file order, fires and its lines play.
+line read should name what is live now. The lines keep their `delay`s, so
+a long burst of `npc_say` lines takes as long to play as the lessons would.
 ```
 
 - [ ] **Step 2: `internal/questengine/context.md`**
@@ -1763,9 +2063,10 @@ the first opted-in trigger for it, in file order, fires and its lines play.
 In the Files list, after the `held.go` entry:
 
 ```markdown
-- **early.go**: `EarlyRecorder`, `rememberEarly`, `forgetEarly`,
-  `earlyAtStepStart`, `fireOneEarly`, `earlyToken`: actions done early
-  (`counts_early`, spec 2026-12-09). Everything about the feature is here.
+- **early.go**: `EarlyRecorder`, `earlyPass`, `rememberEarly`,
+  `forgetEarly`, `queueEarly`, `drainEarly`, `fireOneEarly`, `earlyToken`:
+  actions done early (`counts_early`, spec 2026-12-09). Everything about the
+  feature is here.
 - **stepstart.go**: `atStepStart`, the one step-start entry point: explore,
   then held, then early, on every `quest_granted`.
 ```
@@ -1783,18 +2084,24 @@ when its action comes before its step, and fires when the step opens.
   `explore` or `early` replays). It records the trigger's step token when the
   player holds the quest (its first step, not `end`), does not hold the step,
   and no `missing` condition blocks it.
-- **Forget.** `fire` calls `forgetEarly` after the actions run: a
-  counts_early trigger whose step the player now holds drops it, however it
-  fired. A token is never forgotten before its grant has landed.
-- **Fire.** `earlyAtStepStart`, from `atStepStart`, fires the quest's
-  remembered triggers in file order through `fire` (event `"early"`), saying
-  `early_line` through `onFire`, until none can fire.
-- **Flat, not nested.** `EvalGuard.early` (`earlyPass`) marks the outermost
-  step start's loop as running; a step start nested inside it (a remembered
-  step's own grant) only queues its quest. The loop drains the queue, so
-  every remembered step fires one level below the loop and a burst of any
-  length uses 3 levels from a room entry. Tests:
-  `TestEarly_ABurstStaysOneLevelDeep`, `TestEarly_ADepthStopKeepsTheMemory`.
+- **Forget.** `fire` calls `forgetEarly` after the actions run: every
+  remembered step the trigger's grants have now given the player is dropped,
+  whether or not that trigger counts early. `fireOneEarly` also drops a
+  remembered step the player already holds. A token is never forgotten
+  before its step is held.
+- **Fire.** `drainEarly`, from the outermost `atStepStart`, fires the queued
+  quests' remembered triggers in file order through `fire` (event
+  `"early"`), saying `early_line` through `onFire`, until none can fire.
+- **Flat, not nested.** `EvalGuard.early` (`earlyPass`) is marked by the
+  outermost `atStepStart` on entry; every step start nested inside it
+  (opened by a held, explore or remembered grant) runs its own explore and
+  held checks and only queues its quest for the early pass. The outermost
+  drains the queue last. So every remembered step fires one level below the
+  outermost step start, however many there are; grants made by the steps a
+  burst opens nest as usual below that. Tests:
+  `TestEarly_ABurstStaysOneLevelDeep`,
+  `TestEarly_AHeldGrantAtTheOuterStepStartDoesNotDeepenTheBurst`,
+  `TestEarly_ADepthStopKeepsTheMemory`.
 - **State.** `EarlyRecorder` (`RememberEarly`, `RemembersEarly`,
   `ForgetEarly`) is optional on the player state; `GameBridge` implements it
   on the character (`Character.QuestEarly`). A state without it, such as the
@@ -1809,8 +2116,9 @@ methods. In `## Gotchas`, add:
 
 ```markdown
 - A new step-start check goes in `atStepStart` (`stepstart.go`), never
-  straight into `evaluate`. A check that can grant must tolerate running
-  inside the early loop, where nested step starts skip the early pass.
+  straight into `evaluate`, and before `queueEarly`. A check that can grant
+  must tolerate running nested inside the outermost step start, where the
+  early pass only queues.
 ```
 
 - [ ] **Step 3: `internal/characters/context.md`**
@@ -1848,10 +2156,14 @@ quest 28 opted in (owner, 2026-12-09).
 - Opt in only where order is not the point. A step that means "after the one
   before" (a clue the story has not pointed at yet, a hand-in) stays as is.
   The owner's list of quests that stay is in `internal/quests/context.md`.
+- It counts only while the player holds the quest. An action done before
+  taking the quest, or while it is set aside, is not remembered.
 - The loader refuses it on anything but a command, typed command, look,
   search or kill; on a count; on any condition but `has` and `missing` (and
   `has` only on the trigger's own quest); on any action but `grant`, `actor`
-  and `npc_say`; and on a branched step.
+  and `npc_say`; on a branched step; on a quest with no `end` step; and on a
+  second opted-in trigger for the same step (opt in one: `kick` or `trip`,
+  not both).
 - The trigger's own lines play when the step opens, in the room where it
   opens. If they would read wrong then, write an `early_line`, said first:
   "You already took down a scout. Next is the squatter, in the Cracked
@@ -1859,8 +2171,9 @@ quest 28 opted in (owner, 2026-12-09).
   is in that room.
 - Several remembered steps fire together in step order, so make each step's
   line name the next one; the last line read is then the live one.
-- Do not write "that does not count yet" lines for an opted-in step: it will
-  count.
+- A "that does not count yet" line on an opted-in step, for an action the
+  player does while holding the quest, is now false: it will count. Reword
+  it to say it will count when its step comes.
 ```
 
 Make the identical edit in `.agents/skills/dogmud-authoring-quests/SKILL.md`
@@ -1872,14 +2185,19 @@ Add rows, beside the neighbouring rows of the same kind:
 
 - `internal/questengine/early_test.go`: engine tests for actions done early:
   remembered and fired, a burst in step order, the cases not remembered,
-  alternatives in file order, `early_line`, the flat burst at depth 3, a
-  depth stop keeping the memory, held and another quest inside a burst.
+  forgotten by fire in the same chain and when another trigger grants the
+  step, `early_line`, the flat burst at depth 3 (also with a held grant at
+  the outer step start), a depth stop keeping the memory, held and another
+  quest inside a burst.
+- `internal/characters/rename_chains_test.go`: pins `renameQuestSteps`'
+  chain-following (two hops, a cycle, a cross-quest rename) before it was
+  shared with `QuestEarly`.
 - `internal/questengine/early_bridge_test.go`: actions done early through
   the real character: saved on it, kept across a shelve and a resume.
 - `internal/questengine/early_quest28_test.go`: quest 28 content test: the
-  trip done during the spike lesson, every Proving lesson done early (Dewey's
-  lines in step order, ending on the flee), a say before the speaking room,
-  and the flee and talk lessons not opted in.
+  trip done during the attack lesson, every Proving lesson done early
+  (Dewey's lines in step order, ending on the flee), a say before the
+  speaking room, and the flee, talk and `look guide` triggers not opted in.
 - `coulee_early_actions_smoke_test.go`: gated spine smoke for quest 28's
   actions done early through the game's doors.
 - `docs/superpowers/plans/2026-12-09-quest-early-actions-plan-1.md`: this
@@ -1949,13 +2267,15 @@ The owner or Malia, on a test server, with a new character made through
    else. Walk through the lessons as Dewey asks. In the room where Dewey asks
    you to speak, the say lesson should count as you walk in, with Dewey's
    next line.
-2. In The Proving, follow Dewey through the attack. While Dewey asks for the
-   spike, type `trip`. Nothing should count yet. Then `cast spike`. Dewey's
-   spike lines play, then his trip lines, ending with "Type flee". Type
-   `flee`: the ring lets you go.
-3. Note how long the burst of Dewey's lines takes to finish. His lines keep
-   their normal pauses, so a burst can take tens of seconds; the step itself
-   counts at once and `flee` works at once.
+2. In The Proving, follow Dewey to the consider. While Dewey asks for the
+   attack, type `trip`. Nothing should count yet. Then `attack effigy`, then
+   `cast spike`. Dewey's spike lines play, then his trip lines, ending with
+   "Type flee". Type `flee` straight away, before his lines finish: the ring
+   lets you go.
+3. Pass if `flee` works the moment the spike lands. Then note, for the
+   owner's call, how long Dewey's lines take to finish and whether any of
+   them reach you after you left the ring. His lines keep their normal
+   pauses, so a burst can take tens of seconds.
 
 Merge after the test passes (Claude merges its own green PR), then remove the
 worktree and its build cache.

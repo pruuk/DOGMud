@@ -99,17 +99,29 @@ The loader (`quests.Quest.Validate`, beside the `held_line` check) refuses
   (scan of quests 28, 31 to 61 and 98 on master);
 - the step it grants is not a branched step (`quests.Paths`, #958). A
   remembered action must never choose a branch for the player. Only quest 11
-  branches today, and it does not opt in.
+  branches today, and it does not opt in;
+- the quest has an `end` step, where the memory is cleared (added while
+  planning; every shipped quest has one).
 
-It refuses `early_line` without `counts_early`.
+It refuses `early_line` without `counts_early`, and two `counts_early`
+triggers that grant one step (below).
 
 **Two triggers that grant one step.** A step can have alternatives. Quest 28
 grants `28-examined` for `look dewey` or `look guide`. Quest 32 grants
 `32-special` for `kick` or `trip`. Quests 36, 39 and 41 have one forage
-trigger per room. Memory is keyed by the step, so either action remembers it,
-and at the step start the first opted-in trigger for that step, in file
-order, fires. Plan 2 checks that each alternative's line reads right whichever
-one the player did.
+trigger per room. Memory is keyed by the step, not by which action happened,
+so a replay could only fire the first opted-in trigger for the step in file
+order, with its lines and its conditions, whichever one the player did.
+(Corrected while planning, skeptics plan review A-006.) The loader therefore
+refuses two `counts_early` triggers that grant one step: opt in one of them.
+Quest 28 opts in `look dewey`, not `look guide`; Plan 2 picks one per step
+(for example `kick` or `trip` for `32-special`).
+
+**Only while the quest is held.** An action is remembered only when the
+player holds the quest (its progress exists and is not `end`). One done
+before the quest is taken, or while it is set aside, is not remembered.
+Quest 33's "does not count yet" kills already need `33-start`, so the
+quest is held there.
 
 ### Engine: one file
 
@@ -125,11 +137,16 @@ All the logic lives in `internal/questengine/early.go`:
 
   The same token is remembered once, however often the action repeats.
 - `forgetEarly(t, player)`: called from `fire` on its success path, after
-  the actions ran. A `counts_early` trigger that fires, by any route, drops
-  its token. This is the only place a token is forgotten by the engine, so a
-  token is never forgotten before its grant has landed.
-- `earlyAtStepStart(details, player, ctx, guard)`: a flat loop, run only at
-  the outermost step start of a chain. It repeatedly finds the first opted-in
+  the actions ran. Every remembered step the trigger's grants have now
+  given the player is dropped, whether or not that trigger counts early, so
+  a step reached another way is forgotten too. The early loop also drops a
+  remembered step the player already holds. (Corrected while planning: this
+  spec first called `forgetEarly` the only place.) A token is never
+  forgotten before its step is held.
+- `drainEarly(details, player, ctx, guard)`: a flat loop, run only at the
+  outermost step start of a chain. The outermost `atStepStart` marks itself
+  on entry, so every step start nested inside it, whether a held, explore or
+  remembered grant opened it, only queues its quest (`queueEarly`). It repeatedly finds the first opted-in
   trigger of the quest whose token is remembered and that can fire now, and
   fires it through `fire`, until none can. `onFire` says the `early_line`
   when there is one. A token that still cannot fire stays remembered and is
@@ -142,10 +159,12 @@ silently does nothing (`engine.go:248-257`, `guards.go:21`). If remembered
 steps fired from inside each nested step start, a burst would use one level a
 step, and a depth failure partway through would strand the rest: the token
 would still be remembered, but no later step start of that quest would come.
-So the guard carries an `inEarly` flag. `earlyAtStepStart` sets it while its
-loop runs, and a nested step start skips the early pass, though it still runs
-explore and held. The loop at the outer level picks up each newly opened step
-on its next pass. Every remembered step then fires at the same depth, one
+So the guard carries a mark (`earlyPass`). The outermost `atStepStart` sets
+it on entry, and every nested step start only queues its quest for the early
+pass, though it still runs explore and held. The outermost drains the queue
+last, picking up each newly opened step on its next pass. (Corrected while
+planning: the mark first sat in the early pass itself, so a held or explore
+grant at the outer step start could open a second loop a level deeper.) Every remembered step then fires at the same depth, one
 level below the outer step start, however many there are.
 
 A trigger joins the quest's early list when it is registered, in
@@ -243,7 +262,7 @@ and every grant lands; only the nested step starts are skipped.)
      - forgotten once fired, including when it fires normally later in the
        same chain;
      - a state without `EarlyRecorder` remembers nothing;
-     - file order among alternatives;
+     - a step reached by a trigger that does not count early is forgotten;
      - the depth tests from "Chain depth".
    - Bridge tests through the real character:
      - a remembered step fires;
@@ -252,14 +271,15 @@ and every grant lands; only the nested step starts are skipped.)
        a remembered step cannot already be open at the resumed step unless
        the depth limit cut its step start off.)
 4. Quest 28: `counts_early: true` on every lesson trigger that grants a step,
-   except `flee`, `topic_heard asked_28` and the `item_gain` token step (held
-   items already cover that).
+   except `flee`, `topic_heard asked_28`, the `item_gain` token step (held
+   items already cover that) and `look guide` (one per step).
 5. The gated spine smoke tests:
    - Malia's case: the trip done during the attack lesson counts when the trip
      step opens.
-   - The worst case: every Proving lesson done early. Assert `28-tripped`,
-     that the lesson lines print in step order, and that the last line names
-     the flee.
+   - The worst case: every Proving lesson done early. Assert `28-tripped`
+     and that the flee goes through. (Corrected while planning: the lines'
+     step order is asserted on the real quest 28 file in the engine test,
+     because the smoke walk cannot read Dewey's queued lines.)
    - One non-fight lesson done early: `say` before the speaking room, counted
      there.
 
@@ -296,7 +316,7 @@ step-start block.
 | Remembered triggers fire in file order | It is deterministic and matches the quest's step order | Order by step order instead. Same result for a straight quest |
 | A flat loop at the outer step start, with an `inEarly` flag on the guard | Nesting strands remembered steps when the depth limit trips (skeptics A-001, checked against `engine.go:248-257`) | Nest and raise `QuestChainDepthLimit`. Fragile, and fails silently |
 | Loader limits a `counts_early` trigger's actions to `grant`, `actor` and `npc_say` | A replay runs with the step start's room and event, not the action's. Those three are all the candidates use | Allow more kinds once a quest needs one, each checked for replay context |
-| Memory is keyed by step, and the first matching alternative fires | A step reached by either of two actions was done whichever one happened | Store which trigger matched as well. That is position-fragile across quest edits |
+| Memory is keyed by step, and only one trigger per step may opt in | A replay fires one trigger's lines; with two opted in it could play the wrong one (corrected while planning) | Store which trigger matched as well. That is position-fragile across quest edits |
 | Quest 28 gets no `early_line` | Each lesson line names the next lesson, so the last line printed is the live one | Add lines in Plan 1's content task |
 | `atStepStart` gathers explore, held and early | It is the owner's one-helper ruling applied to all step-start checks, not just the new one | Keep three separate calls. Nothing else changes |
 | Quest 28's `look`, `hint`, `say` and the other non-fight lessons opt in too | The owner opted in quests "where ordering isn't the point", and quest 28 is one | Opt in only the Proving lessons |
