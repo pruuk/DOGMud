@@ -4,8 +4,8 @@ defaultMood: friendly
 opener:
   # Promises only what every player can ask from the first room on: the
   # prompt and fight questions open after the talk lesson (28-asked).
-  text: Ask me anything you like. When you reach the landing at the end, talk to
-    me there and I'll send you through to the world.
+  text: Choose any question you like. When you reach the landing at the end,
+    talk to me there and I'll send you through to the world.
   hints: Each line below is a question. Type the number of a question, then
     press Enter. Type a number again any time to hear more.
   variants:
@@ -38,7 +38,7 @@ opener:
     - 28-said
     questExcluded:
     - 28-asked
-    text: Ask me something. Anything at all, but the world is a fine place to start.
+    text: Pick a question. Any one at all, but the world is a fine place to start.
       See the [*] beside it? That mark means I think you should hear it.
     hints: Each line below is a question. Type the number of the question about
       the world, then press Enter.
@@ -84,8 +84,8 @@ topics:
   label: What is the world of Gaius like?
   text: 'Gaius. A whole living world: a city, roads, people who lie and help and
     everything between. It changes while you''re not looking. That''s how you''ll
-    learn half of what matters out there, by asking. So ask me more. The new
-    questions marked [*] are worth hearing before you go north.'
+    learn half of what matters out there, by talking. So pick more of my
+    questions. The new questions marked [*] are worth hearing before you go north.'
   hints: New questions are marked [*]. Hear them before you go on. Type the
     number of one.
   marked: true
