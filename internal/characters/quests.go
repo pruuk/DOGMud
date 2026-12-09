@@ -168,6 +168,9 @@ func (c *Character) GiveQuestToken(questToken string) bool {
 	if quests.IsTokenAfterOnPath(currentToken, questToken, c.GetQuestFlag) {
 		c.QuestProgress[questId] = newStep
 		c.clearQuestStepCounts(questId)
+		if newStep == `end` {
+			c.clearQuestEarly(questId)
+		}
 		// A secret quest is a hidden marker the player never sees, so it must
 		// not steal the focus (hint, Quests panel, minimap marker) from the
 		// quest the player is actually working on.
@@ -241,6 +244,7 @@ func (c *Character) ClearQuestToken(questToken string) {
 
 	delete(c.QuestProgress, questId)
 	c.clearQuestStepCounts(questId)
+	c.clearQuestEarly(questId)
 	// A removed quest must not come back off the shelf on the next accept.
 	delete(c.ShelvedQuests, questId)
 	if len(c.ShelvedQuests) == 0 {
@@ -420,6 +424,7 @@ func (c *Character) QuestOpen(q *quests.Quest) bool {
 func (c *Character) RenameQuestSteps(renames map[string]string) {
 	renameQuestSteps(c.QuestProgress, renames)
 	renameQuestSteps(c.ShelvedQuests, renames)
+	c.renameQuestEarly(renames)
 }
 
 func renameQuestSteps(progress map[int]string, renames map[string]string) {
@@ -427,19 +432,28 @@ func renameQuestSteps(progress map[int]string, renames map[string]string) {
 		return
 	}
 	for qid, step := range progress {
-		tok := quests.PartsToToken(qid, step)
-		for hops := 0; hops < len(renames); hops++ {
-			n, ok := renames[tok]
-			if !ok {
-				break
-			}
-			tok = n
-		}
-		nid, nstep := quests.TokenToParts(tok)
-		if nid == qid {
-			progress[qid] = nstep
-		}
+		_, nstep := quests.TokenToParts(renamedToken(quests.PartsToToken(qid, step), renames))
+		progress[qid] = nstep
 	}
+}
+
+// renamedToken follows tok through the step-id manifest's renames, chains
+// included. A rename that changes the quest id is ignored: a step cannot move
+// between quests, so tok comes back unchanged.
+func renamedToken(tok string, renames map[string]string) string {
+	qid, _ := quests.TokenToParts(tok)
+	n := tok
+	for hops := 0; hops < len(renames); hops++ {
+		next, ok := renames[n]
+		if !ok {
+			break
+		}
+		n = next
+	}
+	if nid, _ := quests.TokenToParts(n); nid != qid {
+		return tok
+	}
+	return n
 }
 
 // RetiredQuestSteps lists, sorted, the saved current steps that the step-id

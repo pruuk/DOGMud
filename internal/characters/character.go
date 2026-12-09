@@ -324,6 +324,7 @@ type Character struct {
 	QuestFlags              map[string]string              `yaml:"questflags,omitempty"`          // quest flag tracking (e.g., "11-branch" → "rhett")
 	ShelvedQuests           map[int]string                 `yaml:"shelvedquests,omitempty"`       // abandoned quests: id -> step reached (#375 phase 5)
 	QuestStepCounts         map[string]int                 `yaml:"queststepcounts,omitempty"`     // count: N progress per count trigger, "<questId>-<stepId>-t<triggerIndex>" (quests.CountKey, #375)
+	QuestEarly              []string                       `yaml:"questearly,omitempty"`          // step tokens of actions done before their step, fired when it opens (counts_early, spec 2026-12-09)
 	HeardTopics             []string                       `yaml:"heardtopics,omitempty"`         // heard talk topics, "<mobId>.<key>", sorted (#375)
 	LastQuestId             int                            `yaml:"lastquestid,omitempty"`         // most recently progressed quest
 	KeyRing                 map[string]string              `yaml:"keyring,omitempty"`             // key is the lock id, value is the sequence
