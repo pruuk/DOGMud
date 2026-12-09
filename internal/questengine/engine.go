@@ -503,6 +503,17 @@ func (e *Engine) executeActions(t *indexedTrigger, ctx ActionContext, guard *Eva
 				}
 			}
 
+			// A look counted early in its own turn leaves out the actor line
+			// the player just read (fireOneEarly). a is a value copy; an
+			// action left with no text at all is skipped, since an empty
+			// action is an error and would abandon the rest.
+			if guard.skipActorOf == t.trigId && a.SendText != "" {
+				a.SendText = ""
+				if a.RoomText == "" {
+					return true
+				}
+			}
+
 			if err := ExecuteAction(a, ctx); err != nil {
 				LogError("action %d of trigger %s failed: %v (abandoning %d remaining action(s))",
 					i, t.trigId, err, len(t.def.Actions)-i-1)

@@ -5,22 +5,33 @@ import (
 	"testing"
 	"time"
 
+	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// earlyMemo is a mock EarlyRecorder.
-type earlyMemo struct{ tokens []string }
+// earlyMemo is a mock EarlyRecorder; at is the turn each token was
+// remembered in, as the character keeps it.
+type earlyMemo struct {
+	tokens []string
+	at     map[string]uint64
+}
 
 func (m *earlyMemo) RememberEarly(tok string) {
 	if !slices.Contains(m.tokens, tok) {
 		m.tokens = append(m.tokens, tok)
 	}
+	if m.at == nil {
+		m.at = map[string]uint64{}
+	}
+	m.at[tok] = util.GetTurnCount()
 }
 func (m *earlyMemo) RemembersEarly(tok string) bool { return slices.Contains(m.tokens, tok) }
 func (m *earlyMemo) ForgetEarly(tok string) {
 	m.tokens = slices.DeleteFunc(m.tokens, func(s string) bool { return s == tok })
+	delete(m.at, tok)
 }
+func (m *earlyMemo) RememberedEarlyAt(tok string) uint64 { return m.at[tok] }
 
 // earlyPlayer is the full mock player with a memory.
 type earlyPlayer struct {

@@ -278,6 +278,17 @@ when its action comes before its step, and fires when the step opens.
   quests' remembered triggers in file order through `fire` (event
   `"early"`), saying `early_line` through `onFire` (and `sayActor`), until
   none can fire.
+- **A look read once.** A `look_at` or `search_at` trigger whose token was
+  remembered in the current game turn (`EarlyRecorder.RememberedEarlyAt` ==
+  `util.GetTurnCount()`) counts within the command the player typed it in,
+  which has just printed that text. `fireOneEarly` sets
+  `EvalGuard.skipActorOf` to its `trigId` around that one `fire`, and
+  `executeActions` runs a copy of each action with `SendText` emptied (an
+  action left with no text is skipped). Its grant, `npc_say` and
+  `early_line` still play; nested fires have other trigger ids. Owner ruling
+  2026-12-09 ("3 is fine"). Tests:
+  `TestEarly_ALookCountedInItsOwnTurnLeavesOutItsActorLine` and its two
+  siblings in `early_lookturn_test.go`.
 - **Flat, not nested.** `EvalGuard.early` (`earlyPass`) is marked by the
   outermost `atStepStart` on entry; every step start nested inside it
   (opened by a held, explore or remembered grant) runs its own explore and
@@ -289,8 +300,9 @@ when its action comes before its step, and fires when the step opens.
   `TestEarly_AHeldGrantAtTheOuterStepStartDoesNotDeepenTheBurst`,
   `TestEarly_ADepthStopKeepsTheMemory`.
 - **State.** `EarlyRecorder` (`RememberEarly`, `RemembersEarly`,
-  `ForgetEarly`) is optional on the player state; `GameBridge` implements it
-  on the character (`Character.QuestEarly`). A state without it, such as the
+  `ForgetEarly`, `RememberedEarlyAt`) is optional on the player state;
+  `GameBridge` implements it on the character (`Character.QuestEarly`, and
+  the unsaved turn of each token). A state without it, such as the
   walkthrough's `walkPlayer` and every test mock but `earlyMemo`, remembers
   nothing, so the walkthrough's skip probes are unchanged.
 
@@ -457,8 +469,8 @@ rep, mutation grants, hidden-noun discovery, NPC dialogue queueing, and timed
 sequences.
 
 It also implements `EarlyRecorder` (`RememberEarly`, `RemembersEarly`,
-`ForgetEarly`) on the character's `QuestEarly`, so actions done early survive
-logout.
+`ForgetEarly`, `RememberedEarlyAt`) on the character's `QuestEarly`, so
+actions done early survive logout.
 
 `DiscoverHiddenNoun(key)` backs the `discover` action (#375 phase 3a): it
 records `Character.AddDiscovery(roomId, key)` on the bridge's own room id, the
@@ -521,6 +533,9 @@ own, unrelated action param.)
   straight into `evaluate`, and before `queueEarly`. A check that can grant
   must tolerate running nested inside the outermost step start, where the
   early pass only queues.
+- A remembered look or search that counts in the same game turn it was
+  remembered in skips its `actor` line (`EvalGuard.skipActorOf`, early.go).
+  The turn is not saved: a token loaded from a save reads 0.
 - **Zero and empty trigger fields are wildcards.** `matchTriggerFields` skips
   any filter where the value is `0` or `""`. A trigger with `mob: 0` matches
   *every* mob, not "no mob". Omitting a field widens the trigger.

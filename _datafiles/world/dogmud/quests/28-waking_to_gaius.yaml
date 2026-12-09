@@ -291,7 +291,8 @@ triggers:
   # dewey cannot follow this grant in the same command. A hands look_at that
   # fires ends the command; one typed before this lesson is not open yet, so
   # it is remembered (counts_early) and counts right after this grant, in the
-  # same command.
+  # same command. The look has just printed the hands text, so the hands
+  # lesson's description is not repeated; Dewey's lines still play.
   - event: command_issued
     command: look
     counts_early: true

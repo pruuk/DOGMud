@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/GoMudEngine/GoMud/internal/quests"
+	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 // Actions done early (spec docs/superpowers/specs/2026-12-09-quest-early-
@@ -21,6 +22,9 @@ type EarlyRecorder interface {
 	RememberEarly(token string)
 	RemembersEarly(token string) bool
 	ForgetEarly(token string)
+	// RememberedEarlyAt is the game turn (util.GetTurnCount) token was
+	// remembered in, 0 when unknown.
+	RememberedEarlyAt(token string) uint64
 }
 
 // earlyPass is one evaluation's early loop. running is set by the outermost
@@ -125,6 +129,12 @@ func (e *Engine) drainEarly(d EventDetails, player PlayerState, ctx ActionContex
 // fireOneEarly fires the first remembered trigger of questId, in file order,
 // that can fire now, and reports whether one fired. A remembered step the
 // player already holds is forgotten on the way.
+//
+// A look or search remembered in this same game turn counts within the
+// command the player typed it in, which has just printed what they looked
+// at, so the trigger's actor line is left out (owner ruling 2026-12-09,
+// "3 is fine"); its npc_say, grant and early_line still play, and one
+// remembered in an earlier turn plays its actor line as usual.
 func (e *Engine) fireOneEarly(questId int, d EventDetails, rec EarlyRecorder, player PlayerState, ctx ActionContext, guard *EvalGuard, result *NotifyResult) bool {
 	for _, t := range e.earlyByQuest[questId] {
 		if !rec.RemembersEarly(t.earlyToken) {
@@ -137,17 +147,33 @@ func (e *Engine) fireOneEarly(questId int, d EventDetails, rec EarlyRecorder, pl
 		if !e.triggerOpen(t, player) {
 			continue
 		}
+		if lookedThisTurn(t, rec) {
+			guard.skipActorOf = t.trigId
+		}
 		r := e.fire("early", t, d, player, ctx, guard, func() {
 			if t.def.EarlyLine != "" {
 				sayActor(ctx, t.def.EarlyLine)
 			}
 		})
+		guard.skipActorOf = ""
 		result.merge(r)
 		if r.Handled {
 			return true
 		}
 	}
 	return false
+}
+
+// lookedThisTurn reports whether t is a look or search trigger whose action
+// was remembered in the current game turn: both quest events of one typed
+// look (look_at, then command_issued) are raised inside one command, so they
+// share a turn, and an action remembered in an earlier command is at least
+// one turn older.
+func lookedThisTurn(t *indexedTrigger, rec EarlyRecorder) bool {
+	if t.def.Event != quests.EventLookAt && t.def.Event != quests.EventSearchAt {
+		return false
+	}
+	return rec.RememberedEarlyAt(t.earlyToken) == util.GetTurnCount()
 }
 
 // earlyToken is the step a counts_early trigger grants: its one grant (the

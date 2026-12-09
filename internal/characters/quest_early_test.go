@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/quests"
+	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v2"
 )
@@ -64,6 +65,36 @@ func TestQuestEarly_FollowsAStepRename(t *testing.T) {
 	c = &Character{QuestEarly: []string{"28-a", "28-c", "28-b"}}
 	c.RenameQuestSteps(map[string]string{"28-a": "28-b", "28-b": "28-c"})
 	require.Equal(t, []string{"28-c"}, c.QuestEarly, "tokens renamed to one step leave it once")
+}
+
+// The turn a token was remembered in follows the token: forgotten, cleared
+// and renamed with it, and never saved.
+func TestQuestEarly_TheTurnFollowsTheToken(t *testing.T) {
+	seedEarlyQuests(t)
+	turn := util.IncrementTurnCount()
+	c := &Character{QuestProgress: map[int]string{28: "start", 280: "start"}}
+	c.RememberEarly("28-trip")
+	c.RememberEarly("280-tripped")
+	require.Equal(t, turn, c.RememberedEarlyAt("28-trip"))
+	require.Zero(t, c.RememberedEarlyAt("28-said"), "unknown is 0")
+
+	c.RenameQuestSteps(map[string]string{"28-trip": "28-tripped"})
+	require.Equal(t, turn, c.RememberedEarlyAt("28-tripped"), "a rename moves the turn")
+	require.Zero(t, c.RememberedEarlyAt("28-trip"))
+
+	c.ForgetEarly("28-tripped")
+	require.Zero(t, c.RememberedEarlyAt("28-tripped"), "forgetting drops the turn")
+
+	c.ClearQuestToken("280-start")
+	require.Zero(t, c.RememberedEarlyAt("280-tripped"), "clearing the quest drops the turn")
+
+	c.RememberEarly("28-tripped")
+	out, err := yaml.Marshal(c)
+	require.NoError(t, err)
+	var back Character
+	require.NoError(t, yaml.Unmarshal(out, &back))
+	require.True(t, back.RemembersEarly("28-tripped"))
+	require.Zero(t, back.RememberedEarlyAt("28-tripped"), "the turn is not saved")
 }
 
 func TestQuestEarly_SurvivesYAMLRoundTrip(t *testing.T) {

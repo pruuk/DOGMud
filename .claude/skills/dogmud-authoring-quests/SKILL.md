@@ -550,6 +550,10 @@ quest 28 opted in (owner, 2026-12-09).
   "You already took down a scout. Next is the squatter, in the Cracked
   Cistern. Type attack squatter there." An `npc_say` speaks only if the NPC
   is in that room.
+- A look or search that counts early within the same command it was typed
+  in (the same game turn) leaves out its `actor` line, since the player has
+  just read it; its `npc_say` and `early_line` still play, and one counted in
+  a later command plays its `actor` line as usual (owner, 2026-12-09).
 - Several remembered steps fire together in step order, as long as each
   trigger's `has` names the step before it (where two could open at once,
   file order decides), so make each step's line name the next one; the last

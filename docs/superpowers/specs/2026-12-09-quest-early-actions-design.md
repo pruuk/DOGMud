@@ -238,6 +238,15 @@ and every grant lands; only the nested step starts are skipped.)
   promise the kill will count, for example: "Garve will count that scout once
   he gives you the job. Squatter's Hollow is south of the Lower Wash. Type
   talk garve there."
+- **A look read twice (owner ruling 2026-12-09).** `look hands` typed before
+  the bare `look` lesson prints the hands text, and the bare look then counts
+  the remembered hands lesson in that same command, whose actor line is that
+  same paragraph. The owner's ruling, quoted: "3 is fine", choosing: "When a
+  remembered look-type action counts within the same command the player
+  typed it in, the engine leaves out that lesson's description line, since
+  they just read it. Dewey's lines still play, and a later command still
+  plays the line as today. One rule in the engine helper plus a test, and it
+  covers every future quest the same way."
 
 ## Plan 1: engine, save, loader, quest 28
 
@@ -253,7 +262,7 @@ and every grant lands; only the nested step starts are skipped.)
    - `ShelveQuest` keeps them;
    - the same token remembered twice is held once.
 3. `questengine`:
-   - `early.go`, `stepstart.go`, `EarlyRecorder`, the `inEarly` guard flag
+   - `early.go`, `stepstart.go`, `EarlyRecorder`, the `EvalGuard.early` field (`earlyPass`)
      and `GameBridge`. Add `var _ EarlyRecorder = (*GameBridge)(nil)`.
    - Unit tests:
      - remembered, then fired when the step opens;
@@ -316,9 +325,10 @@ step-start block.
 | Only `has` and `missing` conditions may opt in | Other conditions would be checked when the step opens, not when the action happened | Remember the condition result at action time instead. That adds more state |
 | A shelve keeps remembered tokens | It matches counts, and a resumed quest picks up where it left off | Clear them in `ShelveQuest` |
 | Remembered triggers fire in file order | It is deterministic and matches the quest's step order | Order by step order instead. Same result for a straight quest |
-| A flat loop at the outer step start, with an `inEarly` flag on the guard | Nesting strands remembered steps when the depth limit trips (skeptics A-001, checked against `engine.go:248-257`) | Nest and raise `QuestChainDepthLimit`. Fragile, and fails silently |
+| A flat loop at the outer step start, with an `EvalGuard.early` field (`earlyPass`) on the guard | Nesting strands remembered steps when the depth limit trips (skeptics A-001, checked against `engine.go:248-257`) | Nest and raise `QuestChainDepthLimit`. Fragile, and fails silently |
 | Loader limits a `counts_early` trigger's actions to `grant`, `actor` and `npc_say` | A replay runs with the step start's room and event, not the action's. Those three are all the candidates use | Allow more kinds once a quest needs one, each checked for replay context |
 | Memory is keyed by step, and only one trigger per step may opt in | A replay fires one trigger's lines; with two opted in it could play the wrong one (corrected while planning) | Store which trigger matched as well. That is position-fragile across quest edits |
 | Quest 28 gets no `early_line` | Each lesson line names the next lesson, so the last line printed is the live one | Add lines in Plan 1's content task |
 | `atStepStart` gathers explore, held and early | It is the owner's one-helper ruling applied to all step-start checks, not just the new one | Keep three separate calls. Nothing else changes |
 | Quest 28's `look`, `hint`, `say` and the other non-fight lessons opt in too | The owner opted in quests "where ordering isn't the point", and quest 28 is one | Opt in only the Proving lessons |
+| For the look ruling, "the same command" is the same game turn (`util.GetTurnCount()`), recorded unsaved on the character when a token is remembered | Both quest events of one typed look (`look_at`, then `command_issued`) are raised synchronously inside one `TryCommand`, so they share a turn; an action remembered in an earlier command is at least one turn older | Two commands queued into one turn would also skip the line, which is harmless: the player read it moments ago |

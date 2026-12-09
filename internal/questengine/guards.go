@@ -9,6 +9,7 @@ type EvalGuard struct {
 	granted      map[string]bool // tokens granted in this chain
 	trace        []string        // chain trace for debugging
 	early        earlyPass       // the step-start loop for actions done early; see early.go
+	skipActorOf  string          // trigger ID whose actor lines this fire leaves out (a look counted in its own turn; fireOneEarly)
 }
 
 func NewEvalGuard(maxDepth int) *EvalGuard {

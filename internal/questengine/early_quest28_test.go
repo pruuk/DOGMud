@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
 )
 
@@ -97,16 +98,36 @@ func TestQuest28Early_SayBeforeTheSpeakingRoom(t *testing.T) {
 // look hands typed (or the highlighted word tapped) before a bare look: the
 // look_at comes first, is not open yet and is remembered, the look itself
 // then counts the look lesson, and the hands lesson counts with it. One look,
-// two lessons, in the same event order the game raises them.
+// two lessons, in the same event order the game raises them. The look has
+// just printed the hands noun's text, so the hands lesson's actor paragraph
+// (the same text) is left out (owner ruling 2026-12-09); Dewey's lines for
+// both lessons still play.
 func TestQuest28Early_LookHandsBeforeTheBareLook(t *testing.T) {
 	e, p, ctx := newQuest28EarlyWalk(t, "hinted", 6258)
+	hands := ""
+	for _, tr := range loadQuest28(t).Triggers {
+		if tr.Event == "look_at" && tr.Noun == "hands" {
+			for _, a := range tr.Actions {
+				if a.SendText != "" {
+					hands = a.SendText
+				}
+			}
+		}
+	}
+	require.NotEmpty(t, hands, "premise: the hands lesson has an actor paragraph")
+
+	turn := util.GetTurnCount()
 	lookHands := EventDetails{UserId: 1, RoomId: 6258, Noun: "hands", RoomNoun: "hands"}
 	require.False(t, e.Notify("look_at", lookHands, p, ctx).Handled, "not open yet, so the look goes on")
 	require.Equal(t, []string{"28-examined"}, p.tokens)
 
 	e.Notify("command_issued", EventDetails{UserId: 1, RoomId: 6258, Command: "look", Noun: "hands", RoomNoun: "hands"}, p, ctx)
+	require.Equal(t, turn, util.GetTurnCount(), "premise: one command, one turn")
 	require.Equal(t, "examined", p.step(), "the look lesson and the hands lesson both counted")
 	require.Empty(t, p.tokens)
+	require.NotContains(t, ctx.sentTexts, hands, "the player just read the hands text")
+	require.Len(t, ctx.npcSays, 2, "Dewey speaks for both lessons")
+	require.Contains(t, ctx.npcSays[0].Lines[len(ctx.npcSays[0].Lines)-1].Text, "Type look hands")
 	require.Contains(t, lastSay(ctx), "Type look stone", "Dewey's last line is the live lesson")
 }
 
