@@ -12,10 +12,15 @@ description: >
   gauge sorted into shallow cedar drawers. The western wall
   holds the dry stock: sacks of meal, jars of preserves,
   ropes of dried apple, oilcloth-wrapped salt. A scarred
-  plank counter divides the
-  room, the slate behind it
-  scrawled over with the current prices. Wide shutters stand
-  open along the storefront to let in the lake-light.
+  plank counter divides the room, gouged deep near its
+  eastern end where a knife slipped and darkened where tar
+  was once spilled, with a small brass shop bell on a curl
+  of iron at one end, its clapper loose enough that a
+  brushing sleeve can ring it. The slate behind the counter
+  is scrawled over with the current prices. Wide hinged
+  shutters stand open along the storefront, propped on iron
+  hooks against the outer wall, to let the lake-light in and
+  the smell of dried herbs out.
 biome: interior
 coord:
   x: -18
@@ -38,13 +43,6 @@ nouns:
     gaff-poles in the corner. Most of it is plain working
     stock; one rack near the counter holds finer hooks of
     bright copper-wire, kept behind a small brass screen.
-  counter: A long plank counter scarred by years of
-    handling, a deep gouge near the eastern end where a
-    knife slipped, a darker stain where someone spilled
-    tar and the surface never quite recovered. The slate
-    behind it is chalked with current prices in a small,
-    neat hand. A small brass bell waits at one end for
-    customers to ring.
   provisions: Sacks and jars and oilcloth bundles stacked
     along the western wall, meal, salt-pork, dried apple,
     hard biscuit, preserves of last summer's berries in
@@ -55,18 +53,8 @@ nouns:
     hand. Bait-fish, hooks by the dozen, line by the spool,
     salt by the pound. The numbers suggest a shopkeeper
     who knows her margins.
-  shutters: Wide hinged shutters fold open along the
-    storefront when the shop is doing business, letting
-    the lake-light in and the smell of dried herbs out.
-    They are propped on iron hooks against the outer
-    wall.
-  bell: A small brass shop bell on a curl of iron, set at
-    the end of the counter. Its clapper is loose enough
-    that a brushing sleeve can make it ring.
 noun_labels:
-  counter: Coun- ter
   provisions: Provi- sions
-  shutters: Shut- ters
 idlemessages:
 - The scrape of a chalk-stub against slate as someone updates a price.
 - A spool of waxed line ticks once against another, then is still.

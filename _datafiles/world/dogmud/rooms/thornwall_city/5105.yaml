@@ -3,12 +3,15 @@ zone: Thornwall City
 title: Holding Cell
 description: A cramped cell carved into the stone foundations beneath the guard
   barracks, reached by a short flight of worn steps. Iron bars set deep into
-  the rock form the front wall, their lock heavy and well-oiled. A thin pallet
-  of straw lies in one corner beside a battered tin bucket, and a high, narrow
-  slit near the ceiling grudgingly admits whatever light the hour allows. A
-  lamp on the steps outside the bars throws a dim glow over it all. The air
-  is cool and close, smelling of damp stone and old straw. Footsteps and
-  muffled voices drift down from the duty room above.
+  the rock form the front wall, their lock heavy and well-oiled; only the
+  guards carry the key, and they open it on their own schedule, not yours. A
+  thin pallet of straw, clean enough and recently changed, lies in one corner
+  beside a battered tin bucket that one hopes the guards empty between
+  occupants, and a high, narrow slit near the ceiling grudgingly admits
+  whatever light the hour allows. A shuttered oil lamp on the steps outside
+  the bars, turned low, throws a dim glow over it all, just enough to see the
+  walls by. The air is cool and close, smelling of damp stone and old straw.
+  Footsteps and muffled voices drift down from the duty room above.
 biome: dungeon
 skylight: 0.1
 lamp: 35
@@ -20,19 +23,11 @@ exits:
   up:
     roomid: 473
 nouns:
-  lamp: A shuttered oil lamp on the steps beyond the bars, turned low. It
-    lights the cell just enough to see the walls by, and no more.
   bars: Thick iron bars set into the stone, spaced too narrow to squeeze
     through and too solid to bend. The lock is a heavy iron affair, recently
     oiled. These cells see regular use.
-  lock: A heavy iron lock on the cell door, oiled and well maintained. Only the
-    guards carry the key, and they open it on their own schedule, not yours.
   pallet: A thin pallet of straw in the corner, flattened by many previous
     occupants. It is the only concession to comfort in the cell.
-  straw: Clean enough straw, recently changed. Someone takes the small trouble
-    of keeping the cell from becoming a health hazard.
-  bucket: A battered tin bucket in the corner. Its purpose requires no
-    explanation, and one hopes the guards empty it between occupants.
   slit: A narrow slit of a window near the ceiling, too high and too small to
     be any use for escape, but it lets in a little air and a thin bar of
     whatever light is outside.

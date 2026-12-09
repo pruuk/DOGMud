@@ -9,18 +9,27 @@ description: >
   and the heavy, meaty scent of a pot of stew that never seems
   to leave the fire. The Lake and Ladle's common room is wide
   and low-beamed, its oak rafters dark with old smoke; trestle
-  tables fill most of the floor, holding the usual crowd:
-  drovers eating without looking up, a pair of merchants bent
-  over an unrolled map at the middle table, and a lean traveler who
-  has not moved from her seat by the wall in hours.
-  The hearth commands the far end of
-  the room, wide enough to roast an ox, a cauldron swinging low
-  over banked coals on an iron arm; the innkeeper works her
-  counter just beside it, moving
-  through a steady stream of orders with the efficiency of long
-  habit. Past the end of the counter a steep wooden
-  stair drops through an open trapdoor
-  to the cellar. A broad notice board hangs
+  tables scored with knife-cuts and old cup-rings fill most of
+  the floor, holding the usual crowd: drovers eating fast and
+  quietly without looking up, four card players at the back
+  table with three opinions on the rules and two spectators
+  unwilling to leave, a pair of merchants bent over an unrolled
+  map at the middle table, marked up in two hands and still
+  disputed, and a lean traveler who has not moved from her seat
+  by the wall in hours. The hearth commands the far end of the
+  room, wide enough to roast an ox, a cauldron swinging low over
+  banked coals on an iron arm; the innkeeper works her counter
+  just beside it, a rag tucked at her hip, moving through a
+  steady stream of orders with the efficiency of long habit.
+  Little passes through this room without her noticing.
+  Clay cups hang above the counter on iron hooks, a crock of
+  house ale sits at one end with a ladle over its lip, and a
+  small chalkboard behind it lists the house prices for ale,
+  bowl, and pallet above. Past the end of the counter a steep
+  wooden stair drops through an open trapdoor, its heavy lid
+  folded back against the wall, to the cellar, where a lantern
+  glows and cool air rises smelling of damp stone and ale
+  casks. A broad notice board hangs
   beside the outer door, dense with traveler notices and a
   week-old market sheet from Thornwall. Under the newest sheets the
   corner of a torn page still shows, pinned
@@ -62,33 +71,6 @@ nouns:
     foot-traffic, and a line of wet boots has been set along
     the mantel's edge to dry. The heat coming off the stones
     is the best argument for staying the night.
-  stair: Steep wooden steps drop through an open trapdoor past the end
-    of the counter. Cool air comes up from below, smelling of damp stone
-    and ale casks, and a lantern glows somewhere in the cellar.
-  trapdoor: A square trapdoor stands open past the end of the counter,
-    its heavy lid folded back against the wall. A steep wooden stair
-    drops through it to the cellar.
-  counter: The serving-counter runs the width of the room's far
-    end, plank-top and ale-dark, its surface worn to a silky
-    smoothness by decades of elbows and cup-bottoms. Clay cups
-    hang above it on iron hooks. A stoneware crock of house ale
-    sits at one end, a ladle hooked over its lip. A small
-    chalkboard behind the counter lists the house prices for ale,
-    bowl, and pallet above. The innkeeper keeps a rag tucked at her
-    hip and uses it constantly; little passes through this room
-    without her noticing.
-  tables: Long trestle tables with bench seating on both sides,
-    each surface scored with knife-cuts and ground down by
-    cup-rings worked into the grain over the years. The near table
-    is occupied by drovers eating fast and quietly. The back
-    table hosts a card game with four players, three different
-    opinions on the rules, and two spectators unwilling to leave.
-    The middle table belongs to the merchants and their map;
-    the map is annotated in two different hands and the
-    disagreement shows no sign of resolution.
-noun_labels:
-  trapdoor: Trap- door
-  counter: Coun- ter
 idlemessages:
 - A hand of cards hits the back table hard; the player who
   laid it grins without looking up.

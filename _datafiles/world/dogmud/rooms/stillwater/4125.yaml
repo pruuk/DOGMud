@@ -9,10 +9,18 @@ description: >
   small earthenware bowls on a
   shelf above the bench, each labelled in the same careful
   round hand that labels the garden beds. A single tall
-  beeswax candle burns in an iron holder beside the bench,
-  giving steady warm light even when the temple's high
-  windows do not. A copper kettle hangs from a hook above
-  a small banked brazier in the eastern corner.
+  beeswax candle burns in a heavy iron holder beside the
+  bench, its wax running in long slow drips and its faint
+  honey smell under the heavier herbs, replaced when it
+  burns to a stub and never allowed to go out, giving
+  steady warm light even when the temple's high windows do
+  not. A small copper kettle, dented and dulled but well
+  kept, hangs from a hook above a small banked iron brazier
+  in the eastern corner, ready for tinctures, tea, or
+  whatever the healer needs at a slow simmer. The coals are
+  kept low through the day and built up only for the kettle
+  or a cold patient, and they keep the alcove warmer and
+  less drafty than the sanctuary outside.
 biome: interior
 coord:
   x: -14
@@ -42,24 +50,6 @@ nouns:
     most travelers will not have heard of. The
     contents are fresh-dried and replaced as needed
     from the garden out back.
-  candle: A single tall beeswax candle in a heavy
-    iron holder beside the bench, the wax dripping in
-    long slow runs down its side. The smell is faintly
-    honey beneath the heavier herb-smell. Replaced
-    when it burns to a stub; never allowed to go out.
-  kettle: A small copper kettle hangs from an iron
-    hook above a banked brazier in the eastern
-    corner, for tinctures, for tea, for whatever the
-    healer needs to bring to a slow patient simmer.
-    The copper is dented and dulled but well kept.
-  brazier: A small banked iron brazier in the
-    eastern corner, the coals kept low through the
-    day and built up only when the kettle is needed
-    or when a patient is cold. Warm enough to make
-    the alcove distinctly less drafty than the main
-    sanctuary outside.
-noun_labels:
-  brazier: Bra- zier
 idlemessages:
 - The candle on the bench gutters once and recovers.
 - The kettle on its hook clicks softly as the brazier shifts.

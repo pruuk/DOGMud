@@ -6,15 +6,22 @@ description: >
   water from a dark stone font
   set into the temple's western wall, the basin overflowing
   in a thin sheet to a runnel below that returns the water
-  somewhere out of sight. The sanctuary is a single high
-  stone room with arched windows
-  set high in the eastern and northern walls and a worn
-  flagstone mosaic on the floor
+  somewhere out of sight. The temple stands where it does
+  because the spring beneath it was there first. The
+  sanctuary is a single high stone room with tall narrow
+  arched windows set high in the eastern and northern walls,
+  glazed in small panels of pale-green lake-glass that wash
+  the room in soft cool light, the eastern ones brightest at
+  sunrise, and a worn flagstone mosaic on the floor
   depicting a leaping pike inside a circle. A simple stone
-  altar stands at the eastern
-  end with three white candles burning even at midday. A
-  narrow plank stair climbs the
-  southern wall to a small upper room. A side door north
+  altar stands at the eastern end with three white beeswax
+  candles burning even at midday, renewed by the acolyte at
+  dawn and dusk so the flame is never out, their faint honey
+  smell beneath the deeper smell of the font water. A narrow
+  plank stair climbs the southern wall to a small upper room,
+  Mother Vasse the pearl-carver's bench by long-standing
+  arrangement with the temple; worshippers leave her alone,
+  and she leaves them alone. A side door north
   leads into the healer's alcove; a door south opens onto
   the herb garden behind. A worn iron-banded
   lockbox sits half-hidden
@@ -53,18 +60,6 @@ nouns:
     candles burning steadily in a row of iron holders.
     A small offering-bowl at the altar's foot holds a
     handful of copper coins and a few cut flowers.
-  candles: Three white beeswax candles burning steady
-    on the altar's iron holders, replenished by the
-    temple's acolyte at dawn and dusk so that the
-    flame is never out. The smell is faintly honey
-    beneath the deeper smell of the font water.
-  windows: Tall narrow arched windows set high in the
-    eastern and northern walls, glazed with small
-    panels of pale-green lake-glass that wash the
-    interior with a soft cool light. The eastern
-    windows brighten visibly at sunrise; the northern
-    pair lets in steadier indirect light through
-    most of the day.
   mosaic: A worn flagstone mosaic covers the central
     floor, a leaping pike enclosed in a simple
     circle, the tiles laid generations ago in
@@ -72,21 +67,6 @@ nouns:
     older than the current Chrysalis theology and
     most of the temple's functionaries simply do not
     discuss what it might once have meant.
-  stair: A narrow plank stair climbs the southern
-    wall to a small upper room, Mother Vasse the
-    pearl-carver's bench, by long-standing
-    arrangement with the temple. Worshippers leave
-    her alone and she leaves them alone, and the
-    arrangement suits both.
-  spring: The water source itself is somewhere
-    beneath the temple. Pilgrims who have asked
-    are told only that the spring has fed the font
-    for as long as anyone remembers, and that the
-    present building sits where it does because the
-    spring sat there first.
-noun_labels:
-  candles: Can- dles
-  windows: Win- dows
 idlemessages:
 - The font's overflow runs in its steady soft sheet, the same sound it has always made.
 - A candle on the altar gutters once and recovers.

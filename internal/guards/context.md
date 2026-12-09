@@ -163,7 +163,11 @@ package main.
   written `noun_labels:` entry reaches its noun when typed
   (`buttons.TypedLabel`) and shortens its name (`rooms.ShortensName`), that
   no two buttons of a room match, and that room text holds no hand colour
-  tag but those `rooms.IsKeptRoomTextTag` keeps. `noun_zones_test.go` is the
+  tag but those `rooms.IsKeptRoomTextTag` keeps. `noun_count_guard_test.go`
+  (owner 2026-12-08, "Let's make the limit 5") fails a room of any zone
+  with more than `maxRoomNouns` (5) nouns, counted by
+  `Room.NounReadingOrder` (alias entries and hidden nouns do not count);
+  the pending list does not apply to it. `noun_zones_test.go` is the
   two world checks' shared plumbing: the pending list
   (`testdata/noun_pending_zones.txt`, which only shrinks;
   `TestNounPendingZones_NoneIsClean` fails a clean zone still on it, and it

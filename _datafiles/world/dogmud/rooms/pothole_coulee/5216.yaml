@@ -2,14 +2,19 @@ roomid: 5216
 zone: Pothole Coulee
 title: Stilt-House Walk
 description: >
-  A plank boardwalk threads between the stilt-houses, bouncing gently
-  underfoot over the shallows on their long-legged supports. Nets hang
-  drying from the railings, and glass floats knock together in the breeze,
+  A plank boardwalk threads between the stilt-houses, just wide enough for
+  two to pass, its weathered grey planks bouncing gently underfoot over the
+  shallows on their long-legged supports, knots and nail-heads worn proud
+  where the soft grain sank around them. Nets knotted from twine and
+  weighted with smooth holed stones hang drying from the railings and the
+  house-eaves, some being mended where the water tore them, all of them
+  smelling of weed and fish, and glass floats knock together in the breeze,
   while the green water shows shallow and clear between the stilts below.
   An old woman with bark-grey skin and a slender third arm mends a net
   without looking up; a boy whose eyes shine like a cat's chases a dog
   past your knees. Home-sounds drift from the open doors: a pot scraped,
-  a song half-hummed, the plain noise of the Opened going about their day.
+  a song half-hummed over the chores, an old tune, slow and easy, whose
+  words never quite come, the plain noise of the Opened going about their day.
   Nobody here spares a strange-shaped body a second glance; on this walk,
   that is simply a body.
 biome: shore
@@ -27,16 +32,6 @@ exits:
   west:
     roomid: 5223
 nouns:
-  boardwalk: The boardwalk is a run of weathered planks laid across the
-    stilt-house pilings, just wide enough for two to pass. It gives a
-    little underfoot with every step, springing over the water. Knots and
-    nail-heads have worn proud of the soft grey wood where the grain sank
-    around them.
-  nets: Fishing nets hang from the railings and the house-eaves to dry,
-    knotted from twine and weighted with smooth holed stones. Some are
-    being mended where the water tore them; a half-finished one droops
-    from an old woman's three patient hands. The smell of weed and fish
-    clings to all of them.
   stilts: The houses stand on stilts, long timber legs driven into the
     mud of the shallows, lifting each floor a body's height above the
     water. Green weed and pale barnacle crust the lower legs at the
@@ -50,11 +45,6 @@ nouns:
     pair of them delighted and going nowhere in particular. His eyes catch
     the light with a flat gold shine, like a cat's in a doorway at dusk. He
     grins at you in passing and is gone, the dog skidding after him.
-  song: Someone behind one of the open doors hums an old tune over their
-    chores, half under their breath. The words never quite come, but the
-    tune is slow and easy, the kind a body sings without knowing it.
-noun_labels:
-  boardwalk: Board- walk
 idlemessages:
 - A pot is scraped clean somewhere behind an open door, and a song trails off.
 - Glass floats knock together on the railing as the breeze shifts.

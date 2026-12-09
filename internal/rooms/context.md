@@ -375,6 +375,8 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   spawns nor an item's full name; two nouns for one thing become one noun
   and an alias; and dropping a noun never drops what the room says. The
   guards in `internal/guards` hold the testable ones:
+  `noun_count_guard_test.go` (at most five nouns a room, counted by
+  `NounReadingOrder`),
   `noun_shadow_guard_test.go` (exits and containers, by `LookObjectOfKey`),
   `noun_lines_world_test.go` (every noun button's line reaches its noun;
   creature and item names), `noun_label_guard_test.go` (placement, label

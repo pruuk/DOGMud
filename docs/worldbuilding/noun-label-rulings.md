@@ -22,6 +22,16 @@ keep it when it is a thing in that place.
   road seen far off from a hilltop is a thing in view, too.
 - Review only: no test can tell the two kinds apart.
 
+**A room has at most 5 nouns; 3 at most is encouraged, for a really interesting room, and most
+rooms want fewer.** Owner, 2026-12-08, of The Pike & Lantern (4103) with its 11: "11 nouns is
+waaaaaaaaaay too many for a room... Maybe 3 tops, for a really interesting room." Then: "Let's make
+the limit 5 and just put guidance in the writing guide for rooms that a max of 3 is encouraged. Trim
+the 25 that have 6 or more instead". A noun is a real `nouns:` entry: an alias (`box: ":strongbox"`)
+and a hidden noun do not count. Keep the things a player most wants to look at; a plain fixture (a
+door, a stair, a bench, a bucket) is named in the description and needs no button. The facts of a
+noun you leave out still go into the description (see "Dropping a noun" below). Test (the 5):
+`internal/guards/noun_count_guard_test.go`; the 3 is review only.
+
 **A noun never takes the name of an exit or a container of its own room.** Owner, 2026-12-08:
 "exits and containers should never be room nouns". `look` reaches the exit or the container first,
 so the noun's text could never be read. If the thing needs words, they go in the room

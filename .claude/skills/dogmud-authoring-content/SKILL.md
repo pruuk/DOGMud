@@ -151,6 +151,13 @@ deck cell carries a `noun_labels:` entry whose words reach it. The guards in
 `internal/guards/noun_*_test.go` fail a room that breaks these.
 
 In practice:
+- A room has at most 5 nouns, and 3 at most is encouraged, for a really
+  interesting room; most rooms want fewer. Owner, 2026-12-08: "Let's make
+  the limit 5 and just put guidance in the writing guide for rooms that a
+  max of 3 is encouraged." An alias entry and a hidden noun do not count.
+  Give buttons to the things a player most wants to look at, and name the
+  plain fixtures (door, stair, bench, bucket) in the description only. The
+  5 is enforced by `internal/guards/noun_count_guard_test.go`.
 - Room text (description, noun text, idle messages) carries no hand colour
   tag except `mobname` and `command`. A highlight means "you can look at
   this", so a word worth lighting is made a noun (owner 2026-12-07).

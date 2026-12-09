@@ -7,13 +7,19 @@ description: >
   brewing somewhere on the back wall. Mistress Vella
   Thorne's cottage is a single long room that doubles as
   her front office and her stillroom, with patients waiting on
-  a low padded bench by the
-  hearth, the working bench with
-  its mortar and pestle and brass scales running the
-  northern wall, and the alchemy
-  still standing on a slate
-  shelf by the hearth where the smoke can carry off the
-  vapour. Bunches of herbs hang
+  a low padded bench by the hearth, its upholstery threadbare
+  and its pillows well-worn but clean, beside a small clay bowl
+  of boiled sweets for children, replaced each week. The working
+  bench runs the northern wall with a granite mortar and a
+  smaller marble one, brass scales in graduated weights, small
+  silver knives and shears and scarred wooden cutting boards,
+  its whole surface kept waxed against spills. The alchemy
+  still stands on a slate shelf by the hearth where the smoke
+  can carry off the vapour. The hearth is low and set in the
+  middle of the eastern wall, kept burning slow even in summer
+  for the still and for the kettle always on its iron arm,
+  with the long-handled tools on brass hooks above the
+  mantelpiece. Bunches of herbs hang
   from every rafter: marsh-sage, lake-mint, willow-bark,
   elderberry, a dozen others. A row of small labelled
   earthenware jars lines the
@@ -32,13 +38,6 @@ exits:
   north:
     roomid: 4141
 nouns:
-  bench: A single long working bench runs the northern
-    wall, a granite mortar at the eastern end, a
-    smaller marble one beside it, brass scales in
-    graduated weights, a row of small silver knives
-    and shears, and a few scarred wooden cutting
-    boards. The whole surface is kept waxed against
-    the inevitable spills.
   still: A copper alchemy still stands on a slate
     shelf beside the hearth, its bulbous body and long
     coiling condenser-arm scrubbed bright. A small
@@ -60,17 +59,6 @@ nouns:
     powders, ready for sale. The labels list the
     contents and the year. Some of the back-row jars
     are older than Vella's grandchildren.
-  hearth: A low working hearth in the centre of the
-    eastern wall, kept burning slow even in summer
-    for the still and for the kettle that is always
-    on. A small iron arm swings out for the kettle
-    and a row of brass hooks above the mantelpiece
-    holds the long-handled tools.
-  padded bench: A low padded bench by the door for
-    patients waiting their turn. The upholstery is
-    threadbare, the pillows well-worn but clean. A
-    small clay bowl on a side-table holds boiled
-    sweets for children, replaced each week.
 idlemessages:
 - The kettle on the iron arm begins to mutter, then steadies into a low simmer.
 - A drop falls from the still's condenser into the collection-vial with a small bright tink.

@@ -4,13 +4,18 @@ title: The Hermit's Cottage
 description: >
   A squat stone cottage with a sagging thatch roof, built into the
   lee of a low hill. The walls are rough fieldstone mortared with
-  clay, patched in places with chrysalis resin that has hardened to
-  amber. A fire pit outside holds banked coals under a drying rack
-  hung with bundles of herbs and roots. The door stands open. Inside,
-  the single room is cluttered with jars, drying racks, a straw
-  pallet, and stacks of crumbling books. A curtain of woven grass
-  hangs across a doorway at the back, blocking the view of whatever
-  lies beyond. The whole place smells of woodsmoke, dried herbs, and
+  clay, the mortar fresh in patches, mended in places with chrysalis
+  resin that has hardened to amber: an old building kept up by
+  someone who minds function first. A fire pit outside holds banked
+  coals still giving off heat under a drying rack hung with bundles
+  of herbs and roots, its thin aromatic smoke more medicine than
+  cooking. The door stands open, its frame worn smooth by decades of
+  a single hand. Inside, the single room is cluttered with jars,
+  drying racks, a straw pallet under a threadbare but clean blanket
+  with a staff leaning within arm's reach of whoever sleeps there,
+  lightly by the look of it, and stacks of crumbling books. A curtain
+  of woven grass hangs across a doorway at the back, blocking the view
+  of whatever lies beyond. The whole place smells of woodsmoke, dried herbs, and
   old paper. It looks like it has been lived in for a very long time
   by someone who does not expect visitors.
 biome: plains
@@ -37,12 +42,6 @@ containers:
       draught from the open door. Whatever is behind it, the old
       man does not seem to want visitors seeing it.
 nouns:
-  cottage: >
-    Rough fieldstone walls, a sagging thatch roof repaired with
-    chrysalis resin in places. The building is old but maintained
-    by someone who cares more about function than appearance. The
-    mortar is fresh in patches. The door frame is worn smooth by
-    decades of a single hand.
   books: >
     Stacks of crumbling volumes piled against the wall and under
     the pallet. The titles are faded beyond reading on most. The
@@ -55,24 +54,11 @@ nouns:
     others powders of various colours. A few glow faintly with
     residual chrysalis energy. None are labelled. The owner
     knows what each one contains by sight.
-  fire pit: >
-    A stone-ringed fire pit with banked coals still radiating
-    heat. The drying rack above it holds bundles of herbs at
-    various stages, some freshly cut, others dried to brittle
-    brown. The smoke is thin and aromatic, more medicine than
-    cooking.
   herbs: >
     Wild-gathered herbs in various stages of drying. You recognize
     healer's root and dustwalk herb among them, but several others
     are unfamiliar. They are plants from deeper wilderness, gathered by
     someone who knows where to look and what to look for.
-  pallet: >
-    A straw sleeping pallet pushed against the wall, covered with
-    a threadbare blanket. A staff leans against the wall beside
-    it, within arm's reach. The blanket is worn thin but clean.
-    Whoever sleeps here does so lightly.
-noun_labels:
-  cottage: Cot- tage
 idlemessages:
 - Coals shift in the fire pit, sending up a brief curl of herbal smoke.
 - A page turns in one of the crumbling books, stirred by a draught.

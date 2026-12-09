@@ -12,11 +12,18 @@ description: >
   it surfaces now and then to take the cave's air. The
   pool's rim is heaped with bones
   and torn fishing-net mesh in
-  thick layers, years of it. A high
-  water mark on the basalt
-  walls runs at chest-height, well above the current
-  level. The cave's air is colder and stiller here than
-  anywhere behind you.
+  thick layers, years of it. Sheer black basalt walls rise
+  to a domed ceiling lost in the dark, deeper fissures
+  cracking their lower courses; the cold current the
+  fishermen feel above on certain days probably moves
+  through one of them. A high water mark on the walls runs
+  at chest-height, well above the current level, glistening
+  faintly with mineral deposit where the lake's higher
+  seasons fill the chamber to that line. The cave's air is
+  colder and stiller here than anywhere behind you, with a
+  heavier mineral weight and a faint wrong undernote that
+  is unmistakably organic, and it moves slightly each time
+  the water displaces.
 biome: cave
 coord:
   x: -14
@@ -46,22 +53,6 @@ nouns:
     layers grey-rotten beneath the newer rents. A
     careful eye could probably reconstruct which
     nets came from which season's work.
-  water mark: A clear high water mark stains the
-    basalt walls at chest-height, well above the
-    current pool's surface, suggesting the lake's
-    higher seasons fill the chamber to that
-    line. The mark glistens faintly with mineral
-    deposit.
-  walls: Sheer black basalt walls rise to a domed
-    ceiling lost in the dark. Several deeper
-    fissures crack the lower courses; the cold
-    current the fishermen feel on certain days
-    above probably moves through one of them.
-  air: The cave's air is colder and stiller here
-    than anywhere behind, with a heavier mineral
-    weight to it and a faint wrong undernote that
-    is unmistakably organic. The air moves slightly
-    each time the water displaces.
 idlemessages:
 - The pool's surface lifts briefly as something heavy below shifts position.
 - A drift of bones at the pool's rim settles further as the air moves.

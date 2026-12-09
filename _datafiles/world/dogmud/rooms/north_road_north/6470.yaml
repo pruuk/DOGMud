@@ -3,7 +3,11 @@ zone: North Road North
 title: The Lake & Ladle, Cellar
 description: >
   Cool air rises to meet you at the foot of the stair, smelling of damp
-  stone, spilled ale and old apples. The cellar runs under the whole common
+  stone, spilled ale and old apples. The steep wooden steps climb through a
+  square opening in the boards overhead, where the trapdoor stands open with
+  its heavy lid folded back out of sight, and the light, noise and warmth of
+  the common room spill down through it with a glimpse of its beams and the glow
+  of its hearth. The cellar runs under the whole common
   room, low enough that a tall traveler has to stoop, and the voices above
   come through the boards as a steady murmur. Ale
   casks stand in a double row along one wall. In
@@ -28,19 +32,9 @@ nouns:
     whatever was set out on it last.
   lantern: A tin lantern with smoked glass, hung low over the counter. It
     lights the plank and the hands above it, and the corners stay dark.
-  stair: Steep wooden steps climb through a square opening into the noise
-    and warmth of the common room.
-  opening: A square opening in the boards overhead, where the trapdoor
-    stands open at the top of the stair. Light and noise from the common
-    room spill down through it.
-  trapdoor: The trapdoor at the top of the stair stands open, its heavy
-    lid folded back out of sight. Through it you can see the beams of the
-    common room and the glow of its hearth.
 noun_labels:
   counter: Coun- ter
   lantern: Lan- tern
-  opening: Open- ing
-  trapdoor: Trap- door
 idlemessages:
 - Footsteps cross the boards overhead, and a little dust sifts down through
   the gaps.
