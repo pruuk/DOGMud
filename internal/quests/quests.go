@@ -353,6 +353,11 @@ func (r *Quest) Validate() error {
 		}
 	}
 
+	// Actions done early; see early.go.
+	if err := r.validateEarlyQuest(); err != nil {
+		return err
+	}
+
 	// Room text must name who acted; see roomtext.go.
 	if err := r.validateRoomText(); err != nil {
 		return err
