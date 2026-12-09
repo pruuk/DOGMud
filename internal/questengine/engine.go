@@ -2,6 +2,7 @@ package questengine
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"sort"
 	"time"
@@ -505,11 +506,12 @@ func (e *Engine) executeActions(t *indexedTrigger, ctx ActionContext, guard *Eva
 
 			// A look counted early in its own turn leaves out the actor line
 			// the player just read (fireOneEarly). a is a value copy; an
-			// action left with no text at all is skipped, since an empty
-			// action is an error and would abandon the rest.
+			// action left with nothing at all is skipped, since an empty
+			// action is an error and would abandon the rest. Anything else
+			// it carries (a grant, an observer line) still runs.
 			if guard.skipActorOf == t.trigId && a.SendText != "" {
 				a.SendText = ""
-				if a.RoomText == "" {
+				if reflect.ValueOf(a).IsZero() {
 					return true
 				}
 			}

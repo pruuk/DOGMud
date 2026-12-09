@@ -66,6 +66,25 @@ func TestEarly_ALookCountedInItsOwnTurnLeavesOutItsActorLine(t *testing.T) {
 	assert.Equal(t, "Try the stone.", ctx.npcSays[0].Lines[0].Text)
 }
 
+// An action that carries the actor line with a grant loses only the line:
+// the grant still lands and the step opens (the loader accepts the shape).
+func TestEarly_ALookCountedInItsOwnTurnKeepsAGrantBesideItsActorLine(t *testing.T) {
+	q := earlyQuest701()
+	q.Triggers[1].Actions = []ActionDef{{Grant: "701-examined", SendText: "You turn your hands over."}}
+	e := earlyEngine(q)
+	p := newLookPlayer()
+	ctx := newFullMockActionContext(1, p.fullMockPlayer)
+
+	turn := util.GetTurnCount()
+	lookHands(e, p, ctx)
+	bareLook(e, p, ctx)
+	require.Equal(t, turn, util.GetTurnCount(), "premise: one turn")
+
+	assert.True(t, p.HasQuest("701-examined"), "the grant still lands")
+	assert.Empty(t, p.tokens)
+	assert.Empty(t, ctx.sentTexts, "the player just read it")
+}
+
 // (b) Drained in a later turn: the actor line plays as usual.
 func TestEarly_ALookCountedInALaterTurnSaysItsActorLine(t *testing.T) {
 	e := earlyEngine(earlyQuest701())
