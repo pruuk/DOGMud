@@ -53,6 +53,7 @@ func TestEarly_ALookCountedInItsOwnTurnLeavesOutItsActorLine(t *testing.T) {
 	p := newLookPlayer()
 	ctx := newFullMockActionContext(1, p.fullMockPlayer)
 
+	util.IncrementTurnCount() // never turn 0, where "not stamped" also reads 0
 	turn := util.GetTurnCount()
 	lookHands(e, p, ctx)
 	require.Equal(t, []string{"701-examined"}, p.tokens, "remembered")
@@ -75,6 +76,7 @@ func TestEarly_ALookCountedInItsOwnTurnKeepsAGrantBesideItsActorLine(t *testing.
 	p := newLookPlayer()
 	ctx := newFullMockActionContext(1, p.fullMockPlayer)
 
+	util.IncrementTurnCount()
 	turn := util.GetTurnCount()
 	lookHands(e, p, ctx)
 	bareLook(e, p, ctx)
@@ -83,6 +85,26 @@ func TestEarly_ALookCountedInItsOwnTurnKeepsAGrantBesideItsActorLine(t *testing.
 	assert.True(t, p.HasQuest("701-examined"), "the grant still lands")
 	assert.Empty(t, p.tokens)
 	assert.Empty(t, ctx.sentTexts, "the player just read it")
+}
+
+// A search counted early in its own turn leaves out its actor line too.
+func TestEarly_ASearchCountedInItsOwnTurnLeavesOutItsActorLine(t *testing.T) {
+	q := earlyQuest701()
+	q.Triggers[1].Event = quests.EventSearchAt
+	e := earlyEngine(q)
+	p := newLookPlayer()
+	ctx := newFullMockActionContext(1, p.fullMockPlayer)
+
+	util.IncrementTurnCount()
+	turn := util.GetTurnCount()
+	e.Notify(quests.EventSearchAt, EventDetails{UserId: 1, Noun: "hands"}, p, ctx)
+	require.Equal(t, []string{"701-examined"}, p.tokens, "remembered")
+	bareLook(e, p, ctx)
+	require.Equal(t, turn, util.GetTurnCount(), "premise: one turn")
+
+	assert.True(t, p.HasQuest("701-examined"))
+	assert.Empty(t, ctx.sentTexts, "the player just read it")
+	assert.Len(t, ctx.npcSays, 1, "Dewey still speaks")
 }
 
 // (b) Drained in a later turn: the actor line plays as usual.
@@ -107,6 +129,7 @@ func TestEarly_ACommandCountedInItsOwnTurnSaysItsActorLine(t *testing.T) {
 	p := newEarlyPlayer()
 	ctx := newFullMockActionContext(1, p.fullMockPlayer)
 
+	util.IncrementTurnCount()
 	turn := util.GetTurnCount()
 	doCommand(e, p, ctx, "trip")
 	doCommand(e, p, ctx, "spike")
