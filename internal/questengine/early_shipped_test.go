@@ -75,6 +75,11 @@ func TestEarlyShipped_WhoOptsIn(t *testing.T) {
 		"28 command_issued spells",
 		"28 command_issued status",
 		"28 look_at hands",
+		"31 command list line",
+		"32 command consider",
+		"32 mob_death 9109 line",
+		"32 command kick line",
+		"32 command combatverbosity",
 	}
 	sort.Strings(want)
 	require.Equal(t, want, got)
@@ -133,4 +138,40 @@ func lastSent(ctx *orderedCtx) string {
 		return ""
 	}
 	return ctx.sentTexts[len(ctx.sentTexts)-1]
+}
+
+// Quest 31: Onna's list looked over before the school counts on reaching it.
+func TestEarlyShipped_31ListBeforeTheSchool(t *testing.T) {
+	const file = "31-find_your_footing.yaml"
+	e, p, ctx := newShippedEarlyWalk(t, file, "start", 5207)
+	e.Notify("command", EventDetails{UserId: 1, RoomId: 5207, Command: "list"}, p, ctx)
+	require.Equal(t, "start", p.step())
+	require.Equal(t, []string{"31-list"}, p.tokens)
+
+	e.Notify("room_enter", EventDetails{UserId: 1, RoomId: 5213}, p, ctx)
+	require.Equal(t, "list", p.step())
+	require.Empty(t, p.tokens)
+	requireCountedEarly(t, *loadShippedQuest(t, file, 31), ctx, "31-list")
+	require.Contains(t, lastSent(ctx), "type buy cotton shirt")
+}
+
+// Quest 32, Malia's pattern in the Drill Yard: the dummy fought, kicked and
+// the detail set before the consider. The consider counts them all, in
+// step order.
+func TestEarlyShipped_32TheFightBeforeTheConsider(t *testing.T) {
+	const file = "32-first_blood.yaml"
+	e, p, ctx := newShippedEarlyWalk(t, file, "wield", 5227)
+	in := func(event string, d EventDetails) { d.UserId, d.RoomId = 1, 5227; e.Notify(event, d, p, ctx) }
+
+	in("command", EventDetails{Command: "kick", MobId: 9109, TargetKind: "mob"})
+	in("mob_death", EventDetails{MobId: 9109})
+	in("command", EventDetails{Command: "combatverbosity"})
+	require.Equal(t, "wield", p.step())
+	require.ElementsMatch(t, []string{"32-strike", "32-special", "32-verbosity"}, p.tokens)
+
+	in("command", EventDetails{Command: "consider", MobId: 9109, TargetKind: "mob"})
+	require.Equal(t, "verbosity", p.step())
+	require.Empty(t, p.tokens)
+	requireCountedEarly(t, *loadShippedQuest(t, file, 32), ctx, "32-strike", "32-special", "32-verbosity")
+	require.Contains(t, lastSent(ctx), "type talk vorn")
 }

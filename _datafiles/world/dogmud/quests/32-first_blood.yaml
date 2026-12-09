@@ -159,8 +159,11 @@ triggers:
   # sized_up: consider, before the fight. The command event goes out only
   # once its target resolves, so consider while the dummy is down does not
   # count.
+  # Counts early (plan 2): sizing up the dummy before the cudgel is in hand
+  # is the same lesson. Its own line reads right late.
   - event: command
     command: consider
+    counts_early: true
     conditions:
       has: ["32-wield"]
       missing: ["32-sized_up"]
@@ -169,8 +172,14 @@ triggers:
       - actor: "Now you know what you face. Fight it: type attack dummy."
 
   # strike: the training dummy (9109) falls.
+  # Counts early (plan 2): the dummy fight before the consider still teaches
+  # the fight.
   - event: mob_death
     mob: 9109
+    counts_early: true
+    early_line: >-
+      You already beat the training dummy. When a new one stands up in the
+      yard, type kick dummy.
     conditions:
       has: ["32-sized_up"]
       missing: ["32-strike"]
@@ -182,8 +191,16 @@ triggers:
 
   # special: kick or trip. Both send the command event only once the move
   # resolves against a target, so a refused move does not count.
+  # Counts early (plan 2): a kick in the dummy fight is the special move.
+  # Kick is the one Vorn's hint teaches, so trip below does not opt in (one
+  # opted-in trigger per step).
   - event: command
     command: kick
+    counts_early: true
+    early_line: >-
+      Your kick in the fight counts as the special move. Now choose how much
+      combat detail you see: type set combatverbosity and a level: full,
+      medium or light.
     conditions:
       has: ["32-strike"]
       missing: ["32-special"]
@@ -206,8 +223,11 @@ triggers:
 
   # verbosity: set combatverbosity fires a logical "combatverbosity" command
   # event (set.go).
+  # Counts early (plan 2): a setting, chosen whenever. Its own line reads
+  # right late.
   - event: command
     command: combatverbosity
+    counts_early: true
     conditions:
       has: ["32-special"]
       missing: ["32-verbosity"]
