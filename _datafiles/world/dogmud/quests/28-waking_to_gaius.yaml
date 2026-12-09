@@ -169,6 +169,14 @@ rewards:
     Dewey's hand is steady on your shoulder, and his voice is warm, already
     a little proud. You are awake now, and the world is real.
 
+# Every lesson that is an action counts early (counts_early, owner
+# 2026-12-09): one done before its lesson is remembered and counts the moment
+# the lesson opens, so a player who trips the effigy during the spike lesson
+# is not made to trip again. Each lesson's own line names the next lesson, so
+# a burst ends on the live one. Only the triggers marked counts_early count
+# early: the flee, the talk, look dewey, the token pickup and the room
+# entries do not, and neither does hint, which needs only 28-start and so can
+# never come early (the loader refuses counts_early there).
 triggers:
   # ── 6258 The Threshold: greet, hint, look, look hands, north ──
   # The greeting grants nothing (#375 phase 7): quest 28 starts at Dewey's
@@ -229,10 +237,11 @@ triggers:
   # action, never on the words typed (O14, 2026-12-04): a look at Dewey by any
   # means (look dewey, a button's look #N) raises command look aimed at him,
   # inside the look, and the room word hands is the look_at trigger below
-  # (O19). One action per step (#375 phase 7): a player who types look hands
-  # before a bare look is taught look first by the bare-look trigger below
-  # (both of these need 28-looked, so neither fires yet), then looks at their
-  # hands again.
+  # (O19). A player who types look hands before a bare look counts both
+  # lessons in that one look: the hands look_at is not open yet, so it is
+  # remembered (counts_early) and the look goes on; the bare-look trigger
+  # below then opens 28-looked, and the hands lesson counts at once. Only the
+  # hands trigger counts early for 28-examined (one per step).
   - event: command          # O14: looking at Dewey, typed or pressed
     command: look
     mob: 9491
@@ -257,6 +266,7 @@ triggers:
   - event: look_at
     room: 6258
     noun: hands
+    counts_early: true
     conditions:
       has: [28-looked]
       missing: [28-examined]
@@ -277,11 +287,15 @@ triggers:
                 under your feet. Type look stone."}
 
   # The bare look. It matches look hands and look dewey too; the look at
-  # Dewey is raised inside the look and command_issued after it, and the
-  # hands look_at ends the command, so neither can follow this grant in the
-  # same command.
+  # Dewey is raised inside the look and command_issued after it, so look
+  # dewey cannot follow this grant in the same command. A hands look_at that
+  # fires ends the command; one typed before this lesson is not open yet, so
+  # it is remembered (counts_early) and counts right after this grant, in the
+  # same command. The look has just printed the hands text, so the hands
+  # lesson's description is not repeated; Dewey's lines still play.
   - event: command_issued
     command: look
+    counts_early: true
     conditions:
       has: [28-hinted]
       missing: [28-looked]
@@ -364,6 +378,7 @@ triggers:
   # The pools and reservation in plain words (owner ruling 2026-10-17).
   - event: command_issued
     command: status
+    counts_early: true
     conditions:
       has: [28-status_prompt]
       missing: [28-statused]
@@ -391,6 +406,7 @@ triggers:
 
   - event: command_issued
     command: skills
+    counts_early: true
     conditions:
       has: [28-statused]
       missing: [28-skilled]
@@ -405,6 +421,7 @@ triggers:
 
   - event: command_issued
     command: spells
+    counts_early: true
     conditions:
       has: [28-skilled]
       missing: [28-spelled]
@@ -423,6 +440,7 @@ triggers:
   - event: command
     command: cast
     noun: chrysalis-glow
+    counts_early: true
     conditions:
       has: [28-spelled]
       missing: [28-glowed]
@@ -464,6 +482,7 @@ triggers:
 
   - event: command_issued
     command: inventory
+    counts_early: true
     conditions:
       has: [28-got]
       missing: [28-invd]
@@ -477,6 +496,7 @@ triggers:
 
   - event: command_issued
     command: help
+    counts_early: true
     conditions:
       has: [28-invd]
       missing: [28-helped]
@@ -512,6 +532,7 @@ triggers:
   # The same goes for every step below whose command can be refused.
   - event: command
     command: say
+    counts_early: true
     conditions:
       has: [28-speaks_prompt]
       missing: [28-said]
@@ -560,6 +581,7 @@ triggers:
 
   - event: command
     command: warcry
+    counts_early: true
     conditions:
       has: [28-proving_prompt]
       missing: [28-warcried]
@@ -574,6 +596,7 @@ triggers:
 
   - event: command_issued
     command: conditions
+    counts_early: true
     conditions:
       has: [28-warcried]
       missing: [28-saw_conditions]
@@ -589,6 +612,7 @@ triggers:
 
   - event: command_issued
     command: cooldowns
+    counts_early: true
     conditions:
       has: [28-saw_conditions]
       missing: [28-checked_cooldowns]
@@ -603,6 +627,7 @@ triggers:
   - event: command          # O14: sizing up the effigy, typed or pressed
     command: consider
     mob: 9614
+    counts_early: true
     conditions:
       has: [28-checked_cooldowns]
       missing: [28-considered]
@@ -625,6 +650,7 @@ triggers:
   - event: command          # O14: a fight started on the effigy, typed or pressed
     command: attack
     mob: 9614
+    counts_early: true
     conditions:
       has: [28-considered]
       missing: [28-attacked]
@@ -645,6 +671,7 @@ triggers:
   - event: command
     command: cast
     noun: conviction-spike
+    counts_early: true
     conditions:
       has: [28-attacked]
       missing: [28-cast_spike]
@@ -666,6 +693,7 @@ triggers:
   # and trip.go reports that case as a trip so the step cannot soft-lock.
   - event: command
     command: trip
+    counts_early: true
     conditions:
       has: [28-cast_spike]
       missing: [28-tripped]

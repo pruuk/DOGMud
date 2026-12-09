@@ -4,9 +4,7 @@ import (
 	"fmt"
 
 	"github.com/GoMudEngine/GoMud/internal/items"
-	"github.com/GoMudEngine/GoMud/internal/narration"
 	"github.com/GoMudEngine/GoMud/internal/quests"
-	"github.com/GoMudEngine/GoMud/internal/textutil"
 )
 
 // ItemCarrier is implemented by player states that can tell whether an item is
@@ -69,7 +67,7 @@ func (e *Engine) heldAtStepStart(d EventDetails, player PlayerState, ctx ActionC
 		}
 		line := heldLine(t.def)
 		result.merge(e.fire("held", t, d, player, ctx, guard, func() {
-			ctx.Narrate(narration.Variants{Actor: textutil.Pool(line)})
+			sayActor(ctx, line)
 		}))
 	}
 	return result

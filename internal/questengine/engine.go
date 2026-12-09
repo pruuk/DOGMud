@@ -2,6 +2,7 @@ package questengine
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"sort"
 	"time"
@@ -26,6 +27,9 @@ type indexedTrigger struct {
 	// for a trigger without a count.
 	countStep string
 	countKey  string
+	// earlyToken is the step a counts_early trigger grants
+	// (quests.TriggerDef.EarlyGrant, early.go); empty for any other trigger.
+	earlyToken string
 }
 
 // Engine holds quest definitions and a trigger index for fast lookup by event type.
@@ -41,6 +45,10 @@ type Engine struct {
 	// starts (heldAtStepStart). They are in triggerIndex too, where a real
 	// gain or wield still matches them.
 	heldByQuest map[int][]*indexedTrigger
+	// counts_early triggers by quest id, in file order, read as a step
+	// starts (drainEarly). They are in triggerIndex too, where the
+	// action itself still matches them.
+	earlyByQuest map[int][]*indexedTrigger
 }
 
 // NewEngine creates an empty quest engine.
@@ -51,6 +59,7 @@ func NewEngine() *Engine {
 		exploreByArea:  make(map[string][]*indexedTrigger),
 		exploreByQuest: make(map[int][]*indexedTrigger),
 		heldByQuest:    make(map[int][]*indexedTrigger),
+		earlyByQuest:   make(map[int][]*indexedTrigger),
 	}
 }
 
@@ -75,6 +84,9 @@ func (e *Engine) RegisterQuest(q *QuestDef) {
 		}
 		if t.PlainItemGain() || t.PlainEquip() {
 			e.heldByQuest[q.QuestId] = append(e.heldByQuest[q.QuestId], it)
+		}
+		if it.earlyToken = t.EarlyGrant(); it.earlyToken != "" {
+			e.earlyByQuest[q.QuestId] = append(e.earlyByQuest[q.QuestId], it)
 		}
 	}
 }
@@ -167,9 +179,9 @@ func (r *NotifyResult) merge(o NotifyResult) {
 
 // evaluate is the internal recursive function that matches triggers and
 // executes actions. It chains through quest_granted events when tokens are
-// granted, and a quest_granted event is also a step start: the granted
-// quest's explore triggers are checked against the map (#375 phase 3b
-// slice 4).
+// granted, and a quest_granted event is also a step start (atStepStart,
+// stepstart.go): the granted quest's explore steps already explored, items
+// already held or worn, and actions already done.
 func (e *Engine) evaluate(eventType string, details EventDetails, player PlayerState, ctx ActionContext, guard *EvalGuard) NotifyResult {
 	if !guard.PushDepth() {
 		return NotifyResult{}
@@ -183,8 +195,7 @@ func (e *Engine) evaluate(eventType string, details EventDetails, player PlayerS
 	}
 
 	if eventType == "quest_granted" && details.QuestToken != "" {
-		result.merge(e.exploreAtStepStart(details, player, ctx, guard))
-		result.merge(e.heldAtStepStart(details, player, ctx, guard))
+		result.merge(e.atStepStart(details, player, ctx, guard))
 	}
 
 	return result
@@ -194,12 +205,19 @@ func (e *Engine) evaluate(eventType string, details EventDetails, player PlayerS
 // count, then (when it fires) onFire, its actions, item consumption and the
 // quest_granted chain of every token granted. It is the one firing path:
 // evaluate and the explore checks both use it, so an explore step is
-// guarded, marked and chained exactly as any other trigger.
+// guarded, marked and chained exactly as any other trigger. When the
+// conditions fail on the trigger's own event it calls rememberEarly, and
+// once the actions have run it calls forgetEarly (early.go).
 func (e *Engine) fire(eventType string, t *indexedTrigger, details EventDetails, player PlayerState, ctx ActionContext, guard *EvalGuard, onFire func()) NotifyResult {
 	result := NotifyResult{}
 
 	// Condition evaluation, and the side gate (#958)
 	if !e.triggerOpen(t, player) {
+		// An action done before its step may count when the step opens
+		// (early.go). Only the trigger's own event is an action.
+		if eventType == t.def.Event {
+			e.rememberEarly(t, player)
+		}
 		return result
 	}
 
@@ -232,6 +250,7 @@ func (e *Engine) fire(eventType string, t *indexedTrigger, details EventDetails,
 
 	// Execute actions
 	grantedTokens := e.executeActions(t, ctx, guard, details.UserId)
+	forgetEarly(t, player)
 
 	result.Handled = true
 
@@ -481,6 +500,18 @@ func (e *Engine) executeActions(t *indexedTrigger, ctx ActionContext, guard *Eva
 			if a.Grant != "" {
 				if !guard.MarkGranted(a.Grant) {
 					LogVerboseF(userId, "skipping duplicate grant %s", a.Grant)
+					return true
+				}
+			}
+
+			// A look counted early in its own turn leaves out the actor line
+			// the player just read (fireOneEarly). a is a value copy; an
+			// action left with nothing at all is skipped, since an empty
+			// action is an error and would abandon the rest. Anything else
+			// it carries (a grant, an observer line) still runs.
+			if guard.skipActorOf == t.trigId && a.SendText != "" {
+				a.SendText = ""
+				if reflect.ValueOf(a).IsZero() {
 					return true
 				}
 			}

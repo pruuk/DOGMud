@@ -168,6 +168,9 @@ func (c *Character) GiveQuestToken(questToken string) bool {
 	if quests.IsTokenAfterOnPath(currentToken, questToken, c.GetQuestFlag) {
 		c.QuestProgress[questId] = newStep
 		c.clearQuestStepCounts(questId)
+		if newStep == `end` {
+			c.clearQuestEarly(questId)
+		}
 		// A secret quest is a hidden marker the player never sees, so it must
 		// not steal the focus (hint, Quests panel, minimap marker) from the
 		// quest the player is actually working on.
@@ -196,6 +199,7 @@ func (c *Character) MarkOpened() {
 		c.QuestProgress = make(map[int]string)
 	}
 	c.QuestProgress[awakeningQuestId] = `end`
+	c.clearQuestEarly(awakeningQuestId)
 }
 
 // QuestStepCount is the saved count: N progress of one count trigger on its
@@ -241,6 +245,7 @@ func (c *Character) ClearQuestToken(questToken string) {
 
 	delete(c.QuestProgress, questId)
 	c.clearQuestStepCounts(questId)
+	c.clearQuestEarly(questId)
 	// A removed quest must not come back off the shelf on the next accept.
 	delete(c.ShelvedQuests, questId)
 	if len(c.ShelvedQuests) == 0 {
@@ -420,6 +425,7 @@ func (c *Character) QuestOpen(q *quests.Quest) bool {
 func (c *Character) RenameQuestSteps(renames map[string]string) {
 	renameQuestSteps(c.QuestProgress, renames)
 	renameQuestSteps(c.ShelvedQuests, renames)
+	c.renameQuestEarly(renames)
 }
 
 func renameQuestSteps(progress map[int]string, renames map[string]string) {
@@ -428,18 +434,36 @@ func renameQuestSteps(progress map[int]string, renames map[string]string) {
 	}
 	for qid, step := range progress {
 		tok := quests.PartsToToken(qid, step)
-		for hops := 0; hops < len(renames); hops++ {
-			n, ok := renames[tok]
-			if !ok {
-				break
-			}
-			tok = n
-		}
-		nid, nstep := quests.TokenToParts(tok)
-		if nid == qid {
-			progress[qid] = nstep
+		if n := renamedToken(tok, renames); n != tok {
+			_, progress[qid] = quests.TokenToParts(n)
 		}
 	}
+}
+
+// renamedToken follows tok through the step-id manifest's renames, chains
+// included. A rename that changes the quest id is ignored: a step cannot move
+// between quests, so tok comes back unchanged.
+func renamedToken(tok string, renames map[string]string) string {
+	qid, _ := quests.TokenToParts(tok)
+	n := followRenames(tok, renames)
+	if nid, _ := quests.TokenToParts(n); nid != qid {
+		return tok
+	}
+	return n
+}
+
+// followRenames follows key through a rename manifest (old -> new), chains
+// included (a->b, b->c); the hop limit of len(renames) stops a cycle. Quest
+// steps (renamedToken) and heard topics (RenameHeardTopics) both use it.
+func followRenames(key string, renames map[string]string) string {
+	for hops := 0; hops < len(renames); hops++ {
+		next, ok := renames[key]
+		if !ok {
+			break
+		}
+		key = next
+	}
+	return key
 }
 
 // RetiredQuestSteps lists, sorted, the saved current steps that the step-id

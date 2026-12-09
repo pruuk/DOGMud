@@ -42,6 +42,16 @@ what a trigger *does*, you edit this package.
   worn slot); a state without it never counts. A behaviour tree's
   `grant_quest` sets its token before the step-start check, so a step a tree
   starts gets no held-item check; start such a step from a topic or trigger.
+  Its line is said through `sayActor`.
+- **early.go**: `EarlyRecorder`, `earlyPass`, `rememberEarly`,
+  `forgetEarly`, `queueEarly`, `drainEarly`, `fireOneEarly`,
+  `lookedThisTurn`: actions done early (`counts_early`, spec 2026-12-09).
+  Everything about the feature is here; a trigger's step comes from
+  `quests.TriggerDef.EarlyGrant`, shared with the loader.
+- **stepstart.go**: `atStepStart`, the one step-start entry point: explore,
+  then held, then early, on every `quest_granted`; and `sayActor`, the one
+  helper that tells the player a step-start line (the explored, held and early
+  lines all say theirs through it).
 - **progress.go**: `Engine.StepProgress`, `ProgressLine`,
   `Engine.UserStepProgress` (the "Progress: 2 of 5" line).
 - **dryrun.go**: `WouldFire` (side-effect-free "would Notify fire?") and
@@ -218,9 +228,10 @@ player's map, so rooms seen before the quest count and a room crossed in the
 dark does not. It is checked at two moments only: `CheckExplore`, raised by
 `NotifyRoomMapped` when `actions.MarkRoomMappedIfSeen` newly maps a room
 (`internal/guards/room_mapped_guard_test.go` keeps every caller raising it), and
-`exploreAtStepStart`, inside `evaluate` when a `quest_granted` token starts the
-step. Both go through `fire`, so an explore step is guarded, marked and chained
-like any trigger. The default line when the area is already explored at step
+`exploreAtStepStart`, called from `atStepStart` (`stepstart.go`) when a
+`quest_granted` token starts the step. Both go through `fire`, so an explore
+step is guarded, marked and chained like any trigger. Its start-of-step line
+is said through `sayActor`. The default line when the area is already explored at step
 start (`exploredLine`) is "You already know every corner of <area name>." for
 `all` and "You have already seen enough of <area name>." for N; `explored_line`
 overrides it. A player state without `MapReader` never satisfies an explore
@@ -248,6 +259,53 @@ count, actions, chain); `evaluate` and `CheckExplore` both use it. `guardedRun`
 outside every area (the accessor narrowing more than pays for the area
 filter); with 50 synthetic area triggers added, 1.05 us outside the area and
 2.6 us inside it.
+
+### Actions done early (`early.go`, spec 2026-12-09)
+
+A `counts_early` trigger (loader rules in `quests/early.go`) is remembered
+when its action comes before its step, and fires when the step opens.
+
+- **Remember.** `fire` calls `rememberEarly` when `triggerOpen` fails, and
+  only for the trigger's own event (never for the synthetic `held`,
+  `explore` or `early` replays). It records the trigger's step token when the
+  player holds the quest (its first step, not `end`), does not hold the step,
+  and no `missing` condition blocks it.
+- **Forget.** `fire` calls `forgetEarly` after the actions run: every
+  remembered step the trigger's grants have now given the player is dropped,
+  whether or not that trigger counts early. `fireOneEarly` also drops a
+  remembered step the player already holds. A token is never forgotten
+  before its step is held.
+- **Fire.** `drainEarly`, from the outermost `atStepStart`, fires the queued
+  quests' remembered triggers in file order through `fire` (event
+  `"early"`), saying `early_line` through `onFire` (and `sayActor`), until
+  none can fire.
+- **A look read once.** A `look_at` or `search_at` trigger whose token was
+  remembered in the current game turn (`EarlyRecorder.RememberedEarlyAt` ==
+  `util.GetTurnCount()`) counts within the command the player typed it in,
+  which has just printed that text. `fireOneEarly` sets
+  `EvalGuard.skipActorOf` to its `trigId` around that one `fire`, and
+  `executeActions` runs a copy of each action with `SendText` emptied (an
+  action left with no text is skipped). Its grant, `npc_say` and
+  `early_line` still play; nested fires have other trigger ids. Owner ruling
+  2026-12-09 ("3 is fine"). Tests:
+  `TestEarly_ALookCountedInItsOwnTurnLeavesOutItsActorLine` and its two
+  siblings in `early_lookturn_test.go`.
+- **Flat, not nested.** `EvalGuard.early` (`earlyPass`) is marked by the
+  outermost `atStepStart` on entry; every step start nested inside it
+  (opened by a held, explore or remembered grant) runs its own explore and
+  held checks and only queues its quest for the early pass. The outermost
+  drains the queue last. So every remembered step fires one level below the
+  outermost step start, however many there are; grants made by the steps a
+  burst opens nest as usual below that. Tests:
+  `TestEarly_ABurstStaysOneLevelDeep`,
+  `TestEarly_AHeldGrantAtTheOuterStepStartDoesNotDeepenTheBurst`,
+  `TestEarly_ADepthStopKeepsTheMemory`.
+- **State.** `EarlyRecorder` (`RememberEarly`, `RemembersEarly`,
+  `ForgetEarly`, `RememberedEarlyAt`) is optional on the player state;
+  `GameBridge` implements it on the character (`Character.QuestEarly`, and
+  the unsaved turn of each token). A state without it, such as the
+  walkthrough's `walkPlayer` and every test mock but `earlyMemo`, remembers
+  nothing, so the walkthrough's skip probes are unchanged.
 
 ### Destinations (#375 phase 4)
 
@@ -362,6 +420,13 @@ about 190 ns/op. The map search is benchmarked in `internal/mapper`.
 That last step is what makes quest chains work: granting `10-end` can
 immediately fire the trigger that grants `11-start`.
 
+A `quest_granted` event is also a step start: after its triggers run,
+`evaluate` calls `atStepStart` (`stepstart.go`), which does three things in
+order: `exploreAtStepStart` (explore steps already explored), `heldAtStepStart`
+(items already held or worn), then `queueEarly` and, at the outermost step
+start only, `drainEarly` (remembered actions done early). Each says its line
+through `sayActor`.
+
 Step 1 is `fieldMatches`, computed once up front because it depends only on
 the event. Steps 2 and 3 stay inside the loop: an earlier trigger's actions
 and chains change the player state a later trigger's conditions read, and a
@@ -385,6 +450,12 @@ One guard per `Notify` call. It is the only thing standing between a circular
 quest chain and an infinite recursion, and its trace is what gets logged when
 the depth limit trips.
 
+A refused `PushDepth` takes no level: `evaluate` and `CheckExplore` return
+without `PopDepth` when it refuses, so keeping the increment would leave the
+guard a level deep for the rest of the chain. The guard also carries `early`
+(`earlyPass`, `early.go`): the flat early loop's running mark and queue of
+quests whose steps opened.
+
 Config: `Balance.QuestChainDepthLimit` (max recursion) and
 `Balance.QuestPerformanceWarnMs` (slow-evaluation warning threshold).
 
@@ -397,6 +468,10 @@ gold, text, mob and item spawning, spell teaching, skill training, stat
 increases, recipe learning, conditions, teleport, exit locking, quest flags, faction
 rep, mutation grants, hidden-noun discovery, NPC dialogue queueing, and timed
 sequences.
+
+It also implements `EarlyRecorder` (`RememberEarly`, `RemembersEarly`,
+`ForgetEarly`, `RememberedEarlyAt`) on the character's `QuestEarly`, so
+actions done early survive logout.
 
 `DiscoverHiddenNoun(key)` backs the `discover` action (#375 phase 3a): it
 records `Character.AddDiscovery(roomId, key)` on the bridge's own room id, the
@@ -455,6 +530,13 @@ own, unrelated action param.)
 
 ## Gotchas
 
+- A new step-start check goes in `atStepStart` (`stepstart.go`), never
+  straight into `evaluate`, and before `queueEarly`. A check that can grant
+  must tolerate running nested inside the outermost step start, where the
+  early pass only queues.
+- A remembered look or search that counts in the same game turn it was
+  remembered in skips its `actor` line (`EvalGuard.skipActorOf`, early.go).
+  The turn is not saved: a token loaded from a save reads 0.
 - **Zero and empty trigger fields are wildcards.** `matchTriggerFields` skips
   any filter where the value is `0` or `""`. A trigger with `mob: 0` matches
   *every* mob, not "no mob". Omitting a field widens the trigger.

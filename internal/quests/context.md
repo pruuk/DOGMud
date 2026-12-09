@@ -292,6 +292,69 @@ Users of the helpers: `Character.HasQuest` and `GiveQuestToken`
 `questloop`'s one-action rule, the walkthrough's player, `cmd/dialoguecheck`,
 the `quests` command and the GMCP Char quest payload.
 
+### Actions done early (`early.go`, spec 2026-12-09)
+
+`counts_early: true` on a trigger means: an action done before its step is
+remembered (on the character, `Character.QuestEarly`) and counts the moment
+the step opens. `early_line: <text>` is said when it counts that way, before
+the trigger's own actions. The engine side is `questengine/early.go`.
+
+`validateEarly` refuses `counts_early` unless:
+
+- the event is `command`, `command_issued`, `look_at`, `search_at` or
+  `mob_death` (an action the player takes);
+- the trigger grants exactly one step, of its own quest, and that step has no
+  `branch` (a remembered action never chooses a side);
+- it has no `count`;
+- its conditions are only `has` and `missing`, and every `has` names a step
+  of its own quest (other conditions would be judged when the step opens, not
+  when the action happened);
+- its actions are only `grant`, `actor` and `npc_say` (they run when the step
+  opens, in the room where it opened);
+- the quest has an `end` step (the memory is cleared there);
+- its `has` names a step after the quest's first one (remembering needs the
+  first step held, so a trigger that needs only that step, or no step, fires
+  whenever it could be remembered and `counts_early` would do nothing).
+
+`validateEarlyQuest` also refuses two `counts_early` triggers that grant one
+step: the memory records the step, not which action happened, so a replay
+would play the first trigger's lines even if the player did the other.
+Opt in one of them. `validateEarly` refuses `early_line` without
+`counts_early`. `TriggerDef.EarlyGrant()` is the step a `counts_early`
+trigger grants ("" for any other trigger); the loader and the engine
+(`questengine` builds its early index from it) both read it.
+
+`unification_equivalence_test.go` freezes the old trigger shape
+(`oldTriggerDef`); `counts_early` and `early_line` are two of its new keys.
+
+**Only while the quest is held.** An action counts early only after the
+quest is taken and before it ends. One done before the player takes the
+quest, or while it is set aside, is not remembered. So a line that promises
+"it will count" fits only a step the player reaches while holding the quest
+(quest 33's "does not count yet" kills need `33-start`).
+
+**When to opt in.** A step whose action can sensibly happen before it is
+asked for: a kill in a kill chain, a lesson command. **When not.** A step that
+means "after the one before" (a clue found only once the story points at it,
+a hand-in, a step whose line would lie if it came first). Owner ruling
+2026-12-09: quests 35, 38, 42, 45, 50, 51, 55, 59, 99, 100 and the story
+chains (14, 19, 20, 60, 63, 65, 67 to 77) stay as they are.
+
+**Writing the lines.** When a remembered step fires, the player reads its
+`early_line` (if any) and then its own `actor` and `npc_say` lines, at the
+moment the step opens. An `npc_say` is spoken only if that NPC is in the
+room where the step opens. Give the trigger an `early_line` when its own line
+would read wrong late ("You took down the scout" is fine; "Now go and find
+the scout" is not). A `look_at` or `search_at` trigger that counts early in
+the same command it was typed in (the same game turn) leaves out its `actor`
+line, which the player has just read; its `npc_say` and `early_line` still
+play, and a later command plays the `actor` line as usual (owner ruling
+2026-12-09). Several remembered steps fire in step order: the loop
+fires the first open one in file order, and each one's `has` names the step
+before it, so only the next step can open (where two could open at once,
+file order decides). The last line read should name what is live now. The lines keep their `delay`s, so
+a long burst of `npc_say` lines takes as long to play as the lessons would.
+
 ## Quest Discovery and Management
 
 ### Quest Retrieval

@@ -21,6 +21,20 @@ func TestEvalGuard_DepthLimit(t *testing.T) {
 	assert.True(t, g.DepthExceeded())
 }
 
+// A refused push takes no level: callers return without PopDepth when the
+// push fails (evaluate, explore), so a refusal that kept its increment would
+// leave the guard one level deep for the rest of the chain, and every later
+// evaluation at a depth that fits would be refused too.
+func TestEvalGuard_ARefusedPushTakesNoLevel(t *testing.T) {
+	g := NewEvalGuard(1)
+	assert.True(t, g.PushDepth())
+	assert.False(t, g.PushDepth())
+	assert.Equal(t, 1, g.Depth(), "the refused push left the depth where it was")
+	g.PopDepth()
+	assert.True(t, g.PushDepth(), "a sibling at a depth that fits still runs")
+	assert.True(t, g.DepthExceeded(), "the earlier refusal is still recorded")
+}
+
 func TestEvalGuard_PopDepth(t *testing.T) {
 	g := NewEvalGuard(10)
 	g.PushDepth()

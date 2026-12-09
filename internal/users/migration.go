@@ -49,10 +49,16 @@ func DoQuestStepMigration() {
 }
 
 // migrateQuestSteps runs the step migration over one user's QuestProgress
-// and ShelvedQuests, and reports whether anything changed.
+// and ShelvedQuests, drops a deleted quest's remembered actions
+// (QuestEarly), and reports whether anything changed.
 func migrateQuestSteps(u *UserRecord) bool {
 	changed := migrateQuestStepMap(u.Username, `progress`, u.Character.QuestProgress)
 	if migrateQuestStepMap(u.Username, `shelf`, u.Character.ShelvedQuests) {
+		changed = true
+	}
+	if u.Character.DropDeletedQuestEarly() {
+		mudlog.Info("DoQuestStepMigration", "info",
+			"Removed deleted quests' remembered actions", "user", u.Username)
 		changed = true
 	}
 	if len(u.Character.ShelvedQuests) == 0 {

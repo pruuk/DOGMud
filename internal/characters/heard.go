@@ -30,14 +30,6 @@ func (c *Character) RenameHeardTopics(renames map[string]string) {
 	keys := c.HeardTopics
 	c.HeardTopics = nil
 	for _, k := range keys {
-		// Follow chains (a->b, b->c); the hop limit stops cycles.
-		for hops := 0; hops < len(renames); hops++ {
-			n, ok := renames[k]
-			if !ok {
-				break
-			}
-			k = n
-		}
-		c.MarkHeard(k)
+		c.MarkHeard(followRenames(k, renames))
 	}
 }

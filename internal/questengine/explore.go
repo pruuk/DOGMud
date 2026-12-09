@@ -4,10 +4,8 @@ import (
 	"fmt"
 
 	"github.com/GoMudEngine/GoMud/internal/areas"
-	"github.com/GoMudEngine/GoMud/internal/narration"
 	"github.com/GoMudEngine/GoMud/internal/quests"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
-	"github.com/GoMudEngine/GoMud/internal/textutil"
 )
 
 // MapReader is implemented by player states that can read the player's map
@@ -110,7 +108,7 @@ func (e *Engine) exploreAtStepStart(d EventDetails, player PlayerState, ctx Acti
 		}
 		line := exploredLine(t.def)
 		result.merge(e.fire("explore", t, d, player, ctx, guard, func() {
-			ctx.Narrate(narration.Variants{Actor: textutil.Pool(line)})
+			sayActor(ctx, line)
 		}))
 	}
 	return result

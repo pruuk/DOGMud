@@ -104,6 +104,27 @@ func (b *GameBridge) WearsItem(itemId int) bool {
 	return b.user.Character.WearsItem(itemId)
 }
 
+// RememberEarly keeps the step of an action done early on the character, so
+// it survives logout (early.go).
+func (b *GameBridge) RememberEarly(token string) { b.user.Character.RememberEarly(token) }
+
+// RemembersEarly reports whether the character remembers that step.
+func (b *GameBridge) RemembersEarly(token string) bool {
+	return b.user.Character.RemembersEarly(token)
+}
+
+// ForgetEarly drops a remembered step from the character.
+func (b *GameBridge) ForgetEarly(token string) { b.user.Character.ForgetEarly(token) }
+
+// RememberedEarlyAt is the game turn the character remembered that step in,
+// 0 when unknown (the turn is not saved, so a step remembered before a
+// login reads 0).
+func (b *GameBridge) RememberedEarlyAt(token string) uint64 {
+	return b.user.Character.RememberedEarlyAt(token)
+}
+
+var _ EarlyRecorder = (*GameBridge)(nil)
+
 // GetRoomId returns the room ID this bridge was constructed with.
 func (b *GameBridge) GetRoomId() int {
 	return b.roomId

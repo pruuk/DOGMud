@@ -8,6 +8,8 @@ type EvalGuard struct {
 	visited      map[string]bool // trigger IDs visited in this chain
 	granted      map[string]bool // tokens granted in this chain
 	trace        []string        // chain trace for debugging
+	early        earlyPass       // the step-start loop for actions done early; see early.go
+	skipActorOf  string          // trigger ID whose actor lines this fire leaves out (a look counted in its own turn; fireOneEarly)
 }
 
 func NewEvalGuard(maxDepth int) *EvalGuard {
@@ -18,12 +20,16 @@ func NewEvalGuard(maxDepth int) *EvalGuard {
 	}
 }
 
+// PushDepth enters one level, or refuses when that would pass the limit. A
+// refused push takes no level, because its callers return without PopDepth:
+// keeping the increment left the guard a level deep for the rest of the
+// chain, refusing every later evaluation that would have fit.
 func (g *EvalGuard) PushDepth() bool {
-	g.currentDepth++
-	if g.currentDepth > g.maxDepth {
+	if g.currentDepth+1 > g.maxDepth {
 		g.exceeded = true
 		return false
 	}
+	g.currentDepth++
 	return true
 }
 

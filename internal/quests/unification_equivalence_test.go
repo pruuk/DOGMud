@@ -137,14 +137,19 @@ type oldTriggerDef struct {
 	// distinct, label and explored_line after the unification (quest 45's
 	// cast step uses area). In production field order, so the re-marshal of
 	// a trigger using them matches.
-	Area         string         `yaml:"area,omitempty"`
-	Zone         string         `yaml:"zone,omitempty"`
-	Count        int            `yaml:"count,omitempty"`
-	Distinct     string         `yaml:"distinct,omitempty"`
-	Label        string         `yaml:"label,omitempty"`
-	ExploredLine string         `yaml:"explored_line,omitempty"`
-	Conditions   oldConditions  `yaml:"conditions,omitempty"`
-	Actions      []oldActionDef `yaml:"actions"`
+	Area         string `yaml:"area,omitempty"`
+	Zone         string `yaml:"zone,omitempty"`
+	Count        int    `yaml:"count,omitempty"`
+	Distinct     string `yaml:"distinct,omitempty"`
+	Label        string `yaml:"label,omitempty"`
+	ExploredLine string `yaml:"explored_line,omitempty"`
+	// New keys, not drift: quest actions done early (spec 2026-12-09) added
+	// counts_early and early_line, first shipped by quest 28. Production
+	// field order (held_line sits between and no shipped quest uses it).
+	CountsEarly bool           `yaml:"counts_early,omitempty"`
+	EarlyLine   string         `yaml:"early_line,omitempty"`
+	Conditions  oldConditions  `yaml:"conditions,omitempty"`
+	Actions     []oldActionDef `yaml:"actions"`
 }
 
 type oldConditions struct {

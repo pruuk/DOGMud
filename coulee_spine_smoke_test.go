@@ -279,6 +279,14 @@ func (w *spineWalk) typed(command, rest string) {
 	w.pump()
 }
 
+// fleeRefusedInTheRing asks The Proving's (6262) room tree about a flee, as a
+// typed flee and the deck's Flee both do; true means refused.
+func (w *spineWalk) fleeRefusedInTheRing() bool {
+	return behaviortree.TryRoomBehavior(6262, behaviortree.EventContext{
+		EventType: "room_command", UserId: w.user.UserId, RoomId: 6262, Command: "flee",
+	})
+}
+
 // fleeToLanding is a flee that worked, in the order handlePlayerFlee runs it:
 // the move, the flee's command event from the room fled into, then the room
 // tree's room_enter. Dewey stands in The Landing, as its spawn list has him.
@@ -512,11 +520,7 @@ func TestSmoke_Quest28LookGuideTeachesNothing(t *testing.T) {
 // same answer. A player who set the quest aside may still flee.
 func TestSmoke_FleeInTheRingWaitsForTheLesson(t *testing.T) {
 	const proving = 6262
-	fleeProbe := func(w *spineWalk) bool {
-		return behaviortree.TryRoomBehavior(proving, behaviortree.EventContext{
-			EventType: "room_command", UserId: w.user.UserId, RoomId: proving, Command: "flee",
-		})
-	}
+	fleeProbe := (*spineWalk).fleeRefusedInTheRing
 	for _, at := range []string{
 		"proving_prompt", "warcried", "saw_conditions", "checked_cooldowns", "considered", "attacked", "cast_spike",
 	} {

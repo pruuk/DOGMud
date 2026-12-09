@@ -35,6 +35,8 @@ type TriggerDef struct {
 	Label        string      `yaml:"label,omitempty" json:"label,omitempty"`                 // progress line label for count/distinct
 	ExploredLine string      `yaml:"explored_line,omitempty" json:"explored_line,omitempty"` // distinct: said when the area is already explored at step start
 	HeldLine     string      `yaml:"held_line,omitempty" json:"held_line,omitempty"`         // plain item_gain: said when the step starts with the item already held
+	CountsEarly  bool        `yaml:"counts_early,omitempty" json:"counts_early,omitempty"`   // remembered when its action comes before its step, fired when the step opens (spec 2026-12-09)
+	EarlyLine    string      `yaml:"early_line,omitempty" json:"early_line,omitempty"`       // counts_early: said when a remembered action counts
 	Conditions   Conditions  `yaml:"conditions,omitempty" json:"conditions,omitempty"`
 	Actions      []ActionDef `yaml:"actions" json:"actions"`
 }
@@ -45,6 +47,21 @@ type TriggerDef struct {
 func (t TriggerDef) PlainItemGain() bool {
 	return t.Event == "item_gain" && t.Reason == "" && t.Room == 0 &&
 		t.Area == "" && t.Zone == "" && t.Count == 0
+}
+
+// EarlyGrant is the step a counts_early trigger grants: its first grant
+// (validateEarly refuses any but exactly one), or "" for a trigger that does
+// not count early.
+func (t TriggerDef) EarlyGrant() string {
+	if !t.CountsEarly {
+		return ""
+	}
+	for _, a := range t.Actions {
+		if a.Grant != "" {
+			return a.Grant
+		}
+	}
+	return ""
 }
 
 // PlainEquip reports whether t is an equip command trigger that asks only
