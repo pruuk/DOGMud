@@ -28,6 +28,11 @@ Read from `origin/master` at `f28d0e859` on 2026-12-09.
 | `fire(eventType, t, details, player, ctx, guard, onFire func())` is the one firing path. It checks `triggerOpen` first and returns early when that fails. `onFire` runs just before the actions | `engine.go:198`, `:202` |
 | A trigger whose conditions failed is not marked visited, so a later detail in the same chain can still fire it | `engine.go`, comment in `fire` |
 | `triggerOpen` runs `EvalConditions` and the branch side gate | `engine.go:412` |
+| After its actions, `fire` chains each granted token into a nested `evaluate("quest_granted", ...)` on the same guard | `engine.go:248-257` |
+| `PushDepth` counts nested evaluations and fails once the count passes the limit; `evaluate` then returns an empty result | `internal/questengine/guards.go:21`, `engine.go:174-176` |
+| `GiveQuestToken` moves progress only forward (`IsTokenAfterOnPath`), so a quest never steps back | `internal/characters/quests.go:166` |
+| A `start` grant on a shelved quest resumes it, and the grant still chains `quest_granted`, so the resumed quest gets a step start; the resumed chain gives no items (owner ruling 2) | `internal/questengine/bridge.go:201-203`, `:291`, `:314` |
+| Only quest 11 has branched steps | `grep branch:` over `quests/` on master |
 | `exploreAtStepStart` | `internal/questengine/explore.go:104` |
 | `heldAtStepStart` (PR #1019, not yet merged, extends it to plain equip triggers) | `internal/questengine/held.go:35` |
 | `TriggerDef` already has two step-start lines: `ExploredLine` (`explored_line`) and `HeldLine` (`held_line`) | `internal/quests/triggers.go:36-37` |
@@ -81,11 +86,29 @@ The loader (`quests.Quest.Validate`, beside the `held_line` check) refuses
   `mob_death`;
 - the trigger grants exactly one token, a step of its own quest;
 - it has no `count`;
-- its conditions use only `has` and `missing`. A room, item, flag or gold
-  condition would be judged at the wrong moment, when the step opens rather
-  than when the action happened.
+- its conditions use only `has` and `missing`, and every `has` names a step of
+  its own quest. A room, item, flag or gold condition would be judged at the
+  wrong moment, when the step opens rather than when the action happened. A
+  `has` on another quest would never be retried, because only the trigger's
+  own quest's step starts look at it;
+- its actions are only `grant`, `actor` and `npc_say`. A remembered trigger
+  fires at the step start, with that moment's room and event details, so an
+  action that reads the original event (an item, a mob, a target) would run
+  in the wrong context. These three kinds are all the opted-in triggers carry
+  (scan of quests 28, 31 to 61 and 98 on master);
+- the step it grants is not a branched step (`quests.Paths`, #958). A
+  remembered action must never choose a branch for the player. Only quest 11
+  branches today, and it does not opt in.
 
 It refuses `early_line` without `counts_early`.
+
+**Two triggers that grant one step.** A step can have alternatives. Quest 28
+grants `28-examined` for `look dewey` or `look guide`. Quest 32 grants
+`32-special` for `kick` or `trip`. Quests 36, 39 and 41 have one forage
+trigger per room. Memory is keyed by the step, so either action remembers it,
+and at the step start the first opted-in trigger for that step, in file
+order, fires. Plan 2 checks that each alternative's line reads right whichever
+one the player did.
 
 ### Engine: one file
 
@@ -98,12 +121,31 @@ All the logic lives in `internal/questengine/early.go`:
   - the player holds the quest (its progress exists and is not `end`);
   - the player does not already hold the grant token;
   - no `missing` condition already blocks it.
-- `earlyAtStepStart(details, player, ctx, guard)`: for the quest whose step
-  just opened, it fires every opted-in trigger whose token is remembered, in
-  file order, through `fire`. `onFire` says the `early_line` when there is
-  one. A trigger that fires, or whose token the player now holds, is
-  forgotten. One that still cannot fire stays remembered.
+
+  The same token is remembered once, however often the action repeats.
+- `forgetEarly(t, player)`: called from `fire` on its success path, after
+  the actions ran. A `counts_early` trigger that fires, by any route, drops
+  its token. This is the only place a token is forgotten by the engine, so a
+  token is never forgotten before its grant has landed.
+- `earlyAtStepStart(details, player, ctx, guard)`: a flat loop, run only at
+  the outermost step start of a chain. It repeatedly finds the first opted-in
+  trigger of the quest whose token is remembered and that can fire now, and
+  fires it through `fire`, until none can. `onFire` says the `early_line`
+  when there is one. A token that still cannot fire stays remembered and is
+  tried again at the quest's next step start.
 - `earlyLine(t)`: the line, or none.
+
+**No nesting, so depth stays flat.** `fire` chains every grant into a nested
+`evaluate("quest_granted")`, and when `PushDepth` fails that nested step start
+silently does nothing (`engine.go:248-257`, `guards.go:21`). If remembered
+steps fired from inside each nested step start, a burst would use one level a
+step, and a depth failure partway through would strand the rest: the token
+would still be remembered, but no later step start of that quest would come.
+So the guard carries an `inEarly` flag. `earlyAtStepStart` sets it while its
+loop runs, and a nested step start skips the early pass, though it still runs
+explore and held. The loop at the outer level picks up each newly opened step
+on its next pass. Every remembered step then fires at the same depth, one
+level below the outer step start, however many there are.
 
 A trigger joins the quest's early list when it is registered, in
 `RegisterQuest` beside `heldByQuest` (`e.earlyByQuest`).
@@ -142,19 +184,22 @@ nothing.
 
 ### Chain depth
 
-Each remembered step fires inside the previous one's chain, and every nested
-`evaluate` is one level (`EvalGuard.PushDepth` fails once the count passes
-the limit, `internal/questengine/guards.go:21`). The worst case is quest 28
-with every Proving lesson done before the Proving prompt:
+Every nested `evaluate` is one level, and `PushDepth` fails once the count
+passes the limit (`internal/questengine/guards.go:21`). The shipped limit and
+the Go default are both 10 (`_datafiles/config.yaml:1809`,
+`config.balance.misc.go:145`).
+
+With the flat loop, quest 28's worst case uses 3 levels however many lessons
+were done early:
 
 - the room entry (level 1);
-- the Proving prompt's step start (level 2);
-- the seven lesson grants, warcried through tripped (levels 3 to 9).
+- the Proving prompt's step start, where the loop runs (level 2);
+- each remembered lesson's own step start, which skips the early pass
+  (level 3).
 
-That is 9 levels against the shipped limit of 10, one to spare. A test runs
-the case and asserts `28-tripped`. The shipped value and the Go default are
-both 10 (`config.balance.misc.go:145`), so the test needs no config. If a
-future quest needs more, that is a config change, not a code change.
+A nested design would have needed 9 levels. A test lowers the limit to 3 and
+asserts the whole burst still lands, ending at `28-tripped`. A second test
+lowers it to 2 and asserts that tokens which could not fire stay remembered.
 
 ### What the player sees
 
@@ -172,23 +217,47 @@ future quest needs more, that is a config change, not a code change.
 
 ## Plan 1: engine, save, loader, quest 28
 
-1. `quests`: add `counts_early` and `early_line`, the loader rules, and
-   loader tests for each refusal.
-2. `characters`: add `QuestEarly`, the three methods and the clearing in
-   `ClearQuestToken` and at `end`. Test a save and reload round trip.
+1. `quests`: add `counts_early` and `early_line`, the loader rules, and a
+   loader test for each refusal. That covers the event kind, the grant, a
+   count, other conditions, `has` on another quest, other actions, a branched
+   step, and `early_line` without `counts_early`.
+2. `characters`: add `QuestEarly`, the three methods, and the clearing in
+   `ClearQuestToken` and at `end`. Tests:
+   - a save and reload round trip;
+   - `ClearQuestToken` drops only that quest's tokens;
+   - reaching `end` drops them;
+   - `ShelveQuest` keeps them;
+   - the same token remembered twice is held once.
 3. `questengine`:
-   - `early.go`, `stepstart.go`, `EarlyRecorder` and `GameBridge`.
-   - Unit tests: remembered and fired; not opted in, so not remembered;
-     `missing` blocks it; forgotten once fired; a state without
-     `EarlyRecorder` remembers nothing; file order.
-   - A bridge test through the real character.
+   - `early.go`, `stepstart.go`, `EarlyRecorder`, the `inEarly` guard flag
+     and `GameBridge`. Add `var _ EarlyRecorder = (*GameBridge)(nil)`.
+   - Unit tests:
+     - remembered, then fired when the step opens;
+     - not opted in, so not remembered;
+     - quest not held, so not remembered; quest at `end`, so not remembered;
+     - token already held, so not remembered;
+     - `missing` blocks it;
+     - forgotten once fired, including when it fires normally later in the
+       same chain;
+     - a state without `EarlyRecorder` remembers nothing;
+     - file order among alternatives;
+     - the depth tests from "Chain depth".
+   - Bridge tests through the real character:
+     - a remembered step fires;
+     - a shelved and resumed quest fires its remembered step on resume.
 4. Quest 28: `counts_early: true` on every lesson trigger that grants a step,
    except `flee`, `topic_heard asked_28` and the `item_gain` token step (held
    items already cover that).
-5. The gated spine smoke test: Malia's case, the trip done during the attack
-   lesson, counting when the trip step opens. Also the worst-case chain
-   (every Proving lesson done early) at the shipped depth limit. Each test
-   must be shown to fail without the change.
+5. The gated spine smoke tests:
+   - Malia's case: the trip done during the attack lesson counts when the trip
+     step opens.
+   - The worst case: every Proving lesson done early. Assert `28-tripped`,
+     that the lesson lines print in step order, and that the last line names
+     the flee.
+   - One non-fight lesson done early: `say` before the speaking room, counted
+     there.
+
+   Each test must be shown to fail without the change.
 6. `context.md` for `questengine`, `quests` and `characters`.
 7. Hands-on test by the owner or Malia before merge: player-visible.
 
@@ -219,6 +288,9 @@ step-start block.
 | Only `has` and `missing` conditions may opt in | Other conditions would be checked when the step opens, not when the action happened | Remember the condition result at action time instead. That adds more state |
 | A shelve keeps remembered tokens | It matches counts, and a resumed quest picks up where it left off | Clear them in `ShelveQuest` |
 | Remembered triggers fire in file order | It is deterministic and matches the quest's step order | Order by step order instead. Same result for a straight quest |
+| A flat loop at the outer step start, with an `inEarly` flag on the guard | Nesting strands remembered steps when the depth limit trips (skeptics A-001, checked against `engine.go:248-257`) | Nest and raise `QuestChainDepthLimit`. Fragile, and fails silently |
+| Loader limits a `counts_early` trigger's actions to `grant`, `actor` and `npc_say` | A replay runs with the step start's room and event, not the action's. Those three are all the candidates use | Allow more kinds once a quest needs one, each checked for replay context |
+| Memory is keyed by step, and the first matching alternative fires | A step reached by either of two actions was done whichever one happened | Store which trigger matched as well. That is position-fragile across quest edits |
 | Quest 28 gets no `early_line` | Each lesson line names the next lesson, so the last line printed is the live one | Add lines in Plan 1's content task |
 | `atStepStart` gathers explore, held and early | It is the owner's one-helper ruling applied to all step-start checks, not just the new one | Keep three separate calls. Nothing else changes |
 | Quest 28's `look`, `hint`, `say` and the other non-fight lessons opt in too | The owner opted in quests "where ordering isn't the point", and quest 28 is one | Opt in only the Proving lessons |
