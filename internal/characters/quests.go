@@ -199,6 +199,7 @@ func (c *Character) MarkOpened() {
 		c.QuestProgress = make(map[int]string)
 	}
 	c.QuestProgress[awakeningQuestId] = `end`
+	c.clearQuestEarly(awakeningQuestId)
 }
 
 // QuestStepCount is the saved count: N progress of one count trigger on its
@@ -432,8 +433,10 @@ func renameQuestSteps(progress map[int]string, renames map[string]string) {
 		return
 	}
 	for qid, step := range progress {
-		_, nstep := quests.TokenToParts(renamedToken(quests.PartsToToken(qid, step), renames))
-		progress[qid] = nstep
+		tok := quests.PartsToToken(qid, step)
+		if n := renamedToken(tok, renames); n != tok {
+			_, progress[qid] = quests.TokenToParts(n)
+		}
 	}
 }
 
