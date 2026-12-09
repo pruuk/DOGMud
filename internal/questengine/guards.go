@@ -19,12 +19,16 @@ func NewEvalGuard(maxDepth int) *EvalGuard {
 	}
 }
 
+// PushDepth enters one level, or refuses when that would pass the limit. A
+// refused push takes no level, because its callers return without PopDepth:
+// keeping the increment left the guard a level deep for the rest of the
+// chain, refusing every later evaluation that would have fit.
 func (g *EvalGuard) PushDepth() bool {
-	g.currentDepth++
-	if g.currentDepth > g.maxDepth {
+	if g.currentDepth+1 > g.maxDepth {
 		g.exceeded = true
 		return false
 	}
+	g.currentDepth++
 	return true
 }
 
