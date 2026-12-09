@@ -352,8 +352,8 @@ func (c *grantRefusingCtx) GrantQuest(token string) {
 	c.fullMockActionContext.GrantQuest(token)
 }
 
-// A remembered step whose grant is refused inside a burst ends the loop (the
-// visit mark stops fireOneEarly from firing the same trigger forever), keeps
+// A remembered step whose grant is refused inside a burst ends the loop
+// (fireOneEarly restarts its scan only when the grant landed), keeps
 // the token remembered, and does not fire the trigger after it in step order,
 // whose step needs the refused one.
 func TestEarly_ARefusedGrantInsideABurstEndsTheLoopAndStaysRemembered(t *testing.T) {

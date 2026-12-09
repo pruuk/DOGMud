@@ -127,7 +127,7 @@ func (e *Engine) drainEarly(d EventDetails, player PlayerState, ctx ActionContex
 }
 
 // fireOneEarly fires the first remembered trigger of questId, in file order,
-// that can fire now, and reports whether one fired. A remembered step the
+// that can fire now, and reports whether one granted its step. A remembered step the
 // player already holds is forgotten on the way.
 //
 // A look or search remembered in this same game turn counts within the
@@ -157,7 +157,11 @@ func (e *Engine) fireOneEarly(questId int, d EventDetails, rec EarlyRecorder, pl
 		})
 		guard.skipActorOf = ""
 		result.merge(r)
-		if r.Handled {
+		// Only a landed grant restarts the scan: fire has then forgotten
+		// the token, so every restart drops one and the loop ends here,
+		// whatever fire's visit mark does. A fire that did not grant (a
+		// refused grant) moves on to the next trigger.
+		if player.HasQuest(t.earlyToken) {
 			return true
 		}
 	}
