@@ -683,6 +683,12 @@ func (c *Character) CarriesItem(itemId int) bool {
 			return true
 		}
 	}
+	return c.WearsItem(itemId)
+}
+
+// WearsItem reports whether the character has an item with this id on the
+// body: in hand or in any worn slot.
+func (c *Character) WearsItem(itemId int) bool {
 	for _, itm := range c.GetAllWornItems() {
 		if itm.ItemId == itemId {
 			return true

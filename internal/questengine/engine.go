@@ -37,9 +37,9 @@ type Engine struct {
 	// second. They are in triggerIndex too, where they never match.
 	exploreByArea  map[string][]*indexedTrigger
 	exploreByQuest map[int][]*indexedTrigger
-	// Plain item_gain triggers by quest id, read as a step starts
-	// (heldAtStepStart). They are in triggerIndex too, where a real gain
-	// still matches them.
+	// Plain item_gain and plain equip triggers by quest id, read as a step
+	// starts (heldAtStepStart). They are in triggerIndex too, where a real
+	// gain or wield still matches them.
 	heldByQuest map[int][]*indexedTrigger
 }
 
@@ -73,7 +73,7 @@ func (e *Engine) RegisterQuest(q *QuestDef) {
 			e.exploreByArea[t.Area] = append(e.exploreByArea[t.Area], it)
 			e.exploreByQuest[q.QuestId] = append(e.exploreByQuest[q.QuestId], it)
 		}
-		if t.PlainItemGain() {
+		if t.PlainItemGain() || t.PlainEquip() {
 			e.heldByQuest[q.QuestId] = append(e.heldByQuest[q.QuestId], it)
 		}
 	}

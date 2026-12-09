@@ -98,6 +98,12 @@ func (b *GameBridge) CarriesItem(itemId int) bool {
 	return b.user.Character.CarriesItem(itemId)
 }
 
+// WearsItem returns true if the player has the item on the body, in hand or
+// in a worn slot (ItemWearer).
+func (b *GameBridge) WearsItem(itemId int) bool {
+	return b.user.Character.WearsItem(itemId)
+}
+
 // GetRoomId returns the room ID this bridge was constructed with.
 func (b *GameBridge) GetRoomId() int {
 	return b.roomId

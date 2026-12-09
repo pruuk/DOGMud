@@ -34,7 +34,12 @@ what a trigger *does*, you edit this package.
   item name's own article). "Holds" is `ItemCarrier.CarriesItem` when the
   player state has it (`GameBridge` does: backpack, component bag, bandolier,
   worn, via `Character.CarriesItem`), else `HasItem`; `HasItem` itself stays
-  backpack only for `has_item` and `consume_item`. A behaviour tree's
+  backpack only for `has_item` and `consume_item`. A plain equip trigger
+  (`TriggerDef.PlainEquip`: `command: equip` naming only an `item`) whose item
+  is already on the body fires the same way but says nothing of its own; the
+  player reads the step's own line (#986, owner 2026-12-09). "On the body" is
+  `ItemWearer.WearsItem` (`GameBridge`, via `Character.WearsItem`: in hand or a
+  worn slot); a state without it never counts. A behaviour tree's
   `grant_quest` sets its token before the step-start check, so a step a tree
   starts gets no held-item check; start such a step from a topic or trigger.
 - **progress.go**: `Engine.StepProgress`, `ProgressLine`,

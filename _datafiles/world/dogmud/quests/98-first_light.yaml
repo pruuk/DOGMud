@@ -21,11 +21,12 @@
 # Gethin's lantern_spare topic replaces a lost lantern while it is needed, and
 # lantern_have answers a player who still carries one.
 #
-# Three states the lines have to answer. equip reads only the pack, so a player
-# already holding a lantern in the slot takes it off first. "lantern" alone can
-# match an oil lantern in the pack, so the hints name the hooded lantern. hood
-# refuses a hood already closed, so a player who closed it before walking in
-# opens it and closes it again in the drift.
+# Two states the lines have to answer. A hooded lantern already in the light
+# slot completes the equip step by itself (#986), and equip puts any other
+# lantern there back in the pack, so no line says to remove one.
+# "lantern" alone can match an oil lantern in the pack, so the hints name the
+# hooded lantern. hood refuses a hood already closed, so a player who closed
+# it before walking in opens it and closes it again in the drift.
 
 questid: 98
 name: First Light
@@ -54,12 +55,10 @@ steps:
     destination: anywhere
     description: >-
       Gethin has given you a hooded lantern. A light does nothing in your
-      pack. Put it in your light slot. If a lantern is already there, use
-      remove lantern to put it back in your pack first. If you have lost the
-      hooded lantern, Gethin has another.
+      pack. Put it in your light slot. If you have lost the hooded lantern,
+      Gethin has another.
     hint: >-
-      Type equip hooded lantern. If a lantern is already in your light slot,
-      that will not work: first use remove lantern to put it in your pack.
+      Type equip hooded lantern.
   - id: equip
     description: >-
       Your lantern is lit. West of the Mine Head the old drift has no light

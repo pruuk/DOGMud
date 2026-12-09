@@ -1094,7 +1094,11 @@ trigger's signature.
   or count): it is said when the step starts with the item already held.
   `TriggerDef.PlainItemGain()` is that test; `questengine.heldAtStepStart` uses
   it to pick the triggers it fires on `quest_granted`, and the validator uses it
-  to refuse a `held_line` anywhere else. A behaviour tree's `grant_quest` sets
+  to refuse a `held_line` anywhere else. `TriggerDef.PlainEquip()` (#986) is
+  the same test for a `command: equip` trigger naming only an `item` (no room,
+  mob, area, zone, noun, target or count): an item already worn counts at step
+  start, with no line of its own, so `held_line` stays refused there. A
+  behaviour tree's `grant_quest` sets
   its token before the step-start check, so a step a tree starts gets no
   Hook 1: start the step from a topic or trigger when a held item must count.
 - `QuestValidators` gained `AreaExists`, `ZoneExists`, `AreaSize` and

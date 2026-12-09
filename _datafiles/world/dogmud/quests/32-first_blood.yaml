@@ -43,11 +43,9 @@ steps:
       room: 5227
     description: >-
       Vorn has told you how his yard works. First the cudgel goes in your
-      hand, and he wants to see you do it. If it is already in your hand,
-      use remove cudgel to put it back in your pack, then use wield cudgel.
+      hand, and he wants to see you do it.
     hint: >-
-      Type wield cudgel. If it is already in your hand, that will not work:
-      first use remove cudgel to put it back in your pack.
+      Type wield cudgel.
   - id: wield
     destination:
       room: 5227
@@ -131,7 +129,7 @@ triggers:
     actions:
       - grant: "32-met"
       - actor: "Vorn is ready to teach you now. Take up the cudgel: type wield
-          cudgel. If it is already in your hand, first use remove cudgel."
+          cudgel."
 
   # met: hearing Vorn's drill_arrive topic.
   - event: topic_heard
@@ -143,12 +141,10 @@ triggers:
     actions:
       - grant: "32-met"
       - actor: "Vorn is ready to teach you now. Take up the cudgel: type wield
-          cudgel. If it is already in your hand, first use remove cudgel."
+          cudgel."
 
-  # wield: the cudgel (10043); the equip event names its item. Nothing checks
-  # a cudgel wielded before 32-met (equip reads only the pack, and has_item
-  # reads only the pack too), so the hints above and Vorn's lines teach
-  # remove cudgel, then wield cudgel.
+  # wield: the cudgel (10043); the equip event names its item. A cudgel
+  # already in hand when 32-met opens completes this step by itself (#986).
   - event: command
     command: equip
     item: 10043

@@ -157,6 +157,7 @@ func TestEsksRoad_CrossingTheArchDoesNotEndIt(t *testing.T) {
 // The hand-over for lost gear: a player with no lantern or picks is given more,
 // and one who carries them is told so. equip reads only the pack, and "lantern"
 // alone can match an oil lantern, so First Light names the hooded lantern.
+// ("equip reads only the pack" still holds; only the remove advice is gone.)
 func TestShadowsLine_LostGearAndHoodLines(t *testing.T) {
 	gethin := loadCouleeTopics(t, "9125.yaml")
 	spare, have := gethin.FindTopic("lantern_spare"), gethin.FindTopic("lantern_have")
@@ -177,7 +178,9 @@ func TestShadowsLine_LostGearAndHoodLines(t *testing.T) {
 	q98 := loadShippedQuest(t, "98-first_light.yaml", 98)
 	lantern := squash(questHintFor(t, q98, "lantern"))
 	require.Contains(t, lantern, "type equip hooded lantern")
-	require.Contains(t, lantern, "remove lantern")
+	// equip puts a lantern already in the light slot back in the pack itself
+	// (characters.Wear, #986), so the hint does not teach remove lantern.
+	require.NotContains(t, lantern, "remove lantern")
 	require.Equal(t, 1, typedCount(questHintFor(t, q98, "lantern")))
 	require.Contains(t, squash(questHintFor(t, q98, "drift")), "unhood")
 }
