@@ -1,5 +1,16 @@
 package questengine
 
+import (
+	"github.com/GoMudEngine/GoMud/internal/narration"
+	"github.com/GoMudEngine/GoMud/internal/textutil"
+)
+
+// sayActor tells the player one line as a step opens: the explored, held and
+// early lines all say theirs this way.
+func sayActor(ctx ActionContext, line string) {
+	ctx.Narrate(narration.Variants{Actor: textutil.Pool(line)})
+}
+
 // atStepStart runs every check a step start makes, in order: the explore
 // steps already explored (explore.go), the items already held or worn
 // (held.go), and the actions already done (early.go). evaluate calls it on

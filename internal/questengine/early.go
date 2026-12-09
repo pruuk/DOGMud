@@ -3,9 +3,7 @@ package questengine
 import (
 	"slices"
 
-	"github.com/GoMudEngine/GoMud/internal/narration"
 	"github.com/GoMudEngine/GoMud/internal/quests"
-	"github.com/GoMudEngine/GoMud/internal/textutil"
 )
 
 // Actions done early (spec docs/superpowers/specs/2026-12-09-quest-early-
@@ -141,7 +139,7 @@ func (e *Engine) fireOneEarly(questId int, d EventDetails, rec EarlyRecorder, pl
 		}
 		r := e.fire("early", t, d, player, ctx, guard, func() {
 			if t.def.EarlyLine != "" {
-				ctx.Narrate(narration.Variants{Actor: textutil.Pool(t.def.EarlyLine)})
+				sayActor(ctx, t.def.EarlyLine)
 			}
 		})
 		result.merge(r)
