@@ -176,9 +176,10 @@ does). A trigger's `topic:` filter is compared with `Topic` in
 `TopicHeardDetails(userId, roomId, mobId, topic)` builds the detail;
 `NotifyTopicHeard(user, roomId, mobId, topic)` raises it through `NotifyAll`
 (nothing for a nil user, a mob id of 0 or an empty topic). The only
-production caller is `conversation.applyWithHandover`, so a menu choice, an
-accepted offer and an AI companion's ask on its owner's behalf each raise
-exactly one event, after the topic's own effects landed; a refused apply
+production caller is `conversation.after`, so a menu choice, an accepted
+offer, a sale and an AI companion's ask on its owner's behalf each raise
+exactly one event, after the topic's own effects landed and after the NPC's
+reply and hint (so quest lines follow what the NPC said); a refused apply
 raises none. The topic's own `grantsQuest` is queued (`events.Quest`) and
 lands after the event, so a `topic_heard` trigger sees the topic's flags,
 items and gold but not its own grant. The guard
@@ -719,7 +720,7 @@ on the caller's order. It reads the Ways into each step from
   the walk by playing its topic: `fireTrigger` finds the NPC's file and topic
   (`walkEnv.heardTopic`), meets the topic's gates (`meetTopic`), then
   `fireTopic` runs Eligible and Apply and raises `topic_heard`, as
-  `conversation.applyWithHandover` does. `fireTopic` holds the topic's own
+  `conversation.after` does. `fireTopic` holds the topic's own
   queued grant until after that event (as the game does) and then lands it
   and chains `quest_granted`. A trigger whose NPC lacks the topic cannot fire.
   The topic's `requiresItem`/`carriesItem` and its NPC count as the Way's

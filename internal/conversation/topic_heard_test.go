@@ -2,6 +2,7 @@ package conversation
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/dialogue"
@@ -93,4 +94,38 @@ func TestPlayRaisesTopicHeardOnlyWhenTheTopicLands(t *testing.T) {
 	user.Character.Gold = 50
 	require.True(t, run(paid))
 	require.True(t, user.Character.HasQuest(paidToken), "once the price is paid the same topic fires")
+}
+
+// The quest lines a topic raises come after the NPC's reply and its hint
+// (owner ruling 2026-12-09): a quest giver speaks first and the narration
+// follows, so a step that counts actions done early ends the beat on the
+// live instruction, not on the giver's now stale orders.
+func TestPlayQuestLinesFollowTheReplyAndHint(t *testing.T) {
+	user, run := topicHeardScene(t)
+	const orderedQuest = 999313
+	questengine.GetEngine().RegisterQuest(&questengine.QuestDef{
+		QuestId: orderedQuest, Name: "topic heard order probe",
+		Steps: []questengine.QuestStep{{Id: "start"}},
+		Triggers: []questengine.TriggerDef{{
+			Event: "topic_heard", Mob: topicHeardMobId, Topic: "ordered",
+			Actions: []questengine.ActionDef{{SendText: "QUEST LINE"}, {Grant: "999313-start"}},
+		}},
+	})
+	t.Cleanup(func() { user.Character.ClearQuestToken("999313-start") })
+	events.DrainQueuedMessagesForTest(user.UserId)
+
+	require.True(t, run(&dialogue.Topic{Key: "ordered", Kind: dialogue.KindInfo, Label: "Ask", Hints: "HINT LINE"}))
+
+	hint, quest := -1, -1
+	for i, line := range events.DrainQueuedMessagesForTest(user.UserId) {
+		switch {
+		case strings.Contains(line, "HINT LINE"):
+			hint = i
+		case strings.Contains(line, "QUEST LINE"):
+			quest = i
+		}
+	}
+	require.GreaterOrEqual(t, hint, 0, "the hint was sent")
+	require.GreaterOrEqual(t, quest, 0, "the quest line was sent")
+	require.Less(t, hint, quest, "the hint comes before the quest line")
 }

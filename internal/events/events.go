@@ -687,46 +687,45 @@ func DrainQueuedBroadcastsForTest() []string {
 }
 
 // DrainQueuedMessagesForTest removes all Message events from the global queue
-// for the given userId and returns their Text values.
+// for the given userId and returns their Text values, in the order they
+// would be delivered.
 //
 // FOR TEST USE ONLY. Mutates the queue.
 func DrainQueuedMessagesForTest(userId int) []string {
-	qLock.Lock()
-	defer qLock.Unlock()
 	var found []string
-	remaining := make(priorityQueue, 0, len(globalQueue))
-	for _, pe := range globalQueue {
-		msg, ok := pe.event.(Message)
-		if ok && msg.UserId == userId {
-			found = append(found, msg.Text)
-			continue
-		}
-		remaining = append(remaining, pe)
+	for _, msg := range DrainQueuedMessageEventsForTest(userId) {
+		found = append(found, msg.Text)
 	}
-	globalQueue = remaining
-	heap.Init(&globalQueue)
 	return found
 }
 
 // DrainQueuedMessageEventsForTest is DrainQueuedMessagesForTest returning the
-// whole Message, so a test can read IsCommunication as well as the text.
+// whole Message, so a test can read IsCommunication as well as the text. The
+// queue is a heap, whose backing array is not in delivery order, so the
+// messages are sorted as the heap would pop them (priority, then the order
+// they were queued in).
 //
 // FOR TEST USE ONLY. Mutates the queue.
 func DrainQueuedMessageEventsForTest(userId int) []Message {
 	qLock.Lock()
 	defer qLock.Unlock()
-	var found []Message
+	var picked priorityQueue
 	remaining := make(priorityQueue, 0, len(globalQueue))
 	for _, pe := range globalQueue {
 		msg, ok := pe.event.(Message)
 		if ok && msg.UserId == userId {
-			found = append(found, msg)
+			picked = append(picked, pe)
 			continue
 		}
 		remaining = append(remaining, pe)
 	}
 	globalQueue = remaining
 	heap.Init(&globalQueue)
+	sort.Slice(picked, picked.Less)
+	found := make([]Message, 0, len(picked))
+	for _, pe := range picked {
+		found = append(found, pe.event.(Message))
+	}
 	return found
 }
 

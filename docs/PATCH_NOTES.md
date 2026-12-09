@@ -4,6 +4,7 @@
 
 - In the first lessons and in the Pothole Coulee's training and job quests, a kill or a lesson you do before you were asked now counts when you are asked. The game tells you it counted, and points you to what is left.
 - This only counts while you hold the quest. What you did before you took it, or while it was set aside, is not counted.
+- When you talk to someone who gives you a quest, they now speak first, and the quest's own lines follow. The last thing you read is what to do next.
 
 ## 2026-12-08: Things to look at
 
