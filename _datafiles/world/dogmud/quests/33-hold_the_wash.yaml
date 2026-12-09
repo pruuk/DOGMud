@@ -140,8 +140,7 @@ triggers:
       missing: ["33-scout"]
     actions:
       - actor: >-
-          Garve will count that squatter when his job reaches it. Type hint to
-          see what comes next.
+          Garve will count that squatter when his job reaches it.
 
   # squatter: a bandit squatter (9111), after the scout.
   # Counts early (plan 2): kill chain.

@@ -73,12 +73,15 @@ triggers:
       - grant: "61-bandit"
       - actor: >-
           The hedgerow bandit folds into the ditch he ambushed from and
-          does not get up. One of the road's two is done.
+          does not get up. One of the road's two is done. If the
+          Reach-Touched in the Empty Reach to the north still stands, it is
+          next.
 
   # ── REACH-TOUCHED defeated second (mob 9178, The Empty Reach) ────────
   # Needs 61-bandit: the order is fixed (tier 2). Killing it earlier is
-  # remembered by the too-soon trigger below and counts once the bandit is
-  # down. Counts early (plan 2): kill chain.
+  # remembered by this trigger (counts_early) and counts once the bandit is
+  # down; the too-soon trigger below only says so. Counts early (plan 2):
+  # kill chain.
   - event: mob_death
     mob: 9178
     counts_early: true

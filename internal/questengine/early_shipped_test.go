@@ -249,14 +249,33 @@ func TestEarlyShipped_33BothKillsBeforeGarve(t *testing.T) {
 	kill(9110)
 	require.Equal(t, "Garve will count that scout once he gives you the job. Find him first: Squatter's Hollow is south of the Lower Wash. Type talk garve there.", lastSent(ctx))
 	kill(9111)
-	require.Equal(t, "Garve will count that squatter when his job reaches it. Type hint to see what comes next.", lastSent(ctx))
+	require.Equal(t, "Garve will count that squatter when his job reaches it.", lastSent(ctx))
 	require.Equal(t, "start", p.step())
 	require.ElementsMatch(t, []string{"33-scout", "33-squatter"}, p.tokens)
 
+	before := len(ctx.sentTexts)
 	e.Notify("topic_heard", EventDetails{UserId: 1, RoomId: 5234, MobId: 9112, Topic: "wash_arrive"}, p, ctx)
 	require.Equal(t, "squatter", p.step())
 	require.Empty(t, p.tokens)
 	requireCountedEarly(t, *loadShippedQuest(t, file, 33), ctx, "33-scout", "33-squatter")
+
+	// The burst reads in step order and ends on the live instruction: the
+	// opener's own line, then each early line in turn.
+	q := loadShippedQuest(t, file, 33)
+	var scoutEarly, squatterEarly string
+	for _, tr := range q.Triggers {
+		if tr.CountsEarly && tr.Mob == 9110 {
+			scoutEarly = tr.EarlyLine
+		}
+		if tr.CountsEarly && tr.Mob == 9111 {
+			squatterEarly = tr.EarlyLine
+		}
+	}
+	require.Equal(t, []string{
+		"Garve has told you what the wash needs. Start with the scout. Go north to the Lower Wash and type attack scout.",
+		scoutEarly,
+		squatterEarly,
+	}, ctx.sentTexts[before:])
 	require.Contains(t, lastSent(ctx), "type talk garve")
 }
 
@@ -266,7 +285,7 @@ func TestEarlyShipped_33SquatterBeforeTheScout(t *testing.T) {
 	const file = "33-hold_the_wash.yaml"
 	e, p, ctx := newShippedEarlyWalk(t, file, "met", 5235)
 	e.Notify("mob_death", EventDetails{UserId: 1, RoomId: 5235, MobId: 9111}, p, ctx)
-	require.Equal(t, "Garve will count that squatter when his job reaches it. Type hint to see what comes next.", lastSent(ctx))
+	require.Equal(t, "Garve will count that squatter when his job reaches it.", lastSent(ctx))
 	require.Equal(t, "met", p.step())
 	require.Equal(t, []string{"33-squatter"}, p.tokens)
 
@@ -322,20 +341,12 @@ func TestEarlyShipped_61ReachTouchedBeforeTheBandit(t *testing.T) {
 	requireCountedEarly(t, *loadShippedQuest(t, file, 61), ctx, "61-reach")
 	require.Contains(t, lastSent(ctx), "type talk pemberton")
 
-	bandit := "The hedgerow bandit folds into the ditch he ambushed from and does not get up. One of the road's two is done."
-	at := func(s string) int {
-		for i, got := range ctx.sentTexts {
-			if got == s {
-				return i
-			}
-		}
-		return -1
-	}
-	require.GreaterOrEqual(t, at(bandit), 0, "the bandit's line was said")
-	require.Less(t, at(bandit), len(ctx.sentTexts)-1, "the bandit's line comes before the early line")
-	for _, s := range ctx.sentTexts {
-		require.NotContains(t, s, "wants the Reach-Touched")
-	}
+	// The bandit's line, true in either order, comes right before the early
+	// line, so the beat ends on the live instruction.
+	bandit := "The hedgerow bandit folds into the ditch he ambushed from and does not get up. One of the road's two is done. If the Reach-Touched in the Empty Reach to the north still stands, it is next."
+	n := len(ctx.sentTexts)
+	require.GreaterOrEqual(t, n, 2)
+	require.Equal(t, bandit, ctx.sentTexts[n-2])
 }
 
 func TestEarlyShipped_LessonQuests(t *testing.T) {

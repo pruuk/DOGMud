@@ -102,7 +102,7 @@ A line that ends at a hand-in says "Tell <NPC>: type talk <npc>" with no travel,
 | 36 `mob_death 9119` :125 | Kill chain | "You already put down a talus lurker too. Now work the vein: in the Ore Pocket or on the Scree Field, type forage." |
 | 36 `forage` room 5250 :139 | Working the vein before the slope is clear is still working it | "Your forage on the Scree Field counts. Tell Ovell: type talk ovell." |
 | 39 `mob_death 9130` :117 | Kill step | "You already put down a marsh leech. Now the firebomb: with a creature in the room, type throw firebomb." |
-| 39 `throw` :131 | The throw teaches the throw, whenever it lands | "Your firebomb throw counts. A thrown firebomb, a cast spell and a special move share one cooldown. Next, on the Sunken Path or at the Black Pool, type forage." |
+| 39 `throw` :131 | The throw teaches the throw, whenever it lands. The line names no item: a flashbang or toxic flask throw counts too (code review A-006) | "Your throw counts. A thrown firebomb, a cast spell and a special move share one cooldown. Next, on the Sunken Path or at the Black Pool, type forage." |
 | 39 `forage` room 5270 :148 | Foraging the marsh is the same lesson at any point | "Your forage on the Sunken Path counts. Tell Falv: type talk falv." |
 | 41 `track` :115 | Reading the hare's trail before Tarn's talk is the same lesson | "Your tracking on the Open Steppe counts. Next, on the Open Steppe, type forage." |
 | 41 `forage` room 5284 :129 | Same | "Your forage on the Open Steppe counts too. Tell Scout Tarn: type talk tarn." |
@@ -120,9 +120,9 @@ That is 21 triggers in 12 quests. 53, 56 and 61 keep travel wording because thei
 | Trigger | New actor line | Why it is true in every order |
 |---|---|---|
 | 33 too-soon scout :100 | "Garve will count that scout once he gives you the job. Find him first: Squatter's Hollow is south of the Lower Wash. Type talk garve there." | It fires only while `33-met` is missing |
-| 33 too-soon squatter :128 | "Garve will count that squatter when his job reaches it. Type hint to see what comes next." | It names no blocker, so it holds whether the job or the scout is missing |
+| 33 too-soon squatter :128 | "Garve will count that squatter when his job reaches it." | It names no blocker, so it holds whether the job or the scout is missing. (Owner, 2026-12-09, approved dropping "Type hint to see what comes next": a bare `hint` answers for the followed quest) |
 | 61 too-soon Reach-Touched :94 | "The Reach-Touched shudders, goes still, and is just a body on the stones. Pemberton will count it once the hedgerow bandit in the reeds at the Mire Cutoff is down too." | It fires only while `61-bandit` is missing |
-| 61 hedgerow bandit :67 (cannot opt in) | "The hedgerow bandit folds into the ditch he ambushed from and does not get up. One of the road's two is done." | It says nothing of the Reach-Touched, which may already be dead and counted by the next line |
+| 61 hedgerow bandit :67 (cannot opt in) | "The hedgerow bandit folds into the ditch he ambushed from and does not get up. One of the road's two is done. If the Reach-Touched in the Empty Reach to the north still stands, it is next." | The pointer is conditional, so it holds when the Reach-Touched is already dead and counted by the next line (owner approved, 2026-12-09) |
 
 **Considered and left out:**
 
@@ -714,9 +714,7 @@ git commit -m "feat(quests): Hold the Wash and Pick the Vein count kills done ea
 | `53SquatterBeforeTheScout` | 53, `start`, 5235 | `mob_death` mob 9111, `53-culled` | `mob_death` mob 9110 | `culled` | "for your pay" |
 | `61ReachTouchedBeforeTheBandit` | 61, `start`, 5378 | `mob_death` mob 9178, `61-reach`. Assert `lastSent` is exactly the reworded :94 line | `mob_death` mob 9173 | `reach` | "type talk pemberton" |
 
-Both tests call `requireCountedEarly` for the remembered token. The 61 test also asserts two things:
-- no line the player read contains "wants the Reach-Touched";
-- the bandit's reworded line comes before the early line in `sentTexts`.
+Both tests call `requireCountedEarly` for the remembered token. The 61 test also asserts that the bandit's reworded line comes right before the early line in `sentTexts`. (As built, the 33 two-kill test also pins the whole burst in order: the opener's line, then each early line. A "no line contains 'wants the Reach-Touched'" check was dropped: that phrase is only in a hint, which is never narrated, so it could not fail; code review A-003.)
 
 Add two entries to `want`. Run: FAIL.
 
@@ -814,6 +812,17 @@ git commit -m "feat(quests): Cull the Wash and Hedgerow Toll count kills done ea
 | "One walked test per kill chain" is an engine test on the shipped YAML (Tasks 6 and 7), plus a playtest of 33, 41 and 61 (Task 9) | The spine smoke harness walks quest 28 only | Add gated smoke walks per chain. That needs new spine helpers for the wash and the talus |
 | `TestEarlyShipped_WhoOptsIn` is the one list. Plan 1's count of 16 goes, and the docs give rules and point at the list | One list cannot drift from another | Keep the count beside it |
 | Hands-on test after merge, plans 1 and 2 together, with spec `:316` amended to say so | Owner, 2026-12-09 ("let's just test manually after plan 2"; option 1: merge plan 1 when green) | Hold plan 2's PR until the test |
+| The playtest seat ran on the `admin` profile with a granted lantern, and reached 61 by `teleport 5395` and `mob spawn 9178`, in place of Task 9's `early` profile walk | The seat had 60 minutes for three quests; the Reach-Touched is a hidden ambusher far from 33 and 41. The engine tests walk 61's lines on the shipped YAML | A player-only problem on 61's early path (finding the ambusher) is untested by a seat. The owner's hands-on test can add 61 |
+
+## Owner rulings during the build (2026-12-09)
+
+The playtest showed a quest giver's burst ending on stale orders: the quest lines printed first, then the NPC's speech and bracket hint, which still named the first step. The owner chose option A, "A and the 2 fixes are fine":
+
+- **Quest lines follow the NPC's reply and hint.** `topic_heard` is raised from `conversation.after`, which every landed topic runs after its NPC lines, in place of `applyWithHandover`. This changes the order on every talk step in the game. Pinned by `TestPlayQuestLinesFollowTheReplyAndHint` (`internal/conversation/topic_heard_test.go`).
+- The 33 too-soon squatter line drops "Type hint to see what comes next."
+- The 61 bandit line gets back a conditional pointer to the Reach-Touched.
+
+The order test needed `events.DrainQueuedMessageEventsForTest` to return messages in delivery order. It walked the heap's backing array, which is not sorted; it now sorts by the heap's own `Less`.
 
 ## Review findings pushed back (skeptics CAR, 2026-12-09)
 

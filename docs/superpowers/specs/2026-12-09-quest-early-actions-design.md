@@ -309,6 +309,10 @@ step-start block.
   `early_line` where it would not.
 - Kill chains: 33, 36, 53, 61. Opt in each kill step with an `early_line`,
   and reword the early-kill triggers in 33 and 61.
+- As built (plan 2): 49 and 98 stay out, and 53, 56 and 61 opt in only
+  their later steps (the loader refuses a first-step opt-in). The plan's
+  "Considered and left out" table gives each reason; the one list of
+  opt-ins is `TestEarlyShipped_WhoOptsIn`.
 - Every opted-in trigger is listed in the plan with its file and line, and
   the reason ordering is not the point there.
 - One walked test per kill chain, the kill done before the quest-giver's

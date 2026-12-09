@@ -47,3 +47,19 @@ func TestEarlyAfterTree_AnItemGrantIsFine(t *testing.T) {
 	require.Empty(t, earlyFindings(Validate(earlyWorld(ExternalGrant{
 		Where: "item 40035 questtoken", Token: "53-firstkill", ItemId: 40035}))))
 }
+
+// A trigger that does not count early remembers nothing, so a tree grant of
+// the step it waits on is not a finding.
+func TestEarlyAfterTree_NotOptedInIsFine(t *testing.T) {
+	w := earlyWorld(ExternalGrant{Where: "mob 9112 tree grant_quest 53-firstkill", Token: "53-firstkill", MobId: 9112})
+	q := w.Quests[0]
+	q.Triggers[len(q.Triggers)-1].CountsEarly = false
+	require.Empty(t, earlyFindings(Validate(w)))
+}
+
+// A tree grant of a step the opted-in trigger does not wait on is not a
+// finding.
+func TestEarlyAfterTree_ATreeGrantOfAnotherStepIsFine(t *testing.T) {
+	require.Empty(t, earlyFindings(Validate(earlyWorld(ExternalGrant{
+		Where: "mob 9112 tree grant_quest 53-end", Token: "53-end", MobId: 9112}))))
+}

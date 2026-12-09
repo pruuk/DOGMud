@@ -139,7 +139,7 @@ triggers:
     target: mob
     counts_early: true
     early_line: >-
-      Your firebomb throw counts. A thrown firebomb, a cast spell and a
+      Your throw counts. A thrown firebomb, a cast spell and a
       special move share one cooldown. Next, on the Sunken Path or at the
       Black Pool, type forage.
     conditions:
