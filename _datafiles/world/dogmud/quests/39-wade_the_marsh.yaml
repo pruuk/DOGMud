@@ -114,8 +114,13 @@ triggers:
           west to the Reed Beds and type attack leech.
 
   # leech: a marsh leech (9130).
+  # Counts early (plan 2): a kill step.
   - event: mob_death
     mob: 9130
+    counts_early: true
+    early_line: >-
+      You already put down a marsh leech. Now the firebomb: with a creature
+      in the room, type throw firebomb.
     conditions:
       has: ["39-met"]
       missing: ["39-leech"]
@@ -128,9 +133,15 @@ triggers:
 
   # throw: the blast must reach a creature (#694). A throw at nobody raises
   # its event with no target, which target: mob does not match.
+  # Counts early (plan 2): the throw teaches the throw, whenever it lands.
   - event: command
     command: throw
     target: mob
+    counts_early: true
+    early_line: >-
+      Your firebomb throw counts. A thrown firebomb, a cast spell and a
+      special move share one cooldown. Next, on the Sunken Path or at the
+      Black Pool, type forage.
     conditions:
       has: ["39-leech"]
       missing: ["39-throw"]
@@ -145,9 +156,14 @@ triggers:
 
   # forage: the marsh (rooms 5270 / 5273), after the throw. A forage that
   # turns up nothing still counts, so these lines claim no find.
+  # Counts early (plan 2): foraging the marsh is the same lesson at any
+  # point. Only 5270 opts in (one opted-in trigger per step).
   - event: command
     command: forage
     room: 5270
+    counts_early: true
+    early_line: >-
+      Your forage on the Sunken Path counts. Tell Falv: type talk falv.
     conditions:
       has: ["39-throw"]
       missing: ["39-forage"]

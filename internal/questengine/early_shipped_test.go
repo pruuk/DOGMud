@@ -80,6 +80,15 @@ func TestEarlyShipped_WhoOptsIn(t *testing.T) {
 		"32 mob_death 9109 line",
 		"32 command kick line",
 		"32 command combatverbosity",
+		"39 mob_death 9130 line",
+		"39 command throw line",
+		"39 command forage line",
+		"41 command track line",
+		"41 command forage line",
+		"44 command cast line",
+		"47 command help line",
+		"48 command taunt line",
+		"56 command forage line",
 	}
 	sort.Strings(want)
 	require.Equal(t, want, got)
@@ -174,4 +183,118 @@ func TestEarlyShipped_32TheFightBeforeTheConsider(t *testing.T) {
 	require.Empty(t, p.tokens)
 	requireCountedEarly(t, *loadShippedQuest(t, file, 32), ctx, "32-strike", "32-special", "32-verbosity")
 	require.Contains(t, lastSent(ctx), "type talk vorn")
+}
+
+// earlyCase is one walked test of a lesson quest: actions done before the
+// quest's step opens, then the event that opens it.
+type earlyCase struct {
+	file      string
+	id        int
+	saved     string
+	room      int
+	early     []earlyEvent
+	tokens    []string
+	opening   earlyEvent
+	stepAfter string
+	contains  string
+}
+
+type earlyEvent struct {
+	name string
+	d    EventDetails
+}
+
+func runEarlyCase(t *testing.T, c earlyCase) {
+	t.Helper()
+	e, p, ctx := newShippedEarlyWalk(t, c.file, c.saved, c.room)
+	send := func(ev earlyEvent) {
+		ev.d.UserId = 1
+		if ev.d.RoomId == 0 {
+			ev.d.RoomId = c.room
+		}
+		e.Notify(ev.name, ev.d, p, ctx)
+	}
+	for _, ev := range c.early {
+		send(ev)
+	}
+	require.Equal(t, c.saved, p.step(), "nothing counts before the step opens")
+	require.ElementsMatch(t, c.tokens, p.tokens)
+
+	send(c.opening)
+	require.Equal(t, c.stepAfter, p.step())
+	require.Empty(t, p.tokens)
+	requireCountedEarly(t, *loadShippedQuest(t, c.file, c.id), ctx, c.tokens...)
+	require.Contains(t, lastSent(ctx), c.contains)
+}
+
+func cmd(command string, d EventDetails) earlyEvent {
+	d.Command = command
+	return earlyEvent{"command", d}
+}
+
+func TestEarlyShipped_LessonQuests(t *testing.T) {
+	cases := map[string]earlyCase{
+		"39TheMarshBeforeFalv": {
+			file: "39-wade_the_marsh.yaml", id: 39, saved: "start", room: 5270,
+			early: []earlyEvent{
+				{"mob_death", EventDetails{MobId: 9130}},
+				cmd("throw", EventDetails{MobId: 9130, TargetKind: "mob"}),
+				cmd("forage", EventDetails{RoomId: 5270}),
+			},
+			tokens:    []string{"39-leech", "39-throw", "39-forage"},
+			opening:   earlyEvent{"topic_heard", EventDetails{MobId: 9129, Topic: "marsh_arrive"}},
+			stepAfter: "forage", contains: "type talk falv",
+		},
+		"41TrackAndForageBeforeTarn": {
+			file: "41-first_sign.yaml", id: 41, saved: "start", room: 5284,
+			early: []earlyEvent{
+				cmd("track", EventDetails{RoomId: 5284}),
+				cmd("forage", EventDetails{RoomId: 5284}),
+			},
+			tokens:    []string{"41-track", "41-forage"},
+			opening:   earlyEvent{"topic_heard", EventDetails{MobId: 9136, Topic: "sign_arrive"}},
+			stepAfter: "forage", contains: "type talk tarn",
+		},
+		// The second door to 41-met: the quest_granted trigger in Tarn's room,
+		// where the early pass runs inside another step start. The walk stands
+		// in 5283; the track's own room is 5284.
+		"41TheGrantInTarnsRoomCounts": {
+			file: "41-first_sign.yaml", id: 41, saved: "start", room: 5283,
+			early:     []earlyEvent{cmd("track", EventDetails{RoomId: 5284})},
+			tokens:    []string{"41-track"},
+			opening:   earlyEvent{"quest_granted", EventDetails{QuestToken: "41-start"}},
+			stepAfter: "track", contains: "type forage",
+		},
+		"44CastBeforeGrieve": {
+			file: "44-first_casting.yaml", id: 44, saved: "start", room: 5305,
+			early:     []earlyEvent{cmd("cast", EventDetails{MobId: 9146})},
+			tokens:    []string{"44-cast"},
+			opening:   earlyEvent{"topic_heard", EventDetails{MobId: 9144, Topic: "cast_lesson"}},
+			stepAfter: "cast", contains: "type talk grieve",
+		},
+		"47HelpBeforeWenna": {
+			file: "47-first_words.yaml", id: 47, saved: "start", room: 5324,
+			early:     []earlyEvent{cmd("help", EventDetails{})},
+			tokens:    []string{"47-help"},
+			opening:   earlyEvent{"topic_heard", EventDetails{MobId: 9153, Topic: "words_lesson"}},
+			stepAfter: "help", contains: "type talk wenna",
+		},
+		"48TauntBeforeHale": {
+			file: "48-the_standing_stones.yaml", id: 48, saved: "start", room: 5335,
+			early:     []earlyEvent{cmd("taunt", EventDetails{MobId: 9158})},
+			tokens:    []string{"48-taunt"},
+			opening:   earlyEvent{"topic_heard", EventDetails{MobId: 9157, Topic: "stones_meet"}},
+			stepAfter: "taunt", contains: "type talk hale",
+		},
+		"56ForageBeforeThePronghorn": {
+			file: "56-running_game.yaml", id: 56, saved: "start", room: 5284,
+			early:     []earlyEvent{cmd("forage", EventDetails{RoomId: 5284})},
+			tokens:    []string{"56-foraged"},
+			opening:   earlyEvent{"mob_death", EventDetails{MobId: 9139}},
+			stepAfter: "foraged", contains: "type talk delk",
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) { runEarlyCase(t, c) })
+	}
 }

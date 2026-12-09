@@ -70,9 +70,16 @@ triggers:
           The pronghorn goes down clean. Now, on the Open Steppe, type
           forage.
 
+  # Counts early (plan 2): foraging before the pronghorn falls is the same
+  # run. The pronghorn kill above cannot opt in: its has names only the first
+  # step, so the loader refuses it.
   - event: command
     command: forage
     room: 5284
+    counts_early: true
+    early_line: >-
+      Your forage on the Open Steppe counts too. Go back to Delk and type
+      talk delk.
     conditions:
       has: ["56-hunt"]
       missing: ["56-foraged"]

@@ -85,10 +85,16 @@ triggers:
 
   # TAUNT: face down the belligerent Garrow (Mustering Green, 5335). Aimed at
   # Garrow only: a taunt at Ferd or anyone else on the green does not count.
+  # Counts early (plan 2): facing Garrow down before Hale asks is still
+  # facing him down.
   - event: command
     command: taunt
     room: 5335
     mob: 9158
+    counts_early: true
+    early_line: >-
+      You already put your hard word on Garrow on the green. Tell Hale: type
+      talk hale.
     conditions:
       has: ["48-met"]
       missing: ["48-taunt"]
