@@ -56,6 +56,20 @@ func TestEarly_ThroughTheBridgeTheCharacterRemembers(t *testing.T) {
 	require.Nil(t, u.Character.QuestEarly)
 }
 
+// An action done while the quest is set aside is not remembered: the player
+// does not hold the quest then.
+func TestEarly_ThroughTheBridgeNotRememberedWhileShelved(t *testing.T) {
+	e := seedBridgeEarly(t)
+	u := newBridgeUser(1)
+	u.Character.QuestProgress = map[int]string{702: "start"}
+	b := questengine.NewGameBridge(u, 1)
+
+	require.True(t, u.Character.ShelveQuest(702))
+	command(e, b, "trip")
+	require.Nil(t, u.Character.QuestEarly, "a trip while shelved is not remembered")
+	require.Equal(t, "start", u.Character.ShelvedQuests[702], "premise: still on the shelf")
+}
+
 // The memory is kept across a shelve and a resume, and counts at the next
 // step start after the resume.
 func TestEarly_ThroughTheBridgeKeptAcrossAShelve(t *testing.T) {

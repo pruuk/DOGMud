@@ -21,5 +21,8 @@ func TestRenameQuestSteps_Chains(t *testing.T) {
 
 	cyc := map[int]string{28: "x"}
 	renameQuestSteps(cyc, renames)
-	require.Contains(t, []string{"x", "y"}, cyc[28], "a cycle stops after len(renames) hops")
+	// A cycle stops after len(renames) hops: seven renames, so x takes seven
+	// hops (x>y>x>y>x>y>x>y) and ends on y.
+	require.Len(t, renames, 7, "premise: the hop count below")
+	require.Equal(t, "y", cyc[28], "a cycle stops after len(renames) hops")
 }

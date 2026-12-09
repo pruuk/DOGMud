@@ -46,6 +46,18 @@ func TestQuestEarly_ClearedWithItsQuestOnly(t *testing.T) {
 	require.Nil(t, c.QuestEarly, "reaching end drops the quest's tokens")
 }
 
+// MarkOpened ends quest 30 straight to end, so it drops quest 30's
+// remembered actions, and only those (300 shares the "30" prefix digits).
+func TestQuestEarly_MarkOpenedClearsQuest30Only(t *testing.T) {
+	c := &Character{}
+	c.RememberEarly("30-woke")
+	c.RememberEarly("300-woke")
+	c.RememberEarly("28-tripped")
+	c.MarkOpened()
+	require.Equal(t, "end", c.QuestProgress[30])
+	require.Equal(t, []string{"300-woke", "28-tripped"}, c.QuestEarly)
+}
+
 func TestQuestEarly_KeptOnTheShelf(t *testing.T) {
 	seedEarlyQuests(t)
 	c := &Character{QuestProgress: map[int]string{28: "cast_spike"}}
