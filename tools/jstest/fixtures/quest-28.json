@@ -257,6 +257,7 @@
     {
       "event": "command_issued",
       "command": "hint",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-start"
@@ -313,6 +314,7 @@
       "event": "look_at",
       "room": 6258,
       "noun": "hands",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-looked"
@@ -343,6 +345,7 @@
     {
       "event": "command_issued",
       "command": "look",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-hinted"
@@ -457,6 +460,7 @@
     {
       "event": "command_issued",
       "command": "status",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-status_prompt"
@@ -500,6 +504,7 @@
     {
       "event": "command_issued",
       "command": "skills",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-statused"
@@ -527,6 +532,7 @@
     {
       "event": "command_issued",
       "command": "spells",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-skilled"
@@ -555,6 +561,7 @@
       "event": "command",
       "command": "cast",
       "noun": "chrysalis-glow",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-spelled"
@@ -637,6 +644,7 @@
     {
       "event": "command_issued",
       "command": "inventory",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-got"
@@ -664,6 +672,7 @@
     {
       "event": "command_issued",
       "command": "help",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-invd"
@@ -719,6 +728,7 @@
     {
       "event": "command",
       "command": "say",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-speaks_prompt"
@@ -796,6 +806,7 @@
     {
       "event": "command",
       "command": "warcry",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-proving_prompt"
@@ -823,6 +834,7 @@
     {
       "event": "command_issued",
       "command": "conditions",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-warcried"
@@ -850,6 +862,7 @@
     {
       "event": "command_issued",
       "command": "cooldowns",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-saw_conditions"
@@ -878,6 +891,7 @@
       "event": "command",
       "mob": 9614,
       "command": "consider",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-checked_cooldowns"
@@ -910,6 +924,7 @@
       "event": "command",
       "mob": 9614,
       "command": "attack",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-considered"
@@ -944,6 +959,7 @@
       "event": "command",
       "command": "cast",
       "noun": "conviction-spike",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-attacked"
@@ -982,6 +998,7 @@
     {
       "event": "command",
       "command": "trip",
+      "counts_early": true,
       "conditions": {
         "has": [
           "28-cast_spike"

@@ -104,14 +104,16 @@ func (b *GameBridge) WearsItem(itemId int) bool {
 	return b.user.Character.WearsItem(itemId)
 }
 
-// RememberEarly, RemembersEarly and ForgetEarly keep the steps of actions
-// done early on the character, so they survive logout (early.go).
+// RememberEarly keeps the step of an action done early on the character, so
+// it survives logout (early.go).
 func (b *GameBridge) RememberEarly(token string) { b.user.Character.RememberEarly(token) }
 
+// RemembersEarly reports whether the character remembers that step.
 func (b *GameBridge) RemembersEarly(token string) bool {
 	return b.user.Character.RemembersEarly(token)
 }
 
+// ForgetEarly drops a remembered step from the character.
 func (b *GameBridge) ForgetEarly(token string) { b.user.Character.ForgetEarly(token) }
 
 var _ EarlyRecorder = (*GameBridge)(nil)
