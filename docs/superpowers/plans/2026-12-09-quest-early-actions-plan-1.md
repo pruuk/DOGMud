@@ -18,6 +18,8 @@ wrong.
 
 **Tech Stack:** Go, testify, YAML quest content.
 
+**Status:** approved by the owner 2026-12-09.
+
 **Spec:** `docs/superpowers/specs/2026-12-09-quest-early-actions-design.md`
 (approved by the owner 2026-12-09: "spec lgtm ... approved to write plan 1").
 
