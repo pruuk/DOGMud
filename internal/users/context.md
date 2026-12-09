@@ -1156,7 +1156,9 @@ restores a captured baseline before re-deriving the spec. Copy that. Note
   #958). Quest step migration (`DoQuestStepMigration`, per user
   `migrateQuestSteps`: over `QuestProgress` and `ShelvedQuests`, a deleted
   quest is dropped and a removed step resets to `start`; the quest is looked
-  up with `GetQuestById`, since `GetQuest` is nil for an unknown step)
+  up with `GetQuestById`, since `GetQuest` is nil for an unknown step; a
+  deleted quest's remembered actions go too, through
+  `Character.DropDeletedQuestEarly`)
 - `internal/skills` - Title derivation for `OnlineInfo.Title`
 - `internal/spells`, `internal/gametime`, `internal/term` - prompt token
   rendering (`userrecord.prompt.go`)

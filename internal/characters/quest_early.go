@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/GoMudEngine/GoMud/internal/quests"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
@@ -49,6 +50,20 @@ func (c *Character) ForgetEarly(token string) {
 func (c *Character) clearQuestEarly(questId int) {
 	prefix := strconv.Itoa(questId) + "-"
 	c.dropQuestEarly(func(t string) bool { return strings.HasPrefix(t, prefix) })
+}
+
+// DropDeletedQuestEarly drops the remembered tokens of quests that no longer
+// exist, as the step migration (users.migrateQuestSteps) drops their
+// progress and shelf entries, and reports whether it dropped any. It reads
+// quests.GetQuestById, not GetQuest, for the same reason that migration does:
+// a live quest's token is never dropped here.
+func (c *Character) DropDeletedQuestEarly() bool {
+	before := len(c.QuestEarly)
+	c.dropQuestEarly(func(t string) bool {
+		qid, _ := quests.TokenToParts(t)
+		return quests.GetQuestById(qid) == nil
+	})
+	return len(c.QuestEarly) != before
 }
 
 // dropQuestEarly drops every remembered token drop reports, with its turn.

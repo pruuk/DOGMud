@@ -58,6 +58,20 @@ func TestQuestEarly_MarkOpenedClearsQuest30Only(t *testing.T) {
 	require.Equal(t, []string{"300-woke", "28-tripped"}, c.QuestEarly)
 }
 
+// A deleted quest's tokens are dropped, with their turns; a live quest's
+// stay, even on a step it no longer has.
+func TestQuestEarly_DropDeletedQuestEarly(t *testing.T) {
+	seedEarlyQuests(t)
+	c := &Character{}
+	c.RememberEarly("28-tripped")
+	c.RememberEarly("29-gone")
+	c.RememberEarly("280-nostep")
+	require.True(t, c.DropDeletedQuestEarly())
+	require.Equal(t, []string{"28-tripped", "280-nostep"}, c.QuestEarly)
+	require.Zero(t, c.RememberedEarlyAt("29-gone"))
+	require.False(t, c.DropDeletedQuestEarly(), "nothing left to drop")
+}
+
 func TestQuestEarly_KeptOnTheShelf(t *testing.T) {
 	seedEarlyQuests(t)
 	c := &Character{QuestProgress: map[int]string{28: "cast_spike"}}

@@ -36,3 +36,17 @@ func TestMigrateQuestSteps_ReachesTheShelf(t *testing.T) {
 	require.True(t, migrateQuestSteps(u), "a shelf alone is still migrated")
 	require.Nil(t, u.Character.ShelvedQuests, "an empty shelf is dropped")
 }
+
+// A deleted quest's remembered actions (counts_early) go with its progress;
+// a live quest's stay, even on a step the quest no longer has.
+func TestMigrateQuestSteps_DropsADeletedQuestsRememberedActions(t *testing.T) {
+	t.Cleanup(quests.SeedQuestsForTest(
+		&quests.Quest{QuestId: 97201, Name: "Kept", Steps: []quests.QuestStep{{Id: "start"}, {Id: "track"}, {Id: "end"}}},
+	))
+	u := NewTestUser(97201, "mq", "Migrate", 97201)
+	u.Character.QuestEarly = []string{"97201-track", "97299-trip", "97201-gone"}
+
+	require.True(t, migrateQuestSteps(u), "a remembered action alone is still migrated")
+	require.Equal(t, []string{"97201-track", "97201-gone"}, u.Character.QuestEarly)
+	require.False(t, migrateQuestSteps(u), "nothing left to change")
+}

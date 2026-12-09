@@ -494,7 +494,12 @@ ends: `GiveQuestToken` reaching `end`, `ClearQuestToken` and `MarkOpened`
 (quest 30) call `clearQuestEarly`. A shelve keeps them, as it keeps counts.
 `RenameQuestSteps` moves them through the step-id manifest with the same
 `renamedToken` helper progress and the shelf use (`renameQuestSteps` writes a
-progress entry only when a rename applies to it).
+progress entry only when a rename applies to it). `DropDeletedQuestEarly`
+drops the tokens of a quest that no longer exists; the step migration
+(`users.migrateQuestSteps`) calls it beside its progress and shelf drop.
+`RememberedEarlyAt` is the game turn a token was remembered in, kept
+unsaved (`questEarlyAt`) and dropped or moved with the token, so the engine
+can tell a look counted in the command it was typed in.
 
 ### Opened without the rite (`quests.go`, `migrations.go`, #375 phase 7)
 
