@@ -445,18 +445,25 @@ func renameQuestSteps(progress map[int]string, renames map[string]string) {
 // between quests, so tok comes back unchanged.
 func renamedToken(tok string, renames map[string]string) string {
 	qid, _ := quests.TokenToParts(tok)
-	n := tok
-	for hops := 0; hops < len(renames); hops++ {
-		next, ok := renames[n]
-		if !ok {
-			break
-		}
-		n = next
-	}
+	n := followRenames(tok, renames)
 	if nid, _ := quests.TokenToParts(n); nid != qid {
 		return tok
 	}
 	return n
+}
+
+// followRenames follows key through a rename manifest (old -> new), chains
+// included (a->b, b->c); the hop limit of len(renames) stops a cycle. Quest
+// steps (renamedToken) and heard topics (RenameHeardTopics) both use it.
+func followRenames(key string, renames map[string]string) string {
+	for hops := 0; hops < len(renames); hops++ {
+		next, ok := renames[key]
+		if !ok {
+			break
+		}
+		key = next
+	}
+	return key
 }
 
 // RetiredQuestSteps lists, sorted, the saved current steps that the step-id

@@ -436,8 +436,9 @@ marker on unheard flagged info.
   `dialogue.PlayerState`.
 - `RenameHeardTopics(renames)` runs at load (`users.LoadUser`, with
   `dialogue.HeardRenames()` from the committed topic-key manifest) so a
-  renamed topic stays heard. It follows rename chains and always rebuilds the
-  list sorted and unique, which also repairs a hand-edited save.
+  renamed topic stays heard. It follows rename chains (`followRenames`, the
+  one hop loop, shared with quest steps' `renamedToken`) and always rebuilds
+  the list sorted and unique, which also repairs a hand-edited save.
 - The list is keyed by mob template, not instance: every copy of an NPC
   remembers the same conversation. Nothing ever removes a key.
 
