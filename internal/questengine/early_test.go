@@ -3,6 +3,7 @@ package questengine
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -324,4 +325,49 @@ func TestEarly_AnotherQuestOpenedInsideABurst(t *testing.T) {
 	assert.True(t, p.HasQuest("701-heard"), "premise: the burst's grant opened 701's step")
 	assert.True(t, p.HasQuest("701-end"), "701's remembered listen fired")
 	assert.Empty(t, p.tokens)
+}
+
+// grantRefusingCtx is the full mock context whose GrantQuest refuses one token:
+// the player does not come to hold it, as when GiveQuestToken returns false.
+type grantRefusingCtx struct {
+	*fullMockActionContext
+	refuse string
+}
+
+func (c *grantRefusingCtx) GrantQuest(token string) {
+	if token == c.refuse {
+		return
+	}
+	c.fullMockActionContext.GrantQuest(token)
+}
+
+// A remembered step whose grant is refused inside a burst ends the loop (the
+// visit mark stops fireOneEarly from firing the same trigger forever), keeps
+// the token remembered, and does not fire the trigger after it in step order,
+// whose step needs the refused one.
+func TestEarly_ARefusedGrantInsideABurstEndsTheLoopAndStaysRemembered(t *testing.T) {
+	e := earlyEngine(earlyQuest700(nil))
+	p := newEarlyPlayer()
+	ctx := &grantRefusingCtx{fullMockActionContext: newFullMockActionContext(1, p.fullMockPlayer), refuse: "700-tripped"}
+	doCommand(e, p, ctx, "flee")
+	doCommand(e, p, ctx, "trip")
+	require.ElementsMatch(t, []string{"700-fled", "700-tripped"}, p.tokens)
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		doCommand(e, p, ctx, "spike")
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the early loop did not end after a refused grant")
+	}
+
+	require.True(t, p.HasQuest("700-spike"), "premise: the step start ran")
+	assert.False(t, p.HasQuest("700-tripped"), "premise: the grant was refused")
+	assert.True(t, p.RemembersEarly("700-tripped"), "the refused token stays remembered")
+	assert.False(t, p.HasQuest("700-fled"), "the trigger after it in step order did not fire")
+	assert.True(t, p.RemembersEarly("700-fled"), "and its token stays remembered")
+	assert.NotContains(t, ctx.sentTexts, "You break away.")
 }
