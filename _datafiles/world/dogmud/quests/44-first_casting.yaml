@@ -106,10 +106,15 @@ triggers:
       - grant: "44-met"
 
   # CAST: loose a spell at the practice mote (Star Chamber, 5305).
+  # Counts early (plan 2): casting at the mote before Grieve's talk is the
+  # same lesson.
   - event: command
     command: cast
     room: 5305
     mob: 9146
+    counts_early: true
+    early_line: >-
+      Your spell at the practice mote counts. Tell Grieve: type talk grieve.
     conditions:
       has: ["44-met"]
       missing: ["44-cast"]

@@ -176,9 +176,10 @@ does). A trigger's `topic:` filter is compared with `Topic` in
 `TopicHeardDetails(userId, roomId, mobId, topic)` builds the detail;
 `NotifyTopicHeard(user, roomId, mobId, topic)` raises it through `NotifyAll`
 (nothing for a nil user, a mob id of 0 or an empty topic). The only
-production caller is `conversation.applyWithHandover`, so a menu choice, an
-accepted offer and an AI companion's ask on its owner's behalf each raise
-exactly one event, after the topic's own effects landed; a refused apply
+production caller is `conversation.after`, so a menu choice, an accepted
+offer, a sale and an AI companion's ask on its owner's behalf each raise
+exactly one event, after the topic's own effects landed and after the NPC's
+reply and hint (so quest lines follow what the NPC said); a refused apply
 raises none. The topic's own `grantsQuest` is queued (`events.Quest`) and
 lands after the event, so a `topic_heard` trigger sees the topic's flags,
 items and gold but not its own grant. The guard
@@ -277,8 +278,10 @@ when its action comes before its step, and fires when the step opens.
   before its step is held.
 - **Fire.** `drainEarly`, from the outermost `atStepStart`, fires the queued
   quests' remembered triggers in file order through `fire` (event
-  `"early"`), saying `early_line` through `onFire` (and `sayActor`), until
-  none can fire.
+  `"early"`), saying `early_line` through `onFire` (and `sayActor`) INSTEAD of
+  the trigger's `actor` lines (`fireOneEarly` sets `skipActorOf` when the
+  trigger has an `early_line`; its `npc_say` and grant still run), until none
+  can fire.
 - **A look read once.** A `look_at` or `search_at` trigger whose token was
   remembered in the current game turn (`EarlyRecorder.RememberedEarlyAt` ==
   `util.GetTurnCount()`) counts within the command the player typed it in,
@@ -290,6 +293,11 @@ when its action comes before its step, and fires when the step opens.
   2026-12-09 ("3 is fine"). Tests:
   `TestEarly_ALookCountedInItsOwnTurnLeavesOutItsActorLine` and its two
   siblings in `early_lookturn_test.go`.
+- **`early_shipped_test.go`** holds `TestEarlyShipped_WhoOptsIn`, the one list
+  of who counts early, and `requireCountedEarly`, which checks the lines a
+  player read for each step that counted early. The shipped-quest walks are
+  `newShippedWalk` (`quest28_teaching_steps_test.go`) and `newShippedEarlyWalk`
+  (`early_quest28_test.go`).
 - **Flat, not nested.** `EvalGuard.early` (`earlyPass`) is marked by the
   outermost `atStepStart` on entry; every step start nested inside it
   (opened by a held, explore or remembered grant) runs its own explore and
@@ -712,7 +720,7 @@ on the caller's order. It reads the Ways into each step from
   the walk by playing its topic: `fireTrigger` finds the NPC's file and topic
   (`walkEnv.heardTopic`), meets the topic's gates (`meetTopic`), then
   `fireTopic` runs Eligible and Apply and raises `topic_heard`, as
-  `conversation.applyWithHandover` does. `fireTopic` holds the topic's own
+  `conversation.after` does. `fireTopic` holds the topic's own
   queued grant until after that event (as the game does) and then lands it
   and chains `quest_granted`. A trigger whose NPC lacks the topic cannot fire.
   The topic's `requiresItem`/`carriesItem` and its NPC count as the Way's

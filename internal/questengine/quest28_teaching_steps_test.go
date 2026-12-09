@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -21,37 +22,46 @@ import (
 // before it counts as held. That is what lets a player saved mid-tutorial
 // under the old step list carry on under the new one.
 
-// repoFile reads a file from the repository root.
-func repoFile(t *testing.T, rel ...string) []byte {
+// repoPath is a path under the repository root.
+func repoPath(t *testing.T, rel ...string) string {
 	t.Helper()
 	_, here, _, ok := runtime.Caller(0)
 	require.True(t, ok)
 	parts := append([]string{filepath.Dir(here), "..", ".."}, rel...)
-	data, err := os.ReadFile(filepath.Join(parts...))
+	return filepath.Join(parts...)
+}
+
+// repoFile reads a file from the repository root.
+func repoFile(t *testing.T, rel ...string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(repoPath(t, rel...))
 	require.NoError(t, err)
 	return data
 }
 
 func loadQuest28(t *testing.T) QuestDef {
 	t.Helper()
-	var q QuestDef
-	require.NoError(t, yaml.Unmarshal(repoFile(t, "_datafiles", "world", "dogmud", "quests", "28-waking_to_gaius.yaml"), &q))
-	require.Equal(t, 28, q.QuestId)
-	return q
+	return *loadShippedQuest(t, "28-waking_to_gaius.yaml", 28)
 }
 
-// orderedPlayer holds one current step for quest 28, as a saved character
+// orderedPlayer holds one current step for one quest, as a saved character
 // does, and answers HasQuest by step order.
 type orderedPlayer struct {
+	questId int
 	steps   []string
 	current string
 	roomId  int
 	flags   map[string]string
 }
 
+// token is this quest's token for step.
+func (p *orderedPlayer) token(step string) string {
+	return strconv.Itoa(p.questId) + "-" + step
+}
+
 func (p *orderedPlayer) index(token string) int {
 	parts := strings.SplitN(token, "-", 2)
-	if len(parts) != 2 || parts[0] != "28" {
+	if len(parts) != 2 || parts[0] != strconv.Itoa(p.questId) {
 		return -1
 	}
 	for i, s := range p.steps {
@@ -67,7 +77,7 @@ func (p *orderedPlayer) HasQuest(token string) bool {
 		return false
 	}
 	want := p.index(token)
-	return want >= 0 && want <= p.index("28-"+p.current)
+	return want >= 0 && want <= p.index(p.token(p.current))
 }
 func (p *orderedPlayer) HasItem(int) bool             { return false }
 func (p *orderedPlayer) GetRoomId() int               { return p.roomId }
@@ -84,7 +94,7 @@ type orderedCtx struct {
 // GrantQuest moves the player forward only, as GiveQuestToken does.
 func (c *orderedCtx) GrantQuest(token string) {
 	c.mockActionContext.GrantQuest(token)
-	if c.player.current == "" || c.player.index(token) > c.player.index("28-"+c.player.current) {
+	if c.player.current == "" || c.player.index(token) > c.player.index(c.player.token(c.player.current)) {
 		c.player.current = strings.SplitN(token, "-", 2)[1]
 	}
 }
@@ -98,17 +108,27 @@ func (c *orderedCtx) SetQuestFlag(key, value string) {
 	c.player.flags[key] = value
 }
 
-func newQuest28Walk(t *testing.T, savedStep string, roomId int) (*Engine, *orderedPlayer, *orderedCtx) {
+// newShippedWalk registers one shipped quest file and a player saved at
+// savedStep of it, standing in roomId. The file name's leading number is
+// the quest id it must hold.
+func newShippedWalk(t *testing.T, file, savedStep string, roomId int) (*Engine, *orderedPlayer, *orderedCtx) {
 	t.Helper()
-	q := loadQuest28(t)
+	wantId, err := strconv.Atoi(strings.SplitN(file, "-", 2)[0])
+	require.NoError(t, err, "a quest file name starts with its id: %s", file)
+	q := loadShippedQuest(t, file, wantId)
 	e := NewEngine()
-	e.RegisterQuest(&q)
+	e.RegisterQuest(q)
 	steps := make([]string, 0, len(q.Steps))
 	for _, s := range q.Steps {
 		steps = append(steps, s.Id)
 	}
-	p := &orderedPlayer{steps: steps, current: savedStep, roomId: roomId}
+	p := &orderedPlayer{questId: q.QuestId, steps: steps, current: savedStep, roomId: roomId}
 	return e, p, &orderedCtx{mockActionContext: newMockActionContext(1), player: p}
+}
+
+func newQuest28Walk(t *testing.T, savedStep string, roomId int) (*Engine, *orderedPlayer, *orderedCtx) {
+	t.Helper()
+	return newShippedWalk(t, "28-waking_to_gaius.yaml", savedStep, roomId)
 }
 
 // TestQuest28_NewLessonsAdvanceOnSuccessOnly walks room 6259 from the status

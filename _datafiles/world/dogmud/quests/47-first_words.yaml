@@ -96,8 +96,13 @@ triggers:
 
   # HELP: consult the in-game help reference, anywhere. The command only
   # raises this event once a help page has been shown.
+  # Counts early (plan 2): help works anywhere, which is the lesson itself.
   - event: command
     command: help
+    counts_early: true
+    early_line: >-
+      You already found the in-game help, your long-term reference. Tell
+      Elder Wenna: type talk wenna.
     conditions:
       has: ["47-met"]
       missing: ["47-help"]

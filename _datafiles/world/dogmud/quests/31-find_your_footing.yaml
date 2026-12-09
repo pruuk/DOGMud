@@ -78,9 +78,15 @@ triggers:
 
   # ── PROVISIONS: list Onna's wares (room 5207), teaches `list` ──
   #    list sends `command` only when a merchant was actually listed.
+  # Counts early (plan 2): looking over Onna's wares before the school
+  # changes nothing.
   - event: command
     command: list
     room: 5207
+    counts_early: true
+    early_line: >-
+      You already looked over Onna's wares. Next, buy a cotton shirt at
+      Coulee Provisions: type buy cotton shirt.
     conditions:
       has: [31-school]
       missing: [31-list]

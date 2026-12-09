@@ -319,7 +319,9 @@ func TestQuest33_ScoutKilledBeforeGarveIsExplainedAndMovesNothing(t *testing.T) 
 	require.NoError(t, yaml.Unmarshal(data, &q))
 	require.Equal(t, 33, q.QuestId)
 
-	const lowerWash, tooSoon = 5232, "does not count"
+	// Plan 2: a kill that comes too soon is remembered, and its line promises
+	// Garve will count it.
+	const lowerWash, tooSoon = 5232, "will count that"
 
 	kill := func(tokens ...string) (*fullMockPlayer, string) {
 		e := NewEngine()

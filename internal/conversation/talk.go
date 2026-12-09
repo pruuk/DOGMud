@@ -295,10 +295,10 @@ func play(user *users.UserRecord, room *rooms.Room, mob *mobs.Mob, df *dialogue.
 
 // applyWithHandover applies t and, when it took an item, prints the handover
 // lines; then it flushes the callbacks' private lines, refused or not. It is
-// the one place a topic plays (a menu choice, an accepted offer, a
-// companion's ask for its owner), so it raises the quest engine's
-// topic_heard for user once t's own effects have landed (#375 phase 3b
-// slice 1). A refused apply (a price or a delivery failed) raises nothing.
+// the one place a topic plays (a menu choice, an accepted offer, a sale, a
+// companion's ask for its owner). It returns whether t's effects landed; a
+// landed topic is followed by its caller's NPC lines and then after, which
+// raises topic_heard.
 func applyWithHandover(user *users.UserRecord, room *rooms.Room, mob *mobs.Mob, df *dialogue.DialogueFile, t *dialogue.Topic, ps *dialogue.PlayerState, buf *lineBuffer) bool {
 	buf.taken = ""
 	ok := df.Apply(t, ps)
@@ -306,16 +306,19 @@ func applyWithHandover(user *users.UserRecord, room *rooms.Room, mob *mobs.Mob, 
 		handoverLines(user, room, mob, buf.taken)
 	}
 	buf.flush()
-	if ok {
-		questengine.NotifyTopicHeard(user, room.RoomId, int(mob.MobId), t.Key)
-	}
 	return ok
 }
 
-// after runs once per choice whose effects landed: it refreshes the
-// player's NPC markers (the heard set or a grant may have changed them),
-// shifts the NPC's mood and fires a behavior topic's tree.
+// after runs once per choice whose effects landed, after the NPC's reply and
+// hint. It raises the quest engine's topic_heard for user (#375 phase 3b
+// slice 1), so the quest lines a topic starts follow what the NPC said (owner
+// ruling 2026-12-09: a step that counts actions done early then ends the beat
+// on the live instruction). It then refreshes the player's NPC markers (the
+// heard set or a grant may have changed them), shifts the NPC's mood and
+// fires a behavior topic's tree. A refused apply (a price or a delivery
+// failed) never reaches here, so it raises nothing.
 func after(user *users.UserRecord, room *rooms.Room, mob *mobs.Mob, df *dialogue.DialogueFile, t *dialogue.Topic) {
+	questengine.NotifyTopicHeard(user, room.RoomId, int(mob.MobId), t.Key)
 	RefreshMarkers(user.UserId)
 	dialogue.ShiftMood(mob.InstanceId, t.MoodChange, df.DefaultMood)
 	if t.Behavior {

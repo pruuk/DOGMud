@@ -95,8 +95,9 @@ triggers:
           north to the Lower Wash and type attack scout.
 
   # TOO SOON: the way to Garve runs through the Lower Wash, and its scout can
-  # fall before he gives the job. That kill counts for nothing, and says so. It
-  # grants nothing, so it fires on each such kill.
+  # fall before he gives the job. That kill is remembered and counts when the
+  # job opens (the scout trigger below), and the line says so. It grants
+  # nothing itself, so it fires on each such kill.
   - event: mob_death
     mob: 9110
     conditions:
@@ -104,14 +105,19 @@ triggers:
       missing: ["33-met"]
     actions:
       - actor: >-
-          That scout does not count yet, because Garve has not given you the
-          job. Find him first: Squatter's Hollow is south of the Lower Wash.
-          Type talk garve there. New scouts come back to the wash after a
-          while.
+          Garve will count that scout once he gives you the job. Find him
+          first: Squatter's Hollow is south of the Lower Wash. Type talk garve
+          there.
 
   # scout: a bandit scout (9110).
+  # Counts early (plan 2): the way to Garve runs through the scout's room.
   - event: mob_death
     mob: 9110
+    counts_early: true
+    early_line: >-
+      You already took down a scout, and Garve counts it. Next is the
+      squatter, in the Cracked Cistern just east of Squatter's Hollow. In the
+      cistern, type attack squatter.
     conditions:
       has: ["33-met"]
       missing: ["33-scout"]
@@ -124,7 +130,9 @@ triggers:
           Squatter's Hollow, and the hollow is south of the Lower Wash. In the
           cistern, type attack squatter.
 
-  # A squatter killed before the scout moves nothing, and says why.
+  # A squatter killed before the scout is remembered and counts when the job
+  # reaches its step (the squatter trigger below), and the line says so. It
+  # names no blocker, so it holds whether the job or the scout is missing.
   - event: mob_death
     mob: 9111
     conditions:
@@ -132,12 +140,16 @@ triggers:
       missing: ["33-scout"]
     actions:
       - actor: >-
-          That squatter does not count yet. Garve's job takes a scout first,
-          then a squatter. Type hint to see what comes next.
+          Garve will count that squatter when his job reaches it.
 
   # squatter: a bandit squatter (9111), after the scout.
+  # Counts early (plan 2): kill chain.
   - event: mob_death
     mob: 9111
+    counts_early: true
+    early_line: >-
+      You already took down the squatter too, and Garve counts it. Tell
+      Garve: type talk garve.
     conditions:
       has: ["33-scout"]
       missing: ["33-squatter"]

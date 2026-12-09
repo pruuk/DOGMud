@@ -1095,6 +1095,11 @@ func buildQuestsGolden(t *testing.T) string {
 		}
 		for i, tr := range q.Triggers {
 			walk(fmt.Sprintf("quest|%d|trigger%d", q.QuestId, i), tr.Actions)
+			// counts_early: the line said in place of the actor lines when a
+			// remembered action counts (plan 2 of quest actions done early).
+			if tr.EarlyLine != "" {
+				fmt.Fprintf(&b, "quest|%d|trigger%d|early_line => %s\n", q.QuestId, i, tr.EarlyLine)
+			}
 		}
 	}
 	return b.String()

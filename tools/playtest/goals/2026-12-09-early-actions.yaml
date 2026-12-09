@@ -1,0 +1,80 @@
+name: Quest actions done early (plan 2), read in game
+summary: >-
+  Plan 2 of "quest actions done early" lets Pothole Coulee quests remember a
+  kill or a lesson done before its step and count it when the step opens,
+  saying one "already done" line in place of the step's usual line. Read
+  every line the player sees on three quests, done out of order, and judge
+  whether any line is wrong, contradicts another, repeats, or sends you
+  somewhere you no longer need to go. You hold quests 33 (Hold the Wash),
+  41 (First Sign) and 61 (Hedgerow Toll) at their first step, as if just
+  offered. You are an admin only so the Hedgerow Toll mobs can be reached
+  quickly; walk everything else as a player would.
+
+ephemeral:
+  # admin: quest 61's Reach-Touched is a hidden ambusher in another zone; the
+  # seat spawns it instead of tracking it. Holds no quest progress.
+  profile: admin
+  start_room: 5234 # Squatter's Hollow, Garve's room (quest 33)
+  overlays:
+    set_quest_tokens: ["33-start", "41-start", "61-start"]
+    grant_items: [20097] # Hooded Lantern: the wash shows only shapes without it
+  budgets:
+    wall_clock: 60m
+
+goals:
+  - id: lantern
+    do: >-
+      `equip lantern` first, then `quest` and note what each of the three
+      quests asks.
+    verify: >-
+      The lantern is worn; `quest` lists Hold the Wash, First Sign and
+      Hedgerow Toll.
+  - id: wash-before-garve
+    do: >-
+      Do NOT talk to Garve yet. Go north to the Lower Wash and kill a bandit
+      scout. Quote every line you read when it dies. Then go back south and
+      east to the Cracked Cistern and kill the bandit squatter. Quote every
+      line. Run `quest` after each kill.
+    verify: >-
+      Each kill's line promises Garve will count it (it does not say the kill
+      is wasted). No line tells you to kill something you have already
+      killed. `quest` still shows Hold the Wash at its first step.
+  - id: garve-counts-both
+    do: >-
+      Go to Garve in Squatter's Hollow, `talk garve`, and take the topic that
+      starts his job. Quote every line from the moment you choose it,
+      in order. Run `quest`.
+    verify: >-
+      Both kills count at once: `quest` shows the hand-in step. The lines say
+      each kill counted, the last line tells you to talk to Garve, and no
+      line repeats or contradicts another. Note how the lines read together.
+  - id: hand-in-and-repeat
+    do: >-
+      `talk garve` and hand the job in. Then go north and kill another scout,
+      and run `quest`.
+    verify: >-
+      The quest completes. The later scout kill gives no Hold the Wash line
+      and nothing is remembered or counted for the finished quest.
+  - id: steppe-before-tarn
+    do: >-
+      Walk to the Open Steppe (room 5284, south of Scout Tarn at the Steppe
+      Edge) without talking to Tarn. `track`, then `forage`. Quote every
+      line. Then go north to the Steppe Edge, `talk tarn`, take the topic
+      that starts his lesson, and quote every line in order. Run `quest`.
+      Use `teleport 5284` only if you cannot find the way after a real try,
+      and say so.
+    verify: >-
+      Track and forage count when Tarn's lesson starts; `quest` shows the
+      talk-to-Tarn step; the last line asks you to talk to Tarn; no line
+      tells you to do something already done.
+  - id: reach-touched-first
+    do: >-
+      `teleport 5395` (The Abandoned Camp, Empty Reach). `mob spawn 9178`
+      and kill the Reach-Touched. Quote its death line. Then
+      `teleport 5376` (The Mire Cutoff), `mob spawn 9173` if no hedgerow
+      bandit is there, and kill it. Quote every line, in order. Run `quest`.
+    verify: >-
+      The Reach-Touched line says Pemberton will count it once the hedgerow
+      bandit is down. After the bandit dies, no line sends you after the
+      Reach-Touched again; a line says it counted, and the last line sends
+      you to Pemberton at the Lake & Ladle. `quest` shows that step.

@@ -547,8 +547,10 @@ quest 28 opted in (owner, 2026-12-09).
   come early); and on a second opted-in trigger for the same step (opt in
   one: `kick` or `trip`, not both).
 - The trigger's own lines play when the step opens, in the room where it
-  opens. If they would read wrong then, write an `early_line`, said first:
-  "You already took down a scout. Next is the squatter, in the Cracked
+  opens. If they would read wrong then, write an `early_line`, said INSTEAD
+  of the trigger's `actor` lines (its `npc_say` and grant still run; without
+  an `early_line` the `actor` lines play, except a look counted in its own
+  turn): "You already took down a scout. Next is the squatter, in the Cracked
   Cistern. Type attack squatter there." An `npc_say` speaks only if the NPC
   is in that room.
 - A look or search that counts early within the same command it was typed
@@ -561,7 +563,22 @@ quest 28 opted in (owner, 2026-12-09).
   line read is then the live one.
 - A "that does not count yet" line on an opted-in step, for an action the
   player does while holding the quest, is now false: it will count. Reword
-  it to say it will count when its step comes.
+  it to say it will count when its step comes, and name no blocker it cannot
+  be sure of.
+
+Choosing what opts in:
+
+- A plain equip needs no opt-in: the held check already covers it.
+- A search step cannot opt in: a search done early already said it found
+  nothing.
+- Opt in one trigger per step: the one the hint teaches, or the one in the
+  step's `destination` room.
+- A hand-in's early line says "Tell <NPC>: type talk <npc>" and names no place.
+- A step a behaviour tree grants cannot be waited on: questloop's
+  `early-after-tree` rule refuses it.
+
+Who opts in today: `TestEarlyShipped_WhoOptsIn`
+(`internal/questengine/early_shipped_test.go`), the one list.
 
 ## Spell triggers: `spell_landed` and `effect`
 

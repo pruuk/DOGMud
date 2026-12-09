@@ -112,9 +112,15 @@ triggers:
           and type track hare.
 
   # track: read the ground for the hare (room 5284, Open Steppe).
+  # Counts early (plan 2): reading the hare's trail before Tarn's talk is the
+  # same lesson.
   - event: command
     command: track
     room: 5284
+    counts_early: true
+    early_line: >-
+      Your tracking on the Open Steppe counts. Next, on the Open Steppe,
+      type forage.
     conditions:
       has: ["41-met"]
       missing: ["41-track"]
@@ -126,9 +132,15 @@ triggers:
           forage.
 
   # forage: gather on the steppe (5284 / 5285), after the track.
+  # Counts early (plan 2): same lesson at any point. Only 5284 opts in (one
+  # opted-in trigger per step).
   - event: command
     command: forage
     room: 5284
+    counts_early: true
+    early_line: >-
+      Your forage on the Open Steppe counts too. Tell Scout Tarn: type talk
+      tarn.
     conditions:
       has: ["41-track"]
       missing: ["41-forage"]

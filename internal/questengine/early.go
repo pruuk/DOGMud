@@ -147,7 +147,10 @@ func (e *Engine) fireOneEarly(questId int, d EventDetails, rec EarlyRecorder, pl
 		if !e.triggerOpen(t, player) {
 			continue
 		}
-		if lookedThisTurn(t, rec) {
+		// The actor line is left out when the player just read it (a look in
+		// its own turn) and when the writer gave an early_line to say in its
+		// place (ruling 3).
+		if lookedThisTurn(t, rec) || t.def.EarlyLine != "" {
 			guard.skipActorOf = t.trigId
 		}
 		r := e.fire("early", t, d, player, ctx, guard, func() {
