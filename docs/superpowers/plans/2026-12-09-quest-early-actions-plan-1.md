@@ -69,9 +69,11 @@ Read on 2026-12-09 from PR #1019's head `b7ad86386` (master `4dc8c1002` plus
 | Quest 28 Proving events in tests: `EventDetails{RoomId: 6262, Command: "consider", MobId: 9614, TargetKind: "mob"}`, likewise `attack`; `trip` is `EventDetails{RoomId: 6262, Command: "trip"}` | `quest28_teaching_steps_test.go:458-461` |
 | Spine smoke helpers (`package main`, gated by `DOGMUD_BOOT_SMOKE`): `newSpineWalk`, `offer`, `lessonsTo`, `succeeded`, `issued`, `walkTo`, `step`, `npc`, `spineDewey` | `coulee_spine_smoke_test.go:28-440`, `boot_smoke_test.go:37` |
 | The ring refuses `flee` until `28-tripped`; the smoke probe is `behaviortree.TryRoomBehavior(6262, EventContext{EventType: "room_command", ..., Command: "flee"})`, true meaning refused | `coulee_spine_smoke_test.go:478-575` |
-| Quest 28's step-granting action triggers and their lines | `28-waking_to_gaius.yaml`: hint `:213`, look dewey `:235`, look_at guide `:256`, look `:283`, status `:365`, skills `:392`, spells `:406`, cast glow `:423`, inventory `:465`, help `:478`, say `:513`, warcry `:561`, conditions `:575`, cooldowns `:590`, consider `:603`, attack `:625`, cast spike `:645`, trip `:667`, flee `:699` |
-| Their actions are only `grant`, `npc_say` and (look_at guide) `actor`; their conditions only `has` and `missing` | scan of quest 28 on master, 2026-12-09 |
-| Quest 28's comment above `:235` describes `look guide` before a bare look as "taught look first ... then looks at the guide again" | `28-waking_to_gaius.yaml:226-234` |
+| Quest 28's step-granting action triggers and their lines (re-read on master after #1015 merged, `c2b5df5f7`: 3n moved the room-noun lesson from `guide` to `hands`, and only these two lines moved) | `28-waking_to_gaius.yaml`: hint `:213`, look dewey `:236`, look_at hands `:257`, look `:283`, status `:365`, skills `:392`, spells `:406`, cast glow `:423`, inventory `:465`, help `:478`, say `:513`, warcry `:561`, conditions `:575`, cooldowns `:590`, consider `:603`, attack `:625`, cast spike `:645`, trip `:667`, flee `:699` |
+| Their actions are only `grant`, `npc_say` and (look_at hands) `actor`; their conditions only `has` and `missing` | scan of quest 28 on master, 2026-12-09 |
+| The bare look's line and the `looked` hint both say "Type look hands": that is the lesson players are taught | `28-waking_to_gaius.yaml:44-45`, `:295` |
+| A look_at is raised before the look's `command_issued`, and a handled look_at skips it | comments at `28-waking_to_gaius.yaml:279-282`, `:301-303`; proven by `TestQuest28Early_LookHandsBeforeTheBareLook` (Task 5) |
+| Quest 28's comment above `:236` says a player who types `look hands` before a bare look "is taught look first ... then looks at their hands again" | `28-waking_to_gaius.yaml:226-235` |
 
 ## Corrections to the spec found while planning
 
@@ -98,9 +100,9 @@ Read on 2026-12-09 from PR #1019's head `b7ad86386` (master `4dc8c1002` plus
    A-006, A-013). Memory is keyed by step, so a replay fires the first
    opted-in trigger for it in file order, which may not be the one the player
    did: its line would be wrong, and its `has` may differ. Quest 28's
-   `look dewey` and `look guide` both grant `28-examined`. The loader now
+   `look dewey` and `look hands` both grant `28-examined`. The loader now
    refuses two `counts_early` triggers that grant one step, and quest 28 opts
-   in `look dewey` only. Plan 2 picks one per step (for example `kick` or
+   in `look hands` only, the one Dewey and the hint teach. Plan 2 picks one per step (for example `kick` or
    `trip` for `32-special`). If the owner wants both alternatives to count
    early, the memory would need to record which action happened; that is a
    later design. The spec is corrected likewise.
@@ -125,7 +127,7 @@ Read on 2026-12-09 from PR #1019's head `b7ad86386` (master `4dc8c1002` plus
 | `hint` opts in with the rest of quest 28 | It is a lesson trigger; it can never be early (it needs only `28-start`), so it changes nothing | Leave it out |
 | The quest editor gets no control for the two fields | Its save keeps every field it has no control for (`questmerge.js`); a checkbox kind is new builder work | Add a `bool` kind and two controls in a later builder slice |
 | `RenameQuestSteps` renames remembered tokens too, through one rename helper shared with progress and the shelf | A saved token for a renamed step would otherwise never match its trigger again; one helper keeps the chain-following in one place | None expected |
-| Quest 28 opts in `look dewey` (`:235`), not `look guide` (`:256`) | One trigger per step (correction 4); the hint lesson and the touch button both lead to looking at Dewey, and the comment above `:235` stays true for `look guide` | Opt in `look guide` instead |
+| Quest 28 opts in `look hands` (`:257`), not `look dewey` (`:236`) | One trigger per step (correction 4). Since #1015 the bare look's line and the hint say "Type look hands", and "hands" is the highlighted word a player may tap first; its actor line ("You turn your hands over...") reads fine late | Opt in `look dewey` instead |
 
 ---
 
@@ -1736,14 +1738,30 @@ func TestQuest28Early_SayBeforeTheSpeakingRoom(t *testing.T) {
 	require.Equal(t, "said", p.step(), "the say counted as the speaking lesson opened")
 }
 
-// The flee, the talk lesson and look guide never count early: look dewey is
+// look hands typed (or the highlighted word tapped) before a bare look: the
+// look_at comes first, is not open yet and is remembered, the look itself
+// then counts the look lesson, and the hands lesson counts with it. One look,
+// two lessons, in the same event order the game raises them.
+func TestQuest28Early_LookHandsBeforeTheBareLook(t *testing.T) {
+	e, p, ctx := newQuest28EarlyWalk(t, "hinted", 6258)
+	lookHands := EventDetails{UserId: 1, RoomId: 6258, Noun: "hands", RoomNoun: "hands"}
+	require.False(t, e.Notify("look_at", lookHands, p, ctx).Handled, "not open yet, so the look goes on")
+	require.Equal(t, []string{"28-examined"}, p.tokens)
+
+	e.Notify("command_issued", EventDetails{UserId: 1, RoomId: 6258, Command: "look", Noun: "hands", RoomNoun: "hands"}, p, ctx)
+	require.Equal(t, "examined", p.step(), "the look lesson and the hands lesson both counted")
+	require.Empty(t, p.tokens)
+	require.Contains(t, lastSay(ctx), "Type look stone", "Dewey's last line is the live lesson")
+}
+
+// The flee, the talk lesson and look dewey never count early: look hands is
 // the one opted-in trigger for 28-examined.
 func TestQuest28Early_WhatDoesNotOptIn(t *testing.T) {
 	q := loadQuest28(t)
 	opted := 0
 	for _, tr := range q.Triggers {
 		if tr.Command == "flee" || tr.Event == "topic_heard" || tr.Event == "item_gain" ||
-			tr.Event == "room_enter" || (tr.Event == "look_at" && tr.Noun == "guide") {
+			tr.Event == "room_enter" || (tr.Command == "look" && tr.Mob == 9491) {
 			require.False(t, tr.CountsEarly, "%s %s%s must not count early", tr.Event, tr.Command, tr.Noun)
 		}
 		if tr.CountsEarly {
@@ -1771,13 +1789,13 @@ In `_datafiles/world/dogmud/quests/28-waking_to_gaius.yaml`, add the line
 `    counts_early: true` directly above the `    conditions:` line of each of
 these 17 triggers (the line numbers are the `- event:` lines on master):
 
-hint `:213`, look dewey `:235`, look `:283`, status `:365`, skills `:392`,
+hint `:213`, look hands `:257`, look `:283`, status `:365`, skills `:392`,
 spells `:406`, cast glow `:423`, inventory `:465`, help `:478`, say `:513`,
 warcry `:561`, conditions `:575`, cooldowns `:590`, consider `:603`, attack
 `:625`, cast spike `:645`, trip `:667`.
 
-Not: the room entries, `look guide` `:256` (the loader allows one opted-in
-trigger per step, and `look dewey` is it; correction 4), the `item_gain`
+Not: the room entries, `look dewey` `:236` (the loader allows one opted-in
+trigger per step, and `look hands` is it; correction 4), the `item_gain`
 token step `:452`, the `topic_heard` asked step `:530`, the flee `:699`, the
 `look_at stone` triggers `:309` and `:325` (they grant nothing).
 
@@ -1792,13 +1810,20 @@ Above the `triggers:` line (`:172`), add:
 # not count early.
 ```
 
-Leave the comment above `:235` as it is. It says a player who types `look
-guide` before a bare look is taught look first, then looks at the guide
-again; that stays true, because `look guide` (`:256`) does not count early
-(correction 4). Append one line to it:
+The comment above `:236` ends: "One action per step (#375 phase 7): a
+player who types look hands before a bare look is taught look first by the
+bare-look trigger below (both of these need 28-looked, so neither fires
+yet), then looks at their hands again." With `look hands` counting early that
+is no longer true. Replace that sentence, from "One action per step" to the
+end of the comment (read the comment first and keep everything before it,
+re-wrapping the "(O19)." line), with:
 
 ```yaml
-  # Only this trigger counts early for 28-examined (one per step).
+  # A player who types look hands before a bare look counts both lessons in
+  # that one look: the hands look_at is not open yet, so it is remembered
+  # (counts_early) and the look goes on; the bare-look trigger below then
+  # opens 28-looked, and the hands lesson counts at once. Only the hands
+  # trigger counts early for 28-examined (one per step).
 ```
 
 - [ ] **Step 4: Run the quest 28 tests and the boot checks**
@@ -1935,6 +1960,21 @@ func TestSmoke_Quest28EveryProvingLessonDoneEarly(t *testing.T) {
 }
 
 // A say before the speaking room counts as the player walks in.
+// look hands typed before the bare look, through the real look command: one
+// look counts the look lesson and the hands lesson.
+func TestSmoke_Quest28LookHandsBeforeTheBareLook(t *testing.T) {
+	w := newSpineWalk(t)
+	w.npc(spineDewey)
+	w.offer(spineDewey, "waking_offer", "28-start")
+	w.lessonsTo("hinted")
+
+	w.typed("look", "hands")
+	w.step(28, "examined", "look hands before a bare look")
+	if len(w.user.Character.QuestEarly) != 0 {
+		t.Fatalf("remembered after counting: %v", w.user.Character.QuestEarly)
+	}
+}
+
 func TestSmoke_Quest28SayBeforeTheSpeakingRoom(t *testing.T) {
 	w := newSpineWalk(t)
 	w.npc(spineDewey)
@@ -1950,7 +1990,7 @@ func TestSmoke_Quest28SayBeforeTheSpeakingRoom(t *testing.T) {
 
 - [ ] **Step 2: Run them, gated**
 
-Run (Git Bash): `DOGMUD_BOOT_SMOKE=1 go test . -run "TestSmoke_Quest28(TripDoneDuring|EveryProvingLesson|SayBefore)" -count=1 -v`
+Run (Git Bash): `DOGMUD_BOOT_SMOKE=1 go test . -run "TestSmoke_Quest28(TripDoneDuring|EveryProvingLesson|LookHandsBefore|SayBefore)" -count=1 -v`
 Expected: PASS.
 
 The attack starts a real fight with the effigy. If the fight's own rounds
@@ -1967,7 +2007,8 @@ failure in the task report.
 | Remove `counts_early: true` from the trip trigger (`:667`) | the first test, at "not remembered" |
 | Remove `counts_early` from the cast spike trigger (`:645`) | the second test, at the count of 3 |
 | Remove `counts_early` from the attack trigger (`:625`) | the second test, at the count of 3 |
-| Remove `counts_early: true` from the say trigger (`:513`) | the third test |
+| Remove `counts_early: true` from the look hands trigger (`:257`) | the third test, at "examined" |
+| Remove `counts_early: true` from the say trigger (`:513`) | the fourth test |
 
 The flee probe is shown both ways inside the tests themselves: refused at
 the premise, let through after the trip counts.
@@ -2197,7 +2238,8 @@ Add rows, beside the neighbouring rows of the same kind:
 - `internal/questengine/early_quest28_test.go`: quest 28 content test: the
   trip done during the attack lesson, every Proving lesson done early
   (Dewey's lines in step order, ending on the flee), a say before the
-  speaking room, and the flee, talk and `look guide` triggers not opted in.
+  speaking room, `look hands` before the bare look, and the flee, talk and
+  `look dewey` triggers not opted in.
 - `coulee_early_actions_smoke_test.go`: gated spine smoke for quest 28's
   actions done early through the game's doors.
 - `docs/superpowers/plans/2026-12-09-quest-early-actions-plan-1.md`: this

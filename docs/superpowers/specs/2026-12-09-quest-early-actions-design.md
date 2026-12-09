@@ -107,14 +107,16 @@ It refuses `early_line` without `counts_early`, and two `counts_early`
 triggers that grant one step (below).
 
 **Two triggers that grant one step.** A step can have alternatives. Quest 28
-grants `28-examined` for `look dewey` or `look guide`. Quest 32 grants
+grants `28-examined` for `look dewey` or `look hands` (`look guide` before
+#1015 moved the lesson). Quest 32 grants
 `32-special` for `kick` or `trip`. Quests 36, 39 and 41 have one forage
 trigger per room. Memory is keyed by the step, not by which action happened,
 so a replay could only fire the first opted-in trigger for the step in file
 order, with its lines and its conditions, whichever one the player did.
 (Corrected while planning, skeptics plan review A-006.) The loader therefore
 refuses two `counts_early` triggers that grant one step: opt in one of them.
-Quest 28 opts in `look dewey`, not `look guide`; Plan 2 picks one per step
+Quest 28 opts in `look hands`, the lesson Dewey and the hint teach, not
+`look dewey`; Plan 2 picks one per step
 (for example `kick` or `trip` for `32-special`).
 
 **Only while the quest is held.** An action is remembered only when the
@@ -272,7 +274,7 @@ and every grant lands; only the nested step starts are skipped.)
        the depth limit cut its step start off.)
 4. Quest 28: `counts_early: true` on every lesson trigger that grants a step,
    except `flee`, `topic_heard asked_28`, the `item_gain` token step (held
-   items already cover that) and `look guide` (one per step).
+   items already cover that) and `look dewey` (one per step).
 5. The gated spine smoke tests:
    - Malia's case: the trip done during the attack lesson counts when the trip
      step opens.
