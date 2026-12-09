@@ -77,7 +77,8 @@ Two new optional trigger fields:
 
 - `counts_early: true`: this trigger is remembered when its action happens
   before its step, and fires when the step opens.
-- `early_line: <text>`: said when a remembered action counts. Without it, the
+- `early_line: <text>`: said when a remembered action counts, instead of the
+  trigger's `actor` lines (its `npc_say` and grant still run). Without it, the
   trigger's own actions (its actor line) are all the player reads.
 
 The loader (`quests.Quest.Validate`, beside the `held_line` check) refuses
@@ -151,7 +152,7 @@ All the logic lives in `internal/questengine/early.go`:
   remembered grant opened it, only queues its quest (`queueEarly`). It repeatedly finds the first opted-in
   trigger of the quest whose token is remembered and that can fire now, and
   fires it through `fire`, until none can. `onFire` says the `early_line`
-  when there is one. A token that still cannot fire stays remembered and is
+  when there is one, and the trigger's `actor` lines are then left out. A token that still cannot fire stays remembered and is
   tried again at the quest's next step start.
 - `earlyLine(t)`: the line, or none.
 
@@ -313,7 +314,7 @@ step-start block.
 - One walked test per kill chain, the kill done before the quest-giver's
   step.
 - An adversarial playtest pass, per the content gate.
-- Hands-on test before merge.
+- Hands-on test after merge, plans 1 and 2 together (owner, 2026-12-09).
 
 ## Decisions taken without asking
 
@@ -331,4 +332,5 @@ step-start block.
 | Quest 28 gets no `early_line` | Each lesson line names the next lesson, so the last line printed is the live one | Add lines in Plan 1's content task |
 | `atStepStart` gathers explore, held and early | It is the owner's one-helper ruling applied to all step-start checks, not just the new one | Keep three separate calls. Nothing else changes |
 | Quest 28's `look`, `say` and the other non-fight lessons opt in too (`hint` does not: it needs only `28-start`, so it can never come early, and the loader refuses `counts_early` on such a trigger) | The owner opted in quests "where ordering isn't the point", and quest 28 is one | Opt in only the Proving lessons |
+| `early_line` replaces the actor lines (corrected in plan 2; plan 1 said it before them, against ruling 3) | Ruling 3: the step's own line plays unless the writer gives an "already done" line | Say both, which is one condition in `fireOneEarly` |
 | For the look ruling, "the same command" is the same game turn (`util.GetTurnCount()`), recorded unsaved on the character when a token is remembered | Both quest events of one typed look (`look_at`, then `command_issued`) are raised synchronously inside one `TryCommand`, so they share a turn; an action remembered in an earlier command is at least one turn older | Two commands queued into one turn would also skip the line, which is harmless: the player read it moments ago |

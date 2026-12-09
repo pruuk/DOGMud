@@ -211,14 +211,16 @@ func TestEarly_ForgottenWhenAnotherTriggerGrantsTheStep(t *testing.T) {
 	assert.Empty(t, p.tokens, "and the remembered trip is forgotten with it")
 }
 
-// early_line is said before the trigger's own actions.
-func TestEarly_EarlyLineIsSaid(t *testing.T) {
+// early_line is said instead of the trigger's own actor line (ruling 3);
+// the trigger's grant still lands.
+func TestEarly_EarlyLineIsSaidInsteadOfTheActorLine(t *testing.T) {
 	e := earlyEngine(earlyQuest700(func(q *QuestDef) { q.Triggers[1].EarlyLine = "You already tripped it." }))
 	p := newEarlyPlayer()
 	ctx := newFullMockActionContext(1, p.fullMockPlayer)
 	doCommand(e, p, ctx, "trip")
 	doCommand(e, p, ctx, "spike")
-	assert.Equal(t, []string{"Spike lands.", "You already tripped it.", "Down it goes."}, ctx.sentTexts)
+	assert.Equal(t, []string{"Spike lands.", "You already tripped it."}, ctx.sentTexts)
+	assert.True(t, p.HasQuest("700-tripped"))
 }
 
 // The burst is flat: every remembered step fires one level below the step

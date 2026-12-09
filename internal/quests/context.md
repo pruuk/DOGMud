@@ -296,8 +296,8 @@ the `quests` command and the GMCP Char quest payload.
 
 `counts_early: true` on a trigger means: an action done before its step is
 remembered (on the character, `Character.QuestEarly`) and counts the moment
-the step opens. `early_line: <text>` is said when it counts that way, before
-the trigger's own actions. The engine side is `questengine/early.go`.
+the step opens. `early_line: <text>` is said when it counts that way, instead
+of the trigger's `actor` lines (its `npc_say` and grant still run). The engine side is `questengine/early.go`.
 
 `validateEarly` refuses `counts_early` unless:
 
@@ -341,8 +341,9 @@ a hand-in, a step whose line would lie if it came first). Owner ruling
 chains (14, 19, 20, 60, 63, 65, 67 to 77) stay as they are.
 
 **Writing the lines.** When a remembered step fires, the player reads its
-`early_line` (if any) and then its own `actor` and `npc_say` lines, at the
-moment the step opens. An `npc_say` is spoken only if that NPC is in the
+`early_line` INSTEAD of the trigger's `actor` lines when it has one (its
+`npc_say` and grant still run), and its own `actor` lines when it has none, at
+the moment the step opens. An `npc_say` is spoken only if that NPC is in the
 room where the step opens. Give the trigger an `early_line` when its own line
 would read wrong late ("You took down the scout" is fine; "Now go and find
 the scout" is not). A `look_at` or `search_at` trigger that counts early in

@@ -277,8 +277,10 @@ when its action comes before its step, and fires when the step opens.
   before its step is held.
 - **Fire.** `drainEarly`, from the outermost `atStepStart`, fires the queued
   quests' remembered triggers in file order through `fire` (event
-  `"early"`), saying `early_line` through `onFire` (and `sayActor`), until
-  none can fire.
+  `"early"`), saying `early_line` through `onFire` (and `sayActor`) INSTEAD of
+  the trigger's `actor` lines (`fireOneEarly` sets `skipActorOf` when the
+  trigger has an `early_line`; its `npc_say` and grant still run), until none
+  can fire.
 - **A look read once.** A `look_at` or `search_at` trigger whose token was
   remembered in the current game turn (`EarlyRecorder.RememberedEarlyAt` ==
   `util.GetTurnCount()`) counts within the command the player typed it in,
