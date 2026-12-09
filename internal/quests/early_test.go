@@ -67,6 +67,8 @@ func TestValidateEarly_Refusals(t *testing.T) {
 			"counts_early allows only has and missing"},
 		{"has on another quest", func(t *TriggerDef) { t.Conditions.Has = []string{"31-end", "900-spike"} },
 			`has "31-end" is not a step of quest 900`},
+		{"has on an unknown step", func(t *TriggerDef) { t.Conditions.Has = []string{"900-nope"} },
+			`has "900-nope" is not a step of quest 900`},
 		{"no grant", func(t *TriggerDef) { t.Actions = []ActionDef{{SendText: "x"}} },
 			"grants no step"},
 		{"two grants", func(t *TriggerDef) { t.Actions = append(t.Actions, ActionDef{Grant: "900-end"}) },
