@@ -311,7 +311,10 @@ the trigger's own actions. The engine side is `questengine/early.go`.
   when the action happened);
 - its actions are only `grant`, `actor` and `npc_say` (they run when the step
   opens, in the room where it opened);
-- the quest has an `end` step (the memory is cleared there).
+- the quest has an `end` step (the memory is cleared there);
+- its `has` names a step after the quest's first one (remembering needs the
+  first step held, so a trigger that needs only that step, or no step, fires
+  whenever it could be remembered and `counts_early` would do nothing).
 
 `validateEarlyQuest` also refuses two `counts_early` triggers that grant one
 step: the memory records the step, not which action happened, so a replay

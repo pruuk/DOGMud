@@ -3,6 +3,7 @@ package quests
 import (
 	"fmt"
 	"reflect"
+	"slices"
 )
 
 // earlyEvents are the events whose triggers may count early: an action the
@@ -66,6 +67,13 @@ func (r *Quest) validateEarly(t TriggerDef) error {
 	}
 	if r.stepIndex("end") < 0 {
 		return fmt.Errorf("counts_early needs the quest to have an end step (the memory is cleared there)")
+	}
+	// Remembering needs the quest's first step held and no missing condition
+	// blocking, and has is the only other condition allowed, so a trigger
+	// whose has names no later step is open whenever it could be remembered.
+	first := PartsToToken(r.QuestId, r.Steps[0].Id)
+	if !slices.ContainsFunc(t.Conditions.Has, func(tok string) bool { return tok != first }) {
+		return fmt.Errorf("counts_early does nothing here: the trigger needs only the quest's first step, so it fires whenever it could be remembered")
 	}
 	return nil
 }

@@ -90,6 +90,29 @@ func TestValidateEarly_Refusals(t *testing.T) {
 	}
 }
 
+// A trigger that needs only the quest's first step (or no step) is open
+// whenever it could be remembered, which needs that first step held, so
+// counts_early would do nothing there (skeptics A-003; quest 28's hint).
+func TestValidateEarly_RefusesATriggerThatCanNeverBeEarly(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		has  []string
+	}{
+		{"has only the first step", []string{"900-start"}},
+		{"no has", nil},
+	} {
+		err := earlyQuest(func(t *TriggerDef) { t.Conditions.Has = tc.has }).Validate()
+		if err == nil || !strings.Contains(err.Error(), "counts_early does nothing here") {
+			t.Errorf("%s: got %v, want it refused", tc.name, err)
+		}
+	}
+	for _, has := range [][]string{{"900-spike"}, {"900-start", "900-spike"}} {
+		if err := earlyQuest(func(t *TriggerDef) { t.Conditions.Has = has }).Validate(); err != nil {
+			t.Errorf("control: has %v names a later step and is fine: %v", has, err)
+		}
+	}
+}
+
 // A remembered action must never choose a branch for the player.
 func TestValidateEarly_RefusesABranchedStep(t *testing.T) {
 	q := &Quest{

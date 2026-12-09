@@ -132,12 +132,13 @@ func TestQuest28Early_LookHandsBeforeTheBareLook(t *testing.T) {
 }
 
 // The flee, the talk lesson and look dewey never count early: look hands is
-// the one opted-in trigger for 28-examined.
+// the one opted-in trigger for 28-examined. Neither does hint: it needs only
+// 28-start, so it can never come early (the loader refuses it).
 func TestQuest28Early_WhatDoesNotOptIn(t *testing.T) {
 	q := loadQuest28(t)
 	opted := 0
 	for _, tr := range q.Triggers {
-		if tr.Command == "flee" || tr.Event == "topic_heard" || tr.Event == "item_gain" ||
+		if tr.Command == "flee" || tr.Command == "hint" || tr.Event == "topic_heard" || tr.Event == "item_gain" ||
 			tr.Event == "room_enter" || (tr.Command == "look" && tr.Mob == 9491) {
 			require.False(t, tr.CountsEarly, "%s %s%s must not count early", tr.Event, tr.Command, tr.Noun)
 		}
@@ -145,5 +146,5 @@ func TestQuest28Early_WhatDoesNotOptIn(t *testing.T) {
 			opted++
 		}
 	}
-	require.Equal(t, 17, opted, "the 17 action lessons of Task 5 Step 3")
+	require.Equal(t, 16, opted, "the action lessons that can come early")
 }

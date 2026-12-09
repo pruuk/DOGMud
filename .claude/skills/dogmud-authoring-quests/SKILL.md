@@ -542,9 +542,10 @@ quest 28 opted in (owner, 2026-12-09).
 - The loader refuses it on anything but a command, typed command, look,
   search or kill; on a count; on any condition but `has` and `missing` (and
   `has` only on the trigger's own quest); on any action but `grant`, `actor`
-  and `npc_say`; on a branched step; on a quest with no `end` step; and on a
-  second opted-in trigger for the same step (opt in one: `kick` or `trip`,
-  not both).
+  and `npc_say`; on a branched step; on a quest with no `end` step; on a
+  trigger whose `has` names no step after the quest's first (it can never
+  come early); and on a second opted-in trigger for the same step (opt in
+  one: `kick` or `trip`, not both).
 - The trigger's own lines play when the step opens, in the room where it
   opens. If they would read wrong then, write an `early_line`, said first:
   "You already took down a scout. Next is the squatter, in the Cracked

@@ -175,7 +175,8 @@ rewards:
 # is not made to trip again. Each lesson's own line names the next lesson, so
 # a burst ends on the live one. Only the triggers marked counts_early count
 # early: the flee, the talk, look dewey, the token pickup and the room
-# entries do not.
+# entries do not, and neither does hint, which needs only 28-start and so can
+# never come early (the loader refuses counts_early there).
 triggers:
   # ── 6258 The Threshold: greet, hint, look, look hands, north ──
   # The greeting grants nothing (#375 phase 7): quest 28 starts at Dewey's
@@ -219,7 +220,6 @@ triggers:
 
   - event: command_issued
     command: hint
-    counts_early: true
     conditions:
       has: [28-start]
       missing: [28-hinted]

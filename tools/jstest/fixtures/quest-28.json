@@ -257,7 +257,6 @@
     {
       "event": "command_issued",
       "command": "hint",
-      "counts_early": true,
       "conditions": {
         "has": [
           "28-start"
