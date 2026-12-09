@@ -110,8 +110,13 @@ triggers:
           north to the Lower Talus and type attack scavenger.
 
   # scavenger: a scree scavenger (9118).
+  # Counts early (plan 2): kill chain.
   - event: mob_death
     mob: 9118
+    counts_early: true
+    early_line: >-
+      You already put down a scree scavenger, and Ovell counts it. Next is
+      the talus lurker. In the Ore Pocket, type attack lurker.
     conditions:
       has: ["36-met"]
       missing: ["36-scavenger"]
@@ -122,8 +127,13 @@ triggers:
           talus lurker. In the Ore Pocket, type attack lurker.
 
   # lurker: a talus lurker (9119), after the scavenger.
+  # Counts early (plan 2): kill chain.
   - event: mob_death
     mob: 9119
+    counts_early: true
+    early_line: >-
+      You already put down a talus lurker too. Now work the vein: in the Ore
+      Pocket or on the Scree Field, type forage.
     conditions:
       has: ["36-scavenger"]
       missing: ["36-lurker"]
@@ -136,9 +146,14 @@ triggers:
 
   # ore: forage the vein on the Scree Field (5250). A forage can find
   # nothing; it still counts, so the line claims no ore.
+  # Counts early (plan 2): working the vein before the slope is clear is
+  # still working it. Only 5250 opts in (one opted-in trigger per step).
   - event: command
     command: forage
     room: 5250
+    counts_early: true
+    early_line: >-
+      Your forage on the Scree Field counts. Tell Ovell: type talk ovell.
     conditions:
       has: ["36-lurker"]
       missing: ["36-ore"]

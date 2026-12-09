@@ -89,6 +89,11 @@ func TestEarlyShipped_WhoOptsIn(t *testing.T) {
 		"47 command help line",
 		"48 command taunt line",
 		"56 command forage line",
+		"33 mob_death 9110 line",
+		"33 mob_death 9111 line",
+		"36 mob_death 9118 line",
+		"36 mob_death 9119 line",
+		"36 command forage line",
 	}
 	sort.Strings(want)
 	require.Equal(t, want, got)
@@ -230,6 +235,61 @@ func runEarlyCase(t *testing.T, c earlyCase) {
 func cmd(command string, d EventDetails) earlyEvent {
 	d.Command = command
 	return earlyEvent{"command", d}
+}
+
+// Quest 33: the scout and the squatter both killed before Garve gives the
+// job. Each kill says it will count, and both count when he gives it.
+func TestEarlyShipped_33BothKillsBeforeGarve(t *testing.T) {
+	const file = "33-hold_the_wash.yaml"
+	e, p, ctx := newShippedEarlyWalk(t, file, "start", 5232)
+	kill := func(mob int) { e.Notify("mob_death", EventDetails{UserId: 1, RoomId: 5232, MobId: mob}, p, ctx) }
+
+	kill(9110)
+	require.Equal(t, "Garve will count that scout once he gives you the job. Find him first: Squatter's Hollow is south of the Lower Wash. Type talk garve there.", lastSent(ctx))
+	kill(9111)
+	require.Equal(t, "Garve will count that squatter when his job reaches it. Type hint to see what comes next.", lastSent(ctx))
+	require.Equal(t, "start", p.step())
+	require.ElementsMatch(t, []string{"33-scout", "33-squatter"}, p.tokens)
+
+	e.Notify("topic_heard", EventDetails{UserId: 1, RoomId: 5234, MobId: 9112, Topic: "wash_arrive"}, p, ctx)
+	require.Equal(t, "squatter", p.step())
+	require.Empty(t, p.tokens)
+	requireCountedEarly(t, *loadShippedQuest(t, file, 33), ctx, "33-scout", "33-squatter")
+	require.Contains(t, lastSent(ctx), "type talk garve")
+}
+
+// Quest 33: after the job, the squatter comes first; it counts when the
+// scout falls.
+func TestEarlyShipped_33SquatterBeforeTheScout(t *testing.T) {
+	const file = "33-hold_the_wash.yaml"
+	e, p, ctx := newShippedEarlyWalk(t, file, "met", 5235)
+	e.Notify("mob_death", EventDetails{UserId: 1, RoomId: 5235, MobId: 9111}, p, ctx)
+	require.Equal(t, "Garve will count that squatter when his job reaches it. Type hint to see what comes next.", lastSent(ctx))
+	require.Equal(t, "met", p.step())
+	require.Equal(t, []string{"33-squatter"}, p.tokens)
+
+	e.Notify("mob_death", EventDetails{UserId: 1, RoomId: 5232, MobId: 9110}, p, ctx)
+	require.Equal(t, "squatter", p.step())
+	requireCountedEarly(t, *loadShippedQuest(t, file, 33), ctx, "33-squatter")
+	require.Contains(t, lastSent(ctx), "type talk garve")
+}
+
+// Quest 36: the lurker before the scavenger, both before Ovell, and the vein
+// worked too. All count when Ovell gives the job.
+func TestEarlyShipped_36TheSlopeClearedBeforeOvell(t *testing.T) {
+	const file = "36-pick_the_vein.yaml"
+	e, p, ctx := newShippedEarlyWalk(t, file, "start", 5250)
+	e.Notify("mob_death", EventDetails{UserId: 1, RoomId: 5250, MobId: 9119}, p, ctx)
+	e.Notify("mob_death", EventDetails{UserId: 1, RoomId: 5249, MobId: 9118}, p, ctx)
+	e.Notify("command", EventDetails{UserId: 1, RoomId: 5250, Command: "forage"}, p, ctx)
+	require.Equal(t, "start", p.step())
+	require.ElementsMatch(t, []string{"36-scavenger", "36-lurker", "36-ore"}, p.tokens)
+
+	e.Notify("topic_heard", EventDetails{UserId: 1, RoomId: 5251, MobId: 9117, Topic: "vein_arrive"}, p, ctx)
+	require.Equal(t, "ore", p.step())
+	require.Empty(t, p.tokens)
+	requireCountedEarly(t, *loadShippedQuest(t, file, 36), ctx, "36-scavenger", "36-lurker", "36-ore")
+	require.Contains(t, lastSent(ctx), "type talk ovell")
 }
 
 func TestEarlyShipped_LessonQuests(t *testing.T) {
