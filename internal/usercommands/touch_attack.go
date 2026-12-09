@@ -111,16 +111,48 @@ func (s *attackScan) hasMoves() bool {
 	return false
 }
 
+// anyMoveLit reports whether the moves level lists a lit move out of a
+// fight: the special-move timer free (K7) and a move the character can do
+// (actions.MoveAvailable: only moves it has, owner 2026-12-08) whose item
+// is not dim for want of someone to aim at (moveItem). It counts the room
+// only once the timer is free, and moveItem counts, never selects (P4).
+func (s *attackScan) anyMoveLit() bool {
+	if !actions.SpecialMoveReady(s.user.Character) {
+		return false
+	}
+	actor := actions.NewUserActorInRoom(s.user, s.room)
+	for _, m := range actions.PlayerMoves {
+		if actions.MoveAvailable(actor, m.Verb) && !s.moveItem(m, false).Dim {
+			return true
+		}
+	}
+	return false
+}
+
+// movesTap reports whether the tap out of a fight opens the moves: no one
+// here to attack, and a move under the long press lit (anyMoveLit). A
+// screen reader's tap has its own rule (srTapOpens).
+func (s *attackScan) movesTap() bool {
+	return !s.combat && !s.ctx.ScreenReader && s.countOf(foeKey) == 0 && s.anyMoveLit()
+}
+
 // srTapOpens reports whether a screen reader's tap level (tapLevel) lists
 // something: a fight, a figure to pick, or the moves.
 func (s *attackScan) srTapOpens() bool {
 	return s.combat || s.countOf(foeKey) > 0 || s.hasMoves()
 }
 
-// Face (K13): out of a fight, dim with nothing to attack (the tap then runs
-// a bare attack, which runs as typed and picks only a foe already fighting
-// you or your party, P6), a tap that acts with one hostile
-// creature, else a tap that opens the pick; in a fight the tap always opens.
+// Face (K13): out of a fight, with nothing to attack, a tap that opens the
+// moves while one of them is lit (movesTap), else dim (the tap then runs a
+// bare attack, which runs as typed and picks only a foe already fighting
+// you or your party, P6); a tap that acts with one hostile creature, else a
+// tap that opens the pick; in a fight the tap always opens. Owner ruling
+// 2026-12-08, Cast's rule ("If you can cast at all ... you should have a lit
+// up cast button") for Attack: "yes, same fix for Attack. Obviously only
+// moves the character actually has, not ones they might acquire in some
+// future where they get the mutations". So the face is dim only while
+// nothing under it can be used: no one to attack and every move the
+// character has dim (the special-move timer, or no one to aim at).
 // The long press opens the moves when that level lists something (hasMoves),
 // else the face carries none. A screen reader has no long press
 // (D30): there the face carries none, and the tap opens whenever its level
@@ -150,7 +182,8 @@ func (attackProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	switch {
 	case s.combat:
 	case s.countOf(foeKey) == 0:
-		f.Dim, f.Opens = true, false
+		f.Opens = s.movesTap() // a lit move: the tap opens the moves
+		f.Dim = !f.Opens
 	default:
 		if _, one := s.oneHostileRef(); one {
 			f.Opens = false
@@ -161,8 +194,9 @@ func (attackProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 
 // Line is the tap that acts, read again at the press: the one hostile
 // creature, still here and seen clearly, or a bare attack with nothing to
-// attack. A tap that opens (in a fight, on a screen reader whenever its
-// level lists something) runs nothing; anything else is stale.
+// attack and no move lit. A tap that opens (in a fight, on a screen reader
+// whenever its level lists something, out of a fight the moves while one is
+// lit, movesTap) runs nothing; anything else is stale.
 func (attackProvider) Line(ctx *buttons.Context, long bool) (string, bool) {
 	if long || ctx == nil || ctx.User == nil || ctx.Room == nil {
 		return ``, false
@@ -172,6 +206,8 @@ func (attackProvider) Line(ctx *buttons.Context, long bool) (string, bool) {
 	case s.combat:
 		return ``, false
 	case ctx.ScreenReader && s.srTapOpens():
+		return ``, false
+	case s.movesTap():
 		return ``, false
 	case s.countOf(foeKey) == 0:
 		return `attack`, true
@@ -199,8 +235,9 @@ func (attackProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (buttons
 	if len(path) == 0 {
 		return s.tapLevel()
 	}
-	if s.combat && s.foes() <= 1 {
-		// The tap's level in a fight with one foe is the moves level.
+	if (s.combat && s.foes() <= 1) || s.movesTap() {
+		// The tap's level in a fight with one foe is the moves level, as
+		// out of one with no one to attack and a move lit.
 		return s.movesOrMove(path)
 	}
 	return buttons.LevelFace{}, false
@@ -217,13 +254,16 @@ func (s *attackScan) movesOrMove(path []string) (buttons.LevelFace, bool) {
 	return buttons.LevelFace{}, false
 }
 
-// tapLevel is the tap's level: out of a fight the pick (lines attack), in a
-// fight with several foes the pick (lines target, S16), with one the moves.
-// On a screen reader a pick ends with a "Special attacks" item (O7), which
-// opens the moves level, when that level lists something.
+// tapLevel is the tap's level: out of a fight the pick (lines attack), or
+// the moves while no one is here to attack and a move is lit (movesTap); in
+// a fight with several foes the pick (lines target, S16), with one the
+// moves. On a screen reader a pick ends with a "Special attacks" item (O7),
+// which opens the moves level, when that level lists something.
 func (s *attackScan) tapLevel() (buttons.LevelFace, bool) {
 	lf := buttons.LevelFace{}
 	switch {
+	case s.movesTap():
+		return s.movesLevel()
 	case !s.combat:
 		lf.Items = s.selPickItems(s.selectFor(ruleAttack), ruleAttack.verb)
 	case s.foes() > 1:

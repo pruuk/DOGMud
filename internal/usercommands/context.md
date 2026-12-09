@@ -1459,7 +1459,13 @@ These register providers beside their commands, as Interact does.
 - `touch_attack.go`: `attackProvider` for `buttons.RoleAttack`. Its tap acts
   on the one hostile creature (`actions.HostileTo`) or opens a pick; a long
   press opens the special attacks level; a screen reader's pick ends with a
-  "Special attacks" item. In a fight the face opens always and scans nothing
+  "Special attacks" item. Out of a fight with no one to attack, the face is
+  lit and its tap opens the moves level while a move there is lit
+  (`movesTap`, `anyMoveLit`: the special-move timer free and a move the
+  character has, `actions.MoveAvailable`, whose `moveItem` is not dim, such
+  as Venom coat or Cocoon for their mutation's owner); else it is dim and
+  its tap runs a bare attack (owner ruling 2026-12-08, "yes, same fix for
+  Attack. Obviously only moves the character actually has"). In a fight the face opens always and scans nothing
   (guard 9). `attackScanOf` is the per-build scan, shared through
   `Context.Memo`; it holds no list of its own (plan 3d Task 5). Its picks
   read the selector in `touch_targets.go`: `ruleAttack` out of a fight,

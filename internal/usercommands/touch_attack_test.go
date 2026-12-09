@@ -140,8 +140,10 @@ func TestAttack_NeverListsACompanionAnImmuneCreatureOrAPlayer(t *testing.T) {
 	require.Equal(t, []string{"#102"}, attackKeys(t, interactCtx(user, room), false))
 }
 
-// K13: dim when nothing here can be attacked; the tap still presses and is
-// refused as typed (P6).
+// K13, owner ruling 2026-12-08 (Cast's rule for Attack): dim when nothing
+// here can be attacked and no move under the long press is lit; the tap
+// still presses and is refused as typed (P6). An armed fighter's moves are
+// listed but each aims at a foe, so each is dim and the face stays dim.
 func TestAttack_DimWithNothingToAttack(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
@@ -149,12 +151,90 @@ func TestAttack_DimWithNothingToAttack(t *testing.T) {
 	skel := mobs.GetInstance(100)
 	skel.Character.Charm(2, 10, "")
 	t.Cleanup(func() { skel.Character.Charmed = nil })
+	dimFace := func(why string) {
+		t.Helper()
+		face, _ := attackProvider{}.Face(interactCtx(user, room))
+		require.True(t, face.Dim, why)
+		require.False(t, face.Opens)
+		line, ok := attackProvider{}.Line(interactCtx(user, room), false)
+		require.True(t, ok)
+		require.Equal(t, "attack", line)
+	}
+	dimFace("Bobrick is here, and a player never counts")
+
+	armedFighter(t, user)
+	moves := attackLevel(t, interactCtx(user, room), true)
+	require.NotEmpty(t, moves, "premise: the fighter's moves are listed")
+	for _, it := range moves {
+		require.True(t, it.Dim, "premise: %s has no one to aim at", it.Key)
+	}
+	dimFace("every move dim, no one to attack: dim")
+}
+
+// ownsMutation gives user the mutation id, put back at cleanup.
+func ownsMutation(t *testing.T, user *users.UserRecord, id string) {
+	t.Helper()
+	c := user.Character
+	prev := c.Mutations
+	t.Cleanup(func() { c.Mutations = prev })
+	c.Mutations = map[string]int{id: 1}
+}
+
+// Owner ruling 2026-12-08 ("yes, same fix for Attack. Obviously only moves
+// the character actually has"): out of a fight with no one to attack, a
+// player owning Venom coat with the special-move timer free can use a move
+// under Attack, so the face is lit and its tap opens the moves instead of
+// running a bare attack. Venom coat's item is lit; Bash, with no one to aim
+// at, is dim. With the timer running every move is dim, and so is the face.
+func TestAttack_LitWhenAMoveUnderItCanBeUsed(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	skel := mobs.GetInstance(100)
+	skel.Character.Charm(2, 10, "")
+	t.Cleanup(func() { skel.Character.Charmed = nil })
+	armedFighter(t, user)
+	ownsMutation(t, user, "venom-coat")
+
 	face, _ := attackProvider{}.Face(interactCtx(user, room))
-	require.True(t, face.Dim, "Bobrick is here, and a player never counts")
-	require.False(t, face.Opens)
+	require.False(t, face.Dim, "Venom coat can be used: lit")
+	require.True(t, face.Opens, "the tap opens the moves")
+	require.True(t, face.Long && face.LongOpens, "the long press opens them too")
+	_, ok := attackProvider{}.Line(interactCtx(user, room), false)
+	require.False(t, ok, "the tap runs no bare attack")
+	tap := byKey(attackLevel(t, interactCtx(user, room), false))
+	require.Equal(t, attackKeys(t, interactCtx(user, room), true), attackKeys(t, interactCtx(user, room), false),
+		"the tap's level is the moves level")
+	require.False(t, tap["venom-coat"].Dim, "Venom coat lit")
+	require.Equal(t, "venom-coat", tap["venom-coat"].Line)
+	require.True(t, tap["bash"].Dim, "Bash has no one to aim at: dim")
+
+	orig := user.Character.Cooldowns
+	user.Character.Cooldowns = characters.Cooldowns{actions.SpecialMoveCooldownTag: 2}
+	t.Cleanup(func() { user.Character.Cooldowns = orig })
+	face, _ = attackProvider{}.Face(interactCtx(user, room))
+	require.True(t, face.Dim, "the timer running: every move dim, the face dim")
+	require.False(t, face.Opens, "the tap is the bare attack again")
 	line, ok := attackProvider{}.Line(interactCtx(user, room), false)
 	require.True(t, ok)
 	require.Equal(t, "attack", line)
+}
+
+// Only moves the character has: without the mutation no Venom coat is
+// listed, and with no one to attack the face is dim.
+func TestAttack_DimWithoutTheMutation(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	skel := mobs.GetInstance(100)
+	skel.Character.Charm(2, 10, "")
+	t.Cleanup(func() { skel.Character.Charmed = nil })
+	armedFighter(t, user)
+	ownsMutation(t, user, "winged-flight")
+	require.NotContains(t, attackKeys(t, interactCtx(user, room), true), "venom-coat")
+	face, _ := attackProvider{}.Face(interactCtx(user, room))
+	require.True(t, face.Dim)
+	require.False(t, face.Opens)
 }
 
 // K13: a long press needs a level to open. seedAllRegistries' human has no
