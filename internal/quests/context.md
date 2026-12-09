@@ -340,8 +340,10 @@ chains (14, 19, 20, 60, 63, 65, 67 to 77) stay as they are.
 moment the step opens. An `npc_say` is spoken only if that NPC is in the
 room where the step opens. Give the trigger an `early_line` when its own line
 would read wrong late ("You took down the scout" is fine; "Now go and find
-the scout" is not). Several remembered steps fire in step order, so the last
-line read should name what is live now. The lines keep their `delay`s, so
+the scout" is not). Several remembered steps fire in step order: the loop
+fires the first open one in file order, and each one's `has` names the step
+before it, so only the next step can open (where two could open at once,
+file order decides). The last line read should name what is live now. The lines keep their `delay`s, so
 a long burst of `npc_say` lines takes as long to play as the lessons would.
 
 ## Quest Discovery and Management

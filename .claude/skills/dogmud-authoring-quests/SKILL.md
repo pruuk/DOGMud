@@ -550,8 +550,10 @@ quest 28 opted in (owner, 2026-12-09).
   "You already took down a scout. Next is the squatter, in the Cracked
   Cistern. Type attack squatter there." An `npc_say` speaks only if the NPC
   is in that room.
-- Several remembered steps fire together in step order, so make each step's
-  line name the next one; the last line read is then the live one.
+- Several remembered steps fire together in step order, as long as each
+  trigger's `has` names the step before it (where two could open at once,
+  file order decides), so make each step's line name the next one; the last
+  line read is then the live one.
 - A "that does not count yet" line on an opted-in step, for an action the
   player does while holding the quest, is now false: it will count. Reword
   it to say it will count when its step comes.
