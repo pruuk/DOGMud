@@ -129,8 +129,8 @@ lists, Interact's carried lists (Give, Plant, Sell, Appraise, Offer) and Items (
 - **One icon choice.** The icon is the one the panel draws: `itemIconURL` (the painted
   set, `static/js/item-icon-map.js`), else the outline glyph `itemIconSVG` by type
   (`item-icons.js`). The deck calls those same functions; the server names the item for
-  them (name, type, subtype) through the button's icon field, in a new form beside
-  `art:<set>/<name>`. No second icon table.
+  them in a new button field, `item` (name, type, subtype, count), the fields the panel's
+  `Char.Inventory` items already carry. No second icon table.
 - **Why a name, not the icon alone:** real items share icons. Run through the panel's own
   resolver, Conviction Draught and Stamina Tonic both draw `small_red_potion`, Bitter
   Thistle and Veilbloom Petal `herb_sprig`, Windfall Fruit, Wild Grapes and Trail Rations
