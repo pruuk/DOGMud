@@ -9,6 +9,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/state/awareness"
 	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
 	"github.com/GoMudEngine/GoMud/internal/state/position"
+	"github.com/GoMudEngine/GoMud/internal/stats"
 )
 
 // testPasswordHash is a bcrypt hash of "testpassword" at MinCost for speed.
@@ -97,12 +98,17 @@ func NewTestUser(userId int, username string, charName string, connId uint64) *U
 	ch.StaminaMax.Value = 100
 	ch.ConvictionMax.Value = 50
 	ch.Conviction = 50
-	ch.Stats.Strength.ValueAdj = 100
-	ch.Stats.Dexterity.ValueAdj = 100
-	ch.Stats.Perception.ValueAdj = 100
-	ch.Stats.Vitality.ValueAdj = 100
-	ch.Stats.Willpower.ValueAdj = 100
-	ch.Stats.Charisma.ValueAdj = 100
+	// Each stat is 100 from its base, as a real character's comes from its
+	// base, so a rebuild (a stat gain's Validate -> RecalculateStats) leaves
+	// it at 100. Setting only ValueAdj left the base at 0, and a lucky
+	// use-based gain dropped every stat to 0 mid-test (#1014).
+	for _, s := range []*stats.StatInfo{
+		&ch.Stats.Strength, &ch.Stats.Dexterity, &ch.Stats.Perception,
+		&ch.Stats.Vitality, &ch.Stats.Willpower, &ch.Stats.Charisma,
+	} {
+		s.Base = 100
+		s.Recalculate()
+	}
 
 	// Mirror the production LoadUser path: seed the Character's
 	// userId back-reference so Character.GetUserId() returns the
