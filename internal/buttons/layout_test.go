@@ -79,8 +79,8 @@ func TestCellShown_WhatEachStateShows(t *testing.T) {
 		// K11: Cancel's acting cell is the free state's only.
 		{StateFree, CellActing, true}, {StateAsleep, CellActing, false}, {StateCombat, CellActing, false},
 		{StatePrompt, CellActing, false},
-		// Plan 3e M9: Stand's cell likewise.
-		{StateFree, CellStand, true}, {StateAsleep, CellStand, false}, {StateCombat, CellStand, false},
+		// Plan 3e M9: Stand's cell free; plan 3b-0b: asleep too, for Wake.
+		{StateFree, CellStand, true}, {StateAsleep, CellStand, true}, {StateCombat, CellStand, false},
 		{StatePrompt, CellStand, false},
 	} {
 		require.Equal(t, tc.want, cellShown(tc.state, tc.cell), "%s in %s", tc.cell, tc.state)

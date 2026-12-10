@@ -1541,11 +1541,14 @@ These register providers beside their commands, as Interact does.
   default (the one hostile creature), or opens the list with none, and its
   long press opens the list while `offersMore`; in a fight, and Rally and
   Warcry always, the tap runs the bare command and Taunt reads no list.
-- `touch_stand.go` (plan 3e M9, Q1): `standProvider` fills
-  `buttons.CellStand` (kind `stand`) out of a fight while `standsUp` (seated,
-  prone or supine; a grapple is not stood out of), line `stand`, with the
-  hazard edge (`warnIfAtRisk`). In a fight Stand is Flee's cell (3c O15),
-  which wears the same edge.
+- `touch_stand.go` (plan 3e M9, Q1; plan 3b-0b): `standProvider` fills
+  `buttons.CellStand` (kind `stand`) out of a fight with `forwardPosture`,
+  the one getting-up rule: Wake (key and line `wake`, no edge) while the
+  player has the `Sleeping` condition flag, else Stand (key and line
+  `stand`, hazard edge from `warnIfAtRisk`) while `standsUp` (seated, prone
+  or supine; a grapple is not stood out of). In a fight Stand is Flee's
+  cell (3c O15), which wears the same edge; a sleeper in a fight is in the
+  combat state, so no Wake shows there.
 - Craft's repeat (`touch_interact_trade.go`, B17, M7): `craftItem`'s tap
   runs the recipe `lastCraftHere` finds (`buttons.LastCraftOf` at the
   room's station, still listed by `recipeItems`, never an enchant), with
