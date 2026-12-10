@@ -1,0 +1,27 @@
+# Plan 3b-0b, Task 5 step 4: The Void's exit is `start` (spec 3b section 1.3).
+# Spec 6a's per-plan check for this plan: the item goals do not apply, since
+# 3b-0b changes no item code; the onboarding walk through the renamed exit does.
+goals:
+  - >-
+    Create a brand-new character with `new`. In the first room you reach,
+    read the room and note every exit it lists (expected: exactly one,
+    `start`). Type `start` and answer every onboarding question until you
+    arrive somewhere in the game world. Note each question as it is asked,
+    whether any question is asked twice, and the room you arrive in.
+  - >-
+    Then `quit`, reconnect and create a SECOND brand-new character with
+    `new`. In the first room type `go start` (not `start`) and answer every
+    question until you arrive. Note whether this path behaves the same as
+    the first.
+  - >-
+    For both characters: report whether you were ever moved back into the
+    first room after starting, whether any answer was ignored or re-asked,
+    and any message that mentions an exit called `drift`.
+
+ephemeral:
+  creation_flow: true
+  creation_rationale: >
+    The change is the first room a brand-new character stands in and the
+    onboarding it begins, so only a freshly created character can walk it.
+  budgets:
+    wall_clock: 30m

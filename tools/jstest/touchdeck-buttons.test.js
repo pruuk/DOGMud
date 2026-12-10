@@ -187,7 +187,12 @@ check('the top: 2b\'s T and exits, Interact in cell 5, empty role cells',
 check('the server\'s button keeps its label lines and aria', [free[5].label, free[5].aria, free[5].opens], ['Inter-\nact', 'Interact', true]);
 check('before any Char.Buttons the deck is 2b\'s', kinds(TD.deckCells(tower, PHONE, TD.deckStart()))[5], 'empty');
 var asleep = TD.deckCells(tower, PHONE, TD.buttonsIn(TD.deckStart(), { state: 'asleep', top: TOP.top, reset: false }, 0));
-check('asleep: no other-exits cell (Wake is plan 3b\'s)', asleep[3].kind, 'empty');
+check('asleep: no other-exits cell when the server sends nothing there', asleep[3].kind, 'empty');
+// Plan 3b-0b: asleep the server sends Wake in the other-exits cell's place
+// (the stand cell), and the deck draws it over the blank.
+var wakeTop = TOP.top.concat([{ id: 'b00000030', cell: 3, label: 'Wake', aria: 'Wake up', kind: 'command', home: 'shortcut' }]);
+var asleepWake = TD.deckCells(tower, PHONE, TD.buttonsIn(TD.deckStart(), { state: 'asleep', top: wakeTop, reset: false }, 0));
+check('asleep: the server\'s Wake is drawn in the other-exits cell', [asleepWake[3].kind, asleepWake[3].label, asleepWake[3].aria], ['srv', 'Wake', 'Wake up']);
 var promptSt = TD.buttonsIn(TD.deckStart(), { state: 'prompt', reset: false,
     top: [{ id: 'b00000020', cell: 1, label: '1', aria: '1. Yes', kind: 'command', home: 'fixed' }] }, 0);
 check('a prompt: its choices replace the T on the deck (plan 3f C15)', kinds(TD.deckCells(tower, PHONE, promptSt)).indexOf('west'), -1);

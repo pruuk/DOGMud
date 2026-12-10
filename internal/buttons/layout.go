@@ -41,9 +41,10 @@ const (
 	// its provider shows a face the other-exits button yields the cell
 	// (BuildTop).
 	CellActing = `acting`
-	// CellStand is Stand brought forward while the player sits or lies down
-	// out of a fight (plan 3e E8, M9, Q1): the other-exits cell's place, in
-	// the free state, as Wake takes it while asleep. It outranks the acting
+	// CellStand is the getting-up move brought forward into the other-exits
+	// cell's place: Stand while the player sits or lies down out of a fight
+	// (plan 3e E8, M9, Q1), in the free state, and Wake while asleep (plan
+	// 3b-0b), one provider of kind stand for both. It outranks the acting
 	// cell, and while its provider shows a face the other-exits button and
 	// the acting cell yield the place (BuildTop).
 	CellStand = `stand`
@@ -81,14 +82,14 @@ var Roles = []string{RoleTarget, RoleInteract, RoleAttack, RoleCast, RoleMore}
 var shortcutCells = []string{CellShortcut1, CellShortcut2}
 
 // ShortcutKinds is the closed list of shortcut providers (R16, guard 6):
-// combat moves, the contextual slots, dropped buffs, Hint, Wake, Cancel and
-// Stand (plan 3e M9).
+// combat moves, the contextual slots, dropped buffs, Hint, Cancel and the
+// stand cell (plan 3e M9), whose one provider shows Wake while asleep too
+// (plan 3b-0b), so Wake has no kind of its own.
 var ShortcutKinds = map[string]bool{
 	`combat-move`:       true,
 	`contextual`:        true,
 	`dropped-condition`: true,
 	`hint`:              true,
-	`wake`:              true,
 	`cancel`:            true,
 	`stand`:             true,
 }
@@ -185,21 +186,25 @@ func CellIndex(d connections.DeckReport, name string) (int, bool) {
 
 // cellShown reports whether state shows the named cell (D25; decision A1):
 // the T moves in the free and asleep states (a move wakes and walks, D31);
-// the other-exits cell is free only (asleep it is Wake's, D26); the roles
+// the other-exits cell is free only (asleep its place is the stand cell's
+// Wake, D26); the roles
 // stay in a fight; Interact is hidden asleep (R22), the other roles are not;
 // shortcut-1 shows free and asleep (in a fight its cell is the third
 // contextual slot's, plan 3c K1); shortcut-2 shows free, asleep and in a
 // fight, because a dropped condition's shortcut stays in combat (spec
 // section 5); the combat cells show in a fight only; Cancel's acting cell
-// shows free only (K11), as does Stand's (plan 3e M9); the choice states
+// shows free only (K11); the stand cell shows free (Stand, plan 3e M9) and
+// asleep (Wake, plan 3b-0b); the choice states
 // (prompt, pages, dialogue) show none of these cells, their top is
 // choiceTop's.
 func cellShown(state, cell string) bool {
 	switch cell {
 	case CellUp, CellNorth, CellDown, CellWest, CellSouth, CellEast:
 		return state == StateFree || state == StateAsleep
-	case CellOtherExits, CellActing, CellStand:
+	case CellOtherExits, CellActing:
 		return state == StateFree
+	case CellStand:
+		return state == StateFree || state == StateAsleep
 	case RoleInteract:
 		// Asleep, Interact's cell is empty: typed play shows a sleeper
 		// nothing of the room, so neither does the deck (owner ruling R22).

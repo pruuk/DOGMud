@@ -75,9 +75,10 @@ func BuildTop(ctx *Context) Top {
 }
 
 // forwardButton is the button brought forward into the other-exits cell's
-// place, ok false when none is: Stand while the player sits or lies down
-// out of a fight (plan 3e M9), which outranks Cancel's acting cell (K11).
-// While Stand shows, the acting cell is asked as not shown, so its last id
+// place, ok false when none is: the stand cell's getting-up move (Stand
+// while the player sits or lies down out of a fight, plan 3e M9; Wake while
+// asleep, plan 3b-0b), which outranks Cancel's acting cell (K11). While the
+// stand cell shows, the acting cell is asked as not shown, so its last id
 // is dropped and its provider is not read.
 func forwardButton(ctx *Context) (Button, bool) {
 	stand, ok := providerButton(ctx, CellStand)

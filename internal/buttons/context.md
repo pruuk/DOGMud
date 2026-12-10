@@ -107,11 +107,12 @@ are in play"); the client does this, not this package.
 - `CellActing` takes the other-exits place out of a fight only while Cancel
   has a face and the room has no other exits, read by `HasOtherExits` (one
   reading of the exits, with `deckWays`, shared with the other-exits cell).
-- `CellStand` (plan 3e M9, Q1): Stand brought forward out of a fight while
-  the player sits or lies down, on the other-exits place (as Wake takes it
-  while asleep), free state only, kind `stand` in `cellKinds` and
-  `ShortcutKinds`. `forwardButton` (`top.go`) picks what takes that place:
-  Stand while its provider shows a face, which outranks Cancel's
+- `CellStand` (plan 3e M9, Q1; plan 3b-0b): the getting-up move brought
+  forward on the other-exits place: Stand out of a fight while the player
+  sits or lies down (free state), Wake while asleep (asleep state); one
+  provider, kind `stand` in `cellKinds` and `ShortcutKinds` (there is no
+  `wake` kind). `forwardButton` (`top.go`) picks what takes that place:
+  the stand cell while its provider shows a face, which outranks Cancel's
   `CellActing` (the acting cell is then asked as not shown, so its last id
   is dropped), else the acting cell; while either shows, `moveButtons` is
   told the other-exits button does not. The provider is

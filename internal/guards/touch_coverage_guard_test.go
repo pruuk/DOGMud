@@ -199,7 +199,7 @@ func TestTouchCoverage_CanFail(t *testing.T) {
 // day does after the merge; this list fails in the plan's own branch, so a
 // row left pending never reaches master. Each touch plan's guard task adds
 // its plan here (3c: plan 3c Task 10).
-var touchPlansBuilt = []string{`3a-2`, `3f`, `3c`, `3e`, `3b-0a`}
+var touchPlansBuilt = []string{`3a-2`, `3f`, `3c`, `3e`, `3b-0a`, `3b-0b`}
 
 // builtPlanRows names each row still waiting on a plan in built.
 func builtPlanRows(rows []touchCoverageRow, built []string) []string {
@@ -235,9 +235,15 @@ var touchOwnerTypedOnly = []string{`show`, `sethome`, `share`, `history`, `biome
 	`companion-ai`, `companion-ask`, `companion-boundary`, `companion-court`, `companion-part`,
 	`companion-stay`, `companion-unstick`}
 
+// touchOwnerTypedOnly1209 are the verbs the owner ruled typed only on
+// 2026-12-09 (touch spec 3b, section 1.4): gearup, keyring and trash
+// ("Thos can all stay out"), ask (only for an AI companion), quit (the Leave
+// Game button), and pet and pets (no player can get a pet).
+var touchOwnerTypedOnly1209 = []string{`gearup`, `keyring`, `trash`, `ask`, `quit`, `pet`, `pets`}
+
 // ownerTypedProblems names each ruled verb whose row is missing, is not
-// typed, or does not cite the ruling.
-func ownerTypedProblems(rows []touchCoverageRow, verbs []string) []string {
+// typed, or does not cite the ruling (for example "owner 2026-11-28").
+func ownerTypedProblems(rows []touchCoverageRow, verbs []string, ruling string) []string {
 	byVerb := map[string]touchCoverageRow{}
 	for _, r := range rows {
 		byVerb[strings.TrimSpace(r.Verb)] = r
@@ -249,26 +255,32 @@ func ownerTypedProblems(rows []touchCoverageRow, verbs []string) []string {
 		case !ok:
 			problems = append(problems, fmt.Sprintf(`%q has no row`, v))
 		case r.Typed == ``:
-			problems = append(problems, fmt.Sprintf(`%q must stay typed only (owner 2026-11-28)`, v))
-		case !strings.Contains(r.Typed, `owner 2026-11-28`):
-			problems = append(problems, fmt.Sprintf(`%q: its reason must cite "owner 2026-11-28"`, v))
+			problems = append(problems, fmt.Sprintf(`%q must stay typed only (%s)`, v, ruling))
+		case !strings.Contains(r.Typed, ruling):
+			problems = append(problems, fmt.Sprintf(`%q: its reason must cite %q`, v, ruling))
 		}
 	}
 	return problems
 }
 
-// The owner's ruling holds: each verb stays typed and cites it.
+// The owner's rulings hold: each verb stays typed and cites its ruling.
 func TestTouchCoverage_OwnerTypedOnlyRowsHold(t *testing.T) {
-	require.Empty(t, ownerTypedProblems(loadTouchCoverage(t), touchOwnerTypedOnly))
+	rows := loadTouchCoverage(t)
+	require.Empty(t, ownerTypedProblems(rows, touchOwnerTypedOnly, `owner 2026-11-28`))
+	require.Empty(t, ownerTypedProblems(rows, touchOwnerTypedOnly1209, `owner 2026-12-09`))
 }
 
 // The ruling check can fail: a home, a reason without the ruling and a
-// missing row are each named.
+// missing row are each named, and a reason citing the other ruling's date
+// does not pass.
 func TestTouchCoverage_OwnerTypedOnlyCanFail(t *testing.T) {
 	rows := []touchCoverageRow{{Verb: `show`, Home: `More > People`, Plan: `3b`}, {Verb: `map`, Typed: `the Map tab`}}
 	require.Equal(t, []string{
 		`"show" must stay typed only (owner 2026-11-28)`,
 		`"map": its reason must cite "owner 2026-11-28"`,
 		`"motd" has no row`,
-	}, ownerTypedProblems(rows, []string{`show`, `map`, `motd`}))
+	}, ownerTypedProblems(rows, []string{`show`, `map`, `motd`}, `owner 2026-11-28`))
+	require.Equal(t, []string{
+		`"quit": its reason must cite "owner 2026-12-09"`,
+	}, ownerTypedProblems([]touchCoverageRow{{Verb: `quit`, Typed: `spec 7.5 (owner 2026-11-28)`}}, []string{`quit`}, `owner 2026-12-09`))
 }

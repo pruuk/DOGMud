@@ -1070,7 +1070,10 @@
                 // stays empty.
                 out[i] = { kind: 'empty' };
             } else if ((c.kind === 'other' || c.kind === 'dark') && top.state !== 'free') {
-                out[i] = { kind: 'empty' };   // asleep it is Wake's (3b); the server sends it only when free
+                // Other exits is the free state's only. Asleep the server sends
+                // Wake in this place (plan 3b-0b) and the loop below draws it
+                // over the blank; with no button there the blank is right.
+                out[i] = { kind: 'empty' };
             }
         });
         (top.top || []).forEach(function (b) {

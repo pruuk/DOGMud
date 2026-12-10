@@ -1,5 +1,10 @@
 # DOGMud Patch Notes
 
+## 2026-12-10: Waking up and the first step
+
+- On a phone or tablet, a Wake button takes the place of Other exits while you sleep.
+- A new character's first room now has one exit, start. Taking it begins the game, and typing start still works.
+
 ## 2026-12-10: Items by touch
 
 - On a phone or tablet, items on the buttons now show their pictures, with a count for a pile. This covers the shop, and the lists of what you carry under Interact.
