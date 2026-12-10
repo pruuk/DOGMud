@@ -17,11 +17,11 @@ commands:
   - verb: afk
     typed: "away status with an optional free-text message"
   - verb: alias
-    typed: "alias and macros (spec 7.5)"
+    panel: "4e"
   - verb: appraise
     home: "Interact > Shop > Appraise"
   - verb: ask
-    typed: "free-text chat with your bonded companion"
+    typed: "free-text chat with your bonded companion; owner 2026-12-09: \"Ask can stay out since it is only for an AI companion we'll never enable.\""
   - verb: assess
     home: "Interact > Corpse > Assess"
   - verb: assist
@@ -63,7 +63,7 @@ commands:
   - verb: cocoon
     home: "Attack > special moves"
   - verb: companion
-    home: "More > People > Companions and Pets"
+    home: "More > Companions"
     plan: "3b-1"
   - verb: companion-ai
     typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
@@ -80,7 +80,7 @@ commands:
   - verb: companion-unstick
     typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companions
-    home: "More > People > Companions and Pets"
+    home: "More > Companions"
     plan: "3b-1"
   - verb: conditions
     panel: "4d"
@@ -102,7 +102,7 @@ commands:
   - verb: disenchant
     home: "Interact > Craft > Disenchant (at an enchanting circle)"
   - verb: dismiss
-    home: "More > People > Companions and Pets"
+    home: "More > Companions"
     plan: "3b-1"
   - verb: drain
     home: "Attack > special moves"
@@ -132,7 +132,7 @@ commands:
   - verb: gc
     typed: "guild chat; guild is typed only (spec 7.5)"
   - verb: gearup
-    panel: "4b"
+    typed: "owner 2026-12-09: \"Thos can all stay out.\""
   - verb: get
     home: "Interact > Get (and a container's contents)"
   - verb: give
@@ -161,14 +161,14 @@ commands:
   - verb: inventory
     panel: "4b"
   - verb: keyring
-    panel: "4b"
+    typed: "owner 2026-12-09: \"Thos can all stay out.\""
   - verb: kick
     home: "Attack > special moves"
   - verb: killstats
     home: "More > Character > Kill stats"
     plan: "3b-2"
   - verb: knee
-    home: "Attack > special moves (Kick)"
+    home: "Attack > special moves (Kick; owner 2026-12-09: \"knee and stomp are conditional kick actions ... We don't need separate buttons for those.\")"
   - verb: leaderboard
     typed: "a reference table, rarely read"
   - verb: list
@@ -182,7 +182,7 @@ commands:
   - verb: loot pass
     typed: "spec 7.5"
   - verb: macros
-    typed: "alias and macros (spec 7.5)"
+    panel: "4e"
   - verb: mail
     typed: "mail and inbox (spec 7.5)"
   - verb: map
@@ -231,13 +231,11 @@ commands:
   - verb: payfine
     typed: "jail only; the jail text names it"
   - verb: pet
-    home: "More > People > Companions and Pets"
-    plan: "3b-0b"
+    typed: "owner 2026-12-09: \"I don't think we actually have any pets in game that a player can get, only companions.\""
   - verb: petition
     typed: "bug, report, suggest and petition take free text (spec 7.5)"
   - verb: pets
-    home: "More > People > Companions and Pets"
-    plan: "3b-0b"
+    typed: "owner 2026-12-09: \"I don't think we actually have any pets in game that a player can get, only companions.\""
   - verb: picklock
     home: "Interact > Open > Pick lock (with lockpicks)"
   - verb: plant
@@ -260,7 +258,7 @@ commands:
   - verb: quests
     panel: "4c"
   - verb: quit
-    typed: "spec 7.5"
+    typed: "owner 2026-12-09: \"quit already has a button at the top of the web client (\"Leave Game\").\""
   - verb: rake
     home: "Attack > special moves"
   - verb: rally
@@ -330,7 +328,7 @@ commands:
     home: "More > Recover > Stand; in a fight, the Flee cell while knocked down (O15); the other-exits cell while seated or down out of a fight"
     plan: "3b-1"
   - verb: start
-    typed: "account creation only"
+    home: "The Void's start exit (Other exits > start)"
   - verb: stash
     panel: "4b"
   - verb: status
@@ -339,7 +337,7 @@ commands:
   - verb: steal
     home: "Interact > Steal"
   - verb: stomp
-    home: "Attack > special moves (Kick)"
+    home: "Attack > special moves (Kick; owner 2026-12-09: \"knee and stomp are conditional kick actions ... We don't need separate buttons for those.\")"
   - verb: storage
     home: "Interact > Storage > List"
   - verb: storage add
@@ -351,7 +349,7 @@ commands:
   - verb: suggest
     typed: "bug, report, suggest and petition take free text (spec 7.5)"
   - verb: tailsweep
-    home: "Attack > special moves (Trip)"
+    home: "Attack > special moves (Trip with a tail; as for knee and stomp, owner 2026-12-09: \"We don't need separate buttons for those.\")"
   - verb: talk
     home: "Interact > Talk"
   - verb: target
@@ -374,7 +372,7 @@ commands:
   - verb: trade
     typed: "say and the channels (spec 7.5)"
   - verb: trash
-    panel: "4b"
+    typed: "owner 2026-12-09: \"Thos can all stay out.\""
   - verb: trip
     home: "Attack > special moves"
   - verb: tutorial
@@ -390,8 +388,7 @@ commands:
   - verb: venom-coat
     home: "Attack > special moves"
   - verb: wake
-    home: "More > Recover (posture row, P10)"
-    plan: "3b-0b"
+    home: "asleep, the other-exits cell (Wake); plan 3b-1 adds More > Recover (posture row, P10) when it builds Recover"
   - verb: warcry
     home: "Cast > Rhetoric"
   - verb: weather
