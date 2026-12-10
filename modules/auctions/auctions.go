@@ -571,11 +571,13 @@ func (mod *AuctionsModule) newRoundHandler(e events.Event) events.ListenerReturn
 			mod.resolveSeizedLot(auctionNow)
 		} else if auctionNow.HighestBidUserId > 0 || auctionNow.HighestBidIsNPC {
 
-			if user := users.GetByUserId(auctionNow.HighestBidUserId); user != nil {
-				if acquire.AcquireItem(user, auctionNow.ItemData, acquire.AcquireAuction) {
+			if user := getUser(auctionNow.HighestBidUserId); user != nil {
+				if deliverWonItem(user, auctionNow.ItemData) {
 
 					msg := fmt.Sprintf(`<ansi fg="yellow">You have won the auction for the <ansi fg="item">%s</ansi>! It has been added to your backpack.</ansi>`, auctionNow.ItemData.DisplayName())
 					user.SendText(messaging.CategorySystem, msg)
+				} else {
+					user.SendText(messaging.CategorySystem, `<ansi fg="yellow">`+wonByMailNote(auctionNow.ItemData)+`</ansi>`)
 				}
 			} else {
 
@@ -920,6 +922,27 @@ func (mod *AuctionsModule) drainSeizedQueue(durationSeconds int) {
 	}
 }
 
+// deliverWonItem is the one delivery rule for a lot won at auction by an
+// online player, regular or seized (owner 2026-12-10): into the winner's pack,
+// or into their mailbox with a note when the pack refuses it. It reports
+// whether the pack took it; the caller tells the winner once per lot.
+func deliverWonItem(winner *users.UserRecord, item items.Item) bool {
+	if acquire.AcquireItem(winner, item, acquire.AcquireAuction) {
+		return true
+	}
+	winner.Inbox.Add(users.Message{
+		FromName: `Auction System`,
+		Message:  wonByMailNote(item),
+		Item:     &item,
+	})
+	return false
+}
+
+// wonByMailNote is the note for a won lot the pack could not take.
+func wonByMailNote(item items.Item) string {
+	return fmt.Sprintf(`You won the auction for <ansi fg="item">%s</ansi>, but your pack was full. It was sent to your mailbox.`, item.DisplayName())
+}
+
 // resolveSeizedLot settles a seized lot at end-of-auction: deliver the stack to
 // the winner (player or NPC), recoup the lien and return the surplus to the
 // ex-owner, or dispose the item if it drew no bids. Mirrors the normal
@@ -956,27 +979,24 @@ func (mod *AuctionsModule) resolveSeizedLot(a *AuctionItem) {
 	// Deliver Count units to a player winner (NPC winner: item sinks/relists below).
 	if a.HighestBidUserId > 0 {
 		if winner := getUser(a.HighestBidUserId); winner != nil {
-			// The winner already paid at bid time — never silently lose a unit.
-			// What fits goes to the backpack; anything over carry capacity is
-			// mailed instead (StoreItem returns false when over ~2x capacity).
+			// The winner already paid at bid time, so never silently lose a unit.
+			// Each unit takes the one delivery rule (deliverWonItem): the pack,
+			// or the mailbox when the pack refuses it.
 			mailed := 0
 			for n := range count {
 				unit := a.ItemData
 				if n > 0 {
 					unit = unit.SplitCopy() // each unit of a lot is its own copy
 				}
-				if acquire.AcquireItem(winner, unit, acquire.AcquireAuction) {
-					continue
+				if !deliverWonItem(winner, unit) {
+					mailed++
 				}
-				winner.Inbox.Add(users.Message{
-					FromName: `Auction System`,
-					Message:  fmt.Sprintf(`You won the auction for <ansi fg="item">%s</ansi>, but your pack was full. It was sent to your mailbox.`, a.ItemData.DisplayName()),
-					Item:     &unit,
-				})
-				mailed++
 			}
 			if mailed < count {
 				winner.SendText(messaging.CategorySystem, fmt.Sprintf(`<ansi fg="yellow">You have won the auction for <ansi fg="item">%s</ansi>! It has been added to your backpack.</ansi>`, a.ItemData.DisplayName()))
+			}
+			if mailed > 0 {
+				winner.SendText(messaging.CategorySystem, `<ansi fg="yellow">`+wonByMailNote(a.ItemData)+`</ansi>`)
 			}
 		} else {
 			users.SearchOfflineUsers(func(u *users.UserRecord) bool {
