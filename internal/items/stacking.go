@@ -1,5 +1,12 @@
 package items
 
+import (
+	"encoding/hex"
+	"fmt"
+	"math"
+	"strings"
+)
+
 // SameStack returns true if a and b are interchangeable enough to occupy
 // the same bank slot or the same inventory display row.
 //
@@ -119,6 +126,52 @@ func (s Stack) Marks() []string {
 		marks = append(marks, QuestGearListTag)
 	}
 	return marks
+}
+
+// Mark is Marks as one phrase, "turned, quest gear": what the web panel's
+// tile (Char.Inventory's mark) and a deck item's face carry.
+func (s Stack) Mark() string {
+	return strings.Join(s.Marks(), `, `)
+}
+
+// Key is the stack's stable key, StackKey of its item and its spoiled split.
+func (s Stack) Key() string {
+	return StackKey(s.Item, s.Spoiled)
+}
+
+// StackKey is the stable key of the stack it stands in, spoiled being
+// whether its holder sees it spoiled (Stacks' split). It reads every field
+// SameStack compares and nothing else, so two items Stacks puts in one stack
+// share it and two it keeps apart never do, and it does not change when a
+// copy leaves the list or the list is rebuilt. Three places read it: the web
+// panel's stack key (Char.Inventory), a touch deck item button's key, and
+// the pile ref (characters.PileRef), which finds a copy of the pile when the
+// line runs.
+//
+// The key holds lowercase hex digits, digits, '.', '-' and 'x' only, no
+// space, so it survives a typed line's word split and a command that
+// lowercases its input (give, plant). The string fields (EnchantType,
+// Bauble) are hex-encoded so their case and any dot stay exact. The bottle's
+// rate is counted in steps of floatEq's epsilon, so two rates floatEq keeps
+// apart never share a step. A Spec override is keyed by its pointer, the
+// identity SameStack compares: stable while the item lives, never saved.
+func StackKey(it Item, spoiled bool) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, `%d.%d.%d.%d.%s.%s.%s.%s.%s`, it.ItemId, it.Uses, it.EnchantTier,
+		int64(math.Round(it.BottleMultiplier*1e9)), keyFlag(it.Preserved), keyFlag(it.QuestGiven), keyFlag(spoiled),
+		hex.EncodeToString([]byte(it.EnchantType)), hex.EncodeToString([]byte(it.Bauble)))
+	if it.Spec != nil {
+		fmt.Fprintf(&b, `.%p`, it.Spec)
+	}
+	return b.String()
+}
+
+// keyFlag is a yes or no in StackKey.
+func keyFlag(on bool) string {
+	if on {
+		return `1`
+	}
+	return `0`
 }
 
 // floatEq reports whether a and b are equal within a small epsilon.

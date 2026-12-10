@@ -1,6 +1,7 @@
 package items
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -161,4 +162,58 @@ func TestStackMarks(t *testing.T) {
 	assert.Equal(t, []string{QuestGearListTag}, Stack{Item: Item{ItemId: 501, QuestGiven: true}}.Marks())
 	assert.Equal(t, []string{SpoiledListTag}, Stack{Item: Item{ItemId: 501}, Spoiled: true}.Marks())
 	assert.Equal(t, []string{"turned", "quest gear"}, Stack{Item: Item{ItemId: 501, QuestGiven: true}, Spoiled: true}.Marks())
+	assert.Equal(t, "turned, quest gear", Stack{Item: Item{ItemId: 501, QuestGiven: true}, Spoiled: true}.Mark())
+}
+
+// StackKey agrees with SameStack on every field it compares: two items
+// share a key exactly when SameStack holds, over a base item and one variant
+// per field (a twin and a shared Spec override pointer included). It fails
+// when StackKey drops a field SameStack reads.
+func TestStackKey_AgreesWithSameStack(t *testing.T) {
+	shared := &ItemSpec{ItemId: 502, Name: "renamed"}
+	variants := []Item{
+		{ItemId: 502, Uses: 2},
+		{ItemId: 502, Uses: 2, UUID: New(502).UUID}, // a twin: another instance
+		{ItemId: 501, Uses: 2},
+		{ItemId: 502, Uses: 3},
+		{ItemId: 502, Uses: 2, Bauble: "Ring.One"},
+		{ItemId: 502, Uses: 2, Bauble: "ring.one"},
+		{ItemId: 502, Uses: 2, Preserved: true},
+		{ItemId: 502, Uses: 2, QuestGiven: true},
+		{ItemId: 502, Uses: 2, EnchantType: "Fire"},
+		{ItemId: 502, Uses: 2, EnchantTier: 1},
+		{ItemId: 502, Uses: 2, BottleMultiplier: 0.5},
+		{ItemId: 502, Uses: 2, BottleMultiplier: 0.75},
+		{ItemId: 502, Uses: 2, Spec: shared},
+		{ItemId: 502, Uses: 2, Spec: shared}, // the same override pointer stacks
+		{ItemId: 502, Uses: 2, Spec: &ItemSpec{ItemId: 502, Name: "renamed"}},
+	}
+	for i, a := range variants {
+		for j, b := range variants {
+			assert.Equal(t, SameStack(a, b), StackKey(a, false) == StackKey(b, false),
+				"variants %d and %d: %q vs %q", i, j, StackKey(a, false), StackKey(b, false))
+		}
+	}
+}
+
+// The spoiled split is part of the key, as Stacks keeps it apart.
+func TestStackKey_SpoiledSplits(t *testing.T) {
+	it := Item{ItemId: 502}
+	assert.NotEqual(t, StackKey(it, false), StackKey(it, true))
+}
+
+// A stack's key survives its first copy leaving and the list being rebuilt,
+// and it is one lowercase word: a typed line that lowercases (give, plant)
+// or splits on spaces keeps it whole.
+func TestStackKey_StableAndOneLowercaseWord(t *testing.T) {
+	a, b, c := New(502), New(502), New(502)
+	a.EnchantType, b.EnchantType, c.EnchantType = "Frost Bite", "Frost Bite", "Frost Bite"
+	before := Stacks([]Item{a, b, c}, nil)
+	after := Stacks([]Item{b, c}, nil)
+	require.Len(t, before, 1)
+	require.Len(t, after, 1)
+	assert.Equal(t, before[0].Key(), after[0].Key())
+	k := before[0].Key()
+	assert.Equal(t, strings.ToLower(k), k)
+	assert.NotContains(t, k, " ")
 }

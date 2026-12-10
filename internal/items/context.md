@@ -1149,9 +1149,18 @@ enchanted or renamed item effectively never stacks with another).
 spoiled and fresh apart when a spoiled test is given (callers pass
 `(*characters.Character).SpoiledNow()`). `Stack.Marks()` returns the words
 that tell a stack from a same-named one, in row order: `SpoiledListTag`
-("turned") then `QuestGearListTag` ("quest gear"). The `inventory` command
-and the web panel's `Char.Inventory` payload (`stack` and `mark` per item)
-both read them.
+("turned") then `QuestGearListTag` ("quest gear"); `Stack.Mark()` joins them
+with ", ". The `inventory` command and the web panel's `Char.Inventory`
+payload (`stack` and `mark` per item) both read them.
+
+`StackKey(it, spoiled)` (and `Stack.Key()`) is a stack's stable key: it reads
+every field `SameStack` compares plus the spoiled split, so two items share it
+exactly when `Stacks` puts them in one stack, and it survives a copy leaving
+the list. It is one lowercase word (string fields hex-encoded, a Spec
+override keyed by its pointer, the bottle rate in steps of `floatEq`'s
+epsilon). Three places read it: `Char.Inventory`'s `stack`, a touch deck item
+button's `Key`, and the pile ref `@pile:<key>` (`characters.PileRef`), which
+names a copy of the pile, chosen when the line runs.
 
 ### Carry Capacity & Encumbrance
 

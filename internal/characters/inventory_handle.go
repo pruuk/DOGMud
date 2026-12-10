@@ -26,6 +26,37 @@ func isItemHandle(s string) (string, bool) {
 	return strings.TrimSpace(strings.TrimPrefix(s, ItemHandleSigil)), true
 }
 
+// PileRefPrefix starts a pile handle after the sigil: "@pile:<key>", where
+// key is items.StackKey of a stack. It names no one copy: the handle finds
+// the first copy, in the order the finder searches, whose stack key (with
+// this character's spoiled test, SpoiledNow) is key, when the line runs. A
+// touch deck item button for a stack sends it, so two quick taps act on two
+// copies as typing the line twice would (owner ruling 2026-12-10, after
+// moving-by-touch ruling 8). A UUID never starts with "pile:", so every
+// "@<uuid>" handle reads as before.
+const PileRefPrefix = "pile:"
+
+// PileRef is the handle naming a copy of the pile with stack key key.
+func PileRef(key string) string {
+	return ItemHandleSigil + PileRefPrefix + key
+}
+
+// handleMatch is the test an item must pass for the item-handle target s,
+// and whether s is one: "@<uuid>" is that one item, "@pile:<key>" any copy
+// of that pile (PileRefPrefix). Every handle-first finder reads it, so the
+// pile handle reaches every command that takes a handle.
+func (c *Character) handleMatch(s string) (func(items.Item) bool, bool) {
+	handle, ok := isItemHandle(s)
+	if !ok {
+		return nil, false
+	}
+	if key, pile := strings.CutPrefix(handle, PileRefPrefix); pile {
+		spoiled := c.SpoiledNow()
+		return func(itm items.Item) bool { return itm.ItemId > 0 && items.StackKey(itm, spoiled(itm)) == key }, true
+	}
+	return func(itm items.Item) bool { return itemMatchesHandle(itm, handle) }, true
+}
+
 // itemMatchesHandle reports whether itm is a real item whose UUID equals the
 // given handle string.
 func itemMatchesHandle(itm items.Item, handle string) bool {

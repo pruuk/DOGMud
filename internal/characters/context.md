@@ -581,10 +581,26 @@ its holder, so every command that lets an item go finds it with
 `FindInBackpackToLetGo`, `FindInBackpackToLetGoWhere` (with a filter of its
 own, as storage's), `FindInPotionsToLetGo` or `FindInComponentsToLetGo`:
 when the word fits a quest copy and an ordinary copy of the same item, the
-ordinary one is taken. A handle (`@uuid`) or an explicit N. count is the
-player's own pick and is kept as typed, and only a copy of the same item is
-ever swapped in. `FindInComponentsWhere` is the component bag's twin of
-`FindInBackpackWhere`.
+ordinary one is taken. A handle (`@uuid`, or a pile ref below) or an explicit
+N. count is the player's own pick and is kept as typed, and only a copy of
+the same item is ever swapped in. `FindInComponentsWhere` is the component
+bag's twin of `FindInBackpackWhere`.
+
+### Item handles and the pile ref (`inventory_handle.go`)
+
+A target starting with `ItemHandleSigil` ("@") is a handle, read only
+against the character's own items. Every handle-first finder
+(`FindItem`, `FindInBackpackWhere`, `FindInPotionsWhere`, `FindOnBody`)
+tests items with the one `handleMatch`:
+
+- `@<uuid>`: that one item (the web panel's tiles).
+- `@pile:<key>` (`PileRef(key)`, `PileRefPrefix`): the first copy, in the
+  finder's order, whose `items.StackKey` with this character's spoiled test
+  (`SpoiledNow`) is key. It names a pile, not one copy, so a touch deck item
+  button for a stack sends it and two quick taps act on two copies, as
+  typing the line twice would (owner ruling 2026-12-10). A UUID never starts
+  with "pile:", so every older form reads as before; the key is one
+  lowercase word, so `give` and `plant`, which lowercase their input, keep it.
 
 ### Character States and Modifiers
 - 🔑 **Timed state is `Character.Conditions` and nothing else.** Read

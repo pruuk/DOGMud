@@ -359,9 +359,9 @@ func (c *Character) FindInPotionsWhere(itemName string, keep func(items.Item) bo
 	// Handle-first, as FindInBackpackWhere does: the web client's Bandolier
 	// tab sends "quaff @<uuid>", which names one exact instance and must
 	// never fall through to name matching.
-	if handle, ok := isItemHandle(itemName); ok {
+	if match, ok := c.handleMatch(itemName); ok {
 		for _, item := range c.PotionItems {
-			if itemMatchesHandle(item, handle) && (keep == nil || keep(item)) {
+			if match(item) && (keep == nil || keep(item)) {
 				return item, true
 			}
 		}
@@ -477,10 +477,11 @@ func (c *Character) FindInBackpackWhere(itemName string, keep func(items.Item) b
 	}
 
 	// Handle-first: resolve an exact item instance by opaque handle (UUID)
-	// against the backpack only. Owner-scoped by construction.
-	if handle, ok := isItemHandle(itemName); ok {
+	// against the backpack only, or a copy of a pile (PileRef).
+	// Owner-scoped by construction.
+	if match, ok := c.handleMatch(itemName); ok {
 		for _, item := range c.Items {
-			if itemMatchesHandle(item, handle) {
+			if match(item) {
 				return item, true
 			}
 		}
@@ -517,9 +518,9 @@ func (c *Character) FindOnBody(itemName string) (items.Item, bool) {
 	}
 
 	// Handle-first: resolve an exact worn item instance by opaque handle (UUID).
-	if handle, ok := isItemHandle(itemName); ok {
+	if match, ok := c.handleMatch(itemName); ok {
 		for _, item := range c.GetAllWornItems() {
-			if itemMatchesHandle(item, handle) {
+			if match(item) {
 				return item, true
 			}
 		}
@@ -553,25 +554,26 @@ func (c *Character) FindItem(itemName string) (items.Item, string, bool) {
 
 	// Handle-first: resolve an exact item instance by opaque handle (UUID)
 	// across all of the actor's OWN reachable collections (backpack, worn,
-	// bandolier, component-bag contents). Owner-scoped by construction.
-	if handle, ok := isItemHandle(itemName); ok {
+	// bandolier, component-bag contents), or a copy of a pile (PileRef) in
+	// that order. Owner-scoped by construction.
+	if match, ok := c.handleMatch(itemName); ok {
 		for _, item := range c.Items {
-			if itemMatchesHandle(item, handle) {
+			if match(item) {
 				return item, "backpack", true
 			}
 		}
 		for _, item := range c.GetAllWornItems() {
-			if itemMatchesHandle(item, handle) {
+			if match(item) {
 				return item, "worn", true
 			}
 		}
 		for _, item := range c.PotionItems {
-			if itemMatchesHandle(item, handle) {
+			if match(item) {
 				return item, "bandolier", true
 			}
 		}
 		for _, item := range c.GetComponentBagContents() {
-			if itemMatchesHandle(item, handle) {
+			if match(item) {
 				return item, "components", true
 			}
 		}
