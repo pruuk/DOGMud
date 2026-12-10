@@ -16,6 +16,9 @@ import (
 // and a Spec override by its pointer. One rule for the pack, the panel, the
 // deck, storage and the floor list.
 func SameStack(a, b Item) bool {
+	if a.ItemId != b.ItemId { // part of the identity; skips the walk
+		return false
+	}
 	return bytes.Equal(stackIdentity(a), stackIdentity(b))
 }
 

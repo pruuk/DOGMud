@@ -1,6 +1,7 @@
 package items
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
 	"testing"
@@ -204,6 +205,10 @@ func TestStackKey_AgreesWithSameStack(t *testing.T) {
 		for j, b := range variants {
 			assert.Equal(t, SameStack(a, b), StackKey(a, false) == StackKey(b, false),
 				"variants %d and %d: %q vs %q", i, j, StackKey(a, false), StackKey(b, false))
+			// TwinOf and SameStack's ItemId shortcut must not change any answer.
+			assert.Equal(t, SameStack(a, b), TwinOf(a)(b), "variants %d and %d: TwinOf", i, j)
+			assert.Equal(t, bytes.Equal(stackIdentity(a), stackIdentity(b)), SameStack(a, b),
+				"variants %d and %d: the shortcut", i, j)
 		}
 	}
 }

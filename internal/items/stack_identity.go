@@ -42,6 +42,7 @@ func stacksByRound(it Item) bool {
 // Stacks and StackKey all read it, so they cannot disagree.
 func stackIdentity(it Item) []byte {
 	var b bytes.Buffer
+	b.Grow(512) // one allocation for a typical item, not a doubling series
 	v := reflect.ValueOf(it)
 	t := v.Type()
 	for i := 0; i < t.NumField(); i++ {
@@ -77,7 +78,14 @@ func stackIdentity(it Item) []byte {
 // over many candidates (a bank's slots) runs.
 func TwinOf(i Item) func(Item) bool {
 	id := stackIdentity(i)
-	return func(o Item) bool { return bytes.Equal(id, stackIdentity(o)) }
+	return func(o Item) bool {
+		// ItemId is part of the identity, so a different one settles it
+		// without the reflection walk: most slots of a bank fail here.
+		if o.ItemId != i.ItemId {
+			return false
+		}
+		return bytes.Equal(id, stackIdentity(o))
+	}
 }
 
 // writeField writes s length-prefixed, so no value can run into the next.
