@@ -57,6 +57,13 @@ checkout. Check it before trusting a `sed` pass, and use the Edit tool on any
 file whose index is CRLF. Either way, `git diff --numstat` must show only the
 lines you meant to change.
 
+**Skeptics review reports are kept (owner, 2026-12-10).** The reports in
+`specs/skeptics-reviews/` and `plans/skeptics-reviews/` are records, never
+clutter: the sweep never deletes them, whatever state their spec or plan is
+in. (On 12-10 two were found deleted and uncommitted in the main checkout;
+the owner had them restored.) A `skeptics-reviews/diff-*.md` dump at a
+worktree's root is a review input, not a report, and goes with the worktree.
+
 `_datafiles/config.yaml` is an ordinary tracked file; a moved path cited there
 is edited in place like any other doc. Local-only settings live in the
 gitignored `config-overrides.yaml` (`dogmud-balance-config`).
