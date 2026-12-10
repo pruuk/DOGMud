@@ -65,6 +65,39 @@ func SameStack(a, b Item) bool {
 	return true
 }
 
+// Stack is one row of identical items: the first one seen stands for the
+// rest, and Count says how many.
+type Stack struct {
+	Item    Item
+	Count   int
+	Spoiled bool
+	Members []int // indices into the list Stacks was given, first-seen order
+}
+
+// Stacks groups list by SameStack in first-seen order, keeping spoiled and
+// fresh apart when spoiled is given (nil: nothing reads spoiled). It is the
+// one stacking rule: inventory, the web panel (Char.Inventory's stack key)
+// and the touch deck's item lists all call it.
+func Stacks(list []Item, spoiled func(Item) bool) []Stack {
+	var out []Stack
+	for idx, it := range list {
+		isSpoiled := spoiled != nil && spoiled(it)
+		merged := false
+		for s := range out {
+			if out[s].Spoiled == isSpoiled && SameStack(out[s].Item, it) {
+				out[s].Count++
+				out[s].Members = append(out[s].Members, idx)
+				merged = true
+				break
+			}
+		}
+		if !merged {
+			out = append(out, Stack{Item: it, Count: 1, Spoiled: isSpoiled, Members: []int{idx}})
+		}
+	}
+	return out
+}
+
 // floatEq reports whether a and b are equal within a small epsilon.
 func floatEq(a, b float64) bool {
 	const eps = 1e-9

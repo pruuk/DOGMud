@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func init() {
@@ -109,4 +110,46 @@ func TestIsStackable_Ammo(t *testing.T) {
 func TestIsStackable_Botanical(t *testing.T) {
 	spec := GetItemSpec(507)
 	assert.True(t, spec.IsStackable())
+}
+
+// ─── Stacks ──────────────────────────────────────────────────────────────────
+
+func TestStacks_GroupsBySameStackInFirstSeenOrder(t *testing.T) {
+	a, b := Item{ItemId: 501}, Item{ItemId: 502}
+	q := Item{ItemId: 501, QuestGiven: true}
+	got := Stacks([]Item{a, b, a, q, a}, nil)
+	require.Len(t, got, 3)
+	require.Equal(t, 3, got[0].Count)
+	require.Equal(t, 502, got[1].Item.ItemId)
+	require.True(t, got[2].Item.QuestGiven, "a quest copy is its own stack (#940)")
+}
+
+func TestStacks_Members(t *testing.T) {
+	a, b := Item{ItemId: 501}, Item{ItemId: 502}
+	got := Stacks([]Item{a, b, a, a}, nil)
+	require.Len(t, got, 2)
+	require.Equal(t, []int{0, 2, 3}, got[0].Members)
+	require.Equal(t, []int{1}, got[1].Members)
+}
+
+func TestStacks_SpoiledSplits(t *testing.T) {
+	// Two potions SameStack calls identical (only their UUIDs differ), so
+	// only the spoiled check can split them: the test fails without it.
+	fresh, old := New(502), New(502)
+	require.NotEqual(t, fresh.UUID, old.UUID, "premise: two instances")
+	require.True(t, SameStack(fresh, old), "premise: identical but for the instance")
+	spoiled := func(i Item) bool { return i.UUID == old.UUID }
+	got := Stacks([]Item{fresh, old, fresh}, spoiled)
+	require.Len(t, got, 2)
+	require.Equal(t, 2, got[0].Count)
+	require.False(t, got[0].Spoiled)
+	require.True(t, got[1].Spoiled)
+}
+
+func TestStacks_NilSpoiledNeverMarksSpoiled(t *testing.T) {
+	fresh, old := New(502), New(502)
+	got := Stacks([]Item{fresh, old}, nil)
+	require.Len(t, got, 1)
+	require.Equal(t, 2, got[0].Count)
+	require.False(t, got[0].Spoiled)
 }

@@ -206,6 +206,32 @@ func TestAnUnmarkedPotionIsNotHeldAtPeak(t *testing.T) {
 	}
 }
 
+// ShowsSpoiled: only an alchemist of rank 6 or more sees a spoiled potion as
+// spoiled, and only a spoiled one reads so.
+func TestShowsSpoiledNeedsAlchemyRankSix(t *testing.T) {
+	vtSeed(t)
+	c := vtWearer(t, vtPlainBandId)
+	old := items.New(vtSalveId)
+	old.CraftedRound = vtNow - 30000
+	fresh := items.New(vtSalveId)
+	fresh.CraftedRound = vtNow - 10
+
+	c.SetSkill("alchemy", 5)
+	if c.ShowsSpoiled(old, vtNow) {
+		t.Error("rank 5 must not see a spoiled potion as spoiled")
+	}
+	c.SetSkill("alchemy", 6)
+	if !c.ShowsSpoiled(old, vtNow) {
+		t.Error("rank 6 must see the old potion as spoiled")
+	}
+	if c.ShowsSpoiled(fresh, vtNow) {
+		t.Error("a fresh potion is not spoiled at rank 6")
+	}
+	if !c.SpoiledNow()(old) {
+		t.Error("SpoiledNow reads the current round (vtNow): the old potion is spoiled")
+	}
+}
+
 // A species that loses its belt slot spills the bandolier's potions to the
 // backpack, rotted, with a soured line each, instead of orphaning them.
 func TestASpeciesClosedBeltSlotSpillsTheVitalis(t *testing.T) {
