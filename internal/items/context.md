@@ -1138,11 +1138,29 @@ the backpack. The result reports its source string, `"in your backpack"` or
 ### Inventory Stacking (display-only)
 
 `SameStack(a, b Item)` (`internal/items/stacking.go`) groups display rows for
-the `(xN)` count; underlying storage is unaffected. Two items stack only if
-**all** of these match: `ItemId`, `Uses`, `EnchantType`, `EnchantTier`,
-`BottleMultiplier` (so two potions aged in different bottles never stack),
-and either both carry no `Spec` override or the same override pointer (any
-enchanted or renamed item effectively never stacks with another).
+the `(xN)` count; underlying storage is unaffected. It reads the one stacking
+identity, `stackIdentity(it)` (`stack_identity.go`): every exported `Item`
+field except the ones in `stackIgnored`, found by reflection, so a field
+added to `Item` is part of a copy's identity until someone adds it to
+`stackIgnored` with a reason. Each value is written in a normal form (an
+empty and a nil slice or map are the same, maps in key order, a pointer by
+what it points at). Three fields are special: `Spec` compares by identity
+(`specKey`, so any enchanted or renamed copy with its own override never
+stacks with another), `BottleMultiplier` by `bottleStep`, and `CraftedRound`
+only on food, drink and potions (`stacksByRound`, decided by the item's kind
+and not by the spec's aging thresholds, so a later aging change cannot merge
+copies of different ages). Crafted goods keep who made them (`MakerName` is
+compared), so batches by different crafters stay apart.
+
+`stackIgnored` is the fields that never split a stack, each with its reason in
+the map: `UUID`, `Loaded`, `DropChance`, `StashedBy`, `DetuneMigrated` and the
+three `Bauble*` placement fields (`BaubleSpot`, `BaubleHousehold`,
+`BaubleLeftAt`). `Bauble` itself is compared. `TwinOf(i)` is `SameStack` with
+`i`'s identity worked out once, the test for a loop over many candidates (a
+bank's slots). `Item.SplitCopy()` is a twin with its own `UUID` that clones
+every slice, map and pointer except `Spec`, which it shares on purpose (a
+copy with its own `Spec` pointer would never stack again); a group (a storage
+slot, a seized lot) hands out copies this way.
 
 `Stacks(list, spoiled)` is the one stacking rule built on it: it returns
 `[]Stack{Item, Count, Spoiled, Members}` in first-seen order, keeping
@@ -1153,14 +1171,14 @@ that tell a stack from a same-named one, in row order: `SpoiledListTag`
 with ", ". The `inventory` command and the web panel's `Char.Inventory`
 payload (`stack` and `mark` per item) both read them.
 
-`StackKey(it, spoiled)` (and `Stack.Key()`) is a stack's stable key: it reads
-every field `SameStack` compares plus the spoiled split, so two items share it
-exactly when `Stacks` puts them in one stack, and it survives a copy leaving
-the list. It is one lowercase word (string fields hex-encoded, a Spec
-override keyed by `specKey`, a salted SHA-256 of its pointer: its identity,
-never its address, since the key goes to the client; the bottle rate in
-`bottleStep`'s 1e-9 steps, which `SameStack` compares too, so the two rules
-cannot disagree). Three places read it: `Char.Inventory`'s `stack`, a touch
+`StackKey(it, spoiled)` (and `Stack.Key()`) is a stack's stable key: a
+SHA-256 digest (`stackDigest`) of the same `stackIdentity` `SameStack` reads
+plus the spoiled split, so two items share it exactly when `Stacks` puts them
+in one stack, and it survives a copy leaving the list. It is an opaque
+32-character lowercase hex string, one word, with no readable fields in it
+(a Spec override is keyed by `specKey`, a salted SHA-256 of its pointer: its
+identity, never its address, since the key goes to the client). Three places
+read it: `Char.Inventory`'s `stack`, a touch
 deck item button's `Key`, and the pile ref `@pile:<key>` (`PileRef`), which
 names a copy of the pile, chosen when the line runs.
 
@@ -1570,7 +1588,8 @@ and `TestPreDetuneBowTable_MatchesTheRealTemplates` both fail otherwise.
 | `save.go` | Persistence |
 | `validation.go` | Spec validation |
 | `newitemfile.go` | New-item scaffolding |
-| `stacking.go` | Display-only inventory stacking |
+| `stacking.go` | Display-only inventory stacking: `SameStack`, `Stacks`, `StackKey` |
+| `stack_identity.go` | The one stacking identity by reflection (`stackIdentity`, `stackIgnored`, `stacksByRound`), `TwinOf`, `stackDigest`, `Item.SplitCopy` |
 | `aging.go` | Potion aging phases and effective aging speed |
 | `potion_conditions.go` | `PotionEffectConditionIds` (lighting plan 5c): the condition ids only a potion grants, for the Purging Draught's derived strip set; `PotionMagnitudeApplication`, the magnitude and trigger count a potion applies a scaled condition at, shared by the player and mob drink paths |
 | `affixgen.go` | Affix/name generation |

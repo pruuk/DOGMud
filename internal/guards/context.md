@@ -32,7 +32,7 @@ package main.
   width in production Go, and `WrapWidth` the only wrap reader of the saved
   `LineWidth`), `one_word_wrapper_guard_test.go` (no word wrapper outside
   `internal/messaging` unless allowlisted with its reason),
-  `quest_given_ways_out_guard_test.go` (#940: every `RemoveItem` call site is
+  `quest_given_ways_out_guard_test.go` (#940: every `RemoveItem` and `RemoveItemAt` call site is
   classified as consumed, replaced-in-place, quest-given-checked or
   not-a-leave, so a new way out cannot skip `actions.VanishQuestGiven`),
   `exit_lookup_guard_test.go` (#781: every unfiltered exit lookup,

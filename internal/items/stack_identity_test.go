@@ -66,7 +66,7 @@ func TestStackIdentity_IgnoreSetIsTheSpecs(t *testing.T) {
 // Every exported field of Item either splits a stack or is in the spec's
 // ignore set, on a component, a potion, food, drink and a weapon.
 func TestStackIdentity_FieldByField(t *testing.T) {
-	typ := reflect.TypeOf(Item{})
+	typ := reflect.TypeFor[Item]()
 	for i := 0; i < typ.NumField(); i++ {
 		f := typ.Field(i)
 		if !f.IsExported() {
@@ -157,7 +157,7 @@ func TestSplitCopy_EveryReferenceFieldIsDecided(t *testing.T) {
 		"EnchantBaseline": "cloned, with its map and slices",
 		"Spec":            "shared on purpose: a copy with its own Spec pointer would never stack",
 	}
-	typ := reflect.TypeOf(Item{})
+	typ := reflect.TypeFor[Item]()
 	for i := 0; i < typ.NumField(); i++ {
 		f := typ.Field(i)
 		if !f.IsExported() {
@@ -184,5 +184,5 @@ func TestSplitCopy_EveryReferenceFieldIsDecided(t *testing.T) {
 			}
 		}
 	}
-	walk("", reflect.TypeOf(SpecBaseline{}))
+	walk("", reflect.TypeFor[SpecBaseline]())
 }

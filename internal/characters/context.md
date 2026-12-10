@@ -574,6 +574,11 @@ for: every relock gets a new combination, by `SetLocked` or on the timer, so
 a solution learned before the last relock stops counting (#781). Callers pass the live
 lock (the exit's or the container's), never a difficulty alone.
 
+`Character.RemoveItemAt(idx)` (`inventory.go`) removes the backpack item at an
+index and returns it, for a caller that already holds the index of the copy it
+means: twins that share an id make `RemoveItem`'s search pick the wrong one
+(the combat reload uses it). Like `RemoveItem` it only deletes from the slice.
+
 ### The let-go lookups (`inventory_let_go.go`, #940)
 
 A copy a quest handed out (`items.Item.IsQuestGiven`) fades when it leaves
