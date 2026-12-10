@@ -44,6 +44,13 @@ The spec's F1 to F21 hold; these are the ones the tasks build on, re-read for th
 | P12 | Reload picks the first `Equals` bundle with `Uses > 0` (`bundleIdx`), then on empty calls `char.RemoveItem(char.Items[bundleIdx])`, which searches from the END by `ItemId`+`UUID` | `internal/actions/combat_reload.go:119-141`, `internal/characters/inventory.go:284-296` |
 | P13 | Reload tests build bundles with `reloadAmmoBundle(itemId, tag, uses)`; `TestReload_LastUse_RemovesBundle` | `internal/actions/combat_reload_test.go:414-426` |
 | P14 | Floor list: `look.go:853-887` builds its own key; `markedListName(marks, plainBase, shownBase, name, nameFormatted)` adds marks for `inventory` | `internal/usercommands/look.go:853-887`, `internal/usercommands/inventory.go:315-326` |
+| P15 | `GetSpec()` returns `ItemSpec` by value and `IsStackable` has a pointer receiver, so `i.GetSpec().IsStackable()` does not compile; storage takes `spec := i.GetSpec()` first | `internal/items/items.go:335`, `stacking.go:222`, `internal/users/storage.go:99-101` |
+| P16 | `stacking.go` imports `fmt` and `encoding/hex` only for today's `StackKey` body | `internal/items/stacking.go:3-12`, `:165-169` |
+| P17 | The quest-gear guard counts every call to a method named `RemoveItem`, per file and function: `combat_reload.go|chamberNextRound` 1 (consumed), `usercommands/storage.go|storageRemoveQuiet` 1 (not-a-leave) | `internal/guards/quest_given_ways_out_guard_test.go:13-40`, `:91`, `:136` |
+| P18 | `Storage.RemoveItem`'s only production caller is `storageRemoveQuiet` | grep `ItemStorage.RemoveItem` |
+| P19 | `Damage.CritConditionIds []int` sits inside `SpecBaseline.Damage` | `internal/items/itemspec.go:251` |
+| P20 | Quest gear fades the moment it leaves its holder, so a player cannot lay a quest copy on the floor | `internal/items/context.md` (#940), `actions.VanishQuestGiven` |
+| P21 | Maker names are stamped only at craft skill 30 and up (`crafting.ShouldStampMakerName`), so a new character's lesson crafts carry none | `internal/actions/craft.go:236-240` |
 
 ## Decisions taken without asking
 
@@ -52,8 +59,10 @@ The spec's F1 to F21 hold; these are the ones the tasks build on, re-read for th
 | `StackKey` is the first 32 hex digits of a SHA-256 of the identity and spoiled flag | 128 bits; lowercase hex survives a typed line (P2) | Longer digest |
 | Floats other than `BottleMultiplier` encode with `strconv.FormatFloat(f, 'g', -1, 64)` | Exact; `BottleMultiplier` keeps `bottleStep` as today | Quantise others too |
 | Maps encode with sorted keys | Deterministic | None |
-| The craft pull is covered by the storage method's test, not a craft test | It calls the same `storageRemoveQuiet` (P8) | Add a craft test |
-| Hands-on uses the floor list and a crafting lesson's craft, not a potion brew | Ordinary player steps a new character can take | Owner names a different check |
+| The craft pull is covered by the `storageRemoveQuiet` test, not a craft test | It calls the same function (P8) | Add a craft test |
+| The hands-on test covers the floor list only; the storage fix is proven by tests | A new character's crafts carry no maker name (P21) and quest gear cannot lie on a floor (P20), so no ordinary steps reach the storage case; owner rule: hand the owner only tests he can see | Owner names a character and steps |
+| Reload removes through a new `Character.RemoveItemAt(idx)`, and the quest-gear guard counts that name too | A raw slice delete would be invisible to the guard (P17); counting one more name tightens the guard, it does not loosen it | Keep `RemoveItem` and reclassify |
+| `Storage.RemoveItem` is deleted | Its one caller moves to `TakeOne` (P18); a kept wrapper would hand out the slot's own id to the next caller (review A-011) | Keep it as a wrapper |
 
 ## File map
 
@@ -123,8 +132,30 @@ func perturb(t *testing.T, it *Item, name string) {
 	}
 }
 
-// Every exported field of Item either splits a stack or is in the ignore
-// set, and SameStack and StackKey agree on it (spec section 1).
+// The spec's ignore set, written out here and NOT read from stackIgnored, so
+// adding a field to the production set (MakerName, LastUsedRound...) fails
+// this test until the spec and this list change too (review A-003).
+var specIgnored = map[string]bool{
+	"UUID": true, "Loaded": true, "DropChance": true, "StashedBy": true, "DetuneMigrated": true,
+	"BaubleSpot": true, "BaubleHousehold": true, "BaubleLeftAt": true,
+}
+
+// The kinds whose CraftedRound splits a stack (owner A), written out here.
+var roundSplits = map[int]bool{501: false, 502: true, 503: false, 504: true, 506: false, 508: true}
+
+func TestStackIdentity_IgnoreSetIsTheSpecs(t *testing.T) {
+	got := map[string]bool{}
+	for name := range stackIgnored {
+		got[name] = true
+	}
+	assert.Equal(t, specIgnored, got)
+	for id, splits := range roundSplits {
+		assert.Equal(t, splits, stacksByRound(Item{ItemId: id}), "item %d", id)
+	}
+}
+
+// Every exported field of Item either splits a stack or is in the spec's
+// ignore set, on a component, a potion, food, drink and a weapon.
 func TestStackIdentity_FieldByField(t *testing.T) {
 	typ := reflect.TypeOf(Item{})
 	for i := 0; i < typ.NumField(); i++ {
@@ -132,27 +163,14 @@ func TestStackIdentity_FieldByField(t *testing.T) {
 		if !f.IsExported() {
 			continue // tempDataStore: unexported, unsaved
 		}
-		for _, base := range []Item{{ItemId: 502}, {ItemId: 501}} { // a potion (ages by kind), a component
+		for id, splitsByRound := range roundSplits {
+			base := Item{ItemId: id}
 			a, b := base, base
 			perturb(t, &b, f.Name)
-			_, ignored := stackIgnored[f.Name]
-			if f.Name == "CraftedRound" {
-				ignored = !stacksByRound(base)
-			}
-			assert.Equal(t, ignored, SameStack(a, b), "%s on item %d", f.Name, base.ItemId)
-			assert.Equal(t, SameStack(a, b), StackKey(a, false) == StackKey(b, false),
-				"%s on item %d: SameStack and StackKey disagree", f.Name, base.ItemId)
+			same := specIgnored[f.Name] || (f.Name == "CraftedRound" && !splitsByRound)
+			assert.Equal(t, same, SameStack(a, b), "%s on item %d", f.Name, id)
+			assert.Equal(t, same, StackKey(a, false) == StackKey(b, false), "%s on item %d: the key", f.Name, id)
 		}
-	}
-}
-
-// A field in the ignore set must exist on Item, so a renamed field cannot
-// leave a dead entry that silently stops ignoring it.
-func TestStackIdentity_IgnoreSetNamesRealFields(t *testing.T) {
-	typ := reflect.TypeOf(Item{})
-	for name := range stackIgnored {
-		_, ok := typ.FieldByName(name)
-		assert.True(t, ok, "stackIgnored names %q, which Item does not have", name)
 	}
 }
 
@@ -174,6 +192,19 @@ func TestStackIdentity_NormalForms(t *testing.T) {
 	b2 := Item{ItemId: 503, EnchantBaseline: &SpecBaseline{PhysicalMitigation: 3, StatMods: map[string]int{"agi": 2, "str": 1}}}
 	assert.True(t, SameStack(b1, b2), "equal baselines behind distinct pointers are one stack")
 	assert.Equal(t, StackKey(b1, false), StackKey(b2, false))
+
+	// Different contents behind the pointer split (review A-002).
+	for name, other := range map[string]*SpecBaseline{
+		"a scalar":     {PhysicalMitigation: 4, StatMods: map[string]int{"str": 1, "agi": 2}},
+		"a map value":  {PhysicalMitigation: 3, StatMods: map[string]int{"str": 1, "agi": 3}},
+		"a map key":    {PhysicalMitigation: 3, StatMods: map[string]int{"str": 1, "dex": 2}},
+		"a nested slice": {PhysicalMitigation: 3, StatMods: map[string]int{"str": 1, "agi": 2},
+			Damage: Damage{CritConditionIds: []int{9}}},
+	} {
+		c := Item{ItemId: 503, EnchantBaseline: other}
+		assert.False(t, SameStack(b1, c), name)
+		assert.NotEqual(t, StackKey(b1, false), StackKey(c, false), name)
+	}
 }
 
 // Owner A: crafted copies stack only as exact twins; the round counts on
@@ -190,20 +221,50 @@ func TestStackIdentity_CraftedTwins(t *testing.T) {
 	}
 }
 
-// SplitCopy is a twin with its own id that shares no mutable memory.
+// SplitCopy is a twin with its own id that shares no mutable memory but
+// Spec, which it shares on purpose (review A-006).
 func TestSplitCopy(t *testing.T) {
 	a := New(505)
 	a.SetAdjective("exploding", true)
-	a.EnchantBaseline = &SpecBaseline{StatMods: map[string]int{"str": 1}}
+	a.EnchantBaseline = &SpecBaseline{StatMods: map[string]int{"str": 1}, Damage: Damage{CritConditionIds: []int{4}}}
 	b := a.SplitCopy()
 	assert.NotEqual(t, a.UUID, b.UUID)
 	assert.True(t, SameStack(a, b))
 	b.Adjectives[0] = "changed"
 	b.EnchantBaseline.StatMods["str"] = 9
+	b.EnchantBaseline.Damage.CritConditionIds[0] = 8
 	assert.Equal(t, "exploding", a.Adjectives[0])
 	assert.Equal(t, 1, a.EnchantBaseline.StatMods["str"])
+	assert.Equal(t, 4, a.EnchantBaseline.Damage.CritConditionIds[0])
+}
+
+// Every slice, map or pointer field of Item is either cloned by SplitCopy
+// or shared on purpose; a new reference field fails until one is decided.
+func TestSplitCopy_EveryReferenceFieldIsDecided(t *testing.T) {
+	decided := map[string]string{
+		"Adjectives":      "cloned",
+		"EnchantBaseline": "cloned, with its map and slices",
+		"Spec":            "shared on purpose: a copy with its own Spec pointer would never stack",
+	}
+	typ := reflect.TypeOf(Item{})
+	for i := 0; i < typ.NumField(); i++ {
+		f := typ.Field(i)
+		if !f.IsExported() {
+			continue
+		}
+		switch f.Type.Kind() {
+		case reflect.Slice, reflect.Map, reflect.Pointer:
+			_, ok := decided[f.Name]
+			assert.True(t, ok, "SplitCopy: decide whether %s is cloned or shared", f.Name)
+		}
+	}
 }
 ```
+
+Register a drink test spec in `stacking_test.go`'s `init` beside the others (P4):
+`RegisterTestItemSpec(&ItemSpec{ItemId: 508, Name: "test-drink", Type: Drink, Value: 2})`.
+`UUID` is an array type (`uuid.UUID`), not a slice, so the reference test does not list it; check
+that against `items.go`'s import.
 
 - [ ] **Step 2: run, see them fail to compile** (`stackIgnored`, `stacksByRound`, `SplitCopy`
   undefined): `go test ./internal/items/ -run 'TestStackIdentity|TestSplitCopy' -count=1`.
@@ -356,9 +417,10 @@ func stackDigest(identity []byte, spoiled bool) string {
 	return hex.EncodeToString(h.Sum(nil))[:32]
 }
 
-// SplitCopy is a twin of i with its own id, sharing no slice, map or
-// pointer it could change: the copy a group (a storage slot, a seized lot,
-// a shop shelf) hands out.
+// SplitCopy is a twin of i with its own id: the copy a group (a storage
+// slot, a seized lot, a shop shelf) hands out. It clones every slice, map
+// and pointer but Spec, which it shares on purpose, as every copy of a
+// stack does: a copy with its own Spec pointer would never stack again.
 func (i Item) SplitCopy() Item {
 	c := i
 	c.UUID = NewItemUUID()
@@ -366,12 +428,15 @@ func (i Item) SplitCopy() Item {
 	if i.EnchantBaseline != nil {
 		bl := *i.EnchantBaseline
 		bl.StatMods = maps.Clone(i.EnchantBaseline.StatMods)
+		bl.Damage.CritConditionIds = slices.Clone(i.EnchantBaseline.Damage.CritConditionIds)
 		c.EnchantBaseline = &bl
 	}
 	c.tempDataStore = nil
 	return c
 }
 ```
+
+Read `Damage` (`internal/items/itemspec.go`) for any other slice or map field and clone it too.
 
 Check `Damage` (inside `SpecBaseline`) and every `Item` field kind against `encodeValue`: if any
 kind reaches the `panic`, add its case and a `NormalForms` case for it. Check `reflect.Pointer`
@@ -415,7 +480,8 @@ func Stacks(list []Item, spoiled func(Item) bool) []Stack {
 
 `StackKey(it, spoiled)` returns `stackDigest(stackIdentity(it), spoiled)`. Rewrite the doc comments
 of `SameStack` and `StackKey` to describe the identity (remove the field lists and the dotted
-format). Remove `keyFlag` if nothing else uses it.
+format). Remove `keyFlag` if nothing else uses it. Imports (P16): `stacking.go` drops `fmt` and
+`encoding/hex` if nothing else in it uses them, and adds `bytes`; run `go build ./internal/items/`.
 
 - [ ] **Step 4: update the key format tests** in `stacking_test.go`: in
   `TestStackKey_SpecOverrideHidesItsAddress` the regex becomes `^[0-9a-f]{32}$`; add to
@@ -557,14 +623,20 @@ func (s *Storage) TakeOne(i items.Item) (unit items.Item, undo func(), ok bool) 
 }
 
 // slotOf is the index of the slot holding a unit of i, -1 when none: a
-// stackable item's first SameStack slot, any other item's slot by id.
+// stackable item's first twin slot, any other item's slot by id.
 func (s *Storage) slotOf(i items.Item) int {
-	stackable := i.GetSpec().IsStackable()
-	for idx := range s.Slots {
-		if stackable && items.SameStack(s.Slots[idx].Item, i) {
-			return idx
+	spec := i.GetSpec() // GetSpec returns a value; IsStackable takes a pointer (P15)
+	if !spec.IsStackable() {
+		for idx := range s.Slots {
+			if s.Slots[idx].Item.Equals(i) {
+				return idx
+			}
 		}
-		if !stackable && s.Slots[idx].Item.Equals(i) {
+		return -1
+	}
+	twin := items.TwinOf(i)
+	for idx := range s.Slots {
+		if twin(s.Slots[idx].Item) {
 			return idx
 		}
 	}
@@ -572,8 +644,21 @@ func (s *Storage) slotOf(i items.Item) int {
 }
 ```
 
-`RemoveItem` becomes `_, _, ok := s.TakeOne(i); return ok` so there is one removal rule. Add the
-`slices` import.
+Add to `internal/items/stack_identity.go` (Task 1's file; this task adds it):
+
+```go
+// TwinOf is SameStack with i's identity worked out once: the test a loop
+// over many candidates (a bank's slots) runs.
+func TwinOf(i Item) func(Item) bool {
+	id := stackIdentity(i)
+	return func(o Item) bool { return bytes.Equal(id, stackIdentity(o)) }
+}
+```
+
+`AddItem`'s merge loop uses `items.TwinOf(i)` the same way. Delete `Storage.RemoveItem` (P18,
+review A-011): its one caller moves to `TakeOne`; move any test that called it onto `TakeOne`.
+Update `internal/users/context.md`'s retrieval example (FindItem, StoreItem, RemoveItem) to
+FindItem, `TakeOne`, acquire, `undo` on refusal. Add the `slices` import.
 
 In `internal/usercommands/storage.go`:
 
@@ -618,12 +703,30 @@ Keep `a.ItemData.DisplayName()` in the messages.
 In `internal/actions/buy.go:628`: `bought = bought.SplitCopy()` replaces
 `bought.UUID = items.NewItemUUID()`.
 
-- [ ] **Step 4: an auction test**: read `modules/auctions/*_test.go` for how a finished lot is
-  delivered in tests; add one that a lot of 3 delivered to a winner with room leaves 3 copies in
-  the winner's pack with 3 different `UUID`s. If no test reaches the delivery, report that and add
-  the smallest test that does.
+- [ ] **Step 4: auction tests**: read `modules/auctions/*_test.go` for how a finished lot is
+  delivered in tests; add three cases for a seized lot of 3 (P10, review A-005): a winner with room
+  (3 copies in the pack); a winner whose pack fits 1 (1 in the pack, 2 in the inbox); an offline
+  winner (3 in the inbox). In each, the 3 copies have 3 different `UUID`s, and changing one
+  delivered copy's `Adjectives` leaves the others unchanged. If no test reaches the delivery,
+  report that and add the smallest test that does.
 
-- [ ] **Step 5: run** `go test ./internal/users/ ./internal/usercommands/ ./modules/auctions/ ./internal/actions/ -count=1`;
+- [ ] **Step 5: command-level tests** in `internal/usercommands/storage_take_test.go` (review
+  A-004). Read an existing `internal/usercommands` storage test for how it builds a user with
+  storage and a registered component spec, then:
+  - `TestStorageRemoveQuiet_RefusedLeavesStorageAsItWas`: a player who cannot carry (fill the pack
+    past `StoreItem`'s limit, as the carry tests do) holds a slot of 3; `storageRemoveQuiet`
+    returns false; `GetSlots()` and the pack are unchanged.
+  - `TestStorageRemoveQuiet_EachUnitItsOwnId`: with room, three calls on that slot put 3 copies
+    with 3 different `UUID`s in the pack and empty the slot.
+  - `TestStorageRemoveQuiet_OwnComponentsStayOwn`: deposit a component with `MakerName` set to the
+    player's name and one with another name; take both out; `crafting.CheckOwnComponents` (read
+    its signature, `internal/crafting/crafting.go:552`) accepts the player's copy and refuses the other.
+
+- [ ] **Step 6: the quest-gear guard** (P17): `storageRemoveQuiet` no longer calls `RemoveItem`;
+  remove its entry from `internal/guards/quest_given_ways_out_guard_test.go` (the guard fails on
+  a listed function that makes fewer calls). Run `go test . ./internal/guards/ -count=1`.
+
+- [ ] **Step 7: run** `go test ./internal/users/ ./internal/usercommands/ ./modules/auctions/ ./internal/actions/ . ./internal/guards/ -count=1`;
   gofmt; commit `storage: hand out each unit as its own copy`.
 
 ### Task 3: Reload removes the bundle it emptied
@@ -654,10 +757,32 @@ func TestReload_LastUse_RemovesTheBundleItEmptied(t *testing.T) {
 
 - [ ] **Step 2: run, see it fail** (`Uses` 0 survives):
   `go test ./internal/actions/ -run TestReload_LastUse -count=1`.
-- [ ] **Step 3:** in `chamberNextRound`, replace `char.RemoveItem(char.Items[bundleIdx])` with
-  `char.Items = slices.Delete(char.Items, bundleIdx, bundleIdx+1)` and fix the comment above it
-  (it removes the bundle at the index it used, P12). Add the import.
-- [ ] **Step 4:** run the package; gofmt; commit `actions: reload removes the bundle it emptied`.
+- [ ] **Step 3:** add to `internal/characters/inventory.go`, beside `RemoveItem`:
+
+```go
+// RemoveItemAt removes the backpack item at idx (c.Items) and reports it,
+// for a caller that already holds the index of the copy it means: twins
+// that share an id make RemoveItem's search pick the wrong one.
+func (c *Character) RemoveItemAt(idx int) (items.Item, bool) {
+	if idx < 0 || idx >= len(c.Items) {
+		return items.Item{}, false
+	}
+	itm := c.Items[idx]
+	c.Items = slices.Delete(c.Items, idx, idx+1)
+	return itm, true
+}
+```
+
+  Read `RemoveItem` (`inventory.go:284-296`) first: if it does anything besides the slice delete,
+  `RemoveItemAt` does the same. In `chamberNextRound`, `char.RemoveItemAt(bundleIdx)` replaces
+  `char.RemoveItem(char.Items[bundleIdx])`; fix the comment above it.
+- [ ] **Step 4: the guard counts it** (P17, review A-010): in
+  `quest_given_ways_out_guard_test.go`, the call match takes `RemoveItemAt` as well as
+  `RemoveItem` (one more name, so a removal by index can never slip past the guard); the
+  `chamberNextRound` entry stays `{removeConsumed, 1, ...}`. Update the guard's top comment to
+  name both. Run `go test . ./internal/guards/ -count=1`.
+- [ ] **Step 5:** run `go test ./internal/actions/ ./internal/characters/ . ./internal/guards/ -count=1`;
+  gofmt; commit `actions: reload removes the bundle it emptied`.
 
 ### Task 4: The floor list follows the one rule
 
@@ -715,17 +840,23 @@ func TestReload_LastUse_RemovesTheBundleItEmptied(t *testing.T) {
   way your pack does."
 - [ ] **Step 3:** gates (`dogmud-shipping`): gofmt, `go build ./...`, `go test ./...`, every jstest
   and `node --check`, `bash tools/lint.sh`, a boot check (Server Ready, no panic).
-- [ ] **Step 4:** a benchmark sanity check: `Stacks` over 200 items, before and after, so the
-  reflection walk does not slow the panel; report the numbers (no pass/fail bound).
+- [ ] **Step 4:** a benchmark sanity check (review A-012), before and after: `Stacks` over 200
+  items, and `Storage.AddItem` plus `TakeOne` against a bank of 100 slots; report the numbers to
+  the owner (no pass/fail bound).
 - [ ] **Step 5:** skeptics CAR on the branch diff; field-feedback entry; fix what holds up.
 
 ### Task 6: Private fork, hands-on, merge
 
 - [ ] **Step 1:** ask the owner before creating the security advisory and its private fork
   (outward-facing). On yes, create it as on 2026-11-18 and push the branch there only.
-- [ ] **Step 2: hands-on (owner or Malia), ordinary player steps:** a new character takes the
-  Coulee crafting lessons and crafts the same component twice; stores both; takes both out: they
-  sit on one row. Drop a quest copy and a bought copy of the same item: the floor shows two lines,
-  one marked quest gear.
+- [ ] **Step 2: hands-on (owner or Malia), ordinary player steps, floor list only** (Decisions:
+  the storage case has no ordinary-steps route, P20 and P21; tests prove it): with a bow, buy two
+  Quivers of Arrows (item 30062, 24 uses, sold where blacksmithing goods are) and shoot a few
+  arrows at a mob so one quiver is part used; drop both: `look` shows two lines (today it shows one
+  line, `(x2)`, because the floor key ignores uses left, P14). Two untouched quivers dropped show
+  one line with `(x2)`. Also check `storage` still stores and takes out ordinary stackables (a few
+  Small Red Potions) on one row. Potions and rations are single use (30001, 30013), so they cannot
+  make a part-used copy. Before handing this to the owner, walk the route once on a test server to
+  confirm a shop in reach sells the quiver and a bow.
 - [ ] **Step 3:** merge as on 2026-11-18 (to master, owner's say), no deploy until the touch arc's
   deploy (owner 2026-12-10).
