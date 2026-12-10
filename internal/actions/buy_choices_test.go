@@ -95,7 +95,7 @@ func TestBuyChoices_NameARowBuyFinds(t *testing.T) {
 }
 
 // Review A-010 / spec 3b 1.1a: each item row carries the item it sells, so
-// the button can draw its icon; a buff row carries none. The label is the
+// the button can draw its icon; a condition row carries none. The label is the
 // item's name row for row (the twin "#2" aside).
 func TestBuyChoices_ItemRowsCarryTheirItem(t *testing.T) {
 	defer seedSellItemSpecs()()
@@ -119,7 +119,7 @@ func TestBuyChoices_ItemRowsCarryTheirItem(t *testing.T) {
 	require.Equal(t, sellTestItemId, choices[0].Item.ItemId)
 	require.Equal(t, sellTestComponentId, choices[1].Item.ItemId)
 	require.Equal(t, "Blessing", choices[2].Label)
-	require.Nil(t, choices[2].Item, "a buff row is not an item")
+	require.Nil(t, choices[2].Item, "a condition row is not an item")
 }
 
 // B19: the biome rule Forage reads.

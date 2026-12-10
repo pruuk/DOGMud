@@ -27,7 +27,7 @@ func TestItemFace(t *testing.T) {
 }
 
 // Review A-010: the Buy level's buttons carry each row's own face, in row
-// order; a buff row carries none. A shop row is not a held stack: no count.
+// order; a condition row carries none. A shop row is not a held stack: no count.
 func TestInteract_ShopBuyRowsCarryTheirFace(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
@@ -45,7 +45,7 @@ func TestInteract_ShopBuyRowsCarryTheirFace(t *testing.T) {
 	for i, want := range []string{"Iron Sword", "Healing Potion"} {
 		require.Equal(t, want, lf.Items[i].Label, "the face is the row's own")
 	}
-	require.Nil(t, lf.Items[2].Item, "a buff row has no icon")
+	require.Nil(t, lf.Items[2].Item, "a condition row has no icon")
 }
 
 // testRationId is a Trail Ration, registered on top of seedAllRegistries'
