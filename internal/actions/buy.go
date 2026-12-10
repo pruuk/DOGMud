@@ -73,6 +73,7 @@ type legacyShopCatalog struct {
 	nameToShopItem  map[string]characters.ShopItem
 	itemNames       []string
 	itemNamesFancy  []string
+	itemObjs        []items.Item // the item each itemNames entry was built from, parallel to it
 	itemPrices      map[int]int
 	conditionNames  []string
 	conditionPrices map[int]int
@@ -93,6 +94,7 @@ func buildLegacyCatalog(saleItems characters.Shop) legacyShopCatalog {
 			}
 			cat.itemNames = append(cat.itemNames, item.GetSpec().Name)
 			cat.itemNamesFancy = append(cat.itemNamesFancy, item.DisplayName())
+			cat.itemObjs = append(cat.itemObjs, item)
 			cat.nameToShopItem[item.GetSpec().Name] = saleItem
 
 			price := saleItem.Price
@@ -132,6 +134,19 @@ func (c *legacyShopCatalog) allNames() []string {
 	all := make([]string, 0, len(c.itemNames)+len(c.conditionNames))
 	all = append(all, c.itemNames...)
 	all = append(all, c.conditionNames...)
+	return all
+}
+
+// allItems is allNames' items, row for row: the item each item name was built
+// from, nil for a condition row.
+func (c *legacyShopCatalog) allItems() []*items.Item {
+	all := make([]*items.Item, 0, len(c.itemObjs)+len(c.conditionNames))
+	for i := range c.itemObjs {
+		all = append(all, &c.itemObjs[i])
+	}
+	for range c.conditionNames {
+		all = append(all, nil)
+	}
 	return all
 }
 
@@ -781,10 +796,12 @@ func inventoryCatalog(buyer Actor, shopInv *shops.ShopInventory, now time.Time) 
 
 // BuyChoice is one row a merchant sells, as a touch button offers it (spec
 // 3, 7.1 and D17): Label is what the buyer reads, Request the name a buy
-// line asks for it by.
+// line asks for it by. Item is the item the row sells, for the button's icon;
+// nil for a row that is not an item (a condition).
 type BuyChoice struct {
 	Label   string
 	Request string
+	Item    *items.Item
 }
 
 // shelfCap is the secondhand shelf's cap, read by Buy's lazy trim and by
@@ -798,12 +815,17 @@ func shelfCap() int {
 // (tryPurchaseFromInventory's EnforceAffixedCap), so the count runs on a copy
 // trimmed the same way. The copy's AffixedStock is its own slice, because
 // EnforceAffixedCap deletes in place; the living shop is unchanged.
-func shelfChoiceNames(buyer Actor, shopInv *shops.ShopInventory, now time.Time) []string {
+// It also returns the item each name was built from, row for row.
+func shelfChoiceNames(buyer Actor, shopInv *shops.ShopInventory, now time.Time) ([]string, []*items.Item) {
 	view := *shopInv
 	view.AffixedStock = slices.Clone(shopInv.AffixedStock)
 	view.EnforceAffixedCap(shelfCap(), now)
-	_, names, _ := inventoryCatalog(buyer, &view, now)
-	return names
+	available, names, _ := inventoryCatalog(buyer, &view, now)
+	itms := make([]*items.Item, len(available))
+	for i := range available {
+		itms[i] = &available[i].item
+	}
+	return names, itms
 }
 
 // BuyChoices lists what shopMob, or the merchant player shopUser, sells
@@ -813,19 +835,20 @@ func shelfChoiceNames(buyer Actor, shopInv *shops.ShopInventory, now time.Time) 
 // takes). It changes nothing: no restock, and the trim is on a copy.
 func BuyChoices(buyer Actor, shopMob *mobs.Mob, shopUser *users.UserRecord) []BuyChoice {
 	var names []string
+	var itms []*items.Item
 	switch {
 	case shopMob != nil:
 		if shopInv := shops.GetShopInventory(shopMob.Zone, int(shopMob.MobId), shopMob.HomeRoomId); shopInv != nil {
-			names = shelfChoiceNames(buyer, shopInv, shops.ShelfNow())
+			names, itms = shelfChoiceNames(buyer, shopInv, shops.ShelfNow())
 		} else {
 			cat := buildLegacyCatalog(shopMob.Character.Shop.GetInstock())
-			names = cat.allNames()
+			names, itms = cat.allNames(), cat.allItems()
 		}
 	case shopUser != nil:
 		cat := buildLegacyCatalog(shopUser.Character.Shop.GetInstock())
-		names = cat.allNames()
+		names, itms = cat.allNames(), cat.allItems()
 	}
-	return choicesNamed(names)
+	return choicesNamed(names, itms)
 }
 
 // choicesNamed turns catalogue names into choices: a second row of one name
@@ -833,10 +856,16 @@ func BuyChoices(buyer Actor, shopMob *mobs.Mob, shopUser *users.UserRecord) []Bu
 // labelled "name #2", an ordinal ShortLabel keeps whole (review I1). Names
 // are counted as Buy's match compares them (util.NormalizeForMatch: case and
 // apostrophes ignored), so "Healers Root" after "Healer's Root" is a twin.
-func choicesNamed(names []string) []BuyChoice {
+// itms is parallel to names: the item each row was built from, nil for a row
+// that is not an item (a condition) or past the end of itms.
+func choicesNamed(names []string, itms []*items.Item) []BuyChoice {
 	out := make([]BuyChoice, 0, len(names))
 	seen := map[string]int{}
-	for _, n := range names {
+	for i, n := range names {
+		var itm *items.Item
+		if i < len(itms) {
+			itm = itms[i]
+		}
 		key := util.NormalizeForMatch(n)
 		seen[key]++
 		label, req := n, n
@@ -844,7 +873,7 @@ func choicesNamed(names []string) []BuyChoice {
 			label = fmt.Sprintf(`%s #%d`, n, seen[key])
 			req = fmt.Sprintf(`%d.%s`, seen[key], n)
 		}
-		out = append(out, BuyChoice{Label: label, Request: req})
+		out = append(out, BuyChoice{Label: label, Request: req, Item: itm})
 	}
 	return out
 }

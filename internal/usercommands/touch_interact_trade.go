@@ -9,6 +9,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/mutations"
@@ -140,8 +141,12 @@ func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 		// buttons go to that viewer alone.
 		lf := buttons.LevelFace{}
 		for _, c := range actions.BuyChoices(&actions.UserActor{User: s.user, Room: s.room}, d.mob, d.user) {
-			lf.Items = append(lf.Items, buttons.Item{Key: c.Request, Label: c.Label, Aria: `Buy ` + c.Label + ` from ` + d.name,
-				Ref: d.ref, Need: messaging.SightFull, Line: `buy ` + c.Request})
+			btn := buttons.Item{Key: c.Request, Label: c.Label, Aria: `Buy ` + c.Label + ` from ` + d.name,
+				Ref: d.ref, Need: messaging.SightFull, Line: `buy ` + c.Request}
+			if c.Item != nil { // a buff row has no icon; a shop row is no held stack, so no count
+				btn.Item = itemFace(s.user.UserId, items.Stack{Item: *c.Item, Count: 1})
+			}
+			lf.Items = append(lf.Items, btn)
 		}
 		return lf, true
 	}
