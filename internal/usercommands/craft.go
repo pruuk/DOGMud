@@ -267,9 +267,9 @@ func ensureComponentsFromStorage(user *users.UserRecord, room *rooms.Room, recip
 		return
 	}
 	for _, itm := range pull {
-		// storageRemoveQuiet places the item on the character FIRST and only
-		// removes it from storage if that succeeds — so an over-encumbered player
-		// cannot destroy banked components.
+		// storageRemoveQuiet takes one unit out of storage and puts storage
+		// back as it was when the character cannot carry it, so an
+		// over-encumbered player cannot destroy banked components.
 		if storageRemoveQuiet(user, itm) {
 			craftDeliver(user, messaging.CategoryLoot, fmt.Sprintf(`You draw <ansi fg="item">%s</ansi> from storage.`, itm.DisplayName()))
 		} else {

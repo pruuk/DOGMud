@@ -1,6 +1,10 @@
 package users
 
-import "github.com/GoMudEngine/GoMud/internal/items"
+import (
+	"slices"
+
+	"github.com/GoMudEngine/GoMud/internal/items"
+)
 
 // StorageSlot holds one logical "stack" of items in the bank.
 // Stackable item types (components, food, potions, etc.) accumulate
@@ -100,8 +104,9 @@ func (s *Storage) AddItem(i items.Item) bool {
 
 	if spec.IsStackable() {
 		// Look for an existing matching stack.
+		twin := items.TwinOf(i)
 		for idx := range s.Slots {
-			if items.SameStack(s.Slots[idx].Item, i) {
+			if twin(s.Slots[idx].Item) {
 				s.Slots[idx].Count++
 				return true
 			}
@@ -113,36 +118,45 @@ func (s *Storage) AddItem(i items.Item) bool {
 	return true
 }
 
-// RemoveItem removes one logical unit of itm from storage. For
-// stackable items it decrements the stack Count; when Count reaches
-// zero the slot is dropped. For non-stackable items the exact slot
-// (matched by UUID via items.Item.Equals) is removed. Returns false
-// if no matching item was found.
-func (s *Storage) RemoveItem(i items.Item) bool {
-	spec := i.GetSpec()
+// TakeOne removes one unit matching i from storage and returns the copy to
+// hand its taker. A stackable slot that still holds more keeps its own item
+// (and so its handle, FindItem) and hands out a twin with its own id
+// (items.Item.SplitCopy); its last unit is the slot's own item. undo puts
+// storage back exactly as it was, for a taker who cannot carry the unit.
+// ok is false when no slot matches.
+func (s *Storage) TakeOne(i items.Item) (unit items.Item, undo func(), ok bool) {
+	idx := s.slotOf(i)
+	if idx < 0 {
+		return items.Item{}, nil, false
+	}
+	slot := s.Slots[idx]
+	if slot.Count > 1 {
+		s.Slots[idx].Count--
+		return slot.Item.SplitCopy(), func() { s.Slots[idx].Count++ }, true
+	}
+	s.Slots = slices.Delete(s.Slots, idx, idx+1)
+	return slot.Item, func() { s.Slots = slices.Insert(s.Slots, idx, slot) }, true
+}
 
-	if spec.IsStackable() {
-		// Decrement the first matching stack.
+// slotOf is the index of the slot holding a unit of i, -1 when none: a
+// stackable item's first twin slot, any other item's slot by id.
+func (s *Storage) slotOf(i items.Item) int {
+	spec := i.GetSpec() // GetSpec returns a value; IsStackable takes a pointer
+	if !spec.IsStackable() {
 		for idx := range s.Slots {
-			if items.SameStack(s.Slots[idx].Item, i) {
-				s.Slots[idx].Count--
-				if s.Slots[idx].Count <= 0 {
-					s.Slots = append(s.Slots[:idx], s.Slots[idx+1:]...)
-				}
-				return true
+			if s.Slots[idx].Item.Equals(i) {
+				return idx
 			}
 		}
-		return false
+		return -1
 	}
-
-	// Non-stackable: match by UUID (original Equals semantics).
+	twin := items.TwinOf(i)
 	for idx := range s.Slots {
-		if s.Slots[idx].Item.Equals(i) {
-			s.Slots = append(s.Slots[:idx], s.Slots[idx+1:]...)
-			return true
+		if twin(s.Slots[idx].Item) {
+			return idx
 		}
 	}
-	return false
+	return -1
 }
 
 // RemoveSlot removes the entire slot at position idx (0-based) and

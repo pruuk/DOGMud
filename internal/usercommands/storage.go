@@ -450,12 +450,19 @@ func storageAddQuiet(user *users.UserRecord, itm items.Item) (stored bool, faded
 
 // storageRemoveQuiet transfers one unit of itm from storage to the player.
 // No player-facing message is sent; the caller is expected to print a
-// summary. Returns false if the player cannot carry the item.
+// summary. Returns false, storage untouched, if storage holds none or the
+// player cannot carry it. The player gets the unit Storage.TakeOne hands
+// out, a copy with its own id, never the slot's item itself while the slot
+// holds more.
 func storageRemoveQuiet(user *users.UserRecord, itm items.Item) bool {
-	if !acquire.AcquireItem(user, itm, acquire.AcquireStorage) {
+	unit, undo, ok := user.ItemStorage.TakeOne(itm)
+	if !ok {
 		return false
 	}
-	user.ItemStorage.RemoveItem(itm)
+	if !acquire.AcquireItem(user, unit, acquire.AcquireStorage) {
+		undo()
+		return false
+	}
 	return true
 }
 

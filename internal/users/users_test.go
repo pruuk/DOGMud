@@ -813,7 +813,7 @@ func TestStorage_AddItem(t *testing.T) {
 	})
 }
 
-func TestStorage_RemoveItem(t *testing.T) {
+func TestStorage_TakeOne(t *testing.T) {
 	registerTestSpec(1, items.Weapon, false) // non-stackable
 	registerTestSpec(3, items.Object, true)  // stackable component
 
@@ -823,14 +823,14 @@ func TestStorage_RemoveItem(t *testing.T) {
 		s := &Storage{
 			Slots: []StorageSlot{{Item: items.Item{ItemId: 1, UUID: uuid1}, Count: 1}},
 		}
-		ok := s.RemoveItem(items.Item{ItemId: 1, UUID: uuid1})
+		_, _, ok := s.TakeOne(items.Item{ItemId: 1, UUID: uuid1})
 		assert.True(t, ok)
 		assert.Equal(t, 0, s.SlotCount())
 	})
 
 	t.Run("remove nonexistent", func(t *testing.T) {
 		s := &Storage{}
-		ok := s.RemoveItem(items.Item{ItemId: 999})
+		_, _, ok := s.TakeOne(items.Item{ItemId: 999})
 		assert.False(t, ok)
 	})
 
@@ -840,7 +840,7 @@ func TestStorage_RemoveItem(t *testing.T) {
 		s.AddItem(items.Item{ItemId: 3})
 		s.AddItem(items.Item{ItemId: 3})
 		assert.Equal(t, 3, s.Slots[0].Count)
-		ok := s.RemoveItem(items.Item{ItemId: 3})
+		_, _, ok := s.TakeOne(items.Item{ItemId: 3})
 		assert.True(t, ok)
 		assert.Equal(t, 2, s.Slots[0].Count)
 	})
@@ -848,7 +848,7 @@ func TestStorage_RemoveItem(t *testing.T) {
 	t.Run("remove last item in stack drops slot", func(t *testing.T) {
 		s := &Storage{}
 		s.AddItem(items.Item{ItemId: 3})
-		ok := s.RemoveItem(items.Item{ItemId: 3})
+		_, _, ok := s.TakeOne(items.Item{ItemId: 3})
 		assert.True(t, ok)
 		assert.Equal(t, 0, s.SlotCount())
 	})

@@ -133,7 +133,6 @@ var removeItemSites = map[string]removeSite{
 	"internal/usercommands/look.go|Look":                                  {removeNotALeave, 1, "the room floor"},
 	"internal/usercommands/look.go|lookRoom":                              {removeNotALeave, 2, "the room floor"},
 	"internal/usercommands/loot.go|lootCorpseAll":                         {removeNotALeave, 1, "a corpse"},
-	"internal/usercommands/storage.go|storageRemoveQuiet":                 {removeNotALeave, 1, "storage, toward the player"},
 	"internal/usercommands/use.go|Use":                                    {removeNotALeave, 1, "a container"},
 	"modules/aicompanion/loot.go|mobCompanionLoot":                        {removeNotALeave, 1, "a corpse"},
 	"modules/aicompanion/loot.go|mobCompanionTakeout":                     {removeNotALeave, 1, "a container"},

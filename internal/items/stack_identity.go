@@ -73,6 +73,13 @@ func stackIdentity(it Item) []byte {
 	return b.Bytes()
 }
 
+// TwinOf is SameStack with i's identity worked out once: the test a loop
+// over many candidates (a bank's slots) runs.
+func TwinOf(i Item) func(Item) bool {
+	id := stackIdentity(i)
+	return func(o Item) bool { return bytes.Equal(id, stackIdentity(o)) }
+}
+
 // writeField writes s length-prefixed, so no value can run into the next.
 func writeField(b *bytes.Buffer, s string) {
 	b.WriteString(strconv.Itoa(len(s)))

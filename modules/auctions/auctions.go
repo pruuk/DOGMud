@@ -960,15 +960,18 @@ func (mod *AuctionsModule) resolveSeizedLot(a *AuctionItem) {
 			// What fits goes to the backpack; anything over carry capacity is
 			// mailed instead (StoreItem returns false when over ~2x capacity).
 			mailed := 0
-			for range count {
-				if acquire.AcquireItem(winner, a.ItemData, acquire.AcquireAuction) {
+			for n := range count {
+				unit := a.ItemData
+				if n > 0 {
+					unit = unit.SplitCopy() // each unit of a lot is its own copy
+				}
+				if acquire.AcquireItem(winner, unit, acquire.AcquireAuction) {
 					continue
 				}
-				itemCopy := a.ItemData
 				winner.Inbox.Add(users.Message{
 					FromName: `Auction System`,
 					Message:  fmt.Sprintf(`You won the auction for <ansi fg="item">%s</ansi>, but your pack was full. It was sent to your mailbox.`, a.ItemData.DisplayName()),
-					Item:     &itemCopy,
+					Item:     &unit,
 				})
 				mailed++
 			}
@@ -978,12 +981,15 @@ func (mod *AuctionsModule) resolveSeizedLot(a *AuctionItem) {
 		} else {
 			users.SearchOfflineUsers(func(u *users.UserRecord) bool {
 				if u.UserId == a.HighestBidUserId {
-					for range count {
-						itemCopy := a.ItemData
+					for n := range count {
+						unit := a.ItemData
+						if n > 0 {
+							unit = unit.SplitCopy() // each unit of a lot is its own copy
+						}
 						u.Inbox.Add(users.Message{
 							FromName: `Auction System`,
 							Message:  fmt.Sprintf(`You won the auction for <ansi fg="item">%s</ansi> while you were offline.`, a.ItemData.DisplayName()),
-							Item:     &itemCopy,
+							Item:     &unit,
 						})
 					}
 					users.SaveUser(u)
