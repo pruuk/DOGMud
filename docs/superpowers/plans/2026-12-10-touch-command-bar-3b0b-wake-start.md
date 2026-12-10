@@ -47,6 +47,9 @@ plain JS (touchdeck.js, a comment and a jstest), Node jstest, Go tests.
 | G14 | Room -1 shows the alert "Type start to begin playing." | `internal/rooms/roomdetails.go:58, 110-111` |
 | G15 | Coverage rows today: `knee`, `stomp` home "Attack > special moves (Kick)"; `tailsweep` "(Trip)"; `gearup`, `keyring`, `trash` panel `4b`; `ask` typed "free-text chat with your bonded companion"; `alias`, `macros` typed "alias and macros (spec 7.5)"; `quit` typed "spec 7.5"; `start` typed "account creation only"; `wake` home "More > Recover (posture row, P10)" plan `3b-0b`; `companion`, `companions`, `dismiss` home "More > People > Companions and Pets" plan `3b-1`; `pet`, `pets` same home, plan `3b-0b`; `stand` plan `3b-1` | `internal/buttons/coverage.yaml` |
 | G16 | The guard knows plans `3a-2`, `3b-0a` to `3b-3`, `3c` to `3g`; `touchPlansBuilt` is `3a-2, 3f, 3c, 3e, 3b-0a`; `ownerTypedProblems` checks a fixed verb list cites "owner 2026-11-28" | `internal/guards/touch_coverage_guard_test.go:36, 202, 230-275` |
+| G18 | The Void's `drift` is named only in its room YAML: no help template, keyword, playtest goal or profile names it (every other `drift` in the data is the mutation or grapple sense) | `grep -rniw drift` over `_datafiles/world/dogmud/templates`, `rooms/shadow_realm`, `keywords.yaml`, `tools/playtest/goals`, `tools/playtest/profiles`, `engine-profile.yaml`, `internal/playtestprofiles` |
+| G19 | The Map tab's grid (`mapCells`) draws 2b's T and exits from Room.Info and overlays only the server's Flee; it shows no Stand while seated today, and no other server shortcut | `touchdeck.js:1020-1049` |
+| G20 | `Start` and `Go` up to the exit lookup read no input flags; the only flag handling in `go.go` is the delayed-step requeue, after the exit is resolved | `grep CmdButton\|CmdTyped` over `start.go`, `go.go` (only `go.go:240-247`) |
 | G17 | Test helpers: `interactCtx` (state from `StateOf`, the upright deck), `otherExitsPlace`, `sitDown`, `forgetDeck`, `rooms.SeedRoomsForTest`, `conditions.SeedConditionsForTest` | `touch_interact_test.go:27`; `touch_stand_test.go:14`; `touch_cast_test.go:75`; `touch_combat_test.go:59`; `internal/rooms/test_helpers.go:29` |
 
 ## Decisions taken without asking
@@ -54,11 +57,15 @@ plain JS (touchdeck.js, a comment and a jstest), Node jstest, Go tests.
 | Decision | Why | If wrong |
 |---|---|---|
 | Wake comes from the stand cell's existing provider, kind `stand`; `wake` leaves `ShortcutKinds` | The cell takes one kind (G5), and spec 1.2 asks for one posture helper so the two never disagree. A second provider in the same cell would need the cell's closed kind rule loosened. The `wake` kind has no provider today (G4) | Keep `wake` in the list unused, or give the cell two kinds |
-| `forwardPosture` covers Wake and Stand only; Rest and Sleep join it in 3b-1 with Recover's posture row | Nothing in this plan shows Rest or Sleep. 3b-1 adds them to the same function | Build all four now |
+| `forwardPosture` is the getting-up move only (Wake or Stand). 3b-1's posture list for Recover calls it for its getting-up entry and adds Rest and Sleep itself, so the cell and the row share one rule | Spec 1.2 says the cell shows the list's "first", but section 2 orders a standing player's list Rest first; the cell must never show Rest or Sleep. Review A-003. 3b-1 settles the list's order with the owner | Build all four now |
+| The Map tab gets no Wake | The Map grid shows no Stand while seated either (G19): it is 2b's T and exits plus Flee. A move from it wakes and walks (D31), so a sleeper is not stuck there. Review A-001 | Overlay the stand cell's server button on the Map grid (Wake and Stand together) |
+| The client keeps blanking the other-exits cell while asleep and draws the server's Wake over it (G9); only its comment changes | Spec 1.2's "stops blanking" is met by what the player sees; without a server button (a stale top) a blank is right, since Other exits is free-state only on the server too. Review A-004 | Drop `asleep` from the blanking test |
+| In a fight, Stand on the Flee cell stays `fleeProvider`'s (`actions.FleePosition`), outside `forwardPosture` | That cell is Flee's and its Stand was ruled with it (plan 3c O15); asleep in a fight is the combat state (G7). Review A-010 | Route it through `forwardPosture` too |
+| Spec 6a's item sanity check does not apply; a creation-flow playtest stands in for it (Task 5) | 3b-0b changes no item code. 6a lists The Void's exit as a 3b-0 change, so the onboarding walk is the check that does apply. Review A-005 | Run the full 6a goals file as well |
 | Wake's face: label "Wake", aria "Wake up", line `wake`, no hazard edge | `wake` is the typed word the game already tells a sleeper to use (`actions.SitRefuseAsleep`) | Another word |
 | `Go` calls `Start` for room -1's `start` exit only; no exit-to-command registry | Spec 1.3 and its own decision row: one case | A general hook |
 | Typed `start <words>` loses its words (G11), as any exit word does | `start`'s questions are answered one per line; nothing types words after `start`. Checked: `Start("", ...)` is how every test and every answer re-run calls it (G12) | Pass the rest through the dispatcher's exit rewrite |
-| `wake`'s row keeps one home string naming both places, plan `3b-1` | Its fixed home (Recover) is 3b-1's; the shortcut built here is named in the same string, as `stand`'s row does | Split into a built row and a pending row |
+| `wake`'s row becomes built (no plan), its home the shortcut this plan ships; 3b-1 adds Recover to the same row when it builds it | The guard allows one row per verb, so built and pending cannot be split; marking the row pending 3b-1 would call a shipped button unbuilt. Review A-007 | Keep it pending 3b-1 naming both places, as `stand`'s row does |
 | The owner's 2026-12-09 typed-only verbs (`gearup`, `keyring`, `trash`, `ask`, `quit`, `pet`, `pets`) get a guard list like the 2026-11-28 one | Global rule: a ruling is recorded where it is enforced | Comments only |
 
 ## File map
@@ -94,6 +101,8 @@ create `touch_wake_test.go`.
     condition); `Press` on the old id is not OK, whatever the cell now shows (G6).
   - `TestWake_AsleepAndSeatedShowsWakeNotStand`: `sitDown`, then asleep: the place is Wake.
     Wake the player while still seated: the place is Stand, and its id is the `stand` key's.
+    `Press` on the old Wake id is then not OK and gives no line: a late Wake press never
+    stands the player (G6; review A-008).
   - `TestWake_TableOfPostures`: one table over standing, sitting, prone, supine and asleep,
     each out of a fight, asserting the face label in the stand cell's place (`Other exits`,
     `Stand`, `Stand`, `Stand`, `Wake`); prone and supine set as `TestStand_Prone...` does.
@@ -115,12 +124,14 @@ var (
 	postureStand = posture{key: kindStand, label: `Stand`, aria: `Stand up`, line: `stand`}
 )
 
-// forwardPosture is the one posture helper (spec 3b section 1.2): the
-// getting-up move that applies to c now, ok false when none does. Asleep,
-// Wake (the dispatcher wakes a sleeper on any command but sit and rest, so
-// `wake` is the line the game itself tells a sleeper to type); awake and
-// seated or down, Stand. Plan 3b-1 adds Rest and Sleep here for More >
-// Recover's posture row, so the cell and the row never disagree.
+// forwardPosture is the one getting-up rule (spec 3b section 1.2): the move
+// that gets c up now, ok false when none does. Asleep, Wake (the dispatcher
+// wakes a sleeper on any command but sit and rest, so `wake` is the line the
+// game itself tells a sleeper to type); awake and seated or down, Stand. The
+// stand cell shows it; More > Recover's posture row (plan 3b-1) calls it for
+// its getting-up entry and adds Rest and Sleep itself, which never come
+// forward into the cell. In a fight the Flee cell's Stand is fleeProvider's
+// (plan 3c O15), not this.
 func forwardPosture(c *characters.Character) (posture, bool) {
 	switch {
 	case c == nil:
@@ -166,24 +177,32 @@ func forwardPosture(c *characters.Character) (posture, bool) {
 - [ ] **Step 1: failing tests** in `void_start_test.go`, with room -1 seeded by
   `rooms.SeedRoomsForTest` as the shipped room is (one exit `start` to -1), a test user in
   room -1 and `confirmUsers` as `confirm_menu_test.go` uses it:
-  - `TestVoidStart_TypedStartRunsStartOnce`: `TryCommand("start", "", ...)` opens the
-    onboarding prompt (`u.GetPrompt()` not nil, the first question asked once), and the
-    player is still in room -1, not moved by the exit.
-  - `TestVoidStart_GoStartRunsStart`: `TryCommand("go", "start", ...)`: the same.
-  - `TestVoidStart_AnswersStillReachStart`: after typed `start`, each answer through
-    `u.RoutePromptInput(line, true)` then `TryCommand` of the returned line, as
-    `world.processInput` does, reaches the next question (two answers; the route question
-    answered as `TestStart_VeteranDeclineAnnouncesOnce` answers it). This is the case the
-    exit rewrite (G11) could break.
+  - `TestVoidStart_EachWayInRunsStartOnce`: one table over the three ways in (review
+    A-002): typed `TryCommand("start", "", ...)`; `TryCommand("go", "start", ...)`; and the
+    deck's line (below), run with a real press's flags
+    `events.CmdTyped|events.CmdFromClient|events.CmdButton` (review A-009; G20). Each opens
+    the onboarding prompt with its first question sent exactly once (count it in
+    `drainSentText`, as `TestStart_VeteranDeclineAnnouncesOnce` counts), and leaves the
+    player in room -1, not moved by the exit.
+  - `TestVoidStart_OnboardingFinishesThroughTheExit`: after typed `start`, answer every
+    question through `u.RoutePromptInput(line, true)` then `TryCommand` of the returned line,
+    as `world.processInput` does, choosing the route as
+    `TestStart_VeteranDeclineAnnouncesOnce` does. At the end the prompt is closed
+    (`u.GetPrompt()` nil after `ClearFinishedPrompt`) and the player is no longer in room
+    -1. Each re-run goes through the exit rewrite (G11), so this is the case it could break.
+    The implementer reads `start.go` for the questions and the room `Start` puts a player
+    in, and asserts that room.
   - `TestVoidStart_StartExitElsewhereOnlyMoves`: a room 9071 with an exit named `start` to
     room 2: `go start` moves the player to room 2 and opens no prompt.
   - `TestVoidStart_TheShippedVoidHasOneStartExit`: read the shipped `-1.yaml`: exactly one
     exit, named `start`, to room -1.
   - The deck: in room -1, `TestVoidStart_TheDeckOffersStart`: the other-exits level lists
-    one item, `start`; resolving it (`buttons.Resolve`, movement ids) gives a line that,
-    run, opens the onboarding prompt.
+    one item, `start`, and resolving it (`buttons.Resolve`, movement ids) gives the line the
+    first test runs as the deck's way in.
 - [ ] **Step 2:** run them: FAIL (the exit is `drift`; `go start` moves).
 - [ ] **Step 3: implement.** `-1.yaml`: rename `drift:` to `start:` (still `roomid: -1`).
+  Nothing else names The Void's `drift` (G18); re-run that grep after the change and expect
+  only the mutation and grapple senses.
   `go.go`, right after `FindKnownExit` resolves an exit:
 
 ```go
@@ -211,16 +230,17 @@ func forwardPosture(c *characters.Character) (posture, bool) {
   (`gearup`, `keyring`, `trash`, `ask`, `quit`, `pet`, `pets`) with `owner 2026-12-09`. The
   can-fail test gains one case for the new cite. Run: FAIL (the rows are not typed yet).
 - [ ] **Step 2: rows** (spec 1.4, the owner's words where the spec quotes them):
-  - `knee`: home "Attack > special moves (Kick: from a clinch; owner 2026-12-09, no button
-    of its own)"; `stomp`: the same with "on a downed foe"; `tailsweep`: home "Attack >
-    special moves (Trip: with a tail; owner 2026-12-09, no button of its own)".
+  - `knee`, `stomp`: home "Attack > special moves (Kick; owner 2026-12-09: \"knee and stomp
+    are conditional kick actions ... We don't need separate buttons for those.\")";
+    `tailsweep`: home "Attack > special moves (Trip with a tail; owner 2026-12-09: \"We
+    don't need separate buttons for those.\")".
   - `gearup`, `keyring`, `trash`: typed "owner 2026-12-09: \"Thos can all stay out\"".
   - `ask`: typed "owner 2026-12-09: only for an AI companion we will never enable".
   - `alias`, `macros`: panel `4e`.
   - `quit`: typed "owner 2026-12-09: the Leave Game button at the top of the web client".
   - `start`: home "The Void's start exit (Other exits > start)", no plan.
-  - `wake`: home "More > Recover (posture row, P10); asleep, the other-exits cell", plan
-    `3b-1`.
+  - `wake`: home "asleep, the other-exits cell (Wake)", no plan: built here. Plan 3b-1 adds
+    "More > Recover (posture row, P10)" to it when it builds Recover.
   - `companion`, `companions`, `dismiss`: home "More > Companions", plan `3b-1`.
   - `pet`, `pets`: typed "owner 2026-12-09: no player can get a pet".
 - [ ] **Step 3:** `touchPlansBuilt` gains `3b-0b`. `go test ./internal/guards/ -count=1` PASS.
@@ -238,12 +258,29 @@ func forwardPosture(c *characters.Character) (posture, bool) {
 - [ ] **Step 3:** pre-push gates (`dogmud-shipping`): gofmt, `go build ./...`,
   `go test ./...` (the root package holds guards too), every jstest and `node --check`,
   `bash tools/lint.sh`, boot check.
-- [ ] **Step 4:** skeptics CAR on the branch diff; field-feedback entry; fix what holds up.
-- [ ] **Step 5: hands-on (owner or Malia, on a phone or tablet), ordinary player steps
+- [ ] **Step 4: creation-flow playtest** (spec 6a's check for this plan; the item goals do not
+  apply, see the decisions): a goals file `tools/playtest/goals/2026-12-10-void-start.yaml`
+  with `ephemeral: creation_flow: true`, goals: the first room lists one exit, `start`;
+  typed `start` begins onboarding and every question is answered to arrival; a second
+  character takes `go start` instead and arrives the same way; neither is ever moved back
+  into The Void. Run `/playtest local --checkout <worktree> feature-tester` on it; check
+  each claim against the raw `events.jsonl`; file what is found.
+- [ ] **Step 5:** skeptics CAR on the branch diff; field-feedback entry; fix what holds up.
+- [ ] **Step 6: hands-on (owner or Malia, on a phone or tablet), ordinary player steps
   only:** create a character with `new`. In the first room, see `Exits: start`; open Other
   exits and tap `start`: the first question appears; answer them and arrive. Later, type
-  `sleep`: Wake shows where Other exits was; tap it and you are awake. Type `sit`: Stand
-  shows there; tap it and you stand, and Other exits is back.
+  `sleep`: on the deck (not the Map tab, which keeps its arrows and exits), Wake shows where
+  Other exits was; tap it and you are awake. Type `sit`: Stand shows there; tap it and you
+  stand, and Other exits is back.
+
+## Review record
+
+Skeptics plan review 2026-12-10 (`docs/superpowers/plans/skeptics-reviews/2026-12-10-touch-command-bar-3b0b-wake-start-20261210-124232.md`):
+10 items. Taken: A-002 and A-009 (each way into `start` exactly once, onboarding finished,
+a real press's flags), A-003 (forwardPosture is the getting-up rule only), A-004, A-005,
+A-006 (G18), A-007 (the wake row built), A-008 (an old Wake id pressed while Stand shows),
+A-010 (recorded). Pushed back: A-001 (Wake on the Map tab): the Map grid shows no Stand
+either (G19), so Wake follows the built Stand; recorded as a decision for the owner.
 
 ## Questions for the owner (before building)
 
