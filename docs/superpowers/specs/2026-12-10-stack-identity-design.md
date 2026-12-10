@@ -117,7 +117,8 @@ line. Today two different affixed swords on the floor ("keen" and "heavy") show 
 the first one's name and "(x2)"; after this they show as two lines, each with its own name. Two
 affixed swords that share a prefix show as two lines with the same name, as the inventory panel
 already shows them as two tiles. Each floor line keeps the row's marks (`Stack.Marks`: turned,
-quest gear) after the name, as `inventory` does.
+quest gear) after the name, as `inventory` does. Owner 2026-12-10, shown these changes: "yes, the
+floor list should get the same rule."
 
 ### What players see
 
