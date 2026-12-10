@@ -9,7 +9,8 @@ down, Stand is there (as built). A new character in The Void sees one exit, **st
 taking it (typed, `go start`, or the button) begins the game. The coverage table takes the
 owner's 2026-12-09 rulings on the rows spec 1.4 names.
 
-**Status:** draft for the owner, 2026-12-10. Not approved; not to be built until it is.
+**Status:** approved by the owner 2026-12-10 ("the touch plan is approved"), after the skeptics
+plan review. Build subagent-driven.
 
 **Spec:** `docs/superpowers/specs/2026-12-09-touch-3b-more-items-design.md`, sections 1.2,
 1.3, 1.4 and the 3b-0 lines of section 6, approved 2026-12-09. Plan 3b-0a (items) merged
