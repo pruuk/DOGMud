@@ -2,7 +2,8 @@
 // 3b-0a). Char.Inventory gives each pack, bandolier and bag item a `stack`
 // key from items.Stacks, so a quest's copy and a bought copy of one item are
 // two tiles, and a tile's menu acts on its own stack's first copy. The mark
-// (inventory's own words) shows under the tile and in its title.
+// (inventory's own words) is a corner shape per word on the tile, and its
+// words are in the tile's title, label and menu header.
 //
 // Run:  node tools/jstest/inv-stack.test.js
 //
@@ -46,6 +47,8 @@ function FakeEl(tag) {
     this.offsetWidth = 100;
     this.offsetHeight = 100;
 }
+FakeEl.prototype.setAttribute = function (k, v) { this.attrs = this.attrs || {}; this.attrs[k] = String(v); if (k === 'class') this.className = String(v); };
+FakeEl.prototype.getAttribute = function (k) { return this.attrs && Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; };
 FakeEl.prototype.appendChild = function (c) { this.children.push(c); c.parentNode = this; return c; };
 FakeEl.prototype.removeChild = function (c) { this.children.splice(this.children.indexOf(c), 1); return c; };
 Object.defineProperty(FakeEl.prototype, 'firstChild', { get: function () { return this.children[0] || null; } });
@@ -69,11 +72,14 @@ function find(el, cls) {
 }
 
 var docListeners = {};
-global.window = { innerWidth: 1000, innerHeight: 1000 };
+// The corner marks draw through the deck's one line-icon builder.
+global.window = { innerWidth: 1000, innerHeight: 1000,
+    TouchDeck: require(path.join(__dirname, '..', '..', '_datafiles', 'html', 'public', 'static', 'js', 'touchdeck.js')) };
 global.document = {
     body: new FakeEl('body'),
     documentElement: { clientWidth: 1000, clientHeight: 1000 },
     createElement: function (tag) { return new FakeEl(tag); },
+    createElementNS: function (ns, tag) { return new FakeEl(tag); },
     addEventListener: function (ev, fn) { (docListeners[ev] = docListeners[ev] || []).push(fn); },
     removeEventListener: function () {},
 };
@@ -110,11 +116,29 @@ if (tiles.length !== 2) { console.log('\nstacking failed; the tile checks need t
 // The tiles, built by the page's own builder.
 var cells = tiles.map(function (t) { return invContainerCell(t, 'backpack'); }); // eslint-disable-line no-undef
 var boughtTile = find(cells[0], 'inv-tile'), questTile = find(cells[1], 'inv-tile');
-check('the quest tile shows its mark under it',
-    find(cells[1], 'inv-mark') && find(cells[1], 'inv-mark').textContent === 'quest gear', JSON.stringify(cells[1].children.map(function (c) { return c.className; })));
-check('the bought tile has no mark', !find(cells[0], 'inv-mark'), 'found an inv-mark');
-check('the quest tile title names its mark', questTile.title === 'Brass Lantern (quest gear)', questTile.title);
-check('the bought tile title is the plain name', boughtTile.title === 'Brass Lantern', boughtTile.title);
+// The mark is a corner shape inside the tile, so the cell holds the tile
+// alone and a marked row is no taller (owner 2026-12-10).
+var questFlags = find(questTile, 'inv-flags');
+check('the quest tile wears one corner mark, inside the tile',
+    questFlags && questFlags.children.length === 1 && questFlags.getAttribute('aria-hidden') === 'true' && cells[1].children.length === 1,
+    JSON.stringify(cells[1].children.map(function (c) { return c.className; })));
+check('the bought tile has no corner mark', !find(cells[0], 'inv-flags'), 'found inv-flags');
+check('the quest tile title and label name its mark',
+    questTile.title === 'Brass Lantern (quest gear)' && questTile.getAttribute('aria-label') === 'Brass Lantern (quest gear)', questTile.title);
+check('the bought tile title is the plain name, its label the count',
+    boughtTile.title === 'Brass Lantern' && boughtTile.getAttribute('aria-label') === 'Brass Lantern, 2', boughtTile.getAttribute('aria-label'));
+
+// Each word has its own shape; a word this client does not know gets the dot.
+function shapeOf(mark) {
+    var f = invMarkFlags(mark); // eslint-disable-line no-undef
+    return f ? f.children.map(function (s) { return s.children.map(function (p) { return p.attrs.d; }).join(' '); }) : [];
+}
+var quest = shapeOf('quest gear'), turned = shapeOf('turned'), both = shapeOf('turned, quest gear'), odd = shapeOf('cursed');
+check('quest gear and turned have different shapes, and both show for a stack that is both',
+    quest.length === 1 && turned.length === 1 && quest[0] !== turned[0] && both.length === 2 && both[0] === turned[0] && both[1] === quest[0],
+    JSON.stringify([quest, turned, both]));
+check('an unknown word gets a plain dot, not nothing', odd.length === 1 && odd[0] !== quest[0] && odd[0] !== turned[0], JSON.stringify(odd));
+check('no mark, no corner', invMarkFlags('') === null && invMarkFlags(undefined) === null, 'drew a corner for no mark'); // eslint-disable-line no-undef
 
 // Drop through the tile menu's own path: a click on the tile opens its menu,
 // and the Drop row sends the line.
@@ -131,6 +155,8 @@ var boughtDrop = dropFrom(boughtTile);
 check('Drop on the bought tile names the bought copy', boughtDrop === 'drop @u-bought-1', boughtDrop);
 var questDrop = dropFrom(questTile);
 check('Drop on the quest tile names the quest copy', questDrop === 'drop @u-quest-1', questDrop);
+var hdr = document.body.children[0].children[0];
+check('the quest tile menu header names its mark', hdr.textContent === 'Brass Lantern (quest gear)', hdr.textContent);
 
 if (failures) { console.log('\n' + failures + ' failure(s)'); process.exit(1); }
 console.log('\nall inv-stack checks passed');

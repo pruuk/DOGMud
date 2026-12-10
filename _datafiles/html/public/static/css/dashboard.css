@@ -1808,15 +1808,31 @@ html:has(#dashboard[data-bars="folded"]) #dash-tabbar { display: none !important
 
 /* A split stack's mark under its tile ("quest gear", "turned"): inventory's
    own words, so two same-named tiles are told apart by text, not colour. */
-.inv-mark {
-  font-size: var(--text);
-  color: var(--text-secondary);
-  line-height: 1;
-  text-align: center;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Corner marks (a quest's copy, a turned potion): one small line shape per
+   mark word, top right, on the same dark chip as the xN count so it reads
+   on any icon. Inside the tile, so a marked row is no taller than another
+   (owner 2026-12-10). The charge meter has the left edge, the count the
+   bottom right. */
+.inv-flags {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: flex;
+  gap: 1px;
+  padding: 1px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--shadow) 65%, transparent);
+  pointer-events: none;
+  line-height: 0;
+}
+.inv-flags > svg.inv-flag {
+  width: 13px;
+  height: 13px;
+  stroke: var(--vellum);
+  stroke-width: 1.4;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 
 /* Vertical charge meter — thin bar on the left edge of a tile */
