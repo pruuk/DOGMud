@@ -8,7 +8,9 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/items"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
+	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
 )
@@ -30,7 +32,11 @@ const (
 	igGoldenFn = "inventory.golden"
 )
 
-func TestInventoryGolden(t *testing.T) {
+// igScene seeds the golden's items and round, and gives test user 1 the
+// Alchemy rank alchemy, a plain bandolier and a component bag; everything
+// is restored after the test.
+func igScene(t *testing.T, alchemy int) (*users.UserRecord, *rooms.Room) {
+	t.Helper()
 	t.Cleanup(seedAllRegistries())
 	useDogmudTemplates(t)
 	t.Cleanup(items.SeedItemsForTest(map[int]*items.ItemSpec{
@@ -58,50 +64,68 @@ func TestInventoryGolden(t *testing.T) {
 	})
 
 	c.Skills = map[string]int{}
-	c.SetSkill(string(skills.Alchemy), 6)
+	c.SetSkill(string(skills.Alchemy), alchemy)
 	c.Equipment.Belt = items.New(igBand) // a plain belt: it does not preserve
 	c.Equipment.ComponentBag = items.New(igBag)
+	return user, room
+}
 
-	many := func(id, n int, edit func(*items.Item)) []items.Item {
-		var out []items.Item
-		for range n {
-			it := items.New(id)
-			if edit != nil {
-				edit(&it)
-			}
-			out = append(out, it)
+// igMany is n new copies of item id, each changed by the edits.
+func igMany(id, n int, edits ...func(*items.Item)) []items.Item {
+	var out []items.Item
+	for range n {
+		it := items.New(id)
+		for _, edit := range edits {
+			edit(&it)
 		}
-		return out
+		out = append(out, it)
 	}
-	spoiledAge := func(it *items.Item) { it.CraftedRound = igNow - 100000 }
-	freshAge := func(it *items.Item) { it.CraftedRound = igNow - 10 }
-	questGiven := func(it *items.Item) { it.QuestGiven = true }
-	enchanted := func(it *items.Item) { it.EnchantType = "flaming"; it.EnchantTier = 2 }
-	charged := func(it *items.Item) { it.Uses = 3 }
+	return out
+}
 
-	var pack []items.Item
-	pack = append(pack, many(igRation, 3, nil)...)
-	pack = append(pack, many(igLantern, 1, nil)...)
-	pack = append(pack, many(igLantern, 1, questGiven)...)
-	pack = append(pack, many(igSword, 1, nil)...)
-	pack = append(pack, many(igSword, 1, enchanted)...)
-	pack = append(pack, many(igPotion, 2, freshAge)...)
-	pack = append(pack, many(igPotion, 1, spoiledAge)...)
-	pack = append(pack, many(igWand, 1, charged)...)
-	c.Items = pack
+// The golden's item edits.
+func igSpoiledAge(it *items.Item) { it.CraftedRound = igNow - 100000 }
+func igFreshAge(it *items.Item)   { it.CraftedRound = igNow - 10 }
+func igQuestGiven(it *items.Item) { it.QuestGiven = true }
 
-	var belt []items.Item
-	belt = append(belt, many(igPotion, 2, freshAge)...)
-	belt = append(belt, many(igPotion, 1, spoiledAge)...)
-	c.PotionItems = belt
-
-	c.ComponentItems = many(igHerb, 5, nil)
-
+// igInventory is what `inventory` prints for user, line endings normalised.
+func igInventory(t *testing.T, user *users.UserRecord, room *rooms.Room) string {
+	t.Helper()
 	events.DrainQueuedMessagesForTest(user.UserId)
 	handled, err := Inventory("", user, room, 0)
 	require.NoError(t, err)
 	require.True(t, handled)
-	out := strings.Join(events.DrainQueuedMessagesForTest(user.UserId), "\n")
+	return strings.ReplaceAll(strings.Join(events.DrainQueuedMessagesForTest(user.UserId), "\n"), "\r\n", "\n")
+}
+
+func TestInventoryGolden(t *testing.T) {
+	user, room := igScene(t, 6)
+	c := user.Character
+
+	enchanted := func(it *items.Item) { it.EnchantType = "flaming"; it.EnchantTier = 2 }
+	charged := func(it *items.Item) { it.Uses = 3 }
+
+	var pack []items.Item
+	pack = append(pack, igMany(igRation, 3)...)
+	pack = append(pack, igMany(igLantern, 1)...)
+	pack = append(pack, igMany(igLantern, 1, igQuestGiven)...)
+	pack = append(pack, igMany(igSword, 1)...)
+	pack = append(pack, igMany(igSword, 1, enchanted)...)
+	pack = append(pack, igMany(igPotion, 2, igFreshAge)...)
+	pack = append(pack, igMany(igPotion, 1, igSpoiledAge)...)
+	pack = append(pack, igMany(igWand, 1, charged)...)
+	c.Items = pack
+
+	var belt []items.Item
+	belt = append(belt, igMany(igPotion, 2, igFreshAge)...)
+	belt = append(belt, igMany(igPotion, 1, igSpoiledAge)...)
+	c.PotionItems = belt
+
+	c.ComponentItems = igMany(igHerb, 5)
+
+	// The template is CRLF; .gitattributes pins *.golden to LF, so compare
+	// with line endings normalised (the screen's text is otherwise exact).
+	out := igInventory(t, user, room)
 
 	// The fixture really holds the cases the golden is for.
 	require.Contains(t, out, "(turned)")
@@ -111,10 +135,6 @@ func TestInventoryGolden(t *testing.T) {
 	require.Contains(t, out, "Moss Sprig")
 	require.Contains(t, out, "(x5)")
 
-	// The template is CRLF; .gitattributes pins *.golden to LF, so compare
-	// with line endings normalised (the screen's text is otherwise exact).
-	out = strings.ReplaceAll(out, "\r\n", "\n")
-
 	path := filepath.Join("testdata", igGoldenFn)
 	if os.Getenv("UPDATE_INVENTORY_GOLDEN") != "" {
 		require.NoError(t, os.MkdirAll("testdata", 0o755))
@@ -123,4 +143,44 @@ func TestInventoryGolden(t *testing.T) {
 	want, err := os.ReadFile(path)
 	require.NoError(t, err, "run once with UPDATE_INVENTORY_GOLDEN=1")
 	require.Equal(t, string(want), out)
+}
+
+// The marks the golden does not hold (review A-007): a turned quest-given
+// salve reads "(turned)" then "(quest gear)", in the pack and the
+// bandolier; a quest-given component in the bag reads "(quest gear)"; and
+// below Alchemy 6 nothing reads "(turned)", though the quest mark stays.
+func TestInventory_TurnedQuestGearAndTheAlchemyGate(t *testing.T) {
+	turnedQuest := `<ansi fg="8">Healing Salve (turned)</ansi> <ansi fg="uses-left">(quest gear)</ansi>`
+	questHerb := `<ansi fg="itemname">Moss Sprig</ansi> <ansi fg="uses-left">(quest gear)</ansi>`
+
+	for _, alchemy := range []int{6, 5} {
+		user, room := igScene(t, alchemy)
+		c := user.Character
+		c.Items = igMany(igPotion, 1, igSpoiledAge, igQuestGiven)
+		c.PotionItems = igMany(igPotion, 1, igSpoiledAge, igQuestGiven)
+		c.ComponentItems = igMany(igHerb, 1, igQuestGiven)
+		out := igInventory(t, user, room)
+
+		row := func(label string) string {
+			t.Helper()
+			for line := range strings.SplitSeq(out, "\n") {
+				if strings.HasPrefix(line, " "+label) {
+					return line
+				}
+			}
+			t.Fatalf("Alchemy %d: no %q row in\n%s", alchemy, label, out)
+			return ""
+		}
+		require.Contains(t, row("Components:"), questHerb, "Alchemy %d: a quest-given component in the bag", alchemy)
+		for _, label := range []string{"Carrying:", "Bandolier:"} {
+			line := row(label)
+			if alchemy >= 6 {
+				require.Contains(t, line, turnedQuest, "Alchemy %d, %s: turned, then quest gear", alchemy, label)
+				continue
+			}
+			require.NotContains(t, line, "(turned)", "Alchemy %d, %s: a novice cannot tell", alchemy, label)
+			require.Contains(t, line, `<ansi fg="itemname">Healing Salve</ansi> <ansi fg="uses-left">(quest gear)</ansi>`,
+				"Alchemy %d, %s: the quest mark stays", alchemy, label)
+		}
+	}
 }

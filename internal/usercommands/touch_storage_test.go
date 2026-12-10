@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
-	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
@@ -136,7 +135,7 @@ func TestInteract_StoragePutInFromTheBag(t *testing.T) {
 	require.Empty(t, user.Character.ComponentItems, "the ore left the bag")
 	require.True(t, storageHolds(user, ore), "and is in storage")
 	require.Contains(t, out, `You placed the <ansi fg="itemname">Iron Ore</ansi> into storage.`)
-	require.NotContains(t, out, characters.PileRefPrefix, "the message names the item, not the ref")
+	require.NotContains(t, out, items.PileRefPrefix, "the message names the item, not the ref")
 }
 
 // The bought sword's button stores the bought sword, by UUID; the quest's
@@ -309,29 +308,69 @@ func TestStorage_TypedHandles(t *testing.T) {
 	require.Contains(t, out, `You removed the <ansi fg="itemname">Trail Ration</ansi> from storage.`)
 	require.Equal(t, 3, countOfId(user, testRationId))
 	require.Empty(t, user.ItemStorage.GetSlots())
+
+	// A quantity or all with a handle: the summary names the item, never
+	// the handle (storageWord, review A-003).
+	slot = stored(t, user, items.New(testRationId), 4)
+	out = strings.Join(runLine(t, user, "storage remove 2 @"+slot.UUID.String()), "\n")
+	require.Contains(t, out, `You retrieved 2 <ansi fg="itemname">Trail Ration</ansi> from storage.`)
+	out = strings.Join(runLine(t, user, "storage remove all @"+slot.UUID.String()), "\n")
+	require.Contains(t, out, `You retrieved 2 <ansi fg="itemname">Trail Ration</ansi> from storage.`)
+	require.NotContains(t, out, slot.UUID.String(), "the handle never shows")
+	require.Empty(t, user.ItemStorage.GetSlots())
 }
 
-// Every older typed form behaves as before: a slot number, a name, a
-// quantity and a name, all of a name, everything.
+// Every older typed form moves what it moved on master and its reply reads
+// as on master (review A-003): a slot number and a single remove name the
+// item; a quantity's summary and all of a name echo the typed word. Storage
+// add names the item (plan 3b-0a Task 8) when every moved item shares one
+// name, and echoes the typed word, as on master, when they do not.
 func TestStorage_OlderTypedFormsHold(t *testing.T) {
 	user, _, _ := storageScene(t)
 	user.Character.Items = nil
 	stored(t, user, items.New(10001), 1)
 	stored(t, user, items.New(20001), 1)
-	stored(t, user, items.New(testRationId), 4)
-	runLine(t, user, "storage remove 2")
+	stored(t, user, items.New(testRationId), 5)
+	said := func(line string) string { return strings.Join(runLine(t, user, line), "\n") }
+	nameOf := func(id int) string { it := items.New(id); return it.DisplayName() }
+	removed := func(name string) string {
+		return `You removed the <ansi fg="itemname">` + name + `</ansi> from storage.`
+	}
+	retrieved := func(n, word string) string {
+		return `You retrieved ` + n + ` <ansi fg="itemname">` + word + `</ansi> from storage.`
+	}
+
+	out := said("storage remove 2")
 	require.Equal(t, 1, countOfId(user, 20001), "slot 2 came out")
-	runLine(t, user, "storage remove sword")
+	require.Contains(t, out, removed(nameOf(20001)), "a slot number names the item, as on master")
+	out = said("storage remove sword")
 	require.Equal(t, 1, countOfId(user, 10001), "by name")
-	runLine(t, user, "storage remove 2 ration")
+	require.Contains(t, out, removed(nameOf(10001)), "one by name names the item, as on master")
+	out = said("storage remove 2 ration")
 	require.Equal(t, 2, countOfId(user, testRationId), "a quantity and a name")
-	runLine(t, user, "storage remove all ration")
-	require.Equal(t, 4, countOfId(user, testRationId), "all of a name")
+	require.Contains(t, out, removed("Trail Ration"), "each one names the item, as on master")
+	require.Contains(t, out, retrieved("2", "ration"), "the summary echoes the typed word, as on master")
+	out = said("storage remove all ration")
+	require.Equal(t, 5, countOfId(user, testRationId), "all of a name")
+	require.Contains(t, out, retrieved("3", "ration"), "all of a name echoes the typed word, as on master")
 	require.Empty(t, user.ItemStorage.GetSlots())
-	runLine(t, user, "storage add all")
+	stored(t, user, items.New(testRationId), 1)
+	out = said("storage remove all ration")
+	require.Contains(t, out, removed("ration"), "all of a name, one moved: the typed word, as on master")
+
+	said("storage add all")
 	require.Empty(t, user.Character.Items, "add all")
-	runLine(t, user, "storage remove all")
-	require.Len(t, user.Character.Items, 6, "remove all")
-	out := strings.Join(runLine(t, user, "storage add 2 ration"), "\n")
-	require.Contains(t, out, `You placed 2 <ansi fg="itemname">Trail Ration</ansi> into storage.`)
+	said("storage remove all")
+	require.Len(t, user.Character.Items, 8, "remove all")
+
+	user.Character.Items = []items.Item{items.New(testRationId), items.New(testRationId), items.New(testRationId)}
+	out = said("storage add 2 ration")
+	require.Contains(t, out, `You placed 2 <ansi fg="itemname">Trail Ration</ansi> into storage.`, "one name: the item's")
+
+	user.Character.Items = []items.Item{items.New(10001), items.New(testShortSwordId)}
+	out = said("storage add all sword")
+	require.Contains(t, out, `You placed 2 <ansi fg="itemname">sword</ansi> into storage.`,
+		"two names: the typed word, as on master")
+	out = said("storage remove all sword")
+	require.Contains(t, out, retrieved("2", "sword"), "two names out: the typed word, as on master")
 }

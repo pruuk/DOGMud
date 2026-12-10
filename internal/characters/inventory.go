@@ -359,7 +359,7 @@ func (c *Character) FindInPotionsWhere(itemName string, keep func(items.Item) bo
 	// Handle-first, as FindInBackpackWhere does: the web client's Bandolier
 	// tab sends "quaff @<uuid>", which names one exact instance and must
 	// never fall through to name matching.
-	if match, ok := c.handleMatch(itemName); ok {
+	if match, _, ok := c.handleMatch(itemName); ok {
 		for _, item := range c.PotionItems {
 			if match(item) && (keep == nil || keep(item)) {
 				return item, true
@@ -437,7 +437,7 @@ func (c *Character) UseItemFromPotions(i items.Item) int {
 	return 0
 }
 
-// FindInComponents searches the component bag, a handle first
+// FindInComponents searches the component bag, a pile ref first
 // (FindInComponentsWhere).
 func (c *Character) FindInComponents(itemName string) (items.Item, bool) {
 	return c.FindInComponentsWhere(itemName, nil)
@@ -456,7 +456,8 @@ func (c *Character) FindInBackpack(itemName string) (items.Item, bool) {
 // only match genuinely is the wrong kind of item.
 //
 // A handle (UUID) reference is an explicit instance pick and bypasses the
-// filter. N.item / item#N disambiguation counts within the FILTERED set —
+// filter; a pile ref (items.PileRef) names any copy, so the filter picks
+// among them. N.item / item#N disambiguation counts within the FILTERED set:
 // `eat 2.bread` means the second edible bread.
 func (c *Character) FindInBackpackWhere(itemName string, keep func(items.Item) bool) (items.Item, bool) {
 
@@ -465,11 +466,11 @@ func (c *Character) FindInBackpackWhere(itemName string, keep func(items.Item) b
 	}
 
 	// Handle-first: resolve an exact item instance by opaque handle (UUID)
-	// against the backpack only, or a copy of a pile (PileRef).
+	// against the backpack only, or a copy of a pile (items.PileRef).
 	// Owner-scoped by construction.
-	if match, ok := c.handleMatch(itemName); ok {
+	if match, pile, ok := c.handleMatch(itemName); ok {
 		for _, item := range c.Items {
-			if match(item) {
+			if match(item) && (!pile || keep == nil || keep(item)) {
 				return item, true
 			}
 		}
@@ -506,7 +507,7 @@ func (c *Character) FindOnBody(itemName string) (items.Item, bool) {
 	}
 
 	// Handle-first: resolve an exact worn item instance by opaque handle (UUID).
-	if match, ok := c.handleMatch(itemName); ok {
+	if match, _, ok := c.handleMatch(itemName); ok {
 		for _, item := range c.GetAllWornItems() {
 			if match(item) {
 				return item, true
@@ -542,9 +543,9 @@ func (c *Character) FindItem(itemName string) (items.Item, string, bool) {
 
 	// Handle-first: resolve an exact item instance by opaque handle (UUID)
 	// across all of the actor's OWN reachable collections (backpack, worn,
-	// bandolier, component-bag contents), or a copy of a pile (PileRef) in
-	// that order. Owner-scoped by construction.
-	if match, ok := c.handleMatch(itemName); ok {
+	// bandolier, component-bag contents), or a copy of a pile
+	// (items.PileRef) in that order. Owner-scoped by construction.
+	if match, _, ok := c.handleMatch(itemName); ok {
 		for _, item := range c.Items {
 			if match(item) {
 				return item, "backpack", true

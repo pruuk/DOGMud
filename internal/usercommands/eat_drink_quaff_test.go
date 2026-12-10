@@ -3,7 +3,6 @@ package usercommands
 import (
 	"testing"
 
-	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -154,12 +153,12 @@ func TestBandolierItemsAnswerAHandle(t *testing.T) {
 	user.Character.PotionItems = []items.Item{tonic, tea}
 
 	events.DrainQueuedMessagesForTest(1)
-	_, err := Quaff(characters.ItemHandleSigil+tonic.UUID.String(), user, room, 0)
+	_, err := Quaff(items.ItemHandleSigil+tonic.UUID.String(), user, room, 0)
 	require.NoError(t, err)
 	assert.Contains(t, aimTold(1), "You drink the")
 
 	events.DrainQueuedMessagesForTest(1)
-	_, err = Drink(characters.ItemHandleSigil+tea.UUID.String(), user, room, 0)
+	_, err = Drink(items.ItemHandleSigil+tea.UUID.String(), user, room, 0)
 	require.NoError(t, err)
 	assert.Contains(t, aimTold(1), "You drink the")
 	assert.Empty(t, user.Character.PotionItems)

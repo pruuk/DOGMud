@@ -46,7 +46,7 @@ func TestFindToLetGoPrefersAnOrdinaryCopy(t *testing.T) {
 	}
 
 	c.Items = []items.Item{quest, bought}
-	if got, _ := c.FindInBackpackToLetGo(ItemHandleSigil + quest.UUID.String()); got.UUID != quest.UUID {
+	if got, _ := c.FindInBackpackToLetGo(items.ItemHandleSigil + quest.UUID.String()); got.UUID != quest.UUID {
 		t.Fatal("a handle names the quest copy itself")
 	}
 

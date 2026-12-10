@@ -3,7 +3,6 @@ package users
 import (
 	"testing"
 
-	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -215,20 +214,20 @@ func TestStorage_FindItem_ReadsAHandle(t *testing.T) {
 	a, b := items.New(101), items.New(101)
 	require.True(t, s.AddItem(a))
 	require.True(t, s.AddItem(b))
-	got, ok := s.FindItem(characters.ItemHandleSigil + b.UUID.String())
+	got, ok := s.FindItem(items.ItemHandleSigil + b.UUID.String())
 	require.True(t, ok)
 	assert.Equal(t, b.UUID, got.UUID, "the second of two alike items, by its handle")
 
-	_, ok = s.FindItem(characters.ItemHandleSigil + items.New(101).UUID.String())
+	_, ok = s.FindItem(items.ItemHandleSigil + items.New(101).UUID.String())
 	assert.False(t, ok, "a handle naming no slot finds nothing")
-	_, ok = s.FindItem(characters.PileRef("101.0.0.0.0.0.0.."))
+	_, ok = s.FindItem(items.PileRef("101.0.0.0.0.0.0.."))
 	assert.False(t, ok, "a pile ref names no slot, and is never read as a name")
 
 	ore := items.New(102)
 	require.True(t, s.AddItem(ore))
 	require.True(t, s.AddItem(items.New(102)))
 	require.True(t, s.RemoveItem(ore))
-	got, ok = s.FindItem(characters.ItemHandleSigil + ore.UUID.String())
+	got, ok = s.FindItem(items.ItemHandleSigil + ore.UUID.String())
 	require.True(t, ok, "the stack's handle survives a removal")
 	assert.Equal(t, ore.UUID, got.UUID)
 }

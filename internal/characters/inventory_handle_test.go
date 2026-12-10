@@ -36,7 +36,7 @@ func TestFindItem_HandleResolvesExactInstance(t *testing.T) {
 	c := &Character{Items: []items.Item{item1, item2}}
 
 	// Handle targets the second instance specifically.
-	got, src, found := c.FindItem(ItemHandleSigil + item2.UUID.String())
+	got, src, found := c.FindItem(items.ItemHandleSigil + item2.UUID.String())
 	if !found {
 		t.Fatalf("FindItem by handle: expected found=true")
 	}
@@ -51,7 +51,7 @@ func TestFindItem_HandleResolvesExactInstance(t *testing.T) {
 	}
 
 	// FindInBackpack handle branch resolves the same instance.
-	gotBp, foundBp := c.FindInBackpack(ItemHandleSigil + item2.UUID.String())
+	gotBp, foundBp := c.FindInBackpack(items.ItemHandleSigil + item2.UUID.String())
 	if !foundBp || gotBp.UUID.String() != item2.UUID.String() {
 		t.Fatalf("FindInBackpack by handle: found=%v uuid=%s, want item2 %s", foundBp, gotBp.UUID.String(), item2.UUID.String())
 	}
@@ -63,10 +63,10 @@ func TestFindItem_HandleBogusReturnsNotFound(t *testing.T) {
 	item1 := items.New(testHandleItemId)
 	c := &Character{Items: []items.Item{item1}}
 
-	if _, _, found := c.FindItem(ItemHandleSigil + "deadbeef"); found {
+	if _, _, found := c.FindItem(items.ItemHandleSigil + "deadbeef"); found {
 		t.Fatalf("FindItem with bogus handle: expected found=false")
 	}
-	if _, found := c.FindInBackpack(ItemHandleSigil + "deadbeef"); found {
+	if _, found := c.FindInBackpack(items.ItemHandleSigil + "deadbeef"); found {
 		t.Fatalf("FindInBackpack with bogus handle: expected found=false")
 	}
 }
@@ -84,18 +84,18 @@ func TestFindItem_HandleWornAndBandolierAndComponents(t *testing.T) {
 	}
 	c.Equipment.Weapon = worn
 
-	if got, src, found := c.FindItem(ItemHandleSigil + worn.UUID.String()); !found || got.UUID.String() != worn.UUID.String() || src != "worn" {
+	if got, src, found := c.FindItem(items.ItemHandleSigil + worn.UUID.String()); !found || got.UUID.String() != worn.UUID.String() || src != "worn" {
 		t.Fatalf("worn handle: found=%v src=%q uuid=%s", found, src, got.UUID.String())
 	}
-	if got, src, found := c.FindItem(ItemHandleSigil + potion.UUID.String()); !found || got.UUID.String() != potion.UUID.String() || src != "bandolier" {
+	if got, src, found := c.FindItem(items.ItemHandleSigil + potion.UUID.String()); !found || got.UUID.String() != potion.UUID.String() || src != "bandolier" {
 		t.Fatalf("bandolier handle: found=%v src=%q uuid=%s", found, src, got.UUID.String())
 	}
-	if got, src, found := c.FindItem(ItemHandleSigil + comp.UUID.String()); !found || got.UUID.String() != comp.UUID.String() || src != "components" {
+	if got, src, found := c.FindItem(items.ItemHandleSigil + comp.UUID.String()); !found || got.UUID.String() != comp.UUID.String() || src != "components" {
 		t.Fatalf("components handle: found=%v src=%q uuid=%s", found, src, got.UUID.String())
 	}
 
 	// FindOnBody resolves the worn instance by handle.
-	if got, found := c.FindOnBody(ItemHandleSigil + worn.UUID.String()); !found || got.UUID.String() != worn.UUID.String() {
+	if got, found := c.FindOnBody(items.ItemHandleSigil + worn.UUID.String()); !found || got.UUID.String() != worn.UUID.String() {
 		t.Fatalf("FindOnBody worn handle: found=%v uuid=%s", found, got.UUID.String())
 	}
 }
@@ -112,15 +112,15 @@ func TestFindInPotions_ResolvesAHandle(t *testing.T) {
 	newer.CraftedRound = 2
 	c := &Character{PotionItems: []items.Item{older, newer}}
 
-	got, found := c.FindInPotions(ItemHandleSigil + newer.UUID.String())
+	got, found := c.FindInPotions(items.ItemHandleSigil + newer.UUID.String())
 	if !found || got.UUID.String() != newer.UUID.String() {
 		t.Fatalf("handle: found=%v uuid=%s, want the newer instance %s", found, got.UUID.String(), newer.UUID.String())
 	}
-	if _, found := c.FindInPotions(ItemHandleSigil + "deadbeef"); found {
+	if _, found := c.FindInPotions(items.ItemHandleSigil + "deadbeef"); found {
 		t.Fatalf("a bogus handle must find nothing")
 	}
 	refuse := func(items.Item) bool { return false }
-	if _, found := c.FindInPotionsWhere(ItemHandleSigil+newer.UUID.String(), refuse); found {
+	if _, found := c.FindInPotionsWhere(items.ItemHandleSigil+newer.UUID.String(), refuse); found {
 		t.Fatalf("keep must still apply to a handle")
 	}
 }
@@ -142,18 +142,6 @@ func TestFindItem_NonHandleStillResolvesByName(t *testing.T) {
 	gotBp, foundBp := c.FindInBackpack("widget")
 	if !foundBp || gotBp.ItemId != testHandleItemId {
 		t.Fatalf("FindInBackpack by name: found=%v itemId=%d", foundBp, gotBp.ItemId)
-	}
-}
-
-func TestIsItemHandle(t *testing.T) {
-	if h, ok := isItemHandle("@abc123"); !ok || h != "abc123" {
-		t.Fatalf("isItemHandle(@abc123) = %q,%v", h, ok)
-	}
-	if h, ok := isItemHandle("  @abc123  "); !ok || h != "abc123" {
-		t.Fatalf("isItemHandle trims: %q,%v", h, ok)
-	}
-	if _, ok := isItemHandle("dagger"); ok {
-		t.Fatalf("isItemHandle(dagger) should be false")
 	}
 }
 
@@ -181,28 +169,42 @@ func TestFindItemOrBagRef_TheBagByRefOnly(t *testing.T) {
 	}
 }
 
-// Touch 3b-0a Task 8: the component bag's lookups read a handle first, as
-// the backpack's and the bandolier's do, so storage add's bag pass finds a
-// copy of a pile (PileRef) or one item by its handle; a bogus handle finds
-// nothing, and the filter still applies.
-func TestFindInComponents_ResolvesAHandleAndAPile(t *testing.T) {
+// Touch 3b-0a Task 8: the component bag's lookups read a pile ref first, so
+// storage add's bag pass finds a copy of a pile (items.PileRef), the filter
+// still applying. A typed "@<uuid>" reads in the bag lookups exactly as on
+// master (review A-001): as a name, which no item name holds, so typed
+// `sell @<uuid>` and `storage add @<uuid>` never reach the bag by handle.
+// FindItem keeps its own bag reach by "@<uuid>", as on master.
+func TestFindInComponents_APileRefAndTheOlderUUIDForm(t *testing.T) {
 	registerHandleTestSpec(t)
 	a, b := items.New(testHandleItemId), items.New(testHandleItemId)
 	c := &Character{ComponentItems: []items.Item{a, b}}
 
-	got, found := c.FindInComponents(ItemHandleSigil + b.UUID.String())
-	if !found || got.UUID != b.UUID {
-		t.Fatalf("handle: found=%v uuid=%s, want %s", found, got.UUID, b.UUID)
+	byUUID := items.ItemHandleSigil + b.UUID.String()
+	if got, found := c.FindInComponents(byUUID); found {
+		t.Fatalf("FindInComponents(@uuid) found %s: master never read a handle in the bag", got.UUID)
 	}
-	got, found = c.FindInComponentsToLetGo(PileRef(items.StackKey(a, false)))
+	if got, found := c.FindInComponentsToLetGo(byUUID); found {
+		t.Fatalf("FindInComponentsToLetGo(@uuid) found %s: master never read a handle in the bag", got.UUID)
+	}
+	if got, found := c.FindInComponentsWhere(byUUID, func(items.Item) bool { return true }); found {
+		t.Fatalf("FindInComponentsWhere(@uuid) found %s: master never read a handle in the bag", got.UUID)
+	}
+	if got, src, found := c.FindItem(byUUID); !found || got.UUID != b.UUID || src != "components" {
+		t.Fatalf("FindItem(@uuid) = %v %q %s: it read the bag by handle on master", found, src, got.UUID)
+	}
+
+	pile := items.PileRef(items.StackKey(a, false))
+	got, found := c.FindInComponentsToLetGo(pile)
 	if !found || got.UUID != a.UUID {
 		t.Fatalf("pile: found=%v uuid=%s, want the first copy %s", found, got.UUID, a.UUID)
 	}
-	if _, found := c.FindInComponents(ItemHandleSigil + "deadbeef"); found {
-		t.Fatalf("a bogus handle must find nothing")
+	notA := func(i items.Item) bool { return i.UUID != a.UUID }
+	if got, found := c.FindInComponentsWhere(pile, notA); !found || got.UUID != b.UUID {
+		t.Fatalf("pile with keep: found=%v uuid=%s, want the copy keep passes %s", found, got.UUID, b.UUID)
 	}
 	refuse := func(items.Item) bool { return false }
-	if _, found := c.FindInComponentsWhere(ItemHandleSigil+b.UUID.String(), refuse); found {
-		t.Fatalf("keep must still apply to a handle")
+	if _, found := c.FindInComponentsWhere(pile, refuse); found {
+		t.Fatalf("keep must still apply to a pile ref")
 	}
 }

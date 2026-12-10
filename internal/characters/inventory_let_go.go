@@ -47,15 +47,17 @@ func (c *Character) FindInComponentsToLetGo(itemName string) (items.Item, bool) 
 }
 
 // FindInComponentsWhere is FindInComponents over only the component bag
-// items keep accepts (nil keep = no filter). A handle is read first, as the
-// backpack's and the bandolier's lookups read one (handleMatch): "@<uuid>"
-// is that item, "@pile:<key>" a copy of that pile (the touch deck's Put in
-// stores from the bag so), keep still applying, and never a name match.
+// items keep accepts (nil keep = no filter). A pile ref ("@pile:<key>",
+// items.PileRef) is read first: a copy of that pile (the touch deck's Put in
+// stores from the bag so), keep still applying, and never a name match. An
+// "@<uuid>" handle is read as a name, as it always was here, so typed
+// `sell @<uuid>` or `storage add @<uuid>` never reaches the bag by handle
+// (review A-001); FindItem alone reads the bag by "@<uuid>".
 func (c *Character) FindInComponentsWhere(itemName string, keep func(items.Item) bool) (items.Item, bool) {
 	if itemName == `` || len(c.ComponentItems) == 0 {
 		return items.Item{}, false
 	}
-	if match, ok := c.handleMatch(itemName); ok {
+	if match, pile, ok := c.handleMatch(itemName); ok && pile {
 		for _, itm := range c.ComponentItems {
 			if match(itm) && (keep == nil || keep(itm)) {
 				return itm, true
@@ -103,7 +105,7 @@ func preferLettable(itemName string,
 	if !found || !itm.IsQuestGiven() {
 		return itm, found
 	}
-	if _, isHandle := isItemHandle(itemName); isHandle {
+	if items.IsHandle(itemName) {
 		return itm, found
 	}
 	if typedCount(itemName) {

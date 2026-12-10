@@ -313,7 +313,7 @@ func raiserScene(t *testing.T, u *users.UserRecord, r *rooms.Room) {
 // plainSwordPile is the pile ref of a plain Iron Sword in the pack (no
 // spoiled test reads a sword), so the lit two-player scene's offers can name
 // Give's second level's lines.
-var plainSwordPile = characters.PileRef(items.StackKey(items.Item{ItemId: 10001}, false))
+var plainSwordPile = items.PileRef(items.StackKey(items.Item{ItemId: 10001}, false))
 
 // fightPlayer puts user in a fight with player userId (fightWith).
 func fightPlayer(t *testing.T, user *users.UserRecord, userId int) {
@@ -617,7 +617,7 @@ func carriedRef(user *users.UserRecord, word string) string {
 // pileKeyOf is the stack key a pile ref names, and whether word is one; any
 // other word is itself.
 func pileKeyOf(word string) (string, bool) {
-	return strings.CutPrefix(word, characters.PileRef(``))
+	return strings.CutPrefix(word, items.PileRef(``))
 }
 
 // requireResolves is guard 1's D17 half: the object of a pressed line, found

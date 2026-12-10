@@ -988,7 +988,7 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 				continue
 			}
 			id := it.UUID.String()
-			if !yield(candidate{ref: characters.ItemHandleSigil + id, item: it, key: id, place: placeStorage,
+			if !yield(candidate{ref: items.ItemHandleSigil + id, item: it, key: id, place: placeStorage,
 				count: slots[i].Count, idx: i, check: holdsStored}) {
 				return
 			}
@@ -1266,11 +1266,11 @@ func carries(ref string) func(*buttons.Context) bool {
 // carriesPile is the press-time check for a stack's button (B31): a copy of
 // the pile with stack key key is still in the presser's backpack, found as
 // the line will find it (FindInBackpack reads the pile ref,
-// characters.PileRef), so the match is the finder's own. Sell, Appraise,
+// items.PileRef), so the match is the finder's own. Sell, Appraise,
 // Offer, Give and Plant bind their stack buttons to it (pilesOf
 // ruleBackpack, carriedPile.holds).
 func carriesPile(key string) func(*buttons.Context) bool {
-	ref := characters.PileRef(key)
+	ref := items.PileRef(key)
 	return func(ctx *buttons.Context) bool {
 		_, ok := ctx.User.Character.FindInBackpack(ref)
 		return ok
@@ -1282,7 +1282,7 @@ func carriesPile(key string) func(*buttons.Context) bool {
 // find it (storageFindAddable reads the pile ref in the pack, then the
 // bag) and taken as tkStorable lists (storageTakes).
 func storesPile(key string) func(*buttons.Context) bool {
-	ref := characters.PileRef(key)
+	ref := items.PileRef(key)
 	return func(ctx *buttons.Context) bool {
 		itm, found, _ := storageFindAddable(ctx.User, ref, ctx.Room)
 		return found && storageTakes(itm, ctx.Room.Zone, storageNow())

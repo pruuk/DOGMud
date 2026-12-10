@@ -53,10 +53,10 @@ func TestInteract_ShopBuyRowsCarryTheirFace(t *testing.T) {
 const testRationId = 10002
 
 // pileOf is itm's stack key in user's pack and the pile ref its buttons'
-// lines name (characters.PileRef).
+// lines name (items.PileRef).
 func pileOf(user *users.UserRecord, itm items.Item) (string, string) {
 	key := items.StackKey(itm, user.Character.SpoiledNow()(itm))
-	return key, characters.PileRef(key)
+	return key, items.PileRef(key)
 }
 
 // stackScene is the plan's carried stacks (touch 3b-0a Task 6): three Trail

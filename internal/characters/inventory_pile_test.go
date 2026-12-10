@@ -8,7 +8,7 @@ import (
 
 // pileRefOf is the pile ref of itm's stack as c sees it (SpoiledNow).
 func pileRefOf(c *Character, itm items.Item) string {
-	return PileRef(items.StackKey(itm, c.SpoiledNow()(itm)))
+	return items.PileRef(items.StackKey(itm, c.SpoiledNow()(itm)))
 }
 
 // A pile ref finds a copy of its own pile, the first in the finder's order,
@@ -78,13 +78,40 @@ func TestPileRef_TheTurnedSplitIsTheHolders(t *testing.T) {
 	}
 }
 
+// A pile ref names any copy, so a finder's keep filter picks among them: the
+// first copy fails keep and the second passes, and the pile finds the
+// second (review A-006; storage add's cool filter passes over a hot copy so).
+// An exact "@<uuid>" pick still bypasses the filter, as on master.
+func TestPileRef_KeepPicksAmongThePilesCopies(t *testing.T) {
+	registerHandleTestSpec(t)
+	a, b := items.New(testHandleItemId), items.New(testHandleItemId)
+	c := &Character{Items: []items.Item{a, b}}
+	pile := pileRefOf(c, a)
+	if pile != pileRefOf(c, b) {
+		t.Fatalf("premise: one pile")
+	}
+	notA := func(i items.Item) bool { return i.UUID != a.UUID }
+	if got, ok := c.FindInBackpackWhere(pile, notA); !ok || got.UUID != b.UUID {
+		t.Fatalf("FindInBackpackWhere(pile, keep) = %v %s, want the copy keep passes %s", ok, got.UUID, b.UUID)
+	}
+	if got, ok := c.FindInBackpackToLetGoWhere(pile, notA); !ok || got.UUID != b.UUID {
+		t.Fatalf("FindInBackpackToLetGoWhere(pile, keep) = %v %s, want %s", ok, got.UUID, b.UUID)
+	}
+	if _, ok := c.FindInBackpackWhere(pile, func(items.Item) bool { return false }); ok {
+		t.Fatalf("no copy passes keep: the pile finds nothing")
+	}
+	if got, ok := c.FindInBackpackWhere(items.ItemHandleSigil+a.UUID.String(), notA); !ok || got.UUID != a.UUID {
+		t.Fatalf("@uuid bypasses keep as on master: %v %s", ok, got.UUID)
+	}
+}
+
 // Every older form reads as before: a UUID handle, a ShorthandId ref and a
 // name; a pile ref of a key no item has finds nothing.
 func TestPileRef_OlderFormsUnchanged(t *testing.T) {
 	registerHandleTestSpec(t)
 	a, b := items.New(testHandleItemId), items.New(testHandleItemId)
 	c := &Character{Items: []items.Item{a, b}}
-	if got, ok := c.FindInBackpack(ItemHandleSigil + b.UUID.String()); !ok || got.UUID != b.UUID {
+	if got, ok := c.FindInBackpack(items.ItemHandleSigil + b.UUID.String()); !ok || got.UUID != b.UUID {
 		t.Fatalf("@uuid: %v %s", ok, got.UUID)
 	}
 	if got, ok := c.FindInBackpack(b.ShorthandId()); !ok || got.UUID != b.UUID {
@@ -93,7 +120,7 @@ func TestPileRef_OlderFormsUnchanged(t *testing.T) {
 	if got, ok := c.FindInBackpack("widget"); !ok || got.UUID != a.UUID {
 		t.Fatalf("a name: %v %s", ok, got.UUID)
 	}
-	if _, ok := c.FindInBackpack(PileRef("1.0.0.0.0.0.0..")); ok {
+	if _, ok := c.FindInBackpack(items.PileRef("1.0.0.0.0.0.0..")); ok {
 		t.Fatalf("a pile no item has: found")
 	}
 }

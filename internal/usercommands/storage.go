@@ -132,7 +132,8 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 		// storage add all iron-ore — deposit all matching units
 		if qtyAll {
 			deposited, fadedAny := 0, false
-			var hot, last items.Item
+			var hot items.Item
+			var moved storageMoved
 			for {
 				if user.ItemStorage.SlotCount() >= storageCap {
 					// Filled by this loop (a full store was refused above), so
@@ -154,7 +155,8 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 				if !stored {
 					break
 				}
-				deposited, last = deposited+1, itm
+				deposited++
+				moved.add(itm)
 			}
 			switch {
 			case deposited == 0 && hot.ItemId != 0:
@@ -164,7 +166,7 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 			case deposited == 0:
 				refusal.NotCarrying(user, itemName)
 			default:
-				storageSayPlaced(user, deposited, last)
+				storageSayPlaced(user, deposited, storageWord(itemName, moved, true))
 			}
 			if hot.ItemId != 0 {
 				storageSayStolen(user, hot.DisplayName())
@@ -179,7 +181,7 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 		}
 
 		deposited, faded := 0, 0
-		var last items.Item
+		var moved storageMoved
 		for i := 0; i < qty; i++ {
 			if user.ItemStorage.SlotCount() >= storageCap {
 				user.SendText(messaging.CategoryRefusal, `Your storage is full.`)
@@ -207,10 +209,11 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 			if !stored {
 				break
 			}
-			deposited, last = deposited+1, itm
+			deposited++
+			moved.add(itm)
 		}
 		if deposited > 0 { // with none, the refusal was sent above
-			storageSayPlaced(user, deposited, last)
+			storageSayPlaced(user, deposited, storageWord(itemName, moved, true))
 		}
 
 		return true, nil
@@ -244,7 +247,7 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 	// storage remove all.iron-ore (or "all iron-ore")
 	if qtyAll {
 		retrieved := 0
-		var last items.Item
+		var moved storageMoved
 		for {
 			itm, found := user.ItemStorage.FindItem(itemName)
 			if !found {
@@ -256,12 +259,13 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 				}
 				break
 			}
-			retrieved, last = retrieved+1, itm
+			retrieved++
+			moved.add(itm)
 		}
 		if retrieved == 0 {
 			refusal.NotInStorage(user, itemName)
 		} else {
-			storageSayRetrieved(user, retrieved, last)
+			storageSayRetrieved(user, retrieved, storageWord(itemName, moved, false))
 		}
 		return true, nil
 	}
@@ -282,7 +286,7 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 	// slot whose stored item has that handle (Storage.FindItem reads it
 	// first): the touch deck's Take out line.
 	retrieved := 0
-	var last items.Item
+	var moved storageMoved
 	for i := 0; i < qty; i++ {
 		itm, found := user.ItemStorage.FindItem(itemName)
 		if !found {
@@ -301,33 +305,65 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 			}
 			break
 		}
-		retrieved, last = retrieved+1, itm
+		retrieved++
+		moved.add(itm)
 	}
 	if retrieved > 1 {
-		storageSayRetrieved(user, retrieved, last)
+		storageSayRetrieved(user, retrieved, storageWord(itemName, moved, false))
 	}
 
 	return true, nil
 }
 
-// storageSayPlaced tells the player n of itm went into storage, naming the
-// item, never what they typed (a pile ref, review A-016).
-func storageSayPlaced(user *users.UserRecord, n int, itm items.Item) {
-	if n == 1 {
-		user.SendText(messaging.CategorySystem, fmt.Sprintf(`You placed the <ansi fg="itemname">%s</ansi> into storage.`, itm.DisplayName()))
-		return
-	}
-	user.SendText(messaging.CategorySystem, fmt.Sprintf(`You placed %d <ansi fg="itemname">%s</ansi> into storage.`, n, itm.DisplayName()))
+// storageMoved tallies the items one storage line moved, for its reply.
+type storageMoved struct {
+	name  string // the first moved item's DisplayName
+	mixed bool   // the moved items do not all share that name
+	any   bool
 }
 
-// storageSayRetrieved tells the player n of itm came out of storage, naming
-// the item, never what they typed (a handle).
-func storageSayRetrieved(user *users.UserRecord, n int, itm items.Item) {
+// add counts itm as moved.
+func (m *storageMoved) add(itm items.Item) {
+	name := itm.DisplayName()
+	switch {
+	case !m.any:
+		m.name, m.any = name, true
+	case name != m.name:
+		m.mixed = true
+	}
+}
+
+// storageWord is what a storage reply calls the items a line moved, the one
+// place that is chosen (review A-003). A handle or a pile ref is never shown:
+// the reply names the item. Storage add (byItem, plan 3b-0a Task 8) names the
+// item too when every moved item shares one name. Otherwise the reply echoes
+// what the player typed, as it always did, so typed `storage remove` lines
+// read as on master.
+func storageWord(typed string, m storageMoved, byItem bool) string {
+	if m.any && (items.IsHandle(typed) || (byItem && !m.mixed)) {
+		return m.name
+	}
+	return typed
+}
+
+// storageSayPlaced tells the player n of word (storageWord) went into
+// storage.
+func storageSayPlaced(user *users.UserRecord, n int, word string) {
 	if n == 1 {
-		user.SendText(messaging.CategorySystem, fmt.Sprintf(`You removed the <ansi fg="itemname">%s</ansi> from storage.`, itm.DisplayName()))
+		user.SendText(messaging.CategorySystem, fmt.Sprintf(`You placed the <ansi fg="itemname">%s</ansi> into storage.`, word))
 		return
 	}
-	user.SendText(messaging.CategorySystem, fmt.Sprintf(`You retrieved %d <ansi fg="itemname">%s</ansi> from storage.`, n, itm.DisplayName()))
+	user.SendText(messaging.CategorySystem, fmt.Sprintf(`You placed %d <ansi fg="itemname">%s</ansi> into storage.`, n, word))
+}
+
+// storageSayRetrieved tells the player n of word (storageWord, or one slot's
+// item name) came out of storage.
+func storageSayRetrieved(user *users.UserRecord, n int, word string) {
+	if n == 1 {
+		user.SendText(messaging.CategorySystem, fmt.Sprintf(`You removed the <ansi fg="itemname">%s</ansi> from storage.`, word))
+		return
+	}
+	user.SendText(messaging.CategorySystem, fmt.Sprintf(`You retrieved %d <ansi fg="itemname">%s</ansi> from storage.`, n, word))
 }
 
 // storageNow is the clock for a stolen bauble's heat. A variable for tests.
@@ -429,6 +465,6 @@ func storageRemoveOne(user *users.UserRecord, itm items.Item) bool {
 	if !storageRemoveQuiet(user, itm) {
 		return false
 	}
-	storageSayRetrieved(user, 1, itm)
+	storageSayRetrieved(user, 1, itm.DisplayName())
 	return true
 }

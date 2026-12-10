@@ -1157,10 +1157,24 @@ payload (`stack` and `mark` per item) both read them.
 every field `SameStack` compares plus the spoiled split, so two items share it
 exactly when `Stacks` puts them in one stack, and it survives a copy leaving
 the list. It is one lowercase word (string fields hex-encoded, a Spec
-override keyed by its pointer, the bottle rate in steps of `floatEq`'s
-epsilon). Three places read it: `Char.Inventory`'s `stack`, a touch deck item
-button's `Key`, and the pile ref `@pile:<key>` (`characters.PileRef`), which
+override keyed by `specKey`, a salted SHA-256 of its pointer: its identity,
+never its address, since the key goes to the client; the bottle rate in
+`bottleStep`'s 1e-9 steps, which `SameStack` compares too, so the two rules
+cannot disagree). Three places read it: `Char.Inventory`'s `stack`, a touch
+deck item button's `Key`, and the pile ref `@pile:<key>` (`PileRef`), which
 names a copy of the pile, chosen when the line runs.
+
+### Item handles (`handle.go`)
+
+The one handle grammar every finder reads. `ItemHandleSigil` ("@") starts a
+handle: `@<uuid>` names one item, `@pile:<key>` (`PileRefPrefix`,
+`PileRef(key)`) any copy of the pile whose `StackKey` is key.
+`ParseHandle(s)` returns a `Handle{UUID, Pile, PileKey}`; `IsHandle(s)`
+reports either form. `Handle.Matches(itm, spoiled)` tests one item, spoiled
+being the holder's spoiled test (a holder with none, nil, reads no pile ref).
+`FindHandleIn(s, list)` is the lookup for a holder with no spoiled test
+(`users.Storage.FindItem`): a pile ref there is a handle that finds nothing.
+The character's finders read it through `characters.(*Character).handleMatch`.
 
 ### Carry Capacity & Encumbrance
 

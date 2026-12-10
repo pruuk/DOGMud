@@ -4,7 +4,6 @@ import (
 	"strconv"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
-	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/items"
 )
 
@@ -29,12 +28,12 @@ type carriedPile struct {
 	first candidate
 }
 
-// ref is the pile ref the pile's lines name (characters.PileRef): a copy of
+// ref is the pile ref the pile's lines name (items.PileRef): a copy of
 // the pile is chosen when the line runs, so two quick taps act on two
 // copies, as typing the line twice would (owner ruling 2026-12-10). A
 // storage slot's lines name its handle (first.ref) instead.
 func (p carriedPile) ref() string {
-	return characters.PileRef(p.key)
+	return items.PileRef(p.key)
 }
 
 // place is where the pile is held, as its aria names it: its first copy's

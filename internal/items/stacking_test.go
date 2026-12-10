@@ -1,6 +1,7 @@
 package items
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -184,6 +185,10 @@ func TestStackKey_AgreesWithSameStack(t *testing.T) {
 		{ItemId: 502, Uses: 2, EnchantTier: 1},
 		{ItemId: 502, Uses: 2, BottleMultiplier: 0.5},
 		{ItemId: 502, Uses: 2, BottleMultiplier: 0.75},
+		// Within 1e-9 of each other, across a rounding boundary (review
+		// A-004): one quantisation decides both rules, so they agree.
+		{ItemId: 502, Uses: 2, BottleMultiplier: 1.0000000004},
+		{ItemId: 502, Uses: 2, BottleMultiplier: 1.0000000006},
 		{ItemId: 502, Uses: 2, Spec: shared},
 		{ItemId: 502, Uses: 2, Spec: shared}, // the same override pointer stacks
 		{ItemId: 502, Uses: 2, Spec: &ItemSpec{ItemId: 502, Name: "renamed"}},
@@ -194,6 +199,20 @@ func TestStackKey_AgreesWithSameStack(t *testing.T) {
 				"variants %d and %d: %q vs %q", i, j, StackKey(a, false), StackKey(b, false))
 		}
 	}
+}
+
+// A Spec override's key keeps its identity but never shows its address,
+// since the key goes to the client (review A-002): no %p form, no hex
+// digits of the pointer, only the key's own characters.
+func TestStackKey_SpecOverrideHidesItsAddress(t *testing.T) {
+	spec, other := &ItemSpec{ItemId: 502, Name: "renamed"}, &ItemSpec{ItemId: 502, Name: "renamed"}
+	k := StackKey(Item{ItemId: 502, Spec: spec}, false)
+	assert.Equal(t, k, StackKey(Item{ItemId: 502, Spec: spec}, false), "one override, one key")
+	assert.NotEqual(t, k, StackKey(Item{ItemId: 502, Spec: other}, false), "two overrides, two keys")
+	addr := fmt.Sprintf("%p", spec)
+	assert.NotContains(t, k, addr)
+	assert.NotContains(t, k, strings.TrimPrefix(addr, "0x"))
+	assert.Regexp(t, `^[0-9a-f.x-]+$`, k)
 }
 
 // The spoiled split is part of the key, as Stacks keeps it apart.

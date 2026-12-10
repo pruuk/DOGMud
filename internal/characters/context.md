@@ -585,23 +585,28 @@ ordinary one is taken. A handle (`@uuid`, or a pile ref below) or an explicit
 N. count is the player's own pick and is kept as typed, and only a copy of
 the same item is ever swapped in. `FindInComponentsWhere` is the component
 bag's twin of `FindInBackpackWhere`; `FindInComponents` is it with no
-filter. It reads a handle first (touch 3b-0a Task 8), so storage add's bag
-pass takes a pile ref, the filter still applying, as `FindInPotionsWhere`'s
-does.
+filter. It reads a pile ref first (touch 3b-0a Task 8), so storage add's
+bag pass takes a pile ref, the filter still applying. It reads an
+`@<uuid>` handle as a name, as it always did (review A-001): typed
+`sell @<uuid>` and `storage add @<uuid>` never reach the bag by handle;
+`FindItem` alone reads the bag by `@<uuid>`.
 
 ### Item handles and the pile ref (`inventory_handle.go`)
 
-A target starting with `ItemHandleSigil` ("@") is a handle, read only
-against the character's own items. Every handle-first finder
-(`FindItem`, `FindInBackpackWhere`, `FindInPotionsWhere`,
-`FindInComponentsWhere`, `FindOnBody`) tests items with the one
-`handleMatch`. A holder that is no character reads a `@<uuid>` handle
-through `FindHandleIn(s, list)` (storage, `users.Storage.FindItem`: the
-touch deck's Take out names a slot so); there a pile ref is a handle that
-finds nothing:
+The handle grammar lives in package `items` (`items/handle.go`:
+`ItemHandleSigil`, `PileRefPrefix`, `PileRef`, `ParseHandle`, `Handle`,
+`IsHandle`, `FindHandleIn`), so storage (`users.Storage.FindItem`, through
+`items.FindHandleIn`) reads it without importing this package. A target
+starting with `items.ItemHandleSigil` ("@") is a handle, read only against
+the character's own items. Each handle-first finder tests items with the
+one `handleMatch`, and reads `@<uuid>` exactly as before the pile ref came:
+`FindItem` (pack, worn, bandolier, bag), `FindInBackpackWhere` (an exact
+pick bypasses keep), `FindInPotionsWhere` (keep applies), `FindOnBody`;
+`FindInComponentsWhere` reads only the pile ref. A pile ref names any copy,
+so every keep filter applies to its copies (review A-006):
 
 - `@<uuid>`: that one item (the web panel's tiles).
-- `@pile:<key>` (`PileRef(key)`, `PileRefPrefix`): the first copy, in the
+- `@pile:<key>` (`items.PileRef(key)`, `items.PileRefPrefix`): the first copy, in the
   finder's order, whose `items.StackKey` with this character's spoiled test
   (`SpoiledNow`, which is `ShowsSpoiled` at this round: only an alchemist of
   rank 6 or more sees a potion as spoiled) is key. It names a pile, not one copy, so a touch deck item
