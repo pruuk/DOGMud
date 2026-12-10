@@ -1,6 +1,6 @@
 # One stacking rule that keeps each copy's identity (PRIVATE)
 
-**Status:** draft for the owner, 2026-12-10. PRIVATE: exploit-class, live on master. This file lives
+**Status:** approved by the owner 2026-12-10 ("spec is approved also"). PRIVATE: exploit-class, live on master. This file lives
 only on the local branch `private/storage-stack-identity` and goes to the security-advisory private
 fork, never to the public repo or a public issue.
 
@@ -131,7 +131,8 @@ Built on a GitHub security-advisory private fork, as on 2026-11-18; one plan, ro
 (identity and guard; storage, auction, reload; floor list; docs and checks; hands-on). Hands-on:
 brew two potions some time apart, store both, take both out, and see two rows that age apart.
 
-## Question for the owner
+## Deploy
 
-Deploys are on hold until the touch arc is finished (2026-12-09), but the 2026-11-18 security fixes
-were deployed the moment they merged. Which applies here?
+Owner 2026-12-10: "we'll just have to wait on deploy until the touch arc is done. This is
+concerning, but our playerbse is small and infrequent atm, so we'll live with the live defect until
+we can deploy." The fix merges when built and ships with the touch arc's deploy.
