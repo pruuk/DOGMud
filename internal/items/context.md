@@ -1144,6 +1144,15 @@ the `(xN)` count; underlying storage is unaffected. Two items stack only if
 and either both carry no `Spec` override or the same override pointer (any
 enchanted or renamed item effectively never stacks with another).
 
+`Stacks(list, spoiled)` is the one stacking rule built on it: it returns
+`[]Stack{Item, Count, Spoiled, Members}` in first-seen order, keeping
+spoiled and fresh apart when a spoiled test is given (callers pass
+`(*characters.Character).SpoiledNow()`). `Stack.Marks()` returns the words
+that tell a stack from a same-named one, in row order: `SpoiledListTag`
+("turned") then `QuestGearListTag` ("quest gear"). The `inventory` command
+and the web panel's `Char.Inventory` payload (`stack` and `mark` per item)
+both read them.
+
 ### Carry Capacity & Encumbrance
 
 `Character.CarryCapacity()` = `Strength.ValueAdj × Balance.CarryCapacityMultiplier

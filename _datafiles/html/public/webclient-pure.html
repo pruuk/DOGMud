@@ -1628,61 +1628,79 @@
                     grid.appendChild(msg);
                     return;
                 }
-                var rawItems = cfg.data.items;
-
-                // Collapse identical items (same name + uses) into one tile with
-                // an xN stack badge. Applies to backpack, bandolier, AND component
-                // bag — all hold stackable identical items (potions, materials).
-                var stackMap = {}; // key → { item, count }
-                var stackOrder = [];
-                for (var s = 0; s < rawItems.length; s++) {
-                    var ri = rawItems[s];
-                    var key = (ri.name || "") + "\x00" + (ri.uses || 0);
-                    if (stackMap[key]) {
-                        stackMap[key].count++;
-                    } else {
-                        stackMap[key] = { item: ri, count: 1 };
-                        stackOrder.push(key);
-                    }
-                }
-                var displayItems = [];
-                for (var k = 0; k < stackOrder.length; k++) {
-                    displayItems.push(stackMap[stackOrder[k]]);
-                }
-
+                var displayItems = invStackItems(cfg.data.items);
                 for (var j = 0; j < displayItems.length; j++) {
-                    var entry = displayItems[j];
-                    var item  = entry.item;
-                    var count = entry.count;
-                    var cell = document.createElement("div");
-                    cell.className = "inv-cell";
-
-                    var tile = document.createElement("div");
-                    tile.className = "inv-tile";
-                    renderTileIcon(tile, item);
-                    tile.title = item.name || "";
-                    tile.dataset.handle     = item.handle  || "";
-                    tile.dataset.name       = item.name    || "";
-                    tile.dataset.type       = item.type    || "";
-                    tile.dataset.subtype    = item.subtype || "";
-                    tile.dataset.collection = invActiveTab;
-                    tile.dataset.slotkey    = "";
-
-                    // Charge meter (all container tabs — potions in bandolier have charges)
-                    appendChargeMeter(tile, item.uses || 0, item.usesMax || 0);
-
-                    // xN stack badge — any container tab, when N > 1
-                    if (count > 1) {
-                        var qty = document.createElement("span");
-                        qty.className = "inv-qty";
-                        qty.textContent = "x" + count;
-                        tile.appendChild(qty);
-                    }
-
-                    cell.appendChild(tile);
-                    grid.appendChild(cell);
+                    grid.appendChild(invContainerCell(displayItems[j], invActiveTab));
                 }
             }
+        }
+
+        // Collapse a container's items into tiles with an xN badge, by the
+        // server's one stacking rule: each item's `stack` key (Char.Inventory,
+        // items.Stacks), so a quest's copy and a bought one, or a turned
+        // potion and a fresh one, stay two tiles. An older server sends no
+        // key, so name + uses stands in. Returns [{ item, count }] in
+        // first-seen order; item is the stack's first member, the copy the
+        // tile's menu acts on.
+        function invStackItems(rawItems) {
+            var stackMap = {}; // key -> { item, count }
+            var stackOrder = [];
+            for (var s = 0; s < rawItems.length; s++) {
+                var ri = rawItems[s];
+                var key = ri.stack || ((ri.name || "") + "\x00" + (ri.uses || 0));
+                if (stackMap[key]) {
+                    stackMap[key].count++;
+                } else {
+                    stackMap[key] = { item: ri, count: 1 };
+                    stackOrder.push(key);
+                }
+            }
+            var displayItems = [];
+            for (var k = 0; k < stackOrder.length; k++) {
+                displayItems.push(stackMap[stackOrder[k]]);
+            }
+            return displayItems;
+        }
+
+        // One container tile (backpack, bandolier, component bag) for an
+        // invStackItems entry. The item's mark (inventory's own words, e.g.
+        // "quest gear") shows under the tile and in its title.
+        function invContainerCell(entry, collection) {
+            var item  = entry.item;
+            var count = entry.count;
+            var cell = document.createElement("div");
+            cell.className = "inv-cell";
+
+            var tile = document.createElement("div");
+            tile.className = "inv-tile";
+            renderTileIcon(tile, item);
+            tile.title = (item.name || "") + (item.mark ? " (" + item.mark + ")" : "");
+            tile.dataset.handle     = item.handle  || "";
+            tile.dataset.name       = item.name    || "";
+            tile.dataset.type       = item.type    || "";
+            tile.dataset.subtype    = item.subtype || "";
+            tile.dataset.collection = collection;
+            tile.dataset.slotkey    = "";
+
+            // Charge meter (all container tabs; potions in a bandolier have charges)
+            appendChargeMeter(tile, item.uses || 0, item.usesMax || 0);
+
+            // xN stack badge: any container tab, when N > 1
+            if (count > 1) {
+                var qty = document.createElement("span");
+                qty.className = "inv-qty";
+                qty.textContent = "x" + count;
+                tile.appendChild(qty);
+            }
+
+            cell.appendChild(tile);
+            if (item.mark) {
+                var mark = document.createElement("div");
+                mark.className = "inv-mark";
+                mark.textContent = item.mark;
+                cell.appendChild(mark);
+            }
+            return cell;
         }
 
         // Tab switching

@@ -153,3 +153,12 @@ func TestStacks_NilSpoiledNeverMarksSpoiled(t *testing.T) {
 	require.Equal(t, 2, got[0].Count)
 	require.False(t, got[0].Spoiled)
 }
+
+// Marks name what tells a stack from a same-named one, in inventory's row
+// order: turned, then quest gear.
+func TestStackMarks(t *testing.T) {
+	assert.Empty(t, Stack{Item: Item{ItemId: 501}}.Marks())
+	assert.Equal(t, []string{QuestGearListTag}, Stack{Item: Item{ItemId: 501, QuestGiven: true}}.Marks())
+	assert.Equal(t, []string{SpoiledListTag}, Stack{Item: Item{ItemId: 501}, Spoiled: true}.Marks())
+	assert.Equal(t, []string{"turned", "quest gear"}, Stack{Item: Item{ItemId: 501, QuestGiven: true}, Spoiled: true}.Marks())
+}

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/combat"
 	"github.com/GoMudEngine/GoMud/internal/events"
@@ -206,16 +205,14 @@ func Inventory(rest string, user *users.UserRecord, room *rooms.Room, flags even
 		iName := baseName
 		iNameFormatted := fmt.Sprintf(`<ansi fg="itemname">%s</ansi>`, baseName)
 
-		if stack.Spoiled {
-			iName = fmt.Sprintf(`%s (turned)`, baseName)
-			iNameFormatted = fmt.Sprintf(`<ansi fg="8">%s (turned)</ansi>`, baseName)
-		} else if iSpec.Subtype == items.Drinkable || iSpec.Subtype == items.Edible || iSpec.Subtype == items.Usable || iSpec.Type == items.Lockpicks {
+		if iSpec.Subtype == items.Drinkable || iSpec.Subtype == items.Edible || iSpec.Subtype == items.Usable || iSpec.Type == items.Lockpicks {
 			if iSpec.Uses > 0 {
 				iName = fmt.Sprintf(`%s (%d)`, iName, item.Uses)
 				iNameFormatted = fmt.Sprintf(`%s <ansi fg="uses-left">(%d)</ansi>`, iNameFormatted, item.Uses)
 			}
 		}
-		iName, iNameFormatted = questGearListName(item, iName, iNameFormatted)
+		// A turned row drops the uses count (markedListName starts it over).
+		iName, iNameFormatted = markedListName(stack.Marks(), baseName, baseName, iName, iNameFormatted)
 
 		if stack.Count > 1 {
 			itemNames = append(itemNames, fmt.Sprintf(`%s (x%d)`, iName, stack.Count))
@@ -244,7 +241,7 @@ func Inventory(rest string, user *users.UserRecord, room *rooms.Room, flags even
 				iNameFormatted = fmt.Sprintf(`%s <ansi fg="uses-left">(%d)</ansi>`, iNameFormatted, item.Uses)
 			}
 		}
-		iName, iNameFormatted = questGearListName(item, iName, iNameFormatted)
+		iName, iNameFormatted = markedListName(stack.Marks(), item.Name(), item.DisplayName(), iName, iNameFormatted)
 
 		if stack.Count > 1 {
 			componentNames = append(componentNames, fmt.Sprintf(`%s (x%d)`, iName, stack.Count))
@@ -265,11 +262,7 @@ func Inventory(rest string, user *users.UserRecord, room *rooms.Room, flags even
 		iName := item.Name()
 		iNameFormatted := fmt.Sprintf(`<ansi fg="itemname">%s</ansi>`, item.DisplayName())
 
-		if stack.Spoiled {
-			iName = fmt.Sprintf(`%s (turned)`, item.Name())
-			iNameFormatted = fmt.Sprintf(`<ansi fg="8">%s (turned)</ansi>`, item.DisplayName())
-		}
-		iName, iNameFormatted = questGearListName(item, iName, iNameFormatted)
+		iName, iNameFormatted = markedListName(stack.Marks(), item.Name(), item.DisplayName(), iName, iNameFormatted)
 
 		if stack.Count > 1 {
 			potionNames = append(potionNames, fmt.Sprintf(`%s (x%d)`, iName, stack.Count))
@@ -313,13 +306,21 @@ func Inventory(rest string, user *users.UserRecord, room *rooms.Room, flags even
 	return true, nil
 }
 
-// questGearListName marks a quest's copy in an inventory row (#940):
-// items.SameStack keeps it off a bought copy's row, and this says which row
-// is which ("Firebomb" and "Firebomb (quest gear)").
-func questGearListName(item items.Item, name, nameFormatted string) (string, string) {
-	if !item.IsQuestGiven() {
-		return name, nameFormatted
+// markedListName puts a stack's marks (items.Stack.Marks, the one helper the
+// web panel's tiles read too) on its inventory row, so same-named rows are
+// told apart: "Firebomb" and "Firebomb (quest gear)" (#940), "Healing Salve"
+// and "Healing Salve (turned)". A turned row starts over from the plain name
+// in grey (plainBase for the text, shownBase inside the colour); any other
+// mark is appended in brackets.
+func markedListName(marks []string, plainBase, shownBase, name, nameFormatted string) (string, string) {
+	for _, mark := range marks {
+		if mark == items.SpoiledListTag {
+			name = fmt.Sprintf(`%s (%s)`, plainBase, mark)
+			nameFormatted = fmt.Sprintf(`<ansi fg="8">%s (%s)</ansi>`, shownBase, mark)
+			continue
+		}
+		name = fmt.Sprintf(`%s (%s)`, name, mark)
+		nameFormatted = fmt.Sprintf(`%s <ansi fg="uses-left">(%s)</ansi>`, nameFormatted, mark)
 	}
-	return fmt.Sprintf(`%s (%s)`, name, actions.QuestGearListTag),
-		fmt.Sprintf(`%s <ansi fg="uses-left">(%s)</ansi>`, nameFormatted, actions.QuestGearListTag)
+	return name, nameFormatted
 }

@@ -1780,6 +1780,19 @@ html:has(#dashboard[data-bars="folded"]) #dash-tabbar { display: none !important
   line-height: 1.3;
 }
 
+/* A split stack's mark under its tile ("quest gear", "turned"): inventory's
+   own words, so two same-named tiles are told apart by text, not colour. */
+.inv-mark {
+  font-size: var(--text);
+  color: var(--text-secondary);
+  line-height: 1;
+  text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Vertical charge meter — thin bar on the left edge of a tile */
 .inv-charge {
   position: absolute;

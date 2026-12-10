@@ -646,12 +646,7 @@ func (g *GMCPCharModule) GetCharNode(user *users.UserRecord, gmcpModule string) 
 			ComponentBag: buildComponentBagContainer(user.Character, user.UserId),
 		}
 
-		// Fill the items list
-		for _, itm := range user.Character.Items {
-			d := newInventory_Item(itm)
-			d.Name = itm.NameFor(user.UserId) // their own view of a finder-only bauble
-			payload.Inventory.Backpack.Items = append(payload.Inventory.Backpack.Items, d)
-		}
+		payload.Inventory.Backpack.Items = buildBackpackItems(user.Character, user.UserId)
 
 		if !all {
 
@@ -1021,6 +1016,40 @@ type GMCPCharModule_Payload_Inventory_Item struct {
 	Uses    int      `json:"uses"`
 	UsesMax int      `json:"usesMax"` // spec starting/max charges; 0 = not a charged item
 	Details []string `json:"details"`
+	// Stack is the handle of the first item of this item's stack by
+	// items.Stacks, the one stacking rule (pack, bandolier and bag only;
+	// worn slots leave it empty). The panel draws one tile per Stack.
+	Stack string `json:"stack"`
+	// Mark is the stack's items.Stack.Marks joined by ", ": inventory's own
+	// words ("turned", "quest gear") that tell same-named tiles apart.
+	Mark string `json:"mark,omitempty"`
+}
+
+// stackItems builds the payload items for one container's list, giving each
+// its stack's key and mark from items.Stacks (spoiled: the character's
+// SpoiledNow for the pack and bandolier, nil for the bag). Names are the
+// viewer's own (NameFor: a finder-only bauble).
+func stackItems(list []items.Item, spoiled func(items.Item) bool, viewerUserId int) []GMCPCharModule_Payload_Inventory_Item {
+	out := make([]GMCPCharModule_Payload_Inventory_Item, len(list))
+	for i, itm := range list {
+		out[i] = newInventory_Item(itm)
+		out[i].Name = itm.NameFor(viewerUserId)
+	}
+	for _, s := range items.Stacks(list, spoiled) {
+		key := out[s.Members[0]].Handle
+		mark := strings.Join(s.Marks(), ", ")
+		for _, idx := range s.Members {
+			out[idx].Stack = key
+			out[idx].Mark = mark
+		}
+	}
+	return out
+}
+
+// buildBackpackItems returns the pack's payload items, stacked as inventory
+// stacks them.
+func buildBackpackItems(c *characters.Character, viewerUserId int) []GMCPCharModule_Payload_Inventory_Item {
+	return stackItems(c.Items, c.SpoiledNow(), viewerUserId)
 }
 
 func newInventory_Item(itm items.Item) GMCPCharModule_Payload_Inventory_Item {
@@ -1125,11 +1154,7 @@ func buildBandolierContainer(c *characters.Character, viewerUserId int) *GMCPCha
 			Max:   beltSpec.BandolierCapacity,
 		},
 	}
-	for _, itm := range c.PotionItems {
-		d := newInventory_Item(itm)
-		d.Name = itm.NameFor(viewerUserId) // the wearer's own view
-		cont.Items = append(cont.Items, d)
-	}
+	cont.Items = stackItems(c.PotionItems, c.SpoiledNow(), viewerUserId)
 	return cont
 }
 
@@ -1149,11 +1174,7 @@ func buildComponentBagContainer(c *characters.Character, viewerUserId int) *GMCP
 			Max:   c.Equipment.ComponentBag.GetSpec().BagCapacity,
 		},
 	}
-	for _, itm := range contents {
-		d := newInventory_Item(itm)
-		d.Name = itm.NameFor(viewerUserId) // the wearer's own view
-		cont.Items = append(cont.Items, d)
-	}
+	cont.Items = stackItems(contents, nil, viewerUserId) // nothing in the bag reads spoiled
 	return cont
 }
 

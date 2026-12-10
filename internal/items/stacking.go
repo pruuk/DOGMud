@@ -98,6 +98,29 @@ func Stacks(list []Item, spoiled func(Item) bool) []Stack {
 	return out
 }
 
+// SpoiledListTag is the mark a list row puts after a potion its holder can
+// tell has spoiled, in brackets: "Healing Salve (turned)".
+const SpoiledListTag = `turned`
+
+// QuestGearListTag is the short mark a list row puts after a quest's copy,
+// in brackets: "Firebomb (quest gear)".
+const QuestGearListTag = `quest gear`
+
+// Marks are the words that tell this stack apart from a same-named one, in
+// the order a list row shows them: SpoiledListTag when the stack is spoiled,
+// then QuestGearListTag when its item is a quest's copy (#940). Inventory's
+// rows and the web panel's tiles (Char.Inventory's mark) both read them.
+func (s Stack) Marks() []string {
+	var marks []string
+	if s.Spoiled {
+		marks = append(marks, SpoiledListTag)
+	}
+	if s.Item.IsQuestGiven() {
+		marks = append(marks, QuestGearListTag)
+	}
+	return marks
+}
+
 // floatEq reports whether a and b are equal within a small epsilon.
 func floatEq(a, b float64) bool {
 	const eps = 1e-9
