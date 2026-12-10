@@ -64,6 +64,17 @@ The spec's F1 to F21 hold; these are the ones the tasks build on, re-read for th
 | Reload removes through a new `Character.RemoveItemAt(idx)`, and the quest-gear guard counts that name too | A raw slice delete would be invisible to the guard (P17); counting one more name tightens the guard, it does not loosen it | Keep `RemoveItem` and reclassify |
 | `Storage.RemoveItem` is deleted | Its one caller moves to `TakeOne` (P18); a kept wrapper would hand out the slot's own id to the next caller (review A-011) | Keep it as a wrapper |
 
+## Owner rulings during the build (2026-12-10, after the code review)
+
+Both were found by the skeptics code review (report `docs/superpowers/plans/skeptics-reviews/`),
+asked, and answered with the recommended option:
+
+- **Regular auctions:** "One delivery rule for every auction: into the pack, or mailed with a
+  note if it won't fit." (Before: an online winner whose pack refused the item lost it, and the
+  seller was still paid.)
+- **Craft pull from storage:** "For those recipes only [require_own_components], the storage
+  pull skips other crafters' components, so it takes yours or reports what's missing."
+
 ## File map
 
 - Create `internal/items/stack_identity.go`: `stackIdentity`, the ignore set, the encoder,
