@@ -1,80 +1,22 @@
 package items
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
-	"encoding/hex"
-	"fmt"
 	"math"
 	"reflect"
 	"strings"
 )
 
-// SameStack returns true if a and b are interchangeable enough to occupy
-// the same bank slot or the same inventory display row.
-//
-// Two items are the same stack when every per-instance field that
-// differentiates them visually or mechanically is equal:
-//   - ItemId
-//   - Uses
-//   - EnchantType
-//   - EnchantTier
-//   - BottleMultiplier (different bottles age potions at different rates)
-//   - Preserved and QuestGiven (a quest's copy, #940)
-//   - Spec override: if either item carries a custom Spec (enchant stat
-//     mods, renamed items, etc.) the items are treated as distinct unless
-//     their overrides are pointer-equal (same source object).
-//   - Bauble: every bauble shares one ItemId (the carrier) and has no Spec,
-//     so without this check they would all collapse into one row. Two
-//     items are the same bauble only if they carry the same catalog id.
-//
-// Note: EnchantBonus and StatModsType are not yet separate fields on
-// Item; their effect is captured by the Spec override check.
+// SameStack reports whether a and b are exact twins: the same stacking
+// identity (stackIdentity in stack_identity.go), which is every Item field
+// but the ones stackIgnored names, CraftedRound only on the kinds that age,
+// and a Spec override by its pointer. One rule for the pack, the panel, the
+// deck, storage and the floor list.
 func SameStack(a, b Item) bool {
-	if a.ItemId != b.ItemId {
-		return false
-	}
-	if a.Bauble != b.Bauble {
-		return false
-	}
-	if a.Uses != b.Uses {
-		return false
-	}
-	// A preserved potion out of its bandolier has rotted (Item.AgingAt), so
-	// it never stacks with one that has not.
-	if a.Preserved != b.Preserved {
-		return false
-	}
-	// A quest's copy fades when it leaves its holder and a bought one does
-	// not (#940), so the two are never one row. Storage never holds a quest
-	// copy (it fades on the way in), so its slots are unchanged.
-	if a.QuestGiven != b.QuestGiven {
-		return false
-	}
-	if a.EnchantType != b.EnchantType {
-		return false
-	}
-	if a.EnchantTier != b.EnchantTier {
-		return false
-	}
-	// BottleMultiplier: treat zero and non-zero as distinct aging profiles.
-	// Compared in bottleStep's steps, the one quantisation StackKey reads
-	// too, so the two rules cannot disagree (review A-004).
-	if bottleStep(a.BottleMultiplier) != bottleStep(b.BottleMultiplier) {
-		return false
-	}
-	// Custom Spec overrides carry enchant stat mods, renames, etc.
-	// Items with any Spec override live in their own slot unless the
-	// override pointer is identical (same runtime object — won't happen
-	// in practice for separately-loaded items, so effectively: any
-	// item with a Spec override never stacks with another item).
-	if a.Spec != b.Spec {
-		// Both nil is fine (handled above). One nil, one non-nil: not same stack.
-		// Both non-nil but different pointers: also not same stack.
-		return false
-	}
-	return true
+	return bytes.Equal(stackIdentity(a), stackIdentity(b))
 }
 
 // Stack is one row of identical items: the first one seen stands for the
@@ -89,23 +31,24 @@ type Stack struct {
 // Stacks groups list by SameStack in first-seen order, keeping spoiled and
 // fresh apart when spoiled is given (nil: nothing reads spoiled). It is the
 // one stacking rule: inventory, the web panel (Char.Inventory's stack key)
-// and the touch deck's item lists all call it.
+// and the touch deck's item lists all call it. Each item's identity is
+// computed once and grouped by.
 func Stacks(list []Item, spoiled func(Item) bool) []Stack {
 	var out []Stack
+	at := map[string]int{} // identity and spoiled split -> index in out
 	for idx, it := range list {
 		isSpoiled := spoiled != nil && spoiled(it)
-		merged := false
-		for s := range out {
-			if out[s].Spoiled == isSpoiled && SameStack(out[s].Item, it) {
-				out[s].Count++
-				out[s].Members = append(out[s].Members, idx)
-				merged = true
-				break
-			}
+		id := string(stackIdentity(it))
+		if isSpoiled {
+			id += "\x00spoiled"
 		}
-		if !merged {
-			out = append(out, Stack{Item: it, Count: 1, Spoiled: isSpoiled, Members: []int{idx}})
+		if s, ok := at[id]; ok {
+			out[s].Count++
+			out[s].Members = append(out[s].Members, idx)
+			continue
 		}
+		at[id] = len(out)
+		out = append(out, Stack{Item: it, Count: 1, Spoiled: isSpoiled, Members: []int{idx}})
 	}
 	return out
 }
@@ -145,30 +88,21 @@ func (s Stack) Key() string {
 }
 
 // StackKey is the stable key of the stack it stands in, spoiled being
-// whether its holder sees it spoiled (Stacks' split). It reads every field
-// SameStack compares and nothing else, so two items Stacks puts in one stack
-// share it and two it keeps apart never do, and it does not change when a
-// copy leaves the list or the list is rebuilt. Three places read it: the web
-// panel's stack key (Char.Inventory), a touch deck item button's key, and
-// the pile ref (PileRef), which finds a copy of the pile when the line runs.
+// whether its holder sees it spoiled (Stacks' split). It is a digest of the
+// stacking identity SameStack compares (stackIdentity) and the spoiled flag,
+// so two items Stacks puts in one stack share it and two it keeps apart never
+// do (barring a 2^-128 collision), and it does not change when a copy leaves
+// the list or the list is rebuilt. Three places read it: the web panel's
+// stack key (Char.Inventory), a touch deck item button's key, and the pile
+// ref (PileRef), which finds a copy of the pile when the line runs. Nothing
+// parses its inside.
 //
-// The key holds lowercase hex digits, digits, '.', '-' and 'x' only, no
-// space, so it survives a typed line's word split and a command that
-// lowercases its input (give, plant). The string fields (EnchantType,
-// Bauble) are hex-encoded so their case and any dot stay exact. The bottle's
-// rate is counted in bottleStep's steps, the ones SameStack compares. A Spec
-// override is keyed by specKey: the identity SameStack compares (its
-// pointer), stable while the item lives, never saved, and never the address
-// itself, since the key goes to the client (review A-002).
+// The key is 32 lowercase hex digits, no space, so it survives a typed
+// line's word split and a command that lowercases its input (give, plant).
+// A Spec override enters the identity as specKey, never its address, since
+// the key goes to the client (review A-002).
 func StackKey(it Item, spoiled bool) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, `%d.%d.%d.%d.%s.%s.%s.%s.%s`, it.ItemId, it.Uses, it.EnchantTier,
-		bottleStep(it.BottleMultiplier), keyFlag(it.Preserved), keyFlag(it.QuestGiven), keyFlag(spoiled),
-		hex.EncodeToString([]byte(it.EnchantType)), hex.EncodeToString([]byte(it.Bauble)))
-	if it.Spec != nil {
-		fmt.Fprintf(&b, `.x%016x`, specKey(it.Spec))
-	}
-	return b.String()
+	return stackDigest(stackIdentity(it), spoiled)
 }
 
 // bottleStep is a bottle's aging rate (Item.BottleMultiplier) in steps of
@@ -198,14 +132,6 @@ func specKey(spec *ItemSpec) uint64 {
 	h.Write(specKeySalt[:])
 	h.Write(ptr[:])
 	return binary.LittleEndian.Uint64(h.Sum(nil))
-}
-
-// keyFlag is a yes or no in StackKey.
-func keyFlag(on bool) string {
-	if on {
-		return `1`
-	}
-	return `0`
 }
 
 // IsStackable reports whether two instances of this item spec can ever
