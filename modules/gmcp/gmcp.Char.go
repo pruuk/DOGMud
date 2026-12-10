@@ -1016,9 +1016,10 @@ type GMCPCharModule_Payload_Inventory_Item struct {
 	Uses    int      `json:"uses"`
 	UsesMax int      `json:"usesMax"` // spec starting/max charges; 0 = not a charged item
 	Details []string `json:"details"`
-	// Stack is the handle of the first item of this item's stack by
-	// items.Stacks, the one stacking rule (pack, bandolier and bag only;
-	// worn slots leave it empty). The panel draws one tile per Stack.
+	// Stack is the stable key of this item's stack by items.Stacks, the one
+	// stacking rule (items.Stack.Key; pack, bandolier and bag only; worn
+	// slots leave it empty). The panel draws one tile per Stack; a touch
+	// deck item button carries the same key.
 	Stack string `json:"stack"`
 	// Mark is the stack's items.Stack.Marks joined by ", ": inventory's own
 	// words ("turned", "quest gear") that tell same-named tiles apart.
@@ -1036,8 +1037,7 @@ func stackItems(list []items.Item, spoiled func(items.Item) bool, viewerUserId i
 		out[i].Name = itm.NameFor(viewerUserId)
 	}
 	for _, s := range items.Stacks(list, spoiled) {
-		key := out[s.Members[0]].Handle
-		mark := strings.Join(s.Marks(), ", ")
+		key, mark := s.Key(), s.Mark()
 		for _, idx := range s.Members {
 			out[idx].Stack = key
 			out[idx].Mark = mark

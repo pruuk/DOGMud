@@ -1187,12 +1187,26 @@ func (s *interactScan) corpseOf(ref string) *rooms.Corpse {
 }
 
 // carries is the press-time check for a carried item (B31): the item ref
-// names is still in the presser's backpack. Give, Plant, Sell, Appraise and
-// Offer bind their item buttons to it, so a press after the item left the
-// pack is refused as stale.
+// names is still in the presser's backpack. Disenchant binds its item
+// buttons to it, so a press after the item left the pack is refused as
+// stale; a stack's button (Give, Plant, Sell, Appraise, Offer) is bound by
+// carriesPile instead.
 func carries(ref string) func(*buttons.Context) bool {
 	return func(ctx *buttons.Context) bool {
 		return poolHolds(ctx.User.Character.Items, ref)
+	}
+}
+
+// carriesPile is the press-time check for a stack's button (B31): a copy of
+// the pile with stack key key is still in the presser's backpack, found as
+// the line will find it (FindInBackpack reads the pile ref,
+// characters.PileRef), so the match is the finder's own. Sell, Appraise,
+// Offer, Give and Plant bind their stack buttons to it (carriedStacks).
+func carriesPile(key string) func(*buttons.Context) bool {
+	ref := characters.PileRef(key)
+	return func(ctx *buttons.Context) bool {
+		_, ok := ctx.User.Character.FindInBackpack(ref)
+		return ok
 	}
 }
 

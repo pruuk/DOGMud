@@ -74,8 +74,13 @@ func TestCharInventory_StackKeysAndMarks(t *testing.T) {
 	if pack[1].Stack != pack[3].Stack {
 		t.Errorf("two plain torches must share a stack: %q vs %q", pack[1].Stack, pack[3].Stack)
 	}
-	if pack[1].Stack != pack[1].Handle {
-		t.Errorf("a stack's key is its first member's handle: %q vs %q", pack[1].Stack, pack[1].Handle)
+	// The key is items' one stack key (the deck's button key and the pile
+	// ref read it too), so it stays when the first torch leaves.
+	if want := items.StackKey(c.Items[1], false); pack[1].Stack != want {
+		t.Errorf("a stack's key is items.StackKey: %q vs %q", pack[1].Stack, want)
+	}
+	if rest := buildBackpackItems(&characters.Character{Items: c.Items[2:]}, 0); rest[1].Stack != pack[1].Stack {
+		t.Errorf("the torches' key changed when the first torch left: %q vs %q", rest[1].Stack, pack[1].Stack)
 	}
 	if pack[0].Stack == pack[2].Stack {
 		t.Errorf("a bought and a quest lantern must not share a stack (%q)", pack[0].Stack)

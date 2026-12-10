@@ -94,7 +94,7 @@ var touchScenes = []touchScene{
 		shopkeeper(t, r, 102, "Ana")
 		u.Character.Gold = 1000
 		carry(t, u, items.New(10001))
-	}, offers: []string{"sell !", "appraise !", "offer !"}, succeed: []string{"list", "buy "}},
+	}, offers: []string{"sell @pile:", "appraise @pile:", "offer @pile:"}, succeed: []string{"list", "buy "}},
 	{name: "a bank", setup: func(t *testing.T, _ *users.UserRecord, r *rooms.Room) {
 		r.IsBank = true
 		t.Cleanup(func() { r.IsBank = false })
@@ -119,14 +119,17 @@ var touchScenes = []touchScene{
 		// A locked exit too, so a lock with no Ref (an exit's) is resolved.
 		r.Exits["east"] = exit.RoomExit{RoomId: 2, Lock: gamelock.Lock{Difficulty: 5}}
 		t.Cleanup(func() { delete(r.Exits, "east") })
-		// Two swords, so Give and Plant each pick between two items and a
-		// line naming the wrong one is caught.
+		// Two swords in two piles (a bought one and a quest's copy, #940), so
+		// Give and Plant each pick between two stacks and a line naming the
+		// wrong one is caught.
+		quest := items.New(10001)
+		quest.QuestGiven = true
 		carry(t, u, items.New(10001))
-		carry(t, u, items.New(10001))
+		carry(t, u, quest)
 		// Pick lock and Defuse show only with the tools their commands need (M3).
 		carry(t, u, items.Item{ItemId: 90001, Spec: &items.ItemSpec{ItemId: 90001, Name: "lockpicks", Type: items.Lockpicks}})
 		carry(t, u, items.Item{ItemId: 90002, Spec: &items.ItemSpec{ItemId: 90002, Name: "Basic Disarm Kit", Type: items.Object}})
-	}, offers: []string{`picklock "iron chest"`, "defuse iron chest", "picklock east", "defuse east", "steal #100", "plant !", "give !"}},
+	}, offers: []string{`picklock "iron chest"`, "defuse iron chest", "picklock east", "defuse east", "steal #100", "plant @pile:", "give @pile:"}},
 	// A key holder: a locked chest and an opened exit, each with its key on
 	// the ring, so Open offers Unlock on one and Lock on the other.
 	{name: "a key holder", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
@@ -224,15 +227,14 @@ var touchScenes = []touchScene{
 		addSkeleton(t, r, 101)
 		talkative(t, 100, 101)
 	}, offers: []string{"talk #100", "talk #101"}},
-	// Give's people in the lit room: creatures, then players. The sword
-	// carries a fixed uuid so an offer can name Give's second level's line
-	// to Cordelia (@3), the players half of the list.
+	// Give's people in the lit room: creatures, then players. The sword's
+	// line names its pile, whose ref is fixed (plainSwordPile), so an offer
+	// can name Give's second level's line to Cordelia (@3), the players half
+	// of the list.
 	{name: "a lit room with two players", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
 		addPlayer(t, r)
-		sword := items.New(10001)
-		require.NoError(t, sword.UUID.UnmarshalText([]byte(litRoomSwordUUID)))
-		carry(t, u, sword)
-	}, offers: []string{"give !10001:" + litRoomSwordUUID + " @2", "give !10001:" + litRoomSwordUUID + " @3"}},
+		carry(t, u, items.New(10001))
+	}, offers: []string{"give " + plainSwordPile + " @2", "give " + plainSwordPile + " @3"}},
 	// In the dark every list is empty and Attack is dim.
 	{name: "a pitch-dark room", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
 		setLamp(t, u, r, 0, messaging.SightNone)
@@ -300,9 +302,10 @@ func raiserScene(t *testing.T, u *users.UserRecord, r *rooms.Room) {
 	buttons.SetLastCast(u.UserId, buttons.LastCast{SpellId: `raise-skeleton`, Target: ref})
 }
 
-// litRoomSwordUUID is the lit two-player scene's sword's uuid, fixed so its
-// Give lines can be named in the scene's offers.
-const litRoomSwordUUID = `1-03763dcf4df3800-01-00000000000000`
+// plainSwordPile is the pile ref of a plain Iron Sword in the pack (no
+// spoiled test reads a sword), so the lit two-player scene's offers can name
+// Give's second level's lines.
+var plainSwordPile = characters.PileRef(items.StackKey(items.Item{ItemId: 10001}, false))
 
 // fightPlayer puts user in a fight with player userId (fightWith).
 func fightPlayer(t *testing.T, user *users.UserRecord, userId int) {
@@ -586,13 +589,27 @@ func resolveHere(user *users.UserRecord, room *rooms.Room, word string) string {
 	return name
 }
 
-// carriedRef is the ref of the carried item word finds (FindItem, the
-// finder give, plant, sell, appraise, offer and disenchant use), or "".
+// carriedRef is the carried item word finds (FindItem, the finder give,
+// plant, sell, appraise, offer and disenchant use) as its button keys it:
+// for a pile ref ("@pile:<key>") the stack key of the copy it found
+// (items.StackKey with the holder's spoiled test), so a copy of another pile
+// does not match; for any other word the item's ShorthandId. "" when it
+// finds nothing.
 func carriedRef(user *users.UserRecord, word string) string {
-	if itm, _, ok := user.Character.FindItem(word); ok {
-		return itm.ShorthandId()
+	itm, _, ok := user.Character.FindItem(word)
+	if !ok {
+		return ``
 	}
-	return ``
+	if _, pile := pileKeyOf(word); pile {
+		return items.StackKey(itm, user.Character.SpoiledNow()(itm))
+	}
+	return itm.ShorthandId()
+}
+
+// pileKeyOf is the stack key a pile ref names, and whether word is one; any
+// other word is itself.
+func pileKeyOf(word string) (string, bool) {
+	return strings.CutPrefix(word, characters.PileRef(``))
 }
 
 // requireResolves is guard 1's D17 half: the object of a pressed line, found
@@ -665,14 +682,15 @@ func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l p
 		require.Contains(t, l.aria, `the `+name, "%q: its aria must name the lock", l.line)
 	case `give`, `plant`:
 		require.Len(t, words, 2, "%q: an item and a person", l.line)
-		require.Equal(t, words[0], carriedRef(user, words[0]), "%q must find the carried item it names", l.line)
+		shown, _ := pileKeyOf(words[0])
+		require.Equal(t, shown, carriedRef(user, words[0]), "%q must find the carried item it names", l.line)
 		require.Equal(t, l.ref, resolveHere(user, room, words[1]), "%q must find whom its button showed", l.line)
 		if verb == `plant` {
-			require.Equal(t, l.key, words[0], "%q must plant the item its button showed", l.line)
+			require.Equal(t, l.key, shown, "%q must plant the item its button showed", l.line)
 		} else {
-			// Give's item is chosen on the level above: the path is
-			// ["give", <item ref>] (giveLevel's Sub is the item's ref).
-			require.Equal(t, []string{`give`, words[0]}, l.path, "%q must give the item its button was chosen under", l.line)
+			// Give's stack is chosen on the level above: the path is
+			// ["give", <stack key>] (giveLevel's Sub is the stack's key).
+			require.Equal(t, []string{`give`, shown}, l.path, "%q must give the item its button was chosen under", l.line)
 		}
 	case `sell`, `appraise`, `offer`, `disenchant`:
 		require.Equal(t, l.key, carriedRef(user, rest), "%q must find the carried item its button showed", l.line)

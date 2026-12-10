@@ -1,9 +1,10 @@
 package usercommands
 
 import (
-	"strings"
+	"strconv"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/items"
 )
 
@@ -13,5 +14,62 @@ import (
 func itemFace(viewerId int, st items.Stack) *buttons.ItemFace {
 	spec := st.Item.GetSpec()
 	return &buttons.ItemFace{Name: st.Item.NameFor(viewerId), Type: string(spec.Type),
-		Subtype: string(spec.Subtype), Count: st.Count, Mark: strings.Join(st.Marks(), ", ")}
+		Subtype: string(spec.Subtype), Count: st.Count, Mark: st.Mark()}
+}
+
+// carriedPile is one stack of the backpack as a level lists it (spec 3b
+// section 1.1: one button per stack): the stack, its stable key
+// (items.Stack.Key, the key Char.Inventory's tile carries too) and its
+// first copy's candidate, which targetLabel names.
+type carriedPile struct {
+	st    items.Stack
+	key   string
+	first candidate
+}
+
+// ref is the pile ref the pile's lines name (characters.PileRef): a copy of
+// the pile is chosen when the line runs, so two quick taps act on two
+// copies, as typing the line twice would (owner ruling 2026-12-10).
+func (p carriedPile) ref() string {
+	return characters.PileRef(p.key)
+}
+
+// carriedStacks is ruleBackpack's candidates stacked by items.Stacks with
+// the player's spoiled test, the one stacking rule inventory and the panel
+// use. Only a level's items call it (Sell, Appraise, Offer, Give, Plant):
+// the top build counts ruleBackpack through its iterator and stacks nothing
+// (the cost rule).
+func carriedStacks(s *interactScan) []carriedPile {
+	carried := s.selectFor(ruleBackpack).list
+	list := make([]items.Item, len(carried))
+	for i, c := range carried {
+		list[i] = *c.item
+	}
+	var out []carriedPile
+	for _, st := range items.Stacks(list, s.user.Character.SpoiledNow()) {
+		out = append(out, carriedPile{st: st, key: st.Key(), first: carried[st.Members[0]]})
+	}
+	return out
+}
+
+// pileLabel is p's button text: the first copy's name (targetLabel) with
+// inventory's marks in brackets (markedListName), so split stacks read as
+// inventory reads them: "Firebomb (quest gear)", "Healing Salve (turned)"
+// (owner ruling 2026-12-09).
+func (s *interactScan) pileLabel(p carriedPile) string {
+	name := s.targetLabel(p.first)
+	label, _ := markedListName(p.st.Marks(), name, name, name, name)
+	return label
+}
+
+// pileItem is the button for p with no line yet: its key, its label
+// (pileLabel), its face, an aria of action with the count and the place, and
+// its press check (carriesPile: a copy of the pile is still in the pack).
+func (s *interactScan) pileItem(p carriedPile, action func(label string) string) buttons.Item {
+	label := s.pileLabel(p)
+	aria := action(label) + `, in your pack`
+	if p.st.Count > 1 {
+		aria = action(label) + `, ` + strconv.Itoa(p.st.Count) + ` of them, in your pack`
+	}
+	return buttons.Item{Key: p.key, Label: label, Aria: aria, Holds: carriesPile(p.key), Item: itemFace(s.user.UserId, p.st)}
 }

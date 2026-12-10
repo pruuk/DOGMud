@@ -98,8 +98,10 @@ func shopItem(s *interactScan) (buttons.Item, bool) {
 // dealer's stock or the items to sell, appraise or offer. Every row acts on
 // the room's merchant as typing does (owner ruling R23: one merchant a
 // room), so no line names a merchant. Offer shows only with a merchant mob
-// here, offer's own gate (offer.go:40). Each carried item is bound to the pack (carries,
-// B31); each Buy row to the dealer (Ref, seen clearly).
+// here, offer's own gate (offer.go:40). Sell, Appraise and Offer list one
+// button per carried stack, each bound to its pile in the pack (carriesPile,
+// B31), and stay open after a press; each Buy row is bound to the dealer
+// (Ref, seen clearly).
 func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	d, ok := s.dealer()
 	if !ok || !s.shopShown() {
@@ -127,12 +129,15 @@ func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	}
 	switch step := rest[0]; {
 	case step == `sell` || step == `appraise` || (step == `offer` && offers):
+		// One button per stack (carriedStacks), its line naming the pile, and
+		// the level stays open after a press (rebuilt once the line ran), so
+		// selling three rations is three taps.
 		verb := map[string]string{`sell`: `Sell`, `appraise`: `Appraise`, `offer`: `Offer`}[step]
-		lf := buttons.LevelFace{}
-		for _, c := range carried {
-			name := s.targetLabel(c)
-			lf.Items = append(lf.Items, buttons.Item{Key: c.ref, Label: name, Aria: verb + ` ` + name, Holds: c.holds(),
-				Line: step + ` ` + c.ref})
+		lf := buttons.LevelFace{Stay: true}
+		for _, p := range carriedStacks(s) {
+			it := s.pileItem(p, func(label string) string { return verb + ` ` + label })
+			it.Line = step + ` ` + p.ref()
+			lf.Items = append(lf.Items, it)
 		}
 		return lf, len(lf.Items) > 0
 	case step == `buy`:

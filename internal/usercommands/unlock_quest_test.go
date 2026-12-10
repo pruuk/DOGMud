@@ -8,6 +8,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/exit"
 	"github.com/GoMudEngine/GoMud/internal/gamelock"
+	"github.com/GoMudEngine/GoMud/internal/gametime"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/questengine"
 	"github.com/GoMudEngine/GoMud/internal/quests"
@@ -32,6 +33,11 @@ func unlockQuestFixture(t *testing.T) (*users.UserRecord, *rooms.Room) {
 	c.Timing.RoundSeconds = 4
 	c.Timing.Validate()
 	configs.SetConfigForTest(t, c)
+	// A date cached under another test's timing would put the relock
+	// deadline in the past (gamelock timerRelocked reads gametime.GetDate),
+	// so the opened lock reads locked again at once.
+	gametime.ClearDateCacheForTest()
+	t.Cleanup(gametime.ClearDateCacheForTest)
 	prevRound := util.GetRoundCount()
 	util.SetRoundCountForTest(uint64(util.RoundCountMinimum) + 1000)
 	t.Cleanup(func() { util.SetRoundCountForTest(prevRound) })

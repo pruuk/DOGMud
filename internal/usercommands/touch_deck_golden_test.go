@@ -50,7 +50,9 @@ var goldenDecks = func() []goldenDeckKind {
 // goldenNames maps each object a scene holds to a name that means the same
 // on every run: a figure or corpse by its kind and its place in what the
 // player sees (Visible's order), a carried, bandolier, worn or container
-// item by its pool and index. Ordinals in labels ("Skeleton #2") and slot
+// item by its pool and index, a pack stack's key by its place among the
+// pack's stacks ("<pile:0>"; a Spec override's key holds a pointer, which
+// changes every run). Ordinals in labels ("Skeleton #2") and slot
 // specifiers ("ring#2") are left alone: they are what the player reads. So
 // is a container's ref, its name ("wooden chest"): it is the same on every
 // run and the player reads it in arias. An id already named otherwise
@@ -85,6 +87,11 @@ func goldenNames(u *users.UserRecord, r *rooms.Room, v actions.Visible) map[stri
 	}
 	c := u.Character
 	pool(`pack`, c.Items)
+	// A pack stack's key (a stack button's key, its line's pile ref) by its
+	// place among the pack's stacks.
+	for i, st := range items.Stacks(c.Items, c.SpoiledNow()) {
+		put(st.Key(), fmt.Sprintf(`<pile:%d>`, i))
+	}
 	pool(`bandolier`, c.PotionItems)
 	pool(`bag`, c.GetComponentBagContents())
 	pool(`worn`, c.GetAllWornItems())

@@ -397,10 +397,11 @@ func TestInteract_Give(t *testing.T) {
 	t.Cleanup(func() { user.Character.RemoveItem(sword) })
 	require.True(t, interactItems(t, user, room)["give"].Opens)
 	what := interactItems(t, user, room, "give")
-	require.True(t, what[sword.ShorthandId()].Opens)
-	whom := interactItems(t, user, room, "give", sword.ShorthandId())
-	require.Equal(t, "give "+sword.ShorthandId()+" #100", whom["#100"].Line)
-	require.Equal(t, "give "+sword.ShorthandId()+" @2", whom["@2"].Line)
+	key, ref := pileOf(user, sword)
+	require.True(t, what[key].Opens)
+	whom := interactItems(t, user, room, "give", key)
+	require.Equal(t, "give "+ref+" #100", whom["#100"].Line)
+	require.Equal(t, "give "+ref+" @2", whom["@2"].Line)
 	require.Contains(t, whom["#100"].Aria, "Give ")
 	require.Contains(t, whom["#100"].Aria, " to Skeleton")
 	require.Equal(t, "Skeleton", whom["#100"].Label, "the person's name on the button (B21)")
@@ -426,7 +427,8 @@ func TestInteract_StealAndPlant(t *testing.T) {
 	t.Cleanup(func() { user.Character.SetSkill(string(skills.Skullduggery), 0) })
 	require.Equal(t, "steal #100", interactItems(t, user, room, "steal")["#100"].Line)
 	require.True(t, interactItems(t, user, room, "plant")["#100"].Opens)
-	require.Equal(t, "plant "+sword.ShorthandId()+" #100", interactItems(t, user, room, "plant", "#100")[sword.ShorthandId()].Line)
+	key, ref := pileOf(user, sword)
+	require.Equal(t, "plant "+ref+" #100", interactItems(t, user, room, "plant", "#100")[key].Line)
 }
 
 // shopkeeper puts a merchant mob named name in room as instance id, selling
@@ -465,8 +467,9 @@ func TestInteract_Shop(t *testing.T) {
 	for _, it := range buy {
 		require.Equal(t, "buy Iron Sword", it.Line, "as typed: buy deals with the room's merchant")
 	}
-	sell := interactItems(t, user, room, "shop", "sell")[sword.ShorthandId()]
-	require.Equal(t, "sell "+sword.ShorthandId(), sell.Line)
+	key, ref := pileOf(user, sword)
+	sell := interactItems(t, user, room, "shop", "sell")[key]
+	require.Equal(t, "sell "+ref, sell.Line)
 	ctx := interactCtx(user, room)
 	require.True(t, sell.Holds(ctx))
 	user.Character.RemoveItem(sword)
