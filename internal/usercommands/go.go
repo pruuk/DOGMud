@@ -53,6 +53,12 @@ func unlockExit(user *users.UserRecord, room *rooms.Room, exitName string, exitI
 	room.SetExitLock(exitName, false)
 }
 
+// voidStartExit is the name of The Void's (room -1's) one exit. Go runs
+// Start for it instead of moving, so every way of taking it (typed `start`,
+// `go start`, the deck's other-exits button) begins the game (spec 3b
+// section 1.3, owner 2026-12-09).
+const voidStartExit = "start"
+
 // PartyFollowLostLine is what a party member reads when the leader leaves
 // and the member cannot see them go (owner ruling 2026-10-17).
 const PartyFollowLostLine = `You can't see where the party leader went, so you stay here.`
@@ -89,6 +95,14 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 	// "not recognized" instead of a confusing "can't do that in combat" message.
 	if exitName == `` && !actions.IsCompassDirection(rest) {
 		return false, nil
+	}
+
+	// The Void's one exit is `start` (spec 3b section 1.3, owner
+	// 2026-12-09): taking it, typed, by `go start` or by its button,
+	// begins the game rather than moving. Typed `start` reaches here too,
+	// since a word that names an exit becomes `go <exit>` first.
+	if room.RoomId == -1 && exitName == voidStartExit {
+		return Start(``, user, room, flags)
 	}
 
 	if user.Character.IsInCombat() {

@@ -7,7 +7,7 @@ description: Darkness in every direction, no floor, no edge, no sound but the
   anywhere. The world is waiting for you to step into it.
 biome: ether
 exits:
-  drift:
+  start:
     roomid: -1
 idlemessages:
 - Type <ansi fg="command">look</ansi> to look around.
