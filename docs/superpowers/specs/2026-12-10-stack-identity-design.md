@@ -46,6 +46,11 @@ made, so every copy taken out is a clone of the first one put in:
 | F14 | A shop melts a sold non-affixed item into a count by item id (crafted identity lost on resale): out of scope here, recorded on issue #533 | `internal/actions/sell.go:363-376` |
 | F15 | `buy.go:628` already gives a shelved copy a fresh id with `items.NewItemUUID()` | `internal/actions/buy.go:628` |
 | F16 | Storage capacity and the monthly fee count slots (`SlotCount`) | `internal/usercommands/storage.go:99-186`, `internal/hooks/StorageFee_MonthlyCharge.go:42-131`, `auctions.go:1192` |
+| F17 | A player auction lists one item (`StartAuction(matchItem)`); only a lot seized from an unpaid storage slot holds several units (`SeizedLot.Count`) | `modules/auctions/auctions.go:511`, `:528-537` |
+| F18 | `LastUsedRound` is written on use (`inventory.go:335`, `:432`); `StashedBy` only by `stash` and cleared by the stasher's `get`; nothing in Go assigns `DropChance` (read by `ShouldDrop`, `items.go:119`) | grep `DropChance *=\|StashedBy *=\|LastUsedRound *=` |
+| F19 | `SetAdjective` turns a nil `Adjectives` into `[]string{}` even when removing one, so an untouched copy (nil) and an added-then-removed copy (empty) differ until a save and load | `internal/items/items.go:140-157` |
+| F20 | `AgingAt` treats `CraftedRound == 0` as never aging, and whether a spec ages is read from its live aging thresholds | `internal/items/aging.go:25-27`, `:69-82` |
+| F21 | `storageRemoveQuiet` acquires first and ignores `RemoveItem`'s result | `internal/usercommands/storage.go:454-460` |
 
 ## Design
 
@@ -55,39 +60,64 @@ made, so every copy taken out is a clone of the first one put in:
 `StackKey` both derive from it, so the two can never disagree (today they are two hand-kept lists;
 F1, F2).
 
-**What it compares:** every saved field of `Item` (F4), except:
+**How it works.** The identity function walks `Item`'s fields by reflection and encodes each one,
+skipping only the fields in one ignore set, each with its reason in the code. There is no second
+list of compared fields to drift (review A-001): a field added later (the crafting rework's
+materials, mods, generated description) is compared by default.
 
-- `UUID`: the one thing a stack abstracts over;
-- `tempDataStore`: unsaved scratch;
-- `CraftedRound` when the item's spec does not age (F8): crafted ingots or arrows from the same
-  maker at the same skill keep stacking; potions and food from different rounds do not (owner A).
+**The ignore set:**
 
-So `MakerName`, `CraftSkill`, `Adjectives`, `EnchantUses`, `EnchantBaseline` (by value), `Affixed`,
-`Uncursed`, `Enchantments`, `ReservePool`, `Blob`, `LastUsedRound`, `Loaded`, `DropChance`,
-`StashedBy`, `DetuneMigrated` and the bauble-placement fields join the ones compared today. `Spec`
-stays compared by identity, as now (a copy with its own stats never stacks).
+| Field | Why it never splits a stack |
+|---|---|
+| `UUID` | The one thing a stack abstracts over |
+| `tempDataStore` | Unsaved scratch |
+| `CraftedRound`, except on food, drink and potions | Owner A: "for things that age, made in the same round". Decided by the item's kind, not its live aging thresholds, so a later `aging:` on a food cannot reopen the refresh on slots merged before it (F20; review A-005). Crafted ingots and arrows from one maker at one skill keep stacking |
+| `Loaded` | Ranged weapons only, never a stacking kind; comparing it would split a loaded bow from an unloaded one on the panel, a change the owner did not rule on (review A-007) |
+| `DropChance` | Read only when a mob dies holding the item; nothing assigns it (F18) |
+| `StashedBy` | Set only while the item lies stashed, cleared when the stasher takes it (F18) |
+| `DetuneMigrated` | A one-time migration marker |
+| `BaubleSpot`, `BaubleHousehold`, `BaubleLeftAt` | Placement of a found bauble, cleared once anyone carries it (`items.go:69-71`) |
 
-**The guard.** A test walks `Item`'s fields by reflection and fails unless each one is named in the
-compared list or the ignored list with its reason. A field added later (the crafting rework's
-materials, mods, generated description) fails it until someone decides.
+Everything else is compared: `MakerName`, `CraftSkill`, `Adjectives`, `EnchantUses`,
+`EnchantBaseline`, `Affixed`, `Uncursed`, `Enchantments`, `ReservePool`, `Blob` and `LastUsedRound`
+join the fields compared today. `Spec` stays compared by identity, as now (a copy with its own stats
+never stacks). `LastUsedRound` is compared like `Uses`: both change when a copy is used, and merging
+them would hand one copy's cooldown to the others.
 
-**The key.** `StackKey` becomes an opaque fixed-length hex digest of the identity plus the spoiled
-flag (it still holds only lowercase hex, so the pile ref survives a typed line, F2). `Stacks`
+**Normal forms** (review A-002, A-004): an empty and a nil slice encode the same (F19); slices keep
+their order and encode each element length-prefixed, so `["a b"]` and `["a","b"]` differ; pointer
+fields other than `Spec` (`EnchantBaseline`) encode by value.
+
+**The key.** `SameStack(a, b)` is identity equality; `StackKey` is an opaque fixed-length lowercase
+hex digest of the identity plus the spoiled flag (the pile ref survives a typed line, F2). `Stacks`
 computes each item's identity once per call, not once per comparison.
 
 ### 2. Storage
 
 - **Format unchanged:** one copy and a count. A slot now holds only exact twins, so the copy it
   hands out is right.
-- **Each copy taken out of a slot that still holds more gets a fresh id** (`items.NewItemUUID`,
-  F15). One storage method owns this; `storageRemoveQuiet` (taking out, the craft pull) uses it (F9).
-- **Auctions:** each unit of a lot after the first gets a fresh id (F10).
+- **A copy that leaves a group gets a fresh id** through one helper in `internal/items` beside
+  `NewItemUUID` (review A-012), called by storage, auction delivery and `buy.go:628` (F15).
+- **Taking out is one storage method, atomic** (review A-009, F21): it removes the unit from its
+  slot and returns the copy to hand out (a fresh id when the slot still holds more; the slot's own
+  item when it was the last). `storageRemoveQuiet` (taking out, the craft pull, F9) gives that copy
+  to the player and puts it back in storage if they cannot carry it.
+- **Auctions:** a player lists one item (F17); a seized lot's units after the first get fresh ids
+  (F10).
 - **Reload** removes the bundle at the index it used (F11).
+- **Slots merged before the fix** stay as they are (review A-006): their lost names and rounds are
+  stored nowhere, and the owner accepted the window until deploy.
 
 ### 3. The floor list
 
 `look`'s floor list groups with `items.Stacks` (F12), so the floor, the pack, the panel, the deck
-and storage share one rule. A quest copy and a bought copy on the floor become two lines.
+and storage share one rule. What changes on the floor (review A-003): a quest copy and a bought
+copy, part-used and full copies, different makers or brews, and affixed loot each get their own
+line. Today two different affixed swords on the floor ("keen" and "heavy") show as one line with
+the first one's name and "(x2)"; after this they show as two lines, each with its own name. Two
+affixed swords that share a prefix show as two lines with the same name, as the inventory panel
+already shows them as two tiles. Each floor line keeps the row's marks (`Stack.Marks`: turned,
+quest gear) after the name, as `inventory` does.
 
 ### What players see
 
@@ -102,14 +132,25 @@ and storage share one rule. A quest copy and a bought copy on the floor become t
 
 ## Tests
 
-- The field guard (section 1), shown able to fail by adding a field to a test copy of the list.
+- **Field by field** (review A-001, A-004): for every field of `Item`, two twin copies with only
+  that field changed are not `SameStack` and have different `StackKey`s, unless the field is in
+  the ignore set, where they are `SameStack` with equal keys. For every pair,
+  `SameStack(a, b) == (StackKey(a) == StackKey(b))`. The table covers `CraftedRound` on a potion
+  and on an ingot, equal-valued but distinct `EnchantBaseline` pointers, and the two `Adjectives`
+  splits above.
+- Normal form: a copy given an adjective and then had it removed stacks with one never given any.
 - Own components: deposit your component then someone else's; take both out; only yours passes
   `CheckOwnComponents`.
 - Potions: deposit a fresh one then an old one; each comes out with its own `CraftedRound` and
   `CraftSkill`.
+- Food that does not age today, crafted in different rounds, does not share a slot.
 - Ingots: same maker and skill, different rounds, stack in one slot.
-- Ids: two copies taken from one slot have different `UUID`s; an auction lot of 3 delivers 3 ids.
-- Reload: with twins in the pack, the emptied bundle is the one removed.
+- Ids: every copy taken from one slot, by `storage` and by the craft pull, has its own `UUID`, and
+  the slot's count falls by one each time; a seized lot of 3 delivers 3 ids; a take-out the player
+  cannot carry leaves storage as it was.
+- Reload: two bundles built in the test with the same `ItemId` and `UUID`, `Uses` 1 and 5; after
+  the reload that empties the first, one bundle remains and it has `Uses` 5. Run once against the
+  unfixed code to see it fail (review A-008).
 - Floor: a quest copy and a bought copy lie on two lines.
 - Existing `Stacks`, `StackKey`, pile ref, panel and deck tests pass unchanged except where a key's
   text was pinned.
@@ -118,7 +159,9 @@ and storage share one rule. A quest copy and a bought copy on the floor become t
 
 | Decision | Why | If wrong |
 |---|---|---|
-| Compare every saved field except three, rather than adding only maker, skill and round | A narrow list is how this bug happened; the guard makes the default safe for the crafting rework | Name fields to ignore; each goes in the ignored list with a reason |
+| Compare every saved field except a short ignore set, rather than adding only maker, skill and round | A narrow list is how this bug happened; a new field is compared by default | Name fields to ignore; each goes in the ignore set with a reason |
+| `CraftedRound` is compared on food, drink and potions by kind, not by whether the spec ages now | Owner A's "things that age" read so a later aging change cannot reopen the refresh (review A-005) | Read the live aging thresholds instead |
+| `Loaded`, `DropChance`, `StashedBy`, `DetuneMigrated` and the bauble placement fields are ignored | None tells two copies apart in play; `Loaded` would split bows on the panel, which the owner did not rule on | Compare them |
 | `SameStack` and `StackKey` derive from one identity; the key becomes a digest | Two hand-kept lists can drift; a digest keeps the pile ref's character set | Keep the readable dotted key and extend it field by field |
 | Fresh ids for units taken out of a slot; the slot keeps its own | Mirrors `buy.go:628`; ids are unsaved, so nothing on disk changes | Fresh id for every unit |
 | No repair of slots already merged | The lost names and rounds are not stored anywhere | None possible |
