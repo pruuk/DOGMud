@@ -380,6 +380,19 @@ Things worth knowing before touching it:
   `updateStatusPanel` renders the chips, and `evalTriggerCondition` reads the
   same map to gate a `status`-kind trigger by condition name.
 
+## Char.Inventory: stack keys and marks (touch 3b-0a, 2026-12-10)
+
+`Char.Inventory`'s pack, bandolier and bag items are built by `stackItems`
+(`gmcp.Char.go`; `buildBackpackItems`, `buildBandolierContainer`,
+`buildComponentBagContainer`), which runs `items.Stacks` over the list (the
+character's `SpoiledNow` for the pack and bandolier, nil for the bag). Each
+item's `stack` is the handle of its stack's first member, and `mark` is that
+stack's `items.Stack.Marks` joined by ", " ("turned", "quest gear"), the same
+words `inventory` prints. `name` stays the plain name (the web client picks
+the icon by name). Worn slots carry no `stack`. The web panel draws one tile
+per `stack` (`invStackItems` in `webclient-pure.html`). Tested by
+`gmcp.Char_inventory_stack_test.go` and `tools/jstest/inv-stack.test.js`.
+
 ## Char.Enemies: sight-gated (M4d PR 2, 2026-09-20)
 
 `Char.Enemies` (`gmcp.Char.go`) lists every mob fighting in the viewer's

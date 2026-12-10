@@ -139,6 +139,11 @@ package main.
   recipe's station is carried by some room, every player spell's school is
   one of the five Cast lists. `touch_label_guard_test.go` gains the spell
   words (one line, apart within a school), read from the spell data.
+- **Inventory mark shapes** (#779 plan 3b-0a, owner 2026-12-10).
+  `inv_mark_shapes_guard_test.go`: every word `items.Stack.Marks` can send
+  (`SpoiledListTag`, `QuestGearListTag`) is a key of the panel's
+  `INV_MARK_SHAPES` table in `webclient-pure.html`, so a renamed word never
+  falls back to the plain dot unnoticed.
 - **Room noun guards** (#779 slice 3n). They hold the owner's noun rulings,
   whose authority is `docs/worldbuilding/noun-label-rulings.md` (a noun is a
   thing in the room, never the room itself; never an exit or container of

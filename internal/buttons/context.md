@@ -62,7 +62,14 @@ when empty; plan 3e E8, Q2) names why the client draws the hazard edge
 position puts a cast at risk, on Cast and on the Stand brought forward. It
 comes from `Face.Warn` (`placedButton`, so top, shortcut, Flee and side
 buttons alike) or `Item.Warn` (`buildLevel`, and `foldedTap` keeps it on a
-screen reader's folded tap); `Signature` quotes it. `Button.Icon` names
+screen reader's folded tap); `Signature` quotes it. `Button.Item` (json
+`item`, omitted when nil; plan 3b-0a) is an `*ItemFace` (Name, Type, Subtype,
+Count, Mark) from `Item.Item`: the item a level button stands for, so the
+client draws its item icon and a count badge (none at Count 1); Mark is
+inventory's words for a split stack. `usercommands.itemFace` is the one
+builder. `buildLevel` and `foldedTap` copy it; `Signature` does not read it,
+because only top-level buttons (built from a `Face`, which has no item) are
+signed. `Button.Icon` names
 either a line icon the client draws (`stairs-up`, `lock`, ...) or a raster
 icon as `art:<set>/<name>` (plan 3e M5, E2: `art:spells/conviction-spike`,
 `art:schools/elemental`), which the client draws from

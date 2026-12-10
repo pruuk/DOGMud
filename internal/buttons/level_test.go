@@ -1,6 +1,7 @@
 package buttons
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -553,4 +554,39 @@ func TestLevels_AShortcutItemNamesAKindFromTheClosedList(t *testing.T) {
 	}, "an item not seen is checked too")
 	require.Panics(t, func() { open(Item{Label: "Look", Kind: "hint", Line: "look"}) }, "a kind on a fixed item")
 	require.Panics(t, func() { open(Item{Label: "Look", Home: "pinned", Line: "look"}) }, "a home outside fixed and shortcut")
+}
+
+// Plan 3b-0a Task 4: an item's face reaches its Button (and a screen
+// reader's folded tap); an item without one sends no "item" key.
+func TestLevels_AnItemsFaceReachesItsButtonAndItsFoldedTap(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	face := &ItemFace{Name: "Veilbloom Petal", Type: "object", Subtype: "", Count: 97, Mark: "turned"}
+	t.Cleanup(RegisterForTest(FuncProvider{SlotName: RoleInteract,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Interact", Opens: true}, true },
+		LevelFunc: func(_ *Context, d Descriptor) (LevelFace, bool) {
+			if len(d.Path) == 1 && d.Path[0] == "more" {
+				return LevelFace{Items: []Item{{Key: "list", Label: "List", Line: "list"}}}, true
+			}
+			return LevelFace{Items: []Item{
+				{Key: "petal", Label: "Petal", Line: "look petal", Item: face, LongSub: "more"},
+				{Key: "rest", Label: "Rest", Line: "rest"},
+			}}, true
+		}}))
+	ctx := ctxFor(viewer, room, upright)
+	first := Open(ctx, RoleId(viewer.UserId, RoleInteract), 1, false).Level
+	petal, rest := itemByKey(t, ctx, first, "petal"), itemByKey(t, ctx, first, "rest")
+	require.Equal(t, face, petal.Item)
+	require.Nil(t, rest.Item)
+	withFace, err := json.Marshal(petal)
+	require.NoError(t, err)
+	require.Contains(t, string(withFace), `"item":{"name":"Veilbloom Petal","type":"object","subtype":"","count":97,"mark":"turned"}`)
+	without, err := json.Marshal(rest)
+	require.NoError(t, err)
+	require.NotContains(t, string(without), `"item"`)
+
+	ctx.ScreenReader = true
+	first = Open(ctx, RoleId(viewer.UserId, RoleInteract), 2, false).Level
+	folded := Open(ctx.Fresh(), itemByKey(t, ctx, first, "petal").Id, 3, false).Level
+	require.Equal(t, "Petal", folded.Items[0].Label, "premise: the folded tap")
+	require.Equal(t, face, folded.Items[0].Item, "the folded tap keeps the face")
 }

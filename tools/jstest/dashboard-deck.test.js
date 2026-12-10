@@ -901,4 +901,8 @@ D.applyDeck();
 check('a refused report is sent again', refused.length, 2);
 D.setDeckSender(function (id) { pressed.push(id); }, function (line) { typed.push(line); });
 
+// The inventory tile's quest gear mark draws the Quests tab's own icon.
+check('panelIcon gives a tab\'s icon paths, null for no tab',
+    [Array.isArray(D.panelIcon('quests')) && D.panelIcon('quests').length > 0, D.panelIcon('nope')], [true, null]);
+
 process.exit(failures ? 1 : 0);

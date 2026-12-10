@@ -92,7 +92,7 @@ func TestThrowCostRefusalPreservesExactItemAndCombatState(t *testing.T) {
 	targetHealthBefore := target.Character.Health
 	progressionBefore := user.Character.GetSkillUseCount(string(skills.Skullduggery))
 
-	handled, err := Throw(characters.ItemHandleSigil+selected.UUID.String(), user, room, 0)
+	handled, err := Throw(items.ItemHandleSigil+selected.UUID.String(), user, room, 0)
 	require.NoError(t, err)
 	require.True(t, handled)
 
@@ -129,7 +129,7 @@ func TestThrowCostPaidAdmissionConsumesOnlySelectedStack(t *testing.T) {
 	mobs.SetInstanceForTest(target.InstanceId, nil)
 	user.Character.Stamina = 100
 
-	handled, err := Throw(characters.ItemHandleSigil+selected.UUID.String(), user, room, 0)
+	handled, err := Throw(items.ItemHandleSigil+selected.UUID.String(), user, room, 0)
 	require.NoError(t, err)
 	require.True(t, handled)
 
@@ -157,7 +157,7 @@ func TestThrowCostPaidAdmissionStaleItemDoesNotConsumeReplacement(t *testing.T) 
 	}
 	t.Cleanup(func() { admitThrowCost = originalAdmit })
 
-	handled, err := Throw(characters.ItemHandleSigil+selected.UUID.String(), user, room, 0)
+	handled, err := Throw(items.ItemHandleSigil+selected.UUID.String(), user, room, 0)
 	require.NoError(t, err)
 	require.True(t, handled)
 
@@ -180,7 +180,7 @@ func TestThrowCostPaidAdmissionStaleCooldownPreservesItem(t *testing.T) {
 	}
 	t.Cleanup(func() { admitThrowCost = originalAdmit })
 
-	handled, err := Throw(characters.ItemHandleSigil+selected.UUID.String(), user, room, 0)
+	handled, err := Throw(items.ItemHandleSigil+selected.UUID.String(), user, room, 0)
 	require.NoError(t, err)
 	require.True(t, handled)
 
@@ -213,7 +213,7 @@ func TestThrowCostPaidAdmissionStaleTargetDoesNotResolveReplacement(t *testing.T
 	}
 	t.Cleanup(func() { admitThrowCost = originalAdmit })
 
-	handled, err := Throw(characters.ItemHandleSigil+selected.UUID.String(), user, room, 0)
+	handled, err := Throw(items.ItemHandleSigil+selected.UUID.String(), user, room, 0)
 	require.NoError(t, err)
 	require.True(t, handled)
 

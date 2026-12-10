@@ -1,5 +1,12 @@
 # DOGMud Patch Notes
 
+## 2026-12-10: Items by touch
+
+- On a phone or tablet, items on the buttons now show their pictures, with a count for a pile. This covers the shop, and the lists of what you carry under Interact.
+- Tap a pile again to sell, give or store another one from it. The list stays open until you leave it.
+- You can put things into storage and take them out from the buttons. Put in lists what you can store. Take out lists what is in storage.
+- The inventory panel now keeps a quest's copy of an item apart from one you bought, and marks it with the Quests icon in the tile's corner (spoiled food gets its own mark). Its menu and tooltip say "quest gear". Dropping the bought copy from its tile leaves the quest copy in your pack. `inventory` reads the same way as the panel.
+
 ## 2026-12-09: Quests count what you did early
 
 - In the first lessons and in the Pothole Coulee's training and job quests, a kill or a lesson you do before you were asked now counts when you are asked. The game tells you it counted, and points you to what is left.

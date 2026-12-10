@@ -1,9 +1,12 @@
 package items
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func init() {
@@ -109,4 +112,127 @@ func TestIsStackable_Ammo(t *testing.T) {
 func TestIsStackable_Botanical(t *testing.T) {
 	spec := GetItemSpec(507)
 	assert.True(t, spec.IsStackable())
+}
+
+// ─── Stacks ──────────────────────────────────────────────────────────────────
+
+func TestStacks_GroupsBySameStackInFirstSeenOrder(t *testing.T) {
+	a, b := Item{ItemId: 501}, Item{ItemId: 502}
+	q := Item{ItemId: 501, QuestGiven: true}
+	got := Stacks([]Item{a, b, a, q, a}, nil)
+	require.Len(t, got, 3)
+	require.Equal(t, 3, got[0].Count)
+	require.Equal(t, 502, got[1].Item.ItemId)
+	require.True(t, got[2].Item.QuestGiven, "a quest copy is its own stack (#940)")
+}
+
+func TestStacks_Members(t *testing.T) {
+	a, b := Item{ItemId: 501}, Item{ItemId: 502}
+	got := Stacks([]Item{a, b, a, a}, nil)
+	require.Len(t, got, 2)
+	require.Equal(t, []int{0, 2, 3}, got[0].Members)
+	require.Equal(t, []int{1}, got[1].Members)
+}
+
+func TestStacks_SpoiledSplits(t *testing.T) {
+	// Two potions SameStack calls identical (only their UUIDs differ), so
+	// only the spoiled check can split them: the test fails without it.
+	fresh, old := New(502), New(502)
+	require.NotEqual(t, fresh.UUID, old.UUID, "premise: two instances")
+	require.True(t, SameStack(fresh, old), "premise: identical but for the instance")
+	spoiled := func(i Item) bool { return i.UUID == old.UUID }
+	got := Stacks([]Item{fresh, old, fresh}, spoiled)
+	require.Len(t, got, 2)
+	require.Equal(t, 2, got[0].Count)
+	require.False(t, got[0].Spoiled)
+	require.True(t, got[1].Spoiled)
+}
+
+func TestStacks_NilSpoiledNeverMarksSpoiled(t *testing.T) {
+	fresh, old := New(502), New(502)
+	got := Stacks([]Item{fresh, old}, nil)
+	require.Len(t, got, 1)
+	require.Equal(t, 2, got[0].Count)
+	require.False(t, got[0].Spoiled)
+}
+
+// Marks name what tells a stack from a same-named one, in inventory's row
+// order: turned, then quest gear.
+func TestStackMarks(t *testing.T) {
+	assert.Empty(t, Stack{Item: Item{ItemId: 501}}.Marks())
+	assert.Equal(t, []string{QuestGearListTag}, Stack{Item: Item{ItemId: 501, QuestGiven: true}}.Marks())
+	assert.Equal(t, []string{SpoiledListTag}, Stack{Item: Item{ItemId: 501}, Spoiled: true}.Marks())
+	assert.Equal(t, []string{"turned", "quest gear"}, Stack{Item: Item{ItemId: 501, QuestGiven: true}, Spoiled: true}.Marks())
+	assert.Equal(t, "turned, quest gear", Stack{Item: Item{ItemId: 501, QuestGiven: true}, Spoiled: true}.Mark())
+}
+
+// StackKey agrees with SameStack on every field it compares: two items
+// share a key exactly when SameStack holds, over a base item and one variant
+// per field (a twin and a shared Spec override pointer included). It fails
+// when StackKey drops a field SameStack reads.
+func TestStackKey_AgreesWithSameStack(t *testing.T) {
+	shared := &ItemSpec{ItemId: 502, Name: "renamed"}
+	variants := []Item{
+		{ItemId: 502, Uses: 2},
+		{ItemId: 502, Uses: 2, UUID: New(502).UUID}, // a twin: another instance
+		{ItemId: 501, Uses: 2},
+		{ItemId: 502, Uses: 3},
+		{ItemId: 502, Uses: 2, Bauble: "Ring.One"},
+		{ItemId: 502, Uses: 2, Bauble: "ring.one"},
+		{ItemId: 502, Uses: 2, Preserved: true},
+		{ItemId: 502, Uses: 2, QuestGiven: true},
+		{ItemId: 502, Uses: 2, EnchantType: "Fire"},
+		{ItemId: 502, Uses: 2, EnchantTier: 1},
+		{ItemId: 502, Uses: 2, BottleMultiplier: 0.5},
+		{ItemId: 502, Uses: 2, BottleMultiplier: 0.75},
+		// Within 1e-9 of each other, across a rounding boundary (review
+		// A-004): one quantisation decides both rules, so they agree.
+		{ItemId: 502, Uses: 2, BottleMultiplier: 1.0000000004},
+		{ItemId: 502, Uses: 2, BottleMultiplier: 1.0000000006},
+		{ItemId: 502, Uses: 2, Spec: shared},
+		{ItemId: 502, Uses: 2, Spec: shared}, // the same override pointer stacks
+		{ItemId: 502, Uses: 2, Spec: &ItemSpec{ItemId: 502, Name: "renamed"}},
+	}
+	for i, a := range variants {
+		for j, b := range variants {
+			assert.Equal(t, SameStack(a, b), StackKey(a, false) == StackKey(b, false),
+				"variants %d and %d: %q vs %q", i, j, StackKey(a, false), StackKey(b, false))
+		}
+	}
+}
+
+// A Spec override's key keeps its identity but never shows its address,
+// since the key goes to the client (review A-002): no %p form, no hex
+// digits of the pointer, only the key's own characters.
+func TestStackKey_SpecOverrideHidesItsAddress(t *testing.T) {
+	spec, other := &ItemSpec{ItemId: 502, Name: "renamed"}, &ItemSpec{ItemId: 502, Name: "renamed"}
+	k := StackKey(Item{ItemId: 502, Spec: spec}, false)
+	assert.Equal(t, k, StackKey(Item{ItemId: 502, Spec: spec}, false), "one override, one key")
+	assert.NotEqual(t, k, StackKey(Item{ItemId: 502, Spec: other}, false), "two overrides, two keys")
+	addr := fmt.Sprintf("%p", spec)
+	assert.NotContains(t, k, addr)
+	assert.NotContains(t, k, strings.TrimPrefix(addr, "0x"))
+	assert.Regexp(t, `^[0-9a-f.x-]+$`, k)
+}
+
+// The spoiled split is part of the key, as Stacks keeps it apart.
+func TestStackKey_SpoiledSplits(t *testing.T) {
+	it := Item{ItemId: 502}
+	assert.NotEqual(t, StackKey(it, false), StackKey(it, true))
+}
+
+// A stack's key survives its first copy leaving and the list being rebuilt,
+// and it is one lowercase word: a typed line that lowercases (give, plant)
+// or splits on spaces keeps it whole.
+func TestStackKey_StableAndOneLowercaseWord(t *testing.T) {
+	a, b, c := New(502), New(502), New(502)
+	a.EnchantType, b.EnchantType, c.EnchantType = "Frost Bite", "Frost Bite", "Frost Bite"
+	before := Stacks([]Item{a, b, c}, nil)
+	after := Stacks([]Item{b, c}, nil)
+	require.Len(t, before, 1)
+	require.Len(t, after, 1)
+	assert.Equal(t, before[0].Key(), after[0].Key())
+	k := before[0].Key()
+	assert.Equal(t, strings.ToLower(k), k)
+	assert.NotContains(t, k, " ")
 }

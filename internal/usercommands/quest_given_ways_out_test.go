@@ -113,10 +113,12 @@ func TestQuestGear_DropTakesTheBoughtCopyFirst(t *testing.T) {
 // The inventory marks a quest copy's row (items.SameStack keeps it off a
 // bought copy's row; internal/items/quest_given_stack_test.go).
 func TestQuestGear_InventoryRowIsMarked(t *testing.T) {
-	name, formatted := questGearListName(questGearCopy(), "Firebomb", `<ansi fg="itemname">Firebomb</ansi>`)
+	quest := items.Stack{Item: questGearCopy(), Count: 1}
+	name, formatted := markedListName(quest.Marks(), "Firebomb", "Firebomb", "Firebomb", `<ansi fg="itemname">Firebomb</ansi>`)
 	assert.Equal(t, "Firebomb (quest gear)", name)
 	assert.Equal(t, `<ansi fg="itemname">Firebomb</ansi> <ansi fg="uses-left">(quest gear)</ansi>`, formatted)
-	name, _ = questGearListName(boughtCopy(), "Firebomb", `<ansi fg="itemname">Firebomb</ansi>`)
+	bought := items.Stack{Item: boughtCopy(), Count: 1}
+	name, _ = markedListName(bought.Marks(), "Firebomb", "Firebomb", "Firebomb", `<ansi fg="itemname">Firebomb</ansi>`)
 	assert.Equal(t, "Firebomb", name)
 }
 

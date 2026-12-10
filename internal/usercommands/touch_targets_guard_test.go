@@ -41,6 +41,7 @@ var guardDeck = goldenDecks[0].deck
 // (the enchant slot pick), named now so the list is closed once.
 var knownHoldsBuilders = map[string]string{
 	`carries`:         `a carried item is still in the backpack`,
+	`carriesPile`:     `a copy of a carried pile is still in the backpack (one button per stack)`,
 	`carriedAnywhere`: `a carried item is still in the backpack or the bandolier`,
 	`findsItem`:       `identify still finds the item (the component bag too)`,
 	`inContainer`:     `a container is here, unlocked, and still holds the item`,
@@ -50,6 +51,8 @@ var knownHoldsBuilders = map[string]string{
 	`castable`:        `the spell is still one the deck lists`,
 	`rhetoricHolds`:   `the Rhetoric move is still listed`,
 	`hasNoun`:         `the room still has the noun, or the found hidden noun (3n)`,
+	`storesPile`:      `storage add still stores a copy of the pile, from the pack or the bag (Put in)`,
+	`inStorage`:       `storage still holds the slot the handle names (Take out)`,
 }
 
 // unboundItems are the pressable level items that name no object a test
@@ -111,8 +114,9 @@ func unboundReason(t *testing.T, room *rooms.Room, line string) (string, bool) {
 
 // itemBinding is one object a level item's press depends on, read from the
 // item's text: a room object ("ref"), an item of one of goldenNames' pools
-// ("pool"), a recipe ("recipe"), or a room noun or found hidden noun by its
-// key ("noun", 3n). id names the object by meaning
+// ("pool"), a pack stack named by its pile ref or key ("pile"), a recipe
+// ("recipe"), or a room noun or found hidden noun by its key ("noun", 3n).
+// id names the object by meaning
 // (goldenNames: "<creature:2>", "<corpse:3>", "<pack:0>"; a container or a
 // recipe as it is), so a fresh build of the scene, whose corpses and items
 // carry new ids, finds the same object.
@@ -140,8 +144,9 @@ func rawId(t *testing.T, names map[string]string, name string) string {
 }
 
 // poolPrefixes are goldenNames' pool names: the backpack, the bandolier,
-// the component bag, the worn slots, and a container's contents.
-var poolPrefixes = []string{`<pack:`, `<bandolier:`, `<bag:`, `<worn:`, `<in:`}
+// the component bag, the worn slots, storage's slots, and a container's
+// contents.
+var poolPrefixes = []string{`<pack:`, `<bandolier:`, `<bag:`, `<worn:`, `<stored:`, `<in:`}
 
 // isPoolName reports whether a goldenNames name is a pool item's.
 func isPoolName(name string) bool {
@@ -185,6 +190,15 @@ func expectedBindings(t *testing.T, it buttons.Item, path []string, seen actions
 	for _, id := range slices.Sorted(maps.Keys(names)) {
 		if n := names[id]; id != `` && isPoolName(n) && (strings.Contains(it.Line, id) || strings.Contains(it.Key, id)) {
 			add(itemBinding{`pool`, n})
+		}
+	}
+	// A pack stack (goldenNames' "<pile:N>") its line's pile ref or its key
+	// names, read from the canonical text, so a key that starts another
+	// (a Spec override's longer key) never counts for it.
+	named := canonical(it.Line+` `+it.Key, names)
+	for _, n := range slices.Sorted(maps.Values(names)) {
+		if strings.HasPrefix(n, `<pile:`) && strings.Contains(named, n) {
+			add(itemBinding{`pile`, n})
 		}
 	}
 	if verb, rest := SplitInput(it.Line); verb == `craft` {
@@ -271,7 +285,8 @@ func keepRoom(t *testing.T, room *rooms.Room) {
 }
 
 // removeBinding takes b's object away: a room object by hideRef, a pool
-// item from its pool by its id, a recipe from what the character knows
+// item from its pool by its id, every copy of a pack stack from the pack, a
+// recipe from what the character knows
 // (HasRecipe then fails at a station and with Walking Chrysalis alike,
 // actions/craft.go:115-123), a noun from the room or a hidden noun's find
 // from the character (3n). Each is put back when t ends.
@@ -290,6 +305,14 @@ func removeBinding(t *testing.T, user *users.UserRecord, room *rooms.Room, b ite
 		require.False(t, c.HasRecipe(b.id), "premise: %s forgotten", b.id)
 	case `pool`:
 		removePooled(t, user, room, b.id, rawId(t, names, b.id))
+	case `pile`:
+		// Every copy of the pack stack goes (its stack key, items.StackKey
+		// with the holder's spoiled test, as the pile ref reads it).
+		key, spoiled := rawId(t, names, b.id), c.SpoiledNow()
+		was := c.Items
+		t.Cleanup(func() { c.Items = was })
+		c.Items = slices.DeleteFunc(slices.Clone(was), func(it items.Item) bool { return items.StackKey(it, spoiled(it)) == key })
+		require.Less(t, len(c.Items), len(was), "premise: the pack holds the pile %s", b.id)
 	case `noun`:
 		// A room noun leaves the room; a found hidden noun's find is
 		// forgotten (Character.Discoveries).
@@ -346,6 +369,14 @@ func removePooled(t *testing.T, user *users.UserRecord, room *rooms.Room, name, 
 			}
 		}
 		t.Fatalf("premise: a worn slot holds %s", ref)
+	case pool == `stored`:
+		// The whole slot goes, as storage remove takes a slot's last item.
+		was := user.ItemStorage
+		t.Cleanup(func() { user.ItemStorage = was })
+		slots := was.GetSlots()
+		i := slices.IndexFunc(slots, func(s users.StorageSlot) bool { return s.Item.ShorthandId() == ref })
+		require.GreaterOrEqual(t, i, 0, "premise: storage holds %s", ref)
+		user.ItemStorage = users.Storage{Slots: slices.Delete(slots, i, i+1)}
 	case strings.HasPrefix(pool, `in:`):
 		cname := strings.TrimPrefix(pool, `in:`)
 		conts := room.Containers
@@ -695,6 +726,8 @@ var targetSources = []struct{ sel, recv string }{
 	{`KnownExitsAt`, ``}, {`Exits`, ``}, {`VisibleHere`, ``}, {`VisibleLabels`, ``}, {`WalkItems`, ``},
 	{`GetMobs`, ``}, {`GetPlayers`, ``}, {`Equipment`, ``},
 	{`Items`, `Character`}, {`Items`, `Loot`}, {`Items`, `Containers`}, {`Items`, `room`}, {`Items`, `Room`},
+	// Storage's slots (touch 3b-0a Task 8: Take out lists them, tkStored).
+	{`GetSlots`, `ItemStorage`}, {`GetItems`, `ItemStorage`},
 }
 
 // targetSourceCall is the one bare call that builds a target list: the
@@ -1112,6 +1145,9 @@ func TestTouchTargets_TheOneHomeGuardCanFail(t *testing.T) {
 			[]string{`probe.go:8 f Items`}},
 		{`a corpse's loot`, file(`_ = c.Loot.Items`), []string{`probe.go:4 f Items`}},
 		{`a method`, "package p\n\nfunc (s *interactScan) f() { _ = s.seen().Things }\n", []string{`probe.go:3 interactScan.f Things`}},
+		{`storage's slots`, file(`_ = s.user.ItemStorage.GetSlots()`), []string{`probe.go:4 f GetSlots`}},
+		{`storage's items`, file(`_ = u.ItemStorage.GetItems()`), []string{`probe.go:4 f GetItems`}},
+		{`a level face's slots`, file(`_ = lf.GetSlots()`), nil},
 		{`the enchant slots`, file(`_ = buildSlotCandidates(eq, kind)`), []string{`probe.go:4 f buildSlotCandidates`}},
 		{`in a comment`, file("// s.seen().Things and u.Character.Items\n/* c := s.user.Character; _ = c.Items */"), nil},
 		{`in a string`, file("_ = `s.seen().Things u.Character.Items`\n_ = \"c := s.user.Character; _ = c.Items\""), nil},

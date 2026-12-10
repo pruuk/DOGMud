@@ -441,6 +441,32 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
    label then keeps to one line. */
 .deck-art { width: 26px; height: 26px; display: block; margin: 0 auto 1px; pointer-events: none; }
 .deck-has-art .deck-label { white-space: nowrap; }
+/* An item's glyph (the outline SVG when no painted icon exists) is sized as
+   the raster art; the button is position:relative for its count badge. */
+.deck-art-glyph svg { width: 100%; height: 100%; display: block; }
+/* An item button's name stays at the deck's one small size (--deck-label; the
+   type guard allows no other), one line, cut with an ellipsis; the server's
+   label already carries any mark words. */
+.deck-has-item .deck-label {
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* A stack's count, top right: the panel's .inv-qty colours (vellum on a dark
+   plate) so it reads on the brass by lightness, never by hue. */
+.deck-badge {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  font-size: var(--deck-label);  /* the type guard allows only the tokens */
+  font-weight: var(--bold);
+  line-height: 1.3;
+  color: var(--vellum);
+  background: color-mix(in srgb, var(--shadow) 80%, transparent);
+  border-radius: 2px;
+  padding: 0 3px;
+  pointer-events: none;
+}
 /* Under an icon a six-letter word runs nearly the cell's width, so the long
    press mark shrinks into the corner padding and stays clear of the word
    (owner 2026-12-05, on the button sheet cast-buttons-2.html). The mark is
@@ -1778,6 +1804,35 @@ html:has(#dashboard[data-bars="folded"]) #dash-tabbar { display: none !important
   padding: 0 3px;
   pointer-events: none;
   line-height: 1.3;
+}
+
+/* A split stack's mark under its tile ("quest gear", "turned"): inventory's
+   own words, so two same-named tiles are told apart by text, not colour. */
+/* Corner marks (a quest's copy, a turned potion): one small line shape per
+   mark word, top right, on the same dark chip as the xN count so it reads
+   on any icon. Inside the tile, so a marked row is no taller than another
+   (owner 2026-12-10). The charge meter has the left edge, the count the
+   bottom right. */
+.inv-flags {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: flex;
+  gap: 1px;
+  padding: 1px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--shadow) 65%, transparent);
+  pointer-events: none;
+  line-height: 0;
+}
+.inv-flags > svg.inv-flag {
+  width: 16px;
+  height: 16px;
+  stroke: var(--vellum);
+  stroke-width: 2.4;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 
 /* Vertical charge meter — thin bar on the left edge of a tile */

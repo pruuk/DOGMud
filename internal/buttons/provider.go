@@ -33,6 +33,18 @@ type Face struct {
 	Warn string
 }
 
+// ItemFace names the item a button stands for, for the client's item icon
+// (the inventory panel's itemIconURL / itemIconSVG) and its count badge.
+// Count 1 draws no badge. Mark is inventory's words that tell a split stack
+// apart ("quest gear", "turned"); empty for none.
+type ItemFace struct {
+	Name    string `json:"name"`
+	Type    string `json:"type"`
+	Subtype string `json:"subtype"`
+	Count   int    `json:"count"`
+	Mark    string `json:"mark,omitempty"`
+}
+
 // Item is one button of a level, bound to the one object it names.
 type Item struct {
 	// Key keeps the item's cell across rebuilds (Ref when empty, then Label).
@@ -40,6 +52,7 @@ type Item struct {
 	Label string
 	Aria  string // Label when empty
 	Icon  string
+	Item  *ItemFace // the item the button stands for; nil for none (sent as the Button's item)
 	Dim   bool
 	Warn  string // the Button's warn: why the hazard edge is drawn; empty for none
 	Home  string // HomeFixed when empty; HomeShortcut for a brought-forward item (P11)

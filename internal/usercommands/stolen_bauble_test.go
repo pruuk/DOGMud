@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/GoMudEngine/GoMud/internal/baubles"
-	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/stretchr/testify/assert"
@@ -100,7 +99,7 @@ func TestStorage_RefusesAHotBauble(t *testing.T) {
 
 	// Named by its item handle, an explicit pick, the hot one is still
 	// refused.
-	_, err = Storage("add "+characters.ItemHandleSigil+hot.UUID.String(), user, room, 0)
+	_, err = Storage("add "+items.ItemHandleSigil+hot.UUID.String(), user, room, 0)
 	require.NoError(t, err)
 	assert.True(t, has("thimble"), "a handle is no way round the refusal")
 

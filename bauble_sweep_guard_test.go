@@ -38,6 +38,7 @@ const sweepModulePath = `github.com/GoMudEngine/GoMud`
 // in them: the item they carry lives in a store the sweep walks, or is on
 // its way there within the same lock hold. Keyed "<dir>.<Type>".
 var transientItemHolders = map[string]string{
+	`internal/actions.BuyChoice`:                 `one Buy row for one touch level, built and dropped in that call (plan 3b-0a)`,
 	`internal/actions.DropItemResult`:            `an action's result, alive for one call`,
 	`internal/actions.EquipItemResult`:           `an action's result, alive for one call`,
 	`internal/actions.GetItemResult`:             `an action's result, alive for one call`,
@@ -46,6 +47,7 @@ var transientItemHolders = map[string]string{
 	`internal/actions.RemoveAllResult`:           `an action's result, alive for one call`,
 	`internal/actions.RemoveEquipResult`:         `an action's result, alive for one call`,
 	`internal/actions.StealOptions`:              `a steal's arguments, alive for one call`,
+	`internal/actions.legacyShopCatalog`:         `a legacy shop's catalogue, built for one buy or one touch level and dropped after (plan 3b-0a)`,
 	`internal/actions.inventoryEntry`:            `one row of a shop's catalogue, built for one buy or one touch level and dropped after`,
 	`internal/characters.BandolierRelease`:       `a bandolier pass's result, alive for one call; the item it names is already in the pack (#794)`,
 	`internal/characters.HandSlot`:               `a view: a pointer into Worn, which Character.WalkItems walks`,
@@ -59,6 +61,7 @@ var transientItemHolders = map[string]string{
 	`internal/events.StorageItemSeized`:          `an event moving a seized bank item to the auction queue within the tick`,
 	`internal/hooks.WeaponBreakResult`:           `a weapon break's result, alive for one call`,
 	`internal/hooks.plannedSeizure`:              `a storage fee's plan, alive for one call`,
+	`internal/items.Stack`:                       `one row of a stacked list (items.Stacks), built for one inventory, payload or touch level and dropped after (plan 3b-0a)`,
 	`internal/itemvalue.SwapDelta`:               `an item comparison, alive for one call`,
 	`internal/parser.Match`:                      `a parsed command's target, alive for one command`,
 	`internal/sealedcrate.cratePayload`:          `the crate file's on-disk shape; the sweep reads crates/ from disk`,

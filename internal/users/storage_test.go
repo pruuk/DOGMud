@@ -202,3 +202,32 @@ func TestStorageSlot_ForfeitSort(t *testing.T) {
 	assert.Contains(t, values, 10)
 	assert.Contains(t, values, 100)
 }
+
+// Touch 3b-0a Task 8: FindItem reads an item handle ("@<uuid>") first, as
+// the character's finders do: the slot whose stored item has that UUID, and
+// nothing by name for a handle that names no slot. A stacked slot keeps its
+// stored item, so its handle, while its count drops.
+func TestStorage_FindItem_ReadsAHandle(t *testing.T) {
+	registerSpec(101, items.Weapon, false)
+	registerSpec(102, items.Object, true)
+	s := &Storage{}
+	a, b := items.New(101), items.New(101)
+	require.True(t, s.AddItem(a))
+	require.True(t, s.AddItem(b))
+	got, ok := s.FindItem(items.ItemHandleSigil + b.UUID.String())
+	require.True(t, ok)
+	assert.Equal(t, b.UUID, got.UUID, "the second of two alike items, by its handle")
+
+	_, ok = s.FindItem(items.ItemHandleSigil + items.New(101).UUID.String())
+	assert.False(t, ok, "a handle naming no slot finds nothing")
+	_, ok = s.FindItem(items.PileRef("101.0.0.0.0.0.0.."))
+	assert.False(t, ok, "a pile ref names no slot, and is never read as a name")
+
+	ore := items.New(102)
+	require.True(t, s.AddItem(ore))
+	require.True(t, s.AddItem(items.New(102)))
+	require.True(t, s.RemoveItem(ore))
+	got, ok = s.FindItem(items.ItemHandleSigil + ore.UUID.String())
+	require.True(t, ok, "the stack's handle survives a removal")
+	assert.Equal(t, ore.UUID, got.UUID)
+}

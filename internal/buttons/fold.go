@@ -55,7 +55,7 @@ func foldedTap(ctx *Context, p Provider, d Descriptor) (*Item, bool) {
 		if cand.Line == `` {
 			return nil, true
 		}
-		tap := Item{Key: foldStep + itemKey(cand), Label: cand.Label, Aria: cand.Aria, Icon: cand.Icon, Dim: cand.Dim, Warn: cand.Warn,
+		tap := Item{Key: foldStep + itemKey(cand), Label: cand.Label, Aria: cand.Aria, Icon: cand.Icon, Item: cand.Item, Dim: cand.Dim, Warn: cand.Warn,
 			Home: cand.Home, Kind: cand.Kind, Ref: cand.Ref, Need: cand.Need, Line: cand.Line, Holds: cand.Holds}
 		return &tap, true
 	}

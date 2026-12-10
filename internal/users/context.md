@@ -436,7 +436,7 @@ func (s *Storage) SlotCount() int             // number of occupied slots (stack
 func (s *Storage) GetItems() []items.Item     // one Item value per logical unit (a Count-3 slot yields 3 values)
 func (s *Storage) GetSlots() []StorageSlot    // copy of the slot list; use when reasoning about stacks
 func (s *Storage) AllItemPtrs() []*items.Item // in-place pointers to Slots + legacy Items; ONE pointer per stack. For one-time item migrations only -- every other accessor returns copies.
-func (s *Storage) FindItem(itemName string) (items.Item, bool) // fuzzy match via items.FindMatchIn
+func (s *Storage) FindItem(itemName string) (items.Item, bool) // an "@<uuid>" handle first (items.FindHandleIn: the slot whose stored item has it, never a name match; a pile ref "@pile:<key>" finds nothing here), else fuzzy match via items.FindMatchIn. A slot keeps its first item while its count drops, so its handle holds until it empties (the touch deck's Take out line, storage remove @<uuid>)
 func (s *Storage) AddItem(i items.Item) bool  // increments an existing stack (via items.SameStack) or appends a new slot
 func (s *Storage) RemoveItem(i items.Item) bool // decrements/drops a stackable slot, or removes a non-stackable slot by UUID (items.Item.Equals)
 func (s *Storage) RemoveSlot(idx int) StorageSlot // removes and returns the whole slot at idx; panics if out of range

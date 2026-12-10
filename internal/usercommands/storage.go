@@ -133,6 +133,7 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 		if qtyAll {
 			deposited, fadedAny := 0, false
 			var hot items.Item
+			var moved storageMoved
 			for {
 				if user.ItemStorage.SlotCount() >= storageCap {
 					// Filled by this loop (a full store was refused above), so
@@ -155,6 +156,7 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 					break
 				}
 				deposited++
+				moved.add(itm)
 			}
 			switch {
 			case deposited == 0 && hot.ItemId != 0:
@@ -163,10 +165,8 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 				// each faded copy said so itself
 			case deposited == 0:
 				refusal.NotCarrying(user, itemName)
-			case deposited == 1:
-				user.SendText(messaging.CategorySystem, fmt.Sprintf(`You placed the <ansi fg="itemname">%s</ansi> into storage.`, itemName))
 			default:
-				user.SendText(messaging.CategorySystem, fmt.Sprintf(`You placed %d <ansi fg="itemname">%s</ansi> into storage.`, deposited, itemName))
+				storageSayPlaced(user, deposited, storageWord(itemName, moved, true))
 			}
 			if hot.ItemId != 0 {
 				storageSayStolen(user, hot.DisplayName())
@@ -181,6 +181,7 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 		}
 
 		deposited, faded := 0, 0
+		var moved storageMoved
 		for i := 0; i < qty; i++ {
 			if user.ItemStorage.SlotCount() >= storageCap {
 				user.SendText(messaging.CategoryRefusal, `Your storage is full.`)
@@ -209,14 +210,10 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 				break
 			}
 			deposited++
+			moved.add(itm)
 		}
-		switch deposited {
-		case 0:
-			// error already sent above
-		case 1:
-			user.SendText(messaging.CategorySystem, fmt.Sprintf(`You placed the <ansi fg="itemname">%s</ansi> into storage.`, itemName))
-		default:
-			user.SendText(messaging.CategorySystem, fmt.Sprintf(`You placed %d <ansi fg="itemname">%s</ansi> into storage.`, deposited, itemName))
+		if deposited > 0 { // with none, the refusal was sent above
+			storageSayPlaced(user, deposited, storageWord(itemName, moved, true))
 		}
 
 		return true, nil
@@ -250,6 +247,7 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 	// storage remove all.iron-ore (or "all iron-ore")
 	if qtyAll {
 		retrieved := 0
+		var moved storageMoved
 		for {
 			itm, found := user.ItemStorage.FindItem(itemName)
 			if !found {
@@ -262,14 +260,12 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 				break
 			}
 			retrieved++
+			moved.add(itm)
 		}
-		switch retrieved {
-		case 0:
+		if retrieved == 0 {
 			refusal.NotInStorage(user, itemName)
-		case 1:
-			user.SendText(messaging.CategorySystem, fmt.Sprintf(`You removed the <ansi fg="itemname">%s</ansi> from storage.`, itemName))
-		default:
-			user.SendText(messaging.CategorySystem, fmt.Sprintf(`You retrieved %d <ansi fg="itemname">%s</ansi> from storage.`, retrieved, itemName))
+		} else {
+			storageSayRetrieved(user, retrieved, storageWord(itemName, moved, false))
 		}
 		return true, nil
 	}
@@ -286,8 +282,11 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 		return true, nil
 	}
 
-	// storage remove [N] iron-ore
+	// storage remove [N] iron-ore, and storage remove @<uuid>, one of the
+	// slot whose stored item has that handle (Storage.FindItem reads it
+	// first): the touch deck's Take out line.
 	retrieved := 0
+	var moved storageMoved
 	for i := 0; i < qty; i++ {
 		itm, found := user.ItemStorage.FindItem(itemName)
 		if !found {
@@ -307,56 +306,109 @@ func Storage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 			break
 		}
 		retrieved++
+		moved.add(itm)
 	}
 	if retrieved > 1 {
-		user.SendText(messaging.CategorySystem, fmt.Sprintf(`You retrieved %d <ansi fg="itemname">%s</ansi> from storage.`, retrieved, itemName))
+		storageSayRetrieved(user, retrieved, storageWord(itemName, moved, false))
 	}
 
 	return true, nil
 }
 
-// storageCarriedFind searches the player's backpack AND component bag for the
-// first item matching itemName.
-func storageCarriedFind(user *users.UserRecord, itemName string) (items.Item, bool) {
-	itm, found := user.Character.FindInBackpack(itemName)
-	if found {
-		return itm, true
+// storageMoved tallies the items one storage line moved, for its reply.
+type storageMoved struct {
+	name  string // the first moved item's DisplayName
+	mixed bool   // the moved items do not all share that name
+	any   bool
+}
+
+// add counts itm as moved.
+func (m *storageMoved) add(itm items.Item) {
+	name := itm.DisplayName()
+	switch {
+	case !m.any:
+		m.name, m.any = name, true
+	case name != m.name:
+		m.mixed = true
 	}
-	if len(user.Character.ComponentItems) > 0 {
-		close, full := items.FindMatchIn(itemName, user.Character.ComponentItems...)
-		if full.ItemId != 0 {
-			return full, true
-		}
-		if close.ItemId != 0 {
-			return close, true
-		}
+}
+
+// storageWord is what a storage reply calls the items a line moved, the one
+// place that is chosen (review A-003). A handle or a pile ref is never shown:
+// the reply names the item. Storage add (byItem, plan 3b-0a Task 8) names the
+// item too when every moved item shares one name. Otherwise the reply echoes
+// what the player typed, as it always did, so typed `storage remove` lines
+// read as on master.
+func storageWord(typed string, m storageMoved, byItem bool) string {
+	if m.any && (items.IsHandle(typed) || (byItem && !m.mixed)) {
+		return m.name
 	}
-	return items.Item{}, false
+	return typed
+}
+
+// storageSayPlaced tells the player n of word (storageWord) went into
+// storage.
+func storageSayPlaced(user *users.UserRecord, n int, word string) {
+	if n == 1 {
+		user.SendText(messaging.CategorySystem, fmt.Sprintf(`You placed the <ansi fg="itemname">%s</ansi> into storage.`, word))
+		return
+	}
+	user.SendText(messaging.CategorySystem, fmt.Sprintf(`You placed %d <ansi fg="itemname">%s</ansi> into storage.`, n, word))
+}
+
+// storageSayRetrieved tells the player n of word (storageWord, or one slot's
+// item name) came out of storage.
+func storageSayRetrieved(user *users.UserRecord, n int, word string) {
+	if n == 1 {
+		user.SendText(messaging.CategorySystem, fmt.Sprintf(`You removed the <ansi fg="itemname">%s</ansi> from storage.`, word))
+		return
+	}
+	user.SendText(messaging.CategorySystem, fmt.Sprintf(`You retrieved %d <ansi fg="itemname">%s</ansi> from storage.`, n, word))
 }
 
 // storageNow is the clock for a stolen bauble's heat. A variable for tests.
 var storageNow = time.Now
 
-// storageRefusesStolen reports whether storage in room turns itm away: a
-// bauble hot here (baubles.Record.HotIn: stolen lately, in this area),
-// which no vault in the area will hold while it is still being looked for
-// (docs/baubles Phase 6c).
-func storageRefusesStolen(itm items.Item, room *rooms.Room) bool {
-	return baubles.ItemIsHotIn(itm, room.Zone, storageNow())
+// storageCool reports whether storage in zone at now takes itm rather than
+// refusing it as stolen: it is no bauble hot there (baubles.Record.HotIn:
+// stolen lately, in this area), which no vault in the area will hold while
+// it is still being looked for (docs/baubles Phase 6c). Every storage add
+// path reads it.
+func storageCool(itm items.Item, zone string, now time.Time) bool {
+	return !baubles.ItemIsHotIn(itm, zone, now)
 }
 
-// storageFindAddable is storageCarriedFind for an item storage will take:
-// a hot stolen bauble is passed over, so `storage add doll` stores a cool
-// doll when the player carries a hot one too. When the only match is hot,
-// found is false and hot is that bauble, for the refusal.
+// storageTakes reports whether storage add stores itm: it is cool
+// (storageCool) and no quest's copy, which storage add fades on the way in
+// (#940, storageAddQuiet). The touch deck's Put in lists only such items
+// (tkStorable) and its press checks the same (storesPile). Typed storage
+// add still finds a quest's copy (storageFindAddable reads storageCool
+// alone), so typing it fades the copy as before.
+func storageTakes(itm items.Item, zone string, now time.Time) bool {
+	return storageCool(itm, zone, now) && !itm.IsQuestGiven()
+}
+
+// storageRefusesStolen reports whether storage in room turns itm away now
+// as stolen (storageCool).
+func storageRefusesStolen(itm items.Item, room *rooms.Room) bool {
+	return !storageCool(itm, room.Zone, storageNow())
+}
+
+// storageFindAddable finds the item storage add stores, in the backpack,
+// then the component bag: a hot stolen bauble is passed over
+// (storageCool), so `storage add doll` stores a cool doll when the player
+// carries a hot one too. When the only match is hot, found is false and hot
+// is that bauble, for the refusal. Both lookups read a handle first, so a
+// pile ref (the touch deck's Put in line) finds a copy of its pile in
+// either.
 func storageFindAddable(user *users.UserRecord, itemName string, room *rooms.Room) (itm items.Item, found bool, hot items.Item) {
 	now := storageNow()
 	// The let-go lookups: an ordinary copy before quest gear (#940).
-	cool := func(i items.Item) bool { return !baubles.ItemIsHotIn(i, room.Zone, now) }
+	cool := func(i items.Item) bool { return storageCool(i, room.Zone, now) }
 	if itm, ok := user.Character.FindInBackpackToLetGoWhere(itemName, cool); ok {
 		// An item handle (@uuid) is an explicit pick that bypasses the
 		// filter, so the pick is checked itself.
-		if baubles.ItemIsHotIn(itm, room.Zone, now) {
+		if !cool(itm) {
 			return items.Item{}, false, itm
 		}
 		return itm, true, items.Item{}
@@ -413,6 +465,6 @@ func storageRemoveOne(user *users.UserRecord, itm items.Item) bool {
 	if !storageRemoveQuiet(user, itm) {
 		return false
 	}
-	user.SendText(messaging.CategorySystem, fmt.Sprintf(`You removed the <ansi fg="itemname">%s</ansi> from storage.`, itm.DisplayName()))
+	storageSayRetrieved(user, 1, itm.DisplayName())
 	return true
 }

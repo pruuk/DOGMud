@@ -3,8 +3,8 @@ package inputhandlers
 import (
 	"strings"
 
-	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/connections"
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/term"
 	"github.com/GoMudEngine/GoMud/internal/users"
 )
@@ -78,10 +78,10 @@ func EchoInputHandler(clientInput *connections.ClientInput, sharedState map[stri
 // is never 35+ chars and never matches — telnet echo is unaffected by design.
 func lineTargetsItemHandle(line string) bool {
 	for tok := range strings.FieldsSeq(line) {
-		if !strings.HasPrefix(tok, characters.ItemHandleSigil) {
+		if !strings.HasPrefix(tok, items.ItemHandleSigil) {
 			continue
 		}
-		handle := strings.TrimPrefix(tok, characters.ItemHandleSigil)
+		handle := strings.TrimPrefix(tok, items.ItemHandleSigil)
 		if isUUIDShaped(handle) {
 			return true
 		}

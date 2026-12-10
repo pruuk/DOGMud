@@ -37,8 +37,9 @@ const questGearFadesRoomLine = `%s's <ansi fg="itemname">%s</ansi> fades away.`
 const QuestGearSalvageLine = `The <ansi fg="itemname">%s</ansi> crumbles to nothing. Quest gear holds nothing worth salvaging.`
 
 // QuestGearListTag is the short mark an inventory row puts after a quest's
-// copy, in brackets: "Firebomb (quest gear)".
-const QuestGearListTag = `quest gear`
+// copy, in brackets: "Firebomb (quest gear)". It lives in items, beside
+// Stack.Marks, the one helper that decides a row's marks.
+const QuestGearListTag = items.QuestGearListTag
 
 // QuestGearLookLine is the extra line look and examine show under a
 // quest-given copy, so no one loses one by surprise.

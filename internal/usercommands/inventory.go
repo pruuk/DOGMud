@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/combat"
 	"github.com/GoMudEngine/GoMud/internal/events"
@@ -193,61 +192,12 @@ func Inventory(rest string, user *users.UserRecord, room *rooms.Room, flags even
 
 	}
 
-	// Build stack keys and group identical items.
-	// Two items share a display row iff items.SameStack returns true AND
-	// they share the same spoiled status (so spoiled potions don't merge
-	// with fresh ones).
-	type stackEntry struct {
-		name           string
-		nameFormatted  string
-		count          int
-		representative items.Item // first item seen for this stack key
-		spoiled        bool
-	}
-	stackOrder := []string{}
-	stacks := map[string]*stackEntry{}
-
-	alchSkill := user.Character.GetSkillLevel(skills.Alchemy)
-
-	isSpoiledItem := func(itm items.Item) bool {
-		if alchSkill < 6 {
-			return false
-		}
-		// PotionAging: a preserving bandolier's potion reads at peak, one
-		// that has left it reads spoiled (#794).
-		return user.Character.PotionAging(itm, util.GetRoundCount()).Spoiled()
-	}
-
-	for _, item := range itemList {
+	// Identical items share a display row by items.Stacks (items.SameStack,
+	// with spoiled potions kept apart from fresh ones where a spoiled test
+	// is passed: the pack and the bandolier, not the component bag).
+	for _, stack := range items.Stacks(itemList, user.Character.SpoiledNow()) {
+		item := stack.Item
 		iSpec := item.GetSpec()
-		isSpoiled := isSpoiledItem(item)
-
-		// Look for an existing stack that this item can join.
-		// We walk stackOrder to maintain insertion order, and check
-		// items.SameStack + spoiled-flag agreement.
-		merged := false
-		for _, key := range stackOrder {
-			entry := stacks[key]
-			if entry.spoiled == isSpoiled && items.SameStack(entry.representative, item) {
-				entry.count++
-				merged = true
-				break
-			}
-		}
-		if merged {
-			continue
-		}
-
-		// New stack entry.
-		stackKey := fmt.Sprintf("%d|%d|%d|%v", item.ItemId, item.Uses, item.EnchantTier, isSpoiled)
-		// Disambiguate duplicate keys from distinct items (e.g. different
-		// BottleMultiplier values with the same ItemId/Uses/EnchantTier).
-		for {
-			if _, exists := stacks[stackKey]; !exists {
-				break
-			}
-			stackKey += "|x"
-		}
 
 		// Use base name for stacked display — enchant adjectives are
 		// revealed via look/identify, not the inventory list.
@@ -255,63 +205,32 @@ func Inventory(rest string, user *users.UserRecord, room *rooms.Room, flags even
 		iName := baseName
 		iNameFormatted := fmt.Sprintf(`<ansi fg="itemname">%s</ansi>`, baseName)
 
-		if isSpoiled {
-			iName = fmt.Sprintf(`%s (turned)`, baseName)
-			iNameFormatted = fmt.Sprintf(`<ansi fg="8">%s (turned)</ansi>`, baseName)
-		} else if iSpec.Subtype == items.Drinkable || iSpec.Subtype == items.Edible || iSpec.Subtype == items.Usable || iSpec.Type == items.Lockpicks {
+		if iSpec.Subtype == items.Drinkable || iSpec.Subtype == items.Edible || iSpec.Subtype == items.Usable || iSpec.Type == items.Lockpicks {
 			if iSpec.Uses > 0 {
 				iName = fmt.Sprintf(`%s (%d)`, iName, item.Uses)
 				iNameFormatted = fmt.Sprintf(`%s <ansi fg="uses-left">(%d)</ansi>`, iNameFormatted, item.Uses)
 			}
 		}
-		iName, iNameFormatted = questGearListName(item, iName, iNameFormatted)
+		// A turned row drops the uses count (markedListName starts it over).
+		iName, iNameFormatted = markedListName(stack.Marks(), baseName, baseName, iName, iNameFormatted)
 
-		stacks[stackKey] = &stackEntry{
-			name:           iName,
-			nameFormatted:  iNameFormatted,
-			count:          1,
-			representative: item,
-			spoiled:        isSpoiled,
-		}
-		stackOrder = append(stackOrder, stackKey)
-	}
-
-	for _, key := range stackOrder {
-		entry := stacks[key]
-		if entry.count > 1 {
-			itemNames = append(itemNames, fmt.Sprintf(`%s (x%d)`, entry.name, entry.count))
-			itemNamesFormatted = append(itemNamesFormatted, fmt.Sprintf(`%s <ansi fg="uses-left">(x%d)</ansi>`, entry.nameFormatted, entry.count))
+		if stack.Count > 1 {
+			itemNames = append(itemNames, fmt.Sprintf(`%s (x%d)`, iName, stack.Count))
+			itemNamesFormatted = append(itemNamesFormatted, fmt.Sprintf(`%s <ansi fg="uses-left">(x%d)</ansi>`, iNameFormatted, stack.Count))
 		} else {
-			itemNames = append(itemNames, entry.name)
-			itemNamesFormatted = append(itemNamesFormatted, entry.nameFormatted)
+			itemNames = append(itemNames, iName)
+			itemNamesFormatted = append(itemNamesFormatted, iNameFormatted)
 		}
 	}
 
-	// Build stacked list of component bag items
+	// Build stacked list of component bag items (no spoiled test: nothing
+	// in the bag reads spoiled).
 	componentNames := []string{}
 	componentNamesFormatted := []string{}
 
-	compStackOrder := []string{}
-	compStacks := map[string]*stackEntry{}
-
-	for _, item := range user.Character.ComponentItems {
+	for _, stack := range items.Stacks(user.Character.ComponentItems, nil) {
+		item := stack.Item
 		iSpec := item.GetSpec()
-
-		// Find an existing matching stack using SameStack.
-		merged := false
-		for _, key := range compStackOrder {
-			entry := compStacks[key]
-			if items.SameStack(entry.representative, item) {
-				entry.count++
-				merged = true
-				break
-			}
-		}
-		if merged {
-			continue
-		}
-
-		stackKey := fmt.Sprintf("%d|%d|%d|%d", item.ItemId, item.Uses, item.EnchantTier, len(compStackOrder))
 
 		iName := item.Name()
 		iNameFormatted := fmt.Sprintf(`<ansi fg="itemname">%s</ansi>`, item.DisplayName())
@@ -322,25 +241,14 @@ func Inventory(rest string, user *users.UserRecord, room *rooms.Room, flags even
 				iNameFormatted = fmt.Sprintf(`%s <ansi fg="uses-left">(%d)</ansi>`, iNameFormatted, item.Uses)
 			}
 		}
-		iName, iNameFormatted = questGearListName(item, iName, iNameFormatted)
+		iName, iNameFormatted = markedListName(stack.Marks(), item.Name(), item.DisplayName(), iName, iNameFormatted)
 
-		compStacks[stackKey] = &stackEntry{
-			name:           iName,
-			nameFormatted:  iNameFormatted,
-			count:          1,
-			representative: item,
-		}
-		compStackOrder = append(compStackOrder, stackKey)
-	}
-
-	for _, key := range compStackOrder {
-		entry := compStacks[key]
-		if entry.count > 1 {
-			componentNames = append(componentNames, fmt.Sprintf(`%s (x%d)`, entry.name, entry.count))
-			componentNamesFormatted = append(componentNamesFormatted, fmt.Sprintf(`%s <ansi fg="uses-left">(x%d)</ansi>`, entry.nameFormatted, entry.count))
+		if stack.Count > 1 {
+			componentNames = append(componentNames, fmt.Sprintf(`%s (x%d)`, iName, stack.Count))
+			componentNamesFormatted = append(componentNamesFormatted, fmt.Sprintf(`%s <ansi fg="uses-left">(x%d)</ansi>`, iNameFormatted, stack.Count))
 		} else {
-			componentNames = append(componentNames, entry.name)
-			componentNamesFormatted = append(componentNamesFormatted, entry.nameFormatted)
+			componentNames = append(componentNames, iName)
+			componentNamesFormatted = append(componentNamesFormatted, iNameFormatted)
 		}
 	}
 
@@ -348,55 +256,20 @@ func Inventory(rest string, user *users.UserRecord, room *rooms.Room, flags even
 	potionNames := []string{}
 	potionNamesFormatted := []string{}
 
-	potStackOrder := []string{}
-	potStacks := map[string]*stackEntry{}
-
-	for _, item := range user.Character.PotionItems {
-		isSpoiled := isSpoiledItem(item)
-
-		// Find an existing matching stack using SameStack + spoiled agreement.
-		merged := false
-		for _, key := range potStackOrder {
-			entry := potStacks[key]
-			if entry.spoiled == isSpoiled && items.SameStack(entry.representative, item) {
-				entry.count++
-				merged = true
-				break
-			}
-		}
-		if merged {
-			continue
-		}
-
-		stackKey := fmt.Sprintf("%d|%d|%d|%v|%d", item.ItemId, item.Uses, item.EnchantTier, isSpoiled, len(potStackOrder))
+	for _, stack := range items.Stacks(user.Character.PotionItems, user.Character.SpoiledNow()) {
+		item := stack.Item
 
 		iName := item.Name()
 		iNameFormatted := fmt.Sprintf(`<ansi fg="itemname">%s</ansi>`, item.DisplayName())
 
-		if isSpoiled {
-			iName = fmt.Sprintf(`%s (turned)`, item.Name())
-			iNameFormatted = fmt.Sprintf(`<ansi fg="8">%s (turned)</ansi>`, item.DisplayName())
-		}
-		iName, iNameFormatted = questGearListName(item, iName, iNameFormatted)
+		iName, iNameFormatted = markedListName(stack.Marks(), item.Name(), item.DisplayName(), iName, iNameFormatted)
 
-		potStacks[stackKey] = &stackEntry{
-			name:           iName,
-			nameFormatted:  iNameFormatted,
-			count:          1,
-			representative: item,
-			spoiled:        isSpoiled,
-		}
-		potStackOrder = append(potStackOrder, stackKey)
-	}
-
-	for _, key := range potStackOrder {
-		entry := potStacks[key]
-		if entry.count > 1 {
-			potionNames = append(potionNames, fmt.Sprintf(`%s (x%d)`, entry.name, entry.count))
-			potionNamesFormatted = append(potionNamesFormatted, fmt.Sprintf(`%s <ansi fg="uses-left">(x%d)</ansi>`, entry.nameFormatted, entry.count))
+		if stack.Count > 1 {
+			potionNames = append(potionNames, fmt.Sprintf(`%s (x%d)`, iName, stack.Count))
+			potionNamesFormatted = append(potionNamesFormatted, fmt.Sprintf(`%s <ansi fg="uses-left">(x%d)</ansi>`, iNameFormatted, stack.Count))
 		} else {
-			potionNames = append(potionNames, entry.name)
-			potionNamesFormatted = append(potionNamesFormatted, entry.nameFormatted)
+			potionNames = append(potionNames, iName)
+			potionNamesFormatted = append(potionNamesFormatted, iNameFormatted)
 		}
 	}
 
@@ -433,13 +306,21 @@ func Inventory(rest string, user *users.UserRecord, room *rooms.Room, flags even
 	return true, nil
 }
 
-// questGearListName marks a quest's copy in an inventory row (#940):
-// items.SameStack keeps it off a bought copy's row, and this says which row
-// is which ("Firebomb" and "Firebomb (quest gear)").
-func questGearListName(item items.Item, name, nameFormatted string) (string, string) {
-	if !item.IsQuestGiven() {
-		return name, nameFormatted
+// markedListName puts a stack's marks (items.Stack.Marks, the one helper the
+// web panel's tiles read too) on its inventory row, so same-named rows are
+// told apart: "Firebomb" and "Firebomb (quest gear)" (#940), "Healing Salve"
+// and "Healing Salve (turned)". A turned row starts over from the plain name
+// in grey (plainBase for the text, shownBase inside the colour); any other
+// mark is appended in brackets.
+func markedListName(marks []string, plainBase, shownBase, name, nameFormatted string) (string, string) {
+	for _, mark := range marks {
+		if mark == items.SpoiledListTag {
+			name = fmt.Sprintf(`%s (%s)`, plainBase, mark)
+			nameFormatted = fmt.Sprintf(`<ansi fg="8">%s (%s)</ansi>`, shownBase, mark)
+			continue
+		}
+		name = fmt.Sprintf(`%s (%s)`, name, mark)
+		nameFormatted = fmt.Sprintf(`%s <ansi fg="uses-left">(%s)</ansi>`, nameFormatted, mark)
 	}
-	return fmt.Sprintf(`%s (%s)`, name, actions.QuestGearListTag),
-		fmt.Sprintf(`%s <ansi fg="uses-left">(%s)</ansi>`, nameFormatted, actions.QuestGearListTag)
+	return name, nameFormatted
 }

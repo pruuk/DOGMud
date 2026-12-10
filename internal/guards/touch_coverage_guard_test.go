@@ -33,7 +33,7 @@ type touchCoverageRow struct {
 }
 
 var (
-	touchPlans  = map[string]bool{`3a-2`: true, `3b`: true, `3c`: true, `3d`: true, `3e`: true, `3f`: true, `3g`: true}
+	touchPlans  = map[string]bool{`3a-2`: true, `3b-0a`: true, `3b-0b`: true, `3b-1`: true, `3b-2`: true, `3b-3`: true, `3c`: true, `3d`: true, `3e`: true, `3f`: true, `3g`: true}
 	touchPanels = map[string]bool{`4a`: true, `4b`: true, `4c`: true, `4d`: true, `4e`: true}
 )
 
@@ -199,7 +199,7 @@ func TestTouchCoverage_CanFail(t *testing.T) {
 // day does after the merge; this list fails in the plan's own branch, so a
 // row left pending never reaches master. Each touch plan's guard task adds
 // its plan here (3c: plan 3c Task 10).
-var touchPlansBuilt = []string{`3a-2`, `3f`, `3c`, `3e`}
+var touchPlansBuilt = []string{`3a-2`, `3f`, `3c`, `3e`, `3b-0a`}
 
 // builtPlanRows names each row still waiting on a plan in built.
 func builtPlanRows(rows []touchCoverageRow, built []string) []string {

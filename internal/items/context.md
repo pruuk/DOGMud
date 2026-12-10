@@ -1144,6 +1144,38 @@ the `(xN)` count; underlying storage is unaffected. Two items stack only if
 and either both carry no `Spec` override or the same override pointer (any
 enchanted or renamed item effectively never stacks with another).
 
+`Stacks(list, spoiled)` is the one stacking rule built on it: it returns
+`[]Stack{Item, Count, Spoiled, Members}` in first-seen order, keeping
+spoiled and fresh apart when a spoiled test is given (callers pass
+`(*characters.Character).SpoiledNow()`). `Stack.Marks()` returns the words
+that tell a stack from a same-named one, in row order: `SpoiledListTag`
+("turned") then `QuestGearListTag` ("quest gear"); `Stack.Mark()` joins them
+with ", ". The `inventory` command and the web panel's `Char.Inventory`
+payload (`stack` and `mark` per item) both read them.
+
+`StackKey(it, spoiled)` (and `Stack.Key()`) is a stack's stable key: it reads
+every field `SameStack` compares plus the spoiled split, so two items share it
+exactly when `Stacks` puts them in one stack, and it survives a copy leaving
+the list. It is one lowercase word (string fields hex-encoded, a Spec
+override keyed by `specKey`, a salted SHA-256 of its pointer: its identity,
+never its address, since the key goes to the client; the bottle rate in
+`bottleStep`'s 1e-9 steps, which `SameStack` compares too, so the two rules
+cannot disagree). Three places read it: `Char.Inventory`'s `stack`, a touch
+deck item button's `Key`, and the pile ref `@pile:<key>` (`PileRef`), which
+names a copy of the pile, chosen when the line runs.
+
+### Item handles (`handle.go`)
+
+The one handle grammar every finder reads. `ItemHandleSigil` ("@") starts a
+handle: `@<uuid>` names one item, `@pile:<key>` (`PileRefPrefix`,
+`PileRef(key)`) any copy of the pile whose `StackKey` is key.
+`ParseHandle(s)` returns a `Handle{UUID, Pile, PileKey}`; `IsHandle(s)`
+reports either form. `Handle.Matches(itm, spoiled)` tests one item, spoiled
+being the holder's spoiled test (a holder with none, nil, reads no pile ref).
+`FindHandleIn(s, list)` is the lookup for a holder with no spoiled test
+(`users.Storage.FindItem`): a pile ref there is a handle that finds nothing.
+The character's finders read it through `characters.(*Character).handleMatch`.
+
 ### Carry Capacity & Encumbrance
 
 `Character.CarryCapacity()` = `Strength.ValueAdj × Balance.CarryCapacityMultiplier

@@ -581,10 +581,39 @@ its holder, so every command that lets an item go finds it with
 `FindInBackpackToLetGo`, `FindInBackpackToLetGoWhere` (with a filter of its
 own, as storage's), `FindInPotionsToLetGo` or `FindInComponentsToLetGo`:
 when the word fits a quest copy and an ordinary copy of the same item, the
-ordinary one is taken. A handle (`@uuid`) or an explicit N. count is the
-player's own pick and is kept as typed, and only a copy of the same item is
-ever swapped in. `FindInComponentsWhere` is the component bag's twin of
-`FindInBackpackWhere`.
+ordinary one is taken. A handle (`@uuid`, or a pile ref below) or an explicit
+N. count is the player's own pick and is kept as typed, and only a copy of
+the same item is ever swapped in. `FindInComponentsWhere` is the component
+bag's twin of `FindInBackpackWhere`; `FindInComponents` is it with no
+filter. It reads a pile ref first (touch 3b-0a Task 8), so storage add's
+bag pass takes a pile ref, the filter still applying. It reads an
+`@<uuid>` handle as a name, as it always did (review A-001): typed
+`sell @<uuid>` and `storage add @<uuid>` never reach the bag by handle;
+`FindItem` alone reads the bag by `@<uuid>`.
+
+### Item handles and the pile ref (`inventory_handle.go`)
+
+The handle grammar lives in package `items` (`items/handle.go`:
+`ItemHandleSigil`, `PileRefPrefix`, `PileRef`, `ParseHandle`, `Handle`,
+`IsHandle`, `FindHandleIn`), so storage (`users.Storage.FindItem`, through
+`items.FindHandleIn`) reads it without importing this package. A target
+starting with `items.ItemHandleSigil` ("@") is a handle, read only against
+the character's own items. Each handle-first finder tests items with the
+one `handleMatch`, and reads `@<uuid>` exactly as before the pile ref came:
+`FindItem` (pack, worn, bandolier, bag), `FindInBackpackWhere` (an exact
+pick bypasses keep), `FindInPotionsWhere` (keep applies), `FindOnBody`;
+`FindInComponentsWhere` reads only the pile ref. A pile ref names any copy,
+so every keep filter applies to its copies (review A-006):
+
+- `@<uuid>`: that one item (the web panel's tiles).
+- `@pile:<key>` (`items.PileRef(key)`, `items.PileRefPrefix`): the first copy, in the
+  finder's order, whose `items.StackKey` with this character's spoiled test
+  (`SpoiledNow`, which is `ShowsSpoiled` at this round: only an alchemist of
+  rank 6 or more sees a potion as spoiled) is key. It names a pile, not one copy, so a touch deck item
+  button for a stack sends it and two quick taps act on two copies, as
+  typing the line twice would (owner ruling 2026-12-10). A UUID never starts
+  with "pile:", so every older form reads as before; the key is one
+  lowercase word, so `give` and `plant`, which lowercase their input, keep it.
 
 ### Character States and Modifiers
 - 🔑 **Timed state is `Character.Conditions` and nothing else.** Read

@@ -37,17 +37,20 @@ const (
 // past the grid and which the client pages (decision A4 of plan 3a-1; plan
 // 3f decision C2). A choice state's cell 0 is the back slot.
 type Button struct {
-	Id        string `json:"id"`
-	Cell      int    `json:"cell"`
-	Label     string `json:"label"`
-	Aria      string `json:"aria"`
-	Icon      string `json:"icon"`
-	Kind      string `json:"kind"`
-	Home      string `json:"home"`
-	Dim       bool   `json:"dim"`
-	Long      bool   `json:"long"`
-	Opens     bool   `json:"opens"`
-	LongOpens bool   `json:"longOpens"`
+	Id    string `json:"id"`
+	Cell  int    `json:"cell"`
+	Label string `json:"label"`
+	Aria  string `json:"aria"`
+	Icon  string `json:"icon"`
+	// Item is the item the button stands for (an item's icon and count
+	// badge); omitted for none.
+	Item      *ItemFace `json:"item,omitempty"`
+	Kind      string    `json:"kind"`
+	Home      string    `json:"home"`
+	Dim       bool      `json:"dim"`
+	Long      bool      `json:"long"`
+	Opens     bool      `json:"opens"`
+	LongOpens bool      `json:"longOpens"`
 	// Pin keeps a choice in one cell on every page while the client pages a
 	// choice list: a menu's Leave, a card's Leave (plan 3f decisions C2, C3).
 	Pin bool `json:"pin"`

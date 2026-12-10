@@ -4,6 +4,8 @@ import (
 	"fmt"
 
 	"github.com/GoMudEngine/GoMud/internal/items"
+	"github.com/GoMudEngine/GoMud/internal/skills"
+	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 // The Vitalis Bandolier's rules (#794, owner ruling 2026-11-06). A belt with
@@ -112,6 +114,20 @@ func (c *Character) PotionAging(i items.Item, now uint64) items.Aging {
 		return i.PeakAging()
 	}
 	return i.AgingAt(now)
+}
+
+// ShowsSpoiled is whether c sees itm as spoiled at round now: only an
+// alchemist of rank 6 or more tells (inventory's rule since #794), and only
+// a potion PotionAging reads spoiled is.
+func (c *Character) ShowsSpoiled(itm items.Item, now uint64) bool {
+	return c.GetSkillLevel(skills.Alchemy) >= 6 && c.PotionAging(itm, now).Spoiled()
+}
+
+// SpoiledNow is ShowsSpoiled at the current round, the spoiled test every
+// stacked list passes to items.Stacks (inventory, Char.Inventory, the deck).
+func (c *Character) SpoiledNow() func(items.Item) bool {
+	now := util.GetRoundCount()
+	return func(itm items.Item) bool { return c.ShowsSpoiled(itm, now) }
 }
 
 // HeldInPreservingBandolier reports whether a preserving bandolier holds i
