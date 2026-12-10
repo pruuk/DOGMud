@@ -72,9 +72,14 @@ function find(el, cls) {
 }
 
 var docListeners = {};
-// The corner marks draw through the deck's one line-icon builder.
+// The corner marks draw through the deck's one line-icon builder; quest
+// gear wears the Quests tab's icon, read here from dashboard.js's own table
+// (dashboard-deck.test.js checks Dashboard.panelIcon itself).
+var DASH = fs.readFileSync(path.join(__dirname, '..', '..', '_datafiles', 'html', 'public', 'static', 'js', 'dashboard.js'), 'utf8');
+var questsTabIcon = JSON.parse(/quests:\s*\{[^}]*icon:\s*(\[[^\]]*\])/.exec(DASH)[1]);
 global.window = { innerWidth: 1000, innerHeight: 1000,
-    TouchDeck: require(path.join(__dirname, '..', '..', '_datafiles', 'html', 'public', 'static', 'js', 'touchdeck.js')) };
+    TouchDeck: require(path.join(__dirname, '..', '..', '_datafiles', 'html', 'public', 'static', 'js', 'touchdeck.js')),
+    Dashboard: { panelIcon: function (n) { return n === 'quests' ? questsTabIcon : null; } } };
 global.document = {
     body: new FakeEl('body'),
     documentElement: { clientWidth: 1000, clientHeight: 1000 },
@@ -137,6 +142,7 @@ var quest = shapeOf('quest gear'), turned = shapeOf('turned'), both = shapeOf('t
 check('quest gear and turned have different shapes, and both show for a stack that is both',
     quest.length === 1 && turned.length === 1 && quest[0] !== turned[0] && both.length === 2 && both[0] === turned[0] && both[1] === quest[0],
     JSON.stringify([quest, turned, both]));
+check('quest gear is the Quests tab\'s icon', quest[0] === questsTabIcon.join(' '), JSON.stringify(quest));
 check('an unknown word gets a plain dot, not nothing', odd.length === 1 && odd[0] !== quest[0] && odd[0] !== turned[0], JSON.stringify(odd));
 check('no mark, no corner', invMarkFlags('') === null && invMarkFlags(undefined) === null, 'drew a corner for no mark'); // eslint-disable-line no-undef
 

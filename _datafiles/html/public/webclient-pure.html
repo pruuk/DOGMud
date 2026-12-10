@@ -1665,16 +1665,18 @@
         // A tile's corner marks, one per word of the server's mark (the
         // stack's items.Stack.Marks joined by ", "). Each word has its own
         // shape, never a colour of its own (owner 2026-12-10: a small mark
-        // on the tile, so a marked row is no taller than any other). A word
-        // this client has no shape for gets a plain dot; the words
-        // themselves are in the tile's title, label and menu header.
-        // internal/items' SpoiledListTag and QuestGearListTag must match the
-        // keys here (TestInvMarkShapes_MatchServerWords).
+        // on the tile, so a marked row is no taller than any other; quest
+        // gear wears the Quests tab's own icon, read from dashboard.js). A
+        // word this client has no shape for gets a plain dot; the words
+        // themselves are in the tile's title, label and menu header. Paths
+        // are 24x24, the tab icons' box. internal/items' SpoiledListTag and
+        // QuestGearListTag must match the keys here
+        // (TestInvMarkShapes_MatchServerWords).
         var INV_MARK_SHAPES = {
-            "quest gear": ["M3.5 11V1.5", "M3.5 2h6l-2 2.25 2 2.25h-6"],
-            "turned": ["M3 11c-1.2-1.5 1.2-2.5 0-4.5s1.2-3 0-4.5", "M6 11c-1.2-1.5 1.2-2.5 0-4.5s1.2-3 0-4.5", "M9 11c-1.2-1.5 1.2-2.5 0-4.5s1.2-3 0-4.5"]
+            "quest gear": function () { return window.Dashboard && window.Dashboard.panelIcon ? window.Dashboard.panelIcon("quests") : null; },
+            "turned": function () { return ["M6 21c-2.4-3 2.4-5 0-9s2.4-6 0-9", "M12 21c-2.4-3 2.4-5 0-9s2.4-6 0-9", "M18 21c-2.4-3 2.4-5 0-9s2.4-6 0-9"]; }
         };
-        var INV_MARK_DOT = ["M6 4a2 2 0 1 0 0.01 0"];
+        var INV_MARK_DOT = ["M12 8a4 4 0 1 0 0.01 0"];
         function invMarkWords(mark) {
             return mark ? mark.split(", ").filter(function (w) { return w; }) : [];
         }
@@ -1685,8 +1687,8 @@
             box.className = "inv-flags";
             box.setAttribute("aria-hidden", "true");
             words.forEach(function (w) {
-                var paths = Object.prototype.hasOwnProperty.call(INV_MARK_SHAPES, w) ? INV_MARK_SHAPES[w] : INV_MARK_DOT;
-                box.appendChild(window.TouchDeck.lineIcon(document, 12, paths, "inv-flag"));
+                var paths = Object.prototype.hasOwnProperty.call(INV_MARK_SHAPES, w) ? INV_MARK_SHAPES[w]() : null;
+                box.appendChild(window.TouchDeck.lineIcon(document, 24, paths || INV_MARK_DOT, "inv-flag"));
             });
             return box;
         }

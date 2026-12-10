@@ -1563,6 +1563,13 @@
     },
   };
 
+  // A panel tab's 24x24 line icon paths, or null: for the client's other
+  // pictures of the same thing (the inventory tile's quest gear mark is the
+  // Quests tab's icon, owner 2026-12-10).
+  Dashboard.panelIcon = function (name) {
+    return Object.prototype.hasOwnProperty.call(PANEL_TABS, name) ? PANEL_TABS[name].icon : null;
+  };
+
   window.Dashboard = Dashboard;
 
   document.addEventListener("DOMContentLoaded", function () {
