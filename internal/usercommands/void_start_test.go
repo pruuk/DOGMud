@@ -37,8 +37,11 @@ func voidScene(t *testing.T, userId int) (*users.UserRecord, *rooms.Room) {
 	confirmUsers(t, u)
 	forgetDeck(t, u)
 	t.Cleanup(rooms.SeedRoomsForTest(map[int]*rooms.Room{
+		// The shipped exit loops back to -1 (TheShippedVoidHasOneStartExit);
+		// here it leads elsewhere, so a move that slipped past Go's return
+		// would show as the player leaving The Void.
 		-1: {RoomId: -1, Zone: "Shadow Realm", Title: "The Void", Biome: "ether",
-			Exits: map[string]exit.RoomExit{"start": {RoomId: -1}}},
+			Exits: map[string]exit.RoomExit{"start": {RoomId: voidThornwall}}},
 		voidThornwall: {RoomId: voidThornwall, Zone: "Thornwall", Title: "Thornwall Temple Interior"},
 	}, map[string]*rooms.ZoneConfig{
 		"Shadow Realm": {Name: "Shadow Realm", RoomId: -1, RoomIds: map[int]struct{}{-1: {}}},
@@ -125,26 +128,40 @@ func TestVoidStart_EachWayInRunsStartOnce(t *testing.T) {
 // still finishes onboarding: the prompt closes and the player leaves The
 // Void for the veteran route's Thornwall.
 func TestVoidStart_OnboardingFinishesThroughTheExit(t *testing.T) {
-	u, _ := voidScene(t, 9063)
-	flags := events.CmdTyped | events.CmdFromClient
-	_, err := TryCommand("start", "", u.UserId, flags)
-	require.NoError(t, err)
-	require.NotNil(t, u.GetPrompt(), "typed start opens the onboarding prompt")
+	// "3" is the veteran route, "1" its confirm's yes, "2" its no, which
+	// clears the prompt and re-enters Start from the top (start.go).
+	for _, tc := range []struct {
+		name    string
+		answers []string
+		asked   int
+	}{
+		{"veteran", []string{"3", "1"}, 1},
+		{"veteran declines once, then accepts", []string{"3", "2", "3", "1"}, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			u, _ := voidScene(t, 9063)
+			flags := events.CmdTyped | events.CmdFromClient
+			_, err := TryCommand("start", "", u.UserId, flags)
+			require.NoError(t, err)
+			require.NotNil(t, u.GetPrompt(), "typed start opens the onboarding prompt")
 
-	// "3" is the veteran route, "1" its confirm's yes (start.go).
-	for _, answer := range []string{"3", "1"} {
-		require.NotNil(t, u.GetPrompt(), "a question is open before %q", answer)
-		next, had := u.RoutePromptInput(answer, true)
-		require.True(t, had)
-		cmd, rest := SplitInput(strings.TrimSpace(next))
-		require.Equal(t, "start", cmd, "the answer re-runs start")
-		_, err := TryCommand(cmd, rest, u.UserId, flags)
-		require.NoError(t, err)
-		u.ClearFinishedPrompt()
+			for _, answer := range tc.answers {
+				require.NotNil(t, u.GetPrompt(), "a question is open before %q", answer)
+				next, had := u.RoutePromptInput(answer, true)
+				require.True(t, had)
+				cmd, rest := SplitInput(strings.TrimSpace(next))
+				require.Equal(t, "start", cmd, "the answer re-runs start")
+				_, err := TryCommand(cmd, rest, u.UserId, flags)
+				require.NoError(t, err)
+				u.ClearFinishedPrompt()
+			}
+			out := drainSentText(u.UserId)
+			require.Nil(t, u.GetPrompt(), "onboarding is finished")
+			require.Equal(t, voidThornwall, u.Character.RoomId, "the veteran route leaves The Void for Thornwall")
+			require.Equal(t, tc.asked, strings.Count(out, voidFirstQuestion), "the route question, once per time it is reached:\n%s", out)
+			require.Equal(t, 1, strings.Count(out, "One quick thing before you go."), "the arrival is announced once")
+		})
 	}
-	require.Nil(t, u.GetPrompt(), "onboarding is finished")
-	require.Equal(t, voidThornwall, u.Character.RoomId, "the veteran route leaves The Void for Thornwall")
-	require.Equal(t, 1, strings.Count(drainSentText(u.UserId), "One quick thing before you go."), "the arrival is announced once")
 }
 
 // An exit named start anywhere but The Void is an ordinary exit: `go start`

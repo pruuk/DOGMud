@@ -3,6 +3,7 @@ package usercommands
 import (
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
@@ -87,6 +88,8 @@ func TestWake_AsleepAndSeatedShowsWakeNotStand(t *testing.T) {
 
 	wake := otherExitsPlace(t, interactCtx(user, room))
 	require.Equal(t, "Wake", wake.Label, "asleep: Wake comes forward, not Stand")
+	require.True(t, actions.CastAtRisk(user.Character), "premise: seated puts a cast at risk")
+	require.Equal(t, "", wake.Warn, "Wake wears no hazard edge even when Stand would")
 
 	user.Character.RemoveCondition(sleepConditionId)
 	require.True(t, user.Character.IsSitting(), "premise: still seated")
