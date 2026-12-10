@@ -577,6 +577,13 @@ does, locked or not. Tests: `TestGo_DarkTriesLeaveMarks` and
 `TestGo_ADarkGuessAtAnUnfoundSecretExitMarksAWall` in
 `go_secret_exit_test.go`.
 
+The Void (room -1) has one exit, `start` (`voidStartExit`, plan 3b-0b). Once
+`Go` has found it there, it returns `Start` instead of moving, so typed
+`start` (which `TryCommand`'s exit rewrite turns into `go start`), `go start`
+and the deck's Other exits button all begin the game, and every onboarding
+answer, re-run as `start <answer>`, comes back through the same path. A
+`start` exit in any other room is an ordinary move. Tests: `void_start_test.go`.
+
 `Go` expands a direction alias (`keywords.TryDirectionAlias`, `w` to `west`)
 before anything else, so `go w` answers as typing `w` does (`TryCommand`
 expands it through `actions.ExpandAliases`): the bump line, `Room.WrongDir`
