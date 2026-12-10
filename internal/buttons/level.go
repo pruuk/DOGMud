@@ -155,7 +155,7 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 		lv.items[id] = it
 		memo[itemKey(it)] = cells[i]
 		last = max(last, cells[i])
-		b := Button{Id: id, Cell: cells[i], Label: labels[i], Aria: it.Aria, Icon: it.Icon,
+		b := Button{Id: id, Cell: cells[i], Label: labels[i], Aria: it.Aria, Icon: it.Icon, Item: it.Item,
 			Kind: KindCommand, Home: it.Home, Dim: it.Dim, Warn: it.Warn, Opens: it.Opens, Long: it.LongSub != ``, LongOpens: it.LongSub != ``}
 		if b.Aria == `` {
 			b.Aria = fullLabels[i] // the full text (P18), numbered as the label is (B5)
