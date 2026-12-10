@@ -64,7 +64,7 @@ func TestInventoryGolden(t *testing.T) {
 
 	many := func(id, n int, edit func(*items.Item)) []items.Item {
 		var out []items.Item
-		for i := 0; i < n; i++ {
+		for range n {
 			it := items.New(id)
 			if edit != nil {
 				edit(&it)
