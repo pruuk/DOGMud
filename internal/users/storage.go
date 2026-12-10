@@ -1,6 +1,9 @@
 package users
 
-import "github.com/GoMudEngine/GoMud/internal/items"
+import (
+	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/items"
+)
 
 // StorageSlot holds one logical "stack" of items in the bank.
 // Stackable item types (components, food, potions, etc.) accumulate
@@ -53,7 +56,12 @@ func (s *Storage) GetSlots() []StorageSlot {
 }
 
 // FindItem searches for the first item matching itemName, using the
-// same fuzzy-match logic as items.FindMatchIn.
+// same fuzzy-match logic as items.FindMatchIn. An item handle ("@<uuid>")
+// is read first, as the character's finders read one
+// (characters.FindHandleIn): the slot whose stored item has that UUID, and
+// never a name match. A slot keeps the item it was first given while its
+// count drops, so its handle holds until the slot empties; the touch deck's
+// Take out names a slot so.
 func (s *Storage) FindItem(itemName string) (items.Item, bool) {
 	if itemName == `` {
 		return items.Item{}, false
@@ -63,6 +71,10 @@ func (s *Storage) FindItem(itemName string) (items.Item, bool) {
 	reps := make([]items.Item, 0, len(s.Slots))
 	for _, slot := range s.Slots {
 		reps = append(reps, slot.Item)
+	}
+
+	if itm, found, isHandle := characters.FindHandleIn(itemName, reps); isHandle {
+		return itm, found
 	}
 
 	closeMatch, fullMatch := items.FindMatchIn(itemName, reps...)

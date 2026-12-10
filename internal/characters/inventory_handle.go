@@ -63,6 +63,26 @@ func itemMatchesHandle(itm items.Item, handle string) bool {
 	return itm.ItemId > 0 && itm.UUID.String() == handle
 }
 
+// FindHandleIn is the item of list the item handle s ("@<uuid>") names, as
+// the character's finders read one, for a holder that is no character:
+// storage (users.Storage.FindItem), whose slots the touch deck's Take out
+// names by handle. isHandle reports whether s is a handle at all; when it
+// is, the caller looks no further, so a handle is never read as a name. A
+// pile ref names no copy here (it needs the holder's spoiled test): it is a
+// handle that finds nothing.
+func FindHandleIn(s string, list []items.Item) (itm items.Item, found, isHandle bool) {
+	handle, ok := isItemHandle(s)
+	if !ok {
+		return items.Item{}, false, false
+	}
+	for _, it := range list {
+		if itemMatchesHandle(it, handle) {
+			return it, true, true
+		}
+	}
+	return items.Item{}, false, true
+}
+
 // FindItemOrBagRef is FindItem, and for an item ref ("!<id>:<uuid>", the
 // form Item.ShorthandId writes and the touch deck's identify list sends) the
 // component bag too, which FindItem searches only for an "@" handle. A name

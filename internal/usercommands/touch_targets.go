@@ -33,6 +33,7 @@ package usercommands
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -74,6 +75,15 @@ const (
 	tkThrowable                          // actions.CarriedThrowables
 	tkIdentifiable                       // identify's pools
 	tkWornSlot                           // buildSlotCandidates(param), each "<slot>#N", key the item's UUID, no Ref (plan 3d Task 9)
+	tkStorable                           // what storage add stores (storageTakes): the backpack, then the component bag, each with its place (touch 3b-0a Task 8)
+	tkStored                             // storage's slots, each named by its stored item's handle "@<uuid>", key that UUID, count the slot's (touch 3b-0a Task 8)
+)
+
+// The places an item list's aria names (pileItem).
+const (
+	placePack    = `in your pack`
+	placeBag     = `in your component bag`
+	placeStorage = `in storage`
 )
 
 // candKey is one candidate scan: a build scans each once.
@@ -123,7 +133,9 @@ type candidate struct {
 	room     bool                    // bound by ref and need (fire's named combat target is a room object with no thing)
 	need     messaging.SightDecision // room objects only
 	check    holdsCheck              // the press check it is bound by too (U16), built only when an item is made (holds)
-	idx      int                     // its place in its scan's source: s.locks (tkLock), buildSlotCandidates (tkWornSlot)
+	idx      int                     // its place in its scan's source: s.locks (tkLock), buildSlotCandidates (tkWornSlot), storage's slots (tkStored)
+	place    string                  // where an item candidate is held, as an aria names it (tkStorable, tkStored); "" the pack
+	count    int                     // tkStored: how many the slot holds
 	hostile  bool                    // tkFoe: a creature hostile to the player
 	self     bool                    // tkAlly's "You"
 	noun     bool                    // a room noun or found hidden noun (3n): ref is its key, name its button text, ariaName its key named by rooms.NounWithThe; its cell key "noun:" + ref is made only when an item is (targetItem)
@@ -142,6 +154,8 @@ const (
 	holdsInContainer                   // inContainer(param, ref): still in that container, unlocked
 	holdsWorn                          // wornHolds(param, idx, UUID): still the idx-th worn item of that target type
 	holdsNoun                          // hasNoun(ref): the room still has the noun, or the found hidden noun
+	holdsStorable                      // storesPile(key) on its pile: storage add still stores a copy of it (carriedPile.holds)
+	holdsStored                        // inStorage(ref): storage still holds a slot with that handle
 )
 
 // holds is c's press-time check, built from its tag by the check's own
@@ -161,7 +175,11 @@ func (c candidate) holds() func(*buttons.Context) bool {
 		return wornHolds(c.param, c.idx, c.item.UUID)
 	case holdsNoun:
 		return hasNoun(c.ref)
+	case holdsStored:
+		return inStorage(c.ref)
 	}
+	// holdsStorable binds a pile, never one copy: carriedPile.holds builds
+	// it from the pile's key.
 	return nil
 }
 
@@ -203,6 +221,13 @@ const (
 // ruleBackpack is the backpack: Give, Plant, Sell, Appraise and Offer list
 // it (plan 3d Task 4).
 var ruleBackpack = &targetRule{name: `backpack`, kind: tkCarried}
+
+// ruleStorable and ruleStored are Storage's Put in and Take out (touch
+// 3b-0a Task 8): what storage add stores, and storage's slots.
+var (
+	ruleStorable = &targetRule{name: `storable`, kind: tkStorable}
+	ruleStored   = &targetRule{name: `stored`, kind: tkStored}
+)
 
 // containerContentRule is the contents of the container name: the
 // container's row lists them (containerContents), building each item itself
@@ -927,6 +952,47 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 				return
 			}
 		}
+	case tkStorable:
+		// What storage add stores (storageTakes), where it looks
+		// (storageFindAddable): the backpack, then the component bag. A hot
+		// stolen bauble (refused) and a quest's copy (faded, #940) are left
+		// out. An item with no spec is skipped, as tkCarried skips one.
+		c := s.user.Character
+		now := storageNow()
+		for _, pool := range []struct {
+			its   []items.Item
+			place string
+		}{{c.Items, placePack}, {c.ComponentItems, placeBag}} {
+			for i := range pool.its {
+				it := &pool.its[i]
+				if !it.IsValid() || !storageTakes(*it, s.room.Zone, now) {
+					continue
+				}
+				if !yield(candidate{ref: it.ShorthandId(), item: it, place: pool.place, check: holdsStorable}) {
+					return
+				}
+			}
+		}
+	case tkStored:
+		// Storage's slots in order, each named by its stored item's handle
+		// (Storage.FindItem reads it): a slot keeps the item it was first
+		// given while its count drops, so two presses on one slot take two,
+		// and once it empties its button is stale (inStorage). A slot with
+		// no handle (no UUID) is left to typing, and so is a later slot
+		// sharing an earlier one's handle, which the handle never reaches.
+		slots := s.user.ItemStorage.GetSlots()
+		for i := range slots {
+			it := &slots[i].Item
+			if !it.IsValid() || it.UUID.IsNil() ||
+				slices.ContainsFunc(slots[:i], func(o users.StorageSlot) bool { return o.Item.UUID == it.UUID }) {
+				continue
+			}
+			id := it.UUID.String()
+			if !yield(candidate{ref: characters.ItemHandleSigil + id, item: it, key: id, place: placeStorage,
+				count: slots[i].Count, idx: i, check: holdsStored}) {
+				return
+			}
+		}
 	}
 }
 
@@ -1201,11 +1267,34 @@ func carries(ref string) func(*buttons.Context) bool {
 // the pile with stack key key is still in the presser's backpack, found as
 // the line will find it (FindInBackpack reads the pile ref,
 // characters.PileRef), so the match is the finder's own. Sell, Appraise,
-// Offer, Give and Plant bind their stack buttons to it (carriedStacks).
+// Offer, Give and Plant bind their stack buttons to it (pilesOf
+// ruleBackpack, carriedPile.holds).
 func carriesPile(key string) func(*buttons.Context) bool {
 	ref := characters.PileRef(key)
 	return func(ctx *buttons.Context) bool {
 		_, ok := ctx.User.Character.FindInBackpack(ref)
+		return ok
+	}
+}
+
+// storesPile is the press-time check for a Put in button (B31): storage add
+// still stores a copy of the pile with stack key key, found as the line will
+// find it (storageFindAddable reads the pile ref in the pack, then the
+// bag) and taken as tkStorable lists (storageTakes).
+func storesPile(key string) func(*buttons.Context) bool {
+	ref := characters.PileRef(key)
+	return func(ctx *buttons.Context) bool {
+		itm, found, _ := storageFindAddable(ctx.User, ref, ctx.Room)
+		return found && storageTakes(itm, ctx.Room.Zone, storageNow())
+	}
+}
+
+// inStorage is the press-time check for a Take out button (B31): storage
+// still holds a slot whose stored item has the handle ref, found as the line
+// will find it (Storage.FindItem).
+func inStorage(ref string) func(*buttons.Context) bool {
+	return func(ctx *buttons.Context) bool {
+		_, ok := ctx.User.ItemStorage.FindItem(ref)
 		return ok
 	}
 }

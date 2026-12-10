@@ -47,18 +47,32 @@ func (c *Character) FindInComponentsToLetGo(itemName string) (items.Item, bool) 
 }
 
 // FindInComponentsWhere is FindInComponents over only the component bag
-// items keep accepts (nil keep = no filter).
+// items keep accepts (nil keep = no filter). A handle is read first, as the
+// backpack's and the bandolier's lookups read one (handleMatch): "@<uuid>"
+// is that item, "@pile:<key>" a copy of that pile (the touch deck's Put in
+// stores from the bag so), keep still applying, and never a name match.
 func (c *Character) FindInComponentsWhere(itemName string, keep func(items.Item) bool) (items.Item, bool) {
-	if keep == nil {
-		return c.FindInComponents(itemName)
+	if itemName == `` || len(c.ComponentItems) == 0 {
+		return items.Item{}, false
 	}
-	pool := make([]items.Item, 0, len(c.ComponentItems))
-	for _, itm := range c.ComponentItems {
-		if keep(itm) {
-			pool = append(pool, itm)
+	if match, ok := c.handleMatch(itemName); ok {
+		for _, itm := range c.ComponentItems {
+			if match(itm) && (keep == nil || keep(itm)) {
+				return itm, true
+			}
+		}
+		return items.Item{}, false
+	}
+	pool := c.ComponentItems
+	if keep != nil {
+		pool = make([]items.Item, 0, len(c.ComponentItems))
+		for _, itm := range c.ComponentItems {
+			if keep(itm) {
+				pool = append(pool, itm)
+			}
 		}
 	}
-	if itemName == `` || len(pool) == 0 {
+	if len(pool) == 0 {
 		return items.Item{}, false
 	}
 	closeMatchItem, matchItem := items.FindMatchIn(itemName, pool...)

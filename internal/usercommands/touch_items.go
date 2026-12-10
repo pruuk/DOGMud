@@ -17,10 +17,12 @@ func itemFace(viewerId int, st items.Stack) *buttons.ItemFace {
 		Subtype: string(spec.Subtype), Count: st.Count, Mark: st.Mark()}
 }
 
-// carriedPile is one stack of the backpack as a level lists it (spec 3b
-// section 1.1: one button per stack): the stack, its stable key
-// (items.Stack.Key, the key Char.Inventory's tile carries too) and its
-// first copy's candidate, which targetLabel names.
+// carriedPile is one stack of a rule's items as a level lists it (spec 3b
+// section 1.1: one button per stack): the stack, its stable key and its
+// first copy's candidate, which targetLabel names and whose place and press
+// check the pile's button takes. A carried pile's key is items.Stack.Key
+// (the key Char.Inventory's tile carries too); a storage slot is already
+// one pile, keyed by its stored item's UUID (tkStored).
 type carriedPile struct {
 	st    items.Stack
 	key   string
@@ -29,25 +31,56 @@ type carriedPile struct {
 
 // ref is the pile ref the pile's lines name (characters.PileRef): a copy of
 // the pile is chosen when the line runs, so two quick taps act on two
-// copies, as typing the line twice would (owner ruling 2026-12-10).
+// copies, as typing the line twice would (owner ruling 2026-12-10). A
+// storage slot's lines name its handle (first.ref) instead.
 func (p carriedPile) ref() string {
 	return characters.PileRef(p.key)
 }
 
-// carriedStacks is ruleBackpack's candidates stacked by items.Stacks with
-// the player's spoiled test, the one stacking rule inventory and the panel
-// use. Only a level's items call it (Sell, Appraise, Offer, Give, Plant):
-// the top build counts ruleBackpack through its iterator and stacks nothing
-// (the cost rule).
-func carriedStacks(s *interactScan) []carriedPile {
-	carried := s.selectFor(ruleBackpack).list
-	list := make([]items.Item, len(carried))
-	for i, c := range carried {
+// place is where the pile is held, as its aria names it: its first copy's
+// (a pile of the pack and the bag together is named by the pack, where the
+// line looks first).
+func (p carriedPile) place() string {
+	if p.first.place == `` {
+		return placePack
+	}
+	return p.first.place
+}
+
+// holds is the pile's press check (B31): Put in's storesPile, Take out's
+// inStorage on the slot's handle, else carriesPile (a copy is still in the
+// pack).
+func (p carriedPile) holds() func(*buttons.Context) bool {
+	switch p.first.check {
+	case holdsStorable:
+		return storesPile(p.key)
+	case holdsStored:
+		return inStorage(p.first.ref)
+	}
+	return carriesPile(p.key)
+}
+
+// pilesOf is r's candidates as the piles a level lists: stacked by
+// items.Stacks with the player's spoiled test, the one stacking rule
+// inventory and the panel use, or for storage's slots (tkStored) one pile a
+// slot with the slot's count. Only a level's items call it (Sell, Appraise,
+// Offer, Give, Plant on ruleBackpack; Put in, Take out): the top build
+// counts its rules through the iterator and stacks nothing (the cost rule).
+func pilesOf(s *interactScan, r *targetRule) []carriedPile {
+	cands := s.selectFor(r).list
+	var out []carriedPile
+	if r.kind == tkStored {
+		for _, c := range cands {
+			out = append(out, carriedPile{st: items.Stack{Item: *c.item, Count: c.count, Members: []int{c.idx}}, key: c.key, first: c})
+		}
+		return out
+	}
+	list := make([]items.Item, len(cands))
+	for i, c := range cands {
 		list[i] = *c.item
 	}
-	var out []carriedPile
 	for _, st := range items.Stacks(list, s.user.Character.SpoiledNow()) {
-		out = append(out, carriedPile{st: st, key: st.Key(), first: carried[st.Members[0]]})
+		out = append(out, carriedPile{st: st, key: st.Key(), first: cands[st.Members[0]]})
 	}
 	return out
 }
@@ -63,13 +96,14 @@ func (s *interactScan) pileLabel(p carriedPile) string {
 }
 
 // pileItem is the button for p with no line yet: its key, its label
-// (pileLabel), its face, an aria of action with the count and the place, and
-// its press check (carriesPile: a copy of the pile is still in the pack).
+// (pileLabel), its face, an aria of action with the count and the place
+// ("Sell Trail Ration, 3 of them, in your pack"), and its press check
+// (carriedPile.holds).
 func (s *interactScan) pileItem(p carriedPile, action func(label string) string) buttons.Item {
 	label := s.pileLabel(p)
-	aria := action(label) + `, in your pack`
+	aria := action(label) + `, ` + p.place()
 	if p.st.Count > 1 {
-		aria = action(label) + `, ` + strconv.Itoa(p.st.Count) + ` of them, in your pack`
+		aria = action(label) + `, ` + strconv.Itoa(p.st.Count) + ` of them, ` + p.place()
 	}
-	return buttons.Item{Key: p.key, Label: label, Aria: aria, Holds: carriesPile(p.key), Item: itemFace(s.user.UserId, p.st)}
+	return buttons.Item{Key: p.key, Label: label, Aria: aria, Holds: p.holds(), Item: itemFace(s.user.UserId, p.st)}
 }

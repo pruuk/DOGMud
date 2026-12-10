@@ -163,10 +163,18 @@ var touchScenes = []touchScene{
 		t.Cleanup(func() { r.Biome = orig })
 		r.Biome = "forest"
 	}, succeed: []string{"forage"}},
-	{name: "a storage room", setup: func(t *testing.T, _ *users.UserRecord, r *rooms.Room) {
+	// Touch 3b-0a Task 8: a carried sword for Put in and a stored Chain
+	// Mail for Take out, each line run.
+	{name: "a storage room", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
 		r.IsStorage = true
 		t.Cleanup(func() { r.IsStorage = false })
-	}, offers: []string{"stow"}, succeed: []string{"storage"}},
+		was := u.ItemStorage
+		t.Cleanup(func() { u.ItemStorage = was })
+		u.ItemStorage = users.Storage{}
+		require.True(t, u.ItemStorage.AddItem(items.New(20001)))
+		carry(t, u, items.New(10001))
+	}, offers: []string{"stow", "storage add @pile:", "storage remove @"},
+		succeed: []string{"storage", "storage add @pile:", "storage remove @"}},
 	// Guard 7's label half on a built level (B5): two things of one name in
 	// Get's pick must not read alike.
 	{name: "two swords on the floor", setup: func(t *testing.T, _ *users.UserRecord, r *rooms.Room) {
@@ -623,8 +631,30 @@ func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l p
 	// Lines with no object: the room itself, the player's own bank, storage
 	// and pack, the room's forage and search, the merchant's whole list, and
 	// every floor item at once. Nothing to resolve.
-	case `search`, `forage`, `bank`, `storage`, `stow`, `list`:
+	case `search`, `forage`, `bank`, `stow`, `list`:
 		require.Empty(t, rest, "%q: a no-object line carries no object", l.line)
+	case `storage`:
+		// List names nothing; Put in names its pile, found as storage add
+		// finds it (storageFindAddable); Take out names its slot's stored
+		// item by handle, found as storage remove finds it
+		// (Storage.FindItem). Touch 3b-0a Task 8.
+		switch {
+		case rest == ``:
+		case strings.HasPrefix(rest, `add `):
+			ref := strings.TrimPrefix(rest, `add `)
+			shown, pile := pileKeyOf(ref)
+			require.True(t, pile, "%q: Put in names a pile", l.line)
+			itm, found, _ := storageFindAddable(user, ref, room)
+			require.True(t, found, "%q: storage add finds a copy", l.line)
+			require.Equal(t, shown, items.StackKey(itm, user.Character.SpoiledNow()(itm)), "%q must store the pile it names", l.line)
+			require.Equal(t, l.key, shown, "%q must store the pile its button showed", l.line)
+		case strings.HasPrefix(rest, `remove `):
+			itm, ok := user.ItemStorage.FindItem(strings.TrimPrefix(rest, `remove `))
+			require.True(t, ok, "%q: storage holds the slot it names", l.line)
+			require.Equal(t, l.key, itm.UUID.String(), "%q must take out the slot its button showed", l.line)
+		default:
+			t.Fatalf("%q: guard 1 does not know this storage line", l.line)
+		}
 	case `look`, `get`:
 		if (verb == `look` && rest == ``) || (verb == `get` && rest == `all`) {
 			return

@@ -95,6 +95,12 @@ func goldenNames(u *users.UserRecord, r *rooms.Room, v actions.Visible) map[stri
 	pool(`bandolier`, c.PotionItems)
 	pool(`bag`, c.GetComponentBagContents())
 	pool(`worn`, c.GetAllWornItems())
+	// Storage's slots, one stored item each (Take out's handles and keys).
+	var stored []items.Item
+	for _, s := range u.ItemStorage.GetSlots() {
+		stored = append(stored, s.Item)
+	}
+	pool(`stored`, stored)
 	for name, ct := range r.Containers {
 		pool(`in:`+name, ct.Items)
 	}

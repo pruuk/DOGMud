@@ -51,6 +51,8 @@ var knownHoldsBuilders = map[string]string{
 	`castable`:        `the spell is still one the deck lists`,
 	`rhetoricHolds`:   `the Rhetoric move is still listed`,
 	`hasNoun`:         `the room still has the noun, or the found hidden noun (3n)`,
+	`storesPile`:      `storage add still stores a copy of the pile, from the pack or the bag (Put in)`,
+	`inStorage`:       `storage still holds the slot the handle names (Take out)`,
 }
 
 // unboundItems are the pressable level items that name no object a test
@@ -142,8 +144,9 @@ func rawId(t *testing.T, names map[string]string, name string) string {
 }
 
 // poolPrefixes are goldenNames' pool names: the backpack, the bandolier,
-// the component bag, the worn slots, and a container's contents.
-var poolPrefixes = []string{`<pack:`, `<bandolier:`, `<bag:`, `<worn:`, `<in:`}
+// the component bag, the worn slots, storage's slots, and a container's
+// contents.
+var poolPrefixes = []string{`<pack:`, `<bandolier:`, `<bag:`, `<worn:`, `<stored:`, `<in:`}
 
 // isPoolName reports whether a goldenNames name is a pool item's.
 func isPoolName(name string) bool {
@@ -366,6 +369,14 @@ func removePooled(t *testing.T, user *users.UserRecord, room *rooms.Room, name, 
 			}
 		}
 		t.Fatalf("premise: a worn slot holds %s", ref)
+	case pool == `stored`:
+		// The whole slot goes, as storage remove takes a slot's last item.
+		was := user.ItemStorage
+		t.Cleanup(func() { user.ItemStorage = was })
+		slots := was.GetSlots()
+		i := slices.IndexFunc(slots, func(s users.StorageSlot) bool { return s.Item.ShorthandId() == ref })
+		require.GreaterOrEqual(t, i, 0, "premise: storage holds %s", ref)
+		user.ItemStorage = users.Storage{Slots: slices.Delete(slots, i, i+1)}
 	case strings.HasPrefix(pool, `in:`):
 		cname := strings.TrimPrefix(pool, `in:`)
 		conts := room.Containers
@@ -715,6 +726,8 @@ var targetSources = []struct{ sel, recv string }{
 	{`KnownExitsAt`, ``}, {`Exits`, ``}, {`VisibleHere`, ``}, {`VisibleLabels`, ``}, {`WalkItems`, ``},
 	{`GetMobs`, ``}, {`GetPlayers`, ``}, {`Equipment`, ``},
 	{`Items`, `Character`}, {`Items`, `Loot`}, {`Items`, `Containers`}, {`Items`, `room`}, {`Items`, `Room`},
+	// Storage's slots (touch 3b-0a Task 8: Take out lists them, tkStored).
+	{`GetSlots`, `ItemStorage`}, {`GetItems`, `ItemStorage`},
 }
 
 // targetSourceCall is the one bare call that builds a target list: the
@@ -1132,6 +1145,9 @@ func TestTouchTargets_TheOneHomeGuardCanFail(t *testing.T) {
 			[]string{`probe.go:8 f Items`}},
 		{`a corpse's loot`, file(`_ = c.Loot.Items`), []string{`probe.go:4 f Items`}},
 		{`a method`, "package p\n\nfunc (s *interactScan) f() { _ = s.seen().Things }\n", []string{`probe.go:3 interactScan.f Things`}},
+		{`storage's slots`, file(`_ = s.user.ItemStorage.GetSlots()`), []string{`probe.go:4 f GetSlots`}},
+		{`storage's items`, file(`_ = u.ItemStorage.GetItems()`), []string{`probe.go:4 f GetItems`}},
+		{`a level face's slots`, file(`_ = lf.GetSlots()`), nil},
 		{`the enchant slots`, file(`_ = buildSlotCandidates(eq, kind)`), []string{`probe.go:4 f buildSlotCandidates`}},
 		{`in a comment`, file("// s.seen().Things and u.Character.Items\n/* c := s.user.Character; _ = c.Items */"), nil},
 		{`in a string`, file("_ = `s.seen().Things u.Character.Items`\n_ = \"c := s.user.Character; _ = c.Items\""), nil},

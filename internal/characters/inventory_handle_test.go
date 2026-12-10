@@ -180,3 +180,29 @@ func TestFindItemOrBagRef_TheBagByRefOnly(t *testing.T) {
 		t.Fatalf("by ref, the bag empty: not found")
 	}
 }
+
+// Touch 3b-0a Task 8: the component bag's lookups read a handle first, as
+// the backpack's and the bandolier's do, so storage add's bag pass finds a
+// copy of a pile (PileRef) or one item by its handle; a bogus handle finds
+// nothing, and the filter still applies.
+func TestFindInComponents_ResolvesAHandleAndAPile(t *testing.T) {
+	registerHandleTestSpec(t)
+	a, b := items.New(testHandleItemId), items.New(testHandleItemId)
+	c := &Character{ComponentItems: []items.Item{a, b}}
+
+	got, found := c.FindInComponents(ItemHandleSigil + b.UUID.String())
+	if !found || got.UUID != b.UUID {
+		t.Fatalf("handle: found=%v uuid=%s, want %s", found, got.UUID, b.UUID)
+	}
+	got, found = c.FindInComponentsToLetGo(PileRef(items.StackKey(a, false)))
+	if !found || got.UUID != a.UUID {
+		t.Fatalf("pile: found=%v uuid=%s, want the first copy %s", found, got.UUID, a.UUID)
+	}
+	if _, found := c.FindInComponents(ItemHandleSigil + "deadbeef"); found {
+		t.Fatalf("a bogus handle must find nothing")
+	}
+	refuse := func(items.Item) bool { return false }
+	if _, found := c.FindInComponentsWhere(ItemHandleSigil+b.UUID.String(), refuse); found {
+		t.Fatalf("keep must still apply to a handle")
+	}
+}

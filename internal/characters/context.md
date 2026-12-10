@@ -584,14 +584,21 @@ when the word fits a quest copy and an ordinary copy of the same item, the
 ordinary one is taken. A handle (`@uuid`, or a pile ref below) or an explicit
 N. count is the player's own pick and is kept as typed, and only a copy of
 the same item is ever swapped in. `FindInComponentsWhere` is the component
-bag's twin of `FindInBackpackWhere`.
+bag's twin of `FindInBackpackWhere`; `FindInComponents` is it with no
+filter. It reads a handle first (touch 3b-0a Task 8), so storage add's bag
+pass takes a pile ref, the filter still applying, as `FindInPotionsWhere`'s
+does.
 
 ### Item handles and the pile ref (`inventory_handle.go`)
 
 A target starting with `ItemHandleSigil` ("@") is a handle, read only
 against the character's own items. Every handle-first finder
-(`FindItem`, `FindInBackpackWhere`, `FindInPotionsWhere`, `FindOnBody`)
-tests items with the one `handleMatch`:
+(`FindItem`, `FindInBackpackWhere`, `FindInPotionsWhere`,
+`FindInComponentsWhere`, `FindOnBody`) tests items with the one
+`handleMatch`. A holder that is no character reads a `@<uuid>` handle
+through `FindHandleIn(s, list)` (storage, `users.Storage.FindItem`: the
+touch deck's Take out names a slot so); there a pile ref is a handle that
+finds nothing:
 
 - `@<uuid>`: that one item (the web panel's tiles).
 - `@pile:<key>` (`PileRef(key)`, `PileRefPrefix`): the first copy, in the

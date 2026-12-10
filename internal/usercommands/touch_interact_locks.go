@@ -110,7 +110,7 @@ func giveRowItem(s *interactScan) (buttons.Item, bool) {
 	return buttons.Item{Label: `Give`, Opens: true, Sub: `give`}, true
 }
 
-// giveLevel is the stack pick (carriedStacks: one button per stack, keyed and
+// giveLevel is the stack pick (pilesOf ruleBackpack: one button per stack, keyed and
 // opened by its stack key), then for one stack the people (ruleRecipient),
 // each press labelled by the person's name, the stack's label on Back
 // (buttons builds Back from the item's label), "Give <item> to <name>" in
@@ -118,7 +118,7 @@ func giveRowItem(s *interactScan) (buttons.Item, bool) {
 // the line names the pile, so a copy is chosen when it runs. The people's
 // level stays open after a press.
 func giveLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
-	piles := carriedStacks(s)
+	piles := pilesOf(s, ruleBackpack)
 	switch len(rest) {
 	case 0:
 		lf := buttons.LevelFace{}
@@ -176,7 +176,7 @@ func plantItem(s *interactScan) (buttons.Item, bool) {
 }
 
 // plantLevel is the target pick (ruleMark), then for one target the carried
-// stacks (carriedStacks), each bound to the target and to its pile (U16),
+// stacks (pilesOf ruleBackpack), each bound to the target and to its pile (U16),
 // its line naming the pile; that level stays open after a press.
 func plantLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	marks := s.selectFor(ruleMark).list
@@ -201,7 +201,7 @@ func plantLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 		l := s.targetLabel(marks[i])
 		// The stacks stay open after a press (rebuilt once the line ran).
 		lf := buttons.LevelFace{Stay: true}
-		for _, p := range carriedStacks(s) {
+		for _, p := range pilesOf(s, ruleBackpack) {
 			it := s.pileItem(p, func(label string) string { return `Plant ` + label + ` on ` + l })
 			it.Ref, it.Need, it.Line = target, messaging.SightFull, `plant `+p.ref()+` `+target
 			lf.Items = append(lf.Items, it)

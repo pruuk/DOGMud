@@ -129,12 +129,12 @@ func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	}
 	switch step := rest[0]; {
 	case step == `sell` || step == `appraise` || (step == `offer` && offers):
-		// One button per stack (carriedStacks), its line naming the pile, and
-		// the level stays open after a press (rebuilt once the line ran), so
-		// selling three rations is three taps.
+		// One button per stack (pilesOf ruleBackpack), its line naming the
+		// pile, and the level stays open after a press (rebuilt once the line
+		// ran), so selling three rations is three taps.
 		verb := map[string]string{`sell`: `Sell`, `appraise`: `Appraise`, `offer`: `Offer`}[step]
 		lf := buttons.LevelFace{Stay: true}
-		for _, p := range carriedStacks(s) {
+		for _, p := range pilesOf(s, ruleBackpack) {
 			it := s.pileItem(p, func(label string) string { return verb + ` ` + label })
 			it.Line = step + ` ` + p.ref()
 			lf.Items = append(lf.Items, it)
@@ -166,7 +166,7 @@ func bankItem(s *interactScan) (buttons.Item, bool) {
 	return buttons.Item{Label: `Bank`, Aria: `Your bank balance`, Line: `bank`}, true
 }
 
-// storageItem opens List and Stow at a storage room (B16).
+// storageItem opens Storage's level at a storage room (B16).
 func storageItem(s *interactScan) (buttons.Item, bool) {
 	if !s.room.IsStorage {
 		return buttons.Item{}, false
@@ -174,15 +174,45 @@ func storageItem(s *interactScan) (buttons.Item, bool) {
 	return buttons.Item{Label: `Storage`, Opens: true, Sub: `storage`}, true
 }
 
-// storageLevel is List and Stow.
-func storageLevel(_ *interactScan, rest []string) (buttons.LevelFace, bool) {
-	if len(rest) != 0 {
-		return buttons.LevelFace{}, false
+// storageLevel is List, Stow, Put in (while something carried is one
+// storage add stores: ruleStorable) and Take out (while storage holds a
+// slot: ruleStored); then Put in's piles or Take out's slots (touch 3b-0a
+// Task 8). Each button takes one item a tap, its line naming its pile
+// ("storage add @pile:<key>") or its slot's stored item ("storage remove
+// @<uuid>"), so a press acts as typing its line would (owner ruling
+// 2026-12-10), and both levels stay open after a press.
+func storageLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
+	switch {
+	case len(rest) == 0:
+		lf := buttons.LevelFace{Items: []buttons.Item{
+			{Key: `list`, Label: `List`, Aria: `List your storage`, Line: `storage`},
+			{Key: `stow`, Label: `Stow`, Aria: `Put your crafting materials in storage`, Line: `stow`},
+		}}
+		if s.countOf(ruleStorable.key()) > 0 {
+			lf.Items = append(lf.Items, buttons.Item{Key: `put`, Label: `Put in`, Opens: true, Sub: `put`})
+		}
+		if s.countOf(ruleStored.key()) > 0 {
+			lf.Items = append(lf.Items, buttons.Item{Key: `take`, Label: `Take out`, Opens: true, Sub: `take`})
+		}
+		return lf, true
+	case len(rest) == 1 && rest[0] == `put`:
+		lf := buttons.LevelFace{Stay: true}
+		for _, p := range pilesOf(s, ruleStorable) {
+			it := s.pileItem(p, func(label string) string { return `Put in ` + label })
+			it.Line = `storage add ` + p.ref()
+			lf.Items = append(lf.Items, it)
+		}
+		return lf, len(lf.Items) > 0
+	case len(rest) == 1 && rest[0] == `take`:
+		lf := buttons.LevelFace{Stay: true}
+		for _, p := range pilesOf(s, ruleStored) {
+			it := s.pileItem(p, func(label string) string { return `Take out ` + label })
+			it.Line = `storage remove ` + p.first.ref
+			lf.Items = append(lf.Items, it)
+		}
+		return lf, len(lf.Items) > 0
 	}
-	return buttons.LevelFace{Items: []buttons.Item{
-		{Key: `list`, Label: `List`, Aria: `List your storage`, Line: `storage`},
-		{Key: `stow`, Label: `Stow`, Aria: `Put your crafting materials in storage`, Line: `stow`},
-	}}, true
+	return buttons.LevelFace{}, false
 }
 
 // recipeItems are the known recipes this room lets the player make

@@ -342,6 +342,10 @@ commands:
     home: "Attack > special moves (Kick)"
   - verb: storage
     home: "Interact > Storage > List"
+  - verb: storage add
+    home: "Interact > Storage > Put in"
+  - verb: storage remove
+    home: "Interact > Storage > Take out"
   - verb: stow
     home: "Interact > Storage > Stow"
   - verb: suggest
