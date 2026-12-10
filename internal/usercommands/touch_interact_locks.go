@@ -115,7 +115,8 @@ func giveRowItem(s *interactScan) (buttons.Item, bool) {
 // each press labelled by the person's name, the stack's label on Back
 // (buttons builds Back from the item's label), "Give <item> to <name>" in
 // aria (B21). Each person is bound to the pile too (both bindings, U16), and
-// the line names the pile, so a copy is chosen when it runs.
+// the line names the pile, so a copy is chosen when it runs. The people's
+// level stays open after a press.
 func giveLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	piles := carriedStacks(s)
 	switch len(rest) {
@@ -134,7 +135,9 @@ func giveLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 		}
 		p := piles[i]
 		name := s.pileLabel(p)
-		lf := buttons.LevelFace{}
+		// The people stay open after a press (rebuilt once the line ran), so
+		// pressing the same person again gives another copy of the pile.
+		lf := buttons.LevelFace{Stay: true}
 		for _, to := range s.selectFor(ruleRecipient).list {
 			it := s.targetItem(ruleRecipient, to, `Give `+name+` to`)
 			it.Holds, it.Line = carriesPile(p.key), `give `+p.ref()+` `+to.ref
@@ -174,7 +177,7 @@ func plantItem(s *interactScan) (buttons.Item, bool) {
 
 // plantLevel is the target pick (ruleMark), then for one target the carried
 // stacks (carriedStacks), each bound to the target and to its pile (U16),
-// its line naming the pile.
+// its line naming the pile; that level stays open after a press.
 func plantLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	marks := s.selectFor(ruleMark).list
 	switch len(rest) {
@@ -196,7 +199,8 @@ func plantLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 			return buttons.LevelFace{}, false
 		}
 		l := s.targetLabel(marks[i])
-		lf := buttons.LevelFace{}
+		// The stacks stay open after a press (rebuilt once the line ran).
+		lf := buttons.LevelFace{Stay: true}
 		for _, p := range carriedStacks(s) {
 			it := s.pileItem(p, func(label string) string { return `Plant ` + label + ` on ` + l })
 			it.Ref, it.Need, it.Line = target, messaging.SightFull, `plant `+p.ref()+` `+target

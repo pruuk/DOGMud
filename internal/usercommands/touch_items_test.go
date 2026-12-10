@@ -10,6 +10,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
@@ -156,22 +157,74 @@ func TestInteract_SellListsOneButtonPerStack(t *testing.T) {
 func TestInteract_SellTapsInARow(t *testing.T) {
 	user, room, _ := stackScene(t)
 	ctx := interactCtx(user, room)
-	sell := openPath(t, ctx, "Shop", "Sell")
-	require.True(t, sell.Stay)
-	for round := range 2 {
-		b := buttonByAria(t, sell, "Sell Trail Ration")
-		res := buttons.Press(ctx.Fresh(), b.Id, false)
-		require.True(t, res.OK && res.Stay, "round %d", round)
-		runLine(t, user, res.Line)
-		buttons.NoteStay(user.UserId)
-		refreshed, ok := buttons.RefreshStay(ctx.Fresh())
-		require.True(t, ok)
-		require.False(t, refreshed.Reset, "the level is still open")
-		sell = refreshed.Level
-	}
+	sell := tapTwiceInARow(t, ctx, openPath(t, ctx, "Shop", "Sell"), "Sell Trail Ration",
+		func(line string) { runLine(t, user, line) })
 	require.Equal(t, 1, countOfId(user, testRationId), "two rations sold")
 	b := buttonByAria(t, sell, "Sell Trail Ration")
 	require.Equal(t, 1, b.Item.Count, "the button now reads x1")
+}
+
+// tapTwiceInARow presses the button of lv, a stay level, whose aria starts
+// with prefix, has run run its line, and rebuilds the level as the deck does
+// once the line ran (NoteStay, RefreshStay), twice in a row (taps in a row,
+// review A-004). Each press must be taken and keep the level open; it
+// returns the level after the second rebuild.
+func tapTwiceInARow(t *testing.T, ctx *buttons.Context, lv buttons.Level, prefix string, run func(line string)) buttons.Level {
+	t.Helper()
+	require.True(t, lv.Stay, "premise: a level that stays open")
+	for round := range 2 {
+		res := buttons.Press(ctx.Fresh(), buttonByAria(t, lv, prefix).Id, false)
+		require.True(t, res.OK && res.Stay, "round %d: the press is taken and its level stays", round)
+		run(res.Line)
+		buttons.NoteStay(ctx.User.UserId)
+		refreshed, ok := buttons.RefreshStay(ctx.Fresh())
+		require.True(t, ok)
+		require.False(t, refreshed.Reset, "round %d: the level is still open", round)
+		lv = refreshed.Level
+	}
+	return lv
+}
+
+// Give's people stay open under a pile: pressing the same person twice in a
+// row gives two copies, and the level is still open.
+func TestInteract_GiveTapsInARow(t *testing.T) {
+	user, room, _ := stackScene(t)
+	ctx := interactCtx(user, room)
+	whom := openPath(t, ctx, "Give")
+	res := buttons.Open(ctx.Fresh(), buttonByAria(t, whom, "Give Trail Ration").Id, 3, false)
+	require.False(t, res.Reset)
+	whom = tapTwiceInARow(t, ctx, res.Level, "Give Trail Ration to Skeleton",
+		func(line string) { runLine(t, user, line) })
+	require.Equal(t, 1, countOfId(user, testRationId), "two rations given")
+	buttonByAria(t, whom, "Give Trail Ration to Skeleton")
+}
+
+// Plant's stacks stay open under a mark: two presses in a row each run the
+// pile's line, and the level is still open. A plant is an opposed contest
+// with a floor and arms the skullduggery cooldown, so the line itself cannot
+// land twice on demand; each press is checked to plant a copy still in the
+// pack (the finder plant uses reads the line), and that copy leaves as a
+// landed plant takes it.
+func TestInteract_PlantTapsInARow(t *testing.T) {
+	user, room, _ := stackScene(t)
+	user.Character.SetSkill(string(skills.Skullduggery), 1)
+	t.Cleanup(func() { user.Character.SetSkill(string(skills.Skullduggery), 0) })
+	ctx := interactCtx(user, room)
+	plant := openPath(t, ctx, "Plant", "Skeleton")
+	var planted []string
+	plant = tapTwiceInARow(t, ctx, plant, "Plant Trail Ration on Skeleton", func(line string) {
+		verb, rest := SplitInput(line)
+		require.Equal(t, "plant", verb)
+		ref, _, _ := strings.Cut(rest, " ")
+		itm, ok := user.Character.FindInBackpackToLetGo(ref)
+		require.True(t, ok, "%q plants a copy still in the pack", line)
+		require.Equal(t, testRationId, itm.ItemId)
+		planted = append(planted, itm.UUID.String())
+		require.True(t, user.Character.RemoveItem(itm))
+	})
+	require.Len(t, planted, 2)
+	require.NotEqual(t, planted[0], planted[1], "two copies")
+	require.Equal(t, 1, buttonByAria(t, plant, "Plant Trail Ration on Skeleton").Item.Count)
 }
 
 // Review A-014, owner ruling 2026-12-10: two quick taps queued before either
