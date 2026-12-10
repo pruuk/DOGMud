@@ -13,7 +13,7 @@
 commands:
   - verb: achievements
     home: "More > Character > Achievements"
-    plan: "3b"
+    plan: "3b-2"
   - verb: afk
     typed: "away status with an optional free-text message"
   - verb: alias
@@ -26,7 +26,7 @@ commands:
     home: "Interact > Corpse > Assess"
   - verb: assist
     home: "More > People > Assist"
-    plan: "3b"
+    plan: "3b-1"
   - verb: attack
     home: "Attack"
   - verb: auction
@@ -43,7 +43,7 @@ commands:
     typed: "a reference line about the biome; Look shows the room (owner 2026-11-28)"
   - verb: bounty
     home: "More > Character > Bounties"
-    plan: "3b"
+    plan: "3b-2"
   - verb: bug
     typed: "bug, report, suggest and petition take free text (spec 7.5)"
   - verb: buy
@@ -64,7 +64,7 @@ commands:
     home: "Attack > special moves"
   - verb: companion
     home: "More > People > Companions and Pets"
-    plan: "3b"
+    plan: "3b-1"
   - verb: companion-ai
     typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companion-ask
@@ -81,14 +81,14 @@ commands:
     typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companions
     home: "More > People > Companions and Pets"
-    plan: "3b"
+    plan: "3b-1"
   - verb: conditions
     panel: "4d"
   - verb: consider
     home: "Interact > Consider"
   - verb: cooldowns
     home: "More > Character > Cooldowns"
-    plan: "3b"
+    plan: "3b-2"
   - verb: craft
     home: "Interact > Craft"
   - verb: default
@@ -103,17 +103,17 @@ commands:
     home: "Interact > Craft > Disenchant (at an enchanting circle)"
   - verb: dismiss
     home: "More > People > Companions and Pets"
-    plan: "3b"
+    plan: "3b-1"
   - verb: drain
     home: "Attack > special moves"
   - verb: drink
     home: "More > Recover > Eat or drink"
-    plan: "3b"
+    plan: "3b-1"
   - verb: drop
     panel: "4b"
   - verb: eat
     home: "More > Recover > Eat or drink"
-    plan: "3b"
+    plan: "3b-1"
   - verb: emote
     typed: "free text (spec 7.5)"
   - verb: equip
@@ -126,7 +126,7 @@ commands:
     home: "Combat: Flee"
   - verb: follow
     home: "More > People > Follow"
-    plan: "3b"
+    plan: "3b-1"
   - verb: forage
     home: "Interact > Forage"
   - verb: gc
@@ -147,15 +147,15 @@ commands:
     typed: "spec 7.5"
   - verb: help
     home: "More > Help > Help"
-    plan: "3b"
+    plan: "3b-1"
   - verb: hint
     home: "More > Help > Hint"
-    plan: "3b"
+    plan: "3b-1"
   - verb: history
     typed: "an event log, rarely read (owner 2026-11-28)"
   - verb: hood
     home: "More > Stealth > Hood"
-    plan: "3b"
+    plan: "3b-1"
   - verb: inbox
     typed: "mail and inbox (spec 7.5)"
   - verb: inventory
@@ -166,7 +166,7 @@ commands:
     home: "Attack > special moves"
   - verb: killstats
     home: "More > Character > Kill stats"
-    plan: "3b"
+    plan: "3b-2"
   - verb: knee
     home: "Attack > special moves (Kick)"
   - verb: leaderboard
@@ -197,7 +197,7 @@ commands:
     typed: "Mudlet only"
   - verb: mutations
     home: "More > Character > Mutations"
-    plan: "3b"
+    plan: "3b-2"
   - verb: newbie
     typed: "say and the channels (spec 7.5)"
   - verb: noop
@@ -206,24 +206,24 @@ commands:
     home: "Interact > Shop > Offer"
   - verb: online
     home: "More > People > Who's online"
-    plan: "3b"
+    plan: "3b-1"
   - verb: party
     home: "More > People"
-    plan: "3b"
+    plan: "3b-1"
   - verb: party accept
     home: "More > People > Accept"
-    plan: "3b"
+    plan: "3b-1"
   - verb: party autoattack
     home: "More > People > Auto-assist"
-    plan: "3b"
+    plan: "3b-1"
   - verb: party chat
     typed: "say and the channels (spec 7.5)"
   - verb: party invite
     home: "More > People > Invite"
-    plan: "3b"
+    plan: "3b-1"
   - verb: party leave
     home: "More > People > Leave party"
-    plan: "3b"
+    plan: "3b-1"
   - verb: party say
     typed: "say and the channels (spec 7.5)"
   - verb: password
@@ -232,12 +232,12 @@ commands:
     typed: "jail only; the jail text names it"
   - verb: pet
     home: "More > People > Companions and Pets"
-    plan: "3b"
+    plan: "3b-0b"
   - verb: petition
     typed: "bug, report, suggest and petition take free text (spec 7.5)"
   - verb: pets
     home: "More > People > Companions and Pets"
-    plan: "3b"
+    plan: "3b-0b"
   - verb: picklock
     home: "Interact > Open > Pick lock (with lockpicks)"
   - verb: plant
@@ -256,7 +256,7 @@ commands:
     typed: "spec 7.5"
   - verb: quaff
     home: "More > Recover > Quaff"
-    plan: "3b"
+    plan: "3b-1"
   - verb: quests
     panel: "4c"
   - verb: quit
@@ -281,7 +281,7 @@ commands:
     typed: "bug, report, suggest and petition take free text (spec 7.5)"
   - verb: rest
     home: "More > Recover > Rest"
-    plan: "3b"
+    plan: "3b-1"
   - verb: salvage
     home: "Interact > Corpse > Salvage"
   - verb: save
@@ -290,7 +290,7 @@ commands:
     typed: "say and the channels (spec 7.5)"
   - verb: scan
     home: "Interact > Look (long) > Look around > Scan"
-    plan: "3b"
+    plan: "3b-1"
   - verb: search
     home: "Interact > Search"
   - verb: sell
@@ -303,7 +303,7 @@ commands:
     typed: "a setting with named choices, rarely changed (owner 2026-11-28)"
   - verb: shadow
     home: "More > Stealth > Shadow"
-    plan: "3b"
+    plan: "3b-1"
   - verb: share
     typed: "an amount of gold (R13; owner 2026-11-28)"
   - verb: shout
@@ -312,30 +312,30 @@ commands:
     typed: "showing an item to someone is rare and social (owner 2026-11-28)"
   - verb: sit
     home: "More > Recover > Rest"
-    plan: "3b"
+    plan: "3b-1"
   - verb: skills
     home: "More > Character > Skills"
-    plan: "3b"
+    plan: "3b-2"
   - verb: sleep
     home: "More > Recover > Sleep"
-    plan: "3b"
+    plan: "3b-1"
   - verb: sneak
     home: "More > Stealth > Sneak"
-    plan: "3b"
+    plan: "3b-1"
   - verb: sort
     typed: "spec 7.5"
   - verb: spells
     typed: "Cast's own levels list the spells you know (owner 2026-11-28)"
   - verb: stand
     home: "More > Recover > Stand; in a fight, the Flee cell while knocked down (O15); the other-exits cell while seated or down out of a fight"
-    plan: "3b"
+    plan: "3b-1"
   - verb: start
     typed: "account creation only"
   - verb: stash
     panel: "4b"
   - verb: status
     home: "More > Character > Status"
-    plan: "3b"
+    plan: "3b-2"
   - verb: steal
     home: "Interact > Steal"
   - verb: stomp
@@ -368,7 +368,7 @@ commands:
     typed: "spec 7.5"
   - verb: track
     home: "Interact > Look (long) > Look around > Track"
-    plan: "3b"
+    plan: "3b-1"
   - verb: track stop
     typed: "P25: Track is bare; stopping is typed"
   - verb: trade
@@ -379,10 +379,10 @@ commands:
     home: "Attack > special moves"
   - verb: tutorial
     home: "More > Help > Tutorial"
-    plan: "3b"
+    plan: "3b-1"
   - verb: unhood
     home: "More > Stealth > Unhood"
-    plan: "3b"
+    plan: "3b-1"
   - verb: unlock
     home: "Interact > Open > Unlock (your key)"
   - verb: use
@@ -391,7 +391,7 @@ commands:
     home: "Attack > special moves"
   - verb: wake
     home: "More > Recover (posture row, P10)"
-    plan: "3b"
+    plan: "3b-0b"
   - verb: warcry
     home: "Cast > Rhetoric"
   - verb: weather
