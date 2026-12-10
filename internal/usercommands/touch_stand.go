@@ -47,10 +47,11 @@ type posture struct {
 	key, label, aria, line string
 }
 
-var (
-	postureWake  = posture{key: `wake`, label: `Wake`, aria: `Wake up`, line: `wake`}
-	postureStand = posture{key: kindStand, label: `Stand`, aria: `Stand up`, line: `stand`}
-)
+// postureWake is the stand cell's button while the player sleeps.
+var postureWake = posture{key: `wake`, label: `Wake`, aria: `Wake up`, line: `wake`}
+
+// postureStand is the stand cell's button while the player sits or lies down.
+var postureStand = posture{key: kindStand, label: `Stand`, aria: `Stand up`, line: `stand`}
 
 // forwardPosture is the one getting-up rule (spec 3b section 1.2): the move
 // that gets c up now, ok false when none does. Asleep, Wake (the dispatcher
