@@ -19,7 +19,7 @@ func TestPlanStoragePull(t *testing.T) {
 		componentInv := []items.Item{makeItem("iron")}
 		storage := []items.Item{makeItem("iron"), makeItem("iron"), makeItem("iron")}
 
-		pull, complete := PlanStoragePull(recipe, nil, componentInv, storage)
+		pull, complete := PlanStoragePull(recipe, nil, componentInv, storage, "Tester")
 		if !complete {
 			t.Fatalf("expected complete=true, got false")
 		}
@@ -38,7 +38,7 @@ func TestPlanStoragePull(t *testing.T) {
 		componentInv := []items.Item{makeItem("iron")}
 		storage := []items.Item{makeItem("iron")}
 
-		pull, complete := PlanStoragePull(recipe, nil, componentInv, storage)
+		pull, complete := PlanStoragePull(recipe, nil, componentInv, storage, "Tester")
 		if complete {
 			t.Fatalf("expected complete=false, got true")
 		}
@@ -51,7 +51,7 @@ func TestPlanStoragePull(t *testing.T) {
 		// Player holds nothing; storage has exactly 3.
 		storage := []items.Item{makeItem("iron"), makeItem("iron"), makeItem("iron")}
 
-		pull, complete := PlanStoragePull(recipe, nil, nil, storage)
+		pull, complete := PlanStoragePull(recipe, nil, nil, storage, "Tester")
 		if !complete {
 			t.Fatalf("expected complete=true, got false")
 		}
@@ -66,7 +66,7 @@ func TestPlanStoragePull(t *testing.T) {
 		inv := []items.Item{makeItem("iron"), makeItem("iron")}
 		storage := []items.Item{makeItem("iron"), makeItem("copper")}
 
-		pull, complete := PlanStoragePull(recipe, inv, nil, storage)
+		pull, complete := PlanStoragePull(recipe, inv, nil, storage, "Tester")
 		if !complete {
 			t.Fatalf("expected complete=true, got false")
 		}

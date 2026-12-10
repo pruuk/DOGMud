@@ -50,7 +50,7 @@ func TestHasIngredientsWithStorage_NamesWhatStorageCannotCover(t *testing.T) {
 		t.Fatalf("carried-only check should name the first-listed tag, got %q", carriedMissing)
 	}
 
-	ok, missing := HasIngredientsWithStorage(nil, nil, storage, recipe)
+	ok, missing := HasIngredientsWithStorage(nil, nil, storage, recipe, "Tester")
 	if ok {
 		t.Fatalf("storage cannot cover chrysalis-shard, so the recipe is not satisfiable; got ok=true")
 	}
@@ -78,7 +78,7 @@ func TestHasIngredientsWithStorage_IsDeterministicInRecipeOrder(t *testing.T) {
 	}
 
 	for i := range 500 {
-		ok, missing := HasIngredientsWithStorage(nil, nil, nil, recipe)
+		ok, missing := HasIngredientsWithStorage(nil, nil, nil, recipe, "Tester")
 		if ok {
 			t.Fatalf("iteration %d: nothing is held anywhere, got ok=true", i)
 		}
@@ -96,7 +96,7 @@ func TestHasIngredientsWithStorage_StorageCompletesTheRecipe(t *testing.T) {
 	inv := []items.Item{makeItem("copper-wire")}
 	storage := []items.Item{makeItem("chrysalis-shard")}
 
-	ok, missing := HasIngredientsWithStorage(inv, nil, storage, recipe)
+	ok, missing := HasIngredientsWithStorage(inv, nil, storage, recipe, "Tester")
 	if !ok {
 		t.Fatalf("carried wire plus banked shard covers the recipe, got ok=false missing=%q", missing)
 	}

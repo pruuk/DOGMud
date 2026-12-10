@@ -91,14 +91,14 @@ what they are allowed to count.
   and it has to be: `InitiateCraft` is shared with mobs, which have no
   storage. Its `MissingTag` is therefore a carried-only answer and must not
   be printed to a player as-is.
-- **`PlanStoragePull(recipe, inv, componentInv, storage) ([]items.Item, bool)`**
+- **`PlanStoragePull(recipe, inv, componentInv, storage, crafterName) ([]items.Item, bool)`**
   gives the exact storage items to pull, and whether pulling them makes the
   recipe craftable. **All-or-nothing by owner ruling**: if storage cannot
   cover the whole shortfall it returns `(nil, false)` and nothing moves,
   including the part it could have covered. Do not change that. Its
   completeness loop ranges a MAP, which is fine for a boolean and cannot
   pick a name.
-- **`HasIngredientsWithStorage(inv, componentInv, storage, recipe) (bool, string)`**
+- **`HasIngredientsWithStorage(inv, componentInv, storage, recipe, crafterName) (bool, string)`**
   is `HasIngredients` with storage counted too, returning the first tag in
   RECIPE order that neither the actor nor storage can supply. 🐛 **Every
   player-facing "you are missing X" must come from this one.** `craft
@@ -111,6 +111,18 @@ what they are allowed to count.
 
 `planAgainstStorage` is the single private traversal behind the latter two,
 so the shortfall is computed in exactly one place.
+
+**Own components and storage (owner 2026-12-10).** For a recipe with
+`RequireOwnComponents`, `planAgainstStorage` skips a STORAGE item that
+`isForeignCraftedComponent(item, crafterName)` reports: a crafted component
+(its tag is some recipe's output, `isCraftableComponentTag`, and its spec is
+`IsComponent`) made by someone other than the crafter. So the pull takes the
+crafter's own, or reports the part as missing. `CheckOwnComponents` asks the
+same function, so the rule lives in one place. The pack and the component
+bag are counted as before: a foreign part carried there still counts toward
+the plan, and `CheckOwnComponents` refuses the craft over it. Callers pass
+the character's name, the same value they pass to `CheckOwnComponents`.
+Tested by `crafting_storage_own_components_test.go`.
 
 ### Salvage Math
 
