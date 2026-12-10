@@ -303,6 +303,19 @@ func (c *Character) RemoveItem(i items.Item) bool {
 	return false
 }
 
+// RemoveItemAt removes the backpack item at idx (c.Items) and reports it, for
+// a caller that already holds the index of the copy it means: twins that share
+// an id make RemoveItem's search pick the wrong one. Like RemoveItem it only
+// deletes from the slice.
+func (c *Character) RemoveItemAt(idx int) (items.Item, bool) {
+	if idx < 0 || idx >= len(c.Items) {
+		return items.Item{}, false
+	}
+	itm := c.Items[idx]
+	c.Items = append(c.Items[:idx], c.Items[idx+1:]...)
+	return itm, true
+}
+
 // Copies over an existing item with a new item
 // Returns true if successfully replaces an item
 func (c *Character) UpdateItem(originalItm items.Item, replacement items.Item) bool {
