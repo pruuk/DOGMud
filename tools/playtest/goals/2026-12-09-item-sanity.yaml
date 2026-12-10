@@ -1,0 +1,224 @@
+name: Item sanity check for touch plan 3b-0a (spec 6a, line 2), typed
+summary: >-
+  Plan 3b-0a changed how carried items are grouped (one stacking rule,
+  items.Stacks, for `inventory`, the web panel and the touch buttons) and how
+  an item is named to a command (a pile ref and a handle). No typed command
+  should behave differently. Walk the common item commands by typing them, and
+  at each step check where the item ended up and which copy moved. The case
+  that matters most is a quest's copy of an item beside a bought copy of the
+  same item: a command that lets an item go must take the bought copy first,
+  and the quest copy must stay. You carry a Hooded Lantern given by a quest
+  (a quest copy, marked "quest gear" in `inventory`) and you buy a second one
+  at the shop (an ordinary copy). Quote every line you read.
+
+# Notes for whoever reads the report.
+#
+# - grant_items cannot make a quest's copy (it stores a plain copy), so the
+#   quest copy comes from a real quest hand-over: quest 98 (First Light) is
+#   seeded with set_quest_tokens and Lamplighter Gethin (mob 9125, the Mine
+#   Head, room 5255) hands the lantern over through a dialogue topic. The
+#   topic shown is either "Toke sent me to learn about the dark." (when the
+#   token left the quest at its first step) or "I've lost my lantern." (when
+#   the quest_granted trigger already moved it past the lantern step). The
+#   goal takes whichever one is listed. UNVERIFIED: which of the two the
+#   overlay produces.
+# - A handle (`@<uuid>`) and a pile ref (`@pile:<key>`) are what the web panel
+#   and the touch buttons send. A telnet player cannot copy them from the
+#   panel, so this file types names and slot numbers only. The handle and pile
+#   forms are covered by Go tests: internal/characters/inventory_pile_test.go,
+#   inventory_handle_test.go, internal/users/storage_test.go and
+#   internal/usercommands/touch_items_test.go and touch_storage_test.go.
+# - `give` to another player needs a second seat; this file gives to a
+#   shopkeeper. Give to a player is covered by the Go tests above.
+# - The web panel (spec 6a line 3) cannot be driven here: the harness has no
+#   browser. tools/jstest/inv-stack.test.js covers it; the owner's hands-on
+#   test walks it by eye.
+# - Coulee Provisions' Trader Onna keeps a schedule and may be asleep: if the
+#   shop is closed, wait or shout near her and say so in the report.
+
+ephemeral:
+  profile: mid # Midroad Scout: 500 gold, an unarmoured reference player
+  start_room: 5255 # Mine Head, Pothole Coulee: Lamplighter Gethin (9125)
+  overlays:
+    # 98-start puts the First Light quest in hand, so Gethin's lantern topic
+    # opens. It grants no item itself (see the notes above).
+    set_quest_tokens: ["98-start"]
+    grant_items:
+      - 30001 # Small Red Potion
+      - 30001 # a second Small Red Potion: a pile of two
+      - 30058 # Firebomb (throwable) for the fight
+      - 30058 # a second Firebomb
+      - 40001 # Iron Ingot (a component)
+      - 40001 # a second Iron Ingot: a pile of two
+      - 30033 # Component Pouch, to wear for the bag
+      # mid already carries a Healing Salve (30036) and a Purging Draught
+      # (30052) from its profile.
+  budgets:
+    wall_clock: 60m
+
+goals:
+  - id: baseline
+    do: >-
+      Type `inventory` and quote it. Then type `equipment`.
+    verify: >-
+      The pack lists Small Red Potion with a count of two (as "x2" or the
+      list's own form), Firebomb two, Iron Ingot two, a Component Pouch, a
+      Healing Salve and a Purging Draught, each once. No Hooded Lantern yet.
+      The same item never appears on two rows unless a word in brackets tells
+      the rows apart.
+
+  - id: quest-copy
+    do: >-
+      `talk gethin`. Take the topic that gives you a hooded lantern ("Toke sent
+      me to learn about the dark." or "I've lost my lantern."). Quote every
+      line. Then type `inventory`.
+    verify: >-
+      You now carry one Hooded Lantern, and its row says "(quest gear)" after
+      the name. If neither topic is listed, say which topics you saw and stop
+      this goal: the quest copy is needed for the goals below.
+
+  - id: get-from-floor
+    do: >-
+      Type `drop salve`, then `look`, then `get salve`. Then type `inventory`.
+    verify: >-
+      The salve leaves the pack, shows on the floor, and comes back. The
+      pack holds one Healing Salve again. Nothing else moved.
+
+  - id: pile-moves-one
+    do: >-
+      Type `drop bottle`, then `inventory`, then `get bottle`, then
+      `inventory`.
+    verify: >-
+      The Small Red Potion pile goes from two to one after the drop (one
+      stays in the pack and one lies on the floor), and back to two after the
+      get. Exactly one copy moved each time.
+
+  - id: go-buy
+    do: >-
+      Find the way to Coulee Provisions (room 5207, Trader Onna). Its west
+      exit leads to room 5204, near Hub Square (5203); use `map` and the
+      exits, no admin commands. `list`, then `buy hooded lantern`. Then type `inventory`.
+    verify: >-
+      The list shows the Hooded Lantern for sale. After the buy you carry two
+      Hooded Lanterns on two rows: one marked "(quest gear)" and one plain. Your
+      gold went down once, by a small amount.
+
+  - id: drop-takes-bought-copy
+    do: >-
+      Type `drop lantern`. Then type `inventory`. Then `get lantern` and
+      `inventory` again.
+    verify: >-
+      The copy that left your pack is the bought one: the "(quest gear)" row
+      is still in the pack after the drop, and the plain row is gone. After
+      the get, both rows are back and the quest copy is still marked.
+
+  - id: stash-takes-bought-copy
+    do: >-
+      Type `stash lantern`, then `inventory`, then `look`, then `get lantern`,
+      then `inventory`.
+    verify: >-
+      The stash takes the bought copy and the quest copy stays in the pack.
+      Nothing fades. After the get, you again carry both, one marked.
+
+  - id: sell-takes-bought-copy
+    do: >-
+      Type `sell lantern`, quote the line, then `inventory`.
+    verify: >-
+      The shopkeeper takes the bought copy; the "(quest gear)" lantern is
+      still in the pack and still marked. Your gold went up once. (A shop
+      never buys a quest's copy: if you now type `sell lantern` a second
+      time, the line must refuse it and say so, and nothing fades.)
+
+  - id: buy-sell-food
+    do: >-
+      `buy rations` twice, then `inventory`, then `sell rations` once, then
+      `inventory`.
+    verify: >-
+      The rations appear as one pile of two after the buys, one after the
+      sell. Gold goes down twice and up once. Each line names the item, never
+      a code.
+
+  - id: give-to-mob
+    do: >-
+      Type `buy lantern` once more (so you hold a bought copy again), then
+      `give lantern onna`. Quote the line. Then `inventory`.
+    verify: >-
+      Either the trader takes the bought copy, or the game refuses with a
+      clear line. Either way the quest copy is still in your pack and still
+      marked. Report which happened. (Give to a player is covered by Go
+      tests, not here.)
+
+  - id: storage
+    do: >-
+      Go to the Strongbox House (room 5208; its west exit leads to Hub
+      Square, 5203). Type `storage` and quote it. Then, one line at a time, quoting each reply and
+      then typing `inventory` and `storage`: `storage add salve`, `storage add
+      bottle`, `storage add ingot`, `storage add lantern`.
+    verify: >-
+      Each add moves exactly one item: salve gone from the pack and listed in
+      storage; one bottle moved (one stays); one ingot moved (one stays);
+      the lantern add takes the bought copy if you hold one, or fades the
+      quest copy with a line saying so. A reply names the item in words, never
+      a handle. Storage shows a count for a pile.
+
+  - id: storage-remove-by-name-and-slot
+    do: >-
+      Type `storage`. Then `storage remove salve`, then `inventory`. Then
+      `storage` again and `storage remove 1` (a slot number from the list),
+      then `inventory`.
+    verify: >-
+      Remove by name brings back the named item, one copy, to the pack. Remove
+      by slot number brings back the item in that slot, one copy. The slot
+      list closes up and counts drop by one each time, not by the whole pile.
+
+  - id: component-bag
+    do: >-
+      `equip pouch`, then `inventory`. Then `storage remove ingot`, then
+      `inventory` again.
+    verify: >-
+      The pouch is worn. The ingot you take out of storage lands in the
+      component bag, not the pack: `inventory` lists it under the bag with a
+      count that matches the ingots you hold there. The ingots still in the
+      pack stay in the pack.
+
+  - id: equip-and-remove
+    do: >-
+      `equip lantern`, then `equipment`, then `inventory`. Then `remove
+      lantern`, then `equipment` and `inventory`.
+    verify: >-
+      One Hooded Lantern is worn. If you hold both copies, say which one was
+      put on. After the remove it is back in the pack on the same row it left
+      from (a "(quest gear)" mark kept on the quest copy), and the count of
+      lanterns is unchanged.
+
+  - id: quaff-and-eat
+    do: >-
+      `quaff bottle`, then `inventory`. `quaff salve`, then `inventory`.
+      `eat rations`, then `inventory`.
+    verify: >-
+      Each use spends exactly one copy: the bottle pile goes from two to one,
+      the salve is used, the rations drop by one. Each line names the item. No
+      other item changes.
+
+  - id: throw-in-a-fight
+    do: >-
+      `equip lantern` if it is not worn (the wash shows only shapes without
+      it). Find a creature that will fight you: Squatter's Hollow (5234) and
+      the Lower Wash north of it have bandit scouts. `consider` one, `attack`
+      it, and while the fight runs type `throw firebomb`. Quote every line.
+      After the fight, type `inventory`.
+    verify: >-
+      The throw uses one Firebomb (two before, one after) and its lines name
+      the item. A fight that kills you or leaves too early is a partial
+      result: say so and report what was thrown. Nothing else in the pack
+      changed.
+
+  - id: final-count
+    do: >-
+      Type `inventory` and quote it. List every item you started with or
+      gained, and where it ended up (pack, bag, storage, floor, worn, sold,
+      used).
+    verify: >-
+      Every item is accounted for. The quest copy of the Hooded Lantern was
+      never the one that left unless a line said it faded. Report anything
+      that moved when it should not have, or stayed when it should have moved.

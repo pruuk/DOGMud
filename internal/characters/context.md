@@ -603,7 +603,8 @@ finds nothing:
 - `@<uuid>`: that one item (the web panel's tiles).
 - `@pile:<key>` (`PileRef(key)`, `PileRefPrefix`): the first copy, in the
   finder's order, whose `items.StackKey` with this character's spoiled test
-  (`SpoiledNow`) is key. It names a pile, not one copy, so a touch deck item
+  (`SpoiledNow`, which is `ShowsSpoiled` at this round: only an alchemist of
+  rank 6 or more sees a potion as spoiled) is key. It names a pile, not one copy, so a touch deck item
   button for a stack sends it and two quick taps act on two copies, as
   typing the line twice would (owner ruling 2026-12-10). A UUID never starts
   with "pile:", so every older form reads as before; the key is one
