@@ -864,7 +864,7 @@ func lookRoom(user *users.UserRecord, roomId int, secretLook bool) {
 		}
 		floor = append(floor, item)
 	}
-	for _, st := range items.Stacks(floor, nil) {
+	for _, st := range items.Stacks(floor, user.Character.SpoiledNow()) {
 		// A found bauble left lying shows where: "(on the bookshelf)".
 		name := st.Item.DisplayNameFor(user.UserId) + st.Item.BaubleSpotSuffix()
 		_, shown := markedListName(st.Marks(), name, name, name, name)

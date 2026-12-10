@@ -86,3 +86,45 @@ func TestLookFloorListGroupsByTheOneStackingRule(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(ground, "Smooth Stone"), "exact twins are one line: %q", ground)
 	assert.Contains(t, ground, "Smooth Stone (x2)", "exact twins show their count: %q", ground)
 }
+
+const floorStackBrewId = 999958
+
+// A potion on the floor that has turned shows the turned mark, as the same
+// potion in a pack does (spec section 3): the floor list passes the viewer's
+// spoiled test to items.Stacks.
+func TestLookFloorListShowsTurnedMark(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	util.SetRoundCountForTest(uint64(50000))
+	t.Cleanup(util.ResetRoundCountForTest)
+	t.Cleanup(items.SeedItemsForTest(map[int]*items.ItemSpec{
+		floorStackBrewId: {ItemId: floorStackBrewId, Name: "Murky Brew", NameSimple: "brew", Type: items.Potion,
+			Subtype: items.Drinkable, ConditionIds: []int{54}, Weight: 0.1, Value: 1,
+			Aging: items.AgingThresholds{FermentRounds: 100, PeakRounds: 500, DecayRounds: 1500, SpoilRounds: 2500}},
+	}))
+	useDogmudTemplates(t)
+	user, room := getTestUserAndRoom(t)
+	user.Character.SetSkill("alchemy", 6)
+
+	brew := items.New(floorStackBrewId)
+	brew.CraftedRound = 1
+	require.True(t, user.Character.ShowsSpoiled(brew, util.GetRoundCount()), "precondition: the brew has turned")
+
+	origItems := room.Items
+	room.Items = nil
+	t.Cleanup(func() { room.Items = origItems })
+	room.AddItem(brew, false)
+	events.DrainQueuedMessagesForTest(user.UserId)
+
+	handled, err := Look(``, user, room, 0)
+	require.True(t, handled)
+	require.NoError(t, err)
+
+	ground := ""
+	for _, line := range craftPlainLines(user.UserId) {
+		if strings.Contains(line, "On the Ground") {
+			ground = line
+		}
+	}
+	require.NotEmpty(t, ground, "precondition: the look shows an On the Ground line")
+	assert.Contains(t, ground, "Murky Brew ("+items.SpoiledListTag+")", "the turned brew carries its mark: %q", ground)
+}

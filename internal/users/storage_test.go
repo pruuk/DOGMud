@@ -174,6 +174,48 @@ func TestStorage_TakeOneUndo(t *testing.T) {
 	assert.Equal(t, before, s.GetSlots())
 }
 
+// Review A-005: crafted round is part of a food's identity (it ages) and not
+// of a component's, so storage keeps foods of two rounds apart and folds
+// components of two rounds into one slot.
+func TestStorage_CraftedRoundSplitsFoodNotComponents(t *testing.T) {
+	registerSpec(122, items.Food, false)
+	var food Storage
+	f1, f2 := items.New(122), items.New(122)
+	f1.MakerName, f2.MakerName = "Ana", "Ana"
+	f1.CraftSkill, f2.CraftSkill = 40, 40
+	f1.CraftedRound, f2.CraftedRound = 100, 200
+	require.True(t, food.AddItem(f1))
+	require.True(t, food.AddItem(f2))
+	assert.Equal(t, 2, food.SlotCount(), "food from two rounds is two slots")
+
+	var comps Storage
+	c1, c2 := newComp(t), newComp(t)
+	c1.MakerName, c2.MakerName = "Ana", "Ana"
+	c1.CraftSkill, c2.CraftSkill = 40, 40
+	c1.CraftedRound, c2.CraftedRound = 100, 200
+	require.True(t, comps.AddItem(c1))
+	require.True(t, comps.AddItem(c2))
+	require.Equal(t, 1, comps.SlotCount(), "components from two rounds are one slot")
+	assert.Equal(t, 2, comps.Slots[0].Count)
+}
+
+// Undoing the single unit of a slot that is not at the tail puts the slot back
+// at its place, not at the end.
+func TestStorage_TakeOneUndoKeepsPlaceOfNonTailSlot(t *testing.T) {
+	var s Storage
+	a, b := newComp(t), newPotion(t)
+	s.AddItem(b)
+	s.AddItem(a)
+	s.AddItem(a)
+	before := s.GetSlots()
+	require.Len(t, before, 2)
+	_, undo, ok := s.TakeOne(b)
+	require.True(t, ok)
+	require.Len(t, s.GetSlots(), 1, "precondition: the single unit's slot is gone")
+	undo()
+	assert.Equal(t, before, s.GetSlots())
+}
+
 func TestStorage_TakeOneOfNothing(t *testing.T) {
 	var s Storage
 	_, _, ok := s.TakeOne(newComp(t))
