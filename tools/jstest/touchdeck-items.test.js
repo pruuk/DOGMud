@@ -73,5 +73,21 @@ var lvl = TD.levelCells({ seq: 1, back: null, items: [
 var carried = lvl.filter(function (c) { return c.kind === 'srv'; });
 check('a level cell carries the server\'s item, or null', carried.map(function (c) { return c.item; }), [petal, null]);
 
+// A line icon is an <svg>, whose className in a browser is an
+// SVGAnimatedString object, not a string. The draw must not treat it as a
+// string: an iPad drew an empty deck when it did (hands-on test 2026-12-10).
+function SvgEl(tag) { El.call(this, tag); this.className = { baseVal: '', animVal: '' }; }
+SvgEl.prototype = Object.create(El.prototype);
+var browserDoc = { createElement: function (t) { return new El(t); }, createElementNS: function (ns, t) { return new SvgEl(t); } };
+var svgDeck = new El('div');
+var svgThrew = null;
+try {
+    TD.render(svgDeck, [{ kind: 'srv', id: 'b4', label: 'Menu', icon: 'menu' }, { kind: 'srv', id: 'b5', label: 'Look' }], browserDoc);
+} catch (e) { svgThrew = String(e); }
+check('a line icon button draws in a browser DOM, and so does the next button',
+    [svgThrew, svgDeck.children.length, svgDeck.children[0] && svgDeck.children[0].children[0].tagName,
+        /deck-has-art/.test(svgDeck.children[0] ? svgDeck.children[0].className : '')],
+    [null, 2, 'SVG', false]);
+
 if (failures) { console.log(failures + ' failed'); process.exit(1); }
 console.log('all passed');

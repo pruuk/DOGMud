@@ -648,11 +648,15 @@
             b.setAttribute('data-cell', String(i));
             b.setAttribute('aria-label', ariaOf(c));
             if (disabledOf(c)) b.disabled = true;
-            var icon = c.item ? itemIcon(doc, c.item)
-                : (c.icon ? (artIcon(doc, c.icon) || svgIcon(doc, c.icon, 'deck-icon')) : null);
+            // A picture (an item's icon, or a server art: icon) or else a
+            // line icon. Which one is known from where it came, never read
+            // back from the element: an <svg>'s className is an object in a
+            // browser, not a string.
+            var art = c.item ? itemIcon(doc, c.item) : (c.icon ? artIcon(doc, c.icon) : null);
+            var icon = art || (!c.item && c.icon ? svgIcon(doc, c.icon, 'deck-icon') : null);
             if (icon) b.appendChild(icon);
             // With a picture above it, the label keeps to one line (E2).
-            if (icon && icon.className.indexOf('deck-art') === 0) b.className += ' deck-has-art';
+            if (art) b.className += ' deck-has-art';
             if (c.item) b.className += ' deck-has-item';
             if (c.arrow) {
                 b.appendChild(textEl(doc, 'deck-arrow', c.arrow));
