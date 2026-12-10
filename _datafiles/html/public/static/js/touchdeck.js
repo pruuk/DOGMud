@@ -500,6 +500,36 @@
         return img;
     }
 
+    // An item's picture, as the inventory panel draws it (webclient-pure
+    // renderTileIcon): the painted icon from itemIconURL, else the outline
+    // glyph by type. Hidden from screen readers; the button carries the words.
+    // The helpers load after this file, so they are looked up at draw time.
+    function itemIcon(doc, item) {
+        var w = (typeof window !== 'undefined') ? window : null;
+        var url = (w && typeof w.itemIconURL === 'function') ? w.itemIconURL(item) : null;
+        var glyph = function () {
+            var svg = (w && typeof w.itemIconSVG === 'function') ? w.itemIconSVG(item.type, item.subtype) : '';
+            if (!svg) return null;
+            var s = doc.createElement('span');
+            s.className = 'deck-art deck-art-glyph';
+            s.setAttribute('aria-hidden', 'true');
+            s.innerHTML = svg; // our own static SVG table, no item text in it
+            return s;
+        };
+        if (!url) return glyph();
+        var img = doc.createElement('img');
+        img.className = 'deck-art';
+        img.setAttribute('alt', '');
+        img.onerror = function () {
+            var g = glyph();
+            if (img.parentNode) {
+                if (g) img.parentNode.replaceChild(g, img); else img.parentNode.removeChild(img);
+            }
+        };
+        img.setAttribute('src', url);
+        return img;
+    }
+
     function textEl(doc, cls, text) {
         var e = doc.createElement('span');
         e.className = cls;
@@ -618,10 +648,12 @@
             b.setAttribute('data-cell', String(i));
             b.setAttribute('aria-label', ariaOf(c));
             if (disabledOf(c)) b.disabled = true;
-            var icon = c.icon ? (artIcon(doc, c.icon) || svgIcon(doc, c.icon, 'deck-icon')) : null;
+            var icon = c.item ? itemIcon(doc, c.item)
+                : (c.icon ? (artIcon(doc, c.icon) || svgIcon(doc, c.icon, 'deck-icon')) : null);
             if (icon) b.appendChild(icon);
             // With a picture above it, the label keeps to one line (E2).
-            if (icon && icon.className === 'deck-art') b.className += ' deck-has-art';
+            if (icon && icon.className.indexOf('deck-art') === 0) b.className += ' deck-has-art';
+            if (c.item) b.className += ' deck-has-item';
             if (c.arrow) {
                 b.appendChild(textEl(doc, 'deck-arrow', c.arrow));
                 b.appendChild(textEl(doc, 'deck-letter', c.label));
@@ -642,6 +674,8 @@
                 // The server's short label, up to two lines (P18).
                 if (c.long) b.setAttribute('data-long', '1');
                 b.appendChild(textEl(doc, 'deck-label', c.label));
+                // A stack's count, in the corner (the panel's .inv-qty).
+                if (c.item && c.item.count > 1) b.appendChild(textEl(doc, 'deck-badge', '×' + c.item.count));
             } else if (c.kind === 'menu') {
                 b.appendChild(svgIcon(doc, 'menu', 'deck-icon'));
                 b.appendChild(textEl(doc, 'deck-name', 'Menu'));
@@ -825,7 +859,7 @@
     // hazard edge is drawn, '' for none (plan 3e E8).
     function srvCell(b, pending) {
         return {
-            kind: 'srv', id: b.id, label: b.label || '', aria: b.aria || b.label || '', icon: b.icon || '',
+            kind: 'srv', id: b.id, label: b.label || '', aria: b.aria || b.label || '', icon: b.icon || '', item: b.item || null,
             dim: !!b.dim, long: !!b.long, opens: !!b.opens, longOpens: !!b.longOpens, home: b.home || 'fixed',
             plain: !!b.plain, health: b.health || 0, warn: typeof b.warn === 'string' ? b.warn : '', pending: !!pending && pending.id === b.id
         };
