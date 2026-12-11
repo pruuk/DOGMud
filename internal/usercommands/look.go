@@ -850,14 +850,9 @@ func lookRoom(user *users.UserRecord, roomId int, secretLook bool) {
 		groundStuff = append(groundStuff, fmt.Sprintf(`<ansi fg="gold">%s gold</ansi>`, util.FormatNumber(room.Gold)))
 	}
 
-	// Stack identical floor items for display
-	type groundStack struct {
-		name  string
-		count int
-	}
-	groundStackOrder := []string{}
-	groundStacks := map[string]*groundStack{}
-
+	// The floor list groups by the one stacking rule (items.Stacks), as the
+	// pack and the panel do, with the same marks (owner 2026-12-10).
+	var floor []items.Item
 	for _, item := range room.Items {
 		if !item.IsValid() {
 			room.RemoveItem(item, false)
@@ -867,23 +862,16 @@ func lookRoom(user *users.UserRecord, roomId int, secretLook bool) {
 		if item.IsFixture() {
 			continue
 		}
-		// Baubles share one ItemId; each is its own object with its own name.
-		key := fmt.Sprintf("%d|%s|%d|%s", item.ItemId, item.EnchantType, item.EnchantTier, item.Bauble)
-		if entry, exists := groundStacks[key]; exists {
-			entry.count++
-		} else {
-			// A found bauble left lying shows where: "(on the bookshelf)".
-			groundStacks[key] = &groundStack{name: item.DisplayNameFor(user.UserId) + item.BaubleSpotSuffix(), count: 1}
-			groundStackOrder = append(groundStackOrder, key)
-		}
+		floor = append(floor, item)
 	}
-	for _, key := range groundStackOrder {
-		entry := groundStacks[key]
-		if entry.count > 1 {
-			groundStuff = append(groundStuff, fmt.Sprintf(`%s <ansi fg="uses-left">(x%d)</ansi>`, entry.name, entry.count))
-		} else {
-			groundStuff = append(groundStuff, entry.name)
+	for _, st := range items.Stacks(floor, user.Character.SpoiledNow()) {
+		// A found bauble left lying shows where: "(on the bookshelf)".
+		name := st.Item.DisplayNameFor(user.UserId) + st.Item.BaubleSpotSuffix()
+		_, shown := markedListName(st.Marks(), name, name, name, name)
+		if st.Count > 1 {
+			shown = fmt.Sprintf(`%s <ansi fg="uses-left">(x%d)</ansi>`, shown, st.Count)
 		}
+		groundStuff = append(groundStuff, shown)
 	}
 
 	// Find stashed items

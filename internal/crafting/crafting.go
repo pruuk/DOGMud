@@ -421,7 +421,7 @@ func ConsumeIngredients(inv []items.Item, componentInv []items.Item, recipe *Rec
 // HasIngredientsWithStorage below.
 //
 // Tag-matching mirrors HasIngredients / ConsumeIngredients via componentTagOf.
-func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.Item) ([]items.Item, map[string]int) {
+func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string) ([]items.Item, map[string]int) {
 	shortfall := make(map[string]int)
 	for _, ing := range recipe.Ingredients {
 		shortfall[ing.ItemTag] = ing.Quantity
@@ -439,6 +439,14 @@ func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.I
 	pull := []items.Item{}
 	for _, it := range storage {
 		t := componentTagOf(it)
+		// Owner 2026-12-10: for a require_own_components recipe the pull
+		// skips other crafters' components, so it takes the crafter's own or
+		// reports what is missing. Only storage is filtered; a foreign part
+		// carried in the pack or bag still counts above and CheckOwnComponents
+		// refuses it, as before.
+		if recipe.RequireOwnComponents && isForeignCraftedComponent(it, crafterName) {
+			continue
+		}
 		if shortfall[t] > 0 {
 			pull = append(pull, it)
 			shortfall[t]--
@@ -456,8 +464,8 @@ func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.I
 // The all-or-nothing policy is deliberate and owner-ruled. What it must not do
 // is decide the player-facing wording; ask HasIngredientsWithStorage for the
 // tag to name.
-func PlanStoragePull(recipe *RecipeSpec, inv, componentInv, storage []items.Item) ([]items.Item, bool) {
-	pull, shortfall := planAgainstStorage(recipe, inv, componentInv, storage)
+func PlanStoragePull(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string) ([]items.Item, bool) {
+	pull, shortfall := planAgainstStorage(recipe, inv, componentInv, storage, crafterName)
 	// A map range is fine for a boolean and is NOT acceptable for picking a
 	// name, which is why HasIngredientsWithStorage walks the ingredient list.
 	for _, remaining := range shortfall {
@@ -489,8 +497,8 @@ func PlanStoragePull(recipe *RecipeSpec, inv, componentInv, storage []items.Item
 // Storage hangs off the USER RECORD, not the character, so mobs have none and
 // this is deliberately NOT what actions.InitiateCraft calls. The player
 // command layer recomputes with it; see internal/usercommands/craft.go.
-func HasIngredientsWithStorage(inv, componentInv, storage []items.Item, recipe *RecipeSpec) (bool, string) {
-	_, shortfall := planAgainstStorage(recipe, inv, componentInv, storage)
+func HasIngredientsWithStorage(inv, componentInv, storage []items.Item, recipe *RecipeSpec, crafterName string) (bool, string) {
+	_, shortfall := planAgainstStorage(recipe, inv, componentInv, storage, crafterName)
 	for _, ing := range recipe.Ingredients {
 		if shortfall[ing.ItemTag] > 0 {
 			return false, ing.ItemTag
@@ -556,28 +564,36 @@ func CheckOwnComponents(recipe *RecipeSpec, inv, componentInv []items.Item, craf
 
 	pools := [][]items.Item{componentInv, inv}
 	for _, ing := range recipe.Ingredients {
-		if !isCraftableComponentTag(ing.ItemTag) {
-			// Drop/forage reagent (is_component only for bag routing) — it can
-			// never carry a maker's mark, so require_own_components does not
-			// apply to it. Only crafted sub-assemblies are gated.
-			continue
-		}
 		for _, pool := range pools {
 			for _, item := range pool {
 				if componentTagOf(item) != ing.ItemTag {
 					continue
 				}
-				spec := item.GetSpec()
-				if !spec.IsComponent {
-					continue // bulk material, not a crafted component — exempt
-				}
-				if item.MakerName != crafterName {
-					return false, spec.Name
+				if isForeignCraftedComponent(item, crafterName) {
+					return false, item.GetSpec().Name
 				}
 			}
 		}
 	}
 	return true, ""
+}
+
+// isForeignCraftedComponent is the one per-item rule of require_own_components:
+// item is a crafted component made by someone other than crafterName. Both
+// CheckOwnComponents (which refuses a craft over it) and planAgainstStorage
+// (which leaves it in storage) ask it, so the two cannot drift.
+//
+// A drop/forage reagent (is_component only for bag routing, never a recipe's
+// output) can never carry a maker's mark, so it is exempt, as is a bulk
+// material (not IsComponent). Only crafted sub-assemblies are gated.
+func isForeignCraftedComponent(item items.Item, crafterName string) bool {
+	if !isCraftableComponentTag(componentTagOf(item)) {
+		return false
+	}
+	if !item.GetSpec().IsComponent {
+		return false
+	}
+	return item.MakerName != crafterName
 }
 
 // ShouldStampMakerName decides whether a freshly crafted output item gets the

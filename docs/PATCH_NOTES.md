@@ -1,5 +1,11 @@
 # DOGMud Patch Notes
 
+## 2026-12-10: Crafted goods and stacking
+
+- Crafted goods now keep who made them, and potions and food keep their own age, in storage and in your pack. Batches made at different times or by different crafters are listed apart. The list of things on the floor groups items the way your pack does.
+- An auction you win now reaches your mail if your pack is too full to take it.
+- When a recipe needs parts you made yourself, crafting takes yours from storage and leaves other crafters' parts behind.
+
 ## 2026-12-10: Waking up and the first step
 
 - On a phone or tablet, a Wake button takes the place of Other exits while you sleep.

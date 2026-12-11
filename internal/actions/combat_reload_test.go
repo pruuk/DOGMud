@@ -425,8 +425,26 @@ func TestReload_LastUse_RemovesBundle(t *testing.T) {
 	assert.Empty(t, char.Items, "emptied bundle should be removed from backpack")
 }
 
+// Two bundles that share an id: emptying the first removes the first, not the
+// full one at the end of the pack.
+func TestReload_LastUse_RemovesTheBundleItEmptied(t *testing.T) {
+	char := characters.New()
+	char.Equipment.Weapon = reloadRangedWeapon(1, "arrows")
+	first := reloadAmmoBundle(3, "arrows", 1)
+	twin := first
+	twin.Uses = 5
+	char.Items = append(char.Items, first, twin)
+	actor := newStubActor(char, newTestRoom())
+
+	res := chamberNextRound(actor)
+
+	require.True(t, res.BundleEmptied)
+	require.Len(t, char.Items, 1)
+	assert.Equal(t, 5, char.Items[0].Uses, "the full bundle stays")
+}
+
 // ---------------------------------------------------------------------------
-// 7. Offhand ranged + main melee → reload targets the offhand
+// 7.Offhand ranged + main melee → reload targets the offhand
 // ---------------------------------------------------------------------------
 
 func TestReload_OffhandRanged(t *testing.T) {

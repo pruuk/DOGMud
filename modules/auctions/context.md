@@ -103,6 +103,14 @@ recorded from master; `-update-auction-tables` rewrites them).
   different pools. Since refunds only return to the bank, the carried-gold half
   was destroyed. `bank_only_test.go` now fails any production file in this
   module that touches `Character.Gold`.
+- **A won lot reaches an online winner through `deliverWonItem` only**
+  (owner 2026-12-10): `acquire.AcquireItem` into the pack, or an inbox
+  message carrying the item, worded by `wonByMailNote`, when the pack refuses
+  it. The regular end and each unit of a seized lot both call it, and the
+  caller tells the winner once per lot. Before this, a regular lot the pack
+  refused was lost while the seller was still paid. An offline winner is
+  mailed directly. `seized_lot_copies_test.go` and `won_delivery_test.go`
+  pin both paths.
 - **Wallets regenerate; they are not infinite.** A test that lists many lots
   quickly will see NPC interest dry up. That is the design, not a bug.
 - **`Refund` must be called on every outbid path.** A missed refund silently

@@ -52,9 +52,9 @@ func TestStorageSlot_AddItem_NonStackableNeverFolds(t *testing.T) {
 	assert.Equal(t, 2, s.SlotCount(), "non-stackable items always get their own slot")
 }
 
-// ─── RemoveItem ──────────────────────────────────────────────────────────────
+// ─── TakeOne ─────────────────────────────────────────────────────────────────
 
-func TestStorageSlot_RemoveItem_DecrementsCount(t *testing.T) {
+func TestStorageSlot_TakeOne_DecrementsCount(t *testing.T) {
 	registerSpec(102, items.Object, true)
 
 	s := &Storage{}
@@ -62,21 +62,164 @@ func TestStorageSlot_RemoveItem_DecrementsCount(t *testing.T) {
 	s.AddItem(items.Item{ItemId: 102})
 	s.AddItem(items.Item{ItemId: 102})
 
-	ok := s.RemoveItem(items.Item{ItemId: 102})
+	_, _, ok := s.TakeOne(items.Item{ItemId: 102})
 	require.True(t, ok)
 	assert.Equal(t, 1, s.SlotCount(), "slot should still exist after partial remove")
 	assert.Equal(t, 2, s.Slots[0].Count)
 }
 
-func TestStorageSlot_RemoveItem_DropsSlotAtZero(t *testing.T) {
+func TestStorageSlot_TakeOne_DropsSlotAtZero(t *testing.T) {
 	registerSpec(103, items.Object, true)
 
 	s := &Storage{}
 	s.AddItem(items.Item{ItemId: 103})
 
-	ok := s.RemoveItem(items.Item{ItemId: 103})
+	_, _, ok := s.TakeOne(items.Item{ItemId: 103})
 	require.True(t, ok)
 	assert.Equal(t, 0, s.SlotCount(), "slot should be removed when Count reaches 0")
+}
+
+// newComp and newPotion are a fresh copy of a registered stackable
+// component and potion, each with its own id (items.New).
+func newComp(t *testing.T) items.Item {
+	t.Helper()
+	registerSpec(120, items.Object, true)
+	return items.New(120)
+}
+
+func newPotion(t *testing.T) items.Item {
+	t.Helper()
+	registerSpec(121, items.Potion, false)
+	return items.New(121)
+}
+
+// Owner A in storage: copies from two makers keep their own names.
+func TestStorage_TakeOneKeepsEachMakersCopy(t *testing.T) {
+	var s Storage
+	mine, theirs := newComp(t), newComp(t)
+	mine.MakerName, theirs.MakerName = "Ana", "Bo"
+	require.True(t, s.AddItem(mine))
+	require.True(t, s.AddItem(theirs))
+	require.Equal(t, 2, s.SlotCount(), "two makers, two slots")
+	got := map[string]int{}
+	for _, itm := range s.GetItems() {
+		unit, _, ok := s.TakeOne(itm)
+		require.True(t, ok)
+		got[unit.MakerName]++
+	}
+	assert.Equal(t, map[string]int{"Ana": 1, "Bo": 1}, got)
+	assert.Equal(t, 0, s.SlotCount())
+}
+
+// Potions keep their own age and skill.
+func TestStorage_TakeOnePotionsKeepTheirOwnAge(t *testing.T) {
+	var s Storage
+	fresh, old := newPotion(t), newPotion(t)
+	fresh.CraftedRound, fresh.CraftSkill = 900, 60
+	old.CraftedRound, old.CraftSkill = 100, 20
+	s.AddItem(fresh)
+	s.AddItem(old)
+	require.Equal(t, 2, s.SlotCount(), "two ages, two slots")
+	rounds := map[uint64]int{}
+	for _, itm := range s.GetItems() {
+		unit, _, ok := s.TakeOne(itm)
+		require.True(t, ok)
+		rounds[unit.CraftedRound] = unit.CraftSkill
+	}
+	assert.Equal(t, map[uint64]int{900: 60, 100: 20}, rounds)
+}
+
+// Every unit out of one slot has its own id; the slot keeps its own until
+// its last unit (Storage.FindItem's handle).
+func TestStorage_TakeOneGivesEachUnitItsOwnId(t *testing.T) {
+	var s Storage
+	ore := newComp(t)
+	for range 3 {
+		s.AddItem(ore)
+	}
+	require.Equal(t, 1, s.SlotCount())
+	slotId := s.Slots[0].Item.UUID
+	seen := map[string]bool{}
+	for n := 3; n > 0; n-- {
+		unit, _, ok := s.TakeOne(ore)
+		require.True(t, ok)
+		assert.False(t, seen[unit.UUID.String()], "a fresh id each time")
+		seen[unit.UUID.String()] = true
+		if n > 1 {
+			assert.NotEqual(t, slotId, unit.UUID)
+			assert.Equal(t, slotId, s.Slots[0].Item.UUID, "the slot keeps its id")
+			assert.Equal(t, n-1, s.Slots[0].Count)
+		} else {
+			assert.Equal(t, slotId, unit.UUID, "the last unit is the slot's own item")
+		}
+	}
+	assert.Equal(t, 0, s.SlotCount())
+}
+
+// Undo puts storage back exactly as it was: same slots, same order, same count.
+func TestStorage_TakeOneUndo(t *testing.T) {
+	var s Storage
+	a, b := newComp(t), newPotion(t)
+	s.AddItem(a)
+	s.AddItem(a)
+	s.AddItem(b)
+	before := s.GetSlots()
+	_, undo, ok := s.TakeOne(a)
+	require.True(t, ok)
+	undo()
+	assert.Equal(t, before, s.GetSlots())
+	_, undo, ok = s.TakeOne(b) // the last unit of its slot
+	require.True(t, ok)
+	undo()
+	assert.Equal(t, before, s.GetSlots())
+}
+
+// Review A-005: crafted round is part of a food's identity (it ages) and not
+// of a component's, so storage keeps foods of two rounds apart and folds
+// components of two rounds into one slot.
+func TestStorage_CraftedRoundSplitsFoodNotComponents(t *testing.T) {
+	registerSpec(122, items.Food, false)
+	var food Storage
+	f1, f2 := items.New(122), items.New(122)
+	f1.MakerName, f2.MakerName = "Ana", "Ana"
+	f1.CraftSkill, f2.CraftSkill = 40, 40
+	f1.CraftedRound, f2.CraftedRound = 100, 200
+	require.True(t, food.AddItem(f1))
+	require.True(t, food.AddItem(f2))
+	assert.Equal(t, 2, food.SlotCount(), "food from two rounds is two slots")
+
+	var comps Storage
+	c1, c2 := newComp(t), newComp(t)
+	c1.MakerName, c2.MakerName = "Ana", "Ana"
+	c1.CraftSkill, c2.CraftSkill = 40, 40
+	c1.CraftedRound, c2.CraftedRound = 100, 200
+	require.True(t, comps.AddItem(c1))
+	require.True(t, comps.AddItem(c2))
+	require.Equal(t, 1, comps.SlotCount(), "components from two rounds are one slot")
+	assert.Equal(t, 2, comps.Slots[0].Count)
+}
+
+// Undoing the single unit of a slot that is not at the tail puts the slot back
+// at its place, not at the end.
+func TestStorage_TakeOneUndoKeepsPlaceOfNonTailSlot(t *testing.T) {
+	var s Storage
+	a, b := newComp(t), newPotion(t)
+	s.AddItem(b)
+	s.AddItem(a)
+	s.AddItem(a)
+	before := s.GetSlots()
+	require.Len(t, before, 2)
+	_, undo, ok := s.TakeOne(b)
+	require.True(t, ok)
+	require.Len(t, s.GetSlots(), 1, "precondition: the single unit's slot is gone")
+	undo()
+	assert.Equal(t, before, s.GetSlots())
+}
+
+func TestStorage_TakeOneOfNothing(t *testing.T) {
+	var s Storage
+	_, _, ok := s.TakeOne(newComp(t))
+	assert.False(t, ok)
 }
 
 // ─── Migration ───────────────────────────────────────────────────────────────
@@ -226,7 +369,8 @@ func TestStorage_FindItem_ReadsAHandle(t *testing.T) {
 	ore := items.New(102)
 	require.True(t, s.AddItem(ore))
 	require.True(t, s.AddItem(items.New(102)))
-	require.True(t, s.RemoveItem(ore))
+	_, _, took := s.TakeOne(ore)
+	require.True(t, took)
 	got, ok = s.FindItem(items.ItemHandleSigil + ore.UUID.String())
 	require.True(t, ok, "the stack's handle survives a removal")
 	assert.Equal(t, ore.UUID, got.UUID)

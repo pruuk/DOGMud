@@ -17,8 +17,8 @@ import (
 // lists two kinds of call in production code, keyed by file and enclosing
 // function, and pins how many of each a function makes:
 //
-//   - every call to a method named RemoveItem: the way an item comes out of a
-//     character's carry lists;
+//   - every call to a method named RemoveItem or RemoveItemAt (removal by
+//     index): the way an item comes out of a character's carry lists;
 //   - every call to a method named AddItem with TWO arguments: that shape is
 //     Room.AddItem(item, stash), the floor (Container.AddItem and
 //     Storage.AddItem take one). This catches a floor drop that never went
@@ -32,7 +32,7 @@ import (
 //
 // The match is syntactic (the method name and argument count, not the
 // receiver type), like the other call guards in this package, so RemoveItem
-// on a room, a container, a corpse, storage or a pet is listed too, as
+// or RemoveItemAt on a room, a container, a corpse, storage or a pet is listed too, as
 // not-a-leave.
 //
 // Classes:
@@ -133,7 +133,6 @@ var removeItemSites = map[string]removeSite{
 	"internal/usercommands/look.go|Look":                                  {removeNotALeave, 1, "the room floor"},
 	"internal/usercommands/look.go|lookRoom":                              {removeNotALeave, 2, "the room floor"},
 	"internal/usercommands/loot.go|lootCorpseAll":                         {removeNotALeave, 1, "a corpse"},
-	"internal/usercommands/storage.go|storageRemoveQuiet":                 {removeNotALeave, 1, "storage, toward the player"},
 	"internal/usercommands/use.go|Use":                                    {removeNotALeave, 1, "a container"},
 	"modules/aicompanion/loot.go|mobCompanionLoot":                        {removeNotALeave, 1, "a corpse"},
 	"modules/aicompanion/loot.go|mobCompanionTakeout":                     {removeNotALeave, 1, "a container"},
@@ -265,7 +264,7 @@ func checkClassified(counts map[string]int, sites map[string]removeSite) []strin
 // function removeItemSites does not list, on a listed function whose count
 // changed, and on a stale entry.
 func TestEveryRemoveItemIsClassifiedForQuestGear(t *testing.T) {
-	calls, files := walkGoCalls(t, map[string]bool{"RemoveItem": true})
+	calls, files := walkGoCalls(t, map[string]bool{"RemoveItem": true, "RemoveItemAt": true})
 	if files < 100 || len(calls) < 30 {
 		t.Fatalf("scanned %d files and found %d RemoveItem calls: the scan is not reaching the source", files, len(calls))
 	}

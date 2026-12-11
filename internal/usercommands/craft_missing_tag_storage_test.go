@@ -238,6 +238,44 @@ func TestCraft_EveryMissingIngredientRefusalIsStorageAware(t *testing.T) {
 		"the craft list row still asks the carried-only question")
 }
 
+// Review A-005, stack identity: a banked slot of three identical components
+// that a recipe needs all three of reaches the pack as three copies, each with
+// its own id, and the slot is gone.
+func TestEnsureComponentsFromStorage_PullsEachUnitAsItsOwnCopy(t *testing.T) {
+	cleanup := seedAllRegistries()
+	defer cleanup()
+
+	user, room := getTestUserAndRoom(t)
+	room.Lamp = rooms.LampPtr(90) // pin fully lit; see combat_blind_warning_test.go in internal/hooks
+	recipe := craftStorageRecipe()
+	recipe.Ingredients = []crafting.RecipeIngredient{{ItemTag: "copper-wire", Quantity: 3}}
+	crafting.RegisterRecipeForTest(recipe)
+	defer crafting.UnregisterRecipeForTest(craftStorageRecipeId)
+	if user.Character.KnownRecipes == nil {
+		user.Character.KnownRecipes = map[string]int{}
+	}
+	user.Character.KnownRecipes[craftStorageRecipeId] = 1
+	defer delete(user.Character.KnownRecipes, craftStorageRecipeId)
+
+	wire := craftStorageComponent("copper-wire")
+	wire.UUID = items.NewItemUUID()
+	user.ItemStorage = users.Storage{Slots: []users.StorageSlot{{Item: wire, Count: 3}}}
+	user.Character.Items = nil
+	user.Character.ComponentItems = nil
+
+	ensureComponentsFromStorage(user, room, crafting.GetRecipe(craftStorageRecipeId))
+
+	require.Equal(t, 0, user.ItemStorage.SlotCount(), "the pull emptied the slot")
+	carried := append(append([]items.Item{}, user.Character.Items...), user.Character.ComponentItems...)
+	require.Len(t, carried, 3, "the pull delivered three copies")
+	seen := map[string]bool{}
+	for _, c := range carried {
+		id := c.UUID.String()
+		require.False(t, seen[id], "two pulled copies share an id: %v", id)
+		seen[id] = true
+	}
+}
+
 // TestEnsureComponentsFromStorage_BusyGuardMatchesInitiateCraft pins the two
 // busy predicates together. If actions.InitiateCraft ever stops using
 // IsCrafting for AlreadyCrafting, the guard here has to move with it or a

@@ -262,14 +262,14 @@ func ensureComponentsFromStorage(user *users.UserRecord, room *rooms.Room, recip
 	if ok, _ := crafting.HasIngredients(user.Character.Items, user.Character.ComponentItems, recipe); ok {
 		return
 	}
-	pull, complete := crafting.PlanStoragePull(recipe, user.Character.Items, user.Character.ComponentItems, user.ItemStorage.GetItems())
+	pull, complete := crafting.PlanStoragePull(recipe, user.Character.Items, user.Character.ComponentItems, user.ItemStorage.GetItems(), user.Character.Name)
 	if !complete {
 		return
 	}
 	for _, itm := range pull {
-		// storageRemoveQuiet places the item on the character FIRST and only
-		// removes it from storage if that succeeds — so an over-encumbered player
-		// cannot destroy banked components.
+		// storageRemoveQuiet takes one unit out of storage and puts storage
+		// back as it was when the character cannot carry it, so an
+		// over-encumbered player cannot destroy banked components.
 		if storageRemoveQuiet(user, itm) {
 			craftDeliver(user, messaging.CategoryLoot, fmt.Sprintf(`You draw <ansi fg="item">%s</ansi> from storage.`, itm.DisplayName()))
 		} else {
@@ -684,7 +684,7 @@ func recipeStatus(user *users.UserRecord, room *rooms.Room, r *crafting.RecipeSp
 	// short of whatever the bank ALSO lacks, which is not necessarily the
 	// first tag a carried-only count comes up short on.
 	ok, missing := crafting.HasIngredientsWithStorage(
-		user.Character.Items, user.Character.ComponentItems, user.ItemStorage.GetItems(), r)
+		user.Character.Items, user.Character.ComponentItems, user.ItemStorage.GetItems(), r, user.Character.Name)
 	if !ok {
 		return "X", fmt.Sprintf("missing %s", items.ComponentTagName(missing))
 	}
@@ -717,7 +717,7 @@ func storageAwareMissingTag(user *users.UserRecord, r *crafting.RecipeSpec, fall
 		return fallback
 	}
 	ok, missing := crafting.HasIngredientsWithStorage(
-		user.Character.Items, user.Character.ComponentItems, user.ItemStorage.GetItems(), r)
+		user.Character.Items, user.Character.ComponentItems, user.ItemStorage.GetItems(), r, user.Character.Name)
 	if ok {
 		return fallback
 	}
@@ -732,7 +732,7 @@ func storageAwareMissingTag(user *users.UserRecord, r *crafting.RecipeSpec, fall
 // moved below the pull in Craft() — so excluding them would make the recipe
 // list claim a craft is impossible that would in fact succeed.
 func storageCompletable(user *users.UserRecord, r *crafting.RecipeSpec) bool {
-	_, complete := crafting.PlanStoragePull(r, user.Character.Items, user.Character.ComponentItems, user.ItemStorage.GetItems())
+	_, complete := crafting.PlanStoragePull(r, user.Character.Items, user.Character.ComponentItems, user.ItemStorage.GetItems(), user.Character.Name)
 	return complete
 }
 

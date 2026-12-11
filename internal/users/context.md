@@ -437,8 +437,8 @@ func (s *Storage) GetItems() []items.Item     // one Item value per logical unit
 func (s *Storage) GetSlots() []StorageSlot    // copy of the slot list; use when reasoning about stacks
 func (s *Storage) AllItemPtrs() []*items.Item // in-place pointers to Slots + legacy Items; ONE pointer per stack. For one-time item migrations only -- every other accessor returns copies.
 func (s *Storage) FindItem(itemName string) (items.Item, bool) // an "@<uuid>" handle first (items.FindHandleIn: the slot whose stored item has it, never a name match; a pile ref "@pile:<key>" finds nothing here), else fuzzy match via items.FindMatchIn. A slot keeps its first item while its count drops, so its handle holds until it empties (the touch deck's Take out line, storage remove @<uuid>)
-func (s *Storage) AddItem(i items.Item) bool  // increments an existing stack (via items.SameStack) or appends a new slot
-func (s *Storage) RemoveItem(i items.Item) bool // decrements/drops a stackable slot, or removes a non-stackable slot by UUID (items.Item.Equals)
+func (s *Storage) AddItem(i items.Item) bool  // increments an existing stack (an exact twin, items.TwinOf / items.SameStack) or appends a new slot
+func (s *Storage) TakeOne(i items.Item) (unit items.Item, undo func(), ok bool) // removes one unit (a stackable item's first twin slot, any other item's slot by UUID) and returns the copy to hand out: while the slot holds more it keeps its own item (so its handle) and hands out a twin with its own id (items.Item.SplitCopy); its last unit is the slot's own item. undo puts storage back exactly as it was. The one way a unit leaves storage for a player; there is no RemoveItem
 func (s *Storage) RemoveSlot(idx int) StorageSlot // removes and returns the whole slot at idx; panics if out of range
 func (s *Storage) MigrateStorageSlots() bool  // storage_migrate.go: folds legacy Items into Slots
 func (s *Storage) MigrateDetunedRangedWeapons() bool // storage_migrate.go: U10d ranged rescale over banked items; unmarked and idempotent, runs every load
@@ -1000,12 +1000,17 @@ if user.ItemStorage.AddItem(sword) {
     user.SendText(messaging.CategorySystem, "Item stored successfully.")
 }
 
-// Retrieve item from storage
+// Retrieve item from storage: take one unit out, hand it over through the
+// acquire seam, and put storage back if the player cannot carry it
+// (usercommands.storageRemoveQuiet is the real one).
 storedItem, found := user.ItemStorage.FindItem("sword")
 if found {
-    user.Character.StoreItem(storedItem)
-    user.ItemStorage.RemoveItem(storedItem)
-    user.SendText(messaging.CategorySystem, "Item retrieved from storage.")
+    unit, undo, ok := user.ItemStorage.TakeOne(storedItem)
+    if ok && !acquire.AcquireItem(user, unit, acquire.AcquireStorage) {
+        undo()
+    } else if ok {
+        user.SendText(messaging.CategorySystem, "Item retrieved from storage.")
+    }
 }
 ```
 `Character` has no `GiveItem` method; the equivalent is `StoreItem`.

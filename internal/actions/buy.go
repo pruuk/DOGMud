@@ -625,7 +625,7 @@ func tryPurchaseFromInventory(buyer Actor, request string, shopMob *mobs.Mob, sh
 		if !ok {
 			return BuyResult{Reason: BuyReasonOutOfStock}
 		}
-		bought.UUID = items.NewItemUUID()
+		bought = bought.SplitCopy()
 		if !acquire.AcquireItemForChar(char, buyer.GetUserId(), buyer.GetMobInstanceId(), bought, acquire.AcquireBuy) {
 			// Roll back on carry failure: the same entry in the same place,
 			// its relist price and listing time unchanged (a re-add would

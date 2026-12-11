@@ -128,8 +128,9 @@ func chamberNextRound(actor Actor) ReloadResult {
 	if bundleIdx < 0 {
 		return result
 	}
-	// Consume one Use; remove the bundle when emptied. RemoveItem matches by
-	// ItemId+UUID (Item.Equals), so the post-decrement value still matches.
+	// Consume one Use; remove the bundle when emptied. It goes out by index:
+	// twin bundles share an id, so a search by ItemId+UUID (RemoveItem) would
+	// take the last twin, which may be a full one.
 	//
 	// There is no rollback path any more. The snapshot vars this used to keep
 	// (bundleBefore/bundleRemoved) existed only to undo the consume when the
@@ -137,7 +138,7 @@ func chamberNextRound(actor Actor) ReloadResult {
 	char.Items[bundleIdx].Uses--
 	if char.Items[bundleIdx].Uses <= 0 {
 		result.BundleEmptied = true
-		char.RemoveItem(char.Items[bundleIdx])
+		char.RemoveItemAt(bundleIdx)
 	}
 
 	weapon.Loaded = true

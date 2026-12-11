@@ -1,6 +1,7 @@
 package items
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
 	"testing"
@@ -18,6 +19,7 @@ func init() {
 	RegisterTestItemSpec(&ItemSpec{ItemId: 505, Name: "test-grenade", Type: Grenade, Value: 15})
 	RegisterTestItemSpec(&ItemSpec{ItemId: 506, Name: "test-ammo", Type: Ammo, Value: 1})
 	RegisterTestItemSpec(&ItemSpec{ItemId: 507, Name: "test-botanical", Type: Botanical, Value: 4})
+	RegisterTestItemSpec(&ItemSpec{ItemId: 508, Name: "test-drink", Type: Drink, Value: 2})
 }
 
 // ─── SameStack ───────────────────────────────────────────────────────────────
@@ -192,11 +194,21 @@ func TestStackKey_AgreesWithSameStack(t *testing.T) {
 		{ItemId: 502, Uses: 2, Spec: shared},
 		{ItemId: 502, Uses: 2, Spec: shared}, // the same override pointer stacks
 		{ItemId: 502, Uses: 2, Spec: &ItemSpec{ItemId: 502, Name: "renamed"}},
+		{ItemId: 501, MakerName: "Ana"},
+		{ItemId: 501, MakerName: "Bo"},
+		{ItemId: 502, CraftedRound: 5},
+		{ItemId: 502, CraftedRound: 6},
+		{ItemId: 501, CraftedRound: 5},
+		{ItemId: 501, CraftedRound: 6},
 	}
 	for i, a := range variants {
 		for j, b := range variants {
 			assert.Equal(t, SameStack(a, b), StackKey(a, false) == StackKey(b, false),
 				"variants %d and %d: %q vs %q", i, j, StackKey(a, false), StackKey(b, false))
+			// TwinOf and SameStack's ItemId shortcut must not change any answer.
+			assert.Equal(t, SameStack(a, b), TwinOf(a)(b), "variants %d and %d: TwinOf", i, j)
+			assert.Equal(t, bytes.Equal(stackIdentity(a), stackIdentity(b)), SameStack(a, b),
+				"variants %d and %d: the shortcut", i, j)
 		}
 	}
 }
@@ -212,7 +224,7 @@ func TestStackKey_SpecOverrideHidesItsAddress(t *testing.T) {
 	addr := fmt.Sprintf("%p", spec)
 	assert.NotContains(t, k, addr)
 	assert.NotContains(t, k, strings.TrimPrefix(addr, "0x"))
-	assert.Regexp(t, `^[0-9a-f.x-]+$`, k)
+	assert.Regexp(t, `^[0-9a-f]{32}$`, k)
 }
 
 // The spoiled split is part of the key, as Stacks keeps it apart.

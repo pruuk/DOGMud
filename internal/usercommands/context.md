@@ -348,7 +348,9 @@ already known, so no presence leaks.
   this way: "on the bookshelf" instead of "on the ground", and a household's
   adds "It belongs to this household. Taking it would be theft."
 - The ground listing appends `BaubleSpotSuffix()`: "a Small Doll (on the
-  bookshelf)".
+  bookshelf)". The floor list groups by `items.Stacks` (the one stacking rule
+  the pack and the panel use) and shows its marks through `markedListName`,
+  so a quest copy or a differently made batch is listed apart.
 - A finder-only bauble (unmoderated player-key text) reads as "Trinket" to
   everyone but its finder. `inventory`, `look` (a carried or floor item,
   and the room's floor and stash listing) and the bauble `appraise` ask for
@@ -1241,7 +1243,10 @@ What a success line calls the moved items is chosen in one place,
 argument was a handle or a pile ref (a ref never shows, review A-016), and
 for storage add when every moved item shares one name; otherwise the typed
 word, so typed `storage remove` lines read as they always did (review
-A-003). A single remove (`storageRemoveOne`) names the item, as it always
+A-003). `storageRemoveQuiet` takes one unit with `Storage.TakeOne`, acquires it
+(`acquire.AcquireItem`) and calls TakeOne's `undo` when the pack refuses, so a
+refusal leaves storage as it was; the player gets a copy with its own id. A
+single remove (`storageRemoveOne`) names the item, as it always
 did.
 
 ### Crafting: storage is part of the answer (`craft.go`)
