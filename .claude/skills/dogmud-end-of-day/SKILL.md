@@ -169,6 +169,27 @@ scratchpads): report it, do not delete it.
    Never stop one without asking, and never by name. Describe each from its
    full command line, not a truncated one.
 
+9. **Security-advisory forks on GitHub: delete them once merged** (owner,
+   2026-12-10: "I don't want random extra repos in my repo list if we're
+   done with them"). A security advisory's temporary private fork shows up
+   in the owner's repo list as `pruuk/DOGMud-ghsa-<id>`. Five sat there
+   for up to three weeks after their fixes merged and deployed. List them:
+
+   ```bash
+   gh repo list pruuk --limit 200 --json name --jq '.[].name' | grep '^DOGMud-ghsa-'
+   ```
+
+   For each one, fetch it (the main checkout has a git remote for each; see
+   `git remote -v | grep ghsa`) and check that every branch is on master:
+   `git merge-base --is-ancestor <remote>/<branch> origin/master`. When all
+   are merged, delete the fork (`gh repo delete pruuk/<name> --yes`) and
+   its remote (`git remote remove <remote>`). That needs the `delete_repo`
+   scope; if `gh` refuses, ask the owner to run
+   `! gh auth refresh -h github.com -s delete_repo`. A fork with an
+   unmerged branch is live work: leave it and name it in the handoff.
+   Deleting the fork leaves the advisory itself as a private draft record;
+   publishing an advisory is the owner's call, never part of the EOD.
+
 Before building anything large in a scratchpad (a `CARGO_TARGET_DIR`, a full
 copy of the repo), remember it is not cleaned for you: delete it when the
 work it served is merged.
