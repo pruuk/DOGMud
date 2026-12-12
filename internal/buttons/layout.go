@@ -77,6 +77,31 @@ const (
 // Roles are the five fixed buttons in deck order.
 var Roles = []string{RoleTarget, RoleInteract, RoleAttack, RoleCast, RoleMore}
 
+// More's groups (spec 3 section 7.5, spec 3b section 2), each the Key and
+// Sub of its item on More's level, in the approved mockup's order. Plan
+// 3b-1a builds Stealth and Help; 3b-1b Companions, Recover and People; 3b-2
+// Character.
+const (
+	GroupCharacter  = `character`
+	GroupCompanions = `companions`
+	GroupRecover    = `recover`
+	GroupPeople     = `people`
+	GroupStealth    = `stealth`
+	GroupHelp       = `help`
+)
+
+// moreGroupShown reports whether state shows More's group (spec 3b section
+// 2, R22 applied to More): asleep only Character, Recover and Help, which
+// are built from the player alone; in every other state, every group. The
+// layout decides it, as cellShown hides Interact, so no provider can let a
+// sleeper read who is here.
+func moreGroupShown(state, group string) bool {
+	if state != StateAsleep {
+		return true
+	}
+	return group == GroupCharacter || group == GroupRecover || group == GroupHelp
+}
+
 // shortcutCells are the cells a shortcut provider may fill in 3a-1: the
 // sideways phone's row 5 (P8; decision A8).
 var shortcutCells = []string{CellShortcut1, CellShortcut2}
