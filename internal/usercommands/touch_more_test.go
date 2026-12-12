@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
@@ -143,4 +144,40 @@ func TestMore_StaleShadowPressIsRefused(t *testing.T) {
 	require.NotEmpty(t, shadowId, "premise: a creature to shadow")
 	hideRef(t, room)(shadowRef)
 	require.False(t, buttons.Press(ctx.Fresh(), shadowId, false).OK, "the creature left")
+}
+
+// Spec 3b section 6: asleep, More's level and every group it allows are
+// rendered and list nothing built from the room, on a phone held both ways
+// and a wide deck. The premise shows the walk finds a room list awake.
+func TestMore_AsleepListsNothingFromTheRoom(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	seedSleep(t)
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	user.Character.SetSkill(string(skills.Skullduggery), 3)
+	wide := connections.DeckReport{Reported: true, Rows: 2, Cols: 9, Reserved: []int{}, Touch: true}
+	walkMore := func(ctx *buttons.Context) (roomLines, lines []string) {
+		buttons.Walk(ctx, func(v buttons.Visit) {
+			if v.Root != buttons.RoleMore || v.Item == nil {
+				return
+			}
+			lines = append(lines, v.Item.Line)
+			if v.Item.Ref != `` {
+				roomLines = append(roomLines, v.Item.Line)
+			}
+		})
+		return roomLines, lines
+	}
+	awake, _ := walkMore(interactCtx(user, room))
+	require.NotEmpty(t, awake, "premise: awake, Shadow lists who is here")
+	fallAsleep(t, user)
+	for _, deck := range []connections.DeckReport{uprightDeck, sidewaysTestDeck, wide} {
+		ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: deck}
+		require.Equal(t, buttons.StateAsleep, ctx.State)
+		roomLines, lines := walkMore(ctx)
+		require.Empty(t, roomLines, "asleep on %dx%d", deck.Rows, deck.Cols)
+		require.Contains(t, lines, `hint`, "asleep on %dx%d: Help was rendered", deck.Rows, deck.Cols)
+		require.Contains(t, lines, `help`)
+		require.NotContains(t, lines, `sneak`, "Stealth hidden")
+	}
 }

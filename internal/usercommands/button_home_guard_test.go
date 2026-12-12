@@ -9,7 +9,9 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
@@ -94,6 +96,40 @@ func TestButtons_EachCommandHasOneHome(t *testing.T) {
 	require.Equal(t, map[string]bool{buttons.RoleInteract: true}, roots[`look`])
 	require.Equal(t, map[string]bool{buttons.RoleAttack: true}, roots[`attack`])
 	require.Empty(t, oneHomeViolations(roots))
+}
+
+// Guard 6 for plan 3b-1a's eight rows: each command runs from one fixed
+// tree, walked with everything that brings its button out (a quest, rank 3,
+// a hooded lantern both ways).
+func TestButtons_ThreeB1aCommandsHaveOneHome(t *testing.T) {
+	user, room := hoodFixture(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	_, worn, why := user.Character.Wear(items.New(hoodTestLanternItem))
+	require.True(t, worn, why)
+	user.Character.SetSkill(string(skills.Skullduggery), 3)
+	user.Character.QuestProgress = map[int]string{31: "start"}
+	addSkeleton(t, room, 101)
+	want := map[string]string{`help`: buttons.RoleMore, `hint`: buttons.RoleMore,
+		`sneak`: buttons.RoleMore, `shadow`: buttons.RoleMore, `hood`: buttons.RoleMore, `unhood`: buttons.RoleMore,
+		`scan`: buttons.RoleInteract, `track`: buttons.RoleInteract}
+	seen := map[string]bool{}
+	for _, hooded := range []bool{false, true} {
+		if hooded {
+			_, err := Hood("", user, room, 0)
+			require.NoError(t, err)
+		}
+		roots := homeRoots(&buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck})
+		require.Empty(t, oneHomeViolations(roots))
+		for cmd, root := range want {
+			if len(roots[cmd]) > 0 {
+				require.Equal(t, map[string]bool{root: true}, roots[cmd], cmd)
+				seen[cmd] = true
+			}
+		}
+	}
+	for cmd := range want {
+		require.True(t, seen[cmd], "%s was walked", cmd)
+	}
 }
 
 // Guard 6 can fail: a command under two fixed trees is named.

@@ -199,7 +199,7 @@ func TestTouchCoverage_CanFail(t *testing.T) {
 // day does after the merge; this list fails in the plan's own branch, so a
 // row left pending never reaches master. Each touch plan's guard task adds
 // its plan here (3c: plan 3c Task 10).
-var touchPlansBuilt = []string{`3a-2`, `3f`, `3c`, `3e`, `3b-0a`, `3b-0b`}
+var touchPlansBuilt = []string{`3a-2`, `3f`, `3c`, `3e`, `3b-0a`, `3b-0b`, `3b-1a`}
 
 // builtPlanRows names each row still waiting on a plan in built.
 func builtPlanRows(rows []touchCoverageRow, built []string) []string {

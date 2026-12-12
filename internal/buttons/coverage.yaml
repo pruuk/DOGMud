@@ -147,15 +147,12 @@ commands:
     typed: "spec 7.5"
   - verb: help
     home: "More > Help > Help"
-    plan: "3b-1a"
   - verb: hint
     home: "More > Help > Hint"
-    plan: "3b-1a"
   - verb: history
     typed: "an event log, rarely read (owner 2026-11-28)"
   - verb: hood
     home: "More > Stealth > Hood"
-    plan: "3b-1a"
   - verb: inbox
     typed: "mail and inbox (spec 7.5)"
   - verb: inventory
@@ -288,7 +285,6 @@ commands:
     typed: "say and the channels (spec 7.5)"
   - verb: scan
     home: "Interact > Look (long) > Look around > Scan"
-    plan: "3b-1a"
   - verb: search
     home: "Interact > Search"
   - verb: sell
@@ -301,7 +297,6 @@ commands:
     typed: "a setting with named choices, rarely changed (owner 2026-11-28)"
   - verb: shadow
     home: "More > Stealth > Shadow"
-    plan: "3b-1a"
   - verb: share
     typed: "an amount of gold (R13; owner 2026-11-28)"
   - verb: shout
@@ -319,7 +314,6 @@ commands:
     plan: "3b-1b"
   - verb: sneak
     home: "More > Stealth > Sneak"
-    plan: "3b-1a"
   - verb: sort
     typed: "spec 7.5"
   - verb: spells
@@ -366,7 +360,6 @@ commands:
     typed: "spec 7.5"
   - verb: track
     home: "Interact > Look (long) > Look around > Track"
-    plan: "3b-1a"
   - verb: track stop
     typed: "P25: Track is bare; stopping is typed"
   - verb: trade
@@ -377,7 +370,6 @@ commands:
     home: "Attack > special moves"
   - verb: unhood
     home: "More > Stealth > Unhood"
-    plan: "3b-1a"
   - verb: unlock
     home: "Interact > Open > Unlock (your key)"
   - verb: use
