@@ -241,6 +241,29 @@ differ):
   nesting rule allows (More, Help's categories, a category's topics); the owner: "We'll be
   breaking our nesting levels rule, but I think it is ok to have this exception".
 
+**Amended 2026-12-12, brainstorming plan 3b-1b** (owner rulings, quoted; they settle
+section 7's 3b-1 questions and override the Companions and People rows above where they
+differ):
+
+- **The split:** "Split". Plan 3b-1b builds Recover and Companions (the player's own
+  state); plan 3b-1c builds People. Each is its own PR.
+- **Companions out of the room:** "List all". Every companion the player has is listed,
+  wherever it is: `companion <name>`, its auto-assist toggle and `dismiss` read the
+  player's own list, not the room (`companion.go`, `dismiss.go:52-95`). Asleep, Companions
+  stays hidden (the asleep rule above, unchanged).
+- **Recover's renew:** dropped buffs to renew arrive with slice 3g, which builds the buff
+  renew (touch roadmap, slice 3g); plan 3b-1b's interim note says so.
+- **Follow's list** (plan 3b-1c): "Players and creatures": everyone the player can see in
+  the room, as typed `follow` accepts (`AimBySight`, `FindByNameSeenBy`).
+- **A Followers toggle** (plan 3b-1c): a new rule, chosen by the owner over a one-time
+  button: off makes everyone following the player stop and refuses anyone who tries to
+  follow until it is on again. It is a `set` setting beside the existing on/off ones
+  (`set.go:35-65`), `set followers on|off`, not a new `follow` form (owner 2026-12-12:
+  "how is this different than 'set'"). People shows "Followers: on/off".
+- **The party commands the spec did not list** (plan 3b-1c): "All of them": Decline
+  beside Accept (when invited); Split gold when the party pool holds gold; for the leader,
+  Kick and Promote (each lists the members), Loot rule (its three choices) and Disband.
+
 ## 3. Plan 3b-2: Character and Items
 
 ### 3.1 The groups
@@ -433,8 +456,9 @@ then covers what a player sees (feedback rule: a hands-on test before merge).
 
 - 3b-0: the exact line Take out sends to name one stored item (1.1); Take out's label when a
   slot's name is long.
-- 3b-1: Companions' level when a companion is out of the room; Follow's list; the interim
-  for Character and Items.
+- ~~3b-1: Companions' level when a companion is out of the room; Follow's list~~: answered
+  2026-12-12 (section 2's second amendment). The interim for Character and Items: More
+  has no Character group until 3b-2 (plans 3b-1b and 3b-1c's interim notes).
 - 3b-2: a quest item's actions (#940: quest gear fades when it leaves you); anything past
   what the typed commands already say goes to the owner first.
 - 3b-3: a deck too narrow for all seven groups: which come up first (R8's order).
