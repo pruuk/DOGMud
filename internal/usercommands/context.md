@@ -933,7 +933,9 @@ help page laid out for a screen `width` columns wide. In game the caller passes
 `user.WrapWidth()`; `modules/webhelp` passes `templates.FullWidth`. The bare
 `help` index (`help/help`), `help bounty` (`admin.bounty.go`) and `help rename`
 (`renameself.go`) render through `templates.ProcessHelp` at the reader's
-`WrapWidth()`. Admin help is unchanged (spec ruling 25). The markup the pages
+`WrapWidth()`. The index's data is `helpIndexFor(user)` (a `helpIndex` of
+`helpTopic` lists by heading and category), which the deck's More > Help
+reads too (`helpCategories`, `touch_more.go`). Admin help is unchanged (spec ruling 25). The markup the pages
 use and the layout pass are described in `internal/templates/context.md`.
 
 ## Files: one command per file
@@ -1627,23 +1629,37 @@ labels (`actions.VisibleLabels`).
 
 ### More and Hint (`touch_more.go`, `touch_hint.go`, plan 3b-1a)
 
-`moreProvider` fills the `buttons.RoleMore` role; its face always opens the
-group level and reads nothing. `moreGroups` is the table of groups (each a
-`moreGroup` of `moreEntry` rows with their `verbs`, button and level), built
-here for Stealth (Sneak, Shadow with a pick of who by `ruleShadow`, Hood or
-Unhood by `lanternHood`) and Help (Hint, Help). In a fight an entry shows
-only if `fightAllows(verb)` says so for the verb it runs (its line's verb, or
-the entry's first verb for an item that opens), read from the command
-registry's `AllowedInCombat` (never copied). Asleep, `buttons.moreGroupShown`
-drops the groups that read the room. The `tutorial` player command was
-removed (owner 2026-12-12); Dewey's tutorial and the tutorial rooms stay.
+`moreProvider` fills the `buttons.RoleMore` role; its face always opens
+More's level and reads nothing. `moreTop` is More's level in deck order
+(plan 3b-1a amendment M2): `moreEntry` rows with their `verbs`, button and
+level, where an entry with `group` set is a group (its `label`, opening a
+level of its own entries, shown while one of them is). Built here: Stealth
+(Sneak, Shadow with a pick of who by `ruleShadow`, Hood or Unhood by
+`lanternHood`), then Hint (`hintMoreItem`, runs `hint`), then Help
+(`helpMoreItem`: a tap runs `help`, a long press, `LongSub`, opens
+`helpLevel`). `openEntry` walks a path down the table. In a fight an entry
+shows only if `fightAllows(verb)` says so for the verb it runs (its line's
+verb, or the entry's first verb for an item that opens), read from the
+command registry's `AllowedInCombat` (never copied). Asleep,
+`buttons.moreGroupShown` drops the groups that read the room. The `tutorial`
+and `discord` player commands were removed (owner 2026-12-12); Dewey's
+tutorial and the tutorial rooms stay.
 
-`hintPlace(ctx)` is the one rule for where Hint is brought forward: Interact's
-last item (`hintItem`, upright and wide), row 5's first cell on a sideways
-phone (`hintProvider`, the `shortcut-1` slot, kind `hint`), or nowhere (asleep,
-in a fight, in The Void, or past a first quest with none active). It uses
-`Character.HasActiveQuest`, the same rule `Hint` uses. Hint stays in More >
-Help always.
+Help's long level (M3) is `helpCategories(user)`: one button per category
+typed `help` lists, read from `helpIndexFor` (`help.go`, the one index the
+`help` command renders too), in its order (the template ranges a map, so
+sorted), then one Skills button (`helpSkillsKey`). Each opens its topics; a
+topic runs `help <topic>`. Admin topics, topics with no help page and
+commands under no heading are left out. Topics sit at depth 3, the owner's
+exception to the nesting rule.
+
+`hintPlace(ctx)` is the one rule for where Hint is brought forward: row 5's
+first cell on a sideways phone awake (`buttons.CellShortcut1`), Interact's
+place on every grid asleep (`buttons.CellHint`, as Wake takes the
+other-exits place), or nowhere (awake upright or wide, in a fight, in The
+Void, or past a first quest with none active). `hintProvider{slot}` is
+registered once per cell, kind `hint`. It uses `Character.HasActiveQuest`,
+the same rule `Hint` uses. Interact lists no Hint; Hint stays in More always.
 
 Asleep, Interact's cell is empty (owner ruling R22). The guards that run the
 real provider are in `touch_interact_guard_test.go`: guard 1 (every button's

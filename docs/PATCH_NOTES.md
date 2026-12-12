@@ -2,10 +2,12 @@
 
 ## 2026-12-12: More on the buttons, and the tutorial command
 
-- On a phone or tablet, More now opens. Help holds Hint and Help. Stealth holds Sneak, Shadow, and Hood or Unhood when you have them.
-- While you have a quest, or before your first one, Hint sits at the end of Interact (on a phone held sideways, on the bottom row).
+- On a phone or tablet, More now opens. It holds Hint and Help, and Stealth (Sneak, Shadow, and Hood or Unhood) when you have them.
+- Tap Help for the help index. Hold it to pick a category, then a topic, and read that topic's help.
+- While you have a quest, or before your first one, Hint also sits on the bottom row of a phone held sideways. While you sleep, Hint takes the place of Interact.
 - Hold Look for Look around, which offers Scan and Track.
 - The `tutorial` command is gone. Dewey's tutorial is unchanged.
+- The `discord` command is gone. DOGMud has no Discord server.
 - The first question a new character answers now says that choices 2 and 3 skip the lessons of choice 1 for good, and that choice 3 can still reach the Pothole Coulee on foot or through its portal.
 
 ## 2026-12-10: Crafted goods and stacking

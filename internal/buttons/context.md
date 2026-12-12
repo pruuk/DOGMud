@@ -97,7 +97,8 @@ are in play"); the client does this, not this package.
   fight the T, the other-exits cell and `shortcut-1` are not shown;
   `shortcut-2` stays for a dropped condition.
 - Kinds: `cellKinds` gives the move cells `combat-move`, the contextual
-  cells `contextual` and `CellActing` `cancel`; `checkProvider` holds each
+  cells `contextual`, `CellActing` `cancel`, `CellStand` `stand` and
+  `CellHint` `hint`; `checkProvider` holds each
   cell to its kind and Flee to no kind, like a role.
 - Flee's id (O15): the Flee cell is fixed (`HomeFixed`, no dotted edge), but
   `placedButton` keys its id by its face through `ShortcutId` (Key `flee`
@@ -117,6 +118,13 @@ are in play"); the client does this, not this package.
   is dropped), else the acting cell; while either shows, `moveButtons` is
   told the other-exits button does not. The provider is
   `usercommands.standProvider` (`touch_stand.go`).
+- `CellHint` (plan 3b-1a amendment M1): Hint brought forward on Interact's
+  place while asleep, on every grid, by the same mechanism: a named cell on
+  another cell's place, kind `hint` in `cellKinds`, shown asleep only
+  (`cellShown`), where Interact is hidden (R22), so nothing has to yield.
+  `topSlots` asks it after the roles. The provider is
+  `usercommands.hintProvider` (`touch_hint.go`), whose `hintPlace` also
+  decides `shortcut-1`.
 - `Fight{Moves, Context, Swapped}` is the fight record (`fight.go`):
   `FightOf`, `SetFight` and `EndFight`. `BuildTop` and `gmcp.sendButtons`
   end it at the first build out of a fight (the latter even for a player
@@ -195,13 +203,15 @@ plan 3b gives it away without a layout change.
 `ShortcutKinds` is the closed list of shortcut providers. `cellShown` says
 which states show a cell; the Interact role's cell is empty asleep, since
 typed play shows a sleeper nothing of the room (owner ruling R22).
-R22 applies to More the same way (plan 3b-1a): More's level keys are the
-group keys `GroupCharacter`, `GroupCompanions`, `GroupRecover`, `GroupPeople`,
-`GroupStealth` and `GroupHelp`, and `moreGroupShown(state, group)` shows
-asleep only Character, Recover and Help, which read nothing of the room.
+R22 applies to More the same way (plan 3b-1a): More's level keys are
+`GroupCharacter`, `GroupCompanions`, `GroupRecover`, `GroupPeople`,
+`GroupStealth` (groups), `GroupHint` and `GroupHelp` (buttons of their own,
+amendment M2), and `moreGroupShown(state, group)` shows asleep only
+Character, Recover, Hint and Help, which read nothing of the room.
 `levelNow` applies it to the More role, so the layout decides it and no
-provider can let a sleeper read who is here. More and `shortcut-1` (Hint) now
-have providers, in `internal/usercommands` (`touch_more.go`, `touch_hint.go`).
+provider can let a sleeper read who is here. More, `shortcut-1` and
+`CellHint` (Hint) now have providers, in `internal/usercommands`
+(`touch_more.go`, `touch_hint.go`).
 
 ## Providers (`provider.go`, `context.go`)
 

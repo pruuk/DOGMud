@@ -1291,11 +1291,63 @@ use its helper by its real name. Add `items` and `skills` to the imports.
   Kill the server by PID when the test is done.
 - [ ] **Step 7:** PR with `--repo pruuk/DOGMud`; merge when green and the hands-on passes.
 
+## Amendment 2026-12-12: after the first hands-on (owner rulings)
+
+The owner's words, from the hands-on round on PR #1039:
+
+- "hint maybe shouldn't be nested under interact anyways. It really isn't interaction with the
+  world." Then: "we could just put hint in the quest panel", and for now "just nest it directly
+  under more for now".
+- "I don't really like the hint button going away when asleep. I would just have it replace the
+  interact button." Asked when: same rule as awake (an active quest, or none taken yet). Asked
+  about the sideways cell: keep it.
+- "should help actually be a top level button of its own and have common help commands under
+  it?" Asked what it opens: "All topics" then the categories typed `help` uses; "#1 is fine. We'll
+  be breaking our nesting levels rule, but I think it is ok to have this exception".
+- "We don't actually have a discord. That is a holdover from GoMud." Remove it in #1039.
+- For plan 3b-3 (tablets): "any of the menus that only has 2 nested buttons under it should
+  probably just get flattened out into the level above with 2 buttons instead of 1."
+- Info menu considered and dropped: no other command is worth adding (owner).
+
+What changes in this PR:
+
+- **M1, Hint out of Interact.** Interact loses its `hint` action. Awake upright, no Hint outside
+  More. Awake sideways, Hint keeps row 5's first cell (the shortcut). Asleep, in both grids, Hint
+  takes Interact's cell (Interact is hidden asleep, R22), under the same rule as the shortcut:
+  an active quest or none taken yet, never in The Void. Done the way the deck already gives a
+  sleeper Wake in the other-exits cell: find that mechanism and use it, no second one.
+- **M2, More's top level.** Character, Companions, Recover, People, Stealth, Hint, Help. Hint is
+  one button that runs `hint` (always shown, in a fight and asleep too: it reads no room). The
+  Help group is gone; Help is its own button.
+- **M3, Help's level.** More's Help button works as Interact's Look does: a tap runs `help`
+  (the index) and a long press opens the categories, so it carries the short-and-long-press
+  mark (owner 2026-12-12, at the second hands-on: "The top level help button doesn't have the
+  little indicator that it is both a short and long press button"). There is no separate "All
+  topics" item. The long level is one button per category typed `help` lists
+  (`keywords.GetAllHelpTopicInfo`, its `Category`, in the index's own order), then Skills for
+  the skill topics. Each opens its topics; a topic runs `help <topic>`. Admin topics and topics
+  with no help page (`templates.Exists`) are left out, as the typed index marks them. Shown in
+  a fight and asleep. One level deeper than the nesting rule: the owner's exception.
+- **M4, `discord` removed:** the command, its help page, its keyword, its coverage row, a
+  `TestDiscord_PlayersCannotTypeIt` beside the tutorial one, and a patch-notes line.
+- **M5, coverage:** `hint` is "More > Hint" (plan 4c moves it to the quest panel); `help` is
+  "More > Help".
+- **M6, spec:** section 4 (3b-3) gains the two-item folding rule in the owner's words; section 2
+  records M1 to M3 and the nesting exception.
+
+Decisions taken without asking: Hint sits before Help in More (both are "about the game"; R8's
+order otherwise unchanged); Skills is one category button, as the typed index has one Skills
+heading; uncategorized command topics (`all`) get no category button, as the typed index lists
+them under no heading (a tap on Help shows them).
+
+Re-test (hands-on): steps 1, 2 and 4 again, plus: in More, Help shows the corner mark, a tap
+shows the help index, and a long press, a category and a topic show that topic's page; asleep, Hint is in Interact's place on both grids; `discord` is not recognized.
+
 ## Interim (P24)
 
 Until 3b-1b, More holds only Stealth and Help; Companions, Recover and People (and the posture
 row) stay typed. Until 3b-2, no Character group and no Items cell. Until 3b-3, a wide deck
-shows More as on a phone, with Hint in Interact.
+shows More as on a phone, and awake shows Hint only in More (amendment M1).
 
 ## Review record
 

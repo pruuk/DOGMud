@@ -218,6 +218,27 @@ interim note says so (P24).
   Track. Three levels from Interact.
 - **Companions beside Character** amends spec 3's group list (R9) and 9.2's order.
 
+**Amended 2026-12-12 after the first hands-on of plan 3b-1a** (owner rulings, plan 3b-1a's
+amendment M1 to M3; this note overrides the Help row and the Hint lines above where they
+differ):
+
+- **M1, Hint leaves Interact** ("hint maybe shouldn't be nested under interact anyways. It
+  really isn't interaction with the world"). Awake upright there is no Hint outside More.
+  Awake sideways, Hint keeps row 5's first cell. Asleep, on every grid, Hint takes Interact's
+  place ("I would just have it replace the interact button"), under the same rule as the
+  shortcut (an active quest or none taken yet, never in The Void), by the mechanism that
+  brings Wake into the other-exits place. Plan 4c moves Hint's home to the quest panel.
+- **M2, More's level** is Character, Companions, Recover, People, Stealth, Hint, Help. The
+  Help group is gone: Hint is one button that runs `hint`, and Help is its own button. Both
+  show in a fight and asleep (they read no room), so asleep More holds Character, Recover,
+  Hint and Help.
+- **M3, Help** works as Interact's Look does: a tap runs `help` (the index); a long press
+  opens one button per category typed `help` lists, in the index's order, then Skills. A
+  category opens its topics, and a topic runs `help <topic>`. Admin topics and topics with
+  no help page are left out. **The nesting exception:** a topic is one level deeper than the
+  nesting rule allows (More, Help's categories, a category's topics); the owner: "We'll be
+  breaking our nesting levels rule, but I think it is ok to have this exception".
+
 ## 3. Plan 3b-2: Character and Items
 
 ### 3.1 The groups
@@ -322,6 +343,11 @@ brought up, and goes when all are (its cell stays blank, P9). The groups stay in
 (P9). Remaining cells take the contextual buttons (free: dropped buffs, Hint under the
 helper of section 2; combat: D9 beyond the phone's). Asleep, only the groups section 2
 allows come up.
+
+**Two-item menus fold up (owner 2026-12-12):** "any of the menus that only has 2 nested
+buttons under it should probably just get flattened out into the level above with 2 buttons
+instead of 1." On a wide deck, a group that holds two items shows those two in the level
+above in its place, rather than one button that opens them.
 
 ## 5. Mockups
 
