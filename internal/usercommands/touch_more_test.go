@@ -1,6 +1,7 @@
 package usercommands
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
@@ -62,10 +63,11 @@ func TestMore_HelpAlwaysStealthWhenItApplies(t *testing.T) {
 }
 
 // In a fight, More offers what the registry allows there (H14): Help whole,
-// Stealth without Sneak and Shadow, so with no lantern no Stealth at all.
+// Stealth without Sneak and Shadow, so with no lantern no Stealth at all,
+// and with a worn hooded lantern Stealth holds the hood face alone (hood is
+// allowed in a fight, not when downed, so the test tells the two flags apart).
 func TestMore_AFightOffersWhatTheRegistryAllows(t *testing.T) {
-	t.Cleanup(seedAllRegistries())
-	user, room := getTestUserAndRoom(t)
+	user, room := hoodFixture(t)
 	user.Character.SetSkill(string(skills.Skullduggery), 3)
 	fight := &buttons.Context{User: user, Room: room, State: buttons.StateCombat, Deck: uprightDeck}
 	keys := func(path ...string) []string {
@@ -78,10 +80,15 @@ func TestMore_AFightOffersWhatTheRegistryAllows(t *testing.T) {
 	require.Equal(t, []string{buttons.GroupHelp}, keys())
 	require.Equal(t, []string{"hint", "help"}, keys(buttons.GroupHelp))
 	require.Nil(t, moreLevel(t, fight, buttons.GroupStealth, "shadow"), "Shadow's pick does not open in a fight")
+
+	_, worn, why := user.Character.Wear(items.New(hoodTestLanternItem))
+	require.True(t, worn, why)
+	require.Equal(t, []string{buttons.GroupStealth, buttons.GroupHelp}, keys())
+	require.Equal(t, []string{"hood"}, keys(buttons.GroupStealth), "Sneak and Shadow are not allowed in a fight; Hood is")
 }
 
 // Every verb More runs is a registered command, so fightAllows reads a real
-// flag.
+// flag, and every built item's line runs one of its entry's verbs.
 func TestMore_EveryVerbIsACommand(t *testing.T) {
 	for _, g := range moreGroups {
 		for _, e := range g.entries {
@@ -91,6 +98,24 @@ func TestMore_EveryVerbIsACommand(t *testing.T) {
 			}
 		}
 	}
+	user, room := hoodFixture(t)
+	user.Character.SetSkill(string(skills.Skullduggery), 3)
+	_, worn, why := user.Character.Wear(items.New(hoodTestLanternItem))
+	require.True(t, worn, why)
+	s := interactScanOf(interactCtx(user, room))
+	checked := 0
+	for _, g := range moreGroups {
+		for _, e := range g.entries {
+			it, ok := e.item(s)
+			if !ok || it.Line == `` {
+				continue
+			}
+			verb, _, _ := strings.Cut(it.Line, ` `)
+			require.Contains(t, e.verbs, verb, "%s's line runs one of its verbs", e.key)
+			checked++
+		}
+	}
+	require.Equal(t, 4, checked, "premise: sneak, hood, hint and help each built a line")
 }
 
 // Hood shows with a worn hooded lantern, as Hood or Unhood by its state; a
@@ -102,20 +127,24 @@ func TestMore_HoodFollowsTheLantern(t *testing.T) {
 	require.True(t, worn, why)
 	hoodNow := func() buttons.Item {
 		for _, it := range moreLevel(t, interactCtx(user, room), buttons.GroupStealth) {
-			if it.Key == "hood" {
+			if it.Key == "hood" || it.Key == "unhood" {
 				return it
 			}
 		}
 		return buttons.Item{}
 	}
-	ctx := interactCtx(user, room)
+	forgetDeck(t, user)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	stealth := openStealth(t, user, room, 1)
+	hoodId := stealthButton(stealth, "Hood your lantern")
+	require.NotEmpty(t, hoodId, "premise: Hood is listed")
 	hood := hoodNow()
 	require.Equal(t, "Hood", hood.Label)
 	require.Equal(t, "hood", hood.Line)
-	require.True(t, hood.Holds(ctx.Fresh()))
+	require.Equal(t, buttons.PressResult{Line: "hood", OK: true}, buttons.Press(interactCtx(user, room), hoodId, false))
 	_, err := Hood("", user, room, 0)
 	require.NoError(t, err)
-	require.False(t, hood.Holds(ctx.Fresh()), "hooded now: the old Hood is stale")
+	require.False(t, buttons.Press(interactCtx(user, room), hoodId, false).OK, "hooded now: the old Hood is stale")
 	unhood := hoodNow()
 	require.Equal(t, "Unhood", unhood.Label)
 	require.Equal(t, "unhood", unhood.Line)
@@ -123,6 +152,49 @@ func TestMore_HoodFollowsTheLantern(t *testing.T) {
 	_, worn, why = user.Character.Wear(items.New(hoodTestTorchItem))
 	require.True(t, worn, why)
 	require.Empty(t, hoodNow().Key, "a light with no hood: no Hood")
+}
+
+// openStealth opens More, then Stealth, as the client does, and returns
+// Stealth's level.
+func openStealth(t *testing.T, user *users.UserRecord, room *rooms.Room, seq int) buttons.Level {
+	t.Helper()
+	more := buttons.Open(interactCtx(user, room), buttons.RoleId(user.UserId, buttons.RoleMore), seq, false).Level
+	var group string
+	for _, b := range more.Items {
+		if strings.HasPrefix(b.Aria, "Stealth") {
+			group = b.Id
+		}
+	}
+	require.NotEmpty(t, group, "premise: More lists Stealth")
+	return buttons.Open(interactCtx(user, room), group, seq+1, false).Level
+}
+
+// stealthButton is the id of the item of lv whose aria is aria, or "".
+func stealthButton(lv buttons.Level, aria string) string {
+	for _, b := range lv.Items {
+		if b.Aria == aria {
+			return b.Id
+		}
+	}
+	return ""
+}
+
+// A-001: Hood and Unhood are two items, so a Hood tapped before a fight
+// began, after the lantern was hooded, is stale in the fight too (itemNow
+// finds no Hood there), never run as Unhood.
+func TestMore_AStaleHoodIsNotRunAsUnhoodAfterAStateChange(t *testing.T) {
+	user, room := hoodFixture(t)
+	forgetDeck(t, user)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	_, worn, why := user.Character.Wear(items.New(hoodTestLanternItem))
+	require.True(t, worn, why)
+	hoodId := stealthButton(openStealth(t, user, room, 1), "Hood your lantern")
+	require.NotEmpty(t, hoodId, "premise: Hood is listed")
+	_, err := Hood("", user, room, 0)
+	require.NoError(t, err)
+	fight(t, user)
+	require.True(t, buttons.ExpireLevel(user.UserId), "the state change expires the level")
+	require.False(t, buttons.Press(interactCtx(user, room), hoodId, false).OK, "the Hood press is stale, not an Unhood")
 }
 
 // B31: a Shadow pick whose creature left is refused at the press.

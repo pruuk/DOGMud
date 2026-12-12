@@ -10,8 +10,9 @@ import (
 // The touch deck's More button (#779, spec 3 section 7.5, spec 3b section
 // 2): a level of groups, each shown only when it holds something. Plan
 // 3b-1a builds Stealth and Help; 3b-1b adds Companions, Recover and People;
-// 3b-2 Character. Asleep, buttons hides the groups built from the room
-// (moreGroupShown), so this provider never asks.
+// 3b-2 Character. This provider builds every group in every state; asleep,
+// buttons filters the room groups out of the level after the build
+// (moreGroupShown).
 
 // init registers More's provider.
 func init() { buttons.Register(moreProvider{}) }
@@ -45,18 +46,18 @@ type moreEntry struct {
 
 // moreGroup is one group of More's level.
 type moreGroup struct {
-	key, label, aria string
-	entries          []moreEntry
+	key, label string
+	entries    []moreEntry
 }
 
 // moreGroups in the approved mockup's order (H26).
 var moreGroups = []moreGroup{
-	{key: buttons.GroupStealth, label: `Stealth`, aria: `Stealth: sneak, shadow, hood`, entries: []moreEntry{
+	{key: buttons.GroupStealth, label: `Stealth`, entries: []moreEntry{
 		{key: `sneak`, verbs: []string{`sneak`}, item: sneakItem},
 		{key: `shadow`, verbs: []string{`shadow`}, item: shadowItem, level: shadowLevel},
 		{key: `hood`, verbs: []string{`hood`, `unhood`}, item: hoodItem},
 	}},
-	{key: buttons.GroupHelp, label: `Help`, aria: `Help: hint and help topics`, entries: []moreEntry{
+	{key: buttons.GroupHelp, label: `Help`, entries: []moreEntry{
 		{key: `hint`, verbs: []string{`hint`}, item: hintHelpItem},
 		{key: `help`, verbs: []string{`help`}, item: helpItem},
 	}},
@@ -83,7 +84,9 @@ func (e moreEntry) entryItem(s *interactScan) (buttons.Item, bool) {
 	if s.combat && !fightAllows(verb) {
 		return buttons.Item{}, false
 	}
-	it.Key = e.key
+	if it.Key == `` {
+		it.Key = e.key
+	}
 	return it, true
 }
 
@@ -98,6 +101,16 @@ func (g moreGroup) items(s *interactScan) []buttons.Item {
 	return out
 }
 
+// aria is g's button for a screen reader: "<Group>: " and the labels of the
+// items shown now, lower-cased.
+func (g moreGroup) aria(shown []buttons.Item) string {
+	names := make([]string, 0, len(shown))
+	for _, it := range shown {
+		names = append(names, strings.ToLower(it.Label))
+	}
+	return g.label + `: ` + strings.Join(names, `, `)
+}
+
 // Level is the group level (empty path), a group's items, or an entry's own
 // level (Shadow's pick).
 func (moreProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (buttons.LevelFace, bool) {
@@ -108,8 +121,8 @@ func (moreProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (buttons.L
 	if len(d.Path) == 0 {
 		items := []buttons.Item{}
 		for _, g := range moreGroups {
-			if len(g.items(s)) > 0 {
-				items = append(items, buttons.Item{Key: g.key, Label: g.label, Aria: g.aria, Opens: true, Sub: g.key})
+			if shown := g.items(s); len(shown) > 0 {
+				items = append(items, buttons.Item{Key: g.key, Label: g.label, Aria: g.aria(shown), Opens: true, Sub: g.key})
 			}
 		}
 		return buttons.LevelFace{Items: items}, true
@@ -164,9 +177,9 @@ func hoodItem(s *interactScan) (buttons.Item, bool) {
 		return buttons.Item{}, false
 	}
 	hooded := recs[0].Hooded
-	it := buttons.Item{Label: `Hood`, Aria: `Hood your lantern`, Line: `hood`}
+	it := buttons.Item{Key: `hood`, Label: `Hood`, Aria: `Hood your lantern`, Line: `hood`}
 	if hooded {
-		it = buttons.Item{Label: `Unhood`, Aria: `Unhood your lantern`, Line: `unhood`}
+		it = buttons.Item{Key: `unhood`, Label: `Unhood`, Aria: `Unhood your lantern`, Line: `unhood`}
 	}
 	it.Holds = func(c *buttons.Context) bool {
 		now, refusal := lanternHood(c.User.Character)

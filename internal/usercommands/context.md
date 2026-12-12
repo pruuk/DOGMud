@@ -1632,7 +1632,8 @@ group level and reads nothing. `moreGroups` is the table of groups (each a
 `moreGroup` of `moreEntry` rows with their `verbs`, button and level), built
 here for Stealth (Sneak, Shadow with a pick of who by `ruleShadow`, Hood or
 Unhood by `lanternHood`) and Help (Hint, Help). In a fight an entry shows
-only if `fightAllows(verb)` says so for every verb, read from the command
+only if `fightAllows(verb)` says so for the verb it runs (its line's verb, or
+the entry's first verb for an item that opens), read from the command
 registry's `AllowedInCombat` (never copied). Asleep, `buttons.moreGroupShown`
 drops the groups that read the room. The `tutorial` player command was
 removed (owner 2026-12-12); Dewey's tutorial and the tutorial rooms stay.

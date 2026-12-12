@@ -1,6 +1,7 @@
 package usercommands
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
@@ -17,6 +18,7 @@ func TestHint_ForwardAndTheCommandAgree(t *testing.T) {
 	seedSleep(t)
 	user, room := getTestUserAndRoom(t)
 	forgetDeck(t, user)
+	withHintQuests(t) // quest 900004 is defined, so a bare hint can name it
 	characters.StubSecretQuestsForTest(t, 21)
 
 	for name, tc := range map[string]struct {
@@ -24,7 +26,7 @@ func TestHint_ForwardAndTheCommandAgree(t *testing.T) {
 		forward bool
 		answers bool // a bare hint names a quest (not hintNoQuestText)
 	}{
-		"an active quest":           {prog: map[int]string{44: "start"}, forward: true, answers: true},
+		"an active quest":           {prog: map[int]string{900004: "start"}, forward: true, answers: true},
 		"only finished":             {prog: map[int]string{44: "end"}},
 		"a veteran start (30-end)":  {prog: map[int]string{30: "end"}},
 		"only a secret quest":       {prog: map[int]string{21: "start"}, forward: true},
@@ -48,7 +50,12 @@ func TestHint_ForwardAndTheCommandAgree(t *testing.T) {
 		_, sideInteract := interactItemsOn(t, side)["hint"]
 		require.False(t, sideInteract, "%s: sideways, not in Interact", name)
 
-		require.Equal(t, tc.answers, user.Character.HasActiveQuest(), "%s: the command's test", name)
+		drainSentText(user.UserId)
+		_, err := Hint("", user, room, 0)
+		require.NoError(t, err)
+		// The send wraps hintNoQuestText, so its first sentence stands for it.
+		firstSentence, _, _ := strings.Cut(hintNoQuestText, `.`)
+		require.Equal(t, !tc.answers, strings.Contains(drainSentText(user.UserId), firstSentence), "%s: the command says nothing-to-hint exactly when it has no quest", name)
 	}
 
 	user.Character.QuestProgress = map[int]string{44: "start"}
@@ -56,6 +63,19 @@ func TestHint_ForwardAndTheCommandAgree(t *testing.T) {
 	asleep := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: sidewaysTestDeck}
 	_, onRow5 := hintProvider{}.Face(asleep)
 	require.False(t, onRow5, "asleep: not on row 5 either")
+}
+
+// The Void (room -1): a newcomer with no quest would be forward anywhere
+// else, but neither the sideways deck's row 5 nor Interact brings Hint there.
+func TestHint_NotForwardInTheVoid(t *testing.T) {
+	user, void := voidScene(t, 77)
+	user.Character.QuestProgress = map[int]string{}
+	up := interactCtx(user, void)
+	side := &buttons.Context{User: user, Room: void, State: buttons.StateOf(user), Deck: sidewaysTestDeck}
+	_, onRow5 := hintProvider{}.Face(side)
+	require.False(t, onRow5, "The Void: not on row 5")
+	_, inInteract := interactItemsOn(t, up)["hint"]
+	require.False(t, inInteract, "The Void: not in Interact")
 }
 
 // In a fight neither place shows Hint: Interact hides it (its combat flag

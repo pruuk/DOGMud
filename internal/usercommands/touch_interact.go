@@ -173,10 +173,18 @@ func lookItem(*interactScan) (buttons.Item, bool) {
 // own level is Scan and Track.
 func lookLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	if len(rest) == 1 && rest[0] == lookAroundStep {
-		return buttons.LevelFace{Items: []buttons.Item{
+		items := []buttons.Item{}
+		for _, it := range []buttons.Item{
 			{Key: `scan`, Label: `Scan`, Aria: `Scan the ways out`, Line: `scan`},
 			{Key: `track`, Label: `Track`, Aria: `Read the tracks here`, Line: `track`},
-		}}, true
+		} {
+			// In a fight, the registry's own flag (H14), as More reads it.
+			if s.combat && !fightAllows(it.Line) {
+				continue
+			}
+			items = append(items, it)
+		}
+		return buttons.LevelFace{Items: items}, true
 	}
 	if len(rest) != 0 {
 		return buttons.LevelFace{}, false
