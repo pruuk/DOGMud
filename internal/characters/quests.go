@@ -594,6 +594,18 @@ func (c *Character) GetFocusQuestId() int {
 	return best
 }
 
+// StubSecretQuestsForTest makes the listed quest ids secret for one test,
+// for tests outside the package. FOR TEST USE ONLY.
+func StubSecretQuestsForTest(t interface{ Cleanup(func()) }, ids ...int) {
+	prev := questIsSecret
+	secret := map[int]bool{}
+	for _, id := range ids {
+		secret[id] = true
+	}
+	questIsSecret = func(questId int) bool { return secret[questId] }
+	t.Cleanup(func() { questIsSecret = prev })
+}
+
 // HasActiveQuest reports whether the character has a quest a bare hint
 // answers: the focus quest (GetFocusQuestId, never secret) is in progress
 // and not at "end". Hint and the touch deck's Hint shortcut both read it

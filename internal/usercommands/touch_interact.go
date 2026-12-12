@@ -74,8 +74,8 @@ type interactAction struct {
 	level func(s *interactScan, rest []string) (buttons.LevelFace, bool)
 }
 
-// interactActions are spec 7.1's rows in deck order (Hint arrives with plan
-// 3b). Tasks 7, 8 and 10 of plan 3a-2 add the rest.
+// interactActions are spec 7.1's rows in deck order (Hint, last, is D7's
+// shortcut item: touch_hint.go). Tasks 7, 8 and 10 of plan 3a-2 add the rest.
 var interactActions = []interactAction{
 	{key: `look`, combat: true, item: lookItem, level: lookLevel},
 	{key: `talk`, item: talkItem, level: talkLevel},
@@ -94,6 +94,7 @@ var interactActions = []interactAction{
 	{key: `forage`, item: forageItem},
 	{key: `steal`, item: stealItem, level: stealLevel},
 	{key: `plant`, item: plantItem, level: plantLevel},
+	{key: `hint`, item: hintItem},
 }
 
 // interactScan is one build's view of the room (interactScanOf): the player,

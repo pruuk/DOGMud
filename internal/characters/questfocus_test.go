@@ -57,13 +57,7 @@ func TestClearQuestToken_KeepsUnrelatedFocus(t *testing.T) {
 // stubSecretQuests makes the listed quest ids secret for one test.
 func stubSecretQuests(t *testing.T, ids ...int) {
 	t.Helper()
-	prev := questIsSecret
-	secret := map[int]bool{}
-	for _, id := range ids {
-		secret[id] = true
-	}
-	questIsSecret = func(questId int) bool { return secret[questId] }
-	t.Cleanup(func() { questIsSecret = prev })
+	StubSecretQuestsForTest(t, ids...)
 }
 
 func TestGetFocusQuestId_NeverASecretQuest(t *testing.T) {

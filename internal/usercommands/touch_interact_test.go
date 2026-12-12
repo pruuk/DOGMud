@@ -40,6 +40,18 @@ func interactItems(t *testing.T, user *users.UserRecord, room *rooms.Room, path 
 	return out
 }
 
+// interactItemsOn is Interact's action level on ctx, by item key.
+func interactItemsOn(t *testing.T, ctx *buttons.Context) map[string]buttons.Item {
+	t.Helper()
+	lf, ok := interactProvider{}.Level(ctx, buttons.Descriptor{Slot: buttons.RoleInteract})
+	require.True(t, ok)
+	out := map[string]buttons.Item{}
+	for _, it := range lf.Items {
+		out[it.Key] = it
+	}
+	return out
+}
+
 // keysOf lists a level's keys in its order.
 func keysOf(t *testing.T, user *users.UserRecord, room *rooms.Room, path ...string) []string {
 	t.Helper()
@@ -97,7 +109,7 @@ func TestInteract_TheNpcRoom(t *testing.T) {
 	origItems := user.Character.Items
 	user.Character.Items = nil
 	t.Cleanup(func() { user.Character.Items = origItems })
-	require.Equal(t, []string{"look", "talk", "consider", "search"}, keysOf(t, user, room))
+	require.Equal(t, []string{"look", "talk", "consider", "search", "hint"}, keysOf(t, user, room))
 	it := interactItems(t, user, room)
 	require.Equal(t, "look", it["look"].Line)
 	require.Equal(t, "look", it["look"].LongSub, "the long press opens what is here")
