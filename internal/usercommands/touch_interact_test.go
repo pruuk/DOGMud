@@ -126,19 +126,31 @@ func TestInteract_TheNpcRoom(t *testing.T) {
 	require.Equal(t, "look @2", here["@2"].Line, "Bobrick")
 }
 
-// Blind review round 2: Look's corner mark promises a level, so Look has no
-// long press when nothing is listed (a blinded player sees nothing here);
-// its tap still looks at the room, and the long level does not apply.
-func TestInteract_LookHasNoLongPressWhenNothingIsListed(t *testing.T) {
+// Spec 3b section 2 (D8): Look's long level starts with Look around, which
+// opens Scan and Track; what is here follows. The level is never empty, so
+// Look always has its long press. Blinded, the level is Look around alone.
+func TestInteract_LookAroundOpensScanAndTrack(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
-	require.NotEmpty(t, interactItems(t, user, room)["look"].LongSub, "premise: lit, the Skeleton and Bobrick are listed")
+	ctx := interactCtx(user, room)
+	lf, ok := interactProvider{}.Level(ctx, buttons.Descriptor{Slot: buttons.RoleInteract, Path: []string{"look"}})
+	require.True(t, ok)
+	require.Equal(t, lookAroundStep, lf.Items[0].Key, "Look around first")
+	require.Greater(t, len(lf.Items), 1, "then the Skeleton and Bobrick")
+	around, ok := interactProvider{}.Level(ctx, buttons.Descriptor{Slot: buttons.RoleInteract, Path: []string{"look", lookAroundStep}})
+	require.True(t, ok)
+	require.Len(t, around.Items, 2)
+	require.Equal(t, "scan", around.Items[0].Line)
+	require.Equal(t, "track", around.Items[1].Line)
+	for _, it := range append(around.Items, lf.Items[0]) {
+		require.NotEmpty(t, it.Aria)
+	}
+
 	blindForSpeechTest(t, user)
-	look := interactItems(t, user, room)["look"]
-	require.Equal(t, "look", look.Line)
-	require.Empty(t, look.LongSub, "nothing listed: no long press, no corner mark")
-	_, ok := interactProvider{}.Level(interactCtx(user, room), buttons.Descriptor{Slot: buttons.RoleInteract, Path: []string{"look"}})
-	require.False(t, ok, "the long level does not apply")
+	blind, ok := interactProvider{}.Level(interactCtx(user, room), buttons.Descriptor{Slot: buttons.RoleInteract, Path: []string{"look"}})
+	require.True(t, ok)
+	require.Len(t, blind.Items, 1)
+	require.Equal(t, lookAroundStep, blind.Items[0].Key)
 }
 
 // Review I2: Talk shows only for an NPC with something to say, by the rule
