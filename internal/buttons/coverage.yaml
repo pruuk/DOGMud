@@ -375,9 +375,6 @@ commands:
     typed: "owner 2026-12-09: \"Thos can all stay out.\""
   - verb: trip
     home: "Attack > special moves"
-  - verb: tutorial
-    home: "More > Help > Tutorial"
-    plan: "3b-1"
   - verb: unhood
     home: "More > Stealth > Unhood"
     plan: "3b-1a"

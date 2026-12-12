@@ -41,17 +41,16 @@ func Hint(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	targetQuestId := 0
 
 	if rest == "" {
-		// Default: the focused quest — LastQuestId when it's still in progress,
-		// else a deterministic fallback to an active quest (shared with the web
-		// Quests panel + minimap marker so all three agree on one focus).
-		// The focus falls back to a finished quest when nothing is in
-		// progress; bare hint then says how to find a new one (R23), and
-		// only `hint <name>` reports a finished quest complete.
-		targetQuestId = user.Character.GetFocusQuestId()
-		if step, ok := allProgress[targetQuestId]; !ok || step == "end" {
+		// Default: the focused quest (GetFocusQuestId, shared with the web
+		// Quests panel and the minimap marker). HasActiveQuest is the one
+		// test of "a quest to hint at", which the deck's Hint shortcut reads
+		// too; with none, say how to find one (R23). Only `hint <name>`
+		// reports a finished quest complete.
+		if !user.Character.HasActiveQuest() {
 			user.SendText(messaging.CategoryTip, hintNoQuestText)
 			return true, nil
 		}
+		targetQuestId = user.Character.GetFocusQuestId()
 	} else if numId, err := strconv.Atoi(rest); err == nil {
 		// Numeric ID provided.
 		if _, ok := allProgress[numId]; !ok {

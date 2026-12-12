@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/lightnotice"
@@ -13,26 +14,34 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/users"
 )
 
-// hoodedLight returns the adjustable light records of the item in the user's
-// light slot: the hooded lantern's (lighting plan 5a). When there are none it
-// sends the refusal itself and reports ok false: an empty slot and a worn
-// light with no hood are told apart.
-func hoodedLight(user *users.UserRecord) (recs []*conditions.Condition, ok bool) {
-	lightItem := &user.Character.Equipment.Light
+// lanternHood returns the adjustable light records of the item in c's light
+// slot (the hooded lantern's, lighting plan 5a), or the refusal that says
+// why there are none: an empty slot and a worn light with no hood are told
+// apart. It sends nothing, so the touch deck reads it too.
+func lanternHood(c *characters.Character) (recs []*conditions.Condition, refusal string) {
+	lightItem := &c.Equipment.Light
 	if lightItem.ItemId < 1 {
-		user.SendText(messaging.CategoryRefusal, `You have no lantern with a hood.`)
-		return nil, false
+		return nil, `You have no lantern with a hood.`
 	}
 	for _, id := range lightItem.GetSpec().WornConditionIds {
 		spec := conditions.GetConditionSpec(id)
 		if spec == nil || !spec.IsLightSource() || !slices.Contains(spec.Flags, conditions.Adjustable) {
 			continue
 		}
-		recs = append(recs, user.Character.Conditions.GetConditions(id)...)
+		recs = append(recs, c.Conditions.GetConditions(id)...)
 	}
 	if len(recs) == 0 {
-		user.SendText(messaging.CategoryRefusal,
-			fmt.Sprintf(`Your <ansi fg="item">%s</ansi> has no hood.`, lightItem.DisplayName()))
+		return nil, fmt.Sprintf(`Your <ansi fg="item">%s</ansi> has no hood.`, lightItem.DisplayName())
+	}
+	return recs, ``
+}
+
+// hoodedLight is lanternHood for a command: it sends the refusal itself and
+// reports ok false when there is no hood.
+func hoodedLight(user *users.UserRecord) (recs []*conditions.Condition, ok bool) {
+	recs, refusal := lanternHood(user.Character)
+	if refusal != `` {
+		user.SendText(messaging.CategoryRefusal, refusal)
 		return nil, false
 	}
 	return recs, true

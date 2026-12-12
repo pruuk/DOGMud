@@ -1,5 +1,10 @@
 # DOGMud Patch Notes
 
+## 2026-12-12: The tutorial command and the first question
+
+- The `tutorial` command is gone. Dewey's tutorial is unchanged.
+- The first question a new character answers now says that choices 2 and 3 skip the lessons of choice 1 for good, and that choice 3 can still reach the Pothole Coulee on foot or through its portal.
+
 ## 2026-12-10: Crafted goods and stacking
 
 - Crafted goods now keep who made them, and potions and food keep their own age, in storage and in your pack. Batches made at different times or by different crafters are listed apart. The list of things on the floor groups items the way your pack does.

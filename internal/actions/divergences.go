@@ -127,7 +127,6 @@ var userOnlyCommands = map[string]string{
 	"suggest":         "ui",
 	"time":            "ui", // module: time
 	"title":           "ui",
-	"tutorial":        "ui",
 	"weather":         "ui",
 	"channels":        "ui: turns a player's chat channels on and off",
 	"mail":            "ui: the player's mailbox",

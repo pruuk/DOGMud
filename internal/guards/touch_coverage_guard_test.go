@@ -33,7 +33,7 @@ type touchCoverageRow struct {
 }
 
 var (
-	touchPlans  = map[string]bool{`3a-2`: true, `3b-0a`: true, `3b-0b`: true, `3b-1`: true, `3b-1a`: true, `3b-1b`: true, `3b-2`: true, `3b-3`: true, `3c`: true, `3d`: true, `3e`: true, `3f`: true, `3g`: true}
+	touchPlans  = map[string]bool{`3a-2`: true, `3b-0a`: true, `3b-0b`: true, `3b-1a`: true, `3b-1b`: true, `3b-2`: true, `3b-3`: true, `3c`: true, `3d`: true, `3e`: true, `3f`: true, `3g`: true}
 	touchPanels = map[string]bool{`4a`: true, `4b`: true, `4c`: true, `4d`: true, `4e`: true}
 )
 
