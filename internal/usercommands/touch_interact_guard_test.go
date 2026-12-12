@@ -630,8 +630,9 @@ func requireResolves(t *testing.T, user *users.UserRecord, room *rooms.Room, l p
 	switch verb {
 	// Lines with no object: the room itself, the player's own bank, storage
 	// and pack, the room's forage and search, the merchant's whole list, and
-	// every floor item at once. Nothing to resolve.
-	case `search`, `forage`, `bank`, `stow`, `list`:
+	// every floor item at once; plan 3b-1a: Hint (the player's quest focus),
+	// Scan and Track (the room and the ground). Nothing to resolve.
+	case `search`, `forage`, `bank`, `stow`, `list`, `hint`, `scan`, `track`:
 		require.Empty(t, rest, "%q: a no-object line carries no object", l.line)
 	case `storage`:
 		// List names nothing; Put in names its pile, found as storage add

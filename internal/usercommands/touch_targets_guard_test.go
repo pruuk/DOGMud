@@ -76,6 +76,8 @@ var unboundItems = map[string]string{
 	`cancel`:  `cancels the player's own action`,
 	// Plan 3b-1a, More: the player's own commands, none names an object.
 	`hint`:   `reads the player's own quest focus`,
+	`scan`:   `scans the room's ways out`,
+	`track`:  `reads the tracks on the ground`,
 	`help`:   `the help index`,
 	`sneak`:  `the player's own action`,
 	`hood`:   `the player's own lantern (Holds checks its state)`,
