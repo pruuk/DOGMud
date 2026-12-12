@@ -1325,9 +1325,17 @@ What changes in this PR:
   little indicator that it is both a short and long press button"). There is no separate "All
   topics" item. The long level is one button per category typed `help` lists
   (`keywords.GetAllHelpTopicInfo`, its `Category`, in the index's own order), then Skills for
-  the skill topics. Each opens its topics; a topic runs `help <topic>`. Admin topics and topics
-  with no help page (`templates.Exists`) are left out, as the typed index marks them. Shown in
-  a fight and asleep. One level deeper than the nesting rule: the owner's exception.
+  the skill topics. A topic runs `help <topic>`. Admin topics and topics with no help page
+  (`templates.Exists`) are left out, as the typed index marks them. Shown in a fight and
+  asleep. One level deeper than the nesting rule: the owner's exception. **A category with a
+  page of its own** (owner 2026-12-12: "some of the help categories are themselves a helpfile.
+  They need a long and shortpress functionality of their own. Example: Help --> Combat (this is
+  a helpfile of its own w/ sub-helpfiles about combat things below it) --> Ambush. Others don't
+  have their own helpfile like the 'General' category"): the same check the index uses for a
+  topic (`helpPageExists`, `templates.Exists` of `help/` + `keywords.TryHelpAlias(name)`). Its
+  button's tap runs `help <category>` and a long press (`LongSub`) opens its topics, minus its
+  own name. A category with no page opens on a tap, as before. Skills follows the same rule
+  (`skills` has a page). Shipped today: Character, Combat, Quests and Skills have pages.
 - **M4, `discord` removed:** the command, its help page, its keyword, its coverage row, a
   `TestDiscord_PlayersCannotTypeIt` beside the tutorial one, and a patch-notes line.
 - **M5, coverage:** `hint` is "More > Hint" (plan 4c moves it to the quest panel); `help` is

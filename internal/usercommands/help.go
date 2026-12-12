@@ -77,6 +77,12 @@ type helpIndex struct {
 	Admin    map[string][]helpTopic
 }
 
+// helpPageExists is whether topic has a help page: the one check the help
+// index uses for a topic's Missing and the deck uses for a category's own page.
+func helpPageExists(topic string) bool {
+	return templates.Exists(`help/` + keywords.TryHelpAlias(topic))
+}
+
 // helpIndexFor is user's help index: every topic keywords.yaml lists, the
 // admin ones only for a user who may run them.
 func helpIndexFor(user *users.UserRecord) helpIndex {
@@ -93,8 +99,6 @@ func helpIndexFor(user *users.UserRecord) helpIndex {
 			category = ``
 		}
 
-		templateFile := `help/` + keywords.TryHelpAlias(command.Command)
-
 		if command.AdminOnly {
 			if mayRunAdminCommand(user, command.Command) {
 				idx.Admin[category] = append(idx.Admin[category],
@@ -103,7 +107,7 @@ func helpIndexFor(user *users.UserRecord) helpIndex {
 			continue
 		}
 
-		topic := helpTopic{Command: command.Command, Type: command.Type, Missing: !templates.Exists(templateFile)}
+		topic := helpTopic{Command: command.Command, Type: command.Type, Missing: !helpPageExists(command.Command)}
 
 		if command.Type == `skill` {
 			idx.Skills[category] = append(idx.Skills[category], topic)

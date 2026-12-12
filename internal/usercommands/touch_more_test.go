@@ -201,7 +201,10 @@ func TestMore_HelpLongPressOpensTheCategories(t *testing.T) {
 	require.Equal(t, wantCats, labels)
 	require.NotEmpty(t, combatId)
 
-	topics := buttons.Open(interactCtx(user, room), combatId, 3, false).Level
+	// Combat has a help page of its own: a tap shows it, a long press opens
+	// its topics (owner 2026-12-12), which leave out combat itself.
+	require.Equal(t, buttons.PressResult{Line: "help combat", OK: true}, buttons.Press(interactCtx(user, room), combatId, false))
+	topics := buttons.Open(interactCtx(user, room), combatId, 3, true).Level
 	require.NotEmpty(t, topics.Items)
 	lines := map[string]bool{}
 	for _, b := range topics.Items {
@@ -211,7 +214,8 @@ func TestMore_HelpLongPressOpensTheCategories(t *testing.T) {
 		lines[b.Label] = true
 	}
 	for _, topic := range idx.Commands["combat"] {
-		require.Equal(t, !topic.Missing, lines[topic.Command], "%s: listed exactly when it has a page", topic.Command)
+		want := !topic.Missing && topic.Command != "combat"
+		require.Equal(t, want, lines[topic.Command], "%s: listed exactly when it has a page and is not the category's own", topic.Command)
 	}
 	for _, topic := range idx.Admin[``] {
 		require.False(t, lines[topic.Command], "no admin topic")
@@ -243,6 +247,49 @@ func TestMore_HelpLeavesOutMissingPagesAndAdminTopics(t *testing.T) {
 	require.Equal(t, "help attack", lf.Items[0].Line)
 	lf, ok = helpLevel(s, []string{helpSkillsKey})
 	require.True(t, ok)
+	require.Equal(t, "help skullduggery", lf.Items[0].Line)
+}
+
+// M3 (owner 2026-12-12): a category whose own name has a help page (combat,
+// skills) runs help <category> on a tap and opens its topics on a long press,
+// leaving its own name out; a category with no page (general) opens on a tap.
+func TestMore_HelpCategoryWithItsOwnPage(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	useDogmudTemplates(t)
+	t.Cleanup(keywords.SeedKeywordsForTest(keywords.Aliases{Help: map[string]map[string][]string{
+		"command": {"combat": {"attack", "combat"}, "general": {"ambush"}},
+		"skill":   {"all": {"skullduggery", "skills"}},
+	}}))
+	require.True(t, helpPageExists("combat"), "premise: combat has a page")
+	require.True(t, helpPageExists("skills"), "premise: skills has a page")
+	require.False(t, helpPageExists("general"), "premise: general has none")
+	user, room := getTestUserAndRoom(t)
+	s := interactScanOf(interactCtx(user, room))
+	lf, ok := helpLevel(s, nil)
+	require.True(t, ok)
+	byKey := map[string]buttons.Item{}
+	for _, it := range lf.Items {
+		byKey[it.Key] = it
+	}
+	require.Len(t, byKey, 3)
+	for _, key := range []string{"combat", helpSkillsKey} {
+		it := byKey[key]
+		require.Equal(t, "help "+key, it.Line, "a tap runs the category's own page")
+		require.Equal(t, key, it.LongSub, "a long press opens its topics")
+		require.False(t, it.Opens, "a tap does not open")
+	}
+	general := byKey["general"]
+	require.True(t, general.Opens, "no page: a tap opens")
+	require.Equal(t, "general", general.Sub)
+	require.Empty(t, general.Line)
+	require.Empty(t, general.LongSub)
+	lf, ok = helpLevel(s, []string{"combat"})
+	require.True(t, ok)
+	require.Len(t, lf.Items, 1)
+	require.Equal(t, "help attack", lf.Items[0].Line, "combat itself is left out of its topics")
+	lf, ok = helpLevel(s, []string{helpSkillsKey})
+	require.True(t, ok)
+	require.Len(t, lf.Items, 1)
 	require.Equal(t, "help skullduggery", lf.Items[0].Line)
 }
 

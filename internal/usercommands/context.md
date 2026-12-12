@@ -1648,8 +1648,10 @@ tutorial and the tutorial rooms stay.
 Help's long level (M3) is `helpCategories(user)`: one button per category
 typed `help` lists, read from `helpIndexFor` (`help.go`, the one index the
 `help` command renders too), in its order (the template ranges a map, so
-sorted), then one Skills button (`helpSkillsKey`). Each opens its topics; a
-topic runs `help <topic>`. Admin topics, topics with no help page and
+sorted), then one Skills button (`helpSkillsKey`). A category whose own name
+has a help page (`helpPageExists`, the check the index's `Missing` uses) taps
+to `help <category>` and long-presses (`LongSub`) to its topics, minus its own
+name; one with no page opens on a tap. A topic runs `help <topic>`. Admin topics, topics with no help page and
 commands under no heading are left out. Topics sit at depth 3, the owner's
 exception to the nesting rule.
 

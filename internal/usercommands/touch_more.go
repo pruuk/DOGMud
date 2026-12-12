@@ -228,9 +228,14 @@ const helpSkillsKey = `skills`
 
 // helpCategory is one button of Help's long level: its step, its label and
 // the topics it opens.
+//
+// page is whether the category's own name has a help page (helpPageExists):
+// then a tap runs help <category> and a long press opens topics, which leave
+// the category's own name out (the tap shows it). With no page a tap opens.
 type helpCategory struct {
 	key, label string
 	topics     []string
+	page       bool
 }
 
 // helpCategories are the categories typed help lists for user (helpIndexFor,
@@ -250,13 +255,22 @@ func helpCategories(user *users.UserRecord) []helpCategory {
 		}
 		return out
 	}
+	// withPage builds a category, taking its own name out of its topics when
+	// it has a page of its own.
+	withPage := func(key, label string, topics []string) helpCategory {
+		c := helpCategory{key: key, label: label, topics: topics, page: helpPageExists(key)}
+		if c.page {
+			c.topics = slices.DeleteFunc(slices.Clone(topics), func(t string) bool { return t == key })
+		}
+		return c
+	}
 	out := []helpCategory{}
 	for _, cat := range slices.Sorted(maps.Keys(idx.Commands)) {
 		if cat == `` || cat == helpSkillsKey {
 			continue
 		}
 		if topics := paged(idx.Commands[cat]); len(topics) > 0 {
-			out = append(out, helpCategory{key: cat, label: titleCase(cat), topics: topics})
+			out = append(out, withPage(cat, titleCase(cat), topics))
 		}
 	}
 	skillTopics := []string{}
@@ -264,7 +278,7 @@ func helpCategories(user *users.UserRecord) []helpCategory {
 		skillTopics = append(skillTopics, paged(idx.Skills[cat])...)
 	}
 	if len(skillTopics) > 0 {
-		out = append(out, helpCategory{key: helpSkillsKey, label: `Skills`, topics: skillTopics})
+		out = append(out, withPage(helpSkillsKey, `Skills`, skillTopics))
 	}
 	return out
 }
@@ -278,7 +292,16 @@ func helpLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	if len(rest) == 0 {
 		items := make([]buttons.Item, 0, len(cats))
 		for _, c := range cats {
-			items = append(items, buttons.Item{Key: c.key, Label: c.label, Aria: c.label + ` help topics`, Opens: true, Sub: c.key})
+			it := buttons.Item{Key: c.key, Label: c.label, Aria: c.label + ` help topics`, Opens: true, Sub: c.key}
+			if c.page {
+				// Its own page: a tap shows it, a long press opens its topics,
+				// as Help and Look do. With no other topic it is a plain tap.
+				it.Opens, it.Sub, it.Line, it.Aria = false, ``, `help `+c.key, `Help on `+c.label
+				if len(c.topics) > 0 {
+					it.LongSub = c.key
+				}
+			}
+			items = append(items, it)
 		}
 		return buttons.LevelFace{Items: items}, len(items) > 0
 	}

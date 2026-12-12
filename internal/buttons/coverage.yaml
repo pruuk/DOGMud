@@ -144,7 +144,7 @@ commands:
   - verb: guild
     typed: "spec 7.5"
   - verb: help
-    home: "More > Help (tap for the index; long press for the categories, then a topic)"
+    home: "More > Help (tap for the index; long press for the categories; a category with its own page taps to that page and long-presses to its topics, one without taps open)"
   - verb: hint
     home: "More > Hint (plan 4c moves it to the quest panel)"
   - verb: history

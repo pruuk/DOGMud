@@ -234,7 +234,9 @@ differ):
   Hint and Help.
 - **M3, Help** works as Interact's Look does: a tap runs `help` (the index); a long press
   opens one button per category typed `help` lists, in the index's order, then Skills. A
-  category opens its topics, and a topic runs `help <topic>`. Admin topics and topics with
+  category with no help page of its own opens its topics on a tap; one with a page (such as Combat
+  or Skills) runs `help <category>` on a tap and opens its topics, minus its own name, on a long
+  press (owner 2026-12-12). A topic runs `help <topic>`. Admin topics and topics with
   no help page are left out. **The nesting exception:** a topic is one level deeper than the
   nesting rule allows (More, Help's categories, a category's topics); the owner: "We'll be
   breaking our nesting levels rule, but I think it is ok to have this exception".
