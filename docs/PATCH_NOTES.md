@@ -5,7 +5,9 @@
 - On a phone or tablet, More now opens. It holds Hint and Help, and Stealth (Sneak, Shadow, and Hood or Unhood) when you have them.
 - Tap Help for the help index. Hold it to pick a category, then a topic, and read that topic's help.
 - While you have a quest, or before your first one, Hint also sits on the bottom row of a phone held sideways. While you sleep, Hint takes the place of Interact.
-- Hold Look for Look around, which offers Scan and Track.
+- Hold Look for Scout, which offers Scan and Track.
+- The help category for parties is now called Party, the same as its help page. In More, Help, Party shows the party help on a tap and its other topics on a hold.
+- Every button with more buttons under it now shows the little corner mark, whether a tap or a hold opens them. More, Look and the other-exits button show it.
 - The `tutorial` command is gone. Dewey's tutorial is unchanged.
 - The `discord` command is gone. DOGMud has no Discord server.
 - The first question a new character answers now says that choices 2 and 3 skip the lessons of choice 1 for good, and that choice 3 can still reach the Pothole Coulee on foot or through its portal.

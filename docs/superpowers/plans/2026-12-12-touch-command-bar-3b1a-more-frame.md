@@ -1342,6 +1342,21 @@ What changes in this PR:
   "More > Help".
 - **M6, spec:** section 4 (3b-3) gains the two-item folding rule in the owner's words; section 2
   records M1 to M3 and the nesting exception.
+- **M7, Party, the nested mark, Scout (owner 2026-12-12):** "I would match the category name to
+  the helpfile. I'd say the category and helpfile should be 'Party'. It also fits on a button
+  better. The more button itself should have the indicator that it has stuff nested under it
+  (we should do a sanity check and make sure all of these menus are correctly showing the little
+  carrot in the corner if they have nested items. 'Look Around' under 'Look' doesn't have the
+  carrot either. Also, can we pick a better/shorter word/phrase than 'look around'?" He picked
+  "Scout". (1) The help category key `parties` becomes `party` in the dogmud and default
+  `keywords.yaml` and the follow module's overlay, so More > Help > Party taps to `help party`
+  and holds for its other topics by the M3 page rule. (2) One rule, the class `deck-nest`
+  (`touchdeck.js` `classOf`): a server button that is `long`, `opens` or `longOpens`, and the
+  other-exits cell when it has exits, wear the corner mark; a plain press does not. It replaces
+  `.deck-long::after` in `dashboard.css`. Menu (folds the bars), More and the page cell
+  (page turns) open no level and keep no mark. (3) "Look around" is labelled Scout everywhere
+  in this plan, in the buttons and the patch notes; the step key `look-around` stays (wire
+  only, never shown), and the coverage homes read "Interact > Look (long) > Scout > Scan".
 
 Decisions taken without asking: Hint sits before Help in More (both are "about the game"; R8's
 order otherwise unchanged); Skills is one category button, as the typed index has one Skills

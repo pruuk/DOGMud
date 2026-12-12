@@ -66,7 +66,7 @@ func TestNouns_LookListsThemInReadingOrderAfterThePeople(t *testing.T) {
 	user, room := nounRoom(t)
 	var lines []string
 	items := lookItems(t, user, room)
-	require.Equal(t, lookAroundStep, items[0].Key, "Look around comes first (D8)")
+	require.Equal(t, lookAroundStep, items[0].Key, "Scout comes first (D8)")
 	for _, it := range items[1:] {
 		lines = append(lines, it.Line)
 	}
@@ -125,14 +125,14 @@ func TestNouns_AHiddenNounJoinsOnceFound(t *testing.T) {
 }
 
 // Look refuses a blind player, so no noun is listed and, with no figure
-// seen either, Look's level is Look around alone (D8). The control: the same
+// seen either, Look's level is Scout alone (D8). The control: the same
 // player sighted is offered the nouns.
 func TestNouns_NoneWhenBlind(t *testing.T) {
 	user, room := nounRoom(t)
 	require.True(t, lookLists(t, user, room, "look the stalls"), "premise: a sighted player is offered the nouns")
 	blindForSpeechTest(t, user) // speech_sight_wrapper_test.go:50, same package
 	items := lookItems(t, user, room)
-	require.Len(t, items, 1, "a blind player is offered Look around alone")
+	require.Len(t, items, 1, "a blind player is offered Scout alone")
 	require.Equal(t, lookAroundStep, items[0].Key)
 }
 
@@ -144,7 +144,7 @@ func TestNouns_NoneInPitchDark(t *testing.T) {
 	require.True(t, lookLists(t, user, room, "look the stalls"), "premise: a dim room lists the nouns")
 	setLamp(t, user, room, 0, messaging.SightNone)
 	items := lookItems(t, user, room)
-	require.Len(t, items, 1, "in pitch dark only Look around is offered")
+	require.Len(t, items, 1, "in pitch dark only Scout is offered")
 	require.Equal(t, lookAroundStep, items[0].Key)
 }
 

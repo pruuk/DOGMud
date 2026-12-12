@@ -154,12 +154,13 @@ func lineFor(verb string) func(string) string {
 	return func(ref string) string { return verb + ` ` + ref }
 }
 
-// lookAroundStep is Look around's key and step (D8): a hyphenated word no
-// ref or room noun takes.
+// lookAroundStep is Scout's key and step (D8; labelled Scout, owner
+// 2026-12-12, the key stays as it is on the wire and never reaches a
+// player): a hyphenated word no ref or room noun takes.
 const lookAroundStep = `look-around`
 
 // lookItem: a tap looks at the room; a long press opens what is here, first
-// Look around (D8). The level is never empty, so the corner mark always
+// Scout (D8). The level is never empty, so the corner mark always
 // shows; for a screen reader the tap still looks at the room, "Look at the
 // room" first, and the long press opens the list (D30, owner 2026-12-07
 // "accept it").
@@ -167,9 +168,9 @@ func lookItem(*interactScan) (buttons.Item, bool) {
 	return buttons.Item{Label: `Look`, Aria: `Look at the room`, Line: `look`, LongSub: `look`}, true
 }
 
-// lookLevel is Look's long level: Look around, then what is here
+// lookLevel is Look's long level: Scout, then what is here
 // (ruleLook's pick, as selPickLevel builds it: each at the sight its look
-// needs, then the room's nouns and found hidden nouns, 3n). Look around's
+// needs, then the room's nouns and found hidden nouns, 3n). Scout's
 // own level is Scan and Track.
 func lookLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	if len(rest) == 1 && rest[0] == lookAroundStep {
@@ -189,7 +190,7 @@ func lookLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	if len(rest) != 0 {
 		return buttons.LevelFace{}, false
 	}
-	items := []buttons.Item{{Key: lookAroundStep, Label: `Look around`, Aria: `Look around: scan or track`, Opens: true, Sub: lookAroundStep}}
+	items := []buttons.Item{{Key: lookAroundStep, Label: `Scout`, Aria: `Scout: scan or track`, Opens: true, Sub: lookAroundStep}}
 	if here, ok := s.selPickLevel(nil, s.selectFor(ruleLook), ruleLook.verb); ok {
 		items = append(items, here.Items...)
 	}

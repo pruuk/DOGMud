@@ -165,7 +165,7 @@ help:
       - moons
       - seasons
       - darkness
-    parties:
+    party:
       - party
       - share
     locks:

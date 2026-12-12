@@ -126,16 +126,18 @@ func TestInteract_TheNpcRoom(t *testing.T) {
 	require.Equal(t, "look @2", here["@2"].Line, "Bobrick")
 }
 
-// Spec 3b section 2 (D8): Look's long level starts with Look around, which
-// opens Scan and Track; what is here follows. The level is never empty, so
-// Look always has its long press. Blinded, the level is Look around alone.
+// Spec 3b section 2 (D8): Look's long level starts with Scout (owner
+// 2026-12-12: "Scout", not "Look around"), which opens Scan and Track; what
+// is here follows. The level is never empty, so Look always has its long
+// press. Blinded, the level is Scout alone.
 func TestInteract_LookAroundOpensScanAndTrack(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	ctx := interactCtx(user, room)
 	lf, ok := interactProvider{}.Level(ctx, buttons.Descriptor{Slot: buttons.RoleInteract, Path: []string{"look"}})
 	require.True(t, ok)
-	require.Equal(t, lookAroundStep, lf.Items[0].Key, "Look around first")
+	require.Equal(t, lookAroundStep, lf.Items[0].Key, "Scout first")
+	require.Equal(t, "Scout", lf.Items[0].Label)
 	require.Greater(t, len(lf.Items), 1, "then the Skeleton and Bobrick")
 	around, ok := interactProvider{}.Level(ctx, buttons.Descriptor{Slot: buttons.RoleInteract, Path: []string{"look", lookAroundStep}})
 	require.True(t, ok)

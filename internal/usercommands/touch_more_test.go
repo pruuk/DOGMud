@@ -293,6 +293,39 @@ func TestMore_HelpCategoryWithItsOwnPage(t *testing.T) {
 	require.Equal(t, "help skullduggery", lf.Items[0].Line)
 }
 
+// Owner 2026-12-12: the party category is named Party, matching its help
+// page, so More > Help > Party taps to `help party` and holds for its other
+// topics. Read from the shipped keywords.yaml and dogmud templates.
+func TestMore_HelpPartyCategoryFromShippedKeywords(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	helpTopicsFixture(t)
+	require.True(t, helpPageExists("party"), "premise: help party has a page")
+	user, room := getTestUserAndRoom(t)
+	s := interactScanOf(interactCtx(user, room))
+	lf, ok := helpLevel(s, nil)
+	require.True(t, ok)
+	var party *buttons.Item
+	for i, it := range lf.Items {
+		require.NotEqual(t, "Parties", it.Label, "the category is Party, not Parties")
+		if it.Key == "party" {
+			party = &lf.Items[i]
+		}
+	}
+	require.NotNil(t, party, "the shipped index has a party category")
+	require.Equal(t, "Party", party.Label)
+	require.Equal(t, "help party", party.Line, "a tap runs the category's own page")
+	require.False(t, party.Opens)
+	require.Equal(t, "party", party.LongSub, "a long press opens its other topics")
+	topics, ok := helpLevel(s, []string{"party"})
+	require.True(t, ok)
+	lines := []string{}
+	for _, it := range topics.Items {
+		lines = append(lines, it.Line)
+	}
+	require.Contains(t, lines, "help share")
+	require.NotContains(t, lines, "help party", "party itself is left out of its topics")
+}
+
 // Hood shows with a worn hooded lantern, as Hood or Unhood by its state; a
 // press after the state changed is refused (Holds); a light with no hood
 // shows none.

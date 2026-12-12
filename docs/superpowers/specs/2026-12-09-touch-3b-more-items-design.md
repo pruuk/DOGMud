@@ -15,7 +15,7 @@ Malia's device check (owner 2026-12-09: "One spec, multiple plans").
 - **Plan 3b-1:** More opens. Companions (each companion: look, auto-assist, dismiss),
   Recover (rest, sleep, stand, wake, eat, drink, quaff), People (party, follow, assist,
   who's online), Stealth (sneak, shadow, hood) and Help (hint, help, tutorial). Anyone
-  with an active quest gets Hint as a shortcut. Holding Look offers Look around: Scan and
+  with an active quest gets Hint as a shortcut. Holding Look offers Scout (was Look around, owner 2026-12-12): Scan and
   Track.
 - **Plan 3b-2:** More gains Character (status, skills, cooldowns, mutations, achievements,
   kill stats, bounties). **Items** takes the empty Target cell on the deck itself:
@@ -214,7 +214,7 @@ interim note says so (P24).
   Items cell stays while asleep but offers no Throw (its lit state reads the room). Like R22, the layout decides it
   from the asleep state, not each provider, and the same applies to wide decks' groups
   (section 4).
-- **Look around (D8):** Look's long level (F17) gains Look around, which opens Scan and
+- **Scout (D8, labelled "Look around" until owner 2026-12-12):** Look's long level (F17) gains Scout, which opens Scan and
   Track. Three levels from Interact.
 - **Companions beside Character** amends spec 3's group list (R9) and 9.2's order.
 

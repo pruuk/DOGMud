@@ -282,7 +282,7 @@ commands:
   - verb: say
     typed: "say and the channels (spec 7.5)"
   - verb: scan
-    home: "Interact > Look (long) > Look around > Scan"
+    home: "Interact > Look (long) > Scout > Scan"
   - verb: search
     home: "Interact > Search"
   - verb: sell
@@ -357,7 +357,7 @@ commands:
   - verb: title
     typed: "spec 7.5"
   - verb: track
-    home: "Interact > Look (long) > Look around > Track"
+    home: "Interact > Look (long) > Scout > Track"
   - verb: track stop
     typed: "P25: Track is bare; stopping is typed"
   - verb: trade
