@@ -262,6 +262,10 @@ var (
 	// ruleMark is whom a thief may steal from or plant on: a theft never
 	// runs from one tap.
 	ruleMark = &targetRule{name: `mark`, verb: `Steal from`, kind: tkCreature, need: messaging.SightFull, deflt: dfNone, line: lineFor(`steal`)}
+	// ruleShadow is whom a skulker may shadow (plan 3b-1a): any creature
+	// seen, at a shape too, since Shadow aims by sight and admits an id
+	// there (AimBySight); never a default, a shadow is chosen.
+	ruleShadow = &targetRule{name: `shadow`, verb: `Shadow`, kind: tkCreature, need: messaging.SightShapes, deflt: dfNone, line: lineFor(`shadow`)}
 	// ruleDisenchant is the carried items holding an enchantment disenchant
 	// strips (P12).
 	ruleDisenchant = &targetRule{name: `disenchant`, verb: `Strip the enchantment from`, kind: tkCarried, legal: enchantedTarget, deflt: dfNone, line: lineFor(`disenchant`)}

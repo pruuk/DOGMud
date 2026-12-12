@@ -74,6 +74,12 @@ var unboundItems = map[string]string{
 	`storage`: `the player's own storage`,
 	`stow`:    `the player's own pack into storage`,
 	`cancel`:  `cancels the player's own action`,
+	// Plan 3b-1a, More: the player's own commands, none names an object.
+	`hint`:   `reads the player's own quest focus`,
+	`help`:   `the help index`,
+	`sneak`:  `the player's own action`,
+	`hood`:   `the player's own lantern (Holds checks its state)`,
+	`unhood`: `the player's own lantern (Holds checks its state)`,
 	// U16: Rally and Warcry check the move (rhetoricHolds), no object.
 	`rally`:  `a Rhetoric shout names no object: rhetoricHolds checks the move is still listed`,
 	`warcry`: `a Rhetoric shout names no object: rhetoricHolds checks the move is still listed`,
