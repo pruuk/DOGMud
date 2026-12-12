@@ -11,6 +11,7 @@ import (
 // sideways phone, nowhere asleep, in a fight or in The Void. Its fixed home
 // is More > Help (hintHelpItem).
 
+// init registers the forward Hint's row 5 provider.
 func init() { buttons.Register(hintProvider{}) }
 
 // Where the forward Hint goes.

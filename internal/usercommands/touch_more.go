@@ -13,6 +13,7 @@ import (
 // 3b-2 Character. Asleep, buttons hides the groups built from the room
 // (moreGroupShown), so this provider never asks.
 
+// init registers More's provider.
 func init() { buttons.Register(moreProvider{}) }
 
 // moreProvider fills the More role.
