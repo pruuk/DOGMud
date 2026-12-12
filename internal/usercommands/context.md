@@ -83,7 +83,10 @@ The `internal/usercommands` package implements the complete command system for p
 - **Usage lines** write raw angle brackets (`talk <name>`); ansitags decodes
   no HTML entity (`internal/guards/html_entity_guard_test.go`, #690).
 - **Carried light (lighting plan 5a)**:
-  - `hood` / `unhood` (`hood.go`: `Hood`, `Unhood`, helper `hoodedLight`)
+  - `hood` / `unhood` (`hood.go`: `Hood`, `Unhood`, helpers `lanternHood`
+    and `hoodedLight`; `lanternHood(c)` reads the worn light's hood and
+    returns its refusal text without sending it, and the touch deck's Hood
+    button reads it too)
     shut or open the hood of the `adjustable` light in the `Light` slot. A
     hooded record stays held and lit but sheds nothing (`Condition.Hooded`).
     `hoodedLight` sends its own refusal and tells an empty slot apart from a
@@ -930,7 +933,9 @@ help page laid out for a screen `width` columns wide. In game the caller passes
 `user.WrapWidth()`; `modules/webhelp` passes `templates.FullWidth`. The bare
 `help` index (`help/help`), `help bounty` (`admin.bounty.go`) and `help rename`
 (`renameself.go`) render through `templates.ProcessHelp` at the reader's
-`WrapWidth()`. Admin help is unchanged (spec ruling 25). The markup the pages
+`WrapWidth()`. The index's data is `helpIndexFor(user)` (a `helpIndex` of
+`helpTopic` lists by heading and category), which the deck's More > Help
+reads too (`helpCategories`, `touch_more.go`). Admin help is unchanged (spec ruling 25). The markup the pages
 use and the layout pass are described in `internal/templates/context.md`.
 
 ## Files: one command per file
@@ -1621,6 +1626,42 @@ labels (`actions.VisibleLabels`).
 | `touch_items.go` | the carried stacks (touch 3b-0a): `itemFace` (the one place a deck item face is built: the panel icon's name, type and subtype, the count, `Stack.Mark`), `pilesOf(s, rule)` (a rule's candidates by `items.Stacks` with `SpoiledNow`, or for storage's slots, `tkStored`, one pile a slot with its count; called only where a level's items are made, so the top build stacks nothing), `carriedPile` (its key is `items.Stack.Key`, the panel tile's key too, or a slot's stored UUID; `ref` is `items.PileRef`; `place` the first copy's place, "in your pack" by default; `holds` is `carriesPile`, `storesPile` for Put in, `inStorage` for Take out), `pileLabel` (`targetLabel` plus inventory's marks by `markedListName`: "Iron Sword (quest gear)") and `pileItem` (key, label, face, an aria with the count and the place, `carriedPile.holds`). Storage's Put in and Take out (touch 3b-0a Task 8) list piles the same way. Sell, Appraise and Offer list one button per stack; Give's stack pick opens by the stack key; Plant lists the stacks under a mark. Every level whose press runs a pile's line stays open after a press (Sell, Appraise, Offer, Give's people under a pile, Plant's stacks under a mark), so pressing again acts on another copy. Every such line names the pile ("sell @pile:<key>"), so a copy is chosen when the line runs and two quick taps act on two copies, as typing twice would (owner ruling 2026-12-10). Disenchant stays one button per item (`ruleDisenchant`, `carries`) |
 | `touch_interact_trade.go` | shop, bank, storage, craft and forage: `shopShown` (sends nothing, unlike `actions.RefuseIfShopClosed`), `merchantsHere`, `dealer` (the room's one merchant mob, owner ruling R23; none when any merchant here is not clearly seen), `recipeItems`, `recipeHolds`, `lastCraftHere`, `craftLevel` (Disenchant's items by `ruleDisenchant`; an enchant's slot pick, `slotPickOpens` and `slotLevel` over `enchantRule`), `storageLevel` (List, Stow, Put in over `ruleStorable` with lines "storage add @pile:<key>", Take out over `ruleStored` with lines "storage remove @<uuid>"; both stay open), `actions.ForageableBiome` |
 | `touch_targets.go` | the target selector (plan 3d; see "Targets: start here" above): the rules, `selectFor`, `eachCandidate` and the face reads (`countOf`, `listed`, `oneHostileRef`, `oneRaisable`), the item helpers (`selTapItem`, `selPickItems`, `selPickLevel`, `offersMore`), `cellKey` (an item keeps its cell by ref, but a figure seen only as a shape by its `Figure #N` label, so a cell never relabels in a way that tells a player from a creature, B40), the press-time checks `carries`, `carriedAnywhere`, `findsItem` and `inContainer` over `poolHolds`, `carriesPile` (a stack button's: a copy of its pile is still in the pack, found by `FindInBackpack` reading the pile ref), `storesPile` (Put in's: storage add still stores a copy of its pile, through `storageFindAddable` and `storageTakes`), `inStorage` (Take out's: `Storage.FindItem` still finds its slot's handle), and `wornHolds` and `bothHold` for the enchant slot pick, `lockTarget` and `holdsKey` (over `keyFor`, the test unlock and lock use), and the spell targets; the room nouns in Look's list (3n: `nounCandidate`, `namedFigures`, `hasNoun`) |
+
+### More and Hint (`touch_more.go`, `touch_hint.go`, plan 3b-1a)
+
+`moreProvider` fills the `buttons.RoleMore` role; its face always opens
+More's level and reads nothing. `moreTop` is More's level in deck order
+(plan 3b-1a amendment M2): `moreEntry` rows with their `verbs`, button and
+level, where an entry with `group` set is a group (its `label`, opening a
+level of its own entries, shown while one of them is). Built here: Stealth
+(Sneak, Shadow with a pick of who by `ruleShadow`, Hood or Unhood by
+`lanternHood`), then Hint (`hintMoreItem`, runs `hint`), then Help
+(`helpMoreItem`: a tap runs `help`, a long press, `LongSub`, opens
+`helpLevel`). `openEntry` walks a path down the table. In a fight an entry
+shows only if `fightAllows(verb)` says so for the verb it runs (its line's
+verb, or the entry's first verb for an item that opens), read from the
+command registry's `AllowedInCombat` (never copied). Asleep,
+`buttons.moreGroupShown` drops the groups that read the room. The `tutorial`
+and `discord` player commands were removed (owner 2026-12-12); Dewey's
+tutorial and the tutorial rooms stay.
+
+Help's long level (M3) is `helpCategories(user)`: one button per category
+typed `help` lists, read from `helpIndexFor` (`help.go`, the one index the
+`help` command renders too), in its order (the template ranges a map, so
+sorted), then one Skills button (`helpSkillsKey`). A category whose own name
+has a help page (`helpPageExists`, the check the index's `Missing` uses) taps
+to `help <category>` and long-presses (`LongSub`) to its topics, minus its own
+name; one with no page opens on a tap. A topic runs `help <topic>`. Admin topics, topics with no help page and
+commands under no heading are left out. Topics sit at depth 3, the owner's
+exception to the nesting rule.
+
+`hintPlace(ctx)` is the one rule for where Hint is brought forward: row 5's
+first cell on a sideways phone awake (`buttons.CellShortcut1`), Interact's
+place on every grid asleep (`buttons.CellHint`, as Wake takes the
+other-exits place), or nowhere (awake upright or wide, in a fight, in The
+Void, or past a first quest with none active). `hintProvider{slot}` is
+registered once per cell, kind `hint`. It uses `Character.HasActiveQuest`,
+the same rule `Hint` uses. Interact lists no Hint; Hint stays in More always.
 
 Asleep, Interact's cell is empty (owner ruling R22). The guards that run the
 real provider are in `touch_interact_guard_test.go`: guard 1 (every button's

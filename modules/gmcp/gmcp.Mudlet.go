@@ -104,7 +104,8 @@ func init() {
 	g.plug.AddUserCommand("mudletmap", g.sendMapCommand, true, false)
 	g.plug.AddUserCommand("mudletui", g.sendUICommand, false, false)
 	g.plug.AddUserCommand("checkclient", g.checkClientCommand, true, false)
-	g.plug.AddUserCommand("discord", g.discordCommand, true, false)
+	// No `discord` command: DOGMud has no Discord (owner 2026-12-12). The
+	// External.Discord GMCP packages Mudlet asks for still answer.
 }
 
 // Helper function to load a config string from the plugin's configuration
@@ -699,98 +700,4 @@ func mudletOnlyRefusal(clientName string, known bool) string {
 		line += " You are currently using: " + clientName
 	}
 	return line + "\n"
-}
-
-// discordCommand handles Discord-related settings
-func (g *GMCPMudletModule) discordCommand(rest string, user *users.UserRecord, room *rooms.Room, flags events.EventFlag) (bool, error) {
-	// Only proceed if client is Mudlet
-	connId := user.ConnectionId()
-	if gmcpData, ok := gmcpModule.cache.Get(connId); !ok || !gmcpData.Client.IsMudlet {
-		user.SendText(messaging.CategoryRefusal, mudletOnlyRefusal(gmcpData.Client.Name, ok))
-		return true, nil
-	}
-
-	// Process arguments
-	args := strings.Fields(rest)
-	if len(args) == 0 {
-		user.SendText(messaging.CategoryUsage, "\nUsage: discord area on|off|party on|off|name on|off|level on|off|info on|off|status on|off\n")
-		return true, nil
-	}
-
-	// Handle different settings
-	if len(args) >= 2 {
-		switch args[0] {
-		case "area":
-			if args[1] == "on" {
-				g.handleToggleCommand(user, "discord_show_area", true, "Area display in Discord status enabled.", "")
-			} else if args[1] == "off" {
-				g.handleToggleCommand(user, "discord_show_area", false, "Area display in Discord status disabled.", "")
-			} else {
-				user.SendText(messaging.CategoryUsage, "\nUsage: discord area on|off\n")
-			}
-
-		case "party":
-			if args[1] == "on" {
-				g.handleToggleCommand(user, "discord_show_party", true, "Party display in Discord status enabled.", "")
-			} else if args[1] == "off" {
-				g.handleToggleCommand(user, "discord_show_party", false, "Party display in Discord status disabled.", "")
-			} else {
-				user.SendText(messaging.CategoryUsage, "\nUsage: discord party on|off\n")
-			}
-
-		case "name":
-			if args[1] == "on" {
-				g.handleToggleCommand(user, "discord_show_name", true, "Character name display in Discord status enabled.", "")
-			} else if args[1] == "off" {
-				g.handleToggleCommand(user, "discord_show_name", false, "Character name display in Discord status disabled.", "")
-			} else {
-				user.SendText(messaging.CategoryUsage, "\nUsage: discord name on|off\n")
-			}
-
-		case "level":
-			if args[1] == "on" {
-				g.handleToggleCommand(user, "discord_show_level", true, "Level display in Discord status enabled.", "")
-			} else if args[1] == "off" {
-				g.handleToggleCommand(user, "discord_show_level", false, "Level display in Discord status disabled.", "")
-			} else {
-				user.SendText(messaging.CategoryUsage, "\nUsage: discord level on|off\n")
-			}
-
-		case "info":
-			if args[1] == "on" {
-				g.handleToggleCommand(user, "discord_enable_info", true, "Discord.Info package sending enabled.", "")
-				g.sendDiscordInfo(user.UserId)
-			} else if args[1] == "off" {
-				g.handleToggleCommand(user, "discord_enable_info", false, "Discord.Info package sending disabled.", "")
-				// Send empty Discord.Info payload
-				sendGMCP(user.UserId, "External.Discord.Info", struct {
-					ApplicationID string `json:"applicationid"`
-					InviteURL     string `json:"inviteurl"`
-				}{
-					ApplicationID: "",
-					InviteURL:     "",
-				})
-			} else {
-				user.SendText(messaging.CategoryUsage, "\nUsage: discord info on|off\n")
-			}
-
-		case "status":
-			if args[1] == "on" {
-				g.handleToggleCommand(user, "discord_enable_status", true, "Discord.Status package sending enabled.", "")
-				g.sendDiscordStatus(user.UserId)
-			} else if args[1] == "off" {
-				g.handleToggleCommand(user, "discord_enable_status", false, "Discord.Status package sending disabled.", "")
-				g.clearDiscordStatus(user.UserId)
-			} else {
-				user.SendText(messaging.CategoryUsage, "\nUsage: discord status on|off\n")
-			}
-
-		default:
-			user.SendText(messaging.CategoryUsage, "\nUsage: discord area on|off|party on|off|name on|off|level on|off|info on|off|status on|off\n")
-		}
-	} else {
-		user.SendText(messaging.CategoryUsage, "\nUsage: discord area on|off|party on|off|name on|off|level on|off|info on|off|status on|off\n")
-	}
-
-	return true, nil
 }

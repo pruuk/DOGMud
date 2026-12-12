@@ -75,6 +75,7 @@ func Start(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 
 	question := cmdPrompt.AskMenu(menu.Menu{
 		Heading: "How much of Gaius do you already know?",
+		Body:    []string{"You can't come back to choice 1 later: choices 2 and 3 skip its lessons for good. If you choose 3, you can still reach the Pothole Coulee on foot or through its portal."},
 		Entries: []menu.Entry{
 			{Id: "1", Label: "New to text MUDs", Detail: "I'll teach you the basics first."},
 			{Id: "2", Label: "New to DOGMud", Detail: "I know MUDs; show me what's different."},
@@ -268,14 +269,13 @@ func startInAntechamber(user *users.UserRecord) bool {
 }
 
 // startVeteranInThornwall vortexes an already-Awakened veteran to Thornwall
-// (468) and prints the back-door hint.
+// (468).
 func startVeteranInThornwall(user *users.UserRecord) {
 	user.SendText(messaging.CategorySystem, fmt.Sprintf(`<ansi fg="magenta">The pool is behind you before you ever saw it. You step out already changed, into a city that does not know your name.</ansi>%s`, term.CRLFStr))
 	if destRoom := rooms.LoadRoom(468); destRoom != nil { // 468 = Thornwall Temple Interior (the coulee exit destination)
 		rooms.MoveToRoom(user.UserId, destRoom.RoomId)
 		Look(``, user, destRoom, events.CmdSecretly)
 	}
-	user.SendText(messaging.CategorySystem, `New to Gaius after all? Type <ansi fg="command">tutorial</ansi> to be taken to the newcomers' pool.`)
 }
 
 // grantNewcomerMarker flags a total-newbie character with The Awakening's

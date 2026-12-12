@@ -101,7 +101,7 @@ other NPC following a player stops following (`follow stop`). Tests:
 `follow_secret_test.go`.
 
 `help follow` ships here (`files/datafiles/templates/help/follow.template`)
-and is indexed under `parties` by `files/data-overlays/keywords.yaml`; it
+and is indexed under `party` by `files/data-overlays/keywords.yaml`; it
 and `help party` link to each other.
 
 ## Menu pull (#375 phase 0)

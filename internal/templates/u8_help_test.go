@@ -310,7 +310,6 @@ var moduleProvidedHelpTopics = map[string]string{
 	"follow":      "modules/follow",
 	"checkclient": "modules/gmcp",
 	"client":      "modules/gmcp",
-	"discord":     "modules/gmcp",
 	"mudletmap":   "modules/gmcp",
 	"mudletui":    "modules/gmcp",
 	"leaderboard": "modules/leaderboards",

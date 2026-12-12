@@ -409,8 +409,10 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
 /* Not ready, still pressable (P6): the mockup's .45, lighter than "no
    exit that way". */
 .deck-srv.deck-dim { opacity: 0.45; }
-/* A long press does more: the corner mark (mockup .sub::after). */
-.deck-long::after {
+/* Items nest under this button, opened by its tap or its long press (or a
+   long press that does more): the corner mark (mockup .sub::after). One
+   class, .deck-nest, set by touchdeck.js classOf (owner 2026-12-12). */
+.deck-nest::after {
   content: "\25E2";
   position: absolute;
   right: 2px;
@@ -472,7 +474,7 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
    (owner 2026-12-05, on the button sheet cast-buttons-2.html). The mark is
    a shape, not text, so it is scaled rather than given a new type size
    (the type tokens guard). */
-.deck-has-art.deck-long::after { right: 0; bottom: 0; transform: scale(0.7); transform-origin: bottom right; }
+.deck-has-art.deck-nest::after { right: 0; bottom: 0; transform: scale(0.7); transform-origin: bottom right; }
 /* The Open waiting for its level: drawn pressed, under the finger too
    (outranks .brass:hover, sticky on a phone after a tap). */
 .deck-btn.deck-pending,

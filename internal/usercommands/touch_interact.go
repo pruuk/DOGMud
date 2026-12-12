@@ -74,8 +74,9 @@ type interactAction struct {
 	level func(s *interactScan, rest []string) (buttons.LevelFace, bool)
 }
 
-// interactActions are spec 7.1's rows in deck order (Hint arrives with plan
-// 3b). Tasks 7, 8 and 10 of plan 3a-2 add the rest.
+// interactActions are spec 7.1's rows in deck order. Hint is not one: it
+// reads no room (plan 3b-1a amendment M1), so its home is More and its
+// shortcut is touch_hint.go's. Tasks 7, 8 and 10 of plan 3a-2 add the rest.
 var interactActions = []interactAction{
 	{key: `look`, combat: true, item: lookItem, level: lookLevel},
 	{key: `talk`, item: talkItem, level: talkLevel},
@@ -153,27 +154,47 @@ func lineFor(verb string) func(string) string {
 	return func(ref string) string { return verb + ` ` + ref }
 }
 
-// lookItem: a tap looks at the room; a long press opens what is here, and
-// only when something is listed there, so the corner mark never promises an
-// empty level (7.1; Look around, Scan and Track, arrive with plan 3b, and
-// the aria avoids 3b's "Look around"). With the room's nouns listed (3n)
-// the mark shows in nearly every room; for a screen reader the tap still
-// looks at the room, "Look at the room" first, and the long press opens the
-// list (D30, owner 2026-12-07 "accept it").
-func lookItem(s *interactScan) (buttons.Item, bool) {
-	it := buttons.Item{Label: `Look`, Aria: `Look at the room`, Line: `look`}
-	if len(s.selectFor(ruleLook).list) > 0 {
-		it.LongSub = `look`
-	}
-	return it, true
+// lookAroundStep is Scout's key and step (D8; labelled Scout, owner
+// 2026-12-12, the key stays as it is on the wire and never reaches a
+// player): a hyphenated word no ref or room noun takes.
+const lookAroundStep = `look-around`
+
+// lookItem: a tap looks at the room; a long press opens what is here, first
+// Scout (D8). The level is never empty, so the corner mark always
+// shows; for a screen reader the tap still looks at the room, "Look at the
+// room" first, and the long press opens the list (D30, owner 2026-12-07
+// "accept it").
+func lookItem(*interactScan) (buttons.Item, bool) {
+	return buttons.Item{Label: `Look`, Aria: `Look at the room`, Line: `look`, LongSub: `look`}, true
 }
 
-// lookLevel is Look's long level, what is here (ruleLook), each at the sight
-// its look needs, then the room's nouns and found hidden nouns (3n); it does
-// not apply when nothing is listed. lookItem reads
-// the same selection, so the mark and the level agree.
+// lookLevel is Look's long level: Scout, then what is here
+// (ruleLook's pick, as selPickLevel builds it: each at the sight its look
+// needs, then the room's nouns and found hidden nouns, 3n). Scout's
+// own level is Scan and Track.
 func lookLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
-	return s.selPickLevel(rest, s.selectFor(ruleLook), ruleLook.verb)
+	if len(rest) == 1 && rest[0] == lookAroundStep {
+		items := []buttons.Item{}
+		for _, it := range []buttons.Item{
+			{Key: `scan`, Label: `Scan`, Aria: `Scan the ways out`, Line: `scan`},
+			{Key: `track`, Label: `Track`, Aria: `Read the tracks here`, Line: `track`},
+		} {
+			// In a fight, the registry's own flag (H14), as More reads it.
+			if s.combat && !fightAllows(it.Line) {
+				continue
+			}
+			items = append(items, it)
+		}
+		return buttons.LevelFace{Items: items}, true
+	}
+	if len(rest) != 0 {
+		return buttons.LevelFace{}, false
+	}
+	items := []buttons.Item{{Key: lookAroundStep, Label: `Scout`, Aria: `Scout: scan or track`, Opens: true, Sub: lookAroundStep}}
+	if here, ok := s.selPickLevel(nil, s.selectFor(ruleLook), ruleLook.verb); ok {
+		items = append(items, here.Items...)
+	}
+	return buttons.LevelFace{Items: items}, true
 }
 
 // talkItem: one NPC talks at once, several pick (7.1).

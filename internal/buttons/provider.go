@@ -57,7 +57,7 @@ type Item struct {
 	Warn  string // the Button's warn: why the hazard edge is drawn; empty for none
 	Home  string // HomeFixed when empty; HomeShortcut for a brought-forward item (P11)
 	// Kind names the shortcut provider a brought-forward item stands for
-	// (D7: Hint as Interact's last item is "hint"). Required when Home is
+	// (D7: a brought-forward Hint item is "hint"). Required when Home is
 	// HomeShortcut and then from ShortcutKinds; empty on any other item. It
 	// is never sent (the spec's Button object has no field for it). A level
 	// breaking either rule panics as it builds (checkItem).

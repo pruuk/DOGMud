@@ -7,11 +7,8 @@
 # heading.
 #
 # `interface` is a deliberate new heading: four client-facing topics that have
-# no home in the main set. `integration` was a second new heading holding
-# `discord` alone -- a stranded one-entry section, confirmed as such by the
-# 2026-08-30 newbie playtest, which also reported that Configuration /
-# Interface / Integration read to a newcomer as three names for one thing.
-# Discord is a chat bridge, so it belongs with the other channels.
+# no home in the main set. The `discord` command this file once listed is
+# gone (owner 2026-12-12: DOGMud has no Discord).
 help:
   command:
     interface:
@@ -19,8 +16,6 @@ help:
       - checkclient
       - mudletmap
       - mudletui
-    communication:
-      - discord
 
 # Aliases for keywords when typing: help <keyword>
 help-aliases:

@@ -83,7 +83,7 @@ help:
     general:
       - online
       - quit
-    parties:
+    party:
       - party
       - share
     locks:

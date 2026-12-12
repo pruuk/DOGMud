@@ -1,6 +1,6 @@
 help:
   command:
-    parties:
+    party:
       - follow
 command-aliases:
   'follow stop': ['unfollow']

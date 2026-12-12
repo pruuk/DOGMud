@@ -155,7 +155,6 @@ help:
       - bounty
       - motd
       - newbie
-      - tutorial
       - oasis
       - payfine
       - petition
@@ -166,7 +165,7 @@ help:
       - moons
       - seasons
       - darkness
-    parties:
+    party:
       - party
       - share
     locks:

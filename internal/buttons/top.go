@@ -12,16 +12,19 @@ import (
 // so len(tCells) is a constant that sizes moveButtons' per-cell flags.
 var tCells = [...]string{CellUp, CellNorth, CellDown, CellWest, CellSouth, CellEast}
 
-// topSlots are the provider cells BuildTop asks, in order: the roles, row
-// 5's shortcut cells, then the combat cells (plan 3c K1). Stand's cell and
-// Cancel's acting cell are asked apart, first (forwardButton), since they
-// decide whether the other-exits button shows (K11, plan 3e M9).
-var topSlots = slices.Concat(Roles, shortcutCells, combatCells)
+// topSlots are the provider cells BuildTop asks, in order: the roles, the
+// asleep Hint cell (Interact's place, which Interact leaves asleep, plan
+// 3b-1a M1), row 5's shortcut cells, then the combat cells (plan 3c K1).
+// Stand's cell and Cancel's acting cell are asked apart, first
+// (forwardButton), since they decide whether the other-exits button shows
+// (K11, plan 3e M9).
+var topSlots = slices.Concat(Roles, []string{CellHint}, shortcutCells, combatCells)
 
 // topCap is the most buttons a top can hold: the T, the other-exits cell (or
-// the acting cell in its place) and every provider cell. BuildTop sizes its
-// slice to it once.
-var topCap = len(tCells) + 1 + len(topSlots)
+// the acting cell in its place) and every provider cell but the asleep Hint
+// cell, which shows only where Interact does not (cellShown), so the two
+// never take a slot each. BuildTop sizes its slice to it once.
+var topCap = len(tCells) + 1 + len(topSlots) - 1
 
 // goArias and noWayArias are each T cell's aria when it leads somewhere and
 // when it does not, built once rather than on every build.

@@ -187,6 +187,11 @@ func levelNow(ctx *Context, d Descriptor) (LevelFace, bool) {
 	if p == nil {
 		return LevelFace{}, false
 	}
+	if d.Slot == RoleMore {
+		if cp := cleanPath(d); len(cp.Path) > 0 && !moreGroupShown(ctx.State, cp.Path[0]) {
+			return LevelFace{}, false
+		}
+	}
 	if d.Key != `` {
 		// A shortcut's levels belong to the content the cell showed when the
 		// chain was opened.
@@ -208,6 +213,9 @@ func levelNow(ctx *Context, d Descriptor) (LevelFace, bool) {
 		if err := checkItem(d.Slot, it); err != nil {
 			panic(err)
 		}
+	}
+	if d.Slot == RoleMore && len(cleanPath(d).Path) == 0 {
+		lf.Items = slices.DeleteFunc(slices.Clone(lf.Items), func(it Item) bool { return !moreGroupShown(ctx.State, itemKey(it)) })
 	}
 	if tap != nil {
 		lf.Items = append([]Item{*tap}, lf.Items...)

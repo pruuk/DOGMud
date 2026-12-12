@@ -11,7 +11,7 @@
         root.LongPress = api;
     }
 }(typeof self !== 'undefined' ? self : this, function () {
-    var DELAY_MS = 500;   // common platform value (Android 400 to 500ms)
+    var DELAY_MS = 400;   // owner 2026-12-12: 500ms felt slow on the deck (Android 400 to 500ms)
     var MOVE_PX = 10;     // a finger that strays further is scrolling
 
     // opts: { setTimeout, clearTimeout, fire(x, y) }

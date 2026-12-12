@@ -65,7 +65,9 @@ func lookLists(t *testing.T, user *users.UserRecord, room *rooms.Room, line stri
 func TestNouns_LookListsThemInReadingOrderAfterThePeople(t *testing.T) {
 	user, room := nounRoom(t)
 	var lines []string
-	for _, it := range lookItems(t, user, room) {
+	items := lookItems(t, user, room)
+	require.Equal(t, lookAroundStep, items[0].Key, "Scout comes first (D8)")
+	for _, it := range items[1:] {
 		lines = append(lines, it.Line)
 	}
 	want := []string{"look @2", "look #100", "look the stalls", "look the market cross", "look the well trough", "look the feuding farmers"}
@@ -123,14 +125,15 @@ func TestNouns_AHiddenNounJoinsOnceFound(t *testing.T) {
 }
 
 // Look refuses a blind player, so no noun is listed and, with no figure
-// seen either, Look's level does not apply. The control: the same player
-// sighted is offered the nouns.
+// seen either, Look's level is Scout alone (D8). The control: the same
+// player sighted is offered the nouns.
 func TestNouns_NoneWhenBlind(t *testing.T) {
 	user, room := nounRoom(t)
 	require.True(t, lookLists(t, user, room, "look the stalls"), "premise: a sighted player is offered the nouns")
 	blindForSpeechTest(t, user) // speech_sight_wrapper_test.go:50, same package
-	_, ok := interactProvider{}.Level(interactCtx(user, room), buttons.Descriptor{Slot: buttons.RoleInteract, Path: []string{`look`}})
-	require.False(t, ok, "Look's level applies to a blind player")
+	items := lookItems(t, user, room)
+	require.Len(t, items, 1, "a blind player is offered Scout alone")
+	require.Equal(t, lookAroundStep, items[0].Key)
 }
 
 // Look refuses in pitch dark. The control: the same room at the lamp's
@@ -140,8 +143,9 @@ func TestNouns_NoneInPitchDark(t *testing.T) {
 	setLamp(t, user, room, 30, messaging.SightShapes)
 	require.True(t, lookLists(t, user, room, "look the stalls"), "premise: a dim room lists the nouns")
 	setLamp(t, user, room, 0, messaging.SightNone)
-	_, ok := interactProvider{}.Level(interactCtx(user, room), buttons.Descriptor{Slot: buttons.RoleInteract, Path: []string{`look`}})
-	require.False(t, ok, "Look's level applies in pitch dark")
+	items := lookItems(t, user, room)
+	require.Len(t, items, 1, "in pitch dark only Scout is offered")
+	require.Equal(t, lookAroundStep, items[0].Key)
 }
 
 func TestNouns_ANounPressIsStaleOnceTheNounIsGone(t *testing.T) {

@@ -65,7 +65,7 @@ var userOnlyCommands = map[string]string{
 	"zone":         "admin",
 
 	// --- UI / display / config commands (no game action) ---
-	// Includes commands registered by modules (auction, checkclient, discord,
+	// Includes commands registered by modules (auction, checkclient,
 	// leaderboard, mudletmap, mudletui, time) that are injected after the
 	// static userCommands map is built.
 	"afk":             "ui",
@@ -86,7 +86,6 @@ var userOnlyCommands = map[string]string{
 	"cooldowns":       "ui",
 	"default":         "ui",
 	"deletecharacter": "ui",
-	"discord":         "ui", // module: gmcp/mudlet
 	"dismiss":         "ui",
 	"help":            "ui",
 	"hint":            "ui",
@@ -127,7 +126,6 @@ var userOnlyCommands = map[string]string{
 	"suggest":         "ui",
 	"time":            "ui", // module: time
 	"title":           "ui",
-	"tutorial":        "ui",
 	"weather":         "ui",
 	"channels":        "ui: turns a player's chat channels on and off",
 	"mail":            "ui: the player's mailbox",

@@ -82,6 +82,9 @@ func TestCellShown_WhatEachStateShows(t *testing.T) {
 		// Plan 3e M9: Stand's cell free; plan 3b-0b: asleep too, for Wake.
 		{StateFree, CellStand, true}, {StateAsleep, CellStand, true}, {StateCombat, CellStand, false},
 		{StatePrompt, CellStand, false},
+		// Plan 3b-1a M1: the asleep Hint cell shows asleep only.
+		{StateAsleep, CellHint, true}, {StateFree, CellHint, false}, {StateCombat, CellHint, false},
+		{StatePages, CellHint, false},
 	} {
 		require.Equal(t, tc.want, cellShown(tc.state, tc.cell), "%s in %s", tc.cell, tc.state)
 	}
@@ -114,6 +117,10 @@ func TestCellIndex_PlacesTheCombatCellsAsTheMockupDoes(t *testing.T) {
 		stand, ok := CellIndex(deck, CellStand)
 		require.True(t, ok, name)
 		require.Equal(t, others, stand, "%s: the stand cell is the other-exits cell's place (plan 3e M9)", name)
+		hint, ok := CellIndex(deck, CellHint)
+		require.True(t, ok, name)
+		interact, _ := CellIndex(deck, RoleInteract)
+		require.Equal(t, interact, hint, "%s: the asleep Hint cell is Interact's place (plan 3b-1a M1)", name)
 	}
 	_, ok := CellIndex(upright, CellContext3)
 	require.False(t, ok, "upright has no third contextual slot (the mockup draws two)")

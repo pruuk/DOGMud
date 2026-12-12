@@ -583,6 +583,11 @@
         } else if (c.kind === 'page') {
             k.push('deck-page');
         }
+        // The one nested mark (owner 2026-12-12): a button with items under
+        // it, opened by its tap or by its long press, wears the corner mark;
+        // a plain press does not. The other-exits cell opens its list on a
+        // tap when it has exits (kind 'other', client-side).
+        if ((c.kind === 'srv' && (c.long || c.opens || c.longOpens)) || (c.kind === 'other' && c.lit)) k.push('deck-nest');
         if (c.held) k.push('deck-held');
         return k.join(' ');
     }

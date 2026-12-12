@@ -49,5 +49,5 @@ func TestFollowHelp_IsInTheHelpIndex(t *testing.T) {
 		Help map[string]map[string][]string `yaml:"help"`
 	}
 	require.NoError(t, yaml.Unmarshal(b, &kw))
-	assert.Contains(t, kw.Help["command"]["parties"], "follow", "follow is listed beside party in the help index")
+	assert.Contains(t, kw.Help["command"]["party"], "follow", "follow is listed beside party in the help index")
 }

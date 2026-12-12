@@ -260,6 +260,23 @@ var drawn = deckEl.children[0];
 check('a server button: its aria, the long attribute, its classes', [drawn.getAttribute('aria-label'), drawn.getAttribute('data-long'),
     /deck-srv/.test(drawn.className), /deck-long/.test(drawn.className), /deck-shortcut/.test(drawn.className), /deck-dim/.test(drawn.className), drawn.disabled],
     ['Look around the room', '1', true, true, true, true, false]);
+// The nested mark (owner 2026-12-12): one class, deck-nest, for every button
+// with items under it, whether its tap or its long press opens them; a
+// plain press and the unlit other-exits cell do not wear it.
+function nestOf(cell) {
+    var d = new El('div');
+    TD.render(d, [cell], fakeDoc);
+    return /(^| )deck-nest( |$)/.test(d.children[0].className);
+}
+check('the nested mark: a long-opens, a tap-opens, a long-press button wear it',
+    [nestOf(longCell), nestOf({ kind: 'srv', id: 'b2', label: 'More', opens: true }),
+        nestOf({ kind: 'srv', id: 'b3', label: 'Cast', opens: true, long: true, longOpens: true }),
+        nestOf({ kind: 'srv', id: 'b4', label: 'Look', long: true }), nestOf({ kind: 'other', lit: true })],
+    [true, true, true, true, true]);
+check('the nested mark: a plain press, an unlit other-exits cell and a move do not',
+    [nestOf({ kind: 'srv', id: 'b5', label: 'Stand' }), nestOf({ kind: 'other', lit: false }),
+        nestOf({ kind: 'move', dir: 'north', id: 'e1', lit: true }), nestOf({ kind: 'back', id: '' })],
+    [false, false, false, false]);
 check('its label in one element of up to two lines', [drawn.children[0].className, drawn.children[0].textContent], ['deck-label', 'Look']);
 check('the page cell says More', [deckEl.children[1].getAttribute('aria-label'), deckEl.children[1].children[0].textContent], ['More choices', TD.MORE_LABEL]);
 
@@ -282,7 +299,7 @@ check('a held T is drawn disabled', [heldBtn.disabled, /deck-held/.test(heldBtn.
 TD.patch(heldEl, [free[5]], fakeDoc);
 check('a patch from the held T to a live button: same element, enabled, its classes',
     [heldEl.children[0] === heldBtn, heldEl.children[0].disabled, heldEl.children[0].className],
-    [true, false, 'deck-btn brass deck-srv deck-opens']);
+    [true, false, 'deck-btn brass deck-srv deck-opens deck-nest']);
 
 // A server icon this client does not know draws no icon: the label alone,
 // never a broken deck.

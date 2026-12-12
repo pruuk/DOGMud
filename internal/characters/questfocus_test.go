@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestGetFocusQuestId_ValidLastQuest(t *testing.T) {
@@ -56,13 +57,7 @@ func TestClearQuestToken_KeepsUnrelatedFocus(t *testing.T) {
 // stubSecretQuests makes the listed quest ids secret for one test.
 func stubSecretQuests(t *testing.T, ids ...int) {
 	t.Helper()
-	prev := questIsSecret
-	secret := map[int]bool{}
-	for _, id := range ids {
-		secret[id] = true
-	}
-	questIsSecret = func(questId int) bool { return secret[questId] }
-	t.Cleanup(func() { questIsSecret = prev })
+	StubSecretQuestsForTest(t, ids...)
 }
 
 func TestGetFocusQuestId_NeverASecretQuest(t *testing.T) {
@@ -102,4 +97,25 @@ func TestGetFocusQuestId_SkipsCompletedLastQuest(t *testing.T) {
 	// Find Your Footing handoff case).
 	c := &Character{LastQuestId: 29, QuestProgress: map[int]string{29: "end", 31: "start"}}
 	assert.Equal(t, 31, c.GetFocusQuestId())
+}
+
+// HasActiveQuest is exactly when a bare hint answers a quest (spec 3b
+// section 2): the focus quest is in progress and not at end; secret quests
+// never count.
+func TestHasActiveQuest(t *testing.T) {
+	stubSecretQuests(t, 21)
+	for name, tc := range map[string]struct {
+		prog map[int]string
+		last int
+		want bool
+	}{
+		"none":                  {prog: map[int]string{}, want: false},
+		"one in progress":       {prog: map[int]string{31: "start"}, want: true},
+		"only finished":         {prog: map[int]string{31: "end"}, want: false},
+		"only secret":           {prog: map[int]string{21: "start"}, want: false},
+		"finished focus, other": {prog: map[int]string{31: "end", 44: "start"}, last: 31, want: true},
+	} {
+		c := &Character{LastQuestId: tc.last, QuestProgress: tc.prog}
+		require.Equal(t, tc.want, c.HasActiveQuest(), name)
+	}
 }
