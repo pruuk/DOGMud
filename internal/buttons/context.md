@@ -195,6 +195,13 @@ plan 3b gives it away without a layout change.
 `ShortcutKinds` is the closed list of shortcut providers. `cellShown` says
 which states show a cell; the Interact role's cell is empty asleep, since
 typed play shows a sleeper nothing of the room (owner ruling R22).
+R22 applies to More the same way (plan 3b-1a): More's level keys are the
+group keys `GroupCharacter`, `GroupCompanions`, `GroupRecover`, `GroupPeople`,
+`GroupStealth` and `GroupHelp`, and `moreGroupShown(state, group)` shows
+asleep only Character, Recover and Help, which read nothing of the room.
+`levelNow` applies it to the More role, so the layout decides it and no
+provider can let a sleeper read who is here. More and `shortcut-1` (Hint) now
+have providers, in `internal/usercommands` (`touch_more.go`, `touch_hint.go`).
 
 ## Providers (`provider.go`, `context.go`)
 

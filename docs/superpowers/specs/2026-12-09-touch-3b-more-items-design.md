@@ -180,7 +180,7 @@ Rows change per the rulings:
 The guard's plan list gains `3b-0` to `3b-3` and drops `3b`; every remaining `3b` row names
 its plan.
 
-## 2. Plan 3b-1: More, without Character and Items
+## 2. Plan 3b-1: More, without Character and Items (built as plans 3b-1a and 3b-1b, owner 2026-12-12)
 
 More opens a level of groups, each shown only when it has something (spec 3 section 7.5).
 Character and Items arrive in 3b-2; until then More's level is these five, and the plan's
@@ -192,7 +192,7 @@ interim note says so (P24).
 | Recover | the posture row by position (standing: Rest; sitting: Sleep, Stand; prone or supine: Stand; asleep: Wake, P10), from the one posture helper (1.2); Eat or drink (your food and drink); Quaff (your potions, bandolier first, F19); dropped buffs to renew (spec 3 7.5 and D6; their fixed home, with the shortcut beside it, as spec 3 has them) |
 | People | Party list, Invite (players you see), Accept (when invited), Leave party, Auto-assist on or off, Follow (lists), Unfollow, Assist, Who's online |
 | Stealth | Sneak, Shadow (rank 3; lists), Hood or Unhood (Skullduggery 1 or a hooded lantern) |
-| Help | Hint (always), Help, Tutorial (while in it) |
+| Help | Hint (always), Help, ~~Tutorial (while in it)~~ (the `tutorial` command was removed, owner 2026-12-12: "I'd just remove the command entirely") |
 
 - **Hint's shortcut (D7, amended):** Hint comes forward while the player is in the
   tutorial (D7, unchanged) or has an active quest (owner 2026-12-09: "hint is useful for
@@ -204,7 +204,9 @@ interim note says so (P24).
   that `Hint` and the shortcut both call, and this one definition is used wherever the
   spec says when Hint comes forward. Upright, the shortcut is Interact's last item;
   sideways, a row 5 shortcut cell; on a wide deck, a top-level cell (section 4, D7); never
-  two shortcuts at once. Hint's fixed home stays More > Help.
+  two shortcuts at once. Hint's fixed home stays More > Help. D7's "in the tutorial" is
+  read as "no quest yet" (`GetFocusQuestId() == 0`), since a total newcomer has no quest
+  until they take one (plan 3b-1a).
 - **Asleep (R22 applied to More):** R22 hides Interact while asleep so the deck never shows
   a sleeper who is in the room. More stays, since Wake's fixed home is Recover (P10), so
   the rule moves to More's level: asleep, it holds only Character, Recover and Help.

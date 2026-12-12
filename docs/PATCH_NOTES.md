@@ -1,7 +1,10 @@
 # DOGMud Patch Notes
 
-## 2026-12-12: The tutorial command and the first question
+## 2026-12-12: More on the buttons, and the tutorial command
 
+- On a phone or tablet, More now opens. Help holds Hint and Help. Stealth holds Sneak, Shadow, and Hood or Unhood when you have them.
+- While you have a quest, or before your first one, Hint sits at the end of Interact (on a phone held sideways, on the bottom row).
+- Hold Look for Look around, which offers Scan and Track.
 - The `tutorial` command is gone. Dewey's tutorial is unchanged.
 - The first question a new character answers now says that choices 2 and 3 skip the lessons of choice 1 for good, and that choice 3 can still reach the Pothole Coulee on foot or through its portal.
 

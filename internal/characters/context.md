@@ -1567,6 +1567,10 @@ Design: `docs/superpowers/specs/completed/2026-05-12-mob-aliveness-2.5-mutations
   web Quests panel and the minimap marker resolve against. It never returns a
   secret quest, and `GiveQuestToken` does not move `LastQuestId` onto one.
   `IsSecretQuest(questId)` is the shared check for other quest surfaces.
+  `HasActiveQuest()` is the one "has an active quest" rule (the focus quest is in
+  progress and not at `end`), read by the `hint` command and the touch
+  deck's forward Hint. `StubSecretQuestsForTest` marks quest ids secret in
+  tests.
 
 ## Shop Inventory Decoupling (Living Economy)
 
