@@ -17,12 +17,12 @@ function advance(ms) { now += ms; timers.forEach(function (t) { if (t.live && t.
 var fired = [];
 var p = LP.createPress({ setTimeout: setT, clearTimeout: clearT, fire: function (x, y) { fired.push([x, y]); } });
 
-check('half a second', LP.DELAY_MS, 500);
+check('four tenths of a second (owner 2026-12-12)', LP.DELAY_MS, 400);
 check('ten pixels of give', LP.MOVE_PX, 10);
-p.down(100, 200); advance(499);
-check('not yet at 499ms', fired.length, 0);
+p.down(100, 200); advance(399);
+check('not yet at 399ms', fired.length, 0);
 advance(1);
-check('fires at 500ms where the finger is', fired, [[100, 200]]);
+check('fires at 400ms where the finger is', fired, [[100, 200]]);
 check('the lift after it reports a long press (swallow the click)', p.up(), true);
 
 p.down(10, 10); advance(200);
@@ -55,8 +55,8 @@ function ev(matching, touches) {
     return e;
 }
 
-var s = ev(true, [touch(40, 50)]); handlers.touchstart(s); advance(500);
-check('attach: a still 500ms touch on a match opens at the finger', opened, [[40, 50, 'hit1']]);
+var s = ev(true, [touch(40, 50)]); handlers.touchstart(s); advance(400);
+check('attach: a still 400ms touch on a match opens at the finger', opened, [[40, 50, 'hit1']]);
 var u = ev(true, []); handlers.touchend(u);
 check('attach: its touchend prevents the click', u.prevented, 1);
 

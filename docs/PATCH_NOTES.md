@@ -8,6 +8,7 @@
 - Hold Look for Scout, which offers Scan and Track.
 - The help category for parties is now called Party, the same as its help page. In More, Help, Party shows the party help on a tap and its other topics on a hold.
 - Every button with more buttons under it now shows the little corner mark, whether a tap or a hold opens them. More, Look and the other-exits button show it.
+- A hold now takes a little less time on every button and menu.
 - The `tutorial` command is gone. Dewey's tutorial is unchanged.
 - The `discord` command is gone. DOGMud has no Discord server.
 - The first question a new character answers now says that choices 2 and 3 skip the lessons of choice 1 for good, and that choice 3 can still reach the Pothole Coulee on foot or through its portal.
