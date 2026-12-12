@@ -1,17 +1,21 @@
 package usercommands
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/skills"
+	"github.com/GoMudEngine/GoMud/internal/users"
 )
 
 // The touch deck's More button (#779, spec 3 section 7.5, spec 3b section
-// 2): a level of groups, each shown only when it holds something. Plan
-// 3b-1a builds Stealth and Help; 3b-1b adds Companions, Recover and People;
-// 3b-2 Character. This provider builds every group in every state; asleep,
-// buttons filters the room groups out of the level after the build
+// 2, plan 3b-1a amendment M2 and M3): a level of groups and two buttons of
+// its own, Hint and Help. A group shows only when it holds something. Plan
+// 3b-1a builds Stealth, Hint and Help; 3b-1b adds Companions, Recover and
+// People; 3b-2 Character. This provider builds every item in every state;
+// asleep, buttons filters the room groups out of the level after the build
 // (moreGroupShown).
 
 // init registers More's provider.
@@ -26,7 +30,7 @@ func (moreProvider) Slot() string { return buttons.RoleMore }
 // Kind is empty: More is a role.
 func (moreProvider) Kind() string { return `` }
 
-// Face opens the group level in every state; it reads nothing (guard 9).
+// Face opens More's level in every state; it reads nothing (guard 9).
 func (moreProvider) Face(*buttons.Context) (buttons.Face, bool) {
 	return buttons.Face{Label: `More`, Opens: true}, true
 }
@@ -34,33 +38,31 @@ func (moreProvider) Face(*buttons.Context) (buttons.Face, bool) {
 // Line runs nothing: More only opens.
 func (moreProvider) Line(*buttons.Context, bool) (string, bool) { return ``, false }
 
-// moreEntry is one item of a group: its key (its cell, and the step of the
-// level it opens), the commands it may run (verbs; TestMore_EveryVerbIsACommand),
-// its button now, and the level it opens (nil for none).
+// moreEntry is one item of More's level or of a group: its key (its cell,
+// and the step of the level it opens), the commands it may run (verbs;
+// TestMore_EveryVerbIsACommand), its button now, and the level it opens
+// (nil for none). An entry with group set is a group instead: labelled
+// label, its button opens a level of those entries and shows while one of
+// them does; its item and level are unused.
 type moreEntry struct {
 	key   string
 	verbs []string
 	item  func(s *interactScan) (buttons.Item, bool)
 	level func(s *interactScan, rest []string) (buttons.LevelFace, bool)
+	label string
+	group []moreEntry
 }
 
-// moreGroup is one group of More's level.
-type moreGroup struct {
-	key, label string
-	entries    []moreEntry
-}
-
-// moreGroups in the approved mockup's order (H26).
-var moreGroups = []moreGroup{
-	{key: buttons.GroupStealth, label: `Stealth`, entries: []moreEntry{
+// moreTop is More's level in deck order (M2): the groups, then Hint and
+// Help (owner 2026-12-12: "just nest it directly under more for now").
+var moreTop = []moreEntry{
+	{key: buttons.GroupStealth, label: `Stealth`, group: []moreEntry{
 		{key: `sneak`, verbs: []string{`sneak`}, item: sneakItem},
 		{key: `shadow`, verbs: []string{`shadow`}, item: shadowItem, level: shadowLevel},
 		{key: `hood`, verbs: []string{`hood`, `unhood`}, item: hoodItem},
 	}},
-	{key: buttons.GroupHelp, label: `Help`, entries: []moreEntry{
-		{key: `hint`, verbs: []string{`hint`}, item: hintHelpItem},
-		{key: `help`, verbs: []string{`help`}, item: helpItem},
-	}},
+	{key: buttons.GroupHint, verbs: []string{`hint`}, item: hintMoreItem},
+	{key: buttons.GroupHelp, verbs: []string{`help`}, item: helpMoreItem, level: helpLevel},
 }
 
 // fightAllows reports whether a fight offers the command verb: the
@@ -71,8 +73,17 @@ func fightAllows(verb string) bool {
 }
 
 // entryItem is e's item now; in a fight only when the command it runs (its
-// line's verb, or for an item that opens, the entry's verb) is allowed there.
+// line's verb, or for an item that opens, the entry's verb) is allowed
+// there. A group's item shows while one of its entries does, each already
+// checked so.
 func (e moreEntry) entryItem(s *interactScan) (buttons.Item, bool) {
+	if e.group != nil {
+		shown := e.groupItems(s)
+		if len(shown) == 0 {
+			return buttons.Item{}, false
+		}
+		return buttons.Item{Key: e.key, Label: e.label, Aria: e.groupAria(shown), Opens: true, Sub: e.key}, true
+	}
 	it, ok := e.item(s)
 	if !ok {
 		return buttons.Item{}, false
@@ -90,29 +101,59 @@ func (e moreEntry) entryItem(s *interactScan) (buttons.Item, bool) {
 	return it, true
 }
 
-// items is g's items now.
-func (g moreGroup) items(s *interactScan) []buttons.Item {
+// entryLevel is the level e opens at rest below it: a group's items, or an
+// entry's own level (Shadow's pick, Help's categories).
+func (e moreEntry) entryLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
+	if e.group == nil {
+		if e.level == nil {
+			return buttons.LevelFace{}, false
+		}
+		return e.level(s, rest)
+	}
+	if len(rest) == 0 {
+		items := e.groupItems(s)
+		return buttons.LevelFace{Items: items}, len(items) > 0
+	}
+	return openEntry(s, e.group, rest)
+}
+
+// openEntry is the level path opens under the entry of entries its first
+// step names, while that entry shows.
+func openEntry(s *interactScan, entries []moreEntry, path []string) (buttons.LevelFace, bool) {
+	for _, e := range entries {
+		if e.key != path[0] {
+			continue
+		}
+		if _, ok := e.entryItem(s); !ok {
+			return buttons.LevelFace{}, false
+		}
+		return e.entryLevel(s, path[1:])
+	}
+	return buttons.LevelFace{}, false
+}
+
+// groupItems is a group's items now.
+func (e moreEntry) groupItems(s *interactScan) []buttons.Item {
 	out := []buttons.Item{}
-	for _, e := range g.entries {
-		if it, ok := e.entryItem(s); ok {
+	for _, g := range e.group {
+		if it, ok := g.entryItem(s); ok {
 			out = append(out, it)
 		}
 	}
 	return out
 }
 
-// aria is g's button for a screen reader: "<Group>: " and the labels of the
-// items shown now, lower-cased.
-func (g moreGroup) aria(shown []buttons.Item) string {
+// groupAria is a group's button for a screen reader: "<Group>: " and the
+// labels of the items shown now, lower-cased.
+func (e moreEntry) groupAria(shown []buttons.Item) string {
 	names := make([]string, 0, len(shown))
 	for _, it := range shown {
 		names = append(names, strings.ToLower(it.Label))
 	}
-	return g.label + `: ` + strings.Join(names, `, `)
+	return e.label + `: ` + strings.Join(names, `, `)
 }
 
-// Level is the group level (empty path), a group's items, or an entry's own
-// level (Shadow's pick).
+// Level is More's level (empty path), or the level an entry opens.
 func (moreProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (buttons.LevelFace, bool) {
 	if d.Long || ctx == nil || ctx.User == nil || ctx.Room == nil {
 		return buttons.LevelFace{}, false
@@ -120,32 +161,14 @@ func (moreProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (buttons.L
 	s := interactScanOf(ctx)
 	if len(d.Path) == 0 {
 		items := []buttons.Item{}
-		for _, g := range moreGroups {
-			if shown := g.items(s); len(shown) > 0 {
-				items = append(items, buttons.Item{Key: g.key, Label: g.label, Aria: g.aria(shown), Opens: true, Sub: g.key})
+		for _, e := range moreTop {
+			if it, ok := e.entryItem(s); ok {
+				items = append(items, it)
 			}
 		}
 		return buttons.LevelFace{Items: items}, true
 	}
-	for _, g := range moreGroups {
-		if g.key != d.Path[0] {
-			continue
-		}
-		if len(d.Path) == 1 {
-			items := g.items(s)
-			return buttons.LevelFace{Items: items}, len(items) > 0
-		}
-		for _, e := range g.entries {
-			if e.key != d.Path[1] || e.level == nil {
-				continue
-			}
-			if _, ok := e.entryItem(s); !ok {
-				return buttons.LevelFace{}, false
-			}
-			return e.level(s, d.Path[2:])
-		}
-	}
-	return buttons.LevelFace{}, false
+	return openEntry(s, moreTop, d.Path)
 }
 
 // sneakItem: Skullduggery 1 (Sneak's own gate, H15).
@@ -188,12 +211,89 @@ func hoodItem(s *interactScan) (buttons.Item, bool) {
 	return it, true
 }
 
-// hintHelpItem: Hint's fixed home, always (D7).
-func hintHelpItem(*interactScan) (buttons.Item, bool) {
+// hintMoreItem: Hint's fixed home, always (D7, M2); it reads no room.
+func hintMoreItem(*interactScan) (buttons.Item, bool) {
 	return hintButton(), true
 }
 
-// helpItem: the help index.
-func helpItem(*interactScan) (buttons.Item, bool) {
-	return buttons.Item{Label: `Help`, Aria: `Help topics`, Line: `help`}, true
+// helpMoreItem: Help, always (M3, owner 2026-12-12). A tap runs help (the
+// index); a long press opens the categories, as Look's long press opens what
+// is here, so the button carries the corner mark.
+func helpMoreItem(*interactScan) (buttons.Item, bool) {
+	return buttons.Item{Label: `Help`, Aria: `Help topics`, Line: `help`, LongSub: buttons.GroupHelp}, true
+}
+
+// helpSkillsKey is the Skills category's step in Help's long level.
+const helpSkillsKey = `skills`
+
+// helpCategory is one button of Help's long level: its step, its label and
+// the topics it opens.
+type helpCategory struct {
+	key, label string
+	topics     []string
+}
+
+// helpCategories are the categories typed help lists for user (helpIndexFor,
+// the one index both read), in its order: each command heading, sorted as
+// the template ranges its map, then Skills, one button as the index has one
+// Skills heading. A topic with no help page, an admin topic and a command
+// under no heading (keywords.yaml's `all`) are left out; typed help still
+// lists those. A category left empty is left out.
+func helpCategories(user *users.UserRecord) []helpCategory {
+	idx := helpIndexFor(user)
+	paged := func(topics []helpTopic) []string {
+		out := []string{}
+		for _, t := range topics {
+			if !t.Missing {
+				out = append(out, t.Command)
+			}
+		}
+		return out
+	}
+	out := []helpCategory{}
+	for _, cat := range slices.Sorted(maps.Keys(idx.Commands)) {
+		if cat == `` || cat == helpSkillsKey {
+			continue
+		}
+		if topics := paged(idx.Commands[cat]); len(topics) > 0 {
+			out = append(out, helpCategory{key: cat, label: titleCase(cat), topics: topics})
+		}
+	}
+	skillTopics := []string{}
+	for _, cat := range slices.Sorted(maps.Keys(idx.Skills)) {
+		skillTopics = append(skillTopics, paged(idx.Skills[cat])...)
+	}
+	if len(skillTopics) > 0 {
+		out = append(out, helpCategory{key: helpSkillsKey, label: `Skills`, topics: skillTopics})
+	}
+	return out
+}
+
+// helpLevel is Help's long level (M3): one button per category, each opening
+// its topics; a topic runs help <topic>. Shown in a fight and asleep. It is
+// one level deeper than the nesting rule allows, the owner's exception ("I
+// think it is ok to have this exception").
+func helpLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
+	cats := helpCategories(s.user)
+	if len(rest) == 0 {
+		items := make([]buttons.Item, 0, len(cats))
+		for _, c := range cats {
+			items = append(items, buttons.Item{Key: c.key, Label: c.label, Aria: c.label + ` help topics`, Opens: true, Sub: c.key})
+		}
+		return buttons.LevelFace{Items: items}, len(items) > 0
+	}
+	if len(rest) != 1 {
+		return buttons.LevelFace{}, false
+	}
+	for _, c := range cats {
+		if c.key != rest[0] {
+			continue
+		}
+		items := make([]buttons.Item, 0, len(c.topics))
+		for _, topic := range c.topics {
+			items = append(items, buttons.Item{Key: topic, Label: topic, Aria: `Help on ` + topic, Line: `help ` + topic})
+		}
+		return buttons.LevelFace{Items: items}, true
+	}
+	return buttons.LevelFace{}, false
 }

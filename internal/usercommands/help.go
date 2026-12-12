@@ -29,55 +29,7 @@ func Help(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 
 	if len(args) == 0 {
 
-		type helpCommand struct {
-			Command string
-			Type    string
-			Missing bool
-		}
-
-		type commandLists struct {
-			Commands map[string][]helpCommand
-			Skills   map[string][]helpCommand
-			Admin    map[string][]helpCommand
-		}
-
-		helpCommandList := commandLists{
-			Commands: make(map[string][]helpCommand),
-			Skills:   make(map[string][]helpCommand),
-			Admin:    make(map[string][]helpCommand),
-		}
-
-		for _, command := range keywords.GetAllHelpTopicInfo() {
-
-			category := command.Category
-			if category == `all` {
-				category = ``
-			}
-
-			templateFile := `help/` + keywords.TryHelpAlias(command.Command)
-
-			if command.AdminOnly {
-				if mayRunAdminCommand(user, command.Command) {
-					helpCommandList.Admin[category] = append(
-						helpCommandList.Admin[category],
-						helpCommand{Command: command.Command, Type: "command-admin", Missing: false},
-					)
-				}
-				continue
-			}
-
-			hlpCmd := helpCommand{Command: command.Command, Type: command.Type, Missing: !templates.Exists(templateFile)}
-
-			if command.Type == `skill` {
-				helpCommandList.Skills[category] = append(helpCommandList.Skills[category], hlpCmd)
-				continue
-			}
-
-			helpCommandList.Commands[category] = append(helpCommandList.Commands[category], hlpCmd)
-
-		}
-
-		helpTxt, err = templates.ProcessHelp("help/help", helpCommandList, user.WrapWidth())
+		helpTxt, err = templates.ProcessHelp("help/help", helpIndexFor(user), user.WrapWidth())
 		if err != nil {
 			refusal.Failed(user, "help", err, "userId", user.UserId)
 			return true, nil
@@ -104,6 +56,63 @@ func Help(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	questengine.NotifyCommand(user, room.RoomId, "help")
 
 	return true, nil
+}
+
+// helpTopic is one topic of the help index: its name, its type (the colour
+// the template draws it in) and whether it has no help page.
+type helpTopic struct {
+	Command string
+	Type    string
+	Missing bool
+}
+
+// helpIndex is the help index typed `help` renders (help/help.template) and
+// the deck's More > Help reads (touch_more.go): each heading's topics by
+// category, "" for none (keywords.yaml's `all`). The template ranges each
+// map, so the categories show in sorted key order, and each category's
+// topics in keywords.GetAllHelpTopicInfo's order.
+type helpIndex struct {
+	Commands map[string][]helpTopic
+	Skills   map[string][]helpTopic
+	Admin    map[string][]helpTopic
+}
+
+// helpIndexFor is user's help index: every topic keywords.yaml lists, the
+// admin ones only for a user who may run them.
+func helpIndexFor(user *users.UserRecord) helpIndex {
+	idx := helpIndex{
+		Commands: make(map[string][]helpTopic),
+		Skills:   make(map[string][]helpTopic),
+		Admin:    make(map[string][]helpTopic),
+	}
+
+	for _, command := range keywords.GetAllHelpTopicInfo() {
+
+		category := command.Category
+		if category == `all` {
+			category = ``
+		}
+
+		templateFile := `help/` + keywords.TryHelpAlias(command.Command)
+
+		if command.AdminOnly {
+			if mayRunAdminCommand(user, command.Command) {
+				idx.Admin[category] = append(idx.Admin[category],
+					helpTopic{Command: command.Command, Type: "command-admin", Missing: false})
+			}
+			continue
+		}
+
+		topic := helpTopic{Command: command.Command, Type: command.Type, Missing: !templates.Exists(templateFile)}
+
+		if command.Type == `skill` {
+			idx.Skills[category] = append(idx.Skills[category], topic)
+			continue
+		}
+
+		idx.Commands[category] = append(idx.Commands[category], topic)
+	}
+	return idx
 }
 
 // adminHelpNameStrip removes everything that cannot be in an admin command name.

@@ -1,16 +1,23 @@
 package usercommands
 
 import (
+	"maps"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/items"
+	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v2"
 )
 
 // moreLevel is More's level at path on ctx, in order; nil when it does not
@@ -34,20 +41,24 @@ func moreKeys(t *testing.T, user *users.UserRecord, room *rooms.Room, path ...st
 	return keys
 }
 
-// Spec 3b section 2: More's level is its groups with something in them;
-// with no skill and no lantern only Help; Help holds Hint and Help, always.
-// Every item speaks.
-func TestMore_HelpAlwaysStealthWhenItApplies(t *testing.T) {
+// Spec 3b section 2, plan 3b-1a M2: More's level is its groups with
+// something in them, then Hint and Help, always; with no skill and no
+// lantern only Hint and Help. Every item speaks.
+func TestMore_HintAndHelpAlwaysStealthWhenItApplies(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	user.Character.QuestProgress = map[int]string{44: "start"}
-	require.Equal(t, []string{buttons.GroupHelp}, moreKeys(t, user, room))
-	require.Equal(t, []string{"hint", "help"}, moreKeys(t, user, room, buttons.GroupHelp))
+	require.Equal(t, []string{buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room))
 	user.Character.QuestProgress = map[int]string{44: "end"}
-	require.Equal(t, []string{"hint", "help"}, moreKeys(t, user, room, buttons.GroupHelp), "Hint's fixed home stays with no quest")
+	require.Equal(t, []string{buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room), "Hint's fixed home stays with no quest")
+	top := moreLevel(t, interactCtx(user, room))
+	require.Equal(t, "hint", top[0].Line, "Hint runs hint")
+	require.False(t, top[0].Opens)
+	require.Equal(t, "help", top[1].Line, "a tap on Help runs help")
+	require.Equal(t, buttons.GroupHelp, top[1].LongSub, "a long press on Help opens its categories")
 
 	user.Character.SetSkill(string(skills.Skullduggery), 1)
-	require.Equal(t, []string{buttons.GroupStealth, buttons.GroupHelp}, moreKeys(t, user, room))
+	require.Equal(t, []string{buttons.GroupStealth, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room))
 	require.Equal(t, []string{"sneak"}, moreKeys(t, user, room, buttons.GroupStealth), "rank 1: no Shadow")
 
 	user.Character.SetSkill(string(skills.Skullduggery), 3)
@@ -55,14 +66,14 @@ func TestMore_HelpAlwaysStealthWhenItApplies(t *testing.T) {
 	require.NotEmpty(t, moreKeys(t, user, room, buttons.GroupStealth, "shadow"), "Shadow opens the pick")
 
 	ctx := interactCtx(user, room)
-	for _, path := range [][]string{nil, {buttons.GroupHelp}, {buttons.GroupStealth}} {
+	for _, path := range [][]string{nil, {buttons.GroupStealth}} {
 		for _, it := range moreLevel(t, ctx, path...) {
 			require.NotEmpty(t, it.Aria, "%v %s speaks", path, it.Key)
 		}
 	}
 }
 
-// In a fight, More offers what the registry allows there (H14): Help whole,
+// In a fight, More offers what the registry allows there (H14): Hint and Help,
 // Stealth without Sneak and Shadow, so with no lantern no Stealth at all,
 // and with a worn hooded lantern Stealth holds the hood face alone (hood is
 // allowed in a fight, not when downed, so the test tells the two flags apart).
@@ -77,25 +88,36 @@ func TestMore_AFightOffersWhatTheRegistryAllows(t *testing.T) {
 		}
 		return out
 	}
-	require.Equal(t, []string{buttons.GroupHelp}, keys())
-	require.Equal(t, []string{"hint", "help"}, keys(buttons.GroupHelp))
+	require.Equal(t, []string{buttons.GroupHint, buttons.GroupHelp}, keys())
 	require.Nil(t, moreLevel(t, fight, buttons.GroupStealth, "shadow"), "Shadow's pick does not open in a fight")
 
 	_, worn, why := user.Character.Wear(items.New(hoodTestLanternItem))
 	require.True(t, worn, why)
-	require.Equal(t, []string{buttons.GroupStealth, buttons.GroupHelp}, keys())
+	require.Equal(t, []string{buttons.GroupStealth, buttons.GroupHint, buttons.GroupHelp}, keys())
 	require.Equal(t, []string{"hood"}, keys(buttons.GroupStealth), "Sneak and Shadow are not allowed in a fight; Hood is")
 }
 
 // Every verb More runs is a registered command, so fightAllows reads a real
 // flag, and every built item's line runs one of its entry's verbs.
 func TestMore_EveryVerbIsACommand(t *testing.T) {
-	for _, g := range moreGroups {
-		for _, e := range g.entries {
-			for _, verb := range e.verbs {
-				_, ok := userCommands[verb]
-				require.True(t, ok, "%s is a command", verb)
+	// leaves is every entry that is not a group, at any depth.
+	var leaves []moreEntry
+	var collect func(entries []moreEntry)
+	collect = func(entries []moreEntry) {
+		for _, e := range entries {
+			if e.group != nil {
+				collect(e.group)
+				continue
 			}
+			leaves = append(leaves, e)
+		}
+	}
+	collect(moreTop)
+	for _, e := range leaves {
+		require.NotEmpty(t, e.verbs, "%s names its verbs", e.key)
+		for _, verb := range e.verbs {
+			_, ok := userCommands[verb]
+			require.True(t, ok, "%s is a command", verb)
 		}
 	}
 	user, room := hoodFixture(t)
@@ -104,18 +126,124 @@ func TestMore_EveryVerbIsACommand(t *testing.T) {
 	require.True(t, worn, why)
 	s := interactScanOf(interactCtx(user, room))
 	checked := 0
-	for _, g := range moreGroups {
-		for _, e := range g.entries {
-			it, ok := e.item(s)
-			if !ok || it.Line == `` {
-				continue
-			}
-			verb, _, _ := strings.Cut(it.Line, ` `)
-			require.Contains(t, e.verbs, verb, "%s's line runs one of its verbs", e.key)
-			checked++
+	for _, e := range leaves {
+		it, ok := e.item(s)
+		if !ok || it.Line == `` {
+			continue
 		}
+		verb, _, _ := strings.Cut(it.Line, ` `)
+		require.Contains(t, e.verbs, verb, "%s's line runs one of its verbs", e.key)
+		checked++
 	}
 	require.Equal(t, 4, checked, "premise: sneak, hood, hint and help each built a line")
+}
+
+// helpTopicsFixture loads the shipped keywords.yaml and the dogmud help
+// templates, so Help's long level lists what typed help lists.
+func helpTopicsFixture(t *testing.T) {
+	t.Helper()
+	useDogmudTemplates(t)
+	_, here, _, ok := runtime.Caller(0)
+	require.True(t, ok)
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(here), "..", "..", "_datafiles", "world", "dogmud", "keywords.yaml"))
+	require.NoError(t, err)
+	var shipped keywords.Aliases
+	require.NoError(t, yaml.Unmarshal(raw, &shipped))
+	t.Cleanup(keywords.SeedKeywordsForTest(shipped))
+}
+
+// Plan 3b-1a M3 (owner 2026-12-12): Help's long press opens one button per
+// category typed help lists, in the index's order (the template ranges a
+// map, so sorted), then Skills; a category opens its topics, each running
+// help <topic>; admin topics and topics with no page are left out. A tap on
+// Help runs help, and a long press on it is no Press (it opens).
+func TestMore_HelpLongPressOpensTheCategories(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	helpTopicsFixture(t)
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+
+	idx := helpIndexFor(user)
+	wantCats := []string{}
+	for _, cat := range slices.Sorted(maps.Keys(idx.Commands)) {
+		if cat != `` {
+			wantCats = append(wantCats, titleCase(cat))
+		}
+	}
+	wantCats = append(wantCats, `Skills`)
+	require.Greater(t, len(wantCats), 5, "premise: the shipped index has categories")
+
+	ctx := interactCtx(user, room)
+	more := buttons.Open(ctx, buttons.RoleId(user.UserId, buttons.RoleMore), 1, false).Level
+	var helpId string
+	for _, b := range more.Items {
+		if b.Label == "Help" {
+			helpId = b.Id
+			require.True(t, b.Long, "Help carries the short-and-long mark")
+			require.True(t, b.LongOpens)
+			require.False(t, b.Opens, "a tap does not open")
+		}
+	}
+	require.NotEmpty(t, helpId)
+	require.Equal(t, buttons.PressResult{Line: "help", OK: true}, buttons.Press(interactCtx(user, room), helpId, false), "a tap runs help")
+	require.False(t, buttons.Press(interactCtx(user, room), helpId, true).OK, "a long press opens, it runs nothing")
+
+	cats := buttons.Open(interactCtx(user, room), helpId, 2, true).Level
+	labels := []string{}
+	var combatId string
+	for _, b := range cats.Items {
+		labels = append(labels, b.Label)
+		if b.Label == "Combat" {
+			combatId = b.Id
+		}
+	}
+	require.Equal(t, wantCats, labels)
+	require.NotEmpty(t, combatId)
+
+	topics := buttons.Open(interactCtx(user, room), combatId, 3, false).Level
+	require.NotEmpty(t, topics.Items)
+	lines := map[string]bool{}
+	for _, b := range topics.Items {
+		res := buttons.Press(interactCtx(user, room), b.Id, false)
+		require.True(t, res.OK, b.Label)
+		require.Equal(t, "help "+b.Label, res.Line)
+		lines[b.Label] = true
+	}
+	for _, topic := range idx.Commands["combat"] {
+		require.Equal(t, !topic.Missing, lines[topic.Command], "%s: listed exactly when it has a page", topic.Command)
+	}
+	for _, topic := range idx.Admin[``] {
+		require.False(t, lines[topic.Command], "no admin topic")
+	}
+}
+
+// M3: a topic with no help page is left out, and so is an admin topic.
+// Seeded keywords make both cases certain.
+func TestMore_HelpLeavesOutMissingPagesAndAdminTopics(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	useDogmudTemplates(t)
+	t.Cleanup(keywords.SeedKeywordsForTest(keywords.Aliases{Help: map[string]map[string][]string{
+		"command": {"combat": {"attack", "nosuchtopicpage"}, "general": {"nosuchtopicpage2"}},
+		"skill":   {"all": {"skullduggery"}},
+		"admin":   {"all": {"teleport"}},
+	}}))
+	user, room := getTestUserAndRoom(t)
+	s := interactScanOf(interactCtx(user, room))
+	lf, ok := helpLevel(s, nil)
+	require.True(t, ok)
+	keys := []string{}
+	for _, it := range lf.Items {
+		keys = append(keys, it.Key)
+	}
+	require.Equal(t, []string{"combat", helpSkillsKey}, keys, "general holds only a missing page, so it is left out")
+	lf, ok = helpLevel(s, []string{"combat"})
+	require.True(t, ok)
+	require.Len(t, lf.Items, 1)
+	require.Equal(t, "help attack", lf.Items[0].Line)
+	lf, ok = helpLevel(s, []string{helpSkillsKey})
+	require.True(t, ok)
+	require.Equal(t, "help skullduggery", lf.Items[0].Line)
 }
 
 // Hood shows with a worn hooded lantern, as Hood or Unhood by its state; a

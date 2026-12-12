@@ -6,8 +6,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// groupKeys are More's groups in the mockup's order.
-var groupKeys = []string{GroupCharacter, GroupCompanions, GroupRecover, GroupPeople, GroupStealth, GroupHelp}
+// groupKeys are More's top-level items in deck order (plan 3b-1a M2).
+var groupKeys = []string{GroupCharacter, GroupCompanions, GroupRecover, GroupPeople, GroupStealth, GroupHint, GroupHelp}
 
 // groupProbe fills slot with one item per group key and, under each, one
 // item, so the asleep rule can be seen at both depths.
@@ -38,8 +38,9 @@ func levelLabels(ctx *Context, role string, seq int) []string {
 	return labels
 }
 
-// Spec 3b section 2 (R22 on More): asleep, More's level holds only
-// Character, Recover and Help, and a group it hides does not open.
+// Spec 3b section 2 (R22 on More), plan 3b-1a M2: asleep, More's level
+// holds only Character, Recover, Hint and Help, and a group it hides does
+// not open.
 func TestMore_AsleepHoldsOnlyWhatReadsNoRoom(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
 	groupProbe(t, RoleMore)
@@ -48,7 +49,7 @@ func TestMore_AsleepHoldsOnlyWhatReadsNoRoom(t *testing.T) {
 	putToSleep(t, viewer)
 	ctx := ctxFor(viewer, room, upright)
 	require.Equal(t, StateAsleep, ctx.State, "premise: asleep")
-	require.Equal(t, []string{GroupCharacter, GroupRecover, GroupHelp}, levelLabels(ctx, RoleMore, 2))
+	require.Equal(t, []string{GroupCharacter, GroupRecover, GroupHint, GroupHelp}, levelLabels(ctx, RoleMore, 2))
 
 	_, ok := levelNow(ctx, Descriptor{Slot: RoleMore, Path: []string{GroupStealth}, Titles: []string{"More", "Stealth"}})
 	require.False(t, ok, "a hidden group does not open asleep")

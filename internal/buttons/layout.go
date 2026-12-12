@@ -48,6 +48,13 @@ const (
 	// cell, and while its provider shows a face the other-exits button and
 	// the acting cell yield the place (BuildTop).
 	CellStand = `stand`
+	// CellHint is Hint brought forward into Interact's place while the
+	// player sleeps (plan 3b-1a amendment M1, owner 2026-12-12: "I would
+	// just have it replace the interact button"), on every grid, by the
+	// mechanism that brings Wake into the other-exits cell's place: a named
+	// cell on another cell's place, shown only in the state that hides that
+	// cell (asleep Interact is hidden, R22), with its one kind, hint.
+	CellHint = `hint`
 )
 
 // combatCells are the combat state's cells in deck order: Flee, the moves,
@@ -56,13 +63,15 @@ var combatCells = []string{CellFlee, CellMove1, CellMove2, CellMove3, CellMove4,
 
 // cellKinds is the one shortcut kind each named shortcut cell outside row 5
 // takes (K2, K11): the moves combat-move, the contextual slots contextual,
-// the acting cell cancel, the stand cell stand (plan 3e M9). Row 5's cells
-// take any kind from ShortcutKinds.
+// the acting cell cancel, the stand cell stand (plan 3e M9), the asleep
+// Hint cell hint (plan 3b-1a M1). Row 5's cells take any kind from
+// ShortcutKinds.
 var cellKinds = map[string]string{
 	CellMove1: `combat-move`, CellMove2: `combat-move`, CellMove3: `combat-move`, CellMove4: `combat-move`,
 	CellContext1: `contextual`, CellContext2: `contextual`, CellContext3: `contextual`,
 	CellActing: `cancel`,
 	CellStand:  `stand`,
+	CellHint:   `hint`,
 }
 
 // The five fixed buttons (roadmap open question 1; R16).
@@ -77,29 +86,33 @@ const (
 // Roles are the five fixed buttons in deck order.
 var Roles = []string{RoleTarget, RoleInteract, RoleAttack, RoleCast, RoleMore}
 
-// More's groups (spec 3 section 7.5, spec 3b section 2), each the Key and
-// Sub of its item on More's level, in the approved mockup's order. Plan
-// 3b-1a builds Stealth and Help; 3b-1b Companions, Recover and People; 3b-2
-// Character.
+// More's top-level items (spec 3 section 7.5, spec 3b section 2, plan 3b-1a
+// amendment M2), each the Key (and for one that opens, the Sub) of its item
+// on More's level, in deck order: Character, Companions, Recover, People,
+// Stealth, Hint, Help. The groups open a level of their items; Hint is one
+// button that runs hint; Help opens help's topics by category (M3). Plan
+// 3b-1a builds Stealth, Hint and Help; 3b-1b Companions, Recover and People;
+// 3b-2 Character.
 const (
 	GroupCharacter  = `character`
 	GroupCompanions = `companions`
 	GroupRecover    = `recover`
 	GroupPeople     = `people`
 	GroupStealth    = `stealth`
+	GroupHint       = `hint`
 	GroupHelp       = `help`
 )
 
-// moreGroupShown reports whether state shows More's group (spec 3b section
-// 2, R22 applied to More): asleep only Character, Recover and Help, which
-// are built from the player alone; in every other state, every group. The
-// layout decides it, as cellShown hides Interact, so no provider can let a
-// sleeper read who is here.
+// moreGroupShown reports whether state shows More's top-level item group
+// (spec 3b section 2, R22 applied to More): asleep only Character, Recover,
+// Hint and Help, which are built from the player alone; in every other
+// state, every item. The layout decides it, as cellShown hides Interact, so
+// no provider can let a sleeper read who is here.
 func moreGroupShown(state, group string) bool {
 	if state != StateAsleep {
 		return true
 	}
-	return group == GroupCharacter || group == GroupRecover || group == GroupHelp
+	return group == GroupCharacter || group == GroupRecover || group == GroupHint || group == GroupHelp
 }
 
 // shortcutCells are the cells a shortcut provider may fill in 3a-1: the
@@ -107,9 +120,10 @@ func moreGroupShown(state, group string) bool {
 var shortcutCells = []string{CellShortcut1, CellShortcut2}
 
 // ShortcutKinds is the closed list of shortcut providers (R16, guard 6):
-// combat moves, the contextual slots, dropped buffs, Hint, Cancel and the
-// stand cell (plan 3e M9), whose one provider shows Wake while asleep too
-// (plan 3b-0b), so Wake has no kind of its own.
+// combat moves, the contextual slots, dropped buffs, Hint (row 5 awake,
+// Interact's place asleep), Cancel and the stand cell (plan 3e M9), whose
+// one provider shows Wake while asleep too (plan 3b-0b), so Wake has no kind
+// of its own.
 var ShortcutKinds = map[string]bool{
 	`combat-move`:       true,
 	`contextual`:        true,
@@ -120,8 +134,8 @@ var ShortcutKinds = map[string]bool{
 }
 
 // isShortcutCell reports whether slot is a cell a shortcut provider may
-// fill: row 5's two, a combat move or contextual cell, the acting cell or
-// the stand cell.
+// fill: row 5's two, a combat move or contextual cell, the acting cell, the
+// stand cell or the asleep Hint cell.
 func isShortcutCell(slot string) bool {
 	return slices.Contains(shortcutCells, slot) || cellKinds[slot] != ``
 }
@@ -159,13 +173,14 @@ type place struct{ row, col int }
 // West, South, East, Attack, Cast, More. In a fight (plan 3c K1, the
 // approved mockup) Flee takes Up's place, the moves North, Down, West and
 // South, the contextual slots other exits then East; the acting and stand
-// cells are other exits' place (K11, plan 3e M9).
+// cells are other exits' place (K11, plan 3e M9); the asleep Hint cell is
+// Interact's (plan 3b-1a M1).
 var uprightPlaces = map[string]place{
 	CellUp: {0, 0}, CellNorth: {0, 1}, CellDown: {0, 2}, CellOtherExits: {0, 3}, RoleTarget: {0, 4}, RoleInteract: {0, 5},
 	CellWest: {1, 0}, CellSouth: {1, 1}, CellEast: {1, 2}, RoleAttack: {1, 3}, RoleCast: {1, 4}, RoleMore: {1, 5},
 	CellFlee: {0, 0}, CellMove1: {0, 1}, CellMove2: {0, 2}, CellMove3: {1, 0}, CellMove4: {1, 1},
 	CellContext1: {0, 3}, CellContext2: {1, 2},
-	CellActing: {0, 3}, CellStand: {0, 3},
+	CellActing: {0, 3}, CellStand: {0, 3}, CellHint: {0, 5},
 }
 
 // sidewaysPlaces is section 5's sideways phone (R19): rows 1 and 2 the T,
@@ -173,7 +188,8 @@ var uprightPlaces = map[string]place{
 // shortcut cells and the client's Menu. In a fight (K1) Flee takes Up's
 // place, the moves North, Down, West and South, the contextual slots East,
 // then other exits, then row 5's first cell; the acting and stand cells are
-// other exits' place (K11, plan 3e M9).
+// other exits' place (K11, plan 3e M9); the asleep Hint cell is Interact's
+// (plan 3b-1a M1).
 var sidewaysPlaces = map[string]place{
 	CellUp: {0, 0}, CellNorth: {0, 1}, CellDown: {0, 2},
 	CellWest: {1, 0}, CellSouth: {1, 1}, CellEast: {1, 2},
@@ -182,7 +198,7 @@ var sidewaysPlaces = map[string]place{
 	CellShortcut1: {4, 0}, CellShortcut2: {4, 1},
 	CellFlee: {0, 0}, CellMove1: {0, 1}, CellMove2: {0, 2}, CellMove3: {1, 0}, CellMove4: {1, 1},
 	CellContext1: {1, 2}, CellContext2: {2, 0}, CellContext3: {4, 0},
-	CellActing: {2, 0}, CellStand: {2, 0},
+	CellActing: {2, 0}, CellStand: {2, 0}, CellHint: {2, 2},
 }
 
 // CellIndex is the cell the named cell takes on d's grid (row-major,
@@ -219,7 +235,8 @@ func CellIndex(d connections.DeckReport, name string) (int, bool) {
 // fight, because a dropped condition's shortcut stays in combat (spec
 // section 5); the combat cells show in a fight only; Cancel's acting cell
 // shows free only (K11); the stand cell shows free (Stand, plan 3e M9) and
-// asleep (Wake, plan 3b-0b); the choice states
+// asleep (Wake, plan 3b-0b); the asleep Hint cell shows asleep only, in the
+// place Interact leaves (plan 3b-1a M1); the choice states
 // (prompt, pages, dialogue) show none of these cells, their top is
 // choiceTop's.
 func cellShown(state, cell string) bool {
@@ -230,6 +247,8 @@ func cellShown(state, cell string) bool {
 		return state == StateFree
 	case CellStand:
 		return state == StateFree || state == StateAsleep
+	case CellHint:
+		return state == StateAsleep
 	case RoleInteract:
 		// Asleep, Interact's cell is empty: typed play shows a sleeper
 		// nothing of the room, so neither does the deck (owner ruling R22).

@@ -109,7 +109,7 @@ func TestInteract_TheNpcRoom(t *testing.T) {
 	origItems := user.Character.Items
 	user.Character.Items = nil
 	t.Cleanup(func() { user.Character.Items = origItems })
-	require.Equal(t, []string{"look", "talk", "consider", "search", "hint"}, keysOf(t, user, room))
+	require.Equal(t, []string{"look", "talk", "consider", "search"}, keysOf(t, user, room))
 	it := interactItems(t, user, room)
 	require.Equal(t, "look", it["look"].Line)
 	require.Equal(t, "look", it["look"].LongSub, "the long press opens what is here")

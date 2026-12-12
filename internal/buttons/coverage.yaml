@@ -97,8 +97,6 @@ commands:
     home: "Interact > Open > Defuse (Skullduggery 3 and a disarm kit, on any locked lock)"
   - verb: deletecharacter
     typed: "spec 7.5"
-  - verb: discord
-    typed: "a link to the community, shown on request"
   - verb: disenchant
     home: "Interact > Craft > Disenchant (at an enchanting circle)"
   - verb: dismiss
@@ -146,9 +144,9 @@ commands:
   - verb: guild
     typed: "spec 7.5"
   - verb: help
-    home: "More > Help > Help"
+    home: "More > Help (tap for the index; long press for the categories, then a topic)"
   - verb: hint
-    home: "More > Help > Hint"
+    home: "More > Hint (plan 4c moves it to the quest panel)"
   - verb: history
     typed: "an event log, rarely read (owner 2026-11-28)"
   - verb: hood
