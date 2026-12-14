@@ -1,9 +1,11 @@
 package mobcommands
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/conditions"
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/activity"
@@ -48,6 +50,34 @@ func TestMobSit_CastingMobIsRefused(t *testing.T) {
 	_, err := TryCommand("sit", "", 100)
 	require.NoError(t, err)
 	require.True(t, mob.Character.IsStanding(), "a casting mob must not sit, state %v", mob.Character.Position.State())
+}
+
+// A mob asleep in its seat that runs stand gets up once: the wake hook
+// (mobs.OnSleeperWoken) stands the sitter, and stand's own seat branch then
+// finds it standing and says nothing more (plan 3b-1b Task 10 addendum B).
+func TestMobStand_SeatedSleeperStandsOnce(t *testing.T) {
+	cleanup := seedAllRegistries()
+	defer cleanup()
+	defer conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		15: {ConditionId: 15, Name: "Sleeping", TriggerCount: 1000000,
+			Flags: []conditions.Flag{conditions.Sleeping, conditions.CancelOnAction, conditions.CancelOnDamage}},
+	})()
+	mob := mobs.GetInstance(100)
+	require.NotNil(t, mob)
+	require.NoError(t, mob.Character.Validate())
+	mob.Character.IsMob, mob.Character.MobInstanceId = true, 100
+	_, err := TryCommand("sit", "", 100)
+	require.NoError(t, err)
+	require.True(t, mob.Character.IsSitting(), "premise: seated")
+	require.NoError(t, mob.Character.AddCondition(15, false))
+	events.DrainQueuedMessagesForTest(1)
+
+	_, err = TryCommand("stand", "", 100)
+	require.NoError(t, err)
+	require.False(t, mob.Character.HasConditionFlag(conditions.Sleeping), "stand wakes the mob")
+	require.True(t, mob.Character.IsStanding(), "and gets it up")
+	require.Equal(t, 1, strings.Count(strings.Join(events.DrainQueuedMessagesForTest(1), "\n"), "stands up."),
+		"one stand line for the watcher")
 }
 
 func TestMobSitAndRestBothSeatAndStandGetsUp(t *testing.T) {

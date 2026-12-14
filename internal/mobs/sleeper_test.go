@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/position"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
@@ -62,4 +64,38 @@ func TestOnSleeperWoken_NoOpForPlayer(t *testing.T) {
 
 	// Should not panic or stamp anything.
 	OnSleeperWoken(&playerChar)
+}
+
+// Addendum B (owner 2026-12-14): the hook runs the registered stander for a
+// seated mob, scheduled or not, and for no one else.
+func TestOnSleeperWoken_StandsOnlyASeatedMob(t *testing.T) {
+	var stood []int
+	SetWokenSitterStander(func(m *Mob) { stood = append(stood, m.InstanceId) })
+	defer SetWokenSitterStander(nil)
+
+	r := state.TransitionReason{Trigger: "test"}
+	for id, seat := range map[int]func(*position.Machine) error{
+		99990: func(p *position.Machine) error { return p.TransitionToSitting(r) },
+		99991: func(p *position.Machine) error { return p.TransitionToProne(position.ProneData{}, r) },
+		99992: func(p *position.Machine) error { return nil }, // standing
+	} {
+		mob := &Mob{InstanceId: id}
+		mob.Character.IsMob = true
+		mob.Character.MobInstanceId = id
+		mob.Character.Position = position.NewMachine()
+		if err := seat(mob.Character.Position); err != nil {
+			t.Fatal(err)
+		}
+		SetInstanceForTest(id, mob)
+		defer SetInstanceForTest(id, nil)
+		OnSleeperWoken(&mob.Character)
+	}
+	var player characters.Character
+	player.Position = position.NewMachine()
+	_ = player.Position.TransitionToSitting(r)
+	OnSleeperWoken(&player)
+
+	if len(stood) != 1 || stood[0] != 99990 {
+		t.Errorf("stander ran for %v, want only the seated mob 99990", stood)
+	}
 }

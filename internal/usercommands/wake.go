@@ -30,9 +30,10 @@ import (
 // sight, `figure` or `2.figure` at shapes, nothing with no sight. Every line
 // names each party by its reader's sight (messaging.SendTrio), and waking
 // someone is noisy, so it reveals a hidden waker as shout does. The woken
-// one gets up when sitting (actions.StandFromSitting, free); on the floor
-// they stay down, as standing from there costs stamina that is theirs to
-// spend.
+// one gets up when sitting, free, after the wake lines: a player through
+// actions.StandFromSitting here, a mob through mobs.OnSleeperWoken, which
+// stands a seated mob however it woke. On the floor they stay down, as
+// standing from there costs stamina that is theirs to spend.
 func Wake(rest string, user *users.UserRecord, room *rooms.Room, flags events.EventFlag) (bool, error) {
 	name := strings.TrimSpace(rest)
 	if room == nil {
@@ -59,7 +60,6 @@ func Wake(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 			}
 			wakeIsNoisy(user.Character)
 			m.Character.CancelConditionsWithFlag(conditions.Sleeping)
-			mobs.OnSleeperWoken(&m.Character)
 			if keeperInOwnShop(m) {
 				relightLantern(m, room) // a keeper's lantern went dark while they slept
 			}
@@ -71,7 +71,8 @@ func Wake(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 				Actor: user, ActorId: user.UserId, ActorName: user.Character.Name,
 				ActeeName: m.Character.Name, Room: room,
 			})
-			actions.StandFromSitting(actions.NewMobActorInRoom(m, room))
+			// After the wake lines: a seated mob gets up (addendum B).
+			mobs.OnSleeperWoken(&m.Character)
 			return true, nil
 		}
 	}

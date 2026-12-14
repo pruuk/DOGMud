@@ -5,8 +5,10 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/position"
 )
@@ -96,6 +98,17 @@ func StandFromSitting(actor Actor) bool {
 	}
 	narratePosture(actor, `You stand up.`, `%s stands up.`, true)
 	return true
+}
+
+// init registers standWokenMob as the stand mobs.OnSleeperWoken runs for a
+// seated mob (plan 3b-1b Task 10 addendum B). mobs cannot import actions, so
+// the hook calls back here.
+func init() { mobs.SetWokenSitterStander(standWokenMob) }
+
+// standWokenMob gets a woken, seated mob up through StandFromSitting, its
+// line and room line, in the room it is in.
+func standWokenMob(m *mobs.Mob) {
+	StandFromSitting(NewMobActorInRoom(m, rooms.LoadRoom(m.Character.RoomId)))
 }
 
 // NarrateCombatRise tells the room a sitter leapt up because a fight reached

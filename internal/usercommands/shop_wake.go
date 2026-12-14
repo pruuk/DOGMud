@@ -41,9 +41,9 @@ func relightLantern(m *mobs.Mob, room *rooms.Room) {
 // The customer, if any, reads "<keeper> wakes as you come in." when cameIn
 // (they just walked in) and "<keeper> wakes up." otherwise; the rest of the
 // room reads "<keeper> wakes up.". A nil customer sends no customer line.
+// A keeper asleep in a seat then gets up (mobs.OnSleeperWoken).
 func wakeKeeper(m *mobs.Mob, room *rooms.Room, customer *users.UserRecord, cameIn bool) {
 	m.Character.CancelConditionsWithFlag(conditions.Sleeping)
-	mobs.OnSleeperWoken(&m.Character)
 	relightLantern(m, room)
 	wokeLine := fmt.Sprintf(`<ansi fg="mobname">%s</ansi> wakes up.`, m.Character.Name)
 	exclude := []int{}
@@ -58,6 +58,8 @@ func wakeKeeper(m *mobs.Mob, room *rooms.Room, customer *users.UserRecord, cameI
 	if room != nil {
 		room.SendText(messaging.CategoryMobEmote, wokeLine, exclude...)
 	}
+	// After the wake lines: a seated keeper gets up (addendum B).
+	mobs.OnSleeperWoken(&m.Character)
 }
 
 // keeperInOwnShop reports whether m is a shopkeeper standing in the home

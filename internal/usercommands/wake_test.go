@@ -53,14 +53,12 @@ func seatOrFloor(t *testing.T, m **position.Machine, want position.State) {
 // asleep on the floor stays down, as standing from there costs stamina that
 // is theirs to spend.
 func TestWakeByName_SitterStandsTheFloorStaysDown(t *testing.T) {
-	shop, marn, kesh := shopScene(t)
-	seatOrFloor(t, &marn.Character.Position, position.Sitting)
+	shop, marn, kesh := seatedMarn(t, position.Sitting)
 	_, _ = Wake(`marn`, kesh, shop, 0)
 	require.False(t, marn.Character.HasConditionFlag(conditions.Sleeping))
 	require.True(t, marn.Character.IsStanding(), "a mob woken seated gets up")
 
-	shop, marn, kesh = shopScene(t)
-	seatOrFloor(t, &marn.Character.Position, position.Prone)
+	shop, marn, kesh = seatedMarn(t, position.Prone)
 	_, _ = Wake(`marn`, kesh, shop, 0)
 	require.False(t, marn.Character.HasConditionFlag(conditions.Sleeping))
 	require.True(t, marn.Character.IsProne(), "a mob woken on the floor stays down")
