@@ -268,6 +268,7 @@ func TestApplySchedulePlan_WakeStandsASeatedSleeper(t *testing.T) {
 			mob := &mobs.Mob{ScheduleId: "sleepy_test"}
 			mob.Character.RoomId = roomId
 			mob.Character.Conditions = conditions.New()
+			mob.Character.Health = 10
 			mob.Character.Position = position.NewMachine()
 			if err := tc.set(mob.Character.Position); err != nil {
 				t.Fatal(err)
@@ -281,6 +282,9 @@ func TestApplySchedulePlan_WakeStandsASeatedSleeper(t *testing.T) {
 			}
 			if got := mob.Character.Position.State(); got != tc.want {
 				t.Errorf("position %v after the schedule's wake, want %v", got, tc.want)
+			}
+			if mob.Character.GetMiscData("schedule_wake_round") != nil {
+				t.Error("the morning wake stamped the re-sleep grace")
 			}
 		})
 	}

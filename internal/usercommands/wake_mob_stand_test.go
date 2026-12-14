@@ -29,6 +29,7 @@ func seatedMarn(t *testing.T, want position.State) (*rooms.Room, *mobs.Mob, *use
 	shop, marn, kesh := shopScene(t)
 	marn.Character.IsMob = true
 	marn.Character.MobInstanceId = marn.InstanceId
+	marn.Character.Health = 10
 	seatOrFloor(t, &marn.Character.Position, want)
 	events.DrainQueuedMessagesForTest(kesh.UserId)
 	return shop, marn, kesh
@@ -80,6 +81,18 @@ func TestEveryWakeStandsASeatedMob(t *testing.T) {
 			require.Zero(t, standLines(t, told, ``), "no stand line: %q", told)
 		})
 	}
+}
+
+// The shouter reads their own "You shout" before the woken mob stands up
+// (review of addendum B): the typed command, the shouter as reader.
+func TestShoutCommand_SelfLineBeforeTheStand(t *testing.T) {
+	shop, marn, kesh := seatedMarn(t, position.Sitting)
+	_, err := Shout(`hello`, kesh, shop, 0)
+	require.NoError(t, err)
+	told := aimTagPattern.ReplaceAllString(hoodTestText(kesh.UserId), ``)
+	require.True(t, marn.Character.IsStanding(), "the shout got Marn up")
+	require.Equal(t, 1, strings.Count(told, `You shout, "HELLO"`), "one self line: %q", told)
+	require.Equal(t, 1, standLines(t, told, `You shout`), "one stand line, after the self line: %q", told)
 }
 
 // A player woken by a shout stays seated: only wake and stand get a player up.

@@ -1,7 +1,6 @@
 package usercommands
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
@@ -45,10 +44,8 @@ func Shout(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 	// room boundaries, so a forged tag here reaches players who never opted in.
 	rest = util.EscapeAnsiTags(rest)
 
+	// actions.Shout sends the self line, before it wakes anyone.
 	actions.Shout(&actions.UserActor{User: user, Room: room}, rest)
-
-	selfMsg := fmt.Sprintf(`You shout, "<ansi fg="yellow">%s</ansi>"`, rest)
-	user.SendText(messaging.CategoryShout, selfMsg)
 
 	return true, nil
 }

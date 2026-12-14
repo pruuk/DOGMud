@@ -180,13 +180,23 @@ func checkSpeech(t *testing.T, sc *speechScene, player bool, send func(Actor), w
 	speechExpectOne(t, "clear", speechHeard(t, speechClearId), want.clear)
 	speechExpectOne(t, "blind", speechHeard(t, speechBlindId), want.blind)
 	speechExpectOne(t, "deaf", speechHeard(t, speechDeafId), want.deaf)
-	require.Empty(t, speechHeard(t, speechSpeakerId), "the speaker reads its own room line")
+	speakerReadsNoRoomLine(t, speechHeard(t, speechSpeakerId))
 	sc.drain()
 	send(sc.speaker(player, sc.dark))
 	speechExpectOne(t, "shapes", speechHeard(t, speechShapesId), want.shapes)
 	speechExpectOne(t, "dark", speechHeard(t, speechDarkId), want.dark)
-	require.Empty(t, speechHeard(t, speechSpeakerId), "the speaker reads its own room line")
+	speakerReadsNoRoomLine(t, speechHeard(t, speechSpeakerId))
 	sc.drain()
+}
+
+// speakerReadsNoRoomLine checks the speaker read no room line. A player
+// shouter reads only its own "You shout" line, which actions.Shout sends
+// before it wakes the room (so a woken mob's stand line reads after it).
+func speakerReadsNoRoomLine(t *testing.T, got []string) {
+	t.Helper()
+	for _, line := range got {
+		require.True(t, strings.HasPrefix(line, `You shout, "`), "the speaker reads its own room line: %q", got)
+	}
 }
 
 // Rally and warcry are heard: the exact room lines the four wrappers pass

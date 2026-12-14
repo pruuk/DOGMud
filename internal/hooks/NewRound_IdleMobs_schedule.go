@@ -3,7 +3,6 @@ package hooks
 import (
 	"fmt"
 
-	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
@@ -186,15 +185,15 @@ func applySchedulePlan(mob *mobs.Mob, plan schedulePlan) {
 	// Chunk 3.3: wake first, clearing stale sleep from a prior sleep segment.
 	// A mob woken seated gets up, free, as `wake <name>` stands it (owner
 	// 2026-12-14); on the floor it stays down. A mob already awake keeps its
-	// seat: the wake is for the one woken. This stands the mob itself rather
-	// than through mobs.OnSleeperWoken, which stands a seated mob the same
-	// way but also stamps schedule_wake_round, the grace that holds off
-	// re-sleep after a rousing; the morning wake is no rousing.
+	// seat: the wake is for the one woken. mobs.StandWokenSitter, not
+	// mobs.OnSleeperWoken: the hook also stamps schedule_wake_round, the
+	// grace that holds off re-sleep after a rousing, and the morning wake is
+	// no rousing.
 	if plan.WantsWake {
 		wasAsleep := mob.Character.HasConditionFlag(conditions.Sleeping)
 		mob.Character.CancelConditionsWithFlag(conditions.Sleeping)
 		if wasAsleep {
-			actions.StandFromSitting(actions.NewMobActorInRoom(mob, rooms.LoadRoom(mob.Character.RoomId)))
+			mobs.StandWokenSitter(mob)
 		}
 	}
 

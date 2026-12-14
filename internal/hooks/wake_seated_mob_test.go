@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
@@ -57,6 +58,21 @@ func sleepingMobBesideUser1(t *testing.T, want position.State) *mobs.Mob {
 	return m
 }
 
+// A lethal hit or tick on a seated sleeper queues its death and wakes it:
+// a dying mob is never narrated standing up (review of addendum B).
+func TestWakeSeatedMob_ALethalHitPrintsNoStand(t *testing.T) {
+	for _, dmg := range []int{50, 60} { // to zero exactly, and past it
+		m := sleepingMobBesideUser1(t, position.Sitting)
+		m.Character.ApplyHarm(characters.PoolHealth, dmg, state.ActorRef{})
+		require.True(t, m.Character.DeathQueued, "premise: the hit of %d queued the death", dmg)
+		cancelDamageConditions(&m.Character)
+		PruneConditions(events.NewTurn{TurnNumber: 1})
+		told := strings.Join(drainPlain(1), "\n")
+		require.NotContains(t, told, "stands up", "damage %d: a dying mob does not stand", dmg)
+		require.False(t, m.Character.IsStanding(), "damage %d: still seated", dmg)
+	}
+}
+
 func TestWakeSeatedMob_HooksPaths(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -64,8 +80,11 @@ func TestWakeSeatedMob_HooksPaths(t *testing.T) {
 	}{
 		{"damage", func(t *testing.T, m *mobs.Mob) { cancelDamageConditions(&m.Character) }},
 		{"the sleep runs out", func(t *testing.T, m *mobs.Mob) {
+			m.ScheduleId = "wake_seated_test" // the hook would stamp a scheduled mob
 			expire(t, m.Character.Conditions.List, wakeSeatedSleepId)
 			PruneConditions(events.NewTurn{TurnNumber: 1})
+			require.Nil(t, m.Character.GetMiscData("schedule_wake_round"),
+				"a sleep that ran out stamps no re-sleep grace")
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

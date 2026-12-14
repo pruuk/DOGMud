@@ -1813,10 +1813,13 @@ and a guard in `actions_test.go` keeps `sit` and `rest` out of
 - `StandFromSitting(actor) bool` stands a sitter for free
   (`TriggerStandCommand`), "You stand up." / "X stands up."; false and silent
   for anyone not sitting. Called by both `stand` commands before their
-  knockdown path, by `wake <player>`, by the schedule's morning wake, and,
-  through `sit.go`'s `init` (`mobs.SetWokenSitterStander(standWokenMob)`),
-  by `mobs.OnSleeperWoken` for every woken seated mob (plan 3b-1b Task 10
-  addendum B). A room move (walking included) stands a sitter silently
+  knockdown path, by `wake <player>`, and, through `standWokenMob`, which
+  `sit.go`'s `init` registers (`mobs.SetWokenSitterStander`), by
+  `mobs.StandWokenSitter` for every woken seated mob: `mobs.OnSleeperWoken`,
+  the schedule's morning wake and the prune pass (plan 3b-1b Task 10
+  addendum B).
+- `Shout` sends a player shouter's own "You shout" line itself, before it
+  wakes the room, so a woken mob's stand line reads after it. A room move (walking included) stands a sitter silently
   in the rooms choke points instead (`Character.StandForMove`).
 - `NarrateCombatRise(actor)` is "You leap to your feet!" / "X leaps up!",
   called by the hooks Position observer when combat stands a sitter

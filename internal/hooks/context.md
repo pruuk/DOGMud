@@ -709,13 +709,14 @@ func HandleIdleMobs(e events.Event) events.ListenerReturn {
   toward the segment `target_room`, falls back to `pathto home` after
   `ScheduleMaxPathRetries` consecutive failed path attempts. Leaving a
   sleeping segment (`WantsWake`) cancels Sleeping and, for a mob that was
-  asleep and sitting, stands it free (`actions.StandFromSitting`, owner
+  asleep and sitting, stands it free (`mobs.StandWokenSitter`, owner
   2026-12-14); a mob on the floor stays down. It does not go through
   `mobs.OnSleeperWoken`, which would also stamp the re-sleep grace.
-- `NewTurn_PruneConditions.go`: `wokenSeated` sends a mob whose Sleeping
-  record this prune dropped through `mobs.OnSleeperWoken` when it is still
-  seated, alive and out of a fight (a sleep that ran out on its own; plan
-  3b-1b Task 10 addendum B). Every other wake already stood the sitter.
+- `NewTurn_PruneConditions.go`: `wokenSeated` gets up a mob whose Sleeping
+  record this prune dropped when it is still seated and out of a fight,
+  through `mobs.StandWokenSitter` (no grace stamp; a dying mob stays
+  seated). It catches a sleep that ran out on its own and any cancel that
+  skipped `mobs.OnSleeperWoken` (plan 3b-1b Task 10 addendum B).
 - `shopHasCustomer(mob)` (owner 2026-11-07): a shopkeeper in their own shop
   (`mob.HasShop()` and in `HomeRoomId`) does not doze off while a player who
   is not hidden is in the room; once the room has none and the wake grace has

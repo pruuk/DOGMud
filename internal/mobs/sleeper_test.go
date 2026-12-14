@@ -82,6 +82,7 @@ func TestOnSleeperWoken_StandsOnlyASeatedMob(t *testing.T) {
 		mob := &Mob{InstanceId: id}
 		mob.Character.IsMob = true
 		mob.Character.MobInstanceId = id
+		mob.Character.Health = 10
 		mob.Character.Position = position.NewMachine()
 		if err := seat(mob.Character.Position); err != nil {
 			t.Fatal(err)
@@ -97,5 +98,24 @@ func TestOnSleeperWoken_StandsOnlyASeatedMob(t *testing.T) {
 
 	if len(stood) != 1 || stood[0] != 99990 {
 		t.Errorf("stander ran for %v, want only the seated mob 99990", stood)
+	}
+
+	// A seated mob whose death is queued, or at no health, is never stood.
+	for i, kill := range []func(c *characters.Character){
+		func(c *characters.Character) { c.DeathQueued = true },
+		func(c *characters.Character) { c.Health = 0 },
+	} {
+		id := 99993 + i
+		mob := &Mob{InstanceId: id}
+		mob.Character.IsMob, mob.Character.MobInstanceId, mob.Character.Health = true, id, 10
+		mob.Character.Position = position.NewMachine()
+		_ = mob.Character.Position.TransitionToSitting(r)
+		kill(&mob.Character)
+		SetInstanceForTest(id, mob)
+		defer SetInstanceForTest(id, nil)
+		OnSleeperWoken(&mob.Character)
+	}
+	if len(stood) != 1 {
+		t.Errorf("stander ran for a dying mob: %v", stood)
 	}
 }

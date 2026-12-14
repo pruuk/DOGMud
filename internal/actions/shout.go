@@ -22,11 +22,12 @@ type ShoutResult struct {
 // Shout is the one shout body for a player and a mob (sight gates slice 5b):
 // it reveals a hidden shouter (rider 5), sends the room line through
 // sendSpoken (the name by each listener's sight, the words always), sends
-// the anonymous line with the words to every adjacent room, and wakes every
-// sleeper in the room but the shouter.
+// the anonymous line with the words to every adjacent room, sends a player
+// shouter their own "You shout" line, and then wakes every sleeper in the
+// room but the shouter, so a woken mob's stand line reads after the self line.
 //
-// The player wrapper keeps mute, uppercase, drunk text, escaping and the
-// self line; the mob wrapper keeps nothing but this call.
+// The player wrapper keeps mute, uppercase, drunk text and escaping; the mob
+// wrapper keeps nothing but this call.
 func Shout(actor Actor, text string) ShoutResult {
 	char := actor.GetCharacter()
 
@@ -87,6 +88,13 @@ func Shout(actor Actor, text string) ShoutResult {
 			otherRoom.SendText(messaging.CategoryShout, line.Text, line.Exclude...)
 		}
 	})
+
+	// The shouter's own line, before the wakes, so a woken mob's stand line
+	// (mobs.OnSleeperWoken) reads after it. A mob actor's SendText does
+	// nothing.
+	if actor.IsPlayer() {
+		actor.SendText(messaging.CategoryShout, fmt.Sprintf(`You shout, "<ansi fg="yellow">%s</ansi>"`, text))
+	}
 
 	wakeSleepers(actor, room)
 
