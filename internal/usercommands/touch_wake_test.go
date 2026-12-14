@@ -179,7 +179,7 @@ func TestPosture_RowByPosition(t *testing.T) {
 		row  []string
 		up   string // forwardPosture's key, "" for none
 	}{
-		{"standing", func(t *testing.T) { setCombatPositionParallel(c, position.Standing) }, []string{"rest"}, ""},
+		{"standing", func(t *testing.T) { setCombatPositionParallel(c, position.Standing) }, []string{"rest", "sleep"}, ""},
 		{"sitting", func(t *testing.T) {
 			c.Position = position.NewMachine()
 			require.NoError(t, c.Position.TransitionToSitting(r))

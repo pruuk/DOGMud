@@ -44,7 +44,7 @@ func moreKeys(t *testing.T, user *users.UserRecord, room *rooms.Room, path ...st
 
 // Spec 3b section 2, plan 3b-1a M2: More's level is its groups with
 // something in them, then Hint and Help, always; with no skill and no
-// lantern, a standing player has Recover (Rest), Hint and Help. Every item
+// lantern, a standing player has Recover (Rest, Sleep), Hint and Help. Every item
 // speaks.
 func TestMore_HintAndHelpAlwaysStealthWhenItApplies(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
@@ -137,7 +137,7 @@ func TestMore_EveryVerbIsACommand(t *testing.T) {
 		require.Contains(t, e.verbs, verb, "%s's line runs one of its verbs", e.key)
 		checked++
 	}
-	require.Equal(t, 5, checked, "premise: rest, sneak, hood, hint and help each built a line")
+	require.Equal(t, 6, checked, "premise: rest, sleep, sneak, hood, hint and help each built a line")
 }
 
 // helpTopicsFixture loads the shipped keywords.yaml and the dogmud help

@@ -59,8 +59,9 @@ var (
 // dispatcher wakes a sleeper on any command but sit and rest, so `wake` is
 // the line the game tells a sleeper to type); sitting, Sleep then Stand (a
 // free stand, actions.StandFromSitting); prone or supine alone, Stand;
-// standing, Rest. A grapple offers none: stand refuses it and no command
-// ends a hold a player is in (V33).
+// standing, Rest then Sleep (sleep from your feet sits you down first,
+// actions.Sleep; owner 2026-12-14). A grapple offers none: stand refuses it
+// and no command ends a hold a player is in (V33).
 func postureRow(c *characters.Character) []posture {
 	switch {
 	case c == nil:
@@ -72,7 +73,7 @@ func postureRow(c *characters.Character) []posture {
 	case c.IsProne() || c.IsSupine():
 		return []posture{postureStand}
 	case c.IsStanding():
-		return []posture{postureRest}
+		return []posture{postureRest, postureSleep}
 	}
 	return nil
 }

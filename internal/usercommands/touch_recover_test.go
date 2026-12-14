@@ -37,7 +37,7 @@ func TestRecover_PostureRowByPosition(t *testing.T) {
 	forgetDeck(t, user)
 
 	setCombatPositionParallel(c, position.Standing)
-	require.Equal(t, []string{"rest"}, recoverKeys(t, interactCtx(user, room)))
+	require.Equal(t, []string{"rest", "sleep"}, recoverKeys(t, interactCtx(user, room)))
 	c.Position = position.NewMachine()
 	require.NoError(t, c.Position.TransitionToSitting(state.TransitionReason{Trigger: "test"}))
 	require.Equal(t, []string{"sleep", "stand"}, recoverKeys(t, interactCtx(user, room)))
@@ -54,24 +54,38 @@ func TestRecover_PostureRowByPosition(t *testing.T) {
 
 // The posture row walked through the real commands, as a player taps it:
 // Rest sits you down and Recover offers Sleep and Stand; Sleep puts you to
-// sleep and Recover offers Wake; Wake, then Stand, brings Rest back.
+// sleep and Recover offers Wake; Wake gets you up and brings Rest and Sleep
+// back. From your feet, Sleep sits you down and puts you to sleep, and Wake
+// gets you up again (owner 2026-12-14).
 func TestRecover_PostureRowThroughTheCommands(t *testing.T) {
 	user, room := edqScene(t)
 	seedSleep(t)
 	c := user.Character
 	orig := c.Position
 	t.Cleanup(func() { c.Position = orig })
+	t.Cleanup(func() { c.RemoveCondition(sleepConditionId) })
 	forgetDeck(t, user)
 	setCombatPositionParallel(c, position.Standing)
 
-	require.Equal(t, []string{"rest"}, recoverKeys(t, interactCtx(user, room)))
+	require.Equal(t, []string{"rest", "sleep"}, recoverKeys(t, interactCtx(user, room)))
 	t.Log(runLine(t, user, "rest"))
 	require.Equal(t, []string{"sleep", "stand"}, recoverKeys(t, interactCtx(user, room)), "after rest")
 	t.Log(runLine(t, user, "sleep"))
 	require.Equal(t, []string{"wake"}, recoverKeys(t, interactCtx(user, room)), "after sleep")
 	t.Log(runLine(t, user, "wake"))
-	t.Log(runLine(t, user, "stand"))
-	require.Equal(t, []string{"rest"}, recoverKeys(t, interactCtx(user, room)), "after stand")
+	require.True(t, c.IsStanding(), "wake stands a sitter")
+	require.Equal(t, []string{"rest", "sleep"}, recoverKeys(t, interactCtx(user, room)), "after wake")
+
+	lines := runLine(t, user, "sleep")
+	t.Log(lines)
+	require.True(t, c.HasConditionFlag(conditions.Sleeping), "sleep from your feet: asleep")
+	require.True(t, c.IsSitting(), "sleep from your feet: sitting")
+	require.Contains(t, strings.Join(lines, "\n"), "You sit down.", "narrated as rest narrates it")
+	require.Equal(t, []string{"wake"}, recoverKeys(t, interactCtx(user, room)), "after sleep from standing")
+	t.Log(runLine(t, user, "wake"))
+	require.False(t, c.HasConditionFlag(conditions.Sleeping), "woken")
+	require.True(t, c.IsStanding(), "wake gets you up")
+	require.Equal(t, []string{"rest", "sleep"}, recoverKeys(t, interactCtx(user, room)), "after wake")
 }
 
 // A posture button is bound to the position it was built for (B31): Stand
@@ -120,7 +134,7 @@ func TestRecover_EatOrDrinkListsWhatEatTakes(t *testing.T) {
 	user.Character.Items = []items.Item{items.New(edqBreadId), items.New(edqBreadId), items.New(edqTeaId), items.New(edqTonicId)}
 	user.Character.PotionItems = []items.Item{items.New(edqHerbalId)}
 	ctx := interactCtx(user, room)
-	require.Equal(t, []string{"rest", "eat", "quaff"}, recoverKeys(t, ctx))
+	require.Equal(t, []string{"rest", "sleep", "eat", "quaff"}, recoverKeys(t, ctx))
 
 	lf := moreLevel(t, ctx, buttons.GroupRecover, "eat")
 	require.Len(t, lf, 3, "bread x2, tea, Herbal Tea; the tonic is quaff's")

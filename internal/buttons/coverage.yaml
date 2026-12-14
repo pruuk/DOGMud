@@ -300,7 +300,7 @@ commands:
     home: "More > Character > Skills"
     plan: "3b-2"
   - verb: sleep
-    home: "More > Recover > Sleep"
+    home: "More > Recover > Sleep (standing or sitting)"
   - verb: sneak
     home: "More > Stealth > Sneak"
   - verb: sort
