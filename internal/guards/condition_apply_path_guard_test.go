@@ -233,8 +233,9 @@ var conditionApplyPathAllowlist = map[string]string{
 	// reads the start line. The AI companion and the survival planner drink
 	// through it. Re-keyed when the room lines moved to
 	// SendTextVisualHidingNames and their comment grew, and again when the
-	// bare-drink prompt went in above the busy check (2026-10-17) ─────────────
-	"internal/actions/drink.go|400": "potion at its item magnitude scaled by potency, player or mob: the EVENT door (DrinkActor.AddConditionMagnitude reaches users.UserRecord / mobs.Mob AddConditionMagnitude, both queue events.Condition); listed only because arity cannot tell it from the silent character door",
+	// bare-drink prompt went in above the busy check (2026-10-17), and again
+	// when quaff's lookup moved out to FindPotion (plan 3b-1b) ───────────────
+	"internal/actions/drink.go|385": "potion at its item magnitude scaled by potency, player or mob: the EVENT door (DrinkActor.AddConditionMagnitude reaches users.UserRecord / mobs.Mob AddConditionMagnitude, both queue events.Condition); listed only because arity cannot tell it from the silent character door",
 
 	// ── the DrinkActor doors (drink path unification): a.User is a
 	// *users.UserRecord and a.Mob is a *mobs.Mob, whose AddConditionMagnitude

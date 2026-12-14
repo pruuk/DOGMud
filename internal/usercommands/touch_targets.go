@@ -161,7 +161,7 @@ const (
 	holdsStorable                      // storesPile(key) on its pile: storage add still stores a copy of it (carriedPile.holds)
 	holdsStored                        // inStorage(ref): storage still holds a slot with that handle
 	holdsFood                          // eatsPile(key) on its pile: eat still finds an edible copy not gone bad (carriedPile.holds)
-	holdsPotion                        // quaffsPile(key) on its pile: quaff still finds a drinkable copy (carriedPile.holds)
+	holdsPotion                        // quaffsPile(key) on its pile: quaff still finds a drinkable copy not already sustained (carriedPile.holds)
 )
 
 // holds is c's press-time check, built from its tag by the check's own

@@ -6,11 +6,11 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/position"
 	"github.com/GoMudEngine/GoMud/internal/users"
-	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/GoMudEngine/GoMud/internal/uuid"
 	"github.com/stretchr/testify/require"
 )
@@ -210,6 +210,11 @@ func TestRecover_AsleepHoldsWakeAndWhatYouCarry(t *testing.T) {
 	ctx := interactCtx(user, room)
 	require.Equal(t, buttons.StateAsleep, ctx.State, "premise: asleep")
 	require.Equal(t, []string{"wake", "eat", "quaff"}, recoverKeys(t, ctx))
+	bread := moreLevel(t, ctx, buttons.GroupRecover, "eat")
+	require.Len(t, bread, 1, "premise: the bread is listed")
+	runLine(t, user, bread[0].Line)
+	require.False(t, user.Character.HasConditionFlag(conditions.Sleeping), "the tap woke the player")
+	require.Empty(t, user.Character.Items, "and ate the bread")
 }
 
 // In a fight Recover has no posture row: Stand is the Flee cell's (O15,
@@ -239,26 +244,6 @@ func TestRecover_InAFightOnlyQuaff(t *testing.T) {
 	ctx := interactCtx(user, room)
 	require.Equal(t, buttons.StateCombat, ctx.State, "premise: a real fight")
 	require.Equal(t, []string{"quaff"}, recoverKeys(t, ctx), "no Stand: the Flee cell's")
-}
-
-// spoiledFoodForTest is a loaf gone bad: eat_spoiled_test.go's Stale Loaf
-// (playerLoafItemId, its spec and its rounds), made at round 1 with the
-// round count at 1000. Seeding its spec replaces the test item registry
-// until the test ends.
-func spoiledFoodForTest(t *testing.T) items.Item {
-	t.Helper()
-	t.Cleanup(items.SeedItemsForTest(map[int]*items.ItemSpec{
-		playerLoafItemId: {ItemId: playerLoafItemId, Name: "Stale Loaf", NameSimple: "loaf", Type: items.Food,
-			Subtype: items.Edible, Uses: 1,
-			Aging: items.AgingThresholds{FermentRounds: 10, PeakRounds: 20, DecayRounds: 30, SpoilRounds: 40}},
-	}))
-	origRound := util.GetRoundCount()
-	util.SetRoundCountForTest(1000)
-	t.Cleanup(func() { util.SetRoundCountForTest(origRound) })
-	loaf := items.New(playerLoafItemId)
-	loaf.CraftedRound = 1
-	require.True(t, loaf.IsSpoiledFood(util.GetRoundCount()), "premise: the loaf has gone bad")
-	return loaf
 }
 
 // B31: a pile's button is refused once no copy is left, while its level
