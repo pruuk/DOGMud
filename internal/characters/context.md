@@ -1184,6 +1184,12 @@ func (c *Character) ReservationRefusal(p Pool, added int) string
 
 ### Companions (`companions.go`)
 
+`RemoveCompanionRecord(comp)` removes the record `comp` points at (one
+`GetCompanion` returned) and returns a copy, nil when it is not one of the
+character's. `dismiss` removes by it (plan 3b-1b): `RemoveCompanion` takes
+the first record with an instance id, and every companion with no live
+creature shares id 0 (a fallen bonded one).
+
 ```go
 const ManifestationPoolCoefficient = 5
 

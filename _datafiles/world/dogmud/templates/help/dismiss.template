@@ -9,8 +9,9 @@ your companions, releasing them from your service.
   <ansi fg="command">dismiss <name></ansi>    Release the named companion.
 ::
 
-It asks you first, and says what happens to the companion's
-gear. You cannot dismiss a companion during a fight.
+It asks you first. Answer 1 (Yes) to dismiss, or 2 (No) or
+Enter to keep your companion. You cannot dismiss a companion
+during a fight.
 
 <ansi fg="yellow">━━━ WARNING: Betrayal ━━━</ansi>
 
@@ -23,7 +24,8 @@ bond from another room and the creature simply goes back to
 what it was.
 
 Choose the time with care. Charm is the longest channel in the
-game, so a freed slot takes a long time to fill again.
+game, so a freed creature that turns on you is a new enemy you
+cannot quickly replace.
 
 <ansi fg="yellow">━━━ What Happens After ━━━</ansi>
 
