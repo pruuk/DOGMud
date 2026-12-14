@@ -131,7 +131,8 @@ func unboundReason(t *testing.T, room *rooms.Room, line string) (string, bool) {
 
 // itemBinding is one object a level item's press depends on, read from the
 // item's text: a room object ("ref"), an item of one of goldenNames' pools
-// ("pool"), a pack stack named by its pile ref or key ("pile"), a recipe
+// ("pool"), a pack or bandolier stack named by its pile ref or key
+// ("pile"), a recipe
 // ("recipe"), a room noun or found hidden noun by its key ("noun", 3n), or
 // a companion record by the ref its line names it with ("companion", 3b-1b).
 // id names the object by meaning
@@ -210,7 +211,8 @@ func expectedBindings(t *testing.T, it buttons.Item, path []string, seen actions
 			add(itemBinding{`pool`, n})
 		}
 	}
-	// A pack stack (goldenNames' "<pile:N>") its line's pile ref or its key
+	// A pack or bandolier stack (goldenNames' "<pile:N>" or "<pile:bN>") its
+	// line's pile ref or its key
 	// names, read from the canonical text, so a key that starts another
 	// (a Spec override's longer key) never counts for it.
 	named := canonical(it.Line+` `+it.Key, names)
