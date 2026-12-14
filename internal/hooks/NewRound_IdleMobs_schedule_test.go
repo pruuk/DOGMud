@@ -7,6 +7,8 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/position"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
@@ -238,6 +240,60 @@ func TestScheduleTick_WantsWake_OnExitFromSleepSegment(t *testing.T) {
 	plan := scheduleTickPlan(mob, 6)
 	if !plan.WantsWake {
 		t.Errorf("expected WantsWake=true on exit from sleep segment, got %+v", plan)
+	}
+}
+
+// The schedule's morning wake gets a seated sleeper up, free, as `wake
+// <name>` does (owner 2026-12-14); a sleeper on the floor stays down, and a
+// mob already awake keeps its seat (the wake is for the one woken).
+func TestApplySchedulePlan_WakeStandsASeatedSleeper(t *testing.T) {
+	const sleepId, roomId = 9415, 9416
+	t.Cleanup(conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		sleepId: {ConditionId: sleepId, Name: "Test Sleep", TriggerCount: 1000000,
+			Flags: []conditions.Flag{conditions.Sleeping}},
+	}))
+	t.Cleanup(rooms.SeedRoomsForTest(map[int]*rooms.Room{roomId: {RoomId: roomId}}, map[string]*rooms.ZoneConfig{}))
+	r := state.TransitionReason{Trigger: "test"}
+	for _, tc := range []struct {
+		name   string
+		asleep bool
+		set    func(m *position.Machine) error
+		want   position.State
+	}{
+		{"asleep sitting", true, scheduleTestPosition(r, position.Sitting), position.Standing},
+		{"asleep prone", true, scheduleTestPosition(r, position.Prone), position.Prone},
+		{"awake sitting", false, scheduleTestPosition(r, position.Sitting), position.Sitting},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mob := &mobs.Mob{ScheduleId: "sleepy_test"}
+			mob.Character.RoomId = roomId
+			mob.Character.Conditions = conditions.New()
+			mob.Character.Position = position.NewMachine()
+			if err := tc.set(mob.Character.Position); err != nil {
+				t.Fatal(err)
+			}
+			if tc.asleep && !mob.Character.Conditions.AddCondition(sleepId, true) {
+				t.Fatal("premise: asleep")
+			}
+			applySchedulePlan(mob, schedulePlan{HasSchedule: true, WantsWake: true})
+			if mob.Character.HasConditionFlag(conditions.Sleeping) {
+				t.Fatal("the schedule's wake left the mob asleep")
+			}
+			if got := mob.Character.Position.State(); got != tc.want {
+				t.Errorf("position %v after the schedule's wake, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// scheduleTestPosition returns a setter putting a position machine in want:
+// Sitting or Prone.
+func scheduleTestPosition(r state.TransitionReason, want position.State) func(*position.Machine) error {
+	return func(p *position.Machine) error {
+		if want == position.Sitting {
+			return p.TransitionToSitting(r)
+		}
+		return p.TransitionToProne(position.ProneData{}, r)
 	}
 }
 

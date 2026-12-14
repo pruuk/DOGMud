@@ -21,11 +21,11 @@ import (
 // Refusal lines the sit command sends a player. A mob actor's SendText does
 // nothing, so a mob is refused silently.
 const (
-	// SitRefuseAsleep: bare `wake` (usercommands.Wake with no name) does
-	// nothing itself, so typing it runs only the player dispatcher's
-	// cancel-on-action wake. sit and rest are exempt
-	// from that wake (usercommands.keepsSleep), or this line could never be
-	// reached by a player (owner ruling 2026-10-19).
+	// SitRefuseAsleep: typing bare `wake` runs the player dispatcher's
+	// cancel-on-action wake, then gets the player up (usercommands.Wake runs
+	// Stand, owner 2026-12-14). sit and rest are exempt from that wake
+	// (usercommands.keepsSleep), or this line could never be reached by a
+	// player (owner ruling 2026-10-19).
 	SitRefuseAsleep     = `You're asleep. Type 'wake' to wake up.`
 	SitRefuseSitting    = `You're already sitting.`
 	SitRefuseGrappled   = `You're locked in a grapple. You'll need to break free first.`

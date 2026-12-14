@@ -18,17 +18,31 @@ import (
 )
 
 // Wake wakes a sleeper in the room by name (owner 2026-11-07): `wake marn`.
-// Bare `wake` has nothing left to do: a sleeping player is woken by the
-// dispatcher before any command but sit and rest runs (keepsSleep).
+//
+// Bare `wake` gets you up (owner 2026-12-14): it runs Stand, so a sitter
+// stands free and a body on the floor stands for stamina, as `stand`
+// charges. The dispatcher has already woken a sleeping player before any
+// command but sit and rest runs (keepsSleep), and Stand wakes a sleeper
+// itself for a caller that skipped the dispatcher. Awake and standing,
+// there is nothing to get up from and bare wake says nothing, as before.
 //
 // The name aims by sight (#454), as for consider: a typed name at clear
 // sight, `figure` or `2.figure` at shapes, nothing with no sight. Every line
 // names each party by its reader's sight (messaging.SendTrio), and waking
-// someone is noisy, so it reveals a hidden waker as shout does.
+// someone is noisy, so it reveals a hidden waker as shout does. The woken
+// one gets up when sitting (actions.StandFromSitting, free); on the floor
+// they stay down, as standing from there costs stamina that is theirs to
+// spend.
 func Wake(rest string, user *users.UserRecord, room *rooms.Room, flags events.EventFlag) (bool, error) {
 	name := strings.TrimSpace(rest)
-	if name == `` || room == nil {
+	if room == nil {
 		return true, nil
+	}
+	if name == `` {
+		if c := user.Character; !c.HasConditionFlag(conditions.Sleeping) && c.IsStanding() {
+			return true, nil
+		}
+		return Stand(``, user, room, flags)
 	}
 	name, aimRefusal := actions.AimBySight(user.Character, user.UserId, room, name, `wake`)
 	if aimRefusal != `` {
@@ -57,6 +71,7 @@ func Wake(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 				Actor: user, ActorId: user.UserId, ActorName: user.Character.Name,
 				ActeeName: m.Character.Name, Room: room,
 			})
+			actions.StandFromSitting(actions.NewMobActorInRoom(m, room))
 			return true, nil
 		}
 	}
@@ -79,6 +94,7 @@ func Wake(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 				Actee: other, ActeeId: other.UserId, ActeeName: other.Character.Name,
 				Room: room,
 			})
+			actions.StandFromSitting(actions.NewUserActorInRoom(other, room))
 			return true, nil
 		}
 	}
