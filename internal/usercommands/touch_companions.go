@@ -127,8 +127,8 @@ func actionWords(lf buttons.LevelFace) string {
 // companionActions is one companion's level: Look, Assist by its state
 // (keyed by what its press does, "assist on" or "assist off", as Hood and
 // Unhood are, so a press that outlived a state change finds no item of its
-// key in the rebuilt level and is never run as the other), and Dismiss unless dismiss would refuse (dismissRefused) or the player
-// is fighting (fightAllows: dismiss asks first, and no question opens in a
+// key in the rebuilt level and is never run as the other), and Dismiss
+// unless dismiss would refuse (dismissRefused) or the player is fighting (fightAllows: dismiss asks first, and no question opens in a
 // fight), each line naming the companion by ref and each press bound to
 // key. Dismiss's line opens dismiss's own yes/no question, which the deck
 // shows as choice buttons. The level stays open, so Assist relabels in
