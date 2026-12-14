@@ -1147,13 +1147,23 @@ Mobs with `schedule_id:` set follow daily routines authored in
 
 ## Sleeping (chunk 3.3)
 
-- `sleeper.go`: `OnSleeperWoken(c *characters.Character)` — central
-  wake-event hook. Stamps `schedule_wake_round` MiscData for
-  scheduled mobs so the schedule executor's grace cooldown can
-  suppress re-sleep. No-op for players and unscheduled mobs.
+- `sleeper.go`: `OnSleeperWoken(c *characters.Character)`, the central
+  wake-event hook, called after the wake's own lines. For any mob, a seated
+  one gets up, free, narrated once by the stander registered with
+  `SetWokenSitterStander` (package `actions` registers
+  `actions.StandFromSitting` from its `init`, since `actions` imports
+  `mobs` and cannot be called from it); a mob on the floor stays down
+  (owner 2026-12-14, plan 3b-1b Task 10 addendum B). For a scheduled mob it
+  also stamps `schedule_wake_round` MiscData so the schedule executor's
+  grace cooldown can suppress re-sleep. No-op for players: only `wake` and
+  `stand` get a player up.
 - Schedule executor (`internal/hooks/NewRound_IdleMobs_schedule.go`)
   recognizes `activity: sleeping` segments. On entry: `mob.Command("sleep")`
-  once at target. On exit: `CancelConditionsWithFlag(conditions.Sleeping)`.
+  once at target (a standing mob sits first, `actions.Sleep`). On exit:
+  `CancelConditionsWithFlag(conditions.Sleeping)`, then a seated mob stands
+  through `actions.StandFromSitting` directly, not the hook, so the morning
+  wake stamps no grace. A sleep that runs out on its own reaches the hook
+  from the prune pass (`hooks.wokenSeated`).
 - Grace cooldown: after a forced wake the executor reads
   `schedule_wake_round` from MiscData and suppresses re-sleep for
   `ScheduleWakeGraceRounds` rounds (config, default 50).

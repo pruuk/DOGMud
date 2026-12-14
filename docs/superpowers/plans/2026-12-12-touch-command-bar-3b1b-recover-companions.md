@@ -2018,6 +2018,16 @@ coverage `sleep` home "More > Recover > Sleep (standing or sitting)". (6) re-rec
 **Decision taken without asking:** someone else's `wake` (and a mob's schedule) gets a sitter up
 but leaves a lying sleeper down. If wrong: they stand from lying too, paying the stamina.
 
+**Addendum B (owner, 2026-12-14, after the smoke test passed):** asked whether a mob woken any
+other way (a customer walking in, a shout, a light carried in, a failed steal, damage) should
+also get up from its seat, the owner chose "B please": every wake gets a seated mob up. Every
+mob wake path already calls `mobs.OnSleeperWoken` (`shout.go:120`, `steal.go:733`, `go.go:606`,
+`shop_wake.go:45`, `wake.go:61`, `combat_shared_helpers.go:520`, mobcommands `stand.go:28`);
+the schedule's wake (`NewRound_IdleMobs_schedule.go:192`) stands its sleeper already. So the
+stand moves into that one hook for every mob (scheduled or not), narrated once as
+`StandFromSitting` narrates it, and the separate mob stand calls that it makes redundant go.
+Players keep Task 10's rule (only `wake` and `stand` get them up).
+
 ## Interim (P24)
 
 Until 3b-1c, More has no People (party, follow, assist, who's online stay typed). Until 3b-2,

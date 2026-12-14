@@ -38,8 +38,10 @@ The `internal/usercommands` package implements the complete command system for p
   sight, `figure` or `2.figure` at shapes), every line names each party by its
   reader's sight, and a hidden waker is revealed (`wakeIsNoisy`). Waking a
   keeper in their own shop also relights their lantern (`relightLantern`).
-  The woken one gets up when sitting (`actions.StandFromSitting`, free); on
-  the floor they stay down (owner 2026-12-14). Bare `wake` runs `Stand`
+  The woken one gets up when sitting, free, after the wake lines: a player
+  through `actions.StandFromSitting` here, a mob through
+  `mobs.OnSleeperWoken` (which stands a seated mob however it woke,
+  `wakeKeeper` included); on the floor they stay down (owner 2026-12-14). Bare `wake` runs `Stand`
   (owner 2026-12-14): the dispatcher has woken the player already, and
   `Stand` stands a sitter free or a body on the floor for stamina. Awake and
   standing, bare `wake` says nothing.
