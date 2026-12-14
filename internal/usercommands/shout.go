@@ -14,9 +14,9 @@ import (
 )
 
 // Shout keeps the player's own concerns (mute, uppercase, drunk text,
-// escaping, the self line) and hands the rest to actions.Shout: the reveal,
-// the room line with the name by each listener's sight, the line next door,
-// and waking the room (sight gates slice 5b).
+// escaping) and hands the rest to actions.Shout: the reveal, the room line
+// with the name by each listener's sight, the line next door, the shouter's
+// own line, and waking the room (sight gates slice 5b).
 func Shout(rest string, user *users.UserRecord, room *rooms.Room, flags events.EventFlag) (bool, error) {
 
 	if user.Muted {
