@@ -26,7 +26,7 @@ commands:
     home: "Interact > Corpse > Assess"
   - verb: assist
     home: "More > People > Assist"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: attack
     home: "Attack"
   - verb: auction
@@ -80,7 +80,7 @@ commands:
   - verb: companion-unstick
     typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companions
-    home: "More > Companions"
+    home: "More > Companions (the list bare companions prints; it runs the companion command's function, usercommands.go:110)"
     plan: "3b-1b"
   - verb: conditions
     panel: "4d"
@@ -124,7 +124,7 @@ commands:
     home: "Combat: Flee"
   - verb: follow
     home: "More > People > Follow"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: forage
     home: "Interact > Forage"
   - verb: gc
@@ -201,24 +201,24 @@ commands:
     home: "Interact > Shop > Offer"
   - verb: online
     home: "More > People > Who's online"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: party
     home: "More > People"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: party accept
     home: "More > People > Accept"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: party autoattack
     home: "More > People > Auto-assist"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: party chat
     typed: "say and the channels (spec 7.5)"
   - verb: party invite
     home: "More > People > Invite"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: party leave
     home: "More > People > Leave party"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: party say
     typed: "say and the channels (spec 7.5)"
   - verb: password
@@ -375,7 +375,7 @@ commands:
   - verb: venom-coat
     home: "Attack > special moves"
   - verb: wake
-    home: "asleep, the other-exits cell (Wake); plan 3b-1 adds More > Recover (posture row, P10) when it builds Recover"
+    home: "More > Recover > Wake (posture row, P10); asleep, the other-exits cell (Wake)"
   - verb: warcry
     home: "Cast > Rhetoric"
   - verb: weather
