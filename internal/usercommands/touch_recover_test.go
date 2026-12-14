@@ -52,6 +52,28 @@ func TestRecover_PostureRowByPosition(t *testing.T) {
 	require.Equal(t, []string{"wake"}, recoverKeys(t, interactCtx(user, room)), "nothing carried: Wake alone")
 }
 
+// The posture row walked through the real commands, as a player taps it:
+// Rest sits you down and Recover offers Sleep and Stand; Sleep puts you to
+// sleep and Recover offers Wake; Wake, then Stand, brings Rest back.
+func TestRecover_PostureRowThroughTheCommands(t *testing.T) {
+	user, room := edqScene(t)
+	seedSleep(t)
+	c := user.Character
+	orig := c.Position
+	t.Cleanup(func() { c.Position = orig })
+	forgetDeck(t, user)
+	setCombatPositionParallel(c, position.Standing)
+
+	require.Equal(t, []string{"rest"}, recoverKeys(t, interactCtx(user, room)))
+	t.Log(runLine(t, user, "rest"))
+	require.Equal(t, []string{"sleep", "stand"}, recoverKeys(t, interactCtx(user, room)), "after rest")
+	t.Log(runLine(t, user, "sleep"))
+	require.Equal(t, []string{"wake"}, recoverKeys(t, interactCtx(user, room)), "after sleep")
+	t.Log(runLine(t, user, "wake"))
+	t.Log(runLine(t, user, "stand"))
+	require.Equal(t, []string{"rest"}, recoverKeys(t, interactCtx(user, room)), "after stand")
+}
+
 // A posture button is bound to the position it was built for (B31): Stand
 // built while sitting is refused once the player stood, and Stand built
 // prone is refused once a fight starts (postureOffered, R16). Sitting to
