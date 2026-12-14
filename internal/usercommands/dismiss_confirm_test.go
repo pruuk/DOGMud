@@ -14,14 +14,16 @@ import (
 
 // answerPrompt types line at the open question as world.go does
 // (RoutePromptInput, then the prompt's own command runs again).
-func answerPrompt(t *testing.T, user *users.UserRecord, line string) {
+// It returns what the answering run printed.
+func answerPrompt(t *testing.T, user *users.UserRecord, line string) string {
 	t.Helper()
 	require.NotNil(t, user.GetPrompt(), "premise: a question is open")
 	next, had := user.RoutePromptInput(line, true)
 	require.True(t, had)
-	if next != `` {
-		runLine(t, user, next)
+	if next == `` {
+		return ``
 	}
+	return strings.Join(runLine(t, user, next), "\n")
 }
 
 // dismissYes types dismiss name and answers Yes.
@@ -65,7 +67,9 @@ func TestDismiss_NoAndEnterCancel(t *testing.T) {
 	spiritWolves(t, user)
 	for _, line := range []string{"2", ""} {
 		runLine(t, user, "dismiss Spirit Wolf")
-		answerPrompt(t, user, line)
+		out := answerPrompt(t, user, line)
+		require.Contains(t, out, "You keep ", "%q says so", line)
+		require.Contains(t, out, "Spirit Wolf", "%q names the wolf", line)
 		require.Len(t, user.Character.Companions, 2, "%q cancels", line)
 		require.Nil(t, user.GetPrompt())
 	}
@@ -93,7 +97,7 @@ func TestDismiss_AStaleConfirmIsRefused(t *testing.T) {
 	runLine(t, user, "dismiss Spirit Wolf")
 	user.Character.Companions = user.Character.Companions[1:]
 	require.NotNil(t, user.Character.GetCompanion("Spirit Wolf"), "premise: the name finds the other wolf")
-	answerPrompt(t, user, "1")
+	require.Contains(t, answerPrompt(t, user, "1"), "Your companions changed before you answered. Nothing was dismissed.")
 	require.Len(t, user.Character.Companions, 1, "the other wolf stays")
 	require.Nil(t, user.GetPrompt())
 }

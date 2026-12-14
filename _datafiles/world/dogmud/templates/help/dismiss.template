@@ -22,7 +22,7 @@ It only turns on you if you are standing beside it. Sever the
 bond from another room and the creature simply goes back to
 what it was.
 
-Choose the time regardless. Charm is the longest channel in the
+Choose the time with care. Charm is the longest channel in the
 game, so a freed slot takes a long time to fill again.
 
 <ansi fg="yellow">━━━ What Happens After ━━━</ansi>
@@ -47,8 +47,8 @@ Take back what you want to keep BEFORE you dismiss.
 <ansi fg="yellow">━━━ Alternative ━━━</ansi>
 
 If you simply want a companion to stop fighting alongside you
-without releasing it, use <ansi fg="command">companion assist <name></ansi> to
-toggle auto-assist off instead.
+without releasing it, use <ansi fg="command">companion <name> assist off</ansi>
+to turn auto-assist off instead.
 
 ::rows
 <ansi fg="magenta-bold">See also:</ansi>  <ansi fg="command">help manifestation</ansi>, <ansi fg="command">help companion</ansi>

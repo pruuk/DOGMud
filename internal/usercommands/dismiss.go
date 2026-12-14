@@ -20,11 +20,11 @@ import (
 // Dismiss severs the player's bond with a companion.
 // Behavior depends on how the companion came to be bound:
 //   - Charmed (wild animal charmed via the charm spell): the bond-break
-//     is thematically a betrayal — the mob turns hostile and remains in
+//     is thematically a betrayal: the mob turns hostile and remains in
 //     the world as a natural mob.
 //   - Summoned / Conjured / Raised (companions the player created):
 //     these are mage-crafted beings, not independent creatures. Dismiss
-//     dissolves them peacefully — no aggro, immediate despawn.
+//     dissolves them peacefully (no aggro, immediate despawn).
 //   - Bonded (driven by the aicompanion module): refused while the module
 //     drives it, since parting ways is companion-part's business. With the
 //     module switched off it parts peacefully and despawns.
@@ -167,7 +167,7 @@ func Dismiss(rest string, user *users.UserRecord,
 	}
 
 	if mob == nil {
-		// Companion is offline / already gone — just clean up the record.
+		// Companion is offline or already gone: just clean up the record.
 		user.Character.RemoveCompanionRecord(comp)
 		publishReleasedReservation(user)
 		user.SendText(messaging.CategorySystem, fmt.Sprintf(
@@ -215,7 +215,7 @@ func Dismiss(rest string, user *users.UserRecord,
 	}
 
 	if isPlayerCrafted {
-		// Mage-crafted companion dissolves peacefully — no aggro, immediate despawn.
+		// Mage-crafted companion dissolves peacefully (no aggro, immediate despawn).
 		user.SendText(messaging.CategorySystem, fmt.Sprintf(
 			`You release <ansi fg="mobname">%s</ansi>. It dissolves back into the energies that shaped it.`,
 			compName,
@@ -232,7 +232,7 @@ func Dismiss(rest string, user *users.UserRecord,
 		return true, nil
 	}
 
-	// Charmed wild creature — the bond-break is a betrayal; it turns hostile.
+	// Charmed wild creature: the bond-break is a betrayal; it turns hostile.
 	user.SendText(messaging.CategorySystem, fmt.Sprintf(
 		`You sever the bond with <ansi fg="mobname">%s</ansi>.`,
 		compName,
@@ -255,7 +255,7 @@ func Dismiss(rest string, user *users.UserRecord,
 		)))
 	}
 
-	// Room message (exclude the dismissing player — they already saw it).
+	// Room message (exclude the dismissing player, who already saw it).
 	room.SendTextVisual(messaging.CategoryMobEmote,
 		fmt.Sprintf(
 			`<ansi fg="username">%s</ansi> dismisses `+
