@@ -56,6 +56,7 @@ type moreEntry struct {
 // moreTop is More's level in deck order (M2): the groups, then Hint and
 // Help (owner 2026-12-12: "just nest it directly under more for now").
 var moreTop = []moreEntry{
+	{key: buttons.GroupCompanions, verbs: []string{`companion`, `dismiss`}, item: companionsItem, level: companionsLevel},
 	{key: buttons.GroupRecover, label: `Recover`, group: []moreEntry{
 		{key: postureRest.key, verbs: []string{`rest`}, item: postureItem(postureRest)},
 		{key: postureSleep.key, verbs: []string{`sleep`}, item: postureItem(postureSleep)},
