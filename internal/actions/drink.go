@@ -220,22 +220,7 @@ func Quaff(actor DrinkActor, rest string) DrinkResult {
 		return DrinkResult{Refusal: DrinkRefuseGrappled}
 	}
 
-	// Search bandolier first (oldest first), then backpack. The backpack
-	// pass is drinkable-first (skip same-noun non-drinkables) with an
-	// unfiltered fallback so the "can't drink that" rejection still fires
-	// when nothing drinkable matches.
-	fromBandolier := false
-	matchItem, found := char.FindInPotions(rest)
-	if found {
-		fromBandolier = true
-	} else {
-		matchItem, found = char.FindInBackpackWhere(rest, func(it items.Item) bool {
-			return it.GetSpec().Subtype == items.Drinkable
-		})
-		if !found {
-			matchItem, found = char.FindInBackpack(rest)
-		}
-	}
+	matchItem, fromBandolier, found := FindPotion(char, rest)
 
 	if !found {
 		refusal.NotCarrying(actor, rest)
@@ -517,6 +502,32 @@ func Quaff(actor DrinkActor, rest string) DrinkResult {
 	}
 
 	return DrinkResult{Drank: true, ItemId: matchItem.ItemId}
+}
+
+// FindPotion resolves name for quaff: the bandolier first (oldest first),
+// then the backpack, drinkable first with an unfiltered fallback so the
+// "can't quaff that" refusal still fires when nothing drinkable matches.
+// fromBandolier says which store to consume from. Quaff and the touch
+// deck's Quaff press check (plan 3b-1b) both read it.
+func FindPotion(char *characters.Character, name string) (matchItem items.Item, fromBandolier bool, found bool) {
+	if it, ok := char.FindInPotions(name); ok {
+		return it, true, true
+	}
+	if it, ok := char.FindInBackpackWhere(name, func(it items.Item) bool {
+		return it.GetSpec().Subtype == items.Drinkable
+	}); ok {
+		return it, false, true
+	}
+	it, ok := char.FindInBackpack(name)
+	return it, false, ok
+}
+
+// QuaffTakes reports whether quaff takes it once FindPotion found it: a
+// drinkable item whose effect a worn ambient bandolier does not already
+// sustain (Quaff refuses that one, #794). FirstHealingPotion and the touch
+// deck's Quaff list read it (plan 3b-1b).
+func QuaffTakes(char *characters.Character, it items.Item) bool {
+	return it.GetSpec().Subtype == items.Drinkable && !char.BandolierSustainsAny(it.GetSpec().ConditionIds)
 }
 
 // emitSilentMutationGained queues a Gained event for a Bloom or Phial grant

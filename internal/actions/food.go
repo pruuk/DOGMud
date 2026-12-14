@@ -49,7 +49,7 @@ func ConsumeFood(actor Actor, verb string, rest string) {
 		return
 	}
 
-	matchItem, fromBandolier, found := findFood(char, rest)
+	matchItem, fromBandolier, found := FindFood(char, rest)
 	if !found {
 		refusal.NotCarrying(actor, rest)
 		return
@@ -141,14 +141,15 @@ func ConsumeFood(actor Actor, verb string, rest string) {
 	}
 }
 
-// findFood resolves name for the food body: edible in the pack, then edible in
+// FindFood resolves name for the food body: edible in the pack, then edible in
 // the bandolier (where a Herbal Tea bought while it was a potion may still
 // sit; it was retyped a drink in #375 phase 7), then a potion in either, then
 // anything else carried, so the refusals still fire when nothing edible
 // matches. An edible match always wins, so `drink tea` drinks the tea even with
 // a "Lake-tonic of Steady Hand" beside it. fromBandolier says which store to
-// consume from.
-func findFood(char *characters.Character, name string) (matchItem items.Item, fromBandolier bool, found bool) {
+// consume from. The touch deck's Eat or drink press check reads it too (plan
+// 3b-1b).
+func FindFood(char *characters.Character, name string) (matchItem items.Item, fromBandolier bool, found bool) {
 	isEdible := func(it items.Item) bool { return it.GetSpec().Subtype == items.Edible }
 	isPotion := func(it items.Item) bool { return it.GetSpec().Subtype == items.Drinkable }
 
@@ -161,4 +162,11 @@ func findFood(char *characters.Character, name string) (matchItem items.Item, fr
 		}
 	}
 	return items.Item{}, false, false
+}
+
+// EatTakes reports whether eat and drink take it once FindFood found it:
+// an edible item not gone bad (ConsumeFood refuses anything else). The
+// touch deck's Eat or drink list reads it (plan 3b-1b).
+func EatTakes(it items.Item, now uint64) bool {
+	return it.GetSpec().Subtype == items.Edible && !it.IsSpoiledFood(now)
 }

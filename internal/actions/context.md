@@ -111,7 +111,9 @@ event (`questengine.NotifyCommand`, naming the food with `TargetItem`) after
 the meal's conditions are applied; both verbs raise `eat`, a mob raises nothing
 (`internal/usercommands/eat_quest_event_test.go`).
 
-The lookup (`findFood`), in order: edible in the pack, edible in the bandolier
+The lookup (`FindFood`, exported for the touch deck's press check) and what it
+takes (`EatTakes(it, now)`: edible and not gone bad, the deck's Eat or drink
+list reads it). The lookup, in order: edible in the pack, edible in the bandolier
 (`Character.FindInPotionsWhere`, oldest first), a potion in either (refused with
 `refusal.QuaffPotion`), anything else carried (the "can't" line), nothing
 (`refusal.NotCarrying`). An edible match always wins, so `drink tea` drinks the
@@ -133,6 +135,13 @@ cooked drink (subtype `edible`) is refused with `refusal.NotAPotion`, naming
 `eat` or `drink`. The narration still reads "You drink the ...". The types keep
 their names (`DrinkActor`, `DrinkResult`, `DrinkRefusal`), and so does the
 condition source `drink`.
+
+Its lookup is `FindPotion(char, name)`: the bandolier first (oldest first),
+then the pack drinkable first with an unfiltered fallback; `fromBandolier`
+says which store to consume from. What it takes is `QuaffTakes(char, it)`: a
+drinkable item a worn ambient bandolier does not already sustain. Both are
+exported for the touch deck's Quaff list and press check (plan 3b-1b), and
+`FirstHealingPotion` (the potion slot) reads `QuaffTakes` too.
 
 - **`DrinkActor`** is `Actor` plus `AddConditionScaled` and
   `AddConditionMagnitude`. It is its own interface, not two new `Actor`

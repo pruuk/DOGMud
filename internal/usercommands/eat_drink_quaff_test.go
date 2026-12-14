@@ -3,6 +3,7 @@ package usercommands
 import (
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -250,4 +251,40 @@ func TestEatRefusesAThrowableInTheBandolierByName(t *testing.T) {
 	told := edqFoodRun(t, user, room, "eat", "tea bomb", nil, []items.Item{items.New(edqTeaBombId)})
 	assert.Contains(t, told, "You can't eat Tea Bomb.")
 	assert.True(t, edqCarries(user, edqTeaBombId))
+}
+
+// FindFood is eat's own lookup (#375 phase 7): an edible copy in the pack
+// before one in the bandolier, a pile ref read first.
+func TestFindFood_PackThenBandolier(t *testing.T) {
+	user, _ := edqScene(t)
+	inBag, inPack := items.New(edqHerbalId), items.New(edqHerbalId)
+	user.Character.PotionItems = []items.Item{inBag}
+	user.Character.Items = []items.Item{inPack}
+	_, ref := pileOf(user, inPack)
+	it, fromBandolier, ok := actions.FindFood(user.Character, ref)
+	require.True(t, ok)
+	require.False(t, fromBandolier, "the pack first")
+	require.Equal(t, inPack.UUID, it.UUID)
+	user.Character.Items = nil
+	it, fromBandolier, ok = actions.FindFood(user.Character, ref)
+	require.True(t, ok)
+	require.True(t, fromBandolier)
+	require.Equal(t, inBag.UUID, it.UUID)
+}
+
+// FindPotion is quaff's own lookup: the bandolier before the pack.
+func TestFindPotion_BandolierThenPack(t *testing.T) {
+	user, _ := edqScene(t)
+	inBag, inPack := items.New(edqTonicId), items.New(edqTonicId)
+	user.Character.PotionItems = []items.Item{inBag}
+	user.Character.Items = []items.Item{inPack}
+	_, ref := pileOf(user, inPack)
+	it, fromBandolier, ok := actions.FindPotion(user.Character, ref)
+	require.True(t, ok)
+	require.True(t, fromBandolier, "the bandolier first")
+	require.Equal(t, inBag.UUID, it.UUID)
+	user.Character.PotionItems = nil
+	_, fromBandolier, ok = actions.FindPotion(user.Character, ref)
+	require.True(t, ok)
+	require.False(t, fromBandolier)
 }
