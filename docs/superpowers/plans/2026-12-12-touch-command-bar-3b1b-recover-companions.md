@@ -147,6 +147,9 @@ internal/guards), YAML (coverage), Go tests, the touch golden record.
 | Companions sits before Recover, both before Stealth | The layout's group order (J1) and the brief's order | Another order |
 | A new golden scene, "a companion and a meal" | The record and the stale guard must see the new levels with a companion, food in the pack and a potion in the bandolier | Fold them into an existing scene |
 | The owner's hands-on covers Recover; Companions is covered by tests and the playtest goal file, plus the dismiss steps when the tester has a companion (row above) | A character made through `new` has no companion (J59), and owner tests use ordinary play only | An owner step with a character that has a companion |
+| Taken while building, 2026-12-14: Quaff lists a potion even when `quaff` would refuse it for toxicity | Toxicity is a passing state like busy (the busy row above), and the refusal line names the reason | `QuaffTakes` adds the toxicity gate |
+| Taken while building, 2026-12-14 (found in review): Assist's two states are keyed by what the press does (`assist on` / `assist off`), as Hood and Unhood are, so a late tap after the state changed is refused | A press that outlived a state change finds no item of its key in the rebuilt level and is never run as the other | Key Assist once and rely on `assistIs` alone |
+| Taken while building, 2026-12-14: guard 1 (the round trip) does not walk More (since 3b-1a); the new buttons are driven through their real commands by their own tests instead | Widening guard 1 is a guard-wide change; the owner decides it | Guard 1 walks More too |
 
 ## File map
 

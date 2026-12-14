@@ -1,5 +1,12 @@
 # DOGMud Patch Notes
 
+## 2026-12-14: Recover and Companions on the buttons
+
+- On a phone or tablet, More now has Recover: Rest, Sleep, Stand or Wake for where you are, Eat or drink, and Quaff. Each food, drink or potion button shows its picture and how many you have. A tap uses one.
+- If you have companions, More has Companions. Each companion has Look, Assist (on or off) and Dismiss.
+- `dismiss` now asks you first, typed or on the buttons, and says what happens to the companion's gear. Answer Yes to dismiss; No or Enter keeps your companion. You can no longer dismiss a companion during a fight.
+- Fixed: with two companions of the same name, `dismiss 2.<name>` could send away the first one.
+
 ## 2026-12-12: More on the buttons, and the tutorial command
 
 - On a phone or tablet, More now opens. It holds Hint and Help, and Stealth (Sneak, Shadow, and Hood or Unhood) when you have them.
