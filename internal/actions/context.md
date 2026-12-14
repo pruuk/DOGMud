@@ -1856,8 +1856,12 @@ actor is currently in combat (`Aggro != nil`). Idempotent: if the
 actor already has the Sleeping condition, returns `SleepResult.AlreadyAsleep
 = true` with no additional condition applied.
 
+- **From your feet (owner 2026-12-14):** a standing actor sits first through
+  `Sit` (sit's own line and room line), then falls asleep; a sitter or an
+  actor on the floor sleeps where it is. Standing and busy (`IsActing`),
+  sleep is refused with `refusal.WhileBusy(actor, "sleep")`.
 - **Success:** Actor receives condition 15; returns `SleepResult.Success = true`.
-- **Failure (combat):** Returns `Success = false` with messaging.
+- **Failure (combat, or standing and busy):** Returns `Success = false` with messaging.
 - **Messaging:** UserActor receives a "You lie down and close your eyes."
   message; the room sees "<Actor> lies down to sleep." MobActor messaging
   goes to the room only.

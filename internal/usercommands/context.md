@@ -38,6 +38,11 @@ The `internal/usercommands` package implements the complete command system for p
   sight, `figure` or `2.figure` at shapes), every line names each party by its
   reader's sight, and a hidden waker is revealed (`wakeIsNoisy`). Waking a
   keeper in their own shop also relights their lantern (`relightLantern`).
+  The woken one gets up when sitting (`actions.StandFromSitting`, free); on
+  the floor they stay down (owner 2026-12-14). Bare `wake` runs `Stand`
+  (owner 2026-12-14): the dispatcher has woken the player already, and
+  `Stand` stands a sitter free or a body on the floor for stamina. Awake and
+  standing, bare `wake` says nothing.
 - **Observation**: `look`, `inspect`, `consider`, `online` (`who` is its alias in `keywords.yaml`, #421) - Information gathering.
   The admin `online` table swaps Title for UserId, Zone and RoomId (#449).
   Nothing is trimmed: a list wider than the reader, at 80 columns too,
@@ -1583,7 +1588,7 @@ These register providers beside their commands, as Interact does.
   the getting-up entry of `postureRow`. `postureRow` is the one posture
   rule (spec 3b 1.2, plan 3b-1b): the moves the position offers, in More >
   Recover's order (asleep Wake; sitting Sleep, Stand; prone or supine
-  Stand; standing Rest; a grapple none). `forwardPosture` takes its Wake
+  Stand; standing Rest, Sleep; a grapple none). `forwardPosture` takes its Wake
   (key and line `wake`, no edge) or Stand (key and line `stand`, hazard
   edge from `warnIfAtRisk`), so the cell and Recover never disagree. In a
   fight Stand is Flee's cell (3c O15), which wears the same edge; a sleeper in a fight is in the

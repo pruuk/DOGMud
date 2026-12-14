@@ -3,6 +3,7 @@
 ## 2026-12-14: Recover and Companions on the buttons
 
 - On a phone or tablet, More now has Recover: Rest, Sleep, Stand or Wake for where you are, Eat or drink, and Quaff. Each food, drink or potion button shows its picture and how many you have. A tap uses one.
+- `sleep` while standing now sits you down first, then you fall asleep. `wake` now also gets you up: from sitting at no cost, from the ground for stamina, as `stand` does. When you wake someone who is sitting, they get up too. NPCs who wake in the morning get up the same way. Standing, Recover offers Rest and Sleep.
 - If you have companions, More has Companions. Each companion has Look, Assist (on or off) and Dismiss.
 - `dismiss` now asks you first, typed or on the buttons, and says what happens to the companion's gear. Answer Yes to dismiss; No or Enter keeps your companion. You can no longer dismiss a companion during a fight.
 - Fixed: with two companions of the same name, `dismiss 2.<name>` could send away the first one.

@@ -144,7 +144,9 @@ lists, Interact's carried lists (Give, Plant, Sell, Appraise, Offer) and Items (
 ### 1.2 Wake and Stand
 
 - **Wake** fills the stand cell (other exits' place, D26) while the player is asleep. It
-  sends `wake`, which the dispatcher turns into waking (F9). Its fixed home, More > Recover's
+  sends `wake`, which the dispatcher turns into waking (F9), and `wake` then gets the player
+  up as `stand` does (owner 2026-12-14: "Wake also stands going the other direction"; typed
+  play the same). Its fixed home, More > Recover's
   posture row (P10), comes with 3b-1; until then this shortcut is its only button, and the
   coverage row says so.
 - **Stand** stays as built (F8). Asleep, Wake wins the cell; awake and still seated or down,
@@ -189,7 +191,7 @@ interim note says so (P24).
 | Group | Holds |
 |---|---|
 | Companions | each companion you have, by name; a companion opens Look (`companion <name>`), Auto-assist on or off, Dismiss, which asks first, as typed `dismiss` does (owner 2026-12-12). Renaming takes free text and stays typed. Shown only with a companion |
-| Recover | the posture row by position (standing: Rest; sitting: Sleep, Stand; prone or supine: Stand; asleep: Wake, P10; asleep, Eat or drink and Quaff stay when carried (a tap wakes you first, as typing does; owner 2026-12-12, "A")), from the one posture helper (1.2); Eat or drink (your food and drink); Quaff (your potions, bandolier first, F19); dropped buffs to renew (spec 3 7.5 and D6; their fixed home, with the shortcut beside it, as spec 3 has them) |
+| Recover | the posture row by position (standing: Rest, Sleep, where Sleep sits you down first and then puts you to sleep (owner 2026-12-14, "A", typed play the same); sitting: Sleep, Stand; prone or supine: Stand; asleep: Wake, P10; asleep, Eat or drink and Quaff stay when carried (a tap wakes you first, as typing does; owner 2026-12-12, "A")), from the one posture helper (1.2); Eat or drink (your food and drink); Quaff (your potions, bandolier first, F19); dropped buffs to renew (spec 3 7.5 and D6; their fixed home, with the shortcut beside it, as spec 3 has them) |
 | People | Party list, Invite (players you see), Accept (when invited), Leave party, Auto-assist on or off, Follow (lists), Unfollow, Assist, Who's online |
 | Stealth | Sneak, Shadow (rank 3; lists), Hood or Unhood (Skullduggery 1 or a hooded lantern) |
 | Help | Hint (always), Help, ~~Tutorial (while in it)~~ (the `tutorial` command was removed, owner 2026-12-12: "I'd just remove the command entirely") |

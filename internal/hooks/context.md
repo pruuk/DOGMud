@@ -707,7 +707,10 @@ func HandleIdleMobs(e events.Event) events.ListenerReturn {
   On every tick: resolves the current segment via `mobs.CurrentSegment`,
   swaps `mob.IdleCommands` on segment transition, queues a `pathto`
   toward the segment `target_room`, falls back to `pathto home` after
-  `ScheduleMaxPathRetries` consecutive failed path attempts.
+  `ScheduleMaxPathRetries` consecutive failed path attempts. Leaving a
+  sleeping segment (`WantsWake`) cancels Sleeping and, for a mob that was
+  asleep and sitting, stands it free (`actions.StandFromSitting`, owner
+  2026-12-14); a mob on the floor stays down.
 - `shopHasCustomer(mob)` (owner 2026-11-07): a shopkeeper in their own shop
   (`mob.HasShop()` and in `HomeRoomId`) does not doze off while a player who
   is not hidden is in the room; once the room has none and the wake grace has
