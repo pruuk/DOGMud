@@ -167,7 +167,7 @@ func Companion(rest string, user *users.UserRecord,
 func companionKey(c *characters.Character, i int) string {
 	h := fnv.New32a()
 	for _, ci := range c.Companions {
-		fmt.Fprintf(h, "%s\x00%d\x00%s\x00%d\x00", ci.Name, ci.MobId, ci.SourceType, ci.InstanceId)
+		_, _ = fmt.Fprintf(h, "%s\x00%d\x00%s\x00%d\x00", ci.Name, ci.MobId, ci.SourceType, ci.InstanceId) // a hash's Write never fails
 	}
 	return strconv.Itoa(i) + `.` + strconv.FormatUint(uint64(h.Sum32()), 16)
 }
