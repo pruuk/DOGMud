@@ -61,6 +61,8 @@ var moreTop = []moreEntry{
 		{key: postureSleep.key, verbs: []string{`sleep`}, item: postureItem(postureSleep)},
 		{key: postureStand.key, verbs: []string{`stand`}, item: postureItem(postureStand)},
 		{key: postureWake.key, verbs: []string{`wake`}, item: postureItem(postureWake)},
+		{key: `eat`, verbs: []string{`eat`, `drink`}, item: eatItem, level: eatLevel},
+		{key: `quaff`, verbs: []string{`quaff`}, item: quaffItem, level: quaffLevel},
 	}},
 	{key: buttons.GroupStealth, label: `Stealth`, group: []moreEntry{
 		{key: `sneak`, verbs: []string{`sneak`}, item: sneakItem},

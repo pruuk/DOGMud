@@ -47,14 +47,18 @@ func (p carriedPile) place() string {
 }
 
 // holds is the pile's press check (B31): Put in's storesPile, Take out's
-// inStorage on the slot's handle, else carriesPile (a copy is still in the
-// pack).
+// inStorage on the slot's handle, Eat or drink's eatsPile, Quaff's
+// quaffsPile, else carriesPile (a copy is still in the pack).
 func (p carriedPile) holds() func(*buttons.Context) bool {
 	switch p.first.check {
 	case holdsStorable:
 		return storesPile(p.key)
 	case holdsStored:
 		return inStorage(p.first.ref)
+	case holdsFood:
+		return eatsPile(p.key)
+	case holdsPotion:
+		return quaffsPile(p.key)
 	}
 	return carriesPile(p.key)
 }

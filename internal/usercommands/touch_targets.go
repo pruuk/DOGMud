@@ -53,6 +53,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/spells"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/GoMudEngine/GoMud/internal/uuid"
 )
 
@@ -77,13 +78,16 @@ const (
 	tkWornSlot                           // buildSlotCandidates(param), each "<slot>#N", key the item's UUID, no Ref (plan 3d Task 9)
 	tkStorable                           // what storage add stores (storageTakes): the backpack, then the component bag, each with its place (touch 3b-0a Task 8)
 	tkStored                             // storage's slots, each named by its stored item's handle "@<uuid>", key that UUID, count the slot's (touch 3b-0a Task 8)
+	tkFood                               // what eat and drink take (actions.FindFood, actions.EatTakes): the backpack, then the bandolier, each with its place (plan 3b-1b)
+	tkPotion                             // what quaff takes (actions.FindPotion, actions.QuaffTakes): the bandolier, then the backpack, each with its place (plan 3b-1b)
 )
 
 // The places an item list's aria names (pileItem).
 const (
-	placePack    = `in your pack`
-	placeBag     = `in your component bag`
-	placeStorage = `in storage`
+	placePack      = `in your pack`
+	placeBag       = `in your component bag`
+	placeStorage   = `in storage`
+	placeBandolier = `in your bandolier`
 )
 
 // candKey is one candidate scan: a build scans each once.
@@ -134,7 +138,7 @@ type candidate struct {
 	need     messaging.SightDecision // room objects only
 	check    holdsCheck              // the press check it is bound by too (U16), built only when an item is made (holds)
 	idx      int                     // its place in its scan's source: s.locks (tkLock), buildSlotCandidates (tkWornSlot), storage's slots (tkStored)
-	place    string                  // where an item candidate is held, as an aria names it (tkStorable, tkStored); "" the pack
+	place    string                  // where an item candidate is held, as an aria names it (tkStorable, tkStored, tkFood, tkPotion); "" the pack
 	count    int                     // tkStored: how many the slot holds
 	hostile  bool                    // tkFoe: a creature hostile to the player
 	self     bool                    // tkAlly's "You"
@@ -156,6 +160,8 @@ const (
 	holdsNoun                          // hasNoun(ref): the room still has the noun, or the found hidden noun
 	holdsStorable                      // storesPile(key) on its pile: storage add still stores a copy of it (carriedPile.holds)
 	holdsStored                        // inStorage(ref): storage still holds a slot with that handle
+	holdsFood                          // eatsPile(key) on its pile: eat still finds an edible copy not gone bad (carriedPile.holds)
+	holdsPotion                        // quaffsPile(key) on its pile: quaff still finds a drinkable copy (carriedPile.holds)
 )
 
 // holds is c's press-time check, built from its tag by the check's own
@@ -178,8 +184,8 @@ func (c candidate) holds() func(*buttons.Context) bool {
 	case holdsStored:
 		return inStorage(c.ref)
 	}
-	// holdsStorable binds a pile, never one copy: carriedPile.holds builds
-	// it from the pile's key.
+	// holdsStorable, holdsFood and holdsPotion bind a pile, never one copy:
+	// carriedPile.holds builds them from the pile's key.
 	return nil
 }
 
@@ -227,6 +233,12 @@ var ruleBackpack = &targetRule{name: `backpack`, kind: tkCarried}
 var (
 	ruleStorable = &targetRule{name: `storable`, kind: tkStorable}
 	ruleStored   = &targetRule{name: `stored`, kind: tkStored}
+)
+
+// ruleFood and rulePotion are Recover's Eat or drink and Quaff (plan 3b-1b).
+var (
+	ruleFood   = &targetRule{name: `food`, kind: tkFood}
+	rulePotion = &targetRule{name: `potion`, kind: tkPotion}
 )
 
 // containerContentRule is the contents of the container name: the
@@ -997,6 +1009,39 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 				return
 			}
 		}
+	case tkFood, tkPotion:
+		// What eat and drink, or quaff, take (recoverTakes: actions.EatTakes,
+		// actions.QuaffTakes), in the order each command's lookup reads the
+		// places (actions.FindFood: the pack, then the bandolier;
+		// actions.FindPotion: the bandolier, then the pack), each with its
+		// place. A stack in both places is one pile named by the place read
+		// first (pilesOf, the first copy's place), which is where the line
+		// takes from. An item with no spec is skipped, as tkCarried skips
+		// one. The finders cannot share this pool list (they interleave the
+		// places per filter), so TestRecover_EachButtonTakesWhatItNames runs
+		// the real commands both ways: a drift in order or filter fails it.
+		c := s.user.Character
+		pools := []struct {
+			its   []items.Item
+			place string
+		}{{c.Items, placePack}, {c.PotionItems, placeBandolier}}
+		check := holdsFood
+		if k.kind == tkPotion {
+			pools[0], pools[1] = pools[1], pools[0]
+			check = holdsPotion
+		}
+		now := util.GetRoundCount()
+		for _, pool := range pools {
+			for i := range pool.its {
+				it := &pool.its[i]
+				if !it.IsValid() || !recoverTakes(c, *it, k.kind, now) {
+					continue
+				}
+				if !yield(candidate{ref: it.ShorthandId(), item: it, place: pool.place, check: check}) {
+					return
+				}
+			}
+		}
 	}
 }
 
@@ -1290,6 +1335,40 @@ func storesPile(key string) func(*buttons.Context) bool {
 	return func(ctx *buttons.Context) bool {
 		itm, found, _ := storageFindAddable(ctx.User, ref, ctx.Room)
 		return found && storageTakes(itm, ctx.Room.Zone, storageNow())
+	}
+}
+
+// recoverTakes reports whether the command behind kind takes it, by the
+// command's own rule: eat and drink actions.EatTakes, quaff
+// actions.QuaffTakes.
+func recoverTakes(c *characters.Character, it items.Item, kind targetKind, now uint64) bool {
+	if kind == tkPotion {
+		return actions.QuaffTakes(c, it)
+	}
+	return actions.EatTakes(it, now)
+}
+
+// eatsPile is an Eat or drink button's press check (B31): eat still finds
+// a copy of the pile with stack key key and takes it, as the line will
+// (actions.FindFood reads the pile ref in the pack, then the bandolier).
+func eatsPile(key string) func(*buttons.Context) bool {
+	ref := items.PileRef(key)
+	return func(ctx *buttons.Context) bool {
+		c := ctx.User.Character
+		it, _, ok := actions.FindFood(c, ref)
+		return ok && recoverTakes(c, it, tkFood, util.GetRoundCount())
+	}
+}
+
+// quaffsPile is a Quaff button's press check (B31): quaff still finds a
+// copy of the pile with stack key key and takes it, as the line will
+// (actions.FindPotion reads the pile ref in the bandolier, then the pack).
+func quaffsPile(key string) func(*buttons.Context) bool {
+	ref := items.PileRef(key)
+	return func(ctx *buttons.Context) bool {
+		c := ctx.User.Character
+		it, _, ok := actions.FindPotion(c, ref)
+		return ok && recoverTakes(c, it, tkPotion, 0)
 	}
 }
 

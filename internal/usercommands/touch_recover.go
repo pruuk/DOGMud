@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/items"
 )
 
 // More > Recover (spec 3b section 2, plan 3b-1b): the posture row for the
@@ -37,4 +38,56 @@ func postureItem(p posture) func(s *interactScan) (buttons.Item, bool) {
 // stood, and one built before a fight never runs in it.
 func holdsPosture(p posture) func(*buttons.Context) bool {
 	return func(ctx *buttons.Context) bool { return postureOffered(ctx, p) }
+}
+
+// eatItem opens Eat or drink while something eat takes is carried.
+func eatItem(s *interactScan) (buttons.Item, bool) {
+	if s.countOf(ruleFood.key()) == 0 {
+		return buttons.Item{}, false
+	}
+	return buttons.Item{Label: `Eat or drink`, Aria: `Eat or drink something you carry`, Opens: true, Sub: `eat`}, true
+}
+
+// eatLevel lists the food and drink, one button per stack (pilesOf); each
+// line says eat or drink by the item's type, as the game's own line does
+// (actions.ConsumeFood), and names its pile. The level stays open, so a
+// second tap eats another.
+func eatLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
+	if len(rest) != 0 {
+		return buttons.LevelFace{}, false
+	}
+	lf := buttons.LevelFace{Stay: true}
+	for _, p := range pilesOf(s, ruleFood) {
+		verb, action := `eat`, `Eat `
+		if p.st.Item.GetSpec().Type == items.Drink {
+			verb, action = `drink`, `Drink `
+		}
+		it := s.pileItem(p, func(label string) string { return action + label })
+		it.Line = verb + ` ` + p.ref()
+		lf.Items = append(lf.Items, it)
+	}
+	return lf, len(lf.Items) > 0
+}
+
+// quaffItem opens Quaff while a potion is carried.
+func quaffItem(s *interactScan) (buttons.Item, bool) {
+	if s.countOf(rulePotion.key()) == 0 {
+		return buttons.Item{}, false
+	}
+	return buttons.Item{Label: `Quaff`, Aria: `Quaff a potion`, Opens: true, Sub: `quaff`}, true
+}
+
+// quaffLevel lists the potions, the bandolier's first, one button per
+// stack, each line naming its pile. The level stays open.
+func quaffLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
+	if len(rest) != 0 {
+		return buttons.LevelFace{}, false
+	}
+	lf := buttons.LevelFace{Stay: true}
+	for _, p := range pilesOf(s, rulePotion) {
+		it := s.pileItem(p, func(label string) string { return `Quaff ` + label })
+		it.Line = `quaff ` + p.ref()
+		lf.Items = append(lf.Items, it)
+	}
+	return lf, len(lf.Items) > 0
 }
