@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/keywords"
@@ -449,8 +450,10 @@ func TestMore_AsleepListsNothingFromTheRoom(t *testing.T) {
 		})
 		return roomLines, lines
 	}
-	awake, _ := walkMore(interactCtx(user, room))
+	withCompanions(t, user, characters.CompanionInfo{MobId: 9902, Name: "Gravelfist", SourceType: characters.CompanionConjured})
+	awake, awakeLines := walkMore(interactCtx(user, room))
 	require.NotEmpty(t, awake, "premise: awake, Shadow lists who is here")
+	require.Contains(t, awakeLines, `companion Gravelfist`, "premise: awake, Companions lists the companion")
 	fallAsleep(t, user)
 	for _, deck := range []connections.DeckReport{uprightDeck, sidewaysTestDeck, wide} {
 		ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: deck}
@@ -460,5 +463,9 @@ func TestMore_AsleepListsNothingFromTheRoom(t *testing.T) {
 		require.Contains(t, lines, `hint`, "asleep on %dx%d: Help was rendered", deck.Rows, deck.Cols)
 		require.Contains(t, lines, `help`)
 		require.NotContains(t, lines, `sneak`, "Stealth hidden")
+		require.Contains(t, lines, `wake`, "asleep on %dx%d: Recover was rendered", deck.Rows, deck.Cols)
+		for _, l := range lines {
+			require.NotContains(t, l, `companion `, "Companions hidden asleep")
+		}
 	}
 }
