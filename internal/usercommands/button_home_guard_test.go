@@ -252,8 +252,8 @@ func TestButtons_CombatCellsAreShortcutsButFlee(t *testing.T) {
 
 // Guard 6, plan 3e M9: out of a fight, while the player sits, Stand comes
 // forward in its cell as a shortcut whose provider names the "stand" kind
-// from the closed list; the walk skips it, so stand gains no fixed home
-// before plan 3b builds More > Recover, and no command has two.
+// from the closed list; the walk skips it, so stand's one fixed home is
+// More > Recover's posture row (plan 3b-1b), and no command has two.
 func TestButtons_StandIsAShortcutWhileSeated(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
@@ -273,7 +273,7 @@ func TestButtons_StandIsAShortcutWhileSeated(t *testing.T) {
 	})
 	require.True(t, stand, "premise: the stand cell shows while seated")
 	roots := homeRoots(interactCtx(user, room))
-	require.NotContains(t, roots, `stand`, "stand has no fixed home until plan 3b")
+	require.Contains(t, roots, `stand`, "stand's fixed home is More > Recover's posture row (plan 3b-1b)")
 	require.Empty(t, oneHomeViolations(roots))
 }
 
