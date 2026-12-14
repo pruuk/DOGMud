@@ -9,6 +9,9 @@ your companions, releasing them from your service.
   <ansi fg="command">dismiss <name></ansi>    Release the named companion.
 ::
 
+It asks you first, and says what happens to the companion's
+gear. You cannot dismiss a companion during a fight.
+
 <ansi fg="yellow">━━━ WARNING: Betrayal ━━━</ansi>
 
 Dismissing a charmed creature is an act of betrayal. It turns
@@ -20,8 +23,7 @@ bond from another room and the creature simply goes back to
 what it was.
 
 Choose the time regardless. Charm is the longest channel in the
-game, so freeing a slot in the middle of a fight leaves you
-with a new enemy and no time to replace it.
+game, so a freed slot takes a long time to fill again.
 
 <ansi fg="yellow">━━━ What Happens After ━━━</ansi>
 

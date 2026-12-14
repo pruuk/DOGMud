@@ -2,7 +2,9 @@ package usercommands
 
 import (
 	"fmt"
+	"hash/fnv"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
@@ -153,6 +155,43 @@ func Companion(rest string, user *users.UserRecord,
 	}
 
 	return true, nil
+}
+
+// companionKey is c.Companions[i]'s identity: a dismiss question's and the
+// deck's (its level path and press checks, plan 3b-1b). Records carry no
+// id (J51) and twins can match in every field (two fallen bonded
+// companions of one template, J27), so the key is the index with a digest
+// of the whole list: each record's name, template, kind and live instance.
+// Any companion leaving, arriving or moving changes every key. Auto-assist
+// is left out, so toggling it changes none.
+func companionKey(c *characters.Character, i int) string {
+	h := fnv.New32a()
+	for _, ci := range c.Companions {
+		fmt.Fprintf(h, "%s\x00%d\x00%s\x00%d\x00", ci.Name, ci.MobId, ci.SourceType, ci.InstanceId)
+	}
+	return strconv.Itoa(i) + `.` + strconv.FormatUint(uint64(h.Sum32()), 16)
+}
+
+// companionAt is the index of the companion whose companionKey is key; ok
+// false once the list changed.
+func companionAt(c *characters.Character, key string) (int, bool) {
+	for i := range c.Companions {
+		if companionKey(c, i) == key {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+// companionIndex is the index of the record comp points at (one
+// GetCompanion returned), -1 when it is not one of c's.
+func companionIndex(c *characters.Character, comp *characters.CompanionInfo) int {
+	for i := range c.Companions {
+		if &c.Companions[i] == comp {
+			return i
+		}
+	}
+	return -1
 }
 
 // Narrow forms of the companion screens (web client base spec, section 2):

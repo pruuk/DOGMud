@@ -7,6 +7,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/companionai"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/menu"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
@@ -47,9 +48,78 @@ func publishReleasedReservation(user *users.UserRecord) {
 	events.AddToQueue(events.CharacterVitalsChanged{UserId: user.UserId})
 }
 
+// dismissRefused reports whether dismiss refuses comp: a bonded companion
+// while the aicompanion module drives it (companionai.DrivesBonded).
+// Dismiss and the touch deck's Dismiss button both read it.
+func dismissRefused(comp *characters.CompanionInfo) bool {
+	return comp.SourceType == characters.CompanionBonded && companionai.DrivesBonded(comp.MobId)
+}
+
+// dismissQuestion is the yes/no question dismiss asks before it acts,
+// saying truly what happens to the companion's gear. A companion with no
+// live creature is only its record, and the gear saved on the record
+// (CompanionInfo Items, Equipment) goes with it; a summoned, conjured,
+// raised or bonded one is despawned, its instance destroyed with what it
+// carries and wears (mobcommands.Despawn drops nothing); a charmed one,
+// or any other kind, stays in the world with its gear and, beside its
+// owner, turns on them (the same presence test the betrayal uses below).
+func dismissQuestion(user *users.UserRecord, comp *characters.CompanionInfo, mob *mobs.Mob) string {
+	ask := `Dismiss ` + comp.Name + `? `
+	if mob == nil || comp.SourceType == characters.CompanionSummoned || comp.SourceType == characters.CompanionConjured ||
+		comp.SourceType == characters.CompanionRaised || comp.SourceType == characters.CompanionBonded {
+		return ask + `Anything it carries or wears is lost.`
+	}
+	if mob.Character.RoomId == user.Character.RoomId {
+		return ask + `It keeps what it carries and wears, and it will attack you.`
+	}
+	return ask + `It keeps what it carries and wears.`
+}
+
+// confirmDismiss asks dismissQuestion before dismiss acts (owner
+// 2026-12-12: "Both ask"), one path for typing and the deck, whose prompt
+// state shows the answers as choice buttons (plan 3f). It is true once
+// the player answered Yes about this same companion. It is false while the
+// question is open, on No or Enter (cancelled, said), in a fight (no
+// prompt opens; StartPrompt says why), and when the companion list
+// changed before the answer (a stale confirm, said): the key stored at the
+// ask is compared with the record the name finds now (companionKey).
+func confirmDismiss(user *users.UserRecord, rest string, comp *characters.CompanionInfo, mob *mobs.Mob) bool {
+	c := user.Character
+	key := companionKey(c, companionIndex(c, comp))
+	p, _ := user.StartPrompt(`dismiss`, rest)
+	if p == nil {
+		return false
+	}
+	p.NonModal = true
+	if asked, ok := p.Recall(`companion`); !ok {
+		p.Store(`companion`, key)
+	} else if asked != key {
+		user.ClearPrompt()
+		user.SendText(messaging.CategoryRefusal, `Your companions changed before you answered. Nothing was dismissed.`)
+		return false
+	}
+	q := p.AskConfirm(dismissQuestion(user, comp, mob), `Yes`, `No`)
+	if !q.Done {
+		user.SendText(messaging.CategoryScreen, menu.Render(*q.Menu, user.WrapWidth()))
+		return false
+	}
+	user.ClearPrompt()
+	if q.Response != `yes` {
+		user.SendText(messaging.CategorySystem, fmt.Sprintf(`You keep <ansi fg="mobname">%s</ansi>.`, comp.Name))
+		return false
+	}
+	return true
+}
+
 // Syntax: dismiss <name>
+//
+// It asks first (owner 2026-12-12); the question says what happens to the
+// companion's gear. A refusal on the run that answers the question clears
+// the answered prompt (the deferred ClearFinishedPrompt), so none stays open.
 func Dismiss(rest string, user *users.UserRecord,
 	room *rooms.Room, flags events.EventFlag) (bool, error) {
+
+	defer user.ClearFinishedPrompt()
 
 	rest = strings.TrimSpace(rest)
 	if rest == "" {
@@ -82,7 +152,7 @@ func Dismiss(rest string, user *users.UserRecord,
 	// record, and refusing here would leave the owner with no way to end
 	// the bond; with the module on but no profile for this companion,
 	// nothing will ever take it up, and it is the same.
-	if sourceType == characters.CompanionBonded && companionai.DrivesBonded(comp.MobId) {
+	if dismissRefused(comp) {
 		user.SendText(messaging.CategoryRefusal, fmt.Sprintf(
 			`<ansi fg="mobname">%s</ansi> is not yours to dismiss. To part ways, tell them.`,
 			compName,
@@ -92,9 +162,13 @@ func Dismiss(rest string, user *users.UserRecord,
 
 	mob := mobs.GetInstance(instanceId)
 
+	if !confirmDismiss(user, rest, comp, mob) {
+		return true, nil
+	}
+
 	if mob == nil {
 		// Companion is offline / already gone — just clean up the record.
-		user.Character.RemoveCompanion(instanceId)
+		user.Character.RemoveCompanionRecord(comp)
 		publishReleasedReservation(user)
 		user.SendText(messaging.CategorySystem, fmt.Sprintf(
 			`Your bond with <ansi fg="mobname">%s</ansi> fades away.`,
@@ -113,7 +187,7 @@ func Dismiss(rest string, user *users.UserRecord,
 
 	// Remove the companion record before doing anything that might trigger
 	// room-wide combat logic.
-	user.Character.RemoveCompanion(instanceId)
+	user.Character.RemoveCompanionRecord(comp)
 	publishReleasedReservation(user)
 
 	isPlayerCrafted := sourceType == characters.CompanionSummoned ||
