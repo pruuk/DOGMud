@@ -63,6 +63,7 @@ func TestRecover_StalePostureIsRefused(t *testing.T) {
 	ctx := interactCtx(user, room)
 	recover := openPathOn(t, ctx, buttons.RoleMore, "Recover")
 	stand := buttonByAria(t, recover, "Stand up")
+	require.True(t, buttons.Press(ctx.Fresh(), stand.Id, false).OK, "probe: seated, Stand presses")
 	runLine(t, user, "stand")
 	require.Equal(t, buttons.StateFree, ctx.Fresh().State, "premise: the level is still current")
 	require.False(t, buttons.Press(ctx.Fresh(), stand.Id, false).OK, "standing now: the old Stand is stale")
@@ -75,6 +76,7 @@ func TestRecover_StalePostureIsRefused(t *testing.T) {
 		}
 	}
 	require.NotNil(t, prone.Holds, "premise: prone, Recover offers Stand")
+	require.True(t, prone.Holds(interactCtx(user, room)), "probe: prone out of a fight, Stand holds")
 	fight(t, user)
 	setCombatPositionParallel(c, position.Prone)
 	require.Equal(t, buttons.StateCombat, interactCtx(user, room).State, "premise: in a fight")
