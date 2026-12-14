@@ -2,6 +2,7 @@ package usercommands
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
@@ -27,7 +28,10 @@ func companionsItem(s *interactScan) (buttons.Item, bool) {
 // companionRef is the name that finds c.Companions[i] by the command's own
 // lookup (GetCompanion, #865 with N. counting) and its N: the name, or
 // "N.<name>" when an earlier companion answers to it first. ok false when
-// no form finds it; typing could not reach it either.
+// no form finds it, and the deck then drops that companion's button: a
+// name holding '#' would read as GetMatchNumber's "name#N" and find
+// another. Shipped names cannot do that: no mob template's name holds '#',
+// and a nickname is letters only.
 func companionRef(c *characters.Character, i int) (ref string, n int, ok bool) {
 	name := c.Companions[i].Name
 	for n = 1; n <= len(c.Companions); n++ {
@@ -90,7 +94,8 @@ func companionsLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 			}
 			key := companionKey(c, i)
 			lf.Items = append(lf.Items, buttons.Item{Key: `companion:` + ref, Label: label,
-				Aria: label + `: look, assist, dismiss`, Opens: true, Sub: key, Holds: holdsCompanion(key)})
+				Aria: label + `: ` + actionWords(companionActions(ci, ref, key, s.combat)), Opens: true, Sub: key,
+				Holds: holdsCompanion(key)})
 		}
 		return lf, len(lf.Items) > 0
 	case 1:
@@ -107,8 +112,22 @@ func companionsLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	return buttons.LevelFace{}, false
 }
 
-// companionActions is one companion's level: Look, Assist by its state,
-// and Dismiss unless dismiss would refuse (dismissRefused) or the player
+// actionWords names a companion level's actions for its list button's
+// aria, from the level itself ("look, assist, dismiss"), so the aria never
+// names an action the level leaves out.
+func actionWords(lf buttons.LevelFace) string {
+	words := make([]string, 0, len(lf.Items))
+	for _, it := range lf.Items {
+		word, _, _ := strings.Cut(it.Label, `:`)
+		words = append(words, strings.ToLower(word))
+	}
+	return strings.Join(words, `, `)
+}
+
+// companionActions is one companion's level: Look, Assist by its state
+// (keyed by what its press does, "assist on" or "assist off", as Hood and
+// Unhood are, so a press that outlived a state change finds no item of its
+// key in the rebuilt level and is never run as the other), and Dismiss unless dismiss would refuse (dismissRefused) or the player
 // is fighting (fightAllows: dismiss asks first, and no question opens in a
 // fight), each line naming the companion by ref and each press bound to
 // key. Dismiss's line opens dismiss's own yes/no question, which the deck
@@ -118,10 +137,10 @@ func companionsLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 // stay rebuild that no longer builds resets).
 func companionActions(ci *characters.CompanionInfo, ref, key string, fighting bool) buttons.LevelFace {
 	held := holdsCompanion(key)
-	assist := buttons.Item{Key: `assist`, Label: `Assist: off`,
+	assist := buttons.Item{Key: `assist on`, Label: `Assist: off`,
 		Aria: ci.Name + `'s auto-assist is off. Turn it on`, Line: `companion ` + ref + ` assist on`}
 	if ci.AutoAssist {
-		assist = buttons.Item{Key: `assist`, Label: `Assist: on`,
+		assist = buttons.Item{Key: `assist off`, Label: `Assist: on`,
 			Aria: ci.Name + `'s auto-assist is on. Turn it off`, Line: `companion ` + ref + ` assist off`}
 	}
 	assist.Holds = assistIs(key, ci.AutoAssist)

@@ -161,9 +161,64 @@ func TestCompanions_AssistStateAndDismissRule(t *testing.T) {
 		}
 		return out
 	}
-	require.Contains(t, keys(), "dismiss", "no module drives Mara")
+	require.Equal(t, []string{"look", "assist on", "dismiss"}, keys(), "no module drives Mara")
+	require.Equal(t, "Mara: look, assist, dismiss", moreLevel(t, interactCtx(user, room), buttons.GroupCompanions)[0].Aria)
 	drives(t, 9904)
-	require.Equal(t, []string{"look", "assist"}, keys(), "driven: dismiss would refuse, so no Dismiss")
+	require.Equal(t, []string{"look", "assist on"}, keys(), "driven: dismiss would refuse, so no Dismiss")
+	require.Equal(t, "Mara: look, assist", moreLevel(t, interactCtx(user, room), buttons.GroupCompanions)[0].Aria,
+		"the list's aria names only what the level offers")
+}
+
+// The two Assist states are two items (keyed apart, as Hood and Unhood
+// are), so an Assist: on tapped after auto-assist was turned off and a
+// fight began is stale (itemNow finds no "assist off" there), never run
+// as the rebuilt Assist: off, which would turn it back on.
+func TestCompanions_AStaleAssistIsNotRunAsTheOtherAfterAStateChange(t *testing.T) {
+	user, room := edqScene(t)
+	forgetDeck(t, user)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	withCompanions(t, user, characters.CompanionInfo{MobId: 9904, Name: "Mara", SourceType: characters.CompanionBonded, AutoAssist: true})
+	ctx := interactCtx(user, room)
+	mara := openPathOn(t, ctx, buttons.RoleMore, "Companions", "Mara")
+	assist := buttonByAria(t, mara, "Mara's auto-assist is on")
+	require.True(t, buttons.Press(ctx.Fresh(), assist.Id, false).OK, "probe: before the change the press holds")
+	runLine(t, user, "companion Mara assist off")
+	require.False(t, user.Character.Companions[0].AutoAssist, "premise: turned off by typing")
+	fight(t, user)
+	require.True(t, buttons.ExpireLevel(user.UserId), "the state change expires the level")
+	require.False(t, buttons.Press(interactCtx(user, room), assist.Id, false).OK, "the old Assist: on is stale, not an Assist: off")
+}
+
+// Assist relabels in place: auto-assist is not in companionKey, so after a
+// toggle the companion's path still builds and shows the new state.
+func TestCompanions_AssistRelabelsInPlace(t *testing.T) {
+	user, room := edqScene(t)
+	forgetDeck(t, user)
+	withCompanions(t, user, characters.CompanionInfo{MobId: 9902, Name: "Gravelfist", SourceType: characters.CompanionConjured})
+	sub := moreLevel(t, interactCtx(user, room), buttons.GroupCompanions)[0].Sub
+	runLine(t, user, "companion Gravelfist assist on")
+	require.True(t, user.Character.Companions[0].AutoAssist, "premise: turned on")
+	acts := moreLevel(t, interactCtx(user, room), buttons.GroupCompanions, sub)
+	require.NotEmpty(t, acts, "the path built before the toggle still builds")
+	require.Equal(t, "Assist: on", acts[1].Label)
+}
+
+// A twin's N. ref goes through the real command to its own record: the
+// parser cuts " assist on" before GetCompanion, so "2.Spirit Wolf" reaches
+// the second twin and leaves the first alone.
+func TestCompanions_ATwinsRefReachesItsOwnRecord(t *testing.T) {
+	user, room := edqScene(t)
+	forgetDeck(t, user)
+	withCompanions(t, user, twinWolves()...)
+	ctx := interactCtx(user, room)
+	two := openPathOn(t, ctx, buttons.RoleMore, "Companions", "Spirit Wolf #2")
+	assist := buttonByAria(t, two, "Spirit Wolf's auto-assist is off")
+	res := buttons.Press(ctx.Fresh(), assist.Id, false)
+	require.True(t, res.OK)
+	require.Equal(t, "companion 2.Spirit Wolf assist on", res.Line)
+	runLine(t, user, res.Line)
+	require.False(t, user.Character.Companions[0].AutoAssist, "#1 untouched")
+	require.True(t, user.Character.Companions[1].AutoAssist, "#2 turned on")
 }
 
 // Asleep, Companions is hidden (moreGroupShown).
@@ -196,5 +251,6 @@ func TestCompanions_NoDismissInAFight(t *testing.T) {
 	for _, it := range moreLevel(t, ctx, buttons.GroupCompanions, list[0].Sub) {
 		keys = append(keys, it.Key)
 	}
-	require.Equal(t, []string{"look", "assist"}, keys)
+	require.Equal(t, []string{"look", "assist on"}, keys)
+	require.Equal(t, "Gravelfist: look, assist", list[0].Aria, "the list's aria names only what the level offers")
 }
