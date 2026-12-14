@@ -16,7 +16,7 @@ import (
 // Stand wears the hazard edge Cast wears, so the two read as one cue (E8);
 // Wake wears none. In a fight Stand is Flee's cell (plan 3c O15), and a
 // sleeper in a fight is in the combat state, so no Wake shows there. Its
-// fixed home is More > Recover, which plan 3b-1 builds (P24).
+// fixed home is More > Recover's posture row (plan 3b-1b, `postureRow`).
 
 // init registers the stand cell's provider.
 func init() { buttons.Register(standProvider{}) }
@@ -33,14 +33,6 @@ func (standProvider) Slot() string { return buttons.CellStand }
 // Kind is the stand shortcut kind, for Wake and Stand alike.
 func (standProvider) Kind() string { return kindStand }
 
-// standsUp reports whether stand would get c up: c sits (a free stand,
-// actions.StandFromSitting) or lies prone or supine alone (stand's own
-// gate, stand.go). A grapple is not stood out of (stand refuses it, and no
-// command ends a hold a player is in, V33).
-func standsUp(c *characters.Character) bool {
-	return c.IsSitting() || c.IsProne() || c.IsSupine()
-}
-
 // posture is a getting-up button the stand cell can show: its face key
 // (its shortcut id's content key), label, spoken label and line.
 type posture struct {
@@ -53,22 +45,44 @@ var postureWake = posture{key: `wake`, label: `Wake`, aria: `Wake up`, line: `wa
 // postureStand is the stand cell's button while the player sits or lies down.
 var postureStand = posture{key: kindStand, label: `Stand`, aria: `Stand up`, line: `stand`}
 
-// forwardPosture is the one getting-up rule (spec 3b section 1.2): the move
-// that gets c up now, ok false when none does. Asleep, Wake (the dispatcher
-// wakes a sleeper on any command but sit and rest, so `wake` is the line the
-// game itself tells a sleeper to type); awake and seated or down, Stand. The
-// stand cell shows it; More > Recover's posture row (plan 3b-1) calls it for
-// its getting-up entry and adds Rest and Sleep itself, which never come
-// forward into the cell. In a fight the Flee cell's Stand is fleeProvider's
-// (plan 3c O15), not this.
-func forwardPosture(c *characters.Character) (posture, bool) {
+// postureRest and postureSleep are Recover's moves for a player at ease
+// (plan 3b-1b). They never come forward into the stand cell.
+var (
+	postureRest  = posture{key: `rest`, label: `Rest`, aria: `Sit down and rest`, line: `rest`}
+	postureSleep = posture{key: `sleep`, label: `Sleep`, aria: `Lie down and sleep`, line: `sleep`}
+)
+
+// postureRow is the one posture rule (spec 3b section 1.2, P10): the moves
+// c's position offers now, in More > Recover's order. Asleep, Wake (the
+// dispatcher wakes a sleeper on any command but sit and rest, so `wake` is
+// the line the game tells a sleeper to type); sitting, Sleep then Stand (a
+// free stand, actions.StandFromSitting); prone or supine alone, Stand;
+// standing, Rest. A grapple offers none: stand refuses it and no command
+// ends a hold a player is in (V33).
+func postureRow(c *characters.Character) []posture {
 	switch {
 	case c == nil:
-		return posture{}, false
+		return nil
 	case c.HasConditionFlag(conditions.Sleeping):
-		return postureWake, true
-	case standsUp(c):
-		return postureStand, true
+		return []posture{postureWake}
+	case c.IsSitting():
+		return []posture{postureSleep, postureStand}
+	case c.IsProne() || c.IsSupine():
+		return []posture{postureStand}
+	case c.IsStanding():
+		return []posture{postureRest}
+	}
+	return nil
+}
+
+// forwardPosture is postureRow's getting-up entry, Wake or Stand, which the
+// stand cell shows; ok false when the position offers none. In a fight the
+// Flee cell's Stand is fleeProvider's (plan 3c O15), not this.
+func forwardPosture(c *characters.Character) (posture, bool) {
+	for _, p := range postureRow(c) {
+		if p == postureWake || p == postureStand {
+			return p, true
+		}
 	}
 	return posture{}, false
 }

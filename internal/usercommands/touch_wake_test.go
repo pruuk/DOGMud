@@ -154,3 +154,53 @@ func TestWake_AsleepInAFightIsTheCombatState(t *testing.T) {
 	_, ok := standProvider{}.Face(interactCtx(user, room))
 	require.False(t, ok, "fighting: no Wake")
 }
+
+// One posture rule (spec 3b section 1.2, P10): postureRow lists the moves
+// for each position in Recover's order, and the stand cell's move is its
+// getting-up entry. A grapple offers none.
+func TestPosture_RowByPosition(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	seedSleep(t)
+	user, _ := getTestUserAndRoom(t)
+	c := user.Character
+	orig := c.Position
+	t.Cleanup(func() { c.Position = orig })
+	r := state.TransitionReason{Trigger: "test"}
+	keys := func() []string {
+		out := []string{}
+		for _, p := range postureRow(c) {
+			out = append(out, p.key)
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name string
+		set  func(t *testing.T)
+		row  []string
+		up   string // forwardPosture's key, "" for none
+	}{
+		{"standing", func(t *testing.T) { setCombatPositionParallel(c, position.Standing) }, []string{"rest"}, ""},
+		{"sitting", func(t *testing.T) {
+			c.Position = position.NewMachine()
+			require.NoError(t, c.Position.TransitionToSitting(r))
+		}, []string{"sleep", "stand"}, "stand"},
+		{"prone", func(t *testing.T) { setCombatPositionParallel(c, position.Prone) }, []string{"stand"}, "stand"},
+		{"supine", func(t *testing.T) {
+			c.Position = position.NewMachine()
+			require.NoError(t, c.Position.TransitionToSupine(position.SupineData{}, r))
+		}, []string{"stand"}, "stand"},
+		{"clinch", func(t *testing.T) { setCombatPositionParallel(c, position.Clinch) }, []string{}, ""},
+		{"asleep", func(t *testing.T) {
+			setCombatPositionParallel(c, position.Standing)
+			fallAsleep(t, user)
+		}, []string{"wake"}, "wake"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.set(t)
+			require.Equal(t, tc.row, keys())
+			p, ok := forwardPosture(c)
+			require.Equal(t, tc.up != "", ok)
+			require.Equal(t, tc.up, p.key)
+		})
+	}
+}
