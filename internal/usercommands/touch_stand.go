@@ -10,8 +10,9 @@ import (
 // 12, owner rulings E8 and Q1, decision M9; plan 3b-0b). While the player
 // sleeps, Wake comes forward in the other-exits cell (buttons.CellStand);
 // while they sit or lie on the floor awake, Stand does, always: the other
-// exits wait until the player is up. forwardPosture is the one rule that
-// picks between them, and the cell's kind stays `stand` for both. It
+// exits wait until the player is up. forwardPosture, postureRow's
+// getting-up entry, picks between them, and the cell's kind stays `stand`
+// for both. It
 // outranks Cancel's acting cell. While the position puts a cast at risk
 // Stand wears the hazard edge Cast wears, so the two read as one cue (E8);
 // Wake wears none. In a fight Stand is Flee's cell (plan 3c O15), and a
@@ -33,8 +34,9 @@ func (standProvider) Slot() string { return buttons.CellStand }
 // Kind is the stand shortcut kind, for Wake and Stand alike.
 func (standProvider) Kind() string { return kindStand }
 
-// posture is a getting-up button the stand cell can show: its face key
-// (its shortcut id's content key), label, spoken label and line.
+// posture is a move in Recover's posture row, and the stand cell's
+// getting-up button when it is Wake or Stand: its face key (its shortcut
+// id's content key), label, spoken label and line.
 type posture struct {
 	key, label, aria, line string
 }
