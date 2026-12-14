@@ -111,7 +111,9 @@ event (`questengine.NotifyCommand`, naming the food with `TargetItem`) after
 the meal's conditions are applied; both verbs raise `eat`, a mob raises nothing
 (`internal/usercommands/eat_quest_event_test.go`).
 
-The lookup (`findFood`), in order: edible in the pack, edible in the bandolier
+The lookup (`FindFood`, exported for the touch deck's press check) and what it
+takes (`EatTakes(it, now)`: edible and not gone bad, the deck's Eat or drink
+list reads it). The lookup, in order: edible in the pack, edible in the bandolier
 (`Character.FindInPotionsWhere`, oldest first), a potion in either (refused with
 `refusal.QuaffPotion`), anything else carried (the "can't" line), nothing
 (`refusal.NotCarrying`). An edible match always wins, so `drink tea` drinks the
@@ -133,6 +135,13 @@ cooked drink (subtype `edible`) is refused with `refusal.NotAPotion`, naming
 `eat` or `drink`. The narration still reads "You drink the ...". The types keep
 their names (`DrinkActor`, `DrinkResult`, `DrinkRefusal`), and so does the
 condition source `drink`.
+
+Its lookup is `FindPotion(char, name)`: the bandolier first (oldest first),
+then the pack drinkable first with an unfiltered fallback; `fromBandolier`
+says which store to consume from. What it takes is `QuaffTakes(char, it)`: a
+drinkable item a worn ambient bandolier does not already sustain. Both are
+exported for the touch deck's Quaff list and press check (plan 3b-1b), and
+`FirstHealingPotion` (the potion slot) reads `QuaffTakes` too.
 
 - **`DrinkActor`** is `Actor` plus `AddConditionScaled` and
   `AddConditionMagnitude`. It is its own interface, not two new `Actor`
@@ -1804,7 +1813,13 @@ and a guard in `actions_test.go` keeps `sit` and `rest` out of
 - `StandFromSitting(actor) bool` stands a sitter for free
   (`TriggerStandCommand`), "You stand up." / "X stands up."; false and silent
   for anyone not sitting. Called by both `stand` commands before their
-  knockdown path. A room move (walking included) stands a sitter silently
+  knockdown path, by `wake <player>`, and, through `standWokenMob`, which
+  `sit.go`'s `init` registers (`mobs.SetWokenSitterStander`), by
+  `mobs.StandWokenSitter` for every woken seated mob: `mobs.OnSleeperWoken`,
+  the schedule's morning wake and the prune pass (plan 3b-1b Task 10
+  addendum B).
+- `Shout` sends a player shouter's own "You shout" line itself, before it
+  wakes the room, so a woken mob's stand line reads after it. A room move (walking included) stands a sitter silently
   in the rooms choke points instead (`Character.StandForMove`).
 - `NarrateCombatRise(actor)` is "You leap to your feet!" / "X leaps up!",
   called by the hooks Position observer when combat stands a sitter
@@ -1847,8 +1862,12 @@ actor is currently in combat (`Aggro != nil`). Idempotent: if the
 actor already has the Sleeping condition, returns `SleepResult.AlreadyAsleep
 = true` with no additional condition applied.
 
+- **From your feet (owner 2026-12-14):** a standing actor sits first through
+  `Sit` (sit's own line and room line), then falls asleep; a sitter or an
+  actor on the floor sleeps where it is. Standing and busy (`IsActing`),
+  sleep is refused with `refusal.WhileBusy(actor, "sleep")`.
 - **Success:** Actor receives condition 15; returns `SleepResult.Success = true`.
-- **Failure (combat):** Returns `Success = false` with messaging.
+- **Failure (combat, or standing and busy):** Returns `Success = false` with messaging.
 - **Messaging:** UserActor receives a "You lie down and close your eyes."
   message; the room sees "<Actor> lies down to sleep." MobActor messaging
   goes to the room only.

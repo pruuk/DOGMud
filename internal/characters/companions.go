@@ -150,6 +150,22 @@ func (c *Character) RemoveCompanion(instanceId int) *CompanionInfo {
 	return nil
 }
 
+// RemoveCompanionRecord removes the record comp points at (one
+// GetCompanion returned) and returns a copy of it, nil when comp is not one
+// of c's. Dismiss removes by it: RemoveCompanion takes the first record
+// with an instance id, and every companion with no live instance shares id
+// 0 (a fallen bonded one, hooks.bondedCompanionFell).
+func (c *Character) RemoveCompanionRecord(comp *CompanionInfo) *CompanionInfo {
+	for i := range c.Companions {
+		if &c.Companions[i] == comp {
+			removed := c.Companions[i]
+			c.Companions = append(c.Companions[:i], c.Companions[i+1:]...)
+			return &removed
+		}
+	}
+	return nil
+}
+
 // GetMaxCompanions returns the SOFT count backstop on simultaneous companions.
 // It is a safety limit only — the real constraint is the Conviction reservation
 // ceiling (see WouldBreachReservationCap). The Manifester apex

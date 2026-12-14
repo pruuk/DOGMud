@@ -1147,13 +1147,26 @@ Mobs with `schedule_id:` set follow daily routines authored in
 
 ## Sleeping (chunk 3.3)
 
-- `sleeper.go`: `OnSleeperWoken(c *characters.Character)` — central
-  wake-event hook. Stamps `schedule_wake_round` MiscData for
-  scheduled mobs so the schedule executor's grace cooldown can
-  suppress re-sleep. No-op for players and unscheduled mobs.
+- `sleeper.go`: `OnSleeperWoken(c *characters.Character)`, the central
+  wake-event hook, called after the wake's own lines. For a scheduled mob
+  it stamps `schedule_wake_round` MiscData so the schedule executor's grace
+  cooldown can suppress re-sleep; for any mob it then calls
+  `StandWokenSitter`. No-op for players: only `wake` and `stand` get a
+  player up.
+- `StandWokenSitter(m *Mob)`: a seated mob that is alive and whose death is
+  not queued (`DeathQueued`) gets up, free, narrated once by the stander
+  registered with `SetWokenSitterStander`; it stamps nothing. Package
+  `actions` registers its `standWokenMob` (which wraps
+  `actions.StandFromSitting` in the mob's room) from `sit.go`'s `init`,
+  since `actions` imports `mobs` and cannot be called from it. A mob on the
+  floor stays down (owner 2026-12-14, plan 3b-1b Task 10 addendum B).
 - Schedule executor (`internal/hooks/NewRound_IdleMobs_schedule.go`)
   recognizes `activity: sleeping` segments. On entry: `mob.Command("sleep")`
-  once at target. On exit: `CancelConditionsWithFlag(conditions.Sleeping)`.
+  once at target (a standing mob sits first, `actions.Sleep`). On exit:
+  `CancelConditionsWithFlag(conditions.Sleeping)`, then `StandWokenSitter`
+  for a mob that was asleep (not the hook: the morning wake stamps no
+  grace). The prune pass (`hooks.wokenSeated`) calls `StandWokenSitter` too,
+  for a sleep that ran out on its own or any cancel that skipped the hook.
 - Grace cooldown: after a forced wake the executor reads
   `schedule_wake_round` from MiscData and suppresses re-sleep for
   `ScheduleWakeGraceRounds` rounds (config, default 50).

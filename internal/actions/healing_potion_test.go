@@ -113,6 +113,8 @@ func TestFirstHealingPotion_SkipsWhatTheBandolierSustains(t *testing.T) {
 	char.SetMiscData(characters.AmbientBandolierMiscKey, []int{healTickConditionId})
 	require.NoError(t, char.AddCondition(healTickConditionId, true))
 	require.True(t, char.BandolierSustainsAny(sustained.GetSpec().ConditionIds), "fixture: the bandolier sustains it")
+	require.False(t, QuaffTakes(char, sustained), "quaff refuses what the bandolier sustains")
+	require.True(t, QuaffTakes(char, spare))
 
 	got, ok := FirstHealingPotion(char)
 	require.True(t, ok)

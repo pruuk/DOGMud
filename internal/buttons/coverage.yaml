@@ -26,7 +26,7 @@ commands:
     home: "Interact > Corpse > Assess"
   - verb: assist
     home: "More > People > Assist"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: attack
     home: "Attack"
   - verb: auction
@@ -64,7 +64,6 @@ commands:
     home: "Attack > special moves"
   - verb: companion
     home: "More > Companions"
-    plan: "3b-1b"
   - verb: companion-ai
     typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companion-ask
@@ -80,8 +79,7 @@ commands:
   - verb: companion-unstick
     typed: "AI companion module, off by default; free text to a companion (owner 2026-11-28)"
   - verb: companions
-    home: "More > Companions"
-    plan: "3b-1b"
+    home: "More > Companions (the list bare companions prints; it runs the companion command's function, usercommands.go:110)"
   - verb: conditions
     panel: "4d"
   - verb: consider
@@ -101,17 +99,14 @@ commands:
     home: "Interact > Craft > Disenchant (at an enchanting circle)"
   - verb: dismiss
     home: "More > Companions"
-    plan: "3b-1b"
   - verb: drain
     home: "Attack > special moves"
   - verb: drink
     home: "More > Recover > Eat or drink"
-    plan: "3b-1b"
   - verb: drop
     panel: "4b"
   - verb: eat
     home: "More > Recover > Eat or drink"
-    plan: "3b-1b"
   - verb: emote
     typed: "free text (spec 7.5)"
   - verb: equip
@@ -124,7 +119,7 @@ commands:
     home: "Combat: Flee"
   - verb: follow
     home: "More > People > Follow"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: forage
     home: "Interact > Forage"
   - verb: gc
@@ -201,24 +196,24 @@ commands:
     home: "Interact > Shop > Offer"
   - verb: online
     home: "More > People > Who's online"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: party
     home: "More > People"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: party accept
     home: "More > People > Accept"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: party autoattack
     home: "More > People > Auto-assist"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: party chat
     typed: "say and the channels (spec 7.5)"
   - verb: party invite
     home: "More > People > Invite"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: party leave
     home: "More > People > Leave party"
-    plan: "3b-1b"
+    plan: "3b-1c"
   - verb: party say
     typed: "say and the channels (spec 7.5)"
   - verb: password
@@ -249,7 +244,6 @@ commands:
     typed: "spec 7.5"
   - verb: quaff
     home: "More > Recover > Quaff"
-    plan: "3b-1b"
   - verb: quests
     panel: "4c"
   - verb: quit
@@ -274,7 +268,6 @@ commands:
     typed: "bug, report, suggest and petition take free text (spec 7.5)"
   - verb: rest
     home: "More > Recover > Rest"
-    plan: "3b-1b"
   - verb: salvage
     home: "Interact > Corpse > Salvage"
   - verb: save
@@ -303,13 +296,11 @@ commands:
     typed: "showing an item to someone is rare and social (owner 2026-11-28)"
   - verb: sit
     home: "More > Recover > Rest"
-    plan: "3b-1b"
   - verb: skills
     home: "More > Character > Skills"
     plan: "3b-2"
   - verb: sleep
-    home: "More > Recover > Sleep"
-    plan: "3b-1b"
+    home: "More > Recover > Sleep (standing or sitting)"
   - verb: sneak
     home: "More > Stealth > Sneak"
   - verb: sort
@@ -318,7 +309,6 @@ commands:
     typed: "Cast's own levels list the spells you know (owner 2026-11-28)"
   - verb: stand
     home: "More > Recover > Stand; in a fight, the Flee cell while knocked down (O15); the other-exits cell while seated or down out of a fight"
-    plan: "3b-1b"
   - verb: start
     home: "The Void's start exit (Other exits > start)"
   - verb: stash
@@ -375,7 +365,7 @@ commands:
   - verb: venom-coat
     home: "Attack > special moves"
   - verb: wake
-    home: "asleep, the other-exits cell (Wake); plan 3b-1 adds More > Recover (posture row, P10) when it builds Recover"
+    home: "More > Recover > Wake (posture row, P10); asleep, the other-exits cell (Wake)"
   - verb: warcry
     home: "Cast > Rhetoric"
   - verb: weather

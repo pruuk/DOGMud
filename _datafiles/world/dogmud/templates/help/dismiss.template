@@ -9,6 +9,10 @@ your companions, releasing them from your service.
   <ansi fg="command">dismiss <name></ansi>    Release the named companion.
 ::
 
+It asks you first. Answer 1 (Yes) to dismiss, or 2 (No) or
+Enter to keep your companion. You cannot dismiss a companion
+during a fight.
+
 <ansi fg="yellow">━━━ WARNING: Betrayal ━━━</ansi>
 
 Dismissing a charmed creature is an act of betrayal. It turns
@@ -19,9 +23,9 @@ It only turns on you if you are standing beside it. Sever the
 bond from another room and the creature simply goes back to
 what it was.
 
-Choose the time regardless. Charm is the longest channel in the
-game, so freeing a slot in the middle of a fight leaves you
-with a new enemy and no time to replace it.
+Choose the time with care. Charm is the longest channel in the
+game, so a freed creature that turns on you is a new enemy you
+cannot quickly replace.
 
 <ansi fg="yellow">━━━ What Happens After ━━━</ansi>
 
@@ -45,8 +49,8 @@ Take back what you want to keep BEFORE you dismiss.
 <ansi fg="yellow">━━━ Alternative ━━━</ansi>
 
 If you simply want a companion to stop fighting alongside you
-without releasing it, use <ansi fg="command">companion assist <name></ansi> to
-toggle auto-assist off instead.
+without releasing it, use <ansi fg="command">companion <name> assist off</ansi>
+to turn auto-assist off instead.
 
 ::rows
 <ansi fg="magenta-bold">See also:</ansi>  <ansi fg="command">help manifestation</ansi>, <ansi fg="command">help companion</ansi>

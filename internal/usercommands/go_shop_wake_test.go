@@ -1,6 +1,7 @@
 package usercommands
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
@@ -8,6 +9,8 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/position"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
@@ -98,4 +101,26 @@ func TestGo_LitArrivalWakesAKeeperThroughWakeKeeper(t *testing.T) {
 	got := hoodTestText(mover.UserId)
 	require.Contains(t, got, "Marn</ansi> wakes up.", "a keeper woken by the light says so")
 	require.NotContains(t, got, "come in", "the light woke the keeper, not a customer's entry")
+}
+
+// Plan 3b-1b Task 10 addendum B: a light carried in wakes a mob asleep in its
+// seat (no keeper, so the bare light wake), and the mob gets up, once.
+func TestGo_LitArrivalStandsASeatedSleeper(t *testing.T) {
+	sleeper, mover, cave := goShopWakeScene(t)
+	sleeper.Character.Shop = nil // no keeper: the plain light wake
+	sleeper.Character.IsMob, sleeper.Character.MobInstanceId = true, sleeper.InstanceId
+	sleeper.Character.Health = 10
+	orig := sleeper.Character.Position
+	t.Cleanup(func() { sleeper.Character.Position = orig })
+	sleeper.Character.Position = position.NewMachine()
+	require.NoError(t, sleeper.Character.Position.TransitionToSitting(state.TransitionReason{Trigger: "test"}))
+	require.True(t, mover.Character.Conditions.AddCondition(goShopWakeLightCond, false))
+	require.True(t, mover.Character.EmitsLight(), "fixture: the mover carries a light")
+	handled, err := Go("south", mover, cave, 0)
+	require.True(t, handled)
+	require.NoError(t, err)
+	require.Equal(t, 1, mover.Character.RoomId, "fixture: the mover arrived")
+	require.False(t, sleeper.Character.HasConditionFlag(conditions.Sleeping), "the light woke the mob")
+	require.True(t, sleeper.Character.IsStanding(), "and it got up")
+	require.Equal(t, 1, strings.Count(hoodTestText(mover.UserId), "stands up."), "one stand line")
 }

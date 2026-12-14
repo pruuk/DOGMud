@@ -52,6 +52,23 @@ func TestInteract_ShopBuyRowsCarryTheirFace(t *testing.T) {
 // items by stackScene.
 const testRationId = 10002
 
+// registerRation registers the Trail Ration (testRationId).
+func registerRation() {
+	items.RegisterTestItemSpec(&items.ItemSpec{ItemId: testRationId, Name: "Trail Ration", NameSimple: "ration",
+		Type: items.Food, Subtype: items.Edible, Value: 10})
+}
+
+// testTonicId is a Trail Tonic, a registered drinkable potion (registerTonic).
+// healingPotion's Mending Draught has an inline spec and no registry entry,
+// so the deck's item lists skip it (Item.IsValid reads the registry).
+const testTonicId = 90031
+
+// registerTonic registers the Trail Tonic (testTonicId).
+func registerTonic() {
+	items.RegisterTestItemSpec(&items.ItemSpec{ItemId: testTonicId, Name: "Trail Tonic", NameSimple: "tonic",
+		Type: items.Potion, Subtype: items.Drinkable, Uses: 1, Value: 10})
+}
+
 // pileOf is itm's stack key in user's pack and the pile ref its buttons'
 // lines name (items.PileRef).
 func pileOf(user *users.UserRecord, itm items.Item) (string, string) {
@@ -65,8 +82,7 @@ func pileOf(user *users.UserRecord, itm items.Item) (string, string) {
 func stackScene(t *testing.T) (*users.UserRecord, *rooms.Room, []items.Item) {
 	t.Helper()
 	t.Cleanup(seedAllRegistries())
-	items.RegisterTestItemSpec(&items.ItemSpec{ItemId: testRationId, Name: "Trail Ration", NameSimple: "ration",
-		Type: items.Food, Subtype: items.Edible, Value: 10})
+	registerRation()
 	user, room := getTestUserAndRoom(t)
 	t.Cleanup(func() { buttons.Forget(user.UserId) })
 	id, cleanup := seedMerchantInRoom(t, user, 100000)
@@ -85,7 +101,13 @@ func stackScene(t *testing.T) (*users.UserRecord, *rooms.Room, []items.Item) {
 // openPath opens Interact, then each level item whose label is a step.
 func openPath(t *testing.T, ctx *buttons.Context, steps ...string) buttons.Level {
 	t.Helper()
-	lv := buttons.Open(ctx.Fresh(), buttons.RoleId(ctx.User.UserId, buttons.RoleInteract), 1, false).Level
+	return openPathOn(t, ctx, buttons.RoleInteract, steps...)
+}
+
+// openPathOn opens role, then each level item whose label is a step.
+func openPathOn(t *testing.T, ctx *buttons.Context, role string, steps ...string) buttons.Level {
+	t.Helper()
+	lv := buttons.Open(ctx.Fresh(), buttons.RoleId(ctx.User.UserId, role), 1, false).Level
 	for i, step := range steps {
 		j := slices.IndexFunc(lv.Items, func(b buttons.Button) bool { return b.Label == step })
 		require.GreaterOrEqual(t, j, 0, "premise: %q is offered at %v", step, steps[:i])

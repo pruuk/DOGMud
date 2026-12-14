@@ -5,8 +5,10 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/position"
 )
@@ -21,11 +23,11 @@ import (
 // Refusal lines the sit command sends a player. A mob actor's SendText does
 // nothing, so a mob is refused silently.
 const (
-	// SitRefuseAsleep: bare `wake` (usercommands.Wake with no name) does
-	// nothing itself, so typing it runs only the player dispatcher's
-	// cancel-on-action wake. sit and rest are exempt
-	// from that wake (usercommands.keepsSleep), or this line could never be
-	// reached by a player (owner ruling 2026-10-19).
+	// SitRefuseAsleep: typing bare `wake` runs the player dispatcher's
+	// cancel-on-action wake, then gets the player up (usercommands.Wake runs
+	// Stand, owner 2026-12-14). sit and rest are exempt from that wake
+	// (usercommands.keepsSleep), or this line could never be reached by a
+	// player (owner ruling 2026-10-19).
 	SitRefuseAsleep     = `You're asleep. Type 'wake' to wake up.`
 	SitRefuseSitting    = `You're already sitting.`
 	SitRefuseGrappled   = `You're locked in a grapple. You'll need to break free first.`
@@ -96,6 +98,17 @@ func StandFromSitting(actor Actor) bool {
 	}
 	narratePosture(actor, `You stand up.`, `%s stands up.`, true)
 	return true
+}
+
+// init registers standWokenMob as the stand mobs.OnSleeperWoken runs for a
+// seated mob (plan 3b-1b Task 10 addendum B). mobs cannot import actions, so
+// the hook calls back here.
+func init() { mobs.SetWokenSitterStander(standWokenMob) }
+
+// standWokenMob gets a woken, seated mob up through StandFromSitting, its
+// line and room line, in the room it is in.
+func standWokenMob(m *mobs.Mob) {
+	StandFromSitting(NewMobActorInRoom(m, rooms.LoadRoom(m.Character.RoomId)))
 }
 
 // NarrateCombatRise tells the room a sitter leapt up because a fight reached

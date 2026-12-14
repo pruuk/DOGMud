@@ -9,9 +9,12 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
+	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/position"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
@@ -130,6 +133,52 @@ func TestButtons_ThreeB1aCommandsHaveOneHome(t *testing.T) {
 	for cmd := range want {
 		require.True(t, seen[cmd], "%s was walked", cmd)
 	}
+}
+
+// Guard 6 for plan 3b-1b's rows: each command runs from one fixed tree,
+// walked in every posture that brings its button out, with food, a drink,
+// a potion and a companion. In a fight Stand is the Flee cell's alone.
+func TestButtons_ThreeB1bCommandsHaveOneHome(t *testing.T) {
+	user, room := edqScene(t)
+	seedSleep(t)
+	forgetDeck(t, user)
+	c := user.Character
+	orig := c.Position
+	t.Cleanup(func() { c.Position = orig })
+	c.Items = []items.Item{items.New(edqBreadId), items.New(edqTeaId)}
+	c.PotionItems = []items.Item{items.New(edqTonicId)}
+	withCompanions(t, user, characters.CompanionInfo{MobId: 9902, Name: "Gravelfist", SourceType: characters.CompanionConjured})
+	seen := map[string]bool{}
+	check := func(deckState string) {
+		roots := homeRoots(&buttons.Context{User: user, Room: room, State: deckState, Deck: uprightDeck})
+		require.Empty(t, oneHomeViolations(roots), deckState)
+		for _, cmd := range []string{`rest`, `sit`, `sleep`, `stand`, `wake`, `eat`, `drink`, `quaff`, `companion`, `dismiss`} {
+			if len(roots[cmd]) > 0 {
+				seen[cmd] = true
+			}
+		}
+	}
+	setCombatPositionParallel(c, position.Standing)
+	check(buttons.StateOf(user))
+	c.Position = position.NewMachine()
+	require.NoError(t, c.Position.TransitionToSitting(state.TransitionReason{Trigger: "test"}))
+	check(buttons.StateOf(user))
+	setCombatPositionParallel(c, position.Standing)
+	fallAsleep(t, user)
+	check(buttons.StateOf(user))
+	runLine(t, user, "wake")
+	// fightKit's fight without its kit: its healing potion rebuilds the
+	// conditions registry seedAllRegistries seeded, which edqScene's and
+	// seedSleep's own seeds replaced; the bandolier's tonic is the potion.
+	fight(t, user)
+	engageFoe(t, user, 100)
+	setCombatPositionParallel(c, position.Prone)
+	require.Equal(t, buttons.StateCombat, buttons.StateOf(user), "premise: a real fight")
+	check(buttons.StateCombat)
+	for _, cmd := range []string{`sleep`, `stand`, `wake`, `eat`, `drink`, `quaff`, `companion`, `dismiss`} {
+		require.True(t, seen[cmd], "%s was walked", cmd)
+	}
+	require.True(t, seen[`rest`] || seen[`sit`], "rest (or sit, after alias expansion) was walked")
 }
 
 // Guard 6 can fail: a command under two fixed trees is named.
@@ -252,8 +301,8 @@ func TestButtons_CombatCellsAreShortcutsButFlee(t *testing.T) {
 
 // Guard 6, plan 3e M9: out of a fight, while the player sits, Stand comes
 // forward in its cell as a shortcut whose provider names the "stand" kind
-// from the closed list; the walk skips it, so stand gains no fixed home
-// before plan 3b builds More > Recover, and no command has two.
+// from the closed list; the walk skips it, so stand's one fixed home is
+// More > Recover's posture row (plan 3b-1b), and no command has two.
 func TestButtons_StandIsAShortcutWhileSeated(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
@@ -273,7 +322,7 @@ func TestButtons_StandIsAShortcutWhileSeated(t *testing.T) {
 	})
 	require.True(t, stand, "premise: the stand cell shows while seated")
 	roots := homeRoots(interactCtx(user, room))
-	require.NotContains(t, roots, `stand`, "stand has no fixed home until plan 3b")
+	require.Contains(t, roots, `stand`, "stand's fixed home is More > Recover's posture row (plan 3b-1b)")
 	require.Empty(t, oneHomeViolations(roots))
 }
 

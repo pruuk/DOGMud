@@ -38,6 +38,13 @@ The `internal/usercommands` package implements the complete command system for p
   sight, `figure` or `2.figure` at shapes), every line names each party by its
   reader's sight, and a hidden waker is revealed (`wakeIsNoisy`). Waking a
   keeper in their own shop also relights their lantern (`relightLantern`).
+  The woken one gets up when sitting, free, after the wake lines: a player
+  through `actions.StandFromSitting` here, a mob through
+  `mobs.OnSleeperWoken` (which stands a seated mob however it woke,
+  `wakeKeeper` included); on the floor they stay down (owner 2026-12-14). Bare `wake` runs `Stand`
+  (owner 2026-12-14): the dispatcher has woken the player already, and
+  `Stand` stands a sitter free or a body on the floor for stamina. Awake and
+  standing, bare `wake` says nothing.
 - **Observation**: `look`, `inspect`, `consider`, `online` (`who` is its alias in `keywords.yaml`, #421) - Information gathering.
   The admin `online` table swaps Title for UserId, Zone and RoomId (#449).
   Nothing is trimmed: a list wider than the reader, at 80 columns too,
@@ -235,6 +242,26 @@ already known, so no presence leaks.
   `companion.go`) answers for whatever follows the player: the companion
   list (with its `dismiss` footer), else the familiar, else the
   no-companion line (#755).
+- **Companions**: `companion` (`Companion`, `companion.go`; `companions` is
+  its own registry key running the same function) lists, shows one, toggles
+  `assist on`/`assist off`, or renames. `companionKey(c, i)` is a record's
+  one identity (its index and an FNV-32a digest of the whole list's names,
+  templates, kinds and live instances; auto-assist left out), with
+  `companionAt` (the index a key names, ok false once the list changed) and
+  `companionIndex` (the index of the record `GetCompanion` returned). The
+  `dismiss` question and the deck's Companions group both use them (plan
+  3b-1b).
+- **Dismiss**: `dismiss <name>` (`Dismiss`, `dismiss.go`) asks first, typed
+  or on the buttons (owner 2026-12-12): `confirmDismiss` opens a
+  `prompt.AskConfirm` yes/no with `dismissQuestion`'s words (what happens to
+  the companion's gear, by kind and whether the creature is beside you),
+  stores the `companionKey` when asked and refuses a Yes once the list
+  changed; No or Enter keeps the companion. It is refused in a fight (the
+  registry's fight flag is off; no question opens in a fight). It removes
+  the record its name found (`Character.RemoveCompanionRecord`), so
+  `dismiss 2.<name>` with twins that have no live creature removes the
+  second. `dismissRefused` (a bonded companion the AI module drives) is the
+  one refusal rule the command and the deck's Dismiss button share.
 - **Character management**: `character`, `set`, `alias` - Character customization.
   The `set` command supports a `set arrest <surrender|resist>` subcommand
   (`cmdSetArrest` in `set.go`) that stores `characters.ArrestPolicy` on the
@@ -1560,11 +1587,13 @@ These register providers beside their commands, as Interact does.
   Warcry always, the tap runs the bare command and Taunt reads no list.
 - `touch_stand.go` (plan 3e M9, Q1; plan 3b-0b): `standProvider` fills
   `buttons.CellStand` (kind `stand`) out of a fight with `forwardPosture`,
-  the one getting-up rule: Wake (key and line `wake`, no edge) while the
-  player has the `Sleeping` condition flag, else Stand (key and line
-  `stand`, hazard edge from `warnIfAtRisk`) while `standsUp` (seated, prone
-  or supine; a grapple is not stood out of). In a fight Stand is Flee's
-  cell (3c O15), which wears the same edge; a sleeper in a fight is in the
+  the getting-up entry of `postureRow`. `postureRow` is the one posture
+  rule (spec 3b 1.2, plan 3b-1b): the moves the position offers, in More >
+  Recover's order (asleep Wake; sitting Sleep, Stand; prone or supine
+  Stand; standing Rest, Sleep; a grapple none). `forwardPosture` takes its Wake
+  (key and line `wake`, no edge) or Stand (key and line `stand`, hazard
+  edge from `warnIfAtRisk`), so the cell and Recover never disagree. In a
+  fight Stand is Flee's cell (3c O15), which wears the same edge; a sleeper in a fight is in the
   combat state, so no Wake shows there.
 - Craft's repeat (`touch_interact_trade.go`, B17, M7): `craftItem`'s tap
   runs the recipe `lastCraftHere` finds (`buttons.LastCraftOf` at the
@@ -1623,17 +1652,32 @@ labels (`actions.VisibleLabels`).
 | `touch_interact.go` | the provider, `interactActions`, `interactScan` (the build's scan, its selector caches and memos), `lineFor`; look (`ruleLook`: Look's long level, shown only when something is listed), talk (`ruleTalk`, via `conversation.TopicsFor`), consider (`ruleConsider`: every figure below clear sight, B40), search |
 | `touch_interact_floor.go` | get, loot, corpse and container (`ruleGet`, `ruleLoot`, `ruleCorpse`, `ruleContainer`): `creatureCorpse` (below clear sight every corpse reads alike and gets a creature corpse's rows, B41), `lootable`, `corpseActions`, `containerContents` |
 | `touch_interact_locks.go` | open, give, steal and plant (`ruleLock`, `ruleBackpack`, `ruleRecipient`, `ruleMark`): `lockActions` (Unlock, Pick lock with `findLockpicks`, Lock, Defuse with `actions.DefuseMinRank` and `actions.FindDisarmKit`; Open lists the lock first, then its verbs), `quoteName`, `thief` |
-| `touch_items.go` | the carried stacks (touch 3b-0a): `itemFace` (the one place a deck item face is built: the panel icon's name, type and subtype, the count, `Stack.Mark`), `pilesOf(s, rule)` (a rule's candidates by `items.Stacks` with `SpoiledNow`, or for storage's slots, `tkStored`, one pile a slot with its count; called only where a level's items are made, so the top build stacks nothing), `carriedPile` (its key is `items.Stack.Key`, the panel tile's key too, or a slot's stored UUID; `ref` is `items.PileRef`; `place` the first copy's place, "in your pack" by default; `holds` is `carriesPile`, `storesPile` for Put in, `inStorage` for Take out), `pileLabel` (`targetLabel` plus inventory's marks by `markedListName`: "Iron Sword (quest gear)") and `pileItem` (key, label, face, an aria with the count and the place, `carriedPile.holds`). Storage's Put in and Take out (touch 3b-0a Task 8) list piles the same way. Sell, Appraise and Offer list one button per stack; Give's stack pick opens by the stack key; Plant lists the stacks under a mark. Every level whose press runs a pile's line stays open after a press (Sell, Appraise, Offer, Give's people under a pile, Plant's stacks under a mark), so pressing again acts on another copy. Every such line names the pile ("sell @pile:<key>"), so a copy is chosen when the line runs and two quick taps act on two copies, as typing twice would (owner ruling 2026-12-10). Disenchant stays one button per item (`ruleDisenchant`, `carries`) |
+| `touch_items.go` | the carried stacks (touch 3b-0a): `itemFace` (the one place a deck item face is built: the panel icon's name, type and subtype, the count, `Stack.Mark`), `pilesOf(s, rule)` (a rule's candidates by `items.Stacks` with `SpoiledNow`, or for storage's slots, `tkStored`, one pile a slot with its count; called only where a level's items are made, so the top build stacks nothing), `carriedPile` (its key is `items.Stack.Key`, the panel tile's key too, or a slot's stored UUID; `ref` is `items.PileRef`; `place` the first copy's place, "in your pack" by default; `holds` is `carriesPile`, `storesPile` for Put in, `inStorage` for Take out, `eatsPile` for Eat or drink, `quaffsPile` for Quaff), `pileLabel` (`targetLabel` plus inventory's marks by `markedListName`: "Iron Sword (quest gear)") and `pileItem` (key, label, face, an aria with the count and the place, `carriedPile.holds`). Storage's Put in and Take out (touch 3b-0a Task 8) list piles the same way. Sell, Appraise and Offer list one button per stack; Give's stack pick opens by the stack key; Plant lists the stacks under a mark. Every level whose press runs a pile's line stays open after a press (Sell, Appraise, Offer, Give's people under a pile, Plant's stacks under a mark), so pressing again acts on another copy. Every such line names the pile ("sell @pile:<key>"), so a copy is chosen when the line runs and two quick taps act on two copies, as typing twice would (owner ruling 2026-12-10). Disenchant stays one button per item (`ruleDisenchant`, `carries`) |
 | `touch_interact_trade.go` | shop, bank, storage, craft and forage: `shopShown` (sends nothing, unlike `actions.RefuseIfShopClosed`), `merchantsHere`, `dealer` (the room's one merchant mob, owner ruling R23; none when any merchant here is not clearly seen), `recipeItems`, `recipeHolds`, `lastCraftHere`, `craftLevel` (Disenchant's items by `ruleDisenchant`; an enchant's slot pick, `slotPickOpens` and `slotLevel` over `enchantRule`), `storageLevel` (List, Stow, Put in over `ruleStorable` with lines "storage add @pile:<key>", Take out over `ruleStored` with lines "storage remove @<uuid>"; both stay open), `actions.ForageableBiome` |
-| `touch_targets.go` | the target selector (plan 3d; see "Targets: start here" above): the rules, `selectFor`, `eachCandidate` and the face reads (`countOf`, `listed`, `oneHostileRef`, `oneRaisable`), the item helpers (`selTapItem`, `selPickItems`, `selPickLevel`, `offersMore`), `cellKey` (an item keeps its cell by ref, but a figure seen only as a shape by its `Figure #N` label, so a cell never relabels in a way that tells a player from a creature, B40), the press-time checks `carries`, `carriedAnywhere`, `findsItem` and `inContainer` over `poolHolds`, `carriesPile` (a stack button's: a copy of its pile is still in the pack, found by `FindInBackpack` reading the pile ref), `storesPile` (Put in's: storage add still stores a copy of its pile, through `storageFindAddable` and `storageTakes`), `inStorage` (Take out's: `Storage.FindItem` still finds its slot's handle), and `wornHolds` and `bothHold` for the enchant slot pick, `lockTarget` and `holdsKey` (over `keyFor`, the test unlock and lock use), and the spell targets; the room nouns in Look's list (3n: `nounCandidate`, `namedFigures`, `hasNoun`) |
+| `touch_targets.go` | the target selector (plan 3d; see "Targets: start here" above): the rules, `selectFor`, `eachCandidate` and the face reads (`countOf`, `listed`, `oneHostileRef`, `oneRaisable`), the item helpers (`selTapItem`, `selPickItems`, `selPickLevel`, `offersMore`), `cellKey` (an item keeps its cell by ref, but a figure seen only as a shape by its `Figure #N` label, so a cell never relabels in a way that tells a player from a creature, B40), the press-time checks `carries`, `carriedAnywhere`, `findsItem` and `inContainer` over `poolHolds`, `carriesPile` (a stack button's: a copy of its pile is still in the pack, found by `FindInBackpack` reading the pile ref), `storesPile` (Put in's: storage add still stores a copy of its pile, through `storageFindAddable` and `storageTakes`), `inStorage` (Take out's: `Storage.FindItem` still finds its slot's handle), Recover's food and potions (plan 3b-1b: kinds `tkFood` and `tkPotion`, rules `ruleFood` and `rulePotion`, listed with a place each, `placePack` or `placeBandolier`, in the finder's own order: the pack then the bandolier for food, the bandolier then the pack for potions; `recoverTakes` is what the command takes, `actions.EatTakes` or `actions.QuaffTakes`; the press checks `eatsPile` and `quaffsPile` find the pile as the line will, through `actions.FindFood` and `actions.FindPotion`), and `wornHolds` and `bothHold` for the enchant slot pick, `lockTarget` and `holdsKey` (over `keyFor`, the test unlock and lock use), and the spell targets; the room nouns in Look's list (3n: `nounCandidate`, `namedFigures`, `hasNoun`) |
 
-### More and Hint (`touch_more.go`, `touch_hint.go`, plan 3b-1a)
+### More and Hint (`touch_more.go`, `touch_hint.go`, plan 3b-1a; `touch_recover.go`, `touch_companions.go`, plan 3b-1b)
 
 `moreProvider` fills the `buttons.RoleMore` role; its face always opens
 More's level and reads nothing. `moreTop` is More's level in deck order
 (plan 3b-1a amendment M2): `moreEntry` rows with their `verbs`, button and
 level, where an entry with `group` set is a group (its `label`, opening a
-level of its own entries, shown while one of them is). Built here: Stealth
+level of its own entries, shown while one of them is). Built here:
+Companions (`touch_companions.go`: `companionsItem` while the player has a
+companion; `companionsLevel` lists one button per companion in list order,
+twins numbered " #N", each line naming it by `companionRef` (the name or
+`N.<name>`, as `GetCompanion` finds it), its path and every press check
+carrying `companionKey` (`holdsCompanion`); under one, `companionActions`:
+Look, Assist keyed by what the press does (`assist on` or `assist off`,
+labelled "Assist: off" or "Assist: on", press check `assistIs`), and
+Dismiss unless `dismissRefused` or a fight (its line opens `dismiss`'s own
+question); `actionWords` names the level's actions for the list button's
+aria), then Recover (`touch_recover.go`: one posture entry per move,
+`postureItem` and its press check `holdsPosture`, both reading
+`postureOffered`, out of a fight `postureRow` offers it; then Eat or drink,
+`eatItem` and `eatLevel`, and Quaff, `quaffItem` and `quaffLevel`, one
+button per pile with a line `eat`, `drink` or `quaff @pile:<key>`, levels
+that stay open), then Stealth
 (Sneak, Shadow with a pick of who by `ruleShadow`, Hood or Unhood by
 `lanternHood`), then Hint (`hintMoreItem`, runs `hint`), then Help
 (`helpMoreItem`: a tap runs `help`, a long press, `LongSub`, opens

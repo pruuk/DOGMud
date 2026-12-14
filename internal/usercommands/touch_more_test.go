@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/keywords"
@@ -43,22 +44,23 @@ func moreKeys(t *testing.T, user *users.UserRecord, room *rooms.Room, path ...st
 
 // Spec 3b section 2, plan 3b-1a M2: More's level is its groups with
 // something in them, then Hint and Help, always; with no skill and no
-// lantern only Hint and Help. Every item speaks.
+// lantern, a standing player has Recover (Rest, Sleep), Hint and Help. Every item
+// speaks.
 func TestMore_HintAndHelpAlwaysStealthWhenItApplies(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	user.Character.QuestProgress = map[int]string{44: "start"}
-	require.Equal(t, []string{buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room))
+	require.Equal(t, []string{buttons.GroupRecover, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room))
 	user.Character.QuestProgress = map[int]string{44: "end"}
-	require.Equal(t, []string{buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room), "Hint's fixed home stays with no quest")
+	require.Equal(t, []string{buttons.GroupRecover, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room), "Hint's fixed home stays with no quest")
 	top := moreLevel(t, interactCtx(user, room))
-	require.Equal(t, "hint", top[0].Line, "Hint runs hint")
-	require.False(t, top[0].Opens)
-	require.Equal(t, "help", top[1].Line, "a tap on Help runs help")
-	require.Equal(t, buttons.GroupHelp, top[1].LongSub, "a long press on Help opens its categories")
+	require.Equal(t, "hint", top[1].Line, "Hint runs hint")
+	require.False(t, top[1].Opens)
+	require.Equal(t, "help", top[2].Line, "a tap on Help runs help")
+	require.Equal(t, buttons.GroupHelp, top[2].LongSub, "a long press on Help opens its categories")
 
 	user.Character.SetSkill(string(skills.Skullduggery), 1)
-	require.Equal(t, []string{buttons.GroupStealth, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room))
+	require.Equal(t, []string{buttons.GroupRecover, buttons.GroupStealth, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room))
 	require.Equal(t, []string{"sneak"}, moreKeys(t, user, room, buttons.GroupStealth), "rank 1: no Shadow")
 
 	user.Character.SetSkill(string(skills.Skullduggery), 3)
@@ -135,7 +137,7 @@ func TestMore_EveryVerbIsACommand(t *testing.T) {
 		require.Contains(t, e.verbs, verb, "%s's line runs one of its verbs", e.key)
 		checked++
 	}
-	require.Equal(t, 4, checked, "premise: sneak, hood, hint and help each built a line")
+	require.Equal(t, 6, checked, "premise: rest, sleep, sneak, hood, hint and help each built a line")
 }
 
 // helpTopicsFixture loads the shipped keywords.yaml and the dogmud help
@@ -448,8 +450,10 @@ func TestMore_AsleepListsNothingFromTheRoom(t *testing.T) {
 		})
 		return roomLines, lines
 	}
-	awake, _ := walkMore(interactCtx(user, room))
+	withCompanions(t, user, characters.CompanionInfo{MobId: 9902, Name: "Gravelfist", SourceType: characters.CompanionConjured})
+	awake, awakeLines := walkMore(interactCtx(user, room))
 	require.NotEmpty(t, awake, "premise: awake, Shadow lists who is here")
+	require.Contains(t, awakeLines, `companion Gravelfist`, "premise: awake, Companions lists the companion")
 	fallAsleep(t, user)
 	for _, deck := range []connections.DeckReport{uprightDeck, sidewaysTestDeck, wide} {
 		ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: deck}
@@ -459,5 +463,9 @@ func TestMore_AsleepListsNothingFromTheRoom(t *testing.T) {
 		require.Contains(t, lines, `hint`, "asleep on %dx%d: Help was rendered", deck.Rows, deck.Cols)
 		require.Contains(t, lines, `help`)
 		require.NotContains(t, lines, `sneak`, "Stealth hidden")
+		require.Contains(t, lines, `wake`, "asleep on %dx%d: Recover was rendered", deck.Rows, deck.Cols)
+		for _, l := range lines {
+			require.NotContains(t, l, `companion `, "Companions hidden asleep")
+		}
 	}
 }

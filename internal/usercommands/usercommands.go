@@ -115,8 +115,8 @@ var (
 		`deletecharacter`: {DeleteCharacter, false, false, false}, // Player account deletion
 		`defuse`:          {Defuse, false, true, false},
 		`disenchant`:      {Disenchant, false, false, false}, // Can't disenchant in combat
-		`dismiss`:         {Dismiss, false, true, false},
-		`drop`:            {Drop, true, false, false}, // Can't drop items in combat
+		`dismiss`:         {Dismiss, false, false, false},    // Asks first, and no prompt opens in a fight (owner 2026-12-12)
+		`drop`:            {Drop, true, false, false},        // Can't drop items in combat
 		`drink`:           {Drink, true, true, false},
 		`eat`:             {Eat, true, true, false},
 		`emote`:           {Emote, true, true, false},

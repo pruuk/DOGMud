@@ -147,6 +147,9 @@ internal/guards), YAML (coverage), Go tests, the touch golden record.
 | Companions sits before Recover, both before Stealth | The layout's group order (J1) and the brief's order | Another order |
 | A new golden scene, "a companion and a meal" | The record and the stale guard must see the new levels with a companion, food in the pack and a potion in the bandolier | Fold them into an existing scene |
 | The owner's hands-on covers Recover; Companions is covered by tests and the playtest goal file, plus the dismiss steps when the tester has a companion (row above) | A character made through `new` has no companion (J59), and owner tests use ordinary play only | An owner step with a character that has a companion |
+| Taken while building, 2026-12-14: Quaff lists a potion even when `quaff` would refuse it for toxicity | Toxicity is a passing state like busy (the busy row above), and the refusal line names the reason | `QuaffTakes` adds the toxicity gate |
+| Taken while building, 2026-12-14 (found in review): Assist's two states are keyed by what the press does (`assist on` / `assist off`), as Hood and Unhood are, so a late tap after the state changed is refused | A press that outlived a state change finds no item of its key in the rebuilt level and is never run as the other | Key Assist once and rely on `assistIs` alone |
+| Taken while building, 2026-12-14: guard 1 (the round trip) does not walk More (since 3b-1a); the new buttons are driven through their real commands by their own tests instead | Widening guard 1 is a guard-wide change; the owner decides it | Guard 1 walks More too |
 
 ## File map
 
@@ -1970,6 +1973,60 @@ func TestButtons_ThreeB1bCommandsHaveOneHome(t *testing.T) {
      say so; the playtest goals file walks it.
   Kill the server by PID when the test is done.
 - [ ] **Step 7:** PR with `--repo pruuk/DOGMud`; merge when green and the hands-on passes.
+
+### Task 10: Sleep from your feet, and Wake gets you up (owner, hands-on 2026-12-14)
+
+**Owner rulings (2026-12-14, during the hands-on):** "A, show both Rest and Sleep show in
+recover, doing sleep from that menu actually does rest, then sleep. Wake also stands going the
+other direction"; asked whether typed play changes too: "yes, typed play should have the same
+behavior". This amends spec 3b section 2's posture row (P10): standing offers Rest and Sleep.
+
+**Facts verified against source (worktree `1c7b904c2`, 2026-12-14):**
+
+| # | Fact | Source |
+|---|---|---|
+| K1 | `actions.Sleep` adds condition 15 and changes no position; it refuses only in a fight; players (usercommands `sleep`) and mobs (mobcommands `Sleep`, the schedule's `WantsSleep`) both call it | `internal/actions/sleep.go:33-80`; `internal/mobcommands/sleep.go:13-16`; `internal/hooks/NewRound_IdleMobs_schedule.go:223` |
+| K2 | Bare `wake` does nothing itself: the dispatcher's cancel-on-action wake ran before it (`keepsSleep` exempts only `sit`, `rest`). `wake <name>` cancels Sleeping on another player or a mob and leaves their position | `internal/usercommands/wake.go:20-31, 40-80`; `usercommands.go:56-67` |
+| K3 | `stand` wakes a sleeper first, then stands a sitter free (`actions.StandFromSitting`), or a prone or supine one for stamina (a cost and a requirement), and refuses standing or grappled | `internal/usercommands/stand.go:20-60` |
+| K4 | The schedule wakes a mob by `WantsWake` (cancels Sleeping) and leaves its position | `NewRound_IdleMobs_schedule.go:121-126, 186` |
+| K5 | A sitter stands when attacked (`RiseForCombat`, players and mobs) and when it changes rooms (`StandForMove`, `rooms.MoveToRoom` and `Room.AddMob`), so a mob asleep seated cannot be fought seated | `internal/characters/conditions.go:125-160` |
+| K6 | Help files `sleep.template`, `wake.template`, `sit.template`, `stand.template` exist | `_datafiles/world/dogmud/templates/help/` |
+
+**The rule:** sleeping from your feet sits you down first; waking by `wake` gets you up.
+- `sleep` (player, mob, schedule; `actions.Sleep`): a standing sleeper sits first, narrated as
+  `rest` narrates it, then falls asleep. Sitting or lying down: as today.
+- Bare `wake` (and the Wake button) runs what `stand` runs: wakes you and stands you, sitting
+  free, lying down for stamina as `stand` charges. One rule, so `wake` calls the stand path.
+- `wake <name>` and the schedule's wake: the woken one also gets up when sitting (free,
+  `StandFromSitting`). Lying down, they stay down: standing from lying costs stamina, which is
+  theirs to spend.
+- Every other way of waking (any other command, noise, being attacked) is unchanged: a command
+  wakes you where you are, and an attack already stands a sitter (K5).
+- Recover's posture row: standing, Rest then Sleep (`postureRow`). The stand cell is unchanged
+  (it shows only getting-up moves).
+
+**Steps:** (1) failing tests: `postureRow` standing is `[rest, sleep]`; typed `sleep` standing
+ends sitting and asleep; typed `wake` ends standing from sitting and from prone; `wake <mob>`
+and the schedule's wake stand a sitting mob; a prone sleeper woken by `wake <name>` stays prone.
+(2) `actions.Sleep` sits a standing sleeper first (reuse `actions.Sit`'s transition and its
+line, no copy). (3) bare `wake` runs `Stand`; `wake <name>` and `WantsWake` call
+`StandFromSitting` after the cancel. (4) `postureRow`. (5) help `sleep`, `wake` (80 columns,
+plain words); spec 3b section 2's row and P10's sentence rewritten in place; PATCH_NOTES;
+coverage `sleep` home "More > Recover > Sleep (standing or sitting)". (6) re-record the golden
+(every standing Recover reads "rest, sleep"); full gate; re-run the hands-on steps 1 to 3.
+
+**Decision taken without asking:** someone else's `wake` (and a mob's schedule) gets a sitter up
+but leaves a lying sleeper down. If wrong: they stand from lying too, paying the stamina.
+
+**Addendum B (owner, 2026-12-14, after the smoke test passed):** asked whether a mob woken any
+other way (a customer walking in, a shout, a light carried in, a failed steal, damage) should
+also get up from its seat, the owner chose "B please": every wake gets a seated mob up. Every
+mob wake path already calls `mobs.OnSleeperWoken` (`shout.go:120`, `steal.go:733`, `go.go:606`,
+`shop_wake.go:45`, `wake.go:61`, `combat_shared_helpers.go:520`, mobcommands `stand.go:28`);
+the schedule's wake (`NewRound_IdleMobs_schedule.go:192`) stands its sleeper already. So the
+stand moves into that one hook for every mob (scheduled or not), narrated once as
+`StandFromSitting` narrates it, and the separate mob stand calls that it makes redundant go.
+Players keep Task 10's rule (only `wake` and `stand` get them up).
 
 ## Interim (P24)
 

@@ -144,14 +144,16 @@ lists, Interact's carried lists (Give, Plant, Sell, Appraise, Offer) and Items (
 ### 1.2 Wake and Stand
 
 - **Wake** fills the stand cell (other exits' place, D26) while the player is asleep. It
-  sends `wake`, which the dispatcher turns into waking (F9). Its fixed home, More > Recover's
+  sends `wake`, which the dispatcher turns into waking (F9), and `wake` then gets the player
+  up as `stand` does (owner 2026-12-14: "Wake also stands going the other direction"; typed
+  play the same). Its fixed home, More > Recover's
   posture row (P10), comes with 3b-1; until then this shortcut is its only button, and the
   coverage row says so.
 - **Stand** stays as built (F8). Asleep, Wake wins the cell; awake and still seated or down,
   Stand shows. This covers resting and sleeping, the owner's two cases.
 - **One posture helper:** which of Rest, Sleep, Stand and Wake apply at a position is one
-  function; the stand cell shows its first, Recover's posture row (3b-1) shows them all, so
-  the two never disagree.
+  function (`postureRow`, plan 3b-1b); the stand cell shows its getting-up entry (Wake or
+  Stand), Recover's posture row shows them all, so the two never disagree.
 - The client stops blanking that cell while asleep (`touchdeck.js:1035`, "asleep it is
   Wake's (3b)").
 
@@ -188,8 +190,8 @@ interim note says so (P24).
 
 | Group | Holds |
 |---|---|
-| Companions | each companion you have, by name; a companion opens Look (`companion <name>`), Auto-assist on or off, Dismiss. Renaming takes free text and stays typed. Shown only with a companion |
-| Recover | the posture row by position (standing: Rest; sitting: Sleep, Stand; prone or supine: Stand; asleep: Wake, P10), from the one posture helper (1.2); Eat or drink (your food and drink); Quaff (your potions, bandolier first, F19); dropped buffs to renew (spec 3 7.5 and D6; their fixed home, with the shortcut beside it, as spec 3 has them) |
+| Companions | each companion you have, by name; a companion opens Look (`companion <name>`), Auto-assist on or off, Dismiss, which asks first, as typed `dismiss` does (owner 2026-12-12). Renaming takes free text and stays typed. Shown only with a companion |
+| Recover | the posture row by position (standing: Rest, Sleep, where Sleep sits you down first and then puts you to sleep (owner 2026-12-14, "A", typed play the same); sitting: Sleep, Stand; prone or supine: Stand; asleep: Wake, P10; asleep, Eat or drink and Quaff stay when carried (a tap wakes you first, as typing does; owner 2026-12-12, "A")), from the one posture helper (1.2); Eat or drink (your food and drink); Quaff (your potions, bandolier first, F19); dropped buffs to renew (spec 3 7.5 and D6; their fixed home, with the shortcut beside it, as spec 3 has them) |
 | People | Party list, Invite (players you see), Accept (when invited), Leave party, Auto-assist on or off, Follow (lists), Unfollow, Assist, Who's online |
 | Stealth | Sneak, Shadow (rank 3; lists), Hood or Unhood (Skullduggery 1 or a hooded lantern) |
 | Help | Hint (always), Help, ~~Tutorial (while in it)~~ (the `tutorial` command was removed, owner 2026-12-12: "I'd just remove the command entirely") |
@@ -425,9 +427,12 @@ do our due diligence."
 | `inventory`'s grouping | Three copies of one loop: pack and bandolier compare spoiled too, the component bag does not | One helper, taking "how to tell spoiled" (none for the bag); the text stays byte for byte | 3b-0 |
 | The Void's exit | `drift` (goes nowhere) | `start`, which runs Start | 3b-0 |
 | Attack's Throw on the deck | Never dim for want of a target | Dim with no creature here (owner ruling) | 3b-2 |
+| Typed dismiss with two companions of one name and no live creature | dismiss 2.<name> removed the first record (both have instance id 0) | It removes the record its name found (owner 2026-12-12: "yes, this fix is needed") | 3b-1b |
+| dismiss asks first | It acted at once | It asks a yes/no question that says what happens to the companion's gear; Yes dismisses, No or Enter keeps it; typed and on the buttons alike (owner 2026-12-12: "dismiss also destroys any gear on that companion, so we need to be cautious. B", then "Both ask") | 3b-1b |
+| dismiss in a fight | Allowed | Refused, "You can't do that while fighting.", as no question can open in a fight (owner 2026-12-12: "Not in a fight") | 3b-1b |
 
 Everything else in this spec adds buttons that send the typed commands as they are; no
-command's own behaviour changes.
+other command's own behaviour changes.
 
 **The panel's stacking change is also a fix.** Today a bought and a quest-given copy of an
 item with the same name share one panel tile, and its menu acts on whichever is first. A

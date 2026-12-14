@@ -182,9 +182,19 @@ func applySchedulePlan(mob *mobs.Mob, plan schedulePlan) {
 		return
 	}
 
-	// Chunk 3.3: wake first — clear stale sleep from a prior sleep segment.
+	// Chunk 3.3: wake first, clearing stale sleep from a prior sleep segment.
+	// A mob woken seated gets up, free, as `wake <name>` stands it (owner
+	// 2026-12-14); on the floor it stays down. A mob already awake keeps its
+	// seat: the wake is for the one woken. mobs.StandWokenSitter, not
+	// mobs.OnSleeperWoken: the hook also stamps schedule_wake_round, the
+	// grace that holds off re-sleep after a rousing, and the morning wake is
+	// no rousing.
 	if plan.WantsWake {
+		wasAsleep := mob.Character.HasConditionFlag(conditions.Sleeping)
 		mob.Character.CancelConditionsWithFlag(conditions.Sleeping)
+		if wasAsleep {
+			mobs.StandWokenSitter(mob)
+		}
 	}
 
 	if plan.SegmentChanged {

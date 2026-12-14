@@ -118,7 +118,7 @@ var conditionApplyPathAllowlist = map[string]string{
 	"internal/actions/combat_throttle.go|145": "condition 89 is silent-start; the throttle move narrates the choke as it lands and must apply it in the same tick",
 	"internal/actions/combat_smother.go|103":  "Blinded (3) carries spell start lines; the smother hit line narrates the blinding instead, judged at the target's sight from before the hit (SmotherResult.ActeeSightBefore), and the blindness lands in the same tick so the target's following lines are judged blind",
 	"internal/actions/combat_smother.go|104":  "condition 144 is silent-start; the smother move narrates the smoke as it lands and must apply it in the same tick",
-	"internal/actions/sleep.go|60":            "condition 15 is silent-start; Sleep reads the Sleeping flag back for its own idempotence check, so it sends the start line itself",
+	"internal/actions/sleep.go|80":            "condition 15 is silent-start; Sleep reads the Sleeping flag back for its own idempotence check, so it sends the start line itself",
 
 	// ── former combat conditions: warcry and rally are now one record each,
 	// applied via AddConditionMagnitude (conditions.ConditionIdWarcry /
@@ -233,8 +233,9 @@ var conditionApplyPathAllowlist = map[string]string{
 	// reads the start line. The AI companion and the survival planner drink
 	// through it. Re-keyed when the room lines moved to
 	// SendTextVisualHidingNames and their comment grew, and again when the
-	// bare-drink prompt went in above the busy check (2026-10-17) ─────────────
-	"internal/actions/drink.go|400": "potion at its item magnitude scaled by potency, player or mob: the EVENT door (DrinkActor.AddConditionMagnitude reaches users.UserRecord / mobs.Mob AddConditionMagnitude, both queue events.Condition); listed only because arity cannot tell it from the silent character door",
+	// bare-drink prompt went in above the busy check (2026-10-17), and again
+	// when quaff's lookup moved out to FindPotion (plan 3b-1b) ───────────────
+	"internal/actions/drink.go|385": "potion at its item magnitude scaled by potency, player or mob: the EVENT door (DrinkActor.AddConditionMagnitude reaches users.UserRecord / mobs.Mob AddConditionMagnitude, both queue events.Condition); listed only because arity cannot tell it from the silent character door",
 
 	// ── the DrinkActor doors (drink path unification): a.User is a
 	// *users.UserRecord and a.Mob is a *mobs.Mob, whose AddConditionMagnitude

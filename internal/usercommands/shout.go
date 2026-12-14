@@ -1,7 +1,6 @@
 package usercommands
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
@@ -15,9 +14,9 @@ import (
 )
 
 // Shout keeps the player's own concerns (mute, uppercase, drunk text,
-// escaping, the self line) and hands the rest to actions.Shout: the reveal,
-// the room line with the name by each listener's sight, the line next door,
-// and waking the room (sight gates slice 5b).
+// escaping) and hands the rest to actions.Shout: the reveal, the room line
+// with the name by each listener's sight, the line next door, the shouter's
+// own line, and waking the room (sight gates slice 5b).
 func Shout(rest string, user *users.UserRecord, room *rooms.Room, flags events.EventFlag) (bool, error) {
 
 	if user.Muted {
@@ -45,10 +44,8 @@ func Shout(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 	// room boundaries, so a forged tag here reaches players who never opted in.
 	rest = util.EscapeAnsiTags(rest)
 
+	// actions.Shout sends the self line, before it wakes anyone.
 	actions.Shout(&actions.UserActor{User: user, Room: room}, rest)
-
-	selfMsg := fmt.Sprintf(`You shout, "<ansi fg="yellow">%s</ansi>"`, rest)
-	user.SendText(messaging.CategoryShout, selfMsg)
 
 	return true, nil
 }

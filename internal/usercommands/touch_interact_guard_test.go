@@ -294,6 +294,22 @@ var touchScenes = []touchScene{
 		keepDiscoveries(t, u.Character)
 		u.Character.AddDiscovery(r.RoomId, "loose stone")
 	}, succeed: []string{"look the market cross", "look the stalls", "look loose stone"}, offers: []string{"look the market cross", "look loose stone"}},
+	// Plan 3b-1b: More > Recover's lists and More > Companions, with a
+	// companion that has no live mob ("List all": it is listed anywhere).
+	// A guard that runs dismiss's line opens its question and dismisses
+	// nothing; the question is closed when t ends. No offers: guard 1
+	// (walkScene) walks no More level (isWalkedRoot), so the stale guard's
+	// companion and pile bindings and the golden record hold these lines.
+	{name: "a companion and a meal", setup: func(t *testing.T, u *users.UserRecord, _ *rooms.Room) {
+		t.Cleanup(u.ClearPrompt)
+		registerRation()
+		registerTonic()
+		carry(t, u, items.New(testRationId))
+		wasB := u.Character.PotionItems
+		t.Cleanup(func() { u.Character.PotionItems = wasB })
+		u.Character.PotionItems = append(slices.Clone(wasB), items.New(testTonicId))
+		withCompanions(t, u, characters.CompanionInfo{MobId: 9902, Name: "Gravelfist", SourceType: characters.CompanionConjured})
+	}},
 }
 
 // raiserScene is the caster scene with the last cast Raise Skeleton at the

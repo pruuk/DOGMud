@@ -53,6 +53,12 @@ var knownHoldsBuilders = map[string]string{
 	`hasNoun`:         `the room still has the noun, or the found hidden noun (3n)`,
 	`storesPile`:      `storage add still stores a copy of the pile, from the pack or the bag (Put in)`,
 	`inStorage`:       `storage still holds the slot the handle names (Take out)`,
+	// Plan 3b-1b: More > Recover and More > Companions.
+	`holdsPosture`:   `out of a fight, the position still offers the posture`,
+	`eatsPile`:       `eat still finds a copy of the pile it takes, pack then bandolier`,
+	`quaffsPile`:     `quaff still finds a copy of the pile it takes, bandolier then pack`,
+	`holdsCompanion`: `the companion list is as built, so the ref finds the same record`,
+	`assistIs`:       `the companion list is as built, and auto-assist is unchanged`,
 }
 
 // unboundItems are the pressable level items that name no object a test
@@ -80,6 +86,11 @@ var unboundItems = map[string]string{
 	`track`: `reads the tracks on the ground`,
 	`help`:  `the help index`,
 	`sneak`: `the player's own action`,
+	// Plan 3b-1b, More > Recover: the player's own posture.
+	`rest`:  `the player's own posture: holdsPosture checks the position still offers it`,
+	`sleep`: `the player's own posture: holdsPosture checks the position still offers it`,
+	`stand`: `the player's own posture: holdsPosture checks the position still offers it`,
+	`wake`:  `the player's own posture: holdsPosture checks the position still offers it`,
 	// U16: Rally and Warcry check the move (rhetoricHolds), no object.
 	`rally`:  `a Rhetoric shout names no object: rhetoricHolds checks the move is still listed`,
 	`warcry`: `a Rhetoric shout names no object: rhetoricHolds checks the move is still listed`,
@@ -120,8 +131,10 @@ func unboundReason(t *testing.T, room *rooms.Room, line string) (string, bool) {
 
 // itemBinding is one object a level item's press depends on, read from the
 // item's text: a room object ("ref"), an item of one of goldenNames' pools
-// ("pool"), a pack stack named by its pile ref or key ("pile"), a recipe
-// ("recipe"), or a room noun or found hidden noun by its key ("noun", 3n).
+// ("pool"), a pack or bandolier stack named by its pile ref or key
+// ("pile"), a recipe
+// ("recipe"), a room noun or found hidden noun by its key ("noun", 3n), or
+// a companion record by the ref its line names it with ("companion", 3b-1b).
 // id names the object by meaning
 // (goldenNames: "<creature:2>", "<corpse:3>", "<pack:0>"; a container or a
 // recipe as it is), so a fresh build of the scene, whose corpses and items
@@ -198,7 +211,8 @@ func expectedBindings(t *testing.T, it buttons.Item, path []string, seen actions
 			add(itemBinding{`pool`, n})
 		}
 	}
-	// A pack stack (goldenNames' "<pile:N>") its line's pile ref or its key
+	// A pack or bandolier stack (goldenNames' "<pile:N>" or "<pile:bN>") its
+	// line's pile ref or its key
 	// names, read from the canonical text, so a key that starts another
 	// (a Spec override's longer key) never counts for it.
 	named := canonical(it.Line+` `+it.Key, names)
@@ -207,8 +221,14 @@ func expectedBindings(t *testing.T, it buttons.Item, path []string, seen actions
 			add(itemBinding{`pile`, n})
 		}
 	}
-	if verb, rest := SplitInput(it.Line); verb == `craft` {
+	switch verb, rest := SplitInput(it.Line); verb {
+	case `craft`:
 		add(itemBinding{`recipe`, recipeOf(t, it, path, rest)})
+	case `companion`, `dismiss`:
+		// Plan 3b-1b: a companion line names its record by ref (companionRef),
+		// an Assist line with its " assist on"/" assist off" after it.
+		ref := strings.TrimSuffix(strings.TrimSuffix(rest, ` assist on`), ` assist off`)
+		add(itemBinding{`companion`, ref})
 	}
 	// A room noun or found hidden noun (3n) is keyed "noun:" + its key.
 	if k, ok := strings.CutPrefix(it.Key, `noun:`); ok {
@@ -291,7 +311,8 @@ func keepRoom(t *testing.T, room *rooms.Room) {
 }
 
 // removeBinding takes b's object away: a room object by hideRef, a pool
-// item from its pool by its id, every copy of a pack stack from the pack, a
+// item from its pool by its id, every copy of a stack from the pack and
+// the bandolier, a companion record its ref finds (3b-1b), a
 // recipe from what the character knows
 // (HasRecipe then fails at a station and with Walking Chrysalis alike,
 // actions/craft.go:115-123), a noun from the room or a hidden noun's find
@@ -312,13 +333,33 @@ func removeBinding(t *testing.T, user *users.UserRecord, room *rooms.Room, b ite
 	case `pool`:
 		removePooled(t, user, room, b.id, rawId(t, names, b.id))
 	case `pile`:
-		// Every copy of the pack stack goes (its stack key, items.StackKey
-		// with the holder's spoiled test, as the pile ref reads it).
+		// Every copy of the stack goes, from the pack and the bandolier (its
+		// stack key, items.StackKey with the holder's spoiled test, as the
+		// pile ref reads it; Quaff's piles live in the bandolier, 3b-1b).
 		key, spoiled := rawId(t, names, b.id), c.SpoiledNow()
 		was := c.Items
 		t.Cleanup(func() { c.Items = was })
 		c.Items = slices.DeleteFunc(slices.Clone(was), func(it items.Item) bool { return items.StackKey(it, spoiled(it)) == key })
-		require.Less(t, len(c.Items), len(was), "premise: the pack holds the pile %s", b.id)
+		wasB := c.PotionItems
+		t.Cleanup(func() { c.PotionItems = wasB })
+		c.PotionItems = slices.DeleteFunc(slices.Clone(wasB), func(it items.Item) bool { return items.StackKey(it, spoiled(it)) == key })
+		require.Less(t, len(c.Items)+len(c.PotionItems), len(was)+len(wasB), "premise: the pack or the bandolier holds the pile %s", b.id)
+	case `companion`:
+		// The record the ref finds goes (plan 3b-1b). Removing any record
+		// changes the list, which holdsCompanion and assistIs refuse.
+		was := c.Companions
+		t.Cleanup(func() { c.Companions = was })
+		ci := c.GetCompanion(b.id)
+		require.NotNil(t, ci, "premise: %q finds a companion", b.id)
+		i := -1
+		for j := range was {
+			if &was[j] == ci {
+				i = j
+			}
+		}
+		require.GreaterOrEqual(t, i, 0, "premise: %q finds a record of the list", b.id)
+		c.Companions = slices.Delete(slices.Clone(was), i, i+1)
+		require.Less(t, len(c.Companions), len(was), "premise: a companion was removed for %q", b.id)
 	case `noun`:
 		// A room noun leaves the room; a found hidden noun's find is
 		// forgotten (Character.Discoveries).
@@ -472,7 +513,7 @@ func TestTouchGuard_EveryLevelItemGoesStale(t *testing.T) {
 		}
 	}
 	t.Logf("bindings checked: %v; unbound items skipped by verb: %v", checked, skipped)
-	for _, kind := range []string{`ref`, `pool`, `recipe`, `noun`} {
+	for _, kind := range []string{`ref`, `pool`, `recipe`, `noun`, `companion`} {
 		require.Positive(t, checked[kind], "premise: some item has a %s binding", kind)
 	}
 }
@@ -667,6 +708,11 @@ var topBuildCosts = map[string]topCost{
 	// (Interact's face reads no Look list).
 	"a room of nouns / upright":  {2, 1, 0},
 	"a room of nouns / sideways": {2, 1, 0},
+	// Plan 3b-1b Task 8, measured 2026-12-14: the room's own Skeleton, as
+	// the nouns room; the food, potion and companion cost the top build
+	// nothing (More's face reads none of them).
+	"a companion and a meal / upright":  {2, 1, 0},
+	"a companion and a meal / sideways": {2, 1, 0},
 }
 
 // topBuildCostOf is topCost for one BuildTop of sc on deck.

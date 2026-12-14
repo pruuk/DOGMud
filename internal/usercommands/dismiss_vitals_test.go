@@ -70,7 +70,7 @@ func TestDismiss_RepublishesVitalsSoNoPhantomReservationSurvives(t *testing.T) {
 		t.Fatalf("fixture: reservation = %d, want 150", res)
 	}
 
-	handled, err := Dismiss("Gravelfist", u, room, 0)
+	handled, err := dismissDirectYes(t, u, room, "Gravelfist")
 	if err != nil || !handled {
 		t.Fatalf("dismiss errored: handled=%v err=%v", handled, err)
 	}
@@ -98,7 +98,7 @@ func TestDismiss_OfflineCompanion_AlsoRepublishesVitals(t *testing.T) {
 	// Point the record at an instance that does not exist.
 	u.Character.Companions[0].InstanceId = 778
 
-	handled, err := Dismiss("Gravelfist", u, room, 0)
+	handled, err := dismissDirectYes(t, u, room, "Gravelfist")
 	if err != nil || !handled {
 		t.Fatalf("dismiss errored: handled=%v err=%v", handled, err)
 	}

@@ -68,7 +68,7 @@ func TestDismiss_AbsentCharmedCreatureDoesNotGetAggro(t *testing.T) {
 	u, mob, room, cleanup := seedCharmDismisser(t, 999905, 999906)
 	defer cleanup()
 
-	handled, err := Dismiss("Bandit Scout", u, room, 0)
+	handled, err := dismissDirectYes(t, u, room, "Bandit Scout")
 	if err != nil || !handled {
 		t.Fatalf("dismiss errored: handled=%v err=%v", handled, err)
 	}
@@ -94,7 +94,7 @@ func TestDismiss_PresentCharmedCreatureStillTurnsOnYou(t *testing.T) {
 	u, mob, room, cleanup := seedCharmDismisser(t, 999907, 999907)
 	defer cleanup()
 
-	handled, err := Dismiss("Bandit Scout", u, room, 0)
+	handled, err := dismissDirectYes(t, u, room, "Bandit Scout")
 	if err != nil || !handled {
 		t.Fatalf("dismiss errored: handled=%v err=%v", handled, err)
 	}

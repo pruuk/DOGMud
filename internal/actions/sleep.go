@@ -23,10 +23,14 @@ type SleepResult struct {
 // the player sleep command, the mob sleep command, and the schedule executor
 // (via mob.Command("sleep")).
 //
-// Fails when the actor is in combat or has Aggro. User actors receive a
-// player-visible refusal.WhileFighting line; mob actors fail
-// silently — the schedule executor retries on the next idle tick after
-// combat ends.
+// A standing actor sits down first (Sit, its line and room line), then falls
+// asleep; a sitter or an actor on the floor sleeps where it is (owner
+// 2026-12-14).
+//
+// Fails when the actor is in combat or has Aggro, or stands and is busy.
+// User actors receive a player-visible refusal (refusal.WhileFighting,
+// refusal.WhileBusy); mob actors fail silently, and the schedule executor
+// retries on the next idle tick.
 //
 // Idempotent: if the actor is already sleeping, returns Success without
 // re-applying the condition or re-emitting the room emote.
@@ -47,6 +51,22 @@ func Sleep(actor Actor, opts SleepOptions) SleepResult {
 			refusal.WhileFighting(actor, "sleep")
 		}
 		return SleepResult{Success: false, Reason: "in combat"}
+	}
+
+	// Sleeping from your feet sits you down first (owner 2026-12-14), through
+	// Sit, so the seat and its lines are sit's own. A sitter or a body on the
+	// floor sleeps where it is. Standing, Sit's only refusal left to reach is
+	// busy (asleep returned above, fighting refused above, a grapple is not
+	// standing), so it is checked here and refused in sleep's own word; any
+	// other failed seat refuses the sleep too, Sit having said why.
+	if c.Position != nil && c.IsStanding() {
+		if c.IsActing() {
+			refusal.WhileBusy(actor, "sleep")
+			return SleepResult{Success: false, Reason: "busy"}
+		}
+		if !Sit(actor) {
+			return SleepResult{Success: false, Reason: "could not sit"}
+		}
 	}
 
 	// Apply condition 15 (Sleeping) synchronously, on the character. It cannot go

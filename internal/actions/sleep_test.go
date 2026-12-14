@@ -8,8 +8,13 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/menu"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/activity"
+	"github.com/GoMudEngine/GoMud/internal/state/position"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/stretchr/testify/require"
 )
 
 // ---------------------------------------------------------------------------
@@ -215,6 +220,54 @@ func TestSleep_IdempotentWhenAlreadySleeping(t *testing.T) {
 	if !second.Success {
 		t.Errorf("idempotent re-sleep expected Success, got %+v", second)
 	}
+}
+
+// Sleeping from your feet sits you down first (owner 2026-12-14): a standing
+// sleeper, player or mob, sits through Sit, with sit's own line, then falls
+// asleep. Sitting or lying down, the position is left as it is.
+func TestSleep_FromYourFeetSitsFirst(t *testing.T) {
+	defer seedSleepCondition(t)()
+	for _, isPlayer := range []bool{true, false} {
+		a := newSitActor(t, isPlayer)
+		if res := Sleep(a, SleepOptions{}); !res.Success {
+			t.Fatalf("player=%v: Sleep refused a standing actor: %+v", isPlayer, res)
+		}
+		if !a.char.IsSitting() || !a.char.HasConditionFlag(conditions.Sleeping) {
+			t.Fatalf("player=%v: after Sleep state=%v asleep=%v, want Sitting and asleep",
+				isPlayer, a.char.Position.State(), a.char.HasConditionFlag(conditions.Sleeping))
+		}
+		if len(a.sent) == 0 || a.sent[0] != "You sit down." {
+			t.Errorf("player=%v: first line %q, want sit's %q", isPlayer, a.sent, "You sit down.")
+		}
+	}
+
+	seated := newSitActor(t, true)
+	require.True(t, Sit(seated), "fixture: seated")
+	seated.sent = nil
+	require.True(t, Sleep(seated, SleepOptions{}).Success)
+	require.True(t, seated.char.IsSitting(), "a sitter sleeps where she sits")
+	require.NotContains(t, seated.sent, "You sit down.", "no second sit")
+
+	prone := newSitActor(t, true)
+	require.NoError(t, prone.char.Position.TransitionToProne(position.ProneData{},
+		state.TransitionReason{Trigger: position.TriggerKnockdownFaceForward}))
+	require.True(t, Sleep(prone, SleepOptions{}).Success)
+	require.True(t, prone.char.IsProne(), "a prone sleeper stays prone")
+}
+
+// A standing actor who cannot sit cannot sleep from their feet: busy, sleep is
+// refused in its own word, and the actor stays up and awake.
+func TestSleep_BusyStandingIsRefused(t *testing.T) {
+	defer seedSleepCondition(t)()
+	a := newSitActor(t, true)
+	a.char.Activity = activity.NewMachine()
+	require.NoError(t, a.char.Activity.TransitionToCasting(activity.CastingData{SpellId: "sparks", FoldsNeeded: 4},
+		state.TransitionReason{Trigger: activity.TriggerCastBegin}))
+	res := Sleep(a, SleepOptions{})
+	require.False(t, res.Success)
+	require.Equal(t, []string{refusal.WhileBusyText("sleep")}, a.sent)
+	require.True(t, a.char.IsStanding())
+	require.False(t, a.char.HasConditionFlag(conditions.Sleeping))
 }
 
 // TestSleep_PlayerReadsTheStartLine pins that the sleeper is told they went to

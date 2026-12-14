@@ -124,6 +124,7 @@ func PruneConditions(e events.Event) events.ListenerReturn {
 				}
 			}
 
+			wokenSeated(mob, conditionsToPrune)
 			mob.Character.Validate()
 		}
 
@@ -135,6 +136,27 @@ func PruneConditions(e events.Event) events.ListenerReturn {
 
 	return events.Continue
 
+}
+
+// wokenSeated gets up a mob whose sleep this prune dropped, when it is still
+// seated and out of a fight (plan 3b-1b Task 10 addendum B, every wake gets a
+// seated mob up). It catches a sleep that ran out on its own, and any cancel
+// that skipped mobs.OnSleeperWoken: every other wake already stood the sitter
+// through the hook, or stood it itself (the schedule's morning wake, a
+// fight's RiseForCombat), so a mob still seated here was woken by nothing
+// that stood it. It goes through mobs.StandWokenSitter, which stamps no
+// re-sleep grace (no one roused the mob) and leaves a dying mob seated.
+func wokenSeated(mob *mobs.Mob, pruned []*conditions.Condition) {
+	c := &mob.Character
+	if !c.IsSitting() || c.IsInCombat() || c.HasConditionFlag(conditions.Sleeping) {
+		return
+	}
+	for _, rec := range pruned {
+		if spec := conditions.GetConditionSpec(rec.ConditionId); spec != nil && slices.Contains(spec.Flags, conditions.Sleeping) {
+			mobs.StandWokenSitter(mob)
+			return
+		}
+	}
 }
 
 // revealFirst orders a holder's pruned records so the hidden-flag ones (a

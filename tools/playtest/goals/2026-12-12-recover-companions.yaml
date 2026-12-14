@@ -1,0 +1,174 @@
+name: Recover and Companions for touch plan 3b-1b, typed
+summary: >-
+  Plan 3b-1b adds two groups to the touch deck's More: Recover (Rest, Sleep,
+  Stand or Wake for where you are, Eat or drink, Quaff) and Companions (each
+  companion with Look, Assist on or off, Dismiss). The buttons send the typed
+  commands, so type each one and check that it answers as before. One command
+  changed on purpose: `dismiss` now asks a yes/no question first, says what
+  happens to the companion's gear, and is refused during a fight. Answer 1
+  (Yes) to dismiss; 2 (No) or Enter keeps the companion. You carry Energy
+  Bread and Herbal Tea in your pack and a Small Red Potion you will move into
+  a bandolier, and you can conjure a water elemental. Quote every line you
+  read.
+
+# Notes for whoever reads the report.
+#
+# - The harness has no `companions` overlay (internal/playtestprofiles
+#   Overlays: grant_spells, grant_skills, grant_items, equip,
+#   set_quest_tokens, set_quest_flags, set_gold, set_mutations). So this file
+#   cannot seed two companions of one name with no live creature (the case
+#   `dismiss 2.<name>` was fixed for: both records share instance id 0). It
+#   uses one conjured water elemental instead, and tries for a second one
+#   (manifestation 12 fits one water elemental; the second is expected to be
+#   refused, as in 2026-08-16-u7b-recheck.yaml). The twin case is covered by
+#   the Go test TestDismiss_TheSecondOfTwinsWithNoInstance
+#   (internal/usercommands/dismiss_confirm_test.go).
+# - grant_items runs before equip, so the granted potion lands in the pack,
+#   not the bandolier the overlay straps on. The `bandolier` goal drops and
+#   picks it up again, which routes it into the worn bandolier (StoreItem).
+# - The deck: the server sends Char.Buttons (the top level) only to a client
+#   that declared a touch deck, and a level below More is sent only on a
+#   button press. UNVERIFIED: whether this harness's GMCP stream carries
+#   Char.Buttons at all. If it does, quote the More button and the deck's
+#   state at each step; if it does not, say so once and carry on typing. The
+#   Go tests (touch_recover_test.go, touch_companions_test.go,
+#   dismiss_confirm_test.go, touch_more_test.go) and the owner's hands-on
+#   test cover the levels themselves.
+# - Start room 5227 (The Drill Yard) holds a Straw Effigy (mob 9614) that
+#   does not wander and lasts; it is the fight for the
+#   `no-dismiss-in-a-fight` goal.
+
+ephemeral:
+  profile: early
+  start_room: 5227 # The Drill Yard: a Straw Effigy for the fight goal
+  overlays:
+    grant_skills:
+      manifestation: 12 # fits one water elemental
+    grant_spells:
+      conjure-water: 1
+    grant_items:
+      - 30026 # Energy Bread
+      - 30026 # a second Energy Bread: a pile of two
+      - 30024 # Herbal Tea (a drink, subtype edible)
+      - 30001 # Small Red Potion (to the pack: see the notes)
+    equip:
+      belt: 20059 # Leather Bandolier
+  budgets:
+    wall_clock: 60m
+
+goals:
+  - id: baseline
+    do: >-
+      Type `inventory` and quote it. Then `equipment`.
+    verify: >-
+      The pack holds Energy Bread (two), Herbal Tea and a Small Red Potion.
+      A Leather Bandolier is worn on the belt.
+
+  - id: bandolier
+    do: >-
+      Type `drop bottle`, then `get bottle`, then `inventory`.
+    verify: >-
+      The Small Red Potion is now listed in the bandolier, not the pack.
+
+  - id: posture
+    do: >-
+      Type, one line at a time, quoting each reply: `rest`, `sleep`, `wake`,
+      `stand`. After each, read the deck if you can (see the notes).
+    verify: >-
+      `rest` sits you down; `sleep` puts you to sleep; `wake` wakes you;
+      `stand` stands you up. Each answers in words, as it always has. If you
+      can read the deck: while you sleep, More holds only Recover, Hint and
+      Help.
+
+  - id: eat-and-drink
+    do: >-
+      `eat bread`, then `inventory`. `drink tea`, then `inventory`.
+    verify: >-
+      One Energy Bread is eaten (two become one); the tea is drunk. Each line
+      names the item and says eat or drink as fits it. Nothing else moves.
+
+  - id: quaff
+    do: >-
+      `quaff bottle`, then `inventory`.
+    verify: >-
+      The potion from the bandolier is used, and the line names it.
+
+  - id: sleep-then-eat
+    do: >-
+      `sleep`, then `eat bread`, then `inventory`.
+    verify: >-
+      Eating while asleep wakes you first, then you eat, as typing always
+      did. The last Energy Bread is gone.
+
+  - id: summon
+    do: >-
+      `cast conjure-water` (or the way `help conjure-water` says to cast it)
+      and wait for it to finish. Then try it a second time. Quote both. Then
+      type `companion`.
+    verify: >-
+      A water elemental answers your call. The second cast is either refused
+      (quote the line) or brings a second one. `companion` lists what you
+      have. Use the elemental's name as `<name>` below.
+
+  - id: companion-forms
+    do: >-
+      Type, one at a time, quoting each reply: `companion <name>`,
+      `companion <name> assist on`, `companion <name> assist off`,
+      `companions`.
+    verify: >-
+      `companion <name>` shows that companion. `assist on` turns its
+      auto-assist on and `assist off` turns it off, each saying so.
+      `companions` lists the same as bare `companion`.
+
+  - id: dismiss-no
+    do: >-
+      Type `dismiss <name>`. Quote the question word for word. Answer `2`.
+      Then type `companion`.
+    verify: >-
+      The question names the companion and says anything it carries or wears
+      is lost (a conjured creature is unmade). It offers Yes and No. After
+      `2` the game says you keep the companion, and `companion` still lists
+      it.
+
+  - id: dismiss-enter
+    do: >-
+      Type `dismiss <name>` again, then press Enter on an empty line. Then
+      `companion`.
+    verify: >-
+      Enter answers No: you keep the companion, and it is still listed.
+
+  - id: dismiss-twins
+    do: >-
+      Only if you have two companions of one name: type `dismiss 2.<name>`,
+      quote the question, answer `1`, then `companion`. With one companion,
+      say so and skip this goal (the notes name the Go test that covers it).
+    verify: >-
+      The question says anything it carries or wears is lost. After `1` the
+      second one is gone and `companion` shows the first one stayed.
+
+  - id: no-dismiss-in-a-fight
+    do: >-
+      `attack effigy` (the Straw Effigy lasts; the Training Dummy dies in a
+      round). While the fight runs, type `dismiss <name>` and quote
+      the reply. Then stop the fight (`flee`, or let it end) before the next
+      goal.
+    verify: >-
+      In a fight `dismiss` is refused with "You can't do that while
+      fighting." No question opens and the companion stays.
+
+  - id: dismiss-yes
+    do: >-
+      Out of the fight, type `dismiss <name>`, answer `y`, then `companion`.
+      If you still have a second companion, dismiss it the same way.
+    verify: >-
+      `y` answers Yes: the companion is dismissed. Once none is left,
+      `companion` says you have no companion, and (if you can read the deck)
+      More has no Companions.
+
+  - id: report
+    do: >-
+      List every command you typed and whether it answered as before.
+    verify: >-
+      Report any command that behaved differently from its help text, any
+      question that did not name what happens to the gear, and any raw
+      number in a line a player reads.
