@@ -85,7 +85,13 @@ func stackScene(t *testing.T) (*users.UserRecord, *rooms.Room, []items.Item) {
 // openPath opens Interact, then each level item whose label is a step.
 func openPath(t *testing.T, ctx *buttons.Context, steps ...string) buttons.Level {
 	t.Helper()
-	lv := buttons.Open(ctx.Fresh(), buttons.RoleId(ctx.User.UserId, buttons.RoleInteract), 1, false).Level
+	return openPathOn(t, ctx, buttons.RoleInteract, steps...)
+}
+
+// openPathOn opens role, then each level item whose label is a step.
+func openPathOn(t *testing.T, ctx *buttons.Context, role string, steps ...string) buttons.Level {
+	t.Helper()
+	lv := buttons.Open(ctx.Fresh(), buttons.RoleId(ctx.User.UserId, role), 1, false).Level
 	for i, step := range steps {
 		j := slices.IndexFunc(lv.Items, func(b buttons.Button) bool { return b.Label == step })
 		require.GreaterOrEqual(t, j, 0, "premise: %q is offered at %v", step, steps[:i])

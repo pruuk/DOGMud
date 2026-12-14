@@ -13,7 +13,7 @@ import (
 // The touch deck's More button (#779, spec 3 section 7.5, spec 3b section
 // 2, plan 3b-1a amendment M2 and M3): a level of groups and two buttons of
 // its own, Hint and Help. A group shows only when it holds something. Plan
-// 3b-1a builds Stealth, Hint and Help; 3b-1b adds Companions, Recover and
+// 3b-1a builds Stealth, Hint and Help; 3b-1b Recover and Companions; 3b-1c
 // People; 3b-2 Character. This provider builds every item in every state;
 // asleep, buttons filters the room groups out of the level after the build
 // (moreGroupShown).
@@ -56,6 +56,12 @@ type moreEntry struct {
 // moreTop is More's level in deck order (M2): the groups, then Hint and
 // Help (owner 2026-12-12: "just nest it directly under more for now").
 var moreTop = []moreEntry{
+	{key: buttons.GroupRecover, label: `Recover`, group: []moreEntry{
+		{key: postureRest.key, verbs: []string{`rest`}, item: postureItem(postureRest)},
+		{key: postureSleep.key, verbs: []string{`sleep`}, item: postureItem(postureSleep)},
+		{key: postureStand.key, verbs: []string{`stand`}, item: postureItem(postureStand)},
+		{key: postureWake.key, verbs: []string{`wake`}, item: postureItem(postureWake)},
+	}},
 	{key: buttons.GroupStealth, label: `Stealth`, group: []moreEntry{
 		{key: `sneak`, verbs: []string{`sneak`}, item: sneakItem},
 		{key: `shadow`, verbs: []string{`shadow`}, item: shadowItem, level: shadowLevel},
