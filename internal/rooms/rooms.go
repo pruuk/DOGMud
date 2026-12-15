@@ -1434,7 +1434,9 @@ func (r *Room) AddMob(mobInstanceId int) {
 	r.AddMobBy(mobInstanceId, events.CauseOther)
 }
 
-// AddMobBy places a mob and names why. Only actions.RelocateMob calls it, with its caller's cause.
+// AddMobBy places a mob and names why. actions.RelocateMob calls it with its
+// caller's cause; the fork guard pins where CauseWalk and CauseFlee are named,
+// not who calls this.
 func (r *Room) AddMobBy(mobInstanceId int, cause events.MoveCause) {
 
 	mob := mobs.GetInstance(mobInstanceId)

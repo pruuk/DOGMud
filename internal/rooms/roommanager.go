@@ -406,7 +406,8 @@ func MoveToRoom(userId int, toRoomId int, isSpawn ...bool) error {
 }
 
 // MoveToRoomBy moves a player and names why. Only Go (CauseWalk) and the
-// player's flee (CauseFlee) call it; the fork guard pins that.
+// player's flee (CauseFlee) should name those causes; the fork guard pins
+// where CauseWalk and CauseFlee are named, not who calls this function.
 func MoveToRoomBy(userId int, toRoomId int, cause events.MoveCause) error {
 	return moveToRoom(userId, toRoomId, cause)
 }

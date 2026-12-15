@@ -39,11 +39,12 @@ func TestFollowFork_OnlyTheEngineSendsAFollowStep(t *testing.T) {
 	// (flags.Has(events.CmdFollowStep)) is not preceded by one of those.
 	// dispatchStep builds its flags in a variable, so the call itself is not
 	// the place to match.
-	pattern := regexp.MustCompile(`(:=|\|=|=|\||,)\s*events\.Cmd(Follow|Party)Step\b`)
+	pattern := regexp.MustCompile(`(:=|\|=|=|\||,|:)\s*events\.Cmd(Follow|Party)Step\b`)
 	for _, probe := range []string{
 		`flags := events.CmdFollowStep`,
 		`flags |= events.CmdPartyStep`,
 		`u.CommandFlagged(exitName, events.CmdFollowStep)`,
+		`events.Input{UserId: 1, Flags: events.CmdFollowStep}`,
 	} {
 		if !pattern.MatchString(probe) {
 			t.Fatalf("probe: the pattern cannot match %q", probe)

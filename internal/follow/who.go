@@ -75,10 +75,18 @@ func followLeader(w Who) (Who, bool) {
 	return l, true
 }
 
-// getFollowers is a copy of who follows leader by `follow`.
+// getFollowers is a copy of who follows leader by `follow`, dropping a
+// follower mob that vanished as followLeader does for a vanished leader.
 func getFollowers(leader Who) []Who {
-	out := make([]Who, len(followed[leader]))
-	copy(out, followed[leader])
+	all := append([]Who(nil), followed[leader]...)
+	out := make([]Who, 0, len(all))
+	for _, w := range all {
+		if w.vanished() {
+			stopFollowing(w)
+			continue
+		}
+		out = append(out, w)
+	}
 	return out
 }
 

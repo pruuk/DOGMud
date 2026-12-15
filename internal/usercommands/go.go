@@ -266,8 +266,7 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 			// the client pace. CmdButton too: a pressed step re-runs as a
 			// typed one does, not dropped by a prompt opened in between.
 			// CmdButtonStay too: the press's line has run and answered.
-			user.CommandFlagged(rest, (flags&^(events.CmdTyped|events.CmdFromClient|events.CmdButton|events.CmdButtonStay))|events.CmdIsRequeue|events.CmdBlockInputUntilComplete, 1)
-			requeued = true
+			requeued = user.CommandFlagged(rest, (flags&^(events.CmdTyped|events.CmdFromClient|events.CmdButton|events.CmdButtonStay))|events.CmdIsRequeue|events.CmdBlockInputUntilComplete, 1)
 			return true, nil
 		}
 

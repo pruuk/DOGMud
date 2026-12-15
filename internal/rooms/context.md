@@ -124,9 +124,10 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   (`events.MoveCause`: `CauseOther`, the zero value, `CauseWalk`, `CauseFlee`).
   `MoveToRoom` and `AddMob` pass `CauseOther`; `MoveToRoomBy(userId, toRoomId,
   cause)` and `Room.AddMobBy(mobInstanceId, cause)` name it. Only `Go` and a
-  player's flee call `MoveToRoomBy`, and only `actions.RelocateMob` calls
-  `AddMobBy` (the fork guard pins both). `internal/follow` steps followers only
-  after a `CauseWalk`.
+  player's flee should name `CauseWalk` or `CauseFlee`, and `actions.RelocateMob`
+  passes its caller's cause to `AddMobBy` (the fork guard pins the files that
+  name `CauseWalk` and `CauseFlee`, not who calls these functions).
+  `internal/follow` steps followers only after a `CauseWalk`.
   Nobody arrives seated: `MoveToRoom` (every player move) and `AddMob` (every
   mob room entry) call `Character.StandForMove`, which stands a sitter
   silently, so every move path, present or future, is covered there.

@@ -476,6 +476,13 @@ func TestFollowEngine_HandoffEachKindEndsOneRoomOn(t *testing.T) {
 	_, err := TryCommand("north", "", alice.UserId, events.CmdTyped)
 	require.NoError(t, err)
 	require.Len(t, events.DrainQueuedInputsForTest(100), 1, "the charmed mob: one step, from Go's loop")
+	// Run the engine's listener on the leader's RoomChange before any input
+	// runs, so a step the engine queued for the mob is still in the queue.
+	for _, e := range events.DrainQueuedByTypeForTest(events.RoomChange{}.Type()) {
+		events.DoListeners(e)
+	}
+	require.Empty(t, events.DrainQueuedInputsForTest(100), "the engine queues the charmed mob no step of its own")
+	require.False(t, follow.HasPendingStepForTest(follow.Who{MobInstanceId: 100}), "the engine holds no pending step for the charmed mob")
 	pump(t)
 	require.Equal(t, 2, bob.Character.RoomId)
 	require.Equal(t, 2, cad.Character.RoomId)
