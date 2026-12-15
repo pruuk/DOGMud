@@ -6,7 +6,6 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/ambient"
-	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/follow"
@@ -76,7 +75,7 @@ func Go(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 	}
 
 	// If has a condition that prevents combat, skip the player
-	if mob.Character.HasConditionFlag(conditions.NoMovement) {
+	if actions.MobMoveBlock(mob, nil) == actions.MoveBlockedNoMovement {
 		return true, nil
 	}
 

@@ -2,6 +2,7 @@ package actions
 
 import (
 	"github.com/GoMudEngine/GoMud/internal/conditions"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
 )
@@ -44,6 +45,21 @@ func PlayerMoveBlock(user *users.UserRecord, dest *rooms.Room) MoveBlock {
 	case dest != nil && c.IsDisabled():
 		return MoveBlockedDead
 	case dest != nil && !QuoteMove(NewUserActor(user), dest).OK():
+		return MoveBlockedExhausted
+	}
+	return MoveFree
+}
+
+// MobMoveBlock is mob go's own test of whether mob could take a step into
+// dest, asked silently (the follow engine's catch-up, spec 1.5a). Fighting is
+// not a refusal for a mob (V37): a companion walks out of a fight. dest may be
+// nil (no exit found): the price is then not quoted. QuoteMove reads only the
+// actor's character, so the actor carries no room.
+func MobMoveBlock(mob *mobs.Mob, dest *rooms.Room) MoveBlock {
+	switch {
+	case mob.Character.HasConditionFlag(conditions.NoMovement):
+		return MoveBlockedNoMovement
+	case dest != nil && !QuoteMove(NewMobActor(mob), dest).OK():
 		return MoveBlockedExhausted
 	}
 	return MoveFree
