@@ -131,10 +131,26 @@ func loseFollowers(leader Who) []Who {
 	return all
 }
 
-// pending is one queued step per follower (spec 1.2): the round it was
-// queued. Set by dispatchStep; cleared by the follower's RoomChange, by
-// StepRefused, or by the backstop at the second NewRound.
-var pending = map[Who]uint64{}
+// step is one queued step (spec 1.2): the round it was queued, and where it
+// was going, so a step that does not land can become a catch-up (1.5a).
+type step struct {
+	round    uint64
+	leader   Who
+	kind     Kind
+	exit     string
+	fromRoom int
+	toRoom   int
+}
+
+// pending is one queued step per follower (spec 1.2). Set by dispatchStep;
+// cleared by the follower's RoomChange, by StepRefused, or by the backstop at
+// the second NewRound.
+var pending = map[Who]step{}
+
+// SetPendingForTest queues a bare step for w, queued at round.
+//
+// FOR TEST USE ONLY.
+func SetPendingForTest(w Who, round uint64) { pending[w] = step{round: round} }
 
 // HasPendingStepForTest reports whether w has a queued step.
 //
@@ -153,7 +169,7 @@ func ResetForTest() func() {
 		followed = map[Who][]Who{}
 		followers = map[Who]Who{}
 		followLimits = map[Who]uint64{}
-		pending = map[Who]uint64{}
+		pending = map[Who]step{}
 	}
 	reset()
 	return reset
