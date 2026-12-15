@@ -226,6 +226,7 @@ var (
 		`skills`:          {Skills, true, true, false},
 		`skillset`:        {Skillset, false, true, true}, // Admin only
 		`shadow`:          {Shadow, false, false, false},
+		`follow`:          {Follow, true, false, false},
 		`sneak`:           {Sneak, false, false, false}, // Can't sneak in combat
 		`spawn`:           {Spawn, false, true, true},   // Admin only
 		`spell`:           {Spell, true, true, true},    // Admin only

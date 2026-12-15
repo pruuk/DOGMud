@@ -168,6 +168,7 @@ help:
     party:
       - party
       - share
+      - follow
     locks:
       - defuse
       - lock
@@ -361,6 +362,8 @@ command-aliases:
   suggest:            ['idea']
   'help about':       ['about']
   'set screenreader': ['screenreader']
+  'follow stop':      ['unfollow']
+  'follow lose':      ['lose']
   
   # Direction aliases
 direction-aliases:

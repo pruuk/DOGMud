@@ -70,6 +70,12 @@ func systemRecipientHits(p pkgSrc) []string {
 	for k := range player {
 		roots[k] = true
 	}
+	return systemRecipientHitsFrom(p, roots)
+}
+
+// systemRecipientHitsFrom is systemRecipientHits over named roots, for a
+// package whose command bodies are registered by another package's shells.
+func systemRecipientHitsFrom(p pkgSrc, roots map[string]bool) []string {
 	var hits []string
 	for fd := range reach(funcIndex(p), roots) {
 		scopes := []map[string]bool{paramNames(fd.Recv, fd.Type)}
@@ -120,10 +126,19 @@ func TestSystemReachesOnlyTheActingPlayer(t *testing.T) {
 	// Every package that registers a command: internal/usercommands and the
 	// modules found by grep -rln "AddUserCommand\|RegisterCommand(" modules.
 	// A package that registers none gives no roots and no hits.
-	for _, dir := range []string{`internal/usercommands`, `modules/aicompanion`, `modules/playtest`, `modules/auctions`, `modules/follow`, `modules/gmcp`, `modules/leaderboards`, `modules/cleanup`, `modules/time`, `modules/weather`} {
+	for _, dir := range []string{`internal/usercommands`, `modules/aicompanion`, `modules/playtest`, `modules/auctions`, `modules/gmcp`, `modules/leaderboards`, `modules/cleanup`, `modules/time`, `modules/weather`} {
 		for _, h := range systemRecipientHits(parsePkg(t, root, dir)) {
 			t.Error(h)
 		}
+	}
+	// internal/follow registers no command (its shells in usercommands and
+	// mobcommands do), so its command bodies are named as roots here.
+	p := parsePkg(t, root, `internal/follow`)
+	if len(funcIndex(p)["FollowUser"]) == 0 {
+		t.Fatal("internal/follow has no FollowUser: the root list below proves nothing")
+	}
+	for _, h := range systemRecipientHitsFrom(p, map[string]bool{"FollowUser": true}) {
+		t.Error(h)
 	}
 }
 

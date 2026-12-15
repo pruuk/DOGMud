@@ -80,6 +80,7 @@ var (
 		"salvage":        {Salvage, false},
 		"scan":           {Scan, false},
 		"shadow":         {Shadow, false},
+		"follow":         {Follow, true},
 		"say":            {Say, true},
 		"sayto":          {SayTo, true},
 		"search":         {Search, false},
