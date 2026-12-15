@@ -120,6 +120,13 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   counts every mob, hidden ones included (combat and narration lines call it).
   A listed player or mob carries one posture suffix: `(asleep)` for
   the Sleeping flag, else `(sitting)` for `position.Sitting` (#637).
+  Why a character moved rides the `RoomChange` event as `Cause`
+  (`events.MoveCause`: `CauseOther`, the zero value, `CauseWalk`, `CauseFlee`).
+  `MoveToRoom` and `AddMob` pass `CauseOther`; `MoveToRoomBy(userId, toRoomId,
+  cause)` and `Room.AddMobBy(mobInstanceId, cause)` name it. Only `Go` and a
+  player's flee call `MoveToRoomBy`, and only `actions.RelocateMob` calls
+  `AddMobBy` (the fork guard pins both). `internal/follow` steps followers only
+  after a `CauseWalk`.
   Nobody arrives seated: `MoveToRoom` (every player move) and `AddMob` (every
   mob room entry) call `Character.StandForMove`, which stands a sitter
   silently, so every move path, present or future, is covered there.
@@ -527,8 +534,8 @@ room, makes out of `mover` leaving it: `messaging.ParticipantSight` against
 the room lit as if `mover` still stood in it (their carried lights and
 darknesses counted once, whether or not the move has already taken them
 out of the occupant list). It is the follow gate (owner ruling 2026-10-17):
-party auto-follow in `usercommands.Go` and `follow <name>` in
-`modules/follow` both move a follower only when it is not `SightNone`, so an
+`internal/follow`'s one step rule moves a party member or a `follow <name>`
+follower only when it is not `SightNone`, so an
 unlit follower follows a lit leader and nobody follows an unlit leader in
 true darkness. The mover's light counts on their way out, as the
 departure-line ruling of 2026-10-09 has it.

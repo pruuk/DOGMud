@@ -191,7 +191,7 @@ recipient `AimBySight` admits, and below full sight falls to the first split
 whose item alone resolves, so a refusal never tells who is there), `show`, `consider`, `steal` and `plant`
 (a refused noun may still be a container), `shadow`, `talk`, `ask`,
 `party invite` and `rep`, and outside this package `follow`
-(`modules/follow`) and `companion-ask` (`modules/aicompanion`). Knowingly
+(`internal/follow`, through the `follow` shell in this package) and `companion-ask` (`modules/aicompanion`). Knowingly
 ungated: `look <creature>` (names one only at full sight; at shapes
 `look figure` / `look 2.shape` finds a figure and reads "You can make out no
 more than its shape.", `actions.LookFigure`), `sell` to a
@@ -828,6 +828,18 @@ username longer than today's `NameSizeMax` (28 since plan 3b-3, was 32) is
 kept when the length is its only fault. A username failing any other check
 (banned, a mob's name, another player's) is not set, and the placeholder
 stays.
+
+## Follow and party walking (follow unification F1a)
+
+`follow.go` is a shell: `Follow` calls `follow.FollowUser`. Go's own party
+follow loop is gone. When a party leader or a followed player walks,
+`internal/follow`'s `OnRoomChange` queues each follower's step through
+`dispatchStep`, with `events.CmdFollowStep`, plus `events.CmdPartyStep` for a
+party member. `Go` reads `CmdPartyStep` to print "You follow the party
+leader." only once the step has passed every check, and calls
+`follow.StepRefused` when a step ends without moving. The companion loop
+(charmed mobs) stays in `Go` until F2. The test pump for the whole chain is
+`pump` in `follow_engine_test.go`.
 
 ## Message categories (messaging M7 slice 4, #371)
 

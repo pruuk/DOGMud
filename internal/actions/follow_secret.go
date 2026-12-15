@@ -88,7 +88,7 @@ func LearnSecretExitWatchingNow(room *rooms.Room, exitName string, mover *charac
 // c knows (Room.ExitKnownTo): yes. A secret one c has not found: yes, and c
 // learns it, when the leader is a mob (leaderUserId 0: a packmate behind its
 // alpha, plan D17) or the player who charmed c; any other NPC following a
-// player stops there. modules/follow and the shadow hook both ask it.
+// player stops there. internal/follow and the shadow hook both ask it.
 func NPCMayFollowThrough(c *characters.Character, room *rooms.Room, exitName string, leaderUserId int) bool {
 	if room.ExitKnownTo(c, exitName) {
 		return true

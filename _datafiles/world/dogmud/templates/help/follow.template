@@ -17,16 +17,16 @@ room, you go with them through the same exit.
   leader leaves a room, every member in that room goes too. You can still
   follow someone else, in your party or outside it.
 
-<ansi fg="yellow">Following in the dark</ansi>
+<ansi fg="yellow">Left behind</ansi>
 
-  You can only follow someone you see leave. Their light counts as well
-  as yours: if they carry a light, you can follow them even when you
+  You only go with someone you see leave. Their light counts as well as
+  yours: if they carry a light, you can follow them even when you
   carry none. Seeing their shape is enough.
 
-  If you cannot see them go, because it is too dark or you are blinded,
-  you stay where you are. A follow you started with this command ends
-  then. Party members stay in the party, and follow the leader again
-  next time they can see the leader leave.
+  If you cannot go with them, because you are fighting, too tired, or
+  cannot see them leave, you stay where you are, and you still follow
+  them. You go with them again the next time they leave a room you are
+  in. Only <ansi fg="command">follow stop</ansi>, or their <ansi fg="command">follow lose</ansi>, ends a follow.
 
 ::rows
 <ansi fg="magenta-bold">See also:</ansi>  <ansi fg="command">help party</ansi>, <ansi fg="command">help light</ansi>

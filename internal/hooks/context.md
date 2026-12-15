@@ -2263,6 +2263,13 @@ through the `recognizeStolenBaubles` variable so tests can see the
 routing; `TestStolenBaubleRecognitionIsRegistered` reads `hooks.go` to
 guard the registration.
 
+### The follow engine (`internal/follow`)
+
+`RegisterListeners()` in `hooks.go` calls `follow.RegisterListeners()` beside
+the shadow hook. That registers the follow engine's `RoomChange`,
+`PlayerDespawn`, `MobDeath`, `MobIdle` and `NewRound` listeners; the package
+registers nothing in `init`. See `internal/follow/context.md`.
+
 ### RoomChange_ShadowFollow.go
 
 Registered as a `RoomChange` event listener (player/mob parity slice 6); it
