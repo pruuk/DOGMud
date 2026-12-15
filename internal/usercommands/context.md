@@ -837,8 +837,10 @@ follow loop is gone. When a party leader or a followed player walks,
 `dispatchStep`, with `events.CmdFollowStep`, plus `events.CmdPartyStep` for a
 party member. `Go` reads `CmdPartyStep` to print "You follow the party
 leader." only once the step has passed every check, and calls
-`follow.StepRefused` when a step ends without moving. The companion loop
-(charmed mobs) stays in `Go` until F2. The test pump for the whole chain is
+`follow.StepRefused` when a step ends without moving. F2a: `Go`'s charmed
+loop is gone; a hired helper (kind charmed) walks on the same step as a party
+member. Admin teleport's loop that carried a member's charmed helpers is gone
+too (a teleport steps no one). The test pump for the whole chain is
 `pump` in `follow_engine_test.go`.
 
 F1b: `Go` asks `actions.PlayerMoveBlock` once for every mover refusal (fight,

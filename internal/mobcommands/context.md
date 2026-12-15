@@ -415,10 +415,12 @@ why a command available to both players and mobs must be registered twice
   `actions.ClearRoomAggroOnDeparture` alongside `RelocateMob`, so both callers
   share it. `Go` passes its `actions.MobIsSneaking(mob)` state, so a sneaking
   mob's step is not announced (parity slice 6, ruling D1).
+- **`Go`'s NoMovement test is `actions.MobMoveBlock(mob, nil)`**, the same
+  predicate the follow catch-up asks for a charmed helper (F2a).
 - **`Go`'s forced path** (`rest` is a room id with no matching exit, used by
-  `callforhelp`) moves the mob directly with `room.RemoveMob`/
-  `destRoom.AddMob` instead of `actions.RelocateMob`, so it renders its own
-  exit and entry lines. It reads `actions.MobIsSneaking(mob)` before the
+  `callforhelp`) moves the mob with `actions.RelocateMobTo` (a move and both
+  aggro clears, no lines, no work interrupt) instead of `actions.RelocateMob`,
+  so it renders its own exit and entry lines. It reads `actions.MobIsSneaking(mob)` before the
   move and sends neither line when sneaking, matching the ordinary exit
   path. Its exit line is judged by the room before the move
   (`Room.VisualSnapshot`, then `SendTextVisualWithAudioToSnapshot`, #456);

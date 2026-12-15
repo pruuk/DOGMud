@@ -200,6 +200,210 @@ func TestFollowFork_MoverRefusalsLiveInOnePredicate(t *testing.T) {
 	}
 }
 
+// A charmed or companion loop outside internal/follow does not move a
+// follower (spec 4.3). A range over FindCharmed mobs or a Companions slice
+// is flagged when its body calls RelocateMobTo, calls both RemoveMob and
+// AddMob, or issues Command/CommandFlagged with a first argument that is not
+// a literal or a fmt.Sprintf (an exit held in a variable). Each hit that is
+// not following is on this list with its reason; an entry that matches
+// nothing fails the test.
+var charmedLoopAllowed = map[string]string{
+	"internal/hooks/companion_follow.go|TransportCompanions":  "the walk transport (RemoveMob and AddMob); deleted in F2b",
+	"internal/hooks/companion_follow.go|PushCompanionsToRoom": "the Hull Sweeper's sweep, not following; F2c starts its catch-up",
+}
+
+// charmedLoopHits returns the name of each function in src that holds a
+// flagged loop.
+func charmedLoopHits(t *testing.T, src string) []string {
+	t.Helper()
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "x.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := func(n ast.Node) string {
+		return src[fset.Position(n.Pos()).Offset:fset.Position(n.End()).Offset]
+	}
+	var hits []string
+	for _, d := range f.Decls {
+		fd, ok := d.(*ast.FuncDecl)
+		if !ok || fd.Body == nil {
+			continue
+		}
+		flagged := false
+		ast.Inspect(fd.Body, func(n ast.Node) bool {
+			rs, ok := n.(*ast.RangeStmt)
+			if !ok {
+				return true
+			}
+			rangeText := text(rs.X)
+			if !strings.Contains(rangeText, "FindCharmed") && !strings.HasSuffix(rangeText, ".Companions") {
+				return true
+			}
+			names := map[string]bool{}
+			ast.Inspect(rs.Body, func(m ast.Node) bool {
+				call, ok := m.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				var name string
+				switch fun := call.Fun.(type) {
+				case *ast.SelectorExpr:
+					name = fun.Sel.Name
+				case *ast.Ident:
+					name = fun.Name
+				}
+				names[name] = true
+				if (name == "Command" || name == "CommandFlagged") && len(call.Args) > 0 {
+					switch arg := call.Args[0].(type) {
+					case *ast.BasicLit:
+					case *ast.CallExpr:
+						if !strings.HasSuffix(text(arg.Fun), "Sprintf") {
+							flagged = true
+						}
+					default:
+						flagged = true
+					}
+				}
+				return true
+			})
+			if names["RelocateMobTo"] || (names["RemoveMob"] && names["AddMob"]) {
+				flagged = true
+			}
+			return true
+		})
+		if flagged {
+			hits = append(hits, fd.Name.Name)
+		}
+	}
+	return hits
+}
+
+func TestFollowFork_NoCharmedOrCompanionLoopMovesAFollower(t *testing.T) {
+	probe := func(body string) []string {
+		return charmedLoopHits(t, "package p\nfunc f() {\n"+body+"\n}\n")
+	}
+	if got := probe(`for _, mob := range room.GetMobs(rooms.FindCharmed) { mob.Command(exitName) }`); len(got) != 1 {
+		t.Fatal("probe: a charmed loop commanding a variable exit is not flagged")
+	}
+	if got := probe(`for _, mob := range room.GetMobs(rooms.FindCharmed) { mob.Command("emote waves") }`); len(got) != 0 {
+		t.Fatal("probe: a charmed loop with a literal command is flagged")
+	}
+	if got := probe(`for _, id := range user.Character.Companions { actions.RelocateMobTo(m, r) }`); len(got) != 1 {
+		t.Fatal("probe: a companion loop calling RelocateMobTo is not flagged")
+	}
+	if got := probe(`for _, id := range user.Character.Companions { a.RemoveMob(id); b.AddMob(id) }`); len(got) != 1 {
+		t.Fatal("probe: a companion loop doing RemoveMob and AddMob is not flagged")
+	}
+	seen := map[string]bool{}
+	shadowGuardWalk(t, func(rel, code string) {
+		if strings.HasPrefix(rel, "internal/follow/") {
+			return
+		}
+		for _, fn := range charmedLoopHits(t, code) {
+			key := rel + "|" + fn
+			if _, ok := charmedLoopAllowed[key]; !ok {
+				t.Errorf("%s has a charmed or companion loop that moves a follower; the engine does that (spec 4.3). Not following? Add %q to charmedLoopAllowed with its reason", key, key)
+				continue
+			}
+			seen[key] = true
+		}
+	})
+	for key, why := range charmedLoopAllowed {
+		if !seen[key] {
+			t.Errorf("charmedLoopAllowed lists %s (%s) but it holds no such loop; remove it", key, why)
+		}
+	}
+}
+
+// internal/follow calls dispatchStep from the party step function and the
+// catch-up only (spec 4.3: kinds party and charmed share one step function).
+func TestFollowFork_OneStepPath(t *testing.T) {
+	callers := func(src string) map[string]bool {
+		f, err := parser.ParseFile(token.NewFileSet(), "x.go", src, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]bool{}
+		for _, d := range f.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || fd.Body == nil || fd.Name.Name == "dispatchStep" {
+				continue
+			}
+			ast.Inspect(fd.Body, func(n ast.Node) bool {
+				if call, ok := n.(*ast.CallExpr); ok {
+					if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "dispatchStep" {
+						out[fd.Name.Name] = true
+					}
+				}
+				return true
+			})
+		}
+		return out
+	}
+	if got := callers("package p\nfunc rogue() { dispatchStep(f, s, false) }"); !got["rogue"] {
+		t.Fatal("probe: a dispatchStep call is not seen")
+	}
+	paths, err := filepath.Glob("internal/follow/*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		code, cerr := shadowGuardCode(path)
+		if cerr != nil {
+			t.Fatal(cerr)
+		}
+		for fn := range callers(code) {
+			if fn != "stepFollower" && fn != "tryCatchUp" {
+				t.Errorf("%s: %s calls dispatchStep; only stepFollower and tryCatchUp may", path, fn)
+			}
+			seen[fn] = true
+		}
+	}
+	for _, fn := range []string{"stepFollower", "tryCatchUp"} {
+		if !seen[fn] {
+			t.Errorf("%s no longer calls dispatchStep: the step path moved or the walk is stale", fn)
+		}
+	}
+}
+
+// RelocateMobTo is a move with no cause and no placement by another's hand.
+func TestFollowFork_RelocateMobToNamesNoCauseAndNoAddMobBy(t *testing.T) {
+	pattern := regexp.MustCompile(`\bCause[A-Z]\w*|\bAddMobBy\b`)
+	if !pattern.MatchString("events.CauseWalk") || !pattern.MatchString("r.AddMobBy(") {
+		t.Fatal("probe: the pattern cannot match")
+	}
+	fset := token.NewFileSet()
+	const path = "internal/actions/relocate_mob_to.go"
+	src, err := shadowGuardCode(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := parser.ParseFile(fset, path, src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, d := range f.Decls {
+		fd, ok := d.(*ast.FuncDecl)
+		if !ok || fd.Name.Name != "RelocateMobTo" {
+			continue
+		}
+		found = true
+		body := src[fset.Position(fd.Body.Pos()).Offset:fset.Position(fd.Body.End()).Offset]
+		if m := pattern.FindString(body); m != "" {
+			t.Errorf("RelocateMobTo names %s; it moves with no cause and places nobody by another's hand", m)
+		}
+	}
+	if !found {
+		t.Fatal("RelocateMobTo is gone from " + path)
+	}
+}
+
 // hooks.RegisterListeners registers the engine (spec 1.1).
 func TestFollowFork_HooksRegistersTheEngine(t *testing.T) {
 	code, err := shadowGuardCode("internal/hooks/hooks.go")

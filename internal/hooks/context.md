@@ -1392,6 +1392,14 @@ Veil and vanishes!", visual only: no sound exists for a fold),
 swept out of the room!", whose name is now identity-tagged and hidden at
 shapes) all do. Arrival lines stay judged after the move.
 
+F2a: `clearAggroIfTargetAbsent` moved to `actions.ClearAggroIfTargetAbsent`;
+`PushCompanionsToRoom` moves each companion with `actions.RelocateMobTo`, and
+`handlePlayerFlee` no longer has a loop that carried charmed mobs along (the
+engine steps the fleer's companions that remain in the old room; a charmed
+helper that is not a companion stays). The fork guard lists
+`TransportCompanions` (deleted in F2b) and `PushCompanionsToRoom` (F2c) as the
+two loops left outside `internal/follow`.
+
 A companion following its owner (`TransportCompanions`) moves of its own
 will, as a player follower's re-issued `go` does, so it calls
 `actions.InterruptWorkOnMove` in the old room to stop a craft or salvage

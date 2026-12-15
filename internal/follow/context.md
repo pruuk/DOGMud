@@ -5,9 +5,10 @@
 `internal/follow` is the one engine that moves a character because someone
 else moved. It replaced `modules/follow` and Go's own party loop (spec
 `docs/superpowers/specs/2026-12-14-follow-unification-design.md`). F1a steps
-two kinds, `follow <name>` and party. The other kinds (companion, charmed,
-shadow, NPC party, pack) are listed by `FollowersOf` and `LeaderOf` but not
-stepped yet: F2 to F4 move them in.
+two kinds, `follow <name>` and party. F2a adds charmed (a hired helper). The
+other kinds (companion, shadow, NPC party, pack) are listed by `FollowersOf`
+and `LeaderOf` but not stepped on a walk yet: F2b to F4 move them in. On a
+flee, one exception: `fleeFollowers` steps the fleer's companions.
 
 ## Files and exported surface
 
@@ -44,8 +45,14 @@ stepped yet: F2 to F4 move them in.
 
 ## Rules
 
-- Followers step only after a walk (`events.CauseWalk`). A flee, a teleport or
-  any other move steps no one and ends no link.
+- Followers step only after a walk (`events.CauseWalk`). A teleport or any
+  other move steps no one and ends no link. A flee (`events.CauseFlee`) steps
+  only the fleer's companions still in the old room (`fleeFollowers`, by
+  `isCompanionOf`, held or not, fighting or not), as kind companion, with no
+  catch-up.
+- Kind charmed is stepped on a walk by `stepFollower` (`steppedKinds`). A
+  charmed helper that is fighting is not dispatched; it gets a catch-up
+  record instead and goes after its player once it is no longer fighting.
 - Only a choice (`follow stop`, `follow lose`) or leaving the game (player
   despawn, mob death) ends a link. A follower who cannot go (a player who
   cannot see the leader leave, an NPC at a secret exit it has not found) stays
@@ -60,8 +67,10 @@ stepped yet: F2 to F4 move them in.
   soon as they can walk, if the leader is still in the room the step led to.
   Tried when the fight ends (`CombatStateChanged`), when conditions change
   (`ConditionsTriggered`) and on each `NewRound` (the backstop for states that
-  raise no event). Players following player leaders only, walks only, never
-  a flee. A record is dropped when either side moves, the link ends (checked
+  raise no event). Followers of a player leader only: kinds follow and party
+  (players) and charmed (mobs, `mayCatchUp`; no line is sent for a helper, and
+  `canWalk` asks `actions.MobMoveBlock` plus the not-fighting rule). Walks
+  only, never a flee. A record is dropped when either side moves, the link ends (checked
   with `kindOf`) or either leaves the game; dropping never ends the link.
 - The step uses `Room.DepartureSight`, so the leader's own light counts.
 - Party events (invite, loot rule) never touch a `follow` link.
@@ -71,8 +80,12 @@ stepped yet: F2 to F4 move them in.
 - Fork guard: `internal/guards/follow_fork_guard_test.go` fails if a follow
   path forks out of this package again (deleted names, who sends a step, one
   dispatch function, who places a mob, where causes are named, that hooks
-  registers the engine, and that the mover's refusals live only in
-  `actions.PlayerMoveBlock`).
+  registers the engine, that the mover's refusals live only in
+  `actions.PlayerMoveBlock`, that no charmed or companion loop outside this
+  package moves a follower (`charmedLoopAllowed` names the two that remain,
+  `TransportCompanions` and `PushCompanionsToRoom`), that `dispatchStep` is
+  called only from `stepFollower` and `tryCatchUp`, and that `RelocateMobTo`
+  names no cause).
 - Package tests use `follow.ResetForTest()` and
   `events.SwapListenersForTest()`, then `follow.RegisterListeners()`.
 - The end-to-end test pump is `pump` in
