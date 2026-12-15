@@ -403,7 +403,10 @@ leader/follower movement (assuming the follower can see); it could also be appli
 shadow assuming the shadower hasn't been discovered by the shadowee. Multi-room tracking
 and then fallback to teleport only happens for companions?" (yes); charmed helpers that
 are not companions: "yes, same code as party"; the trigger: queue the move and check it
-on events, with the round as backstop ("yeah, that sounds fine").
+on events, with the round as backstop ("yeah, that sounds fine"). On a flee, asked
+2026-12-15 while planning F1b, the owner chose "Walks only, no flee catch-up
+(Recommended)": a catch-up starts only when the leader WALKS out; a leader's flee starts
+none, so a flee still drags nobody, at once or later.
 
 - **Who.** A player following a player leader, as a party member or by `follow`; a
   charmed helper that is not a companion (same code as party, answer 5); a shadower its
@@ -791,8 +794,8 @@ step is asserted by where the character ends up, not by what was queued.
   the leader's next walk east; the same test for a party member passes on master and
   must keep passing. The same keep-the-link test for lost sight, a flee, a player
   leader's teleport and a player leader's death, each for `follow` and party through the
-  one step function. One-room catch-up (1.5a), for `follow` and party: the leader flees
-  a fight one room, the fight ends, the follower steps after them at once (the
+  one step function. One-room catch-up (1.5a), for `follow` and party: the leader walks
+  one room while the follower fights, the fight ends, the follower steps after them at once (the
   `CombatStateChanged` try) with "You go after X."; an exhausted follower steps on the
   first round sweep after it can walk, and reads no refusal while waiting; a leader who
   moves on drops the record and keeps the link; a follower who could not see the leader
@@ -913,7 +916,8 @@ in the plan it was in; all four plans can be planned now.
 - **F1, split on 2026-12-15 (owner: "split it").** F1a
   (`plans/2026-12-15-follow-unification-f1a-engine.md`) is everything in this bullet
   except the one-room catch-up (1.5a) and the silent can-walk predicate it needs, which
-  are F1b.
+  are F1b (`plans/2026-12-15-follow-unification-f1b-catch-up.md`; F1a merged as PR
+  #1052).
 - **F1: the engine, follow and party on one rule, bug 1.** `internal/follow` with the data
   model, the `Cause` field (other as the zero value; `MoveToRoomBy` and `AddMobBy` at
   the sites of 1.3 step 1), the step rule (walks only, answer 1) and the one stop rule
