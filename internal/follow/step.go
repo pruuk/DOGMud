@@ -14,7 +14,8 @@ import (
 var steppedKinds = map[Kind]bool{KindFollow: true, KindParty: true, KindCharmed: true}
 
 // OnRoomChange is the step rule (spec 1.3). Followers step only after a walk.
-// A flee or any other move steps no one and ends no link (owner 2026-12-15).
+// A flee steps the mover's companions alone (spec 1.6, answers 10 and 11);
+// any other move steps no one. No move ends a link (owner 2026-12-15).
 func OnRoomChange(e events.Event) events.ListenerReturn {
 	evt, ok := e.(events.RoomChange)
 	if !ok {
@@ -27,7 +28,7 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 	// after them (spec 1.5a "Dropped"); a flee or teleport starts none.
 	dropCatchUps(mover)
 
-	if evt.Cause != events.CauseWalk {
+	if evt.Cause != events.CauseWalk && evt.Cause != events.CauseFlee {
 		return events.Continue
 	}
 	fromRoom := rooms.LoadRoom(evt.FromRoomId)
@@ -39,10 +40,18 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 	if exitName == `` {
 		return events.Continue
 	}
-	for _, f := range FollowersOf(mover, fromRoom) {
-		if !steppedKinds[f.Kind] {
-			continue
+	var followers []Follower
+	switch evt.Cause {
+	case events.CauseWalk:
+		for _, f := range FollowersOf(mover, fromRoom) {
+			if steppedKinds[f.Kind] {
+				followers = append(followers, f)
+			}
 		}
+	case events.CauseFlee:
+		followers = fleeFollowers(mover, fromRoom) // spec 1.6, answers 10 and 11
+	}
+	for _, f := range followers {
 		if _, busy := pending[f.Who]; busy {
 			continue // one pending step per follower (spec 1.2)
 		}

@@ -8,7 +8,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/mapper"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
-	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -125,7 +124,6 @@ func Teleport(rest string, user *users.UserRecord, room *rooms.Room, flags event
 				// Party leaders can move the whole party.
 				if party.LeaderUserId == targetUser.UserId && fromRoom != nil {
 
-					newRoom := rooms.LoadRoom(gotoRoomId)
 					for _, uid := range fromRoom.GetPlayers() {
 						if party.IsMember(uid) {
 
@@ -146,15 +144,8 @@ func Teleport(rest string, user *users.UserRecord, room *rooms.Room, flags event
 							gotoRoom.SendTextVisualHidingNames(messaging.CategoryMobEmote, fmt.Sprintf(`<ansi fg="username">%s</ansi> appears in a flash of light!`, partyUser.Character.Name), []string{partyUser.Character.Name}, partyUser.UserId)
 
 							Look(``, partyUser, gotoRoom, flags)
-
-							for _, mInstanceId := range fromRoom.GetMobs(rooms.FindCharmed) {
-								if mob := mobs.GetInstance(mInstanceId); mob != nil {
-									if mob.Character.IsCharmed(partyUser.UserId) {
-										fromRoom.RemoveMob(mob.InstanceId)
-										newRoom.AddMob(mob.InstanceId)
-									}
-								}
-							}
+							// A member's charmed helpers stay (spec 1.6);
+							// companions come by the transport.
 						}
 					}
 

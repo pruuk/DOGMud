@@ -1038,13 +1038,8 @@ func handlePlayerFlee(user *users.UserRecord, uRoom *rooms.Room, userId int) boo
 
 	if err := rooms.MoveToRoomBy(user.UserId, out.ExitRoomId, events.CauseFlee); err == nil {
 
-		for _, instId := range uRoom.GetMobs(rooms.FindCharmed) {
-			if mob := mobs.GetInstance(instId); mob != nil {
-				if mob.Character.IsCharmed(userId) {
-					mob.Command(out.ExitName)
-				}
-			}
-		}
+		// The fleer's companions flee with them by the follow engine's flee
+		// step, on this move's RoomChange (spec 1.6); no other follower does.
 
 		newRoom := rooms.LoadRoom(out.ExitRoomId)
 		usercommands.Look(``, user, newRoom, events.CmdSecretly)

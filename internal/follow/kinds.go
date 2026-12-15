@@ -57,6 +57,26 @@ func FollowersOf(leader Who, room *rooms.Room) []Follower {
 	return out
 }
 
+// fleeFollowers is who flees with mover out of room: every mob there that is
+// mover's companion, by isCompanionOf and not by the listed kind, so a
+// companion listed under an earlier kind still flees with its owner (spec
+// 1.6). Each is stepped as kind companion: in a fight too (the fight rule is
+// kind charmed's alone) and held or not (HoldPosition holds only on a walk,
+// spec 1.3 step 6). Until F2b the transport has already carried every
+// companion the hold did not keep, so the ones left here are the held ones.
+func fleeFollowers(mover Who, room *rooms.Room) []Follower {
+	if room == nil || mover.UserId == 0 {
+		return nil
+	}
+	var out []Follower
+	for _, mid := range room.GetMobs(rooms.FindAll) {
+		if m := mobs.GetInstance(mid); m != nil && isCompanionOf(mover, m) {
+			out = append(out, Follower{Who: Who{MobInstanceId: mid}, Kind: KindCompanion})
+		}
+	}
+	return out
+}
+
 // kindOf is the first kind by which w follows leader.
 func kindOf(w, leader Who) (Kind, bool) {
 	c := w.Character()

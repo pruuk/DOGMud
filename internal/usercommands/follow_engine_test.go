@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/companionai"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
@@ -1144,4 +1145,87 @@ func TestFollowEngine_AHelperLearnsTheSecretExitItFollowsThrough(t *testing.T) {
 	require.Equal(t, 2, alice.Character.RoomId)
 	require.Equal(t, 2, m.Character.RoomId, "the helper follows through the secret exit")
 	require.True(t, m.Character.KnowsSecretExit(1, "north"), "the helper learned the exit")
+}
+
+// companionOf makes mob 100 u's companion, as hooks/companion_follow_test.go
+// builds one: in u's Companions and charmed to u, standing in u's room. With
+// held, a companionai holder holds it, as the bonded module holds a bonded
+// companion while its owner sneaks. The scene registers no companion
+// transport (hooks does), so nothing but the engine moves it here.
+func companionOf(t *testing.T, u *users.UserRecord, held bool) *mobs.Mob {
+	t.Helper()
+	m := hireHelper(t, u)
+	prev := u.Character.Companions
+	u.Character.Companions = []characters.CompanionInfo{
+		{InstanceId: 100, Name: m.Character.Name, MobId: int(m.MobId)},
+	}
+	t.Cleanup(func() { u.Character.Companions = prev })
+	if held {
+		owner := u.UserId
+		companionai.SetHolder(func(userId int, mobInstanceId int) bool {
+			return userId == owner && mobInstanceId == 100
+		})
+		t.Cleanup(func() { companionai.SetHolder(nil) })
+		require.True(t, companionai.HoldPosition(owner, 100), "fixture: the companion is held")
+	}
+	_, kind, ok := follow.LeaderOf(follow.Who{MobInstanceId: 100})
+	require.True(t, ok)
+	require.Equal(t, follow.KindCompanion, kind, "fixture: mob 100 is a companion")
+	return m
+}
+
+// Answer 11 and spec 1.3 step 6: a flee always takes your companions out with
+// you, held ones and fighting ones too. The transport carries the unheld ones
+// before the engine runs (R4), so the engine's flee step is what moves a held
+// one; the flee's charmed loop is gone.
+func TestFollowEngine_AHeldCompanionFleesWithItsOwner(t *testing.T) {
+	alice, _, _ := followEngineScene(t)
+	m := companionOf(t, alice, true)
+	helperFights(t, m)
+	mw := follow.Who{MobInstanceId: 100}
+
+	require.NoError(t, rooms.MoveToRoomBy(1, 2, events.CauseFlee))
+	pump(t)
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 2, m.Character.RoomId, "the held, fighting companion flees with its owner")
+	require.False(t, follow.HasPendingStepForTest(mw), "the arrival cleared the step")
+	require.False(t, follow.HasCatchUpForTest(mw), "a flee starts no catch-up")
+	_, kind, ok := follow.LeaderOf(mw)
+	require.True(t, ok, "the link is kept")
+	require.Equal(t, follow.KindCompanion, kind)
+}
+
+// Spec 1.6: a flee pulls no follower but companions. A party member, a
+// `follow` follower and a hired helper all stay, and keep their links.
+func TestFollowEngine_AFleeStepsNoHelperNoMemberNoFollower(t *testing.T) {
+	alice, bob, cad := followEngineScene(t)
+	joinParty(t, 1, 2)
+	startFollowing(t, cad, "aliceia")
+	m := hireHelper(t, alice)
+	events.DrainAllQueuedEventsForTest()
+
+	require.NoError(t, rooms.MoveToRoomBy(1, 2, events.CauseFlee))
+	pump(t)
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 1, bob.Character.RoomId, "a flee steps no party member")
+	require.Equal(t, 1, cad.Character.RoomId, "a flee steps no follow follower")
+	require.Equal(t, 1, m.Character.RoomId, "a flee steps no hired helper")
+	require.False(t, follow.HasPendingStepForTest(follow.Who{MobInstanceId: 100}))
+	requireHelperStillFollows(t)
+	requireBobStillFollows(t, true)
+}
+
+// Spec 1.3 step 6: a held companion gets no step on a walk. Go's charmed
+// loop used to step it (V26); the engine does not step companions on a walk
+// until F2b, and never a held one.
+func TestFollowEngine_AWalkStepsNoHeldCompanion(t *testing.T) {
+	alice, _, _ := followEngineScene(t)
+	m := companionOf(t, alice, true)
+	mw := follow.Who{MobInstanceId: 100}
+
+	walk(t, alice, "north")
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 1, m.Character.RoomId, "a held companion stays on a walk")
+	require.False(t, follow.HasPendingStepForTest(mw), "no step was dispatched")
+	require.False(t, follow.HasCatchUpForTest(mw), "a held companion starts no catch-up")
 }
