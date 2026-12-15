@@ -23,6 +23,9 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 	mover := Who{UserId: evt.UserId, MobInstanceId: evt.MobInstanceId}
 	// The mover's own step, if it had one, has landed.
 	delete(pending, mover)
+	// Any move, by any cause, drops the mover's catch-up and every catch-up
+	// after them (spec 1.5a "Dropped"); a flee or teleport starts none.
+	dropCatchUps(mover)
 
 	if evt.Cause != events.CauseWalk {
 		return events.Continue
@@ -109,17 +112,23 @@ func dispatchStep(f Follower, s step, catchUp bool) {
 }
 
 // StepRefused clears w's pending step: player and mob Go call it when a step
-// ends without moving (spec 1.2).
+// ends without moving (spec 1.2). A step that did not land may become a
+// catch-up (spec 1.5a).
 func StepRefused(w Who) {
-	delete(pending, w)
+	if s, ok := pending[w]; ok {
+		delete(pending, w)
+		keepCatchUp(w, s)
+	}
 }
 
 // clearStalePending is the backstop: a step still pending at the second
-// NewRound after it was queued never ran (a logout, a despawn).
+// NewRound after it was queued never ran (a logout, a despawn). A cleared
+// step may become a catch-up (spec 1.5a).
 func clearStalePending(round uint64) {
 	for w, s := range pending {
 		if round >= s.round+2 {
 			delete(pending, w)
+			keepCatchUp(w, s)
 		}
 	}
 }

@@ -10,10 +10,12 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
 	"github.com/GoMudEngine/GoMud/internal/follow"
+	"github.com/GoMudEngine/GoMud/internal/gamelock"
 	"github.com/GoMudEngine/GoMud/internal/mobcommands"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
@@ -54,6 +56,10 @@ func followEngineScene(t *testing.T) (alice, bob, cad *users.UserRecord) {
 	for _, u := range []*users.UserRecord{alice, bob, cad} {
 		u.Character.RoomId = 1
 		r1.AddPlayer(u.UserId)
+		// NewTestUser builds no Validate, so the busy observer that queues
+		// CombatStateChanged (characters/busy_observers.go) is wired here, as
+		// a loaded character's is.
+		u.Character.WireBusyObservers()
 	}
 	t.Cleanup(func() {
 		disbandEngineParties()
@@ -63,17 +69,20 @@ func followEngineScene(t *testing.T) (alice, bob, cad *users.UserRecord) {
 	return alice, bob, cad
 }
 
-// pump runs the world as its loops would: RoomChange through the registered
-// listeners, then every queued command (player and mob), until nothing is
-// left. It returns what each player was told.
+// pump runs the world as its loops would: RoomChange, CombatStateChanged and
+// ConditionsTriggered through the registered listeners, then every queued
+// command (player and mob), until nothing is left. It returns what each
+// player was told.
 func pump(t *testing.T) map[int]string {
 	t.Helper()
 	told := map[int]string{}
 	for range 20 {
 		ran := false
-		for _, e := range events.DrainQueuedByTypeForTest(events.RoomChange{}.Type()) {
-			events.DoListeners(e)
-			ran = true
+		for _, typ := range []string{events.RoomChange{}.Type(), events.CombatStateChanged{}.Type(), events.ConditionsTriggered{}.Type()} {
+			for _, e := range events.DrainQueuedByTypeForTest(typ) {
+				events.DoListeners(e)
+				ran = true
+			}
 		}
 		for _, e := range events.DrainQueuedByTypeForTest(events.Input{}.Type()) {
 			runInput(t, e.(events.Input))
@@ -524,4 +533,309 @@ func TestFollowEngine_StopAndLoseNameThePartyThatStillFollows(t *testing.T) {
 	told = followSays(t, alice, "lose")
 	require.Contains(t, told, "Your party still follows you.")
 	require.NotContains(t, told, "Nobody is following you.")
+}
+
+// fightOver ends u's fight (begun with touch_interact_test.go's fight) by
+// a transition to idle, so the busy observer the scene wires queues
+// CombatStateChanged (Q5). touch_combat_test.go's endFight swaps in a new
+// machine instead, which raises nothing.
+func fightOver(t *testing.T, u *users.UserRecord) {
+	t.Helper()
+	u.Character.CombatPhase.ForceIdle(state.TransitionReason{})
+	require.False(t, u.Character.IsInCombat(), "fixture: %s's fight is over", u.Character.Name)
+}
+
+// newRound runs one NewRound through the listeners.
+func newRound(t *testing.T) {
+	t.Helper()
+	events.DoListeners(events.NewRound{RoundNumber: util.GetRoundCount() + 1})
+}
+
+// linkBob makes Bobrick follow Aliceia, as a party member or by `follow`.
+func linkBob(t *testing.T, bob *users.UserRecord, viaParty bool) {
+	t.Helper()
+	if viaParty {
+		joinParty(t, 1, 2)
+	} else {
+		startFollowing(t, bob, "aliceia")
+	}
+}
+
+// requireBobStillFollows: no catch-up record, kept or dropped, ever ends the
+// link (owner 2026-12-15).
+func requireBobStillFollows(t *testing.T, viaParty bool) {
+	t.Helper()
+	leader, _, ok := follow.LeaderOf(follow.Who{UserId: 2})
+	require.True(t, ok, "party=%v: the link is kept", viaParty)
+	require.Equal(t, follow.Who{UserId: 1}, leader)
+}
+
+const goAfterLine = "You go after"
+
+// Spec 1.5a: Bobrick is fighting when Aliceia walks north and stops. When the
+// fight ends he goes after her at once, reading "You go after Aliceia.".
+func TestFollowEngine_CatchUpWhenTheFightEnds(t *testing.T) {
+	for _, viaParty := range []bool{false, true} {
+		alice, bob, _ := followEngineScene(t)
+		linkBob(t, bob, viaParty)
+		fight(t, bob)
+		told := walk(t, alice, "north")
+		require.Equal(t, 2, alice.Character.RoomId)
+		require.Equal(t, 1, bob.Character.RoomId, "party=%v: a fighter stays", viaParty)
+		require.Contains(t, told[2], "You can't move while fighting.")
+		require.NotContains(t, told[2], goAfterLine)
+
+		fightOver(t, bob)
+		told = pump(t)
+		require.Equal(t, 2, bob.Character.RoomId, "party=%v: he goes after her when the fight ends", viaParty)
+		require.Contains(t, told[2], "You go after <ansi fg=\"username\">Aliceia</ansi>.")
+		require.Equal(t, 1, strings.Count(told[2], goAfterLine), "one line per step")
+		require.NotContains(t, told[2], "You follow the party leader.", "a catch-up step carries no party line")
+		require.False(t, follow.HasPendingStepForTest(follow.Who{UserId: 2}), "the catch-up step landed")
+		requireBobStillFollows(t, viaParty)
+
+		// The link walks on as ever: one more walk, one more step.
+		walk(t, alice, "north")
+		require.Equal(t, 3, bob.Character.RoomId, "party=%v: the next walk steps him as usual", viaParty)
+	}
+}
+
+// An exhausted follower steps on the first sweep after they can walk, and
+// reads no refusal while waiting.
+func TestFollowEngine_CatchUpOnTheSweepAfterRest(t *testing.T) {
+	for _, viaParty := range []bool{false, true} {
+		alice, bob, _ := followEngineScene(t)
+		linkBob(t, bob, viaParty)
+		// A steep lane, so one step costs whole stamina points: a city step
+		// costs a fraction the carry banks, which a player at 0 can still take
+		// (actions/move_block_test.go's cliff, for the same reason).
+		const steep = "followtestscree"
+		biomes := map[string]*rooms.BiomeInfo{steep: {BiomeId: steep, MovementCost: 2.5}}
+		if city, ok := rooms.GetBiome("city"); ok {
+			biomes["city"] = city
+		}
+		t.Cleanup(rooms.SeedBiomesForTest(biomes))
+		rooms.LoadRoom(2).Biome = steep
+		bob.Character.Stamina = 0
+		told := walk(t, alice, "north")
+		require.Equal(t, 2, alice.Character.RoomId)
+		require.Equal(t, 1, bob.Character.RoomId, "party=%v: too tired to step", viaParty)
+		require.Equal(t, 1, strings.Count(told[2], "You're too exhausted to move!"), "the exhausted line, once")
+
+		newRound(t)
+		told = pump(t)
+		require.Equal(t, 1, bob.Character.RoomId, "party=%v: still too tired", viaParty)
+		require.Empty(t, told[2], "party=%v: the sweep is silent while he cannot walk", viaParty)
+
+		bob.Character.Stamina = bob.Character.EffectivePoolMax(characters.PoolStamina)
+		told = pump(t)
+		require.Equal(t, 1, bob.Character.RoomId, "rest raises no event: the sweep is what tries")
+		require.Empty(t, told[2], "nothing tried yet, nothing said")
+		newRound(t)
+		told = pump(t)
+		require.Equal(t, 2, bob.Character.RoomId, "party=%v: rested, he goes after her on the sweep", viaParty)
+		require.Contains(t, told[2], goAfterLine)
+		require.NotContains(t, told[2], "too exhausted")
+		requireBobStillFollows(t, viaParty)
+	}
+}
+
+// A leader who moves on drops the record and keeps the link. Aliceia walks
+// on and comes back to the room next door before Bobrick's fight ends: the
+// record was dropped when she left (spec 1.5a "Dropped"), so he stays.
+func TestFollowEngine_ALeaderWhoMovesOnDropsTheCatchUp(t *testing.T) {
+	for _, viaParty := range []bool{false, true} {
+		alice, bob, _ := followEngineScene(t)
+		linkBob(t, bob, viaParty)
+		fight(t, bob)
+		walk(t, alice, "north")
+		require.Equal(t, 1, bob.Character.RoomId)
+		walk(t, alice, "north")
+		require.Equal(t, 3, alice.Character.RoomId)
+		walk(t, alice, "south")
+		require.Equal(t, 2, alice.Character.RoomId, "premise: she is next door again")
+
+		fightOver(t, bob)
+		told := pump(t)
+		newRound(t)
+		told2 := pump(t)
+		require.Equal(t, 1, bob.Character.RoomId, "party=%v: the record went when she left", viaParty)
+		require.NotContains(t, told[2]+told2[2], goAfterLine)
+		requireBobStillFollows(t, viaParty)
+
+		walk(t, alice, "south")
+		require.Equal(t, 1, alice.Character.RoomId)
+		walk(t, alice, "north")
+		require.Equal(t, 2, bob.Character.RoomId, "party=%v: the link was kept", viaParty)
+	}
+}
+
+// A follower who could not see the leader go gets no record.
+func TestFollowEngine_NoCatchUpWithoutSight(t *testing.T) {
+	for _, viaParty := range []bool{false, true} {
+		alice, bob, _ := followEngineScene(t)
+		linkBob(t, bob, viaParty)
+		for _, id := range []int{1, 2} {
+			r := rooms.LoadRoom(id)
+			r.Lamp, r.SkyLight = rooms.LampPtr(0), rooms.SkyLightPtr(0)
+		}
+		require.Equal(t, 0, rooms.LoadRoom(1).LightLevel(), "fixture premise: pitch dark")
+		fight(t, bob)
+		told := walk(t, alice, "north")
+		require.Equal(t, 1, bob.Character.RoomId)
+		require.Contains(t, told[2], "so you stay here.", "premise: he lost sight of her")
+
+		fightOver(t, bob)
+		for _, id := range []int{1, 2} {
+			rooms.LoadRoom(id).Lamp = rooms.LampPtr(60)
+		}
+		told = pump(t)
+		newRound(t)
+		told2 := pump(t)
+		require.Equal(t, 1, bob.Character.RoomId, "party=%v: unseen, no catch-up", viaParty)
+		require.NotContains(t, told[2]+told2[2], goAfterLine)
+		requireBobStillFollows(t, viaParty)
+	}
+}
+
+// A follow stop or party leave while waiting drops the record. Bobrick waits
+// under a quest-sequence lock, not a fight: `follow` is not allowed in combat
+// (usercommands.go's command table), so a fighter could not type the choice.
+func TestFollowEngine_EndingTheLinkDropsTheCatchUp(t *testing.T) {
+	for _, viaParty := range []bool{false, true} {
+		alice, bob, _ := followEngineScene(t)
+		linkBob(t, bob, viaParty)
+		bob.SetTempData(`questSequenceLock`, lockMsg)
+		told := walk(t, alice, "north")
+		require.Equal(t, 1, bob.Character.RoomId)
+		require.Contains(t, told[2], lockMsg, "premise: the lock refused his step")
+
+		if viaParty {
+			_, err := TryCommand("party", "leave", bob.UserId, events.CmdTyped)
+			require.NoError(t, err)
+		} else {
+			_, err := TryCommand("follow", "stop", bob.UserId, events.CmdTyped)
+			require.NoError(t, err)
+		}
+		_, _, linked := follow.LeaderOf(follow.Who{UserId: 2})
+		require.False(t, linked, "party=%v: premise, the choice ended the link", viaParty)
+
+		bob.SetTempData(`questSequenceLock`, "")
+		told = pump(t)
+		newRound(t)
+		told2 := pump(t)
+		require.Equal(t, 1, bob.Character.RoomId, "party=%v: no catch-up after the link ended", viaParty)
+		require.NotContains(t, told[2]+told2[2], goAfterLine)
+	}
+}
+
+// A flee never starts a catch-up (owner 2026-12-15).
+func TestFollowEngine_AFleeStartsNoCatchUp(t *testing.T) {
+	for _, viaParty := range []bool{false, true} {
+		alice, bob, _ := followEngineScene(t)
+		linkBob(t, bob, viaParty)
+		fight(t, bob)
+		require.NoError(t, rooms.MoveToRoomBy(1, 2, events.CauseFlee))
+		pump(t)
+		require.Equal(t, 2, alice.Character.RoomId)
+		require.Equal(t, 1, bob.Character.RoomId)
+
+		fightOver(t, bob)
+		told := pump(t)
+		newRound(t)
+		told2 := pump(t)
+		require.Equal(t, 1, bob.Character.RoomId, "party=%v: a flee drags nobody, now or later", viaParty)
+		require.NotContains(t, told[2]+told2[2], goAfterLine)
+		requireBobStillFollows(t, viaParty)
+	}
+}
+
+// The follower moving any other way drops the record.
+func TestFollowEngine_AFollowerWhoMovesDropsTheCatchUp(t *testing.T) {
+	for _, viaParty := range []bool{false, true} {
+		alice, bob, _ := followEngineScene(t)
+		linkBob(t, bob, viaParty)
+		fight(t, bob)
+		walk(t, alice, "north")
+		require.Equal(t, 1, bob.Character.RoomId)
+
+		require.NoError(t, rooms.MoveToRoom(2, 3)) // a teleport, still fighting
+		require.Equal(t, 3, bob.Character.RoomId)
+		fightOver(t, bob)
+		told := pump(t)
+		newRound(t)
+		told2 := pump(t)
+		require.Equal(t, 2, alice.Character.RoomId)
+		require.Equal(t, 3, bob.Character.RoomId, "party=%v: the record went when he moved", viaParty)
+		require.NotContains(t, told[2]+told2[2], goAfterLine)
+		requireBobStillFollows(t, viaParty)
+	}
+}
+
+// An exit-side refusal on the catch-up step prints once and drops the record.
+func TestFollowEngine_AnExitRefusalOnCatchUpPrintsOnce(t *testing.T) {
+	const lockedLine = "That way is locked."
+	for _, viaParty := range []bool{false, true} {
+		alice, bob, _ := followEngineScene(t)
+		linkBob(t, bob, viaParty)
+		fight(t, bob)
+		walk(t, alice, "north")
+		require.Equal(t, 2, alice.Character.RoomId)
+		require.Equal(t, 1, bob.Character.RoomId)
+
+		r1 := rooms.LoadRoom(1)
+		locked := r1.Exits["north"]
+		locked.Lock = gamelock.Lock{Difficulty: 10}
+		r1.Exits["north"] = locked
+		require.True(t, r1.Exits["north"].Lock.IsLocked(), "fixture premise: the north exit is locked")
+
+		fightOver(t, bob)
+		told := pump(t)
+		require.Equal(t, 1, bob.Character.RoomId, "party=%v: the door holds him", viaParty)
+		require.Equal(t, 1, strings.Count(told[2], goAfterLine), "the catch-up was tried once")
+		require.Equal(t, 1, strings.Count(told[2], lockedLine), "one locked-door line")
+
+		newRound(t)
+		told = pump(t)
+		newRound(t)
+		told2 := pump(t)
+		require.Equal(t, 1, bob.Character.RoomId)
+		require.NotContains(t, told[2]+told2[2], lockedLine, "party=%v: no second locked-door line", viaParty)
+		require.NotContains(t, told[2]+told2[2], goAfterLine, "the record was dropped")
+		requireBobStillFollows(t, viaParty)
+	}
+}
+
+// Mob followers get no catch-up in F1b: a rooted mob follower freed once its
+// leader is next door stays where it is.
+func TestFollowEngine_AMobFollowerGetsNoCatchUp(t *testing.T) {
+	alice, _, _ := followEngineScene(t)
+	const rootCondId = 9105
+	t.Cleanup(conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		rootCondId: {ConditionId: rootCondId, Name: "Rooted", TriggerCount: 1,
+			Flags: []conditions.Flag{conditions.NoMovement}},
+	}))
+	mob := mobs.GetInstance(100)
+	require.NotNil(t, mob)
+	mob.Character.RoomId = 1
+	rooms.LoadRoom(1).AddMob(100)
+	mw := follow.Who{MobInstanceId: 100}
+	follow.StartFollowForTest(follow.Who{UserId: 1}, mw)
+	require.NoError(t, mob.Character.AddCondition(rootCondId, false))
+	require.True(t, mob.Character.HasConditionFlag(conditions.NoMovement), "fixture: the mob is rooted")
+
+	walk(t, alice, "north")
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 1, mob.Character.RoomId, "a rooted mob stays")
+
+	mob.Character.CancelConditionsWithFlag(conditions.NoMovement)
+	require.False(t, mob.Character.HasConditionFlag(conditions.NoMovement), "fixture: the root is gone")
+	events.AddToQueue(events.ConditionsTriggered{MobInstanceId: 100})
+	pump(t)
+	newRound(t)
+	pump(t)
+	require.Equal(t, 1, mob.Character.RoomId, "a mob follower gets no catch-up")
+	leader, _, ok := follow.LeaderOf(mw)
+	require.True(t, ok)
+	require.Equal(t, follow.Who{UserId: 1}, leader, "the follow was kept")
 }

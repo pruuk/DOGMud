@@ -13,6 +13,8 @@ func RegisterListeners() {
 	events.RegisterListener(events.MobDeath{}, onMobDeath)
 	events.RegisterListener(events.MobIdle{}, onMobIdle, events.First)
 	events.RegisterListener(events.NewRound{}, onNewRound)
+	events.RegisterListener(events.CombatStateChanged{}, onCombatStateChanged)
+	events.RegisterListener(events.ConditionsTriggered{}, onConditionsTriggered)
 }
 
 // onPlayerDespawn: the leaver leaves the game, so their followers' links and
@@ -24,6 +26,7 @@ func onPlayerDespawn(e events.Event) events.ListenerReturn {
 		loseFollowers(w)
 		stopFollowing(w)
 		delete(pending, w)
+		dropCatchUps(w)
 	}
 	return events.Continue
 }
@@ -36,6 +39,7 @@ func onMobDeath(e events.Event) events.ListenerReturn {
 		loseFollowers(w)
 		stopFollowing(w)
 		delete(pending, w)
+		dropCatchUps(w)
 	}
 	return events.Continue
 }
@@ -48,11 +52,31 @@ func onMobIdle(e events.Event) events.ListenerReturn {
 	return events.Continue
 }
 
-// onNewRound ends expired follows and clears steps that never ran.
+// onNewRound ends expired follows, clears steps that never ran, then sweeps
+// the catch-up records (spec 1.5a: the round is the backstop).
 func onNewRound(e events.Event) events.ListenerReturn {
 	if evt, ok := e.(events.NewRound); ok {
 		expireFollows(evt.RoundNumber)
 		clearStalePending(evt.RoundNumber)
+		sweepCatchUps()
+	}
+	return events.Continue
+}
+
+// onCombatStateChanged tries a player's catch-up the moment their fight ends
+// (spec 1.5a, the usual case).
+func onCombatStateChanged(e events.Event) events.ListenerReturn {
+	if evt, ok := e.(events.CombatStateChanged); ok && !evt.InCombat {
+		tryCatchUp(Who{UserId: evt.UserId})
+	}
+	return events.Continue
+}
+
+// onConditionsTriggered tries a catch-up when the follower's conditions
+// change (a root wearing off).
+func onConditionsTriggered(e events.Event) events.ListenerReturn {
+	if evt, ok := e.(events.ConditionsTriggered); ok {
+		tryCatchUp(Who{UserId: evt.UserId, MobInstanceId: evt.MobInstanceId})
 	}
 	return events.Continue
 }

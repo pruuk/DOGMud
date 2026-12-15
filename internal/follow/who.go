@@ -160,8 +160,8 @@ func HasPendingStepForTest(w Who) bool {
 	return ok
 }
 
-// ResetForTest empties every link and pending step and returns a func that
-// empties them again.
+// ResetForTest empties every link, pending step and catch-up record and
+// returns a func that empties them again.
 //
 // FOR TEST USE ONLY.
 func ResetForTest() func() {
@@ -170,6 +170,7 @@ func ResetForTest() func() {
 		followers = map[Who]Who{}
 		followLimits = map[Who]uint64{}
 		pending = map[Who]step{}
+		catchUps = map[Who]step{}
 	}
 	reset()
 	return reset
