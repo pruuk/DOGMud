@@ -411,6 +411,7 @@ func MoveToRoomBy(userId int, toRoomId int, cause events.MoveCause) error {
 	return moveToRoom(userId, toRoomId, cause)
 }
 
+// moveToRoom is MoveToRoom's body; cause goes on the RoomChange it raises.
 func moveToRoom(userId int, toRoomId int, cause events.MoveCause, isSpawn ...bool) error {
 
 	user := users.GetByUserId(userId)

@@ -48,6 +48,7 @@ func onMobIdle(e events.Event) events.ListenerReturn {
 	return events.Continue
 }
 
+// onNewRound ends expired follows and clears steps that never ran.
 func onNewRound(e events.Event) events.ListenerReturn {
 	if evt, ok := e.(events.NewRound); ok {
 		expireFollows(evt.RoundNumber)

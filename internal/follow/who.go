@@ -55,6 +55,7 @@ var (
 	followLimits = map[Who]uint64{} // follower -> round the follow expires
 )
 
+// isFollowing reports whether w has a `follow` link to anyone.
 func isFollowing(w Who) bool {
 	_, ok := followers[w]
 	return ok
@@ -74,12 +75,15 @@ func followLeader(w Who) (Who, bool) {
 	return l, true
 }
 
+// getFollowers is a copy of who follows leader by `follow`.
 func getFollowers(leader Who) []Who {
 	out := make([]Who, len(followed[leader]))
 	copy(out, followed[leader])
 	return out
 }
 
+// startFollow makes follower follow leader, ending any earlier follow; a
+// non-zero cutoffRound is the round the follow expires.
 func startFollow(leader, follower Who, cutoffRound uint64) {
 	stopFollowing(follower)
 	followers[follower] = leader
@@ -110,6 +114,7 @@ func stopFollowing(follower Who) Who {
 	return was
 }
 
+// loseFollowers ends every `follow` on leader and returns who followed.
 func loseFollowers(leader Who) []Who {
 	all := getFollowers(leader)
 	for _, w := range all {

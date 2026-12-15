@@ -69,7 +69,7 @@ func followEngineScene(t *testing.T) (alice, bob, cad *users.UserRecord) {
 func pump(t *testing.T) map[int]string {
 	t.Helper()
 	told := map[int]string{}
-	for pass := 0; pass < 20; pass++ {
+	for range 20 {
 		ran := false
 		for _, e := range events.DrainQueuedByTypeForTest(events.RoomChange{}.Type()) {
 			events.DoListeners(e)
