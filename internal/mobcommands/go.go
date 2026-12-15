@@ -112,16 +112,21 @@ func Go(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 			// by the room before the move (the snapshot RelocateMobTo
 			// returns); the entry line, after it. Work was already
 			// interrupted above, on the attempt.
-			_, departSnap, _ := actions.RelocateMobTo(mob, destRoom)
+			from, departSnap, ok := actions.RelocateMobTo(mob, destRoom)
+			if !ok {
+				return true, nil
+			}
 			moved = true
 
 			if !sneaking {
 				// Tell the old room they are leaving
-				room.SendTextVisualWithAudioToSnapshot(departSnap, messaging.CategoryRoomExit,
-					fmt.Sprintf(string(c.ExitRoomMessageWrapper),
-						fmt.Sprintf(`<ansi fg="mobname">%s</ansi> runs off suddenly.`, mob.Character.Name),
-					),
-					`You hear hurried footsteps receding.`)
+				if from != nil {
+					from.SendTextVisualWithAudioToSnapshot(departSnap, messaging.CategoryRoomExit,
+						fmt.Sprintf(string(c.ExitRoomMessageWrapper),
+							fmt.Sprintf(`<ansi fg="mobname">%s</ansi> runs off suddenly.`, mob.Character.Name),
+						),
+						`You hear hurried footsteps receding.`)
+				}
 
 				// Tell the new room they have arrived
 				sendMovementMessage(destRoom, messaging.CategoryRoomEntry,

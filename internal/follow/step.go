@@ -87,10 +87,9 @@ func stepFollower(f Follower, leader Who, leaderChar *characters.Character, from
 		return
 	}
 	if m := f.Who.Mob(); m != nil {
-		// Answer 5: a charmed helper is stepped as a party member is, and a
-		// fighting party member stays. Mob go has no combat refusal (V37), so
-		// the rule is asked here; it waits for the one-room catch-up (1.5a).
-		if f.Kind == KindCharmed && m.Character.IsInCombat() {
+		// Answer 5: a charmed helper is stepped as a party member is. A
+		// fighting one waits for the one-room catch-up (1.5a).
+		if staysToFight(f.Kind, m) {
 			keepCatchUp(f.Who, s)
 			return
 		}

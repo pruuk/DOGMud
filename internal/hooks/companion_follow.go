@@ -161,21 +161,23 @@ func PushCompanionsToRoom(owner *users.UserRecord, destRoomId int) {
 			continue
 		}
 
-		// #456: departSnap is judged by the room before the companion (and
-		// its own light) left it.
-		curRoom, departSnap, _ := actions.RelocateMobTo(mob, destRoom)
-		if curRoom != nil {
+		// The line goes before the move: RelocateMobTo's aggro clear may
+		// turn a foe left here onto another target and tell them so, and
+		// the room reads the companion leave first. #456: the snapshot is
+		// taken with the companion (and its own light) still here.
+		if curRoom := rooms.LoadRoom(mob.Character.RoomId); curRoom != nil {
 			// COMPANION-NAME-LEAK FIX (T11c): named companion mention is
 			// visual content, so infrared observers see the anonymized form
 			// and blind observers get no free identification. The name is
 			// identity-tagged and hidden at shapes; the bare name it used to
 			// print slipped past the anonymizer.
-			curRoom.SendTextVisualToSnapshot(departSnap, messaging.CategoryMobEmote,
+			curRoom.SendTextVisualToSnapshot(curRoom.VisualSnapshot(), messaging.CategoryMobEmote,
 				fmt.Sprintf(`<ansi fg="mobname">%s</ansi> is swept out of the room!`, mob.Character.Name),
 				[]string{mob.Character.Name},
 				owner.UserId,
 			)
 		}
+		actions.RelocateMobTo(mob, destRoom)
 
 		// Inform owner. Owner-private channel — owner-knowable companion
 		// name is fine over audio (no infrared / blind observer to leak to).

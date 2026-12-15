@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -201,16 +202,32 @@ func TestFollowFork_MoverRefusalsLiveInOnePredicate(t *testing.T) {
 }
 
 // A charmed or companion loop outside internal/follow does not move a
-// follower (spec 4.3). A range over FindCharmed mobs or a Companions slice
-// is flagged when its body calls RelocateMobTo, calls both RemoveMob and
-// AddMob, or issues Command/CommandFlagged with a first argument that is not
-// a literal or a fmt.Sprintf (an exit held in a variable). Each hit that is
-// not following is on this list with its reason; an entry that matches
-// nothing fails the test.
+// follower (spec 4.3). In a function whose source names FindCharmed,
+// .Companions or IsCharmed, every range body is read (so an aliased slice or
+// GetMobs(FindAll) filtered by IsCharmed counts). It is flagged when it calls
+// RelocateMobTo or RelocateMob, calls RemoveMob with AddMob or AddMobBy, or
+// issues Command/CommandFlagged with a first argument that is not a literal
+// and does not start with a verb on charmedLoopVerbs (a fmt.Sprintf's format,
+// or the literal a concatenation begins with). Each hit that is not following
+// is on this list with its reason; an entry that matches nothing fails the
+// test.
 var charmedLoopAllowed = map[string]string{
 	"internal/hooks/companion_follow.go|TransportCompanions":  "the walk transport (RemoveMob and AddMob); deleted in F2b",
 	"internal/hooks/companion_follow.go|PushCompanionsToRoom": "the Hull Sweeper's sweep, not following; F2c starts its catch-up",
 }
+
+// charmedLoopVerbs are the first words of the built commands today's
+// in-scope loops issue, each read at its site. None moves the mob.
+var charmedLoopVerbs = map[string]string{
+	"attack": "assist and enforcement loops: CompanionAssist, handleCharmedMobAssist, CompanionAutoTarget, RunGuardEnforcement, Attack",
+	"wear":   "Gearup: a mob puts on gear it carries",
+	"drop":   "Gearup: a mob drops the gear it replaced",
+	"aid":    "LookForAid: a mob aids a downed player",
+	"say":    "Go's arrival greeting: a greeter in the room speaks",
+}
+
+// charmedLoopScope: the names that put a function's range loops in scope.
+var charmedLoopScope = regexp.MustCompile(`FindCharmed|\.Companions\b|\bIsCharmed\(`)
 
 // charmedLoopHits returns the name of each function in src that holds a
 // flagged loop.
@@ -224,20 +241,54 @@ func charmedLoopHits(t *testing.T, src string) []string {
 	text := func(n ast.Node) string {
 		return src[fset.Position(n.Pos()).Offset:fset.Position(n.End()).Offset]
 	}
+	// allowedBuilt: a command built by fmt.Sprintf, or by concatenation,
+	// whose literal start begins with a verb on charmedLoopVerbs. "go %s",
+	// a bare "%s" and an exit in a variable are not.
+	allowedBuilt := func(arg ast.Expr) bool {
+		var start ast.Expr
+		switch a := arg.(type) {
+		case *ast.CallExpr:
+			if !strings.HasSuffix(text(a.Fun), "Sprintf") || len(a.Args) == 0 {
+				return false
+			}
+			start = a.Args[0]
+		case *ast.BinaryExpr:
+			for a.Op == token.ADD {
+				left, ok := a.X.(*ast.BinaryExpr)
+				if !ok {
+					break
+				}
+				a = left
+			}
+			start = a.X
+		default:
+			return false
+		}
+		lit, ok := start.(*ast.BasicLit)
+		if !ok || lit.Kind != token.STRING {
+			return false
+		}
+		format, err := strconv.Unquote(lit.Value)
+		if err != nil {
+			return false
+		}
+		words := strings.Fields(format)
+		if len(words) == 0 {
+			return false
+		}
+		_, ok = charmedLoopVerbs[words[0]]
+		return ok
+	}
 	var hits []string
 	for _, d := range f.Decls {
 		fd, ok := d.(*ast.FuncDecl)
-		if !ok || fd.Body == nil {
+		if !ok || fd.Body == nil || !charmedLoopScope.MatchString(text(fd)) {
 			continue
 		}
 		flagged := false
 		ast.Inspect(fd.Body, func(n ast.Node) bool {
 			rs, ok := n.(*ast.RangeStmt)
 			if !ok {
-				return true
-			}
-			rangeText := text(rs.X)
-			if !strings.Contains(rangeText, "FindCharmed") && !strings.HasSuffix(rangeText, ".Companions") {
 				return true
 			}
 			names := map[string]bool{}
@@ -257,17 +308,15 @@ func charmedLoopHits(t *testing.T, src string) []string {
 				if (name == "Command" || name == "CommandFlagged") && len(call.Args) > 0 {
 					switch arg := call.Args[0].(type) {
 					case *ast.BasicLit:
-					case *ast.CallExpr:
-						if !strings.HasSuffix(text(arg.Fun), "Sprintf") {
+					default:
+						if !allowedBuilt(arg) {
 							flagged = true
 						}
-					default:
-						flagged = true
 					}
 				}
 				return true
 			})
-			if names["RelocateMobTo"] || (names["RemoveMob"] && names["AddMob"]) {
+			if names["RelocateMobTo"] || names["RelocateMob"] || (names["RemoveMob"] && (names["AddMob"] || names["AddMobBy"])) {
 				flagged = true
 			}
 			return true
@@ -294,6 +343,30 @@ func TestFollowFork_NoCharmedOrCompanionLoopMovesAFollower(t *testing.T) {
 	}
 	if got := probe(`for _, id := range user.Character.Companions { a.RemoveMob(id); b.AddMob(id) }`); len(got) != 1 {
 		t.Fatal("probe: a companion loop doing RemoveMob and AddMob is not flagged")
+	}
+	for _, p := range []struct{ why, body string }{
+		{"a Sprintf-built go", `for _, mob := range room.GetMobs(rooms.FindCharmed) { mob.Command(fmt.Sprintf("go %s", exitName)) }`},
+		{"a bare Sprintf exit", `for _, mob := range room.GetMobs(rooms.FindCharmed) { mob.Command(fmt.Sprintf("%s", exitName)) }`},
+		{"an aliased charmed slice", "ids := room.GetMobs(rooms.FindCharmed)\nfor _, id := range ids { mobs.GetInstance(id).Command(exitName) }"},
+		{"a FindAll loop filtered by IsCharmed", `for _, id := range room.GetMobs(rooms.FindAll) { m := mobs.GetInstance(id); if m.Character.IsCharmed(uid) { m.Command(exitName) } }`},
+		{"a RelocateMob call", `for _, id := range room.GetMobs(rooms.FindCharmed) { actions.RelocateMob(m, from, exitName, dest, false, cause) }`},
+		{"RemoveMob with AddMobBy", `for _, c := range u.Character.Companions { a.RemoveMob(c.InstanceId); b.AddMobBy(c.InstanceId, cause) }`},
+	} {
+		if got := probe(p.body); len(got) != 1 {
+			t.Fatalf("probe: %s is not flagged", p.why)
+		}
+	}
+	if got := probe(`for _, mob := range room.GetMobs(rooms.FindCharmed) { mob.Command(fmt.Sprintf("attack %s", name)) }`); len(got) != 0 {
+		t.Fatal("probe: the allow-listed attack form is flagged")
+	}
+	if got := probe(`for _, id := range room.GetMobs(rooms.FindCharmed) { m.Command("say " + text) }`); len(got) != 0 {
+		t.Fatal("probe: the allow-listed say concatenation is flagged")
+	}
+	if got := probe(`for _, id := range room.GetMobs(rooms.FindCharmed) { m.Command("go " + exitName) }`); len(got) != 1 {
+		t.Fatal("probe: a go concatenation is not flagged")
+	}
+	if got := probe(`for _, id := range room.GetMobs(rooms.FindAll) { m.Command(exitName) }`); len(got) != 0 {
+		t.Fatal("probe: a loop in a function that names no charm is flagged")
 	}
 	seen := map[string]bool{}
 	shadowGuardWalk(t, func(rel, code string) {

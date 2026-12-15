@@ -2,6 +2,7 @@ package follow
 
 import (
 	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 )
 
@@ -34,9 +35,16 @@ func canWalk(w Who, s step) bool {
 		return actions.PlayerMoveBlock(u, dest) == actions.MoveFree
 	}
 	if m := w.Mob(); m != nil {
-		return !m.Character.IsInCombat() && actions.MobMoveBlock(m, dest) == actions.MoveFree
+		return !staysToFight(s.kind, m) && actions.MobMoveBlock(m, dest) == actions.MoveFree
 	}
 	return false
+}
+
+// staysToFight is the charmed kind's fight rule (answer 5: a fighting party
+// member stays, so a fighting helper does too). Mob go has no combat refusal
+// (V37), so stepFollower and canWalk both ask it here.
+func staysToFight(k Kind, m *mobs.Mob) bool {
+	return k == KindCharmed && m.Character.IsInCombat()
 }
 
 // keepCatchUp turns a step that did not land into a catch-up record when the
@@ -77,6 +85,16 @@ func tryCatchUp(w Who) {
 		return
 	}
 	delete(catchUps, w)
+	// Ruling 13 at dispatch time, as stepFollower asks it: a helper that
+	// waited out a fight learns the secret exit it now takes. Asked only
+	// here, so a record later dropped teaches nothing. A refusal drops the
+	// record; the link is kept.
+	if m := w.Mob(); m != nil {
+		from := rooms.LoadRoom(s.fromRoom)
+		if from == nil || !actions.NPCMayFollowThrough(&m.Character, from, s.exit, s.leader.UserId) {
+			return
+		}
+	}
 	// A charmed helper's catch-up has no line of its own: it walks with mob
 	// go's leave and arrive lines (spec 1.5a).
 	if u := w.User(); u != nil {

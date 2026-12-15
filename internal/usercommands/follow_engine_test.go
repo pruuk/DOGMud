@@ -1115,27 +1115,42 @@ func TestFollowEngine_AHelperDoesNotFollowAFlee(t *testing.T) {
 	requireHelperStillFollows(t)
 }
 
-// A teleport steps no helper (spec 1.6: helpers are on party rules).
+// A teleport steps no helper (spec 1.6: helpers are on party rules). Into
+// the room next door, so an exit leads there and only the cause keeps the
+// helper back.
 func TestFollowEngine_AHelperDoesNotFollowATeleport(t *testing.T) {
 	alice, _, _ := followEngineScene(t)
 	m := hireHelper(t, alice)
 
-	require.NoError(t, rooms.MoveToRoom(1, 3))
+	require.NoError(t, rooms.MoveToRoom(1, 2))
 	pump(t)
 	newRound(t)
 	pump(t)
-	require.Equal(t, 3, alice.Character.RoomId)
+	require.Equal(t, 2, alice.Character.RoomId)
 	require.Equal(t, 1, m.Character.RoomId, "a teleport steps no helper")
 	require.False(t, follow.HasCatchUpForTest(follow.Who{MobInstanceId: 100}))
 	requireHelperStillFollows(t)
 }
 
+// darkenRooms1And2 makes rooms 1 and 2 pitch dark, so a helper does not learn
+// a secret exit by watching its player leave through it (ruling 14).
+func darkenRooms1And2(t *testing.T) {
+	t.Helper()
+	for _, id := range []int{1, 2} {
+		r := rooms.LoadRoom(id)
+		r.Lamp, r.SkyLight = rooms.LampPtr(0), rooms.SkyLightPtr(0)
+	}
+	require.Equal(t, 0, rooms.LoadRoom(1).LightLevel(), "fixture premise: pitch dark")
+}
+
 // Ruling 13 for the charmed kind (spec 4.1): a helper following its player
-// through a secret exit it had not found takes it and learns it.
+// through a secret exit it had not found takes it and learns it. In the
+// dark, so only the step can teach it.
 func TestFollowEngine_AHelperLearnsTheSecretExitItFollowsThrough(t *testing.T) {
 	alice, _, _ := followEngineScene(t)
 	r1 := rooms.LoadRoom(1)
 	secretExit(t, r1, "north")
+	darkenRooms1And2(t)
 	alice.Character.LearnSecretExit(1, "north")
 	m := hireHelper(t, alice)
 	require.False(t, m.Character.KnowsSecretExit(1, "north"), "premise: only Aliceia knows the exit")
@@ -1145,6 +1160,33 @@ func TestFollowEngine_AHelperLearnsTheSecretExitItFollowsThrough(t *testing.T) {
 	require.Equal(t, 2, alice.Character.RoomId)
 	require.Equal(t, 2, m.Character.RoomId, "the helper follows through the secret exit")
 	require.True(t, m.Character.KnowsSecretExit(1, "north"), "the helper learned the exit")
+}
+
+// The same, for a helper that was fighting when its player went: it waits,
+// then takes the secret exit on the catch-up and learns it there. In the
+// dark, so only the catch-up can teach it.
+func TestFollowEngine_AFightingHelperLearnsTheSecretExitOnItsCatchUp(t *testing.T) {
+	alice, _, _ := followEngineScene(t)
+	r1 := rooms.LoadRoom(1)
+	secretExit(t, r1, "north")
+	darkenRooms1And2(t)
+	alice.Character.LearnSecretExit(1, "north")
+	m := hireHelper(t, alice)
+	helperFights(t, m)
+	mw := follow.Who{MobInstanceId: 100}
+
+	walk(t, alice, "north")
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 1, m.Character.RoomId, "premise: a fighting helper stays")
+	require.True(t, follow.HasCatchUpForTest(mw), "premise: it waits on a record")
+	require.False(t, m.Character.KnowsSecretExit(1, "north"), "a helper that has not gone has learned nothing")
+
+	m.Character.CombatPhase.ForceIdle(state.TransitionReason{})
+	newRound(t)
+	pump(t)
+	require.Equal(t, 2, m.Character.RoomId, "the helper goes after its player through the secret exit")
+	require.True(t, m.Character.KnowsSecretExit(1, "north"), "the helper learned the exit on its catch-up")
+	requireHelperStillFollows(t)
 }
 
 // companionOf makes mob 100 u's companion, as hooks/companion_follow_test.go

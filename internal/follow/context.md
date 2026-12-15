@@ -69,7 +69,10 @@ flee, one exception: `fleeFollowers` steps the fleer's companions.
   (`ConditionsTriggered`) and on each `NewRound` (the backstop for states that
   raise no event). Followers of a player leader only: kinds follow and party
   (players) and charmed (mobs, `mayCatchUp`; no line is sent for a helper, and
-  `canWalk` asks `actions.MobMoveBlock` plus the not-fighting rule). Walks
+  `canWalk` asks `actions.MobMoveBlock` plus `staysToFight`, the charmed
+  kind's fight rule `stepFollower` asks too). A helper's catch-up asks
+  `actions.NPCMayFollowThrough` at dispatch, so it learns a secret exit it
+  takes then (ruling 13); a refusal drops the record and keeps the link. Walks
   only, never a flee. A record is dropped when either side moves, the link ends (checked
   with `kindOf`) or either leaves the game; dropping never ends the link.
 - The step uses `Room.DepartureSight`, so the leader's own light counts.
@@ -83,7 +86,8 @@ flee, one exception: `fleeFollowers` steps the fleer's companions.
   registers the engine, that the mover's refusals live only in
   `actions.PlayerMoveBlock`, that no charmed or companion loop outside this
   package moves a follower (`charmedLoopAllowed` names the two that remain,
-  `TransportCompanions` and `PushCompanionsToRoom`), that `dispatchStep` is
+  `TransportCompanions` and `PushCompanionsToRoom`; a built command passes
+  only when it starts with a verb on `charmedLoopVerbs`), that `dispatchStep` is
   called only from `stepFollower` and `tryCatchUp`, and that `RelocateMobTo`
   names no cause).
 - Package tests use `follow.ResetForTest()` and

@@ -13,7 +13,9 @@ import (
 // steps no follower. Foes in the old room stop targeting it, and it stops
 // targeting a foe it left behind. It interrupts no work (#528) and sends no
 // line: each caller sends its own, judging the departure by the returned
-// snapshot of the old room. ok is false, and nothing moves, when mob or to is
+// snapshot of the old room, or sends it before the call by a snapshot taken
+// then (the Hull Sweeper's sweep does, so its line precedes any retarget
+// notice the aggro clear sends). ok is false, and nothing moves, when mob or to is
 // nil or to is the mob's own room. A mob whose room fails to load still lands
 // in to, with a nil from.
 func RelocateMobTo(mob *mobs.Mob, to *rooms.Room) (from *rooms.Room, departSnap rooms.VisualSnapshot, ok bool) {

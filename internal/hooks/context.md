@@ -1393,7 +1393,13 @@ swept out of the room!", whose name is now identity-tagged and hidden at
 shapes) all do. Arrival lines stay judged after the move.
 
 F2a: `clearAggroIfTargetAbsent` moved to `actions.ClearAggroIfTargetAbsent`;
-`PushCompanionsToRoom` moves each companion with `actions.RelocateMobTo`, and
+`PushCompanionsToRoom` moves each companion with `actions.RelocateMobTo`. That
+adds an aggro clear the sweep did not make before: foes left in the old room
+stop targeting the swept companion (`ClearRoomAggroOnDeparture`, which may
+turn a player onto another foe and send the retarget notice), and the
+companion stops targeting a foe it left behind. The sweep sends its "swept
+out of the room" line before the move, judged by a snapshot taken then, so
+that line still comes before any retarget notice. And
 `handlePlayerFlee` no longer has a loop that carried charmed mobs along (the
 engine steps the fleer's companions that remain in the old room; a charmed
 helper that is not a companion stays). The fork guard lists
