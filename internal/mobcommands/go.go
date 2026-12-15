@@ -110,12 +110,10 @@ func Go(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 
 			// #456, owner ruling 2026-10-09: a mover is seen by the light
 			// they carry on their own way out, so the exit line is judged
-			// by the room before the move; the entry line, after it.
-			departSnap := room.VisualSnapshot()
-
-			room.RemoveMob(mob.InstanceId)
-			actions.ClearRoomAggroOnDeparture(room, mob.InstanceId)
-			destRoom.AddMob(mob.InstanceId)
+			// by the room before the move (the snapshot RelocateMobTo
+			// returns); the entry line, after it. Work was already
+			// interrupted above, on the attempt.
+			_, departSnap, _ := actions.RelocateMobTo(mob, destRoom)
 			moved = true
 
 			if !sneaking {
