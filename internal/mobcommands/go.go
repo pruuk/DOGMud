@@ -8,6 +8,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/ambient"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/configs"
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -177,7 +178,7 @@ func Go(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 		if exitName == mobPortalExitName {
 			ambient.CountMove(room.RoomId, ambient.MoveIdle)
 		}
-		actions.RelocateMob(mob, room, exitName, destRoom, sneaking)
+		actions.RelocateMob(mob, room, exitName, destRoom, sneaking, events.CauseWalk)
 
 		// The rare Search roll and hidden detection on entry, both ways
 		// (owner ruling 3), shared with players.

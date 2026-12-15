@@ -106,7 +106,7 @@ func assertStopToldToTheRoomLeft(t *testing.T, m *mobs.Mob) {
 // Walking and a successful flee both end in actions.RelocateMob.
 func TestMobMove_RelocateStopsTheCraftInTheRoomLeft(t *testing.T) {
 	m := mobMoveCraftScene(t, true)
-	actions.RelocateMob(m, rooms.LoadRoom(craftEndedRoomId), "east", rooms.LoadRoom(mobMoveDestRoomId), false)
+	actions.RelocateMob(m, rooms.LoadRoom(craftEndedRoomId), "east", rooms.LoadRoom(mobMoveDestRoomId), false, events.CauseWalk)
 	assertStopToldToTheRoomLeft(t, m)
 }
 
@@ -227,7 +227,7 @@ func TestMobMove_ACastingMobWalksOnCasting(t *testing.T) {
 	); err != nil {
 		t.Fatalf("fixture: begin cast: %v", err)
 	}
-	actions.RelocateMob(m, rooms.LoadRoom(craftEndedRoomId), "east", rooms.LoadRoom(mobMoveDestRoomId), false)
+	actions.RelocateMob(m, rooms.LoadRoom(craftEndedRoomId), "east", rooms.LoadRoom(mobMoveDestRoomId), false, events.CauseWalk)
 	if !m.Character.Activity.IsCasting() {
 		t.Errorf("Activity = %v after the walk, want Casting", m.Character.Activity.State())
 	}

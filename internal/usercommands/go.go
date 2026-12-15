@@ -314,7 +314,7 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 			departNPCs = room.MobVisualSnapshot()
 		}
 
-		if err := rooms.MoveToRoom(user.UserId, destRoom.RoomId); err != nil {
+		if err := rooms.MoveToRoomBy(user.UserId, destRoom.RoomId, events.CauseWalk); err != nil {
 			// An instance not opened for the player is an ordinary refusal
 			// MoveToRoom has already narrated; anything else is a fault.
 			// Either way the player has been told, and the exit exists, so

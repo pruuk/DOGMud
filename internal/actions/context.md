@@ -391,7 +391,7 @@ wrappers that render the outcome.
   because a player's move differs from a mob's (`Look`, charmed followers and
   `room_enter` for one; `RelocateMob` and the `mob_flee` behaviour event for
   the other).
-- **`RelocateMob(mob *mobs.Mob, from *rooms.Room, exitName string, dest *rooms.Room, sneaking bool)`**
+- **`RelocateMob(mob *mobs.Mob, from *rooms.Room, exitName string, dest *rooms.Room, sneaking bool, cause events.MoveCause)`**
   is the mob's move with no gate and no charge: walking
   (`mobcommands.Go`, after its own lock check, passing `actions.MobIsSneaking(mob)`)
   and a successful flee (`hooks.handleMobFlee`, passing

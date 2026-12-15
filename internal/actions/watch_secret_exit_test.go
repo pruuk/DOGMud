@@ -104,7 +104,7 @@ func TestRelocateMob_OnlookersLearnTheSecretExitTheySeeUsed(t *testing.T) {
 	require.Equal(t, messaging.SightFull, fromRoom.ParticipantSight(wFrom), "fixture: lit")
 	require.Equal(t, messaging.SightFull, toRoom.ParticipantSight(wTo), "fixture: lit")
 
-	RelocateMob(mover, fromRoom, "crack", toRoom, false)
+	RelocateMob(mover, fromRoom, "crack", toRoom, false, events.CauseWalk)
 
 	require.True(t, watchFrom.Character.KnowsSecretExit(from, "crack"), "the player saw the mob leave by it")
 	require.True(t, seerFrom.Character.KnowsSecretExit(from, "crack"), "the NPC saw the mob leave by it")
@@ -143,7 +143,7 @@ func TestRelocateMob_ASneakingMoverTeachesNothing(t *testing.T) {
 	require.Equal(t, messaging.SightFull, fromRoom.ParticipantSight(wFrom), "fixture: lit")
 	require.Equal(t, messaging.SightFull, toRoom.ParticipantSight(wTo), "fixture: lit")
 
-	RelocateMob(mover, fromRoom, "crack", toRoom, true)
+	RelocateMob(mover, fromRoom, "crack", toRoom, true, events.CauseWalk)
 
 	require.Equal(t, to, mover.Character.RoomId, "fixture: the mob moved")
 	require.False(t, watchFrom.Character.KnowsSecretExit(from, "crack"))

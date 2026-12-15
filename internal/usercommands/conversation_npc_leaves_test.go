@@ -5,6 +5,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/conversation"
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/stretchr/testify/require"
 )
@@ -28,7 +29,7 @@ func TestTalk_NpcLeavingClosesTheMenuAtOnce(t *testing.T) {
 			case "move": // walking, a schedule step and a flee all relocate
 				dest := rooms.LoadRoom(2)
 				require.NotNil(t, dest)
-				actions.RelocateMob(mob, room, "north", dest, false)
+				actions.RelocateMob(mob, room, "north", dest, false, events.CauseWalk)
 			case "removed": // a death or a despawn takes the mob out of the room
 				room.RemoveMob(mob.InstanceId)
 			}

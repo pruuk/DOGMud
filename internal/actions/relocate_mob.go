@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/GoMudEngine/GoMud/internal/configs"
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
@@ -90,7 +91,9 @@ func ClearRoomAggroOnDeparture(room *rooms.Room, departingInstanceId int) {
 // nothing to the neighbouring rooms, as a sneaking player never has (parity
 // slice 6, owner ruling D1); the movement sounds play for both, as they do
 // on the player path.
-func RelocateMob(mob *mobs.Mob, from *rooms.Room, exitName string, dest *rooms.Room, sneaking bool) {
+//
+// cause is events.CauseWalk from mob Go and events.CauseFlee from the mob flee.
+func RelocateMob(mob *mobs.Mob, from *rooms.Room, exitName string, dest *rooms.Room, sneaking bool, cause events.MoveCause) {
 	backExit := dest.FindExitTo(from.RoomId)
 	enterPhrase := exit.EntryPhrase(backExit, false)
 
@@ -112,7 +115,7 @@ func RelocateMob(mob *mobs.Mob, from *rooms.Room, exitName string, dest *rooms.R
 
 	from.RemoveMob(mob.InstanceId)
 	ClearRoomAggroOnDeparture(from, mob.InstanceId)
-	dest.AddMob(mob.InstanceId)
+	dest.AddMobBy(mob.InstanceId, cause)
 
 	c := configs.GetTextFormatsConfig()
 

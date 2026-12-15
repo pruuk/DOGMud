@@ -399,7 +399,19 @@ func MayEnterInstance(userId int, roomId int) bool {
 	return inst == nil || inst.IsAuthorized(userId)
 }
 
+// MoveToRoom moves a player with cause other: nobody follows a move that is
+// not a walk (follow unification 1.3 step 1).
 func MoveToRoom(userId int, toRoomId int, isSpawn ...bool) error {
+	return moveToRoom(userId, toRoomId, events.CauseOther, isSpawn...)
+}
+
+// MoveToRoomBy moves a player and names why. Only Go (CauseWalk) and the
+// player's flee (CauseFlee) call it; the fork guard pins that.
+func MoveToRoomBy(userId int, toRoomId int, cause events.MoveCause) error {
+	return moveToRoom(userId, toRoomId, cause)
+}
+
+func moveToRoom(userId int, toRoomId int, cause events.MoveCause, isSpawn ...bool) error {
 
 	user := users.GetByUserId(userId)
 	if user == nil {
@@ -530,6 +542,7 @@ func MoveToRoom(userId int, toRoomId int, isSpawn ...bool) error {
 		FromRoomId: fromRoomId,
 		ToRoomId:   newRoom.RoomId,
 		Unseen:     user.Character.IsHidden(),
+		Cause:      cause,
 	})
 
 	// Companion follow: move every live companion of this user into the
