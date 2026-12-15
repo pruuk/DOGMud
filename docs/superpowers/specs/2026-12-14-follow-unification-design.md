@@ -124,6 +124,7 @@ code order, not from a test or a run.
 | V69 | The cast rules on a moved mob are `actions.InterruptWorkOnMove` plus IdleMobs' stranded-fold sweep; the only companion-arrival helper in `hooks` is `clearAggroIfTargetAbsent`, used by `TransportCompanions` and `PushCompanionsToRoom`; `RelocateMob` already calls `InterruptWorkOnMove` and `ClearRoomAggroOnDeparture` | `hooks/companion_follow.go:71-77, 117, 121-149, 223`; `hooks/NewRound_IdleMobs.go:94-104`; `actions/relocate_mob.go:111-114` |
 | V70 | Fourteen non-test files call both `RemoveMob` and `AddMob` (summon placement, caravans, ferries, foragers, fold-recall among them) | grep `.RemoveMob(` then `.AddMob(` over `internal`, `modules` |
 | V71 | `rooms.MoveToRoom(userId, toRoomId, isSpawn ...bool)` raises the RoomChange itself; `AddMob` raises a mob's | `rooms/roommanager.go:402, 528-533`; `rooms/rooms.go:1432-1446` |
+| V72 | The module's `onMobDeath` keys the dead mob by `MobId`, the template id, so it never drops a dead mob's followers; F1a keys by `InstanceId` (found 2026-12-15) | `modules/follow/follow.go:454-463`; `events/eventtypes.go:485-490` |
 
 ## 1. The design
 
@@ -159,7 +160,7 @@ registration, not a direct handler call.
 | RoomChange | `follow.OnRoomChange`, registered beside `RoomChangeShadowFollow` (`hooks/hooks.go:49`) in F1 and F2; in F3 it takes that slot and the shadow hook is deleted (1.7). Until F3 the hook keeps stepping hidden shadowers, so F1's `FollowersOf` leaves out anyone whose `actions.ShadowTargetOf` names the mover while that shadow is live and the shadower is hidden (the hook steps exactly those, V27); a revealed one falls through to its other kinds, as Go's party loop steps it today. F1 adds `internal/follow` to the shadow guard's reader list (V31) |
 | PlayerDespawn | kept: drops the leaver's followers (today) and, new, the leaver's own `follow` edge, which today waits for the leader's next move (`follow.go:403, 431`); ends catch-up records of the leaver's companions |
 | MobDeath | kept: drops the dead mob's followers and its own `follow` edge; ends its catch-up record; from F3, calls `actions` to forget the dead mob as a sensed shadower (section 2) |
-| PlayerDeath | kept, as today |
+| PlayerDeath | deleted: a player's death ends nothing (1.4, owner 2026-12-15; corrected 2026-12-15 by plan F1a, this row still said "kept") |
 | MobIdle (first) | kept: a mob with a `follow` edge does not idle |
 | PartyUpdated | deleted (bug 1, 1.4). Its payload cannot say whose leadership changed (V8), so the party lines of section 2 come from direct calls instead (section 2, "Joins and new leaders") |
 | NewRound | kept: follow expiry; also drives the catch-up (1.5) |
@@ -230,9 +231,10 @@ companion's owed step (1.5):
 
 - **Set** when the engine queues a follower's step.
 - **While set**, nobody queues that follower again, and it is never treated as left
-  behind. A RoomChange from a follower with a pending step is that step and pulls no one:
-  its own followers in the old room were already listed by the move that started the
-  chain, or are left alone.
+  behind. A RoomChange from a follower with a pending step is that step; it pulls only
+  its own followers that have no pending step, so a plain follower of a party member
+  walks behind them as today (plan F1a decision, 2026-12-15; this said "pulls no one",
+  which would leave that follower behind).
 - **Cleared at the step's final outcome**: the follower's arrival RoomChange, or the end
   of the Go call that ran the step without moving it (any refusal). Player Go and mob Go
   report a refusal with one call, `follow.StepRefused(who)`, from a deferred check on
@@ -293,7 +295,8 @@ When anyone moves, `follow.OnRoomChange`:
    other (plain `AddMob`), so mob `go <roomId>` to a room no exit reaches moves nobody;
    to a room an exit reaches it is an ordinary walk today (V36) and stays one.
 3. **Who.** `FollowersOf(mover)` standing in the old room, of the kinds this plan steps,
-   minus followers with a pending step (1.2). A mover with a pending step pulls no one.
+   minus followers with a pending step (1.2). A mover with a pending step pulls only
+   followers with none (1.2).
    A companion not in the old room starts a catch-up (1.5).
 4. **Followers off** (from F3 only). One predicate, a method on the owner of the field,
    `(*characters.Character).FollowersAreOff()`, is asked by every consumer: this step
@@ -907,6 +910,10 @@ Each plan is its own PR. F1 to F3 change what a player sees, so each gets the ow
 Malia's hands-on test before merge. The owner's answers (2026-12-14) leave every piece
 in the plan it was in; all four plans can be planned now.
 
+- **F1, split on 2026-12-15 (owner: "split it").** F1a
+  (`plans/2026-12-15-follow-unification-f1a-engine.md`) is everything in this bullet
+  except the one-room catch-up (1.5a) and the silent can-walk predicate it needs, which
+  are F1b.
 - **F1: the engine, follow and party on one rule, bug 1.** `internal/follow` with the data
   model, the `Cause` field (other as the zero value; `MoveToRoomBy` and `AddMobBy` at
   the sites of 1.3 step 1), the step rule (walks only, answer 1) and the one stop rule
