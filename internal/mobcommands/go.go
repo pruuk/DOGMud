@@ -9,6 +9,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -52,6 +53,18 @@ func isMoveAttempt(rest string, room *rooms.Room) bool {
 }
 
 func Go(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
+
+	// Spec 1.2: a move attempt that ends without moving clears the mob's
+	// pending follow step (a no-op when it has none). Only a move attempt:
+	// Go is also the fallback for every unclaimed mob command.
+	moved := false
+	if isMoveAttempt(rest, room) {
+		defer func() {
+			if !moved {
+				follow.StepRefused(follow.Who{MobInstanceId: mob.InstanceId})
+			}
+		}()
+	}
 
 	// #512, owner ruling A (2026-10-13): an ATTEMPTED move stops a craft or
 	// salvage, as a player's go does, even when a wall, a lock, a root or
@@ -103,6 +116,7 @@ func Go(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 			room.RemoveMob(mob.InstanceId)
 			actions.ClearRoomAggroOnDeparture(room, mob.InstanceId)
 			destRoom.AddMob(mob.InstanceId)
+			moved = true
 
 			if !sneaking {
 				// Tell the old room they are leaving
@@ -179,6 +193,7 @@ func Go(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 			ambient.CountMove(room.RoomId, ambient.MoveIdle)
 		}
 		actions.RelocateMob(mob, room, exitName, destRoom, sneaking, events.CauseWalk)
+		moved = true
 
 		// The rare Search roll and hidden detection on entry, both ways
 		// (owner ruling 3), shared with players.

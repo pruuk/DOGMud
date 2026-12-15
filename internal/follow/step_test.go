@@ -281,3 +281,12 @@ func TestFollowSecret_TheFollowerTakesTheLeadersExit(t *testing.T) {
 	assert.Equal(t, []string{"gap"}, events.DrainQueuedUserInputsForTest(1), "the follower takes the gap")
 	assert.False(t, u1.Character.KnowsSecretExit(square.RoomId, "crack"), "the leader never used the crack")
 }
+
+func TestStepRefused_ClearsOnlyThatFollower(t *testing.T) {
+	t.Cleanup(ResetForTest())
+	pending[Who{MobInstanceId: 7}] = 1
+	pending[Who{MobInstanceId: 8}] = 1
+	StepRefused(Who{MobInstanceId: 7})
+	require.False(t, HasPendingStepForTest(Who{MobInstanceId: 7}))
+	require.True(t, HasPendingStepForTest(Who{MobInstanceId: 8}))
+}

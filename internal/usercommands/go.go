@@ -15,6 +15,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/dialogue"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
@@ -81,6 +82,18 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 	// the compass check below. Any other word (a named or temporary exit)
 	// comes back unchanged.
 	rest = keywords.TryDirectionAlias(rest)
+
+	// Spec 1.2: a follower's step that ends without moving (any refusal)
+	// clears its pending record. The exit-message re-run is not an outcome:
+	// it re-queues the same step, so the record stays.
+	moved, requeued := false, false
+	if flags.Has(events.CmdFollowStep) {
+		defer func() {
+			if !moved && !requeued {
+				follow.StepRefused(follow.Who{UserId: user.UserId})
+			}
+		}()
+	}
 
 	exitResult := actions.FindKnownExit(room, user.Character, rest)
 	exitName, goRoomId := exitResult.ExitName, exitResult.RoomId
@@ -254,6 +267,7 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 			// typed one does, not dropped by a prompt opened in between.
 			// CmdButtonStay too: the press's line has run and answered.
 			user.CommandFlagged(rest, (flags&^(events.CmdTyped|events.CmdFromClient|events.CmdButton|events.CmdButtonStay))|events.CmdIsRequeue|events.CmdBlockInputUntilComplete, 1)
+			requeued = true
 			return true, nil
 		}
 
@@ -319,6 +333,7 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 			}
 			return true, nil
 		} else {
+			moved = true
 
 			// The quest engine's room_enter is raised for every player move
 			// by hooks.QuestRoomEnter, off the RoomChange MoveToRoom queues.

@@ -1,16 +1,20 @@
 package usercommands
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
 	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/mobcommands"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
 )
 
@@ -71,15 +75,7 @@ func pump(t *testing.T) map[int]string {
 			ran = true
 		}
 		for _, e := range events.DrainQueuedByTypeForTest(events.Input{}.Type()) {
-			in := e.(events.Input)
-			cmd, rest, _ := strings.Cut(in.InputText, " ")
-			if in.MobInstanceId > 0 {
-				_, err := mobcommands.TryCommand(cmd, rest, in.MobInstanceId)
-				require.NoError(t, err)
-			} else {
-				_, err := TryCommand(cmd, rest, in.UserId, in.Flags)
-				require.NoError(t, err)
-			}
+			runInput(t, e.(events.Input))
 			ran = true
 		}
 		if !ran {
@@ -91,6 +87,27 @@ func pump(t *testing.T) map[int]string {
 	}
 	t.Fatal("the queues never drained: a step loops")
 	return nil
+}
+
+// runInput runs one queued command as World.processInput would. A command
+// queued with CmdUnBlockInput (Go's exit-message re-run) unblocks the
+// player's input first, as world.go does before it runs one; without that
+// the blocked re-run is dropped by TryCommand's InputBlocked check.
+func runInput(t *testing.T, in events.Input) {
+	t.Helper()
+	cmd, rest, _ := strings.Cut(in.InputText, " ")
+	if in.MobInstanceId > 0 {
+		_, err := mobcommands.TryCommand(cmd, rest, in.MobInstanceId)
+		require.NoError(t, err)
+		return
+	}
+	if in.Flags.Has(events.CmdUnBlockInput) {
+		if u := users.GetByUserId(in.UserId); u != nil {
+			u.UnblockInput()
+		}
+	}
+	_, err := TryCommand(cmd, rest, in.UserId, in.Flags)
+	require.NoError(t, err)
 }
 
 // walk has u type dir and runs the world until it settles.
@@ -132,9 +149,6 @@ func TestFollowEngine_FollowWalksWithTheLeader(t *testing.T) {
 // Owner 2026-12-15: being left behind never ends a follow. On master the
 // module ended it the next time the leader moved from another room.
 func TestFollowEngine_FollowSurvivesBeingLeftBehind(t *testing.T) {
-	// Plan F1a: a refused step clears its pending record only once player Go
-	// calls follow.StepRefused (Task 5 Step 3). Task 5 deletes this skip.
-	t.Skip("needs follow.StepRefused in player Go (plan F1a Task 5 Step 3)")
 	for _, viaParty := range []bool{false, true} {
 		alice, bob, _ := followEngineScene(t)
 		if viaParty {
@@ -290,4 +304,157 @@ func TestFollowEngine_NamedTemporaryAndSecretExitsAreWalks(t *testing.T) {
 		require.Equal(t, 2, bob.Character.RoomId, "%s exit: the party member walked", tc.name)
 		require.Equal(t, 2, cad.Character.RoomId, "%s exit: the follow follower walked", tc.name)
 	}
+}
+
+// runQueuedOnce runs every queued RoomChange through the listeners, then
+// every queued input once, and returns the inputs it ran. Unlike pump
+// it does not loop, so a command an input re-queues stays queued. Given
+// onlyUsers, it runs only those players' inputs and leaves the rest queued.
+func runQueuedOnce(t *testing.T, onlyUsers ...int) []events.Input {
+	t.Helper()
+	for _, e := range events.DrainQueuedByTypeForTest(events.RoomChange{}.Type()) {
+		events.DoListeners(e)
+	}
+	var ran, kept []events.Input
+	for _, e := range events.DrainQueuedByTypeForTest(events.Input{}.Type()) {
+		in := e.(events.Input)
+		if len(onlyUsers) > 0 && !slices.Contains(onlyUsers, in.UserId) {
+			kept = append(kept, in)
+			continue
+		}
+		runInput(t, in)
+		ran = append(ran, in)
+	}
+	for _, in := range kept {
+		events.AddToQueue(in)
+	}
+	return ran
+}
+
+// Spec 1.2: a step whose command never runs is cleared by the backstop at
+// the second NewRound after it was queued.
+func TestFollowEngine_TheBackstopClearsAStepThatNeverRan(t *testing.T) {
+	alice, _, cad := followEngineScene(t)
+	startFollowing(t, cad, "aliceia")
+	_, err := TryCommand("north", "", alice.UserId, events.CmdTyped)
+	require.NoError(t, err)
+	for _, e := range events.DrainQueuedByTypeForTest(events.RoomChange{}.Type()) {
+		events.DoListeners(e)
+	}
+	require.NotEmpty(t, events.DrainQueuedUserInputsForTest(3), "the step was queued, and is now dropped unrun")
+	w := follow.Who{UserId: 3}
+	require.True(t, follow.HasPendingStepForTest(w))
+	round := util.GetRoundCount()
+	events.DoListeners(events.NewRound{RoundNumber: round + 1})
+	require.True(t, follow.HasPendingStepForTest(w), "one NewRound is not enough: the exit-message re-run waits a second")
+	events.DoListeners(events.NewRound{RoundNumber: round + 2})
+	require.False(t, follow.HasPendingStepForTest(w))
+}
+
+// Spec 1.2: across an exit with an exit message the follower's Go re-runs
+// itself a second later, and the step stays pending meanwhile. A leader who
+// walks on in that second leaves the follower one room behind, still
+// following.
+func TestFollowEngine_ALeaderWhoWalksOnDuringAnExitMessageLeavesTheFollowerOneRoomBehind(t *testing.T) {
+	alice, _, cad := followEngineScene(t)
+	r1 := rooms.LoadRoom(1)
+	r1.Exits["north"] = exit.RoomExit{RoomId: 2, ExitMessage: "You squeeze through the gap."}
+	startFollowing(t, cad, "aliceia")
+	w := follow.Who{UserId: 3}
+
+	// Alice's own Go prints the message and re-queues itself; her re-run
+	// moves her.
+	_, err := TryCommand("north", "", alice.UserId, events.CmdTyped)
+	require.NoError(t, err)
+	ran := runQueuedOnce(t)
+	require.Len(t, ran, 1)
+	require.Equal(t, alice.UserId, ran[0].UserId)
+	require.True(t, ran[0].Flags.Has(events.CmdIsRequeue), "premise: Alice's exit-message re-run")
+	require.Equal(t, 2, alice.Character.RoomId)
+
+	// Her RoomChange queues Cadwyn's step; its first pass prints the message
+	// and re-queues itself, which stays queued.
+	ran = runQueuedOnce(t)
+	require.Len(t, ran, 1)
+	require.Equal(t, 3, ran[0].UserId)
+	require.True(t, ran[0].Flags.Has(events.CmdFollowStep), "premise: Cadwyn's follow step")
+	require.False(t, ran[0].Flags.Has(events.CmdIsRequeue), "premise: the first pass")
+	require.Equal(t, 1, cad.Character.RoomId)
+	require.True(t, follow.HasPendingStepForTest(w), "the exit-message pass is not an outcome")
+	events.DoListeners(events.NewRound{RoundNumber: util.GetRoundCount() + 1})
+
+	// Alice walks on before Cadwyn's re-run.
+	_, err = TryCommand("north", "", alice.UserId, events.CmdTyped)
+	require.NoError(t, err)
+	pump(t)
+	require.Equal(t, 3, alice.Character.RoomId)
+	require.Equal(t, 2, cad.Character.RoomId, "one room behind, not two steps")
+	leader, _, ok := follow.LeaderOf(w)
+	require.True(t, ok)
+	require.Equal(t, follow.Who{UserId: 1}, leader, "the follow was not ended")
+}
+
+// Spec 1.2 cross-mover across an exit message: Bobrick and Cadwyn are both
+// party members, and Cadwyn also follows Bobrick. Bobrick's re-run lands
+// while Cadwyn's is still waiting in the old room; his RoomChange must not
+// queue her a second step, or she walks on a room past the party.
+func TestFollowEngine_ACrossMoverAcrossAnExitMessageStepsOnce(t *testing.T) {
+	alice, bob, cad := followEngineScene(t)
+	r1 := rooms.LoadRoom(1)
+	r1.Exits["north"] = exit.RoomExit{RoomId: 2, ExitMessage: "You squeeze through the gap."}
+	joinParty(t, 1, 2, 3)
+	follow.StartFollowForTest(follow.Who{UserId: 2}, follow.Who{UserId: 3})
+
+	_, err := TryCommand("north", "", alice.UserId, events.CmdTyped)
+	require.NoError(t, err)
+	runQueuedOnce(t) // Alice's re-run moves her
+	require.Equal(t, 2, alice.Character.RoomId)
+	runQueuedOnce(t) // both members' first passes: message, re-queue
+	require.Equal(t, 1, bob.Character.RoomId)
+	require.Equal(t, 1, cad.Character.RoomId)
+	require.True(t, follow.HasPendingStepForTest(follow.Who{UserId: 3}), "the exit-message pass is not an outcome")
+
+	ran := runQueuedOnce(t, 2) // Bobrick's re-run lands first
+	require.Len(t, ran, 1)
+	require.Equal(t, 2, bob.Character.RoomId)
+	require.Equal(t, 1, cad.Character.RoomId, "premise: Cadwyn's re-run has not run")
+	pump(t) // Bobrick's RoomChange, then Cadwyn's re-run
+	require.Equal(t, 2, cad.Character.RoomId, "one step with the party, not a second behind Bobrick")
+	leader, kind, ok := follow.LeaderOf(follow.Who{UserId: 3})
+	require.True(t, ok)
+	require.Equal(t, follow.Who{UserId: 1}, leader, "LeaderOf answers the party first")
+	require.Equal(t, follow.KindParty, kind)
+}
+
+// Spec 1.2: a mob's step that mob Go refuses (rooted) clears its pending
+// record at once and keeps the follow; once free it walks with the leader.
+func TestFollowEngine_ARootedMobFollowerStaysAndKeepsTheLink(t *testing.T) {
+	alice, _, _ := followEngineScene(t)
+	const rootCondId = 9105
+	t.Cleanup(conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		rootCondId: {ConditionId: rootCondId, Name: "Rooted", TriggerCount: 1,
+			Flags: []conditions.Flag{conditions.NoMovement}},
+	}))
+	mob := mobs.GetInstance(100)
+	require.NotNil(t, mob)
+	mob.Character.RoomId = 1
+	rooms.LoadRoom(1).AddMob(100)
+	mw := follow.Who{MobInstanceId: 100}
+	follow.StartFollowForTest(follow.Who{UserId: 1}, mw)
+	require.NoError(t, mob.Character.AddCondition(rootCondId, false))
+	require.True(t, mob.Character.HasConditionFlag(conditions.NoMovement), "fixture: the mob is rooted")
+
+	walk(t, alice, "north")
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 1, mob.Character.RoomId, "a rooted mob stays")
+	require.False(t, follow.HasPendingStepForTest(mw), "a refused mob step clears at once")
+	leader, _, ok := follow.LeaderOf(mw)
+	require.True(t, ok)
+	require.Equal(t, follow.Who{UserId: 1}, leader, "the follow was kept")
+
+	mob.Character.CancelConditionsWithFlag(conditions.NoMovement)
+	require.False(t, mob.Character.HasConditionFlag(conditions.NoMovement), "fixture: the root is gone")
+	walk(t, alice, "south")
+	walk(t, alice, "north")
+	require.Equal(t, 2, mob.Character.RoomId, "the freed mob walks with its leader")
 }
