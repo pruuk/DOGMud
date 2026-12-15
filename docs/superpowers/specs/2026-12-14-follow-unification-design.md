@@ -393,24 +393,67 @@ left to print it.
 `party loot ffa` or a promotion leaves every `follow` alone. Following your own leader is
 harmless because `FollowersOf` lists you once.
 
+### 1.5a One-room catch-up (owner, 2026-12-15)
+
+The owner, verbatim: "The one room catch-up is good for any player to player
+leader/follower movement (assuming the follower can see); it could also be applied to
+shadow assuming the shadower hasn't been discovered by the shadowee. Multi-room tracking
+and then fallback to teleport only happens for companions?" (yes); charmed helpers that
+are not companions: "yes, same code as party"; the trigger: queue the move and check it
+on events, with the round as backstop ("yeah, that sounds fine").
+
+- **Who.** A player following a player leader, as a party member or by `follow`; a
+  charmed helper that is not a companion (same code as party, answer 5); a shadower its
+  quarry has not sensed (F3). Not a mob `follow` follower, not a sensed shadower, not
+  NPC parties or packs. Companions keep their own catch-up (1.5).
+- **The record.** When the leader walks out of a room the follower is in, the follower
+  saw them go (1.3 step 5), and the follower's step did not land (refused, or cleared by
+  the backstop, 1.2), the engine stores one record: follower, the leader's exit, the
+  leader's new room. One record per follower; a newer one replaces it. Memory only.
+- **The trigger: queued, checked on events, swept each round.** The engine tries the
+  record at once on the follower's `CombatStateChanged` and `ConditionsTriggered` (the
+  usual case: the fight ends after the leader fled one room), and sweeps the list of
+  records on `NewRound` (4 seconds, `Timing.RoundSeconds`) as the backstop for states
+  that raise no event (standing, waking, stamina, a quest lock, crafting). The sweep
+  reads only the records, never every player. No per-turn work. `CombatStateChanged`
+  carries only a player's `UserId` (`events/eventtypes.go:103-106`, raised from
+  `characters/busy_observers.go:54`); `ConditionsTriggered` carries `UserId` or
+  `MobInstanceId` (`eventtypes.go:66-70`). So a charmed helper's fight ending is caught
+  by the round sweep, at most one round later.
+- **The try.** It fires only when the leader is still in that room and the follower can
+  walk. "Can walk" is one silent predicate holding Go's mover-state refusals (fighting,
+  quest-sequence lock, the no-move condition, dead, exhausted: `go.go:108-161, 274`),
+  extracted from Go, which calls it to print its refusals as today; the try asks it and
+  prints nothing, so no refusal repeats every round. When it can walk, the one dispatch
+  function steps the follower through the stored exit: a player reads
+  "You go after X." (X hidden at the follower's sight) before Go's own lines; a shadower
+  steps silently, as shadow steps do; a charmed helper walks with a mob's leave and
+  arrive lines. If Go still refuses (an exit-side reason), the follower reads that
+  refusal once and the record is dropped.
+- **Dropped** when the leader leaves that room, the follower changes room any way, the
+  link ends, the leader turns Followers off (paused followers do not catch up), or the
+  shadower is sensed. A dropped record never ends the link.
+- **Plans.** Party and `follow` in F1; charmed helpers in F2; shadow in F3.
+
 ### 1.5 Catch-up: track, then rejoin
 
 For companions only (owner, brainstorm Q4: "a companion that can't walk after you walks a route to
 you, as a bounty hunter does; if no route reaches you within a while, it rejoins you with
 a line saying it found you").
 
-- **Charmed helpers that are not companions get none** (owner, answer 5: "They should
+- **Charmed helpers that are not companions get no tracking**, only the one-room
+  catch-up of 1.5a (owner, answer 5: "They should
   act like party members do, use the same code"). They are stepped by the party step
   itself: one function steps a party member and a charmed helper, from the old room
   only, with the same exit, the same Followers-off check and the same "stays where it
   is" result when it cannot go. Only the command differs (a mob's `go`, not the player's
-  flagged step), and that is the dispatch function's job (1.3 step 8). They never track
-  and never reappear beside you, on a walk or on a teleport. The fork guard pins that
+  flagged step), and that is the dispatch function's job (1.3 step 8). Past the one room
+  of 1.5a they never track and never reappear beside you, on a walk or on a teleport. The fork guard pins that
   kinds party and charmed share the step function (4.3).
-- **Players get none** (owner, answer 6: "No (Recommended)"). A party member left behind
-  stays in the party where they are; a `follow` follower left behind keeps following
-  where they are (owner, 2026-12-15). Both walk again from the leader's next walk out
-  of their room.
+- **Players get no tracking** (owner, answer 6: "No (Recommended)"), only the one-room
+  catch-up of 1.5a (owner, 2026-12-15). A party member left behind stays in the party; a
+  `follow` follower left behind keeps following (owner, 2026-12-15). Past one room, both
+  walk again from the leader's next walk out of their room.
 
 - **When it starts.** A record is created, with its start round, in four cases: at the
   owner's walk or flee, for each companion not in the old room and not already with the
@@ -680,7 +723,8 @@ later shows "Followers: on/off" from the same field.
    fight, exhaustion, a refused step, darkness, a flee or a teleport, you keep following
    and walk with the leader again from their next walk out of your room, as a party
    member does. Only `follow stop`, the leader's `follow lose`, or someone leaving the
-   game ends it. Bug 2 (V6, the wrong "You aren't following anyone." line) goes with the
+   game ends it. If the leader stopped one room away, you go after them as soon as you
+   can walk ("You go after X."), for party and `follow` alike (1.5a). Bug 2 (V6, the wrong "You aren't following anyone." line) goes with the
    ending that printed it.
 11. **`follow` steps a quarter second sooner**, as party steps do, and skips the light
    notice as party steps do (F1).
@@ -744,7 +788,13 @@ step is asserted by where the character ends up, not by what was queued.
   the leader's next walk east; the same test for a party member passes on master and
   must keep passing. The same keep-the-link test for lost sight, a flee, a player
   leader's teleport and a player leader's death, each for `follow` and party through the
-  one step function. One-listing: a party
+  one step function. One-room catch-up (1.5a), for `follow` and party: the leader flees
+  a fight one room, the fight ends, the follower steps after them at once (the
+  `CombatStateChanged` try) with "You go after X."; an exhausted follower steps on the
+  first round sweep after it can walk, and reads no refusal while waiting; a leader who
+  moves on drops the record and keeps the link; a follower who could not see the leader
+  go gets no record; an exit-side refusal prints once and drops it. Charmed helpers in
+  F2 and an unsensed shadower in F3 get the same tests. One-listing: a party
   member who follows the leader ends one room on. Cross-mover: leader L walks, member P
   follows member X; P ends one room on (1.2). Party line: a `follow` follower never reads
   "You follow the party leader."; a fighting party member reads only the refusal. Every
@@ -861,7 +911,8 @@ in the plan it was in; all four plans can be planned now.
   model, the `Cause` field (other as the zero value; `MoveToRoomBy` and `AddMobBy` at
   the sites of 1.3 step 1), the step rule (walks only, answer 1) and the one stop rule
   for kinds follow and party (only a choice ends a link; the engine's left-behind,
-  lost-sight, teleport and player-death endings deleted), the pending steps with
+  lost-sight, teleport and player-death endings deleted), the one-room catch-up (1.5a)
+  with Go's silent can-walk predicate, the pending steps with
   `follow.StepRefused` called from player and mob Go, the kind gate (follow and party
   only), the listener table of 1.1 with the interim skip of hidden shadowers, the
   read-time drop of vanished mobs; the party step function, written so F2 can hand it kind
@@ -1033,7 +1084,8 @@ elsewhere in this spec are the earlier brainstorm rulings, a different list.
    - A: no. A party member stays in the party where they are; someone using `follow`
      stops following, with the lines from bug 2's fix. *(The follow half of this
      option is superseded by the owner, 2026-12-15: a `follow` follower left behind
-     keeps the follow, exactly as a party member does. See the top of this spec.)*
+     keeps the follow, exactly as a party member does; and both take the one-room
+     catch-up of 1.5a. See the top of this spec.)*
    - B: yes, walk them by the route to the leader.
    - Recommendation: A. Walking a player's character without their input takes their
      choices away; companions are the case you named.
