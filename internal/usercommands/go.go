@@ -113,38 +113,56 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 		return Start(``, user, room, flags)
 	}
 
-	if user.Character.IsInCombat() {
-		// The death-recovery escape hatch that sat here was removed on
-		// 2026-08-31. It let a player walk out of combat while standing in the
-		// Shadow Realm, because stale aggro must never trap someone in a room
-		// they were teleported into and could not fight their way out of.
-		//
-		// There is no Shadow Realm any more: death teleports to the player's
-		// home, an ordinary room they can flee from normally. And with
-		// DeathRecoveryRoom now 0 the hatch would have opened in room 0
-		// instead, letting anyone standing there ignore combat entirely.
-		refusal.WhileFighting(user, "move")
-		return true, nil
+	// The destination is known this early so the mover's refusals below can
+	// quote the step's price. A missing room is still refused at the exit
+	// branch's nil check, where it always was.
+	var destRoom *rooms.Room
+	if exitName != `` {
+		destRoom = rooms.LoadRoom(goRoomId)
 	}
 
-	// Block movement during quest sequences (e.g., Awakening Rite ceremony)
-	if lockMsg, ok := user.GetTempData(`questSequenceLock`).(string); ok && lockMsg != "" {
-		user.SendText(messaging.CategoryRefusal, lockMsg)
+	// The mover's own refusals (fighting, a quest-sequence lock, a no-move
+	// condition, dead, too tired) come from one silent predicate the follow
+	// engine asks too (follow unification F1b), in this order, before any
+	// exit-side check (a locked door, an exit message).
+	//
+	// Fighting: the death-recovery escape hatch that sat here was removed on
+	// 2026-08-31. It let a player walk out of combat while standing in the
+	// Shadow Realm, because stale aggro must never trap someone in a room
+	// they were teleported into and could not fight their way out of.
+	//
+	// There is no Shadow Realm any more: death teleports to the player's
+	// home, an ordinary room they can flee from normally. And with
+	// DeathRecoveryRoom now 0 the hatch would have opened in room 0
+	// instead, letting anyone standing there ignore combat entirely.
+	switch actions.PlayerMoveBlock(user, destRoom) {
+	case actions.MoveBlockedFighting:
+		refusal.WhileFighting(user, "move")
+		return true, nil
+	case actions.MoveBlockedQuestLock:
+		// Block movement during quest sequences (e.g., Awakening Rite ceremony)
+		user.SendText(messaging.CategoryRefusal, actions.PlayerMoveBlockText(user))
+		return true, nil
+	case actions.MoveBlockedNoMovement:
+		user.SendText(messaging.CategoryRefusal, "You can't move right now.")
+		return true, nil
+	case actions.MoveBlockedDead:
+		user.SendText(messaging.CategoryRefusal, "You can't do that while you're dead. Hold on; you'll be pulled back to safety.")
+		return true, nil
+	case actions.MoveBlockedExhausted:
+		user.SendText(messaging.CategoryRefusal, "You're too exhausted to move! Rest and recover your stamina.")
 		return true, nil
 	}
 
 	// Movement cancels crafting and salvaging through the helper every mob
 	// move shares (#512). Casting is NOT interrupted by movement (policy).
+	// It runs after the mover's refusals: a move that never happens does not
+	// cost the player their craft.
 	switch actions.InterruptWorkOnMove(user.Character) {
 	case activity.Crafting:
 		user.SendText(messaging.CategoryCraft, `<ansi fg="red">Your movement interrupts your crafting.</ansi>`)
 	case activity.Salvaging:
 		user.SendText(messaging.CategoryCraft, `<ansi fg="red">Your movement interrupts your salvaging.</ansi>`)
-	}
-	// If has a condition that prevents combat, skip the player
-	if user.Character.HasConditionFlag(conditions.NoMovement) {
-		user.SendText(messaging.CategoryRefusal, "You can't move right now.")
-		return true, nil
 	}
 
 	c := configs.GetTextFormatsConfig()
@@ -164,12 +182,6 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 
 	if exitName != `` {
 
-		if user.Character.IsDisabled() {
-			user.SendText(messaging.CategoryRefusal, "You can't do that while you're dead. Hold on; you'll be pulled back to safety.")
-			return true, nil
-		}
-
-		destRoom := rooms.LoadRoom(goRoomId)
 		if destRoom == nil {
 			return false, fmt.Errorf(`room %d not found`, goRoomId)
 		}
@@ -274,7 +286,9 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 		// exit-message requeue, so a door that stays locked costs nothing and
 		// a requeued step is charged once, not twice. The price and the charge
 		// are actions.ChargeMove, shared with mobs. U5b-2: movement REFUSES
-		// when unaffordable, leaving no debt behind.
+		// when unaffordable, leaving no debt behind. PlayerMoveBlock above
+		// already quoted this price; the refusal here is kept for stamina
+		// that changed in between.
 		charge := actions.ChargeMove(actions.NewUserActorInRoom(user, room), destRoom)
 		// Stamina is the whole price since #401: a heavy load costs more of
 		// it per room through the encumbrance curve.
