@@ -933,6 +933,15 @@ in the plan it was in; all four plans can be planned now.
   going after a flee or an arrest next door, no misleading party line, follows that
   survive party changes, and a `follow` that survives being left behind, as party
   membership does.
+- **F2, split in three on 2026-12-15 (owner: "Three plans (Recommended)").** F2a
+  (`plans/2026-12-15-follow-unification-f2a-charmed.md`): kind charmed on the party step
+  with its one-room catch-up, the companion flee step, Go's, flee's and admin teleport's
+  charmed loops deleted, `actions.RelocateMobTo` and the aggro helper moved into
+  `actions`. F2b: kind companion on walks, the transport deleted, the carry branch,
+  tracking and rejoin with `FollowRejoinRounds`, the bonded module's last resort. F2c: the
+  sweep as a catch-up start (answer 13) and `followOnFoot` deleted. F2a's decisions table
+  records two changes to this bullet's `RelocateMobTo`: each caller keeps its own lines,
+  and the interrupt stays with the callers, since the sweep must not interrupt work (#528).
 - **F2: companions and charmed helpers, and the catch-up.** Kind companion; kind charmed
   on the party step function; the `MoveToRoom` transport, Go's and flee's charmed loops
   and admin teleport's charmed loop deleted; catch-up and rejoin with
