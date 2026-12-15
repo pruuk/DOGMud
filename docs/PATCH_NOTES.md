@@ -11,6 +11,9 @@
   along; they stay, and still follow you.
 - A party member who cannot move no longer reads "You follow the party
   leader." before being told why.
+- In a party, follow stop now reminds you that you still follow the party
+  leader until you leave the party, and follow lose tells a leader that
+  their party still follows them.
 
 ## 2026-12-14: Recover and Companions on the buttons
 

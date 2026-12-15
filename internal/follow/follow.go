@@ -49,6 +49,24 @@ func readerSight(u *users.UserRecord) messaging.SightDecision {
 	return messaging.ParticipantSight(u.Character, room)
 }
 
+// partyMemberLine is what a party member who is not the leader reads after
+// follow stop: they still follow the leader until they leave the party
+// (owner 2026-12-15). Empty for anyone else. The leader's name is hidden at
+// the member's sight.
+func partyMemberLine(user *users.UserRecord, sight messaging.SightDecision) string {
+	p := parties.Get(user.UserId)
+	if p == nil || p.LeaderUserId == 0 || p.LeaderUserId == user.UserId {
+		return ``
+	}
+	leader := users.GetByUserId(p.LeaderUserId)
+	if leader == nil {
+		return ``
+	}
+	return messaging.HideNames(
+		fmt.Sprintf(`You're in <ansi fg="username">%s</ansi>'s party, so you still follow them. Type <ansi fg="command">party leave</ansi> to stop.`, leader.Character.Name),
+		[]string{leader.Character.Name}, sight)
+}
+
 // PartyLostLine is what a party member reads when the leader leaves and they
 // cannot see them go (owner ruling 2026-10-17); they stay in the party.
 const PartyLostLine = `You can't see where the party leader went, so you stay here.`
@@ -208,7 +226,13 @@ func FollowUser(rest string, user *users.UserRecord, room *rooms.Room, flags eve
 
 		}
 
-		user.SendText(messaging.CategorySystem, fmt.Sprintf(`Nobody is following you.`))
+		// Party members follow their leader without `follow`, so follow lose
+		// does not stop them; say so rather than "Nobody" (owner 2026-12-15).
+		if p := parties.Get(user.UserId); p != nil && p.IsLeader(user.UserId) && len(p.UserIds) > 1 {
+			user.SendText(messaging.CategorySystem, `Your party still follows you.`)
+		} else {
+			user.SendText(messaging.CategorySystem, `Nobody is following you.`)
+		}
 
 		return true, nil
 	}
@@ -217,6 +241,14 @@ func FollowUser(rest string, user *users.UserRecord, room *rooms.Room, flags eve
 	if followAction == `stop` {
 
 		wasFollowing := stopFollowing(followCommandSource)
+
+		// A party member still follows the party leader after follow stop;
+		// tell them how that ends (owner 2026-12-15). Deferred, so it comes
+		// after whichever line below is sent.
+		partyLine := partyMemberLine(user, followerSight)
+		if partyLine != `` {
+			defer user.SendText(messaging.CategorySystem, partyLine)
+		}
 
 		if wasFollowing.UserId > 0 {
 
@@ -248,7 +280,9 @@ func FollowUser(rest string, user *users.UserRecord, room *rooms.Room, flags eve
 
 		}
 
-		user.SendText(messaging.CategoryRefusal, `You aren't following anyone.`)
+		if partyLine == `` {
+			user.SendText(messaging.CategoryRefusal, `You aren't following anyone.`)
+		}
 
 		return true, nil
 	}

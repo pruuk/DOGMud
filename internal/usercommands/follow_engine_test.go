@@ -487,3 +487,41 @@ func TestFollowEngine_HandoffEachKindEndsOneRoomOn(t *testing.T) {
 	require.Equal(t, 2, bob.Character.RoomId)
 	require.Equal(t, 2, cad.Character.RoomId)
 }
+
+// followSays runs `follow <rest>` for u and returns what u was told.
+func followSays(t *testing.T, u *users.UserRecord, rest string) string {
+	t.Helper()
+	events.DrainQueuedMessagesForTest(u.UserId)
+	_, err := TryCommand("follow", rest, u.UserId, events.CmdTyped)
+	require.NoError(t, err)
+	return strings.Join(events.DrainQueuedMessagesForTest(u.UserId), "")
+}
+
+// Owner 2026-12-15: follow stop and follow lose tell party members and the
+// party leader that the party still follows, instead of "You aren't
+// following anyone." and "Nobody is following you."
+func TestFollowEngine_StopAndLoseNameThePartyThatStillFollows(t *testing.T) {
+	_, bob, cad := followEngineScene(t)
+	alice := users.GetByUserId(1)
+
+	told := followSays(t, alice, "lose")
+	require.Contains(t, told, "Nobody is following you.", "no party: the old line")
+
+	joinParty(t, 1, 2)
+	told = followSays(t, bob, "stop")
+	require.Contains(t, told, "party, so you still follow them.")
+	require.Contains(t, told, "party leave")
+	require.NotContains(t, told, "You aren't following anyone.")
+
+	startFollowing(t, bob, "cadwyn")
+	told = followSays(t, bob, "stop")
+	require.Contains(t, told, "You are no longer following")
+	require.Contains(t, told, "party, so you still follow them.", "the party line follows the stop line")
+
+	told = followSays(t, cad, "stop")
+	require.Contains(t, told, "You aren't following anyone.", "not in a party: the old line")
+
+	told = followSays(t, alice, "lose")
+	require.Contains(t, told, "Your party still follows you.")
+	require.NotContains(t, told, "Nobody is following you.")
+}
