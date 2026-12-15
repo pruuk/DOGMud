@@ -14,6 +14,11 @@
 - In a party, follow stop now reminds you that you still follow the party
   leader until you leave the party, and follow lose tells a leader that
   their party still follows them.
+- If you could not go with the leader, because you were fighting or too
+  tired, and they stopped in the next room, you now go after them as soon
+  as you can walk.
+- Being too tired to move, or dead, now says so before any door or exit
+  message, and a move you cannot make no longer interrupts your crafting.
 
 ## 2026-12-14: Recover and Companions on the buttons
 

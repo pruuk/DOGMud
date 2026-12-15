@@ -24,7 +24,7 @@ func TestHelpFollow_CoversTheRulesAndWraps(t *testing.T) {
 	b, err := os.ReadFile("../../_datafiles/world/dogmud/templates/help/follow.template")
 	require.NoError(t, err)
 	visible := followHelpTag.ReplaceAllString(string(b), "")
-	for _, want := range []string{"follow stop", "follow lose", "party leader", "carry a light", "carry none", "you still follow"} {
+	for _, want := range []string{"follow stop", "follow lose", "party leader", "carry a light", "carry none", "you still follow", "as soon as you can"} {
 		assert.Contains(t, visible, want)
 	}
 	assert.NotContains(t, visible, "ends then", "a follow no longer ends when you lose sight (owner 2026-12-15)")

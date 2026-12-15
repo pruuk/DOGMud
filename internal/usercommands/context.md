@@ -841,6 +841,12 @@ leader." only once the step has passed every check, and calls
 (charmed mobs) stays in `Go` until F2. The test pump for the whole chain is
 `pump` in `follow_engine_test.go`.
 
+F1b: `Go` asks `actions.PlayerMoveBlock` once for every mover refusal (fight,
+quest lock, NoMovement, dead, exhausted) and prints the refusal; it no longer
+tests them itself. A refused move no longer interrupts crafting. The
+follow engine asks the same predicate silently for its catch-up
+(`internal/follow/catchup.go`).
+
 ## Message categories (messaging M7 slice 4, #371)
 
 `CategorySystem` keeps reports, tables, help and confirmations of the acting

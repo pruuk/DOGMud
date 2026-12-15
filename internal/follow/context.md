@@ -28,9 +28,18 @@ stepped yet: F2 to F4 move them in.
   them); `PartyLostLine`, the line a party member reads when it cannot see its
   leader go. Every follow line lives in this file (the narration guard keys
   them here).
+- `catchup.go`: the one-room catch-up (spec 1.5a). `catchUps` holds one
+  record per follower (a `step`: leader, exit, from and to rooms; memory only).
+  `mayCatchUp` (players following player leaders, kinds follow and party),
+  `canWalk` (asks `actions.PlayerMoveBlock` silently), `keepCatchUp` (called
+  from `step.go` when a step is refused or cleared by the backstop; keeps a
+  record only if the follower cannot walk now, so a door refusal prints once),
+  `tryCatchUp`, `sweepCatchUps` and `dropCatchUps`. `follow.go` holds
+  `sendGoAfterLine`, the line printed when a catch-up fires.
 - `listeners.go`: `RegisterListeners`, called from `hooks.RegisterListeners`.
-  Registers `RoomChange`, `PlayerDespawn`, `MobDeath`, `MobIdle` and
-  `NewRound`. Nothing registers in `init`.
+  Registers `RoomChange`, `PlayerDespawn`, `MobDeath`, `MobIdle`, `NewRound`,
+  `CombatStateChanged` (`onCombatStateChanged`) and `ConditionsTriggered`
+  (`onConditionsTriggered`). Nothing registers in `init`.
 
 ## Rules
 
@@ -43,6 +52,14 @@ stepped yet: F2 to F4 move them in.
 - One pending step per follower. `dispatchStep` is the single function that
   issues a step; the follower's own `RoomChange`, `StepRefused` or the
   second `NewRound` clears it.
+- Catch-up: a follower who could not walk when their step ended (fighting,
+  too tired, a quest lock, a NoMovement condition) goes after the leader as
+  soon as they can walk, if the leader is still in the room the step led to.
+  Tried when the fight ends (`CombatStateChanged`), when conditions change
+  (`ConditionsTriggered`) and on each `NewRound` (the backstop for states that
+  raise no event). Players following player leaders only, walks only, never
+  a flee. A record is dropped when either side moves, the link ends (checked
+  with `kindOf`) or either leaves the game; dropping never ends the link.
 - The step uses `Room.DepartureSight`, so the leader's own light counts.
 - Party events (invite, loot rule) never touch a `follow` link.
 
@@ -51,7 +68,8 @@ stepped yet: F2 to F4 move them in.
 - Fork guard: `internal/guards/follow_fork_guard_test.go` fails if a follow
   path forks out of this package again (deleted names, who sends a step, one
   dispatch function, who places a mob, where causes are named, that hooks
-  registers the engine).
+  registers the engine, and that the mover's refusals live only in
+  `actions.PlayerMoveBlock`).
 - Package tests use `follow.ResetForTest()` and
   `events.SwapListenersForTest()`, then `follow.RegisterListeners()`.
 - The end-to-end test pump is `pump` in
