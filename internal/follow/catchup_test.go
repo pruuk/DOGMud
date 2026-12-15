@@ -3,7 +3,14 @@ package follow
 import (
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
+	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
 
@@ -33,13 +40,13 @@ func TestKeepCatchUp_WhoGetsARecord(t *testing.T) {
 	}{
 		{"a mob follower", Who{MobInstanceId: 501}, stepAs(alice, KindFollow)},
 		{"a mob leader", bobW, stepAs(Who{MobInstanceId: 501}, KindFollow)},
-		{"kind charmed", bobW, stepAs(alice, KindCharmed)},
+		{"a player as kind charmed", bobW, stepAs(alice, KindCharmed)},
 		{"kind shadow", bobW, stepAs(alice, KindShadow)},
 	}
 	for _, tc := range cases {
 		ResetForTest()
 		keepCatchUp(tc.w, tc.s)
-		require.Empty(t, catchUps, "%s gets no record (F1b: players only, follow and party)", tc.name)
+		require.Empty(t, catchUps, "%s gets no record (players by follow and party; charmed mobs)", tc.name)
 	}
 
 	// A follower who can walk was refused by the exit: no record, so that
@@ -48,6 +55,127 @@ func TestKeepCatchUp_WhoGetsARecord(t *testing.T) {
 	ResetForTest()
 	keepCatchUp(bobW, stepAs(alice, KindFollow))
 	require.Empty(t, catchUps, "a follower who can walk gets no record")
+}
+
+const helperRootCondId = 9106
+
+// helperScene is followWalkScene with a mob (9790) charmed to Aliceia (user
+// 1) in the square, not one of her companions: kind charmed (answer 5). The
+// root condition is seeded for the cases that need it.
+func helperScene(t *testing.T) (*users.UserRecord, *mobs.Mob, *rooms.Room, *rooms.Room) {
+	t.Helper()
+	alice, _, square, cave := followWalkScene(t, true)
+	t.Cleanup(conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		helperRootCondId: {ConditionId: helperRootCondId, Name: "Rooted", TriggerCount: 1,
+			Flags: []conditions.Flag{conditions.NoMovement}},
+	}))
+	m := &mobs.Mob{InstanceId: 9790}
+	m.Character.Name = "Hired Guard"
+	m.Character.RoomId = square.RoomId
+	m.Character.Conditions = conditions.New()
+	m.Character.StaminaMax.Value = 50
+	m.Character.Stamina = 50
+	m.Character.Charmed = characters.NewCharm(1, -1, "")
+	mobs.SetInstanceForTest(9790, m)
+	t.Cleanup(func() { mobs.SetInstanceForTest(9790, nil) })
+	square.AddMob(9790)
+	events.DrainQueuedInputsForTest(9790)
+	k, ok := kindOf(Who{MobInstanceId: 9790}, Who{UserId: 1})
+	require.True(t, ok)
+	require.Equal(t, KindCharmed, k, "fixture: the helper is kind charmed")
+	return alice, m, square, cave
+}
+
+// helperEngaged gives the helper a fight on its own CombatPhase machine.
+func helperEngaged(t *testing.T, m *mobs.Mob) {
+	t.Helper()
+	m.Character.CombatPhase = combatphase.NewMachine()
+	require.NoError(t, m.Character.CombatPhase.TransitionToEngaging(
+		combatphase.EngagingData{Target: state.ActorRef{UserId: 2}}, state.TransitionReason{}))
+	require.True(t, m.Character.IsInCombat(), "fixture: the helper is fighting")
+}
+
+// Spec 1.5a "Who": a charmed helper of a player leader that cannot walk keeps
+// a record (same code as party, answer 5); one that can walk, one behind a
+// mob leader and a companion do not.
+func TestKeepCatchUp_ACharmedHelper(t *testing.T) {
+	helperW, alice := Who{MobInstanceId: 9790}, Who{UserId: 1}
+	stepAs := func(leader Who, kind Kind) step {
+		return step{round: 1, leader: leader, kind: kind, exit: "north", fromRoom: 1, toRoom: 2}
+	}
+
+	_, m, _, _ := helperScene(t)
+	keepCatchUp(helperW, stepAs(alice, KindCharmed))
+	require.Empty(t, catchUps, "a helper that can walk was refused by the exit: no record")
+
+	require.NoError(t, m.Character.AddCondition(helperRootCondId, false))
+	require.True(t, m.Character.HasConditionFlag(conditions.NoMovement), "fixture: the helper is rooted")
+	keepCatchUp(helperW, stepAs(alice, KindCharmed))
+	require.Contains(t, catchUps, helperW, "a rooted helper of a player gets a record")
+
+	for _, tc := range []struct {
+		name string
+		s    step
+	}{
+		{"behind a mob leader", stepAs(Who{MobInstanceId: 501}, KindCharmed)},
+		{"as kind companion", stepAs(alice, KindCompanion)},
+	} {
+		ResetForTest()
+		keepCatchUp(helperW, tc.s)
+		require.Empty(t, catchUps, "a rooted mob %s gets no record", tc.name)
+	}
+
+	ResetForTest()
+	m.Character.CancelConditionsWithFlag(conditions.NoMovement)
+	helperEngaged(t, m)
+	t.Cleanup(func() { m.Character.CombatPhase = nil })
+	keepCatchUp(helperW, stepAs(alice, KindCharmed))
+	require.Contains(t, catchUps, helperW, "a fighting helper cannot walk (the kind's fight rule): a record")
+}
+
+// tryCatchUp for a charmed helper: once it can walk it is stepped through the
+// stored exit with no line to anyone (spec 1.5a: a helper walks with a mob's
+// leave and arrive lines); while it still fights the record waits; once it
+// has left the room the record goes.
+func TestTryCatchUp_ACharmedHelper(t *testing.T) {
+	helperW, aliceW := Who{MobInstanceId: 9790}, Who{UserId: 1}
+	s := step{round: 1, leader: aliceW, kind: KindCharmed, exit: "north", fromRoom: 1, toRoom: 2}
+	setup := func() (*mobs.Mob, *rooms.Room) {
+		alice, m, square, cave := helperScene(t)
+		square.RemovePlayer(1)
+		cave.AddPlayer(1)
+		alice.Character.RoomId = cave.RoomId
+		events.DrainQueuedMessagesForTest(1)
+		events.DrainQueuedMessagesForTest(2)
+		catchUps[helperW] = s
+		return m, cave
+	}
+
+	// Free to walk: one step, no line.
+	setup()
+	tryCatchUp(helperW)
+	require.Equal(t, []string{"north"}, events.DrainQueuedInputsForTest(9790), "the helper is stepped once")
+	require.NotContains(t, catchUps, helperW, "the record was used")
+	require.Contains(t, pending, helperW, "the step is pending, as any dispatched step")
+	require.Empty(t, events.DrainQueuedMessagesForTest(1), "no line to its player")
+	require.Empty(t, events.DrainQueuedMessagesForTest(2), "no line to anyone else")
+
+	// Still fighting: the record waits.
+	m, _ := setup()
+	helperEngaged(t, m)
+	tryCatchUp(helperW)
+	require.Empty(t, events.DrainQueuedInputsForTest(9790), "a fighting helper is not stepped")
+	require.Contains(t, catchUps, helperW, "the record waits for the fight to end")
+	m.Character.CombatPhase = nil
+
+	// It left the room some other way: the record goes.
+	m, cave := setup()
+	rooms.LoadRoom(1).RemoveMob(9790)
+	cave.AddMob(9790)
+	require.Equal(t, 2, m.Character.RoomId, "fixture: AddMob moved the helper")
+	tryCatchUp(helperW)
+	require.Empty(t, events.DrainQueuedInputsForTest(9790))
+	require.NotContains(t, catchUps, helperW, "a helper that left the room loses the record")
 }
 
 // Spec 1.2: one pending step per follower. A follower whose step is still

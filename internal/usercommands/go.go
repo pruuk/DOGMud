@@ -190,8 +190,6 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 			return false, fmt.Errorf(`room %d not found`, goRoomId)
 		}
 
-		originRoomId := user.Character.RoomId
-
 		exitInfo, _ := room.GetExitInfo(exitName)
 
 		if exitInfo.Lock.IsLocked() {
@@ -450,26 +448,6 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 				}
 
 				destRoom.SendTextToExits(`You hear someone moving around.`, true, room.GetPlayers(rooms.FindAll)...)
-			}
-
-			for _, instId := range room.GetMobs(rooms.FindCharmed) {
-				mob := mobs.GetInstance(instId)
-				if mob == nil {
-					continue
-				}
-				// They only follow if they're in the same room as the player
-				if mob.Character.RoomId != originRoomId {
-					continue
-				}
-				if mob.Character.IsCharmed(user.UserId) { // Charmed mobs follow
-					// Companions interrupt casting to follow owner — Activity
-					// cascade (Activity_Cascades.go movement interrupt) handles
-					// the machine transition; no direct field manipulation needed.
-					// A companion moving with its owner through a secret
-					// exit learns it (#781, owner ruling 13).
-					actions.LearnSecretExitFollowing(&mob.Character, room, exitName)
-					mob.Command(rest)
-				}
 			}
 
 			// Hidden detection on room entry, both directions: the sneaking

@@ -9,9 +9,9 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
-// steppedKinds are the kinds this plan moves (spec 1.2, "Which kinds each
-// plan steps"). F2 adds companion and charmed, F3 shadow, F4 npc-party.
-var steppedKinds = map[Kind]bool{KindFollow: true, KindParty: true}
+// steppedKinds are the kinds the engine moves on a walk (spec 1.2, "Which
+// kinds each plan steps"). F2b adds companion, F3 shadow, F4 npc-party.
+var steppedKinds = map[Kind]bool{KindFollow: true, KindParty: true, KindCharmed: true}
 
 // OnRoomChange is the step rule (spec 1.3). Followers step only after a walk.
 // A flee or any other move steps no one and ends no link (owner 2026-12-15).
@@ -59,9 +59,9 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 }
 
 // stepFollower is the one step function for every kind the engine moves: a
-// party member and a `follow` follower now, a charmed helper from F2 (answer
-// 5, "use the same code"). A follower who cannot go stays where they are and
-// keeps the link.
+// party member, a `follow` follower and a charmed helper (answer 5, "use the
+// same code"). A follower who cannot go stays where they are and keeps the
+// link.
 func stepFollower(f Follower, leader Who, leaderChar *characters.Character, fromRoom *rooms.Room, s step) {
 	exitName := s.exit
 	if u := f.Who.User(); u != nil {
@@ -78,6 +78,13 @@ func stepFollower(f Follower, leader Who, leaderChar *characters.Character, from
 		return
 	}
 	if m := f.Who.Mob(); m != nil {
+		// Answer 5: a charmed helper is stepped as a party member is, and a
+		// fighting party member stays. Mob go has no combat refusal (V37), so
+		// the rule is asked here; it waits for the one-room catch-up (1.5a).
+		if f.Kind == KindCharmed && m.Character.IsInCombat() {
+			keepCatchUp(f.Who, s)
+			return
+		}
 		if !actions.NPCMayFollowThrough(&m.Character, fromRoom, exitName, leader.UserId) {
 			return // stays; the link is kept (spec 1.3 step 7)
 		}

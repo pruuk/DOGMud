@@ -5,25 +5,38 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 )
 
-// catchUps are the one-room catch-up records (spec 1.5a): a player who saw a
-// player leader walk out, could not walk after them, and goes after them as
+// catchUps are the one-room catch-up records (spec 1.5a): a follower who saw
+// a player leader walk out, could not walk after them, and goes after them as
 // soon as they can if the leader is still next door. One per follower; memory
 // only. A dropped record never ends the link.
 var catchUps = map[Who]step{}
 
-// mayCatchUp: player followers of player leaders, kinds follow and party (F2
-// adds charmed, F3 unsensed shadowers).
+// mayCatchUp: followers of a player leader, of kinds follow and party
+// (players) and charmed (a helper, answer 5); F3 adds unsensed shadowers.
 func mayCatchUp(w Who, s step) bool {
-	return w.UserId > 0 && s.leader.UserId > 0 && (s.kind == KindFollow || s.kind == KindParty)
-}
-
-// canWalk is Go's own mover test, asked silently.
-func canWalk(w Who, s step) bool {
-	u := w.User()
-	if u == nil {
+	if s.leader.UserId == 0 {
 		return false
 	}
-	return actions.PlayerMoveBlock(u, rooms.LoadRoom(s.toRoom)) == actions.MoveFree
+	switch s.kind {
+	case KindFollow, KindParty:
+		return w.UserId > 0
+	case KindCharmed:
+		return w.MobInstanceId > 0
+	}
+	return false
+}
+
+// canWalk is the mover's own refusal test, asked silently: Go's for a player;
+// for a charmed helper, mob go's plus the kind's fight rule (answer 5).
+func canWalk(w Who, s step) bool {
+	dest := rooms.LoadRoom(s.toRoom)
+	if u := w.User(); u != nil {
+		return actions.PlayerMoveBlock(u, dest) == actions.MoveFree
+	}
+	if m := w.Mob(); m != nil {
+		return !m.Character.IsInCombat() && actions.MobMoveBlock(m, dest) == actions.MoveFree
+	}
+	return false
 }
 
 // keepCatchUp turns a step that did not land into a catch-up record when the
@@ -45,8 +58,8 @@ func tryCatchUp(w Who) {
 	if _, busy := pending[w]; busy {
 		return // one pending step per follower (spec 1.2); the record waits
 	}
-	u, leader := w.User(), s.leader.User()
-	if u == nil || leader == nil || u.Character.RoomId != s.fromRoom || leader.Character.RoomId != s.toRoom {
+	c, leader := w.Character(), s.leader.User()
+	if c == nil || leader == nil || c.RoomId != s.fromRoom || leader.Character.RoomId != s.toRoom {
 		delete(catchUps, w)
 		return
 	}
@@ -55,7 +68,7 @@ func tryCatchUp(w Who) {
 	// leader, so a `follow` follower of the leader who sits in someone
 	// else's party would lose a record whose link never ended.
 	k, linked := kindOf(w, s.leader)
-	if !linked || (k != KindFollow && k != KindParty) {
+	if !linked || (k != KindFollow && k != KindParty && k != KindCharmed) {
 		delete(catchUps, w)
 		return
 	}
@@ -64,7 +77,11 @@ func tryCatchUp(w Who) {
 		return
 	}
 	delete(catchUps, w)
-	sendGoAfterLine(u, leader.Character)
+	// A charmed helper's catch-up has no line of its own: it walks with mob
+	// go's leave and arrive lines (spec 1.5a).
+	if u := w.User(); u != nil {
+		sendGoAfterLine(u, leader.Character)
+	}
 	dispatchStep(Follower{Who: w, Kind: s.kind}, s, true)
 }
 
