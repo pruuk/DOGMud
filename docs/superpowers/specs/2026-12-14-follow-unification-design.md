@@ -18,7 +18,8 @@ helper as appropriate"
 `skeptics-reviews/2026-12-14-follow-unification-design-20261214-151402.md`), then after
 the owner answered Questions 1 to 10 (2026-12-14, section "Owner answers"), then after
 a second BAR round (report `...-20261214-170135.md`), then after owner answers 11 to 13
-(2026-12-14); not approved. No question is open.
+(2026-12-14), then after a third BAR round (report `...-20261214-174434.md`); not
+approved. No question is open.
 
 **Touch arc context.** People on the deck (plans 3b-1c-2 and 3b-1c-3) waits for this
 work. This spec came out of the plan 3b-1c-1 brainstorm, where the owner asked for the
@@ -138,7 +139,7 @@ registration, not a direct handler call.
 
 | Listener | Fate |
 |---|---|
-| RoomChange | `follow.OnRoomChange`, registered beside `RoomChangeShadowFollow` (`hooks/hooks.go:49`) in F1 and F2; in F3 it takes that slot and the shadow hook is deleted (1.7). Until F3 the hook keeps stepping shadowers, so F1's `FollowersOf` leaves out anyone whose `actions.ShadowTargetOf` names the mover, and F1 adds `internal/follow` to the shadow guard's reader list (V31) |
+| RoomChange | `follow.OnRoomChange`, registered beside `RoomChangeShadowFollow` (`hooks/hooks.go:49`) in F1 and F2; in F3 it takes that slot and the shadow hook is deleted (1.7). Until F3 the hook keeps stepping hidden shadowers, so F1's `FollowersOf` leaves out anyone whose `actions.ShadowTargetOf` names the mover while that shadow is live and the shadower is hidden (the hook steps exactly those, V27); a revealed one falls through to its other kinds, as Go's party loop steps it today. F1 adds `internal/follow` to the shadow guard's reader list (V31) |
 | PlayerDespawn | kept: drops the leaver's followers (today) and, new, the leaver's own `follow` edge, which today waits for the leader's next move (`follow.go:403, 431`); ends catch-up records of the leaver's companions |
 | MobDeath | kept: drops the dead mob's followers and its own `follow` edge; ends its catch-up record; from F3, calls `actions` to forget the dead mob as a sensed shadower (section 2) |
 | PlayerDeath | kept, as today |
@@ -153,11 +154,11 @@ type Who struct{ UserId, MobInstanceId int }   // today's followId, exported
 
 type Kind int
 const (
-    KindShadow    // a character whose shadow names the leader
+    KindShadow    // a hidden character whose live shadow names the leader
     KindParty     // a member of the party the leader leads (player parties)
+    KindCompanion // isCompanionOf(leader, mob): a player leader; in Character.Companions AND charmed to that player
+    KindCharmed   // a mob charmed to the player leader that is not a companion (V22)
     KindFollow    // `follow <name>`, player or mob follower
-    KindCompanion // isCompanionOf(leader, mob): in Character.Companions AND charmed to the leader
-    KindCharmed   // a mob charmed to the leader that is not a companion (V22)
     KindNPCParty  // a mob member of the NPC party the mob leader leads
     KindPack      // a mob whose PackAlphaId is the leader
 )
@@ -174,40 +175,73 @@ the party from `parties`, companions from `Character.Companions`, charm from
 `Character.Charmed`, the shadow from `actions.ShadowTargetOf`, the pack from
 `PackAlphaId`. One predicate, `isCompanionOf(owner, mob)`, is the only test for "is a
 companion" anywhere in the engine: listing, the flee filter (1.6), the catch-up's end
-conditions (1.5) and the carry. Charm expiry and death already remove both halves
-together (V65), so the two halves agree today; the predicate keeps them from drifting.
+conditions (1.5) and the carry. It requires a player owner (`UserId != 0`): a summoning
+mob's companions are charmed to user 0 and sit in the mob's `Companions`
+(`behaviortree/actions_mob.go:122-133`), so without that rule a mob leader would match
+its own summons, against 1.7's "mob-owned companions unchanged". `KindCharmed` likewise
+needs a player leader. Charm expiry and death already remove both halves together
+(V65), so the two halves agree today; the predicate keeps them from drifting.
+
+**Vanished mobs.** A mob despawned by presence or `despawn` is destroyed with no event
+(`mobcommands/despawn.go:9-27`; `mobs/mobs.go:889-893`), so no listener can see it go.
+`FollowersOf`, `LeaderOf` and the sensed-shadower check drop any stored edge or entry
+whose mob instance no longer exists when they read it. Today such a `follow` edge lingers
+until `follow stop` or a reboot (pre-existing).
 
 **One listing.** `FollowersOf` lists each follower once, under the first kind it matches
-in the order above. Shadow comes first, so a party member who is also shadowing the
+in the order above. Shadow comes first, so a hidden party member who is shadowing the
 leader keeps the shadow rules: no menu break-off, and under Followers off it carries on
-unless sensed. A party member who also typed `follow <leader>` steps once, as a party
-member. This replaces `movingWithParty` (V5).
+unless sensed. A revealed one, or one whose shadow is no longer live, is not
+`KindShadow` and falls through to its next kind, so a revealed party member still walks
+with the party. Companion and charmed come before follow, so a companion that also holds
+a `follow` edge on its owner keeps every companion rule. A party member who also typed
+`follow <leader>` steps once, as a party member. This replaces `movingWithParty` (V5).
 
-**One step per leader move.** A follower can be reached from two movers in one chain:
-leader L walks, party member X and party member P are both queued, and P also follows X,
-so X's own RoomChange would queue P again before P's first step runs (today
-`movingWithParty` stops this, V5). So every move that starts a chain gets a move number,
-and the mark is keyed by it:
+**Which kinds each plan steps.** The engine steps a kind only from the plan that deletes
+that kind's old mover, so nothing is moved twice in between: F1 steps follow and party;
+F2 adds companion and charmed (the transport and the charmed loops go in F2); F3 adds
+shadow (the hook goes); F4 adds npc-party and pack (the pull and the pack loop go).
+`FollowersOf` still lists every kind from F1 for the deck and for one-listing; the gate
+is on stepping. Each plan has a handoff test: every kind it adds ends exactly one room on
+after one leader walk, with one leave and one arrive line.
 
-- When the engine queues a follower's step it records the mark `(follower, move
-  number)`. A RoomChange of cause walk or flee from a marked follower is that step: it
-  carries the mark's number on through the chain and the mark is removed. One from a
-  character holding no mark starts a chain with a new number.
-- While marked for move N, the follower is not queued again for move N by anyone. A new
-  move by the leader is a new number, so it is never blocked by an older mark: a leader
-  who types `n;n` while a follower's first step is still waiting (an exit message delays
-  Go by a second, V62) queues the follower's second step behind its first.
-- A mark whose step never ran or was refused has no RoomChange to remove it, so marks
-  are also dropped at the next round. Because a mark only blocks its own move number, a
-  stale one can never stop a follower from walking with a later move.
+**One pending step per follower.** A follower can be reached from two movers in one
+chain: leader L walks, party members X and P are both queued, and P also follows X, so
+X's own RoomChange would queue P again before P's first step runs (today
+`movingWithParty` stops this, V5). One rule covers it, and the same record is the
+companion's owed step (1.5):
 
-This also covers the known edge in `modules/follow/context.md:85-87`.
+- **Set** when the engine queues a follower's step.
+- **While set**, nobody queues that follower again, and it is never treated as left
+  behind. A RoomChange from a follower with a pending step is that step and pulls no one:
+  its own followers in the old room were already listed by the move that started the
+  chain, or are left alone.
+- **Cleared at the step's final outcome**: the follower's arrival RoomChange, or the end
+  of the Go call that ran the step without moving it (any refusal). Player Go and mob Go
+  report a refusal with one call, `follow.StepRefused(who)`, from a deferred check on
+  every return path that neither moved nor re-queued. Player Go's exit-message pass is
+  not an outcome: it re-queues the same flagged command a second later (V62), so the
+  record stays set. Mob Go has no such deferral (`mobcommands/go.go:53-199`).
+- **Backstop**: a record still set at the second NewRound after it was set (at least
+  4 seconds, always longer than the one-second deferral, V51, V62) is cleared, for a
+  step whose command never ran (a logout, a despawn).
 
-**Other state, in memory only.** A catch-up record per companion (1.5), holding three
+So a leader's `n;n` does not queue a second step for a follower whose first is still
+pending: that follower ends one room behind, as a party member does today when Go's
+party loop runs from the leader's new room (V13), and its `follow` is not ended at that
+move. NewRound can fall inside the one-second deferral (rounds are queued by the turn
+timer, `world.go:928-945`, whatever commands are pending), which is why the backstop
+waits two rounds. This also covers the known edge in `modules/follow/context.md:85-87`.
+
+Stepping followers inside the leader's own Go, as Go's party loop does today, was
+considered and does not remove the need: X's step is itself a Go that would step P
+again, and a deferred step still needs a record, so the pending step stays.
+
+**Other state, in memory only.** A catch-up record per companion (1.5), holding two
 things: the round the catch-up began (set once, when the record is created, and never
-reset by a re-aim), the round a step was last sent to it (zero when none is owed), and
-whether a route is queued. It is not a copy of the relationship: every use asks
-`isCompanionOf` again. And the step marks above.
+reset by a re-aim, except by a sweep, answer 13) and whether a route is queued. It is not
+a copy of the relationship: every use asks `isCompanionOf` again. And the pending steps
+above.
 
 ### 1.3 The step rule
 
@@ -234,10 +268,15 @@ When anyone moves, `follow.OnRoomChange`:
    `AddMob` sends other. The fork guard (4.3) allows `CauseWalk` and `CauseFlee` only
    in `usercommands/go.go`, the player and mob flee in
    `hooks/NewRound_DoCombat_helpers.go`, `actions/relocate_mob.go` and mob `go`
-   (`mobcommands/go.go`), each pattern with a probe.
-2. **The exit.** `actions.FollowExitTo(fromRoom, mover, toRoomId)` (V38). A walk always
-   has one; a move with any other cause goes to 1.6.
-3. **Who.** `FollowersOf(mover)` standing in the old room, minus marked followers (1.2).
+   (`mobcommands/go.go`), each pattern with a probe, and never inside
+   `actions.RelocateMobTo`.
+2. **The exit.** `actions.FollowExitTo(fromRoom, mover, toRoomId)` (V38). A move with
+   any other cause goes to 1.6, and so does a walk or flee for which it finds no exit:
+   it is handled as cause other. `actions.RelocateMobTo` takes no cause and always sends
+   other (plain `AddMob`), so mob `go <roomId>` to a room no exit reaches moves nobody;
+   to a room an exit reaches it is an ordinary walk today (V36) and stays one.
+3. **Who.** `FollowersOf(mover)` standing in the old room, of the kinds this plan steps,
+   minus followers with a pending step (1.2). A mover with a pending step pulls no one.
    A companion not in the old room starts a catch-up (1.5).
 4. **Followers off** (from F3 only). One predicate, a method on the owner of the field,
    `(*characters.Character).FollowersAreOff()`, is asked by every consumer: this step
@@ -285,8 +324,10 @@ When anyone moves, `follow.OnRoomChange`:
    - A charmed helper that is not a companion and is in a fight stays, as a fighting
      party member does (answer 5). Today Go's charmed loop steps it anyway (V17, V37).
    - NPC party members and packmates in a fight stay (V32).
-   - `companionai.HoldPosition` holds a bonded companion: no step and no catch-up record
-     (V25, 1.5).
+   - `companionai.HoldPosition` holds a bonded companion: no step on a walk and no
+     catch-up record (V25, 1.5). The hold does not apply to a flee: answer 11 says a flee
+     always takes companions out with you, and today's flee steps every charmed mob in
+     the room, held ones too (V59).
    - A player follower with a menu or prompt open: `BreakOffMenuToFollow` (V38), for
      kinds party and follow. Not for a shadower: its three lines would name a hidden
      shadower to its quarry and the room.
@@ -348,16 +389,19 @@ a line saying it found you").
 - **When it starts.** A record is created, with its start round, in four cases: at the
   owner's walk or flee, for each companion not in the old room and not already with the
   owner; when the owner turns Followers on (F3), for each companion not with them; at a
-  boss sweep, below; and at a round when a step is owed, below. A companion `HoldPosition` holds gets no record.
-- **A step owed.** When the engine sends a companion a step it stamps the record (making
-  one if needed, with no route queued) with the round. The companion's arrival in the
-  owner's room clears the stamp. At the next NewRound, a stamp still set means the step
-  did not land (tired, rooted, a door shut behind): the stamp clears and the route is
-  queued. The start round counts from the stamp, so a refused step and a stationary
-  owner still reach the rejoin.
-- **Order inside each NewRound**, per record: first the end conditions; then a stamp
-  still set becomes a route; then the rejoin check; then, if the companion is away with
-  no route queued (a schedule change can clear one, V64), the route is queued again.
+  boss sweep, below; and when a companion's step ends without landing, below. A
+  companion `HoldPosition` holds gets no record, and neither does a bonded companion its
+  module drives (`companionai.IsBondedCompanion` and `DrivesBonded`,
+  `companionai/companionai.go:70, 96`): the engine still walks it with its owner, but
+  its return is the module's alone (below).
+- **A step that does not land.** A companion's step is a pending step (1.2). When it
+  ends without landing (Go refused it, or the backstop cleared it), a record starts at
+  that round with its route queued, so a refused step and a stationary owner still reach
+  the rejoin. The record is not started while the step is pending, so a step still in a
+  delay never gets a route on top of it.
+- **Order inside each NewRound**, per record: first the end conditions; then the rejoin
+  check; then, if the companion is away with no route queued (a schedule change can
+  clear one, V64), the route is queued again.
 - **The record ends**, with any route it queued cleared (`mob.Path.Clear()`, as the mob
   `follow` does at `follow.go:755`), when: the owner is offline or dead; the mob is gone;
   `isCompanionOf` fails; `HoldPosition` holds it; the companion is with its owner; or
@@ -411,7 +455,9 @@ a line saying it found you").
   an errand, so the engine creates no record and never re-aims the module's route. The
   module's own `headBack` and `RescueRounds` govern the bonded companion's return, and
   its last resort calls the engine's rejoin instead of `TransportCompanions`.
-  `FollowRejoinRounds` does not apply to it.
+  `FollowRejoinRounds` does not apply to it: the engine makes no catch-up record for a
+  bonded companion the module drives, held or not (1.5 "When it starts"), so the module
+  is the only owner of its route. Its walked step with the owner is still the engine's.
 
 ### 1.6 Moves with no exit (teleports), and moves that do not count
 
@@ -459,8 +505,8 @@ today's flee charmed loop ship in F2.
 **A flee with Followers off** (owner, answer 11: "Companions flee anyway
 (Recommended)"): a flee always takes your companions out with you, even with Followers
 off; Followers off holds them only when you walk. So the companion flee step is the one
-step that does not ask `FollowersAreOff()`; the fork guard pins that it is the only
-exception. With Followers off, a companion that was not in the room you fled, or whose
+step that does not ask `FollowersAreOff()`; the catch-up start and the carry still ask
+it, which the fork guard pins and two F3 tests check. With Followers off, a companion that was not in the room you fled, or whose
 flee step did not land, gets no catch-up, since Followers off stops catch-ups (section
 2); it stays where it is until you turn followers on.
 
@@ -491,7 +537,7 @@ What survives a reboot is unchanged: `follow` edges and parties are memory only 
 `parties/parties.go:87-96`); companions are saved (V23) and spawn beside their owner at
 login (V53); charm is not saved (V22); a shadow's target is in saved misc data
 (`character.go:334`). New state: the Followers setting is saved on the character
-(section 2); catch-up records and step marks are memory only. A sensed shadower is
+(section 2); catch-up records and pending steps are memory only. A sensed shadower is
 remembered for good (owner, answer 8: "Sense line, saved (Recommended)"): a player
 shadower's user id is saved on the target in a new `MiscData` key owned by
 `actions/shadow.go` (`MiscData` is saved, `characters/character.go:334`; the shadow
@@ -551,8 +597,9 @@ join, the new member against the leader's) and sends the off or on line only to 
 whose walking changed. The sites are `cmdPartyAccept`, `cmdPartyLeave`'s own promotion,
 the callers of `Party.Leave` (`party leave`, kick, and logout in
 `PlayerDespawn_HandleLeave`), and `cmdPartyPromote`; `parties` itself cannot call up into
-`internal/follow`. F3 tests a join and a promotion, each with the leader's setting on and
-off, and asserts that nothing is sent when walking does not change.
+`internal/follow`. F3 tests every one of those sites, logout through the registered
+PlayerDespawn listener, each with the leader's setting on and off, and asserts that
+nothing is sent when walking does not change (4.2).
 
 **Turning it on restores nothing automatically** except what never ended: party
 membership and companions. A `follow` or a shadow that ended stays ended. Why: the
@@ -649,7 +696,7 @@ These change with the plan that changes the behaviour they pin.
 | `_HoldKeepsOnlyTheHeldCompanion`, `TestHoldFollowHoldsOnlyTheBondedCompanion` | only the held companion stays | engine test: a held companion gets no step and no catch-up record, its sibling walks |
 | `TestMovePackFollowers_NilAlpha`, `_MaxWanderBreaksOff`, `_MaxWanderZeroNeverFollows`, `_WithBudgetStillFollows`, `_TiredFollowerStaysBehind` | pack eligibility and the cost quote | the same five on the `mobs` predicate, plus one engine test that the wander trigger steps exactly the eligible ones |
 | `TestPartyFollow_UnlitMemberFollowsALitLeader`, `_StepAfterALitLeaderAnnouncesNoLostLight`, `_NobodyFollowsAnUnlitLeaderInTrueDarkness` | a member follows a lit leader; the step prints no light notice; nobody follows an unlit leader in true darkness | the same three setups driven through the engine's party step |
-| `TestFollowLight_*`, `TestFollowSecret_*`, `TestFollowSight_*` (moved from the module) | every line and sight rule they pin today | moved unchanged, calling the engine; two change on purpose: `TestFollowLight_APartyWalkingTogetherKeepsTheFollow` keeps "the follow survives the party walking together" and gains "the member steps once" (one-listing); `TestFollowSecret_ACompanionLearnsAndAStrangerStops` keeps both assertions, with the companion now stepped as kind companion by `isCompanionOf` |
+| `TestFollowLight_*`, `TestFollowSecret_*`, `TestFollowSight_*` (moved from the module) | every line and sight rule they pin today | moved unchanged, calling the engine; two change on purpose: `TestFollowLight_APartyWalkingTogetherKeepsTheFollow` keeps "the follow survives the party walking together" and gains "the member steps once" (one-listing); `TestFollowSecret_ACompanionLearnsAndAStrangerStops` keeps both assertions and gains one on the kind: its "companion" is charmed to the player but not in `Companions` (`modules/follow/follow_secret_test.go:42-46`), so it lists as `KindCharmed`; F1 keeps it as a follow-edge test, and F2 asserts the kind and where it ends up |
 | `TestFollowHelp_*` | help follow resolves, covers party and light, wraps, is indexed | the same three against the world help file |
 | `TestRoomChangeShadowFollow_FollowPass`, `_ArrivalSpottedEndsTheShadow`, `_ArrivalReadsHiddenLiveNotEventUnseen`, `_ArrivalHiddenRollsTheSense`, `_ArrivalNeedsTheQuarryAndALiveShadow`, `_IsRegistered` | candidates are shadowers in the old room; an unhidden shadower is skipped and its shadow not ended (V27); spotted ends the shadow with its line; hidden is read live; the sense roll; quarry and shadow must be live; the listener is registered | the same six against `internal/follow/shadow.go`, plus answer 3's sight test |
 | `TestRoomChangeShadowFollow_SecretExit`, `_TakesTheQuarrysExit` | a shadower learns or stops at a secret exit; it takes the quarry's exit | the same two through the engine's step |
@@ -673,13 +720,24 @@ step is asserted by where the character ends up, not by what was queued.
   Answer 1, one test per cause: a walk through a cardinal, a named (`portal`-style), a
   temporary and a secret exit steps party and `follow` followers; a flee and an arrest
   into the room next door step no one. A flee ends a `follow` follower's follow with the
-  left-behind pair of lines, for a player and a mob leader. Marks: a refused step, then
-  NewRound, then the leader walks, and the member ends one room on; a leader's `n;n`
-  across an exit with an exit message, and the member ends two rooms on. Interim
-  shadow: a hidden party member shadowing the leader with a menu open ends exactly one
-  room on with no break-off lines (1.1).
-- **F2.** A summoned companion (also charmed, V20) ends exactly one room on after the
-  owner's walk, with one leave line and one arrive line, all queues drained. Catch-up:
+  left-behind pair of lines, for a player and a mob leader. Pending steps, each with a
+  test seam that runs the queues pass by pass rather than draining them: a refused step
+  (a fighting member) clears at once, so when the fight ends and the leader walks, the
+  member walks too; a NewRound run between the leader's RoomChange and a follower's
+  deferred exit-message re-run, with P following X, leaves P exactly one room on; a
+  leader's `n;n` across an exit with an exit message leaves a pending member one room
+  behind with its `follow` not ended at the second move; a step whose command never runs
+  is cleared by the backstop at the second NewRound. Interim shadow: a hidden party
+  member shadowing the leader with a menu open ends exactly one room on with no
+  break-off lines; a revealed one walks with the party (1.1). Handoff: follow and party
+  each end exactly one room on; companions and NPC party members are not stepped by the
+  engine in F1 (1.2).
+- **F2.** Handoff: a summoned companion (also charmed, V20) and a hired alt each end
+  exactly one room on after the owner's walk, with one leave line and one arrive line,
+  all queues drained. A held bonded companion flees with its owner (answer 11, 1.3 step
+  6); a bonded companion the module drives gets no engine record when its step is
+  refused. A summoning mob's walk and flee move none of its own companions, and start
+  no records. A rejoin and mob `go <roomId>` to a room no exit reaches step nobody. Catch-up:
   starts at the owner's move for an away companion and one round after a refused step
   with the owner standing still; not for a held one. Answer 13: a swept companion gets a
   catch-up record at the sweep round (one that already had a record has its start round
@@ -707,14 +765,24 @@ step is asserted by where the character ends up, not by what was queued.
   shadower does not. Answer 7: with Followers off a saved companion still spawns beside
   its owner at login. Answer 8: a sensed player shadower is still refused after both
   characters log out and back in; a revealed but never sensed one is not; a sensed mob
-  shadower's entry is gone after the mob dies. Joins and promotions (section 2), each
-  with the leader's setting on and off, and no line when walking does not change.
-  Turning Followers on starts a catch-up for an away companion. Answer 11: with
-  Followers off, a flee still steps the companions in the room through the flee exit,
-  and a walk does not. Answer 12: the lost-sight end sets the shadow cooldown.
+  shadower's entry is gone after the mob dies, and after it is despawned without dying.
+  Party lines, one test per site of V67, each with the leader's setting on and off and
+  no line when walking does not change: a join (`party accept`), a promotion, `party
+  leave` by the leader, a kick, and the leader's logout through the registered
+  PlayerDespawn listener. Turning Followers on starts a catch-up for an away companion.
+  Answer 11: with Followers off, a flee still steps the companions in the room through
+  the flee exit, and a walk does not; with Followers off, an owner who flees while a
+  companion is in another room leaves no record, and that companion has not moved after
+  `FollowRejoinRounds` plus one rounds; with Followers off, a recall carries no
+  companion. Answer 12: the lost-sight end sets the shadow cooldown. Handoff: a hidden
+  shadower ends exactly one room on after its quarry's walk, stepped by the engine
+  alone.
 - **F4.** An NPC party leader's walk steps its idle members once and its flee steps none
   (answer 1). A pack alpha's walk outside `wander` (a `pathto` step, cause walk) leaves
-  its packmates where they are; its flee does not step them either.
+  its packmates where they are; its flee does not step them either. A mob leader with an
+  NPC party member and a mob `follow` follower runs `go <roomId>` to a room no exit
+  reaches: nobody moves. Handoff: an NPC party member and an eligible packmate each end
+  exactly one room on after one leader walk or wander, moved by the engine alone.
 
 ### 4.3 The fork guard
 
@@ -730,11 +798,17 @@ step is asserted by where the character ends up, not by what was queued.
   call both `RemoveMob` and `AddMob` today (V70); F2 greps them, and each that loops over
   companions or charmed mobs for a reason other than following (summon placement, for
   one) goes on a named allow-list with its reason;
-- `internal/follow` has more than one step dispatch function, or more than one carry
-  function, and any mob relocation in it goes through `actions.RelocateMobTo`;
-- `CauseWalk` or `CauseFlee` appears outside the files named in 1.3 step 1;
+- `internal/follow` has more than one step dispatch function;
+- `internal/follow` has more than one carry function;
+- `internal/follow` calls `RemoveMob`, `AddMob` or `AddMobBy` itself (every mob
+  relocation there goes through `actions.RelocateMobTo`);
+- `CauseWalk` or `CauseFlee` appears outside the files named in 1.3 step 1, or inside
+  `actions.RelocateMobTo`;
 - the `FollowersOff` field is read outside `FollowersAreOff()` and the `set` command;
-- a step path other than the companion flee step skips `FollowersAreOff()` (answer 11);
+- `internal/follow` has more than one catch-up start function, or that function or the
+  carry function fails to call `FollowersAreOff()` (both are single named
+  functions, so a grep decides it). Whether the exempt flee path leaks is left to the
+  F3 behaviour tests, which a grep cannot replace;
 - kinds party and charmed stop sharing one step function (answer 5: "use the same
   code").
 
@@ -754,8 +828,10 @@ in the plan it was in; all four plans can be planned now.
 - **F1: the engine, follow and party, two bug fixes.** `internal/follow` with the data
   model, the `Cause` field (other as the zero value; `MoveToRoomBy` and `AddMobBy` at
   the sites of 1.3 step 1), the step rule (walks only, answer 1) and stop rules for
-  kinds follow and party (a flee ends a follow as left behind), the move-numbered step
-  marks, the listener table of 1.1 with the interim skip of shadowers; the party step function, written so F2 can hand it kind
+  kinds follow and party (a flee ends a follow as left behind), the pending steps with
+  `follow.StepRefused` called from player and mob Go, the kind gate (follow and party
+  only), the listener table of 1.1 with the interim skip of hidden shadowers, the
+  read-time drop of vanished mobs; the party step function, written so F2 can hand it kind
   charmed unchanged (answer 5); the command shells; the module deleted and its help and
   aliases moved; Go's party loop deleted; `CmdPartyStep`; bugs 1 and 2; the fork guard.
   No Followers-off code. *A player sees:* party walking as before, `follow` no longer
@@ -764,14 +840,16 @@ in the plan it was in; all four plans can be planned now.
 - **F2: companions and charmed helpers, and the catch-up.** Kind companion; kind charmed
   on the party step function; the `MoveToRoom` transport, Go's and flee's charmed loops
   and admin teleport's charmed loop deleted; catch-up and rejoin with
-  `FollowRejoinRounds` (8 rounds, answer 4), the record's owed-step stamp and its
-  NewRound order, the sweep as a catch-up start (answer 13), `isCompanionOf`, and the extracted
+  `FollowRejoinRounds` (8 rounds, answer 4), the catch-up start when a step does not
+  land and the record's NewRound order, the kind gate widened to companion and charmed,
+  the bonded companion's exemption from records, the sweep as a catch-up start (answer 13), `isCompanionOf`, and the extracted
   `actions.RelocateMobTo` with `clearAggroIfTargetAbsent` moved into `actions`; the one carry
   branch for moves without walking (answer 2); the companion flee step on the one step
   function (answer 10); the
   bonded module rewired. No Followers-off code. *A player sees:* companions walk in after
   them, come at once on a recall, and a lost companion walks back or finds them.
-- **F3: shadow and the Followers setting.** Kind shadow with both passes and the sight
+- **F3: shadow and the Followers setting.** Kind shadow (kind gate widened to it, interim
+  skip removed) with both passes and the sight
   gate (answer 3); the saved sensed record (answer 8) with its MobDeath cleanup; the one
   Followers-off predicate, `FollowersAreOff()` on `Character`, wired into every consumer
   listed in 1.3 step 4; `follow.PartyWalkChanged` at every join and leader change (V67);
@@ -780,7 +858,8 @@ in the plan it was in; all four plans can be planned now.
   kind on the engine for its shadower rows, so the two stay in one plan. *A player sees:*
   `set followers off` leaves their party and companions waiting and refuses new
   followers.
-- **F4: mob packs and NPC parties.** Kinds pack and npc-party; the pull and the pack
+- **F4: mob packs and NPC parties.** Kinds pack and npc-party (kind gate widened to
+  them); the pull and the pack
   movement loop deleted; `party_follow_leader` on the engine's route. *A player sees:*
   little new; NPC groups move as before, except that NPC parties track only by exits
   they found and no longer follow a leader who flees (answer 1).
@@ -795,8 +874,10 @@ in the plan it was in; all four plans can be planned now.
 | All follow listeners register from `hooks.RegisterListeners`; a despawning follower's own `follow` edge is dropped at once | One registration list; today the stale edge lingers until the leader moves (1.1) | Keep module-style `init` registration |
 | `DefaultFollowPeriod` is retired; a typed period still works | It ships empty and nothing else reads it (V11) | It becomes a balance knob in `config.balance.go` |
 | Only `follow` edges are stored as relationships; every other kind is read from its owner at step time; catch-up records re-read ownership on every use | A second copy of party, companion or shadow state would drift | Store all edges, kept in step by listeners |
-| One listing per follower, shadow first, then party, follow, companion, charmed, npc-party, pack | Shadow first keeps a hidden party member's shadow rules (no break-off, Q6's unsensed rule) | Another order |
-| One step per follower per move, by a mark keyed by the chain's move number, cleared at its own RoomChange or the next round | Replaces `movingWithParty` for chains of movers (1.2); keying by move number means a stale or slow mark never blocks a later move (`n;n` across an exit message, V62) | A mark per follower with no move number, which can strand a follower one room back |
+| One listing per follower: shadow (hidden and live only), party, companion, charmed, follow, npc-party, pack | Shadow first keeps a hidden party member's shadow rules (no break-off, Q6's unsensed rule); a revealed one falls through so it still walks with the party; companion and charmed before follow so a companion with a follow edge keeps companion rules | Another order |
+| One pending step per follower, set when queued, cleared at the step's final outcome (arrival, or a refusal Go reports through `follow.StepRefused`), never on Go's exit-message deferral, with a backstop at the second NewRound | Replaces `movingWithParty` (1.2). NewRound can fall inside the one-second deferral (V62, `world.go:928-945`), so a round-based clear double-stepped; a refusal must clear at once so a member who was fighting walks on the next move | Move-numbered marks (round 2), which still expired inside the deferral; or stepping inside the leader's Go, which does not stop a chain re-queue |
+| A leader's `n;n` leaves a follower with a pending first step one room behind, and does not end its `follow` at that move | Same result as Go's party loop today (V13); a second step queued from the wrong room is worse | Queue a second step from the follower's arrival |
+| The engine steps a kind only from the plan that deletes its old mover (F1 follow and party, F2 companion and charmed, F3 shadow, F4 npc-party and pack) | Nothing is moved twice between plans | One gate for all kinds from F1 |
 | `RoomChange` gains a `Cause` | Adjacency alone cannot tell a walk from an arrest into a room next door (V52); answer 1 ("walks only") is a rule about the cause | Infer from the exit as today |
 | A temporary exit (a ferry's gangplank) counts as a walk, as named and secret exits do | Answer 1 asks for "non-standard exits"; Go walks a temporary exit as any other (V58, V61) | Temporary exits pull no one |
 | A flee pulls no follower of any kind, NPC parties included | Answer 1 says walks only, and the question offered it "for everyone" | NPC parties keep following a fleeing leader, as `RelocateMob` does today (V32) |
@@ -838,14 +919,19 @@ in the plan it was in; all four plans can be planned now.
 | `CauseOther` is the zero value; only Go and the flees set walk or flee, through new `MoveToRoomBy` and `AddMobBy` | A site that forgets the cause then pulls no one, which answer 1 prefers to the reverse | Add a cause parameter to `MoveToRoom` at all 17 sites |
 | The Followers-off predicate is a method on `Character` | `actions.Shadow` must ask it and sits below `internal/follow` | A predicate in `internal/follow` with a raw field read in `actions` |
 | Party lines on joins and new leaders come from direct calls at each site (V67) | The PartyUpdated payload has no old leader (V8) and its listener caused bug 1 | A new PartyUpdated listener with a copy of party state |
-| A companion's step owed is stamped on the catch-up record and becomes a route at the next round; re-aims never reset the start round | A refused step with a still owner, and an owner who keeps walking, must both reach the rejoin (1.5) | Start a record only at the owner's move |
+| A companion's step that ends without landing starts a catch-up at once; nothing starts while the step is pending; re-aims never reset the start round | A refused step with a still owner, and an owner who keeps walking, must both reach the rejoin, and a step inside a delay must not get a route on top (1.5) | Start a record only at the owner's move |
+| A held bonded companion flees with its owner | Answer 11 ("a flee always takes your companions out with you"); today's flee steps held ones too (V59) | The hold applies to the flee step |
+| The engine makes no catch-up record for a bonded companion its module drives | One owner per route; the module's `headBack` and `RescueRounds` already return it (V25) | The engine's catch-up covers it when unheld |
+| A walk or flee with no exit is handled as cause other; `RelocateMobTo` always sends other | A relocation is not a walk (answer 1); an exit-less step cannot be dispatched | Send the caller's cause |
+| Stored edges and sensed entries for a mob that no longer exists are dropped when read | Presence and `despawn` destroy a mob with no event (`mobcommands/despawn.go:9-27`); pre-existing for `follow` edges | Add a despawn event |
+| Saved sensed-shadower ids of deleted characters are not pruned | The set holds each id once, so it is bounded by the number of characters; answer 8 keeps records for good | Prune at load |
 | A swept companion's rejoin does not wait for the owner's fight to end, only its own | Answer 13 ("They track back to you") names no wait; the rejoin's only fight rule is the companion's own (1.5) | Hold the rejoin while the owner is in a fight |
 | A sleeping mob follower walks still asleep | Today's result for charmed and transported companions; the mob command path has no sleep rule (V63) | The dispatch wakes it first, as mob `stand` does |
 | Charmed helpers are not sight-gated; the gate asks player or mob, not kind | Go's charmed loop has no sight gate today (V17) | Gate them as players are |
-| One `isCompanionOf` predicate (in `Companions` and charmed to the owner) everywhere, the flee filter included | Charm expiry clears both together (V65); a companion listed under an earlier kind still flees | Filter by listed kind |
+| One `isCompanionOf` predicate (a player owner, in `Companions`, charmed to that player) everywhere, the flee filter included | Charm expiry clears both together (V65); a summoning mob's companions are charmed to user 0 in the mob's `Companions` (`behaviortree/actions_mob.go:122-133`) and must not match | Filter by listed kind |
 | All mob relocation without a walk goes through one `actions.RelocateMobTo`, and `clearAggroIfTargetAbsent` moves to `actions` | `internal/follow` cannot import `hooks`; one set of side effects for the carry, the rejoin, `go <roomId>` and the sweep (V69) | Keep the helper in `hooks` with a copy in the engine |
 | Sensed player shadowers are a set of user ids; a dead mob's entry is dropped at MobDeath | No duplicates; mob ids are never reused (V66), so the drop only saves memory | Keep dead mobs until restart |
-| Until F3, `FollowersOf` skips anyone whose shadow names the mover | The shadow hook still steps them until F3 deletes it (1.1) | Move the shadow kind into F1 |
+| Until F3, the engine skips anyone whose live shadow names the mover while hidden | The shadow hook steps exactly those until F3 deletes it (1.1, V27); a revealed one is stepped by its other kind, as Go's party loop does today | Move the shadow kind into F1 |
 
 ## Owner answers (2026-12-14)
 
