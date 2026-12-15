@@ -5,6 +5,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/state"
@@ -112,7 +113,7 @@ func TestSitMove_SeatedMobMovedArrivesStanding(t *testing.T) {
 	walker := newLiveMob(t, 7821, room.RoomId, 40)
 	room.AddMob(walker.InstanceId)
 	require.True(t, actions.Sit(actions.NewMobActorInRoom(walker, room)))
-	actions.RelocateMob(walker, room, "north", dest, false)
+	actions.RelocateMob(walker, room, "north", dest, false, events.CauseWalk)
 	require.Equal(t, 2, walker.Character.RoomId)
 	require.True(t, walker.Character.IsStanding(), "a walking sitter mob must arrive standing, state %v", walker.Character.Position.State())
 

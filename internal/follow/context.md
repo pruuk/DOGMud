@@ -1,0 +1,62 @@
+# Follow Package Context
+
+## Purpose
+
+`internal/follow` is the one engine that moves a character because someone
+else moved. It replaced `modules/follow` and Go's own party loop (spec
+`docs/superpowers/specs/2026-12-14-follow-unification-design.md`). F1a steps
+two kinds, `follow <name>` and party. The other kinds (companion, charmed,
+shadow, NPC party, pack) are listed by `FollowersOf` and `LeaderOf` but not
+stepped yet: F2 to F4 move them in.
+
+## Files and exported surface
+
+- `who.go`: `Who` (`UserId`, `MobInstanceId`; one value names a player or a
+  mob) with `Who.User`, `Who.Mob` and `Who.Character`. Holds the link maps
+  and the `pending` map (one queued step per follower). Test helpers
+  `HasPendingStepForTest`, `ResetForTest` and `StartFollowForTest`.
+- `kinds.go`: `Kind` and its seven constants `KindShadow`, `KindParty`,
+  `KindCompanion`, `KindCharmed`, `KindFollow`, `KindNPCParty`, `KindPack`
+  (spec order); `Follower` (`Who`, `Kind`); `FollowersOf(leader, room)`, each
+  follower listed once under its first kind; `LeaderOf(w)`, who `w` follows and
+  why, in `kindOf` order (a live shadow target first, then the party leader).
+- `step.go`: `OnRoomChange`, the step rule; `StepRefused(w)`, which clears a
+  follower's pending step when a `Go` ends without moving. Private
+  `stepFollower` and `dispatchStep`.
+- `follow.go`: `FollowUser` and `FollowMob`, the bodies of the `follow`
+  command (`usercommands.Follow` and `mobcommands.Follow` are shells over
+  them); `PartyLostLine`, the line a party member reads when it cannot see its
+  leader go. Every follow line lives in this file (the narration guard keys
+  them here).
+- `listeners.go`: `RegisterListeners`, called from `hooks.RegisterListeners`.
+  Registers `RoomChange`, `PlayerDespawn`, `MobDeath`, `MobIdle` and
+  `NewRound`. Nothing registers in `init`.
+
+## Rules
+
+- Followers step only after a walk (`events.CauseWalk`). A flee, a teleport or
+  any other move steps no one and ends no link.
+- Only a choice (`follow stop`, `follow lose`) or leaving the game (player
+  despawn, mob death) ends a link. A follower who cannot go (a player who
+  cannot see the leader leave, an NPC at a secret exit it has not found) stays
+  where it is and keeps the link.
+- One pending step per follower. `dispatchStep` is the single function that
+  issues a step; the follower's own `RoomChange`, `StepRefused` or the
+  second `NewRound` clears it.
+- The step uses `Room.DepartureSight`, so the leader's own light counts.
+- Party events (invite, loot rule) never touch a `follow` link.
+
+## Guards and tests
+
+- Fork guard: `internal/guards/follow_fork_guard_test.go` fails if a follow
+  path forks out of this package again (deleted names, who sends a step, one
+  dispatch function, who places a mob, where causes are named, that hooks
+  registers the engine).
+- Package tests use `follow.ResetForTest()` and
+  `events.SwapListenersForTest()`, then `follow.RegisterListeners()`.
+- The end-to-end test pump is `pump` in
+  `internal/usercommands/follow_engine_test.go`: it drains queued `RoomChange`
+  events through the listeners and queued commands through the command layer
+  until nothing is left.
+- Help text: `_datafiles/world/dogmud/templates/help/follow.template`, checked
+  by `internal/templates/help_party_follow_test.go`.

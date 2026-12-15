@@ -9,6 +9,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/gamelock"
 	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
@@ -195,9 +196,14 @@ func TestTyped_AnUnfoundSecretNameIsNotRecognized(t *testing.T) {
 
 // Ruling 2: a party member who moves through a secret exit behind the leader
 // learns it. Ruling 13: a companion moving with its owner learns it too.
+// The member's step is the follow engine's (internal/follow), run here
+// through its registered listeners; the companion's is still Go's until F2.
 func TestGo_FollowersLearnTheSecretExitTheLeaderTakes(t *testing.T) {
 	cleanup := seedAllRegistries()
 	defer cleanup()
+	t.Cleanup(follow.ResetForTest())
+	t.Cleanup(events.SwapListenersForTest())
+	follow.RegisterListeners()
 	user, room := getTestUserAndRoom(t)
 	secretExit(t, room, "north")
 	user.Character.LearnSecretExit(1, "north")
@@ -219,6 +225,7 @@ func TestGo_FollowersLearnTheSecretExitTheLeaderTakes(t *testing.T) {
 	require.True(t, handled)
 	require.NoError(t, err)
 	require.Equal(t, 2, user.Character.RoomId)
+	runRoomChanges()
 	require.True(t, member.Character.KnowsSecretExit(1, "north"), "the party member walked behind the leader")
 	require.Contains(t, events.DrainQueuedUserInputsForTest(2), "north", "the member's follow step is queued")
 	require.True(t, companion.Character.KnowsSecretExit(1, "north"), "the companion walked behind its owner")

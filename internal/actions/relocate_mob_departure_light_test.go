@@ -55,7 +55,7 @@ func TestRelocateMob_DepartureIsJudgedByTheMoversOwnLight(t *testing.T) {
 	}
 	events.DrainQueuedMessagesForTest(watcherId)
 
-	RelocateMob(m, fromRoom, "north", toRoom, false)
+	RelocateMob(m, fromRoom, "north", toRoom, false, events.CauseWalk)
 
 	if got := fromRoom.ParticipantSight(watcherId); got != messaging.SightNone {
 		t.Fatalf("fixture: the light must leave with the mob, sight %d", got)

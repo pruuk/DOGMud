@@ -15,11 +15,11 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/dialogue"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
-	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/questengine"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/relationships"
@@ -59,10 +59,6 @@ func unlockExit(user *users.UserRecord, room *rooms.Room, exitName string, exitI
 // section 1.3, owner 2026-12-09).
 const voidStartExit = "start"
 
-// PartyFollowLostLine is what a party member reads when the leader leaves
-// and the member cannot see them go (owner ruling 2026-10-17).
-const PartyFollowLostLine = `You can't see where the party leader went, so you stay here.`
-
 // noteDarkTry records a dark mark when the player, seeing nothing here, tried
 // direction and was answered mark (#781, owner ruling 4): a cross after
 // "You're bumping into walls.", a padlock after the locked line. Typed and
@@ -86,6 +82,18 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 	// the compass check below. Any other word (a named or temporary exit)
 	// comes back unchanged.
 	rest = keywords.TryDirectionAlias(rest)
+
+	// Spec 1.2: a follower's step that ends without moving (any refusal)
+	// clears its pending record. The exit-message re-run is not an outcome:
+	// it re-queues the same step, so the record stays.
+	moved, requeued := false, false
+	if flags.Has(events.CmdFollowStep) {
+		defer func() {
+			if !moved && !requeued {
+				follow.StepRefused(follow.Who{UserId: user.UserId})
+			}
+		}()
+	}
 
 	exitResult := actions.FindKnownExit(room, user.Character, rest)
 	exitName, goRoomId := exitResult.ExitName, exitResult.RoomId
@@ -258,7 +266,7 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 			// the client pace. CmdButton too: a pressed step re-runs as a
 			// typed one does, not dropped by a prompt opened in between.
 			// CmdButtonStay too: the press's line has run and answered.
-			user.CommandFlagged(rest, (flags&^(events.CmdTyped|events.CmdFromClient|events.CmdButton|events.CmdButtonStay))|events.CmdIsRequeue|events.CmdBlockInputUntilComplete, 1)
+			requeued = user.CommandFlagged(rest, (flags&^(events.CmdTyped|events.CmdFromClient|events.CmdButton|events.CmdButtonStay))|events.CmdIsRequeue|events.CmdBlockInputUntilComplete, 1)
 			return true, nil
 		}
 
@@ -314,7 +322,7 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 			departNPCs = room.MobVisualSnapshot()
 		}
 
-		if err := rooms.MoveToRoom(user.UserId, destRoom.RoomId); err != nil {
+		if err := rooms.MoveToRoomBy(user.UserId, destRoom.RoomId, events.CauseWalk); err != nil {
 			// An instance not opened for the player is an ordinary refusal
 			// MoveToRoom has already narrated; anything else is a fault.
 			// Either way the player has been told, and the exit exists, so
@@ -324,6 +332,7 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 			}
 			return true, nil
 		} else {
+			moved = true
 
 			// The quest engine's room_enter is raised for every player move
 			// by hooks.QuestRoomEnter, off the RoomChange MoveToRoom queues.
@@ -340,6 +349,12 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 			// MoveToRoom success branch on purpose: a refused or locked move
 			// never reaches here. Shared with mobs (movement parity 4b).
 			actions.TrainSearchOnMove(actions.NewUserActorInRoom(user, destRoom))
+
+			// A party member's step (follow unification 1.3 step 6): the
+			// line prints only once the step has passed every check.
+			if flags.Has(events.CmdPartyStep) {
+				user.SendText(messaging.CategoryRoomExit, `You follow the party leader.`)
+			}
 
 			// Tell the player they are moving
 			if isSneaking {
@@ -417,42 +432,6 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 				}
 
 				destRoom.SendTextToExits(`You hear someone moving around.`, true, room.GetPlayers(rooms.FindAll)...)
-			}
-
-			if currentParty := parties.Get(user.UserId); currentParty != nil {
-
-				if currentParty.IsLeader(user.UserId) {
-
-					for _, partyMemberId := range currentParty.UserIds {
-						if partyMemberId == user.UserId {
-							continue
-						}
-						if partyUser := users.GetByUserId(partyMemberId); partyUser != nil {
-							if partyUser.Character.RoomId == room.RoomId {
-								// Owner ruling 2026-10-17: a member follows a
-								// leader they can see go, and the leader's own
-								// light counts (room.DepartureSight), so an
-								// unlit member follows a lit leader. Nobody
-								// follows a leader lost in true darkness.
-								if room.DepartureSight(partyUser.Character, user.Character) == messaging.SightNone {
-									partyUser.SendText(messaging.CategoryRoomExit, PartyFollowLostLine)
-									continue
-								}
-								actions.BreakOffMenuToFollow(partyUser, user.Character, user.UserId, room)
-								partyUser.SendText(messaging.CategoryRoomExit, `You follow the party leader.`)
-								// A member walking behind the leader through a
-								// secret exit learns it (#781, owner ruling 2),
-								// so their own step passes the known-exit rule.
-								actions.LearnSecretExitFollowing(partyUser.Character, room, exitName)
-								// CmdFollowStep: the room they leave has just
-								// lost the leader's light, which they walk on
-								// with, so it must not be announced (#620).
-								partyUser.CommandFlagged(rest, events.CmdFollowStep)
-							}
-						}
-					}
-
-				}
 			}
 
 			for _, instId := range room.GetMobs(rooms.FindCharmed) {

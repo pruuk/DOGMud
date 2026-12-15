@@ -307,7 +307,6 @@ func u8HelpCrossReferenceTopics(rendered string) []string {
 var moduleProvidedHelpTopics = map[string]string{
 	"auction":     "modules/auctions",
 	"trash":       "modules/cleanup",
-	"follow":      "modules/follow",
 	"checkclient": "modules/gmcp",
 	"client":      "modules/gmcp",
 	"mudletmap":   "modules/gmcp",

@@ -391,7 +391,7 @@ wrappers that render the outcome.
   because a player's move differs from a mob's (`Look`, charmed followers and
   `room_enter` for one; `RelocateMob` and the `mob_flee` behaviour event for
   the other).
-- **`RelocateMob(mob *mobs.Mob, from *rooms.Room, exitName string, dest *rooms.Room, sneaking bool)`**
+- **`RelocateMob(mob *mobs.Mob, from *rooms.Room, exitName string, dest *rooms.Room, sneaking bool, cause events.MoveCause)`**
   is the mob's move with no gate and no charge: walking
   (`mobcommands.Go`, after its own lock check, passing `actions.MobIsSneaking(mob)`)
   and a successful flee (`hooks.handleMobFlee`, passing
@@ -451,15 +451,16 @@ Following through secret exits (`follow_secret.go`, #781 rulings 2 and 13;
 shadowing is following):
 - `LearnSecretExitFollowing(c, room, exitName)`: a follower moving behind its
   leader through a secret exit learns it, when the follow step is issued so
-  the step passes the follower's own rule. Called by the party follow and
-  companion loops in `usercommands.Go`, the player branch of
-  `modules/follow`, and the player shadower in
+  the step passes the follower's own rule. Called by the step rule in
+  `internal/follow` (`stepFollower`, for party and `follow` followers), the
+  companion loop in `usercommands.Go`, and the player shadower in
   `hooks/RoomChange_ShadowFollow.go`.
 - `NPCMayFollowThrough(c, room, exitName, leaderUserId)`: an NPC takes an
   exit it knows; at a secret one it has not found it learns it and goes on
   behind a mob leader (plan D17) or the player who charmed it, and any other
-  NPC following a player stops. `modules/follow` ends the follow there, the
-  shadow hook drops the shadow quietly (`DropShadow`).
+  NPC following a player stops. `internal/follow` leaves the NPC where it is and keeps the
+  link (only a choice or leaving the game ends one), the shadow hook drops
+  the shadow quietly (`DropShadow`).
 - `FollowExitTo(room, leader, toRoomId)`: the exit key a follower or
   shadower steps through. The move names no exit, so the one the leader could
   have used wins (plain, then temporary, then a secret one the leader knows,
@@ -1848,8 +1849,9 @@ it through the sight rules: names are hidden with `messaging.HideNames` per
 `room.DepartureSight` for the follower and the leader, and the room line goes
 out with `room.SendTextVisualToSnapshot(room.DepartureSnapshot(leader), ...)`,
 so every reader is judged with the leader's own carried light counted (a mover
-is seen by their own light on the way out). Callers: `modules/follow`
-(`follow <name>`) and party auto-follow in `usercommands.Go`.
+is seen by their own light on the way out). Callers: `internal/follow`
+(`follow.FollowUser` for `follow <name>`, and `stepFollower` for party and
+`follow` steps).
 
 ## Sleep Action (chunk 3.3)
 

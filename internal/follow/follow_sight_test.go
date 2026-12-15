@@ -10,7 +10,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
-	"github.com/GoMudEngine/GoMud/internal/plugins"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
@@ -38,8 +37,9 @@ func followTold(userId int) string {
 	return followTagPattern.ReplaceAllString(strings.Join(events.DrainQueuedMessagesForTest(userId), ""), "")
 }
 
-func followScene(t *testing.T, band followBand) (*FollowModule, *users.UserRecord, *users.UserRecord, *rooms.Room) {
+func followScene(t *testing.T, band followBand) (*users.UserRecord, *users.UserRecord, *rooms.Room) {
 	t.Helper()
+	t.Cleanup(ResetForTest())
 	t.Cleanup(keywords.SeedKeywordsForTest())
 	t.Cleanup(conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
 		followInfraredConditionId: {ConditionId: followInfraredConditionId, Name: "Test Infrared",
@@ -69,29 +69,23 @@ func followScene(t *testing.T, band followBand) (*FollowModule, *users.UserRecor
 	if band == followShapes {
 		require.True(t, u1.Character.Conditions.AddCondition(followInfraredConditionId, true))
 	}
-	f := &FollowModule{
-		plug:         plugins.New(`followsighttest`, `1.0`),
-		followed:     make(map[followId][]followId),
-		followers:    make(map[followId]followId),
-		followLimits: make(map[followId]uint64),
-	}
 	events.DrainQueuedMessagesForTest(1)
 	events.DrainQueuedMessagesForTest(2)
-	return f, u1, u2, room
+	return u1, u2, room
 }
 
 func TestFollowSight_ClearSightStartsTheFollow(t *testing.T) {
-	f, u1, _, room := followScene(t, followFull)
-	_, _ = f.followUserCommand("bobrick", u1, room, events.EventFlag(0))
-	assert.True(t, f.isFollowing(followId{userId: 1}), "a lit room follows a named player")
+	u1, _, room := followScene(t, followFull)
+	_, _ = FollowUser("bobrick", u1, room, events.EventFlag(0))
+	assert.True(t, isFollowing(Who{UserId: 1}), "a lit room follows a named player")
 	assert.Contains(t, followTold(1), "You start following Bobrick.")
 	assert.Contains(t, followTold(2), "Aliceia is following you.")
 }
 
 func TestFollowSight_NoSightFollowsNoOneAndNamesNoOne(t *testing.T) {
-	f, u1, _, room := followScene(t, followDark)
-	_, _ = f.followUserCommand("bobrick", u1, room, events.EventFlag(0))
-	assert.False(t, f.isFollowing(followId{userId: 1}), "a follow started in the dark")
+	u1, _, room := followScene(t, followDark)
+	_, _ = FollowUser("bobrick", u1, room, events.EventFlag(0))
+	assert.False(t, isFollowing(Who{UserId: 1}), "a follow started in the dark")
 	told := followTold(1)
 	assert.Contains(t, told, refusal.NotHereCreatureLine)
 	assert.NotContains(t, told, "Bobrick")
@@ -99,9 +93,9 @@ func TestFollowSight_NoSightFollowsNoOneAndNamesNoOne(t *testing.T) {
 }
 
 func TestFollowSight_ShapesHintsAName(t *testing.T) {
-	f, u1, _, room := followScene(t, followShapes)
-	_, _ = f.followUserCommand("bobrick", u1, room, events.EventFlag(0))
-	assert.False(t, f.isFollowing(followId{userId: 1}), "a typed name followed at shapes")
+	u1, _, room := followScene(t, followShapes)
+	_, _ = FollowUser("bobrick", u1, room, events.EventFlag(0))
+	assert.False(t, isFollowing(Who{UserId: 1}), "a typed name followed at shapes")
 	told := followTold(1)
 	assert.Contains(t, told, "You can only make out shapes here.")
 	assert.Contains(t, told, "follow 2.figure")
@@ -109,9 +103,9 @@ func TestFollowSight_ShapesHintsAName(t *testing.T) {
 }
 
 func TestFollowSight_ShapesFollowsAShapeAndNamesNoOne(t *testing.T) {
-	f, u1, _, room := followScene(t, followShapes)
-	_, _ = f.followUserCommand("1.shape", u1, room, events.EventFlag(0))
-	assert.True(t, f.isFollowing(followId{userId: 1}), "shape 1 is Bobrick")
+	u1, _, room := followScene(t, followShapes)
+	_, _ = FollowUser("1.shape", u1, room, events.EventFlag(0))
+	assert.True(t, isFollowing(Who{UserId: 1}), "shape 1 is Bobrick")
 	told := followTold(1)
 	assert.Contains(t, told, "You start following a figure.")
 	assert.NotContains(t, told, "Bobrick")
@@ -123,10 +117,10 @@ func TestFollowSight_ShapesFollowsAShapeAndNamesNoOne(t *testing.T) {
 
 // stop and lose resolve no target, so they work in the dark.
 func TestFollowSight_StopAndLoseNeedNoSight(t *testing.T) {
-	f, u1, _, room := followScene(t, followDark)
-	_, _ = f.followUserCommand("stop", u1, room, events.EventFlag(0))
+	u1, _, room := followScene(t, followDark)
+	_, _ = FollowUser("stop", u1, room, events.EventFlag(0))
 	assert.Contains(t, followTold(1), "You aren't following anyone.")
-	_, _ = f.followUserCommand("lose", u1, room, events.EventFlag(0))
+	_, _ = FollowUser("lose", u1, room, events.EventFlag(0))
 	assert.Contains(t, followTold(1), "Nobody is following you.")
 }
 
@@ -135,10 +129,10 @@ func TestFollowSight_StopAndLoseNeedNoSight(t *testing.T) {
 // user's sight; the follower's own line hides the followed user's name at the
 // follower's sight, as the start line does.
 func TestFollowSight_StopNamesTheFollowerInALitRoom(t *testing.T) {
-	f, u1, _, room := followScene(t, followFull)
-	f.startFollow(followId{userId: 2}, followId{userId: 1}, 0)
-	_, _ = f.followUserCommand("stop", u1, room, events.EventFlag(0))
-	assert.False(t, f.isFollowing(followId{userId: 1}))
+	u1, _, room := followScene(t, followFull)
+	startFollow(Who{UserId: 2}, Who{UserId: 1}, 0)
+	_, _ = FollowUser("stop", u1, room, events.EventFlag(0))
+	assert.False(t, isFollowing(Who{UserId: 1}))
 	assert.Contains(t, followTold(1), "You are no longer following Bobrick.")
 	followed := followTold(2)
 	assert.Contains(t, followed, "Aliceia stopped following you.")
@@ -146,10 +140,10 @@ func TestFollowSight_StopNamesTheFollowerInALitRoom(t *testing.T) {
 }
 
 func TestFollowSight_StopReadsSomeoneInTheDark(t *testing.T) {
-	f, u1, _, room := followScene(t, followDark)
-	f.startFollow(followId{userId: 2}, followId{userId: 1}, 0)
-	_, _ = f.followUserCommand("stop", u1, room, events.EventFlag(0))
-	assert.False(t, f.isFollowing(followId{userId: 1}))
+	u1, _, room := followScene(t, followDark)
+	startFollow(Who{UserId: 2}, Who{UserId: 1}, 0)
+	_, _ = FollowUser("stop", u1, room, events.EventFlag(0))
+	assert.False(t, isFollowing(Who{UserId: 1}))
 	follower := followTold(1)
 	assert.Contains(t, follower, "You are no longer following")
 	assert.NotContains(t, follower, "Bobrick")
@@ -161,19 +155,19 @@ func TestFollowSight_StopReadsSomeoneInTheDark(t *testing.T) {
 
 // A lost follower reads the leader's name hidden at the follower's own sight.
 func TestFollowSight_LoseHidesTheLeaderFromADarkFollower(t *testing.T) {
-	f, u1, _, room := followScene(t, followDark)
-	f.startFollow(followId{userId: 1}, followId{userId: 2}, 0)
-	_, _ = f.followUserCommand("lose", u1, room, events.EventFlag(0))
-	assert.False(t, f.isFollowing(followId{userId: 2}))
+	u1, _, room := followScene(t, followDark)
+	startFollow(Who{UserId: 1}, Who{UserId: 2}, 0)
+	_, _ = FollowUser("lose", u1, room, events.EventFlag(0))
+	assert.False(t, isFollowing(Who{UserId: 2}))
 	told := followTold(2)
 	assert.Contains(t, told, "You are no longer following")
 	assert.NotContains(t, told, "Aliceia")
 }
 
 func TestFollowSight_LoseNamesTheLeaderInALitRoom(t *testing.T) {
-	f, u1, _, room := followScene(t, followFull)
-	f.startFollow(followId{userId: 1}, followId{userId: 2}, 0)
-	_, _ = f.followUserCommand("lose", u1, room, events.EventFlag(0))
+	u1, _, room := followScene(t, followFull)
+	startFollow(Who{UserId: 1}, Who{UserId: 2}, 0)
+	_, _ = FollowUser("lose", u1, room, events.EventFlag(0))
 	assert.Contains(t, followTold(2), "You are no longer following Aliceia.")
 }
 
@@ -192,10 +186,10 @@ func followMob(t *testing.T, room *rooms.Room) *mobs.Mob {
 // player's sight.
 func TestFollowSight_MobStopNamesTheMobHiddenAtSight(t *testing.T) {
 	for _, band := range []followBand{followFull, followDark} {
-		f, _, _, room := followScene(t, band)
+		_, _, room := followScene(t, band)
 		rat := followMob(t, room)
-		f.startFollow(followId{userId: 2}, followId{mobInstanceId: 700}, 0)
-		_, _ = f.followMobCommand("stop", rat, room)
+		startFollow(Who{UserId: 2}, Who{MobInstanceId: 700}, 0)
+		_, _ = FollowMob("stop", rat, room)
 		told := followTold(2)
 		assert.NotContains(t, told, "Bobrick", "band %d: the followed player read their own name", band)
 		if band == followFull {
@@ -212,9 +206,9 @@ func TestFollowSight_MobStopNamesTheMobHiddenAtSight(t *testing.T) {
 // mob's name.
 func TestFollowSight_MobStartNamesTheMobHiddenAtSight(t *testing.T) {
 	for _, band := range []followBand{followFull, followDark} {
-		f, _, _, room := followScene(t, band)
+		_, _, room := followScene(t, band)
 		rat := followMob(t, room)
-		_, _ = f.followMobCommand("bobrick", rat, room)
+		_, _ = FollowMob("bobrick", rat, room)
 		told := followTold(2)
 		if band == followFull {
 			assert.Contains(t, told, "Rat is following you.")
@@ -228,10 +222,10 @@ func TestFollowSight_MobStartNamesTheMobHiddenAtSight(t *testing.T) {
 // A mob's `follow lose` tells each lost player the mob's name at their sight.
 func TestFollowSight_MobLoseHidesTheMobFromADarkFollower(t *testing.T) {
 	for _, band := range []followBand{followFull, followDark} {
-		f, _, _, room := followScene(t, band)
+		_, _, room := followScene(t, band)
 		rat := followMob(t, room)
-		f.startFollow(followId{mobInstanceId: 700}, followId{userId: 2}, 0)
-		_, _ = f.followMobCommand("lose", rat, room)
+		startFollow(Who{MobInstanceId: 700}, Who{UserId: 2}, 0)
+		_, _ = FollowMob("lose", rat, room)
 		told := followTold(2)
 		if band == followFull {
 			assert.Contains(t, told, "You are no longer following Rat.")
@@ -247,10 +241,10 @@ func TestFollowSight_MobLoseHidesTheMobFromADarkFollower(t *testing.T) {
 // following mob.
 func TestFollowSight_ExpiryLinesHideNamesAtSight(t *testing.T) {
 	for _, band := range []followBand{followFull, followDark} {
-		f, _, _, room := followScene(t, band)
+		_, _, room := followScene(t, band)
 		followMob(t, room)
-		f.startFollow(followId{userId: 2}, followId{userId: 1}, 1)
-		f.onNewRound(events.NewRound{RoundNumber: 2})
+		startFollow(Who{UserId: 2}, Who{UserId: 1}, 1)
+		expireFollows(2)
 		follower, followed := followTold(1), followTold(2)
 		if band == followFull {
 			assert.Contains(t, follower, "You are no longer following Bobrick.")
@@ -261,8 +255,8 @@ func TestFollowSight_ExpiryLinesHideNamesAtSight(t *testing.T) {
 			assert.NotContains(t, followed, "Aliceia")
 		}
 
-		f.startFollow(followId{userId: 2}, followId{mobInstanceId: 700}, 1)
-		f.onNewRound(events.NewRound{RoundNumber: 2})
+		startFollow(Who{UserId: 2}, Who{MobInstanceId: 700}, 1)
+		expireFollows(2)
 		followed = followTold(2)
 		if band == followFull {
 			assert.Contains(t, followed, "Rat stopped following you.")
@@ -270,8 +264,8 @@ func TestFollowSight_ExpiryLinesHideNamesAtSight(t *testing.T) {
 			assert.Contains(t, followed, "Something stopped following you.")
 		}
 
-		f.startFollow(followId{mobInstanceId: 700}, followId{userId: 1}, 1)
-		f.onNewRound(events.NewRound{RoundNumber: 2})
+		startFollow(Who{MobInstanceId: 700}, Who{UserId: 1}, 1)
+		expireFollows(2)
 		follower = followTold(1)
 		if band == followFull {
 			assert.Contains(t, follower, "You are no longer following Rat.")
@@ -283,12 +277,12 @@ func TestFollowSight_ExpiryLinesHideNamesAtSight(t *testing.T) {
 
 // Stop after following a shape: the follower never learned the name.
 func TestFollowSight_StopAfterFollowingAShapeReadsAFigure(t *testing.T) {
-	f, u1, _, room := followScene(t, followShapes)
-	_, _ = f.followUserCommand("1.shape", u1, room, events.EventFlag(0))
-	require.True(t, f.isFollowing(followId{userId: 1}))
+	u1, _, room := followScene(t, followShapes)
+	_, _ = FollowUser("1.shape", u1, room, events.EventFlag(0))
+	require.True(t, isFollowing(Who{UserId: 1}))
 	followTold(1)
 	followTold(2)
-	_, _ = f.followUserCommand("stop", u1, room, events.EventFlag(0))
+	_, _ = FollowUser("stop", u1, room, events.EventFlag(0))
 	told := followTold(1)
 	assert.Contains(t, told, "You are no longer following a figure.")
 	assert.NotContains(t, told, "Bobrick")

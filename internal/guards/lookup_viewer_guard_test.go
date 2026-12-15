@@ -87,8 +87,8 @@ var lookupRegistry = map[string]lookupEntry{
 	"internal/usercommands/target.go|Target":                           {viewer: 1, plain: 1, why: whySelf},
 	"internal/usercommands/wake.go|Wake":                               {viewer: 1},
 	"modules/aicompanion/commands.go|AICompanionModule.cmdAskFor":      {viewer: 1},
-	"modules/follow/follow.go|FollowModule.followMobCommand":           {plain: 1, why: whyMob},
-	"modules/follow/follow.go|FollowModule.followUserCommand":          {viewer: 1},
+	"internal/follow/follow.go|FollowMob":                              {plain: 1, why: whyMob},
+	"internal/follow/follow.go|FollowUser":                             {viewer: 1},
 }
 
 func lookupIsNil(e ast.Expr) bool {

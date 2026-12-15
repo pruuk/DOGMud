@@ -124,7 +124,7 @@ func TestRelocateMob_StopsWorkButNotACast(t *testing.T) {
 			fromRoom, toRoom := rooms.LoadRoom(from), rooms.LoadRoom(to)
 			fromRoom.AddMob(instId)
 
-			RelocateMob(m, fromRoom, "north", toRoom, false)
+			RelocateMob(m, fromRoom, "north", toRoom, false, events.CauseWalk)
 
 			if m.Character.RoomId != to {
 				t.Fatalf("fixture: mob RoomId = %d, want %d", m.Character.RoomId, to)

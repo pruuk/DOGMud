@@ -35,7 +35,7 @@ func TestRelocateMob_MovesTheMobBetweenRooms(t *testing.T) {
 	fromRoom, toRoom := rooms.LoadRoom(from), rooms.LoadRoom(to)
 	fromRoom.AddMob(instId)
 
-	RelocateMob(m, fromRoom, "north", toRoom, false)
+	RelocateMob(m, fromRoom, "north", toRoom, false, events.CauseWalk)
 
 	if contains := func(ids []int) bool {
 		return slices.Contains(ids, instId)
@@ -108,7 +108,7 @@ func relocateWatchersVia(t *testing.T, sneaking bool, out, back string) (fromMsg
 	events.DrainQueuedRoomMessagesForTest(from)
 	events.DrainQueuedRoomMessagesForTest(exitRoom)
 
-	RelocateMob(m, fromRoom, out, toRoom, sneaking)
+	RelocateMob(m, fromRoom, out, toRoom, sneaking, events.CauseWalk)
 
 	fromMsgs = events.DrainQueuedMessagesForTest(fromWatcher)
 	toMsgs = events.DrainQueuedMessagesForTest(toWatcher)

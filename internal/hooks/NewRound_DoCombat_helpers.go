@@ -1036,7 +1036,7 @@ func handlePlayerFlee(user *users.UserRecord, uRoom *rooms.Room, userId int) boo
 	// names, judged as the line was (the room as it is now).
 	actions.LearnSecretExitWatchingNow(uRoom, out.ExitName, user.Character)
 
-	if err := rooms.MoveToRoom(user.UserId, out.ExitRoomId); err == nil {
+	if err := rooms.MoveToRoomBy(user.UserId, out.ExitRoomId, events.CauseFlee); err == nil {
 
 		for _, instId := range uRoom.GetMobs(rooms.FindCharmed) {
 			if mob := mobs.GetInstance(instId); mob != nil {
@@ -1121,7 +1121,7 @@ func handleMobFlee(mob *mobs.Mob, room *rooms.Room) bool {
 	room.SendTextVisual(messaging.CategoryRoomExit,
 		fmt.Sprintf(`<ansi fg="mobname">%s</ansi> flees!`, name))
 	if dest := rooms.LoadRoom(out.ExitRoomId); dest != nil {
-		actions.RelocateMob(mob, room, out.ExitName, dest, actions.MobIsSneaking(mob))
+		actions.RelocateMob(mob, room, out.ExitName, dest, actions.MobIsSneaking(mob), events.CauseFlee)
 	}
 	behaviortree.TryMobBehavior(mob.InstanceId, behaviortree.EventContext{
 		EventType: "mob_flee",

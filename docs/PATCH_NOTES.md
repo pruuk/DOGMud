@@ -1,5 +1,20 @@
 # DOGMud Patch Notes
 
+## 2026-12-15 (follow)
+
+- If you fall behind someone you follow, because you were fighting, too
+  tired, or could not see them leave, you keep following them. You go
+  with them again the next time they leave a room you are in.
+- A party change, such as an invite or a new loot rule, no longer stops
+  your follow.
+- Fleeing or being moved by magic no longer drags anyone who follows you
+  along; they stay, and still follow you.
+- A party member who cannot move no longer reads "You follow the party
+  leader." before being told why.
+- In a party, follow stop now reminds you that you still follow the party
+  leader until you leave the party, and follow lose tells a leader that
+  their party still follows them.
+
 ## 2026-12-14: Recover and Companions on the buttons
 
 - On a phone or tablet, More now has Recover: Rest, Sleep, Stand or Wake for where you are, Eat or drink, and Quaff. Each food, drink or potion button shows its picture and how many you have. A tap uses one.

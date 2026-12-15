@@ -24,10 +24,10 @@ const (
 	CmdBlockInput              EventFlag = 0b00001000                      // This command when started sets user input to blocking all commands that don't AllowWhenDowned.
 	CmdUnBlockInput            EventFlag = 0b00010000                      // When this command finishes, it will make sure user input is not blocked.
 	CmdBlockInputUntilComplete EventFlag = CmdBlockInput | CmdUnBlockInput // SHortcut to include both in one command
-	// A party member's step after their leader. The member saw by the
-	// leader's light (owner ruling 2026-10-17), and that light left only
-	// because the leader stepped first, so TryCommand skips the light-notice
-	// check before this step (#620).
+	// A follower's step after their leader (any kind internal/follow steps).
+	// The follower saw by the leader's light (owner ruling 2026-10-17), and
+	// that light left only because the leader stepped first, so TryCommand
+	// skips the light-notice check before this step (#620).
 	CmdFollowStep EventFlag = 0b00100000
 
 	// A line the player typed (telnet or web client), set only by the world
@@ -58,4 +58,10 @@ const (
 	// queues ButtonLineDone once such a line has run, so the level is
 	// rebuilt after its own press and never after another button's line.
 	CmdButtonStay EventFlag = 0b100_00000000
+
+	// A party member's step after their leader (follow unification 1.3 step
+	// 6). Go prints "You follow the party leader." only for this flag, once
+	// its checks pass, so a member who cannot move reads only the refusal.
+	// Always sent with CmdFollowStep by internal/follow's dispatchStep.
+	CmdPartyStep EventFlag = 0b1000_00000000
 )

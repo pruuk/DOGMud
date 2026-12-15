@@ -141,7 +141,13 @@ type RoomChange struct {
     FromRoomId    int
     ToRoomId      int
     Unseen        bool
+    Cause         MoveCause // CauseOther (zero value), CauseWalk, CauseFlee
 }
+
+// MoveCause says why the mover moved. Followers step only after a CauseWalk.
+// CauseOther: recall, teleport, death, arrest, script, ferry, relocation
+// CauseWalk:  an exit taken by Go (player or mob)
+// CauseFlee:  a successful flee through an exit
 
 type RoomAction struct {
     RoomId       int
@@ -484,12 +490,13 @@ const (
     CmdBlockInput              EventFlag = 0b00001000  // Block user input
     CmdUnBlockInput            EventFlag = 0b00010000  // Unblock user input
     CmdBlockInputUntilComplete EventFlag = CmdBlockInput | CmdUnBlockInput
-    CmdFollowStep              EventFlag = 0b00100000  // Party member's step after the leader: no light-notice check first (#620)
+    CmdFollowStep              EventFlag = 0b00100000  // A follower's step after the leader (any kind internal/follow steps): no light-notice check first (#620)
     CmdTyped                   EventFlag = 0b01000000  // A line the player typed; only a typed line may answer a menu or prompt (#375)
     CmdFromClient              EventFlag = 0b10000000  // A command the player's client sent: counts against MaxPendingInputs, one per tick (pending_inputs.go)
     CmdMacroPiece              EventFlag = 0b1_00000000 // A piece of a macro: never expands a macro itself, so no macro can call itself
     CmdButton                  EventFlag = 0b10_00000000 // A touch button press (with CmdTyped and CmdFromClient); never answers a prompt (#781, D13)
     CmdButtonStay              EventFlag = 0b100_00000000 // A touch press in a level that stays open (with CmdButton); its line queues ButtonLineDone (#779, P1)
+    CmdPartyStep               EventFlag = 0b1000_00000000 // A party member's step after the leader: Go prints "You follow the party leader." only for this flag; always sent with CmdFollowStep by internal/follow's dispatchStep
 )
 ```
 

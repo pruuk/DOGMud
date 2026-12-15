@@ -1,7 +1,0 @@
-help:
-  command:
-    party:
-      - follow
-command-aliases:
-  'follow stop': ['unfollow']
-  'follow lose': ['lose']

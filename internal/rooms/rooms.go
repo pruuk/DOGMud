@@ -1429,7 +1429,15 @@ func (r *Room) CleanupMobSpawns(noCooldown bool) {
 	}
 }
 
+// AddMob places a mob with cause other (follow unification 1.3 step 1).
 func (r *Room) AddMob(mobInstanceId int) {
+	r.AddMobBy(mobInstanceId, events.CauseOther)
+}
+
+// AddMobBy places a mob and names why. actions.RelocateMob calls it with its
+// caller's cause; the fork guard pins where CauseWalk and CauseFlee are named,
+// not who calls this.
+func (r *Room) AddMobBy(mobInstanceId int, cause events.MoveCause) {
 
 	mob := mobs.GetInstance(mobInstanceId)
 	if mob == nil {
@@ -1443,6 +1451,7 @@ func (r *Room) AddMob(mobInstanceId int) {
 		FromRoomId:    mob.Character.RoomId,
 		ToRoomId:      r.RoomId,
 		Unseen:        mob.Character.IsHidden(),
+		Cause:         cause,
 	})
 
 	mob.Character.RoomId = r.RoomId

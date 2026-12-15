@@ -5,6 +5,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/companionai"
 	"github.com/GoMudEngine/GoMud/internal/conversation"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/forager"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/justice"
@@ -47,6 +48,9 @@ func RegisterListeners() {
 	events.RegisterListener(events.RoomChange{}, MobRoomChangeKnowledgeObservers)
 	events.RegisterListener(events.RoomChange{}, MobRoomChangeFactsAutoWithdraw)
 	events.RegisterListener(events.RoomChange{}, RoomChangeShadowFollow)
+	// The follow engine (internal/follow): RoomChange, PlayerDespawn,
+	// MobDeath, MobIdle (first) and NewRound.
+	follow.RegisterListeners()
 	events.RegisterListener(events.RoomChange{}, PresencePlayerEntry)
 	events.RegisterListener(events.RoomChange{}, QuestRoomEnter)
 	events.RegisterListener(events.RoomChange{}, LightNoticeOnMove)

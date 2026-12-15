@@ -152,6 +152,10 @@ var shadowTargetReaders = map[string]string{
 	"internal/hooks/MobDeath_TrackingCleanup.go":         "clears shadows on a dead quarry (ClearShadow)",
 	"internal/hooks/PlayerDespawn_TrackingCleanup.go":    "clears shadows on a departed quarry (ClearShadow)",
 	"internal/usercommands/skill.skullduggery.shadow.go": "shadow stop (EndShadow)",
+	// Follow unification (spec V31): the follow engine lists a hidden live
+	// shadower as kind shadow so it steps it no other way; until plan F3 the
+	// hook above still moves it.
+	"internal/follow/kinds.go": "lists shadowers (FollowersOf, LeaderOf); moves none until F3",
 }
 
 func TestShadowTargetReadersArePinned(t *testing.T) {

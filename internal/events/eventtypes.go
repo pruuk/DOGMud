@@ -334,6 +334,17 @@ type MSP struct {
 
 func (m MSP) Type() string { return `MSP` }
 
+// MoveCause says why a RoomChange's mover moved (follow unification 1.3
+// step 1). Followers step only after a walk. CauseOther is the zero value,
+// so any move that names no cause pulls no follower.
+type MoveCause int
+
+const (
+	CauseOther MoveCause = iota // recall, teleport, death, arrest, script, ferry, relocation
+	CauseWalk                   // an exit taken by Go (player or mob)
+	CauseFlee                   // a successful flee through an exit
+)
+
 // Fired whenever a mob or player changes rooms
 type RoomChange struct {
 	UserId        int
@@ -341,6 +352,7 @@ type RoomChange struct {
 	FromRoomId    int
 	ToRoomId      int
 	Unseen        bool
+	Cause         MoveCause
 }
 
 func (r RoomChange) Type() string { return `RoomChange` }
