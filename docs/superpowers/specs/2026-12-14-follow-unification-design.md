@@ -14,12 +14,12 @@ when you fall behind instead of teleporting like conmpanions do now). Regardless
 audit the codebase and move the follow stuff all to one unified place and document the
 helper as appropriate"
 
-**Status:** draft. Revised after one skeptics BAR round (2026-12-14, report in
+**Status:** approved by the owner 2026-12-14 ("spec is approved"). Revised after one skeptics BAR round (2026-12-14, report in
 `skeptics-reviews/2026-12-14-follow-unification-design-20261214-151402.md`), then after
 the owner answered Questions 1 to 10 (2026-12-14, section "Owner answers"), then after
 a second BAR round (report `...-20261214-170135.md`), then after owner answers 11 to 13
-(2026-12-14), then after a third BAR round (report `...-20261214-174434.md`); not
-approved. No question is open.
+(2026-12-14), then after a third BAR round (report `...-20261214-174434.md`). No
+question is open.
 
 **Touch arc context.** People on the deck (plans 3b-1c-2 and 3b-1c-3) waits for this
 work. This spec came out of the plan 3b-1c-1 brainstorm, where the owner asked for the
