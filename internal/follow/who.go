@@ -160,6 +160,14 @@ func HasPendingStepForTest(w Who) bool {
 	return ok
 }
 
+// HasCatchUpForTest reports whether w has a catch-up record.
+//
+// FOR TEST USE ONLY.
+func HasCatchUpForTest(w Who) bool {
+	_, ok := catchUps[w]
+	return ok
+}
+
 // ResetForTest empties every link, pending step and catch-up record and
 // returns a func that empties them again.
 //

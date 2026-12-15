@@ -42,6 +42,9 @@ func tryCatchUp(w Who) {
 	if !ok {
 		return
 	}
+	if _, busy := pending[w]; busy {
+		return // one pending step per follower (spec 1.2); the record waits
+	}
 	u, leader := w.User(), s.leader.User()
 	if u == nil || leader == nil || u.Character.RoomId != s.fromRoom || leader.Character.RoomId != s.toRoom {
 		delete(catchUps, w)

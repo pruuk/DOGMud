@@ -37,7 +37,7 @@
 | Decision | Why | If wrong |
 |---|---|---|
 | Go asks the predicate once, where its fight check is today, so the dead and exhausted refusals now come before exit-side checks (a locked door, an exit message) | One predicate means one place; a dead or exhausted player at a locked door reads why they cannot move, and an exhausted player no longer reads an exit message and is then refused a second later | Split the predicate in two so Go asks the second half after the exit checks |
-| A refused move no longer interrupts crafting or salvaging (the interrupt moves after the predicate) | A move that never happens should not cost the player their craft | Keep the interrupt before the predicate |
+| A move refused for the mover's own state (fighting, a quest lock or NoMovement hold, dead, too tired) no longer interrupts crafting or salvaging (the interrupt moves after the predicate); an exit-side refusal (a locked door, a quest gate) still interrupts as before | A move that never happens should not cost the player their craft | Keep the interrupt before the predicate |
 | Exhaustion in the predicate is a quote (`QuoteMove`); `ChargeMove` stays where it is and keeps its own refusal for the rare case stamina changed in between | The predicate must be silent and free | Charge in the predicate |
 | A catch-up record is kept only when the follower cannot walk when its step ends; a step refused for an exit-side reason (a door) keeps none | Otherwise the try would fire at once and print the same refusal again; spec 1.5a says an exit-side refusal "prints once" | Keep a record for every refused step |
 | "You go after X." is sent by the engine just before it queues the step, and a catch-up step carries no party flag, so a party member reads "You go after X." and not "You follow the party leader." as well | Spec 1.5a: "You go after X." before Go's own lines; one line per step | Send the party line too |
@@ -407,7 +407,8 @@ If the narration guard asks for a registry row for it, add one beside the follow
   tired, and they stopped in the next room, you now go after them as soon
   as you can walk.
 - Being too tired to move, or dead, now says so before any door or exit
-  message, and a move you cannot make no longer interrupts your crafting.
+  message. If you are fighting, held in place, dead or too tired to move,
+  trying to move no longer interrupts your crafting.
 ```
 
 - [ ] **Step 4: Run** `go test ./internal/guards/ ./internal/templates/ -count=1`, then commit `docs(follow): help, guard and notes for the catch-up`.

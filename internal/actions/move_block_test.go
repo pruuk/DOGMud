@@ -53,6 +53,14 @@ func TestPlayerMoveBlock(t *testing.T) {
 			exhaust(t, u)
 			engageForFlee(t, u.Character)
 		}, north, MoveBlockedFighting},
+		{"dead and exhausted", func(t *testing.T, u *users.UserRecord) {
+			exhaust(t, u)
+			u.Character.Health = 0
+		}, north, MoveBlockedDead},
+		{"quest lock and no-movement condition", func(t *testing.T, u *users.UserRecord) {
+			u.SetTempData("questSequenceLock", "Hold.")
+			addFleeCond(fleeRootCondId)(t, u.Character)
+		}, north, MoveBlockedQuestLock},
 	}
 
 	for _, tc := range cases {

@@ -89,10 +89,13 @@ func stepFollower(f Follower, leader Who, leaderChar *characters.Character, from
 }
 
 // dispatchStep is the one place the engine issues a step (spec 1.3 step 8;
-// the fork guard pins it). It records the pending step first. A catch-up
-// step carries no party flag.
+// the fork guard pins it). It records the pending step first, stamped with
+// the round it is issued in: a catch-up step reuses the leader's walk, and
+// the backstop must count from now, not from that walk. A catch-up step
+// carries no party flag.
 func dispatchStep(f Follower, s step, catchUp bool) {
 	exitName := s.exit
+	s.round = util.GetRoundCount()
 	pending[f.Who] = s
 	if u := f.Who.User(); u != nil {
 		flags := events.CmdFollowStep

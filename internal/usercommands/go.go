@@ -59,6 +59,10 @@ func unlockExit(user *users.UserRecord, room *rooms.Room, exitName string, exitI
 // section 1.3, owner 2026-12-09).
 const voidStartExit = "start"
 
+// tooExhaustedToMove is Go's one exhausted refusal: the mover-state check
+// (PlayerMoveBlock's quote) and the charge's own refusal print the same line.
+const tooExhaustedToMove = "You're too exhausted to move! Rest and recover your stamina."
+
 // noteDarkTry records a dark mark when the player, seeing nothing here, tried
 // direction and was answered mark (#781, owner ruling 4): a cross after
 // "You're bumping into walls.", a padlock after the locked line. Typed and
@@ -150,7 +154,7 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 		user.SendText(messaging.CategoryRefusal, "You can't do that while you're dead. Hold on; you'll be pulled back to safety.")
 		return true, nil
 	case actions.MoveBlockedExhausted:
-		user.SendText(messaging.CategoryRefusal, "You're too exhausted to move! Rest and recover your stamina.")
+		user.SendText(messaging.CategoryRefusal, tooExhaustedToMove)
 		return true, nil
 	}
 
@@ -293,7 +297,7 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 		// Stamina is the whole price since #401: a heavy load costs more of
 		// it per room through the encumbrance curve.
 		if charge.Refusal == actions.MoveRefuseExhausted {
-			user.SendText(messaging.CategoryRefusal, "You're too exhausted to move! Rest and recover your stamina.")
+			user.SendText(messaging.CategoryRefusal, tooExhaustedToMove)
 			return true, nil
 		}
 		if charge.Winded {

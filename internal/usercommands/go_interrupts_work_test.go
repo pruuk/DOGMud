@@ -57,3 +57,27 @@ func TestGo_MovementInterruptsWorkButNotACast(t *testing.T) {
 		})
 	}
 }
+
+// Follow unification F1b: a move the mover's own state refuses (here, a
+// fight) never happens, so it does not cost the player their craft.
+func TestGo_AFighterWhoCannotMoveKeepsTheCraft(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	if user.Character.Activity == nil {
+		user.Character.Activity = activity.NewMachine()
+	}
+	require.NoError(t, user.Character.Activity.TransitionToCrafting(activity.CraftingData{RecipeId: "go-test", RoundsTotal: 5},
+		state.TransitionReason{Trigger: activity.TriggerCraftBegin}))
+	fight(t, user)
+	events.DrainQueuedMessagesForTest(user.UserId)
+
+	handled, err := Go("north", user, room, 0)
+	require.True(t, handled)
+	require.NoError(t, err)
+	require.Equal(t, room.RoomId, user.Character.RoomId, "premise: a fighter stays")
+
+	got := hoodTestText(user.UserId)
+	require.Contains(t, got, "You can't move while fighting.")
+	require.True(t, user.Character.Activity.IsCrafting(), "the refused move left the craft running")
+	require.NotContains(t, got, "Your movement interrupts")
+}

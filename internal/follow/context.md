@@ -14,7 +14,8 @@ stepped yet: F2 to F4 move them in.
 - `who.go`: `Who` (`UserId`, `MobInstanceId`; one value names a player or a
   mob) with `Who.User`, `Who.Mob` and `Who.Character`. Holds the link maps
   and the `pending` map (one queued step per follower). Test helpers
-  `HasPendingStepForTest`, `ResetForTest` and `StartFollowForTest`.
+  `HasPendingStepForTest`, `HasCatchUpForTest`, `ResetForTest` and
+  `StartFollowForTest`.
 - `kinds.go`: `Kind` and its seven constants `KindShadow`, `KindParty`,
   `KindCompanion`, `KindCharmed`, `KindFollow`, `KindNPCParty`, `KindPack`
   (spec order); `Follower` (`Who`, `Kind`); `FollowersOf(leader, room)`, each
@@ -50,8 +51,10 @@ stepped yet: F2 to F4 move them in.
   cannot see the leader leave, an NPC at a secret exit it has not found) stays
   where it is and keeps the link.
 - One pending step per follower. `dispatchStep` is the single function that
-  issues a step; the follower's own `RoomChange`, `StepRefused` or the
-  second `NewRound` clears it.
+  issues a step, and stamps it with the round it is issued in (a catch-up
+  reuses the leader's walk, so the backstop must not count from that walk);
+  the follower's own `RoomChange`, `StepRefused` or the second `NewRound`
+  after it clears it. A catch-up waits while its follower has a step pending.
 - Catch-up: a follower who could not walk when their step ended (fighting,
   too tired, a quest lock, a NoMovement condition) goes after the leader as
   soon as they can walk, if the leader is still in the room the step led to.

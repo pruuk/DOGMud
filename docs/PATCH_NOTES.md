@@ -18,7 +18,8 @@
   tired, and they stopped in the next room, you now go after them as soon
   as you can walk.
 - Being too tired to move, or dead, now says so before any door or exit
-  message, and a move you cannot make no longer interrupts your crafting.
+  message. If you are fighting, held in place, dead or too tired to move,
+  trying to move no longer interrupts your crafting.
 
 ## 2026-12-14: Recover and Companions on the buttons
 

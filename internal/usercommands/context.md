@@ -843,8 +843,9 @@ leader." only once the step has passed every check, and calls
 
 F1b: `Go` asks `actions.PlayerMoveBlock` once for every mover refusal (fight,
 quest lock, NoMovement, dead, exhausted) and prints the refusal; it no longer
-tests them itself. A refused move no longer interrupts crafting. The
-follow engine asks the same predicate silently for its catch-up
+tests them itself. A move refused for one of those mover states no longer
+interrupts crafting or salvaging; an exit-side refusal (a locked door, a
+quest gate, the charge's own exhausted refusal) still does. The follow engine asks the same predicate silently for its catch-up
 (`internal/follow/catchup.go`).
 
 ## Message categories (messaging M7 slice 4, #371)

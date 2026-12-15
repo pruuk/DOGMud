@@ -806,8 +806,10 @@ func TestFollowEngine_AnExitRefusalOnCatchUpPrintsOnce(t *testing.T) {
 	}
 }
 
-// Mob followers get no catch-up in F1b: a rooted mob follower freed once its
-// leader is next door stays where it is.
+// Mob followers get no catch-up in F1b: a rooted mob follower's step is
+// dispatched, mob Go refuses it, and it keeps no record. The record is read
+// directly: a kept mob record could never fire (canWalk asks a player's
+// predicate), so where the mob ends up cannot tell the two apart.
 func TestFollowEngine_AMobFollowerGetsNoCatchUp(t *testing.T) {
 	alice, _, _ := followEngineScene(t)
 	const rootCondId = 9105
@@ -824,18 +826,126 @@ func TestFollowEngine_AMobFollowerGetsNoCatchUp(t *testing.T) {
 	require.NoError(t, mob.Character.AddCondition(rootCondId, false))
 	require.True(t, mob.Character.HasConditionFlag(conditions.NoMovement), "fixture: the mob is rooted")
 
-	walk(t, alice, "north")
+	_, err := TryCommand("north", "", alice.UserId, events.CmdTyped)
+	require.NoError(t, err)
+	for _, e := range events.DrainQueuedByTypeForTest(events.RoomChange{}.Type()) {
+		events.DoListeners(e) // Alice's RoomChange dispatches the mob's step
+	}
+	require.True(t, follow.HasPendingStepForTest(mw), "premise: the mob's step was dispatched")
+	pump(t) // mob Go refuses it
 	require.Equal(t, 2, alice.Character.RoomId)
 	require.Equal(t, 1, mob.Character.RoomId, "a rooted mob stays")
-
-	mob.Character.CancelConditionsWithFlag(conditions.NoMovement)
-	require.False(t, mob.Character.HasConditionFlag(conditions.NoMovement), "fixture: the root is gone")
-	events.AddToQueue(events.ConditionsTriggered{MobInstanceId: 100})
-	pump(t)
-	newRound(t)
-	pump(t)
-	require.Equal(t, 1, mob.Character.RoomId, "a mob follower gets no catch-up")
+	require.False(t, follow.HasPendingStepForTest(mw), "premise: mob Go refused the step")
+	require.False(t, follow.HasCatchUpForTest(mw), "a mob follower's refused step keeps no record")
 	leader, _, ok := follow.LeaderOf(mw)
 	require.True(t, ok)
 	require.Equal(t, follow.Who{UserId: 1}, leader, "the follow was kept")
+}
+
+// A catch-up step across an exit message is pending through its re-run as
+// any step is: the backstop counts from the round the catch-up was issued,
+// not from the leader's walk it reuses, however long the fight lasted.
+func TestFollowEngine_ACatchUpAcrossAnExitMessageOutlastsTheBackstop(t *testing.T) {
+	const squeeze = "You squeeze through the gap."
+	for _, viaParty := range []bool{false, true} {
+		alice, bob, _ := followEngineScene(t)
+		walkRound := util.GetRoundCount()
+		t.Cleanup(func() { util.SetRoundCountForTest(walkRound) })
+		r1 := rooms.LoadRoom(1)
+		r1.Exits["north"] = exit.RoomExit{RoomId: 2, ExitMessage: squeeze}
+		linkBob(t, bob, viaParty)
+		fight(t, bob)
+		walk(t, alice, "north")
+		require.Equal(t, 2, alice.Character.RoomId)
+		require.Equal(t, 1, bob.Character.RoomId, "premise: a fighter stays")
+		bobW := follow.Who{UserId: 2}
+		require.True(t, follow.HasCatchUpForTest(bobW), "premise: a record")
+
+		// The fight lasts many rounds.
+		util.SetRoundCountForTest(walkRound + 10)
+		fightOver(t, bob)
+		for _, e := range events.DrainQueuedByTypeForTest(events.CombatStateChanged{}.Type()) {
+			events.DoListeners(e)
+		}
+		ran := runQueuedOnce(t)
+		require.Len(t, ran, 1, "party=%v: the catch-up step's first pass", viaParty)
+		require.False(t, ran[0].Flags.Has(events.CmdIsRequeue), "premise: the first pass")
+		require.Equal(t, 1, bob.Character.RoomId)
+		require.Contains(t, strings.Join(events.DrainQueuedMessagesForTest(2), ""), squeeze, "premise: the exit message")
+		require.True(t, follow.HasPendingStepForTest(bobW), "premise: the re-run is in flight")
+
+		events.DoListeners(events.NewRound{RoundNumber: util.GetRoundCount() + 1})
+		require.True(t, follow.HasPendingStepForTest(bobW), "party=%v: one NewRound does not clear a catch-up issued this round", viaParty)
+
+		pump(t)
+		require.Equal(t, 2, bob.Character.RoomId, "party=%v: the re-run lands", viaParty)
+		require.False(t, follow.HasPendingStepForTest(bobW))
+		requireBobStillFollows(t, viaParty)
+		util.SetRoundCountForTest(walkRound)
+	}
+}
+
+// A root wearing off raises ConditionsTriggered, which tries the catch-up at
+// once, with no NewRound.
+func TestFollowEngine_CatchUpWhenARootWearsOff(t *testing.T) {
+	const rootCondId = 9105
+	for _, viaParty := range []bool{false, true} {
+		alice, bob, _ := followEngineScene(t)
+		t.Cleanup(conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+			rootCondId: {ConditionId: rootCondId, Name: "Rooted", TriggerCount: 1,
+				Flags: []conditions.Flag{conditions.NoMovement}},
+		}))
+		linkBob(t, bob, viaParty)
+		require.NoError(t, bob.Character.AddCondition(rootCondId, false))
+		require.True(t, bob.Character.HasConditionFlag(conditions.NoMovement), "fixture: Bobrick is rooted")
+		told := walk(t, alice, "north")
+		require.Equal(t, 2, alice.Character.RoomId)
+		require.Equal(t, 1, bob.Character.RoomId, "party=%v: a rooted follower stays", viaParty)
+		require.Contains(t, told[2], "You can't move right now.")
+		require.True(t, follow.HasCatchUpForTest(follow.Who{UserId: 2}), "premise: a record")
+
+		bob.Character.CancelConditionsWithFlag(conditions.NoMovement)
+		require.False(t, bob.Character.HasConditionFlag(conditions.NoMovement), "fixture: the root is gone")
+		events.AddToQueue(events.ConditionsTriggered{UserId: 2})
+		told = pump(t) // no NewRound: the event alone tries the catch-up
+		require.Equal(t, 2, bob.Character.RoomId, "party=%v: freed, he goes after her at once", viaParty)
+		require.Contains(t, told[2], goAfterLine)
+		requireBobStillFollows(t, viaParty)
+	}
+}
+
+// The backstop turns a step that never ran, of a follower who cannot walk by
+// then, into a record, which fires once he can.
+func TestFollowEngine_TheBackstopKeepsACatchUpForAFollowerWhoCannotWalk(t *testing.T) {
+	for _, viaParty := range []bool{false, true} {
+		alice, bob, _ := followEngineScene(t)
+		linkBob(t, bob, viaParty)
+		_, err := TryCommand("north", "", alice.UserId, events.CmdTyped)
+		require.NoError(t, err)
+		for _, e := range events.DrainQueuedByTypeForTest(events.RoomChange{}.Type()) {
+			events.DoListeners(e)
+		}
+		require.Equal(t, 2, alice.Character.RoomId)
+		require.NotEmpty(t, events.DrainQueuedUserInputsForTest(2), "the step was queued, and is now dropped unrun")
+		bobW := follow.Who{UserId: 2}
+		require.True(t, follow.HasPendingStepForTest(bobW))
+		events.DrainQueuedMessagesForTest(2) // Aliceia's leaving line
+
+		bob.SetTempData(`questSequenceLock`, lockMsg)
+		round := util.GetRoundCount()
+		events.DoListeners(events.NewRound{RoundNumber: round + 1})
+		events.DoListeners(events.NewRound{RoundNumber: round + 2})
+		require.False(t, follow.HasPendingStepForTest(bobW), "the backstop cleared the step")
+		require.True(t, follow.HasCatchUpForTest(bobW), "party=%v: held, he gets a record", viaParty)
+		told := pump(t)
+		require.Equal(t, 1, bob.Character.RoomId)
+		require.Empty(t, told[2], "the record waits silently")
+
+		bob.SetTempData(`questSequenceLock`, "")
+		newRound(t)
+		told = pump(t)
+		require.Equal(t, 2, bob.Character.RoomId, "party=%v: freed, he goes after her on the sweep", viaParty)
+		require.Contains(t, told[2], goAfterLine)
+		requireBobStillFollows(t, viaParty)
+	}
 }

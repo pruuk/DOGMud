@@ -50,6 +50,26 @@ func TestKeepCatchUp_WhoGetsARecord(t *testing.T) {
 	require.Empty(t, catchUps, "a follower who can walk gets no record")
 }
 
+// Spec 1.2: one pending step per follower. A follower whose step is still
+// pending (an exit-message re-run in flight) is not given a catch-up step on
+// top of it; the record waits for the pending step to end.
+func TestTryCatchUp_WaitsForAPendingStep(t *testing.T) {
+	alice, _, square, cave := followWalkScene(t, true)
+	aliceW, bobW := Who{UserId: 1}, Who{UserId: 2}
+	StartFollowForTest(aliceW, bobW)
+	square.RemovePlayer(alice.UserId)
+	cave.AddPlayer(alice.UserId)
+	alice.Character.RoomId = 2
+	s := step{round: 1, leader: aliceW, kind: KindFollow, exit: "north", fromRoom: 1, toRoom: 2}
+	catchUps[bobW] = s
+	pending[bobW] = s
+
+	tryCatchUp(bobW)
+	require.Empty(t, events.DrainQueuedUserInputsForTest(2), "no second step on top of the pending one")
+	require.Contains(t, catchUps, bobW, "the record waits")
+	require.Contains(t, pending, bobW, "the pending step is untouched")
+}
+
 // Spec 1.5a "Dropped": the mover's own record and every record naming the
 // mover as leader go; others stay.
 func TestDropCatchUps_TheMoverAndTheirFollowers(t *testing.T) {
