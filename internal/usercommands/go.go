@@ -19,7 +19,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
-	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/questengine"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/relationships"
@@ -58,10 +57,6 @@ func unlockExit(user *users.UserRecord, room *rooms.Room, exitName string, exitI
 // `go start`, the deck's other-exits button) begins the game (spec 3b
 // section 1.3, owner 2026-12-09).
 const voidStartExit = "start"
-
-// PartyFollowLostLine is what a party member reads when the leader leaves
-// and the member cannot see them go (owner ruling 2026-10-17).
-const PartyFollowLostLine = `You can't see where the party leader went, so you stay here.`
 
 // noteDarkTry records a dark mark when the player, seeing nothing here, tried
 // direction and was answered mark (#781, owner ruling 4): a cross after
@@ -341,6 +336,12 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 			// never reaches here. Shared with mobs (movement parity 4b).
 			actions.TrainSearchOnMove(actions.NewUserActorInRoom(user, destRoom))
 
+			// A party member's step (follow unification 1.3 step 6): the
+			// line prints only once the step has passed every check.
+			if flags.Has(events.CmdPartyStep) {
+				user.SendText(messaging.CategoryRoomExit, `You follow the party leader.`)
+			}
+
 			// Tell the player they are moving
 			if isSneaking {
 				user.SendText(messaging.CategoryRoomExit,
@@ -417,42 +418,6 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 				}
 
 				destRoom.SendTextToExits(`You hear someone moving around.`, true, room.GetPlayers(rooms.FindAll)...)
-			}
-
-			if currentParty := parties.Get(user.UserId); currentParty != nil {
-
-				if currentParty.IsLeader(user.UserId) {
-
-					for _, partyMemberId := range currentParty.UserIds {
-						if partyMemberId == user.UserId {
-							continue
-						}
-						if partyUser := users.GetByUserId(partyMemberId); partyUser != nil {
-							if partyUser.Character.RoomId == room.RoomId {
-								// Owner ruling 2026-10-17: a member follows a
-								// leader they can see go, and the leader's own
-								// light counts (room.DepartureSight), so an
-								// unlit member follows a lit leader. Nobody
-								// follows a leader lost in true darkness.
-								if room.DepartureSight(partyUser.Character, user.Character) == messaging.SightNone {
-									partyUser.SendText(messaging.CategoryRoomExit, PartyFollowLostLine)
-									continue
-								}
-								actions.BreakOffMenuToFollow(partyUser, user.Character, user.UserId, room)
-								partyUser.SendText(messaging.CategoryRoomExit, `You follow the party leader.`)
-								// A member walking behind the leader through a
-								// secret exit learns it (#781, owner ruling 2),
-								// so their own step passes the known-exit rule.
-								actions.LearnSecretExitFollowing(partyUser.Character, room, exitName)
-								// CmdFollowStep: the room they leave has just
-								// lost the leader's light, which they walk on
-								// with, so it must not be announced (#620).
-								partyUser.CommandFlagged(rest, events.CmdFollowStep)
-							}
-						}
-					}
-
-				}
 			}
 
 			for _, instId := range room.GetMobs(rooms.FindCharmed) {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/lightnotice"
 	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -15,7 +16,9 @@ import (
 
 // Owner ruling 2026-10-17 (the Malia party playtest): party auto-follow keys
 // off the LEADER's light. A member who carries no light follows a leader
-// who carries one; nobody follows a leader lost in true darkness.
+// who carries one; nobody follows a leader lost in true darkness. The step
+// is the follow engine's (internal/follow), run here through its registered
+// listeners.
 
 const partyFollowLanternId = 9617
 
@@ -25,6 +28,9 @@ const partyFollowLanternId = 9617
 func partyFollowScene(t *testing.T, leaderLit bool) (leader, member *users.UserRecord, room *rooms.Room) {
 	t.Helper()
 	t.Cleanup(seedAllRegistries())
+	t.Cleanup(follow.ResetForTest())
+	t.Cleanup(events.SwapListenersForTest())
+	follow.RegisterListeners()
 	t.Cleanup(conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
 		partyFollowLanternId: {ConditionId: partyFollowLanternId, Name: "Test Lantern", TriggerCount: 1, RoundInterval: 1,
 			Effects: map[conditions.EffectKind]conditions.EffectValue{conditions.EffectLightStrength: {Literal: 54}}},
@@ -44,22 +50,19 @@ func partyFollowScene(t *testing.T, leaderLit bool) (leader, member *users.UserR
 	require.NotNil(t, p)
 	require.True(t, p.InvitePlayer(2))
 	require.True(t, p.AcceptInvite(2))
+	t.Cleanup(p.Disband)
 
 	events.DrainQueuedUserInputsForTest(2)
 	events.DrainQueuedMessagesForTest(2)
 	return leader, member, room
 }
 
-// runQueuedInputs runs every input queued for userId, as the world's input
-// loop would, and returns what the user was told.
-func runQueuedInputs(t *testing.T, userId int) string {
-	t.Helper()
-	for _, in := range events.DrainQueuedUserInputsForTest(userId) {
-		cmd, rest, _ := strings.Cut(in, " ")
-		_, err := TryCommand(cmd, rest, userId, 0)
-		require.NoError(t, err)
+// runRoomChanges runs every queued RoomChange through the registered
+// listeners, as the event loop would, and nothing else.
+func runRoomChanges() {
+	for _, e := range events.DrainQueuedByTypeForTest(events.RoomChange{}.Type()) {
+		events.DoListeners(e)
 	}
-	return strings.Join(events.DrainQueuedMessagesForTest(userId), "")
 }
 
 func TestPartyFollow_UnlitMemberFollowsALitLeader(t *testing.T) {
@@ -72,9 +75,8 @@ func TestPartyFollow_UnlitMemberFollowsALitLeader(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 2, leader.Character.RoomId)
 
-	told := strings.Join(events.DrainQueuedMessagesForTest(2), "")
+	told := pump(t)[2]
 	require.Contains(t, told, "You follow the party leader.")
-	runQueuedInputs(t, 2)
 	require.Equal(t, 2, member.Character.RoomId, "an unlit member follows a leader who carries a light")
 }
 
@@ -91,6 +93,7 @@ func TestPartyFollow_StepAfterALitLeaderAnnouncesNoLostLight(t *testing.T) {
 	handled, err := Go("north", leader, room, 0)
 	require.True(t, handled)
 	require.NoError(t, err)
+	runRoomChanges()
 	events.DrainQueuedMessagesForTest(2)
 
 	var step *events.Input
@@ -117,9 +120,11 @@ func TestPartyFollow_NobodyFollowsAnUnlitLeaderInTrueDarkness(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 2, leader.Character.RoomId)
 
+	runRoomChanges()
 	told := strings.Join(events.DrainQueuedMessagesForTest(2), "")
 	require.NotContains(t, told, "You follow the party leader.")
-	require.Contains(t, told, PartyFollowLostLine)
+	require.Contains(t, told, follow.PartyLostLine)
 	require.Empty(t, events.DrainQueuedUserInputsForTest(2), "no step is queued for the member")
+	pump(t)
 	require.Equal(t, 1, member.Character.RoomId, "the member stays where they are")
 }

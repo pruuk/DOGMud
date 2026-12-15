@@ -1,0 +1,115 @@
+package follow
+
+import (
+	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/util"
+)
+
+// steppedKinds are the kinds this plan moves (spec 1.2, "Which kinds each
+// plan steps"). F2 adds companion and charmed, F3 shadow, F4 npc-party.
+var steppedKinds = map[Kind]bool{KindFollow: true, KindParty: true}
+
+// OnRoomChange is the step rule (spec 1.3). Followers step only after a walk.
+// A flee or any other move steps no one and ends no link (owner 2026-12-15).
+func OnRoomChange(e events.Event) events.ListenerReturn {
+	evt, ok := e.(events.RoomChange)
+	if !ok {
+		return events.Continue
+	}
+	mover := Who{UserId: evt.UserId, MobInstanceId: evt.MobInstanceId}
+	// The mover's own step, if it had one, has landed.
+	delete(pending, mover)
+
+	if evt.Cause != events.CauseWalk {
+		return events.Continue
+	}
+	fromRoom := rooms.LoadRoom(evt.FromRoomId)
+	moverChar := mover.Character()
+	if fromRoom == nil || moverChar == nil {
+		return events.Continue
+	}
+	exitName := actions.FollowExitTo(fromRoom, moverChar, evt.ToRoomId)
+	if exitName == `` {
+		return events.Continue
+	}
+	for _, f := range FollowersOf(mover, fromRoom) {
+		if !steppedKinds[f.Kind] {
+			continue
+		}
+		if _, busy := pending[f.Who]; busy {
+			continue // one pending step per follower (spec 1.2)
+		}
+		stepFollower(f, mover, moverChar, fromRoom, exitName)
+	}
+	return events.Continue
+}
+
+// stepFollower is the one step function for every kind the engine moves: a
+// party member and a `follow` follower now, a charmed helper from F2 (answer
+// 5, "use the same code"). A follower who cannot go stays where they are and
+// keeps the link.
+func stepFollower(f Follower, leader Who, leaderChar *characters.Character, fromRoom *rooms.Room, exitName string) {
+	if u := f.Who.User(); u != nil {
+		// Owner ruling 2026-10-17: a player follower steps only after a leader
+		// they saw go, the leader's own light counting (spec 1.3 step 5). The
+		// same test Go's party loop and the follow module made.
+		if fromRoom.DepartureSight(u.Character, leaderChar) == messaging.SightNone {
+			sendLostLine(u, f.Kind, leaderChar, leader.MobInstanceId > 0)
+			return
+		}
+		actions.BreakOffMenuToFollow(u, leaderChar, leader.UserId, fromRoom)
+		actions.LearnSecretExitFollowing(u.Character, fromRoom, exitName)
+		dispatchStep(f, exitName)
+		return
+	}
+	if m := f.Who.Mob(); m != nil {
+		if !actions.NPCMayFollowThrough(&m.Character, fromRoom, exitName, leader.UserId) {
+			return // stays; the link is kept (spec 1.3 step 7)
+		}
+		if f.Kind == KindFollow {
+			m.WanderCount++ // a follow counts as wandering, so a freed mob heads home (P4)
+		}
+		dispatchStep(f, exitName)
+	}
+}
+
+// dispatchStep is the one place the engine issues a step (spec 1.3 step 8;
+// the fork guard pins it). It records the pending step first.
+func dispatchStep(f Follower, exitName string) {
+	pending[f.Who] = util.GetRoundCount()
+	if u := f.Who.User(); u != nil {
+		flags := events.CmdFollowStep
+		if f.Kind == KindParty {
+			flags |= events.CmdPartyStep
+		}
+		if !u.CommandFlagged(exitName, flags) {
+			delete(pending, f.Who) // refused by the input queue: nothing will run
+		}
+		return
+	}
+	if m := f.Who.Mob(); m != nil {
+		m.Command(exitName)
+		return
+	}
+	delete(pending, f.Who)
+}
+
+// StepRefused clears w's pending step: player and mob Go call it when a step
+// ends without moving (spec 1.2).
+func StepRefused(w Who) {
+	delete(pending, w)
+}
+
+// clearStalePending is the backstop: a step still pending at the second
+// NewRound after it was queued never ran (a logout, a despawn).
+func clearStalePending(round uint64) {
+	for w, queued := range pending {
+		if round >= queued+2 {
+			delete(pending, w)
+		}
+	}
+}
