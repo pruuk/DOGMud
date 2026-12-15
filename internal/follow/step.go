@@ -23,6 +23,9 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 	mover := Who{UserId: evt.UserId, MobInstanceId: evt.MobInstanceId}
 	// The mover's own step, if it had one, has landed.
 	delete(pending, mover)
+	// Any move, by any cause, drops the mover's catch-up and every catch-up
+	// after them (spec 1.5a "Dropped"); a flee or teleport starts none.
+	dropCatchUps(mover)
 
 	if evt.Cause != events.CauseWalk {
 		return events.Continue
@@ -43,7 +46,14 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 		if _, busy := pending[f.Who]; busy {
 			continue // one pending step per follower (spec 1.2)
 		}
-		stepFollower(f, mover, moverChar, fromRoom, exitName)
+		stepFollower(f, mover, moverChar, fromRoom, step{
+			round:    util.GetRoundCount(),
+			leader:   mover,
+			kind:     f.Kind,
+			exit:     exitName,
+			fromRoom: evt.FromRoomId,
+			toRoom:   evt.ToRoomId,
+		})
 	}
 	return events.Continue
 }
@@ -52,7 +62,8 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 // party member and a `follow` follower now, a charmed helper from F2 (answer
 // 5, "use the same code"). A follower who cannot go stays where they are and
 // keeps the link.
-func stepFollower(f Follower, leader Who, leaderChar *characters.Character, fromRoom *rooms.Room, exitName string) {
+func stepFollower(f Follower, leader Who, leaderChar *characters.Character, fromRoom *rooms.Room, s step) {
+	exitName := s.exit
 	if u := f.Who.User(); u != nil {
 		// Owner ruling 2026-10-17: a player follower steps only after a leader
 		// they saw go, the leader's own light counting (spec 1.3 step 5). The
@@ -63,7 +74,7 @@ func stepFollower(f Follower, leader Who, leaderChar *characters.Character, from
 		}
 		actions.BreakOffMenuToFollow(u, leaderChar, leader.UserId, fromRoom)
 		actions.LearnSecretExitFollowing(u.Character, fromRoom, exitName)
-		dispatchStep(f, exitName)
+		dispatchStep(f, s, false)
 		return
 	}
 	if m := f.Who.Mob(); m != nil {
@@ -73,17 +84,22 @@ func stepFollower(f Follower, leader Who, leaderChar *characters.Character, from
 		if f.Kind == KindFollow {
 			m.WanderCount++ // a follow counts as wandering, so a freed mob heads home (P4)
 		}
-		dispatchStep(f, exitName)
+		dispatchStep(f, s, false)
 	}
 }
 
 // dispatchStep is the one place the engine issues a step (spec 1.3 step 8;
-// the fork guard pins it). It records the pending step first.
-func dispatchStep(f Follower, exitName string) {
-	pending[f.Who] = util.GetRoundCount()
+// the fork guard pins it). It records the pending step first, stamped with
+// the round it is issued in: a catch-up step reuses the leader's walk, and
+// the backstop must count from now, not from that walk. A catch-up step
+// carries no party flag.
+func dispatchStep(f Follower, s step, catchUp bool) {
+	exitName := s.exit
+	s.round = util.GetRoundCount()
+	pending[f.Who] = s
 	if u := f.Who.User(); u != nil {
 		flags := events.CmdFollowStep
-		if f.Kind == KindParty {
+		if f.Kind == KindParty && !catchUp {
 			flags |= events.CmdPartyStep
 		}
 		if !u.CommandFlagged(exitName, flags) {
@@ -99,17 +115,23 @@ func dispatchStep(f Follower, exitName string) {
 }
 
 // StepRefused clears w's pending step: player and mob Go call it when a step
-// ends without moving (spec 1.2).
+// ends without moving (spec 1.2). A step that did not land may become a
+// catch-up (spec 1.5a).
 func StepRefused(w Who) {
-	delete(pending, w)
+	if s, ok := pending[w]; ok {
+		delete(pending, w)
+		keepCatchUp(w, s)
+	}
 }
 
 // clearStalePending is the backstop: a step still pending at the second
-// NewRound after it was queued never ran (a logout, a despawn).
+// NewRound after it was queued never ran (a logout, a despawn). A cleared
+// step may become a catch-up (spec 1.5a).
 func clearStalePending(round uint64) {
-	for w, queued := range pending {
-		if round >= queued+2 {
+	for w, s := range pending {
+		if round >= s.round+2 {
 			delete(pending, w)
+			keepCatchUp(w, s)
 		}
 	}
 }

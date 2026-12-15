@@ -27,8 +27,10 @@ room, you go with them through the same exit.
   If you cannot go with them, because you are fighting, too tired, or
   cannot see them leave, you stay where you are, and you still follow
   them. You go with them again the next time they leave a room you are
-  in. A follow ends only by your <ansi fg="command">follow stop</ansi>, their <ansi fg="command">follow lose</ansi>, either
-  of you leaving the game, or the time running out if you gave one.
+  in. If they stop in the next room, you go after them
+  as soon as you can. A follow ends only by your
+  <ansi fg="command">follow stop</ansi>, their <ansi fg="command">follow lose</ansi>, either of you leaving the game,
+  or the time running out if you gave one.
 
 ::rows
 <ansi fg="magenta-bold">See also:</ansi>  <ansi fg="command">help party</ansi>, <ansi fg="command">help light</ansi>

@@ -284,8 +284,8 @@ func TestFollowSecret_TheFollowerTakesTheLeadersExit(t *testing.T) {
 
 func TestStepRefused_ClearsOnlyThatFollower(t *testing.T) {
 	t.Cleanup(ResetForTest())
-	pending[Who{MobInstanceId: 7}] = 1
-	pending[Who{MobInstanceId: 8}] = 1
+	pending[Who{MobInstanceId: 7}] = step{round: 1}
+	pending[Who{MobInstanceId: 8}] = step{round: 1}
 	StepRefused(Who{MobInstanceId: 7})
 	require.False(t, HasPendingStepForTest(Who{MobInstanceId: 7}))
 	require.True(t, HasPendingStepForTest(Who{MobInstanceId: 8}))

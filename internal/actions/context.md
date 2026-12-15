@@ -435,6 +435,18 @@ placement and call these bodies once, right before relocating.
 `move_wrapper_guard_test.go` (internal/guards) greps both wrapper files for a
 second price or detection implementation.
 
+**Mover refusals (`move_block.go`, follow unification F1b).**
+`PlayerMoveBlock(user, dest)` is the one test of whether a player could take a
+step, returning a `MoveBlock`: `MoveFree`, `MoveBlockedFighting`,
+`MoveBlockedQuestLock`, `MoveBlockedNoMovement`, `MoveBlockedDead` or
+`MoveBlockedExhausted`. `dest` may be nil, which skips the dead and exhausted
+tests. Exhaustion is a `QuoteMove`, so asking spends nothing.
+`PlayerMoveBlockText(user)` is the quest lock's message (the only reader of
+`questSequenceLock`). `usercommands.Go` asks it once and prints the refusal;
+the follow catch-up asks it silently. The dead and exhausted refusals come
+before door and exit-message checks. `follow_fork_guard_test.go` fails if Go
+tests a fight or NoMovement itself again.
+
 **Known exits (#781).** `FindKnownExit(room, char, name)` (`go.go`) is
 `FindExit` for a mover who knows only some exits (`Room.FindKnownExitByName`):
 a secret exit the mover has not found is not found. Every player path uses it

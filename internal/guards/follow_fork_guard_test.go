@@ -160,6 +160,46 @@ func TestFollowFork_CausesAreNamedOnlyAtTheirSites(t *testing.T) {
 	}
 }
 
+// The mover's own refusals (a fight, the quest-sequence lock, NoMovement)
+// live in actions.PlayerMoveBlock, which Go and the catch-up both ask (spec
+// 1.5a). Go's mob loops legitimately test mob.Character.IsInCombat(), so the
+// pattern names the user's own check.
+func TestFollowFork_MoverRefusalsLiveInOnePredicate(t *testing.T) {
+	const predicate = "internal/actions/move_block.go"
+	lockRead := regexp.MustCompile(`GetTempData\(\s*[` + "`" + `"]questSequenceLock[` + "`" + `"]\s*\)`)
+	if !lockRead.MatchString("user.GetTempData(`questSequenceLock`)") {
+		t.Fatal("probe: the lock-read pattern cannot match")
+	}
+	seen := false
+	shadowGuardWalk(t, func(rel, code string) {
+		if !lockRead.MatchString(code) {
+			return
+		}
+		if rel == predicate {
+			seen = true
+			return
+		}
+		t.Errorf("%s reads questSequenceLock; only %s may (spec 1.5a)", rel, predicate)
+	})
+	if !seen {
+		t.Fatalf("%s no longer reads questSequenceLock: the predicate is gone or the pattern is stale", predicate)
+	}
+
+	goOwn := regexp.MustCompile(`\buser\.Character\.IsInCombat\(\)|\bconditions\.NoMovement\b`)
+	for _, probe := range []string{`if user.Character.IsInCombat() {`, `c.HasConditionFlag(conditions.NoMovement)`} {
+		if !goOwn.MatchString(probe) {
+			t.Fatalf("probe: the go.go pattern cannot match %q", probe)
+		}
+	}
+	code, err := shadowGuardCode("internal/usercommands/go.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := goOwn.FindString(code); m != "" {
+		t.Errorf("internal/usercommands/go.go tests %s itself; ask actions.PlayerMoveBlock", m)
+	}
+}
+
 // hooks.RegisterListeners registers the engine (spec 1.1).
 func TestFollowFork_HooksRegistersTheEngine(t *testing.T) {
 	code, err := shadowGuardCode("internal/hooks/hooks.go")

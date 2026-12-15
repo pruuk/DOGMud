@@ -87,6 +87,14 @@ func sendLostLine(u *users.UserRecord, kind Kind, leader *characters.Character, 
 		[]string{leader.Name}, readerSight(u)))
 }
 
+// sendGoAfterLine tells a follower they are catching up with a leader one
+// room away (spec 1.5a). The leader's name is hidden at the follower's sight.
+func sendGoAfterLine(u *users.UserRecord, leader *characters.Character) {
+	u.SendText(messaging.CategoryRoomExit, messaging.HideNames(
+		fmt.Sprintf(`You go after <ansi fg="username">%s</ansi>.`, leader.Name),
+		[]string{leader.Name}, readerSight(u)))
+}
+
 // expireFollows ends every follow whose typed period ran out by round, with a
 // line to each side.
 func expireFollows(round uint64) {
