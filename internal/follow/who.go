@@ -1,0 +1,152 @@
+// Package follow is the one engine for everyone who moves because someone
+// else did (follow unification spec, docs/superpowers/specs/
+// 2026-12-14-follow-unification-design.md). F1a steps kinds follow and
+// party; the other kinds are listed but keep their old movers until F2-F4.
+package follow
+
+import (
+	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/users"
+)
+
+// Who names one character: a player by UserId or a mob by MobInstanceId.
+type Who struct{ UserId, MobInstanceId int }
+
+// User is w's player, or nil.
+func (w Who) User() *users.UserRecord {
+	if w.UserId > 0 {
+		return users.GetByUserId(w.UserId)
+	}
+	return nil
+}
+
+// Mob is w's mob, or nil.
+func (w Who) Mob() *mobs.Mob {
+	if w.MobInstanceId > 0 {
+		return mobs.GetInstance(w.MobInstanceId)
+	}
+	return nil
+}
+
+// Character is w's character, or nil.
+func (w Who) Character() *characters.Character {
+	if u := w.User(); u != nil {
+		return u.Character
+	}
+	if m := w.Mob(); m != nil {
+		return &m.Character
+	}
+	return nil
+}
+
+// vanished reports a mob that no longer exists: a despawn destroys a mob
+// with no event (spec 1.2, "Vanished mobs"), so readers drop its links.
+func (w Who) vanished() bool {
+	return w.MobInstanceId > 0 && mobs.GetInstance(w.MobInstanceId) == nil
+}
+
+// The `follow` links, the only kind stored as a relationship (spec 1.2).
+// Memory only (spec 1.8). Touched only from the world goroutine (commands and
+// listeners), as the module's maps were.
+var (
+	followed     = map[Who][]Who{}  // leader -> who follows them
+	followers    = map[Who]Who{}    // follower -> leader
+	followLimits = map[Who]uint64{} // follower -> round the follow expires
+)
+
+func isFollowing(w Who) bool {
+	_, ok := followers[w]
+	return ok
+}
+
+// followLeader is the leader w follows by `follow`, dropping a link to a mob
+// that vanished.
+func followLeader(w Who) (Who, bool) {
+	l, ok := followers[w]
+	if !ok {
+		return Who{}, false
+	}
+	if l.vanished() {
+		stopFollowing(w)
+		return Who{}, false
+	}
+	return l, true
+}
+
+func getFollowers(leader Who) []Who {
+	out := make([]Who, len(followed[leader]))
+	copy(out, followed[leader])
+	return out
+}
+
+func startFollow(leader, follower Who, cutoffRound uint64) {
+	stopFollowing(follower)
+	followers[follower] = leader
+	followed[leader] = append(followed[leader], follower)
+	if cutoffRound > 0 {
+		followLimits[follower] = cutoffRound
+	}
+}
+
+// stopFollowing ends follower's `follow` and returns who they followed.
+func stopFollowing(follower Who) Who {
+	was := Who{}
+	if leader, ok := followers[follower]; ok {
+		delete(followers, follower)
+		was = leader
+		list := followed[leader]
+		for i, w := range list {
+			if w == follower {
+				followed[leader] = append(list[:i], list[i+1:]...)
+				break
+			}
+		}
+		if len(followed[leader]) == 0 {
+			delete(followed, leader)
+		}
+	}
+	delete(followLimits, follower)
+	return was
+}
+
+func loseFollowers(leader Who) []Who {
+	all := getFollowers(leader)
+	for _, w := range all {
+		stopFollowing(w)
+	}
+	return all
+}
+
+// pending is one queued step per follower (spec 1.2): the round it was
+// queued. Set by dispatchStep; cleared by the follower's RoomChange, by
+// StepRefused, or by the backstop at the second NewRound.
+var pending = map[Who]uint64{}
+
+// HasPendingStepForTest reports whether w has a queued step.
+//
+// FOR TEST USE ONLY.
+func HasPendingStepForTest(w Who) bool {
+	_, ok := pending[w]
+	return ok
+}
+
+// ResetForTest empties every link and pending step and returns a func that
+// empties them again.
+//
+// FOR TEST USE ONLY.
+func ResetForTest() func() {
+	reset := func() {
+		followed = map[Who][]Who{}
+		followers = map[Who]Who{}
+		followLimits = map[Who]uint64{}
+		pending = map[Who]uint64{}
+	}
+	reset()
+	return reset
+}
+
+// StartFollowForTest makes follower follow leader with no expiry.
+//
+// FOR TEST USE ONLY.
+func StartFollowForTest(leader, follower Who) { startFollow(leader, follower, 0) }
