@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
@@ -457,4 +458,25 @@ func TestFollowEngine_ARootedMobFollowerStaysAndKeepsTheLink(t *testing.T) {
 	walk(t, alice, "south")
 	walk(t, alice, "north")
 	require.Equal(t, 2, mob.Character.RoomId, "the freed mob walks with its leader")
+}
+
+// Handoff F1a: follow and party each end exactly one room on after one leader
+// walk; a charmed mob is moved by Go's charmed loop alone (F2 moves it to the
+// engine), so it gets exactly one step.
+func TestFollowEngine_HandoffEachKindEndsOneRoomOn(t *testing.T) {
+	alice, bob, cad := followEngineScene(t)
+	joinParty(t, 1, 2)
+	startFollowing(t, cad, "aliceia")
+	m := mobs.GetInstance(100)
+	m.Character.Charmed = characters.NewCharm(1, -1, "")
+	m.Character.RoomId = 1
+	rooms.LoadRoom(1).AddMob(100)
+	events.DrainAllQueuedEventsForTest()
+
+	_, err := TryCommand("north", "", alice.UserId, events.CmdTyped)
+	require.NoError(t, err)
+	require.Len(t, events.DrainQueuedInputsForTest(100), 1, "the charmed mob: one step, from Go's loop")
+	pump(t)
+	require.Equal(t, 2, bob.Character.RoomId)
+	require.Equal(t, 2, cad.Character.RoomId)
 }
