@@ -6,6 +6,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/stretchr/testify/require"
 )
@@ -29,7 +30,7 @@ func (s *shadowScene) shadowSecretNorth(k shadowKind) {
 // a mob charmed by the player it shadows, or a mob shadowing a mob. Any other
 // mob shadowing a player ends the shadow quietly at the exit: no step, no
 // cooldown, no line to anyone.
-func TestRoomChangeShadowFollow_SecretExit(t *testing.T) {
+func TestFollowShadow_SecretExit(t *testing.T) {
 	cases := []struct {
 		name            string
 		quarry, sly     shadowKind
@@ -55,7 +56,7 @@ func TestRoomChangeShadowFollow_SecretExit(t *testing.T) {
 			events.DrainQueuedMessagesForTest(shadowQuarryUser)
 			events.DrainQueuedMessagesForTest(shadowSlyUser)
 
-			RoomChangeShadowFollow(moveEvent(tc.quarry, true, shadowRoomA, shadowRoomB))
+			follow.OnRoomChange(walkEvent(tc.quarry, true, shadowRoomA, shadowRoomB))
 
 			got := s.queued(tc.sly)
 			if tc.follow {
@@ -76,7 +77,7 @@ func TestRoomChangeShadowFollow_SecretExit(t *testing.T) {
 // #781: the shadower takes an exit its quarry could have used. Here a secret
 // "fissure" the quarry never found and a temporary "gap" both lead to
 // shadowRoomB; the quarry went by the gap, so the shadower learns nothing.
-func TestRoomChangeShadowFollow_TakesTheQuarrysExit(t *testing.T) {
+func TestFollowShadow_TakesTheQuarrysExit(t *testing.T) {
 	s := newShadowScene(t)
 	a := rooms.LoadRoom(shadowRoomA)
 	delete(a.Exits, "north")
@@ -87,7 +88,7 @@ func TestRoomChangeShadowFollow_TakesTheQuarrysExit(t *testing.T) {
 	c := s.sly(shadowPlayer)
 	s.shadowTarget(c, shadowPlayer, false, true, true)
 
-	RoomChangeShadowFollow(moveEvent(shadowPlayer, true, shadowRoomA, shadowRoomB))
+	follow.OnRoomChange(walkEvent(shadowPlayer, true, shadowRoomA, shadowRoomB))
 
 	require.Equal(t, []string{"gap"}, s.queued(shadowPlayer))
 	require.False(t, c.KnowsSecretExit(shadowRoomA, "fissure"), "the quarry never used the fissure")

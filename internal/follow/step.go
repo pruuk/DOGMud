@@ -11,19 +11,27 @@ import (
 )
 
 // steppedKinds are the kinds the engine moves on a walk (spec 1.2, "Which
-// kinds each plan steps"). F3 adds shadow, F4 npc-party.
-var steppedKinds = map[Kind]bool{KindFollow: true, KindParty: true, KindCompanion: true, KindCharmed: true}
+// kinds each plan steps"). F4 adds npc-party.
+var steppedKinds = map[Kind]bool{KindShadow: true, KindFollow: true, KindParty: true, KindCompanion: true, KindCharmed: true}
 
-// OnRoomChange is the step rule (spec 1.3). Followers step only after a walk.
-// A flee steps the mover's companions alone (spec 1.6, answers 10 and 11). A
-// player's move with no exit carries their companions (spec 1.6, the one
-// carry); any other move steps no one. No move ends a link (owner
-// 2026-12-15).
+// OnRoomChange is the engine's RoomChange listener: the step rule (spec 1.3),
+// then the mover's own shadow check on arrival, on every move (spec 1.7, V28).
 func OnRoomChange(e events.Event) events.ListenerReturn {
 	evt, ok := e.(events.RoomChange)
 	if !ok {
 		return events.Continue
 	}
+	stepAfter(evt)
+	shadowArrival(evt)
+	return events.Continue
+}
+
+// stepAfter is the step rule (spec 1.3). Followers step only after a walk.
+// A flee steps the mover's companions alone (spec 1.6, answers 10 and 11). A
+// player's move with no exit carries their companions (spec 1.6, the one
+// carry); any other move steps no one. No move ends a link (owner
+// 2026-12-15).
+func stepAfter(evt events.RoomChange) {
 	mover := Who{UserId: evt.UserId, MobInstanceId: evt.MobInstanceId}
 	// The mover's own step, if it had one, has landed.
 	s, had := pending[mover]
@@ -40,10 +48,10 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 		if evt.FromRoomId != evt.ToRoomId {
 			carryCompanions(mover, evt.ToRoomId)
 		}
-		return events.Continue
+		return
 	}
 	if !walked {
-		return events.Continue
+		return
 	}
 	// A companion's own step landed (not a carry or a rejoin, which are
 	// cause other). Asked before the exit lookup, so a landed step is
@@ -57,7 +65,7 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 	}
 	moverChar := mover.Character()
 	if moverChar == nil {
-		return events.Continue
+		return
 	}
 	fromRoom := rooms.LoadRoom(evt.FromRoomId)
 	exitName := ``
@@ -76,8 +84,11 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 				trackAwayCompanions(mover, evt.ToRoomId, 0)
 			}
 		}
-		return events.Continue
+		return
 	}
+	// A stale shadow on the mover (condition gone) is cleared when its quarry
+	// leaves by an exit, as the shadow hook did (decisions table).
+	clearStaleShadows(mover, fromRoom)
 	var followers []Follower
 	switch evt.Cause {
 	case events.CauseWalk:
@@ -116,13 +127,13 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 	if mover.UserId > 0 {
 		trackAwayCompanions(mover, evt.ToRoomId, evt.FromRoomId)
 	}
-	return events.Continue
 }
 
 // stepFollower is the one step function for every kind the engine moves: a
-// party member, a `follow` follower, a companion and a charmed helper
-// (answer 5, "use the same code"). A follower who cannot go stays where they
-// are and keeps the link.
+// hidden shadower, a party member, a `follow` follower, a companion and a
+// charmed helper (answer 5, "use the same code"). A follower who cannot go
+// stays where they are and keeps the link; a shadower's shadow ends instead
+// (a player that lost sight, a mob refused a secret exit).
 func stepFollower(f Follower, leader Who, leaderChar *characters.Character, fromRoom *rooms.Room, s step) {
 	exitName := s.exit
 	if u := f.Who.User(); u != nil {
@@ -130,10 +141,18 @@ func stepFollower(f Follower, leader Who, leaderChar *characters.Character, from
 		// they saw go, the leader's own light counting (spec 1.3 step 5). The
 		// same test Go's party loop and the follow module made.
 		if fromRoom.DepartureSight(u.Character, leaderChar) == messaging.SightNone {
+			if f.Kind == KindShadow {
+				loseShadowToSight(u, fromRoom) // answer 3: a shadow ends on lost sight
+				return
+			}
 			sendLostLine(u, f.Kind, leaderChar, leader.MobInstanceId > 0)
 			return
 		}
-		actions.BreakOffMenuToFollow(u, leaderChar, leader.UserId, fromRoom)
+		// Never for a shadower: the break-off lines would name a hidden
+		// shadower to its quarry and the room (spec 1.3 step 6).
+		if f.Kind != KindShadow {
+			actions.BreakOffMenuToFollow(u, leaderChar, leader.UserId, fromRoom)
+		}
 		actions.LearnSecretExitFollowing(u.Character, fromRoom, exitName)
 		dispatchStep(f, s, false)
 		return
@@ -146,7 +165,10 @@ func stepFollower(f Follower, leader Who, leaderChar *characters.Character, from
 			return
 		}
 		if !actions.NPCMayFollowThrough(&m.Character, fromRoom, exitName, leader.UserId) {
-			return // stays; the link is kept (spec 1.3 step 7)
+			if f.Kind == KindShadow {
+				dropShadowAtExit(&m.Character) // a shadow drops quietly (spec 1.3 step 7)
+			}
+			return // stays; any other link is kept (spec 1.3 step 7)
 		}
 		if f.Kind == KindFollow {
 			m.WanderCount++ // a follow counts as wandering, so a freed mob heads home (P4)

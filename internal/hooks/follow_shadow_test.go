@@ -1,7 +1,7 @@
 package hooks
 
 import (
-	"os"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -10,6 +10,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/mutators"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -56,6 +57,7 @@ type shadowScene struct {
 
 func newShadowScene(t *testing.T) *shadowScene {
 	t.Helper()
+	t.Cleanup(follow.ResetForTest())
 	t.Cleanup(conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
 		actions.ShadowingConditionId: {ConditionId: actions.ShadowingConditionId, Name: "Shadowing", TriggerRate: "1 round", RoundInterval: 1, TriggerCount: 25},
 	}))
@@ -69,7 +71,7 @@ func newShadowScene(t *testing.T) *shadowScene {
 		Exits:     map[string]exit.RoomExit{"veil": {RoomId: shadowRoomMut}},
 	}))
 	t.Cleanup(rooms.SeedRoomsForTest(map[int]*rooms.Room{
-		shadowRoomA: {RoomId: shadowRoomA, Zone: "test",
+		shadowRoomA: {RoomId: shadowRoomA, Zone: "test", Lamp: rooms.LampPtr(60),
 			Exits:     map[string]exit.RoomExit{"north": {RoomId: shadowRoomB}},
 			ExitsTemp: map[string]exit.TemporaryRoomExit{"crack": {RoomId: shadowRoomTemp, Title: "a narrow crack"}},
 			Mutators:  mutators.MutatorList{{MutatorId: shadowMutatorId}}},
@@ -191,6 +193,14 @@ func moveEvent(k shadowKind, quarry bool, from, to int) events.RoomChange {
 	return evt
 }
 
+// walkEvent is moveEvent with cause walk: the engine steps followers after a
+// walk only (spec 1.3 step 1).
+func walkEvent(k shadowKind, quarry bool, from, to int) events.RoomChange {
+	evt := moveEvent(k, quarry, from, to)
+	evt.Cause = events.CauseWalk
+	return evt
+}
+
 // queued drains what the shadower of kind k has queued.
 func (s *shadowScene) queued(k shadowKind) []string {
 	if k == shadowPlayer {
@@ -212,7 +222,7 @@ func shadowCooldown(c *characters.Character) int {
 }
 
 // The follow pass, for every mover and shadower kind.
-func TestRoomChangeShadowFollow_FollowPass(t *testing.T) {
+func TestFollowShadow_FollowPass(t *testing.T) {
 	cases := []struct {
 		name                   string
 		live, hidden, nobody   bool
@@ -239,7 +249,7 @@ func TestRoomChangeShadowFollow_FollowPass(t *testing.T) {
 					c := s.sly(shadower)
 					s.shadowTarget(c, mover, tc.nobody, tc.live, tc.hidden)
 
-					RoomChangeShadowFollow(moveEvent(mover, true, shadowRoomA, tc.toRoomId))
+					follow.OnRoomChange(walkEvent(mover, true, shadowRoomA, tc.toRoomId))
 
 					got := s.queued(shadower)
 					if strings.Join(got, ";") != strings.Join(tc.want, ";") {
@@ -262,40 +272,51 @@ func TestRoomChangeShadowFollow_FollowPass(t *testing.T) {
 	}
 }
 
+// arrivalEvent is the shadower's own move from A to B: cause walk when walk
+// (its step landing), else cause other. The arrival check runs on every move.
+func arrivalEvent(walk bool, k shadowKind) events.RoomChange {
+	if walk {
+		return walkEvent(k, false, shadowRoomA, shadowRoomB)
+	}
+	return moveEvent(k, false, shadowRoomA, shadowRoomB)
+}
+
 // Arrival not hidden: the shadow ends with the cooldown, and a player
 // shadower reads the spotted line.
-func TestRoomChangeShadowFollow_ArrivalSpottedEndsTheShadow(t *testing.T) {
-	for _, shadower := range shadowKinds {
-		for _, quarry := range shadowKinds {
-			t.Run(string(shadower)+" shadower, "+string(quarry)+" quarry", func(t *testing.T) {
-				s := newShadowScene(t)
-				s.place(quarry, true, s.roomB)
-				s.place(shadower, false, s.roomB)
-				c := s.sly(shadower)
-				s.shadowTarget(c, quarry, false, true, false) // live, NOT hidden
+func TestFollowShadow_ArrivalSpottedEndsTheShadow(t *testing.T) {
+	for _, walk := range []bool{false, true} {
+		for _, shadower := range shadowKinds {
+			for _, quarry := range shadowKinds {
+				t.Run(fmt.Sprintf("walk=%v, %s shadower, %s quarry", walk, shadower, quarry), func(t *testing.T) {
+					s := newShadowScene(t)
+					s.place(quarry, true, s.roomB)
+					s.place(shadower, false, s.roomB)
+					c := s.sly(shadower)
+					s.shadowTarget(c, quarry, false, true, false) // live, NOT hidden
 
-				RoomChangeShadowFollow(moveEvent(shadower, false, shadowRoomA, shadowRoomB))
+					follow.OnRoomChange(arrivalEvent(walk, shadower))
 
-				if !shadowEnded(c) {
-					t.Error("the spotted shadow did not end")
-				}
-				if shadowCooldown(c) <= 0 {
-					t.Error("the spotted end started no cooldown")
-				}
-				spotted := 0
-				for _, msg := range events.DrainQueuedMessagesForTest(shadowSlyUser) {
-					if strings.Contains(msg, shadowSpottedLine) {
-						spotted++
+					if !shadowEnded(c) {
+						t.Error("the spotted shadow did not end")
 					}
-				}
-				want := 0
-				if shadower == shadowPlayer {
-					want = 1
-				}
-				if spotted != want {
-					t.Errorf("spotted line sent %d times, want %d", spotted, want)
-				}
-			})
+					if shadowCooldown(c) <= 0 {
+						t.Error("the spotted end started no cooldown")
+					}
+					spotted := 0
+					for _, msg := range events.DrainQueuedMessagesForTest(shadowSlyUser) {
+						if strings.Contains(msg, follow.ShadowSpottedLine) {
+							spotted++
+						}
+					}
+					want := 0
+					if shadower == shadowPlayer {
+						want = 1
+					}
+					if spotted != want {
+						t.Errorf("spotted line sent %d times, want %d", spotted, want)
+					}
+				})
+			}
 		}
 	}
 }
@@ -307,28 +328,30 @@ func TestRoomChangeShadowFollow_ArrivalSpottedEndsTheShadow(t *testing.T) {
 // that read evt.Unseen instead of live IsHidden would see Unseen == true and
 // wrongly treat the shadower as still hidden, rolling the sense check
 // instead of ending the shadow.
-func TestRoomChangeShadowFollow_ArrivalReadsHiddenLiveNotEventUnseen(t *testing.T) {
-	for _, shadower := range shadowKinds {
-		for _, quarry := range shadowKinds {
-			t.Run(string(shadower)+" shadower, "+string(quarry)+" quarry", func(t *testing.T) {
-				s := newShadowScene(t)
-				s.place(quarry, true, s.roomB)
-				s.place(shadower, false, s.roomB)
-				c := s.sly(shadower)
-				s.shadowTarget(c, quarry, false, true, false) // live, NOT hidden (revealed since the event was stamped)
+func TestFollowShadow_ArrivalReadsHiddenLiveNotEventUnseen(t *testing.T) {
+	for _, walk := range []bool{false, true} {
+		for _, shadower := range shadowKinds {
+			for _, quarry := range shadowKinds {
+				t.Run(fmt.Sprintf("walk=%v, %s shadower, %s quarry", walk, shadower, quarry), func(t *testing.T) {
+					s := newShadowScene(t)
+					s.place(quarry, true, s.roomB)
+					s.place(shadower, false, s.roomB)
+					c := s.sly(shadower)
+					s.shadowTarget(c, quarry, false, true, false) // live, NOT hidden (revealed since the event was stamped)
 
-				evt := moveEvent(shadower, false, shadowRoomA, shadowRoomB)
-				evt.Unseen = true // stale: was hidden when queued, no longer hidden now
+					evt := arrivalEvent(walk, shadower)
+					evt.Unseen = true // stale: was hidden when queued, no longer hidden now
 
-				RoomChangeShadowFollow(evt)
+					follow.OnRoomChange(evt)
 
-				if !shadowEnded(c) {
-					t.Error("a stale Unseen=true event kept the shadow alive; the arrival pass must read IsHidden live, not evt.Unseen")
-				}
-				if shadowCooldown(c) <= 0 {
-					t.Error("the spotted end started no cooldown")
-				}
-			})
+					if !shadowEnded(c) {
+						t.Error("a stale Unseen=true event kept the shadow alive; the arrival check must read IsHidden live, not evt.Unseen")
+					}
+					if shadowCooldown(c) <= 0 {
+						t.Error("the spotted end started no cooldown")
+					}
+				})
+			}
 		}
 	}
 }
@@ -337,91 +360,84 @@ func TestRoomChangeShadowFollow_ArrivalReadsHiddenLiveNotEventUnseen(t *testing.
 // shadower trains Skullduggery on every roll, and only a player quarry reads
 // a line. 200 arrivals, so the contest floor guarantees both outcomes (see
 // the shadow sense tests in internal/actions).
-func TestRoomChangeShadowFollow_ArrivalHiddenRollsTheSense(t *testing.T) {
+func TestFollowShadow_ArrivalHiddenRollsTheSense(t *testing.T) {
 	const arrivals = 200
-	for _, shadower := range shadowKinds {
-		for _, quarry := range shadowKinds {
-			t.Run(string(shadower)+" shadower, "+string(quarry)+" quarry", func(t *testing.T) {
-				s := newShadowScene(t)
-				s.place(quarry, true, s.roomB)
-				s.place(shadower, false, s.roomB)
-				c := s.sly(shadower)
-				s.shadowTarget(c, quarry, false, true, true)
-				before := c.GetSkillUseCount(string(skills.Skullduggery))
+	for _, walk := range []bool{false, true} {
+		for _, shadower := range shadowKinds {
+			for _, quarry := range shadowKinds {
+				t.Run(fmt.Sprintf("walk=%v, %s shadower, %s quarry", walk, shadower, quarry), func(t *testing.T) {
+					s := newShadowScene(t)
+					s.place(quarry, true, s.roomB)
+					s.place(shadower, false, s.roomB)
+					c := s.sly(shadower)
+					s.shadowTarget(c, quarry, false, true, true)
+					before := c.GetSkillUseCount(string(skills.Skullduggery))
 
-				for range arrivals {
-					RoomChangeShadowFollow(moveEvent(shadower, false, shadowRoomA, shadowRoomB))
-				}
-
-				if got := c.GetSkillUseCount(string(skills.Skullduggery)) - before; got != arrivals {
-					t.Errorf("Skullduggery used %d times over %d arrivals, want one per roll on both outcomes", got, arrivals)
-				}
-				if shadowEnded(c) {
-					t.Fatal("a hidden arrival ended the shadow")
-				}
-				sensed := 0
-				for _, msg := range events.DrainQueuedMessagesForTest(shadowQuarryUser) {
-					if strings.Contains(msg, shadowSensedText) {
-						sensed++
+					for range arrivals {
+						follow.OnRoomChange(arrivalEvent(walk, shadower))
 					}
-				}
-				if quarry == shadowPlayer && (sensed == 0 || sensed == arrivals) {
-					t.Errorf("player quarry sensed %d of %d arrivals: both outcomes must occur", sensed, arrivals)
-				}
-				if quarry == shadowMob && sensed != 0 {
-					t.Errorf("a mob quarry's roll sent %d lines to a player", sensed)
-				}
-				if got := len(events.DrainQueuedMessagesForTest(shadowSlyUser)); got != 0 {
-					t.Errorf("the shadower read %d lines on a hidden arrival", got)
-				}
-			})
+
+					if got := c.GetSkillUseCount(string(skills.Skullduggery)) - before; got != arrivals {
+						t.Errorf("Skullduggery used %d times over %d arrivals, want one per roll on both outcomes", got, arrivals)
+					}
+					if shadowEnded(c) {
+						t.Fatal("a hidden arrival ended the shadow")
+					}
+					sensed := 0
+					for _, msg := range events.DrainQueuedMessagesForTest(shadowQuarryUser) {
+						if strings.Contains(msg, shadowSensedText) {
+							sensed++
+						}
+					}
+					if quarry == shadowPlayer && (sensed == 0 || sensed == arrivals) {
+						t.Errorf("player quarry sensed %d of %d arrivals: both outcomes must occur", sensed, arrivals)
+					}
+					if quarry == shadowMob && sensed != 0 {
+						t.Errorf("a mob quarry's roll sent %d lines to a player", sensed)
+					}
+					if got := len(events.DrainQueuedMessagesForTest(shadowSlyUser)); got != 0 {
+						t.Errorf("the shadower read %d lines on a hidden arrival", got)
+					}
+				})
+			}
 		}
 	}
 }
 
 // D4: a shadower that arrives in a room its quarry has already left gets no
 // check, and a stale shadower (no condition 87) arriving gets none either.
-func TestRoomChangeShadowFollow_ArrivalNeedsTheQuarryAndALiveShadow(t *testing.T) {
-	for _, shadower := range shadowKinds {
-		t.Run(string(shadower)+" shadower, quarry gone", func(t *testing.T) {
-			s := newShadowScene(t)
-			s.place(shadowPlayer, true, s.roomFar)
-			s.place(shadower, false, s.roomB)
-			c := s.sly(shadower)
-			s.shadowTarget(c, shadowPlayer, false, true, false) // not hidden: would be spotted
+func TestFollowShadow_ArrivalNeedsTheQuarryAndALiveShadow(t *testing.T) {
+	for _, walk := range []bool{false, true} {
+		for _, shadower := range shadowKinds {
+			t.Run(fmt.Sprintf("walk=%v, %s shadower, quarry gone", walk, shadower), func(t *testing.T) {
+				s := newShadowScene(t)
+				s.place(shadowPlayer, true, s.roomFar)
+				s.place(shadower, false, s.roomB)
+				c := s.sly(shadower)
+				s.shadowTarget(c, shadowPlayer, false, true, false) // not hidden: would be spotted
 
-			RoomChangeShadowFollow(moveEvent(shadower, false, shadowRoomA, shadowRoomB))
+				follow.OnRoomChange(arrivalEvent(walk, shadower))
 
-			if shadowEnded(c) || shadowCooldown(c) != 0 {
-				t.Error("an arrival without the quarry ended the shadow")
-			}
-		})
-		t.Run(string(shadower)+" shadower, stale", func(t *testing.T) {
-			s := newShadowScene(t)
-			s.place(shadowPlayer, true, s.roomB)
-			s.place(shadower, false, s.roomB)
-			c := s.sly(shadower)
-			s.shadowTarget(c, shadowPlayer, false, false, false)
+				if shadowEnded(c) || shadowCooldown(c) != 0 {
+					t.Error("an arrival without the quarry ended the shadow")
+				}
+			})
+			t.Run(fmt.Sprintf("walk=%v, %s shadower, stale", walk, shadower), func(t *testing.T) {
+				s := newShadowScene(t)
+				s.place(shadowPlayer, true, s.roomB)
+				s.place(shadower, false, s.roomB)
+				c := s.sly(shadower)
+				s.shadowTarget(c, shadowPlayer, false, false, false)
 
-			RoomChangeShadowFollow(moveEvent(shadower, false, shadowRoomA, shadowRoomB))
+				follow.OnRoomChange(arrivalEvent(walk, shadower))
 
-			if shadowCooldown(c) != 0 {
-				t.Error("a stale arrival started the spotted cooldown")
-			}
-			if userId, _ := actions.ShadowTargetOf(c); userId != shadowQuarryUser {
-				t.Error("the arrival pass touched a stale shadow; only the follow pass clears one")
-			}
-		})
-	}
-}
-
-// The listener is registered in place of the mob-only one.
-func TestRoomChangeShadowFollowIsRegistered(t *testing.T) {
-	src, err := os.ReadFile("hooks.go")
-	if err != nil {
-		t.Fatalf("reading hooks.go: %v", err)
-	}
-	if !strings.Contains(string(src), "events.RegisterListener(events.RoomChange{}, RoomChangeShadowFollow)") {
-		t.Error("hooks.go no longer registers RoomChangeShadowFollow on RoomChange")
+				if shadowCooldown(c) != 0 {
+					t.Error("a stale arrival started the spotted cooldown")
+				}
+				if userId, _ := actions.ShadowTargetOf(c); userId != shadowQuarryUser {
+					t.Error("the arrival check touched a stale shadow; only a quarry leaving by an exit clears one")
+				}
+			})
+		}
 	}
 }

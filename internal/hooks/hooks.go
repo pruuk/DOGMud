@@ -47,8 +47,8 @@ func RegisterListeners() {
 	events.RegisterListener(events.RoomChange{}, CleanupEphemeralRooms)
 	events.RegisterListener(events.RoomChange{}, MobRoomChangeKnowledgeObservers)
 	events.RegisterListener(events.RoomChange{}, MobRoomChangeFactsAutoWithdraw)
-	events.RegisterListener(events.RoomChange{}, RoomChangeShadowFollow)
-	// The follow engine (internal/follow): RoomChange, PlayerDespawn,
+	// The follow engine (internal/follow): RoomChange (steps, and the shadow
+	// arrival check, in the slot the shadow hook held), PlayerDespawn,
 	// MobDeath, MobIdle (first) and NewRound.
 	follow.RegisterListeners()
 	events.RegisterListener(events.RoomChange{}, PresencePlayerEntry)

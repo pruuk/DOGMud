@@ -14,7 +14,7 @@ import (
 var catchUps = map[Who]step{}
 
 // mayCatchUp: followers of a player leader, of kinds follow and party
-// (players) and charmed (a helper, answer 5); F3 adds unsensed shadowers.
+// (players) and charmed (a helper, answer 5); F3c adds unsensed shadowers.
 func mayCatchUp(w Who, s step) bool {
 	if s.leader.UserId == 0 {
 		return false
