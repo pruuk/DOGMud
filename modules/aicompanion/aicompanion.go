@@ -94,8 +94,6 @@ type controller struct {
 	lastPastime   int64           // last time it found something to do with itself
 	lastGearUp    int64           // last time it sorted its gear out
 	lastSneakTry  uint64          // round it last tried to slip into the shadows
-	followPending bool            // a follow step is on its way and not yet taken
-	followSince   uint64          // the round that step was issued
 	calledAt      uint64          // the round its owner last called it back by name
 	lastErrand    string          // what the last trip was for, so an idle wander is not lingered over
 
@@ -627,7 +625,6 @@ func (m *AICompanionModule) registerCommands() {
 	mobcommands.RegisterCommand(cmdCompanionTakeout, mobCompanionTakeout, false)
 	mobcommands.RegisterCommand(cmdCompanionUnlock, mobCompanionUnlock, false)
 	mobcommands.RegisterCommand(cmdCompanionBuy, mobCompanionBuy, false)
-	mobcommands.RegisterCommand(cmdCompanionFollow, mobCompanionFollow, false)
 
 	// The help pages are mounted with the commands they describe.
 	if err := m.plug.AttachFileSystem(helpFiles); err != nil {

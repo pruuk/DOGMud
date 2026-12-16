@@ -1857,33 +1857,6 @@ func TestRomanceClockAndLapsedProposal(t *testing.T) {
 	}
 }
 
-func TestFollowDelayBounds(t *testing.T) {
-	c := buildConfig(nil)
-	if !c.FollowOnFoot || c.FollowDelayMin != 0.15 || c.FollowDelayMax != 0.45 {
-		t.Fatalf("following on foot defaults: %v %v-%v", c.FollowOnFoot, c.FollowDelayMin, c.FollowDelayMax)
-	}
-	wild := buildConfig(func(k string) any {
-		switch k {
-		case `FollowDelayMin`:
-			return -1.0
-		case `FollowDelayMax`:
-			return 30.0
-		}
-		return nil
-	})
-	if wild.FollowDelayMin != 0 || wild.FollowDelayMax != 3 {
-		t.Fatalf("a companion should never be more than a few seconds behind: %v-%v", wild.FollowDelayMin, wild.FollowDelayMax)
-	}
-	if reversed := buildConfig(func(k string) any {
-		if k == `FollowDelayMax` {
-			return 0.05
-		}
-		return nil
-	}); reversed.FollowDelayMax < reversed.FollowDelayMin {
-		t.Fatal("a max below the min must not invert the pause")
-	}
-}
-
 func TestSwitchedOffTheModuleDoesNothing(t *testing.T) {
 	off := &AICompanionModule{cfg: Config{}, ctrls: map[int]*controller{}}
 	if off.cfg.Enabled {

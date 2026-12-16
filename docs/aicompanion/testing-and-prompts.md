@@ -259,13 +259,13 @@ last of the bread under Thornwall, and said nothing about it."
 
 ## Following
 
-She is not carried along with her owner. When they walk out through a door,
-she waits a moment (`FollowDelayMin` to `FollowDelayMax`, about a quarter of
-a second) and then takes the same way herself, so the rooms either side see
-an ordinary departure and arrival rather than her materialising beside them.
-Anything that is not walking (a portal, a ferry, a locked or secret door,
-being pulled out of a fight) is left to the engine, which moves her the old
-way. `FollowOnFoot: false` restores the instant follow.
+The engine walks her in after her owner, as it does every companion. When
+they walk out through a door she takes the same way herself a moment later,
+so the rooms either side see an ordinary departure and arrival rather than
+her materialising beside them. A move that is not a walk (a portal, a
+ferry, a recall) brings her along at once through the engine's carry. If
+something takes her away from her owner, such as being swept out of a
+fight, the module itself brings her back. There is no delay setting.
 
 ## When the owner is sneaking
 

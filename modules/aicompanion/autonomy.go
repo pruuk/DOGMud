@@ -76,7 +76,6 @@ func (m *AICompanionModule) perceive(c *controller, u *users.UserRecord, round u
 		}
 		c.lastRoomId = mob.Character.RoomId
 		c.seenKeys = sc.keysAbove(0)
-		c.followPending = false
 		c.bumpWorld()
 		c.dirty = true
 		if room := rooms.LoadRoom(mob.Character.RoomId); room != nil {
@@ -604,13 +603,14 @@ func (m *AICompanionModule) receiveGold(c *controller, mob *mobs.Mob, u *users.U
 	c.push(stimulus{Kind: `gift`, Speaker: giver, Text: `some gold`, FromOwner: fromOwner, AskerUserId: u.UserId})
 }
 
-// holdFollow reports that the engine should not carry a companion along
-// with its owner. There are two reasons: the owner is moving in secret and
-// a second pair of footsteps would give them away, or the companion is
-// walking after them under her own feet a moment later (followOnFoot). The
-// engine asks this before it moves each companion (companionai.HoldPosition),
-// and only the bonded companion this module drives is ever held: any other
-// companion of the same owner answers false and follows as it always has.
+// holdFollow reports that the engine should not walk a companion after its
+// owner: the owner is moving in secret and a second pair of footsteps would
+// give them away. It holds the driven bonded companion while its owner
+// sneaks; otherwise the engine walks her. It has no side effect and queues
+// nothing. The engine asks this before it moves each companion
+// (companionai.HoldPosition), and only the bonded companion this module
+// drives is ever held: any other companion of the same owner answers false
+// and follows as it always has.
 func (m *AICompanionModule) holdFollow(userId int, mobInstanceId int) bool {
 	if !m.cfg.Enabled {
 		return false
@@ -624,10 +624,7 @@ func (m *AICompanionModule) holdFollow(userId int, mobInstanceId int) bool {
 		return false
 	}
 	if !u.Character.IsHidden() || !m.cfg.HoldWhenSneaking {
-		// Not sneaking (or the server does not care): she may still be held
-		// back a moment so she walks in after her owner rather than
-		// appearing beside them.
-		return m.followOnFoot(c, u)
+		return false
 	}
 	// A companion that got out of sight itself can come along: two shadows
 	// are no worse than one. One that could not keeps still instead.
@@ -678,44 +675,4 @@ func (m *AICompanionModule) noteRevive(c *controller, mob *mobs.Mob) {
 		return
 	}
 	c.ownerWasDown = u.Character.Health <= 0
-}
-
-// followOnFoot is the companion walking after her owner rather than being
-// carried along with them. When the room they have just left has a way out
-// leading where they went, she takes it herself a quarter of a second
-// later, which puts an ordinary "leaves" and "enters" in the room and lets
-// everyone see her come in. Anything the engine would have to do for her
-// (a portal, a ferry, a locked door, being dragged out of a fight) is left
-// to the engine: this reports false and the owner's companions are moved
-// the old way.
-func (m *AICompanionModule) followOnFoot(c *controller, u *users.UserRecord) bool {
-	if !m.cfg.FollowOnFoot {
-		return false
-	}
-	// A step is already on its way. Rather than queue a second one, let the
-	// engine carry her: the step in flight will find her somewhere other
-	// than where it set off from and do nothing.
-	if c.followPending && util.GetRoundCount()-c.followSince < 3 {
-		return false
-	}
-	mob := mobs.GetInstance(c.instanceId)
-	if mob == nil || mob.Character.IsInCombat() || mob.Character.RoomId == u.Character.RoomId {
-		return false
-	}
-	here := rooms.LoadRoom(mob.Character.RoomId)
-	if here == nil {
-		return false
-	}
-	exitName := here.FindExitTo(u.Character.RoomId)
-	if exitName == `` || !safeExitName(exitName) {
-		return false // they did not walk: whatever took them, it takes her too
-	}
-	if info, ok := here.GetExitInfo(exitName); ok && (info.Lock.IsLocked() || info.Secret) {
-		return false
-	}
-	lo, hi := m.cfg.FollowDelayMin, m.cfg.FollowDelayMax
-	delay := lo + (hi-lo)*float64(util.Rand(101))/100.0
-	mob.Command(fmt.Sprintf(`%s %d %d`, cmdCompanionFollow, here.RoomId, u.Character.RoomId), delay)
-	c.followPending, c.followSince = true, util.GetRoundCount()
-	return true
 }
