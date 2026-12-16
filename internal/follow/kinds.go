@@ -1,8 +1,6 @@
 package follow
 
 import (
-	"github.com/GoMudEngine/GoMud/internal/actions"
-	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -32,27 +30,29 @@ type Follower struct {
 // FollowersOf is everyone in room who would move with leader, each listed
 // once under its first kind.
 func FollowersOf(leader Who, room *rooms.Room) []Follower {
+	var out []Follower
+	for _, w := range occupants(room) {
+		if w == leader {
+			continue
+		}
+		if k, ok := kindOf(w, leader); ok {
+			out = append(out, Follower{Who: w, Kind: k})
+		}
+	}
+	return out
+}
+
+// occupants is everyone in room, players then mobs (nil for no room).
+func occupants(room *rooms.Room) []Who {
 	if room == nil {
 		return nil
 	}
-	var out []Follower
+	var out []Who
 	for _, uid := range room.GetPlayers(rooms.FindAll) {
-		w := Who{UserId: uid}
-		if w == leader {
-			continue
-		}
-		if k, ok := kindOf(w, leader); ok {
-			out = append(out, Follower{Who: w, Kind: k})
-		}
+		out = append(out, Who{UserId: uid})
 	}
 	for _, mid := range room.GetMobs(rooms.FindAll) {
-		w := Who{MobInstanceId: mid}
-		if w == leader {
-			continue
-		}
-		if k, ok := kindOf(w, leader); ok {
-			out = append(out, Follower{Who: w, Kind: k})
-		}
+		out = append(out, Who{MobInstanceId: mid})
 	}
 	return out
 }
@@ -112,15 +112,6 @@ func kindOf(w, leader Who) (Kind, bool) {
 	return 0, false
 }
 
-// shadowsLive: c holds a live shadow (condition 87) on leader and is hidden,
-// the shadowers the shadow hook steps (P21). A revealed shadower falls through
-// to its other kinds (spec 1.1).
-func shadowsLive(c *characters.Character, leader Who) bool {
-	uid, mid := actions.ShadowTargetOf(c)
-	names := (leader.UserId > 0 && uid == leader.UserId) || (leader.MobInstanceId > 0 && mid == leader.MobInstanceId)
-	return names && c.HasCondition(actions.ShadowingConditionId) && c.IsHidden()
-}
-
 // isCompanionOf is the only test for "is a companion" in the engine (spec
 // 1.2): a player owner, the mob in the owner's Companions, and charmed to them.
 func isCompanionOf(owner Who, m *mobs.Mob) bool {
@@ -160,8 +151,8 @@ func LeaderOf(w Who) (Who, Kind, bool) {
 	if c == nil {
 		return Who{}, 0, false
 	}
-	if uid, mid := actions.ShadowTargetOf(c); (uid > 0 || mid > 0) && shadowsLive(c, Who{UserId: uid, MobInstanceId: mid}) {
-		return Who{UserId: uid, MobInstanceId: mid}, KindShadow, true
+	if q, _ := shadowTarget(c); q != (Who{}) && shadowsLive(c, q) {
+		return q, KindShadow, true
 	}
 	if w.UserId > 0 {
 		if p := parties.Get(w.UserId); p != nil && p.LeaderUserId > 0 && p.LeaderUserId != w.UserId && p.IsMember(w.UserId) {

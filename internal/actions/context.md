@@ -484,8 +484,7 @@ shadowing is following):
   leader through a secret exit learns it, when the follow step is issued so
   the step passes the follower's own rule. Called by the step rule in
   `internal/follow` (`stepFollower`, for party, `follow` and charmed
-  followers) and the player shadower in
-  `hooks/RoomChange_ShadowFollow.go`.
+  followers and shadowers).
 - `NPCMayFollowThrough(c, room, exitName, leaderUserId)`: an NPC takes an
   exit it knows; at a secret one it has not found it learns it and goes on
   behind a mob leader (plan D17) or the player who charmed it, and any other
@@ -2003,9 +2002,9 @@ all by the same rules (player/mob parity slice 6).
 - **Start:** stores the quarry (read back with `ShadowTargetOf`), applies
   `ShadowingConditionId` (condition 87, 25 rounds), sends the start line, and
   runs `ShadowSenseRoll`: `Detected` reports it; the shadow starts either way.
-- **Following:** `hooks.RoomChangeShadowFollow` moves the shadower after its
-  quarry on any named-exit move and runs the arrival check. This package owns
-  no follow logic.
+- **Following:** the follow engine (`internal/follow/shadow.go`) moves the
+  shadower after its quarry when the quarry walks out through an exit and runs
+  the arrival check. This package owns no follow logic.
 - **`ShadowSenseRoll(shadower, target Actor, room *rooms.Room) bool`** is the
   one shadow contest: the target's `CalcDetectionScore` (as attacker) against
   the shadower's `CalcSneakScoreVsObserver` times its `SightMult`, through
@@ -2611,7 +2610,7 @@ tell you. `FireResult.Chambered` carries the auto-reload's outcome, and its
 - `internal/baubles`: Bauble catalog records, for pricing and marking sales (`sell_bauble.go`)
 - `internal/conditions` — Condition system (Hidden condition for Sneak/Shadow)
 - `internal/skills` — Skill progression and names
-- `internal/hooks`: `RoomChangeShadowFollow` moves a shadower after its quarry (Shadow sets the state it reads)
+- `internal/follow`: `shadow.go` moves a shadower after its quarry (Shadow sets the state it reads)
 
 ---
 

@@ -2279,39 +2279,22 @@ guard the registration.
 
 ### The follow engine (`internal/follow`)
 
-`RegisterListeners()` in `hooks.go` calls `follow.RegisterListeners()` beside
-the shadow hook. That registers the follow engine's `RoomChange`,
+`RegisterListeners()` in `hooks.go` calls `follow.RegisterListeners()`. That
+registers the follow engine's `RoomChange`,
 `PlayerDespawn`, `MobDeath`, `MobIdle` and `NewRound` listeners; the package
 registers nothing in `init`. See `internal/follow/context.md`.
 
-### RoomChange_ShadowFollow.go
+### Shadowing (moved to the follow engine)
 
-Registered as a `RoomChange` event listener (player/mob parity slice 6); it
-replaced a loop in `usercommands/go.go` and `MobRoomChange_ShadowFollow.go`,
-which moved only player shadowers. `RoomChangeShadowFollow` runs two passes:
-
-- **Follow.** `actions.FollowExitTo` resolves the exit's map key (room,
-  mutator and temporary exits; never a temporary exit's title), preferring
-  the exit the mover could have used, so a shadower never learns a secret
-  exit the mover did not take (#781). No exit (a teleport): nothing.
-  Otherwise every player and mob in the old room whose
-  `actions.ShadowTargetOf` names the mover is checked: no condition 87 means
-  stale, `actions.ClearShadow`; not hidden, it stays; else it queues the exit
-  through one `Command` call (users and mobs share the signature). At a
-  secret exit (#781, rulings 2 and 13, shadowing is following) a player
-  shadower learns it first (`actions.LearnSecretExitFollowing`); a mob
-  shadower answers to `actions.NPCMayFollowThrough`, and one that may not
-  take it drops the shadow quietly (`actions.DropShadow`: no cooldown, no
-  line), so nothing hints at the exit. Tests:
-  `RoomChange_ShadowFollow_secret_test.go`.
-- **Arrival.** When the mover has a live shadow whose quarry is in the room
-  it entered: not hidden, `actions.EndShadow` with "You've been spotted --
-  your shadow ends."; still hidden, `actions.ShadowSenseRoll` in that room.
-
-It reads `IsHidden()` live, never `RoomChange.Unseen`: listeners run after the
-moving command returns, so entry detection has already run.
-`TestRoomChangeShadowFollowIsRegistered` reads `hooks.go`, and
-`shadow_follow_guard_test.go` keeps it the only follow site.
+`RoomChange_ShadowFollow.go` is gone (follow plan F3a). Shadowing is kind
+shadow on the follow engine: the step, the lost-sight end, the quiet drop at a
+secret exit, the stale clear and the arrival check live in
+`internal/follow/shadow.go` and `internal/follow/step.go` (see
+`internal/follow/context.md`, section Shadow). This package keeps the tests:
+`follow_shadow_test.go`, `follow_shadow_secret_test.go` and
+`follow_engine_shadow_test.go` (the handoff test).
+`internal/guards/shadow_follow_guard_test.go` keeps the engine's `shadow.go`
+the only follow site.
 
 ### Scheduler observer (in `validate.go` + `mobs.go`)
 
@@ -2762,7 +2745,8 @@ lives in `internal/justice`; `TestArrestStampLapseIsRegistered` reads
 ## Files: one handler per file
 
 139 non-test files (recounted for parity slice 6, which replaced
-`MobRoomChange_ShadowFollow.go` with `RoomChange_ShadowFollow.go`). The
+`MobRoomChange_ShadowFollow.go` with `RoomChange_ShadowFollow.go`, since
+deleted by follow plan F3a; the count was not redone). The
 filename **is** the index. Each is named for the event it handles and the job
 it does, so `NewRound_IdleMobs.go` is the idle-mob step of the new-round
 event.

@@ -71,6 +71,14 @@ func partyMemberLine(user *users.UserRecord, sight messaging.SightDecision) stri
 // cannot see them go (owner ruling 2026-10-17); they stay in the party.
 const PartyLostLine = `You can't see where the party leader went, so you stay here.`
 
+// ShadowSpottedLine is what a shadower reads when it arrives in its quarry's
+// room no longer hidden.
+const ShadowSpottedLine = "You've been spotted. Your shadow ends."
+
+// ShadowLostSightLine is what a player shadower reads when it cannot see its
+// quarry leave (answer 3; the words approved with answer 9).
+const ShadowLostSightLine = "You lose sight of your quarry. Your shadow ends."
+
 // sendLostLine tells a player follower who could not see the leader leave that
 // they stay where they are. The follow is kept (owner 2026-12-15).
 func sendLostLine(u *users.UserRecord, kind Kind, leader *characters.Character, leaderIsMob bool) {

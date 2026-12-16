@@ -6,9 +6,9 @@
 else moved. It replaced `modules/follow` and Go's own party loop (spec
 `docs/superpowers/specs/2026-12-14-follow-unification-design.md`). F1a steps
 two kinds, `follow <name>` and party. F2a adds charmed (a hired helper) and F2b
-adds companion. The other kinds (shadow, NPC party, pack) are listed by
-`FollowersOf` and `LeaderOf` but not stepped on a walk yet: F3 and F4 move them
-in. On a flee, one exception: `fleeFollowers` steps the fleer's companions.
+adds companion, and F3a adds shadow. The other kinds (NPC party, pack) are
+listed by `FollowersOf` and `LeaderOf` but not stepped on a walk yet: F4
+moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's companions.
 
 ## Files and exported surface
 
@@ -22,15 +22,18 @@ in. On a flee, one exception: `fleeFollowers` steps the fleer's companions.
   `KindCompanion`, `KindCharmed`, `KindFollow`, `KindNPCParty`, `KindPack`
   (spec order); `Follower` (`Who`, `Kind`); `FollowersOf(leader, room)`, each
   follower listed once under its first kind; `LeaderOf(w)`, who `w` follows and
-  why, in `kindOf` order (a live shadow target first, then the party leader).
-- `step.go`: `OnRoomChange`, the step rule; `StepRefused(w)`, which clears a
+  why, in `kindOf` order (a live shadow target first, then the party leader);
+  `occupants(room)`, the players and mobs in a room as `Who` values.
+- `shadow.go`: the shadow helpers (see Shadow below).
+- `step.go`: `OnRoomChange`, the step rule (`stepAfter`, then `shadowArrival`); `StepRefused(w)`, which clears a
   follower's pending step when a `Go` ends without moving. Private
   `stepFollower` and `dispatchStep`.
 - `follow.go`: `FollowUser` and `FollowMob`, the bodies of the `follow`
   command (`usercommands.Follow` and `mobcommands.Follow` are shells over
   them); `PartyLostLine`, the line a party member reads when it cannot see its
   leader go. Every follow line lives in this file (the narration guard keys
-  them here).
+  them here), and the two shadow lines `ShadowSpottedLine` and
+  `ShadowLostSightLine`.
 - `catchup.go`: the one-room catch-up (spec 1.5a). `catchUps` holds one
   record per follower (a `step`: leader, exit, from and to rooms; memory only).
   `mayCatchUp` (players following player leaders, kinds follow and party),
@@ -65,13 +68,16 @@ in. On a flee, one exception: `fleeFollowers` steps the fleer's companions.
   only the fleer's companions still in the old room (`fleeFollowers`, by
   `isCompanionOf`, held or not, fighting or not), as kind companion, with no
   catch-up.
+- `steppedKinds` holds the kinds `stepFollower` moves on a walk: shadow,
+  follow, party, companion and charmed.
 - Kind charmed is stepped on a walk by `stepFollower` (`steppedKinds`). A
   charmed helper that is fighting is not dispatched; it gets a catch-up
   record instead and goes after its player once it is no longer fighting.
 - Only a choice (`follow stop`, `follow lose`) or leaving the game (player
   despawn, mob death) ends a link. A follower who cannot go (a player who
   cannot see the leader leave, an NPC at a secret exit it has not found) stays
-  where it is and keeps the link.
+  where it is and keeps the link. The exception is a shadow: lost sight ends a
+  player's shadow, and a mob refused a secret exit drops it.
 - One pending step per follower. `dispatchStep` is the single function that
   issues a step, and stamps it with the round it is issued in (a catch-up
   reuses the leader's walk, so the backstop must not count from that walk);
@@ -92,6 +98,28 @@ in. On a flee, one exception: `fleeFollowers` steps the fleer's companions.
   with `kindOf`) or either leaves the game; dropping never ends the link.
 - The step uses `Room.DepartureSight`, so the leader's own light counts.
 - Party events (invite, loot rule) never touch a `follow` link.
+
+## Shadow
+
+- `shadow.go` holds the helpers: `shadowTarget` (the engine's one
+  `actions.ShadowTargetOf` read), `shadowsLive`, `clearStaleShadows`,
+  `loseShadowToSight`, `dropShadowAtExit`, `shadowArrival` and `actorIn`.
+  Shadow state stays in `internal/actions`; this file only calls it.
+- Kind shadow is stepped on a walk by `stepFollower` (`steppedKinds`). Walks
+  only: a flee or any other move steps no shadower.
+- A player shadower who cannot see its quarry leave loses the shadow:
+  `loseShadowToSight` ends it with `ShadowLostSightLine` and the cooldown. A
+  shadower is never broken off by a menu.
+- A mob shadower refused a secret exit (`actions.NPCMayFollowThrough`) drops
+  the shadow quietly (`dropShadowAtExit`: no line, no cooldown).
+- Stale shadows (condition 87 gone) naming a quarry that walks or flees out by
+  an exit (other moves return earlier) are cleared by `clearStaleShadows`.
+- The arrival check runs on every move, after the step (`OnRoomChange` calls
+  `shadowArrival`): a shadower no longer hidden when it reaches its quarry's
+  room ends the shadow with `ShadowSpottedLine`; a hidden one makes the quarry
+  roll `actions.ShadowSenseRoll`.
+- Tests: `internal/hooks/follow_shadow_test.go`,
+  `follow_shadow_secret_test.go` and `follow_engine_shadow_test.go`.
 
 ## Companions
 
