@@ -87,9 +87,11 @@ func RelayOrigin() string
 - `RespawnBonded` is called by the aicompanion module when a fallen bonded
   companion has recovered. `internal/hooks` installs the implementation
   (`RespawnBondedCompanion`), because it owns `applyCompanionState`.
-- `HoldPosition` is called by `internal/follow` once per companion
-  per owner move (the walk's step, `carryCompanions` and `RejoinCompanions`),
-  with that companion's mob instance.
+- `HoldPosition` is called by `internal/follow` with a companion's mob
+  instance: once per companion per owner move (the walk's step,
+  `trackAwayCompanions`, `carryCompanions`, `RejoinCompanions`), once per
+  companion swept (`SweptAway`), and once per catch-up record every round
+  (`sweepTracks`). It must be a pure question with no side effect.
   The aicompanion module installs `holdFollow`, which holds only the bonded
   companion it drives, and only while its owner sneaks; the hold has no
   side effect and queues nothing. Every other companion of the same owner

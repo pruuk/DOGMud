@@ -39,8 +39,10 @@ type BondedFunc func(mobInstanceId int) bool
 // mobInstanceId, should not follow them just now: the usual case is an owner
 // moving in secret, where a bonded companion padding along behind would give
 // them away. It leaves that companion where it is until the owner comes back
-// or stops sneaking. It is asked once per companion, so an ordinary companion
-// the handler does not drive keeps following.
+// or stops sneaking. internal/follow asks it once per companion at each owner
+// move, at each sweep, and once per catch-up record every round, so it must
+// be a pure question with no side effect. An ordinary companion the handler
+// does not drive answers false and keeps following.
 type HoldFunc func(userId int, mobInstanceId int) bool
 
 // SnapshotFunc copies a user's fielded bonded companion's live state (gear,

@@ -1067,12 +1067,19 @@ func TestCompanionSweep_RejoinsMidFightAtTheWait(t *testing.T) {
 }
 
 // Decisions table: the sweep drops the companion's pending step, so its
-// catch-up starts at once. The exit that step queued may still run; the
-// record survives it, and the Wolf ends with its Owner.
+// catch-up starts at once. The exit that step queued still runs: here the
+// Owner walks west from room 2 to 1 and the Wolf is swept to room 3, whose
+// west exit leads to room 2, so the stale "west" walks the Wolf one room
+// that is not its Owner's. The record survives that walk, and the Wolf ends
+// with its Owner.
 func TestCompanionSweep_APendingStepIsDroppedAndTheRecordSurvives(t *testing.T) {
 	owner, wolf := companionTrackScene(t)
 	ownerTypes(t, owner, "east")
-	require.Equal(t, 2, owner.Character.RoomId, "fixture: the Owner walked")
+	pumpCompanions(t)
+	require.Equal(t, 2, wolf.Character.RoomId, "fixture: the Wolf walked in after its Owner")
+
+	ownerTypes(t, owner, "west")
+	require.Equal(t, 1, owner.Character.RoomId, "fixture: the Owner walked back")
 	require.True(t, follow.HasPendingStepForTest(wolfWho), "premise: the Wolf's step is queued")
 
 	PushCompanionsToRoom(owner, 3)
@@ -1081,6 +1088,8 @@ func TestCompanionSweep_APendingStepIsDroppedAndTheRecordSurvives(t *testing.T) 
 	require.True(t, follow.HasTrackForTest(wolfWho), "a catch-up record at once")
 
 	pumpCompanions(t)
+	require.Equal(t, 2, wolf.Character.RoomId, "premise: the stale \"west\" walked the Wolf one room, not to its Owner")
+	require.True(t, follow.HasTrackForTest(wolfWho), "the record survives the stale walk")
 	for i := 0; i < rejoinWait()-1 && wolf.Character.RoomId != owner.Character.RoomId; i++ {
 		companionRound(t)
 	}

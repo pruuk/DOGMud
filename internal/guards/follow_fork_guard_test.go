@@ -23,9 +23,10 @@ import (
 // internal/ and modules/, and main.go separately.
 func TestFollowFork_DeletedNamesStayDeleted(t *testing.T) {
 	const gmcpParty = "modules/gmcp/gmcp.Party.go"
-	pattern := regexp.MustCompile(`\bmovingWithParty\b|\bonPartyChange\b|\bloseSightOf\b|\bFollowLostLine\b|\bFollowModule\b|\bPartyFollowLostLine\b|\bTransportCompanions\b|\bCompanionTransportCallback\b|\bSetCompanionTransport\b|\bcompanionTransport\b|\bfollowOnFoot\b|\bmobCompanionFollow\b|["` + "`" + `]companion-follow["` + "`" + `]`)
+	pattern := regexp.MustCompile(`\bmovingWithParty\b|\bonPartyChange\b|\bloseSightOf\b|\bFollowLostLine\b|\bFollowModule\b|\bPartyFollowLostLine\b|\bTransportCompanions\b|\bCompanionTransportCallback\b|\bSetCompanionTransport\b|\bcompanionTransport\b|\bfollowOnFoot\b|\bmobCompanionFollow\b|["` + "`" + `]companion-follow["` + "`" + `]|\bFollowOnFoot\b|\bFollowDelayMin\b|\bFollowDelayMax\b|\bfollowPending\b|\bfollowSince\b`)
 	for _, probe := range []string{"func movingWithParty(", "hooks.TransportCompanions(", "hooks.CompanionTransportCallback", "rooms.SetCompanionTransport(", "var companionTransport",
-		"func (m *AICompanionModule) followOnFoot(", "func mobCompanionFollow(", "`companion-follow`", `"companion-follow"`} {
+		"func (m *AICompanionModule) followOnFoot(", "func mobCompanionFollow(", "`companion-follow`", `"companion-follow"`,
+		"FollowOnFoot bool", "asFloat(get(`FollowDelayMin`), 0.15)", "FollowDelayMax float64", "c.followPending = false", "followSince uint64"} {
 		if !pattern.MatchString(probe) {
 			t.Fatalf("probe: the pattern cannot match %q", probe)
 		}
