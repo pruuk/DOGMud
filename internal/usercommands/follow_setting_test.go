@@ -6,6 +6,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/follow"
+	"github.com/GoMudEngine/GoMud/internal/mobcommands"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/stretchr/testify/require"
@@ -151,6 +152,58 @@ func TestFollowersOff_ACharmedHelperStays(t *testing.T) {
 	walk(t, alice, "north")
 	require.Equal(t, 2, helper.Character.RoomId, "it walks again from the same room")
 }
+
+func TestFollowersOff_ANewFollowIsRefused(t *testing.T) {
+	_, bob, _ := followEngineScene(t)
+	setFollowers(t, 1, "off")
+	_, err := TryCommand("follow", "aliceia", bob.UserId, events.CmdTyped)
+	require.NoError(t, err)
+	told := pump(t)
+	require.Contains(t, told[2], "isn't taking followers right now.")
+	require.NotContains(t, told[1], "is following you")
+	_, _, ok := follow.LeaderOf(follow.Who{UserId: 2})
+	require.False(t, ok, "no follow started")
+}
+
+func TestFollowersOff_AnExistingFollowerIsToldItIsAlreadyFollowing(t *testing.T) {
+	_, bob, _ := followEngineScene(t)
+	startFollowing(t, bob, "aliceia")
+	setFollowers(t, 1, "off")
+	_, err := TryCommand("follow", "aliceia", bob.UserId, events.CmdTyped)
+	require.NoError(t, err)
+	told := pump(t)
+	require.Contains(t, told[2], "You're already following")
+	require.NotContains(t, told[2], "isn't taking followers right now.")
+}
+
+func TestFollowersOff_AMobFollowIsRefusedSilently(t *testing.T) {
+	followEngineScene(t)
+	setFollowers(t, 1, "off")
+	m := mobs.GetInstance(100) // placed as TestFollowEngine_ARootedMobFollowerStaysAndKeepsTheLink does
+	require.NotNil(t, m)
+	m.Character.RoomId = 1
+	rooms.LoadRoom(1).AddMob(100)
+	// A route of its own, which a refused follow must leave as it was.
+	m.Path.SetPath([]mobs.PathRoom{offTestStep{exit: "north", room: 2}}, false)
+	t.Cleanup(m.Path.Clear)
+	_, err := mobcommands.TryCommand("follow", "aliceia", m.InstanceId)
+	require.NoError(t, err)
+	told := pump(t)
+	_, _, ok := follow.LeaderOf(follow.Who{MobInstanceId: m.InstanceId})
+	require.False(t, ok)
+	require.NotContains(t, told[1], "is following you")
+	require.Equal(t, 1, m.Path.Len(), "the refused mob keeps its route")
+}
+
+// offTestStep is one step of a mob route (mobs.PathRoom).
+type offTestStep struct {
+	exit string
+	room int
+}
+
+func (s offTestStep) ExitName() string { return s.exit }
+func (s offTestStep) RoomId() int      { return s.room }
+func (s offTestStep) Waypoint() bool   { return false }
 
 // A one-room catch-up record Alice leads (spec 1.5a) is dropped at off. The
 // record is built through real play, as TestFollowEngine_CatchUpWhenTheFightEnds

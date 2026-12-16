@@ -332,6 +332,18 @@ func FollowUser(rest string, user *users.UserRecord, room *rooms.Room, flags eve
 		}
 	}
 
+	// Followers off refuses a new follow (spec section 2), after the
+	// "already following" check: a follower of a leader who turned it off
+	// is still following. The target's name hidden at the follower's sight.
+	if followersOff(followCommandTarget) {
+		if targetUser := followCommandTarget.User(); targetUser != nil {
+			name := targetUser.Character.Name
+			user.SendText(messaging.CategoryRefusal, messaging.CapitalizeStart(messaging.HideNames(
+				fmt.Sprintf(followersRefusedLine, `<ansi fg="username">`+name+`</ansi>`), []string{name}, followerSight)))
+		}
+		return true, nil
+	}
+
 	// Default behavior is follow
 	if followCommandTarget.UserId > 0 {
 
@@ -453,6 +465,12 @@ func FollowMob(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 
 		}
 
+		return true, nil
+	}
+
+	// Followers off refuses a new follow silently (spec section 2), before
+	// the path is cleared, so a refused mob is left as it was.
+	if followersOff(followCommandTarget) {
 		return true, nil
 	}
 
