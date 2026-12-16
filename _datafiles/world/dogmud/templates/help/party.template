@@ -24,6 +24,9 @@ When the party leader leaves a room, every member in that room follows,
 as long as they can see the leader go. The leader's own light counts, so
 a leader who carries a light can lead members who carry none.
 
+If your leader turns followers off, you stay where you are when they walk
+until they turn it back on.
+
 If you cannot go with the leader, you stay where you are and stay in
 the party, and you go with them again the next time they leave a room
 you are in. If they stop in the next room, you go after them as soon as

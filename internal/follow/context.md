@@ -40,7 +40,8 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
   `canWalk` (asks `actions.PlayerMoveBlock` silently), `keepCatchUp` (called
   from `step.go` when a step is refused or cleared by the backstop; keeps a
   record only if the follower cannot walk now, so a door refusal prints once),
-  `tryCatchUp`, `sweepCatchUps` and `dropCatchUps`. `follow.go` holds
+  `tryCatchUp`, `sweepCatchUps`, `dropCatchUps` and `dropCatchUpsLedBy`
+  (every record a leader leads; `dropCatchUps` calls it). `follow.go` holds
   `sendGoAfterLine`, the line printed when a catch-up fires.
 - `track.go`: the companions' catch-up (spec 1.5), separate from the
   one-room `catchUps`. `tracks` holds one record per companion (owner and
@@ -56,6 +57,8 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
   way back to you.") and `RejoinCompanions(userId)`, the bonded module's last
   resort. `endTrack` clears the record's route. `carryCompanions` is the one carry
   (see Companions below).
+- `setting.go`: the Followers setting on the engine (see Followers below):
+  `followersOff`, `FollowersSet`, `PartyJoined` and `PartyLeaderChanged`.
 - `listeners.go`: `RegisterListeners`, called from `hooks.RegisterListeners`.
   Registers `RoomChange`, `PlayerDespawn`, `MobDeath`, `MobIdle`, `NewRound`,
   `CombatStateChanged` (`onCombatStateChanged`) and `ConditionsTriggered`
@@ -165,6 +168,40 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
   (`companionai.Rejoin`, via `hooks.RejoinBondedCompanions`): every live
   companion not with its owner and not held rejoins now by `rejoinCompanion`.
 
+## Followers
+
+- `set followers off` (spec section 2; `usercommands.cmdSetFollowers`) holds
+  the player's party members, `follow` followers and charmed helpers where
+  they are when the player walks, and refuses a new `follow`; no link ends.
+  The setting is `characters.Character.FollowersOff`, read only through
+  `FollowersAreOff`.
+- `followersOff(leader)` in `setting.go` is the one gate: true for a player
+  leader whose `FollowersAreOff()` is true, never for a mob. Its consumers:
+  `stepAfter` (the walk loop skips every kind but companion and shadow),
+  `keepCatchUp` (keeps no one-room record), `tryCatchUp` (drops a record; defence
+  in depth), and the refusals in `FollowUser` (`followersRefusedLine`, after
+  the "already following" check) and `FollowMob` (silent, before
+  `mob.Path.Clear()`).
+- Companions are never held (owner, 2026-12-16): no function in `track.go`
+  asks the gate, so the carry, the companions' catch-up and
+  `RejoinCompanions` run as they do with Followers on. A hidden shadower keeps
+  stepping too, until F3c tells a sensed one from an unsensed one.
+- `FollowersSet(u)` runs after `set followers` flips the setting: at off it
+  ends every one-room catch-up the player leads (`dropCatchUpsLedBy`); party
+  members read `FollowersOffPartyLine` or `FollowersOnPartyLine`
+  (`CategoryGroup`), and player `follow` followers not in the party read
+  `followersOffFollowLine` or `followersOnFollowLine` (`CategoryEmote`, the
+  name hidden at their sight).
+- `PartyJoined(p, uid)` runs at a party join (`cmdPartyAccept`): the joiner
+  reads the off line when the leader has Followers off.
+  `PartyLeaderChanged(p, oldLeaderId)` runs at every leader change
+  (`cmdPartyLeave`, `cmdPartyKick`, `cmdPartyPromote`, `hooks.HandleLeave`):
+  when the old and new leader's settings differ, every member but the two
+  leaders reads the new leader's line, and the old leader, if still a member,
+  is treated as a joiner.
+- Tests: `internal/usercommands/follow_setting_test.go` and
+  `internal/hooks/companion_followers_off_test.go`.
+
 ## Guards and tests
 
 - Fork guard: `internal/guards/follow_fork_guard_test.go` fails if a follow
@@ -180,7 +217,14 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
   names no cause, and that in this package `actions.RelocateMobTo` is called
   only from `carryCompanions`, `actions.RunOffTo` only from `rejoinCompanion`
   and `tracks[...]` is written only in `startTrack` (and deleted only in
-  `endTrack`)).
+  `endTrack`)). For Followers: `FollowersOff` is touched only by
+  `characters/followers.go` and `usercommands/set.go`; `keepCatchUp`,
+  `tryCatchUp`, `stepAfter`, `FollowUser` and `FollowMob` ask
+  `followersOff`, which asks `FollowersAreOff`, and no function in `track.go`
+  asks either; every function outside `internal/parties` that calls
+  `.AcceptInvite(` calls `PartyJoined`, and one that calls `.Leave(` or
+  assigns `.LeaderUserId` calls `PartyLeaderChanged` (`partyEngineAllowed`
+  names the guild's `TransferLeader`).
 - Package tests use `follow.ResetForTest()` and
   `events.SwapListenersForTest()`, then `follow.RegisterListeners()`.
 - The end-to-end test pump is `pump` in
@@ -188,4 +232,5 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
   events through the listeners and queued commands through the command layer
   until nothing is left.
 - Help text: `_datafiles/world/dogmud/templates/help/follow.template`, checked
-  by `internal/templates/help_party_follow_test.go`.
+  by `internal/templates/help_party_follow_test.go`; the Followers setting is
+  also in `help set` and `help party`.

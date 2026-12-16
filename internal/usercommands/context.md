@@ -418,6 +418,24 @@ on goes through `(*users.UserRecord).TurnOnScreenReader`. `newcomerCombatVerbosi
 `start.go` picks the combat text level the newcomer route starts at: medium,
 except light for a screen reader user.
 
+`parseOnOff(args, current)` (`set.go`) is the one reader of a setting's on/off
+word: none toggles, `on` and `off` set, any other word is refused. It is shared
+by `cmdSetScreenReader` and `cmdSetFollowers`.
+
+#### **The Followers setting** (`set.go`, follow plan F3b)
+
+`set followers on|off` (a bare `set followers` toggles) is `cmdSetFollowers`,
+the only writer of `characters.Character.FollowersOff`. The same state prints
+"Followers are already ON." or "OFF." and changes nothing; a change prints
+"Followers toggled ON." or "OFF.", queues `events.UserSettingChanged` and calls
+`follow.FollowersSet(user)`, which sends the lines to the player's party and
+followers. The `set` screen shows a `followers` row (after `tips`) read
+through `FollowersAreOff`. The party join and leader change sites in
+`party.go` (`cmdPartyAccept`, `cmdPartyLeave`, `cmdPartyKick`,
+`cmdPartyPromote`) call `follow.PartyJoined` or `follow.PartyLeaderChanged`;
+a fork guard keeps it so. Tests: `follow_setting_test.go`. See
+`internal/follow/context.md`, "Followers".
+
 ### Special Features
 
 #### **Command Suggestions**

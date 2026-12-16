@@ -1112,6 +1112,14 @@ why the clearing lives here and not in each command (docs/baubles).
 ### Combat and Interaction Systems
 - **Kill/Death statistics** (`kdstats.go`): PvP and PvE combat tracking
 - **Charm system** (`charminfo.go`): Mind control and pet mechanics
+- **The Followers setting** (`followers.go`, follow plan F3b): the field
+  `FollowersOff` (`yaml:"followers_off,omitempty"`; the zero value is on, so
+  old saves need no migration) is written only by `set followers`
+  (`usercommands.cmdSetFollowers`) and read only by
+  `(*Character).FollowersAreOff()`, which every consumer asks (the follow
+  engine's gate `follow.followersOff`, the `set` screen's row). The fork
+  guard `internal/guards/follow_fork_guard_test.go` pins both. See
+  `internal/follow/context.md`, "Followers".
 - **Mob mastery** (`mobmastery.go`): Character proficiency with specific creature types
 - **Shop system** (`shop.go`): NPC merchant capabilities with restocking mechanics
 - **Combat health regen** (`resources.go`): `CombatHealthRegenPerRound()` is

@@ -3,6 +3,9 @@
 The <ansi fg="command">follow</ansi> command lets you walk with someone. When they leave the
 room, you go with them through the same exit.
 
+If they have turned followers off, you stay put when they walk, and a new
+follow is refused.
+
 <ansi fg="yellow">Usage: </ansi>
 
 ::rows
