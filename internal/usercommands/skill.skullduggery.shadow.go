@@ -15,8 +15,8 @@ import (
 /*
 Skullduggery Skill
 Level 3 - Shadow: follow a target between rooms while remaining hidden.
-When the target moves through an exit, the shadower moves with them
-(the follow engine, internal/follow/shadow.go). On each arrival the target may
+When the target walks out through an exit the shadower follows; a flee or any
+other move leaves it behind (the follow engine, internal/follow/shadow.go). On each arrival the target may
 sense the shadower (actions.ShadowSenseRoll). The shadow ends if the shadower
 arrives no longer hidden, or on "shadow stop" (actions.EndShadow). A player
 shadower who cannot see the target leave loses the shadow.

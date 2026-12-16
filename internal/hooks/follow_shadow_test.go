@@ -288,29 +288,42 @@ func TestFollowShadow_FollowPass(t *testing.T) {
 	}
 }
 
-// arrivalEvent is the shadower's own move from A to B: cause walk when walk
-// (its step landing), else cause other. The arrival check runs on every move.
-func arrivalEvent(walk bool, k shadowKind) events.RoomChange {
-	if walk {
-		return walkEvent(k, false, shadowRoomA, shadowRoomB)
+// arrivalCauses are the causes the arrival check runs under: it runs on every
+// move, so a walk (a step landing), a flee and any other move all reach it.
+var arrivalCauses = []events.MoveCause{events.CauseWalk, events.CauseFlee, events.CauseOther}
+
+// causeName names a cause for a subtest.
+func causeName(c events.MoveCause) string {
+	switch c {
+	case events.CauseWalk:
+		return "walk"
+	case events.CauseFlee:
+		return "flee"
 	}
-	return moveEvent(k, false, shadowRoomA, shadowRoomB)
+	return "other"
+}
+
+// arrivalEvent is the shadower's own move from A to B under the given cause.
+func arrivalEvent(cause events.MoveCause, k shadowKind) events.RoomChange {
+	evt := moveEvent(k, false, shadowRoomA, shadowRoomB)
+	evt.Cause = cause
+	return evt
 }
 
 // Arrival not hidden: the shadow ends with the cooldown, and a player
 // shadower reads the spotted line.
 func TestFollowShadow_ArrivalSpottedEndsTheShadow(t *testing.T) {
-	for _, walk := range []bool{false, true} {
+	for _, cause := range arrivalCauses {
 		for _, shadower := range shadowKinds {
 			for _, quarry := range shadowKinds {
-				t.Run(fmt.Sprintf("walk=%v, %s shadower, %s quarry", walk, shadower, quarry), func(t *testing.T) {
+				t.Run(fmt.Sprintf("cause=%s, %s shadower, %s quarry", causeName(cause), shadower, quarry), func(t *testing.T) {
 					s := newShadowScene(t)
 					s.place(quarry, true, s.roomB)
 					s.place(shadower, false, s.roomB)
 					c := s.sly(shadower)
 					s.shadowTarget(c, quarry, false, true, false) // live, NOT hidden
 
-					follow.OnRoomChange(arrivalEvent(walk, shadower))
+					follow.OnRoomChange(arrivalEvent(cause, shadower))
 
 					if !shadowEnded(c) {
 						t.Error("the spotted shadow did not end")
@@ -345,17 +358,17 @@ func TestFollowShadow_ArrivalSpottedEndsTheShadow(t *testing.T) {
 // wrongly treat the shadower as still hidden, rolling the sense check
 // instead of ending the shadow.
 func TestFollowShadow_ArrivalReadsHiddenLiveNotEventUnseen(t *testing.T) {
-	for _, walk := range []bool{false, true} {
+	for _, cause := range arrivalCauses {
 		for _, shadower := range shadowKinds {
 			for _, quarry := range shadowKinds {
-				t.Run(fmt.Sprintf("walk=%v, %s shadower, %s quarry", walk, shadower, quarry), func(t *testing.T) {
+				t.Run(fmt.Sprintf("cause=%s, %s shadower, %s quarry", causeName(cause), shadower, quarry), func(t *testing.T) {
 					s := newShadowScene(t)
 					s.place(quarry, true, s.roomB)
 					s.place(shadower, false, s.roomB)
 					c := s.sly(shadower)
 					s.shadowTarget(c, quarry, false, true, false) // live, NOT hidden (revealed since the event was stamped)
 
-					evt := arrivalEvent(walk, shadower)
+					evt := arrivalEvent(cause, shadower)
 					evt.Unseen = true // stale: was hidden when queued, no longer hidden now
 
 					follow.OnRoomChange(evt)
@@ -378,10 +391,10 @@ func TestFollowShadow_ArrivalReadsHiddenLiveNotEventUnseen(t *testing.T) {
 // the shadow sense tests in internal/actions).
 func TestFollowShadow_ArrivalHiddenRollsTheSense(t *testing.T) {
 	const arrivals = 200
-	for _, walk := range []bool{false, true} {
+	for _, cause := range arrivalCauses {
 		for _, shadower := range shadowKinds {
 			for _, quarry := range shadowKinds {
-				t.Run(fmt.Sprintf("walk=%v, %s shadower, %s quarry", walk, shadower, quarry), func(t *testing.T) {
+				t.Run(fmt.Sprintf("cause=%s, %s shadower, %s quarry", causeName(cause), shadower, quarry), func(t *testing.T) {
 					s := newShadowScene(t)
 					s.place(quarry, true, s.roomB)
 					s.place(shadower, false, s.roomB)
@@ -390,7 +403,7 @@ func TestFollowShadow_ArrivalHiddenRollsTheSense(t *testing.T) {
 					before := c.GetSkillUseCount(string(skills.Skullduggery))
 
 					for range arrivals {
-						follow.OnRoomChange(arrivalEvent(walk, shadower))
+						follow.OnRoomChange(arrivalEvent(cause, shadower))
 					}
 
 					if got := c.GetSkillUseCount(string(skills.Skullduggery)) - before; got != arrivals {
@@ -423,29 +436,29 @@ func TestFollowShadow_ArrivalHiddenRollsTheSense(t *testing.T) {
 // D4: a shadower that arrives in a room its quarry has already left gets no
 // check, and a stale shadower (no condition 87) arriving gets none either.
 func TestFollowShadow_ArrivalNeedsTheQuarryAndALiveShadow(t *testing.T) {
-	for _, walk := range []bool{false, true} {
+	for _, cause := range arrivalCauses {
 		for _, shadower := range shadowKinds {
-			t.Run(fmt.Sprintf("walk=%v, %s shadower, quarry gone", walk, shadower), func(t *testing.T) {
+			t.Run(fmt.Sprintf("cause=%s, %s shadower, quarry gone", causeName(cause), shadower), func(t *testing.T) {
 				s := newShadowScene(t)
 				s.place(shadowPlayer, true, s.roomFar)
 				s.place(shadower, false, s.roomB)
 				c := s.sly(shadower)
 				s.shadowTarget(c, shadowPlayer, false, true, false) // not hidden: would be spotted
 
-				follow.OnRoomChange(arrivalEvent(walk, shadower))
+				follow.OnRoomChange(arrivalEvent(cause, shadower))
 
 				if shadowEnded(c) || shadowCooldown(c) != 0 {
 					t.Error("an arrival without the quarry ended the shadow")
 				}
 			})
-			t.Run(fmt.Sprintf("walk=%v, %s shadower, stale", walk, shadower), func(t *testing.T) {
+			t.Run(fmt.Sprintf("cause=%s, %s shadower, stale", causeName(cause), shadower), func(t *testing.T) {
 				s := newShadowScene(t)
 				s.place(shadowPlayer, true, s.roomB)
 				s.place(shadower, false, s.roomB)
 				c := s.sly(shadower)
 				s.shadowTarget(c, shadowPlayer, false, false, false)
 
-				follow.OnRoomChange(arrivalEvent(walk, shadower))
+				follow.OnRoomChange(arrivalEvent(cause, shadower))
 
 				if shadowCooldown(c) != 0 {
 					t.Error("a stale arrival started the spotted cooldown")
@@ -482,6 +495,8 @@ func TestFollowShadow_APlayerShadowerThatCannotSeeTheQuarryGoLosesTheShadow(t *t
 				if strings.Contains(msg, follow.ShadowLostSightLine) {
 					lost++
 				}
+				// The ordinary lost-follow line (sendLostLine) must not also reach it.
+				require.NotContains(t, msg, "so you stay here", "no ordinary lost-follow line")
 			}
 			require.Equal(t, 1, lost, "the line once")
 			require.Empty(t, events.DrainQueuedMessagesForTest(shadowQuarryUser), "the quarry reads nothing")

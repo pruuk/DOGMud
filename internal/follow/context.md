@@ -7,8 +7,8 @@ else moved. It replaced `modules/follow` and Go's own party loop (spec
 `docs/superpowers/specs/2026-12-14-follow-unification-design.md`). F1a steps
 two kinds, `follow <name>` and party. F2a adds charmed (a hired helper) and F2b
 adds companion, and F3a adds shadow. The other kinds (NPC party, pack) are
-listed by `FollowersOf` and `LeaderOf` but not stepped on a walk yet: F3 and F4
-move them in. On a flee, one exception: `fleeFollowers` steps the fleer's companions.
+listed by `FollowersOf` and `LeaderOf` but not stepped on a walk yet: F4
+moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's companions.
 
 ## Files and exported surface
 
@@ -76,7 +76,8 @@ move them in. On a flee, one exception: `fleeFollowers` steps the fleer's compan
 - Only a choice (`follow stop`, `follow lose`) or leaving the game (player
   despawn, mob death) ends a link. A follower who cannot go (a player who
   cannot see the leader leave, an NPC at a secret exit it has not found) stays
-  where it is and keeps the link.
+  where it is and keeps the link. The exception is a shadow: lost sight ends a
+  player's shadow, and a mob refused a secret exit drops it.
 - One pending step per follower. `dispatchStep` is the single function that
   issues a step, and stamps it with the round it is issued in (a catch-up
   reuses the leader's walk, so the backstop must not count from that walk);
@@ -111,8 +112,8 @@ move them in. On a flee, one exception: `fleeFollowers` steps the fleer's compan
   shadower is never broken off by a menu.
 - A mob shadower refused a secret exit (`actions.NPCMayFollowThrough`) drops
   the shadow quietly (`dropShadowAtExit`: no line, no cooldown).
-- Stale shadows (condition 87 gone) naming a quarry that leaves by an exit are
-  cleared by `clearStaleShadows`.
+- Stale shadows (condition 87 gone) naming a quarry that walks or flees out by
+  an exit (other moves return earlier) are cleared by `clearStaleShadows`.
 - The arrival check runs on every move, after the step (`OnRoomChange` calls
   `shadowArrival`): a shadower no longer hidden when it reaches its quarry's
   room ends the shadow with `ShadowSpottedLine`; a hidden one makes the quarry

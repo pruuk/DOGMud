@@ -30,7 +30,9 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 // A flee steps the mover's companions alone (spec 1.6, answers 10 and 11). A
 // player's move with no exit carries their companions (spec 1.6, the one
 // carry); any other move steps no one. No move ends a link (owner
-// 2026-12-15).
+// 2026-12-15), except a shadow: it ends when a player shadower cannot see its
+// quarry leave, and a mob shadower refused a secret exit drops it (see
+// stepFollower).
 func stepAfter(evt events.RoomChange) {
 	mover := Who{UserId: evt.UserId, MobInstanceId: evt.MobInstanceId}
 	// The mover's own step, if it had one, has landed.
@@ -87,7 +89,7 @@ func stepAfter(evt events.RoomChange) {
 		return
 	}
 	// A stale shadow on the mover (condition gone) is cleared when its quarry
-	// leaves by an exit, as the shadow hook did (decisions table).
+	// walks or flees out by an exit (other moves return earlier).
 	clearStaleShadows(mover, fromRoom)
 	var followers []Follower
 	switch evt.Cause {

@@ -119,10 +119,12 @@ func TestShadowConditionIsNamedOnce(t *testing.T) {
 // in shadowTarget) and it queues no command of its own: a shadower's step goes
 // through the engine's dispatchStep, the one step every kind uses. Any other
 // production file that reads a shadow target and queues a command is a fork.
+// Every command internal/follow issues is pinned to dispatchStep and startTrack
+// by TestFollowFork_OneDispatchFunction in follow_fork_guard_test.go.
 func TestOneShadowFollowSite(t *testing.T) {
 	const site = "internal/follow/shadow.go"
 	target := regexp.MustCompile(`ShadowTargetOf\(`)
-	command := regexp.MustCompile(`\.Command(Flagged)?\(`) // a player step is CommandFlagged (step.go:178)
+	command := regexp.MustCompile(`\.Command(Flagged)?\(`) // a player step is CommandFlagged (dispatchStep in internal/follow/step.go)
 	seen := false
 	shadowGuardWalk(t, func(rel, code string) {
 		if rel == site {
