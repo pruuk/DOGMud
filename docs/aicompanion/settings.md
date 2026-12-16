@@ -260,13 +260,6 @@ RecoverArrowsMax: 0.8
 # How many of the world's recent notable happenings reach her when she is
 # somewhere with people to have heard them from. 0 = she hears no rumours.
 RoadTalkLines: 3
-# She walks after her owner rather than arriving with them: a moment's
-# pause, then she takes the same way out herself, so the room sees her leave
-# and enter like anyone else. Only when they actually walked; a portal, a
-# ferry or being pulled out of a fight still moves her the engine's way.
-FollowOnFoot: true
-FollowDelayMin: 0.15
-FollowDelayMax: 0.45
 # A player is asked, in as many words, before anything they say is sent to
 # OpenAI. Until they answer "i agree" their companion behaves as a plain one.
 # Turning this off means players are never told; think hard before you do.

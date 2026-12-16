@@ -91,8 +91,9 @@ func RelayOrigin() string
   per owner move (the walk's step, `carryCompanions` and `RejoinCompanions`),
   with that companion's mob instance.
   The aicompanion module installs `holdFollow`, which holds only the bonded
-  companion it drives (its owner sneaking, or it walking in on foot a
-  moment later); every other companion of the same owner follows as before.
+  companion it drives, and only while its owner sneaks; the hold has no
+  side effect and queues nothing. Every other companion of the same owner
+  follows as before.
 - `DrivesBonded(mobId)` is called by `internal/usercommands/dismiss.go`
   with the companion's mob template id. It is true only while a drives
   check is installed (`SetDrivesCheck`, which the aicompanion module does

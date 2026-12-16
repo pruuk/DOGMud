@@ -575,9 +575,10 @@ skills, health) is never in the mind file; it lives on the owner's
   from beside the owner, who is not fighting; the owner moving pulls the
   companion back through the follow engine (its walked step, or
   `follow.carryCompanions` for a move with no walk), which asks
-  `holdFollow` per companion; only the bonded companion is ever held (a
-  sneaking owner, or her walking in on foot), never another companion of
-  the same owner. After
+  `holdFollow` per companion; only the bonded companion is ever held (while
+  its owner sneaks; the hold has no side effect and queues nothing, and the
+  engine walks her in after her owner otherwise), never another companion
+  of the same owner. After
   `ErrandLingerRounds` apart it walks back by its own map; after
   `RescueRounds` (never fewer than `LostRounds`) with no known way it
   rejoins through `companionai.Rejoin`.

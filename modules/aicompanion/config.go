@@ -81,9 +81,6 @@ type Config struct {
 	StrangerDailyTokens          int
 	StrangerTokensPerOwner       int
 	HoldWhenSneaking             bool
-	FollowOnFoot                 bool
-	FollowDelayMin               float64
-	FollowDelayMax               float64
 	RoadTalkLines                int
 	ConversationSummaries        bool
 	ConversationGapSeconds       int
@@ -252,9 +249,6 @@ func buildConfig(get getter) Config {
 		StrangerDailyTokens:          asInt(get(`StrangerDailyTokens`), 50000),
 		StrangerTokensPerOwner:       asInt(get(`StrangerTokensPerOwner`), 100000),
 		HoldWhenSneaking:             true,
-		FollowOnFoot:                 true,
-		FollowDelayMin:               asFloat(get(`FollowDelayMin`), 0.15),
-		FollowDelayMax:               asFloat(get(`FollowDelayMax`), 0.45),
 		RoadTalkLines:                asInt(get(`RoadTalkLines`), 3),
 		ConversationSummaries:        true,
 		ConversationGapSeconds:       asInt(get(`ConversationGapSeconds`), 240),
@@ -294,9 +288,6 @@ func buildConfig(get getter) Config {
 	}
 	if v := get(`HoldWhenSneaking`); v != nil {
 		c.HoldWhenSneaking = asBool(v)
-	}
-	if v := get(`FollowOnFoot`); v != nil {
-		c.FollowOnFoot = asBool(v)
 	}
 	if v := get(`RecoverArrows`); v != nil {
 		c.RecoverArrows = asBool(v)
@@ -415,15 +406,6 @@ func buildConfig(get getter) Config {
 	}
 	if c.CombatReactionRounds < 1 {
 		c.CombatReactionRounds = 1
-	}
-	if c.FollowDelayMin < 0 {
-		c.FollowDelayMin = 0
-	}
-	if c.FollowDelayMax < c.FollowDelayMin {
-		c.FollowDelayMax = c.FollowDelayMin
-	}
-	if c.FollowDelayMax > 3 {
-		c.FollowDelayMax = 3
 	}
 	if c.RoadTalkLines < 0 {
 		c.RoadTalkLines = 0
