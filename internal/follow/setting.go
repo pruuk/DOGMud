@@ -90,12 +90,19 @@ func PartyJoined(p *parties.Party, uid int) {
 // line. The old leader, if still a member, is treated as a joiner: they read
 // the off line when the new leader has Followers off. An old leader no
 // longer loaded counts as on. A party the change disbanded, or one with no
-// leader, reads nothing.
+// leader, reads nothing. A new leader whose own setting is off reads
+// FollowersOffNewLeaderLine, since the setting may date from long ago and
+// the party now waits on it (owner, 2026-12-16, F3b review: "B").
 func PartyLeaderChanged(p *parties.Party, oldLeaderId int) {
 	if p == nil || p.LeaderUserId == 0 || p.LeaderUserId == oldLeaderId {
 		return
 	}
 	newOff := followersOff(Who{UserId: p.LeaderUserId})
+	if newOff {
+		if u := users.GetByUserId(p.LeaderUserId); u != nil {
+			u.SendText(messaging.CategoryGroup, FollowersOffNewLeaderLine)
+		}
+	}
 	if newOff != followersOff(Who{UserId: oldLeaderId}) {
 		for _, uid := range p.GetMembers() {
 			if uid == p.LeaderUserId || uid == oldLeaderId {

@@ -90,6 +90,10 @@ const (
 	followersRefusedLine   = "%s isn't taking followers right now."
 )
 
+// FollowersOffNewLeaderLine goes to a player who becomes party leader with
+// Followers off (owner, 2026-12-16, F3b review: "B").
+const FollowersOffNewLeaderLine = "Your followers are OFF: your party stays put when you leave."
+
 // sendLostLine tells a player follower who could not see the leader leave that
 // they stay where they are. The follow is kept (owner 2026-12-15).
 func sendLostLine(u *users.UserRecord, kind Kind, leader *characters.Character, leaderIsMob bool) {

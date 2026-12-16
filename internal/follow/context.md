@@ -200,8 +200,9 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
   follow the leader by `follow` (already held and already told).
   `PartyLeaderChanged(p, oldLeaderId)` runs at every leader change
   (`cmdPartyLeave`, `cmdPartyKick`, `cmdPartyPromote`, `hooks.HandleLeave`):
-  when the old and new leader's settings differ, every member but the two
-  leaders reads the new leader's line, and the old leader, if still a member,
+  a new leader with Followers off reads `FollowersOffNewLeaderLine`
+  (owner, 2026-12-16); when the old and new leader's settings differ, every
+  member but the two leaders reads the new leader's line, and the old leader, if still a member,
   is treated as a joiner.
 - Tests: `internal/usercommands/follow_setting_test.go` and
   `internal/hooks/companion_followers_off_test.go`.

@@ -408,8 +408,18 @@ func TestFollowersOff_PartyLinesAtALeaderChange(t *testing.T) {
 					require.Equal(t, 1, strings.Count(told[3], follow.FollowersOnPartyLine), name)
 					require.NotContains(t, told[3], follow.FollowersOffPartyLine, name)
 				}
-				require.NotContains(t, told[2], follow.FollowersOffPartyLine, "%s: the new leader reads none", name)
-				require.NotContains(t, told[2], follow.FollowersOnPartyLine, "%s: the new leader reads none", name)
+				require.NotContains(t, told[2], follow.FollowersOffPartyLine, "%s: the new leader reads no member line", name)
+				require.NotContains(t, told[2], follow.FollowersOnPartyLine, "%s: the new leader reads no member line", name)
+				// Owner, 2026-12-16 ("B"): a new leader with Followers off is told,
+				// whatever the old leader's setting.
+				wantNewLeader := 0
+				if bobOff {
+					wantNewLeader = 1
+				}
+				require.Equal(t, wantNewLeader, strings.Count(told[2], follow.FollowersOffNewLeaderLine), "%s: the new leader's own line", name)
+				for _, uid := range []int{1, 3} {
+					require.NotContains(t, told[uid], follow.FollowersOffNewLeaderLine, "%s: only the new leader", name)
+				}
 				if site.aliceStays && bobOff {
 					require.Equal(t, 1, strings.Count(told[1], follow.FollowersOffPartyLine), "%s: the old leader, now a member, stays put: one line", name)
 					require.NotContains(t, told[1], follow.FollowersOnPartyLine, name)

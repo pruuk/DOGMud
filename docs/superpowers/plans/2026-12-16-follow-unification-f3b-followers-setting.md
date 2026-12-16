@@ -88,6 +88,7 @@
 
 1. **`set followers off` when it is already off:** "A is fine": "Followers are already OFF."
 2. **Does Followers off hold companions?** "B, but the AI companion doesn't count as a companion, it really should be called hireling or something else to disambiguate it from companions": companions are never held. The renaming of the AI companion is filed as #1066.
+3. **At the code review (skeptics CAR A-006): should a new party leader with Followers off be told?** "B": they read "Your followers are OFF: your party stays put when you leave." (CategoryGroup), whatever the old leader's setting.
 
 ## File structure
 
@@ -892,5 +893,6 @@ Two new characters (`new`, easy names, for example Ann and Bea), two browser tab
 7. Ann: `set followers`. Ann reads "Followers toggled ON.". Bea: `follow ann`; Ann: `east`; Bea follows.
 8. Ann: `set followers off`. Bea reads "Ann has turned followers off. You stay put when they leave." Ann: `west`; Bea stays.
 9. Ann: `set followers off` again: answer 1's line.
+10. Ann: `party invite bea`. Bea: `party accept` (Bea reads no "stay put" line: she already follows Ann and was told at step 8). Bea: `set followers off`. Ann: `party promote bea`. Bea reads "Your followers are OFF: your party stays put when you leave." Bea: `east`; Ann stays at the Pool.
 
 That companions still come along is tested headless only (owner, 2026-12-16).
