@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
@@ -35,6 +36,11 @@ func CompanionSweepCallback(userId, destRoomId int) {
 // untouched. Companions are relocated, never destroyed. RelocateMobTo also
 // ends the aggro of foes left in the old room on the companion, and the
 // companion's own aggro on a foe it left behind.
+//
+// A swept companion tracks back at once (spec 4.2 answer 13):
+// follow.SweptAway starts its catch-up from the sweep round, so it walks its
+// route to its owner and is rejoined after FollowRejoinRounds if it has not
+// arrived, even while its owner still fights.
 //
 // No-op when owner is nil.
 func PushCompanionsToRoom(owner *users.UserRecord, destRoomId int) {
@@ -84,7 +90,10 @@ func PushCompanionsToRoom(owner *users.UserRecord, destRoomId int) {
 				owner.UserId,
 			)
 		}
-		actions.RelocateMobTo(mob, destRoom)
+		if _, _, ok := actions.RelocateMobTo(mob, destRoom); ok {
+			// Answer 13: a swept companion starts walking back at once.
+			follow.SweptAway(owner.UserId, mob)
+		}
 
 		// Inform owner. Owner-private channel — owner-knowable companion
 		// name is fine over audio (no infrared / blind observer to leak to).

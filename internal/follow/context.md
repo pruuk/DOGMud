@@ -47,7 +47,7 @@ in. On a flee, one exception: `fleeFollowers` steps the fleer's companions.
   (`mobs.PathtoCommand(true, ownerRoom)`, walked by `advanceMobPath`).
   `sweepTracks` (each `NewRound`, after `sweepCatchUps`) ends a record when the
   owner is offline or dead, the mob is gone, `isCompanionOf` fails, the bonded
-  module drives it or it is with its owner; rejoins it once
+  module drives it, `HoldPosition` holds it or it is with its owner; rejoins it once
   `FollowRejoinRounds` have passed and it is not fighting; else re-queues a
   cleared route. `rejoinCompanion` (`actions.RunOffTo`, then "Your X finds its
   way back to you.") and `RejoinCompanions(userId)`, the bonded module's last
@@ -100,8 +100,9 @@ in. On a flee, one exception: `fleeFollowers` steps the fleer's companions.
   leave and arrive lines; nothing prints "rejoins you" for a walked step.
 - `companionai.HoldPosition` is asked once per companion per owner move: in
   `OnRoomChange`'s walk loop, `trackAwayCompanions`, `carryCompanions` or
-  `RejoinCompanions`, never in `sweepTracks`. A held companion gets no step
-  and no record.
+  `RejoinCompanions`; once per companion swept, in `SweptAway`; and once per
+  record per round, in `sweepTracks`, where a hold ends the record. The hold
+  has no side effect. A held companion gets no step and no record.
 - `track.go` is the catch-up for a companion that is away: `startTrack` makes
   the record (an existing one keeps its start round) and queues the route
   to the owner's room. Starts: `keepCatchUp` (a step that did not land),
@@ -112,7 +113,7 @@ in. On a flee, one exception: `fleeFollowers` steps the fleer's companions.
   owner's, as a stale queued route search or exit does after a carry or
   rejoin ended its record). `sweepTracks` checks, per record in this order: the end
   conditions (owner offline or dead, mob gone, `isCompanionOf` false, bonded
-  module drives it, with its owner); the rejoin once `FollowRejoinRounds`
+  module drives it, held, with its owner); the rejoin once `FollowRejoinRounds`
   have passed and the companion is not fighting; else it re-queues a cleared
   route. A companion with a step pending gets no record and no rejoin
   (`startTrack` and `rejoinCompanion` skip it): its step would walk it away

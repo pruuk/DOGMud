@@ -89,11 +89,31 @@ func endTracksOf(owner Who) {
 	}
 }
 
+// SweptAway starts a fresh catch-up for m, which a sweep (the Hull Sweeper's
+// sweep_companions, hooks.PushCompanionsToRoom) has just moved away from its
+// owner: spec 1.5 "A swept companion tracks back at once", answer 13. Its
+// record starts from this round, an existing one included: only a sweep
+// resets the start round (spec 1.2). A mob that is no live companion of the
+// owner, or that HoldPosition holds (spec 1.5: a held companion gets no
+// record at any start), gets none. The sweep drops m's pending step: that
+// step is for the room it was swept from, and startTrack starts nothing on
+// top of one. The exit the step queued may still run; the record survives
+// it and advanceMobPath re-paths the companion (decisions table).
+func SweptAway(ownerUserId int, m *mobs.Mob) {
+	owner := Who{UserId: ownerUserId}
+	if m == nil || !isCompanionOf(owner, m) || companionai.HoldPosition(ownerUserId, m.InstanceId) {
+		return
+	}
+	w := Who{MobInstanceId: m.InstanceId}
+	delete(pending, w)
+	endTrack(w)
+	startTrack(owner, m, util.GetRoundCount())
+}
+
 // sweepTracks runs each NewRound, per record in this order (spec 1.5): the
-// end conditions; the rejoin once FollowRejoinRounds have passed and the
-// companion is not fighting; else, away with no route, queue it again. The
-// sweep never asks HoldPosition (decisions table); its "held" end is the
-// bonded exemption.
+// end conditions, HoldPosition holding it among them; the rejoin once
+// FollowRejoinRounds have passed and the companion is not fighting; else,
+// away with no route, queue it again.
 func sweepTracks(now uint64) {
 	wait := uint64(configs.GetBalanceConfig().FollowRejoinRounds)
 	for w, tr := range tracks {
@@ -104,6 +124,7 @@ func sweepTracks(now uint64) {
 		case m == nil: // the mob is gone (isCompanionOf answers false for it too)
 		case !isCompanionOf(tr.owner, m):
 		case bondedDriven(m):
+		case companionai.HoldPosition(tr.owner.UserId, m.InstanceId): // held (spec 1.5)
 		case m.Character.RoomId == u.Character.RoomId: // with its owner
 		default:
 			if now >= tr.round+wait && !m.Character.IsInCombat() {
@@ -171,8 +192,9 @@ func companionLanded(w Who, s step, toRoomId int) {
 // carry or a rejoin put the companion beside its owner and ended its record.
 // startTrack clears the stale route and aims a new one at the owner. A
 // companion with a record walking its own route is left alone, so the route
-// is not rebuilt at every step. HoldPosition is not asked: the only companion
-// it holds is the bonded one its module drives, which bondedDriven excludes.
+// is not rebuilt at every step. HoldPosition is not asked here: the only
+// companion it holds is the bonded one its module drives, which bondedDriven
+// excludes, and sweepTracks ends any record the hold holds at the next round.
 func companionWalkedOff(w Who, toRoomId int) {
 	m := w.Mob()
 	if m == nil || bondedDriven(m) {
@@ -305,8 +327,9 @@ func RejoinCompanions(userId int) bool {
 			continue
 		}
 		// Pending before the hold, as the carry and trackAwayCompanions ask
-		// it: HoldPosition has a side effect, so it is not asked for a
-		// companion rejoinCompanion would skip anyway.
+		// it: the hold has no side effect, but a companion rejoinCompanion
+		// would skip anyway need not be asked, and the three starts keep one
+		// order.
 		if _, busy := pending[Who{MobInstanceId: m.InstanceId}]; busy {
 			continue
 		}
