@@ -2,17 +2,17 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** `set followers on|off` (a bare `set followers` toggles). With Followers off, your party, your `follow` followers, your companions and your charmed helpers stay where they are when you walk, and a new `follow <you>` is refused; no link ends. Turning it on lets them walk with you again and sends each away companion after you. The approved lines (answer 9) go to you, your followers and your party; the same party lines go to a member whose walking changes through a join or a new leader.
+**Goal:** `set followers on|off` (a bare `set followers` toggles). With Followers off, your party, your `follow` followers and your charmed helpers stay where they are when you walk, and a new `follow <you>` is refused; no link ends. Your companions are never held: they walk, flee, are carried and catch up as they do today (owner, 2026-12-16, plan review: "B", reversing brainstorm Q5). Turning it on lets the held walk with you again. The approved lines (answer 9) go to you, your followers and your party; the same party lines go to a member whose walking changes through a join or a new leader.
 
-**Architecture:** One field on the character, `FollowersOff bool` (`yaml:"followers_off,omitempty"`), and one predicate, `(*characters.Character).FollowersAreOff()`, the only reader of the field (the `set` command is its only writer). Inside `internal/follow`, one gate, `followersOff(leader Who)`, asks it and every engine consumer asks the gate: the walk step, the companions' carry, the companions' catch-up start, advance and rejoin, the one-room catch-ups, the catch-up's route advance (`follow.RouteHeld(m)`, asked by the path walker `advanceMobPath`, so a route queued before the switch is dropped before it takes a step), and the bonded module's last resort. A flee is exempt (answer 11). Exported engine functions do the work at the moment of change: `follow.FollowersSet(u)` (called by `set followers` after the flip: lines and catch-ups), and `follow.PartyJoined(p, uid)` and `follow.PartyLeaderChanged(p, oldLeaderId)` (called at every party join and leader change, V67). The `set` screen gains a `followers` row. The on/off word parsing moves into one helper that `set screenreader` and `set followers` share.
+**Architecture:** One field on the character, `FollowersOff bool` (`yaml:"followers_off,omitempty"`), and one predicate, `(*characters.Character).FollowersAreOff()`, the only reader of the field (the `set` command is its only writer). Inside `internal/follow`, one gate, `followersOff(leader Who)`, asks it and every engine consumer asks the gate: the walk step (for every kind but companion and shadow), the one-room catch-ups (`keepCatchUp`, `tryCatchUp`) and the `follow` refusals. No companion function asks it, and a guard keeps it that way: the carry, the companions' catch-up (`startTrack`, `sweepTracks`, `trackAwayCompanions`, `SweptAway`) and `RejoinCompanions` are untouched. Exported engine functions do the work at the moment of change: `follow.FollowersSet(u)` (called by `set followers` after the flip: the lines and the one-room catch-ups), and `follow.PartyJoined(p, uid)` and `follow.PartyLeaderChanged(p, oldLeaderId)` (called at every party join and leader change, V67). The `set` screen gains a `followers` row. The on/off word parsing moves into one helper that `set screenreader` and `set followers` share.
 
 **Tech Stack:** Go, the GoMud event queue, testify.
 
-**Spec:** `docs/superpowers/specs/2026-12-14-follow-unification-design.md`: 1.3 step 4, 1.5 and 1.5a (Followers off stops catch-ups; "Dropped"), 1.6 (answer 11: a flee steps the companions anyway; the carry), section 2 (the whole table except the two shadower rows), 4.2 F3 (every cell except the shadower rows; `set followers` on, off and bare; the status row; answer 7; the party-line sites; Followers on starts a catch-up; answer 11; the recall), 4.3, 5 "F3". F3 is split in three (owner, 2026-12-16, "Three plans"): F3a shipped shadowing on the engine (#1064); this is F3b; F3c is the sensed record and the two shadower rows of section 2 (the shake-off at off, the refused `shadow`), the unsensed shadower's one-room catch-up and the forced sense seam. Nothing of F3c is here: under Followers off every hidden shadower keeps stepping, as section 2 says an unsensed one does, until F3c tells sensed from unsensed.
+**Spec:** `docs/superpowers/specs/2026-12-14-follow-unification-design.md`: 1.3 step 4, 1.5a (Followers off drops one-room catch-ups), section 2 (the whole table except the two shadower rows), 4.2 F3 (every cell except the shadower rows; `set followers` on, off and bare; the status row; the party-line sites), 4.3, 5 "F3". **The companions row is amended by this plan's PR** (owner, 2026-12-16, plan review: "B, but the AI companion doesn't count as a companion"): Followers off never holds a companion, so the companion consumers in 1.3 step 4 and 1.5, answer 11's Followers-off case, answer 7's Followers-off case, the "Your companions stay where they are" line and the matching 4.2 tests go. The AI companion module is never enabled in DOGMud and is not a companion for this rule. F3 is split in three (owner, 2026-12-16, "Three plans"): F3a shipped shadowing on the engine (#1064); this is F3b; F3c is the sensed record and the two shadower rows of section 2 (the shake-off at off, the refused `shadow`), the unsensed shadower's one-room catch-up and the forced sense seam. Nothing of F3c is here: under Followers off every hidden shadower keeps stepping, as section 2 says an unsensed one does, until F3c tells sensed from unsensed.
 
 **Worktree:** `C:\Users\Calabe Davis\workspace\worktrees\DOGMud-follow-f3b`, branch `feature/follow-f3b`, from `origin/master` at Task 1. Remove it once the PR merges.
 
-**Owner hands-on test:** yes, for the party and `follow` rows (see the end): two new characters both start at The Awakening Pool (room 5200), which has four exits. Companion rows are tested headless only (owner, 2026-12-16: the owner never tests companions in DOGMud).
+**Owner hands-on test:** yes, for the party and `follow` rows (see the end): two new characters both start at The Awakening Pool (room 5200), which has four exits. That companions are not held is tested headless only (owner, 2026-12-16: the owner never tests companions in DOGMud).
 
 ---
 
@@ -66,30 +66,28 @@
 
 | Decision | Why | If wrong |
 |---|---|---|
-| `set followers off` when it is already off prints "Followers are already OFF." (and ON), as `set screenreader` does, and changes nothing | The spec names `set screenreader` as the model and the word helper is shared with it. **Asked at plan review (question 1)** because the line is not in answer 9 | Print the toggled line again with no side effects, or nothing |
+| `set followers off` when it is already off prints "Followers are already OFF." (and ON), as `set screenreader` does, and changes nothing | **Owner, 2026-12-16, plan review: "A is fine"** | none |
+| Followers off never holds a companion (walk, flee, carry, catch-up, sweep, rejoin all as today); a charmed helper that is not a companion is still held | **Owner, 2026-12-16, plan review: "B, but the AI companion doesn't count as a companion"** | none |
 | A `follow` follower who is also in the leader's party reads only the party line at off and on | One reader, one line; both lines say the same thing | Send both |
 | The at-off and at-on lines go to player followers only; a mob follower reads nothing | Mobs read nothing anywhere in the engine | none |
-| A step already dispatched when off is set lands; so does one exit the path walker already queued for a companion. A refused one keeps no catch-up record (`keepCatchUp` is gated) | Queued input cannot be cancelled (B38); everything after it is gated, and `RouteHeld` clears a route a stale `pathto` sets before it takes a step | Add an input-queue cancel, which no code has today |
-| `advanceMobPath` asks `follow.RouteHeld(m)`: a companion of an owner with Followers off has its route cleared and takes no step (skeptics Plan CAR A-001) | A `pathto` that `startTrack` queued before the switch sets a route after `endTracksOf` cleared the old one, and `startTrack` (the old recovery) is gated; the walker is the one place every route step goes through | Gate the `pathto` mob command instead |
+| A step already dispatched when off is set lands. A refused one keeps no catch-up record (`keepCatchUp` is gated for every kind but companion) | Queued input cannot be cancelled (B38) | Add an input-queue cancel, which no code has today |
+| Plan CAR A-001 (a stale companion route under off) and its `RouteHeld` fix are dropped | Companions are no longer held, so a companion walking to its owner is correct | none |
 | `PartyWalkChanged` is two functions, `PartyJoined(p, uid)` and `PartyLeaderChanged(p, oldLeaderId)` (Plan CAR A-015) | No zero sentinel to swap | none |
 | At a leader change the old leader is treated as a joiner: they read the off line when the new leader has Followers off (Plan CAR A-010) | The spec's sentence "whose party gets a new leader, when that changes whether they walk": the old leader walked by themselves and now stays put; a joiner in the same place reads the line | Give the old leader no line |
-| One `liveCompanionsOf(u)` replaces the copied live-companion loop (B41) in `trackAwayCompanions`, `carryCompanions`, `RejoinCompanions` and the new at-off line (Plan CAR A-013) | The "we unify" rule: a fourth copy is not added | Keep the copies |
-| The `sweepTracks` and `tryCatchUp` gates are commented as defence in depth (no record can exist under off through the command path) and stay | A loaded save or a direct field write can still meet a record; spec 1.3 step 4 names advance and rejoin | Delete them |
-| At off every catch-up the player leads ends: companion records (`endTracksOf`) and one-room records (a new `dropCatchUpsLedBy`, which `dropCatchUps` now calls) | Section 2: "any catch-up stops"; 1.5a lists Followers off as a drop | none |
-| At on, `trackAwayCompanions(owner, ownerRoom, 0)` starts a catch-up for each away companion | It is exactly "each one not with you starts a catch-up (1.5)" and already honours holds and pending steps | none |
-| A swept companion (Hull Sweeper) under Followers off stays where it was swept, with no record, until on | The sweep is a catch-up start (answer 13) and Followers off stops catch-ups (section 2) | Let the sweep start a record anyway |
-| `RejoinCompanions` (the bonded module's last resort) moves nobody under Followers off and still returns true (the owner is online) | It is a rejoin, and section 1.3 step 4 lists rejoin as a consumer; the module stays off in DOGMud | none |
+| Plan CAR A-013 (one `liveCompanionsOf` helper) is dropped | It served the companions line, which the ruling removed; F3b touches no companion loop | none |
+| The `tryCatchUp` gate is commented as defence in depth (no record can exist under off through the command path) and stays | A loaded save or a direct field write can still meet a record | Delete it |
+| At off every one-room catch-up the player leads ends (a new `dropCatchUpsLedBy`, which `dropCatchUps` now calls) | 1.5a lists Followers off as a drop; companion records are not one-room records and are untouched | none |
 | The `follow` refusal comes after the "already following" check | A follower who already follows a leader who turned off is still following (paused); "You're already following X." is true | Refuse first |
 | A mob's `follow <you>` is refused before `mob.Path.Clear()` | A silent refusal must not change the mob | none |
-| "If you have any" companions counts live ones (`isCompanionOf`), not stale `Companions` entries | A stale entry has no mob to stay anywhere | none |
 | `PartyJoined` sends the off line to the joiner only when the leader has Followers off; `PartyLeaderChanged` compares old and new leader and, when they differ, sends the new leader's line to every member but the two leaders; the old leader is treated as a joiner (row above) | Spec section 2: "only to those whose walking changed" | none |
 | A self-kick (the leader kicks themselves) is one more leader-change site, handled like the others | B27: it promotes through `Party.Leave`; V67 did not name it | none |
 | The status row reads `followers: ON` / `OFF`, after `tips` | The rows use the setting's name (`auction`, `tinymap`); spec line 44's "Followers: on/off" was written for the People deck, which is not built (B10) | Rename the label |
 | Lines go in `follow.go` as constants, as F3a's did | Every follow line lives there (`follow.go:20-21`) | none |
 
-## Questions for the owner at plan review
+## Owner answers at plan review (2026-12-16)
 
-1. **`set followers off` when it is already off.** A: "Followers are already OFF." (as `set screenreader` says today; recommended). B: "Followers toggled OFF." again, and nothing else happens. C: nothing.
+1. **`set followers off` when it is already off:** "A is fine": "Followers are already OFF."
+2. **Does Followers off hold companions?** "B, but the AI companion doesn't count as a companion, it really should be called hireling or something else to disambiguate it from companions": companions are never held. The renaming of the AI companion is filed as #1066.
 
 ## File structure
 
@@ -98,10 +96,9 @@
 | `internal/characters/character.go` | `FollowersOff bool` field |
 | `internal/characters/followers.go` (new) | `FollowersAreOff()`, the one reader |
 | `internal/usercommands/set.go` | `case \`followers\``; `parseOnOff` shared with screenreader; `cmdSetFollowers`; the status row |
-| `internal/follow/setting.go` (new) | `followersOff(leader)`, `RouteHeld(m)`, `FollowersSet(u)`, `PartyJoined(p, uid)`, `PartyLeaderChanged(p, oldLeaderId)` |
-| `internal/hooks/NewRound_IdleMobs.go` | `advanceMobPath` asks `follow.RouteHeld` |
+| `internal/follow/setting.go` (new) | `followersOff(leader)`, `FollowersSet(u)`, `PartyJoined(p, uid)`, `PartyLeaderChanged(p, oldLeaderId)` |
 | `internal/follow/follow.go` | the lines; the `follow` refusals |
-| `internal/follow/step.go`, `catchup.go`, `track.go` | the gate at each consumer; `dropCatchUpsLedBy` |
+| `internal/follow/step.go`, `catchup.go` | the gate at each consumer; `dropCatchUpsLedBy` (`track.go` is not touched: no companion code changes) |
 | `internal/usercommands/party.go`, `internal/hooks/PlayerDespawn_HandleLeave.go` | `follow.PartyJoined` or `follow.PartyLeaderChanged` at each site |
 | `internal/guards/follow_fork_guard_test.go` | the field-read guard; the gate guard |
 | tests: `internal/usercommands/follow_setting_test.go` (new), `internal/hooks/companion_followers_off_test.go` (new) | behaviour |
@@ -195,14 +192,14 @@ func (c *Character) FollowersAreOff() bool {
 
 ```go
 // The Followers setting's lines (spec section 2, answer 9). The %s lines take
-// the leader's name, tagged and hidden at the reader's sight.
+// the leader's name, tagged and hidden at the reader's sight. Companions are
+// never held (owner, 2026-12-16), so answer 9's companions line is not used.
 const (
-	FollowersCompanionsStayLine = "Your companions stay where they are until you turn followers back on."
-	FollowersOffPartyLine       = "Your party leader has turned followers off. You stay put when they leave."
-	FollowersOnPartyLine        = "Your party leader has turned followers on. You walk with them again."
-	followersOffFollowLine      = "%s has turned followers off. You stay put when they leave."
-	followersOnFollowLine       = "%s has turned followers on. You walk with them again."
-	followersRefusedLine        = "%s isn't taking followers right now."
+	FollowersOffPartyLine  = "Your party leader has turned followers off. You stay put when they leave."
+	FollowersOnPartyLine   = "Your party leader has turned followers on. You walk with them again."
+	followersOffFollowLine = "%s has turned followers off. You stay put when they leave."
+	followersOnFollowLine  = "%s has turned followers on. You walk with them again."
+	followersRefusedLine   = "%s isn't taking followers right now."
 )
 ```
 
@@ -220,7 +217,6 @@ import (
 	"fmt"
 
 	"github.com/GoMudEngine/GoMud/internal/messaging"
-	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/users"
 )
@@ -234,10 +230,9 @@ func followersOff(leader Who) bool {
 
 // FollowersSet runs after `set followers` changed u's setting (spec section
 // 2, "At off" and "At on"): the lines to u's party members and `follow`
-// followers (players; a party member reads only the party line), and the
-// catch-ups. At off every catch-up u leads ends and u reads the companions
-// line if any live companion is theirs; at on each companion not with u
-// starts one. No link ends either way.
+// followers (players; a party member reads only the party line), and at off
+// the one-room catch-ups u leads end. Companions are never held (owner,
+// 2026-12-16), so nothing here touches them. No link ends either way.
 func FollowersSet(u *users.UserRecord) {
 	if u == nil {
 		return
@@ -245,13 +240,7 @@ func FollowersSet(u *users.UserRecord) {
 	leader := Who{UserId: u.UserId}
 	off := u.Character.FollowersAreOff()
 	if off {
-		endTracksOf(leader)
 		dropCatchUpsLedBy(leader)
-		if len(liveCompanionsOf(u)) > 0 {
-			u.SendText(messaging.CategorySystem, FollowersCompanionsStayLine)
-		}
-	} else {
-		trackAwayCompanions(leader, u.Character.RoomId, 0)
 	}
 	told := map[int]bool{}
 	if p := parties.Get(u.UserId); p != nil && p.LeaderUserId == u.UserId {
@@ -290,25 +279,7 @@ func partyLine(off bool) string {
 
 ```
 
-`liveCompanionsOf` goes in `track.go`, and the three copied loops (B41) move onto it in this step, behaviour unchanged:
-
-```go
-// liveCompanionsOf is u's companions that are live and theirs (isCompanionOf),
-// in Companions order: the one loop the carry, the catch-up start, the
-// bonded rejoin and the Followers setting share.
-func liveCompanionsOf(u *users.UserRecord) []*mobs.Mob {
-	owner := Who{UserId: u.UserId}
-	var out []*mobs.Mob
-	for _, ci := range u.Character.Companions {
-		if m := mobs.GetInstance(ci.InstanceId); m != nil && isCompanionOf(owner, m) {
-			out = append(out, m)
-		}
-	}
-	return out
-}
-```
-
-In `trackAwayCompanions`, `carryCompanions` and `RejoinCompanions`, `for _, ci := range u.Character.Companions { m := mobs.GetInstance(ci.InstanceId); if m == nil || !isCompanionOf(owner, m) ... continue }` becomes `for _, m := range liveCompanionsOf(u) {` with the rest of each condition (e.g. `m.Character.RoomId == toRoomId`) kept as its own `continue`. Run `go test ./internal/follow/ ./internal/hooks/ -count=1` after this change alone: it must pass unchanged. The party functions come in Task 4.
+The party functions come in Task 4.
 
 - [ ] **Step 6: `dropCatchUpsLedBy`** in `catchup.go`, and `dropCatchUps` calls it:
 
@@ -388,7 +359,7 @@ In `cmdSetScreenReader`, replace the inline `want := ...` / `switch` (B6) with `
 
 ## Task 2: The gate at every engine consumer, and the lines at off and on
 
-**Files:** Modify `internal/follow/step.go`, `catchup.go`, `track.go`, `setting.go`, `internal/hooks/NewRound_IdleMobs.go`. Tests in `internal/usercommands/follow_setting_test.go` and new `internal/hooks/companion_followers_off_test.go`.
+**Files:** Modify `internal/follow/step.go`, `catchup.go`. Tests in `internal/usercommands/follow_setting_test.go` and new `internal/hooks/companion_followers_off_test.go`.
 
 - [ ] **Step 1: The failing tests (party and `follow`)** in `follow_setting_test.go`. Alice 1 leads; each test turns Alice's setting with `setFollowers` (so the lines are real):
 
@@ -400,7 +371,6 @@ func TestFollowersOff_APartyMemberAndAFollowerStayAndKeepTheLink(t *testing.T) {
 	told := setFollowers(t, 1, "off")
 	require.Contains(t, told[2], follow.FollowersOffPartyLine)
 	require.Contains(t, told[3], "has turned followers off. You stay put when they leave.")
-	require.NotContains(t, told[1], follow.FollowersCompanionsStayLine, "Alice has no companion")
 
 	walk(t, alice, "north")
 	require.Equal(t, 2, alice.Character.RoomId)
@@ -505,7 +475,7 @@ func TestFollowersOff_DropsAOneRoomCatchUpTheLeaderLeads(t *testing.T) {
 
 If `SetCatchUpForTest` does not exist (`who.go:154-211` lists the seams, B: `HasCatchUpForTest` exists), add it to `who.go` beside `SetPendingForTest`: it writes `catchUps[w] = step{leader: leader, kind: k, fromRoom: from, toRoom: to}`. Read how the existing catch-up tests build a record first (`catchup_test.go:65` `helperScene`); if they reach one through real play, build it that way instead and skip the seam.
 
-- [ ] **Step 2: The failing tests (companions)** in `internal/hooks/companion_followers_off_test.go` (package `hooks`). Turn the Owner's setting with the real command: `usercommands.TryCommand("set", "followers off", owner.UserId, events.CmdTyped)` then `pumpCompanions(t)`.
+- [ ] **Step 2: The companion tests (they must pass as is)** in `internal/hooks/companion_followers_off_test.go` (package `hooks`). Turn the Owner's setting with the real command: `usercommands.TryCommand("set", "followers off", owner.UserId, events.CmdTyped)` then `pumpCompanions(t)`.
 
 ```go
 func ownerSetsFollowers(t *testing.T, owner *users.UserRecord, word string) {
@@ -515,165 +485,89 @@ func ownerSetsFollowers(t *testing.T, owner *users.UserRecord, word string) {
 	pumpCompanions(t)
 }
 
-// Section 2, companions "At off": the line, and any catch-up stops.
-func TestFollowersOff_CompanionsStayAndTheirCatchUpEnds(t *testing.T) {
-	owner, wolf := companionTrackScene(t)
-	placeWolf(t, wolf, 3)
-	// Not pumped: the pathto startTrack queued is still waiting when the
-	// owner turns followers off (Plan CAR A-001). RouteHeld must drop the
-	// route it sets before the route takes a step.
-	follow.StartTrackForTest(follow.Who{UserId: owner.UserId}, wolf)
-	require.True(t, follow.HasTrackForTest(wolfWho))
-	drainPlain(owner.UserId)
-	ownerSetsFollowers(t, owner, "off")
-	require.Equal(t, 1, countContaining(drainPlain(owner.UserId), follow.FollowersCompanionsStayLine))
-	require.False(t, follow.HasTrackForTest(wolfWho), "at off the catch-up ends")
-	for range rejoinWait() + 1 {
-		companionRound(t)
-	}
-	requireWolfOnlyIn(t, wolf, 3)
-}
+// Followers off never holds a companion (owner, 2026-12-16, plan review:
+// "B"). Each test turns the Owner's setting off first and checks the
+// companion does exactly what it does today.
 
-// A companion one room from its owner whose route was set before the switch
-// takes no step under Followers off (RouteHeld; Plan CAR A-001).
-func TestFollowersOff_ARouteSetBeforeTheSwitchTakesNoStep(t *testing.T) {
-	owner, wolf := companionTrackScene(t)
-	placeWolf(t, wolf, 2)
-	follow.StartTrackForTest(follow.Who{UserId: owner.UserId}, wolf)
-	pumpCompanions(t) // the pathto runs: the Wolf now holds a route to room 1
-	require.True(t, wolf.Path.Len() > 0 || wolf.Path.Current() != nil, "fixture: the Wolf has a route")
-	ownerSetsFollowers(t, owner, "off")
-	for range rejoinWait() + 1 {
-		companionRound(t)
-	}
-	requireWolfOnlyIn(t, wolf, 2)
-}
-
-// "While off": a walk does not step the companion and starts no record.
-func TestFollowersOff_AWalkLeavesTheCompanion(t *testing.T) {
+// A walk steps the companion.
+func TestFollowersOff_ACompanionStillWalksWithItsOwner(t *testing.T) {
 	owner, wolf := companionTrackScene(t)
 	ownerSetsFollowers(t, owner, "off")
 	ownerWalks(t, owner, "east")
-	requireWolfOnlyIn(t, wolf, 1)
-	require.False(t, follow.HasTrackForTest(wolfWho))
-}
-
-// Answer 11: a flee still steps the companion in the room.
-func TestFollowersOff_AFleeStillStepsTheCompanionInTheRoom(t *testing.T) {
-	owner, wolf := companionTrackScene(t)
-	ownerSetsFollowers(t, owner, "off")
-	require.NoError(t, rooms.MoveToRoomBy(owner.UserId, 2, events.CauseFlee))
-	pumpCompanions(t)
 	requireWolfOnlyIn(t, wolf, 2)
 }
 
-// Answer 11: an owner who flees while the companion is elsewhere leaves no
-// record, and the companion has not moved after FollowRejoinRounds plus one.
-func TestFollowersOff_AFleeLeavesNoRecordForACompanionElsewhere(t *testing.T) {
+// A recall carries it with today's lines.
+func TestFollowersOff_ARecallStillCarriesTheCompanion(t *testing.T) {
+	watcher := users.NewTestUser(3, "watch", "Watcher", 9003)
+	owner, wolf := companionTrackScene(t, watcher)
+	ownerSetsFollowers(t, owner, "off")
+	owner.Character.SetMiscData("fold-anchor-room", 3)
+	drainPlain(owner.UserId)
+	drainPlain(watcher.UserId)
+	require.True(t, resolveFoldRecall(actions.NewUserActorInRoom(owner, rooms.LoadRoom(1))))
+	pumpCompanions(t)
+	requireCarriedWithTodaysLines(t, owner, watcher, wolf, 3)
+}
+
+// A companion elsewhere still catches up after a walk, and rejoins.
+func TestFollowersOff_AnAwayCompanionStillCatchesUp(t *testing.T) {
 	owner, wolf := companionTrackScene(t)
 	placeWolf(t, wolf, 3)
 	ownerSetsFollowers(t, owner, "off")
-	require.NoError(t, rooms.MoveToRoomBy(owner.UserId, 2, events.CauseFlee))
-	pumpCompanions(t)
-	require.False(t, follow.HasTrackForTest(wolfWho))
+	ownerWalks(t, owner, "east")
+	require.True(t, follow.HasTrackForTest(wolfWho), "the catch-up starts")
 	for range rejoinWait() + 1 {
 		companionRound(t)
 	}
-	requireWolfOnlyIn(t, wolf, 3)
+	requireWolfOnlyIn(t, wolf, 2)
 }
 
-// "While off": a recall carries no companion (spec 4.2 F3).
-func TestFollowersOff_ARecallCarriesNoCompanion(t *testing.T) {
+// Turning it off or on says nothing about companions and leaves a running
+// catch-up alone.
+func TestFollowersOff_TheSwitchLeavesACompanionsCatchUpAlone(t *testing.T) {
 	owner, wolf := companionTrackScene(t)
-	ownerSetsFollowers(t, owner, "off")
-	owner.Character.SetMiscData("fold-anchor-room", 3)
-	require.True(t, resolveFoldRecall(actions.NewUserActorInRoom(owner, rooms.LoadRoom(1))))
-	pumpCompanions(t)
-	require.Equal(t, 3, owner.Character.RoomId, "fixture: the Owner recalled")
-	requireWolfOnlyIn(t, wolf, 1)
-}
-
-// "At on": each companion not with you starts a catch-up.
-func TestFollowersOn_StartsACatchUpForAnAwayCompanion(t *testing.T) {
-	owner, wolf := companionTrackScene(t)
-	ownerSetsFollowers(t, owner, "off")
 	placeWolf(t, wolf, 3)
-	ownerSetsFollowers(t, owner, "on")
+	follow.StartTrackForTest(follow.Who{UserId: owner.UserId}, wolf)
+	drainPlain(owner.UserId)
+	ownerSetsFollowers(t, owner, "off")
 	require.True(t, follow.HasTrackForTest(wolfWho))
-}
-
-// The Hull Sweeper's sweep starts no record under Followers off (decisions).
-func TestFollowersOff_ASweptCompanionStaysWithNoRecord(t *testing.T) {
-	owner, wolf := companionTrackScene(t)
-	ownerSetsFollowers(t, owner, "off")
-	placeWolf(t, wolf, 3)
-	follow.SweptAway(owner.UserId, wolf)
-	require.False(t, follow.HasTrackForTest(wolfWho))
+	got := drainPlain(owner.UserId)
+	require.Equal(t, 0, countContaining(got, "companions"), "%v", got)
 }
 ```
 
-Check each helper's real signature before use (`StartTrackForTest(owner Who, m *mobs.Mob)`, `who.go:193`; `wolfWho` is a package var in `companion_follow_test.go`; verify). If `ownerSetsFollowers`'s pump lets the queued `pathto` in `_CompanionsStayAndTheirCatchUpEnds` run before the round, that is the case `RouteHeld` covers at the next `companionRound`; do not add a pump before the off. Answer 7 (login spawn) needs no code (B30): add `TestFollowersOff_ASavedCompanionStillSpawnsBesideItsOwner` modelled on the existing login-respawn test in `hooks` (grep `respawnCompanions(` in `_test.go`), with `FollowersOff = true` set before the spawn.
+Check each helper's real signature before use (`StartTrackForTest(owner Who, m *mobs.Mob)`, `who.go:193`; `wolfWho` is a package var in `companion_follow_test.go`; verify). These four pass before and after the change; they are the regression net for the ruling, and Task 5's guard keeps the gate out of the companion code. Prove each can fail with the mutations in Step 6.
 
-- [ ] **Step 3: Run; the behaviour tests fail** (the setting changes nothing yet in the engine, but Task 1's `FollowersSet` already sends the lines and ends catch-ups, so the line and at-off-record assertions may pass): `go test ./internal/usercommands/ ./internal/hooks/ -run 'TestFollowersO' -count=1`. Record which fail.
+- [ ] **Step 3: Run; the party, `follow` and helper tests fail** (the setting holds no one yet, though Task 1's `FollowersSet` already sends the lines and drops one-room records, so those assertions may pass); the four companion tests pass: `go test ./internal/usercommands/ ./internal/hooks/ -run 'TestFollowersO' -count=1`. Record which fail.
 
 - [ ] **Step 4: The gate at each consumer.**
 
 `step.go`, the walk branch (B13): before the loop `off := followersOff(mover)`; in the loop after the `steppedKinds` check:
 
 ```go
-			// Followers off holds everyone but a hidden shadower (spec
-			// section 2); F3c tells a sensed shadower from an unsensed one.
-			if off && f.Kind != KindShadow {
+			// Followers off holds party members, `follow` followers and
+			// charmed helpers (spec section 2). Never a companion (owner,
+			// 2026-12-16: "B"), and not a hidden shadower until F3c tells
+			// a sensed one from an unsensed one.
+			if off && f.Kind != KindCompanion && f.Kind != KindShadow {
 				continue
 			}
 ```
 
-The flee branch stays as it is (answer 11) with its comment extended: `// exempt from Followers off (answer 11)`.
-
-`track.go`:
-- `startTrack`: first line `if m == nil || bondedDriven(m) || followersOff(owner) { return }` (comment: Followers off stops every catch-up start, section 2).
-- `sweepTracks`: a new case before `default`: `case followersOff(tr.owner): // Followers off (section 2); defence in depth: FollowersSet already ended these records, but a loaded save can meet one`.
-- The route advance, in `setting.go`:
-
-```go
-// RouteHeld is the catch-up's advance gate (spec 1.3 step 4): m is a
-// companion whose owner has Followers off. The path walker asks it before a
-// route step and clears the route instead, so a pathto that startTrack queued
-// before the switch (queued input cannot be cancelled) sets a route that
-// takes no step.
-func RouteHeld(m *mobs.Mob) bool {
-	if m == nil {
-		return false
-	}
-	owner := Who{UserId: m.Character.GetCharmedUserId()}
-	return owner.UserId > 0 && isCompanionOf(owner, m) && followersOff(owner)
-}
-```
-
-In `hooks/NewRound_IdleMobs.go` `advanceMobPath` (B37), after the "no route" early return:
-
-```go
-	// A companion held by its owner's Followers off takes no route step
-	// (follow spec section 2); the route a stale pathto set is dropped.
-	if follow.RouteHeld(mob) {
-		mob.Path.Clear()
-		return false
-	}
-```
-
-Returning false lets `IdleMobs` treat it as idle, as a companion with no route is.
-- `carryCompanions`: after `u == nil`: `if followersOff(owner) { return } // section 2: a recall carries no companion`.
-- `RejoinCompanions`: after the online check: `if followersOff(owner) { return true } // online; Followers off moves nobody`.
+The flee branch steps companions only and is not touched.
 
 `catchup.go`:
-- `keepCatchUp`: first line `if followersOff(s.leader) { return }` (no record of any kind).
+- `keepCatchUp`: after the companion branch (which goes to `startTrack` and returns, untouched), `if followersOff(s.leader) { return }` (no one-room record under off).
 - `tryCatchUp`: after the rooms check, `if followersOff(s.leader) { delete(catchUps, w); return } // defence in depth: FollowersSet dropped these records`.
+
+`track.go` is not touched.
 
 - [ ] **Step 5: Run** the Task 2 tests and the whole `internal/follow`, `internal/hooks`, `internal/usercommands` packages: all pass.
 
-- [ ] **Step 6: Mutation proofs**, each failing a named test, each undone by its exact line: remove the walk-branch gate (`_APartyMemberAndAFollowerStay...`, `_ACharmedHelperStays`, `_AWalkLeavesTheCompanion`); gate the flee branch too (`_AFleeStillStepsTheCompanionInTheRoom`); remove the `startTrack` gate (`_AFleeLeavesNoRecord...`, `_ASweptCompanionStays...`); remove the `sweepTracks` case and the `endTracksOf` call in `FollowersSet` together (`_CompanionsStayAndTheirCatchUpEnds`); remove the `carryCompanions` gate (`_ARecallCarriesNoCompanion`); remove `trackAwayCompanions` from `FollowersSet` (`_StartsACatchUpForAnAwayCompanion`); remove `dropCatchUpsLedBy` from `FollowersSet` (`_DropsAOneRoomCatchUp...`); remove the `told` check (`_AFollowerInTheLeadersPartyReadsOneLine`); remove the `keepCatchUp` gate (`_AStepRefusedAfterOffKeepsNoCatchUp`); remove the `RouteHeld` call in `advanceMobPath` (`_ARouteSetBeforeTheSwitchTakesNoStep`, `_CompanionsStayAndTheirCatchUpEnds`); narrow the walk gate to `f.Who.UserId > 0` (`_AMobFollowerStaysAndKeepsTheLink`).
+- [ ] **Step 6: Mutation proofs**, each failing a named test, each undone by its exact line: remove the walk-branch gate (`_APartyMemberAndAFollowerStay...`, `_ACharmedHelperStays`, `_AMobFollowerStaysAndKeepsTheLink`); drop `f.Kind != KindCompanion` from it (`_ACompanionStillWalksWithItsOwner`); narrow it to `f.Who.UserId > 0` (`_AMobFollowerStaysAndKeepsTheLink`); put `if followersOff(owner) { return }` at the top of `carryCompanions` (`_ARecallStillCarriesTheCompanion`), of `startTrack` (`_AnAwayCompanionStillCatchesUp`), and `endTracksOf(leader)` in `FollowersSet` (`_TheSwitchLeavesACompanionsCatchUpAlone`); move the `keepCatchUp` gate above the companion branch and check the companion tests still pass while `_AStepRefusedAfterOffKeepsNoCatchUp` does too, then remove the gate (`_AStepRefusedAfterOffKeepsNoCatchUp` fails); remove `dropCatchUpsLedBy` from `FollowersSet` (`_DropsAOneRoomCatchUp...`); remove the `told` check (`_AFollowerInTheLeadersPartyReadsOneLine`).
 
-- [ ] **Step 7: Commit:** `feat(follow): Followers off holds party, followers, companions and helpers`.
+- [ ] **Step 7: Commit:** `feat(follow): Followers off holds party, followers and helpers; never companions`.
 
 ## Task 3: A new `follow` is refused
 
@@ -949,11 +843,15 @@ func TestFollowFork_FollowersOffHasOneReaderAndOneWriter(t *testing.T) {
 
 Confirm `shadowGuardWalk` covers `internal/characters` (it walks `internal/` and `modules/`, B31) and that the struct field declaration in `character.go` (`FollowersOff bool`) does not match `\.FollowersOff\b` (it has no dot); if the walk yields `rel` with backslashes on Windows, use what the other tests compare against.
 
-- [ ] **Step 2: Every consumer asks the gate.** An AST check in the style of `OneCarryAndOneCatchUpStart` (:523): in `internal/follow`, the bodies of `startTrack`, `carryCompanions`, `RejoinCompanions`, `keepCatchUp`, `tryCatchUp`, `stepAfter`, `sweepTracks`, `RouteHeld`, `FollowUser` and `FollowMob` each contain a call `followersOff(...)`; the body of `followersOff` contains a call `.FollowersAreOff()`; and `hooks/NewRound_IdleMobs.go`'s `advanceMobPath` contains `follow.RouteHeld(`. A missing one fails with the function's name. Probe it: a source string of `func startTrack() {}` must report a fault.
+- [ ] **Step 2: Every consumer asks the gate, and no companion code does.** An AST check in the style of `OneCarryAndOneCatchUpStart` (:523), over `internal/follow`:
+  - the bodies of `keepCatchUp`, `tryCatchUp`, `stepAfter`, `FollowUser` and `FollowMob` each contain a call `followersOff(...)`, and the body of `followersOff` contains a call `.FollowersAreOff()`;
+  - no function in `track.go` (`startTrack`, `carryCompanions`, `RejoinCompanions`, `sweepTracks`, `trackAwayCompanions`, `SweptAway` and the rest) contains a call `followersOff(...)` or `.FollowersAreOff()`: Followers off never holds a companion (owner, 2026-12-16, plan review: "B").
+
+  A fault names the function. Probes: a source string `func startTrack() {}` checked as a consumer must fault, and `func carryCompanions() { followersOff(w) }` checked as companion code must fault.
 
 - [ ] **Step 2b: Every party join and leader change calls the engine** (Plan CAR A-011). In production Go under `internal/` and `modules/` outside `internal/parties`, a function whose body calls `.AcceptInvite(` must call `follow.PartyJoined(`, and one whose body calls a party's `.Leave(` or assigns `.LeaderUserId =` must call `follow.PartyLeaderChanged(`. Today's sites are `cmdPartyAccept`, the `party leave` and `kick` handlers, `cmdPartyPromote` and `HandleLeave`; read `party.go` for the handler names and confirm a `.Leave(` match there is a party's (the guild registry's `.Leave` at `guilds/registry.go:259` is not: scope the check to receivers of type `*parties.Party`, or list the guild site as allowed with its reason). Probe: a source string with `p.LeaderUserId = 2` and no call must fault.
 
-- [ ] **Step 3: Run** `go test ./internal/guards/ -run TestFollowFork -count=1`; pass. Prove each can fail: add `_ = c.FollowersOff` to `internal/follow/setting.go` (the first fails); remove the gate from `carryCompanions` (the second fails); remove the `PartyLeaderChanged` call from the promote handler (the third fails). Undo each by its exact lines.
+- [ ] **Step 3: Run** `go test ./internal/guards/ -run TestFollowFork -count=1`; pass. Prove each can fail: add `_ = c.FollowersOff` to `internal/follow/setting.go` (the first fails); remove the gate from `keepCatchUp`, then separately add `if followersOff(owner) { return }` to `carryCompanions` (the second fails each time); remove the `PartyLeaderChanged` call from the promote handler (the third fails). Undo each by its exact lines.
 
 - [ ] **Step 4: Commit:** `test(guards): Followers off has one predicate and every consumer asks it`.
 
@@ -964,17 +862,16 @@ Confirm `shadowGuardWalk` covers `internal/characters` (it walks `internal/` and
 `set.template`, after the screenreader entry (B32), aligned as it is:
 
 ```
-  <ansi fg="command">set followers <on|off></ansi>  Off: your party, your followers and your
-                            companions stay where they are when you walk,
-                            and no one new can follow you. On: they walk
-                            with you again, and companions come find you.
+  <ansi fg="command">set followers <on|off></ansi>  Off: your party and your followers stay
+                            where they are when you walk, and no one new
+                            can follow you. Your companions still come
+                            with you. On: they walk with you again.
 ```
 
 `follow.template`: one line: "If they have turned followers off, you stay put when they walk, and a new follow is refused." `party.template`: "If your leader turns followers off, you stay where you are when they walk until they turn it back on." Place each beside the text about walking with the leader.
 
-- [ ] **Step 2: Docs.** `internal/follow/context.md` (a Followers section: `setting.go`, the gate and its consumers, the flee exemption, `RouteHeld`, `FollowersSet`, `PartyJoined`, `PartyLeaderChanged`, `dropCatchUpsLedBy`, `liveCompanionsOf`); `internal/characters/context.md` (`FollowersOff`, `FollowersAreOff`); `internal/usercommands/context.md` (`set followers`, `parseOnOff`); `docs/README.md` rows for `internal/characters/followers.go`, `internal/follow/setting.go`, the two new test files, and this plan (already added with the plan). `docs/PATCH_NOTES.md`, a 2026-12-16 follow entry (or today's date at build), player-facing, no numbers:
-  - "New setting: set followers off. Your party, your followers and your companions stay where they are when you walk, and no one new can follow you. Set followers on and they walk with you again."
-  - "With followers off, your companions still flee with you."
+- [ ] **Step 2: Docs.** `internal/follow/context.md` (a Followers section: `setting.go`, the gate and its consumers, companions never held and the guard that keeps it so, `FollowersSet`, `PartyJoined`, `PartyLeaderChanged`, `dropCatchUpsLedBy`); `internal/characters/context.md` (`FollowersOff`, `FollowersAreOff`); `internal/usercommands/context.md` (`set followers`, `parseOnOff`); `docs/README.md` rows for `internal/characters/followers.go`, `internal/follow/setting.go`, the two new test files, and this plan (already added with the plan). `docs/PATCH_NOTES.md`, a 2026-12-16 follow entry (or today's date at build), player-facing, no numbers:
+  - "New setting: set followers off. Your party and your followers stay where they are when you walk, and no one new can follow you. Your companions still come with you. Set followers on and the others walk with you again."
 
 - [ ] **Step 3: Gates.** `gofmt -l internal/ modules/` (empty), `go build ./...`, `go vet ./...`, `bash tools/lint.sh` (0 issues), `go test ./... -count=1` (no failures), the boot check on private ports (exit 124, 0 panics, 1 Server Ready).
 
@@ -996,4 +893,4 @@ Two new characters (`new`, easy names, for example Ann and Bea), two browser tab
 8. Ann: `set followers off`. Bea reads "Ann has turned followers off. You stay put when they leave." Ann: `west`; Bea stays.
 9. Ann: `set followers off` again: answer 1's line.
 
-Companion rows are tested headless only (owner, 2026-12-16).
+That companions still come along is tested headless only (owner, 2026-12-16).

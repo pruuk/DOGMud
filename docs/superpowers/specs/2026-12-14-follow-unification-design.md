@@ -300,9 +300,12 @@ When anyone moves, `follow.OnRoomChange`:
    A companion not in the old room starts a catch-up (1.5).
 4. **Followers off** (from F3 only). One predicate, a method on the owner of the field,
    `(*characters.Character).FollowersAreOff()`, is asked by every consumer: this step
-   (except a companion's flee step, answer 11, 1.6),
-   the catch-up's start, advance and rejoin (1.5), the companions' no-exit carry (1.6),
-   the `follow` refusal and the shadow start check in `actions.Shadow`. It lives on
+   (except for companions, and for a hidden shadower until F3c), the one-room catch-up
+   (1.5a), the `follow` refusal and the shadow start check in `actions.Shadow`.
+   **Amended 2026-12-16 (owner, plan F3b review: "B, but the AI companion doesn't count
+   as a companion"):** Followers off never holds a companion. No companion code asks
+   the predicate (the carry, the companions' catch-up start, advance and rejoin, the
+   sweep), and a guard pins that. It lives on
    `Character` because `actions` sits below `internal/follow` and could not call a
    predicate there. The fork guard forbids reading the `FollowersOff` field anywhere but
    that method and the `set` command that writes it. F1 and F2 contain no Followers-off
@@ -461,10 +464,9 @@ a line saying it found you").
   `follow` follower left behind keeps following (owner, 2026-12-15). Past one room, both
   walk again from the leader's next walk out of their room.
 
-- **When it starts.** A record is created, with its start round, in four cases: at the
+- **When it starts.** A record is created, with its start round, in three cases: at the
   owner's walk or flee, for each companion not in the old room and not already with the
-  owner; when the owner turns Followers on (F3), for each companion not with them; at a
-  boss sweep, below; and when a companion's step ends without landing, below. A
+  owner; at a boss sweep, below; and when a companion's step ends without landing, below. A
   companion `HoldPosition` holds gets no record, and neither does a bonded companion its
   module drives (`companionai.IsBondedCompanion` and `DrivesBonded`,
   `companionai/companionai.go:70, 96`): the engine still walks it with its owner, but
@@ -575,11 +577,8 @@ today's flee charmed loop ship in F2.
 
 **A flee with Followers off** (owner, answer 11: "Companions flee anyway
 (Recommended)"): a flee always takes your companions out with you, even with Followers
-off; Followers off holds them only when you walk. So the companion flee step is the one
-step that does not ask `FollowersAreOff()`; the catch-up start and the carry still ask
-it, which the fork guard pins and two F3 tests check. With Followers off, a companion that was not in the room you fled, or whose
-flee step did not land, gets no catch-up, since Followers off stops catch-ups (section
-2); it stays where it is until you turn followers on.
+off. Superseded and widened 2026-12-16 (owner, plan F3b review: "B"): Followers off
+never holds a companion, on a walk, a flee, a carry or a catch-up.
 
 **Admin teleport of a party** (V43) stays a staff move: members in the room are carried
 with `MoveToRoom` whatever their leader's Followers setting. Its own charmed-mob loop is
@@ -616,7 +615,8 @@ target keys already live there, `actions/shadow.go:27-28`); a mob shadower is he
 memory in the same file and forgotten at restart, since a mob's instance id does not
 survive one. A companion left away at logout is despawned then and spawns beside its
 owner at login (V53), with Followers off too (owner, answer 7: "Appear as usual
-(Recommended)"); once there, Followers off keeps it in that room when you walk.
+(Recommended)"); since 2026-12-16 Followers off never holds a companion, so it walks
+with you as usual.
 
 ### 1.9 Zone changes and zone resets
 
@@ -643,14 +643,14 @@ use. It is stored on the character as `FollowersOff bool` (`yaml:"followers_off,
 so the zero value is on and old saves need no migration. Every check goes through the one
 predicate of 1.3 step 4.
 
-**Off stops everyone walking with you and refuses new `follow`s until it is on; no link
-ends:**
+**Off stops everyone but your companions walking with you and refuses new `follow`s
+until it is on; no link ends:**
 
 | Who | At off | While off | At on |
 |---|---|---|---|
 | `follow` followers, players and mobs (owner, 2026-12-15: the same code as party) | the follow is kept and paused, as party membership is; each player reads "X has turned followers off. You stay put when they leave." (X hidden at the follower's sight) | they keep following and do not walk with you; a new `follow <you>` is refused: "X isn't taking followers right now." (name hidden at the follower's sight); a mob's `follow` is refused silently. A party join needs the leader's own invite, so only the one-sided `follow` is refused | each reads "X has turned followers on. You walk with them again."; walking resumes because the follow never ended |
 | Party members (owner, brainstorm Q1: "B. There are scenarios where you want to turn this off and then later turn it back on (i.e leader needs to scout a dangerous place or kite a dangerous mob from where it is to a room the group wants the fight in)") | each member reads "Your party leader has turned followers off. You stay put when they leave." | they stay in the party and do not walk with you | each reads "Your party leader has turned followers on. You walk with them again."; walking resumes because membership never ended |
-| Your companions (owner, brainstorm Q5: "Followers off leaves your companions where they are until you turn it back on.") | any catch-up stops; you read "Your companions stay where they are until you turn followers back on." | they stay where they are; at login they appear beside you as usual (answer 7) and stay in that room when you walk; when you flee, those in the room flee with you (answer 11, 1.6) | each one not with you starts a catch-up (1.5) |
+| Your companions (owner, 2026-12-16, plan F3b review: "B, but the AI companion doesn't count as a companion", reversing brainstorm Q5) | nothing changes and nothing is said; a running catch-up carries on | they walk, flee, are carried and catch up with you as if the setting were on | nothing changes |
 | Charmed helpers that are not companions (owner, answer 5: "They should act like party members do, use the same code") | nothing to read; the shared party step stops stepping them | they stay where they are, as party members do | they walk with you again from the same room |
 | A shadower you sensed (owner, brainstorm Q6: "with Followers off a sensed shadower loses you and can't start shadowing you again; one you never sensed carries on unnoticed") | its shadow ends (EndShadow, with its cooldown) and it reads "Your quarry shakes you off. Your shadow ends."; you read nothing | it cannot start shadowing you ("You can't get close enough to shadow them."); one sensed during the shadow loses you at that moment | nothing comes back |
 | A shadower you never sensed | nothing | it carries on, unnoticed | nothing |
@@ -850,19 +850,15 @@ step is asserted by where the character ends up, not by what was queued.
   A party member shadowing the leader with a menu open steps with no break-off lines
   (1.2). `set followers` on, off and bare; the status row. Answer 3: a player shadower
   whose quarry leaves unseen loses the shadow with its line and the cooldown; a mob
-  shadower does not. Answer 7: with Followers off a saved companion still spawns beside
-  its owner at login. Answer 8: a sensed player shadower is still refused after both
+  shadower does not. Answer 8: a sensed player shadower is still refused after both
   characters log out and back in; a revealed but never sensed one is not; a sensed mob
   shadower's entry is gone after the mob dies, and after it is despawned without dying.
   Party lines, one test per site of V67, each with the leader's setting on and off and
   no line when walking does not change: a join (`party accept`), a promotion, `party
   leave` by the leader, a kick, and the leader's logout through the registered
-  PlayerDespawn listener. Turning Followers on starts a catch-up for an away companion.
-  Answer 11: with Followers off, a flee still steps the companions in the room through
-  the flee exit, and a walk does not; with Followers off, an owner who flees while a
-  companion is in another room leaves no record, and that companion has not moved after
-  `FollowRejoinRounds` plus one rounds; with Followers off, a recall carries no
-  companion. Answer 12: the lost-sight end sets the shadow cooldown. Handoff: a hidden
+  PlayerDespawn listener. Companions under Followers off (amended 2026-12-16): a walk
+  steps the companion, a recall carries it with today's lines, an away companion still
+  catches up, and the switch leaves a running catch-up alone. Answer 12: the lost-sight end sets the shadow cooldown. Handoff: a hidden
   shadower ends exactly one room on after its quarry's walk, stepped by the engine
   alone.
 - **F4.** An NPC party leader's walk steps its idle members once and its flee steps none
@@ -957,12 +953,12 @@ in the plan it was in; all four plans can be planned now.
   skip removed) with both passes and the sight
   gate (answer 3); the saved sensed record (answer 8) with its MobDeath cleanup; the one
   Followers-off predicate, `FollowersAreOff()` on `Character`, wired into every consumer
-  listed in 1.3 step 4; `follow.PartyWalkChanged` at every join and leader change (V67);
-  the companion flee step exempt from Followers off (answer 11); `set followers`, its status row, its
+  listed in 1.3 step 4; `follow.PartyJoined` and `follow.PartyLeaderChanged` at every
+  join and leader change (V67); companions never held (amended 2026-12-16); `set followers`, its status row, its
   approved lines (answer 9) and help. The setting needs the shadow
   kind on the engine for its shadower rows, so the two stay in one plan. *A player sees:*
-  `set followers off` leaves their party and companions waiting and refuses new
-  followers.
+  `set followers off` leaves their party and followers waiting (companions still come
+  along) and refuses new followers.
 - **F4: mob packs and NPC parties.** Kinds pack and npc-party (kind gate widened to
   them); the pull and the pack
   movement loop deleted; `party_follow_leader` on the engine's route. *A player sees:*
