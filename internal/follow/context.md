@@ -15,8 +15,9 @@ flee, one exception: `fleeFollowers` steps the fleer's companions.
 - `who.go`: `Who` (`UserId`, `MobInstanceId`; one value names a player or a
   mob) with `Who.User`, `Who.Mob` and `Who.Character`. Holds the link maps
   and the `pending` map (one queued step per follower). Test helpers
-  `HasPendingStepForTest`, `HasCatchUpForTest`, `ResetForTest` and
-  `StartFollowForTest`.
+  `SetPendingForTest`, `HasPendingStepForTest`, `HasCatchUpForTest`,
+  `ResetForTest`, `StartFollowForTest`, and for the companions' catch-up
+  `StartTrackForTest`, `HasTrackForTest` and `TrackStartForTest`.
 - `kinds.go`: `Kind` and its seven constants `KindShadow`, `KindParty`,
   `KindCompanion`, `KindCharmed`, `KindFollow`, `KindNPCParty`, `KindPack`
   (spec order); `Follower` (`Who`, `Kind`); `FollowersOf(leader, room)`, each
@@ -38,6 +39,20 @@ flee, one exception: `fleeFollowers` steps the fleer's companions.
   record only if the follower cannot walk now, so a door refusal prints once),
   `tryCatchUp`, `sweepCatchUps` and `dropCatchUps`. `follow.go` holds
   `sendGoAfterLine`, the line printed when a catch-up fires.
+- `track.go`: the companions' catch-up (spec 1.5), separate from the
+  one-room `catchUps`. `tracks` holds one record per companion (owner and
+  start round; memory only). `startTrack` is the one catch-up start: it keeps
+  an existing record's start round, skips a companion with a pending step or
+  one the bonded module drives, and queues the route
+  (`mobs.PathtoCommand(true, ownerRoom)`, walked by `advanceMobPath`).
+  `sweepTracks` (each `NewRound`, after `sweepCatchUps`) ends a record when the
+  owner is offline or dead, the mob is gone, `isCompanionOf` fails, the bonded
+  module drives it or it is with its owner; rejoins it once
+  `FollowRejoinRounds` have passed and it is not fighting; else re-queues a
+  cleared route. `rejoinCompanion` (`actions.RunOffTo`, then "Your X finds its
+  way back to you.") and `RejoinCompanions(userId)`, the bonded module's last
+  resort. `endTrack` clears the record's route. Nothing outside the test seams
+  starts a record yet (F2b Task 3 wires the starts).
 - `listeners.go`: `RegisterListeners`, called from `hooks.RegisterListeners`.
   Registers `RoomChange`, `PlayerDespawn`, `MobDeath`, `MobIdle`, `NewRound`,
   `CombatStateChanged` (`onCombatStateChanged`) and `ConditionsTriggered`
@@ -82,7 +97,8 @@ flee, one exception: `fleeFollowers` steps the fleer's companions.
 
 - Fork guard: `internal/guards/follow_fork_guard_test.go` fails if a follow
   path forks out of this package again (deleted names, who sends a step, one
-  dispatch function, who places a mob, where causes are named, that hooks
+  dispatch function plus `startTrack`'s `mobs.PathtoCommand` route as the only
+  commands, who places a mob, where causes are named, that hooks
   registers the engine, that the mover's refusals live only in
   `actions.PlayerMoveBlock`, that no charmed or companion loop outside this
   package moves a follower (`charmedLoopAllowed` names the two that remain,

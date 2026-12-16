@@ -70,8 +70,69 @@ func TestFollowFork_OnlyTheEngineSendsAFollowStep(t *testing.T) {
 	}
 }
 
-// Every command internal/follow issues comes from one function, dispatchStep.
+// Every command internal/follow issues comes from two functions: dispatchStep,
+// the one step (spec 1.3 step 8), and startTrack, the companions' one
+// catch-up start (spec 1.5), whose only command is the route,
+// mobs.PathtoCommand(...). A bare exit or any other command in startTrack
+// fails, as does a command anywhere else.
 func TestFollowFork_OneDispatchFunction(t *testing.T) {
+	// commandFaults returns, per function, each command call that breaks the
+	// rule, and the functions that issue any command at all.
+	commandFaults := func(files []*ast.File) (faults []string, issuers map[string]bool) {
+		issuers = map[string]bool{}
+		for _, f := range files {
+			for _, d := range f.Decls {
+				fd, ok := d.(*ast.FuncDecl)
+				if !ok || fd.Body == nil {
+					continue
+				}
+				ast.Inspect(fd.Body, func(n ast.Node) bool {
+					call, ok := n.(*ast.CallExpr)
+					if !ok {
+						return true
+					}
+					sel, ok := call.Fun.(*ast.SelectorExpr)
+					if !ok || (sel.Sel.Name != "Command" && sel.Sel.Name != "CommandFlagged") {
+						return true
+					}
+					name := fd.Name.Name
+					issuers[name] = true
+					switch name {
+					case "dispatchStep":
+					case "startTrack":
+						if !isPathtoCommandCall(call) {
+							faults = append(faults, name+" issues a command that is not mobs.PathtoCommand(...)")
+						}
+					default:
+						faults = append(faults, name+" issues a command; only dispatchStep and startTrack may")
+					}
+					return true
+				})
+			}
+		}
+		return faults, issuers
+	}
+	probe := func(src string) []string {
+		f, err := parser.ParseFile(token.NewFileSet(), "x.go", "package p\n"+src, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		faults, _ := commandFaults([]*ast.File{f})
+		return faults
+	}
+	if got := probe(`func startTrack() { m.Command(exitName) }`); len(got) != 1 {
+		t.Fatalf("probe: a bare exit command in startTrack is not flagged: %v", got)
+	}
+	if got := probe(`func startTrack() { m.Command(fmt.Sprintf("pathto %d", r)) }`); len(got) != 1 {
+		t.Fatalf("probe: a hand-built pathto in startTrack is not flagged: %v", got)
+	}
+	if got := probe(`func rogue() { m.Command(mobs.PathtoCommand(true, id)) }`); len(got) != 1 {
+		t.Fatalf("probe: a route command outside startTrack is not flagged: %v", got)
+	}
+	if got := probe(`func startTrack() { m.Command(mobs.PathtoCommand(true, id)) }`); len(got) != 0 {
+		t.Fatalf("probe: startTrack's route is flagged: %v", got)
+	}
+
 	fset := token.NewFileSet()
 	paths, err := filepath.Glob("internal/follow/*.go")
 	if err != nil {
@@ -88,35 +149,32 @@ func TestFollowFork_OneDispatchFunction(t *testing.T) {
 		}
 		files = append(files, f)
 	}
-	calls := 0
-	{
-		for _, f := range files {
-			for _, d := range f.Decls {
-				fd, ok := d.(*ast.FuncDecl)
-				if !ok || fd.Body == nil {
-					continue
-				}
-				ast.Inspect(fd.Body, func(n ast.Node) bool {
-					call, ok := n.(*ast.CallExpr)
-					if !ok {
-						return true
-					}
-					sel, ok := call.Fun.(*ast.SelectorExpr)
-					if !ok || (sel.Sel.Name != "Command" && sel.Sel.Name != "CommandFlagged") {
-						return true
-					}
-					calls++
-					if fd.Name.Name != "dispatchStep" {
-						t.Errorf("internal/follow %s issues a command; only dispatchStep may", fd.Name.Name)
-					}
-					return true
-				})
-			}
+	faults, issuers := commandFaults(files)
+	for _, fault := range faults {
+		t.Errorf("internal/follow: %s", fault)
+	}
+	for _, fn := range []string{"dispatchStep", "startTrack"} {
+		if !issuers[fn] {
+			t.Errorf("internal/follow %s issues no command: the walk sees nothing there, so this proves nothing", fn)
 		}
 	}
-	if calls == 0 {
-		t.Fatal("internal/follow issues no command: the walk sees nothing, so this proves nothing")
+}
+
+// isPathtoCommandCall: call's one argument is a call of mobs.PathtoCommand.
+func isPathtoCommandCall(call *ast.CallExpr) bool {
+	if len(call.Args) != 1 {
+		return false
 	}
+	inner, ok := call.Args[0].(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	sel, ok := inner.Fun.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "PathtoCommand" {
+		return false
+	}
+	pkg, ok := sel.X.(*ast.Ident)
+	return ok && pkg.Name == "mobs"
 }
 
 // internal/follow never moves a mob itself (spec 4.3).

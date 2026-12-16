@@ -27,6 +27,7 @@ func onPlayerDespawn(e events.Event) events.ListenerReturn {
 		stopFollowing(w)
 		delete(pending, w)
 		dropCatchUps(w)
+		endTracksOf(w) // the companions' catch-ups end with their owner (spec 1.5)
 	}
 	return events.Continue
 }
@@ -40,6 +41,7 @@ func onMobDeath(e events.Event) events.ListenerReturn {
 		stopFollowing(w)
 		delete(pending, w)
 		dropCatchUps(w)
+		endTrack(w)
 	}
 	return events.Continue
 }
@@ -53,12 +55,14 @@ func onMobIdle(e events.Event) events.ListenerReturn {
 }
 
 // onNewRound ends expired follows, clears steps that never ran, then sweeps
-// the catch-up records (spec 1.5a: the round is the backstop).
+// the catch-up records (spec 1.5a: the round is the backstop), then the
+// companions' catch-ups (spec 1.5).
 func onNewRound(e events.Event) events.ListenerReturn {
 	if evt, ok := e.(events.NewRound); ok {
 		expireFollows(evt.RoundNumber)
 		clearStalePending(evt.RoundNumber)
 		sweepCatchUps()
+		sweepTracks(evt.RoundNumber)
 	}
 	return events.Continue
 }
