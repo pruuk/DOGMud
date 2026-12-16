@@ -105,6 +105,8 @@ func PartyLeaderChanged(p *parties.Party, oldLeaderId int) {
 	}
 }
 
+// partyLine is the party members' line for a leader whose Followers setting
+// is now off (true) or on.
 func partyLine(off bool) string {
 	if off {
 		return FollowersOffPartyLine
