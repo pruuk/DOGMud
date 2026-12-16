@@ -14,8 +14,9 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
-// Parity slice 6 made one listener, hooks.RoomChangeShadowFollow, the only
-// place a shadower follows its quarry, and put the shadow's state behind
+// Parity slice 6 made one listener the only place a shadower follows its
+// quarry (since follow plan F3a, the follow engine's internal/follow/shadow.go
+// and step function, which replaced hooks.RoomChangeShadowFollow), and put the shadow's state behind
 // shared bodies in internal/actions (ShadowTargetOf, ClearShadow, EndShadow,
 // ShadowSenseRoll, ShadowingConditionId). Before that there were two follow
 // sites, a loop in usercommands/go.go and a mob-only hook, each reading the
@@ -113,32 +114,36 @@ func TestShadowConditionIsNamedOnce(t *testing.T) {
 	}
 }
 
-// A shadow follow is ShadowTargetOf and a queued Command in one file. Only the
-// listener does that, with one of each: one follow dispatch for every kind of
-// shadower. On master before this slice go.go and the mob hook each followed.
+// A shadow follow is ShadowTargetOf and a queued Command in one file. The
+// follow engine's shadow.go is the one site that reads a shadow target (once,
+// in shadowTarget) and it queues no command of its own: a shadower's step goes
+// through the engine's dispatchStep, the one step every kind uses. Any other
+// production file that reads a shadow target and queues a command is a fork.
 func TestOneShadowFollowSite(t *testing.T) {
-	const site = "internal/hooks/RoomChange_ShadowFollow.go"
+	const site = "internal/follow/shadow.go"
 	target := regexp.MustCompile(`ShadowTargetOf\(`)
-	command := regexp.MustCompile(`\.Command\(`)
+	command := regexp.MustCompile(`\.Command(Flagged)?\(`) // a player step is CommandFlagged (step.go:178)
 	seen := false
 	shadowGuardWalk(t, func(rel, code string) {
-		if !target.MatchString(code) || !command.MatchString(code) {
+		if rel == site {
+			seen = true
+			if n := len(target.FindAllString(code, -1)); n != 1 {
+				t.Errorf("%s calls ShadowTargetOf %d times, want 1 (shadowTarget)", site, n)
+			}
+			if command.MatchString(code) {
+				t.Errorf("%s queues a command; a shadower's step goes through dispatchStep", site)
+			}
 			return
 		}
-		if rel != site {
-			t.Errorf("%s reads a shadow target and queues a command; shadow following lives in %s alone", rel, site)
-			return
-		}
-		seen = true
-		if n := len(target.FindAllString(code, -1)); n != 1 {
-			t.Errorf("%s calls ShadowTargetOf %d times, want 1", site, n)
-		}
-		if n := len(command.FindAllString(code, -1)); n != 1 {
-			t.Errorf("%s queues %d commands, want 1 follow dispatch for every kind of shadower", site, n)
+		if target.MatchString(code) && command.MatchString(code) {
+			t.Errorf("%s reads a shadow target and queues a command; shadow following lives in the follow engine", rel)
 		}
 	})
 	if !seen {
-		t.Fatalf("%s does not read a shadow target and queue a command: the listener is gone or the patterns cannot match", site)
+		t.Fatalf("%s is gone: the engine's shadow file must exist", site)
+	}
+	if !target.MatchString("actions.ShadowTargetOf(c)") || !command.MatchString("m.Command(exitName)") || !command.MatchString("u.CommandFlagged(exitName, flags)") {
+		t.Fatal("probe: the patterns cannot match")
 	}
 }
 
@@ -148,14 +153,12 @@ func TestOneShadowFollowSite(t *testing.T) {
 // a new reader anywhere fails here and must be reviewed before it is added.
 var shadowTargetReaders = map[string]string{
 	"internal/actions/shadow.go":                         "the shared bodies",
-	"internal/hooks/RoomChange_ShadowFollow.go":          "the one follow site",
 	"internal/hooks/MobDeath_TrackingCleanup.go":         "clears shadows on a dead quarry (ClearShadow)",
 	"internal/hooks/PlayerDespawn_TrackingCleanup.go":    "clears shadows on a departed quarry (ClearShadow)",
 	"internal/usercommands/skill.skullduggery.shadow.go": "shadow stop (EndShadow)",
 	// Follow unification (spec V31): the follow engine lists a hidden live
-	// shadower as kind shadow so it steps it no other way; until plan F3 the
-	// hook above still moves it.
-	"internal/follow/kinds.go": "lists shadowers (FollowersOf, LeaderOf); moves none until F3",
+	// shadower as kind shadow and steps it with every other kind.
+	"internal/follow/shadow.go": "the engine's one shadow read (kind shadow, the stale clear, the arrival check)",
 }
 
 func TestShadowTargetReadersArePinned(t *testing.T) {
@@ -166,7 +169,7 @@ func TestShadowTargetReadersArePinned(t *testing.T) {
 			return
 		}
 		if _, ok := shadowTargetReaders[rel]; !ok {
-			t.Errorf("%s reads a shadow target; shadow following lives in internal/hooks/RoomChange_ShadowFollow.go alone. If this reader is not a follow, add it to shadowTargetReaders with its reason", rel)
+			t.Errorf("%s reads a shadow target; shadow following lives in the follow engine (internal/follow/shadow.go) alone. If this reader is not a follow, add it to shadowTargetReaders with its reason", rel)
 			return
 		}
 		seen[rel] = true
@@ -180,15 +183,15 @@ func TestShadowTargetReadersArePinned(t *testing.T) {
 
 // The forked follow and end logic this slice deleted stays deleted.
 func TestDeletedShadowForksStayDeleted(t *testing.T) {
-	pattern := regexp.MustCompile(`\bshadowIsTargetingUser\b|\bshadowDetectionRoll\b|\binlineShadowEnd\b|\bendShadow\(|\bMobRoomChangeShadowFollow\b|\bgetShadowTargetUserId\b`)
+	pattern := regexp.MustCompile(`\bshadowIsTargetingUser\b|\bshadowDetectionRoll\b|\binlineShadowEnd\b|\bendShadow\(|\bMobRoomChangeShadowFollow\b|\bgetShadowTargetUserId\b|\bRoomChangeShadowFollow\b|\bshadowFollowPass\b|\bshadowArrivalPass\b`)
 	shadowGuardWalk(t, func(rel, code string) {
 		if loc := pattern.FindStringIndex(code); loc != nil {
-			t.Errorf("%s names %q, deleted by parity slice 6; use the shared bodies in internal/actions", rel, code[loc[0]:loc[1]])
+			t.Errorf("%s names %q, deleted by parity slice 6 (and, for RoomChangeShadowFollow, shadowFollowPass and shadowArrivalPass, by follow plan F3a); use the shared bodies in internal/actions and the follow engine", rel, code[loc[0]:loc[1]])
 		}
 	})
 	// Proof the pattern can match: its own alternatives, as they were spelled
 	// on master before this slice.
-	for _, probe := range []string{"shadowIsTargetingUser(u, 1)", "shadowDetectionRoll(a, b, r)", "inlineShadowEnd(u, s)", "endShadow(u, s)", "MobRoomChangeShadowFollow)", "getShadowTargetUserId(u)"} {
+	for _, probe := range []string{"shadowIsTargetingUser(u, 1)", "shadowDetectionRoll(a, b, r)", "inlineShadowEnd(u, s)", "endShadow(u, s)", "MobRoomChangeShadowFollow)", "getShadowTargetUserId(u)", "RoomChangeShadowFollow)", "shadowFollowPass(evt)", "shadowArrivalPass(evt)"} {
 		if !pattern.MatchString(probe) {
 			t.Fatalf("the deleted-name pattern does not match %q: it cannot see what it guards", probe)
 		}
