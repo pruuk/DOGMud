@@ -6,8 +6,7 @@ import "github.com/GoMudEngine/GoMud/internal/characters"
 // internal/combat is itself a Commit call site (combat.go:409) and importing
 // it here would make U12b's migration an import cycle. This mirrors
 // characters.SetUserUntargetableCheck (main.go:307), which exists for the
-// same reason, and follows the same Set* naming as rooms.SetCompanionTransport
-// and rooms.SetBTreeStateEvictor.
+// same reason, and follows the same Set* naming as rooms.SetBTreeStateEvictor.
 //
 // Note the VALUE receiver: combat.PowerScore takes characters.Character, not
 // a pointer.

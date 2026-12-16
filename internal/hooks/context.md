@@ -1388,7 +1388,7 @@ The same rule holds for every other departure line in this package: take
 `VisualSnapshot()` of the room being left before the mover goes, then send
 with `SendTextVisualToSnapshot`. `resolveFoldRecall` ("folds through the
 Veil and vanishes!", visual only: no sound exists for a fold),
-`TransportCompanions` ("X follows Y.") and `PushCompanionsToRoom` ("X is
+`follow.carryCompanions` ("X follows Y.") and `PushCompanionsToRoom` ("X is
 swept out of the room!", whose name is now identity-tagged and hidden at
 shapes) all do. Arrival lines stay judged after the move.
 
@@ -1403,10 +1403,10 @@ that line still comes before any retarget notice. And
 `handlePlayerFlee` no longer has a loop that carried charmed mobs along (the
 engine steps the fleer's companions that remain in the old room; a charmed
 helper that is not a companion stays). The fork guard lists
-`TransportCompanions` (deleted in F2b) and `PushCompanionsToRoom` (F2c) as the
-two loops left outside `internal/follow`.
+`PushCompanionsToRoom` (F2c) as the one loop left outside `internal/follow`
+(F2b moved the companions' follow into the engine).
 
-A companion following its owner (`TransportCompanions`) moves of its own
+A companion following its owner (`follow.carryCompanions`) moves of its own
 will, as a player follower's re-issued `go` does, so it calls
 `actions.InterruptWorkOnMove` in the old room to stop a craft or salvage
 (#512). It keeps a cast (owner ruling B, 2026-10-13: movement never

@@ -1,5 +1,12 @@
 # DOGMud Patch Notes
 
+## 2026-12-16 (follow)
+
+- Your companions now walk in after you through the same exit, a moment
+  after you arrive. One that gets left behind walks back to you, or finds
+  its way back to you after about half a minute. A recall still brings
+  them along at once.
+
 ## 2026-12-15 (follow)
 
 - If you fall behind someone you follow, because you were fighting, too

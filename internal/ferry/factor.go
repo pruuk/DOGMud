@@ -324,7 +324,7 @@ func issueWalkIfDue(factor *mobs.Mob, st *factorState, targetRoom int, now uint6
 }
 
 // moveFactorSilently performs the bare RemoveMob/AddMob/RoomId transport
-// triple (the TransportCompanions pattern, internal/hooks/companion_follow.go)
+// triple
 // with no room emotes. Used by the stuck-safety recovery path, which is
 // deliberately quiet (log-only) rather than narrated.
 func moveFactorSilently(factor *mobs.Mob, oldRoomId, newRoomId int) {

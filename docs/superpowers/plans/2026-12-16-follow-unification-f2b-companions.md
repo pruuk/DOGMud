@@ -283,11 +283,7 @@ func RejoinCompanions(userId int) bool { ... }
 - [ ] `gofmt -l internal/ modules/` empty; `go build ./...`; `go vet ./...`; `bash tools/lint.sh` 0 issues; `go test ./...`; the isolated boot check (Server Ready, no panic).
 - [ ] Skeptics CAR on `origin/master..HEAD`, rules = this plan and the spec; verify each finding against source; fix; log the run in `field-feedback.md`.
 - [ ] Push; PR with "Part of #779".
-- [ ] Owner hands-on (a companion is reachable in DOGMud, S20): a hands-on server from a detached worktree, instance saves wiped, private ports, LAN IP looked up. Steps:
-  1. Walk a few rooms with a companion: it walks in after you a moment later, with its own leave and arrive lines, and "rejoins you" no longer prints.
-  2. Recall: it arrives with you at once, with "follows" and "rejoins you".
-  3. Flee a fight: it flees with you through the same exit.
-  4. If you can leave it behind (a fight it cannot win, a long run), it walks back to you or, within about half a minute, "finds its way back to you."
+- [ ] No owner hands-on: the owner does not test companions in DOGMud (owner, 2026-12-16). Headless only: the walk, carry, track and rejoin tests above, the full suite, the boot check.
 - [ ] Merge; comment on #779; remove the worktree; memory.
 
 ## Self-review

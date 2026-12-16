@@ -17,21 +17,34 @@ import (
 
 // The deleted names stay deleted. The GMCP party module's own method named
 // onPartyChange (a listener for PartyUpdated, unrelated to follow) is the one
-// live symbol that shares a deleted name.
+// live symbol that shares a deleted name. F2b deleted the companion transport
+// (TransportCompanions, CompanionTransportCallback, SetCompanionTransport,
+// companionTransport). The scan reads comment-free production code under
+// internal/ and modules/, and main.go separately.
 func TestFollowFork_DeletedNamesStayDeleted(t *testing.T) {
 	const gmcpParty = "modules/gmcp/gmcp.Party.go"
-	pattern := regexp.MustCompile(`\bmovingWithParty\b|\bonPartyChange\b|\bloseSightOf\b|\bFollowLostLine\b|\bFollowModule\b|\bPartyFollowLostLine\b`)
-	if !pattern.MatchString("func movingWithParty(") {
-		t.Fatal("probe: the pattern cannot match")
+	pattern := regexp.MustCompile(`\bmovingWithParty\b|\bonPartyChange\b|\bloseSightOf\b|\bFollowLostLine\b|\bFollowModule\b|\bPartyFollowLostLine\b|\bTransportCompanions\b|\bCompanionTransportCallback\b|\bSetCompanionTransport\b|\bcompanionTransport\b`)
+	for _, probe := range []string{"func movingWithParty(", "hooks.TransportCompanions(", "hooks.CompanionTransportCallback", "rooms.SetCompanionTransport(", "var companionTransport"} {
+		if !pattern.MatchString(probe) {
+			t.Fatalf("probe: the pattern cannot match %q", probe)
+		}
 	}
 	shadowGuardWalk(t, func(rel, code string) {
 		for _, m := range pattern.FindAllString(code, -1) {
 			if rel == gmcpParty && m == "onPartyChange" {
 				continue
 			}
-			t.Errorf("%s names %s, deleted by follow unification F1a", rel, m)
+			t.Errorf("%s names %s, deleted by follow unification (F1a, F2b)", rel, m)
 		}
 	})
+	// main.go wired the transport, and the walk above does not reach it.
+	mainCode, err := shadowGuardCode("main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range pattern.FindAllString(mainCode, -1) {
+		t.Errorf("main.go names %s, deleted by follow unification (F1a, F2b)", m)
+	}
 }
 
 // Only internal/follow sends a follow step.
@@ -497,6 +510,110 @@ func TestFollowFork_OneStepPath(t *testing.T) {
 	for _, fn := range []string{"stepFollower", "tryCatchUp"} {
 		if !seen[fn] {
 			t.Errorf("%s no longer calls dispatchStep: the step path moved or the walk is stale", fn)
+		}
+	}
+}
+
+// Companions' one carry and one catch-up start (spec 4.3): in internal/follow,
+// actions.RelocateMobTo is called only from carryCompanions, actions.RunOffTo
+// only from rejoinCompanion, and the tracks map is written (an indexed
+// assignment) only in startTrack and deleted from only in endTrack.
+func TestFollowFork_OneCarryAndOneCatchUpStart(t *testing.T) {
+	// owners maps each pattern to the one function that may hold it.
+	owners := map[string]string{
+		"actions.RelocateMobTo": "carryCompanions",
+		"actions.RunOffTo":      "rejoinCompanion",
+		"tracks[...] = ":        "startTrack",
+		"delete(tracks, ...)":   "endTrack",
+	}
+	// uses returns, per pattern, the functions in src that hold it.
+	uses := func(src string) map[string]map[string]bool {
+		f, err := parser.ParseFile(token.NewFileSet(), "x.go", src, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]map[string]bool{}
+		add := func(pattern, fn string) {
+			if out[pattern] == nil {
+				out[pattern] = map[string]bool{}
+			}
+			out[pattern][fn] = true
+		}
+		for _, d := range f.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok || fd.Body == nil {
+				continue
+			}
+			ast.Inspect(fd.Body, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.CallExpr:
+					switch fun := x.Fun.(type) {
+					case *ast.SelectorExpr:
+						if pkg, ok := fun.X.(*ast.Ident); ok && pkg.Name == "actions" &&
+							(fun.Sel.Name == "RelocateMobTo" || fun.Sel.Name == "RunOffTo") {
+							add("actions."+fun.Sel.Name, fd.Name.Name)
+						}
+					case *ast.Ident:
+						if fun.Name == "delete" && len(x.Args) > 0 {
+							if id, ok := x.Args[0].(*ast.Ident); ok && id.Name == "tracks" {
+								add("delete(tracks, ...)", fd.Name.Name)
+							}
+						}
+					}
+				case *ast.AssignStmt:
+					for _, lhs := range x.Lhs {
+						if ix, ok := lhs.(*ast.IndexExpr); ok {
+							if id, ok := ix.X.(*ast.Ident); ok && id.Name == "tracks" {
+								add("tracks[...] = ", fd.Name.Name)
+							}
+						}
+					}
+				}
+				return true
+			})
+		}
+		return out
+	}
+	for _, p := range []struct{ pattern, src string }{
+		{"actions.RelocateMobTo", "package p\nfunc rogue() { actions.RelocateMobTo(m, dest) }"},
+		{"actions.RunOffTo", "package p\nfunc rogue() { actions.RunOffTo(m, to) }"},
+		{"tracks[...] = ", "package p\nfunc rogue() { tracks[w] = track{} }"},
+		{"delete(tracks, ...)", "package p\nfunc rogue() { delete(tracks, w) }"},
+	} {
+		if !uses(p.src)[p.pattern]["rogue"] {
+			t.Fatalf("probe: %s in a stray function is not seen", p.pattern)
+		}
+	}
+	if got := uses("package p\nfunc rogue() { _, ok := tracks[w]; _ = ok; x := actions.Other(m) }"); len(got) != 0 {
+		t.Fatalf("probe: a read of tracks or another actions call is flagged: %v", got)
+	}
+
+	paths, err := filepath.Glob("internal/follow/*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		code, cerr := shadowGuardCode(path)
+		if cerr != nil {
+			t.Fatal(cerr)
+		}
+		for pattern, fns := range uses(code) {
+			for fn := range fns {
+				if fn != owners[pattern] {
+					t.Errorf("%s: %s holds %s; only %s may (spec 4.3)", path, fn, pattern, owners[pattern])
+					continue
+				}
+				seen[pattern] = true
+			}
+		}
+	}
+	for pattern, fn := range owners {
+		if !seen[pattern] {
+			t.Errorf("%s no longer holds %s: the function moved or the walk is stale", fn, pattern)
 		}
 	}
 }

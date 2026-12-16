@@ -66,7 +66,7 @@ var userUntargetableFn func(userId int) bool
 
 // SetUserUntargetableCheck registers the untargetable-user check used
 // by SetAggro's player-target gate. Follows the callback pattern used
-// by rooms.SetCompanionTransport / rooms.SetBTreeStateEvictor to
+// by rooms.SetBTreeStateEvictor to
 // avoid the users→characters import cycle (characters cannot import
 // users directly).
 //
