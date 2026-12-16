@@ -61,6 +61,9 @@ func keepCatchUp(w Who, s step) {
 		}
 		return
 	}
+	if followersOff(s.leader) {
+		return // Followers off keeps no one-room record (spec 1.5a)
+	}
 	if mayCatchUp(w, s) && !canWalk(w, s) {
 		catchUps[w] = s
 	}
@@ -78,6 +81,13 @@ func tryCatchUp(w Who) {
 	}
 	c, leader := w.Character(), s.leader.User()
 	if c == nil || leader == nil || c.RoomId != s.fromRoom || leader.Character.RoomId != s.toRoom {
+		delete(catchUps, w)
+		return
+	}
+	// Defence in depth: FollowersSet dropped these records at off and
+	// keepCatchUp keeps none under it, but a loaded save or a direct field
+	// write can still meet one.
+	if followersOff(s.leader) {
 		delete(catchUps, w)
 		return
 	}

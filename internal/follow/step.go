@@ -94,8 +94,16 @@ func stepAfter(evt events.RoomChange) {
 	var followers []Follower
 	switch evt.Cause {
 	case events.CauseWalk:
+		off := followersOff(mover)
 		for _, f := range FollowersOf(mover, fromRoom) {
 			if !steppedKinds[f.Kind] {
+				continue
+			}
+			// Followers off holds party members, `follow` followers and
+			// charmed helpers (spec section 2). Never a companion (owner,
+			// 2026-12-16: "B"), and not a hidden shadower until F3c tells
+			// a sensed one from an unsensed one.
+			if off && f.Kind != KindCompanion && f.Kind != KindShadow {
 				continue
 			}
 			// A held companion gets no step and no record (spec 1.3 step
