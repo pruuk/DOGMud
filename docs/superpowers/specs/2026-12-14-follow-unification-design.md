@@ -914,9 +914,9 @@ Malia's hands-on test before merge. The owner's answers (2026-12-14) leave every
 in the plan it was in; all four plans can be planned now.
 
 - **F1, split on 2026-12-15 (owner: "split it").** F1a
-  (`plans/2026-12-15-follow-unification-f1a-engine.md`) is everything in this bullet
+  (`plans/completed/2026-12-15-follow-unification-f1a-engine.md`) is everything in this bullet
   except the one-room catch-up (1.5a) and the silent can-walk predicate it needs, which
-  are F1b (`plans/2026-12-15-follow-unification-f1b-catch-up.md`; F1a merged as PR
+  are F1b (`plans/completed/2026-12-15-follow-unification-f1b-catch-up.md`; F1a merged as PR
   #1052).
 - **F1: the engine, follow and party on one rule, bug 1.** `internal/follow` with the data
   model, the `Cause` field (other as the zero value; `MoveToRoomBy` and `AddMobBy` at
