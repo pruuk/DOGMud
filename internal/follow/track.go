@@ -12,6 +12,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 // tracks are the companions' catch-up records (spec 1.5): a companion away
@@ -139,6 +140,124 @@ func rejoinCompanion(owner *users.UserRecord, m *mobs.Mob) bool {
 	owner.SendText(messaging.CategorySystem,
 		fmt.Sprintf("Your %s finds its way back to you.", items.NameWithoutArticle(m.Character.Name)))
 	return true
+}
+
+// companionLanded settles a companion whose own walked or fled step has just
+// landed: it ends its aggro on a foe it left behind (spec 1.3 step 6; a mob's
+// walk ends only the foes' aggro on it), then its catch-up ends beside its
+// owner or starts when the owner has already walked on (decisions table).
+func companionLanded(w Who, s step, toRoomId int) {
+	m := w.Mob()
+	if m == nil {
+		return
+	}
+	if to := rooms.LoadRoom(toRoomId); to != nil {
+		actions.ClearAggroIfTargetAbsent(m, to)
+	}
+	if u := s.leader.User(); u != nil && u.Character.RoomId == toRoomId {
+		endTrack(w)
+		return
+	}
+	startTrack(s.leader, m, util.GetRoundCount())
+}
+
+// trackAwayCompanions runs after a player's walk or flee (spec 1.5 "When it
+// starts"): each companion already in toRoomId is with its owner, so its
+// catch-up ends; each in neither toRoomId nor fromRoomId (0 names no room:
+// a flee with no exit passes it, so the companions it could not step count
+// as away) starts one, unless it has a step pending or HoldPosition holds it,
+// asked here once per companion.
+func trackAwayCompanions(owner Who, toRoomId, fromRoomId int) {
+	u := owner.User()
+	if u == nil {
+		return
+	}
+	for _, ci := range u.Character.Companions {
+		m := mobs.GetInstance(ci.InstanceId)
+		if m == nil || !isCompanionOf(owner, m) {
+			continue
+		}
+		w := Who{MobInstanceId: m.InstanceId}
+		switch m.Character.RoomId {
+		case toRoomId:
+			endTrack(w)
+			continue
+		case fromRoomId:
+			continue // stepped, or held on the walk
+		}
+		if _, busy := pending[w]; busy {
+			continue // its step settles it when it lands (companionLanded)
+		}
+		if companionai.HoldPosition(owner.UserId, m.InstanceId) {
+			continue
+		}
+		startTrack(owner, m, util.GetRoundCount())
+	}
+}
+
+// carryCompanions is the one carry (spec 1.6, answer 2): a player's move with
+// no walk brings every live companion at once, from any room, with the lines
+// the transport printed. A companion already there, held by HoldPosition
+// (asked once), or with a step pending is skipped (decisions table: the
+// queued step would walk it away from where the carry put it; it catches up
+// by its record when the step lands). Any catch-up of a carried companion
+// ends.
+func carryCompanions(owner Who, toRoomId int) {
+	u := owner.User()
+	if u == nil {
+		return
+	}
+	dest := rooms.LoadRoom(toRoomId)
+	if dest == nil {
+		return
+	}
+	for _, ci := range u.Character.Companions {
+		m := mobs.GetInstance(ci.InstanceId)
+		if m == nil || !isCompanionOf(owner, m) || m.Character.RoomId == toRoomId {
+			continue
+		}
+		w := Who{MobInstanceId: m.InstanceId}
+		if _, busy := pending[w]; busy {
+			continue
+		}
+		if companionai.HoldPosition(owner.UserId, m.InstanceId) {
+			continue
+		}
+
+		// #512: following is the companion's own move, as a player
+		// follower's go is, so it stops a craft or salvage while still in
+		// the old room. A cast is kept (owner ruling B, 2026-10-13: movement
+		// never interrupts casting). The cast rules end it if it cannot
+		// land: a harmful fold at a foe left behind loses its fight in the
+		// move and is fizzled by IdleMobs' stranded-fold sweep; a help fold
+		// steps on and fizzles at its fold step if its target is gone.
+		actions.InterruptWorkOnMove(&m.Character)
+
+		// The line goes before the move, from a snapshot taken now (#456:
+		// the companion's own light still counts), so the room reads it
+		// leave ahead of any retarget notice the move's aggro clear sends.
+		// COMPANION-NAME-LEAK FIX (T11c): named companion mention is visual
+		// content. Both names are identity-tagged and hidden per observer
+		// (#414): an observer who makes out only shapes reads "A figure
+		// follows a figure.", one who sees nothing reads nothing.
+		if cur := rooms.LoadRoom(m.Character.RoomId); cur != nil {
+			cur.SendTextVisualToSnapshot(cur.VisualSnapshot(), messaging.CategoryMobEmote,
+				fmt.Sprintf(`<ansi fg="mobname">%s</ansi> follows <ansi fg="username">%s</ansi>.`,
+					m.Character.Name, u.Character.Name),
+				[]string{m.Character.Name, u.Character.Name},
+				owner.UserId,
+			)
+		}
+		if _, _, ok := actions.RelocateMobTo(m, dest); !ok {
+			continue
+		}
+
+		// Owner-private channel: owner-knowable companion name is fine
+		// over audio (no infrared or blind observer to leak to). "Your"
+		// brings the article, so the name's own goes (#572).
+		u.SendText(messaging.CategorySystem, fmt.Sprintf("Your %s rejoins you.", items.NameWithoutArticle(m.Character.Name)))
+		endTrack(w)
+	}
 }
 
 // RejoinCompanions is the bonded module's last resort (companionai.Rejoin):

@@ -70,7 +70,8 @@ func RunOffTo(mob *mobs.Mob, to *rooms.Room) bool {
 
 // ClearAggroIfTargetAbsent ends a mob's aggro if its current target (player
 // or mob) is not present in destRoom. Moved from hooks (spec 1.3 step 6) so
-// the engine can reach it; RelocateMobTo and hooks.TransportCompanions call it.
+// the engine can reach it; RelocateMobTo and the follow engine's companion
+// landing (internal/follow/track.go) call it.
 func ClearAggroIfTargetAbsent(mob *mobs.Mob, destRoom *rooms.Room) {
 	if !mob.Character.IsInCombat() {
 		return

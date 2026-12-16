@@ -4,6 +4,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 // catchUps are the one-room catch-up records (spec 1.5a): a follower who saw
@@ -49,8 +50,17 @@ func staysToFight(k Kind, m *mobs.Mob) bool {
 
 // keepCatchUp turns a step that did not land into a catch-up record when the
 // follower cannot walk now. A follower who can walk was refused by the exit
-// (a door): no record, so that refusal prints once (decisions table).
+// (a door): no record, so that refusal prints once (decisions table). A
+// companion's step that did not land starts the companions' own catch-up at
+// this round, route queued, so a stationary owner still sees the rejoin
+// (spec 1.5 "A step that does not land").
 func keepCatchUp(w Who, s step) {
+	if s.kind == KindCompanion {
+		if m := w.Mob(); m != nil {
+			startTrack(s.leader, m, util.GetRoundCount())
+		}
+		return
+	}
 	if mayCatchUp(w, s) && !canWalk(w, s) {
 		catchUps[w] = s
 	}

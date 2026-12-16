@@ -270,7 +270,6 @@ func TestFollowFork_MoverRefusalsLiveInOnePredicate(t *testing.T) {
 // is on this list with its reason; an entry that matches nothing fails the
 // test.
 var charmedLoopAllowed = map[string]string{
-	"internal/hooks/companion_follow.go|TransportCompanions":  "the walk transport (RemoveMob and AddMob); deleted in F2b",
 	"internal/hooks/companion_follow.go|PushCompanionsToRoom": "the Hull Sweeper's sweep, not following; F2c starts its catch-up",
 }
 

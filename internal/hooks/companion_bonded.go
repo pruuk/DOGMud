@@ -6,6 +6,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
@@ -132,17 +133,13 @@ func RespawnBondedCompanion(userId int, mobId int) int {
 	return mob.InstanceId
 }
 
-// RejoinBondedCompanions brings every fielded companion of an owner to the
-// owner's room through the normal follow transport. Installed into
+// RejoinBondedCompanions brings every fielded companion of an owner that is
+// not with them and not held to the owner's room by the follow engine's
+// rejoin (follow.RejoinCompanions, spec 1.5). Installed into
 // internal/companionai for the aicompanion module's last-resort return from
 // an errand. Returns false if the owner is offline.
 func RejoinBondedCompanions(userId int) bool {
-	user := users.GetByUserId(userId)
-	if user == nil || user.Character == nil {
-		return false
-	}
-	TransportCompanions(user, 0, user.Character.RoomId)
-	return true
+	return follow.RejoinCompanions(userId)
 }
 
 // SnapshotBondedCompanion copies a fielded bonded companion's live gear,

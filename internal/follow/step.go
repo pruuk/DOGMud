@@ -3,6 +3,7 @@ package follow
 import (
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/companionai"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -10,12 +11,14 @@ import (
 )
 
 // steppedKinds are the kinds the engine moves on a walk (spec 1.2, "Which
-// kinds each plan steps"). F2b adds companion, F3 shadow, F4 npc-party.
-var steppedKinds = map[Kind]bool{KindFollow: true, KindParty: true, KindCharmed: true}
+// kinds each plan steps"). F3 adds shadow, F4 npc-party.
+var steppedKinds = map[Kind]bool{KindFollow: true, KindParty: true, KindCompanion: true, KindCharmed: true}
 
 // OnRoomChange is the step rule (spec 1.3). Followers step only after a walk.
-// A flee steps the mover's companions alone (spec 1.6, answers 10 and 11);
-// any other move steps no one. No move ends a link (owner 2026-12-15).
+// A flee steps the mover's companions alone (spec 1.6, answers 10 and 11). A
+// player's move with no exit carries their companions (spec 1.6, the one
+// carry); any other move steps no one. No move ends a link (owner
+// 2026-12-15).
 func OnRoomChange(e events.Event) events.ListenerReturn {
 	evt, ok := e.(events.RoomChange)
 	if !ok {
@@ -23,33 +26,72 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 	}
 	mover := Who{UserId: evt.UserId, MobInstanceId: evt.MobInstanceId}
 	// The mover's own step, if it had one, has landed.
+	s, had := pending[mover]
 	delete(pending, mover)
 	// Any move, by any cause, drops the mover's catch-up and every catch-up
 	// after them (spec 1.5a "Dropped"); a flee or teleport starts none.
 	dropCatchUps(mover)
 
-	if evt.Cause != events.CauseWalk && evt.Cause != events.CauseFlee {
+	walked := evt.Cause == events.CauseWalk || evt.Cause == events.CauseFlee
+	if mover.UserId > 0 && !walked {
+		// A move with no walk (recall, respawn, arrest, a quest move,
+		// boarding): the companions come at once (spec 1.6, answer 2). A
+		// move into the same room carries nothing, as the transport did.
+		if evt.FromRoomId != evt.ToRoomId {
+			carryCompanions(mover, evt.ToRoomId)
+		}
+		return events.Continue
+	}
+	if !walked {
+		return events.Continue
+	}
+	// A companion's own step landed (not a carry or a rejoin, which are
+	// cause other). Asked before the exit lookup, so a landed step is
+	// settled whatever the mob's own followers do.
+	if had && s.kind == KindCompanion {
+		companionLanded(mover, s, evt.ToRoomId)
+	}
+	moverChar := mover.Character()
+	if moverChar == nil {
 		return events.Continue
 	}
 	fromRoom := rooms.LoadRoom(evt.FromRoomId)
-	moverChar := mover.Character()
-	if fromRoom == nil || moverChar == nil {
-		return events.Continue
+	exitName := ``
+	if fromRoom != nil {
+		exitName = actions.FollowExitTo(fromRoom, moverChar, evt.ToRoomId)
 	}
-	exitName := actions.FollowExitTo(fromRoom, moverChar, evt.ToRoomId)
 	if exitName == `` {
+		// No exit leads there: a player's walk is a carry (spec 1.6); a
+		// flee carries no one, and the companions it could not step start
+		// a catch-up (spec 1.6: "The 1.6 carry branch never runs for a
+		// flee").
+		if mover.UserId > 0 {
+			if evt.Cause == events.CauseWalk {
+				carryCompanions(mover, evt.ToRoomId)
+			} else {
+				trackAwayCompanions(mover, evt.ToRoomId, 0)
+			}
+		}
 		return events.Continue
 	}
 	var followers []Follower
 	switch evt.Cause {
 	case events.CauseWalk:
 		for _, f := range FollowersOf(mover, fromRoom) {
-			if steppedKinds[f.Kind] {
-				followers = append(followers, f)
+			if !steppedKinds[f.Kind] {
+				continue
 			}
+			// A held companion gets no step and no record (spec 1.3 step
+			// 6, 1.5). Asked once per companion per walk; the companions
+			// asked here stand in the old room, which the catch-up start
+			// below never reaches.
+			if f.Kind == KindCompanion && companionai.HoldPosition(mover.UserId, f.Who.MobInstanceId) {
+				continue
+			}
+			followers = append(followers, f)
 		}
 	case events.CauseFlee:
-		followers = fleeFollowers(mover, fromRoom) // spec 1.6, answers 10 and 11
+		followers = fleeFollowers(mover, fromRoom) // spec 1.6, answers 10 and 11; no hold
 	}
 	for _, f := range followers {
 		if _, busy := pending[f.Who]; busy {
@@ -64,13 +106,19 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 			toRoom:   evt.ToRoomId,
 		})
 	}
+	// A player's walk or flee starts a catch-up for each companion in
+	// neither room, and ends one for each already with them (spec 1.5
+	// "When it starts").
+	if mover.UserId > 0 {
+		trackAwayCompanions(mover, evt.ToRoomId, evt.FromRoomId)
+	}
 	return events.Continue
 }
 
 // stepFollower is the one step function for every kind the engine moves: a
-// party member, a `follow` follower and a charmed helper (answer 5, "use the
-// same code"). A follower who cannot go stays where they are and keeps the
-// link.
+// party member, a `follow` follower, a companion and a charmed helper
+// (answer 5, "use the same code"). A follower who cannot go stays where they
+// are and keeps the link.
 func stepFollower(f Follower, leader Who, leaderChar *characters.Character, fromRoom *rooms.Room, s step) {
 	exitName := s.exit
 	if u := f.Who.User(); u != nil {
@@ -98,6 +146,12 @@ func stepFollower(f Follower, leader Who, leaderChar *characters.Character, from
 		}
 		if f.Kind == KindFollow {
 			m.WanderCount++ // a follow counts as wandering, so a freed mob heads home (P4)
+		}
+		// A tracking companion stepped with its owner drops its route, or
+		// the path walker would turn it back toward the owner's old room;
+		// it keeps the record, which its landing ends (decisions table).
+		if _, tracking := tracks[f.Who]; tracking {
+			m.Path.Clear()
 		}
 		dispatchStep(f, s, false)
 	}

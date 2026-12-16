@@ -62,8 +62,7 @@ func FollowersOf(leader Who, room *rooms.Room) []Follower {
 // companion listed under an earlier kind still flees with its owner (spec
 // 1.6). Each is stepped as kind companion: in a fight too (the fight rule is
 // kind charmed's alone) and held or not (HoldPosition holds only on a walk,
-// spec 1.3 step 6). Until F2b the transport has already carried every
-// companion the hold did not keep, so the ones left here are the held ones.
+// spec 1.3 step 6).
 func fleeFollowers(mover Who, room *rooms.Room) []Follower {
 	if room == nil || mover.UserId == 0 {
 		return nil

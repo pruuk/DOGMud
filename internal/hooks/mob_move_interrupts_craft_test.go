@@ -8,6 +8,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/gamelock"
 	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/mobcommands"
@@ -197,21 +198,40 @@ func TestMobMove_AWordThatIsNotAMoveLeavesTheCraft(t *testing.T) {
 	}
 }
 
-// A companion following its owner moves of its own will, as a player
-// following a party leader does through go.
-func TestMobMove_CompanionFollowingStopsTheCraft(t *testing.T) {
+// A companion carried with its owner moves of its own will, as a player
+// following a party leader does through go (#512), so the carry stops its
+// craft. Its walked step is mob go's, covered by
+// TestMobMove_GoThroughAnExitStopsTheCraft. The owner's move goes through
+// rooms.MoveToRoom, and the follow engine's carry (spec 1.6) moves the Smith.
+func TestCompanionCarry_StopsACraft(t *testing.T) {
 	m := mobMoveCraftScene(t, true)
+	t.Cleanup(follow.ResetForTest())
+	t.Cleanup(events.SwapListenersForTest())
+	follow.RegisterListeners()
 	owner := users.NewTestUser(mobMoveOwnerId, "own", "Owner", 97365)
-	owner.Character.RoomId = mobMoveDestRoomId
+	owner.Character.RoomId = craftEndedRoomId
 	owner.Character.Companions = []characters.CompanionInfo{{InstanceId: mobMoveCrafterMobId, Name: "Smith"}}
+	m.Character.Charmed = characters.NewCharm(mobMoveOwnerId, -1, "")
 	t.Cleanup(users.SeedUsersForTest(map[int]*users.UserRecord{
 		craftEndedCrafterId: users.GetByUserId(craftEndedCrafterId),
 		craftEndedWatcherId: users.GetByUserId(craftEndedWatcherId),
 		mobMoveDestWatcher:  users.GetByUserId(mobMoveDestWatcher),
 		mobMoveOwnerId:      owner,
 	}))
+	rooms.LoadRoom(craftEndedRoomId).AddPlayer(mobMoveOwnerId)
+	events.DrainAllQueuedEventsForTest()
+	for _, id := range []int{craftEndedCrafterId, craftEndedWatcherId, mobMoveDestWatcher} {
+		events.DrainQueuedMessagesForTest(id)
+	}
 
-	TransportCompanions(owner, craftEndedRoomId, mobMoveDestRoomId)
+	if err := rooms.MoveToRoom(mobMoveOwnerId, mobMoveDestRoomId); err != nil {
+		t.Fatalf("move the owner: %v", err)
+	}
+	for range 3 {
+		for _, e := range events.DrainQueuedByTypeForTest(events.RoomChange{}.Type()) {
+			events.DoListeners(e)
+		}
+	}
 	assertStopToldToTheRoomLeft(t, m)
 }
 
