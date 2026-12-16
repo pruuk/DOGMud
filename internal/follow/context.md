@@ -118,6 +118,16 @@ in. On a flee, one exception: `fleeFollowers` steps the fleer's companions.
   route. A companion with a step pending gets no record and no rejoin
   (`startTrack` and `rejoinCompanion` skip it): its step would walk it away
   from where the carry or rejoin put it.
+- `SweptAway(ownerUserId, m)` is the sweep's start, called by
+  `hooks.PushCompanionsToRoom` for each companion a move that landed pushed
+  away from its owner. It makes a fresh record from the sweep round (an
+  existing one is replaced, the only start that resets the start round),
+  drops the companion's pending entry (that step was for the room it was
+  swept from) and tolerates the exit that step queued: the record survives
+  it and `advanceMobPath` re-paths. A mob that is no live companion of the
+  owner, or that is held, gets no record. The hold also ends a record in
+  `sweepTracks`. The companion walks back at once, and `FollowRejoinRounds`
+  later it rejoins if it is not fighting itself, whatever its owner is doing.
 - `carryCompanions` is the one carry. It runs for a player's move that is not
   a walk (recall, respawn, quest move, boarding), and for a walk with no exit
   leading to the new room, never for a flee. Every live companion not already

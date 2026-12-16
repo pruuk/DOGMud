@@ -6,6 +6,8 @@
   after you arrive. One that gets left behind walks back to you, or finds
   its way back to you after about half a minute. A recall still brings
   them along at once.
+- A companion swept out of a fight now starts walking back to you at once,
+  and finds you within about half a minute even if you are still fighting.
 
 ## 2026-12-15 (follow)
 
