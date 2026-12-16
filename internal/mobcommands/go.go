@@ -6,7 +6,6 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/ambient"
-	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/follow"
@@ -76,7 +75,7 @@ func Go(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 	}
 
 	// If has a condition that prevents combat, skip the player
-	if mob.Character.HasConditionFlag(conditions.NoMovement) {
+	if actions.MobMoveBlock(mob, nil) == actions.MoveBlockedNoMovement {
 		return true, nil
 	}
 
@@ -110,21 +109,24 @@ func Go(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 
 			// #456, owner ruling 2026-10-09: a mover is seen by the light
 			// they carry on their own way out, so the exit line is judged
-			// by the room before the move; the entry line, after it.
-			departSnap := room.VisualSnapshot()
-
-			room.RemoveMob(mob.InstanceId)
-			actions.ClearRoomAggroOnDeparture(room, mob.InstanceId)
-			destRoom.AddMob(mob.InstanceId)
+			// by the room before the move (the snapshot RelocateMobTo
+			// returns); the entry line, after it. Work was already
+			// interrupted above, on the attempt.
+			from, departSnap, ok := actions.RelocateMobTo(mob, destRoom)
+			if !ok {
+				return true, nil
+			}
 			moved = true
 
 			if !sneaking {
 				// Tell the old room they are leaving
-				room.SendTextVisualWithAudioToSnapshot(departSnap, messaging.CategoryRoomExit,
-					fmt.Sprintf(string(c.ExitRoomMessageWrapper),
-						fmt.Sprintf(`<ansi fg="mobname">%s</ansi> runs off suddenly.`, mob.Character.Name),
-					),
-					`You hear hurried footsteps receding.`)
+				if from != nil {
+					from.SendTextVisualWithAudioToSnapshot(departSnap, messaging.CategoryRoomExit,
+						fmt.Sprintf(string(c.ExitRoomMessageWrapper),
+							fmt.Sprintf(`<ansi fg="mobname">%s</ansi> runs off suddenly.`, mob.Character.Name),
+						),
+						`You hear hurried footsteps receding.`)
+				}
 
 				// Tell the new room they have arrived
 				sendMovementMessage(destRoom, messaging.CategoryRoomEntry,

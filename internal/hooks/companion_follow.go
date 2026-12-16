@@ -2,7 +2,6 @@ package hooks
 
 import (
 	"fmt"
-	"slices"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/companionai"
@@ -11,7 +10,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
-	"github.com/GoMudEngine/GoMud/internal/targeting"
 	"github.com/GoMudEngine/GoMud/internal/users"
 )
 
@@ -114,37 +112,7 @@ func TransportCompanions(owner *users.UserRecord, oldRoomId, newRoomId int) {
 		owner.SendText(messaging.CategorySystem, fmt.Sprintf("Your %s rejoins you.", items.NameWithoutArticle(mob.Character.Name)))
 
 		// End aggro if the current target is no longer in the destination room.
-		clearAggroIfTargetAbsent(mob, destRoom)
-	}
-}
-
-// clearAggroIfTargetAbsent ends a mob's aggro if its current target (player
-// or mob) is not present in destRoom. Shared by TransportCompanions and
-// PushCompanionsToRoom.
-func clearAggroIfTargetAbsent(mob *mobs.Mob, destRoom *rooms.Room) {
-	if !mob.Character.IsInCombat() {
-		return
-	}
-	target := mob.Character.CurrentCombatTarget()
-	// Only strip aggro when it has a concrete target to check for;
-	// an engagement with both IDs zero is mid-setup state and
-	// must not be clobbered by the move (see code review d6b9fc19).
-	if target.IsZero() {
-		return
-	}
-	targetStillPresent := false
-	if target.UserId != 0 {
-		if slices.Contains(destRoom.GetPlayers(), target.UserId) {
-			targetStillPresent = true
-		}
-	}
-	if !targetStillPresent && target.MobInstanceId != 0 {
-		if slices.Contains(destRoom.GetMobs(), target.MobInstanceId) {
-			targetStillPresent = true
-		}
-	}
-	if !targetStillPresent {
-		targeting.Release(&mob.Character, targeting.ReasonDisengage)
+		actions.ClearAggroIfTargetAbsent(mob, destRoom)
 	}
 }
 
@@ -153,12 +121,13 @@ func clearAggroIfTargetAbsent(mob *mobs.Mob, destRoom *rooms.Room) {
 // (e.g. the Hull Sweeper) to shove conjured allies out of a fight into a
 // holding room.
 //
-// GEAR-SAFETY GUARANTEE: this moves the companion mob instance the same way
-// TransportCompanions does — RemoveMob/AddMob + a RoomId reassignment on the
-// existing *mobs.Mob instance. The instance (and its Character.Equipment /
-// Character.Items, i.e. its worn gear and carried items) is never destroyed
-// or recreated, so equipped/carried gear survives untouched. Companions are
-// relocated, never destroyed.
+// GEAR-SAFETY GUARANTEE: this moves the existing *mobs.Mob instance with
+// actions.RelocateMobTo (RemoveMob/AddMob). The instance (and its
+// Character.Equipment / Character.Items, i.e. its worn gear and carried items)
+// is never destroyed or recreated, so equipped/carried gear survives
+// untouched. Companions are relocated, never destroyed. RelocateMobTo also
+// ends the aggro of foes left in the old room on the companion, and the
+// companion's own aggro on a foe it left behind.
 //
 // No-op when owner is nil.
 func PushCompanionsToRoom(owner *users.UserRecord, destRoomId int) {
@@ -184,27 +153,6 @@ func PushCompanionsToRoom(owner *users.UserRecord, destRoomId int) {
 		// who stays in the fight room, fizzles at landing. A forced sweep
 		// does not interrupt work either (#528).
 
-		// Remove from current room.
-		curRoomId := mob.Character.RoomId
-		curRoom := rooms.LoadRoom(curRoomId)
-		if curRoom != nil {
-			// #456: judged by the room before the companion (and its own
-			// light) left it.
-			departSnap := curRoom.VisualSnapshot()
-			curRoom.RemoveMob(mob.InstanceId)
-			// COMPANION-NAME-LEAK FIX (T11c): named companion mention is
-			// visual content, so infrared observers see the anonymized form
-			// and blind observers get no free identification. The name is
-			// identity-tagged and hidden at shapes; the bare name it used to
-			// print slipped past the anonymizer.
-			curRoom.SendTextVisualToSnapshot(departSnap, messaging.CategoryMobEmote,
-				fmt.Sprintf(`<ansi fg="mobname">%s</ansi> is swept out of the room!`, mob.Character.Name),
-				[]string{mob.Character.Name},
-				owner.UserId,
-			)
-		}
-
-		// Add to destination room.
 		destRoom := rooms.LoadRoom(destRoomId)
 		if destRoom == nil {
 			mudlog.Error("PushCompanionsToRoom", "error",
@@ -212,14 +160,27 @@ func PushCompanionsToRoom(owner *users.UserRecord, destRoomId int) {
 					destRoomId, mob.InstanceId))
 			continue
 		}
-		destRoom.AddMob(mob.InstanceId)
-		mob.Character.RoomId = destRoomId
+
+		// The line goes before the move: RelocateMobTo's aggro clear may
+		// turn a foe left here onto another target and tell them so, and
+		// the room reads the companion leave first. #456: the snapshot is
+		// taken with the companion (and its own light) still here.
+		if curRoom := rooms.LoadRoom(mob.Character.RoomId); curRoom != nil {
+			// COMPANION-NAME-LEAK FIX (T11c): named companion mention is
+			// visual content, so infrared observers see the anonymized form
+			// and blind observers get no free identification. The name is
+			// identity-tagged and hidden at shapes; the bare name it used to
+			// print slipped past the anonymizer.
+			curRoom.SendTextVisualToSnapshot(curRoom.VisualSnapshot(), messaging.CategoryMobEmote,
+				fmt.Sprintf(`<ansi fg="mobname">%s</ansi> is swept out of the room!`, mob.Character.Name),
+				[]string{mob.Character.Name},
+				owner.UserId,
+			)
+		}
+		actions.RelocateMobTo(mob, destRoom)
 
 		// Inform owner. Owner-private channel — owner-knowable companion
 		// name is fine over audio (no infrared / blind observer to leak to).
 		owner.SendText(messaging.CategorySystem, fmt.Sprintf("Your %s is swept away!", items.NameWithoutArticle(mob.Character.Name)))
-
-		// End aggro if the current target is no longer in the destination room.
-		clearAggroIfTargetAbsent(mob, destRoom)
 	}
 }

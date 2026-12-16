@@ -10,13 +10,18 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/items"
+	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/spells"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/activity"
+	"github.com/GoMudEngine/GoMud/internal/targeting"
+	"github.com/GoMudEngine/GoMud/internal/usercommands"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -569,6 +574,83 @@ func TestPushCompanionsToRoom_AHelpFoldAtTheOwnerLeftBehindFizzlesAtLanding(t *t
 	assert.True(t, mob.Character.Activity.IsFree(), "the fizzle ends the cast")
 }
 
+// sweepFightScene: a lit room 1 where the Owner (user 1) fights with the
+// Wolf (200), its companion. Brannoc (user 3) targets the Wolf; the Hound
+// (201) fights Brannoc; the Rat (202) targets the Wolf, and the Wolf the Rat.
+func sweepFightScene(t *testing.T) (owner, brannoc *users.UserRecord, wolf, rat *mobs.Mob) {
+	t.Helper()
+	t.Cleanup(seedFollowRegistries(t))
+	room := rooms.LoadRoom(1)
+	room.Lamp = rooms.LampPtr(60)
+	newMob := func(id int, name string) *mobs.Mob {
+		m := &mobs.Mob{MobId: 10, InstanceId: id, HomeRoomId: 1, Character: characters.Character{
+			Name: name, RoomId: 1, Health: 40, Conditions: conditions.New(), Cooldowns: map[string]int{},
+		}}
+		m.Character.HealthMax.Value = 40
+		mobs.SetInstanceForTest(id, m)
+		t.Cleanup(func() { mobs.SetInstanceForTest(id, nil) })
+		room.AddMob(id)
+		return m
+	}
+	hound, rat := newMob(201, "Hound"), newMob(202, "Rat")
+	owner = newOwnerWithCompanion(1, 1)
+	brannoc = users.NewTestUser(3, "bran", "Brannoc", 9030)
+	brannoc.Character.RoomId = 1
+	t.Cleanup(users.SeedUsersForTest(map[int]*users.UserRecord{1: owner, 3: brannoc}))
+	room.AddPlayer(1)
+	room.AddPlayer(3)
+	wolf = mobs.GetInstance(200)
+	wolf.Character.Charmed = characters.NewCharm(1, -1, "")
+	require.True(t, targeting.Commit(brannoc.Character, state.ActorRef{MobInstanceId: 200}, targeting.ReasonAttack))
+	require.True(t, targeting.Commit(&hound.Character, state.ActorRef{UserId: 3}, targeting.ReasonAttack))
+	require.True(t, targeting.Commit(&rat.Character, state.ActorRef{MobInstanceId: 200}, targeting.ReasonAttack))
+	require.True(t, targeting.Commit(&wolf.Character, state.ActorRef{MobInstanceId: 202}, targeting.ReasonAttack))
+	require.Equal(t, messaging.SightFull, room.ParticipantSight(3), "fixture: Brannoc sees the room")
+	events.DrainAllQueuedEventsForTest()
+	return owner, brannoc, wolf, rat
+}
+
+// F2a review: the sweep moves the Wolf with RelocateMobTo, whose aggro clear
+// turns Brannoc from the Wolf onto the Hound and tells him so. He reads the
+// Wolf swept out first, as the sweep's line has always come first.
+func TestPushCompanionsToRoom_TheSweptLineComesBeforeTheRetargetNotice(t *testing.T) {
+	owner, brannoc, _, _ := sweepFightScene(t)
+
+	PushCompanionsToRoom(owner, 2)
+
+	got := drainPlain(brannoc.UserId)
+	swept, turned := -1, -1
+	for i, line := range got {
+		if strings.Contains(line, "Wolf is swept out of the room!") {
+			swept = i
+		}
+		if strings.Contains(line, "You turn your attention to Hound!") {
+			turned = i
+		}
+	}
+	require.GreaterOrEqual(t, swept, 0, "Brannoc reads the swept line: %v", got)
+	require.GreaterOrEqual(t, turned, 0, "Brannoc reads the retarget notice: %v", got)
+	require.Less(t, swept, turned, "the swept line comes first: %v", got)
+	require.Equal(t, state.ActorRef{MobInstanceId: 201}, brannoc.Character.CurrentCombatTarget(), "Brannoc now fights the Hound")
+}
+
+// The sweep's lines and its aggro outcome at the caller: the room reads the
+// Wolf swept out, the Owner reads it swept away, the Rat left behind stops
+// targeting it, and it stops targeting the Rat.
+func TestPushCompanionsToRoom_LinesAndAggroAtTheCaller(t *testing.T) {
+	owner, brannoc, wolf, rat := sweepFightScene(t)
+
+	PushCompanionsToRoom(owner, 2)
+
+	require.Equal(t, 2, wolf.Character.RoomId)
+	require.Equal(t, 1, countContaining(drainPlain(brannoc.UserId), "Wolf is swept out of the room!"))
+	ownerGot := drainPlain(owner.UserId)
+	require.Equal(t, 1, countContaining(ownerGot, "Your Wolf is swept away!"), "%v", ownerGot)
+	require.Zero(t, countContaining(ownerGot, "swept out of the room"), "the Owner reads the owner line, not the room's")
+	require.False(t, rat.Character.IsInCombat(), "the Rat left behind stops targeting the Wolf")
+	require.False(t, wolf.Character.IsInCombat(), "the Wolf stops targeting the Rat it left behind")
+}
+
 // TestPushCompanionsToRoom_StaleCompanionEntry verifies a companion whose mob
 // instance no longer exists is silently skipped without panicking.
 func TestPushCompanionsToRoom_StaleCompanionEntry(t *testing.T) {
@@ -586,6 +668,124 @@ func TestPushCompanionsToRoom_StaleCompanionEntry(t *testing.T) {
 	assert.NotPanics(t, func() {
 		PushCompanionsToRoom(u, 2)
 	})
+}
+
+// ─── The transport with the follow engine ────────────────────────────────────
+
+// transportEngineScene installs the follow engine's listeners and the
+// companion transport as main.go does, over seedFollowRegistries' rooms
+// 1 -east- 2. The Owner (user 1) stands in room 1 with the Wolf (200), its
+// companion: in its Companions and charmed to it. extra users are seeded
+// with it, each standing in room 1.
+func transportEngineScene(t *testing.T, extra ...*users.UserRecord) (*users.UserRecord, *mobs.Mob) {
+	t.Helper()
+	t.Cleanup(seedFollowRegistries(t))
+	t.Cleanup(follow.ResetForTest())
+	t.Cleanup(events.SwapListenersForTest())
+	follow.RegisterListeners()
+	rooms.SetCompanionTransport(CompanionTransportCallback)
+	t.Cleanup(func() { rooms.SetCompanionTransport(nil) })
+
+	owner := newOwnerWithCompanion(1, 1)
+	seed := map[int]*users.UserRecord{1: owner}
+	for _, u := range extra {
+		u.Character.RoomId = 1
+		seed[u.UserId] = u
+	}
+	t.Cleanup(users.SeedUsersForTest(seed))
+	for id := range seed {
+		rooms.LoadRoom(1).AddPlayer(id)
+	}
+	wolf := mobs.GetInstance(200)
+	wolf.Character.Charmed = characters.NewCharm(1, -1, "")
+	_, kind, ok := follow.LeaderOf(follow.Who{MobInstanceId: 200})
+	require.True(t, ok)
+	require.Equal(t, follow.KindCompanion, kind, "fixture: the Wolf is the Owner's companion")
+	events.DrainAllQueuedEventsForTest()
+	return owner, wolf
+}
+
+// runTransportRoomChanges runs every queued RoomChange through the
+// registered listeners, as the event loop would, until none is left, and
+// returns the inputs queued for mob mobId meanwhile.
+func runTransportRoomChanges(mobId int) []string {
+	for range 10 {
+		evts := events.DrainQueuedByTypeForTest(events.RoomChange{}.Type())
+		if len(evts) == 0 {
+			break
+		}
+		for _, e := range evts {
+			events.DoListeners(e)
+		}
+	}
+	var out []string
+	for _, e := range events.DrainQueuedByTypeForTest(events.Input{}.Type()) {
+		if in := e.(events.Input); in.MobInstanceId == mobId {
+			out = append(out, in.InputText)
+		}
+	}
+	return out
+}
+
+// requireWolfOnlyIn: the Wolf stands in room want, listed there once and in
+// no other room of the scene.
+func requireWolfOnlyIn(t *testing.T, wolf *mobs.Mob, want int) {
+	t.Helper()
+	require.Equal(t, want, wolf.Character.RoomId)
+	for _, id := range []int{1, 2} {
+		n := 0
+		for _, mid := range rooms.LoadRoom(id).GetMobs() {
+			if mid == wolf.InstanceId {
+				n++
+			}
+		}
+		if id == want {
+			require.Equal(t, 1, n, "room %d lists the Wolf once", id)
+		} else {
+			require.Zero(t, n, "room %d does not list the Wolf", id)
+		}
+	}
+}
+
+// Spec 1.6 and answer 11: an unheld companion in a fight flees with its
+// owner. The transport carries it inside the owner's move, before the
+// engine's RoomChange listener runs, so the engine finds it gone from the old
+// room and gives it no step: it ends one room on, not two.
+func TestCompanionTransport_AnUnheldFightingCompanionFleesOnce(t *testing.T) {
+	_, wolf := transportEngineScene(t)
+	wolf.Character.SetAggro(0, 99, characters.DefaultAttack)
+	require.True(t, wolf.Character.IsInCombat(), "fixture: the Wolf is fighting")
+
+	require.NoError(t, rooms.MoveToRoomBy(1, 2, events.CauseFlee))
+	require.Equal(t, 2, wolf.Character.RoomId, "the transport carried it inside the move")
+	require.Empty(t, runTransportRoomChanges(200), "the engine queued the Wolf no step")
+	requireWolfOnlyIn(t, wolf, 2)
+	require.False(t, follow.HasPendingStepForTest(follow.Who{MobInstanceId: 200}))
+}
+
+// Spec 1.6: an admin teleport carries the leader's party members, and each
+// member's companion comes by the transport (the loop that carried charmed
+// mobs is gone, F2a). The companion lands once and gets no step.
+func TestAdminTeleport_CarriesAMembersCompanionOnce(t *testing.T) {
+	leader := users.NewTestUser(2, "bob", "Bobrick", 9012)
+	admin := users.NewTestUser(3, "adm", "Adminna", 9013)
+	admin.Role = users.RoleAdmin
+	member, wolf := transportEngineScene(t, leader, admin)
+	t.Cleanup(keywords.SeedKeywordsForTest()) // the arrivals run Look
+
+	party := parties.New(leader.UserId)
+	require.NotNil(t, party)
+	t.Cleanup(party.Disband)
+	require.True(t, party.InvitePlayer(member.UserId))
+	require.True(t, party.AcceptInvite(member.UserId))
+	events.DrainAllQueuedEventsForTest()
+
+	_, err := usercommands.Teleport(`Bobrick 2`, admin, rooms.LoadRoom(1), 0)
+	require.NoError(t, err)
+	require.Equal(t, 2, leader.Character.RoomId, "the target lands")
+	require.Equal(t, 2, member.Character.RoomId, "the member arrives")
+	require.Empty(t, runTransportRoomChanges(200), "the engine queued the Wolf no step")
+	requireWolfOnlyIn(t, wolf, 2)
 }
 
 // TestTransportCompanions_HoldKeepsOnlyTheHeldCompanion verifies that the

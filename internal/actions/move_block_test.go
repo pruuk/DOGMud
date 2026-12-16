@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/exit"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
@@ -99,6 +100,76 @@ func TestPlayerMoveBlock(t *testing.T) {
 		}
 		// The sweep crosses the threshold, so the agreement is tested on both
 		// sides of it, not only where both always say yes.
+		require.True(t, sawRefused && sawPaid, "the stamina sweep must cover a refusal and a paid step")
+	})
+}
+
+// MobMoveBlock is mob go's own silent can-walk test (follow unification F2a,
+// Task 2). Fighting is not a mob refusal: a companion walks out of a fight.
+func TestMobMoveBlock(t *testing.T) {
+	seedFleeConditions(t)
+	seedMoveBiomes(t)
+
+	here := &rooms.Room{RoomId: fleeParityRoomId, Exits: map[string]exit.RoomExit{
+		"north": {RoomId: fleeParityNorthId},
+	}}
+	// A cliff, so one step costs at least one whole stamina point.
+	north := &rooms.Room{RoomId: fleeParityNorthId, Biome: moveCliffBiome}
+
+	newMob := func() *mobs.Mob {
+		m := newAggroAttackerMob(9821)
+		m.Character = *newFleeParityChar()
+		m.Character.Health = 100
+		return m
+	}
+	exhaust := func(t *testing.T, m *mobs.Mob) { m.Character.Stamina = 0 }
+
+	cases := []struct {
+		name  string
+		setup func(t *testing.T, m *mobs.Mob)
+		dest  *rooms.Room
+		want  MoveBlock
+	}{
+		{"nothing wrong", nil, north, MoveFree},
+		{"no-movement condition", func(t *testing.T, m *mobs.Mob) {
+			addFleeCond(fleeRootCondId)(t, &m.Character)
+		}, north, MoveBlockedNoMovement},
+		{"no-movement condition with no exit found", func(t *testing.T, m *mobs.Mob) {
+			addFleeCond(fleeRootCondId)(t, &m.Character)
+		}, nil, MoveBlockedNoMovement},
+		{"exhausted", exhaust, north, MoveBlockedExhausted},
+		{"exhausted with no exit found", exhaust, nil, MoveFree},
+		{"rooted and exhausted", func(t *testing.T, m *mobs.Mob) {
+			exhaust(t, m)
+			addFleeCond(fleeRootCondId)(t, &m.Character)
+		}, north, MoveBlockedNoMovement},
+		{"in a fight, nothing else wrong", func(t *testing.T, m *mobs.Mob) {
+			engageForFlee(t, &m.Character)
+		}, north, MoveFree},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := newMob()
+			if tc.setup != nil {
+				tc.setup(t, m)
+			}
+			require.Equal(t, tc.want, MobMoveBlock(m, tc.dest))
+		})
+	}
+
+	// The quote is the price ChargeMove charges.
+	t.Run("quote agrees with the charge", func(t *testing.T) {
+		sawRefused, sawPaid := false, false
+		for stamina := 0; stamina <= 5; stamina++ {
+			m := newMob()
+			m.Character.Stamina = stamina
+			blocked := MobMoveBlock(m, north) == MoveBlockedExhausted
+			charged := ChargeMove(NewMobActorInRoom(m, here), north)
+			require.Equal(t, blocked, !charged.OK(), "stamina %d", stamina)
+			sawRefused = sawRefused || blocked
+			sawPaid = sawPaid || !blocked
+		}
 		require.True(t, sawRefused && sawPaid, "the stamina sweep must cover a refusal and a paid step")
 	})
 }

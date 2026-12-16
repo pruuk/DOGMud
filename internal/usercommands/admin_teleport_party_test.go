@@ -1,6 +1,7 @@
 package usercommands
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/parties"
@@ -72,6 +73,35 @@ func TestTeleport_TargetLeaderBringsTheirOwnRoomsPartyNotTheAdmins(t *testing.T)
 	require.Equal(t, tpRoomC, member.Character.RoomId, "the member who stood with the leader follows")
 	require.Equal(t, tpRoomA, bystander.Character.RoomId, "a member in the admin's room, away from the leader, stays")
 	require.Equal(t, tpRoomA, admin.Character.RoomId, "the admin stays")
+}
+
+// Spec 1.6 (answer 5): a teleport carries no charmed helper. The party loop
+// still carries the leader's member, but the member's hired helper stays in
+// the room they left; it used to be moved with them.
+func TestAdminTeleport_CarriesMembersButNotTheirHelpers(t *testing.T) {
+	cleanup := seedAllRegistries()
+	defer cleanup()
+	useDogmudTemplates(t)
+	admin, leader, member, _ := teleportPartyScene(t)
+
+	party := parties.New(leader.UserId)
+	require.NotNil(t, party)
+	defer party.Disband()
+	require.True(t, party.InvitePlayer(member.UserId))
+	require.True(t, party.AcceptInvite(member.UserId))
+
+	helper := hireHelper(t, member)
+	require.Equal(t, tpRoomB, helper.Character.RoomId, "fixture: the helper stands with its player")
+	require.True(t, helper.Character.IsCharmed(member.UserId), "fixture: the helper is charmed to the member")
+
+	_, err := Teleport(`Bobrick 12`, admin, rooms.LoadRoom(tpRoomA), 0)
+	require.NoError(t, err)
+
+	require.Equal(t, tpRoomC, leader.Character.RoomId, "the target lands")
+	require.Equal(t, tpRoomC, member.Character.RoomId, "the member arrives")
+	require.Equal(t, tpRoomB, helper.Character.RoomId, "the member's hired helper stays")
+	require.True(t, slices.Contains(rooms.LoadRoom(tpRoomB).GetMobs(), helper.InstanceId), "room B still lists the helper")
+	require.False(t, slices.Contains(rooms.LoadRoom(tpRoomC).GetMobs(), helper.InstanceId), "room C does not list it")
 }
 
 func TestTeleport_SelfTeleportStillMovesTheAdminsOwnParty(t *testing.T) {

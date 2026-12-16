@@ -20,6 +20,10 @@
 - Being too tired to move, or dead, now says so before any door or exit
   message. If you are fighting, held in place, dead or too tired to move,
   trying to move no longer interrupts your crafting.
+- A hired helper now walks with you the way a party member does. If it is
+  fighting when you leave, it stays to finish the fight and then comes after
+  you, as long as you stopped in the next room. It no longer follows you when
+  you flee or are carried somewhere.
 
 ## 2026-12-14: Recover and Companions on the buttons
 

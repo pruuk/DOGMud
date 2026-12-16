@@ -196,10 +196,10 @@ func TestFollowSecret_APlayerFollowerLearnsTheExit(t *testing.T) {
 }
 
 // Ruling 13: an NPC following a player stays at a secret exit it has not
-// found, and keeps the follow (owner 2026-12-15). The charmed mob here is
-// not in Bobrick's Companions, so it lists as KindCharmed, which F1a does
-// not step: Go's charmed loop moves it until F2, and "the companion follows
-// and learns the exit" moves to F2's tests (spec 4.1).
+// found, and keeps the follow (owner 2026-12-15); a mob charmed to the
+// leader takes it and learns it. The charmed mob here is not in Bobrick's
+// Companions, so it lists as KindCharmed, which the engine steps from F2a
+// (answer 5; spec 4.1).
 func TestFollowSecret_AStrangerStaysAndKeepsTheFollow(t *testing.T) {
 	_, u2, square, cave := followWalkScene(t, true)
 	secretNorth(t, square, u2.Character)
@@ -226,7 +226,10 @@ func TestFollowSecret_AStrangerStaysAndKeepsTheFollow(t *testing.T) {
 
 	walkNorth(u2, square, cave)
 
-	assert.Empty(t, events.DrainQueuedInputsForTest(9781), "the engine does not step a charmed mob until F2")
+	assert.Equal(t, []string{"north"}, events.DrainQueuedInputsForTest(9781), "the engine steps the charmed mob once")
+	assert.True(t, pet.Character.KnowsSecretExit(square.RoomId, "north"), "the charmed mob learned the exit")
+	_, kind, _ := LeaderOf(Who{MobInstanceId: 9781})
+	assert.Equal(t, KindCharmed, kind, "premise: the pet is kind charmed")
 	assert.Empty(t, events.DrainQueuedInputsForTest(9782), "the stray stays, with no follow stop")
 	assert.False(t, stray.Character.KnowsSecretExit(square.RoomId, "north"))
 	assert.True(t, isFollowing(Who{MobInstanceId: 9782}), "staying behind keeps the follow")

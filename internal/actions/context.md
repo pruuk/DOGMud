@@ -388,9 +388,10 @@ wrappers that render the outcome.
   contest happened and the fleer paid in full, picks the exit
   (`fleeExit`, preferred-then-random), and settles `CombatPhase.ResolveFlee`
   (success or back to Engaged). It does not move the fleer — the caller does,
-  because a player's move differs from a mob's (`Look`, charmed followers and
-  `room_enter` for one; `RelocateMob` and the `mob_flee` behaviour event for
-  the other).
+  because a player's move differs from a mob's (`Look` and `room_enter` for
+  one; `RelocateMob` and the `mob_flee` behaviour event for the other). Who
+  flees along with a player is not decided here: `internal/follow` steps the
+  fleer's companions still in the old room (F2a).
 - **`RelocateMob(mob *mobs.Mob, from *rooms.Room, exitName string, dest *rooms.Room, sneaking bool, cause events.MoveCause)`**
   is the mob's move with no gate and no charge: walking
   (`mobcommands.Go`, after its own lock check, passing `actions.MobIsSneaking(mob)`)
@@ -447,6 +448,24 @@ the follow catch-up asks it silently. The dead and exhausted refusals come
 before door and exit-message checks. `follow_fork_guard_test.go` fails if Go
 tests a fight or NoMovement itself again.
 
+`MobMoveBlock(mob, dest)` is mob go's own test, asked the same way: NoMovement
+first, then the quoted price when `dest` is not nil. Fighting is not a mob
+refusal (a companion walks out of a fight), so `mobcommands.Go` calls
+`MobMoveBlock(mob, nil)` and the follow catch-up adds the charmed kind's own
+fight rule.
+
+**Moving a mob with no walk (`relocate_mob_to.go`, F2a).**
+`RelocateMobTo(mob, to)` is the one move of a mob into a room with no exit: it
+removes the mob from its old room, clears both sides' aggro
+(`ClearRoomAggroOnDeparture` and `ClearAggroIfTargetAbsent`) and adds it to
+`to`. It returns the old room, the old room's `VisualSnapshot` for the
+caller's departure line, and whether it moved. It sends no line, interrupts no
+work (forced moves are #528) and raises no `Cause*`, so no follower steps
+behind it. Callers: `mobcommands.Go`'s `go <roomId>` path and
+`hooks.PushCompanionsToRoom`. `ClearAggroIfTargetAbsent(mob, destRoom)` moved
+here from `internal/hooks` so these callers can reach it;
+`RelocateMobTo` and `hooks.TransportCompanions` call it.
+
 **Known exits (#781).** `FindKnownExit(room, char, name)` (`go.go`) is
 `FindExit` for a mover who knows only some exits (`Room.FindKnownExitByName`):
 a secret exit the mover has not found is not found. Every player path uses it
@@ -464,8 +483,8 @@ shadowing is following):
 - `LearnSecretExitFollowing(c, room, exitName)`: a follower moving behind its
   leader through a secret exit learns it, when the follow step is issued so
   the step passes the follower's own rule. Called by the step rule in
-  `internal/follow` (`stepFollower`, for party and `follow` followers), the
-  companion loop in `usercommands.Go`, and the player shadower in
+  `internal/follow` (`stepFollower`, for party, `follow` and charmed
+  followers) and the player shadower in
   `hooks/RoomChange_ShadowFollow.go`.
 - `NPCMayFollowThrough(c, room, exitName, leaderUserId)`: an NPC takes an
   exit it knows; at a secret one it has not found it learns it and goes on

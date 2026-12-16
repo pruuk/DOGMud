@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/companionai"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
@@ -16,6 +17,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
@@ -469,9 +471,25 @@ func TestFollowEngine_ARootedMobFollowerStaysAndKeepsTheLink(t *testing.T) {
 	require.Equal(t, 2, mob.Character.RoomId, "the freed mob walks with its leader")
 }
 
-// Handoff F1a: follow and party each end exactly one room on after one leader
-// walk; a charmed mob is moved by Go's charmed loop alone (F2 moves it to the
-// engine), so it gets exactly one step.
+// queuedInputsFor is the text of every input queued for mob mobId, read
+// without consuming any: every queued input goes back in its order.
+func queuedInputsFor(mobId int) []string {
+	var out []string
+	all := events.DrainQueuedByTypeForTest(events.Input{}.Type())
+	for _, e := range all {
+		if in := e.(events.Input); in.MobInstanceId == mobId {
+			out = append(out, in.InputText)
+		}
+	}
+	for _, e := range all {
+		events.AddToQueue(e)
+	}
+	return out
+}
+
+// Handoff F2a: follow, party and charmed each end exactly one room on after
+// one leader walk. Go's charmed loop is gone (F2a), so the charmed mob's one
+// step is the engine's.
 func TestFollowEngine_HandoffEachKindEndsOneRoomOn(t *testing.T) {
 	alice, bob, cad := followEngineScene(t)
 	joinParty(t, 1, 2)
@@ -484,17 +502,16 @@ func TestFollowEngine_HandoffEachKindEndsOneRoomOn(t *testing.T) {
 
 	_, err := TryCommand("north", "", alice.UserId, events.CmdTyped)
 	require.NoError(t, err)
-	require.Len(t, events.DrainQueuedInputsForTest(100), 1, "the charmed mob: one step, from Go's loop")
+	require.Empty(t, queuedInputsFor(100), "Go queues the charmed mob no step of its own")
 	// Run the engine's listener on the leader's RoomChange before any input
-	// runs, so a step the engine queued for the mob is still in the queue.
-	for _, e := range events.DrainQueuedByTypeForTest(events.RoomChange{}.Type()) {
-		events.DoListeners(e)
-	}
-	require.Empty(t, events.DrainQueuedInputsForTest(100), "the engine queues the charmed mob no step of its own")
-	require.False(t, follow.HasPendingStepForTest(follow.Who{MobInstanceId: 100}), "the engine holds no pending step for the charmed mob")
+	// runs, so the step the engine queued for the mob is still in the queue.
+	runRoomChanges()
+	require.Equal(t, []string{"north"}, queuedInputsFor(100), "the charmed mob: one step, from the engine")
+	require.True(t, follow.HasPendingStepForTest(follow.Who{MobInstanceId: 100}), "the engine holds the charmed mob's pending step")
 	pump(t)
 	require.Equal(t, 2, bob.Character.RoomId)
 	require.Equal(t, 2, cad.Character.RoomId)
+	require.Equal(t, 2, m.Character.RoomId, "the charmed mob ends one room on")
 }
 
 // followSays runs `follow <rest>` for u and returns what u was told.
@@ -806,10 +823,11 @@ func TestFollowEngine_AnExitRefusalOnCatchUpPrintsOnce(t *testing.T) {
 	}
 }
 
-// Mob followers get no catch-up in F1b: a rooted mob follower's step is
-// dispatched, mob Go refuses it, and it keeps no record. The record is read
-// directly: a kept mob record could never fire (canWalk asks a player's
-// predicate), so where the mob ends up cannot tell the two apart.
+// A mob `follow` follower gets no catch-up (spec 1.5a "Who": among mobs only
+// a charmed helper does): a rooted mob follower's step is dispatched, mob Go
+// refuses it, and it keeps no record. The record is read directly, since a
+// mob that never catches up and one whose record has not fired yet both
+// stand in room 1.
 func TestFollowEngine_AMobFollowerGetsNoCatchUp(t *testing.T) {
 	alice, _, _ := followEngineScene(t)
 	const rootCondId = 9105
@@ -948,4 +966,308 @@ func TestFollowEngine_TheBackstopKeepsACatchUpForAFollowerWhoCannotWalk(t *testi
 		require.Contains(t, told[2], goAfterLine)
 		requireBobStillFollows(t, viaParty)
 	}
+}
+
+// hireHelper charms mob 100 to u without making it a companion, as a hired
+// alt is (`character` hire, R5), and stands it in u's room.
+func hireHelper(t *testing.T, u *users.UserRecord) *mobs.Mob {
+	t.Helper()
+	m := mobs.GetInstance(100)
+	require.NotNil(t, m)
+	if r := rooms.LoadRoom(m.Character.RoomId); r != nil && m.Character.RoomId != u.Character.RoomId {
+		r.RemoveMob(100)
+	}
+	m.Character.Charmed = characters.NewCharm(u.UserId, -1, "")
+	u.Character.TrackCharmed(100, true)
+	rooms.LoadRoom(u.Character.RoomId).AddMob(100)
+	return m
+}
+
+// requireHelperStillFollows: the helper's link to Aliceia is kept, as kind
+// charmed (owner 2026-12-15: only a choice ends a link).
+func requireHelperStillFollows(t *testing.T) {
+	t.Helper()
+	leader, kind, ok := follow.LeaderOf(follow.Who{MobInstanceId: 100})
+	require.True(t, ok, "the helper's link is kept")
+	require.Equal(t, follow.Who{UserId: 1}, leader)
+	require.Equal(t, follow.KindCharmed, kind, "a hired helper is kind charmed, not a companion")
+}
+
+// helperFights puts the helper in a fight with Cadwyn: an engagement on the
+// mob's own CombatPhase machine, as touch_interact_test.go's fightWith gives
+// a player one. The fixture mob has no machine; the cleanup removes it.
+func helperFights(t *testing.T, m *mobs.Mob) {
+	t.Helper()
+	m.Character.CombatPhase = combatphase.NewMachine()
+	t.Cleanup(func() { m.Character.CombatPhase = nil })
+	require.NoError(t, m.Character.CombatPhase.TransitionToEngaging(
+		combatphase.EngagingData{Target: state.ActorRef{UserId: 3}}, state.TransitionReason{}))
+	require.True(t, m.Character.IsInCombat(), "premise: the helper is fighting")
+}
+
+// Answer 5: a charmed helper that is not a companion walks with its player
+// by the party step. The engine steps it alone (Go's charmed loop is gone,
+// F2a): one queued step, one arrive line to a watcher next door.
+func TestFollowEngine_AHiredHelperWalksOneRoomOn(t *testing.T) {
+	alice, bob, _ := followEngineScene(t)
+	m := hireHelper(t, alice)
+	r1, r2 := rooms.LoadRoom(1), rooms.LoadRoom(2)
+	r1.RemovePlayer(2)
+	bob.Character.RoomId = 2
+	r2.AddPlayer(2)
+	events.DrainAllQueuedEventsForTest()
+	mw := follow.Who{MobInstanceId: 100}
+
+	_, err := TryCommand("north", "", alice.UserId, events.CmdTyped)
+	require.NoError(t, err)
+	require.Empty(t, queuedInputsFor(100), "Go queues the helper no step of its own")
+	runRoomChanges()
+	require.Equal(t, []string{"north"}, queuedInputsFor(100), "exactly one step, from the engine")
+	require.True(t, follow.HasPendingStepForTest(mw), "premise: the engine's step is pending")
+
+	told := pump(t)
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 2, m.Character.RoomId, "the helper ends one room on")
+	require.False(t, follow.HasPendingStepForTest(mw), "the arrival cleared the step")
+	require.Equal(t, 1, strings.Count(told[2], `Skeleton</ansi> enters`), "the watcher reads one arrive line for the helper")
+	require.NotContains(t, told[1], goAfterLine)
+	requireHelperStillFollows(t)
+}
+
+// Answer 5: a fighting party member stays, so a fighting helper stays too.
+// Its fight ending raises no CombatStateChanged (mobs raise none), so the
+// round sweep sends it after its player, silently: "You go after X." is a
+// player follower's line.
+func TestFollowEngine_AFightingHelperStaysThenGoesAfterItsPlayer(t *testing.T) {
+	alice, _, _ := followEngineScene(t)
+	m := hireHelper(t, alice)
+	helperFights(t, m)
+	mw := follow.Who{MobInstanceId: 100}
+
+	told := walk(t, alice, "north")
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 1, m.Character.RoomId, "a fighting helper stays")
+	require.False(t, follow.HasPendingStepForTest(mw), "no step was dispatched")
+	require.True(t, follow.HasCatchUpForTest(mw), "it waits on a catch-up record")
+	require.NotContains(t, told[1], goAfterLine)
+
+	m.Character.CombatPhase.ForceIdle(state.TransitionReason{})
+	require.False(t, m.Character.IsInCombat(), "fixture: the helper's fight is over")
+	told = pump(t)
+	require.Equal(t, 1, m.Character.RoomId, "no event for a mob's fight: the sweep is what tries")
+	newRound(t)
+	told2 := pump(t)
+	require.Equal(t, 2, m.Character.RoomId, "the helper goes after its player on the sweep")
+	require.False(t, follow.HasCatchUpForTest(mw), "the record was used")
+	for _, id := range []int{1, 2, 3} {
+		require.NotContains(t, told[id]+told2[id], goAfterLine, "user %d: a helper's catch-up has no line of its own", id)
+	}
+	requireHelperStillFollows(t)
+}
+
+// A rooted helper is stepped, mob Go refuses it, and it waits on a record;
+// the root wearing off (ConditionsTriggered, carrying the mob's instance)
+// sends it after its player at once, with no NewRound.
+func TestFollowEngine_ARootedHelperIsRefusedThenGoesAfter(t *testing.T) {
+	alice, _, _ := followEngineScene(t)
+	const rootCondId = 9105
+	t.Cleanup(conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		rootCondId: {ConditionId: rootCondId, Name: "Rooted", TriggerCount: 1,
+			Flags: []conditions.Flag{conditions.NoMovement}},
+	}))
+	m := hireHelper(t, alice)
+	require.NoError(t, m.Character.AddCondition(rootCondId, false))
+	require.True(t, m.Character.HasConditionFlag(conditions.NoMovement), "fixture: the helper is rooted")
+	mw := follow.Who{MobInstanceId: 100}
+
+	walk(t, alice, "north")
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 1, m.Character.RoomId, "a rooted helper stays")
+	require.False(t, follow.HasPendingStepForTest(mw), "premise: mob Go refused the step")
+	require.True(t, follow.HasCatchUpForTest(mw), "a refused helper that cannot walk waits on a record")
+
+	m.Character.CancelConditionsWithFlag(conditions.NoMovement)
+	require.False(t, m.Character.HasConditionFlag(conditions.NoMovement), "fixture: the root is gone")
+	events.AddToQueue(events.ConditionsTriggered{MobInstanceId: 100})
+	pump(t) // no NewRound: the event alone tries the catch-up
+	require.Equal(t, 2, m.Character.RoomId, "freed, the helper goes after its player at once")
+	requireHelperStillFollows(t)
+}
+
+// Walks only: a flee steps no helper, now or later (owner 2026-12-15).
+func TestFollowEngine_AHelperDoesNotFollowAFlee(t *testing.T) {
+	alice, _, _ := followEngineScene(t)
+	m := hireHelper(t, alice)
+	fightWith(t, alice, state.ActorRef{UserId: 3})
+	mw := follow.Who{MobInstanceId: 100}
+
+	require.NoError(t, rooms.MoveToRoomBy(1, 2, events.CauseFlee))
+	pump(t)
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 1, m.Character.RoomId, "a flee steps no helper")
+	require.False(t, follow.HasCatchUpForTest(mw), "a flee starts no catch-up")
+
+	fightOver(t, alice)
+	pump(t)
+	newRound(t)
+	pump(t)
+	require.Equal(t, 1, m.Character.RoomId, "a flee drags no helper later either")
+	requireHelperStillFollows(t)
+}
+
+// A teleport steps no helper (spec 1.6: helpers are on party rules). Into
+// the room next door, so an exit leads there and only the cause keeps the
+// helper back.
+func TestFollowEngine_AHelperDoesNotFollowATeleport(t *testing.T) {
+	alice, _, _ := followEngineScene(t)
+	m := hireHelper(t, alice)
+
+	require.NoError(t, rooms.MoveToRoom(1, 2))
+	pump(t)
+	newRound(t)
+	pump(t)
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 1, m.Character.RoomId, "a teleport steps no helper")
+	require.False(t, follow.HasCatchUpForTest(follow.Who{MobInstanceId: 100}))
+	requireHelperStillFollows(t)
+}
+
+// darkenRooms1And2 makes rooms 1 and 2 pitch dark, so a helper does not learn
+// a secret exit by watching its player leave through it (ruling 14).
+func darkenRooms1And2(t *testing.T) {
+	t.Helper()
+	for _, id := range []int{1, 2} {
+		r := rooms.LoadRoom(id)
+		r.Lamp, r.SkyLight = rooms.LampPtr(0), rooms.SkyLightPtr(0)
+	}
+	require.Equal(t, 0, rooms.LoadRoom(1).LightLevel(), "fixture premise: pitch dark")
+}
+
+// Ruling 13 for the charmed kind (spec 4.1): a helper following its player
+// through a secret exit it had not found takes it and learns it. In the
+// dark, so only the step can teach it.
+func TestFollowEngine_AHelperLearnsTheSecretExitItFollowsThrough(t *testing.T) {
+	alice, _, _ := followEngineScene(t)
+	r1 := rooms.LoadRoom(1)
+	secretExit(t, r1, "north")
+	darkenRooms1And2(t)
+	alice.Character.LearnSecretExit(1, "north")
+	m := hireHelper(t, alice)
+	require.False(t, m.Character.KnowsSecretExit(1, "north"), "premise: only Aliceia knows the exit")
+	requireHelperStillFollows(t)
+
+	walk(t, alice, "north")
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 2, m.Character.RoomId, "the helper follows through the secret exit")
+	require.True(t, m.Character.KnowsSecretExit(1, "north"), "the helper learned the exit")
+}
+
+// The same, for a helper that was fighting when its player went: it waits,
+// then takes the secret exit on the catch-up and learns it there. In the
+// dark, so only the catch-up can teach it.
+func TestFollowEngine_AFightingHelperLearnsTheSecretExitOnItsCatchUp(t *testing.T) {
+	alice, _, _ := followEngineScene(t)
+	r1 := rooms.LoadRoom(1)
+	secretExit(t, r1, "north")
+	darkenRooms1And2(t)
+	alice.Character.LearnSecretExit(1, "north")
+	m := hireHelper(t, alice)
+	helperFights(t, m)
+	mw := follow.Who{MobInstanceId: 100}
+
+	walk(t, alice, "north")
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 1, m.Character.RoomId, "premise: a fighting helper stays")
+	require.True(t, follow.HasCatchUpForTest(mw), "premise: it waits on a record")
+	require.False(t, m.Character.KnowsSecretExit(1, "north"), "a helper that has not gone has learned nothing")
+
+	m.Character.CombatPhase.ForceIdle(state.TransitionReason{})
+	newRound(t)
+	pump(t)
+	require.Equal(t, 2, m.Character.RoomId, "the helper goes after its player through the secret exit")
+	require.True(t, m.Character.KnowsSecretExit(1, "north"), "the helper learned the exit on its catch-up")
+	requireHelperStillFollows(t)
+}
+
+// companionOf makes mob 100 u's companion, as hooks/companion_follow_test.go
+// builds one: in u's Companions and charmed to u, standing in u's room. With
+// held, a companionai holder holds it, as the bonded module holds a bonded
+// companion while its owner sneaks. The scene registers no companion
+// transport (hooks does), so nothing but the engine moves it here.
+func companionOf(t *testing.T, u *users.UserRecord, held bool) *mobs.Mob {
+	t.Helper()
+	m := hireHelper(t, u)
+	prev := u.Character.Companions
+	u.Character.Companions = []characters.CompanionInfo{
+		{InstanceId: 100, Name: m.Character.Name, MobId: int(m.MobId)},
+	}
+	t.Cleanup(func() { u.Character.Companions = prev })
+	if held {
+		owner := u.UserId
+		companionai.SetHolder(func(userId int, mobInstanceId int) bool {
+			return userId == owner && mobInstanceId == 100
+		})
+		t.Cleanup(func() { companionai.SetHolder(nil) })
+		require.True(t, companionai.HoldPosition(owner, 100), "fixture: the companion is held")
+	}
+	_, kind, ok := follow.LeaderOf(follow.Who{MobInstanceId: 100})
+	require.True(t, ok)
+	require.Equal(t, follow.KindCompanion, kind, "fixture: mob 100 is a companion")
+	return m
+}
+
+// Answer 11 and spec 1.3 step 6: a flee always takes your companions out with
+// you, held ones and fighting ones too. The transport carries the unheld ones
+// before the engine runs (R4), so the engine's flee step is what moves a held
+// one; the flee's charmed loop is gone.
+func TestFollowEngine_AHeldCompanionFleesWithItsOwner(t *testing.T) {
+	alice, _, _ := followEngineScene(t)
+	m := companionOf(t, alice, true)
+	helperFights(t, m)
+	mw := follow.Who{MobInstanceId: 100}
+
+	require.NoError(t, rooms.MoveToRoomBy(1, 2, events.CauseFlee))
+	pump(t)
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 2, m.Character.RoomId, "the held, fighting companion flees with its owner")
+	require.False(t, follow.HasPendingStepForTest(mw), "the arrival cleared the step")
+	require.False(t, follow.HasCatchUpForTest(mw), "a flee starts no catch-up")
+	_, kind, ok := follow.LeaderOf(mw)
+	require.True(t, ok, "the link is kept")
+	require.Equal(t, follow.KindCompanion, kind)
+}
+
+// Spec 1.6: a flee pulls no follower but companions. A party member, a
+// `follow` follower and a hired helper all stay, and keep their links.
+func TestFollowEngine_AFleeStepsNoHelperNoMemberNoFollower(t *testing.T) {
+	alice, bob, cad := followEngineScene(t)
+	joinParty(t, 1, 2)
+	startFollowing(t, cad, "aliceia")
+	m := hireHelper(t, alice)
+	events.DrainAllQueuedEventsForTest()
+
+	require.NoError(t, rooms.MoveToRoomBy(1, 2, events.CauseFlee))
+	pump(t)
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 1, bob.Character.RoomId, "a flee steps no party member")
+	require.Equal(t, 1, cad.Character.RoomId, "a flee steps no follow follower")
+	require.Equal(t, 1, m.Character.RoomId, "a flee steps no hired helper")
+	require.False(t, follow.HasPendingStepForTest(follow.Who{MobInstanceId: 100}))
+	requireHelperStillFollows(t)
+	requireBobStillFollows(t, true)
+}
+
+// Spec 1.3 step 6: a held companion gets no step on a walk. Go's charmed
+// loop used to step it (V26); the engine does not step companions on a walk
+// until F2b, and never a held one.
+func TestFollowEngine_AWalkStepsNoHeldCompanion(t *testing.T) {
+	alice, _, _ := followEngineScene(t)
+	m := companionOf(t, alice, true)
+	mw := follow.Who{MobInstanceId: 100}
+
+	walk(t, alice, "north")
+	require.Equal(t, 2, alice.Character.RoomId)
+	require.Equal(t, 1, m.Character.RoomId, "a held companion stays on a walk")
+	require.False(t, follow.HasPendingStepForTest(mw), "no step was dispatched")
+	require.False(t, follow.HasCatchUpForTest(mw), "a held companion starts no catch-up")
 }

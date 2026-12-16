@@ -9,12 +9,13 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
-// steppedKinds are the kinds this plan moves (spec 1.2, "Which kinds each
-// plan steps"). F2 adds companion and charmed, F3 shadow, F4 npc-party.
-var steppedKinds = map[Kind]bool{KindFollow: true, KindParty: true}
+// steppedKinds are the kinds the engine moves on a walk (spec 1.2, "Which
+// kinds each plan steps"). F2b adds companion, F3 shadow, F4 npc-party.
+var steppedKinds = map[Kind]bool{KindFollow: true, KindParty: true, KindCharmed: true}
 
 // OnRoomChange is the step rule (spec 1.3). Followers step only after a walk.
-// A flee or any other move steps no one and ends no link (owner 2026-12-15).
+// A flee steps the mover's companions alone (spec 1.6, answers 10 and 11);
+// any other move steps no one. No move ends a link (owner 2026-12-15).
 func OnRoomChange(e events.Event) events.ListenerReturn {
 	evt, ok := e.(events.RoomChange)
 	if !ok {
@@ -27,7 +28,7 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 	// after them (spec 1.5a "Dropped"); a flee or teleport starts none.
 	dropCatchUps(mover)
 
-	if evt.Cause != events.CauseWalk {
+	if evt.Cause != events.CauseWalk && evt.Cause != events.CauseFlee {
 		return events.Continue
 	}
 	fromRoom := rooms.LoadRoom(evt.FromRoomId)
@@ -39,10 +40,18 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 	if exitName == `` {
 		return events.Continue
 	}
-	for _, f := range FollowersOf(mover, fromRoom) {
-		if !steppedKinds[f.Kind] {
-			continue
+	var followers []Follower
+	switch evt.Cause {
+	case events.CauseWalk:
+		for _, f := range FollowersOf(mover, fromRoom) {
+			if steppedKinds[f.Kind] {
+				followers = append(followers, f)
+			}
 		}
+	case events.CauseFlee:
+		followers = fleeFollowers(mover, fromRoom) // spec 1.6, answers 10 and 11
+	}
+	for _, f := range followers {
 		if _, busy := pending[f.Who]; busy {
 			continue // one pending step per follower (spec 1.2)
 		}
@@ -59,9 +68,9 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 }
 
 // stepFollower is the one step function for every kind the engine moves: a
-// party member and a `follow` follower now, a charmed helper from F2 (answer
-// 5, "use the same code"). A follower who cannot go stays where they are and
-// keeps the link.
+// party member, a `follow` follower and a charmed helper (answer 5, "use the
+// same code"). A follower who cannot go stays where they are and keeps the
+// link.
 func stepFollower(f Follower, leader Who, leaderChar *characters.Character, fromRoom *rooms.Room, s step) {
 	exitName := s.exit
 	if u := f.Who.User(); u != nil {
@@ -78,6 +87,12 @@ func stepFollower(f Follower, leader Who, leaderChar *characters.Character, from
 		return
 	}
 	if m := f.Who.Mob(); m != nil {
+		// Answer 5: a charmed helper is stepped as a party member is. A
+		// fighting one waits for the one-room catch-up (1.5a).
+		if staysToFight(f.Kind, m) {
+			keepCatchUp(f.Who, s)
+			return
+		}
 		if !actions.NPCMayFollowThrough(&m.Character, fromRoom, exitName, leader.UserId) {
 			return // stays; the link is kept (spec 1.3 step 7)
 		}

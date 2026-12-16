@@ -13,6 +13,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/gamelock"
 	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/mobcommands"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -195,9 +196,10 @@ func TestTyped_AnUnfoundSecretNameIsNotRecognized(t *testing.T) {
 }
 
 // Ruling 2: a party member who moves through a secret exit behind the leader
-// learns it. Ruling 13: a companion moving with its owner learns it too.
-// The member's step is the follow engine's (internal/follow), run here
-// through its registered listeners; the companion's is still Go's until F2.
+// learns it. Ruling 13: a mob charmed to the leader learns it too (it is not
+// in her Companions, so it is kind charmed). Both steps are the follow
+// engine's (internal/follow), run here through its registered listeners;
+// Go's charmed loop is gone (F2a).
 func TestGo_FollowersLearnTheSecretExitTheLeaderTakes(t *testing.T) {
 	cleanup := seedAllRegistries()
 	defer cleanup()
@@ -220,6 +222,9 @@ func TestGo_FollowersLearnTheSecretExitTheLeaderTakes(t *testing.T) {
 	require.False(t, member.Character.KnowsSecretExit(1, "north"), "premise")
 	require.False(t, companion.Character.KnowsSecretExit(1, "north"), "premise")
 	events.DrainQueuedUserInputsForTest(2)
+	// Earlier tests in the package leave RoomChanges and inputs queued; the
+	// engine would run those RoomChanges below and step the mob for each.
+	events.DrainAllQueuedEventsForTest()
 
 	handled, err := Go("north", user, room, 0)
 	require.True(t, handled)
@@ -228,7 +233,12 @@ func TestGo_FollowersLearnTheSecretExitTheLeaderTakes(t *testing.T) {
 	runRoomChanges()
 	require.True(t, member.Character.KnowsSecretExit(1, "north"), "the party member walked behind the leader")
 	require.Contains(t, events.DrainQueuedUserInputsForTest(2), "north", "the member's follow step is queued")
-	require.True(t, companion.Character.KnowsSecretExit(1, "north"), "the companion walked behind its owner")
+	// Run the charmed mob's queued step as the world would, then ask.
+	require.Equal(t, []string{"north"}, events.DrainQueuedInputsForTest(100), "the engine queued the charmed mob's step")
+	_, err = mobcommands.TryCommand("north", "", 100)
+	require.NoError(t, err)
+	require.Equal(t, 2, companion.Character.RoomId, "the charmed mob walked behind its owner")
+	require.True(t, companion.Character.KnowsSecretExit(1, "north"), "the charmed mob learned the exit it followed through")
 }
 
 // moveOnlookersTo2 puts Bobrick and the skeleton (mob 100) in room 2, lit at
