@@ -464,7 +464,7 @@ work (forced moves are #528) and raises no `Cause*`, so no follower steps
 behind it. Callers: `mobcommands.Go`'s `go <roomId>` path and
 `hooks.PushCompanionsToRoom`. `ClearAggroIfTargetAbsent(mob, destRoom)` moved
 here from `internal/hooks` so these callers can reach it;
-`RelocateMobTo` and `hooks.TransportCompanions` call it.
+`RelocateMobTo` and `follow.companionLanded` (a companion's walked step) call it.
 
 **Known exits (#781).** `FindKnownExit(room, char, name)` (`go.go`) is
 `FindExit` for a mover who knows only some exits (`Room.FindKnownExitByName`):
@@ -565,8 +565,8 @@ Activity). Casting is never interrupted by movement and is
 left alone. Callers: `usercommands.Go` (which tells the player "Your movement
 interrupts your crafting." or "...salvaging."), `mobcommands.Go` on any move
 attempt, before its failure checks (owner ruling A), `RelocateMob` (mob walk
-and flee; on a walk it finds the mob already Free), `hooks.TransportCompanions`
-(a companion following) and the forager recall teleport
+and flee; on a walk it finds the mob already Free), `follow.carryCompanions`
+(a companion carried with its owner) and the forager recall teleport
 (`behaviortree.tickForagerRecalling`). The last two keep a cast across the
 move (owner ruling B). Call it before the room change: the
 craft-ended hook narrates the stop to the crafter's current room. Forced

@@ -82,13 +82,14 @@ func RelayOrigin() string
   installs `SnapshotBondedCompanion`.
 - `Rejoin` is called by the aicompanion module when a companion that went
   off on an errand has no known way back to its owner. `internal/hooks`
-  installs `RejoinBondedCompanions`, which reuses `TransportCompanions`, so
-  the return looks exactly like following.
+  installs `RejoinBondedCompanions`, which returns
+  `follow.RejoinCompanions`, so the return uses the follow engine's rejoin.
 - `RespawnBonded` is called by the aicompanion module when a fallen bonded
   companion has recovered. `internal/hooks` installs the implementation
   (`RespawnBondedCompanion`), because it owns `applyCompanionState`.
-- `HoldPosition` is called by `internal/hooks` `TransportCompanions` once
-  per companion it is about to move, with that companion's mob instance.
+- `HoldPosition` is called by `internal/follow` once per companion
+  per owner move (the walk's step, `carryCompanions` and `RejoinCompanions`),
+  with that companion's mob instance.
   The aicompanion module installs `holdFollow`, which holds only the bonded
   companion it drives (its owner sneaking, or it walking in on foot a
   moment later); every other companion of the same owner follows as before.

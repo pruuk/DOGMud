@@ -298,10 +298,6 @@ func main() {
 	// import cycle (behaviortree already imports rooms).
 	rooms.SetBTreeStateEvictor(behaviortree.EvictRoomBTreeState)
 
-	// Wire companion follow-movement into MoveToRoom. Avoids the
-	// internal/rooms → internal/hooks import cycle (hooks imports rooms).
-	rooms.SetCompanionTransport(hooks.CompanionTransportCallback)
-
 	// Wire the sweep_companions btree action into
 	// hooks.PushCompanionsToRoom. Avoids the internal/behaviortree →
 	// internal/hooks import cycle (hooks imports behaviortree).

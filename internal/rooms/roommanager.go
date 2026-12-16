@@ -26,17 +26,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
-// companionTransport is set at startup by main.go to wire the
-// hooks.TransportCompanions helper into MoveToRoom without creating
-// an import cycle (rooms → hooks would cycle).
-var companionTransport func(userId, oldRoomId, newRoomId int)
-
-// SetCompanionTransport registers the companion-follow hook that fires
-// after every user move. Called from main.go at startup.
-func SetCompanionTransport(fn func(userId, oldRoomId, newRoomId int)) {
-	companionTransport = fn
-}
-
 var (
 	roomManager = &RoomManager{
 		rooms:             make(map[int]*Room),
@@ -546,13 +535,6 @@ func moveToRoom(userId int, toRoomId int, cause events.MoveCause, isSpawn ...boo
 		Unseen:     user.Character.IsHidden(),
 		Cause:      cause,
 	})
-
-	// Companion follow: move every live companion of this user into the
-	// new room. Aborts in-progress casts. Registered callback — may be
-	// nil during early startup or in tests that don't wire it.
-	if companionTransport != nil && fromRoomId != newRoom.RoomId {
-		companionTransport(userId, fromRoomId, newRoom.RoomId)
-	}
 
 	return nil
 }

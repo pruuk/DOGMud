@@ -487,7 +487,8 @@ func tickMobCharmState(mob *mobs.Mob) {
 	// when it lapsed with its owner in another room, broke the charm but left
 	// the CompanionInfo record in place -- holding its conviction reservation
 	// and its companion slot forever, and still being dragged along by
-	// TransportCompanions, which iterates Companions with no charm check.
+	// the old companion transport, which iterated Companions with no charm
+	// check (the follow engine's walk and carry ask isCompanionOf).
 	wasCompanion := false
 	if owner != nil {
 		if comp := owner.Character.GetCompanionByInstanceId(mob.InstanceId); comp != nil &&

@@ -219,6 +219,9 @@ func (b *Balance) validateMobs() {
 	if b.CompanionReserveTotalCap <= 0 {
 		b.CompanionReserveTotalCap = 0.79
 	}
+	if b.FollowRejoinRounds <= 0 {
+		b.FollowRejoinRounds = 8
+	}
 	if b.CompanionSoftCap < 1 {
 		b.CompanionSoftCap = 5
 	}

@@ -19,7 +19,7 @@ import (
 // messaging.Trio literal) or from acteeDefenceLine (which itself only wraps
 // Say). No other Send-family call -- SendText, SendTextVisual*,
 // SendToTarget*, SendToSource*, SendToRoomOld, or a free-function wrapper
-// such as sendMovementMessage (or the since-deleted sendAudioRoomText) -- ever carries one of these
+// such as actions.RunOffTo's lines (or the since-deleted sendAudioRoomText) -- ever carries one of these
 // three as a literal argument in production code today.
 //
 // This is a SMALL, DELIBERATELY NARROW set, not "every narration category."
@@ -46,7 +46,7 @@ import (
 //     Speech/Whisper/NPCDialogue (again, via the audio helper): sent through
 //     sendAudioRoomText, a pre-M4 raw helper with its own nightvision-based
 //     name hiding, never SendTrio.
-//   - CategoryRoomEntry/RoomExit/Logout: sendMovementMessage /
+//   - CategoryRoomEntry/RoomExit/Logout: actions.RunOffTo /
 //     SendTextVisualWithAudio / sendVisualRoomText, single-audience movement
 //     announcements, never routed through Trio.
 //   - CategoryGrappleHigh/OOC/Login/Toxin: zero production senders at all

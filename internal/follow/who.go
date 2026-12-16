@@ -8,6 +8,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 // Who names one character: a player by UserId or a mob by MobInstanceId.
@@ -179,10 +180,30 @@ func ResetForTest() func() {
 		followLimits = map[Who]uint64{}
 		pending = map[Who]step{}
 		catchUps = map[Who]step{}
+		tracks = map[Who]track{}
 	}
 	reset()
 	return reset
 }
+
+// StartTrackForTest is the catch-up start (startTrack) for m toward owner,
+// at the current round.
+//
+// FOR TEST USE ONLY.
+func StartTrackForTest(owner Who, m *mobs.Mob) { startTrack(owner, m, util.GetRoundCount()) }
+
+// HasTrackForTest reports whether w has a companion catch-up record.
+//
+// FOR TEST USE ONLY.
+func HasTrackForTest(w Who) bool {
+	_, ok := tracks[w]
+	return ok
+}
+
+// TrackStartForTest is the start round of w's companion catch-up, or 0.
+//
+// FOR TEST USE ONLY.
+func TrackStartForTest(w Who) uint64 { return tracks[w].round }
 
 // StartFollowForTest makes follower follow leader with no expiry.
 //

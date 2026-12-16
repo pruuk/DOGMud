@@ -17,7 +17,7 @@ import (
 // Trips (F11.5 to F11.7, F7.10). A trip is a route over the companion's own
 // map, walked one ordinary `go <exit>` at a time. Each step waits for the
 // companion to actually arrive before the next is issued. The owner moving
-// pulls the companion along (the engine's companion transport), which
+// pulls the companion along (the follow engine's step or carry), which
 // cancels an errand; a blocked or wrong exit is recorded and the route is
 // planned again from wherever the companion now stands.
 
@@ -275,8 +275,8 @@ func (m *AICompanionModule) replan(c *controller, mob *mobs.Mob) bool {
 
 // headBack returns a companion that has been apart from its owner for
 // ErrandLingerRounds, by its own map. If it knows no way back for RescueRounds
-// it rejoins through the engine's companion transport, as though it had
-// followed, rather than stay lost.
+// it rejoins through follow.RejoinCompanions (via companionai.Rejoin), rather
+// than stay lost.
 func (m *AICompanionModule) headBack(c *controller, mob *mobs.Mob, u *users.UserRecord, round uint64) {
 	if c.apartSince == 0 {
 		c.apartSince = round

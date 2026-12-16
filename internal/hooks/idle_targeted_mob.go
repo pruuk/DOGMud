@@ -26,7 +26,7 @@ import (
 //
 // The two lookups are injected so this is unit-testable without the room and
 // user registries (users.userManager is package-private). This follows the
-// callback-injection pattern already used for rooms.SetCompanionTransport.
+// callback-injection pattern already used for rooms.SetBTreeStateEvictor.
 func mobIsTargetedInRoom(
 	mobInstanceId int,
 	roomId int,

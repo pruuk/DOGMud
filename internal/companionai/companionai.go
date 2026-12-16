@@ -150,7 +150,7 @@ func Snapshot(userId int) bool {
 }
 
 // SetRejoiner installs the rejoin implementation. Called by internal/hooks,
-// which owns companion transport.
+// which wires it to follow.RejoinCompanions.
 func SetRejoiner(f RejoinFunc) {
 	rejoinFunc = f
 }

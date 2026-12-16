@@ -1,6 +1,23 @@
 package configs
 
-import "testing"
+import (
+	"bytes"
+	"testing"
+)
+
+func TestFollowRejoinRounds_ShipsAtEight(t *testing.T) {
+	src := shippedConfigSource(t)
+	if !bytes.Contains(src, []byte("FollowRejoinRounds: 8")) {
+		t.Fatal("_datafiles/config.yaml does not name FollowRejoinRounds: 8")
+	}
+	for _, in := range []int{0, -3} {
+		b := Balance{FollowRejoinRounds: ConfigInt(in)}
+		b.validateMobs()
+		if int(b.FollowRejoinRounds) != 8 {
+			t.Errorf("FollowRejoinRounds %d validated to %d, want 8", in, int(b.FollowRejoinRounds))
+		}
+	}
+}
 
 func TestCompanionReserveDefaults(t *testing.T) {
 	b := GetBalanceConfig()

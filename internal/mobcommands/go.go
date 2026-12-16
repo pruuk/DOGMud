@@ -6,39 +6,12 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/ambient"
-	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 )
-
-// sendMovementMessage sends a visual movement message to players who can see
-// and a sound-based fallback to players in darkness without night vision.
-//
-// visualCat tags the visual (entry/exit) line; the audio soundMsg uses
-// CategorySystem since it's an environment-cue ("you hear footsteps").
-// sendMovementMessage shows visualMsg to whoever can see and soundMsg to
-// whoever cannot.
-//
-// It now delegates to Room.SendTextVisualWithAudio rather than deciding for
-// itself. The hand-rolled version it replaced tested ONLY
-// conditions.NightVision, which meant it ignored blindness, sleep and infrared: a
-// BLINDED player who happened to carry night vision was shown the named line,
-// and a player with infrared got the sound cue when they should have got
-// shapes. The shared primitive reads the same perception predicates the rest
-// of the pipeline does.
-//
-// This was the third hand-rolled darkness check in this package. canSeeInDark
-// is gone (M4e-1 Task 9: every visual reader now gets ParticipantSight +
-// HideNames, the three-tier verdict, instead of a binary lit-or-nightvision
-// check). The last one, darkness.go's two-tier sendAudioRoomText, was deleted
-// by sight gates slice 5b: speech, rally, warcry, howl and taunt now hide
-// names through rooms.Room.SendTextHidingNames at every tier.
-func sendMovementMessage(room *rooms.Room, visualCat messaging.Category, visualMsg string, soundMsg string) {
-	room.SendTextVisualWithAudio(visualCat, visualMsg, soundMsg)
-}
 
 // isMoveAttempt reports whether rest asks the mob to move: the room-id form
 // callforhelp issues, an exit of this room (aliases included), or a compass
@@ -91,8 +64,6 @@ func Go(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 		}
 
 		if !foundRoomExit {
-			c := configs.GetTextFormatsConfig()
-
 			if forceRoomId == room.RoomId {
 				return true, nil
 			}
@@ -102,38 +73,10 @@ func Go(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 				return true, nil
 			}
 
-			// Captured before the move, matching ruling D1: a sneaking mob's
-			// forced relocation (callforhelp's `go <roomId>`) is as quiet as
-			// its ordinary step through actions.RelocateMob.
-			sneaking := actions.MobIsSneaking(mob)
-
-			// #456, owner ruling 2026-10-09: a mover is seen by the light
-			// they carry on their own way out, so the exit line is judged
-			// by the room before the move (the snapshot RelocateMobTo
-			// returns); the entry line, after it. Work was already
-			// interrupted above, on the attempt.
-			from, departSnap, ok := actions.RelocateMobTo(mob, destRoom)
-			if !ok {
-				return true, nil
-			}
-			moved = true
-
-			if !sneaking {
-				// Tell the old room they are leaving
-				if from != nil {
-					from.SendTextVisualWithAudioToSnapshot(departSnap, messaging.CategoryRoomExit,
-						fmt.Sprintf(string(c.ExitRoomMessageWrapper),
-							fmt.Sprintf(`<ansi fg="mobname">%s</ansi> runs off suddenly.`, mob.Character.Name),
-						),
-						`You hear hurried footsteps receding.`)
-				}
-
-				// Tell the new room they have arrived
-				sendMovementMessage(destRoom, messaging.CategoryRoomEntry,
-					fmt.Sprintf(string(c.EnterRoomMessageWrapper),
-						fmt.Sprintf(`<ansi fg="mobname">%s</ansi> enters from nearby.`, mob.Character.Name),
-					),
-					`You hear footsteps approaching.`)
+			// actions.RunOffTo holds the lines (sneak rule D1, #456 departure
+			// snapshot). Work was already interrupted above, on the attempt.
+			if actions.RunOffTo(mob, destRoom) {
+				moved = true
 			}
 
 			return true, nil

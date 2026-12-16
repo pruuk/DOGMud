@@ -5,18 +5,19 @@
 `internal/follow` is the one engine that moves a character because someone
 else moved. It replaced `modules/follow` and Go's own party loop (spec
 `docs/superpowers/specs/2026-12-14-follow-unification-design.md`). F1a steps
-two kinds, `follow <name>` and party. F2a adds charmed (a hired helper). The
-other kinds (companion, shadow, NPC party, pack) are listed by `FollowersOf`
-and `LeaderOf` but not stepped on a walk yet: F2b to F4 move them in. On a
-flee, one exception: `fleeFollowers` steps the fleer's companions.
+two kinds, `follow <name>` and party. F2a adds charmed (a hired helper) and F2b
+adds companion. The other kinds (shadow, NPC party, pack) are listed by
+`FollowersOf` and `LeaderOf` but not stepped on a walk yet: F3 and F4 move them
+in. On a flee, one exception: `fleeFollowers` steps the fleer's companions.
 
 ## Files and exported surface
 
 - `who.go`: `Who` (`UserId`, `MobInstanceId`; one value names a player or a
   mob) with `Who.User`, `Who.Mob` and `Who.Character`. Holds the link maps
   and the `pending` map (one queued step per follower). Test helpers
-  `HasPendingStepForTest`, `HasCatchUpForTest`, `ResetForTest` and
-  `StartFollowForTest`.
+  `SetPendingForTest`, `HasPendingStepForTest`, `HasCatchUpForTest`,
+  `ResetForTest`, `StartFollowForTest`, and for the companions' catch-up
+  `StartTrackForTest`, `HasTrackForTest` and `TrackStartForTest`.
 - `kinds.go`: `Kind` and its seven constants `KindShadow`, `KindParty`,
   `KindCompanion`, `KindCharmed`, `KindFollow`, `KindNPCParty`, `KindPack`
   (spec order); `Follower` (`Who`, `Kind`); `FollowersOf(leader, room)`, each
@@ -38,6 +39,20 @@ flee, one exception: `fleeFollowers` steps the fleer's companions.
   record only if the follower cannot walk now, so a door refusal prints once),
   `tryCatchUp`, `sweepCatchUps` and `dropCatchUps`. `follow.go` holds
   `sendGoAfterLine`, the line printed when a catch-up fires.
+- `track.go`: the companions' catch-up (spec 1.5), separate from the
+  one-room `catchUps`. `tracks` holds one record per companion (owner and
+  start round; memory only). `startTrack` is the one catch-up start: it keeps
+  an existing record's start round, skips a companion with a pending step or
+  one the bonded module drives, and queues the route
+  (`mobs.PathtoCommand(true, ownerRoom)`, walked by `advanceMobPath`).
+  `sweepTracks` (each `NewRound`, after `sweepCatchUps`) ends a record when the
+  owner is offline or dead, the mob is gone, `isCompanionOf` fails, the bonded
+  module drives it or it is with its owner; rejoins it once
+  `FollowRejoinRounds` have passed and it is not fighting; else re-queues a
+  cleared route. `rejoinCompanion` (`actions.RunOffTo`, then "Your X finds its
+  way back to you.") and `RejoinCompanions(userId)`, the bonded module's last
+  resort. `endTrack` clears the record's route. `carryCompanions` is the one carry
+  (see Companions below).
 - `listeners.go`: `RegisterListeners`, called from `hooks.RegisterListeners`.
   Registers `RoomChange`, `PlayerDespawn`, `MobDeath`, `MobIdle`, `NewRound`,
   `CombatStateChanged` (`onCombatStateChanged`) and `ConditionsTriggered`
@@ -78,18 +93,55 @@ flee, one exception: `fleeFollowers` steps the fleer's companions.
 - The step uses `Room.DepartureSight`, so the leader's own light counts.
 - Party events (invite, loot rule) never touch a `follow` link.
 
+## Companions
+
+- Kind companion is stepped on a walk (`steppedKinds`) like charmed and party,
+  and on a flee by `fleeFollowers`. Its walk lines are the mob's own ordinary
+  leave and arrive lines; nothing prints "rejoins you" for a walked step.
+- `companionai.HoldPosition` is asked once per companion per owner move: in
+  `OnRoomChange`'s walk loop, `trackAwayCompanions`, `carryCompanions` or
+  `RejoinCompanions`, never in `sweepTracks`. A held companion gets no step
+  and no record.
+- `track.go` is the catch-up for a companion that is away: `startTrack` makes
+  the record (an existing one keeps its start round) and queues the route
+  to the owner's room. Starts: `keepCatchUp` (a step that did not land),
+  `companionLanded` (the step landed but the owner has already walked on) and
+  `trackAwayCompanions` (after a player's walk or flee, a companion in
+  neither room) and `companionWalkedOff` (a live, non-bonded-driven companion
+  with no step pending and no record walks itself into a room other than its
+  owner's, as a stale queued route search or exit does after a carry or
+  rejoin ended its record). `sweepTracks` checks, per record in this order: the end
+  conditions (owner offline or dead, mob gone, `isCompanionOf` false, bonded
+  module drives it, with its owner); the rejoin once `FollowRejoinRounds`
+  have passed and the companion is not fighting; else it re-queues a cleared
+  route. A companion with a step pending gets no record and no rejoin
+  (`startTrack` and `rejoinCompanion` skip it): its step would walk it away
+  from where the carry or rejoin put it.
+- `carryCompanions` is the one carry. It runs for a player's move that is not
+  a walk (recall, respawn, quest move, boarding), and for a walk with no exit
+  leading to the new room, never for a flee. Every live companion not already
+  there, not held and with no step pending arrives at once, with the old
+  transport's "follows" and "rejoins you" lines, through `actions.RelocateMobTo`.
+- `RejoinCompanions(userId)` is the bonded module's last resort
+  (`companionai.Rejoin`, via `hooks.RejoinBondedCompanions`): every live
+  companion not with its owner and not held rejoins now by `rejoinCompanion`.
+
 ## Guards and tests
 
 - Fork guard: `internal/guards/follow_fork_guard_test.go` fails if a follow
   path forks out of this package again (deleted names, who sends a step, one
-  dispatch function, who places a mob, where causes are named, that hooks
+  dispatch function plus `startTrack`'s `mobs.PathtoCommand` route as the only
+  commands, who places a mob, where causes are named, that hooks
   registers the engine, that the mover's refusals live only in
   `actions.PlayerMoveBlock`, that no charmed or companion loop outside this
-  package moves a follower (`charmedLoopAllowed` names the two that remain,
-  `TransportCompanions` and `PushCompanionsToRoom`; a built command passes
+  package moves a follower (`charmedLoopAllowed` names the one that remains,
+  `PushCompanionsToRoom`; a built command passes
   only when it starts with a verb on `charmedLoopVerbs`), that `dispatchStep` is
-  called only from `stepFollower` and `tryCatchUp`, and that `RelocateMobTo`
-  names no cause).
+  called only from `stepFollower` and `tryCatchUp`, that `RelocateMobTo`
+  names no cause, and that in this package `actions.RelocateMobTo` is called
+  only from `carryCompanions`, `actions.RunOffTo` only from `rejoinCompanion`
+  and `tracks[...]` is written only in `startTrack` (and deleted only in
+  `endTrack`)).
 - Package tests use `follow.ResetForTest()` and
   `events.SwapListenersForTest()`, then `follow.RegisterListeners()`.
 - The end-to-end test pump is `pump` in

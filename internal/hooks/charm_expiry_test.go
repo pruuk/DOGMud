@@ -184,9 +184,12 @@ func TestCharmExpiry_PermanentSentinelNeverExpires(t *testing.T) {
 //   - 280 conviction reserved forever, out of a 585 pool.
 //   - The companion slot permanently consumed, so the next charm is refused
 //     with "as many companions as your will can hold".
-//   - TransportCompanions (companion_follow.go:47) iterates Companions with NO
-//     charm check, so the ex-companion keeps teleporting to its owner on every
-//     move, announcing "rejoins you", while no longer being charmed.
+//   - The companion transport of the time (hooks/companion_follow.go)
+//     iterated Companions with NO charm check, so the ex-companion kept
+//     teleporting to its owner on every move, announcing "rejoins you", while
+//     no longer being charmed. The follow engine's walk and its carry
+//     (internal/follow) ask isCompanionOf, which needs the charm too, but a
+//     record left behind would still hold the slot and the reservation.
 func TestCharmExpiry_AbsentOwner_StillReleasesTheCompanion(t *testing.T) {
 	user, mob, cleanup := expiringBond(t, 8846, 8856, characters.CompanionCharmed)
 	defer cleanup()
@@ -198,8 +201,8 @@ func TestCharmExpiry_AbsentOwner_StillReleasesTheCompanion(t *testing.T) {
 
 	if user.Character.GetCompanionByInstanceId(mob.InstanceId) != nil {
 		t.Error("the companion record survived a lapsed bond, so its conviction " +
-			"reservation and its companion slot are held forever and " +
-			"TransportCompanions keeps dragging the creature along")
+			"reservation and its companion slot are held forever, and the " +
+			"companion walk and the carry keep listing it among the owner's companions")
 	}
 	if got := user.Character.EffectivePoolMax(characters.PoolConviction); got != full {
 		t.Errorf("usable conviction is %d after the bond lapsed, want the full %d", got, full)

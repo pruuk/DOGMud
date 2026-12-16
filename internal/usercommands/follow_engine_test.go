@@ -487,9 +487,12 @@ func queuedInputsFor(mobId int) []string {
 	return out
 }
 
-// Handoff F2a: follow, party and charmed each end exactly one room on after
-// one leader walk. Go's charmed loop is gone (F2a), so the charmed mob's one
-// step is the engine's.
+// Handoff F2a and F2b: follow, party, charmed and companion each end exactly
+// one room on after one leader walk. Go's charmed loop (F2a) and the
+// companion transport (F2b) are gone, so each mob's one step is the
+// engine's. The companion (mob 101, a summoned Wolf: in Aliceia's Companions
+// and charmed to her) reads as any walker: one leave line to a watcher left
+// behind, one arrive line to Aliceia, and every queue drains.
 func TestFollowEngine_HandoffEachKindEndsOneRoomOn(t *testing.T) {
 	alice, bob, cad := followEngineScene(t)
 	joinParty(t, 1, 2)
@@ -498,20 +501,73 @@ func TestFollowEngine_HandoffEachKindEndsOneRoomOn(t *testing.T) {
 	m.Character.Charmed = characters.NewCharm(1, -1, "")
 	m.Character.RoomId = 1
 	rooms.LoadRoom(1).AddMob(100)
+	wolf := &mobs.Mob{MobId: 1, InstanceId: 101, HomeRoomId: 1, Character: characters.Character{
+		Name: "Wolf", RoomId: 1, Health: 50, Conditions: conditions.New(), Cooldowns: map[string]int{},
+	}}
+	wolf.Character.HealthMax.Value = 50
+	wolf.Character.StaminaMax.Value = 50
+	wolf.Character.Stamina = 50
+	wolf.Character.Charmed = characters.NewCharm(1, -1, "")
+	mobs.SetInstanceForTest(101, wolf)
+	t.Cleanup(func() { mobs.SetInstanceForTest(101, nil) })
+	rooms.LoadRoom(1).AddMob(101)
+	prev := alice.Character.Companions
+	alice.Character.Companions = []characters.CompanionInfo{{InstanceId: 101, Name: "Wolf", MobId: 1}}
+	t.Cleanup(func() { alice.Character.Companions = prev })
+	_, kind, ok := follow.LeaderOf(follow.Who{MobInstanceId: 101})
+	require.True(t, ok)
+	require.Equal(t, follow.KindCompanion, kind, "fixture: the Wolf is Aliceia's companion")
+	watcher := users.NewTestUser(4, "dee", "Deorwyn", 1004)
+	watcher.Character.RoomId = 1
+	t.Cleanup(users.SeedUsersForTest(map[int]*users.UserRecord{1: alice, 2: bob, 3: cad, 4: watcher}))
+	rooms.LoadRoom(1).AddPlayer(4)
 	events.DrainAllQueuedEventsForTest()
 
 	_, err := TryCommand("north", "", alice.UserId, events.CmdTyped)
 	require.NoError(t, err)
 	require.Empty(t, queuedInputsFor(100), "Go queues the charmed mob no step of its own")
+	require.Empty(t, queuedInputsFor(101), "nothing moved the companion inside the leader's move")
+	require.Equal(t, 1, wolf.Character.RoomId, "the transport is gone: no carry on a walk")
 	// Run the engine's listener on the leader's RoomChange before any input
 	// runs, so the step the engine queued for the mob is still in the queue.
 	runRoomChanges()
 	require.Equal(t, []string{"north"}, queuedInputsFor(100), "the charmed mob: one step, from the engine")
 	require.True(t, follow.HasPendingStepForTest(follow.Who{MobInstanceId: 100}), "the engine holds the charmed mob's pending step")
-	pump(t)
+	require.Equal(t, []string{"north"}, queuedInputsFor(101), "the companion: one step, from the engine")
+	told := pump(t)
 	require.Equal(t, 2, bob.Character.RoomId)
 	require.Equal(t, 2, cad.Character.RoomId)
 	require.Equal(t, 2, m.Character.RoomId, "the charmed mob ends one room on")
+	require.Equal(t, 2, wolf.Character.RoomId, "the companion ends one room on")
+	require.Empty(t, events.DrainQueuedByTypeForTest(events.Input{}.Type()), "every queue drained")
+	require.False(t, follow.HasPendingStepForTest(follow.Who{MobInstanceId: 101}))
+	left := strings.Join(events.DrainQueuedMessagesForTest(4), "")
+	require.Equal(t, 1, strings.Count(left, `Wolf</ansi> leaves`), "one leave line for the companion: %q", left)
+	require.Equal(t, 1, strings.Count(told[1], `Wolf</ansi> enters`), "one arrive line for the companion: %q", told[1])
+	require.NotContains(t, told[1], "rejoins you", "a walk is not a carry")
+}
+
+// Spec 1.3 step 2: mob go <roomId> to a room no exit reaches is a
+// relocation, cause other, so it steps nobody. A player following the mob
+// stays where it was, its step never queued.
+func TestFollowEngine_AMobsGoToARoomNoExitReachesStepsNobody(t *testing.T) {
+	_, bob, _ := followEngineScene(t)
+	m := mobs.GetInstance(100)
+	m.Character.RoomId = 1
+	rooms.LoadRoom(1).AddMob(100)
+	follow.StartFollowForTest(follow.Who{MobInstanceId: 100}, follow.Who{UserId: 2})
+	require.Empty(t, rooms.LoadRoom(1).FindExitTo(3), "fixture: no exit from room 1 reaches room 3")
+	events.DrainAllQueuedEventsForTest()
+
+	_, err := mobcommands.TryCommand("go", "3", 100)
+	require.NoError(t, err)
+	pump(t)
+	require.Equal(t, 3, m.Character.RoomId, "the mob ran off to room 3")
+	require.Equal(t, 1, bob.Character.RoomId, "its follower stays")
+	require.False(t, follow.HasPendingStepForTest(follow.Who{UserId: 2}), "no step was queued")
+	leader, _, ok := follow.LeaderOf(follow.Who{UserId: 2})
+	require.True(t, ok, "the follow is kept")
+	require.Equal(t, follow.Who{MobInstanceId: 100}, leader)
 }
 
 // followSays runs `follow <rest>` for u and returns what u was told.
@@ -1192,8 +1248,7 @@ func TestFollowEngine_AFightingHelperLearnsTheSecretExitOnItsCatchUp(t *testing.
 // companionOf makes mob 100 u's companion, as hooks/companion_follow_test.go
 // builds one: in u's Companions and charmed to u, standing in u's room. With
 // held, a companionai holder holds it, as the bonded module holds a bonded
-// companion while its owner sneaks. The scene registers no companion
-// transport (hooks does), so nothing but the engine moves it here.
+// companion while its owner sneaks. Nothing but the engine moves it here.
 func companionOf(t *testing.T, u *users.UserRecord, held bool) *mobs.Mob {
 	t.Helper()
 	m := hireHelper(t, u)
@@ -1258,8 +1313,8 @@ func TestFollowEngine_AFleeStepsNoHelperNoMemberNoFollower(t *testing.T) {
 }
 
 // Spec 1.3 step 6: a held companion gets no step on a walk. Go's charmed
-// loop used to step it (V26); the engine does not step companions on a walk
-// until F2b, and never a held one.
+// loop used to step it (V26); the engine steps companions on a walk (F2b),
+// but never a held one.
 func TestFollowEngine_AWalkStepsNoHeldCompanion(t *testing.T) {
 	alice, _, _ := followEngineScene(t)
 	m := companionOf(t, alice, true)

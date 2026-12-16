@@ -792,6 +792,10 @@ Balance:
   #   every round on the floor, including MinRecoveryRounds and stomp
   #   extensions. 0 turns the guard off.
   ProneAutoStandRounds: 5
+  # FollowRejoinRounds: a companion left behind walks a route to its owner;
+  # if it has not arrived this many rounds after it began, it finds them
+  # (owner, 2026-12-14: "30 seconds"; 8 rounds of 4 seconds, rounded up).
+  FollowRejoinRounds: 8
   #
   # FleeStaminaCost: base stamina charged for breaking off to flee. Charged
   #   partially, never refused: fleeing is the only player-initiated disengage
