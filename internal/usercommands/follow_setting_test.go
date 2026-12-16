@@ -342,18 +342,32 @@ func TestFollowersOff_AJoinUnderAnOffLeaderReadsTheOffLine(t *testing.T) {
 
 // A joiner who already follows the leader by `follow` was held and told at
 // off; joining changes nothing about their walking, so they read no line.
-func TestFollowersOff_AJoinerWhoAlreadyFollowsReadsNoLine(t *testing.T) {
+// Owner, 2026-12-16, F3b hands-on test: when a party forms under a leader
+// with Followers off, "Ann should get the warning when they do the invite
+// command, Bea should get when they accept", even a Bea who already follows.
+func TestFollowersOff_BothAreWarnedAtInviteAndAccept(t *testing.T) {
 	_, _, cad := followEngineScene(t)
 	startFollowing(t, cad, "aliceia")
 	told := setFollowers(t, 1, "off")
 	require.Contains(t, told[3], "has turned followers off. You stay put when they leave.", "fixture: Cadwyn was told at off")
-	partyCmd(t, 1, "invite cadwyn")
+	told = partyCmd(t, 1, "invite cadwyn")
+	require.Equal(t, 1, strings.Count(told[1], follow.FollowersOffNewLeaderLine), "the inviting leader is warned: %q", told[1])
+	require.NotContains(t, told[3], follow.FollowersOffNewLeaderLine, "only the leader at the invite")
+	require.NotContains(t, told[3], follow.FollowersOffPartyLine, "the invitee is warned at accept, not at the invite")
 	told = partyCmd(t, 3, "accept")
 	require.True(t, parties.Get(3).IsMember(3), "fixture: Cadwyn joined")
-	_, k, ok := follow.LeaderOf(follow.Who{UserId: 3})
-	require.True(t, ok, "fixture: Cadwyn is linked")
-	require.NotZero(t, k)
-	require.NotContains(t, told[3], follow.FollowersOffPartyLine)
+	require.Equal(t, 1, strings.Count(told[3], follow.FollowersOffPartyLine), "the joiner is warned at accept: %q", told[3])
+	require.NotContains(t, told[1], follow.FollowersOffNewLeaderLine, "the leader was warned once, at the invite")
+}
+
+// An invite by a leader with Followers on warns no one.
+func TestFollowersOff_AnInviteUnderAnOnLeaderWarnsNoOne(t *testing.T) {
+	followEngineScene(t)
+	told := partyCmd(t, 1, "invite cadwyn")
+	require.Contains(t, told[3], "invited you to their party", "fixture: the invite went out")
+	for id, s := range told {
+		require.NotContains(t, s, follow.FollowersOffNewLeaderLine, "player %d", id)
+	}
 }
 
 func TestFollowersOff_AJoinUnderAnOnLeaderReadsNoLine(t *testing.T) {

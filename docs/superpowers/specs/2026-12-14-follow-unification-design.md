@@ -669,7 +669,10 @@ It compares the old and new leader's `FollowersAreOff()` for each member (or, fo
 join, the new member against the leader's) and sends the off or on line only to those
 whose walking changed. A new leader whose own setting is off reads "Your followers are
 OFF: your party stays put when you leave." (owner, 2026-12-16, F3b code review: "B"), since
-the setting may date from long ago and the party now waits on it. The sites are `cmdPartyAccept`, `cmdPartyLeave`'s own promotion,
+the setting may date from long ago and the party now waits on it. As a party forms or
+grows under a leader with Followers off, both are warned: the leader reads that same line
+at each `party invite`, and the joiner reads the off line at `party accept`, even one who
+already follows the leader (owner, 2026-12-16, F3b hands-on test). The sites are `cmdPartyAccept`, `cmdPartyLeave`'s own promotion,
 the callers of `Party.Leave` (`party leave`, kick, and logout in
 `PlayerDespawn_HandleLeave`), and `cmdPartyPromote`; `parties` itself cannot call up into
 `internal/follow`. F3 tests every one of those sites, logout through the registered

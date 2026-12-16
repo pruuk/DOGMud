@@ -195,9 +195,13 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
   (`CategoryGroup`), and player `follow` followers not in the party read
   `followersOffFollowLine` or `followersOnFollowLine` (`CategoryEmote`, the
   name hidden at their sight).
+- `PartyInvited(leader)` runs after a successful `party invite`
+  (`cmdPartyInvite`): a leader with Followers off reads
+  `FollowersOffNewLeaderLine` (owner, 2026-12-16, hands-on test).
 - `PartyJoined(p, uid)` runs at a party join (`cmdPartyAccept`): the joiner
-  reads the off line when the leader has Followers off, unless they already
-  follow the leader by `follow` (already held and already told).
+  reads the off line when the leader has Followers off, even one who already
+  follows the leader by `follow` (owner, 2026-12-16, hands-on test: both are
+  warned as the party forms).
   `PartyLeaderChanged(p, oldLeaderId)` runs at every leader change
   (`cmdPartyLeave`, `cmdPartyKick`, `cmdPartyPromote`, `hooks.HandleLeave`):
   a new leader with Followers off reads `FollowersOffNewLeaderLine`

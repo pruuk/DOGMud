@@ -242,6 +242,8 @@ func cmdPartyInvite(user *users.UserRecord, room *rooms.Room, currentParty *part
 			// Two lines: the invitation, then what to type (2026-10-17).
 			fmt.Sprintf(`<ansi fg="username">%s</ansi> invited you to their party.`+"\n"+`Type <ansi fg="command">party accept</ansi> or <ansi fg="command">party decline</ansi> to respond.`, user.Character.Name),
 			[]string{user.Character.Name}, messaging.ParticipantSight(invitedUser.Character, room)))
+		// A leader with Followers off is warned (follow spec section 2).
+		follow.PartyInvited(user)
 	} else {
 		// Backstop: do not leave behind a party this call created.
 		if createdParty {

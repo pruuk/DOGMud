@@ -62,21 +62,27 @@ func FollowersSet(u *users.UserRecord) {
 	}
 }
 
+// PartyInvited runs after leader invited someone to their party: a leader
+// with Followers off is warned that the party will stay put when they leave
+// (owner, 2026-12-16, F3b hands-on test: "Ann should get the warning when
+// they do the invite command").
+func PartyInvited(leader *users.UserRecord) {
+	if leader != nil && followersOff(Who{UserId: leader.UserId}) {
+		leader.SendText(messaging.CategoryGroup, FollowersOffNewLeaderLine)
+	}
+}
+
 // PartyJoined runs after uid joined p (spec section 2, "Joins and new
 // leaders"; V67): the joiner reads the off line when the leader has Followers
-// off, since their walking changed (they now stay put). A joiner who already
-// follows the leader by `follow` reads nothing: they were already held, and
-// told so at off, so their walking did not change. Under an on leader they
-// walk as any member does, which is what a joiner expects: no line.
+// off, even one who already follows the leader by `follow` (owner,
+// 2026-12-16, F3b hands-on test: "Bea should get [the warning] when they
+// accept"). Under an on leader they walk as any member does, which is what a
+// joiner expects: no line.
 func PartyJoined(p *parties.Party, uid int) {
 	if p == nil || p.LeaderUserId == 0 || uid == p.LeaderUserId {
 		return
 	}
-	leader := Who{UserId: p.LeaderUserId}
-	if l, ok := followLeader(Who{UserId: uid}); ok && l == leader {
-		return
-	}
-	if followersOff(leader) {
+	if followersOff(Who{UserId: p.LeaderUserId}) {
 		if u := users.GetByUserId(uid); u != nil {
 			u.SendText(messaging.CategoryGroup, FollowersOffPartyLine)
 		}

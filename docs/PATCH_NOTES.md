@@ -15,7 +15,8 @@
 - New setting: set followers off. Your party and your followers stay where
   they are when you walk, and no one new can follow you. Your companions
   still come with you. Set followers on and the others walk with you again.
-  If you become party leader with followers off, you are told so.
+  If you invite someone, or become party leader, with followers off, you are
+  told so, and so is anyone who joins your party.
 
 ## 2026-12-15 (follow)
 
