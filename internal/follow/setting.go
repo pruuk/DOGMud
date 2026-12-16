@@ -62,6 +62,49 @@ func FollowersSet(u *users.UserRecord) {
 	}
 }
 
+// PartyJoined runs after uid joined p (spec section 2, "Joins and new
+// leaders"; V67): the joiner reads the off line when the leader has Followers
+// off, since their walking changed (they now stay put). Under an on leader
+// they walk as any member does, which is what a joiner expects: no line.
+func PartyJoined(p *parties.Party, uid int) {
+	if p == nil || p.LeaderUserId == 0 || uid == p.LeaderUserId {
+		return
+	}
+	if followersOff(Who{UserId: p.LeaderUserId}) {
+		if u := users.GetByUserId(uid); u != nil {
+			u.SendText(messaging.CategoryGroup, FollowersOffPartyLine)
+		}
+	}
+}
+
+// PartyLeaderChanged runs after p's leader changed from oldLeaderId (a
+// promotion, the leader leaving or kicked, the leader's logout). Lines go
+// only to those whose walking changed: when the old and new leader's
+// settings differ, every member but the two leaders reads the new leader's
+// line. The old leader, if still a member, is treated as a joiner: they read
+// the off line when the new leader has Followers off. An old leader no
+// longer loaded counts as on. A party the change disbanded, or one with no
+// leader, reads nothing.
+func PartyLeaderChanged(p *parties.Party, oldLeaderId int) {
+	if p == nil || p.LeaderUserId == 0 || p.LeaderUserId == oldLeaderId {
+		return
+	}
+	newOff := followersOff(Who{UserId: p.LeaderUserId})
+	if newOff != followersOff(Who{UserId: oldLeaderId}) {
+		for _, uid := range p.GetMembers() {
+			if uid == p.LeaderUserId || uid == oldLeaderId {
+				continue
+			}
+			if u := users.GetByUserId(uid); u != nil {
+				u.SendText(messaging.CategoryGroup, partyLine(newOff))
+			}
+		}
+	}
+	if p.IsMember(oldLeaderId) {
+		PartyJoined(p, oldLeaderId)
+	}
+}
+
 func partyLine(off bool) string {
 	if off {
 		return FollowersOffPartyLine

@@ -1,11 +1,15 @@
 package hooks
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/follow"
+	"github.com/GoMudEngine/GoMud/internal/keywords"
+	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/usercommands"
 	"github.com/GoMudEngine/GoMud/internal/users"
@@ -96,4 +100,75 @@ func TestFollowersOff_TheSwitchLeavesACompanionsCatchUpAlone(t *testing.T) {
 	require.True(t, follow.HasTrackForTest(wolfWho))
 	got := drainPlain(owner.UserId)
 	require.Equal(t, 0, countContaining(got, "companion"), "%v", got)
+}
+
+// The logout leader-change site (V67, B28): HandleLeave takes the departing
+// leader out of the party while they are still loaded, so the matrix of
+// TestFollowersOff_PartyLinesAtALeaderChange (usercommands) holds here too.
+// Alice (1) leads Bob (2) and Cadwyn (3); Alice logs out and Bob leads.
+// Cadwyn reads Bob's line only when the two settings differ; Bob reads none.
+func TestFollowersOff_ALeaderLogoutSendsThePartyLine(t *testing.T) {
+	for _, aliceOff := range []bool{false, true} {
+		for _, bobOff := range []bool{false, true} {
+			name := fmt.Sprintf("logout alice off=%v bob off=%v", aliceOff, bobOff)
+			t.Run(name, func(t *testing.T) {
+				drainEventQueueOnCleanup(t)
+				t.Cleanup(keywords.SeedKeywordsForTest()) // `set` resolves its command by keyword
+				// HandleLeave saves the user: the save goes to a temp dir.
+				cfg := configs.GetConfig()
+				cfg.FilePaths.DataFiles = configs.ConfigString(t.TempDir())
+				configs.SetConfigForTest(t, cfg)
+				r1 := &rooms.Room{RoomId: 1, Zone: "TestZone", Title: "Square", Biome: "city", Lamp: rooms.LampPtr(60)}
+				t.Cleanup(rooms.SeedRoomsForTest(map[int]*rooms.Room{1: r1}, map[string]*rooms.ZoneConfig{
+					"TestZone": {Name: "TestZone", RoomId: 1, RoomIds: map[int]struct{}{1: {}}},
+				}))
+				alice := users.NewTestUser(1, "alice", "Aliceia", 9101)
+				bob := users.NewTestUser(2, "bob", "Bobrick", 9102)
+				cad := users.NewTestUser(3, "cad", "Cadwyn", 9103)
+				t.Cleanup(users.SeedUsersForTest(map[int]*users.UserRecord{1: alice, 2: bob, 3: cad}))
+				for _, u := range []*users.UserRecord{alice, bob, cad} {
+					u.Character.RoomId = 1
+					r1.AddPlayer(u.UserId)
+				}
+				p := parties.New(1)
+				require.NotNil(t, p)
+				t.Cleanup(p.Disband)
+				for _, m := range []int{2, 3} {
+					require.True(t, p.InvitePlayer(m))
+					require.True(t, p.AcceptInvite(m))
+				}
+				for uid, off := range map[int]bool{1: aliceOff, 2: bobOff} {
+					if off {
+						_, err := usercommands.TryCommand("set", "followers off", uid, events.CmdTyped)
+						require.NoError(t, err)
+					}
+				}
+				require.Equal(t, aliceOff, alice.Character.FollowersAreOff(), "fixture: Alice's setting")
+				require.Equal(t, bobOff, bob.Character.FollowersAreOff(), "fixture: Bob's setting")
+				events.DrainAllQueuedEventsForTest()
+				for _, id := range []int{1, 2, 3} {
+					drainPlain(id)
+				}
+
+				HandleLeave(events.PlayerDespawn{UserId: 1})
+
+				require.Equal(t, 2, p.LeaderUserId, "fixture: Bob leads")
+				require.False(t, p.IsMember(1), "fixture: Alice left the party")
+				cadTold, bobTold := drainPlain(3), drainPlain(2)
+				switch {
+				case aliceOff == bobOff:
+					require.Equal(t, 0, countContaining(cadTold, follow.FollowersOffPartyLine), "%v", cadTold)
+					require.Equal(t, 0, countContaining(cadTold, follow.FollowersOnPartyLine), "%v", cadTold)
+				case bobOff:
+					require.Equal(t, 1, countContaining(cadTold, follow.FollowersOffPartyLine), "%v", cadTold)
+					require.Equal(t, 0, countContaining(cadTold, follow.FollowersOnPartyLine), "%v", cadTold)
+				default:
+					require.Equal(t, 1, countContaining(cadTold, follow.FollowersOnPartyLine), "%v", cadTold)
+					require.Equal(t, 0, countContaining(cadTold, follow.FollowersOffPartyLine), "%v", cadTold)
+				}
+				require.Equal(t, 0, countContaining(bobTold, follow.FollowersOffPartyLine), "the new leader reads none: %v", bobTold)
+				require.Equal(t, 0, countContaining(bobTold, follow.FollowersOnPartyLine), "the new leader reads none: %v", bobTold)
+			})
+		}
+	}
 }

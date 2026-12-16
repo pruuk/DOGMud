@@ -9,6 +9,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
@@ -132,7 +133,12 @@ func HandleLeave(e events.Event) events.ListenerReturn {
 		// Settle the shared gold pool before the departing member is removed,
 		// so their (and other members') pooled gold isn't lost on logout.
 		payoutPartyGold(currentParty)
+		// The departing leader is promoted away by Leave, so the old leader
+		// is read before it; the user is still loaded, so their setting
+		// counts (V67).
+		oldLeader := currentParty.LeaderUserId
 		currentParty.Leave(evt.UserId)
+		follow.PartyLeaderChanged(currentParty, oldLeader)
 	}
 
 	// Save companion progression and cleanly despawn companion instances.

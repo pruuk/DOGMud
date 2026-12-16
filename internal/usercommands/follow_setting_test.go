@@ -1,6 +1,7 @@
 package usercommands
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/mobcommands"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/stretchr/testify/require"
 )
@@ -217,4 +219,112 @@ func TestFollowersOff_DropsAOneRoomCatchUpTheLeaderLeads(t *testing.T) {
 	setFollowers(t, 1, "off")
 	require.False(t, follow.HasCatchUpForTest(follow.Who{UserId: 2}))
 	requireBobStillFollows(t, true)
+}
+
+// partyCmd has uid type `party <rest>` and runs the world until it settles.
+func partyCmd(t *testing.T, uid int, rest string) map[int]string {
+	t.Helper()
+	_, err := TryCommand("party", rest, uid, events.CmdTyped)
+	require.NoError(t, err)
+	return pump(t)
+}
+
+// noFollowersLine: no player read either party line.
+func noFollowersLine(t *testing.T, told map[int]string) {
+	t.Helper()
+	for id, s := range told {
+		require.NotContains(t, s, follow.FollowersOffPartyLine, "player %d", id)
+		require.NotContains(t, s, follow.FollowersOnPartyLine, "player %d", id)
+	}
+}
+
+// Spec section 2, "Joins and new leaders": a joiner under a leader with
+// Followers off now stays put, so they read the off line; the members
+// already in the party walk as before and read nothing.
+func TestFollowersOff_AJoinUnderAnOffLeaderReadsTheOffLine(t *testing.T) {
+	followEngineScene(t)
+	joinParty(t, 1, 2)
+	setFollowers(t, 1, "off")
+	partyCmd(t, 1, "invite cadwyn")
+	told := partyCmd(t, 3, "accept")
+	require.True(t, parties.Get(3).IsMember(3), "fixture: Cadwyn joined")
+	require.Equal(t, 1, strings.Count(told[3], follow.FollowersOffPartyLine))
+	require.NotContains(t, told[2], follow.FollowersOffPartyLine, "Bob's walking did not change")
+	require.NotContains(t, told[1], follow.FollowersOffPartyLine, "the leader reads none")
+}
+
+func TestFollowersOff_AJoinUnderAnOnLeaderReadsNoLine(t *testing.T) {
+	followEngineScene(t)
+	joinParty(t, 1, 2)
+	partyCmd(t, 1, "invite cadwyn")
+	told := partyCmd(t, 3, "accept")
+	require.True(t, parties.Get(3).IsMember(3), "fixture: Cadwyn joined")
+	noFollowersLine(t, told)
+}
+
+// Every leader-change site a command reaches (V67) x the old leader's
+// setting x the new leader's setting (spec 4.2 F3: "each with the leader's
+// setting on and off and no line when walking does not change"). Alice (1)
+// leads Bob (2) and Cadwyn (3); Bob becomes leader at every site. Cadwyn is
+// the member who reads the new leader's line; Alice, when she stays in the
+// party (promote), is the old leader and is treated as a joiner. The logout
+// site is TestFollowersOff_ALeaderLogoutSendsThePartyLine in internal/hooks.
+func TestFollowersOff_PartyLinesAtALeaderChange(t *testing.T) {
+	sites := []struct {
+		name       string
+		act        func(t *testing.T) map[int]string
+		aliceStays bool
+	}{
+		{"promote", func(t *testing.T) map[int]string { return partyCmd(t, 1, "promote bobrick") }, true},
+		{"leader leave", func(t *testing.T) map[int]string { return partyCmd(t, 1, "leave") }, false},
+		{"self kick", func(t *testing.T) map[int]string { return partyCmd(t, 1, "kick aliceia") }, false},
+	}
+	for _, site := range sites {
+		for _, aliceOff := range []bool{false, true} {
+			for _, bobOff := range []bool{false, true} {
+				name := fmt.Sprintf("%s alice off=%v bob off=%v", site.name, aliceOff, bobOff)
+				followEngineScene(t)
+				joinParty(t, 1, 2, 3)
+				if aliceOff {
+					setFollowers(t, 1, "off")
+				}
+				if bobOff {
+					setFollowers(t, 2, "off")
+				}
+				told := site.act(t)
+				require.Equal(t, 2, parties.Get(3).LeaderUserId, "fixture: %s: Bob leads", name)
+				require.Equal(t, site.aliceStays, parties.Get(3).IsMember(1), "fixture: %s: Alice's membership", name)
+				switch {
+				case aliceOff == bobOff:
+					require.NotContains(t, told[3], follow.FollowersOffPartyLine, name)
+					require.NotContains(t, told[3], follow.FollowersOnPartyLine, name)
+				case bobOff:
+					require.Equal(t, 1, strings.Count(told[3], follow.FollowersOffPartyLine), name)
+					require.NotContains(t, told[3], follow.FollowersOnPartyLine, name)
+				default:
+					require.Equal(t, 1, strings.Count(told[3], follow.FollowersOnPartyLine), name)
+					require.NotContains(t, told[3], follow.FollowersOffPartyLine, name)
+				}
+				require.NotContains(t, told[2], follow.FollowersOffPartyLine, "%s: the new leader reads none", name)
+				require.NotContains(t, told[2], follow.FollowersOnPartyLine, "%s: the new leader reads none", name)
+				if site.aliceStays && bobOff {
+					require.Equal(t, 1, strings.Count(told[1], follow.FollowersOffPartyLine), "%s: the old leader, now a member, stays put: one line", name)
+					require.NotContains(t, told[1], follow.FollowersOnPartyLine, name)
+				} else {
+					require.NotContains(t, told[1], follow.FollowersOffPartyLine, name)
+					require.NotContains(t, told[1], follow.FollowersOnPartyLine, name)
+				}
+			}
+		}
+	}
+}
+
+// Kicking a member changes no leader and no one's walking.
+func TestFollowersOff_KickingAMemberReadsNoLine(t *testing.T) {
+	followEngineScene(t)
+	joinParty(t, 1, 2, 3)
+	setFollowers(t, 1, "off")
+	told := partyCmd(t, 1, "kick cadwyn")
+	require.Nil(t, parties.Get(3), "fixture: Cadwyn was kicked")
+	noFollowersLine(t, told)
 }
