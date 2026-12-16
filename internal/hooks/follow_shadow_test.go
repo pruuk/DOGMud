@@ -11,13 +11,16 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
 	"github.com/GoMudEngine/GoMud/internal/follow"
+	"github.com/GoMudEngine/GoMud/internal/menu"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/mutators"
+	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/awareness"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/stretchr/testify/require"
 )
 
 // Room layout: the quarry leaves shadowRoomA for shadowRoomB by "north", or
@@ -113,6 +116,19 @@ func newShadowScene(t *testing.T) *shadowScene {
 	events.DrainQueuedMessagesForTest(shadowSlyUser)
 	events.DrainQueuedMessagesForTest(shadowQuarryUser)
 	return s
+}
+
+// darkenShadowRoomA makes shadowRoomA pitch dark, so a player there cannot see
+// anyone leave (S14).
+func darkenShadowRoomA(t *testing.T) {
+	t.Helper()
+	t.Cleanup(rooms.SeedBiomesForTest(map[string]*rooms.BiomeInfo{
+		"default": {BiomeId: "default", Name: "Default", Symbol: ".", MovementCost: 1.0, SkyLight: rooms.SkyLightPtr(0.0)},
+	}))
+	a := rooms.LoadRoom(shadowRoomA)
+	a.Biome = "default"
+	a.SkyLight, a.Lamp = rooms.SkyLightPtr(0), rooms.LampPtr(0)
+	require.Equal(t, 0, a.LightLevel(), "fixture: room A is pitch dark")
 }
 
 // shadowKind names a side of the table: "player" or "mob".
@@ -437,6 +453,128 @@ func TestFollowShadow_ArrivalNeedsTheQuarryAndALiveShadow(t *testing.T) {
 				if userId, _ := actions.ShadowTargetOf(c); userId != shadowQuarryUser {
 					t.Error("the arrival check touched a stale shadow; only a quarry leaving by an exit clears one")
 				}
+			})
+		}
+	}
+}
+
+// Answer 3 and answer 12: a player shadower who cannot see its quarry leave
+// loses the shadow, with the line and the cooldown; the quarry reads nothing.
+func TestFollowShadow_APlayerShadowerThatCannotSeeTheQuarryGoLosesTheShadow(t *testing.T) {
+	for _, quarry := range shadowKinds {
+		t.Run(string(quarry)+" quarry", func(t *testing.T) {
+			s := newShadowScene(t)
+			darkenShadowRoomA(t)
+			s.place(quarry, true, s.roomB)
+			s.place(shadowPlayer, false, rooms.LoadRoom(shadowRoomA))
+			c := s.sly(shadowPlayer)
+			s.shadowTarget(c, quarry, false, true, true)
+			events.DrainQueuedMessagesForTest(shadowSlyUser)
+			events.DrainQueuedMessagesForTest(shadowQuarryUser)
+
+			follow.OnRoomChange(walkEvent(quarry, true, shadowRoomA, shadowRoomB))
+
+			require.Empty(t, s.queued(shadowPlayer), "no step")
+			require.True(t, shadowEnded(c), "the shadow ended")
+			require.Positive(t, shadowCooldown(c), "answer 12: the cooldown")
+			lost := 0
+			for _, msg := range events.DrainQueuedMessagesForTest(shadowSlyUser) {
+				if strings.Contains(msg, follow.ShadowLostSightLine) {
+					lost++
+				}
+			}
+			require.Equal(t, 1, lost, "the line once")
+			require.Empty(t, events.DrainQueuedMessagesForTest(shadowQuarryUser), "the quarry reads nothing")
+		})
+	}
+}
+
+// Answer 3 is about a player shadower; a mob shadower is not sight-gated, as
+// mob followers are not (spec decisions table).
+func TestFollowShadow_AMobShadowerInTheDarkStillSteps(t *testing.T) {
+	s := newShadowScene(t)
+	darkenShadowRoomA(t)
+	s.place(shadowPlayer, true, s.roomB)
+	s.place(shadowMob, false, rooms.LoadRoom(shadowRoomA))
+	c := s.sly(shadowMob)
+	s.shadowTarget(c, shadowPlayer, false, true, true)
+
+	follow.OnRoomChange(walkEvent(shadowPlayer, true, shadowRoomA, shadowRoomB))
+
+	require.Equal(t, []string{"north"}, s.queued(shadowMob))
+	require.False(t, shadowEnded(c))
+}
+
+// Spec 4.2 F3: a party member shadowing the leader with a menu open steps with
+// no break-off; the menu stays open (spec 1.3 step 6).
+func TestFollowShadow_AShadowingPartyMemberWithAMenuOpenIsNotBrokenOff(t *testing.T) {
+	s := newShadowScene(t)
+	roomA := rooms.LoadRoom(shadowRoomA)
+	s.place(shadowPlayer, true, s.roomB)
+	s.place(shadowPlayer, false, roomA)
+	p := parties.New(shadowQuarryUser)
+	require.True(t, p.InvitePlayer(shadowSlyUser))
+	require.True(t, p.AcceptInvite(shadowSlyUser))
+	t.Cleanup(p.Disband)
+	s.shadowTarget(s.sly(shadowPlayer), shadowPlayer, false, true, true)
+	_, ok := s.slyUser.OpenMenu(menu.Menu{Entries: []menu.Entry{{Id: "a", Label: "A"}}}, menu.Session{})
+	require.True(t, ok, "fixture: a menu is open")
+
+	follow.OnRoomChange(walkEvent(shadowPlayer, true, shadowRoomA, shadowRoomB))
+
+	require.Equal(t, []string{"north"}, s.queued(shadowPlayer))
+	require.True(t, s.slyUser.HasOpenMenu(), "no break-off for a shadower")
+}
+
+// Spec 1.3 step 1 and 1.6: a shadower steps after a walk only. A flee or a
+// move that is not a walk leaves it where it is, shadow kept, no cooldown.
+func TestFollowShadow_AFleeOrAMoveThatIsNotAWalkStepsNoShadower(t *testing.T) {
+	for _, cause := range []events.MoveCause{events.CauseFlee, events.CauseOther} {
+		for _, mover := range shadowKinds {
+			for _, shadower := range shadowKinds {
+				t.Run(fmt.Sprintf("cause %v, %s mover, %s shadower", cause, mover, shadower), func(t *testing.T) {
+					s := newShadowScene(t)
+					s.place(mover, true, s.roomB)
+					s.place(shadower, false, rooms.LoadRoom(shadowRoomA))
+					c := s.sly(shadower)
+					s.shadowTarget(c, mover, false, true, true)
+					evt := moveEvent(mover, true, shadowRoomA, shadowRoomB)
+					evt.Cause = cause
+
+					follow.OnRoomChange(evt)
+
+					require.Empty(t, s.queued(shadower), "no step")
+					require.False(t, shadowEnded(c), "the shadow is kept")
+					require.Zero(t, shadowCooldown(c))
+				})
+			}
+		}
+	}
+}
+
+// Decisions table: a stale shadow on the mover (condition gone) is cleared
+// when a walk or a flee leaves by an exit, and kept by a move that is not a
+// walk. A player mover, so the flee reaches the exit lookup.
+func TestFollowShadow_AStaleShadowIsClearedByAWalkOrAFleeOnly(t *testing.T) {
+	for _, tc := range []struct {
+		cause   events.MoveCause
+		cleared bool
+	}{{events.CauseWalk, true}, {events.CauseFlee, true}, {events.CauseOther, false}} {
+		for _, shadower := range shadowKinds {
+			t.Run(fmt.Sprintf("cause %v, %s shadower", tc.cause, shadower), func(t *testing.T) {
+				s := newShadowScene(t)
+				s.place(shadowPlayer, true, s.roomB)
+				s.place(shadower, false, rooms.LoadRoom(shadowRoomA))
+				c := s.sly(shadower)
+				s.shadowTarget(c, shadowPlayer, false, false, true) // stale: no condition 87
+				evt := moveEvent(shadowPlayer, true, shadowRoomA, shadowRoomB)
+				evt.Cause = tc.cause
+
+				follow.OnRoomChange(evt)
+
+				userId, _ := actions.ShadowTargetOf(c)
+				require.Equal(t, tc.cleared, userId == 0, "cleared")
+				require.Empty(t, s.queued(shadower), "a stale shadower never steps")
 			})
 		}
 	}
