@@ -79,6 +79,17 @@ const ShadowSpottedLine = "You've been spotted. Your shadow ends."
 // quarry leave (answer 3; the words approved with answer 9).
 const ShadowLostSightLine = "You lose sight of your quarry. Your shadow ends."
 
+// The Followers setting's lines (spec section 2, answer 9). The %s lines take
+// the leader's name, tagged and hidden at the reader's sight. Companions are
+// never held (owner, 2026-12-16), so answer 9's companions line is not used.
+const (
+	FollowersOffPartyLine  = "Your party leader has turned followers off. You stay put when they leave."
+	FollowersOnPartyLine   = "Your party leader has turned followers on. You walk with them again."
+	followersOffFollowLine = "%s has turned followers off. You stay put when they leave."
+	followersOnFollowLine  = "%s has turned followers on. You walk with them again."
+	followersRefusedLine   = "%s isn't taking followers right now."
+)
+
 // sendLostLine tells a player follower who could not see the leader leave that
 // they stay where they are. The follow is kept (owner 2026-12-15).
 func sendLostLine(u *users.UserRecord, kind Kind, leader *characters.Character, leaderIsMob bool) {

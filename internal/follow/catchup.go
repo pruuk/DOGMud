@@ -125,8 +125,14 @@ func sweepCatchUps() {
 // leader moved (spec 1.5a "Dropped").
 func dropCatchUps(mover Who) {
 	delete(catchUps, mover)
+	dropCatchUpsLedBy(mover)
+}
+
+// dropCatchUpsLedBy removes every record whose leader is leader (a move, or
+// Followers off: spec 1.5a "Dropped").
+func dropCatchUpsLedBy(leader Who) {
 	for w, s := range catchUps {
-		if s.leader == mover {
+		if s.leader == leader {
 			delete(catchUps, w)
 		}
 	}

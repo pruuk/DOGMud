@@ -196,6 +196,7 @@ type Character struct {
 	SubmissionPolicy SubmissionPolicy `yaml:"submission_policy,omitempty"`
 	SurrenderPolicy  SurrenderPolicy  `yaml:"surrender_policy,omitempty"`
 	ArrestPolicy     ArrestPolicy     `yaml:"arrest_policy,omitempty"`
+	FollowersOff     bool             `yaml:"followers_off,omitempty"` // set followers off (follow spec section 2); read only through FollowersAreOff
 	// LastSubmissionAttempted tracks the most recent sub type the
 	// character attempted (per role). Used by Position_SubmissionTick
 	// for round-robin sub-type selection so multi-sub positions don't

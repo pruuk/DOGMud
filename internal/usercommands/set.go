@@ -10,6 +10,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/pager"
 	"github.com/GoMudEngine/GoMud/internal/questengine"
@@ -44,6 +45,8 @@ func Set(rest string, user *users.UserRecord, room *rooms.Room, flags events.Eve
 		return cmdSetToggle(user, `tips`, `Tips`, true)
 	case `screenreader`:
 		return cmdSetScreenReader(user, args)
+	case `followers`:
+		return cmdSetFollowers(user, args)
 	case `charset`:
 		return cmdSetCharset(user)
 	case `prompt`:
@@ -147,6 +150,7 @@ func displaySetStatus(user *users.UserRecord) {
 	boolSetting(`shortadjectives`)
 	boolSetting(`tinymap`)
 	boolSetting(`tips`)
+	row(`followers`, onOff(!user.Character.FollowersAreOff()))
 
 	currentPrompt := user.GetConfigOption(`prompt`)
 	if currentPrompt == nil {
@@ -216,23 +220,58 @@ func cmdSetToggle(user *users.UserRecord, settingName string, displayName string
 	return true, nil
 }
 
+// parseOnOff reads a setting's on/off word (V45): none toggles current, `on`
+// and `off` set it. ok is false for any other word; the caller refuses it.
+func parseOnOff(args []string, current bool) (want bool, ok bool) {
+	if len(args) == 0 {
+		return !current, true
+	}
+	switch args[0] {
+	case `on`:
+		return true, true
+	case `off`:
+		return false, true
+	}
+	return current, false
+}
+
+// cmdSetFollowers sets the character's Followers setting (follow spec
+// section 2): `on` or `off`, or no word to toggle. The one writer of
+// FollowersOff. The engine sends the lines to followers and party and
+// settles the catch-ups (follow.FollowersSet). Setting the state it already
+// has changes nothing and says so (owner, 2026-12-16).
+func cmdSetFollowers(user *users.UserRecord, args []string) (bool, error) {
+	on := !user.Character.FollowersAreOff()
+	want, ok := parseOnOff(args, on)
+	if !ok {
+		user.SendText(messaging.CategoryRefusal, `Type <ansi fg="command">set followers on</ansi> or <ansi fg="command">set followers off</ansi>.`)
+		return true, nil
+	}
+	state := `OFF`
+	if want {
+		state = `ON`
+	}
+	if want == on {
+		user.SendText(messaging.CategorySystem, `Followers are already <ansi fg="red">`+state+`</ansi>.`)
+		return true, nil
+	}
+	user.Character.FollowersOff = !want
+	user.SendText(messaging.CategorySystem, `Followers toggled <ansi fg="red">`+state+`</ansi>.`)
+	follow.FollowersSet(user)
+	events.AddToQueue(events.UserSettingChanged{UserId: user.UserId, Name: `followers`})
+	return true, nil
+}
+
 // cmdSetScreenReader sets the account's screen reader setting: "on" or
 // "off" set it, and no word toggles it. Turning it on goes through
 // TurnOnScreenReader, which also sets light combat text; turning it off
 // leaves combat text as it is. Setting it to the state it already has
 // changes nothing and says so.
 func cmdSetScreenReader(user *users.UserRecord, args []string) (bool, error) {
-	want := !user.ScreenReader
-	if len(args) > 0 {
-		switch args[0] {
-		case `on`:
-			want = true
-		case `off`:
-			want = false
-		default:
-			user.SendText(messaging.CategoryRefusal, `Type <ansi fg="command">set screenreader on</ansi> or <ansi fg="command">set screenreader off</ansi>.`)
-			return true, nil
-		}
+	want, ok := parseOnOff(args, user.ScreenReader)
+	if !ok {
+		user.SendText(messaging.CategoryRefusal, `Type <ansi fg="command">set screenreader on</ansi> or <ansi fg="command">set screenreader off</ansi>.`)
+		return true, nil
 	}
 
 	if want == user.ScreenReader {
