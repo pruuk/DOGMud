@@ -2,6 +2,7 @@ package actions
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
@@ -12,7 +13,73 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/activity"
 	"github.com/GoMudEngine/GoMud/internal/targeting"
+	"github.com/GoMudEngine/GoMud/internal/users"
 )
+
+// RunOffTo: RelocateMobTo plus mob `go <roomId>`'s two lines.
+func runOffToWatchers(t *testing.T) (watchA, watchC int) {
+	t.Helper()
+	const a, c = 9660, 9661
+	wa := users.NewTestUser(a, "wa", "Wa", 0)
+	wa.Character.RoomId = relocToRoomA
+	wc := users.NewTestUser(c, "wc", "Wc", 0)
+	wc.Character.RoomId = relocToRoomC
+	t.Cleanup(users.SeedUsersForTest(map[int]*users.UserRecord{a: wa, c: wc}))
+	rooms.LoadRoom(relocToRoomA).Lamp = rooms.LampPtr(60)
+	rooms.LoadRoom(relocToRoomC).Lamp = rooms.LampPtr(60)
+	rooms.LoadRoom(relocToRoomA).AddPlayer(a)
+	rooms.LoadRoom(relocToRoomC).AddPlayer(c)
+	events.DrainQueuedMessagesForTest(a)
+	events.DrainQueuedMessagesForTest(c)
+	return a, c
+}
+
+func TestRunOffTo_MovesAndNarrates(t *testing.T) {
+	m := relocToScene(t, relocToMover)[0]
+	a, c := runOffToWatchers(t)
+
+	if !RunOffTo(m, rooms.LoadRoom(relocToRoomC)) {
+		t.Fatal("RunOffTo returned false")
+	}
+	if m.Character.RoomId != relocToRoomC {
+		t.Errorf("mob RoomId = %d, want %d", m.Character.RoomId, relocToRoomC)
+	}
+	if got := strings.Join(events.DrainQueuedMessagesForTest(a), "\n"); !strings.Contains(got, "Mob</ansi> runs off suddenly.") {
+		t.Errorf("old room read %q", got)
+	}
+	if got := strings.Join(events.DrainQueuedMessagesForTest(c), "\n"); !strings.Contains(got, "Mob</ansi> enters from nearby.") {
+		t.Errorf("new room read %q", got)
+	}
+}
+
+func TestRunOffTo_SneakingMobMovesSilently(t *testing.T) {
+	m := relocToScene(t, relocToMover)[0]
+	a, c := runOffToWatchers(t)
+	m.Character.SetMiscData(`sneaking`, true)
+
+	if !RunOffTo(m, rooms.LoadRoom(relocToRoomC)) {
+		t.Fatal("RunOffTo returned false")
+	}
+	if m.Character.RoomId != relocToRoomC {
+		t.Errorf("mob RoomId = %d, want %d", m.Character.RoomId, relocToRoomC)
+	}
+	if got := events.DrainQueuedMessagesForTest(a); len(got) != 0 {
+		t.Errorf("old room read %q", got)
+	}
+	if got := events.DrainQueuedMessagesForTest(c); len(got) != 0 {
+		t.Errorf("new room read %q", got)
+	}
+}
+
+func TestRunOffTo_NilOrSameRoomMovesNothing(t *testing.T) {
+	m := relocToScene(t, relocToMover)[0]
+	if RunOffTo(m, nil) || RunOffTo(m, rooms.LoadRoom(relocToRoomA)) || RunOffTo(nil, rooms.LoadRoom(relocToRoomC)) {
+		t.Error("RunOffTo returned true for a nil or same room")
+	}
+	if m.Character.RoomId != relocToRoomA {
+		t.Errorf("mob RoomId = %d, want %d", m.Character.RoomId, relocToRoomA)
+	}
+}
 
 // RelocateMobTo is the one way a mob moves with no exit (spec 1.5): mob
 // `go <roomId>` and the Hull Sweeper's sweep both end in it.

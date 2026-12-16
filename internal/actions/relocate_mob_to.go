@@ -1,8 +1,11 @@
 package actions
 
 import (
+	"fmt"
 	"slices"
 
+	"github.com/GoMudEngine/GoMud/internal/configs"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/targeting"
@@ -34,6 +37,35 @@ func RelocateMobTo(mob *mobs.Mob, to *rooms.Room) (from *rooms.Room, departSnap 
 	to.AddMob(mob.InstanceId)
 	ClearAggroIfTargetAbsent(mob, to)
 	return from, departSnap, true
+}
+
+// RunOffTo relocates mob into to with mob go <roomId>'s lines: "X runs off
+// suddenly." to the room left (judged by its snapshot, #456) and "X enters
+// from nearby." to the room reached, neither for a mob that was sneaking
+// before the move (ruling D1). It interrupts no work; a caller that must,
+// calls InterruptWorkOnMove first. False, and nothing moves, as for
+// RelocateMobTo.
+func RunOffTo(mob *mobs.Mob, to *rooms.Room) bool {
+	if mob == nil {
+		return false
+	}
+	sneaking := MobIsSneaking(mob)
+	from, departSnap, ok := RelocateMobTo(mob, to)
+	if !ok || sneaking {
+		return ok
+	}
+	c := configs.GetTextFormatsConfig()
+	if from != nil {
+		from.SendTextVisualWithAudioToSnapshot(departSnap, messaging.CategoryRoomExit,
+			fmt.Sprintf(string(c.ExitRoomMessageWrapper),
+				fmt.Sprintf(`<ansi fg="mobname">%s</ansi> runs off suddenly.`, mob.Character.Name)),
+			`You hear hurried footsteps receding.`)
+	}
+	to.SendTextVisualWithAudio(messaging.CategoryRoomEntry,
+		fmt.Sprintf(string(c.EnterRoomMessageWrapper),
+			fmt.Sprintf(`<ansi fg="mobname">%s</ansi> enters from nearby.`, mob.Character.Name)),
+		`You hear footsteps approaching.`)
+	return true
 }
 
 // ClearAggroIfTargetAbsent ends a mob's aggro if its current target (player

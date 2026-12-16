@@ -419,12 +419,12 @@ why a command available to both players and mobs must be registered twice
   predicate the follow catch-up asks for a charmed helper (F2a).
 - **`Go`'s forced path** (`rest` is a room id with no matching exit, used by
   `callforhelp`) moves the mob with `actions.RelocateMobTo` (a move and both
-  aggro clears, no lines, no work interrupt) instead of `actions.RelocateMob`,
-  so it renders its own exit and entry lines. It reads `actions.MobIsSneaking(mob)` before the
+  aggro clears, no lines, no work interrupt) wrapped by `actions.RunOffTo`,
+  which holds its exit and entry lines. `RunOffTo` reads `actions.MobIsSneaking(mob)` before the
   move and sends neither line when sneaking, matching the ordinary exit
   path. Its exit line is judged by the room before the move
   (`Room.VisualSnapshot`, then `SendTextVisualWithAudioToSnapshot`, #456);
-  the entry line still goes through `sendMovementMessage`, judged after it.
+  the entry line is judged after it.
 - **A mob's move ATTEMPT stops its craft or salvage** (#512, owner rulings
   2026-10-13), as a player's go does: `Go` calls
   `actions.InterruptWorkOnMove` first, before the root, lock, price and
