@@ -84,13 +84,6 @@ func tryCatchUp(w Who) {
 		delete(catchUps, w)
 		return
 	}
-	// Defence in depth: FollowersSet dropped these records at off and
-	// keepCatchUp keeps none under it, but a loaded save or a direct field
-	// write can still meet one.
-	if followersOff(s.leader) {
-		delete(catchUps, w)
-		return
-	}
 	// The link still stands: kindOf, the test FollowersOf stepped w by,
 	// asked of this leader. LeaderOf would not do: it answers w's first
 	// leader, so a `follow` follower of the leader who sits in someone

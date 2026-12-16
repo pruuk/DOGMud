@@ -700,9 +700,45 @@ func TestFollowFork_FollowersOffHasOneReaderAndOneWriter(t *testing.T) {
 }
 
 // followersGateConsumers: the engine functions that ask the Followers gate
-// (spec 1.3 step 4, 1.5a): the walk step, the one-room catch-ups and the
-// `follow` refusals.
-var followersGateConsumers = []string{"keepCatchUp", "tryCatchUp", "stepAfter", "FollowUser", "FollowMob"}
+// (spec 1.3 step 4, 1.5a): the walk step, the one-room catch-up's keep and
+// the `follow` refusals. tryCatchUp asks nothing: the records are memory
+// only, FollowersSet drops them at off and keepCatchUp keeps none under it.
+var followersGateConsumers = []string{"keepCatchUp", "stepAfter", "FollowUser", "FollowMob"}
+
+// followersCompanionFuncs: companion code outside track.go that asks neither
+// the gate nor the predicate. A flee takes every companion in the room,
+// Followers off or on (spec 1.6; owner, 2026-12-16).
+var followersCompanionFuncs = []string{"fleeFollowers"}
+
+// followersNamedCompanionFaults: each named function must be declared in
+// files and ask neither the gate nor the predicate.
+func followersNamedCompanionFaults(files []*ast.File, names []string) []string {
+	gate, pred, decls := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	for _, f := range files {
+		g, p, d := followersGateCalls(f)
+		for k := range g {
+			gate[k] = true
+		}
+		for k := range p {
+			pred[k] = true
+		}
+		for k := range d {
+			decls[k] = true
+		}
+	}
+	var faults []string
+	for _, name := range names {
+		switch {
+		case !decls[name]:
+			faults = append(faults, name+" is gone from internal/follow: the companion code moved or the pin is stale")
+		case gate[name]:
+			faults = append(faults, name+" calls followersOff(...)")
+		case pred[name]:
+			faults = append(faults, name+" calls .FollowersAreOff()")
+		}
+	}
+	return faults
+}
 
 // followersGateCalls returns, per function in f, whether its body calls the
 // gate followersOff(...) and whether it calls .FollowersAreOff().
@@ -779,7 +815,8 @@ func followersCompanionFaults(f *ast.File) []string {
 // predicate, and no companion code asks either: Followers off never holds a
 // companion (owner, 2026-12-16, plan review: "B"). The companion code is
 // internal/follow/track.go (startTrack, carryCompanions, RejoinCompanions,
-// sweepTracks, trackAwayCompanions, SweptAway and the rest).
+// sweepTracks, trackAwayCompanions, SweptAway and the rest) and
+// fleeFollowers in kinds.go.
 func TestFollowFork_FollowersOffHasOneGateAndNoCompanionAsksIt(t *testing.T) {
 	parse := func(src string) *ast.File {
 		f, err := parser.ParseFile(token.NewFileSet(), "x.go", "package p\n"+src, 0)
@@ -802,6 +839,18 @@ func TestFollowFork_FollowersOffHasOneGateAndNoCompanionAsksIt(t *testing.T) {
 	}
 	if got := followersCompanionFaults(parse(`func carryCompanions() { carry(w) }`)); len(got) != 0 {
 		t.Fatalf("probe: companion code that asks neither is flagged: %v", got)
+	}
+	if got := followersNamedCompanionFaults([]*ast.File{parse(`func fleeFollowers() { if followersOff(m) { return } }`)}, []string{"fleeFollowers"}); len(got) != 1 {
+		t.Fatalf("probe: fleeFollowers asking the gate is not flagged: %v", got)
+	}
+	if got := followersNamedCompanionFaults([]*ast.File{parse(`func fleeFollowers() { _ = u.Character.FollowersAreOff() }`)}, []string{"fleeFollowers"}); len(got) != 1 {
+		t.Fatalf("probe: fleeFollowers asking the predicate is not flagged: %v", got)
+	}
+	if got := followersNamedCompanionFaults([]*ast.File{parse(`func fleeFollowers() { step(m) }`)}, []string{"fleeFollowers"}); len(got) != 0 {
+		t.Fatalf("probe: fleeFollowers that asks neither is flagged: %v", got)
+	}
+	if got := followersNamedCompanionFaults([]*ast.File{parse(`func other() {}`)}, []string{"fleeFollowers"}); len(got) != 1 {
+		t.Fatalf("probe: a missing fleeFollowers is not flagged: %v", got)
 	}
 
 	paths, err := filepath.Glob("internal/follow/*.go")
@@ -851,6 +900,9 @@ func TestFollowFork_FollowersOffHasOneGateAndNoCompanionAsksIt(t *testing.T) {
 	}
 	for _, fault := range followersCompanionFaults(track) {
 		t.Errorf("internal/follow/track.go: %s; Followers off never holds a companion (owner, 2026-12-16)", fault)
+	}
+	for _, fault := range followersNamedCompanionFaults(files, followersCompanionFuncs) {
+		t.Errorf("internal/follow: %s; Followers off never holds a companion (owner, 2026-12-16)", fault)
 	}
 }
 
@@ -935,7 +987,10 @@ func partyEngineFaults(t *testing.T, src string) (hits map[string]string) {
 
 // Every party join and leader change outside internal/parties calls the
 // engine (spec section 2 "Joins and new leaders"; Plan CAR A-011), so a
-// member whose walking changed reads the line.
+// member whose walking changed reads the line. It checks only that the call
+// exists in the same function, not that the old leader id was read before
+// Leave: the behaviour tests (TestFollowersOff_PartyLinesAtALeaderChange and
+// TestFollowersOff_ALeaderLogoutSendsThePartyLine) cover that order.
 func TestFollowFork_PartyJoinsAndLeaderChangesCallTheEngine(t *testing.T) {
 	for _, p := range []struct{ why, body string }{
 		{"a leader assignment with no call", `p.LeaderUserId = 2`},

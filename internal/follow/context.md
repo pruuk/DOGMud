@@ -178,13 +178,16 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
 - `followersOff(leader)` in `setting.go` is the one gate: true for a player
   leader whose `FollowersAreOff()` is true, never for a mob. Its consumers:
   `stepAfter` (the walk loop skips every kind but companion and shadow),
-  `keepCatchUp` (keeps no one-room record), `tryCatchUp` (drops a record; defence
-  in depth), and the refusals in `FollowUser` (`followersRefusedLine`, after
+  `keepCatchUp` (keeps no one-room record), and the refusals in `FollowUser` (`followersRefusedLine`, after
   the "already following" check) and `FollowMob` (silent, before
   `mob.Path.Clear()`).
 - Companions are never held (owner, 2026-12-16): no function in `track.go`
   asks the gate, so the carry, the companions' catch-up and
-  `RejoinCompanions` run as they do with Followers on. A hidden shadower keeps
+  `RejoinCompanions` run as they do with Followers on; nor does
+  `fleeFollowers`, so a flee takes the companions in the room. A
+  one-room catch-up record needs no gate when it fires: the records are
+  memory only, `FollowersSet` drops them at off and `keepCatchUp` keeps none
+  under it. A hidden shadower keeps
   stepping too, until F3c tells a sensed one from an unsensed one.
 - `FollowersSet(u)` runs after `set followers` flips the setting: at off it
   ends every one-room catch-up the player leads (`dropCatchUpsLedBy`); party
@@ -193,7 +196,8 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
   `followersOffFollowLine` or `followersOnFollowLine` (`CategoryEmote`, the
   name hidden at their sight).
 - `PartyJoined(p, uid)` runs at a party join (`cmdPartyAccept`): the joiner
-  reads the off line when the leader has Followers off.
+  reads the off line when the leader has Followers off, unless they already
+  follow the leader by `follow` (already held and already told).
   `PartyLeaderChanged(p, oldLeaderId)` runs at every leader change
   (`cmdPartyLeave`, `cmdPartyKick`, `cmdPartyPromote`, `hooks.HandleLeave`):
   when the old and new leader's settings differ, every member but the two

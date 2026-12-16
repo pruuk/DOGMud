@@ -87,6 +87,19 @@ func TestFollowersOff_ARefusedCompanionStepStillStartsACatchUp(t *testing.T) {
 	require.True(t, follow.HasTrackForTest(wolfWho), "a refused step starts a catch-up")
 }
 
+// A flee takes the companion in the room by the engine's flee step
+// (fleeFollowers), Followers off or on.
+func TestFollowersOff_AFleeStillTakesTheCompanion(t *testing.T) {
+	owner, wolf := companionTrackScene(t)
+	ownerSetsFollowers(t, owner, "off")
+	require.NoError(t, rooms.MoveToRoomBy(owner.UserId, 2, events.CauseFlee))
+	runRoomChangesOnly()
+	require.Equal(t, []string{"east"}, queuedMobInputs(200), "the engine's flee step, once")
+	pumpCompanions(t)
+	requireWolfOnlyIn(t, wolf, 2)
+	require.False(t, follow.HasTrackForTest(wolfWho))
+}
+
 // Turning it off or on says nothing about companions and leaves a running
 // catch-up alone.
 func TestFollowersOff_TheSwitchLeavesACompanionsCatchUpAlone(t *testing.T) {
@@ -102,7 +115,8 @@ func TestFollowersOff_TheSwitchLeavesACompanionsCatchUpAlone(t *testing.T) {
 	require.Equal(t, 0, countContaining(got, "companion"), "%v", got)
 }
 
-// The logout leader-change site (V67, B28): HandleLeave takes the departing
+// The logout leader-change site (V67, B28): HandleLeave, reached through the
+// PlayerDespawn listeners RegisterListeners registers, takes the departing
 // leader out of the party while they are still loaded, so the matrix of
 // TestFollowersOff_PartyLinesAtALeaderChange (usercommands) holds here too.
 // Alice (1) leads Bob (2) and Cadwyn (3); Alice logs out and Bob leads.
@@ -150,7 +164,10 @@ func TestFollowersOff_ALeaderLogoutSendsThePartyLine(t *testing.T) {
 					drainPlain(id)
 				}
 
-				HandleLeave(events.PlayerDespawn{UserId: 1})
+				// Through the listeners hooks registers, as a logout runs.
+				t.Cleanup(events.SwapListenersForTest())
+				RegisterListeners()
+				events.DoListeners(events.PlayerDespawn{UserId: 1})
 
 				require.Equal(t, 2, p.LeaderUserId, "fixture: Bob leads")
 				require.False(t, p.IsMember(1), "fixture: Alice left the party")

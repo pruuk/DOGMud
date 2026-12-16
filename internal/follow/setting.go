@@ -64,13 +64,19 @@ func FollowersSet(u *users.UserRecord) {
 
 // PartyJoined runs after uid joined p (spec section 2, "Joins and new
 // leaders"; V67): the joiner reads the off line when the leader has Followers
-// off, since their walking changed (they now stay put). Under an on leader
-// they walk as any member does, which is what a joiner expects: no line.
+// off, since their walking changed (they now stay put). A joiner who already
+// follows the leader by `follow` reads nothing: they were already held, and
+// told so at off, so their walking did not change. Under an on leader they
+// walk as any member does, which is what a joiner expects: no line.
 func PartyJoined(p *parties.Party, uid int) {
 	if p == nil || p.LeaderUserId == 0 || uid == p.LeaderUserId {
 		return
 	}
-	if followersOff(Who{UserId: p.LeaderUserId}) {
+	leader := Who{UserId: p.LeaderUserId}
+	if l, ok := followLeader(Who{UserId: uid}); ok && l == leader {
+		return
+	}
+	if followersOff(leader) {
 		if u := users.GetByUserId(uid); u != nil {
 			u.SendText(messaging.CategoryGroup, FollowersOffPartyLine)
 		}

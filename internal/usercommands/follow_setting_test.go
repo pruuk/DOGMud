@@ -7,6 +7,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/follow"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobcommands"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/parties"
@@ -32,15 +33,100 @@ func TestFollowersSetting_OffOnAndBare(t *testing.T) {
 
 	told = setFollowers(t, 1, "off")
 	require.True(t, alice.Character.FollowersAreOff())
-	require.Contains(t, told[1], "Followers are already") // question 1, answer A
+	require.Equal(t, "Followers are already OFF.", strings.TrimSpace(setScreenEscRE.ReplaceAllString(told[1], ""))) // question 1, answer A
 
 	told = setFollowers(t, 1, "")
 	require.False(t, alice.Character.FollowersAreOff(), "bare toggles")
 	require.Contains(t, told[1], "ON")
 
+	told = setFollowers(t, 1, "on")
+	require.False(t, alice.Character.FollowersAreOff())
+	require.Equal(t, "Followers are already ON.", strings.TrimSpace(setScreenEscRE.ReplaceAllString(told[1], "")))
+
 	told = setFollowers(t, 1, "maybe")
 	require.False(t, alice.Character.FollowersAreOff(), "an unknown word changes nothing")
 	require.Contains(t, told[1], "set followers on")
+}
+
+// Setting the state it already has changes nothing and says so to the
+// player alone: a party member and a `follow` follower read nothing.
+func TestFollowersSetting_ARepeatTellsNoOneElse(t *testing.T) {
+	_, _, cad := followEngineScene(t)
+	joinParty(t, 1, 2)
+	startFollowing(t, cad, "aliceia")
+	told := setFollowers(t, 1, "off")
+	require.NotEmpty(t, told[2], "fixture: Bob read the off line")
+	require.NotEmpty(t, told[3], "fixture: Cadwyn read the off line")
+	told = setFollowers(t, 1, "off")
+	require.Contains(t, told[1], "Followers are already")
+	require.Empty(t, told[2], "the party member reads nothing")
+	require.Empty(t, told[3], "the follower reads nothing")
+}
+
+// requireRides: uid has queued exactly one line reading want (tags stripped,
+// wrapping undone), and it rides cat: the pipeline wraps a line in its
+// category's colour tag (messaging.applyCategoryColor). Drains uid's lines.
+func requireRides(t *testing.T, uid int, lines map[string]messaging.Category) {
+	t.Helper()
+	msgs := events.DrainQueuedMessageEventsForTest(uid)
+	for want, cat := range lines {
+		var hits []string
+		for _, m := range msgs {
+			if strings.Contains(strings.Join(strings.Fields(setScreenEscRE.ReplaceAllString(m.Text, "")), " "), want) {
+				hits = append(hits, m.Text)
+			}
+		}
+		require.Len(t, hits, 1, "player %d reads %q once: %q", uid, want, msgs)
+		require.True(t, strings.HasPrefix(hits[0], `<ansi fg="`+cat.String()+`">`), "player %d: %q rides %s: %q", uid, want, cat, hits[0])
+	}
+}
+
+// Every Followers line rides its category: party lines CategoryGroup, the
+// line to a `follow` follower CategoryEmote, the follow refusal
+// CategoryRefusal, and the player's own reply CategorySystem (set.go).
+func TestFollowersOff_LinesRideTheirCategories(t *testing.T) {
+	set := func(t *testing.T, uid int, word string) {
+		t.Helper()
+		_, err := TryCommand("set", "followers "+word, uid, events.CmdTyped)
+		require.NoError(t, err)
+	}
+	party := func(t *testing.T, uid int, rest string) {
+		t.Helper()
+		_, err := TryCommand("party", rest, uid, events.CmdTyped)
+		require.NoError(t, err)
+	}
+
+	// FollowersSet: the party line, the follow line and the player's reply.
+	_, _, cad := followEngineScene(t)
+	joinParty(t, 1, 2)
+	startFollowing(t, cad, "aliceia")
+	set(t, 1, "off")
+	requireRides(t, 1, map[string]messaging.Category{"Followers toggled OFF.": messaging.CategorySystem})
+	requireRides(t, 2, map[string]messaging.Category{follow.FollowersOffPartyLine: messaging.CategoryGroup})
+	requireRides(t, 3, map[string]messaging.Category{"has turned followers off. You stay put when they leave.": messaging.CategoryEmote})
+	set(t, 1, "off")
+	requireRides(t, 1, map[string]messaging.Category{"Followers are already OFF.": messaging.CategorySystem})
+	set(t, 1, "on")
+	requireRides(t, 2, map[string]messaging.Category{follow.FollowersOnPartyLine: messaging.CategoryGroup})
+	requireRides(t, 3, map[string]messaging.Category{"has turned followers on. You walk with them again.": messaging.CategoryEmote})
+
+	// The refusal, PartyJoined and PartyLeaderChanged.
+	followEngineScene(t)
+	set(t, 1, "off")
+	events.DrainAllQueuedEventsForTest()
+	_, err := TryCommand("follow", "aliceia", 2, events.CmdTyped)
+	require.NoError(t, err)
+	requireRides(t, 2, map[string]messaging.Category{"isn't taking followers right now.": messaging.CategoryRefusal})
+	party(t, 1, "invite cadwyn")
+	events.DrainAllQueuedEventsForTest()
+	party(t, 3, "accept")
+	requireRides(t, 3, map[string]messaging.Category{follow.FollowersOffPartyLine: messaging.CategoryGroup})
+	party(t, 1, "invite bobrick")
+	party(t, 2, "accept")
+	events.DrainAllQueuedEventsForTest()
+	party(t, 1, "promote cadwyn") // Cadwyn is on, Alice off: Bob's walking changes
+	require.Equal(t, 3, parties.Get(2).LeaderUserId, "fixture: Cadwyn leads")
+	requireRides(t, 2, map[string]messaging.Category{follow.FollowersOnPartyLine: messaging.CategoryGroup})
 }
 
 func TestFollowersSetting_TheSetScreenShowsTheRow(t *testing.T) {
@@ -194,6 +280,7 @@ func TestFollowersOff_AMobFollowIsRefusedSilently(t *testing.T) {
 	_, _, ok := follow.LeaderOf(follow.Who{MobInstanceId: m.InstanceId})
 	require.False(t, ok)
 	require.NotContains(t, told[1], "is following you")
+	require.NotContains(t, told[1], "isn't taking followers", "a mob's refusal is silent")
 	require.Equal(t, 1, m.Path.Len(), "the refused mob keeps its route")
 }
 
@@ -251,6 +338,22 @@ func TestFollowersOff_AJoinUnderAnOffLeaderReadsTheOffLine(t *testing.T) {
 	require.Equal(t, 1, strings.Count(told[3], follow.FollowersOffPartyLine))
 	require.NotContains(t, told[2], follow.FollowersOffPartyLine, "Bob's walking did not change")
 	require.NotContains(t, told[1], follow.FollowersOffPartyLine, "the leader reads none")
+}
+
+// A joiner who already follows the leader by `follow` was held and told at
+// off; joining changes nothing about their walking, so they read no line.
+func TestFollowersOff_AJoinerWhoAlreadyFollowsReadsNoLine(t *testing.T) {
+	_, _, cad := followEngineScene(t)
+	startFollowing(t, cad, "aliceia")
+	told := setFollowers(t, 1, "off")
+	require.Contains(t, told[3], "has turned followers off. You stay put when they leave.", "fixture: Cadwyn was told at off")
+	partyCmd(t, 1, "invite cadwyn")
+	told = partyCmd(t, 3, "accept")
+	require.True(t, parties.Get(3).IsMember(3), "fixture: Cadwyn joined")
+	_, k, ok := follow.LeaderOf(follow.Who{UserId: 3})
+	require.True(t, ok, "fixture: Cadwyn is linked")
+	require.NotZero(t, k)
+	require.NotContains(t, told[3], follow.FollowersOffPartyLine)
 }
 
 func TestFollowersOff_AJoinUnderAnOnLeaderReadsNoLine(t *testing.T) {
