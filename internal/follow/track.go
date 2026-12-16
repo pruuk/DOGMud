@@ -21,6 +21,8 @@ import (
 // companion; memory only. A record never ends the companion link.
 var tracks = map[Who]track{}
 
+// track is one companion's catch-up record: whose companion it is, and the
+// round the catch-up began.
 type track struct {
 	owner Who
 	round uint64 // the round the catch-up began; a re-aim never resets it
