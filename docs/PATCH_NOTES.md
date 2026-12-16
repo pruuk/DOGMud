@@ -2,6 +2,10 @@
 
 ## 2026-12-16 (follow)
 
+- Shadowing now works like following. If you can't see the one you are
+  shadowing leave, you lose them and your shadow ends.
+- A shadow follows only when your quarry walks out through an exit. If
+  they flee or are moved some other way, you stay where you are.
 - Your companions now walk in after you through the same exit, a moment
   after you arrive. One that gets left behind walks back to you, or finds
   its way back to you after about half a minute. A recall still brings

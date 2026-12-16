@@ -369,7 +369,7 @@ func HandleIdleMobs(e events.Event) events.ListenerReturn {
 // aboard, dropping all cargo + gold (2026-07-03 playtest, BUG-1: no
 // delivery had ever completed).
 //
-// A shadowing mob also opts out: hooks.RoomChangeShadowFollow is the
+// A shadowing mob also opts out: the follow engine (internal/follow) is the
 // authority on where it goes while a shadow is live (condition 87, held by
 // actions.ShadowingConditionId), the same way a scheduled or patrolling mob's
 // own executor is. Recalling it home mid-shadow would fight the follow and

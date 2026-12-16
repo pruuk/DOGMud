@@ -50,7 +50,7 @@ type ShadowResult struct {
 // Shadow attempts to track a target while hidden. The actor must be hidden
 // (Character.IsHidden). On success it stores the target's id (ShadowTargetOf
 // reads it back) and applies ShadowingConditionId, so
-// hooks.RoomChangeShadowFollow moves the actor after its quarry. The target
+// the follow engine (internal/follow/shadow.go) moves the actor after its quarry. The target
 // then makes the initial sense roll (ShadowSenseRoll), player or mob alike:
 // if it wins it senses pursuit (Detected=true), but the shadow begins either
 // way.
@@ -176,7 +176,7 @@ func shadowPlayer(actor Actor, targetUserId int) ShadowResult {
 // its CalcDetectionScore against the shadower's CalcSneakScoreVsObserver,
 // with the shadower paying its sight ramp in room's light. It is rolled when
 // a shadow starts and each time the shadower arrives in its quarry's room
-// (hooks.RoomChangeShadowFollow).
+// (the follow engine, internal/follow/shadow.go, checks the arrival).
 //
 // It awards the shadower's Skullduggery on both outcomes, the resolved-contest
 // convention (U10b-2): a win when the target did not sense it. A player

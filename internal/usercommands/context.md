@@ -895,7 +895,7 @@ player's own action. Everything else has its own category:
 - `shadow` (`skill.skullduggery.shadow.go`) only resolves the target and calls
   `actions.Shadow`; `shadow stop` reads `actions.ShadowTargetOf` and calls
   `actions.EndShadow`. Following, the spotted end and the sense roll live in
-  `hooks.RoomChangeShadowFollow` (parity slice 6), not in `go.go`.
+  the follow engine (`internal/follow/shadow.go`), not in `go.go`.
 
 ## Usage Patterns
 - Commands follow consistent signature and return conventions
