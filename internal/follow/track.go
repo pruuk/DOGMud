@@ -163,6 +163,34 @@ func companionLanded(w Who, s step, toRoomId int) {
 	startTrack(s.leader, m, util.GetRoundCount())
 }
 
+// companionWalkedOff starts a catch-up for a companion that walked on its
+// own, with no engine step pending and no record, into a room other than its
+// owner's (spec 1.5 "When it starts": a companion away from its owner has a
+// catch-up). It covers the queued inputs nothing can cancel: a route search
+// startTrack queued, or an exit advanceMobPath queued, that runs after a
+// carry or a rejoin put the companion beside its owner and ended its record.
+// startTrack clears the stale route and aims a new one at the owner. A
+// companion with a record walking its own route is left alone, so the route
+// is not rebuilt at every step. HoldPosition is not asked: the only companion
+// it holds is the bonded one its module drives, which bondedDriven excludes.
+func companionWalkedOff(w Who, toRoomId int) {
+	m := w.Mob()
+	if m == nil || bondedDriven(m) {
+		return
+	}
+	if _, tracking := tracks[w]; tracking {
+		return
+	}
+	owner := Who{UserId: m.Character.GetCharmedUserId()}
+	if !isCompanionOf(owner, m) {
+		return
+	}
+	if u := owner.User(); u == nil || u.Character.RoomId == toRoomId {
+		return
+	}
+	startTrack(owner, m, util.GetRoundCount())
+}
+
 // trackAwayCompanions runs after a player's walk or flee (spec 1.5 "When it
 // starts"): each companion already in toRoomId is with its owner, so its
 // catch-up ends; each in neither toRoomId nor fromRoomId (0 names no room:
@@ -274,6 +302,12 @@ func RejoinCompanions(userId int) bool {
 	for _, ci := range u.Character.Companions {
 		m := mobs.GetInstance(ci.InstanceId)
 		if m == nil || !isCompanionOf(owner, m) || m.Character.RoomId == u.Character.RoomId {
+			continue
+		}
+		// Pending before the hold, as the carry and trackAwayCompanions ask
+		// it: HoldPosition has a side effect, so it is not asked for a
+		// companion rejoinCompanion would skip anyway.
+		if _, busy := pending[Who{MobInstanceId: m.InstanceId}]; busy {
 			continue
 		}
 		if companionai.HoldPosition(userId, m.InstanceId) {

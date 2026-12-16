@@ -47,9 +47,13 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 	}
 	// A companion's own step landed (not a carry or a rejoin, which are
 	// cause other). Asked before the exit lookup, so a landed step is
-	// settled whatever the mob's own followers do.
+	// settled whatever the mob's own followers do. A companion that walked
+	// with no step pending (a stale queued route or exit, after a carry or a
+	// rejoin) and no record, away from its owner, starts a catch-up.
 	if had && s.kind == KindCompanion {
 		companionLanded(mover, s, evt.ToRoomId)
+	} else if !had && evt.Cause == events.CauseWalk && mover.MobInstanceId > 0 {
+		companionWalkedOff(mover, evt.ToRoomId)
 	}
 	moverChar := mover.Character()
 	if moverChar == nil {

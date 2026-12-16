@@ -107,7 +107,10 @@ in. On a flee, one exception: `fleeFollowers` steps the fleer's companions.
   to the owner's room. Starts: `keepCatchUp` (a step that did not land),
   `companionLanded` (the step landed but the owner has already walked on) and
   `trackAwayCompanions` (after a player's walk or flee, a companion in
-  neither room). `sweepTracks` checks, per record in this order: the end
+  neither room) and `companionWalkedOff` (a live, non-bonded-driven companion
+  with no step pending and no record walks itself into a room other than its
+  owner's, as a stale queued route search or exit does after a carry or
+  rejoin ended its record). `sweepTracks` checks, per record in this order: the end
   conditions (owner offline or dead, mob gone, `isCompanionOf` false, bonded
   module drives it, with its owner); the rejoin once `FollowRejoinRounds`
   have passed and the companion is not fighting; else it re-queues a cleared

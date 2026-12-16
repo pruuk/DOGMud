@@ -893,7 +893,10 @@ func TestCompanionTrack_ReroutesWhenItsRouteIsCleared(t *testing.T) {
 	require.Greater(t, wolf.Path.Len(), 0, "the route is queued again")
 }
 
-// Decisions table: the round sweep never asks HoldPosition.
+// Decisions table: the round sweep never asks HoldPosition, on its re-route
+// rounds or on its rejoin. The rooted Wolf cannot walk its route, so the
+// sweep reaches its rejoin branch at the wait (a rooted companion is still
+// rejoined, TestCompanionTrack_ARootedCompanionIsStillRejoined).
 func TestCompanionTrack_NeverAsksTheHold(t *testing.T) {
 	_, wolf := companionTrackScene(t)
 	rootWolf(t, wolf)
@@ -902,10 +905,11 @@ func TestCompanionTrack_NeverAsksTheHold(t *testing.T) {
 	companionai.SetHolder(func(int, int) bool { calls++; return false })
 	t.Cleanup(func() { companionai.SetHolder(nil) })
 	startWolfTrack(t, wolf)
-	for range 3 {
+	for range rejoinWait() + 1 {
 		companionRound(t)
 	}
-	require.True(t, follow.HasTrackForTest(wolfWho), "fixture: the record lived")
+	require.Equal(t, 1, wolf.Character.RoomId, "fixture: the sweep's rejoin ran")
+	require.False(t, follow.HasTrackForTest(wolfWho), "fixture: the rejoin ended the record")
 	require.Zero(t, calls, "the sweep asked the hold")
 }
 
@@ -940,6 +944,22 @@ func TestRejoinCompanions_BringsEveryAwayCompanionNotHeld(t *testing.T) {
 	require.Equal(t, 3, wolf.Character.RoomId, "a companion with a step pending is skipped")
 
 	require.False(t, follow.RejoinCompanions(99), "an offline owner")
+}
+
+// Decisions table: RejoinCompanions checks the pending step before it asks
+// HoldPosition, as the carry and trackAwayCompanions do, so a companion it
+// skips for its step is never asked the hold (HoldPosition has a side effect).
+func TestRejoinCompanions_APendingCompanionIsNotAskedTheHold(t *testing.T) {
+	owner, wolf := companionTrackScene(t)
+	placeWolf(t, wolf, 3)
+	calls := 0
+	companionai.SetHolder(func(int, int) bool { calls++; return false })
+	t.Cleanup(func() { companionai.SetHolder(nil) })
+	follow.SetPendingForTest(wolfWho, util.GetRoundCount())
+
+	require.True(t, follow.RejoinCompanions(owner.UserId))
+	require.Equal(t, 3, wolf.Character.RoomId, "a companion with a step pending is skipped")
+	require.Zero(t, calls, "the hold was asked for a companion skipped for its step")
 }
 
 // ─── Companions on the engine: the walk, the flee and the carry (F2b) ───────
@@ -1311,6 +1331,39 @@ func TestCompanionWalk_AnAwayCompanionStartsACatchUp(t *testing.T) {
 	require.Zero(t, countContaining(drainPlain(owner.UserId), "rejoins you"), "no carry")
 }
 
+// Spec 1.5 and the decisions table: a held companion away from both rooms
+// gets no record and no route, and the hold is asked once, by
+// trackAwayCompanions, on a walk and on a flee with no exit.
+func TestCompanionWalk_AHeldAwayCompanionGetsNoRecord(t *testing.T) {
+	t.Run("walk", func(t *testing.T) {
+		owner, wolf := companionTrackScene(t)
+		placeWolf(t, wolf, 3)
+		calls := 0
+		companionai.SetHolder(func(int, int) bool { calls++; return true })
+		t.Cleanup(func() { companionai.SetHolder(nil) })
+
+		ownerWalks(t, owner, "east")
+		require.Equal(t, 2, owner.Character.RoomId, "fixture: the Owner walked")
+		require.Equal(t, 3, wolf.Character.RoomId, "the held companion stays")
+		require.False(t, follow.HasTrackForTest(wolfWho), "no record")
+		requireNoRoute(t, wolf)
+		require.Equal(t, 1, calls, "the hold is asked once")
+	})
+	t.Run("flee with no exit", func(t *testing.T) {
+		owner, wolf := companionTrackScene(t)
+		calls := 0
+		companionai.SetHolder(func(int, int) bool { calls++; return true })
+		t.Cleanup(func() { companionai.SetHolder(nil) })
+
+		require.NoError(t, rooms.MoveToRoomBy(owner.UserId, 3, events.CauseFlee))
+		pumpCompanions(t)
+		require.Equal(t, 1, wolf.Character.RoomId, "the held companion stays")
+		require.False(t, follow.HasTrackForTest(wolfWho), "no record")
+		requireNoRoute(t, wolf)
+		require.Equal(t, 1, calls, "the hold is asked once")
+	})
+}
+
 // Answers 10 and 11 (rewrite of F2a's
 // TestCompanionTransport_AnUnheldFightingCompanionFleesOnce): an unheld
 // companion in a fight flees with its owner by the engine's flee step,
@@ -1525,6 +1578,119 @@ func TestCompanionCarry_EndsAnyCatchUp(t *testing.T) {
 	require.Equal(t, 2, wolf.Character.RoomId, "a rooted companion is carried: the carry is not a walk")
 	require.False(t, follow.HasTrackForTest(wolfWho))
 	requireNoRoute(t, wolf)
+}
+
+// idleRoundNoPump is a round whose queues are left unrun: the round counter
+// advances, the NewRound listeners run, then IdleMobs, so a path step the
+// walker issued is still queued.
+func idleRoundNoPump() {
+	round := util.IncrementRoundCount()
+	evt := events.NewRound{RoundNumber: round}
+	events.DoListeners(evt)
+	IdleMobs(evt)
+}
+
+// requireWithItsOwnerAfterTheWait runs rejoinWait()+2 rounds and requires the
+// Wolf beside its Owner, with no record and no route.
+func requireWithItsOwnerAfterTheWait(t *testing.T, owner *users.UserRecord, wolf *mobs.Mob) {
+	t.Helper()
+	for range rejoinWait() + 2 {
+		companionRound(t)
+	}
+	requireWolfOnlyIn(t, wolf, owner.Character.RoomId)
+	require.False(t, follow.HasTrackForTest(wolfWho), "with its owner, no record")
+	requireNoRoute(t, wolf)
+}
+
+// Spec 1.5 "When it starts" (skeptics A-001): the route search a catch-up
+// queued cannot be cancelled. Here it runs after the carry put the Wolf
+// beside its owner and ended its record, and sets a route back to the room
+// the Owner left. The Wolf's first step of it, walked with no record, starts
+// a catch-up that brings it back.
+func TestCompanionCarry_AStaleQueuedRouteDoesNotLeadItAway(t *testing.T) {
+	owner, wolf := companionTrackScene(t)
+	placeWolf(t, wolf, 3)
+	follow.StartTrackForTest(follow.Who{UserId: 1}, wolf)
+	queued := queuedMobInputs(200)
+	require.Len(t, queued, 1, "premise: the route search is queued")
+	require.True(t, strings.HasPrefix(queued[0], "pathto"), "premise: %v", queued)
+
+	require.NoError(t, rooms.MoveToRoom(owner.UserId, 2))
+	runRoomChangesOnly()
+	require.Equal(t, 2, wolf.Character.RoomId, "premise: the carry brought the Wolf")
+	require.False(t, follow.HasTrackForTest(wolfWho), "premise: the carry ended the record")
+	pumpCompanions(t)
+	require.True(t, hasWolfRoute(wolf), "premise: the stale search set a route back to room 1")
+
+	requireWithItsOwnerAfterTheWait(t, owner, wolf)
+}
+
+// Skeptics A-001, the queued exit: the path walker queued the Wolf's next
+// step; the carry then brings it to its owner and ends its record, and the
+// queued exit walks it one room away. That walk, with no record, starts a
+// catch-up that brings it back.
+func TestCompanionCarry_AStaleQueuedStepDoesNotLeadItAway(t *testing.T) {
+	owner, wolf := companionTrackScene(t)
+	placeWolf(t, wolf, 3)
+	startWolfTrack(t, wolf)
+	require.True(t, hasWolfRoute(wolf), "fixture: a route is queued")
+
+	idleRoundNoPump()
+	require.Equal(t, []string{"west"}, queuedMobInputs(200), "premise: the walker queued its step")
+
+	require.NoError(t, rooms.MoveToRoom(owner.UserId, 2))
+	runRoomChangesOnly()
+	require.Equal(t, 2, wolf.Character.RoomId, "premise: the carry brought the Wolf")
+	require.False(t, follow.HasTrackForTest(wolfWho), "premise: the carry ended the record")
+	pumpCompanions(t)
+	require.Equal(t, 1, wolf.Character.RoomId, "premise: the stale step walked it away")
+	require.True(t, follow.HasTrackForTest(wolfWho), "walking away from its owner started a catch-up")
+
+	requireWithItsOwnerAfterTheWait(t, owner, wolf)
+}
+
+// Skeptics A-001: a companion walking its own catch-up route is not re-aimed
+// at each step: its walk queues no new route search, its route keeps its
+// remaining step, and the record keeps its start round.
+func TestCompanionWalk_ATrackedCompanionWalkingItsRouteIsNotReAimed(t *testing.T) {
+	owner, wolf := companionTrackScene(t)
+	placeWolf(t, wolf, 3)
+	start := util.GetRoundCount()
+	startWolfTrack(t, wolf)
+
+	idleRoundNoPump()
+	for _, e := range events.DrainQueuedByTypeForTest(events.Input{}.Type()) {
+		runCompanionInput(t, e.(events.Input))
+	}
+	runRoomChangesOnly()
+	require.Equal(t, 2, wolf.Character.RoomId, "premise: the Wolf walked one step of its route")
+	require.Empty(t, queuedMobInputs(200), "its own step queued no new route search")
+	require.True(t, hasWolfRoute(wolf), "its route keeps its remaining step")
+	require.Equal(t, start, follow.TrackStartForTest(wolfWho))
+
+	pumpCompanions(t)
+	companionRound(t)
+	require.Equal(t, owner.Character.RoomId, wolf.Character.RoomId, "the next round walks it to its owner")
+}
+
+// Decisions table (skeptics A-006): the Owner walks, then is moved before the
+// Wolf's step runs. The carry skips the Wolf, whose step is pending; the step
+// lands one room behind and starts a catch-up, which brings it to its owner.
+func TestCompanionCarry_AWalkThenATeleportBeforeTheStepRuns(t *testing.T) {
+	owner, wolf := companionTrackScene(t)
+	ownerTypes(t, owner, "east")
+	require.True(t, follow.HasPendingStepForTest(wolfWho), "premise: the Wolf's step is queued")
+	drainPlain(owner.UserId)
+
+	require.NoError(t, rooms.MoveToRoom(owner.UserId, 3))
+	runRoomChangesOnly()
+	require.Equal(t, 1, wolf.Character.RoomId, "the carry skipped the Wolf, its step pending")
+	require.Zero(t, countContaining(drainPlain(owner.UserId), "rejoins you"))
+
+	pumpCompanions(t)
+	require.Equal(t, 2, wolf.Character.RoomId, "its step landed one room behind")
+	require.True(t, follow.HasTrackForTest(wolfWho), "landing away from its owner started the record")
+	requireWithItsOwnerAfterTheWait(t, owner, wolf)
 }
 
 // companionMoves are the three ways a companion reaches its owner, each from
