@@ -9,6 +9,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/parties"
@@ -241,6 +242,8 @@ func cmdPartyInvite(user *users.UserRecord, room *rooms.Room, currentParty *part
 			// Two lines: the invitation, then what to type (2026-10-17).
 			fmt.Sprintf(`<ansi fg="username">%s</ansi> invited you to their party.`+"\n"+`Type <ansi fg="command">party accept</ansi> or <ansi fg="command">party decline</ansi> to respond.`, user.Character.Name),
 			[]string{user.Character.Name}, messaging.ParticipantSight(invitedUser.Character, room)))
+		// A leader with Followers off is warned (follow spec section 2).
+		follow.PartyInvited(user)
 	} else {
 		// Backstop: do not leave behind a party this call created.
 		if createdParty {
@@ -281,6 +284,7 @@ func cmdPartyAccept(user *users.UserRecord, currentParty *parties.Party) (bool, 
 		}
 
 		dispatchPartyEvent(currentParty, `joined`)
+		follow.PartyJoined(currentParty, user.UserId)
 
 	} else {
 		refusal.Failed(user, "", errors.New("party accept failed"), "userId", user.UserId)
@@ -545,6 +549,7 @@ func cmdPartyLeave(user *users.UserRecord, currentParty *parties.Party) (bool, e
 		}
 
 		currentParty.Leave(user.UserId)
+		follow.PartyLeaderChanged(currentParty, user.UserId)
 		user.EventLog.Add(`party`, `Left the party`)
 		user.SendText(messaging.CategorySystem, `You left the party.`)
 
@@ -625,6 +630,9 @@ func cmdPartyKick(user *users.UserRecord, currentParty *parties.Party, rest stri
 
 	dispatchPartyEvent(currentParty, `left`)
 
+	// A leader who kicks themselves is promoted away by Party.Leave, so the
+	// old leader is read before it (V67).
+	oldLeader := currentParty.LeaderUserId
 	currentParty.Leave(kickUserId)
 
 	if u := users.GetByUserId(kickUserId); u != nil {
@@ -636,6 +644,8 @@ func cmdPartyKick(user *users.UserRecord, currentParty *parties.Party, rest stri
 			u.SendText(messaging.CategoryGroup, fmt.Sprintf(`<ansi fg="username">%s</ansi> was kicked from the party.`, matchUser))
 		}
 	}
+
+	follow.PartyLeaderChanged(currentParty, oldLeader)
 }
 
 func cmdPartyPromote(user *users.UserRecord, currentParty *parties.Party, rest string) {
@@ -671,6 +681,8 @@ func cmdPartyPromote(user *users.UserRecord, currentParty *parties.Party, rest s
 			}
 		}
 	}
+
+	follow.PartyLeaderChanged(currentParty, user.UserId)
 }
 
 // cmdPartyLoot sets the party's corpse-loot distribution mode. Leader-only.

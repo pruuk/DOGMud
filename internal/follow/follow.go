@@ -79,6 +79,21 @@ const ShadowSpottedLine = "You've been spotted. Your shadow ends."
 // quarry leave (answer 3; the words approved with answer 9).
 const ShadowLostSightLine = "You lose sight of your quarry. Your shadow ends."
 
+// The Followers setting's lines (spec section 2, answer 9). The %s lines take
+// the leader's name, tagged and hidden at the reader's sight. Companions are
+// never held (owner, 2026-12-16), so answer 9's companions line is not used.
+const (
+	FollowersOffPartyLine  = "Your party leader has turned followers off. You stay put when they leave."
+	FollowersOnPartyLine   = "Your party leader has turned followers on. You walk with them again."
+	followersOffFollowLine = "%s has turned followers off. You stay put when they leave."
+	followersOnFollowLine  = "%s has turned followers on. You walk with them again."
+	followersRefusedLine   = "%s isn't taking followers right now."
+)
+
+// FollowersOffNewLeaderLine goes to a player who becomes party leader with
+// Followers off (owner, 2026-12-16, F3b review: "B").
+const FollowersOffNewLeaderLine = "Your followers are OFF: your party stays put when you leave."
+
 // sendLostLine tells a player follower who could not see the leader leave that
 // they stay where they are. The follow is kept (owner 2026-12-15).
 func sendLostLine(u *users.UserRecord, kind Kind, leader *characters.Character, leaderIsMob bool) {
@@ -321,6 +336,18 @@ func FollowUser(rest string, user *users.UserRecord, room *rooms.Room, flags eve
 		}
 	}
 
+	// Followers off refuses a new follow (spec section 2), after the
+	// "already following" check: a follower of a leader who turned it off
+	// is still following. The target's name hidden at the follower's sight.
+	if followersOff(followCommandTarget) {
+		if targetUser := followCommandTarget.User(); targetUser != nil {
+			name := targetUser.Character.Name
+			user.SendText(messaging.CategoryRefusal, messaging.CapitalizeStart(messaging.HideNames(
+				fmt.Sprintf(followersRefusedLine, `<ansi fg="username">`+name+`</ansi>`), []string{name}, followerSight)))
+		}
+		return true, nil
+	}
+
 	// Default behavior is follow
 	if followCommandTarget.UserId > 0 {
 
@@ -442,6 +469,12 @@ func FollowMob(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 
 		}
 
+		return true, nil
+	}
+
+	// Followers off refuses a new follow silently (spec section 2), before
+	// the path is cleared, so a refused mob is left as it was.
+	if followersOff(followCommandTarget) {
 		return true, nil
 	}
 

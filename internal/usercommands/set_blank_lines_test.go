@@ -114,7 +114,7 @@ func TestSetScreens_LaidOutRowsWithNoStops(t *testing.T) {
 	}
 
 	set := strings.Join(renderedSetLines(t, u, func() { displaySetStatus(u) }), "\n")
-	for _, want := range []string{"ScreenReader: OFF", "charset: UTF-8", "wimpy: 0%", "fprompt: {8}["} {
+	for _, want := range []string{"ScreenReader: OFF", "charset: UTF-8", "followers: ON", "wimpy: 0%", "fprompt: {8}["} {
 		if !strings.Contains(set, want) {
 			t.Errorf("the set screen must show the row %q on one line:\n%s", want, set)
 		}
