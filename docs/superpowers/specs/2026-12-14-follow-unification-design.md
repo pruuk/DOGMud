@@ -936,7 +936,7 @@ in the plan it was in; all four plans can be planned now.
   survive party changes, and a `follow` that survives being left behind, as party
   membership does.
 - **F2, split in three on 2026-12-15 (owner: "Three plans (Recommended)").** F2a
-  (`plans/2026-12-15-follow-unification-f2a-charmed.md`): kind charmed on the party step
+  (`plans/completed/2026-12-15-follow-unification-f2a-charmed.md`): kind charmed on the party step
   with its one-room catch-up, the companion flee step, Go's, flee's and admin teleport's
   charmed loops deleted, `actions.RelocateMobTo` and the aggro helper moved into
   `actions`. F2b: kind companion on walks, the transport deleted, the carry branch,
