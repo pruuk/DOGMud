@@ -8,6 +8,7 @@ package follow
 import (
 	"fmt"
 
+	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/users"
@@ -24,7 +25,8 @@ func followersOff(leader Who) bool {
 // 2, "At off" and "At on"): the lines to u's party members and `follow`
 // followers (players; a party member reads only the party line), and at off
 // the one-room catch-ups u leads end. Companions are never held (owner,
-// 2026-12-16), so nothing here touches them. No link ends either way.
+// 2026-12-16), so nothing here touches them. No link ends either way, except
+// the shadow of someone u has sensed, which ends at off.
 func FollowersSet(u *users.UserRecord) {
 	if u == nil {
 		return
@@ -32,6 +34,7 @@ func FollowersSet(u *users.UserRecord) {
 	leader := Who{UserId: u.UserId}
 	off := u.Character.FollowersAreOff()
 	if off {
+		actions.ShakeOffSensedShadowers(u)
 		dropCatchUpsLedBy(leader)
 	}
 	told := map[int]bool{}

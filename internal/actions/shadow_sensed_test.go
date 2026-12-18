@@ -5,6 +5,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/contest"
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
@@ -79,6 +80,40 @@ func TestShadowSensed_APlayerShadowerSurvivesASave(t *testing.T) {
 	q.Character.MiscData = loaded
 
 	require.True(t, ShadowSensedBy(NewUserActor(q), sly))
+
+	// Both are back in the game: a new shadower object, still refused.
+	q.Character.FollowersOff = true
+	got := Shadow(newShadowPlayerActor(100, 3, true), ShadowOptions{TargetUserId: sensedQuarryId})
+	require.Equal(t, "sensed, followers off", got.Reason)
+}
+
+// A mob shadower sensed on its opening roll under Followers off is shaken off
+// at once: no success for its behaviour tree, no condition 87 left queued or
+// held (an earlier shadow's included), and the next try is refused.
+func TestShadowSensed_AStartUnderFollowersOffLeavesNothingBehind(t *testing.T) {
+	q := sensedQuarry(t)
+	q.Character.FollowersOff = true
+	m := liveShadowMob(t)
+	addHiddenCondition(&m.Character)
+	// It already holds a shadow on someone else (C17).
+	m.Character.SetMiscData(shadowTargetUserKey, 7342)
+	require.NoError(t, m.Character.AddCondition(ShadowingConditionId, false))
+	sly := NewMobActorInRoom(m, newStealTestRoom())
+	forceSense(t, true)
+	events.DrainQueuedByTypeForTest(events.Condition{}.Type())
+
+	got := Shadow(sly, ShadowOptions{TargetUserId: sensedQuarryId})
+	require.False(t, got.Succeeded)
+	require.True(t, got.Detected)
+	require.Empty(t, events.DrainQueuedByTypeForTest(events.Condition{}.Type()), "condition 87 would land on an ended shadow")
+	uid, mid := ShadowTargetOf(&m.Character)
+	require.Zero(t, uid)
+	require.Zero(t, mid)
+	require.True(t, shadowConditionEnded(&m.Character))
+
+	got = Shadow(sly, ShadowOptions{TargetUserId: sensedQuarryId})
+	require.Equal(t, "sensed, followers off", got.Reason)
+	require.False(t, got.OnCooldown)
 }
 
 // A mob shadower is forgotten when it dies, and when it vanishes with no

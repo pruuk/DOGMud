@@ -8,6 +8,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
+	"github.com/GoMudEngine/GoMud/internal/contest"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
 	"github.com/GoMudEngine/GoMud/internal/follow"
@@ -346,6 +347,71 @@ func TestFollowShadow_ArrivalSpottedEndsTheShadow(t *testing.T) {
 					}
 				})
 			}
+		}
+	}
+}
+
+// Section 2: a sensed shadower, player or mob, is shaken off at `set
+// followers off`, and by the quarry's next walk if it was missed then. It is
+// not stepped.
+func TestFollowShadow_FollowersOffShakesOffEachSensedKind(t *testing.T) {
+	for _, atOff := range []bool{true, false} {
+		for _, shadower := range shadowKinds {
+			t.Run(fmt.Sprintf("atOff=%v, %s shadower", atOff, shadower), func(t *testing.T) {
+				s := newShadowScene(t)
+				t.Cleanup(func() { actions.ForgetSensedShadower(shadowSlyMob) })
+				t.Cleanup(actions.SetShadowSenseContestForTest(func(float64, []contest.Entry) contest.Result {
+					return contest.Result{Success: true}
+				}))
+				s.roomB.Lamp = rooms.LampPtr(60) // lit, so lost sight cannot be what ends the shadow
+				s.place(shadowPlayer, true, s.roomB)
+				s.place(shadower, false, s.roomB)
+				c := s.sly(shadower)
+				s.shadowTarget(c, shadowPlayer, false, true, true)
+				follow.OnRoomChange(arrivalEvent(events.CauseWalk, shadower)) // sensed, followers on
+				require.False(t, shadowEnded(c), "fixture: followers on, the shadow carries on")
+
+				s.quarryUser.Character.FollowersOff = true
+				if atOff {
+					follow.FollowersSet(s.quarryUser)
+				} else {
+					follow.OnRoomChange(walkEvent(shadowPlayer, true, shadowRoomB, shadowRoomA))
+				}
+
+				require.True(t, shadowEnded(c))
+				require.Positive(t, shadowCooldown(c))
+				require.Empty(t, s.queued(shadower), "not stepped after the quarry")
+				if shadower == shadowPlayer {
+					require.Contains(t, strings.Join(events.DrainQueuedMessagesForTest(shadowSlyUser), ""), "Your quarry shakes you off.")
+				}
+			})
+		}
+	}
+}
+
+// Section 2: a shadower sensed on arrival while its quarry's followers are
+// off is shaken off there and then. Followers on, or unsensed, it carries on.
+func TestFollowShadow_ArrivalSensedUnderFollowersOffEndsTheShadow(t *testing.T) {
+	for _, tc := range []struct{ off, sensed bool }{{true, true}, {true, false}, {false, true}} {
+		for _, shadower := range shadowKinds {
+			t.Run(fmt.Sprintf("off=%v, sensed=%v, %s shadower", tc.off, tc.sensed, shadower), func(t *testing.T) {
+				s := newShadowScene(t)
+				t.Cleanup(func() { actions.ForgetSensedShadower(shadowSlyMob) })
+				t.Cleanup(actions.SetShadowSenseContestForTest(func(float64, []contest.Entry) contest.Result {
+					return contest.Result{Success: tc.sensed}
+				}))
+				s.quarryUser.Character.FollowersOff = tc.off
+				s.place(shadowPlayer, true, s.roomB)
+				s.place(shadower, false, s.roomB)
+				c := s.sly(shadower)
+				s.shadowTarget(c, shadowPlayer, false, true, true)
+
+				follow.OnRoomChange(arrivalEvent(events.CauseWalk, shadower))
+
+				ends := tc.off && tc.sensed
+				require.Equal(t, ends, shadowEnded(c))
+				require.Equal(t, ends, shadowCooldown(c) > 0)
+			})
 		}
 	}
 }

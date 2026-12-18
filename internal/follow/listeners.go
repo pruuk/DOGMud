@@ -1,6 +1,7 @@
 package follow
 
 import (
+	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/events"
 )
 
@@ -42,6 +43,7 @@ func onMobDeath(e events.Event) events.ListenerReturn {
 		delete(pending, w)
 		dropCatchUps(w)
 		endTrack(w)
+		actions.ForgetSensedShadower(evt.InstanceId)
 	}
 	return events.Continue
 }
