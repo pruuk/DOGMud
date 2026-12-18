@@ -60,7 +60,7 @@ var knownHoldsBuilders = map[string]string{
 	`holdsCompanion`: `the companion list is as built, so the ref finds the same record`,
 	`assistIs`:       `the companion list is as built, and auto-assist is unchanged`,
 	// Plan 3b-1c-2: More > People.
-	`stillOffers`: `the party, follow or switch that showed the button is unchanged`,
+	`stillOffers`: `what showed the button still holds: the same party, the same member and foe (Assist), or still some follow or switch to turn`,
 }
 
 // unboundItems are the pressable level items that name no object a test

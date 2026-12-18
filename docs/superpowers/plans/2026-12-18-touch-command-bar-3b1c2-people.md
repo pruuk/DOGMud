@@ -1255,6 +1255,21 @@ All answered 2026-12-18; the plan was approved with them. None open.
 2. **The People menu as drawn**, "Auto: on" for auto-assist included (the companion switch says "Assist: on"; here a plain Assist button sits in the same menu). **Answered: "looks fine".**
 3. **Should someone who is only invited see Party list?** A: no, the invitation names who asked unless it was too dark. B: yes, with the game's "You haven't accepted" line under the list. **Answered: A.**
 
+**Skeptics, review of the build, 2026-12-18 (CAR):** 5 findings, 1 concern and 4 observations, all low. The branch holds the fixes; the code blocks above are the plan as approved, so read the branch for the final text.
+
+| Finding | Answer |
+|---|---|
+| A-001 an old Assist press could join the member's next fight | The press check holds the foe too |
+| A-002 Assist's spoken label named a member the player cannot make out | "Assist your party" unless seen clearly |
+| A-003 Assist was offered against a foe attack refuses | `attackTurnsDown`, asked at full sight only (B40) |
+| A-004 an old Leave could leave a newer party | `onePartyItem` binds Accept, Decline and Leave. Unfollow ends whatever follow there is, as its label says |
+| A-005 the invited step could not catch a wrong Invite | Cordelia is there from the start |
+| A-006 "Auto: on" does not cover a leader attacking a player | Dormant: PvP ships disabled, and nothing calls `SetAutoAttack`, so typed play has the same gap |
+| A-007 attack kept its own copy of the auto-assist default | `attack` reads `autoAssists` |
+| A-008 typed `assist` works for someone only invited; the button does not show | Kept: an invitation is not membership |
+| A-009 the guard's words on `stillOffers` were too broad | Reworded |
+| A-010 Follow lists someone whose followers are off | Kept, as the spec lists everyone seen; the command says why it refuses. Tested |
+
 ## Deploy notes
 
 None. No config, no save change. No deploy until the touch arc is finished (owner 2026-12-09).

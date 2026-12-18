@@ -8,7 +8,9 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/parties"
+	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/users"
 )
 
@@ -30,8 +32,7 @@ type personAct struct {
 
 // People's buttons that name nobody, in deck order within their entry.
 var (
-	partyListAct  = []personAct{{`party`, `Party list`, `Who is in your party`, `party`, inParty}}
-	partyLeaveAct = []personAct{{`leave`, `Leave party`, `Leave your party`, `party leave`, inParty}}
+	partyListAct = []personAct{{`party`, `Party list`, `Who is in your party`, `party`, inParty}}
 	// The short words fit a phone's button (guard 7); the aria says it whole.
 	autoAssistActs = []personAct{
 		{`auto on`, `Auto: off`, `Party auto-assist is off. Turn it on`, `party autoattack on`, func(u *users.UserRecord) bool { return inParty(u) && !autoAssists(u) }},
@@ -55,20 +56,19 @@ func inParty(u *users.UserRecord) bool {
 	return p != nil && p.IsMember(u.UserId)
 }
 
-// answerItem is Accept or Decline while an invitation waits. It answers that
-// party's invitation only: its key names the party's leader and its press
-// check holds the party, so a tap never answers another one that came since.
-func answerItem(word string) func(*interactScan) (buttons.Item, bool) {
+// onePartyItem is Accept, Decline or Leave while shows holds for the player.
+// It acts on that party only: its key names the party's leader and its press
+// check holds the party, so a tap never acts on another one that came since.
+func onePartyItem(word, label, aria string, shows func(p *parties.Party, id int) bool) func(*interactScan) (buttons.Item, bool) {
 	return func(s *interactScan) (buttons.Item, bool) {
 		p := parties.Get(s.user.UserId)
-		if p == nil || !p.Invited(s.user.UserId) {
+		if p == nil || !shows(p, s.user.UserId) {
 			return buttons.Item{}, false
 		}
-		return buttons.Item{Key: word + `:@` + strconv.Itoa(p.LeaderUserId), Label: messaging.CapitalizeStart(word),
-			Aria: messaging.CapitalizeStart(word) + ` the party invitation`, Line: `party ` + word,
+		return buttons.Item{Key: word + `:@` + strconv.Itoa(p.LeaderUserId), Label: label, Aria: aria, Line: `party ` + word,
 			Holds: stillOffers(func(ctx *buttons.Context) bool {
 				id := ctx.User.UserId
-				return parties.Get(id) == p && p.Invited(id)
+				return parties.Get(id) == p && shows(p, id)
 			})}, true
 	}
 }
@@ -135,44 +135,61 @@ func followLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	return s.selPickLevel(rest, s.selectFor(ruleFollow), ruleFollow.verb)
 }
 
-// assistItem is Assist while a bare assist would join a fight here: it
-// names the member assist picks, and its press is refused once that is
-// someone else.
+// assistItem is Assist while a bare assist would join a fight here. Its
+// press is refused once assist would help someone else or fight another foe.
 func assistItem(s *interactScan) (buttons.Item, bool) {
-	m := assistNow(s.ctx)
+	m, foe := assistNow(s.ctx)
 	if m == nil {
 		return buttons.Item{}, false
 	}
-	id := m.UserId
-	return buttons.Item{Key: `assist:@` + strconv.Itoa(id), Label: `Assist`, Aria: `Assist ` + m.Character.Name, Line: `assist`,
+	ref, who := `@`+strconv.Itoa(m.UserId), `your party`
+	if s.ctx.Visible().Sees(ref, messaging.SightFull) {
+		who = m.Character.Name // only a member the player can make out is named
+	}
+	return buttons.Item{Key: `assist:` + ref, Label: `Assist`, Aria: `Assist ` + who, Line: `assist`,
 		Holds: stillOffers(func(ctx *buttons.Context) bool {
-			now := assistNow(ctx)
-			return now != nil && now.UserId == id
+			nowM, nowFoe := assistNow(ctx)
+			return nowM == m && nowFoe == foe
 		})}, true
 }
 
-// assistNow is the party member a bare assist would help in this room, nil
-// when assist would refuse (the foe gone, hidden, or the room too dark for
-// attack to aim) or the player fights that foe already.
-func assistNow(ctx *buttons.Context) *users.UserRecord {
+// assistNow is the party member a bare assist would help in this room and the
+// foe it would attack; a nil member when assist would refuse (the foe gone,
+// hidden, one attack turns down, or the room too dark to aim) or the player
+// fights that foe already.
+func assistNow(ctx *buttons.Context) (*users.UserRecord, state.ActorRef) {
+	none := state.ActorRef{}
 	u := ctx.User
 	if !inParty(u) {
-		return nil
+		return nil, none
 	}
 	m := assistDefault(parties.Get(u.UserId), u)
 	if m == nil || !m.Character.IsInCombat() || m.Character.RoomId != u.Character.RoomId {
-		return nil
+		return nil, none
 	}
 	foe := m.Character.EngagedTarget()
 	if foe.IsZero() || foe == u.Character.CurrentCombatTarget() {
-		return nil
+		return nil, none
 	}
 	ref := `#` + strconv.Itoa(foe.MobInstanceId)
 	if foe.IsPlayer() {
 		ref = `@` + strconv.Itoa(foe.UserId)
 	}
 	if !ctx.Visible().Sees(ref, messaging.SightShapes) {
-		return nil
+		return nil, none
 	}
-	return m
+	// A shape keeps the button: hiding it would tell what the figure is (B40).
+	if ctx.Visible().Sees(ref, messaging.SightFull) && attackTurnsDown(ctx, foe) {
+		return nil, none
+	}
+	return m, foe
+}
+
+// attackTurnsDown reports whether attack refuses this foe to the player.
+func attackTurnsDown(ctx *buttons.Context, foe state.ActorRef) bool {
+	if !foe.IsPlayer() {
+		return mobs.CheckPlayerHarm(mobs.GetInstance(foe.MobInstanceId)) != mobs.HarmAllowed
+	}
+	p := users.GetByUserId(foe.UserId)
+	return p == nil || ctx.Room.CanPvp(ctx.User, p) != nil || parties.Get(ctx.User.UserId).IsMember(foe.UserId)
 }

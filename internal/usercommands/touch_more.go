@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/users"
 )
@@ -14,8 +15,8 @@ import (
 // 2, plan 3b-1a amendment M2 and M3): a level of groups and two buttons of
 // its own, Hint and Help. A group shows only when it holds something. Plan
 // 3b-1a builds Stealth, Hint and Help; 3b-1b Recover and Companions;
-// 3b-1c-2 and 3b-1c-3 People; 3b-2 Character. This provider builds every item in every state;
-// asleep, buttons filters the room groups out of the level after the build
+// 3b-1c-2 and 3b-1c-3 People; 3b-2 Character. This provider builds every
+// item in every state; asleep, buttons filters the room groups out of the level after the build
 // (moreGroupShown).
 
 // init registers More's provider.
@@ -68,9 +69,9 @@ var moreTop = []moreEntry{
 	{key: buttons.GroupPeople, label: `People`, group: []moreEntry{
 		{key: `party`, verbs: []string{`party`}, item: personItem(partyListAct)},
 		{key: `invite`, verbs: []string{`party`}, item: inviteItem, level: inviteLevel},
-		{key: `accept`, verbs: []string{`party`}, item: answerItem(`accept`)},
-		{key: `decline`, verbs: []string{`party`}, item: answerItem(`decline`)},
-		{key: `leave`, verbs: []string{`party`}, item: personItem(partyLeaveAct)},
+		{key: `accept`, verbs: []string{`party`}, item: onePartyItem(`accept`, `Accept`, `Accept the party invitation`, (*parties.Party).Invited)},
+		{key: `decline`, verbs: []string{`party`}, item: onePartyItem(`decline`, `Decline`, `Decline the party invitation`, (*parties.Party).Invited)},
+		{key: `leave`, verbs: []string{`party`}, item: onePartyItem(`leave`, `Leave party`, `Leave your party`, (*parties.Party).IsMember)},
 		{key: `auto`, verbs: []string{`party`}, item: personItem(autoAssistActs)},
 		{key: `follow`, verbs: []string{`follow`}, item: followItem, level: followLevel},
 		{key: `unfollow`, verbs: []string{`follow`}, item: personItem(unfollowAct)},

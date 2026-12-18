@@ -225,7 +225,7 @@ func Attack(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 						// A member who sees nothing cannot pick the foe out
 						// (#454), and would be told so on every assist.
 						if partyUser.Character.RoomId == user.Character.RoomId &&
-							partyUser.Character.GetSetting("autoattack") != "off" &&
+							autoAssists(partyUser) &&
 							!partyUser.Character.IsInCombat() &&
 							messaging.ParticipantSight(partyUser.Character, room) != messaging.SightNone {
 							// U10d: no pre-combat burst is fired here. The

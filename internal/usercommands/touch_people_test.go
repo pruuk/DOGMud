@@ -5,10 +5,12 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
@@ -72,17 +74,17 @@ func TestPeople_AloneInvitedMemberLeader(t *testing.T) {
 	keys := func() []string { return moreKeys(t, user, room, buttons.GroupPeople) }
 	require.Equal(t, []string{"invite", "follow", "online", "followers off"}, keys(), "no party")
 
+	addPlayer(t, room) // someone an invited player could wrongly be offered
 	p := parties.New(2)
 	require.True(t, p.InvitePlayer(user.UserId))
 	require.Equal(t, []string{"accept:@2", "decline:@2", "follow", "online", "followers off"}, keys(), "invited: not yet a member")
 
 	require.True(t, p.AcceptInvite(user.UserId))
-	addPlayer(t, room)
-	require.Equal(t, []string{"party", "leave", "auto off", "follow", "online", "followers off"}, keys(), "a member may not invite")
+	require.Equal(t, []string{"party", "leave:@2", "auto off", "follow", "online", "followers off"}, keys(), "a member may not invite")
 
 	p.Disband()
 	partyOf(t, user.UserId, 2)
-	require.Equal(t, []string{"party", "invite", "leave", "auto off", "follow", "online", "followers off"}, keys(), "the leader invites Cordelia")
+	require.Equal(t, []string{"party", "invite", "leave:@1", "auto off", "follow", "online", "followers off"}, keys(), "the leader invites Cordelia")
 	for _, it := range moreLevel(t, interactCtx(user, room), buttons.GroupPeople) {
 		require.NotEmpty(t, it.Aria, it.Key)
 	}
@@ -99,7 +101,7 @@ func TestPeople_EachButtonSendsItsLine(t *testing.T) {
 	require.Equal(t, "party decline", line("decline:@2"))
 	require.True(t, p.AcceptInvite(user.UserId))
 	require.Equal(t, "party", line("party"))
-	require.Equal(t, "party leave", line("leave"))
+	require.Equal(t, "party leave", line("leave:@2"))
 }
 
 // An old Accept never answers a newer invitation, in the same state or
@@ -114,6 +116,19 @@ func TestPeople_AcceptAnswersItsOwnInvitation(t *testing.T) {
 	require.True(t, parties.New(3).InvitePlayer(user.UserId))
 	require.False(t, old.Holds(interactCtx(user, room)), "Cordelia's invitation is another one")
 	require.Empty(t, peopleItem(t, interactCtx(user, room), "accept:@2").Key, "and another button")
+}
+
+// An old Leave never leaves a party joined since.
+func TestPeople_LeaveLeavesItsOwnParty(t *testing.T) {
+	user, room := peopleScene(t)
+	addPlayer(t, room)
+	p := partyOf(t, 2, user.UserId)
+	old := peopleItem(t, interactCtx(user, room), "leave:@2")
+	require.True(t, old.Holds(interactCtx(user, room)))
+	p.Disband()
+	partyOf(t, 3, user.UserId)
+	require.False(t, old.Holds(interactCtx(user, room)), "Cordelia's party is another one")
+	require.Empty(t, peopleItem(t, interactCtx(user, room), "leave:@2").Key, "and another button")
 }
 
 // People's own spoken words say the shortened switches whole.
@@ -131,7 +146,7 @@ func TestPeople_TheGroupSpeaksWholeWords(t *testing.T) {
 
 // Every label is whole on the narrowest phone, the switch's state included.
 func TestPeople_LabelsFitAPhone(t *testing.T) {
-	for _, acts := range [][]personAct{partyListAct, partyLeaveAct, autoAssistActs, unfollowAct, onlineAct, followersAct} {
+	for _, acts := range [][]personAct{partyListAct, autoAssistActs, unfollowAct, onlineAct, followersAct} {
 		for _, a := range acts {
 			require.NotContains(t, buttons.ShortLabel(a.label, buttons.NarrowestCellChars), buttons.LabelEllipsis, a.label)
 		}
@@ -210,6 +225,12 @@ func TestPeople_SwitchesShowTheirState(t *testing.T) {
 	}
 }
 
+// helped is the member Assist would help now, nil when it is not offered.
+func helped(user *users.UserRecord, room *rooms.Room) *users.UserRecord {
+	m, _ := assistNow(interactCtx(user, room))
+	return m
+}
+
 func TestPeople_AssistJoinsAFightHere(t *testing.T) {
 	user, room := peopleScene(t)
 	bob := users.GetByUserId(2)
@@ -220,12 +241,14 @@ func TestPeople_AssistJoinsAFightHere(t *testing.T) {
 	require.Equal(t, "assist", it.Line)
 	require.Equal(t, "Assist Bobrick", it.Aria)
 	require.Same(t, bob, assistDefault(p, user), "what the typed command picks")
+	setLamp(t, user, room, 30, messaging.SightShapes)
+	require.Equal(t, "Assist your party", peopleItem(t, interactCtx(user, room), "assist:@2").Aria, "a shape is not named")
 	p.Disband()
 	require.False(t, it.Holds(interactCtx(user, room)), "no party: refused")
 
 	p = parties.New(2)
 	require.True(t, p.InvitePlayer(user.UserId))
-	require.Nil(t, assistNow(interactCtx(user, room)), "an invitation is not membership")
+	require.Nil(t, helped(user, room), "an invitation is not membership")
 }
 
 // Assist hides whenever the typed assist would refuse, or would change
@@ -236,39 +259,39 @@ func TestPeople_AssistHidesWhenItWouldNotHelp(t *testing.T) {
 		bob := users.GetByUserId(2)
 		partyOf(t, user.UserId, 2)
 		engageMob(t, bob, 100)
-		require.Same(t, bob, assistNow(interactCtx(user, room)), "premise: offered")
+		require.Same(t, bob, helped(user, room), "premise: offered")
 		return user, room, bob
 	}
 	t.Run("too dark to aim", func(t *testing.T) {
 		user, room, _ := scene(t)
 		setLamp(t, user, room, 0, messaging.SightNone)
-		require.Nil(t, assistNow(interactCtx(user, room)))
+		require.Nil(t, helped(user, room))
 	})
 	t.Run("the foe is hidden", func(t *testing.T) {
 		user, room, _ := scene(t)
 		concealChar(t, &mobOf("#100").Character)
-		require.Nil(t, assistNow(interactCtx(user, room)))
+		require.Nil(t, helped(user, room))
 	})
 	t.Run("the foe has left", func(t *testing.T) {
 		user, room, _ := scene(t)
 		room.RemoveMob(100)
 		t.Cleanup(func() { room.AddMob(100) })
-		require.Nil(t, assistNow(interactCtx(user, room)))
+		require.Nil(t, helped(user, room))
 	})
 	t.Run("the player is on that foe, then on another", func(t *testing.T) {
 		user, room, bob := scene(t)
 		addSkeleton(t, room, 101)
 		fight(t, user)
-		require.Nil(t, assistNow(interactCtx(user, room)))
+		require.Nil(t, helped(user, room))
 		engageMob(t, bob, 101)
-		require.Same(t, bob, assistNow(interactCtx(user, room)))
+		require.Same(t, bob, helped(user, room))
 	})
 	t.Run("the member is in another room", func(t *testing.T) {
 		user, room, bob := scene(t)
 		was := bob.Character.RoomId
 		t.Cleanup(func() { bob.Character.RoomId = was })
 		bob.Character.RoomId = was + 1
-		require.Nil(t, assistNow(interactCtx(user, room)))
+		require.Nil(t, helped(user, room))
 	})
 	t.Run("another member's fight", func(t *testing.T) {
 		user, room, bob := scene(t)
@@ -279,9 +302,51 @@ func TestPeople_AssistHidesWhenItWouldNotHelp(t *testing.T) {
 		old := peopleItem(t, interactCtx(user, room), "assist:@2")
 		engageMob(t, users.GetByUserId(3), 100)
 		bob.Character.CombatPhase = combatphase.NewMachine()
-		require.Equal(t, 3, assistNow(interactCtx(user, room)).UserId, "premise: Cordelia now")
+		require.Equal(t, 3, helped(user, room).UserId, "premise: Cordelia now")
 		require.False(t, old.Holds(interactCtx(user, room)))
 	})
+	t.Run("the member's next fight", func(t *testing.T) {
+		user, room, bob := scene(t)
+		addSkeleton(t, room, 101)
+		old := peopleItem(t, interactCtx(user, room), "assist:@2")
+		engageMob(t, bob, 101)
+		require.Same(t, bob, helped(user, room), "premise: still offered")
+		require.False(t, old.Holds(interactCtx(user, room)), "the tap was for the first foe")
+	})
+	t.Run("a creature attack turns down", func(t *testing.T) {
+		user, room, bob := scene(t)
+		mobOf("#100").PlayerAttackImmune = true
+		t.Cleanup(func() { mobOf("#100").PlayerAttackImmune = false })
+		require.Nil(t, helped(user, room))
+		setLamp(t, user, room, 30, messaging.SightShapes)
+		require.Same(t, bob, helped(user, room), "a shape: hiding it would tell what it is")
+	})
+	t.Run("a player foe", func(t *testing.T) {
+		user, room, bob := scene(t)
+		addPlayer(t, room)
+		m := combatphase.NewMachine()
+		require.NoError(t, m.TransitionToEngaging(combatphase.EngagingData{Target: state.ActorRef{UserId: 3}}, state.TransitionReason{}))
+		m.OnRoundTick()
+		bob.Character.CombatPhase = m
+		pvpSetTo(t, configs.PVPEnabled)
+		require.Same(t, bob, helped(user, room), "allowed")
+		pvpSetTo(t, configs.PVPDisabled)
+		require.Nil(t, helped(user, room), "PvP off")
+		pvpSetTo(t, configs.PVPEnabled)
+		p := parties.Get(user.UserId)
+		require.True(t, p.InvitePlayer(3))
+		require.True(t, p.AcceptInvite(3))
+		require.Nil(t, helped(user, room), "in the party")
+	})
+}
+
+// Follow lists everyone who can be seen, also someone who takes no followers.
+func TestPeople_FollowListsSomeoneWithFollowersOff(t *testing.T) {
+	user, room := peopleScene(t)
+	bob := users.GetByUserId(2)
+	bob.Character.FollowersOff = true
+	t.Cleanup(func() { bob.Character.FollowersOff = false })
+	require.Contains(t, peopleLines(t, interactCtx(user, room), "follow"), "follow @2")
 }
 
 func TestPeople_InAFightFollowIsGone(t *testing.T) {
@@ -293,5 +358,5 @@ func TestPeople_InAFightFollowIsGone(t *testing.T) {
 	for _, it := range moreLevel(t, ctx, buttons.GroupPeople) {
 		keys = append(keys, it.Key)
 	}
-	require.Equal(t, []string{"party", "leave", "auto off", "online", "followers off"}, keys)
+	require.Equal(t, []string{"party", "leave:@1", "auto off", "online", "followers off"}, keys)
 }

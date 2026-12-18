@@ -1736,7 +1736,7 @@ aria), then Recover (`touch_recover.go`: one posture entry per move,
 button per pile with a line `eat`, `drink` or `quaff @pile:<key>`, levels
 that stay open), then People (`touch_people.go`: `personAct` rows, each a typed
 command shown while its `when` holds and pressed through `stillOffers`;
-`answerItem` is Accept or Decline, bound to the party that invited; a switch is
+`onePartyItem` is Accept, Decline or Leave, bound to its one party; a switch is
 two rows keyed by what the press does; `inviteLevel` by `ruleInvite`,
 `followLevel` by `ruleFollow`; `assistItem` while `assistNow` finds the member a
 bare assist helps, by `assistDefault`, against a foe the player can make out;
