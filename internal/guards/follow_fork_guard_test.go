@@ -23,10 +23,11 @@ import (
 // internal/ and modules/, and main.go separately.
 func TestFollowFork_DeletedNamesStayDeleted(t *testing.T) {
 	const gmcpParty = "modules/gmcp/gmcp.Party.go"
-	pattern := regexp.MustCompile(`\bmovingWithParty\b|\bonPartyChange\b|\bloseSightOf\b|\bFollowLostLine\b|\bFollowModule\b|\bPartyFollowLostLine\b|\bTransportCompanions\b|\bCompanionTransportCallback\b|\bSetCompanionTransport\b|\bcompanionTransport\b|\bfollowOnFoot\b|\bmobCompanionFollow\b|["` + "`" + `]companion-follow["` + "`" + `]|\bFollowOnFoot\b|\bFollowDelayMin\b|\bFollowDelayMax\b|\bfollowPending\b|\bfollowSince\b`)
+	pattern := regexp.MustCompile(`\bmovingWithParty\b|\bonPartyChange\b|\bloseSightOf\b|\bFollowLostLine\b|\bFollowModule\b|\bPartyFollowLostLine\b|\bTransportCompanions\b|\bCompanionTransportCallback\b|\bSetCompanionTransport\b|\bcompanionTransport\b|\bfollowOnFoot\b|\bmobCompanionFollow\b|["` + "`" + `]companion-follow["` + "`" + `]|\bFollowOnFoot\b|\bFollowDelayMin\b|\bFollowDelayMax\b|\bfollowPending\b|\bfollowSince\b|\bpullMobPartyThrough\b|\bMovePackFollowers\b|\bpackFollowerStep\b`)
 	for _, probe := range []string{"func movingWithParty(", "hooks.TransportCompanions(", "hooks.CompanionTransportCallback", "rooms.SetCompanionTransport(", "var companionTransport",
 		"func (m *AICompanionModule) followOnFoot(", "func mobCompanionFollow(", "`companion-follow`", `"companion-follow"`,
-		"FollowOnFoot bool", "asFloat(get(`FollowDelayMin`), 0.15)", "FollowDelayMax float64", "c.followPending = false", "followSince uint64"} {
+		"FollowOnFoot bool", "asFloat(get(`FollowDelayMin`), 0.15)", "FollowDelayMax float64", "c.followPending = false", "followSince uint64",
+		"pullMobPartyThrough(mob, from, exitName)", "mobs.MovePackFollowers(mob, ", "func packFollowerStep("} {
 		if !pattern.MatchString(probe) {
 			t.Fatalf("probe: the pattern cannot match %q", probe)
 		}
@@ -36,7 +37,7 @@ func TestFollowFork_DeletedNamesStayDeleted(t *testing.T) {
 			if rel == gmcpParty && m == "onPartyChange" {
 				continue
 			}
-			t.Errorf("%s names %s, deleted by follow unification (F1a, F2b, F2c)", rel, m)
+			t.Errorf("%s names %s, deleted by follow unification (F1a, F2b, F2c, F4)", rel, m)
 		}
 	})
 	// main.go wired the transport, and the walk above does not reach it.
@@ -45,7 +46,7 @@ func TestFollowFork_DeletedNamesStayDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, m := range pattern.FindAllString(mainCode, -1) {
-		t.Errorf("main.go names %s, deleted by follow unification (F1a, F2b, F2c)", m)
+		t.Errorf("main.go names %s, deleted by follow unification (F1a, F2b, F2c, F4)", m)
 	}
 }
 

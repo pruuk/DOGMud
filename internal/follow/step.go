@@ -150,10 +150,10 @@ func stepAfter(evt events.RoomChange) {
 
 // stepFollower is the one step function for every kind the engine moves: a
 // hidden shadower, a party member, a `follow` follower, a companion, a
-// charmed helper (answer 5, "use the same code") and an NPC party member. A
-// follower who cannot go stays where they are and keeps the link; a
-// shadower's shadow ends instead (a player that lost sight, a mob refused a
-// secret exit).
+// charmed helper (answer 5, "use the same code"), an NPC party member and a
+// packmate (StepPack). A follower who cannot go stays where they are and
+// keeps the link; a shadower's shadow ends instead (a player that lost sight,
+// a mob refused a secret exit).
 func stepFollower(f Follower, leader Who, leaderChar *characters.Character, fromRoom *rooms.Room, s step) {
 	exitName := s.exit
 	if u := f.Who.User(); u != nil {
@@ -190,8 +190,8 @@ func stepFollower(f Follower, leader Who, leaderChar *characters.Character, from
 			}
 			return // stays; any other link is kept (spec 1.3 step 7)
 		}
-		if f.Kind == KindFollow {
-			m.WanderCount++ // a follow counts as wandering, so a freed mob heads home (P4)
+		if f.Kind == KindFollow || f.Kind == KindPack {
+			m.WanderCount++ // a follow or a pack step counts as wandering, so the mob heads home in time (P4)
 		}
 		// A tracking companion stepped with its owner drops its route, or
 		// the path walker would turn it back toward the owner's old room;

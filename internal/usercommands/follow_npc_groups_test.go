@@ -7,6 +7,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
+	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
 	"github.com/GoMudEngine/GoMud/internal/follow"
@@ -160,4 +161,59 @@ func TestFollowEngine_AMobLeadersGoToAFarRoomStepsNoGroup(t *testing.T) {
 	require.Equal(t, 3, leader.Character.RoomId, "the leader ran off to room 3")
 	require.Equal(t, 1, guard.Character.RoomId)
 	require.Equal(t, 1, pup.Character.RoomId)
+}
+
+// wolfPack is an alpha and one packmate in room 1, pack roaming on.
+func wolfPack(t *testing.T) (alpha, mate *mobs.Mob) {
+	t.Helper()
+	cfg := configs.GetConfig()
+	cfg.Balance.PackRoamingEnabled = true
+	configs.SetConfigForTest(t, cfg)
+	alpha, mate = groupMob(t, 110, "Alpha Wolf"), groupMob(t, 111, "Grey Wolf")
+	alpha.IsPackAlpha = true
+	mate.PackAlphaId = 110
+	events.DrainAllQueuedEventsForTest()
+	return alpha, mate
+}
+
+// Handoff F4: an eligible packmate ends one room on after one wander. One
+// that is also in its alpha's NPC party is listed once, so it steps once.
+func TestFollowEngine_APackWandersOneRoomOn(t *testing.T) {
+	for _, alsoParty := range []bool{false, true} {
+		_, bob, _ := followEngineScene(t)
+		watchNextDoor(bob)
+		alpha, mate := wolfPack(t)
+		if alsoParty {
+			npcParty(t, alpha, mate)
+		}
+		mobTypes(t, alpha, "wander", "")
+		told := pump(t)
+		require.Equal(t, 2, alpha.Character.RoomId, "fixture: the alpha wandered north")
+		require.Equal(t, 2, mate.Character.RoomId, "party=%v: the packmate ends one room on", alsoParty)
+		require.Equal(t, 1, strings.Count(told[1], `Grey Wolf</ansi> leaves`), "party=%v: %q", alsoParty, told[1])
+		require.Equal(t, 1, strings.Count(told[2], `Grey Wolf</ansi> enters`), "party=%v: %q", alsoParty, told[2])
+		require.False(t, follow.HasPendingStepForTest(follow.Who{MobInstanceId: 111}))
+		if p := parties.GetByMobInstanceId(110); p != nil {
+			p.Dissolve("test") // the next pass forms its own
+		}
+	}
+}
+
+// Spec 4.2 F4: an alpha's walk outside wander, and its flee, leave the pack.
+func TestFollowEngine_APackDoesNotChaseItsAlpha(t *testing.T) {
+	followEngineScene(t)
+	alpha, mate := wolfPack(t)
+	mobTypes(t, alpha, "go", "north")
+	pump(t)
+	require.Equal(t, 2, alpha.Character.RoomId, "fixture: the alpha walked")
+	require.Equal(t, 1, mate.Character.RoomId, "a walk outside wander steps no packmate")
+
+	mate.Character.RoomId = 2
+	rooms.LoadRoom(1).RemoveMob(111)
+	rooms.LoadRoom(2).AddMob(111)
+	events.DrainAllQueuedEventsForTest()
+	actions.RelocateMob(alpha, rooms.LoadRoom(2), "north", rooms.LoadRoom(3), false, events.CauseFlee)
+	pump(t)
+	require.Equal(t, 3, alpha.Character.RoomId, "fixture: the alpha fled")
+	require.Equal(t, 2, mate.Character.RoomId, "a flee steps no packmate")
 }

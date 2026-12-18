@@ -46,12 +46,12 @@ func canWalk(w Who, s step) bool {
 
 // staysToFight is the fight rule for mobs (spec 1.3 step 6): a fighting
 // helper stays, as a fighting party member does (answer 5), and so does a
-// fighting NPC party member. Mob go has no combat refusal (V37), so
-// stepFollower and canWalk both ask it here. A companion steps out of a
-// fight, and a mob's `follow` has no fight rule.
+// fighting NPC party member and a fighting packmate. Mob go has no combat
+// refusal (V37), so stepFollower and canWalk both ask it here. A companion
+// steps out of a fight, and a mob's `follow` has no fight rule.
 func staysToFight(k Kind, m *mobs.Mob) bool {
 	switch k {
-	case KindCharmed, KindNPCParty:
+	case KindCharmed, KindNPCParty, KindPack:
 		return m.Character.IsInCombat()
 	}
 	return false
