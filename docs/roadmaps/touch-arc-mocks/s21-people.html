@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Touch: the People menu (S21)</title>
+<style>
+body{background:#1a1613;color:#e6dec4;font:15px/1.4 'JetBrains Mono',monospace;margin:18px;width:1120px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:18px 0 4px}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.cap{margin:4px 0;max-width:340px;min-height:42px;font-size:13px;color:#cec6aa}
+.deck{display:grid;gap:8px;padding:8px;background:#2b231d;border-radius:6px;width:max-content}
+.c6{grid-template-columns:repeat(6,48px)}.c3{grid-template-columns:repeat(3,48px)}
+.b{width:48px;height:48px;box-sizing:border-box;border-radius:7px;background:linear-gradient(#edd489,#c8a95b);color:#1a1206;font:12px/1.15 'JetBrains Mono',monospace;display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid #7a5f2a;position:relative}
+.nav{border:3px solid #5a4318;border-radius:3px}
+.e{background:transparent;border:1px dashed #6a5530}
+.sub::after{content:"\25E2";position:absolute;right:2px;bottom:-1px;font-size:8px}
+.menu{background:linear-gradient(#cfc7a8,#a99f80)}
+</style>
+<h1>More &gt; People, on the S21</h1>
+<p>Button words are what the game's own label code gives at six letters a line. The small corner mark means the button opens a list.</p>
+<div id="out"></div>
+<script>
+var L = {
+  back: ['\u2039Back', 'nav'], party: ['Party\nlist', ''], invite: ['Invite', 'sub'], accept: ['Accept', ''], decline: ['Decli-\nne', ''],
+  leave: ['Leave\nparty', ''], autoOn: ['Auto:\non', ''], follow: ['Follow', 'sub'], unfollow: ['Unfol-\nlow', ''], assist: ['Assist', ''],
+  online: ["Who's\nonline", ''], flOn: ['Flwrs:\non', ''], flOff: ['Flwrs:\noff', ''], menu: ['\u2261\nMenu', 'menu'],
+  bob: ['Bobri-\nck', ''], cora: ['Corde-\nlia', ''], skel: ['Skele-\nton', ''], fig1: ['Figure\n#1', ''], fig2: ['Figure\n#2', '']
+};
+var shots = [
+  ['Upright', [
+    ['Alone, with others in the room', 6, 12, ['back', 'invite', 'follow', 'online', 'flOn']],
+    ['Someone invited you', 6, 12, ['back', 'accept', 'decline', 'follow', 'online', 'flOn']],
+    ['In a party, following someone, a fight going on beside you', 6, 12, ['back', 'party', 'leave', 'autoOn', 'follow', 'unfollow', 'assist', 'online', 'flOff']],
+    ['You lead the party (the most it holds)', 6, 12, ['back', 'party', 'invite', 'leave', 'autoOn', 'follow', 'unfollow', 'assist', 'online', 'flOn']],
+    ['People > Follow', 6, 12, ['back', 'skel', 'bob', 'cora']],
+    ['People > Invite (players only)', 6, 12, ['back', 'bob', 'cora']]
+  ]],
+  ['Sideways', [
+    ['You lead the party', 3, 15, ['back', 'party', 'invite', 'leave', 'autoOn', 'follow', 'unfollow', 'assist', 'online', 'flOn']],
+    ['In a fight (no Follow)', 3, 15, ['back', 'party', 'invite', 'leave', 'autoOn', 'assist', 'online', 'flOn']],
+    ['Follow, too dark to see faces', 3, 15, ['back', 'fig1', 'fig2']]
+  ]]
+];
+var out = document.getElementById('out');
+shots.forEach(function (g) {
+  var h = document.createElement('h2'); h.textContent = g[0]; out.appendChild(h);
+  var row = document.createElement('div'); row.className = 'row'; out.appendChild(row);
+  g[1].forEach(function (s) {
+    var box = document.createElement('div'), cap = document.createElement('p'), deck = document.createElement('div');
+    cap.className = 'cap'; cap.textContent = s[0]; deck.className = 'deck c' + s[1];
+    for (var i = 0; i < s[2]; i++) {
+      var key = s[3][i] || (s[1] === 3 && i === s[2] - 1 ? 'menu' : ''), b = document.createElement('div');
+      b.className = 'b ' + (key ? L[key][1] : 'e');
+      if (key) L[key][0].split('\n').forEach(function (t, n) { if (n) b.appendChild(document.createElement('br')); b.appendChild(document.createTextNode(t)); });
+      if (key) { var sp = document.createElement('span'); while (b.firstChild) sp.appendChild(b.firstChild); b.appendChild(sp); }
+      deck.appendChild(b);
+    }
+    box.appendChild(cap); box.appendChild(deck); row.appendChild(box);
+  });
+});
+</script>
