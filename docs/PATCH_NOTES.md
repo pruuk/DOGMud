@@ -6,6 +6,7 @@
   invitation, leave, and turn auto-assist on or off.
 - People also lets you follow or stop following someone, join a party
   member's fight, see who is online, and choose whether others can follow you.
+- follow stop no longer says you are in a party you were only invited to.
 - On the touch controls, if a room has just one other exit, its button now
   shows that exit. One tap takes you through.
 - Menus with a single action now show that action straight away. If you know

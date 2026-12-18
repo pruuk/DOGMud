@@ -602,6 +602,10 @@ func TestFollowEngine_StopAndLoseNameThePartyThatStillFollows(t *testing.T) {
 
 	told = followSays(t, cad, "stop")
 	require.Contains(t, told, "You aren't following anyone.", "not in a party: the old line")
+	require.True(t, parties.Get(1).InvitePlayer(cad.UserId))
+	told = followSays(t, cad, "stop")
+	require.Contains(t, told, "You aren't following anyone.", "only invited: not in the party")
+	require.NotContains(t, told, "so you still follow them")
 
 	told = followSays(t, alice, "lose")
 	require.Contains(t, told, "Your party still follows you.")

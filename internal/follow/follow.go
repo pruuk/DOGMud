@@ -55,7 +55,7 @@ func readerSight(u *users.UserRecord) messaging.SightDecision {
 // the member's sight.
 func partyMemberLine(user *users.UserRecord, sight messaging.SightDecision) string {
 	p := parties.Get(user.UserId)
-	if p == nil || p.LeaderUserId == 0 || p.LeaderUserId == user.UserId {
+	if p == nil || p.LeaderUserId == 0 || p.LeaderUserId == user.UserId || !p.IsMember(user.UserId) {
 		return ``
 	}
 	leader := users.GetByUserId(p.LeaderUserId)
