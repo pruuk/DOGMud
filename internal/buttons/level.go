@@ -45,17 +45,21 @@ func Open(ctx *Context, id string, seq int, long bool) OpenResult {
 		}
 		switch {
 		case long:
-			d = e.level.desc.child(e.item.LongSub, e.item.Label)
+			d = opened(e.level.desc, e.item, true)
 		case e.item.Opens:
-			d = e.level.desc.child(e.item.Sub, e.item.Label)
+			d = opened(e.level.desc, e.item, false)
 		default:
 			return resetResult()
 		}
 	case entryBack:
-		if !levelCurrent(ctx, e.level) || len(e.level.desc.Path) == 0 {
+		if !levelCurrent(ctx, e.level) {
 			return resetResult()
 		}
-		d = e.level.desc.parent()
+		up, ok := backOf(ctx, e.level.desc)
+		if !ok {
+			return resetResult()
+		}
+		d = up
 	default:
 		return resetResult()
 	}
@@ -108,19 +112,20 @@ func itemSeen(ctx *Context, it Item) bool {
 	return it.Holds == nil || it.Holds(ctx)
 }
 
-// buildLevel asks d's provider for the level and issues its ids, replacing
-// the player's open level with a new openLevel, fully built before it is
-// stored (the invariant on lookup). Items keep the cells they had in this
-// level before (decision A7). An item failing checkItem panics: a provider
-// bug, contained per player by the caller (gmcp's containButtons).
+// buildLevel asks d's provider for the level d opens (settle: d, or the one
+// below a menu of one group) and issues its ids, replacing the player's open
+// level with a new openLevel, fully built before it is stored (the invariant
+// on lookup). Items keep the cells they had in this level before (decision
+// A7). An item failing checkItem panics: a provider bug, contained per
+// player by the caller (gmcp's containButtons).
 func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
-	lf, ok := levelNow(ctx, d)
+	// Every level is read before mu is taken: providers take mu themselves
+	// (LastCastOf, LastCraftOf).
+	d, lf, ok := settle(ctx, d)
 	if !ok {
 		return resetResult()
 	}
-	// A level never draws an item whose object is not here or not seen well
-	// enough for its action (spec section 11).
-	lf.Items = slices.DeleteFunc(slices.Clone(lf.Items), func(it Item) bool { return !itemSeen(ctx, it) })
+	up, hasBack := backOf(ctx, d)
 	if ctx.ScreenReader {
 		for i := range lf.Items {
 			lf.Items[i] = foldItem(lf.Items[i])
@@ -141,9 +146,9 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 			}
 		}
 	}
-	if d.depth() >= 2 {
+	if hasBack {
 		lv.backId = freshId()
-		title := d.Titles[len(d.Titles)-2]
+		title := up.Titles[len(up.Titles)-1]
 		out.Back = &Button{Id: lv.backId, Label: ShortLabel(title, ctx.Deck.CellChars), Aria: `Back to ` + title, Kind: KindBack, Home: HomeFixed}
 	}
 	cells := assignCells(h.cellMemo[d.key()], lf.Items)
@@ -153,7 +158,7 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 	for i, it := range lf.Items {
 		id := freshId()
 		lv.items[id] = it
-		memo[itemKey(it)] = cells[i]
+		memo[cellKey(it)] = cells[i]
 		last = max(last, cells[i])
 		b := Button{Id: id, Cell: cells[i], Label: labels[i], Aria: it.Aria, Icon: it.Icon, Item: it.Item,
 			Kind: KindCommand, Home: it.Home, Dim: it.Dim, Warn: it.Warn, Opens: it.Opens, Long: it.LongSub != ``, LongOpens: it.LongSub != ``}
@@ -178,10 +183,10 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 }
 
 // levelNow is d's level as its provider builds it now, a folded level's tap
-// first, before the sight filter: ok false when no provider fills d's slot,
-// a shortcut's cell shows other content than the chain was opened on, or the
-// provider no longer builds it. An item failing checkItem panics (see
-// buildLevel).
+// first, before the sight filter and any rolling up (levelItems): ok false
+// when no provider fills d's slot, a shortcut's cell shows other content than
+// the chain was opened on, or the provider no longer builds it. An item
+// failing checkItem panics (see buildLevel).
 func levelNow(ctx *Context, d Descriptor) (LevelFace, bool) {
 	p := providerFor(d.Slot)
 	if p == nil {
@@ -223,14 +228,16 @@ func levelNow(ctx *Context, d Descriptor) (LevelFace, bool) {
 	return lf, true
 }
 
-// itemNow is it, an item of lv, as lv would build it now: the item with the
-// same key (itemKey) in lv's level rebuilt on ctx, folded for a screen
-// reader as buildLevel folds it. ok false when lv was built in another room
-// or in the state ctx is in (a level that expired in its own state, a reset
-// or a new deck, stays stale), the button its chain hangs from is not on
-// the deck now, or the rebuilt level has no such item. Owner
-// ruling 2026-12-05 ("After a kill: Do what it does now"): a press on an
-// item of a level a state change expired runs as the same item would now.
+// itemNow is it, an item of lv, as its level would build it now: the item
+// with the same key (itemKey) in the level it came from (cameFrom: lv's, or
+// the menu it was rolled up out of, so it is found whether or not that menu
+// rolls up now) rebuilt on ctx, folded for a screen reader as buildLevel
+// folds it. ok false when lv was built in another room or in the state ctx
+// is in (a level that expired in its own state, a reset or a new deck, stays
+// stale), the button its chain hangs from is not on the deck now, or the
+// rebuilt level has no such item. Owner ruling 2026-12-05 ("After a kill: Do
+// what it does now"): a press on an item of a level a state change expired
+// runs as the same item would now.
 func itemNow(ctx *Context, lv *openLevel, it Item) (Item, bool) {
 	if lv.roomId != ctx.Room.RoomId || lv.state == ctx.State {
 		return Item{}, false
@@ -243,7 +250,7 @@ func itemNow(ctx *Context, lv *openLevel, it Item) (Item, bool) {
 			return Item{}, false
 		}
 	}
-	lf, ok := levelNow(ctx, lv.desc)
+	lf, ok := levelNow(ctx, cameFrom(lv.desc, it))
 	if !ok {
 		return Item{}, false
 	}
@@ -269,7 +276,7 @@ func assignCells(memo map[string]int, items []Item) []int {
 	used := map[int]bool{}
 	for i, it := range items {
 		cells[i] = -1
-		if c, ok := memo[itemKey(it)]; ok && !used[c] {
+		if c, ok := memo[cellKey(it)]; ok && !used[c] {
 			cells[i] = c
 			used[c] = true
 		}
@@ -288,7 +295,9 @@ func assignCells(memo map[string]int, items []Item) []int {
 	return cells
 }
 
-// itemKey is what keeps an item's cell across rebuilds.
+// itemKey names an item within the level its provider built it in. Two items
+// rolled up into one level may share a key, so there an item is named by its
+// own level too (cameFrom), and its cell by cellKey.
 func itemKey(it Item) string {
 	if it.Key != `` {
 		return it.Key

@@ -82,6 +82,18 @@ type Item struct {
 	// and Open refuse the item, as stale, when it reports false. It reads
 	// the fresh ctx it is given, never state captured at build (B31).
 	Holds func(*Context) bool
+	// Group marks an item whose level only groups actions: it asks for no
+	// person, item or other thing. A group holding one option is replaced by
+	// it, and a level whose only item is a group opens that group instead
+	// (#1044, rollup.go). Leave it unset on a menu that asks which one: that
+	// is a decision of its own, even with one choice (owner, 2026-12-18).
+	Group bool
+	// via is the steps from the level this item is drawn in down to the
+	// level it came from, when rollUp brought it up; nil otherwise.
+	via []step
+	// cell is the key of the group whose place a rolled-up item took, so it
+	// keeps the group's cell; empty otherwise (cellKey).
+	cell string
 }
 
 // LevelFace is what a provider builds for one level.
@@ -103,22 +115,31 @@ type Descriptor struct {
 	Long   bool
 	Path   []string
 	Titles []string
+	// passed has one entry per Path step: true when the level holding that
+	// step was rolled up or skipped, so never shown (rollup.go; backOf reads
+	// it). Nil on a descriptor written without it: none was.
+	passed []bool
 }
 
 // depth is how many levels deep d is, counted from the button pressed.
 func (d Descriptor) depth() int { return len(d.Path) + 1 }
 
 // child is the descriptor of the level under d that step opens, titled for
-// Back.
-func (d Descriptor) child(step, title string) Descriptor {
+// Back; passed is whether d itself was rolled up or skipped, never shown.
+func (d Descriptor) child(step, title string, passed bool) Descriptor {
 	return Descriptor{Slot: d.Slot, Key: d.Key, Long: d.Long,
-		Path: append(slices.Clone(d.Path), step), Titles: append(slices.Clone(d.Titles), title)}
+		Path: append(slices.Clone(d.Path), step), Titles: append(slices.Clone(d.Titles), title),
+		passed: append(slices.Clone(d.passed), passed)}
 }
 
 // parent is the descriptor of the level above d; d must have a non-empty Path.
 func (d Descriptor) parent() Descriptor {
-	return Descriptor{Slot: d.Slot, Key: d.Key, Long: d.Long,
+	up := Descriptor{Slot: d.Slot, Key: d.Key, Long: d.Long,
 		Path: slices.Clone(d.Path[:len(d.Path)-1]), Titles: slices.Clone(d.Titles[:len(d.Titles)-1])}
+	if len(d.passed) == len(d.Path) {
+		up.passed = slices.Clone(d.passed[:len(d.passed)-1])
+	}
+	return up
 }
 
 // key names the level for the cell memory (decision A7) and for Site, so it
@@ -309,8 +330,12 @@ func providerFor(slot string) Provider {
 // and its home is fixed, shortcut or empty (fixed). An item breaking it is a
 // provider bug, so buildLevel panics, as ShortcutId does for a face with no
 // Key; gmcp's containButtons contains it per player. It also refuses an item
-// that opens both ways (B2) or names a fold step.
+// that opens both ways (B2) or names a fold step, and a group that does not
+// open, which has nothing to roll up (#1044).
 func checkItem(slot string, it Item) error {
+	if it.Group && !it.Opens {
+		return fmt.Errorf("buttons: %s level item %q is a group and opens nothing", slot, it.Label)
+	}
 	if it.Opens && it.LongSub != `` {
 		return fmt.Errorf("buttons: %s level item %q opens on a tap and on a long press; give it one", slot, it.Label)
 	}
