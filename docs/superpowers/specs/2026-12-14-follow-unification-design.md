@@ -364,7 +364,9 @@ When anyone moves, `follow.OnRoomChange`:
 8. **The step.** One dispatch function issues every step. Players:
    `user.CommandFlagged(exit, CmdFollowStep)` (plus `CmdPartyStep` for kind party); every
    player kind skips the light notice, which today only the party does. Mobs:
-   `mob.Command(exit)`; a `follow` mob follower still counts `WanderCount++` (V4). No
+   `go <exit>`, built by `mobs.GoCommand` (amended 2026-12-18: a mob command with the
+   exit's name, as Thornwall's `portal`, would win over a bare one); a `follow` mob
+   follower and a packmate count `WanderCount++` (V4). No
    delay for anyone (today follow waits 0.25 s, party and shadow none).
 9. **Line order.** The leader's own lines and Look first (V42), then followers in kind
    order, each with its own Go's leave and arrive lines. A companion now reads as any
@@ -744,7 +746,8 @@ later shows "Followers: on/off" from the same field.
 12. **The Followers setting** (F3), section 2.
 13. **NPC parties** take only secret exits they found when they track their leader, and
    no longer follow a leader who flees (F4). Packs move as before: same trigger, same
-   budget, same secret-exit result (V38).
+   budget, same secret-exit result (V38), except that a packmate in a fight stays in it
+   (1.3 step 6; owner, 2026-12-18: "A is good").
 
 ## 4. Tests
 

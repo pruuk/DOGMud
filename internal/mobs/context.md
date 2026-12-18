@@ -349,20 +349,26 @@ The old package-level group hostility map (`MakeHostile`, `IsHostile`,
 
 ### Pack followers and movement parity (`pack_roaming.go`, movement parity 4b)
 
-`MovePackFollowers(alphaMob *Mob, exitName string, oldRoomMobIds []int,
-canStep func(*Mob) bool)` took a fourth parameter in this slice: `canStep`
-gates each follower's own step, the same quote-before-issue rule every other
-mob walker now follows (`mobcommands.wander.go` passes a closure that calls
-`actions.QuoteMobStep`). A follower `canStep` refuses is left behind for that
-tick rather than dragged into a step it cannot pay for; it is not counted a
-wander failure. The same closure teaches a follower a secret exit the alpha
-took (`actions.LearnSecretExitFollowing`, #781).
+`PackmateMayStep(mob *Mob, canStep func(*Mob) bool) bool` decides whether a
+packmate steps after its wandering alpha. No at `MaxWander` 0, over its wander
+budget, or when `canStep` (its price check, `actions.QuoteMobStep`, passed by
+`mobcommands.Wander`) refuses; one refused stays behind and leaves the pack
+(`PackAlphaId` 0). The movement itself is `follow.StepPack` (follow
+unification F4), which also keeps a fighting packmate where it is and teaches
+a follower the secret exit its alpha took.
+
+### `GoCommand` (`go_command.go`)
+
+`GoCommand(exitName string) string` is the command that walks a mob through an
+exit, `go <exit>`. Never send a mob the bare exit name: a mob command with
+that name wins, and Thornwall has an exit named `portal`.
 
 ### `PathtoFoundOnly` (`pathto.go`, #781)
 
 `PathtoFoundOnly` (`found`) is the word `mobcommands.Pathto` reads as "take
 only the secret exits this mob has found". `behaviortree.RunGoalPlanner` adds
-it to a planner's `pathto`; every other `pathto` (schedules, patrols, trees,
+it to a planner's `pathto`, and `internal/follow` to a follower's way back to
+its leader; every other `pathto` (schedules, patrols, trees,
 idle commands, home returns, admin) is a scripted route and takes every
 secret exit (owner ruling 13). `PathtoCommand(foundOnly bool, targets
 ...string) string` builds the line (the one builder beside the one reader,

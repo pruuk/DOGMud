@@ -399,9 +399,9 @@ wrappers that render the outcome.
   `actions.MobIsSneaking(mob)`) both end here. It first calls
   `InterruptWorkOnMove` (#512), then removes the mob from `from`, calls
   `ClearRoomAggroOnDeparture`, adds it to `dest`, narrates both sides
-  (sight-gated, with a sound fallback) unless `sneaking`, plays the movement
-  sounds either way, and pulls an NPC party's idle (not in-combat) members
-  through the same exit. A sneaking mob sends no exit, entry or next-room
+  (sight-gated, with a sound fallback) unless `sneaking`, and plays the
+  movement sounds either way. It moves no follower: `internal/follow` steps an
+  NPC party after its leader's walk. A sneaking mob sends no exit, entry or next-room
   line, as a sneaking player never has (parity slice 6, ruling D1). The exit
   line is judged by `from` before the move (`Room.VisualSnapshot`, then
   `SendTextVisualWithAudioToSnapshot`), so a mob is seen leaving by the light
