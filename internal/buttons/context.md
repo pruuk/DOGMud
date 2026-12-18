@@ -267,6 +267,33 @@ stands for, read from the parent level as the provider built it.
 the reserved ones and Back's, since every level has a Back in its first cell
 (B6), so the client's paging and More agree.
 
+## Menus of one option (`rollup.go`, #1044)
+
+`Item.Group` marks an item whose level only groups actions; it must open on a
+tap (`checkItem`). Leave it unset on a menu that asks who or what: that is a
+decision of its own, even with one choice (owner 2026-12-18).
+
+- `levelItems` is a level as the player would see it: `levelNow` less the
+  items not seen (`itemSeen`), each group of one replaced by its option
+  (`rollUp`), all the way up. An option that would open a level past
+  `MaxDepth` stays under its menu.
+- `settle` is the level a button really opens: while a level's only item is a
+  group, that group's level.
+- A rolled-up item keeps its own key. `via` is its way down to the level it
+  was made in (`cameFrom`, read by `Open`, `itemNow` and `Site`), and `cell`
+  its group's key, so it takes the group's cell (`cellKey`). Two items of one
+  level may therefore share an `itemKey`.
+- `backOf` is where Back goes: the nearest level above that was shown.
+  `Descriptor.passed` records the levels that were rolled up or skipped; one
+  that holds two options by now is shown again.
+- All of these ask providers, which take `mu` (`LastCastOf`, `LastCraftOf`),
+  so none may run while `mu` is held: `buildLevel` calls them first.
+- The five roles never roll up: that would read their levels every round.
+
+Tests: `rollup_test.go`. Which menus are marked:
+`internal/usercommands/context.md`, "Menus of one option". The one other exit
+that takes the Other exits button's place is the client's (`touchdeck.js`).
+
 ## The top level (`top.go`)
 
 `BuildTop(ctx)`: in a choice state (prompt, pages, dialogue) the player's
@@ -337,8 +364,8 @@ text's entries, `TestChoiceTop_ACardsButtonsAreItsTextsEntries`),
 - `Open(ctx, id, seq, long)`: a tap on a button that opens, a long press on
   one that opens on a long press, an item that opens, or Back; it replaces
   the open level and answers a `Level` echoing `seq`, or `Reset`. Back exists
-  from the second level and rebuilds its parent from the descriptor; a
-  parent that no longer applies answers `Reset` (P4). Past `MaxDepth`:
+  from the second level shown and rebuilds the one above from the descriptor
+  (`backOf`); one that no longer applies answers `Reset` (P4). Past `MaxDepth`:
   `Reset`.
 - Items keep their cells per level while the player stays in the room and
   state, so one creature arriving or leaving moves no other item; `more` is
@@ -350,8 +377,8 @@ text's entries, `TestChoiceTop_ACardsButtonsAreItsTextsEntries`),
   press on a button that opens is stale. A press on an item of a level that
   a state change left behind (still open in the old state, or the last one
   `ExpireLevel` dropped, `held.expired`) in the same room runs as the item
-  with the same `itemKey` is in that level rebuilt now (`itemNow`,
-  `levelNow`); an item the rebuilt level lacks, a chain whose role is not
+  with the same `itemKey` is in the level it was made in, rebuilt now
+  (`itemNow`, `levelNow`, `cameFrom`); an item the rebuilt level lacks, a chain whose role is not
   on the deck in the new state (asleep, Interact), another room, a level
   expired in its own state (a reset, a new deck) and one replaced by another
   Open stay stale. Owner ruling 2026-12-05 ("After a kill: Do what it does
@@ -369,8 +396,9 @@ text's entries, `TestChoiceTop_ACardsButtonsAreItsTextsEntries`),
   `ButtonLineDone`, so a movement or role press queued ahead of it cannot
   spend the refresh.
 - `Walk(ctx, visit)`: every button with its root tree (`RootT` for
-  movement), level and item, the `Path` of steps to its level, and a
-  `Press` against a fresh context; for the guards. `WalkFresh(ctx, visit)`
+  movement), level and item, the `Path` of steps to its level, the levels
+  `Shown` so far (less than `Depth` below a menu rolled up or skipped), the
+  path it `Opens`, and a `Press` against a fresh context; for the guards. `WalkFresh(ctx, visit)`
   is the same walk (one function, a `fresh` flag) with each level built on
   its own `ctx.Fresh()`, as production builds each Open. It exists so a
   level that leans on what the top build or another level left in the

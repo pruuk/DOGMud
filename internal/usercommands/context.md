@@ -1442,7 +1442,9 @@ line). Rules are package vars (`ruleTalk`, `ruleConsider`, `ruleLook`,
 
 **Defaults:**
 
-- `dfNone`: never acts from one tap (Steal, Give, Plant, Identify, Lock).
+- `dfNone`: never acts from one tap (Steal, Give, Plant, Identify). Open's
+  locks (`ruleLock`) have no default either, but one lock's only action takes
+  Open's place (below).
 - `dfOnlyOne`: the only candidate (Talk, Consider, Get, Loot, Corpse,
   Container, a raise).
 - `dfOneHostile`: the one hostile creature (Attack out of a fight).
@@ -1694,6 +1696,21 @@ labels (`actions.VisibleLabels`).
 | `touch_items.go` | the carried stacks (touch 3b-0a): `itemFace` (the one place a deck item face is built: the panel icon's name, type and subtype, the count, `Stack.Mark`), `pilesOf(s, rule)` (a rule's candidates by `items.Stacks` with `SpoiledNow`, or for storage's slots, `tkStored`, one pile a slot with its count; called only where a level's items are made, so the top build stacks nothing), `carriedPile` (its key is `items.Stack.Key`, the panel tile's key too, or a slot's stored UUID; `ref` is `items.PileRef`; `place` the first copy's place, "in your pack" by default; `holds` is `carriesPile`, `storesPile` for Put in, `inStorage` for Take out, `eatsPile` for Eat or drink, `quaffsPile` for Quaff), `pileLabel` (`targetLabel` plus inventory's marks by `markedListName`: "Iron Sword (quest gear)") and `pileItem` (key, label, face, an aria with the count and the place, `carriedPile.holds`). Storage's Put in and Take out (touch 3b-0a Task 8) list piles the same way. Sell, Appraise and Offer list one button per stack; Give's stack pick opens by the stack key; Plant lists the stacks under a mark. Every level whose press runs a pile's line stays open after a press (Sell, Appraise, Offer, Give's people under a pile, Plant's stacks under a mark), so pressing again acts on another copy. Every such line names the pile ("sell @pile:<key>"), so a copy is chosen when the line runs and two quick taps act on two copies, as typing twice would (owner ruling 2026-12-10). Disenchant stays one button per item (`ruleDisenchant`, `carries`) |
 | `touch_interact_trade.go` | shop, bank, storage, craft and forage: `shopShown` (sends nothing, unlike `actions.RefuseIfShopClosed`), `merchantsHere`, `dealer` (the room's one merchant mob, owner ruling R23; none when any merchant here is not clearly seen), `recipeItems`, `recipeHolds`, `lastCraftHere`, `craftLevel` (Disenchant's items by `ruleDisenchant`; an enchant's slot pick, `slotPickOpens` and `slotLevel` over `enchantRule`), `storageLevel` (List, Stow, Put in over `ruleStorable` with lines "storage add @pile:<key>", Take out over `ruleStored` with lines "storage remove @<uuid>"; both stay open), `actions.ForageableBiome` |
 | `touch_targets.go` | the target selector (plan 3d; see "Targets: start here" above): the rules, `selectFor`, `eachCandidate` and the face reads (`countOf`, `listed`, `oneHostileRef`, `oneRaisable`), the item helpers (`selTapItem`, `selPickItems`, `selPickLevel`, `offersMore`), `cellKey` (an item keeps its cell by ref, but a figure seen only as a shape by its `Figure #N` label, so a cell never relabels in a way that tells a player from a creature, B40), the press-time checks `carries`, `carriedAnywhere`, `findsItem` and `inContainer` over `poolHolds`, `carriesPile` (a stack button's: a copy of its pile is still in the pack, found by `FindInBackpack` reading the pile ref), `storesPile` (Put in's: storage add still stores a copy of its pile, through `storageFindAddable` and `storageTakes`), `inStorage` (Take out's: `Storage.FindItem` still finds its slot's handle), Recover's food and potions (plan 3b-1b: kinds `tkFood` and `tkPotion`, rules `ruleFood` and `rulePotion`, listed with a place each, `placePack` or `placeBandolier`, in the finder's own order: the pack then the bandolier for food, the bandolier then the pack for potions; `recoverTakes` is what the command takes, `actions.EatTakes` or `actions.QuaffTakes`; the press checks `eatsPile` and `quaffsPile` find the pile as the line will, through `actions.FindFood` and `actions.FindPotion`), and `wornHolds` and `bothHold` for the enchant slot pick, `lockTarget` and `holdsKey` (over `keyFor`, the test unlock and lock use), and the spell targets; the room nouns in Look's list (3n: `nounCandidate`, `namedFigures`, `hasNoun`) |
+
+### Menus of one option (#1044)
+
+A menu that only groups actions is marked `buttons.Item.Group`; holding one,
+it gives way to that action, and as the only choice it is skipped
+(`internal/buttons/rollup.go`). A menu that asks who or what is never marked,
+even with one choice (owner 2026-12-18, on Steal: "Each is a real decision").
+Marked: More's Recover and Stealth (`entryItem`), each companion
+(`companionsLevel`), Cast's schools and Rhetoric (`schoolItem`), Scout
+(`lookLevel`), a screen reader's Special attacks (`tapLevel`), Corpse with one
+corpse (`corpseItem`), Open with one lock (`openItem`) and Craft with no
+recipe (`craftItem`, so Disenchant takes its place). A lone Defuse keeps Open
+in front of it: it rolls once and can spring the trap, where Pick lock opens
+its own mini-game first. `groupRules` in `touch_rollup_test.go` names every
+menu that may be marked, with its reason; a new mark goes there first.
 
 ### More and Hint (`touch_more.go`, `touch_hint.go`, plan 3b-1a; `touch_recover.go`, `touch_companions.go`, plan 3b-1b)
 

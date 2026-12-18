@@ -1,5 +1,13 @@
 # DOGMud Patch Notes
 
+## 2026-12-18 (touch)
+
+- On the touch controls, if a room has just one other exit, its button now
+  shows that exit. One tap takes you through.
+- Menus with a single action now show that action straight away. If you know
+  one spell of a school, Cast shows the spell where the school was.
+- Menus that ask who or what, such as Steal, Give and Sell, still always ask.
+
 ## 2026-12-18 (follow)
 
 - If you have sensed someone shadowing you, set followers off now shakes

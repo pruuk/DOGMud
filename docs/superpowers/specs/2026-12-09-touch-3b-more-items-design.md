@@ -376,6 +376,12 @@ buttons under it should probably just get flattened out into the level above wit
 instead of 1." On a wide deck, a group that holds two items shows those two in the level
 above in its place, rather than one button that opens them.
 
+**One-option menus roll up (owner 2026-12-14 and 2026-12-18, #1044), on every deck:** a menu
+that only groups actions and holds one is replaced by it, "and continue to roll up if it is the
+only option"; a middle menu that is the only choice is skipped. A menu that asks who or what
+stays, even with one choice: "Each is a real decision". Any menu this spec adds follows the
+rule. Plan: `docs/superpowers/plans/2026-12-18-touch-roll-up-menus.md`.
+
 ## 5. Mockups
 
 Every level these plans add gets a mockup the owner approves as part of this spec's review
