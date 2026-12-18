@@ -116,7 +116,7 @@ func TestFollowersOf_PackmatesFollowTheirAlpha(t *testing.T) {
 func TestFollowLeader_DropsALinkToAVanishedMob(t *testing.T) {
 	kindsScene(t)
 	startFollow(Who{MobInstanceId: 999}, Who{UserId: 2}, 0)
-	_, ok := followLeader(Who{UserId: 2})
+	_, ok := Following(Who{UserId: 2})
 	require.False(t, ok)
 	require.False(t, isFollowing(Who{UserId: 2}), "the stale link is dropped on read")
 }

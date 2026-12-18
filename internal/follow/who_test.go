@@ -7,7 +7,7 @@ import (
 )
 
 // A follower mob that despawned has no instance: getFollowers drops it and
-// ends its link, as followLeader does for a vanished leader.
+// ends its link, as Following does for a vanished leader.
 func TestGetFollowers_DropsAVanishedFollowerMob(t *testing.T) {
 	t.Cleanup(ResetForTest())
 	leader := Who{UserId: 1}

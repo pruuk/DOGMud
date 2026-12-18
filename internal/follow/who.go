@@ -62,9 +62,9 @@ func isFollowing(w Who) bool {
 	return ok
 }
 
-// followLeader is the leader w follows by `follow`, dropping a link to a mob
+// Following is the leader w follows by `follow`, dropping a link to a mob
 // that vanished.
-func followLeader(w Who) (Who, bool) {
+func Following(w Who) (Who, bool) {
 	l, ok := followers[w]
 	if !ok {
 		return Who{}, false
@@ -77,7 +77,7 @@ func followLeader(w Who) (Who, bool) {
 }
 
 // getFollowers is a copy of who follows leader by `follow`, dropping a
-// follower mob that vanished as followLeader does for a vanished leader.
+// follower mob that vanished as Following does for a vanished leader.
 func getFollowers(leader Who) []Who {
 	all := append([]Who(nil), followed[leader]...)
 	out := make([]Who, 0, len(all))

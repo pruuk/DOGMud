@@ -59,6 +59,8 @@ var knownHoldsBuilders = map[string]string{
 	`quaffsPile`:     `quaff still finds a copy of the pile it takes, bandolier then pack`,
 	`holdsCompanion`: `the companion list is as built, so the ref finds the same record`,
 	`assistIs`:       `the companion list is as built, and auto-assist is unchanged`,
+	// Plan 3b-1c-2: More > People.
+	`stillOffers`: `what showed the button still holds: the same party, the same member and foe (Assist), or still some follow or switch to turn`,
 }
 
 // unboundItems are the pressable level items that name no object a test
@@ -91,6 +93,16 @@ var unboundItems = map[string]string{
 	`sleep`: `the player's own posture: holdsPosture checks the position still offers it`,
 	`stand`: `the player's own posture: holdsPosture checks the position still offers it`,
 	`wake`:  `the player's own posture: holdsPosture checks the position still offers it`,
+	// Plan 3b-1c-2, More > People: the player's own party, follow and
+	// switches (stillOffers checks each; TestPeople_* take each away).
+	`party`:                `the player's own party`,
+	`party accept`:         `the player's own invitation`,
+	`party decline`:        `the player's own invitation`,
+	`party leave`:          `the player's own party`,
+	`party autoattack off`: `the player's own switch`,
+	`follow stop`:          `the player's own follow`,
+	`online`:               `everyone online`,
+	`set followers off`:    `the player's own switch`,
 	// U16: Rally and Warcry check the move (rhetoricHolds), no object.
 	`rally`:  `a Rhetoric shout names no object: rhetoricHolds checks the move is still listed`,
 	`warcry`: `a Rhetoric shout names no object: rhetoricHolds checks the move is still listed`,
@@ -713,6 +725,12 @@ var topBuildCosts = map[string]topCost{
 	// nothing (More's face reads none of them).
 	"a companion and a meal / upright":  {2, 1, 0},
 	"a companion and a meal / sideways": {2, 1, 0},
+	// Plan 3b-1c-2: People is read only when More opens, so a party adds
+	// nothing; the third player here is the third scan.
+	"a party leader who follows a creature / upright":  {3, 1, 0},
+	"a party leader who follows a creature / sideways": {3, 1, 0},
+	"a party invitation / upright":                     {2, 1, 0},
+	"a party invitation / sideways":                    {2, 1, 0},
 }
 
 // topBuildCostOf is topCost for one BuildTop of sc on deck.

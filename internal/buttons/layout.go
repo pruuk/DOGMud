@@ -91,8 +91,8 @@ var Roles = []string{RoleTarget, RoleInteract, RoleAttack, RoleCast, RoleMore}
 // on More's level, in deck order: Character, Companions, Recover, People,
 // Stealth, Hint, Help. The groups open a level of their items; Hint is one
 // button that runs hint; Help opens help's topics by category (M3). Plan
-// 3b-1a builds Stealth, Hint and Help; 3b-1b Companions, Recover and People;
-// 3b-2 Character.
+// 3b-1a builds Stealth, Hint and Help; 3b-1b Companions and Recover;
+// 3b-1c-2 People; 3b-2 Character.
 const (
 	GroupCharacter  = `character`
 	GroupCompanions = `companions`

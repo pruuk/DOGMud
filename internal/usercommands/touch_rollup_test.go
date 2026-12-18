@@ -227,7 +227,7 @@ func TestRollUp_MoreGroups(t *testing.T) {
 	t.Run("Stealth holding Sneak alone", func(t *testing.T) {
 		ctx := sceneCtx(t, sneakOnlyScene)
 		lv := openPathOn(t, ctx, buttons.RoleMore)
-		require.Equal(t, []string{"Recover", "Sneak", "Hint", "Help"}, levelLabels(lv), "Sneak in Stealth's place; Recover holds two")
+		require.Equal(t, []string{"Recover", "People", "Sneak", "Hint", "Help"}, levelLabels(lv), "Sneak in Stealth's place; Recover holds two")
 		require.Equal(t, "sneak", buttons.Press(ctx.Fresh(), labelled(t, lv, "Sneak").Id, false).Line)
 		require.Equal(t, []string{"Rest", "Sleep"}, levelLabels(openPathOn(t, ctx, buttons.RoleMore, "Recover")))
 	})
@@ -260,6 +260,7 @@ func TestRollUp_AMenuThatAsksWhichStays(t *testing.T) {
 		{thief, buttons.RoleInteract, []string{"Steal"}},
 		{thief, buttons.RoleInteract, []string{"Plant"}},
 		{thief, buttons.RoleMore, []string{"Stealth", "Shadow"}},
+		{sceneNamed(t, "an NPC room"), buttons.RoleMore, []string{"People", "Invite"}},
 		{shop, buttons.RoleInteract, []string{"Give"}},
 		{shop, buttons.RoleInteract, []string{"Shop", "Sell"}},
 		{shop, buttons.RoleInteract, []string{"Shop", "Buy"}},
@@ -305,6 +306,7 @@ var groupRules = func() []groupRule {
 	isLockAction := allOf(`unlock`, `picklock`, `lock`, `defuse`)
 	rules := []groupRule{
 		{root: buttons.RoleMore, key: buttons.GroupRecover, why: `Recover sorts the player's own actions`},
+		{root: buttons.RoleMore, key: buttons.GroupPeople, why: `People sorts the party, following and who is online`},
 		{root: buttons.RoleMore, key: buttons.GroupStealth, why: `Stealth sorts the player's own actions`},
 		{root: buttons.RoleMore, path: []string{buttons.GroupCompanions}, key: `companion:*`, why: `a companion's menu is what it can be told`,
 			only: func(keys []string) bool { return slices.Contains(keys, `look`) }},

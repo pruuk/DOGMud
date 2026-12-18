@@ -314,6 +314,8 @@ func declaredRules() []*targetRule {
 		// Interact's rows (Task 4).
 		ruleTalk, ruleConsider, ruleLook, ruleGet, ruleLoot, ruleCorpse, ruleContainer, ruleLock,
 		ruleRecipient, ruleMark, ruleShadow, ruleDisenchant,
+		// More > People (plan 3b-1c-2).
+		ruleFollow, ruleInvite,
 		// Attack, Taunt's level and the moves (Task 5).
 		ruleAttack, ruleSwitch, ruleTaunt,
 		// The enchant slot pick (Task 9), for two recipes.

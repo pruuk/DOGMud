@@ -265,6 +265,10 @@ differ):
 - **The party commands the spec did not list** (plan 3b-1c): "All of them": Decline
   beside Accept (when invited); Split gold when the party pool holds gold; for the leader,
   Kick and Promote (each lists the members), Loot rule (its three choices) and Disband.
+- **Plan 3b-1c is built as two plans** (2026-12-18): 3b-1c-2, the player's own side, and
+  3b-1c-3, the leader's tools and Split gold for any member. On the buttons Auto-assist
+  reads "Auto: on" and Followers reads "Fol: on" (owner 2026-12-18), since the full words
+  lose their on or off at six characters a line.
 
 ## 3. Plan 3b-2: Character and Items
 

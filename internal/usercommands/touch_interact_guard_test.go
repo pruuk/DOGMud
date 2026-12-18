@@ -15,10 +15,12 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/gamelock"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mutations"
+	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/spells"
@@ -309,6 +311,21 @@ var touchScenes = []touchScene{
 		t.Cleanup(func() { u.Character.PotionItems = wasB })
 		u.Character.PotionItems = append(slices.Clone(wasB), items.New(testTonicId))
 		withCompanions(t, u, characters.CompanionInfo{MobId: 9902, Name: "Gravelfist", SourceType: characters.CompanionConjured})
+	}},
+	// Plan 3b-1c-2: More > People for a party's leader who follows someone,
+	// and for a player with an invitation waiting.
+	{name: "a party leader who follows a creature", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
+		addPlayer(t, r)
+		p := partyOf(t, u.UserId, 2)
+		t.Cleanup(func() { p.Disband() })
+		t.Cleanup(follow.ResetForTest())
+		follow.StartFollowForTest(follow.Who{MobInstanceId: 100}, follow.Who{UserId: u.UserId})
+	}},
+	{name: "a party invitation", setup: func(t *testing.T, u *users.UserRecord, _ *rooms.Room) {
+		p := parties.New(2)
+		require.NotNil(t, p)
+		t.Cleanup(func() { p.Disband() })
+		require.True(t, p.InvitePlayer(u.UserId))
 	}},
 }
 
