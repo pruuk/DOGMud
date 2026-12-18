@@ -11,9 +11,11 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
-// steppedKinds are the kinds the engine moves on a walk (spec 1.2, "Which
-// kinds each plan steps"). F4 adds npc-party.
-var steppedKinds = map[Kind]bool{KindShadow: true, KindFollow: true, KindParty: true, KindCompanion: true, KindCharmed: true}
+// steppedKinds are the kinds the engine moves after a leader's walk (spec
+// 1.2). KindPack is the one kind left out: packmates move only when their
+// alpha wanders (StepPack), or a pack would chase its alpha through hunts and
+// flights.
+var steppedKinds = map[Kind]bool{KindShadow: true, KindFollow: true, KindParty: true, KindCompanion: true, KindCharmed: true, KindNPCParty: true}
 
 // OnRoomChange is the engine's RoomChange listener: the step rule (spec 1.3),
 // then the mover's own shadow check on arrival, on every move (spec 1.7, V28).
@@ -147,10 +149,11 @@ func stepAfter(evt events.RoomChange) {
 }
 
 // stepFollower is the one step function for every kind the engine moves: a
-// hidden shadower, a party member, a `follow` follower, a companion and a
-// charmed helper (answer 5, "use the same code"). A follower who cannot go
-// stays where they are and keeps the link; a shadower's shadow ends instead
-// (a player that lost sight, a mob refused a secret exit).
+// hidden shadower, a party member, a `follow` follower, a companion, a
+// charmed helper (answer 5, "use the same code") and an NPC party member. A
+// follower who cannot go stays where they are and keeps the link; a
+// shadower's shadow ends instead (a player that lost sight, a mob refused a
+// secret exit).
 func stepFollower(f Follower, leader Who, leaderChar *characters.Character, fromRoom *rooms.Room, s step) {
 	exitName := s.exit
 	if u := f.Who.User(); u != nil {
@@ -194,6 +197,12 @@ func stepFollower(f Follower, leader Who, leaderChar *characters.Character, from
 		// the path walker would turn it back toward the owner's old room;
 		// it keeps the record, which its landing ends (decisions table).
 		if _, tracking := tracks[f.Who]; tracking {
+			m.Path.Clear()
+		}
+		// An NPC party member's route back to its leader (RouteToLeader,
+		// found-only) goes the same way. Its other routes are plain `pathto`
+		// and stay: a patrol, a help call, the flee home.
+		if f.Kind == KindNPCParty && m.Path.FoundOnly() {
 			m.Path.Clear()
 		}
 		dispatchStep(f, s, false)
