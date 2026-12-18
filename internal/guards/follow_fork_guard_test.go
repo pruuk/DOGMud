@@ -701,9 +701,9 @@ func TestFollowFork_FollowersOffHasOneReaderAndOneWriter(t *testing.T) {
 
 // followersGateConsumers: the engine functions that ask the Followers gate
 // (spec 1.3 step 4, 1.5a): the walk step, the one-room catch-up's keep and
-// the `follow` refusals. tryCatchUp asks nothing: the records are memory
-// only, FollowersSet drops them at off and keepCatchUp keeps none under it.
-var followersGateConsumers = []string{"keepCatchUp", "stepAfter", "FollowUser", "FollowMob"}
+// the `follow` refusals. tryCatchUp asks too: an unsensed shadower's record
+// outlives off, and a revealed shadower may be a party member, whom off holds.
+var followersGateConsumers = []string{"keepCatchUp", "tryCatchUp", "stepAfter", "FollowUser", "FollowMob"}
 
 // followersCompanionFuncs: companion code outside track.go that asks neither
 // the gate nor the predicate. A flee takes every companion in the room,

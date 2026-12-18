@@ -1,12 +1,17 @@
 package usercommands
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/contest"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/follow"
+	"github.com/GoMudEngine/GoMud/internal/gamelock"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/awareness"
@@ -176,4 +181,114 @@ func TestFollowersOff_ASensedShadowerOfSomeoneElseIsLeftAlone(t *testing.T) {
 	require.Equal(t, 3, uid)
 	require.True(t, shadowing(bob))
 	require.Zero(t, bob.Character.GetCooldown(skills.Skullduggery.String("shadow")))
+}
+
+var bobWho = follow.Who{UserId: 2}
+
+// heldShadower: Bobrick shadows Aliceia, unsensed, and is held by the quest
+// lock as she walks north.
+func heldShadower(t *testing.T) (alice, bob *users.UserRecord) {
+	t.Helper()
+	alice, bob = shadowerScene(t)
+	forceShadowSense(t, false)
+	shadowAlice(t, bob)
+	bob.SetTempData(`questSequenceLock`, lockMsg)
+	walk(t, alice, "north")
+	require.Equal(t, 1, bob.Character.RoomId, "fixture: held back")
+	return alice, bob
+}
+
+// Spec 1.5a for shadow: an unsensed shadower who could not walk goes after
+// the quarry next door, with no line of its own, with followers on or off.
+func TestFollowEngine_AnUnsensedShadowerGoesAfterItsQuarry(t *testing.T) {
+	for _, word := range []string{"on", "off"} {
+		_, bob := heldShadower(t)
+		setFollowers(t, 1, word)
+		require.True(t, follow.HasCatchUpForTest(bobWho), "followers %s: the record is kept", word)
+		bob.SetTempData(`questSequenceLock`, "")
+		newRound(t)
+		told := pump(t)
+		require.Equal(t, 2, bob.Character.RoomId, "followers %s", word)
+		require.NotContains(t, told[2], goAfterLine, "a shadower's catch-up is silent")
+	}
+}
+
+// Too tired to step: nothing is said while waiting, and rest lets them go.
+func TestFollowEngine_ATiredShadowerGoesAfterItsQuarryOnceRested(t *testing.T) {
+	alice, bob := shadowerScene(t)
+	forceShadowSense(t, false)
+	shadowAlice(t, bob)
+	// Condition 87's Validate rebuilt the pools from the test config's zero
+	// knobs, leaving a maximum too small to ever pay for the steep step.
+	bob.Character.StaminaMax.Value = 100
+	const steep = "followtestscree" // as TestFollowEngine_CatchUpOnTheSweepAfterRest
+	biomes := map[string]*rooms.BiomeInfo{steep: {BiomeId: steep, MovementCost: 2.5}}
+	if city, ok := rooms.GetBiome("city"); ok {
+		biomes["city"] = city
+	}
+	t.Cleanup(rooms.SeedBiomesForTest(biomes))
+	rooms.LoadRoom(2).Biome = steep
+	bob.Character.Stamina = 0
+	walk(t, alice, "north")
+	require.Equal(t, 1, bob.Character.RoomId)
+	newRound(t)
+	require.Empty(t, pump(t)[2], "silent while waiting")
+
+	bob.Character.Stamina = bob.Character.EffectivePoolMax(characters.PoolStamina)
+	newRound(t)
+	pump(t)
+	require.Equal(t, 2, bob.Character.RoomId)
+}
+
+// A quarry who walks on drops the record and keeps the shadow.
+func TestFollowEngine_AQuarryWhoMovesOnDropsTheShadowersCatchUp(t *testing.T) {
+	alice, bob := heldShadower(t)
+	walk(t, alice, "north")
+	require.False(t, follow.HasCatchUpForTest(bobWho))
+	require.True(t, shadowing(bob))
+}
+
+// A locked door on the catch-up step prints once and drops the record.
+func TestFollowEngine_AnExitRefusalOnAShadowersCatchUpPrintsOnce(t *testing.T) {
+	const lockedLine = "That way is locked."
+	_, bob := heldShadower(t)
+	r1 := rooms.LoadRoom(1)
+	locked := r1.Exits["north"]
+	locked.Lock = gamelock.Lock{Difficulty: 10}
+	r1.Exits["north"] = locked
+	bob.SetTempData(`questSequenceLock`, "")
+	newRound(t)
+	told := pump(t)
+	require.Equal(t, 1, strings.Count(told[2], lockedLine))
+	newRound(t)
+	require.NotContains(t, pump(t)[2], lockedLine)
+	require.Equal(t, 1, bob.Character.RoomId)
+	require.True(t, shadowing(bob))
+}
+
+// Spec 1.5a: a sensed shadower gets no catch-up.
+func TestFollowEngine_ASensedShadowerGetsNoCatchUp(t *testing.T) {
+	alice, bob := shadowerScene(t)
+	forceShadowSense(t, true)
+	shadowAlice(t, bob)
+	bob.SetTempData(`questSequenceLock`, lockMsg)
+	walk(t, alice, "north")
+	require.False(t, follow.HasCatchUpForTest(bobWho))
+	require.True(t, shadowing(bob), "the shadow itself is kept")
+}
+
+// A shadower who is also in the party and is revealed while waiting is a
+// party member again, and followers off holds a party member.
+func TestFollowersOff_HoldsAPartyMemberWhoseShadowWasRevealed(t *testing.T) {
+	_, bob := heldShadower(t)
+	joinParty(t, 1, 2)
+	setFollowers(t, 1, "off")
+	require.True(t, follow.HasCatchUpForTest(bobWho), "fixture: the shadow record outlives off")
+
+	bob.Character.Awareness.ForceVisible(state.TransitionReason{Trigger: "test"})
+	bob.SetTempData(`questSequenceLock`, "")
+	newRound(t)
+	pump(t)
+	require.Equal(t, 1, bob.Character.RoomId)
+	require.False(t, follow.HasCatchUpForTest(bobWho))
 }

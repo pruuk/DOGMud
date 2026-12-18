@@ -93,6 +93,13 @@ func shadowArrival(evt events.RoomChange) {
 	actions.ShakeOffSensed(shadower, target)
 }
 
+// sensedBy: quarry has sensed shadower (actions.ShadowSensedBy). The record
+// check reads no room.
+func sensedBy(quarry, shadower Who) bool {
+	q, s := actorIn(quarry, nil), actorIn(shadower, nil)
+	return q != nil && s != nil && actions.ShadowSensedBy(q, s)
+}
+
 // actorIn is w as an actions.Actor in room, or nil.
 func actorIn(w Who, room *rooms.Room) actions.Actor {
 	if u := w.User(); u != nil {
