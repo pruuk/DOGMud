@@ -12,7 +12,7 @@
 
 **Worktree:** `C:\Users\Calabe Davis\workspace\worktrees\DOGMud-follow-f3c`, branch `feature/follow-f3c`, from `origin/master` at Task 1. Remove it once the PR merges.
 
-**Owner hands-on test:** none proposed (question 3). Shadowing needs Skullduggery rank 3 and a new character has none.
+**Owner hands-on test:** none (owner, 2026-12-18: "headless is fine"). Shadowing needs Skullduggery rank 3 and a new character has none.
 
 ---
 
@@ -57,7 +57,13 @@
 | The saved list holds user ids, so it covers any character that user plays | Spec 1.8 says user id; alternate characters are not reachable in DOGMud | Key by character |
 | The int-list decoding in `AmbientBandolierConditions` becomes `characters.MiscInts`, used by both | One decoder instead of a second copy | none |
 
-## Questions for the owner
+## Owner answers at plan review (2026-12-18)
+
+1. **#1063, two end lines:** "One line please. The reason line is fine." Answer A: Task 2 step 5 is in, and #1063 is closed after the merge.
+2. **How long "sensed" blocks the catch-up:** "A": the permanent memory.
+3. **Hands-on test:** "yes, headless is fine": waived for F3c, so the PR merges on green.
+
+## Questions for the owner (answered above)
 
 1. **#1063, two end lines.** Every shadow that ends with a reason prints two lines, for example "Your quarry shakes you off. Your shadow ends." and then "Your focus on the quarry breaks." F3c adds one more such ending.
    - A: fix it here, so only the reason prints. One line in `EndShadow`, and #1063 closes.
@@ -1058,4 +1064,4 @@ Under answer A to question 1, add: "- When your shadow ends, you read one line s
 
 - [ ] **Step 3: Gates.** `gofmt -l internal/ modules/` (empty), `go build ./...`, `go vet ./...`, `bash tools/lint.sh` (0 issues), `go test ./... -count=1` (no failures), and the boot check on private ports per `dogmud-shipping`.
 
-- [ ] **Step 4: Review and PR.** Commit the docs by name. Skeptics CAR on `origin/master..HEAD` with this plan and the spec; verify each finding against source; log the run in field-feedback. Open the PR with `--repo pruuk/DOGMud`, title "feat(follow): F3c, the sensed shadower", body "Part of #779" (and "Closes #1063" under answer A). Merge on green only once the owner has answered question 3: spec section 5 asks for a hands-on test before merge, so it happens unless the owner waives it there.
+- [ ] **Step 4: Review and PR.** Commit the docs by name. Skeptics CAR on `origin/master..HEAD` with this plan and the spec; verify each finding against source; log the run in field-feedback. Open the PR with `--repo pruuk/DOGMud`, title "feat(follow): F3c, the sensed shadower", body "Part of #779. Part of #1063." After the merge, close #1063 by hand with a line naming the PR, and comment on #779 (`dogmud-shipping`, "After every merge"). Merge on green: the owner waived the hands-on test (answer 3).
