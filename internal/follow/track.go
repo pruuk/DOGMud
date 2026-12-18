@@ -62,10 +62,29 @@ func startTrack(owner Who, m *mobs.Mob, now uint64) {
 	if _, ok := tracks[w]; !ok {
 		tracks[w] = track{owner: owner, round: now}
 	}
-	// The hunters' own route finder, found-only as a planner's errand is
-	// (spec 1.5 "Track"); advanceMobPath walks it.
+	aimRoute(m, u.Character.RoomId)
+}
+
+// aimRoute is the one route the engine gives a mob: the hunters' own route
+// finder, found-only as a planner's errand is (spec 1.5 "Track");
+// advanceMobPath walks it.
+func aimRoute(m *mobs.Mob, roomId int) {
 	m.Path.Clear()
-	m.Command(mobs.PathtoCommand(true, strconv.Itoa(u.Character.RoomId)))
+	m.Command(mobs.PathtoCommand(true, strconv.Itoa(roomId)))
+}
+
+// RouteToLeader sends an NPC party member that is away from its leader toward
+// leaderRoomId (behaviortree's party_follow_leader, spec 1.7). It keeps no
+// record: the tree polls again whenever the member is idle. A member with a
+// step pending gets no route on top of it.
+func RouteToLeader(m *mobs.Mob, leaderRoomId int) {
+	if m == nil {
+		return
+	}
+	if _, busy := pending[Who{MobInstanceId: m.InstanceId}]; busy {
+		return
+	}
+	aimRoute(m, leaderRoomId)
 }
 
 // endTrack drops w's record and clears any route it queued (spec 1.5, as the

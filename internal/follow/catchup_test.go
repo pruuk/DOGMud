@@ -99,6 +99,18 @@ func helperEngaged(t *testing.T, m *mobs.Mob) {
 	require.True(t, m.Character.IsInCombat(), "fixture: the helper is fighting")
 }
 
+// Spec 1.5: no route goes on top of a pending step.
+func TestRouteToLeader_WaitsForAPendingStep(t *testing.T) {
+	_, m, _, _ := helperScene(t)
+	w := Who{MobInstanceId: m.InstanceId}
+	pending[w] = step{round: 1}
+	RouteToLeader(m, 2)
+	require.Empty(t, events.DrainQueuedInputsForTest(m.InstanceId), "a step is pending")
+	delete(pending, w)
+	RouteToLeader(m, 2)
+	require.Equal(t, []string{"pathto found 2"}, events.DrainQueuedInputsForTest(m.InstanceId))
+}
+
 // Spec 1.5a "Who": a charmed helper of a player leader that cannot walk keeps
 // a record (same code as party, answer 5); one that can walk, one behind a
 // mob leader and a companion do not.

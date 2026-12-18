@@ -341,6 +341,40 @@ func TestActPartyFollowLeader_AlreadyWithLeaderReturnsSuccess(t *testing.T) {
 	}
 }
 
+// Spec 3.13: an NPC party member tracks its leader by the engine's route,
+// which takes only the secret exits it has found.
+func TestActPartyFollowLeader_RouteIsFoundOnly(t *testing.T) {
+	fn := LookupAction("party_follow_leader")
+	t.Cleanup(seedTestRoom(t, 57, "TestZone"))
+
+	leader := &mobs.Mob{MobId: 2, InstanceId: 5101, HomeRoomId: 57}
+	leader.Character.RoomId = 57
+	leader.Character.Conditions = conditions.New()
+	mobs.SetInstanceForTest(5101, leader)
+	t.Cleanup(func() { mobs.SetInstanceForTest(5101, nil) })
+	member := &mobs.Mob{MobId: 1, InstanceId: 5009, HomeRoomId: 58}
+	member.Character.RoomId = 58
+	member.Character.Conditions = conditions.New()
+	mobs.SetInstanceForTest(5009, member)
+	t.Cleanup(func() { mobs.SetInstanceForTest(5009, nil) })
+
+	p := parties.NewByActor(&actions.MobActor{Mob: leader, Room: rooms.LoadRoom(57)})
+	if p == nil {
+		t.Fatal("NewByActor returned nil for the leader")
+	}
+	t.Cleanup(func() { p.Dissolve("test-cleanup") })
+	p.AddActor(&actions.MobActor{Mob: member})
+	events.DrainQueuedInputsForTest(5009)
+
+	if result := fn(nil, &EvalContext{InstanceId: 5009, RoomId: 58}); result != Success {
+		t.Fatalf("expected Success, got %v", result)
+	}
+	got := events.DrainQueuedInputsForTest(5009)
+	if len(got) != 1 || got[0] != "pathto found 57" {
+		t.Errorf("expected one found-only route to room 57, got %q", got)
+	}
+}
+
 // ─── party_assist_target ─────────────────────────────────────────────────────
 
 func TestActPartyAssistTarget_NoPartyReturnsFailure(t *testing.T) {
