@@ -250,57 +250,27 @@ func handleAlphaDeathWithScatter(deadMob *Mob, roomMobIds []int, scatterRounds i
 	}
 }
 
-// MovePackFollowers moves all followers of the given alpha mob through
-// the specified exit. Called after the alpha successfully moves.
-// Caller must check PackRoamingEnabled() before calling.
+// PackmateMayStep reports whether a packmate may step after its wandering
+// alpha (internal/follow's StepPack asks it). One that may not stays behind
+// and leaves the pack.
 //
-// canStep reports whether a follower can pay for the step (movement parity
-// 4b). It is a parameter because this package cannot import internal/actions,
-// which prices steps. nil means every follower can. A follower that cannot
-// stays behind and leaves the pack, exactly as one over its wander budget
-// does.
-func MovePackFollowers(alphaMob *Mob, exitName string, oldRoomMobIds []int, canStep func(*Mob) bool) {
-	if alphaMob == nil {
-		return
+// canStep reports whether it can pay for the step (movement parity 4b). It is
+// a parameter because this package cannot import internal/actions, which
+// prices steps. nil means it can.
+//
+// MaxWander 0 means "never wanders", as in mobcommands/wander.go. The budget
+// check cannot express it: WanderCount > MaxWander is false at 0 > 0, so a
+// mob authored to stay put was dragged out by its alpha, sent home by the
+// idle handler, and dragged out again.
+func PackmateMayStep(mob *Mob, canStep func(*Mob) bool) bool {
+	if mob == nil {
+		return false
 	}
-
-	for _, instId := range oldRoomMobIds {
-		mob := GetInstance(instId)
-		if mob == nil || mob.InstanceId == alphaMob.InstanceId {
-			continue
-		}
-
-		if mob.PackAlphaId != alphaMob.InstanceId {
-			continue
-		}
-
-		// MaxWander 0 means "never wanders". This mirrors the explicit guard in
-		// mobcommands/wander.go ("If MaxWander is zero, they don't wander").
-		// The budget check below CANNOT express it: that tests
-		// WanderCount > MaxWander, and 0 > 0 is false, so a mob authored to
-		// stay put was dragged along by its alpha anyway.
-		//
-		// The symptom was an oscillation rather than a single displacement --
-		// dragged out, `pathto home` from the idle handler once WanderCount
-		// exceeded the budget, WanderCount reset to 0 on arriving home, then
-		// eligible to be dragged out again.
-		if mob.MaxWander == 0 {
-			mob.PackAlphaId = 0
-			continue
-		}
-
-		// Check MaxWander limit
-		if mob.MaxWander > -1 && mob.WanderCount > mob.MaxWander {
-			mob.PackAlphaId = 0
-			continue
-		}
-
-		if canStep != nil && !canStep(mob) {
-			mob.PackAlphaId = 0
-			continue
-		}
-
-		mob.WanderCount++
-		mob.Command("go " + exitName)
+	if mob.MaxWander == 0 ||
+		(mob.MaxWander > -1 && mob.WanderCount > mob.MaxWander) ||
+		(canStep != nil && !canStep(mob)) {
+		mob.PackAlphaId = 0
+		return false
 	}
+	return true
 }

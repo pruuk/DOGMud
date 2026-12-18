@@ -215,6 +215,24 @@ func TestActPartyRespondToHelp_NoHelpRoomReturnsFailure(t *testing.T) {
 	}
 }
 
+// A help call's route is a plain `pathto`: the follow engine drops only
+// found-only routes when a member is stepped along with its leader.
+func TestActPartyRespondToHelp_RouteIsPlain(t *testing.T) {
+	t.Cleanup(seedTestRoom(t, 59, "TestZone"))
+	_, p := makePartyMob(t, 5010, 59)
+	p.HelpRoomId = 60
+	events.DrainQueuedInputsForTest(5010)
+
+	fn := LookupAction("party_respond_to_help")
+	if result := fn(nil, &EvalContext{InstanceId: 5010, RoomId: 59}); result != Success {
+		t.Fatalf("expected Success, got %v", result)
+	}
+	got := events.DrainQueuedInputsForTest(5010)
+	if len(got) != 1 || got[0] != "pathto 60" {
+		t.Errorf("expected one plain route to room 60, got %q", got)
+	}
+}
+
 func TestActPartyRespondToHelp_AlreadyAtHelpRoomNoTargetReturnsFailure(t *testing.T) {
 	// On arrival at the rally room the responder tries to engage a hostile
 	// player in the room (synchronous SetAggro). When the room has no
@@ -338,6 +356,40 @@ func TestActPartyFollowLeader_AlreadyWithLeaderReturnsSuccess(t *testing.T) {
 	ctx := &EvalContext{InstanceId: 5008, RoomId: 56}
 	if result := fn(nil, ctx); result != Success {
 		t.Errorf("expected Success when member already in leader's room, got %v", result)
+	}
+}
+
+// Spec 3.13: an NPC party member tracks its leader by the engine's route,
+// which takes only the secret exits it has found.
+func TestActPartyFollowLeader_RouteIsFoundOnly(t *testing.T) {
+	fn := LookupAction("party_follow_leader")
+	t.Cleanup(seedTestRoom(t, 57, "TestZone"))
+
+	leader := &mobs.Mob{MobId: 2, InstanceId: 5101, HomeRoomId: 57}
+	leader.Character.RoomId = 57
+	leader.Character.Conditions = conditions.New()
+	mobs.SetInstanceForTest(5101, leader)
+	t.Cleanup(func() { mobs.SetInstanceForTest(5101, nil) })
+	member := &mobs.Mob{MobId: 1, InstanceId: 5009, HomeRoomId: 58}
+	member.Character.RoomId = 58
+	member.Character.Conditions = conditions.New()
+	mobs.SetInstanceForTest(5009, member)
+	t.Cleanup(func() { mobs.SetInstanceForTest(5009, nil) })
+
+	p := parties.NewByActor(&actions.MobActor{Mob: leader, Room: rooms.LoadRoom(57)})
+	if p == nil {
+		t.Fatal("NewByActor returned nil for the leader")
+	}
+	t.Cleanup(func() { p.Dissolve("test-cleanup") })
+	p.AddActor(&actions.MobActor{Mob: member})
+	events.DrainQueuedInputsForTest(5009)
+
+	if result := fn(nil, &EvalContext{InstanceId: 5009, RoomId: 58}); result != Success {
+		t.Fatalf("expected Success, got %v", result)
+	}
+	got := events.DrainQueuedInputsForTest(5009)
+	if len(got) != 1 || got[0] != "pathto found 57" {
+		t.Errorf("expected one found-only route to room 57, got %q", got)
 	}
 }
 

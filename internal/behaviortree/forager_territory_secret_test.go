@@ -37,7 +37,7 @@ func TestNpcWanderTerritoryNeighbor_SkipsAnUnfoundSecretExit(t *testing.T) {
 
 	mob.Character.LearnSecretExit(1, "north")
 	npcWanderTerritoryNeighbor(profile, mob, ctx)
-	if got := events.DrainQueuedInputsForTest(inst); len(got) != 1 || got[0] != "north" {
+	if got := events.DrainQueuedInputsForTest(inst); len(got) != 1 || got[0] != "go north" {
 		t.Fatalf("queued %v, want the found north", got)
 	}
 }

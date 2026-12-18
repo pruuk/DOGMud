@@ -212,7 +212,7 @@ NPC parties coordinate group behavior across multiple mobs (movement, combat tar
 | `party_ensure_npc_party` | `leader_mob_id` (int), `home_room_id` (int) | Idempotent party creation/join. Place at the start of NPC party-member behavior trees so the party exists by the time later party_* actions run. If the designated leader mob is loaded, joins its party; otherwise the caller forms a new party as interim leader. |
 | `party_call_help` | none | Marks the party's HelpRoomId to the caller's current room and fires `PartyHelpRequested` event. Used by lookouts on intruder spot AND by any member needing reinforcements. |
 | `party_respond_to_help` | none | Navigates the caller one step toward `party.HelpRoomId`. Returns Success if already there. |
-| `party_follow_leader` | none | Default movement: navigates one step toward the leader's room. Returns Success if already in same room. |
+| `party_follow_leader` | none | Default movement: routes to the leader's room, taking only the secret exits the mob has found. Returns Success without moving while the mob runs a patrol. Returns Success if already in same room. |
 | `party_assist_target` | none | Sets the caller's combat aggro to match the leader's current target. Returns Failure if leader isn't in combat. |
 | `party_flee_to_room` | `room_id` (int) | All party members navigate one step toward `room_id` (typically `party.HomeRoomId`). Triggered by leader-side btree on group-pressure threshold. |
 | `party_at_home_stand` | none | If caller is at `party.HomeRoomId`, sets a `party_standing` BehaviorState flag to suppress flee branches in subsequent btree evaluation. Used at the camp/home for last-stand behavior. |

@@ -241,17 +241,15 @@ The `internal/mobcommands` package implements the AI command system for non-play
 - **Quote before issuing** (movement parity 4b): `Wander` calls
   `actions.QuoteMobStep(mob, exitName)` before committing to a step; an
   unaffordable step is neither taken nor counted against `WanderCount`, and
-  pack followers moved through the same exit are each gated the same way
-  (`mobs.MovePackFollowers`'s `canStep` argument — see
-  `internal/mobs/context.md`).
+  packmates sent through the same exit (`follow.StepPack`) are each gated the
+  same way (its `canStep` argument). Telemetry counts each one sent.
 - **Secret exits** (#781, owner ruling 13): wandering is the mob's own choice,
   so `wander`, `wander loot`, `wander players` (`wanderCandidates`) and the
   random fallback (`pickWanderExit`, `Room.GetRandomKnownExit`) take a secret
   exit only once the mob found it (`Room.PermanentExitsKnownTo`, the rooms
-  known-exit rule, mutators resolved once per call). Packmates moved behind
-  the alpha learn a secret exit it took (`packFollowerStep`, the `canStep`
-  closure, calls `actions.LearnSecretExitFollowing` only when
-  `Room.IsSecretExit`, asked once per alpha step).
+  known-exit rule, mutators resolved once per call). Packmates stepped
+  behind the alpha learn a secret exit it took (the follow engine's step asks
+  `actions.NPCMayFollowThrough`).
 - `pathto found` stores the flag with the path (`mob.Path.SetPath(path,
   foundOnly)`), so a displaced mob's re-path stays found-only.
 - Seen use teaches (#781, owner ruling 15): `Go`'s "tries to go the <exit>
@@ -271,7 +269,8 @@ The `internal/mobcommands` package implements the AI command system for non-play
   exit (`mapper.GetPathKnown` with `mapper.AnySecretExit`, the same route as
   `mapper.GetPath`).
 - `pathto found <ids>` (the word is `mobs.PathtoFoundOnly`) is a planner's
-  errand, sent by `behaviortree.RunGoalPlanner`: the route takes only the
+  errand, sent by `behaviortree.RunGoalPlanner`, or a follower's way back to
+  its leader, sent by `internal/follow`: the route takes only the
   secret exits this mob found (`mapper.SecretExitsKnownTo`). `pathtoTargets`
   reads the words first (ids, `foundOnly`, and `homeOnly`, the one-target
   `home` route `home-impossible` is about, marked or not); `mobs.PathtoCommand`

@@ -317,13 +317,13 @@ func TestTickPackRoaming_RespectsMaxSize(t *testing.T) {
 	assert.Equal(t, 1, followCount, "only 1 follower should be in pack")
 }
 
-// ─── MovePackFollowers ─────────────────────────────────────────────────────
+// ─── PackmateMayStep ───────────────────────────────────────────────────────
 
-func TestMovePackFollowers_NilAlpha(t *testing.T) {
-	MovePackFollowers(nil, "north", []int{100}, nil)
+func TestPackmateMayStep_NilPackmate(t *testing.T) {
+	assert.False(t, PackmateMayStep(nil, nil))
 }
 
-func TestMovePackFollowers_MaxWanderBreaksOff(t *testing.T) {
+func TestPackmateMayStep_MaxWanderBreaksOff(t *testing.T) {
 	cleanup := seedRegistry()
 	defer cleanup()
 
@@ -341,13 +341,12 @@ func TestMovePackFollowers_MaxWanderBreaksOff(t *testing.T) {
 	mobInstances[200] = alpha
 	mobInstances[201] = follower
 
-	MovePackFollowers(alpha, "north", []int{200, 201}, nil)
-
+	assert.False(t, PackmateMayStep(follower, nil), "over its wander budget")
 	assert.Equal(t, 0, follower.PackAlphaId, "should break off due to MaxWander")
 }
 
 // A MaxWander:0 mob means "never wanders" -- wander.go enforces that with an
-// explicit `if mob.MaxWander == 0` guard. MovePackFollowers had no such guard,
+// explicit `if mob.MaxWander == 0` guard. PackmateMayStep had no such guard,
 // only `WanderCount > MaxWander`, and 0 > 0 is FALSE. So a mob authored to stay
 // put was dragged along by its pack alpha anyway.
 //
@@ -364,12 +363,7 @@ func TestMovePackFollowers_MaxWanderBreaksOff(t *testing.T) {
 // carry maxwander: 0 AND a group tag, including named shopkeepers and quest
 // NPCs, and pack formation has no hostility gate -- any two same-group mobs
 // sharing a room can form a pack.
-//
-// WanderCount is asserted rather than the emitted command because
-// `mob.WanderCount++` is the line immediately preceding `mob.Command("go ...")`
-// -- reaching one means reaching the other -- and Command() pushes to the global
-// event queue, which a unit test cannot observe cleanly.
-func TestMovePackFollowers_MaxWanderZeroNeverFollows(t *testing.T) {
+func TestPackmateMayStep_MaxWanderZeroNeverFollows(t *testing.T) {
 	cleanup := seedRegistry()
 	defer cleanup()
 
@@ -388,10 +382,7 @@ func TestMovePackFollowers_MaxWanderZeroNeverFollows(t *testing.T) {
 	mobInstances[200] = alpha
 	mobInstances[201] = follower
 
-	MovePackFollowers(alpha, "north", []int{200, 201}, nil)
-
-	assert.Equal(t, 0, follower.WanderCount,
-		"MaxWander:0 follower must not be dragged along by its alpha")
+	assert.False(t, PackmateMayStep(follower, nil))
 	assert.Equal(t, 0, follower.PackAlphaId,
 		"MaxWander:0 follower should break off the pack rather than stay bound to it")
 }
@@ -399,7 +390,7 @@ func TestMovePackFollowers_MaxWanderZeroNeverFollows(t *testing.T) {
 // Guard the ordinary case still works: a follower with wander budget remaining
 // DOES follow. Without this, the fix above could be satisfied by breaking pack
 // movement entirely.
-func TestMovePackFollowers_WithBudgetStillFollows(t *testing.T) {
+func TestPackmateMayStep_WithBudgetStillFollows(t *testing.T) {
 	cleanup := seedRegistry()
 	defer cleanup()
 
@@ -417,15 +408,13 @@ func TestMovePackFollowers_WithBudgetStillFollows(t *testing.T) {
 	mobInstances[200] = alpha
 	mobInstances[201] = follower
 
-	MovePackFollowers(alpha, "north", []int{200, 201}, nil)
-
-	assert.Equal(t, 1, follower.WanderCount, "follower with budget should have moved")
+	assert.True(t, PackmateMayStep(follower, nil), "follower with budget may step")
 	assert.Equal(t, 200, follower.PackAlphaId, "and should still be in the pack")
 }
 
 // Movement parity 4b: each follower pays its own step. One that cannot stays
-// behind and leaves the pack, rather than counting a wander it never walked.
-func TestMovePackFollowers_TiredFollowerStaysBehind(t *testing.T) {
+// behind and leaves the pack.
+func TestPackmateMayStep_TiredFollowerStaysBehind(t *testing.T) {
 	cleanup := seedRegistry()
 	defer cleanup()
 
@@ -443,8 +432,6 @@ func TestMovePackFollowers_TiredFollowerStaysBehind(t *testing.T) {
 	mobInstances[200] = alpha
 	mobInstances[201] = follower
 
-	MovePackFollowers(alpha, "north", []int{200, 201}, func(*Mob) bool { return false })
-
+	assert.False(t, PackmateMayStep(follower, func(*Mob) bool { return false }))
 	assert.Equal(t, 0, follower.PackAlphaId, "a follower that cannot step leaves the pack")
-	assert.Equal(t, 0, follower.WanderCount, "a step never taken is not counted")
 }

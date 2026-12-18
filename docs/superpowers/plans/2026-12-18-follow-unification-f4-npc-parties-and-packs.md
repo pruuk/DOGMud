@@ -50,6 +50,7 @@
 | Telemetry counts the number `StepPack` returns, in `wander` | `ambient` stays out of `internal/follow`; a fighter that stayed is not counted | None |
 | `party_flee_to_room` and `party_respond_to_help` keep the every-exit `pathto` | Neither follows a leader; the spec names only `party_follow_leader` | Two call sites |
 | A member with a step pending gets no route on top of it | Spec 1.5, the companions' rule | The route would turn it around |
+| An NPC party member's exit is looked up from the room its leader reached (`FollowExitTo`), as for every other kind; the pull resent the leader's own exit name (row added after the code review) | One exit rule. Of 1,307 rooms two have two exits to the same room (6428 and 6435, the Foldweave), none locked | Only the direction in the leave line differs |
 | No catch-up record for NPC parties or packs | Spec 1.5a: player leaders only. The caravan polls for itself | None |
 
 ## Owner answers at plan review (2026-12-18)

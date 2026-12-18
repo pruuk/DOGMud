@@ -6,6 +6,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/ambient"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/exit"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/stretchr/testify/require"
@@ -17,6 +18,7 @@ import (
 func wanderTelemetryFixture(t *testing.T) (*mobs.Mob, *rooms.Room) {
 	t.Helper()
 	t.Cleanup(seedAllRegistries())
+	t.Cleanup(follow.ResetForTest()) // a pack step leaves a pending record
 	cfg := configs.GetConfig()
 	cfg.Balance.AmbientTelemetry = true
 	cfg.Balance.PackRoamingEnabled = true
@@ -72,18 +74,24 @@ func TestWanderTelemetry_NoStepCountsNothing(t *testing.T) {
 }
 
 // A pack alpha's wander counts the alpha and each follower that goes with
-// it; a follower that cannot pay its step stays behind and is not counted.
+// it; a follower that cannot pay its step stays behind and is not counted,
+// and with pack roaming off no follower goes.
 func TestWanderTelemetry_PackFollowersCountWhenTheyMove(t *testing.T) {
 	for _, tc := range []struct {
 		name            string
 		followerStamina int
+		roaming         bool
 		want            int
 	}{
-		{"follower goes too", 100, 2},
-		{"exhausted follower stays", 0, 1},
+		{"follower goes too", 100, true, 2},
+		{"exhausted follower stays", 0, true, 1},
+		{"pack roaming off", 100, false, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			alpha, room := wanderTelemetryFixture(t)
+			cfg := configs.GetConfig()
+			cfg.Balance.PackRoamingEnabled = configs.ConfigBool(tc.roaming)
+			configs.SetConfigForTest(t, cfg)
 			alpha.IsPackAlpha = true
 			f := mobs.GetInstance(200)
 			require.NotNil(t, f)

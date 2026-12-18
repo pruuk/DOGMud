@@ -4,11 +4,10 @@
 
 `internal/follow` is the one engine that moves a character because someone
 else moved. It replaced `modules/follow` and Go's own party loop (spec
-`docs/superpowers/specs/2026-12-14-follow-unification-design.md`). F1a steps
-two kinds, `follow <name>` and party. F2a adds charmed (a hired helper) and F2b
-adds companion, and F3a adds shadow. The other kinds (NPC party, pack) are
-listed by `FollowersOf` and `LeaderOf` but not stepped on a walk yet: F4
-moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's companions.
+`docs/superpowers/specs/2026-12-14-follow-unification-design.md`). It
+moves all seven kinds. Six step after their leader's walk; a pack steps only
+when its alpha wanders (`StepPack`). On a flee, only `fleeFollowers` steps
+anyone: the fleer's companions.
 
 ## Files and exported surface
 
@@ -28,6 +27,9 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
 - `step.go`: `OnRoomChange`, the step rule (`stepAfter`, then `shadowArrival`); `StepRefused(w)`, which clears a
   follower's pending step when a `Go` ends without moving. Private
   `stepFollower` and `dispatchStep`.
+- `pack.go`: `StepPack(alpha, room, exitName, toRoomId, canStep)`, called by
+  `mobcommands.Wander` right after it queues the alpha's own go; returns how
+  many packmates were sent. `mobs.PackmateMayStep` decides who may go.
 - `follow.go`: `FollowUser` and `FollowMob`, the bodies of the `follow`
   command (`usercommands.Follow` and `mobcommands.Follow` are shells over
   them); `PartyLostLine`, the line a party member reads when it cannot see its
@@ -49,8 +51,11 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
   one-room `catchUps`. `tracks` holds one record per companion (owner and
   start round; memory only). `startTrack` is the one catch-up start: it keeps
   an existing record's start round, skips a companion with a pending step or
-  one the bonded module drives, and queues the route
-  (`mobs.PathtoCommand(true, ownerRoom)`, walked by `advanceMobPath`).
+  one the bonded module drives, and queues the route with `aimRoute`
+  (`mobs.PathtoCommand(true, room)`, walked by `advanceMobPath`).
+  `RouteToLeader(m, room)` is `aimRoute` for an NPC party member away from its
+  leader (`behaviortree`'s `party_follow_leader`): no record, since the tree
+  polls again when the member is idle, and nothing on top of a pending step.
   `sweepTracks` (each `NewRound`, after `sweepCatchUps`) ends a record when the
   owner is offline or dead, the mob is gone, `isCompanionOf` fails, the bonded
   module drives it, `HoldPosition` holds it or it is with its owner; rejoins it once
@@ -74,7 +79,15 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
   `isCompanionOf`, held or not, fighting or not), as kind companion, with no
   catch-up.
 - `steppedKinds` holds the kinds `stepFollower` moves on a walk: shadow,
-  follow, party, companion and charmed.
+  follow, party, companion, charmed and npc-party. `KindPack` is left out on
+  purpose: packmates step only from `StepPack`, or a pack would chase its
+  alpha through hunts and flights.
+- An NPC party member or a packmate in a fight stays (`staysToFight`), with no
+  catch-up: those are for followers of a player. A member stepped along drops
+  any found-only route it holds (its way back to the leader, or a goal
+  planner's errand, which is planned again); a plain `pathto` is kept.
+- A mob's step is sent as `go <exit>` (`mobs.GoCommand`), since a mob command
+  with the exit's name would win over the exit. A player's is the bare exit.
 - Kind charmed is stepped on a walk by `stepFollower` (`steppedKinds`). A
   charmed helper that is fighting is not dispatched; it gets a catch-up
   record instead and goes after its player once it is no longer fighting.
@@ -96,8 +109,8 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
   (`ConditionsTriggered`) and on each `NewRound` (the backstop for states that
   raise no event). Followers of a player leader only: kinds follow and party
   (players) and charmed (mobs, `mayCatchUp`; no line is sent for a helper, and
-  `canWalk` asks `actions.MobMoveBlock` plus `staysToFight`, the charmed
-  kind's fight rule `stepFollower` asks too). A helper's catch-up asks
+  `canWalk` asks `actions.MobMoveBlock` plus `staysToFight`, the
+  fight rule `stepFollower` asks too). A helper's catch-up asks
   `actions.NPCMayFollowThrough` at dispatch, so it learns a secret exit it
   takes then (ruling 13); a refusal drops the record and keeps the link. A
   shadower, player or mob, gets one too while its quarry has never sensed it
@@ -229,7 +242,7 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
 
 - Fork guard: `internal/guards/follow_fork_guard_test.go` fails if a follow
   path forks out of this package again (deleted names, who sends a step, one
-  dispatch function plus `startTrack`'s `mobs.PathtoCommand` route as the only
+  dispatch function plus `aimRoute`'s `mobs.PathtoCommand` route as the only
   commands, who places a mob, where causes are named, that hooks
   registers the engine, that the mover's refusals live only in
   `actions.PlayerMoveBlock`, that no charmed or companion loop outside this

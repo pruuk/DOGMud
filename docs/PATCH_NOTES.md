@@ -8,6 +8,13 @@
 - If you are shadowing someone who has never sensed you and you could not
   move when they left, you now go after them if they stop in the next room.
 - When your shadow ends, you read one line saying why, not two.
+- Companions and hired helpers now follow you through Thornwall's portal
+  back to the Pothole Coulee.
+- When the leader of a group of bandits or guards flees, the rest are no
+  longer pulled along with it. Caravan guards walk back to their leader
+  later, once they have nothing else to do.
+- A pack animal you are fighting no longer wanders off with its pack in
+  the middle of the fight.
 
 ## 2026-12-16 (follow)
 

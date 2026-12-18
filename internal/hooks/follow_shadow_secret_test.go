@@ -60,7 +60,11 @@ func TestFollowShadow_SecretExit(t *testing.T) {
 
 			got := s.queued(tc.sly)
 			if tc.follow {
-				require.Equal(t, []string{"north"}, got, "the shadower steps after its quarry")
+				step := "go north" // a mob's step is `go <exit>`
+				if tc.sly == shadowPlayer {
+					step = "north" // a player types the bare exit
+				}
+				require.Equal(t, []string{step}, got, "the shadower steps after its quarry")
 				require.True(t, c.KnowsSecretExit(shadowRoomA, "north"), "the shadower learned the exit")
 				require.False(t, shadowEnded(c), "the shadow goes on")
 				return

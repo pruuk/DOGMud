@@ -82,8 +82,8 @@ func Pathto(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 		return true, nil
 	}
 
-	// A planner's errand (`pathto found ...`) takes only the secret exits
-	// this mob found; any other pathto is a scripted route and takes them all
+	// A planner's errand or a follower's way back to its leader
+	// (`pathto found ...`) takes only the secret exits this mob found; any other pathto is a scripted route and takes them all
 	// (#781, owner ruling 13).
 	var known mapper.SecretExitKnown = mapper.AnySecretExit
 	knownCount := 0

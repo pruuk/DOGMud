@@ -234,8 +234,8 @@ func TestGo_FollowersLearnTheSecretExitTheLeaderTakes(t *testing.T) {
 	require.True(t, member.Character.KnowsSecretExit(1, "north"), "the party member walked behind the leader")
 	require.Contains(t, events.DrainQueuedUserInputsForTest(2), "north", "the member's follow step is queued")
 	// Run the charmed mob's queued step as the world would, then ask.
-	require.Equal(t, []string{"north"}, events.DrainQueuedInputsForTest(100), "the engine queued the charmed mob's step")
-	_, err = mobcommands.TryCommand("north", "", 100)
+	require.Equal(t, []string{"go north"}, events.DrainQueuedInputsForTest(100), "the engine queued the charmed mob's step")
+	_, err = mobcommands.TryCommand("go", "north", 100)
 	require.NoError(t, err)
 	require.Equal(t, 2, companion.Character.RoomId, "the charmed mob walked behind its owner")
 	require.True(t, companion.Character.KnowsSecretExit(1, "north"), "the charmed mob learned the exit it followed through")

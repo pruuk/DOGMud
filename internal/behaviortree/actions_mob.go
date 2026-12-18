@@ -320,7 +320,7 @@ func actGoToCallerRoom(params map[string]any, ctx *EvalContext) Result {
 	if !actions.QuoteMobStep(self, exitName).OK() {
 		return Failure
 	}
-	self.Command(fmt.Sprintf("go %s", exitName))
+	self.Command(mobs.GoCommand(exitName))
 	return Success
 }
 
@@ -365,7 +365,7 @@ func actMove(params map[string]any, ctx *EvalContext) Result {
 	if !actions.QuoteMobStep(mob, direction).OK() {
 		return Failure
 	}
-	mob.Command("go " + direction)
+	mob.Command(mobs.GoCommand(direction))
 	return Success
 }
 

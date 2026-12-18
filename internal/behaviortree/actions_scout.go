@@ -215,7 +215,7 @@ func actMoveTowardTracked(params map[string]any, ctx *EvalContext) Result {
 
 	// Dispatch `go <direction>` via the engine command pipeline.
 	ambient.CountMove(room.RoomId, ambient.MoveTrack)
-	mob.Command("go " + dir)
+	mob.Command(mobs.GoCommand(dir))
 	return Success
 }
 

@@ -11,6 +11,8 @@ package behaviortree
 // the pathto mob command calls mapper.GetPath + mob.Path.SetPath, and the
 // mob's walk loop follows the path over subsequent ticks. This is consistent
 // with how MobIdle_HandleIdleMobs.go and go.go do mob navigation.
+// party_follow_leader asks internal/follow for its route, which takes only
+// the secret exits the mob found.
 //
 // Aggro mirroring: targeting.Commit copies both UserId and
 // MobInstanceId from the leader's Aggro struct, keeping combat target parity.
@@ -21,6 +23,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/factions"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -282,9 +285,10 @@ func actPartyFollowLeader(params map[string]any, ctx *EvalContext) Result {
 	if ctx.RoomId == leaderRoomId {
 		return Success
 	}
-	if !moveMobTowardRoom(ctx.InstanceId, leaderRoomId) {
+	if self == nil {
 		return Failure
 	}
+	follow.RouteToLeader(self, leaderRoomId)
 	return Success
 }
 

@@ -1256,7 +1256,7 @@ func TestCompanionWalk_WalksInAfterItsOwner(t *testing.T) {
 
 	ownerTypes(t, owner, "east")
 	require.Equal(t, 2, owner.Character.RoomId, "fixture: the Owner walked")
-	require.Equal(t, []string{"east"}, queuedMobInputs(200), "one step, from the engine")
+	require.Equal(t, []string{"go east"}, queuedMobInputs(200), "one step, from the engine")
 	require.True(t, follow.HasPendingStepForTest(wolfWho))
 	pumpCompanions(t)
 
@@ -1400,7 +1400,7 @@ func TestCompanionWalk_AFastSecondWalkStartsNoRecordWhileTheStepIsPending(t *tes
 	ownerTypes(t, owner, "east")
 	require.Equal(t, 3, owner.Character.RoomId, "fixture: the Owner walked on")
 	require.False(t, follow.HasTrackForTest(wolfWho), "no record while its step is pending")
-	require.Equal(t, []string{"east"}, queuedMobInputs(200), "still the one step, no route on top of it")
+	require.Equal(t, []string{"go east"}, queuedMobInputs(200), "still the one step, no route on top of it")
 
 	pumpCompanions(t)
 	require.Equal(t, 2, wolf.Character.RoomId, "its step landed one room behind")
@@ -1556,7 +1556,7 @@ func TestCompanionWalk_AnUnheldFightingCompanionFleesOnce(t *testing.T) {
 	require.NoError(t, rooms.MoveToRoomBy(owner.UserId, 2, events.CauseFlee))
 	runRoomChangesOnly()
 	require.Equal(t, 1, wolf.Character.RoomId, "nothing carried it inside the move")
-	require.Equal(t, []string{"east"}, queuedMobInputs(200), "the engine's flee step, once")
+	require.Equal(t, []string{"go east"}, queuedMobInputs(200), "the engine's flee step, once")
 	pumpCompanions(t)
 	requireWolfOnlyIn(t, wolf, 2)
 	require.False(t, follow.HasPendingStepForTest(wolfWho))
@@ -1815,7 +1815,7 @@ func TestCompanionCarry_AStaleQueuedStepDoesNotLeadItAway(t *testing.T) {
 	require.True(t, hasWolfRoute(wolf), "fixture: a route is queued")
 
 	idleRoundNoPump()
-	require.Equal(t, []string{"west"}, queuedMobInputs(200), "premise: the walker queued its step")
+	require.Equal(t, []string{"go west"}, queuedMobInputs(200), "premise: the walker queued its step")
 
 	require.NoError(t, rooms.MoveToRoom(owner.UserId, 2))
 	runRoomChangesOnly()

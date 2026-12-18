@@ -2,11 +2,11 @@ package mobcommands
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/ambient"
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -61,25 +61,6 @@ func wanderCandidates(room *rooms.Room, mover *characters.Character, wants func(
 		out = append(out, exitName)
 	}
 	return out
-}
-
-// packFollowerStep is MovePackFollowers' canStep for packmates following their
-// alpha through exitName of room: each pays its own step (movement parity 4b),
-// and one that goes learns a secret exit the alpha took (#781, ruling 2's NPC
-// analogue, D17). Whether the exit is secret is asked once per alpha step, so
-// an open exit costs the followers nothing more.
-func packFollowerStep(room *rooms.Room, exitName string) func(f *mobs.Mob) bool {
-	secretExit := room.IsSecretExit(exitName)
-	return func(f *mobs.Mob) bool {
-		if !actions.QuoteMobStep(f, exitName).OK() {
-			return false
-		}
-		if secretExit {
-			actions.LearnSecretExitFollowing(&f.Character, room, exitName)
-		}
-		ambient.CountMove(room.RoomId, ambient.MoveIdle)
-		return true
-	}
 }
 
 func Wander(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
@@ -138,22 +119,21 @@ func Wander(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 					return true, nil
 				}
 
-				// Stage 42.8: Capture mob list before alpha moves (for follower movement)
-				var preMoveRoomMobs []int
-				if mob.IsPackAlpha && mobs.PackRoamingEnabled() {
-					preMoveRoomMobs = room.GetMobs(rooms.FindAll)
-				}
-
 				mob.WanderCount++
 				ambient.CountMove(room.RoomId, ambient.MoveIdle)
-				mob.Command(fmt.Sprintf("go %s", exitName))
+				mob.Command(mobs.GoCommand(exitName))
 
-				// Stage 42.8: Move pack followers through the same exit. Each
-				// pays its own step. canStep is MovePackFollowers' last check
-				// before it moves a follower, so a true here is a follower
-				// that goes, and telemetry counts it.
-				if mob.IsPackAlpha && len(preMoveRoomMobs) > 0 {
-					mobs.MovePackFollowers(mob, exitName, preMoveRoomMobs, packFollowerStep(room, exitName))
+				// Pack roaming: packmates go after their alpha through the
+				// same exit. The alpha's own go is queued, not run, so they
+				// all still stand here. Each pays its own step (movement
+				// parity 4b), and telemetry counts each one sent.
+				if mob.IsPackAlpha && mobs.PackRoamingEnabled() {
+					sent := follow.StepPack(mob, room, exitName, roomId, func(f *mobs.Mob) bool {
+						return actions.QuoteMobStep(f, exitName).OK()
+					})
+					for range sent {
+						ambient.CountMove(room.RoomId, ambient.MoveIdle)
+					}
 				}
 
 			}

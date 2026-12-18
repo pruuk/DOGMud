@@ -8,7 +8,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/exit"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
-	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/targeting"
@@ -82,8 +81,8 @@ func ClearRoomAggroOnDeparture(room *rooms.Room, departingInstanceId int) {
 // (hooks.handleMobFlee) both end here. It first stops a craft or salvage
 // (InterruptWorkOnMove, #512), then drops aggro the old room held on the
 // mob, narrates the exit and the entry (sight-gated, with a sound fallback),
-// plays the movement sounds, and pulls an NPC party's idle members after
-// their leader.
+// and plays the movement sounds. Followers are stepped by internal/follow,
+// from the RoomChange this move queues.
 //
 // sneaking is the mover's sneaking state, read by the caller before the move
 // via MobIsSneaking (mirroring the derivation usercommands.Go reads a
@@ -142,48 +141,4 @@ func RelocateMob(mob *mobs.Mob, from *rooms.Room, exitName string, dest *rooms.R
 
 	from.PlaySound(`room-exit`, `movement`)
 	dest.PlaySound(`room-enter`, `movement`)
-
-	pullMobPartyThrough(mob, from, exitName)
-}
-
-// pullMobPartyThrough re-issues the leader's exit on every idle NPC party
-// member still in the old room. In-combat members stay in their fight.
-func pullMobPartyThrough(leader *mobs.Mob, from *rooms.Room, exitName string) {
-	// NPC party coupled movement: if this mob is leading an NPC party,
-	// queue the same exit command on every party-member mob still in
-	// the old room. Mirrors the player-party follow logic in
-	// internal/usercommands/go.go (a leader's movement command is
-	// re-issued on each member in the same room). Without this,
-	// follower mobs lag many rounds behind because they only re-target
-	// via the polling party_follow_leader btree action.
-	//
-	// Skip in-combat followers: a follower with non-nil Aggro is
-	// engaged with a target. Following the leader out of the room
-	// would break combat and let the attacker disengage. The patrol
-	// executor pauses the leader during combat so the leader
-	// shouldn't be moving anyway, but defensive in case a path step
-	// from a previous tick is in flight.
-	if p := parties.GetByMobInstanceId(leader.InstanceId); p != nil {
-		if p.Leader != nil && p.Leader.GetMobInstanceId() == leader.InstanceId {
-			for _, member := range p.Members {
-				memberInstId := member.GetMobInstanceId()
-				if memberInstId == 0 || memberInstId == leader.InstanceId {
-					continue
-				}
-				memberMob := mobs.GetInstance(memberInstId)
-				if memberMob == nil {
-					continue
-				}
-				// Only follow if the member is in the leader's old room.
-				if memberMob.Character.RoomId != from.RoomId {
-					continue
-				}
-				// Don't drag in-combat members out of their fight.
-				if memberMob.Character.IsInCombat() {
-					continue
-				}
-				memberMob.Command(exitName)
-			}
-		}
-	}
 }

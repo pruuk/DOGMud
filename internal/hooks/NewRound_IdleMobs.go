@@ -221,7 +221,7 @@ func advanceMobPath(mob *mobs.Mob) bool {
 		if quote.OK() {
 			ambient.CountMove(mob.Character.RoomId, ambient.MovePath)
 			mob.Path.Next()
-			mob.Command(nextStep.ExitName())
+			mob.Command(mobs.GoCommand(nextStep.ExitName()))
 			// Stage 2 caravan: pace caravan crews a shade slower than
 			// default mob walking. The noop pushes lastCommandTurn forward
 			// so the next path step waits ~1.5s. ~1 step per 5.5s real

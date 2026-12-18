@@ -4,9 +4,10 @@ import "strings"
 
 // PathtoFoundOnly is the word `pathto` reads as "take only the secret exits
 // this mob has found" (#781, owner ruling 13). A planner's errand route
-// carries it (behaviortree.RunGoalPlanner). A schedule's, a patrol's, a
-// behaviour tree's, an idle command's or an admin's pathto does not: that
-// route is the mob's regular way, and it knows it.
+// carries it (behaviortree.RunGoalPlanner), and so does a follower's way back
+// to its leader (internal/follow). A schedule's, a patrol's, a behaviour
+// tree's own, an idle command's or an admin's pathto does not: that route is
+// the mob's regular way, and it knows it.
 const PathtoFoundOnly = `found`
 
 // PathtoCommand is the `pathto` line to targets (room ids or `home`), marked

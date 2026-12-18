@@ -933,7 +933,7 @@ func handleAggroAndAssist(atk, def actions.Actor, cfg *configs.Config) {
 					// Going after the attacker is the mob's own choice: a
 					// secret exit only if it found it (#781, owner ruling 13).
 					if exitName := mobRoom.FindKnownExitTo(defChar, atkChar.RoomId); exitName != `` {
-						defMob.Command(fmt.Sprintf(`go %s`, exitName))
+						defMob.Command(mobs.GoCommand(exitName))
 						if actionStr := defMob.GetAngryCommand(); actionStr != `` {
 							defMob.Command(actionStr)
 						}
