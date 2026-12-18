@@ -201,7 +201,7 @@ D._deckTap(at('exit', function (c) { return c.label === 'shrine'; }));
 check('an exit sends its id once for a quick double tap', pressed.slice(2), ['xaaaa0001']);
 D.setMoves(tower);
 check('Room.Info again in the same room keeps the list open', D._deckState.level, 'exits');
-D.setMoves(room(5346, { north: e('compass', 'm1'), gate: e('named', 'xbbbb0001') }));
+D.setMoves(room(5346, { north: e('compass', 'm1'), gate: e('named', 'xbbbb0001'), vault: e('named', 'xbbbb0002') }));
 check('after a move the deck returns to the T', D._deckState.level, 'top');
 check('returning to the T focuses the exits button', focused(), String(at('other')));
 D._deckTap(at('move', function (c) { return c.dir === 'north'; }));

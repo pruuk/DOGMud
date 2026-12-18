@@ -81,6 +81,18 @@ check('Map upright: the T, the exits button under it, two empty slots',
 check('Map sideways: the exits button beside the T',
     kinds(TD.cells(TD.moves(tower, ''), mapSide, 'top', 0)),
     ['up', 'north', 'down', 'other', 'west', 'south', 'east', 'empty']);
+var lone = TD.moves(room({ west: e('compass', 'm4'), start: e('named', 'x9') }), '');
+var loneUp = TD.cells(lone, mapUp, 'top', 0), loneSide = TD.cells(lone, mapSide, 'top', 0);
+check('Map upright, one other exit: the exit takes the exits button\'s place (#1044)',
+    [kinds(loneUp)[6], loneUp[6].slot, loneUp[6].label], ['exit', true, 'start']);
+check('Map sideways, one other exit: the exit beside the T',
+    [kinds(loneSide)[3], loneSide[3].slot, loneSide[3].id], ['exit', true, 'x9']);
+check('the side column, one other exit: under the T, Menu kept',
+    [kinds(TD.cells(lone, SIDE, 'top', 0))[6], kinds(TD.cells(lone, SIDE, 'top', 0))[14]], ['exit', 'menu']);
+check('Map upright, exits, one exit left: the open list stays a list',
+    kinds(TD.cells(lone, mapUp, 'exits', 0)).slice(0, 3), ['back', 'exit', 'empty']);
+check('Map upright, one other exit, a tap sends its id and stays at the top',
+    [TD.tap({ level: 'top', page: 0, guardUntil: 0 }, loneUp[6], 1000).send, TD.tap({ level: 'top', page: 0, guardUntil: 0 }, loneUp[6], 1000).level], ['x9', 'top']);
 check('Map upright, exits: Back and the list, the map stays (the list replaces only the buttons)',
     kinds(TD.cells(TD.moves(tower, ''), mapUp, 'exits', 0)),
     ['back', 'exit', 'exit', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty']);

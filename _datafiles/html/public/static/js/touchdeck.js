@@ -296,10 +296,7 @@
             var p = (((page || 0) % pages) + pages) % pages;
             out[0] = { kind: 'back' };
             model.others.slice(p * per, p * per + per).forEach(function (o, k) {
-                out[1 + k] = {
-                    kind: 'exit', id: o.id, name: o.name, label: o.label, arrow: o.arrow,
-                    locked: o.locked, own: o.own, combat: model.combat
-                };
+                out[1 + k] = exitCell(o, model.combat, false);
             });
             if (more) out[room - 1] = { kind: 'more' };
             return out;
@@ -315,10 +312,26 @@
         // The other-exits slot: beside the T on a two-row deck, under it in
         // a sideways phone's three-column side column (mockup frame 9).
         var slot = s.cols >= 4 ? 3 : 2 * s.cols;
+        // With exactly one other exit that exit takes the button's place
+        // (#1044): one tap goes, with no list between.
         out[slot] = model.dark ? { kind: 'dark' }
+            : model.others.length === 1 ? exitCell(model.others[0], model.combat, true)
             : { kind: 'other', lit: model.others.length > 0, combat: model.combat };
         return out;
     }
+
+    // One other exit as a deck cell: in the exits list, or (slot) in the
+    // other-exits button's own place when it is the only one (#1044).
+    function exitCell(o, combat, slot) {
+        return {
+            kind: 'exit', id: o.id, name: o.name, label: o.label, arrow: o.arrow,
+            locked: o.locked, own: o.own, combat: combat, slot: !!slot
+        };
+    }
+
+    // The cell in the other-exits place: the button, or the one exit it
+    // would list. It shows, holds and blanks as the button does.
+    function inExitsSlot(c) { return c.kind === 'other' || (c.kind === 'exit' && !!c.slot); }
 
     // The level after a Room.Info: the T after a move (another room), in
     // the dark, or once the room has no other exits; otherwise as it was,
@@ -702,7 +715,9 @@
     // Which cell takes the focus after a redraw, when the focus was on cell
     // `cell` inside the deck (render rebuilds every button, so the focused
     // one is gone; keyboard and screen reader users would land on the page
-    // body). Opening the list focuses Back, closing it the exits button;
+    // body). Opening the list focuses Back, closing it the exits button, or
+    // with no exits button (one other exit is its own button, #1044) the
+    // first live server button, never an exit that Enter would walk through;
     // otherwise the same cell while it is still a live button, else the
     // first live button. -1 when the deck has none.
     function focusAfter(list, cell, levelWas, level) {
@@ -710,7 +725,10 @@
         var i, want = cell;
         if (levelWas !== level) {
             var kind = level === 'exits' ? 'back' : 'other';
-            for (i = 0; i < list.length; i++) if (list[i].kind === kind) { want = i; break; }
+            // Only a lone exit moves the focus on: in a fight there is no
+            // exits button either, and the first server button is Flee.
+            if (level === 'top' && list.some(function (c) { return c.kind === 'exit' && c.slot; })) kind = 'srv';
+            for (i = 0; i < list.length; i++) if (list[i].kind === kind && (kind !== 'srv' || live(i))) { want = i; break; }
         }
         if (live(want)) return want;
         for (i = 0; i < list.length; i++) if (live(i)) return i;
@@ -1041,11 +1059,11 @@
         if (top.state === 'combat') {
             out = out.map(function (c) {
                 if (c.kind === 'move') return stateWith(c, { combat: true });
-                return c.kind === 'other' ? stateWith(c, { held: true }) : c;
+                return inExitsSlot(c) ? stateWith(c, { held: true }) : c;
             });
         } else if (top.state === 'prompt') {
             out = out.map(function (c) {
-                return c.kind === 'move' || c.kind === 'other' || c.kind === 'dark' ? stateWith(c, { held: true }) : c;
+                return c.kind === 'move' || inExitsSlot(c) || c.kind === 'dark' ? stateWith(c, { held: true }) : c;
             });
         }
         var flee = fleeOf(top);
@@ -1069,12 +1087,12 @@
         var top = st.top;
         if (!top || st.level === 'exits') return out;
         out.forEach(function (c, i) {
-            if (top.state === 'combat' && (c.kind === 'move' || c.kind === 'other' || c.kind === 'dark')) {
+            if (top.state === 'combat' && (c.kind === 'move' || inExitsSlot(c) || c.kind === 'dark')) {
                 // Flee, the special attacks and the contextual cells take
                 // these places (plan 3c K1); a place the server leaves empty
                 // stays empty.
                 out[i] = { kind: 'empty' };
-            } else if ((c.kind === 'other' || c.kind === 'dark') && top.state !== 'free') {
+            } else if ((inExitsSlot(c) || c.kind === 'dark') && top.state !== 'free') {
                 // Other exits is the free state's only. Asleep the server sends
                 // Wake in this place (plan 3b-0b) and the loop below draws it
                 // over the blank; with no button there the blank is right.

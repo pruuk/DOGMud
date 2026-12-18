@@ -291,6 +291,56 @@ check('two portals to one zone: the same label, the player\'s own first and name
     [words(deck.children[1]), deck.children[1].attrs['aria-label'], words(deck.children[2]), deck.children[2].attrs['aria-label']],
     ['arena', 'Go arena (yours)', 'arena', 'Go arena']);
 
+// --- one other exit takes the exits button's place (#1044) -----------------
+
+var solo = info(7001, { west: ex('compass', 'm4'), start: ex('named', 'xs111111') });
+var soloLocked = info(7002, { west: ex('compass', 'm4'), start: ex('named', 'xs222222', ['locked']) });
+var soloModel = TD.moves(solo, '');
+[['phone', PHONE, 3], ['tablet', TABLET, 3], ['side', SIDE, 6]].forEach(function (p) {
+    var cs = TD.cells(soloModel, p[1], 'top', 0);
+    check('one other exit (' + p[0] + '): the exit itself is drawn in the exits slot',
+        [cs[p[2]].kind, cs[p[2]].slot, cs[p[2]].label, cs[p[2]].id], ['exit', true, 'start', 'xs111111']);
+    check('one other exit (' + p[0] + '): no exits button anywhere', kinds(cs).indexOf('other'), -1);
+});
+var soloTop = TD.cells(soloModel, PHONE, 'top', 0);
+var soloTap = TD.tap({ level: 'top', page: 0, guardUntil: 0 }, soloTop[3], 1000);
+check('one tap sends the exit\'s id, holds 500 ms and stays at the top',
+    [soloTap.send, soloTap.guardUntil, soloTap.level], ['xs111111', 1500, 'top']);
+TD.render(deck, TD.cells(TD.moves(soloLocked, ''), PHONE, 'top', 0), doc);
+check('a locked lone exit shows the lock mark and its aria says locked',
+    [svgs(deck.children[3]), deck.children[3].attrs['aria-label']], [['deck-lock'], 'Go start (locked)']);
+TD.render(deck, soloTop, doc);
+check('a lone exit reads its name, is live and wears no nested corner mark',
+    [words(deck.children[3]), deck.children[3].disabled, has(deck.children[3], 'deck-nest'), has(deck.children[3], 'deck-other')],
+    ['start', false, false, false]);
+check('two other exits: the exits button as now',
+    [TD.cells(TD.moves(tower, ''), PHONE, 'top', 0)[3].kind, TD.cells(TD.moves(tower, ''), PHONE, 'top', 0)[3].lit], ['other', true]);
+check('no other exit: the dim exits button as now',
+    [TD.cells(TD.moves(barracks, ''), PHONE, 'top', 0)[3].kind, TD.cells(TD.moves(barracks, ''), PHONE, 'top', 0)[3].lit], ['other', false]);
+check('dark with one other exit: the Dark tile as now',
+    TD.cells(TD.moves(info(7003, { start: ex('named', 'xs333333') }, { dark: true }), ''), PHONE, 'top', 0)[3].kind, 'dark');
+check('a list open on two exits stays open when one is left (levelAfter)',
+    TD.levelAfter('exits', 7001, 7001, soloModel), 'exits');
+check('and the list still draws that one exit as a list cell, not a slot',
+    (function () { var l = TD.cells(soloModel, PHONE, 'exits', 0); return [l[0].kind, l[1].kind, !!l[1].slot]; })(), ['back', 'exit', false]);
+
+// focus after a level closes to the top, when the deck has no exits button
+var srvTop = soloTop.slice();
+srvTop[5] = { kind: 'srv', id: 'b1', label: 'Interact' };
+check('one exit: closing a server level focuses the first live server button, never the exit',
+    TD.focusAfter(srvTop, 3, 'srv', 'top'), 5);
+check('one exit: closing the list focuses the first live server button too',
+    TD.focusAfter(srvTop, 1, 'exits', 'top'), 5);
+check('one exit and no live server button: today\'s fallback (the cell, if live)',
+    TD.focusAfter(soloTop, 6, 'srv', 'top'), 6);
+var fightTop = [{ kind: 'srv', id: 'b1', label: 'Flee' }, { kind: 'srv', id: 'b2', label: 'Kick' }, { kind: 'empty' }, { kind: 'srv', id: 'b3', label: 'Taunt' }];
+check('in a fight (no exits slot) closing a level keeps the cell, never jumps to Flee',
+    TD.focusAfter(fightTop, 3, 'srv', 'top'), 3);
+var twoTop = TD.cells(TD.moves(tower, ''), PHONE, 'top', 0);
+twoTop[5] = { kind: 'srv', id: 'b1', label: 'Interact' };
+check('two exits: closing a level still lands on the exits button',
+    TD.focusAfter(twoTop, 5, 'srv', 'top'), 3);
+
 // --- focusAfter: focus survives a redraw ---------------------------------
 // render rebuilds every button, so the focused one is gone; dashboard.js
 // applyDeck focuses the cell focusAfter names (keyboard and screen reader).

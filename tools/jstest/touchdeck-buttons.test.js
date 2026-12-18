@@ -178,7 +178,7 @@ check('the keyboard check can fail: turning the phone does change the report',
 var MOVES = { north: 'm1', south: 'm2', east: 'm3', west: 'm4', up: 'm5', down: 'm6' };
 function room(v2) { return { num: 5243, dark: false, exitsv2: v2, moves: MOVES, darkmarks: {} }; }
 function ex(kind, id) { return { num: 1, dx: 0, dy: 0, dz: 0, details: [], kind: kind, id: id }; }
-var tower = TD.moves(room({ west: ex('compass', 'm4'), shrine: ex('named', 'x1') }), '');
+var tower = TD.moves(room({ west: ex('compass', 'm4'), shrine: ex('named', 'x1'), ledge: ex('named', 'x2') }), '');
 function kinds(list) { return list.map(function (c) { return c.kind === 'move' ? c.dir : c.kind; }); }
 
 var free = TD.deckCells(tower, PHONE, st0);
