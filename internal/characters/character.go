@@ -641,6 +641,24 @@ func MiscRound(v any) (uint64, bool) {
 	return 0, false
 }
 
+// MiscInts reads a list of ints stored in MiscData. A saved []int comes back
+// from yaml as []any, so both shapes are read; anything else is no list.
+func MiscInts(v any) []int {
+	switch s := v.(type) {
+	case []int:
+		return s
+	case []any:
+		out := make([]int, 0, len(s))
+		for _, e := range s {
+			if n, ok := MiscRound(e); ok {
+				out = append(out, int(n))
+			}
+		}
+		return out
+	}
+	return nil
+}
+
 func (c *Character) GetMiscDataKeys(prefixMatch ...string) []string {
 
 	if c.MiscData == nil {

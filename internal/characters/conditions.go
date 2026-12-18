@@ -396,19 +396,7 @@ func (c *Character) AmbientBandolierConditions() []int {
 	if !c.Equipment.Belt.GetSpec().AmbientPotions {
 		return nil
 	}
-	switch s := c.GetMiscData(AmbientBandolierMiscKey).(type) {
-	case []int:
-		return s
-	case []any:
-		out := make([]int, 0, len(s))
-		for _, e := range s {
-			if n, ok := MiscRound(e); ok {
-				out = append(out, int(n))
-			}
-		}
-		return out
-	}
-	return nil
+	return MiscInts(c.GetMiscData(AmbientBandolierMiscKey))
 }
 
 // reapplyPermanentConditions refreshes item, species, pet and permanent

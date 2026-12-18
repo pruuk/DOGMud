@@ -1,0 +1,104 @@
+package actions
+
+import (
+	"testing"
+
+	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/contest"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
+)
+
+const (
+	sensedQuarryId = 7341
+	sensedSlyId    = 7001  // newShadowPlayerActor's user id
+	sensedMobId    = 88341 // a live mob shadower
+)
+
+// forceSense fixes the outcome of every sense roll until the test ends.
+func forceSense(t *testing.T, sensed bool) {
+	t.Helper()
+	t.Cleanup(SetShadowSenseContestForTest(func(float64, []contest.Entry) contest.Result {
+		return contest.Result{Success: sensed}
+	}))
+}
+
+// sensedQuarry is a loaded player for others to shadow.
+func sensedQuarry(t *testing.T) *users.UserRecord {
+	t.Helper()
+	seedShadowingCondition(t)
+	q := users.NewTestUser(sensedQuarryId, "kessa", "Kessa", 0)
+	t.Cleanup(users.SeedUsersForTest(map[int]*users.UserRecord{sensedQuarryId: q}))
+	return q
+}
+
+// liveShadowMob is a mob instance that exists, for the in-memory record.
+func liveShadowMob(t *testing.T) *mobs.Mob {
+	t.Helper()
+	m := &mobs.Mob{InstanceId: sensedMobId, Character: *characters.New()}
+	mobs.SetInstanceForTest(sensedMobId, m)
+	t.Cleanup(func() {
+		mobs.SetInstanceForTest(sensedMobId, nil)
+		ForgetSensedShadower(sensedMobId)
+	})
+	return m
+}
+
+// The sense line is what makes a shadower sensed; a roll the quarry loses
+// records nothing.
+func TestShadowSensed_RecordedOnlyWhenTheQuarrySenses(t *testing.T) {
+	q := sensedQuarry(t)
+	sly := newShadowPlayerActor(100, 3, true)
+	quarry := NewUserActorInRoom(q, sly.room)
+
+	forceSense(t, false)
+	require.False(t, ShadowSenseRoll(sly, quarry, sly.room))
+	require.False(t, ShadowSensedBy(quarry, sly), "an unsensed shadower is not recorded")
+
+	forceSense(t, true)
+	require.True(t, ShadowSenseRoll(sly, quarry, sly.room))
+	require.True(t, ShadowSenseRoll(sly, quarry, sly.room))
+	require.True(t, ShadowSensedBy(quarry, sly))
+	require.Equal(t, []int{sensedSlyId}, characters.MiscInts(q.Character.GetMiscData(shadowSensedUsersKey)), "each id once")
+}
+
+// Answer 8: the record is saved with the quarry. Task 2 adds the refusal after
+// the reload.
+func TestShadowSensed_APlayerShadowerSurvivesASave(t *testing.T) {
+	q := sensedQuarry(t)
+	sly := newShadowPlayerActor(100, 3, true)
+	forceSense(t, true)
+	ShadowSenseRoll(sly, NewUserActorInRoom(q, sly.room), sly.room)
+
+	data, err := yaml.Marshal(q.Character.MiscData)
+	require.NoError(t, err)
+	loaded := map[string]any{}
+	require.NoError(t, yaml.Unmarshal(data, &loaded))
+	q.Character.MiscData = loaded
+
+	require.True(t, ShadowSensedBy(NewUserActor(q), sly))
+}
+
+// A mob shadower is forgotten when it dies, and when it vanishes with no
+// death.
+func TestShadowSensed_AMobShadowerIsForgottenWhenItIsGone(t *testing.T) {
+	for _, dies := range []bool{true, false} {
+		q := sensedQuarry(t)
+		m := liveShadowMob(t)
+		sly, quarry := NewMobActor(m), NewUserActor(q)
+		forceSense(t, true)
+		ShadowSenseRoll(sly, quarry, newStealTestRoom())
+		require.True(t, ShadowSensedBy(quarry, sly))
+		require.Nil(t, q.Character.GetMiscData(shadowSensedUsersKey), "a mob is never saved")
+
+		if dies {
+			ForgetSensedShadower(sensedMobId)
+		} else {
+			mobs.SetInstanceForTest(sensedMobId, nil)
+		}
+		require.False(t, ShadowSensedBy(quarry, sly), "dies=%v", dies)
+		require.NotContains(t, sensedMobs, sensedMobId, "dies=%v: the entry is gone", dies)
+	}
+}

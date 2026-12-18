@@ -76,7 +76,7 @@ func shadowGuardWalk(t *testing.T, fn func(rel, code string)) {
 // The two misc-data keys are read and written only in internal/actions. On
 // master before this slice five files outside it named them.
 func TestShadowKeysLiveInActions(t *testing.T) {
-	pattern := regexp.MustCompile(`shadow-target-(user|mob)`)
+	pattern := regexp.MustCompile(`shadow-(target-(user|mob)|sensed-users)`)
 	seen := false
 	shadowGuardWalk(t, func(rel, code string) {
 		if !pattern.MatchString(code) {

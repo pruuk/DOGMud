@@ -2,6 +2,7 @@ package actions
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/combat"
@@ -171,6 +172,74 @@ func shadowPlayer(actor Actor, targetUserId int) ShadowResult {
 	}
 }
 
+// shadowSensedUsersKey holds, on a player quarry, the user ids of the players
+// it has sensed shadowing it, each once. Saved for good (owner, answer 8).
+const shadowSensedUsersKey = "shadow-sensed-users"
+
+// sensedMobs holds the mob shadowers players have sensed: mob instance id,
+// then the user ids that sensed it. Memory only, since an instance id does
+// not outlive a restart.
+var sensedMobs = map[int]map[int]bool{}
+
+// shadowSenseContest is the contest behind ShadowSenseRoll. Production never
+// repoints it.
+var shadowSenseContest = combat.RunContest
+
+// SetShadowSenseContestForTest swaps the sense contest, so a test can force
+// its outcome, and returns a restore func for t.Cleanup.
+//
+// FOR TEST USE ONLY.
+func SetShadowSenseContestForTest(runner func(float64, []contest.Entry) contest.Result) (restore func()) {
+	prev := shadowSenseContest
+	shadowSenseContest = runner
+	return func() { shadowSenseContest = prev }
+}
+
+// rememberSensed records that target sensed shadower. Only a player target's
+// sense is kept: only a player has the Followers setting, and only a player's
+// followers catch up.
+func rememberSensed(target, shadower Actor) {
+	if !target.IsPlayer() {
+		return
+	}
+	if !shadower.IsPlayer() {
+		id := shadower.GetMobInstanceId()
+		if sensedMobs[id] == nil {
+			sensedMobs[id] = map[int]bool{}
+		}
+		sensedMobs[id][target.GetUserId()] = true
+		return
+	}
+	c := target.GetCharacter()
+	ids := characters.MiscInts(c.GetMiscData(shadowSensedUsersKey))
+	if !slices.Contains(ids, shadower.GetUserId()) {
+		c.SetMiscData(shadowSensedUsersKey, append(ids, shadower.GetUserId()))
+	}
+}
+
+// ShadowSensedBy reports whether target has ever sensed shadower following it
+// (it read shadowSensedLine). Seeing a shadower revealed does not count
+// (owner, answer 8). A mob that no longer exists is dropped when read.
+func ShadowSensedBy(target, shadower Actor) bool {
+	if !target.IsPlayer() {
+		return false
+	}
+	if shadower.IsPlayer() {
+		return slices.Contains(characters.MiscInts(target.GetCharacter().GetMiscData(shadowSensedUsersKey)), shadower.GetUserId())
+	}
+	id := shadower.GetMobInstanceId()
+	if mobs.GetInstance(id) == nil {
+		ForgetSensedShadower(id)
+		return false
+	}
+	return sensedMobs[id][target.GetUserId()]
+}
+
+// ForgetSensedShadower drops a dead mob from the sensed record.
+func ForgetSensedShadower(mobInstanceId int) {
+	delete(sensedMobs, mobInstanceId)
+}
+
 // ShadowSenseRoll is the one contest a shadow runs: does the target sense
 // the shadower? The TARGET is the attacker (it is the one trying to notice),
 // its CalcDetectionScore against the shadower's CalcSneakScoreVsObserver,
@@ -183,6 +252,8 @@ func shadowPlayer(actor Actor, targetUserId int) ShadowResult {
 // target that senses it reads shadowSensedLine; a mob target learns nothing
 // visible (Actor.SendText is a no-op for a mob). It reveals nothing: a reveal
 // is entry detection's job. It returns whether the target sensed the shadower.
+// A player target that senses it is remembered as having done so
+// (ShadowSensedBy).
 func ShadowSenseRoll(shadower, target Actor, room *rooms.Room) bool {
 	sight := combat.SightRoom(room)
 	shadowChar := shadower.GetCharacter()
@@ -193,9 +264,10 @@ func ShadowSenseRoll(shadower, target Actor, room *rooms.Room) bool {
 	sneakScore *= messaging.SightMult(shadowChar, sight)
 	senseScore := CalcDetectionScore(targetChar, sight)
 
-	detected := combat.RunContest(senseScore, []contest.Entry{{Score: sneakScore}}).Success
+	detected := shadowSenseContest(senseScore, []contest.Entry{{Score: sneakScore}}).Success
 	shadower.AwardResolved(!detected, shadowChar.CandidateFor(string(skills.Skullduggery)))
 	if detected {
+		rememberSensed(target, shadower)
 		target.SendText(messaging.EmoteCategoryFor(shadower.IsPlayer()), shadowSensedLine)
 	}
 	return detected
