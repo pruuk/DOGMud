@@ -6,6 +6,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/companionai"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
@@ -219,7 +220,7 @@ func dispatchStep(f Follower, s step, catchUp bool) {
 		return
 	}
 	if m := f.Who.Mob(); m != nil {
-		m.Command(exitName)
+		m.Command(mobs.GoCommand(exitName))
 		return
 	}
 	delete(pending, f.Who)

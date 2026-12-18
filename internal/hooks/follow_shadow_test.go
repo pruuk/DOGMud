@@ -269,8 +269,16 @@ func TestFollowShadow_FollowPass(t *testing.T) {
 					follow.OnRoomChange(walkEvent(mover, true, shadowRoomA, tc.toRoomId))
 
 					got := s.queued(shadower)
-					if strings.Join(got, ";") != strings.Join(tc.want, ";") {
-						t.Fatalf("queued %q, want %q", got, tc.want)
+					want := tc.want
+					if shadower != shadowPlayer {
+						// A mob's step is `go <exit>`; a player types the bare exit.
+						want = nil
+						for _, w := range tc.want {
+							want = append(want, "go "+w)
+						}
+					}
+					if strings.Join(got, ";") != strings.Join(want, ";") {
+						t.Fatalf("queued %q, want %q", got, want)
 					}
 					userId, mobInstanceId := actions.ShadowTargetOf(c)
 					stillSet := userId != 0 || mobInstanceId != 0
@@ -582,7 +590,7 @@ func TestFollowShadow_AMobShadowerInTheDarkStillSteps(t *testing.T) {
 
 	follow.OnRoomChange(walkEvent(shadowPlayer, true, shadowRoomA, shadowRoomB))
 
-	require.Equal(t, []string{"north"}, s.queued(shadowMob))
+	require.Equal(t, []string{"go north"}, s.queued(shadowMob))
 	require.False(t, shadowEnded(c))
 }
 

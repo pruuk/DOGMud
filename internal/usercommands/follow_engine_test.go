@@ -531,9 +531,9 @@ func TestFollowEngine_HandoffEachKindEndsOneRoomOn(t *testing.T) {
 	// Run the engine's listener on the leader's RoomChange before any input
 	// runs, so the step the engine queued for the mob is still in the queue.
 	runRoomChanges()
-	require.Equal(t, []string{"north"}, queuedInputsFor(100), "the charmed mob: one step, from the engine")
+	require.Equal(t, []string{"go north"}, queuedInputsFor(100), "the charmed mob: one step, from the engine")
 	require.True(t, follow.HasPendingStepForTest(follow.Who{MobInstanceId: 100}), "the engine holds the charmed mob's pending step")
-	require.Equal(t, []string{"north"}, queuedInputsFor(101), "the companion: one step, from the engine")
+	require.Equal(t, []string{"go north"}, queuedInputsFor(101), "the companion: one step, from the engine")
 	told := pump(t)
 	require.Equal(t, 2, bob.Character.RoomId)
 	require.Equal(t, 2, cad.Character.RoomId)
@@ -1078,7 +1078,7 @@ func TestFollowEngine_AHiredHelperWalksOneRoomOn(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, queuedInputsFor(100), "Go queues the helper no step of its own")
 	runRoomChanges()
-	require.Equal(t, []string{"north"}, queuedInputsFor(100), "exactly one step, from the engine")
+	require.Equal(t, []string{"go north"}, queuedInputsFor(100), "exactly one step, from the engine")
 	require.True(t, follow.HasPendingStepForTest(mw), "premise: the engine's step is pending")
 
 	told := pump(t)

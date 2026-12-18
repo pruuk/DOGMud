@@ -110,7 +110,7 @@ func actFlee(params map[string]any, ctx *EvalContext) Result {
 		if !actions.QuoteMobStep(mob, dir).OK() {
 			return Failure
 		}
-		mob.Command("go " + dir)
+		mob.Command(mobs.GoCommand(dir))
 		return Success
 	}
 	mob.Command("flee")

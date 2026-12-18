@@ -5,9 +5,29 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/exit"
 	"github.com/GoMudEngine/GoMud/internal/goals"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
 )
+
+// The fright step names its verb: a bare `portal` would run the witness's
+// own portal command, not the exit.
+func TestAlarmReaction_StepsWithTheGoVerb(t *testing.T) {
+	t.Cleanup(rooms.SeedRoomsForTest(map[int]*rooms.Room{
+		9901: {RoomId: 9901, Exits: map[string]exit.RoomExit{"portal": {RoomId: 9902}}},
+	}, map[string]*rooms.ZoneConfig{}))
+	m := &mobs.Mob{InstanceId: 99110}
+	m.Character.RoomId = 9901
+	events.DrainQueuedInputsForTest(99110)
+
+	alarmReaction(m)
+	got := events.DrainQueuedInputsForTest(99110)
+	if len(got) != 2 || got[1] != "go portal" {
+		t.Fatalf("queued %q, want the emote and then go portal", got)
+	}
+}
 
 // setGoalsTempDirForTest points DOGMUD_GOALS_DIR_OVERRIDE at a per-test
 // temp directory so goals.Add / goals.GoalsOf persist to a throwaway

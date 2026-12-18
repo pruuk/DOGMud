@@ -606,7 +606,7 @@ func npcWanderTerritoryNeighbor(
 	if len(candidates) == 0 {
 		return
 	}
-	mob.Command(candidates[util.Rand(len(candidates))])
+	mob.Command(mobs.GoCommand(candidates[util.Rand(len(candidates))]))
 }
 
 // ── Shared helpers ───────────────────────────────────────────────────

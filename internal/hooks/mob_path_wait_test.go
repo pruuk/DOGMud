@@ -54,7 +54,7 @@ func TestAdvanceMobPath_TiredMobWaits(t *testing.T) {
 	require.True(t, advanceMobPath(m), "a waiting mob is busy with its path")
 	require.Equal(t, 1, m.Path.Len(), "the step stays queued")
 	require.Nil(t, m.Path.Current(), "Next was not called")
-	require.Empty(t, events.InspectQueuedInputForTest(7150, "north"))
+	require.Empty(t, events.InspectQueuedInputForTest(7150, "go north"))
 	require.True(t, mobPathStepWaiting(m))
 }
 
@@ -63,7 +63,7 @@ func TestAdvanceMobPath_RestedMobSteps(t *testing.T) {
 	m := walkerWorld(t, 100, 100)
 	require.True(t, advanceMobPath(m))
 	require.Equal(t, 0, m.Path.Len())
-	require.NotEmpty(t, events.InspectQueuedInputForTest(7150, "north"))
+	require.NotEmpty(t, events.InspectQueuedInputForTest(7150, "go north"))
 	require.False(t, mobPathStepWaiting(m))
 }
 
@@ -73,7 +73,7 @@ func TestAdvanceMobPath_NeverAffordableClears(t *testing.T) {
 	m := walkerWorld(t, 0, 1) // empty, and a pool of 1 can never cover a 1.37 cliff step
 	require.False(t, advanceMobPath(m), "a cleared path leaves the mob idle")
 	require.Equal(t, 0, m.Path.Len())
-	require.Empty(t, events.InspectQueuedInputForTest(7150, "north"))
+	require.Empty(t, events.InspectQueuedInputForTest(7150, "go north"))
 }
 
 // A patrol mob resting mid-path does not count a failed path attempt, so a
@@ -110,6 +110,6 @@ func TestIdleMobs_TiredPatrolMobWaitsWithoutSpinning(t *testing.T) {
 
 	m.Character.Stamina = 100
 	IdleMobs(events.NewRound{RoundNumber: 31})
-	require.Equal(t, []string{"north"}, events.DrainQueuedInputsForTest(7150))
+	require.Equal(t, []string{"go north"}, events.DrainQueuedInputsForTest(7150))
 	require.Equal(t, 0, m.Path.Len())
 }

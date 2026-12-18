@@ -226,7 +226,7 @@ func TestFollowSecret_AStrangerStaysAndKeepsTheFollow(t *testing.T) {
 
 	walkNorth(u2, square, cave)
 
-	assert.Equal(t, []string{"north"}, events.DrainQueuedInputsForTest(9781), "the engine steps the charmed mob once")
+	assert.Equal(t, []string{"go north"}, events.DrainQueuedInputsForTest(9781), "the engine steps the charmed mob once")
 	assert.True(t, pet.Character.KnowsSecretExit(square.RoomId, "north"), "the charmed mob learned the exit")
 	_, kind, _ := LeaderOf(Who{MobInstanceId: 9781})
 	assert.Equal(t, KindCharmed, kind, "premise: the pet is kind charmed")
@@ -263,7 +263,7 @@ func TestFollowSecret_AnNPCBehindAMobLeaderLearns(t *testing.T) {
 
 	OnRoomChange(events.RoomChange{MobInstanceId: 9783, FromRoomId: square.RoomId, ToRoomId: cave.RoomId, Cause: events.CauseWalk})
 
-	require.Equal(t, []string{"north"}, events.DrainQueuedInputsForTest(9784), "the pup follows its alpha")
+	require.Equal(t, []string{"go north"}, events.DrainQueuedInputsForTest(9784), "the pup follows its alpha")
 	assert.True(t, pup.Character.KnowsSecretExit(square.RoomId, "north"), "the pup learned the exit")
 	assert.True(t, isFollowing(Who{MobInstanceId: 9784}))
 }

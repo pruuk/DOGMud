@@ -203,7 +203,7 @@ func TestTryCatchUp_AMobShadower(t *testing.T) {
 		m.Character.CancelConditionsWithFlag(conditions.NoMovement)
 		m.Character.StaminaMax.Value, m.Character.Stamina = 50, 50
 		tryCatchUp(w)
-		require.Equal(t, []string{"north"}, events.DrainQueuedInputsForTest(m.InstanceId), "off=%v: stepped once", off)
+		require.Equal(t, []string{"go north"}, events.DrainQueuedInputsForTest(m.InstanceId), "off=%v: stepped once", off)
 		require.NotContains(t, catchUps, w, "off=%v: the record was used", off)
 		tryCatchUp(w)
 		require.Empty(t, events.DrainQueuedInputsForTest(m.InstanceId), "off=%v: no second step", off)
@@ -232,7 +232,7 @@ func TestTryCatchUp_ACharmedHelper(t *testing.T) {
 	// Free to walk: one step, no line.
 	setup()
 	tryCatchUp(helperW)
-	require.Equal(t, []string{"north"}, events.DrainQueuedInputsForTest(9790), "the helper is stepped once")
+	require.Equal(t, []string{"go north"}, events.DrainQueuedInputsForTest(9790), "the helper is stepped once")
 	require.NotContains(t, catchUps, helperW, "the record was used")
 	require.Contains(t, pending, helperW, "the step is pending, as any dispatched step")
 	require.Empty(t, events.DrainQueuedMessagesForTest(1), "no line to its player")

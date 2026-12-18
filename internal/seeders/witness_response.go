@@ -97,7 +97,7 @@ func alarmReaction(m *mobs.Mob) {
 		return
 	}
 	for exitName := range room.Exits { // map order is randomized -> a random exit
-		m.Command(exitName)
+		m.Command(mobs.GoCommand(exitName))
 		break
 	}
 }

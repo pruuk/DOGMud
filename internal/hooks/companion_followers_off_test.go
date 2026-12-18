@@ -94,7 +94,7 @@ func TestFollowersOff_AFleeStillTakesTheCompanion(t *testing.T) {
 	ownerSetsFollowers(t, owner, "off")
 	require.NoError(t, rooms.MoveToRoomBy(owner.UserId, 2, events.CauseFlee))
 	runRoomChangesOnly()
-	require.Equal(t, []string{"east"}, queuedMobInputs(200), "the engine's flee step, once")
+	require.Equal(t, []string{"go east"}, queuedMobInputs(200), "the engine's flee step, once")
 	pumpCompanions(t)
 	requireWolfOnlyIn(t, wolf, 2)
 	require.False(t, follow.HasTrackForTest(wolfWho))

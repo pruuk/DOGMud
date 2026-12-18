@@ -2,7 +2,6 @@ package mobcommands
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/ambient"
@@ -146,7 +145,7 @@ func Wander(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 
 				mob.WanderCount++
 				ambient.CountMove(room.RoomId, ambient.MoveIdle)
-				mob.Command(fmt.Sprintf("go %s", exitName))
+				mob.Command(mobs.GoCommand(exitName))
 
 				// Stage 42.8: Move pack followers through the same exit. Each
 				// pays its own step. canStep is MovePackFollowers' last check
