@@ -300,7 +300,7 @@ When anyone moves, `follow.OnRoomChange`:
    A companion not in the old room starts a catch-up (1.5).
 4. **Followers off** (from F3 only). One predicate, a method on the owner of the field,
    `(*characters.Character).FollowersAreOff()`, is asked by every consumer: this step
-   (except for companions, and for a hidden shadower until F3c), the one-room catch-up
+   (except for companions, and for a hidden shadower, who is shaken off if sensed and carries on if not), the one-room catch-up
    (1.5a), the `follow` refusal and the shadow start check in `actions.Shadow`.
    **Amended 2026-12-16 (owner, plan F3b review: "B, but the AI companion doesn't count
    as a companion"):** Followers off never holds a companion. No companion code asks
@@ -440,7 +440,8 @@ none, so a flee still drags nobody, at once or later.
   arrive lines. If Go still refuses (an exit-side reason), the follower reads that
   refusal once and the record is dropped.
 - **Dropped** when the leader leaves that room, the follower changes room any way, the
-  link ends, the leader turns Followers off (paused followers do not catch up), or the
+  link ends, the leader turns Followers off (paused followers do not catch up;
+  except an unsensed shadower's record, since they carry on, section 2), or the
   shadower is sensed. A dropped record never ends the link.
 - **Plans.** Party and `follow` in F1; charmed helpers in F2; shadow in F3.
 

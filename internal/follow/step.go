@@ -31,8 +31,8 @@ func OnRoomChange(e events.Event) events.ListenerReturn {
 // player's move with no exit carries their companions (spec 1.6, the one
 // carry); any other move steps no one. No move ends a link (owner
 // 2026-12-15), except a shadow: it ends when a player shadower cannot see its
-// quarry leave, and a mob shadower refused a secret exit drops it (see
-// stepFollower).
+// quarry leave, a mob shadower refused a secret exit drops it (see
+// stepFollower), and a walk under Followers off shakes off a sensed one.
 func stepAfter(evt events.RoomChange) {
 	mover := Who{UserId: evt.UserId, MobInstanceId: evt.MobInstanceId}
 	// The mover's own step, if it had one, has landed.
@@ -95,14 +95,20 @@ func stepAfter(evt events.RoomChange) {
 	switch evt.Cause {
 	case events.CauseWalk:
 		off := followersOff(mover)
+		if off {
+			// A sensed shadower that was out of the game at off still holds
+			// its shadow. End it before listing, so it is listed by its next
+			// kind, if any.
+			actions.ShakeOffSensedShadowers(mover.User())
+		}
 		for _, f := range FollowersOf(mover, fromRoom) {
 			if !steppedKinds[f.Kind] {
 				continue
 			}
 			// Followers off holds party members, `follow` followers and
 			// charmed helpers (spec section 2). Never a companion (owner,
-			// 2026-12-16: "B"), and not a hidden shadower until F3c tells
-			// a sensed one from an unsensed one.
+			// 2026-12-16: "B"), and not a hidden shadower: a sensed one was
+			// shaken off above, and an unsensed one carries on unnoticed.
 			if off && f.Kind != KindCompanion && f.Kind != KindShadow {
 				continue
 			}

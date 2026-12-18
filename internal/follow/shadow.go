@@ -64,9 +64,10 @@ func dropShadowAtExit(c *characters.Character) {
 // shadowArrival is the arrival check on every move (V28): when the mover holds
 // a live shadow on a quarry now in the room it entered, a mover no longer
 // hidden is spotted (EndShadow, ShadowSpottedLine and the cooldown); a hidden
-// one makes the quarry roll the sense (actions.ShadowSenseRoll). IsHidden is
-// read live: entry detection has run by the time a RoomChange is dispatched,
-// and evt.Unseen was stamped before it.
+// one makes the quarry roll the sense (actions.ShadowSenseRoll); one sensed
+// under Followers off is shaken off (actions.ShakeOffSensed). IsHidden is read
+// live: entry detection has run by the time a RoomChange is dispatched, and
+// evt.Unseen was stamped before it.
 func shadowArrival(evt events.RoomChange) {
 	dest := rooms.LoadRoom(evt.ToRoomId)
 	if dest == nil {
@@ -89,6 +90,14 @@ func shadowArrival(evt events.RoomChange) {
 		return
 	}
 	actions.ShadowSenseRoll(shadower, target, dest)
+	actions.ShakeOffSensed(shadower, target)
+}
+
+// sensedBy: quarry has sensed shadower (actions.ShadowSensedBy). The record
+// check reads no room.
+func sensedBy(quarry, shadower Who) bool {
+	q, s := actorIn(quarry, nil), actorIn(shadower, nil)
+	return q != nil && s != nil && actions.ShadowSensedBy(q, s)
 }
 
 // actorIn is w as an actions.Actor in room, or nil.

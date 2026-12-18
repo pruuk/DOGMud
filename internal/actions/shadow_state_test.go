@@ -95,7 +95,7 @@ func TestClearShadow_DropsTargetAndConditionWithoutCooldown(t *testing.T) {
 	}
 }
 
-// EndShadow is ClearShadow plus the cooldown and the reason line.
+// EndShadow is DropShadow plus the cooldown and the reason line.
 func TestEndShadow_ClearsStartsTheCooldownAndTellsTheActor(t *testing.T) {
 	seedShadowingCondition(t)
 	const userId = 7321
@@ -120,6 +120,18 @@ func TestEndShadow_ClearsStartsTheCooldownAndTellsTheActor(t *testing.T) {
 	msgs := events.DrainQueuedMessagesForTest(userId)
 	if len(msgs) != 1 || !strings.Contains(msgs[0], "You stop shadowing your target.") {
 		t.Errorf("actor messages %q, want the one reason line", msgs)
+	}
+}
+
+// #1063: a shadow that ends with a reason prints the reason alone.
+// DiscardCondition removes condition 87 at once, so no prune narrates it.
+func TestEndShadow_DiscardsTheConditionSoOnlyTheReasonPrints(t *testing.T) {
+	seedShadowingCondition(t)
+	u := users.NewTestUser(7323, "single", "Single", 0)
+	u.Character = shadowingChar(t)
+	EndShadow(NewUserActor(u), "You stop shadowing your target.")
+	if u.Character.HasCondition(ShadowingConditionId) {
+		t.Error("condition 87 is still held, so the prune will print its end line too")
 	}
 }
 

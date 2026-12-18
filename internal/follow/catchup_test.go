@@ -3,21 +3,26 @@ package follow
 import (
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
+	"github.com/GoMudEngine/GoMud/internal/contest"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/awareness"
 	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
 
 // Spec 1.5a: a catch-up record is kept only for a player following a player
-// leader, by `follow` or as a party member, who cannot walk when the step
-// ends. The engine-level behaviour lives in
-// usercommands/follow_engine_test.go; these pin the record rules.
+// leader, by `follow`, as a party member or as an unsensed shadower, who
+// cannot walk when the step ends (mobs have their own tests below). The
+// engine-level behaviour lives in usercommands/follow_engine_test.go and
+// follow_shadower_test.go; these pin the record rules.
 func TestKeepCatchUp_WhoGetsARecord(t *testing.T) {
 	_, bob, _, _ := followWalkScene(t, true)
 	alice, bobW := Who{UserId: 1}, Who{UserId: 2}
@@ -27,10 +32,10 @@ func TestKeepCatchUp_WhoGetsARecord(t *testing.T) {
 
 	// Bobrick cannot walk: a quest-sequence lock holds him.
 	bob.SetTempData(`questSequenceLock`, "Hold.")
-	for _, kind := range []Kind{KindFollow, KindParty} {
+	for _, kind := range []Kind{KindFollow, KindParty, KindShadow} {
 		ResetForTest()
 		keepCatchUp(bobW, stepAs(alice, kind))
-		require.Contains(t, catchUps, bobW, "kind %v: a held player follower of a player gets a record", kind)
+		require.Contains(t, catchUps, bobW, "kind %v: a held player follower of a player gets a record (a shadower while unsensed)", kind)
 	}
 
 	cases := []struct {
@@ -41,12 +46,11 @@ func TestKeepCatchUp_WhoGetsARecord(t *testing.T) {
 		{"a mob follower", Who{MobInstanceId: 501}, stepAs(alice, KindFollow)},
 		{"a mob leader", bobW, stepAs(Who{MobInstanceId: 501}, KindFollow)},
 		{"a player as kind charmed", bobW, stepAs(alice, KindCharmed)},
-		{"kind shadow", bobW, stepAs(alice, KindShadow)},
 	}
 	for _, tc := range cases {
 		ResetForTest()
 		keepCatchUp(tc.w, tc.s)
-		require.Empty(t, catchUps, "%s gets no record (players by follow and party; charmed mobs)", tc.name)
+		require.Empty(t, catchUps, "%s gets no record (players by follow and party; charmed mobs; unsensed shadowers)", tc.name)
 	}
 
 	// A follower who can walk was refused by the exit: no record, so that
@@ -131,6 +135,80 @@ func TestKeepCatchUp_ACharmedHelper(t *testing.T) {
 	t.Cleanup(func() { m.Character.CombatPhase = nil })
 	keepCatchUp(helperW, stepAs(alice, KindCharmed))
 	require.Contains(t, catchUps, helperW, "a fighting helper cannot walk (the kind's fight rule): a record")
+}
+
+// A mob shadower that cannot walk keeps a record until its quarry senses it.
+func TestKeepCatchUp_AMobShadowerWhileUnsensed(t *testing.T) {
+	mudlog.SetupLogger(nil, "", "", false) // the sense roll's skill award logs
+	alice, m, _, _ := helperScene(t)
+	t.Cleanup(func() { actions.ForgetSensedShadower(m.InstanceId) })
+	require.NoError(t, m.Character.AddCondition(helperRootCondId, false))
+	w := Who{MobInstanceId: m.InstanceId}
+	s := step{round: 1, leader: Who{UserId: 1}, kind: KindShadow, exit: "north", fromRoom: 1, toRoom: 2}
+
+	keepCatchUp(w, s)
+	require.Contains(t, catchUps, w, "unsensed: a record")
+
+	ResetForTest()
+	t.Cleanup(actions.SetShadowSenseContestForTest(func(float64, []contest.Entry) contest.Result {
+		return contest.Result{Success: true}
+	}))
+	actions.ShadowSenseRoll(actions.NewMobActor(m), actions.NewUserActor(alice), rooms.LoadRoom(1))
+	keepCatchUp(w, s)
+	require.Empty(t, catchUps, "sensed: no record")
+}
+
+// A held mob shadower goes after its quarry once it can walk, with Followers
+// on or off, and the quarry reads nothing. The mob is not charmed, so only its
+// shadow can list it.
+func TestTryCatchUp_AMobShadower(t *testing.T) {
+	const hiddenCondId = 9
+	for _, off := range []bool{false, true} {
+		alice, m, square, cave := helperScene(t)
+		t.Cleanup(conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+			hiddenCondId: {ConditionId: hiddenCondId, Name: "Hidden", TriggerCount: 1,
+				Flags: []conditions.Flag{conditions.Hidden}},
+			helperRootCondId: {ConditionId: helperRootCondId, Name: "Rooted", TriggerCount: 1,
+				Flags: []conditions.Flag{conditions.NoMovement}},
+			actions.ShadowingConditionId: {ConditionId: actions.ShadowingConditionId, Name: "Shadowing",
+				TriggerRate: "1 round", RoundInterval: 1, TriggerCount: 25},
+		}))
+		alice.Character.FollowersOff = off
+		w, aliceW := Who{MobInstanceId: m.InstanceId}, Who{UserId: 1}
+		m.Character.Charmed = nil
+		m.Character.SetMiscData("shadow-target-user", 1)
+		require.NoError(t, m.Character.AddCondition(actions.ShadowingConditionId, false))
+		require.NoError(t, m.Character.AddCondition(helperRootCondId, false))
+		// Hidden by its record, as in the game: without one, ending the root
+		// would reveal it.
+		m.Character.Awareness = awareness.NewMachine()
+		require.NoError(t, m.Character.AddCondition(hiddenCondId, false))
+		// Each condition change rebuilds the pools from the test config.
+		m.Character.StaminaMax.Value, m.Character.Stamina = 50, 50
+		k, ok := kindOf(w, aliceW)
+		require.True(t, ok)
+		require.Equal(t, KindShadow, k, "fixture: the mob is kind shadow")
+
+		keepCatchUp(w, step{round: 1, leader: aliceW, kind: KindShadow, exit: "north", fromRoom: 1, toRoom: 2})
+		require.Contains(t, catchUps, w, "off=%v: a rooted shadower keeps a record", off)
+		square.RemovePlayer(1)
+		cave.AddPlayer(1)
+		alice.Character.RoomId = cave.RoomId
+		events.DrainQueuedMessagesForTest(1)
+
+		tryCatchUp(w)
+		require.Empty(t, events.DrainQueuedInputsForTest(m.InstanceId), "off=%v: still rooted", off)
+		require.Contains(t, catchUps, w, "off=%v: the record waits", off)
+
+		m.Character.CancelConditionsWithFlag(conditions.NoMovement)
+		m.Character.StaminaMax.Value, m.Character.Stamina = 50, 50
+		tryCatchUp(w)
+		require.Equal(t, []string{"north"}, events.DrainQueuedInputsForTest(m.InstanceId), "off=%v: stepped once", off)
+		require.NotContains(t, catchUps, w, "off=%v: the record was used", off)
+		tryCatchUp(w)
+		require.Empty(t, events.DrainQueuedInputsForTest(m.InstanceId), "off=%v: no second step", off)
+		require.Empty(t, events.DrainQueuedMessagesForTest(1), "off=%v: the quarry reads nothing", off)
+	}
 }
 
 // tryCatchUp for a charmed helper: once it can walk it is stepped through the

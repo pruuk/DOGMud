@@ -15,8 +15,13 @@ You must be hidden to begin. Each room transition checks
 whether observers spot you. Your target may also sense
 they are being followed.
 
+Anyone who has ever sensed you can shake you off by turning their
+followers off, and you can't shadow them again until they turn
+followers back on. If someone has never sensed you and you could not
+move when they left, you go after them if they stop in the next room.
+
 Requires <ansi fg="skill">skullduggery</ansi> rank 3.
 
 ::rows
-<ansi fg="magenta-bold">See also:</ansi>  <ansi fg="command">help sneak</ansi>, <ansi fg="command">help skullduggery</ansi>
+<ansi fg="magenta-bold">See also:</ansi>  <ansi fg="command">help sneak</ansi>, <ansi fg="command">help skullduggery</ansi>, <ansi fg="command">help set</ansi>
 ::

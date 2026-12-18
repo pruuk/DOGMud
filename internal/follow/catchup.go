@@ -14,7 +14,8 @@ import (
 var catchUps = map[Who]step{}
 
 // mayCatchUp: followers of a player leader, of kinds follow and party
-// (players) and charmed (a helper, answer 5); F3c adds unsensed shadowers.
+// (players), charmed (a helper, answer 5), and shadow (player or mob) while
+// its quarry has not sensed it.
 func mayCatchUp(w Who, s step) bool {
 	if s.leader.UserId == 0 {
 		return false
@@ -24,6 +25,8 @@ func mayCatchUp(w Who, s step) bool {
 		return w.UserId > 0
 	case KindCharmed:
 		return w.MobInstanceId > 0
+	case KindShadow:
+		return !sensedBy(s.leader, w)
 	}
 	return false
 }
@@ -61,8 +64,8 @@ func keepCatchUp(w Who, s step) {
 		}
 		return
 	}
-	if followersOff(s.leader) {
-		return // Followers off keeps no one-room record (spec 1.5a)
+	if s.kind != KindShadow && followersOff(s.leader) {
+		return // Followers off keeps no one-room record but an unsensed shadower's (spec 1.5a)
 	}
 	if mayCatchUp(w, s) && !canWalk(w, s) {
 		catchUps[w] = s
@@ -89,11 +92,14 @@ func tryCatchUp(w Who) {
 	// leader, so a `follow` follower of the leader who sits in someone
 	// else's party would lose a record whose link never ended.
 	k, linked := kindOf(w, s.leader)
-	if !linked || (k != KindFollow && k != KindParty && k != KindCharmed) {
+	s.kind = k // the link as it stands now
+	// Followers off holds every kind but an unsensed shadower, and a record
+	// can change kind while it waits: a revealed shadower may be a party
+	// member.
+	if !linked || !mayCatchUp(w, s) || (k != KindShadow && followersOff(s.leader)) {
 		delete(catchUps, w)
 		return
 	}
-	s.kind = k // the link as it stands now
 	if !canWalk(w, s) {
 		return
 	}
@@ -109,8 +115,9 @@ func tryCatchUp(w Who) {
 		}
 	}
 	// A charmed helper's catch-up has no line of its own: it walks with mob
-	// go's leave and arrive lines (spec 1.5a).
-	if u := w.User(); u != nil {
+	// go's leave and arrive lines (spec 1.5a). A shadower goes silently, as
+	// every shadow step does.
+	if u := w.User(); u != nil && s.kind != KindShadow {
 		sendGoAfterLine(u, leader.Character)
 	}
 	dispatchStep(Follower{Who: w, Kind: s.kind}, s, true)
@@ -132,10 +139,24 @@ func dropCatchUps(mover Who) {
 }
 
 // dropCatchUpsLedBy removes every record whose leader is leader (a move, or
-// Followers off: spec 1.5a "Dropped").
+// leaving the game: spec 1.5a "Dropped").
 func dropCatchUpsLedBy(leader Who) {
 	for w, s := range catchUps {
 		if s.leader == leader {
+			delete(catchUps, w)
+		}
+	}
+}
+
+// dropHeldCatchUps removes the records Followers off holds: every one leader
+// leads but a shadower's. Run after the sensed shadowers are shaken off, so
+// any shadower left is unsensed (spec 1.5a "Dropped").
+func dropHeldCatchUps(leader Who) {
+	for w, s := range catchUps {
+		if s.leader != leader {
+			continue
+		}
+		if k, ok := kindOf(w, leader); !ok || k != KindShadow {
 			delete(catchUps, w)
 		}
 	}

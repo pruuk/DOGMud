@@ -36,12 +36,14 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
   `ShadowLostSightLine`.
 - `catchup.go`: the one-room catch-up (spec 1.5a). `catchUps` holds one
   record per follower (a `step`: leader, exit, from and to rooms; memory only).
-  `mayCatchUp` (players following player leaders, kinds follow and party),
+  `mayCatchUp` (followers of player leaders: players of kinds follow and
+  party, charmed helpers, and shadowers the quarry has not sensed),
   `canWalk` (asks `actions.PlayerMoveBlock` silently), `keepCatchUp` (called
   from `step.go` when a step is refused or cleared by the backstop; keeps a
   record only if the follower cannot walk now, so a door refusal prints once),
-  `tryCatchUp`, `sweepCatchUps`, `dropCatchUps` and `dropCatchUpsLedBy`
-  (every record a leader leads; `dropCatchUps` calls it). `follow.go` holds
+  `tryCatchUp`, `sweepCatchUps`, `dropCatchUps`, `dropCatchUpsLedBy`
+  (every record a leader leads; `dropCatchUps` calls it) and
+  `dropHeldCatchUps` (Followers off: all but a shadower's). `follow.go` holds
   `sendGoAfterLine`, the line printed when a catch-up fires.
 - `track.go`: the companions' catch-up (spec 1.5), separate from the
   one-room `catchUps`. `tracks` holds one record per companion (owner and
@@ -80,7 +82,8 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
   despawn, mob death) ends a link. A follower who cannot go (a player who
   cannot see the leader leave, an NPC at a secret exit it has not found) stays
   where it is and keeps the link. The exception is a shadow: lost sight ends a
-  player's shadow, and a mob refused a secret exit drops it.
+  player's shadow, a mob refused a secret exit drops it, and Followers off
+  shakes off one the quarry has sensed.
 - One pending step per follower. `dispatchStep` is the single function that
   issues a step, and stamps it with the round it is issued in (a catch-up
   reuses the leader's walk, so the backstop must not count from that walk);
@@ -96,7 +99,9 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
   `canWalk` asks `actions.MobMoveBlock` plus `staysToFight`, the charmed
   kind's fight rule `stepFollower` asks too). A helper's catch-up asks
   `actions.NPCMayFollowThrough` at dispatch, so it learns a secret exit it
-  takes then (ruling 13); a refusal drops the record and keeps the link. Walks
+  takes then (ruling 13); a refusal drops the record and keeps the link. A
+  shadower, player or mob, gets one too while its quarry has never sensed it
+  (`sensedBy`), and a player shadower goes with no line. Walks
   only, never a flee. A record is dropped when either side moves, the link ends (checked
   with `kindOf`) or either leaves the game; dropping never ends the link.
 - The step uses `Room.DepartureSight`, so the leader's own light counts.
@@ -106,7 +111,8 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
 
 - `shadow.go` holds the helpers: `shadowTarget` (the engine's one
   `actions.ShadowTargetOf` read), `shadowsLive`, `clearStaleShadows`,
-  `loseShadowToSight`, `dropShadowAtExit`, `shadowArrival` and `actorIn`.
+  `loseShadowToSight`, `dropShadowAtExit`, `shadowArrival`, `sensedBy` and
+  `actorIn`.
   Shadow state stays in `internal/actions`; this file only calls it.
 - Kind shadow is stepped on a walk by `stepFollower` (`steppedKinds`). Walks
   only: a flee or any other move steps no shadower.
@@ -120,9 +126,13 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
 - The arrival check runs on every move, after the step (`OnRoomChange` calls
   `shadowArrival`): a shadower no longer hidden when it reaches its quarry's
   room ends the shadow with `ShadowSpottedLine`; a hidden one makes the quarry
-  roll `actions.ShadowSenseRoll`.
+  roll `actions.ShadowSenseRoll`, and one sensed under Followers off is shaken
+  off there (`actions.ShakeOffSensed`).
+- `onMobDeath` forgets a dead mob as a sensed shadower
+  (`actions.ForgetSensedShadower`).
 - Tests: `internal/hooks/follow_shadow_test.go`,
-  `follow_shadow_secret_test.go` and `follow_engine_shadow_test.go`.
+  `follow_shadow_secret_test.go`, `follow_engine_shadow_test.go` and
+  `internal/usercommands/follow_shadower_test.go`.
 
 ## Companions
 
@@ -178,19 +188,23 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
 - `followersOff(leader)` in `setting.go` is the one gate: true for a player
   leader whose `FollowersAreOff()` is true, never for a mob. Its consumers:
   `stepAfter` (the walk loop skips every kind but companion and shadow),
-  `keepCatchUp` (keeps no one-room record), and the refusals in `FollowUser` (`followersRefusedLine`, after
+  `keepCatchUp` and `tryCatchUp` (no one-room record but an unsensed
+  shadower's), and the refusals in `FollowUser` (`followersRefusedLine`, after
   the "already following" check) and `FollowMob` (silent, before
   `mob.Path.Clear()`).
 - Companions are never held (owner, 2026-12-16): no function in `track.go`
   asks the gate, so the carry, the companions' catch-up and
   `RejoinCompanions` run as they do with Followers on; nor does
-  `fleeFollowers`, so a flee takes the companions in the room. A
-  one-room catch-up record needs no gate when it fires: the records are
-  memory only, `FollowersSet` drops them at off and `keepCatchUp` keeps none
-  under it. A hidden shadower keeps
-  stepping too, until F3c tells a sensed one from an unsensed one.
+  `fleeFollowers`, so a flee takes the companions in the room.
+- A shadower the player has sensed is shaken off: at off (`FollowersSet`), on
+  arrival (`shadowArrival`), and at the player's next walk (`stepAfter`, before
+  it lists the followers) for one who was out of the game at off. One never
+  sensed carries on, catch-up included, and nobody is told. `tryCatchUp` asks
+  the gate because a shadower revealed while waiting may be a party member,
+  whom off holds.
 - `FollowersSet(u)` runs after `set followers` flips the setting: at off it
-  ends every one-room catch-up the player leads (`dropCatchUpsLedBy`); party
+  shakes off the sensed shadowers, then ends the one-room catch-ups the player
+  leads but an unsensed shadower's (`dropHeldCatchUps`); party
   members read `FollowersOffPartyLine` or `FollowersOnPartyLine`
   (`CategoryGroup`), and player `follow` followers not in the party read
   `followersOffFollowLine` or `followersOnFollowLine` (`CategoryEmote`, the
