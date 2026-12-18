@@ -142,6 +142,8 @@
       },
       // Re-measure after the bar is shown or resized (offsets are 0 while hidden).
       relayout: rest,
+      // The open tab's button, null with none open.
+      openBtn: openBtn,
     };
   }
 
@@ -902,10 +904,11 @@
       if (sig === memo.sig && el.childElementCount === cells.length) return;
       var had = active && active !== el && el.contains(active) && active.getAttribute
         ? active.getAttribute("data-cell") : null;
-      var levelWas = memo.level;
+      var levelWas = memo.level, cellsWas = memo.cells;
       memo.sig = sig;
       memo.cells = cells;
       memo.level = this._deckState.level;
+      this._deckState = TD.slotHold(this._deckState, cellsWas, cells, this._now());
       if (this._fingerDown && el.childElementCount === cells.length) {
         // D12: a finger is down; keep every button's element.
         TD.patch(el, cells, document);
@@ -913,7 +916,11 @@
       }
       TD.render(el, cells, document);
       if (had !== null) {
-        var to = el.children[TD.focusAfter(cells, Number(had), levelWas, this._deckState.level)];
+        var to = el.children[TD.focusAfter(cells, Number(had), levelWas, this._deckState.level,
+          cellsWas && cellsWas[Number(had)])];
+        // No button here may take it (the Map tab has no role buttons): the
+        // open tab's own button does, so it never falls to the page.
+        if (!to && this._phoneTabs) to = this._phoneTabs.openBtn();
         if (to && to.focus) to.focus();
       }
     },

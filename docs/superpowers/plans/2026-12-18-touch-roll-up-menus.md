@@ -101,6 +101,8 @@ Go tests, the touch golden record, `tools/jstest`.
 | A late press on a rolled-up button runs its own action while that is still offered, even when the menu has since gained a second option; another action never runs in its place | Owner ruling 2026-12-05 ("Do what it does now"): `itemNow` looks in the level the item came from, by the item's own key | The press is refused |
 | An exits list already open stays open when only one exit is left | Redrawing under a finger is worse than one more tap | Close it |
 | No extra hold when a portal closing turns the exits button into the last exit just before a tap | It needs the change to land in that instant; a tap on an exit already holds the deck for half a second | Hold that slot when its exit changes |
+| Added in code review: Stand, Cancel and a choice share the exits button's place. When one gives way to the one other exit, that exit ignores taps for half a second and does not take the keyboard focus (`slotHold`, `focusAfter`) | A second tap on Stand or Cancel would walk the player out; before this plan it only opened the list | No hold |
+| Added in code review: a late press on a rolled-up Assess is refused once a second corpse makes Corpse a menu that asks which | The action is no longer offered in that menu, and which corpse is the player's decision | Run it on the first corpse |
 | Closing a menu in a one-exit room puts keyboard focus on the first role button | Focus on a live exit would walk the player out on the next Enter (R21) | Focus the exit |
 | Help's topic lists do not roll up | A topic is which page, a choice of thing | Mark the categories |
 

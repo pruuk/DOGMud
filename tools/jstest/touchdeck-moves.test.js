@@ -331,8 +331,28 @@ check('one exit: closing a server level focuses the first live server button, ne
     TD.focusAfter(srvTop, 3, 'srv', 'top'), 5);
 check('one exit: closing the list focuses the first live server button too',
     TD.focusAfter(srvTop, 1, 'exits', 'top'), 5);
-check('one exit and no live server button: today\'s fallback (the cell, if live)',
-    TD.focusAfter(soloTop, 6, 'srv', 'top'), 6);
+check('one exit and no live server button: no button takes it, never the exit or an arrow',
+    TD.focusAfter(soloTop, 6, 'srv', 'top'), -1);
+var mapTop = TD.mapCells(soloModel, TD.mapShape(PHONE, false), { level: 'top', page: 0, top: { state: 'free', top: [] } });
+check('(the Map tab draws the lone exit too)', mapTop.filter(function (c) { return c.slot; }).length, 1);
+check('the Map tab with one exit: closing the list hands the focus to no button', TD.focusAfter(mapTop, 0, 'exits', 'top'), -1);
+// Stand, Cancel and a choice share the exits slot's cell.
+var standWas = { kind: 'srv', id: 'b9', label: 'Stand' };
+check('a lone exit that takes a server button\'s place never takes its focus',
+    TD.focusAfter(srvTop, 3, 'top', 'top', standWas), 5);
+check('a lone exit that had the focus keeps it', TD.focusAfter(srvTop, 3, 'top', 'top', soloTop[3]), 3);
+var onlyExit = TD.cells(TD.moves(info(7004, { start: ex('named', 'xs444444') }), ''), PHONE, 'top', 0);
+onlyExit[5] = srvTop[5];
+check('a gone button never hands the focus to the lone exit, though it is the first live button',
+    [onlyExit[3].slot, TD.focusAfter(onlyExit, 4, 'top', 'top')], [true, 5]);
+var standTop = srvTop.slice();
+standTop[3] = standWas;
+var held = TD.slotHold({ level: 'top', page: 0, guardUntil: 0 }, standTop, srvTop, 1000);
+check('a server button giving way to the lone exit holds that exit 500 ms',
+    [TD.tap(held, srvTop[3], 1250).send, TD.tap(held, srvTop[3], 1500).send], ['', 'xs111111']);
+check('and holds nothing else', TD.tap(held, srvTop[5], 1250).send, 'b1');
+check('no hold when the exit was already there, or on the first draw',
+    [TD.slotHold(held, srvTop, srvTop, 5000).slotUntil, TD.slotHold(held, null, srvTop, 5000).slotUntil], [1500, 1500]);
 var fightTop = [{ kind: 'srv', id: 'b1', label: 'Flee' }, { kind: 'srv', id: 'b2', label: 'Kick' }, { kind: 'empty' }, { kind: 'srv', id: 'b3', label: 'Taunt' }];
 check('in a fight (no exits slot) closing a level keeps the cell, never jumps to Flee',
     TD.focusAfter(fightTop, 3, 'srv', 'top'), 3);

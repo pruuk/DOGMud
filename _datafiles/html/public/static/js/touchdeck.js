@@ -414,7 +414,7 @@
             if ((c.lit || c.dark) && c.id) { r.send = c.id; pressed(); }
             break;
         case 'exit':
-            if (!c.id) break;
+            if (!c.id || (c.slot && now < (st.slotUntil || 0))) break;   // slotHold
             r.send = c.id;
             r.guardUntil = now + DOUBLE_TAP_MS;
             pressed();
@@ -715,24 +715,40 @@
     // Which cell takes the focus after a redraw, when the focus was on cell
     // `cell` inside the deck (render rebuilds every button, so the focused
     // one is gone; keyboard and screen reader users would land on the page
-    // body). Opening the list focuses Back, closing it the exits button, or
-    // with no exits button (one other exit is its own button, #1044) the
-    // first live server button, never an exit that Enter would walk through;
+    // body). Opening the list focuses Back, closing it the exits button;
     // otherwise the same cell while it is still a live button, else the
-    // first live button. -1 when the deck has none.
-    function focusAfter(list, cell, levelWas, level) {
+    // first live button. The focus is never handed to a room's one other
+    // exit (#1044), which Enter would walk through: when a level closes
+    // beside it, or it takes the place of the server button that had the
+    // focus (was: the cell drawn there before), the first live server button
+    // takes the focus. -1 when no button may.
+    function focusAfter(list, cell, levelWas, level, was) {
         function live(i) { var c = list[i]; return !!c && c.kind !== 'empty' && c.kind !== 'note' && !disabledOf(c); }
-        var i, want = cell;
+        function loneExit(i) { return live(i) && list[i].kind === 'exit' && !!list[i].slot; }
+        function first(ok) { for (var i = 0; i < list.length; i++) if (ok(i)) return i; return -1; }
+        var want = cell, closed = levelWas !== level && level === 'top' && first(loneExit) >= 0;
+        if (closed || (was && was.kind === 'srv' && loneExit(cell))) {
+            return first(function (i) { return list[i].kind === 'srv' && live(i); });
+        }
         if (levelWas !== level) {
             var kind = level === 'exits' ? 'back' : 'other';
-            // Only a lone exit moves the focus on: in a fight there is no
-            // exits button either, and the first server button is Flee.
-            if (level === 'top' && list.some(function (c) { return c.kind === 'exit' && c.slot; })) kind = 'srv';
-            for (i = 0; i < list.length; i++) if (list[i].kind === kind && (kind !== 'srv' || live(i))) { want = i; break; }
+            var at = first(function (i) { return list[i].kind === kind; });
+            if (at >= 0) want = at;
         }
         if (live(want)) return want;
-        for (i = 0; i < list.length; i++) if (live(i)) return i;
-        return -1;
+        return first(function (i) { return live(i) && !loneExit(i); });
+    }
+
+    // st after a redraw of a grid from the cells was to list: a server
+    // button (Stand, Cancel, a choice) that gave way to the room's one other
+    // exit holds that exit for DOUBLE_TAP_MS, so a second tap meant for the
+    // button never walks the player out (#1044). Only that exit: the T still
+    // takes a fast tap.
+    function slotHold(st, was, list, now) {
+        var took = !!was && list.some(function (c, i) {
+            return c.kind === 'exit' && c.slot && !!was[i] && was[i].kind === 'srv';
+        });
+        return took ? stateWith(st, { slotUntil: now + DOUBLE_TAP_MS }) : st;
     }
 
     // ---- The sideways bars (#938, plan 2c) --------------------------------
@@ -1180,7 +1196,7 @@
         rowFade: rowFade, scrollLeftToShow: scrollLeftToShow,
         moves: moves, T_DIRS: T_DIRS, DIAGONALS: DIAGONALS, NAME_LETTERS: NAME_LETTERS,
         cells: cells, levelAfter: levelAfter, tap: tap, DOUBLE_TAP_MS: DOUBLE_TAP_MS,
-        render: render, lineIcon: lineIcon, focusAfter: focusAfter, BACK_LABEL: BACK_LABEL, MORE_LABEL: MORE_LABEL,
+        render: render, lineIcon: lineIcon, focusAfter: focusAfter, slotHold: slotHold, BACK_LABEL: BACK_LABEL, MORE_LABEL: MORE_LABEL,
         mapShape: mapShape, barsState: barsState, barsStayAfterPick: barsStayAfterPick,
         cellCharsFor: cellCharsFor, deckReport: deckReport,
         OPEN_TIMEOUT_MS: OPEN_TIMEOUT_MS, deckStart: deckStart, stateWith: stateWith, buttonsIn: buttonsIn, rotated: rotated, levelIn: levelIn,

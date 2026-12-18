@@ -901,6 +901,29 @@ D.applyDeck();
 check('a refused report is sent again', refused.length, 2);
 D.setDeckSender(function (id) { pressed.push(id); }, function (line) { typed.push(line); });
 
+// --- the one other exit where Stand was (#1044) -------------------------------
+
+var realNow = D._now, clock = 100000;
+D._now = function () { return clock; };
+var ROLE = { id: 'b0000000a', cell: 5, label: 'Inter-\nact', aria: 'Interact', kind: 'command', home: 'fixed', opens: true };
+D.setMoves(room(5400, { gate: e('named', 'xcccc0001') }));
+D.setButtons({ state: 'free', reset: true, top: [{ id: 'b0000000b', cell: 3, label: 'Stand', aria: 'Stand', kind: 'command', home: 'shortcut' }, ROLE] });
+clock += 1000;
+var sentBefore = pressed.length;
+deck.children[3].focus();
+D._deckTap(3);
+check('Stand is pressed', pressed.slice(sentBefore), ['b0000000b']);
+D.setButtons({ state: 'free', reset: false, top: [ROLE] });
+check('(the one other exit takes its place)', [D._deckMemo.cells[3].kind, D._deckMemo.cells[3].slot], ['exit', true]);
+check('the focus goes on to the first server button', focused(), '5');
+clock += 250;
+D._deckTap(3);
+check('a second tap on Stand never walks out', pressed.slice(sentBefore), ['b0000000b']);
+clock += 250;
+D._deckTap(3);
+check('half a second later the exit goes', pressed.slice(sentBefore), ['b0000000b', 'xcccc0001']);
+D._now = realNow;
+
 // The inventory tile's quest gear mark draws the Quests tab's own icon.
 check('panelIcon gives a tab\'s icon paths, null for no tab',
     [Array.isArray(D.panelIcon('quests')) && D.panelIcon('quests').length > 0, D.panelIcon('nope')], [true, null]);
