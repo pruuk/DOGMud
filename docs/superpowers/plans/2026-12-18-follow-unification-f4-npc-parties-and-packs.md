@@ -52,7 +52,12 @@
 | A member with a step pending gets no route on top of it | Spec 1.5, the companions' rule | The route would turn it around |
 | No catch-up record for NPC parties or packs | Spec 1.5a: player leaders only. The caravan polls for itself | None |
 
-## Question for the owner
+## Owner answers at plan review (2026-12-18)
+
+1. "A is good": a pack animal in a fight stays and fights.
+2. "plan is approved with no hands-on test".
+
+## Question for the owner (answered above)
 
 1. **Pack animals in a fight.** Say you are fighting one wolf of a pack and the pack's leader, which is not fighting, wanders off. Today the wolf you are fighting can walk off after it in the middle of your fight. The spec's step rule (1.3 step 6) says it stays and fights, as caravan guards and your own helpers do; the spec's list of changes (3.13) says packs move as before. **A (recommended):** it stays and fights. **B:** it walks off, as today. This plan is written for A, and the build does not start until the answer is recorded here. B removes `KindPack` from `staysToFight`, its test and mutation, the decision row on it, the third patch note and the spec 3.13 line in Task 5, and amends spec 1.3 step 6.
 
