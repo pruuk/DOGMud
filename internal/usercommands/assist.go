@@ -28,23 +28,7 @@ func Assist(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 	var assistTarget *users.UserRecord
 
 	if rest == `` {
-		// Default: assist party leader
-		if partyInfo.IsLeader(user.UserId) {
-			// Leader with no argument: assist first party member who is fighting
-			for _, memberId := range partyInfo.UserIds {
-				if memberId == user.UserId {
-					continue
-				}
-				if member := users.GetByUserId(memberId); member != nil {
-					if member.Character.IsInCombat() && member.Character.RoomId == user.Character.RoomId {
-						assistTarget = member
-						break
-					}
-				}
-			}
-		} else {
-			assistTarget = users.GetByUserId(partyInfo.LeaderUserId)
-		}
+		assistTarget = assistDefault(partyInfo, user)
 	} else {
 		assistTarget = assistMemberNamed(partyInfo, user.UserId, rest)
 	}
@@ -79,6 +63,24 @@ func Assist(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 
 	user.SendText(messaging.CategoryRefusal, fmt.Sprintf(`<ansi fg="username">%s</ansi>'s target is no longer here.`, assistTarget.Character.Name))
 	return true, nil
+}
+
+// assistDefault is whom a bare assist helps: the party leader, or for the
+// leader the first member fighting in the same room; nil when none. The
+// touch deck's More > People > Assist reads it too (plan 3b-1c-2).
+func assistDefault(partyInfo *parties.Party, user *users.UserRecord) *users.UserRecord {
+	if !partyInfo.IsLeader(user.UserId) {
+		return users.GetByUserId(partyInfo.LeaderUserId)
+	}
+	for _, memberId := range partyInfo.UserIds {
+		if memberId == user.UserId {
+			continue
+		}
+		if member := users.GetByUserId(memberId); member != nil && member.Character.IsInCombat() && member.Character.RoomId == user.Character.RoomId {
+			return member
+		}
+	}
+	return nil
 }
 
 // assistMemberNamed is the party member "assist <name>" assists: the first

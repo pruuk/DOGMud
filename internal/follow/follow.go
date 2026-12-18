@@ -27,7 +27,7 @@ func alreadyFollows(source, target Who) bool {
 	if target == (Who{}) {
 		return false
 	}
-	if current, ok := followLeader(source); ok && current == target {
+	if current, ok := Following(source); ok && current == target {
 		return true
 	}
 	if source.UserId > 0 && target.UserId > 0 {

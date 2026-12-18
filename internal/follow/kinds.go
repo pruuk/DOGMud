@@ -98,7 +98,7 @@ func kindOf(w, leader Who) (Kind, bool) {
 			return KindCharmed, true
 		}
 	}
-	if l, ok := followLeader(w); ok && l == leader {
+	if l, ok := Following(w); ok && l == leader {
 		return KindFollow, true
 	}
 	if m := w.Mob(); m != nil && leader.MobInstanceId > 0 {
@@ -166,7 +166,7 @@ func LeaderOf(w Who) (Who, Kind, bool) {
 		}
 		return owner, KindCharmed, true
 	}
-	if l, ok := followLeader(w); ok {
+	if l, ok := Following(w); ok {
 		return l, KindFollow, true
 	}
 	if m := w.Mob(); m != nil {
