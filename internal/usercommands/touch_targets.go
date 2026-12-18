@@ -64,7 +64,7 @@ const (
 	tkFoe              targetKind = iota // Attack's list (B40): every shape; at full sight creatures CheckPlayerHarm allows, hostile first; never a player at full sight
 	tkAlly                               // the player ("You"), then every shape, every player seen, creatures HelpSingleMobAllowed allows (M12)
 	tkCreature                           // creatures seen at the rule's need
-	tkPerson                             // creatures, then players, seen clearly (give)
+	tkPerson                             // creatures, then players, seen clearly (give, invite); then, for a need that takes shapes, every figure (follow)
 	tkConsider                           // creatures at any sight, players only as shapes (B40)
 	tkLookable                           // figures by name, corpses at a shape, floor items, containers; each with its own need; then the room's nouns in reading order and found hidden nouns (3n), none when look refuses
 	tkCorpse                             // corpses made out at least as shapes, as Corpse and Loot list them today (a serial-0 corpse included: only the raise rule refuses an empty ref, U19)
@@ -117,7 +117,7 @@ type targetRule struct {
 	verb  string // the aria's start: "Talk to", "Conviction Spike at"
 	kind  targetKind
 	param string                  // tkContainerContent: the container; tkWornSlot: the target type
-	need  messaging.SightDecision // tkFoe, tkAlly, tkCreature, tkConsider: candidates seen at need or better; other kinds fix their own
+	need  messaging.SightDecision // tkFoe, tkAlly, tkCreature, tkPerson, tkConsider: candidates seen at need or better; other kinds fix their own
 	legal func(s *interactScan, c candidate) bool
 	deflt defaultRule
 	line  func(ref string) string // the typed line; ref "" is the bare line; nil when the caller builds lines (Give, Plant, the shop) or the pick opens a level instead (Corpse, Container, Lock, Recipient)
@@ -278,6 +278,13 @@ var (
 	// seen, at a shape too, since Shadow aims by sight and admits an id
 	// there (AimBySight); never a default, a shadow is chosen.
 	ruleShadow = &targetRule{name: `shadow`, verb: `Shadow`, kind: tkCreature, need: messaging.SightShapes, deflt: dfNone, line: lineFor(`shadow`)}
+	// ruleFollow is whom Follow may follow (plan 3b-1c-2; owner 2026-12-12,
+	// "Players and creatures"): everyone made out, at a shape too, since
+	// follow aims by sight and admits an id there (AimBySight).
+	ruleFollow = &targetRule{name: `follow`, verb: `Follow`, kind: tkPerson, need: messaging.SightShapes, deflt: dfNone, line: lineFor(`follow`)}
+	// ruleInvite is whom Invite may ask: players seen clearly, since a shape
+	// does not say who is a player.
+	ruleInvite = &targetRule{name: `invite`, verb: `Invite`, kind: tkPerson, legal: canInvite, deflt: dfNone, line: lineFor(`party invite`)}
 	// ruleDisenchant is the carried items holding an enchantment disenchant
 	// strips (P12).
 	ruleDisenchant = &targetRule{name: `disenchant`, verb: `Strip the enchantment from`, kind: tkCarried, legal: enchantedTarget, deflt: dfNone, line: lineFor(`disenchant`)}
@@ -802,9 +809,21 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 				if things[i].Kind != kind || things[i].Sight > messaging.SightFull {
 					continue
 				}
-				if !yield(roomCandidate(&things[i], messaging.SightFull)) {
+				if !yield(roomCandidate(&things[i], k.need)) {
 					return
 				}
+			}
+		}
+		// Then, for a rule that takes shapes (Follow), every figure in
+		// VisibleHere's order, the one Consider and a typed "2.figure" count
+		// by, so "Figure #2" is the same figure everywhere (B40).
+		for i := range things {
+			th := &things[i]
+			if !th.Shape() || th.Sight > k.need || (th.Kind != actions.VisibleCreature && th.Kind != actions.VisiblePlayer) {
+				continue
+			}
+			if !yield(roomCandidate(th, k.need)) {
+				return
 			}
 		}
 	case tkConsider:

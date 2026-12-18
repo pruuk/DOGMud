@@ -471,7 +471,7 @@ func cmdPartyList(user *users.UserRecord, currentParty *parties.Party) {
 
 func cmdPartyAutoattack(user *users.UserRecord, currentParty *parties.Party, rest string) {
 	// Default is on — only "off" disables it
-	wasOn := user.Character.GetSetting("autoattack") != "off"
+	wasOn := autoAssists(user)
 
 	if rest == `on` {
 		user.Character.SetSetting("autoattack", "")

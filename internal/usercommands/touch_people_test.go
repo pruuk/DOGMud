@@ -1,0 +1,297 @@
+package usercommands
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/follow"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/parties"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
+	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/stretchr/testify/require"
+)
+
+// peopleScene is the fixture room (the player, Bobrick, the Skeleton) with
+// no party, no follow and the switches as a new character has them.
+func peopleScene(t *testing.T) (*users.UserRecord, *rooms.Room) {
+	t.Helper()
+	t.Cleanup(seedAllRegistries())
+	user, room := getTestUserAndRoom(t)
+	forgetDeck(t, user)
+	clean := func() {
+		for _, id := range []int{1, 2, 3} {
+			if p := parties.Get(id); p != nil {
+				p.Disband()
+			}
+		}
+		user.Character.SetSetting("autoattack", "")
+		user.Character.FollowersOff = false
+	}
+	clean()
+	t.Cleanup(clean)
+	t.Cleanup(follow.ResetForTest())
+	return user, room
+}
+
+// partyOf seats member in a party leader leads.
+func partyOf(t *testing.T, leader, member int) *parties.Party {
+	t.Helper()
+	p := parties.New(leader)
+	require.NotNil(t, p)
+	require.True(t, p.InvitePlayer(member))
+	require.True(t, p.AcceptInvite(member))
+	return p
+}
+
+// peopleItem is the People button keyed key, zero when it is not offered.
+func peopleItem(t *testing.T, ctx *buttons.Context, key string) buttons.Item {
+	t.Helper()
+	for _, it := range moreLevel(t, ctx, buttons.GroupPeople) {
+		if it.Key == key {
+			return it
+		}
+	}
+	return buttons.Item{}
+}
+
+// peopleLines is the lines of the People list path opens.
+func peopleLines(t *testing.T, ctx *buttons.Context, path string) []string {
+	t.Helper()
+	out := []string{}
+	for _, it := range moreLevel(t, ctx, buttons.GroupPeople, path) {
+		out = append(out, it.Line)
+	}
+	return out
+}
+
+func TestPeople_AloneInvitedMemberLeader(t *testing.T) {
+	user, room := peopleScene(t)
+	keys := func() []string { return moreKeys(t, user, room, buttons.GroupPeople) }
+	require.Equal(t, []string{"invite", "follow", "online", "followers off"}, keys(), "no party")
+
+	p := parties.New(2)
+	require.True(t, p.InvitePlayer(user.UserId))
+	require.Equal(t, []string{"accept:@2", "decline:@2", "follow", "online", "followers off"}, keys(), "invited: not yet a member")
+
+	require.True(t, p.AcceptInvite(user.UserId))
+	addPlayer(t, room)
+	require.Equal(t, []string{"party", "leave", "auto off", "follow", "online", "followers off"}, keys(), "a member may not invite")
+
+	p.Disband()
+	partyOf(t, user.UserId, 2)
+	require.Equal(t, []string{"party", "invite", "leave", "auto off", "follow", "online", "followers off"}, keys(), "the leader invites Cordelia")
+	for _, it := range moreLevel(t, interactCtx(user, room), buttons.GroupPeople) {
+		require.NotEmpty(t, it.Aria, it.Key)
+	}
+}
+
+// Each button sends its own line; a swap of two would pass every other test.
+func TestPeople_EachButtonSendsItsLine(t *testing.T) {
+	user, room := peopleScene(t)
+	line := func(key string) string { return peopleItem(t, interactCtx(user, room), key).Line }
+	require.Equal(t, "online", line("online"))
+	p := parties.New(2)
+	require.True(t, p.InvitePlayer(user.UserId))
+	require.Equal(t, "party accept", line("accept:@2"))
+	require.Equal(t, "party decline", line("decline:@2"))
+	require.True(t, p.AcceptInvite(user.UserId))
+	require.Equal(t, "party", line("party"))
+	require.Equal(t, "party leave", line("leave"))
+}
+
+// An old Accept never answers a newer invitation, in the same state or
+// after the state changed.
+func TestPeople_AcceptAnswersItsOwnInvitation(t *testing.T) {
+	user, room := peopleScene(t)
+	p := parties.New(2)
+	require.True(t, p.InvitePlayer(user.UserId))
+	old := peopleItem(t, interactCtx(user, room), "accept:@2")
+	require.True(t, old.Holds(interactCtx(user, room)))
+	p.Disband()
+	require.True(t, parties.New(3).InvitePlayer(user.UserId))
+	require.False(t, old.Holds(interactCtx(user, room)), "Cordelia's invitation is another one")
+	require.Empty(t, peopleItem(t, interactCtx(user, room), "accept:@2").Key, "and another button")
+}
+
+// People's own spoken words say the shortened switches whole.
+func TestPeople_TheGroupSpeaksWholeWords(t *testing.T) {
+	user, room := peopleScene(t)
+	partyOf(t, user.UserId, 2)
+	for _, it := range moreLevel(t, interactCtx(user, room)) {
+		if it.Key == buttons.GroupPeople {
+			require.Equal(t, "People: party list, leave party, auto-assist on, follow, who's online, followers on", it.Aria)
+			return
+		}
+	}
+	t.Fatal("no People")
+}
+
+// Every label is whole on the narrowest phone, the switch's state included.
+func TestPeople_LabelsFitAPhone(t *testing.T) {
+	for _, acts := range [][]personAct{partyListAct, partyLeaveAct, autoAssistActs, unfollowAct, onlineAct, followersAct} {
+		for _, a := range acts {
+			require.NotContains(t, buttons.ShortLabel(a.label, buttons.NarrowestCellChars), buttons.LabelEllipsis, a.label)
+		}
+	}
+}
+
+func TestPeople_InviteListsWhoCanJoin(t *testing.T) {
+	user, room := peopleScene(t)
+	addPlayer(t, room)
+	require.Equal(t, []string{"party invite @2", "party invite @3"}, peopleLines(t, interactCtx(user, room), "invite"), "players only")
+	other := parties.New(3)
+	t.Cleanup(func() { other.Disband() })
+	require.Equal(t, []string{"party invite @2"}, peopleLines(t, interactCtx(user, room), "invite"), "Cordelia has a party")
+
+	_, err := Party("invite @2", user, room, 0)
+	require.NoError(t, err)
+	require.True(t, parties.Get(2).Invited(2), "the button's line invites Bobrick")
+	require.Empty(t, peopleItem(t, interactCtx(user, room), "invite").Key, "nobody left to invite")
+
+	setLamp(t, user, room, 30, messaging.SightShapes)
+	parties.Get(2).Disband()
+	require.Empty(t, peopleItem(t, interactCtx(user, room), "invite").Key, "a shape does not say who is a player")
+}
+
+func TestPeople_FollowListsEveryoneSeen(t *testing.T) {
+	user, room := peopleScene(t)
+	require.Equal(t, []string{"follow #100", "follow @2"}, peopleLines(t, interactCtx(user, room), "follow"))
+	require.Empty(t, peopleItem(t, interactCtx(user, room), "unfollow").Key)
+
+	_, err := Follow("@2", user, room, 0)
+	require.NoError(t, err)
+	un := peopleItem(t, interactCtx(user, room), "unfollow")
+	require.Equal(t, "follow stop", un.Line)
+	_, err = Follow("stop", user, room, 0)
+	require.NoError(t, err)
+	require.False(t, un.Holds(interactCtx(user, room)), "nobody followed now: the old press is refused")
+
+	setLamp(t, user, room, 30, messaging.SightShapes)
+	// Consider's order, so a figure has one number on every list.
+	var consider []string
+	for _, c := range interactScanOf(interactCtx(user, room)).candidatesOf(ruleConsider) {
+		consider = append(consider, "follow "+c.ref)
+	}
+	require.Len(t, consider, 2, "premise: both are figures")
+	require.Equal(t, consider, peopleLines(t, interactCtx(user, room), "follow"))
+	for _, it := range moreLevel(t, interactCtx(user, room), buttons.GroupPeople, "follow") {
+		require.True(t, strings.HasPrefix(it.Label, "Figure"), it.Label)
+	}
+
+	setLamp(t, user, room, 0, messaging.SightNone)
+	require.Empty(t, peopleItem(t, interactCtx(user, room), "follow").Key, "pitch dark: nobody to pick")
+}
+
+func TestPeople_SwitchesShowTheirState(t *testing.T) {
+	user, room := peopleScene(t)
+	partyOf(t, user.UserId, 2)
+	for _, sw := range []struct{ on, off, lineOff, lineOn string }{
+		{"auto off", "auto on", "party autoattack off", "party autoattack on"},
+		{"followers off", "followers on", "set followers off", "set followers on"},
+	} {
+		run := func(line string) {
+			verb, rest, _ := strings.Cut(line, " ")
+			_, err := userCommands[verb].Func(rest, user, room, 0)
+			require.NoError(t, err)
+		}
+		was := peopleItem(t, interactCtx(user, room), sw.on)
+		require.Equal(t, sw.lineOff, was.Line)
+		require.True(t, strings.HasSuffix(was.Label, ": on"))
+		run(was.Line)
+		require.False(t, was.Holds(interactCtx(user, room)), "a late tap never flips it back")
+		now := peopleItem(t, interactCtx(user, room), sw.off)
+		require.Equal(t, sw.lineOn, now.Line)
+		require.True(t, strings.HasSuffix(now.Label, ": off"))
+		run(now.Line)
+		require.Equal(t, sw.lineOff, peopleItem(t, interactCtx(user, room), sw.on).Line)
+	}
+}
+
+func TestPeople_AssistJoinsAFightHere(t *testing.T) {
+	user, room := peopleScene(t)
+	bob := users.GetByUserId(2)
+	p := partyOf(t, 2, user.UserId)
+	require.Empty(t, peopleItem(t, interactCtx(user, room), "assist:@2").Key, "Bobrick is not fighting")
+	engageMob(t, bob, 100)
+	it := peopleItem(t, interactCtx(user, room), "assist:@2")
+	require.Equal(t, "assist", it.Line)
+	require.Equal(t, "Assist Bobrick", it.Aria)
+	require.Same(t, bob, assistDefault(p, user), "what the typed command picks")
+	p.Disband()
+	require.False(t, it.Holds(interactCtx(user, room)), "no party: refused")
+
+	p = parties.New(2)
+	require.True(t, p.InvitePlayer(user.UserId))
+	require.Nil(t, assistNow(interactCtx(user, room)), "an invitation is not membership")
+}
+
+// Assist hides whenever the typed assist would refuse, or would change
+// nothing, and an old press never joins another member's fight.
+func TestPeople_AssistHidesWhenItWouldNotHelp(t *testing.T) {
+	scene := func(t *testing.T) (*users.UserRecord, *rooms.Room, *users.UserRecord) {
+		user, room := peopleScene(t)
+		bob := users.GetByUserId(2)
+		partyOf(t, user.UserId, 2)
+		engageMob(t, bob, 100)
+		require.Same(t, bob, assistNow(interactCtx(user, room)), "premise: offered")
+		return user, room, bob
+	}
+	t.Run("too dark to aim", func(t *testing.T) {
+		user, room, _ := scene(t)
+		setLamp(t, user, room, 0, messaging.SightNone)
+		require.Nil(t, assistNow(interactCtx(user, room)))
+	})
+	t.Run("the foe is hidden", func(t *testing.T) {
+		user, room, _ := scene(t)
+		concealChar(t, &mobOf("#100").Character)
+		require.Nil(t, assistNow(interactCtx(user, room)))
+	})
+	t.Run("the foe has left", func(t *testing.T) {
+		user, room, _ := scene(t)
+		room.RemoveMob(100)
+		t.Cleanup(func() { room.AddMob(100) })
+		require.Nil(t, assistNow(interactCtx(user, room)))
+	})
+	t.Run("the player is on that foe, then on another", func(t *testing.T) {
+		user, room, bob := scene(t)
+		addSkeleton(t, room, 101)
+		fight(t, user)
+		require.Nil(t, assistNow(interactCtx(user, room)))
+		engageMob(t, bob, 101)
+		require.Same(t, bob, assistNow(interactCtx(user, room)))
+	})
+	t.Run("the member is in another room", func(t *testing.T) {
+		user, room, bob := scene(t)
+		was := bob.Character.RoomId
+		t.Cleanup(func() { bob.Character.RoomId = was })
+		bob.Character.RoomId = was + 1
+		require.Nil(t, assistNow(interactCtx(user, room)))
+	})
+	t.Run("another member's fight", func(t *testing.T) {
+		user, room, bob := scene(t)
+		addPlayer(t, room)
+		p := parties.Get(user.UserId)
+		require.True(t, p.InvitePlayer(3))
+		require.True(t, p.AcceptInvite(3))
+		old := peopleItem(t, interactCtx(user, room), "assist:@2")
+		engageMob(t, users.GetByUserId(3), 100)
+		bob.Character.CombatPhase = combatphase.NewMachine()
+		require.Equal(t, 3, assistNow(interactCtx(user, room)).UserId, "premise: Cordelia now")
+		require.False(t, old.Holds(interactCtx(user, room)))
+	})
+}
+
+func TestPeople_InAFightFollowIsGone(t *testing.T) {
+	user, room := peopleScene(t)
+	partyOf(t, user.UserId, 2)
+	fight(t, user)
+	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateCombat, Deck: uprightDeck}
+	keys := []string{}
+	for _, it := range moreLevel(t, ctx, buttons.GroupPeople) {
+		keys = append(keys, it.Key)
+	}
+	require.Equal(t, []string{"party", "leave", "auto off", "online", "followers off"}, keys)
+}
