@@ -339,17 +339,30 @@ func TestResolveChannelAttack_SocialFullNegationStillReachable(t *testing.T) {
 	}
 }
 
-// TestResolveChannelAttack_OverwhelmingAttackerIsNeverNegated pins the OTHER
-// side of the sign.
+// TestResolveChannelAttack_OverwhelmingAttackerIsHardlyEverNegated pins the
+// OTHER side of the sign.
 //
 // The two tests above prove a decisive DEFENDER can reach 0.0. They cannot, on
 // their own, prove that a decisive ATTACKER does not: a total inversion of the
 // convention satisfies both by symmetry. Reverse the scores and require the
-// mirror -- every iteration an attack win, and no full negation ever.
+// mirror: attack wins, and next to no full negations.
+//
+// The bar is not zero. Both sides roll with the ATTACKER's standard deviation,
+// here 30, so the spread of (def - atk) is 42.43 around a mean of -100. A
+// defensive crit needs def - atk >= 84.85:
+//
+//	z = (84.85 + 100) / 42.43 = 4.36   ->   p ~ 6.6e-6 per iteration
+//
+// One in 200 iterations is then a fair roll about once in 760 runs, which
+// failed CI on 2026-12-18. Three or more has odds of about 4e-10, under the
+// 1e-6 false-failure budget, while an inverted convention negates more than
+// half of them.
 //
 // The floor is pinned to 0 in pinAvoidanceContestKnobs, so there is no
 // last-resort save to steal iterations here.
-func TestResolveChannelAttack_OverwhelmingAttackerIsNeverNegated(t *testing.T) {
+func TestResolveChannelAttack_OverwhelmingAttackerIsHardlyEverNegated(t *testing.T) {
+	const luckyNegations = 2
+
 	pinAvoidanceContestKnobs(t)
 
 	attacker := characters.New()
@@ -364,11 +377,11 @@ func TestResolveChannelAttack_OverwhelmingAttackerIsNeverNegated(t *testing.T) {
 		t.Fatalf("counted %d outcomes, want %d -- the loop did not run to completion",
 			got, avoidanceIterations)
 	}
-	if out.fullNegations != 0 {
+	if out.fullNegations > luckyNegations {
 		t.Errorf("ResolveChannelAttack fully negated %d of %d iterations with the "+
-			"attacker at score %d against a defender at %d. A crit on the losing side "+
-			"is what an inverted margin convention looks like",
-			out.fullNegations, avoidanceIterations, avoidanceDefenseStat, avoidanceAttackStat)
+			"attacker at score %d against a defender at %d; luck explains at most %d. "+
+			"A crit on the losing side is what an inverted margin convention looks like",
+			out.fullNegations, avoidanceIterations, avoidanceDefenseStat, avoidanceAttackStat, luckyNegations)
 	}
 	if out.attackWins == 0 {
 		t.Errorf("ResolveChannelAttack never returned 1.0 across %d iterations against "+
