@@ -65,6 +65,38 @@ func TestShadowSensed_RecordedOnlyWhenTheQuarrySenses(t *testing.T) {
 	require.Equal(t, []int{sensedSlyId}, characters.MiscInts(q.Character.GetMiscData(shadowSensedUsersKey)), "each id once")
 }
 
+// The record holds everyone the quarry has sensed, and one `set followers off`
+// ends every one of their shadows.
+func TestShadowSensed_EveryShadowerIsRecordedAndShakenOff(t *testing.T) {
+	q := sensedQuarry(t)
+	const rookId = 7002
+	slyUser := users.NewTestUser(sensedSlyId, "sly", "Sly", 0)
+	rook := users.NewTestUser(rookId, "rook", "Rook", 0)
+	t.Cleanup(users.SeedUsersForTest(map[int]*users.UserRecord{sensedQuarryId: q, sensedSlyId: slyUser, rookId: rook}))
+	m := liveShadowMob(t)
+	quarry := NewUserActor(q)
+	shadowers := []Actor{NewUserActor(slyUser), NewUserActor(rook), NewMobActor(m)}
+
+	forceSense(t, true)
+	for _, s := range shadowers {
+		s.GetCharacter().SetMiscData(shadowTargetUserKey, sensedQuarryId)
+		require.NoError(t, s.GetCharacter().AddCondition(ShadowingConditionId, false))
+		require.True(t, ShadowSenseRoll(s, quarry, newStealTestRoom()))
+	}
+	for _, s := range shadowers {
+		require.True(t, ShadowSensedBy(quarry, s), "%s is recorded", s.GetName())
+	}
+	require.Equal(t, []int{sensedSlyId, rookId}, characters.MiscInts(q.Character.GetMiscData(shadowSensedUsersKey)))
+
+	q.Character.FollowersOff = true
+	ShakeOffSensedShadowers(q)
+	for _, s := range shadowers {
+		uid, _ := ShadowTargetOf(s.GetCharacter())
+		require.Zero(t, uid, "%s lost the quarry", s.GetName())
+		require.False(t, s.GetCharacter().HasCondition(ShadowingConditionId), "%s's shadow ended", s.GetName())
+	}
+}
+
 // Answer 8: the record is saved with the quarry. Task 2 adds the refusal after
 // the reload.
 func TestShadowSensed_APlayerShadowerSurvivesASave(t *testing.T) {

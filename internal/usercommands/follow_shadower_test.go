@@ -115,10 +115,23 @@ func TestFollowersOff_AnUnsensedShadowerCarriesOn(t *testing.T) {
 	told := setFollowers(t, 1, "off")
 	require.True(t, shadowing(bob))
 	require.NotContains(t, told[2], shakenOffText)
+	require.NotContains(t, told[1], "Bobrick", "the setting names no hidden shadower")
+	requireNoShadowLine(t, told[1])
 
 	told = walk(t, alice, "north")
 	require.Equal(t, 2, bob.Character.RoomId, "still stepped after the quarry")
 	require.NotContains(t, told[2], shakenOffText)
+	requireNoShadowLine(t, told[1])
+}
+
+// requireNoShadowLine: what the quarry read holds no line of the shadow's own.
+// It never asks for the shadower's name: after an arrival, entry detection may
+// rightly name a shadower the quarry spots.
+func requireNoShadowLine(t *testing.T, quarryRead string) {
+	t.Helper()
+	for _, line := range []string{sensedShadowText, shakenOffText, goAfterLine} {
+		require.NotContains(t, quarryRead, line, "the quarry is told nothing of an unsensed shadower")
+	}
 }
 
 // Section 2: one sensed while followers are off loses you at that moment, on
@@ -203,14 +216,38 @@ func heldShadower(t *testing.T) (alice, bob *users.UserRecord) {
 func TestFollowEngine_AnUnsensedShadowerGoesAfterItsQuarry(t *testing.T) {
 	for _, word := range []string{"on", "off"} {
 		_, bob := heldShadower(t)
-		setFollowers(t, 1, word)
-		require.True(t, follow.HasCatchUpForTest(bobWho), "followers %s: the record is kept", word)
-		bob.SetTempData(`questSequenceLock`, "")
-		newRound(t)
-		told := pump(t)
-		require.Equal(t, 2, bob.Character.RoomId, "followers %s", word)
-		require.NotContains(t, told[2], goAfterLine, "a shadower's catch-up is silent")
+		told := setFollowers(t, 1, word)
+		require.NotContains(t, told[1], "Bobrick", "followers %s: the setting names no hidden shadower", word)
+		requireNoShadowLine(t, told[1])
+		requireGoesAfterSilently(t, bob, "followers "+word+" after the walk")
 	}
+}
+
+// Off is a standing setting: with Followers off before the quarry walks, a
+// held, unsensed shadower still gets its record and goes after the quarry.
+func TestFollowersOff_AShadowerHeldWhileTheyAreOffStillGoesAfterItsQuarry(t *testing.T) {
+	alice, bob := shadowerScene(t)
+	forceShadowSense(t, false)
+	shadowAlice(t, bob)
+	setFollowers(t, 1, "off")
+	bob.SetTempData(`questSequenceLock`, lockMsg)
+	told := walk(t, alice, "north")
+	require.Equal(t, 1, bob.Character.RoomId, "fixture: held back")
+	requireNoShadowLine(t, told[1])
+	requireGoesAfterSilently(t, bob, "followers off before the walk")
+}
+
+// requireGoesAfterSilently: Bobrick, held next door to Aliceia, has a catch-up
+// record and, once free, goes after her with no line to either of them.
+func requireGoesAfterSilently(t *testing.T, bob *users.UserRecord, when string) {
+	t.Helper()
+	require.True(t, follow.HasCatchUpForTest(bobWho), "%s: the record is kept", when)
+	bob.SetTempData(`questSequenceLock`, "")
+	newRound(t)
+	told := pump(t)
+	require.Equal(t, 2, bob.Character.RoomId, when)
+	require.NotContains(t, told[2], goAfterLine, "a shadower's catch-up is silent")
+	requireNoShadowLine(t, told[1])
 }
 
 // Too tired to step: nothing is said while waiting, and rest lets them go.
@@ -275,6 +312,33 @@ func TestFollowEngine_ASensedShadowerGetsNoCatchUp(t *testing.T) {
 	walk(t, alice, "north")
 	require.False(t, follow.HasCatchUpForTest(bobWho))
 	require.True(t, shadowing(bob), "the shadow itself is kept")
+}
+
+// Owner answer 2: one sensing blocks the catch-up on that quarry for good,
+// even in a fresh shadow it has not sensed.
+func TestFollowEngine_AShadowerOnceSensedGetsNoCatchUpInAFreshShadow(t *testing.T) {
+	alice, bob := shadowerScene(t)
+	forceShadowSense(t, true)
+	require.Contains(t, shadowAlice(t, bob)[1], sensedShadowText, "fixture: sensed once")
+	_, err := TryCommand("shadow", "stop", bob.UserId, events.CmdTyped)
+	require.NoError(t, err)
+	pump(t)
+	require.False(t, shadowing(bob), "fixture: the sensed shadow is over")
+
+	forceShadowSense(t, false)
+	told := shadowAlice(t, bob)
+	require.Contains(t, told[2], beginShadowText)
+	require.NotContains(t, told[1], sensedShadowText, "fixture: the fresh shadow is unsensed")
+	require.True(t, shadowing(bob), "the fresh shadow started")
+
+	bob.SetTempData(`questSequenceLock`, lockMsg)
+	walk(t, alice, "north")
+	require.Equal(t, 1, bob.Character.RoomId, "fixture: held back")
+	require.False(t, follow.HasCatchUpForTest(bobWho), "sensed once, no catch-up ever")
+	require.True(t, shadowing(bob), "the shadow itself is kept")
+
+	require.Contains(t, setFollowers(t, 1, "off")[2], shakenOffText)
+	require.False(t, shadowing(bob), "the record still shakes them off")
 }
 
 // A shadower who is also in the party and is revealed while waiting is a
