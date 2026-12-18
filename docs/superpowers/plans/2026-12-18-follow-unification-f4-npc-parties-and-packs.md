@@ -33,7 +33,8 @@
 | 11 | The caravan's stops are 465, 4038, 4109, 4038. The shortest path is the same length with and without secret exits (34 rooms and 20 rooms, each way). The world has five secret exits; none is needed here | breadth-first search over the room files |
 | 12 | `internal/follow` does not import `behaviortree`, `ambient` or `mobcommands`, so `behaviortree` may import `follow`. `mobcommands` already does | `go list -deps` |
 | 13 | **Bug.** A mob command with the name of an exit wins over the exit. One room exit clashes: `portal` in Thornwall (468 to 5215). A mob sent the bare word runs its own `portal` command and stays behind. Proven with a probe test: through an exit named `arch` a charmed mob ends beside its leader; through `portal` it errors with `room -1 not found` | `internal/mobcommands/mobcommands.go:66,169`; `portal.go:24`; room 468 |
-| 14 | Bare exit names go to mobs from `dispatchStep`, the path walker and the witness's fright step (and the pull, deleted here). Wander, `actMove`'s packmate call and the pursuit already send `go <exit>` | `follow/step.go:222`; `NewRound_IdleMobs.go:224`; `seeders/witness_response.go:100` |
+| 14 | Bare exit names go to mobs from four sites besides the pull: `dispatchStep`, the path walker, the witness's fright step and the forager's roam. Seven sites already send `go <exit>` by hand: wander, the pack loop, the pursuit, `actGoToCallerRoom`, `actMove`, `actFlee`, `actMoveTowardTracked` (and two in the AI companion module, left alone: it stays off here) | `follow/step.go:222`; `NewRound_IdleMobs.go:224`; `seeders/witness_response.go:100`; `behaviortree/actions_forager.go:609`; every non-test `.Command(` call listed |
+| 17 | A patrol, schedule, help-call or flee-home route is a plain `pathto`; only `pathto found` (the engine's route, a planner's errand) sets `Path.FoundOnly()` | `mobs/mobs_path.go:19,74`; every `pathto` sender listed |
 | 15 | No player command is named like an exit in the world, so players are not affected by fact 13 | grep of `usercommands.go` against all 17 exit names |
 | 16 | The fork guard allows commands in `internal/follow` from `dispatchStep` and `startTrack` only, the latter only as `mobs.PathtoCommand(...)`; it allows `dispatchStep` calls from `stepFollower` and `tryCatchUp` only | `internal/guards/follow_fork_guard_test.go:93-180,464-510` |
 
@@ -41,9 +42,10 @@
 
 | Decision | Why | If wrong |
 |---|---|---|
-| Every mob step is sent as `go <exit>`, built by one function, `mobs.GoCommand`, at all the sites in fact 14 and the ones that already wrote `go %s` | Fact 13: a companion cannot follow its owner through Thornwall's portal. One builder beside `mobs.PathtoCommand` | Without it packs would also gain the bug, since today they send `go` |
+| Every mob step is sent as `go <exit>`, built by one function, `mobs.GoCommand`, at every site in fact 14 outside the AI companion module | Fact 13: a companion cannot follow its owner through Thornwall's portal. One builder beside `mobs.PathtoCommand` | Without it packs would also gain the bug, since today they send `go` |
 | `StepPack` lists packmates through `FollowersOf`, so a mob that also follows its alpha by party or by `follow` is stepped by that kind after the walk, not by the pack | Spec 1.2 "One listing": nobody is stepped twice | Such a mob does not spend pack wander budget |
-| A packmate held by a fight stays in the pack. One over budget, too tired, or with MaxWander 0 leaves it, as today | A fight is short. `TickPackRoaming` clears the link anyway once the alpha is in another room | One line |
+| A packmate held by a fight stays in the pack. One over budget, too tired, or with MaxWander 0 leaves it, as today, fighting or not (those checks come first) | A fight is short. `TickPackRoaming` clears the link anyway once the alpha is in another room | One line |
+| When an NPC party member is stepped with its leader, a found-only route it still holds is dropped; any other route is kept | Otherwise a guard walking back to its leader, met on the way and stepped along, turns round and walks to the leader's old room. The pull had this bug too. Found-only marks the engine's route (fact 17); a planner's errand dropped with it is planned again | The member lags again, as today |
 | A packmate's secret exit is learned in `stepFollower` (`NPCMayFollowThrough`), not in `wander` | It already does that job for every NPC; same result (fact 5) | None |
 | Telemetry counts the number `StepPack` returns, in `wander` | `ambient` stays out of `internal/follow`; a fighter that stayed is not counted | None |
 | `party_flee_to_room` and `party_respond_to_help` keep the every-exit `pathto` | Neither follows a leader; the spec names only `party_follow_leader` | Two call sites |
@@ -52,7 +54,7 @@
 
 ## Question for the owner
 
-1. **Pack animals in a fight.** Say you are fighting one wolf of a pack and the pack's leader, which is not fighting, wanders off. Today the wolf you are fighting can walk off after it in the middle of your fight. The spec's step rule (1.3 step 6) says it stays and fights, as caravan guards and your own helpers do; the spec's list of changes (3.13) says packs move as before. **A (recommended):** it stays and fights. **B:** it walks off, as today. This plan is written for A. B removes `KindPack` from `staysToFight` and one test.
+1. **Pack animals in a fight.** Say you are fighting one wolf of a pack and the pack's leader, which is not fighting, wanders off. Today the wolf you are fighting can walk off after it in the middle of your fight. The spec's step rule (1.3 step 6) says it stays and fights, as caravan guards and your own helpers do; the spec's list of changes (3.13) says packs move as before. **A (recommended):** it stays and fights. **B:** it walks off, as today. This plan is written for A, and the build does not start until the answer is recorded here. B removes `KindPack` from `staysToFight`, its test and mutation, the decision row on it, the third patch note and the spec 3.13 line in Task 5, and amends spec 1.3 step 6.
 
 ## File structure
 
@@ -65,7 +67,7 @@
 | `internal/behaviortree/actions_party.go` | `party_follow_leader` on the engine's route |
 | `internal/mobs/pack_roaming.go` | `MovePackFollowers` becomes `PackmateMayStep` |
 | `internal/mobcommands/wander.go` | calls `follow.StepPack`; `packFollowerStep` deleted |
-| `internal/hooks/NewRound_IdleMobs.go`, `NewRound_DoCombat_unified.go`, `internal/behaviortree/actions_mob.go`, `internal/seeders/witness_response.go` | `mobs.GoCommand` |
+| `internal/hooks/NewRound_IdleMobs.go`, `NewRound_DoCombat_unified.go`, `internal/behaviortree/actions_mob.go`, `actions_combat.go`, `actions_scout.go`, `actions_forager.go`, `internal/seeders/witness_response.go` | `mobs.GoCommand` |
 | `internal/usercommands/follow_npc_groups_test.go` (new) | end-to-end tests |
 | `internal/follow/pack_test.go` (new) | `StepPack` tests |
 | `internal/guards/follow_fork_guard_test.go` | deleted names, the route's new home |
@@ -74,7 +76,7 @@
 
 ## Task 1: A mob's step is `go <exit>`
 
-**Files:** Create `internal/mobs/go_command.go`, `internal/usercommands/follow_npc_groups_test.go`. Modify the six sites below and the tests that read the queued text.
+**Files:** Create `internal/mobs/go_command.go`, `internal/usercommands/follow_npc_groups_test.go`. Modify the ten sites below, `internal/seeders/witness_response_test.go` and the tests that read the queued text.
 
 - [ ] **Step 1: Write the failing test** in `internal/usercommands/follow_npc_groups_test.go`:
 
@@ -113,7 +115,30 @@ func TestFollowEngine_AMobFollowsThroughAnExitNamedLikeACommand(t *testing.T) {
 }
 ```
 
-- [ ] **Step 2: Run it.** `go test ./internal/usercommands/ -run ExitNamedLikeACommand -count=1`. Expected: FAIL, `room -1 not found`.
+And in `internal/seeders/witness_response_test.go` (imports `internal/events`, `internal/exit`, `internal/rooms`):
+
+```go
+// The fright step names its verb: a bare `portal` would run the witness's
+// own portal command, not the exit.
+func TestAlarmReaction_StepsWithTheGoVerb(t *testing.T) {
+	t.Cleanup(rooms.SeedRoomsForTest(map[int]*rooms.Room{
+		9901: {RoomId: 9901, Exits: map[string]exit.RoomExit{"portal": {RoomId: 9902}}},
+	}, map[string]*rooms.ZoneConfig{}))
+	m := &mobs.Mob{InstanceId: 99110}
+	m.Character.RoomId = 9901
+	events.DrainQueuedInputsForTest(99110)
+
+	alarmReaction(m)
+	got := events.DrainQueuedInputsForTest(99110)
+	if len(got) != 2 || got[1] != "go portal" {
+		t.Fatalf("queued %q, want the emote and then go portal", got)
+	}
+}
+```
+
+If the queue does not hand the two back in order, assert that `go portal` is among them.
+
+- [ ] **Step 2: Run them.** `go test ./internal/usercommands/ ./internal/seeders/ -run 'ExitNamedLikeACommand|GoVerb' -count=1`. Expected: FAIL, `room -1 not found` and a bare `portal`.
 
 - [ ] **Step 3: Implement.** `internal/mobs/go_command.go`:
 
@@ -132,9 +157,10 @@ Then:
 - `internal/follow/step.go`, `dispatchStep`: `m.Command(exitName)` becomes `m.Command(mobs.GoCommand(exitName))`; import `internal/mobs`.
 - `internal/hooks/NewRound_IdleMobs.go:224`: `mob.Command(mobs.GoCommand(nextStep.ExitName()))`.
 - `internal/seeders/witness_response.go:100`: `m.Command(mobs.GoCommand(exitName))`.
-- Already `go %s`, now the one builder: `internal/hooks/NewRound_DoCombat_unified.go:936`, `internal/behaviortree/actions_mob.go:323`, `internal/mobcommands/wander.go:149`. Drop an `fmt` import only where the compiler says it is unused.
+- `internal/behaviortree/actions_forager.go:609`: `mob.Command(mobs.GoCommand(candidates[util.Rand(len(candidates))]))`.
+- Already built by hand, now the one builder: `internal/hooks/NewRound_DoCombat_unified.go:936`, `internal/behaviortree/actions_mob.go:323,368`, `actions_combat.go:113`, `actions_scout.go:218`, `internal/mobcommands/wander.go:149`. (`callforhelp.go` sends `go <roomId>`, not an exit: leave it.) Drop an `fmt` import only where the compiler says it is unused.
 
-- [ ] **Step 4: Update the tests that read a mob's queued step.** Each expected text gains `go `: `internal/follow/catchup_test.go:206,235`; `internal/follow/step_test.go:229,266`; `internal/usercommands/follow_engine_test.go:534,536,1081`; `internal/hooks/companion_follow_test.go:1259,1403,1559,1818`; `internal/hooks/companion_followers_off_test.go:97`; `internal/hooks/mob_path_wait_test.go:57,66,76,113` (57 and 76 expect nothing queued, so they would pass unchanged and prove nothing). The player lines (`DrainQueuedUserInputsForTest`) do not change. If another test fails only on this text, change it the same way and list it in the commit message; any other failure is a defect.
+- [ ] **Step 4: Update the tests that read a mob's queued step.** Each expected text gains `go `: `internal/follow/catchup_test.go:206,235`; `internal/follow/step_test.go:229,266`; `internal/usercommands/follow_engine_test.go:534,536,1081`; `internal/hooks/companion_follow_test.go:1259,1403,1559,1818`; `internal/hooks/companion_followers_off_test.go:97`; `internal/behaviortree/forager_territory_secret_test.go:40`; `internal/hooks/mob_path_wait_test.go:57,66,76,113` (57 and 76 expect nothing queued, so they would pass unchanged and prove nothing). The player lines (`DrainQueuedUserInputsForTest`) do not change. If another test fails only on this text, change it the same way and list it in the commit message; any other failure is a defect.
 
 - [ ] **Step 5: Run** `go test ./internal/mobs/ ./internal/follow/ ./internal/usercommands/ ./internal/hooks/ ./internal/seeders/ ./internal/behaviortree/ ./internal/mobcommands/ ./internal/guards/ -count=1`. Expected: ok.
 
@@ -146,7 +172,7 @@ Then:
 
 **Files:** Modify `internal/follow/step.go`, `internal/follow/catchup.go`, `internal/actions/relocate_mob.go`. Test: `internal/usercommands/follow_npc_groups_test.go`.
 
-- [ ] **Step 1: Write the tests.** Append (and add the imports `strings`, `internal/actions`, `internal/conditions`, `internal/follow`, `internal/mobcommands`, `internal/parties`):
+- [ ] **Step 1: Write the tests.** Append (and add the imports `strings`, `internal/actions`, `internal/conditions`, `internal/follow`, `internal/mobcommands`, `internal/parties`, `internal/users`):
 
 ```go
 // groupMob seeds a rested mob in room 1 of followEngineScene.
@@ -175,6 +201,20 @@ func npcParty(t *testing.T, leader *mobs.Mob, members ...*mobs.Mob) {
 	}
 }
 
+// watchNextDoor stands u in room 2, to read who arrives.
+func watchNextDoor(u *users.UserRecord) {
+	rooms.LoadRoom(1).RemovePlayer(u.UserId)
+	u.Character.RoomId = 2
+	rooms.LoadRoom(2).AddPlayer(u.UserId)
+}
+
+// groupPathStep is one path step, back south out of room 2.
+type groupPathStep struct{}
+
+func (groupPathStep) ExitName() string { return "south" }
+func (groupPathStep) RoomId() int      { return 1 }
+func (groupPathStep) Waypoint() bool   { return true }
+
 func mobTypes(t *testing.T, m *mobs.Mob, cmd, rest string) {
 	t.Helper()
 	_, err := mobcommands.TryCommand(cmd, rest, m.InstanceId)
@@ -184,7 +224,8 @@ func mobTypes(t *testing.T, m *mobs.Mob, cmd, rest string) {
 // Spec 4.2 F4: an NPC party leader's walk steps its idle members once, by
 // the engine alone, and a member in a fight stays.
 func TestFollowEngine_AnNPCPartyWalksOneRoomOn(t *testing.T) {
-	followEngineScene(t)
+	_, bob, _ := followEngineScene(t)
+	watchNextDoor(bob)
 	leader, guard, fighter := groupMob(t, 110, "Ketil"), groupMob(t, 111, "Marta"), groupMob(t, 112, "Lars")
 	npcParty(t, leader, guard, fighter)
 	helperFights(t, fighter)
@@ -202,6 +243,30 @@ func TestFollowEngine_AnNPCPartyWalksOneRoomOn(t *testing.T) {
 	require.False(t, follow.HasPendingStepForTest(follow.Who{MobInstanceId: 111}))
 	require.False(t, follow.HasCatchUpForTest(follow.Who{MobInstanceId: 112}), "no catch-up behind a mob leader")
 	require.Equal(t, 1, strings.Count(told[1], `Marta</ansi> leaves`), "one leave line: %q", told[1])
+	require.Equal(t, 1, strings.Count(told[2], `Marta</ansi> enters`), "one arrive line: %q", told[2])
+}
+
+// A member met on its way back to its leader drops that route when it is
+// stepped along, or the path walker would turn it round. A route of its own
+// (a patrol, a help call) is kept.
+func TestFollowEngine_AStepDropsAPartyMembersRouteToItsLeader(t *testing.T) {
+	for _, foundOnly := range []bool{true, false} {
+		followEngineScene(t)
+		leader, guard := groupMob(t, 110, "Ketil"), groupMob(t, 111, "Marta")
+		npcParty(t, leader, guard)
+		guard.Path.SetPath([]mobs.PathRoom{groupPathStep{}}, foundOnly)
+		events.DrainAllQueuedEventsForTest()
+
+		mobTypes(t, leader, "north", "")
+		pump(t)
+		require.Equal(t, 2, guard.Character.RoomId, "fixture: the member walked along")
+		want := 1
+		if foundOnly {
+			want = 0
+		}
+		require.Equal(t, want, guard.Path.Len(), "foundOnly=%v", foundOnly)
+		parties.GetByMobInstanceId(110).Dissolve("test") // the next pass forms its own
+	}
 }
 
 // Owner answer 1: no one is pulled along by a flee.
@@ -249,7 +314,16 @@ func TestFollowEngine_AMobLeadersGoToAFarRoomStepsNoGroup(t *testing.T) {
 var steppedKinds = map[Kind]bool{KindShadow: true, KindFollow: true, KindParty: true, KindCompanion: true, KindCharmed: true, KindNPCParty: true}
 ```
 
-The `stepFollower` doc comment's list of kinds gains "an NPC party member".
+The `stepFollower` doc comment's list of kinds gains "an NPC party member". After its `tracks` check:
+
+```go
+		// An NPC party member's route back to its leader (RouteToLeader,
+		// found-only) goes the same way. Its other routes are plain `pathto`
+		// and stay: a patrol, a help call, the flee home.
+		if f.Kind == KindNPCParty && m.Path.FoundOnly() {
+			m.Path.Clear()
+		}
+```
 
 `internal/follow/catchup.go`:
 
@@ -272,7 +346,7 @@ func staysToFight(k Kind, m *mobs.Mob) bool {
 
 - [ ] **Step 4: Run** `go test ./internal/usercommands/ ./internal/follow/ ./internal/actions/ ./internal/hooks/ ./internal/guards/ -count=1`. Expected: ok.
 
-- [ ] **Step 5: Prove the tests bite.** Remove `KindNPCParty` from `steppedKinds` (the walk test fails), then from `staysToFight` (the fighter moves). Undo each exact line.
+- [ ] **Step 5: Prove the tests bite.** Remove `KindNPCParty` from `steppedKinds` (the walk test fails), then from `staysToFight` (the fighter moves), then drop the route clear and, separately, its `FoundOnly()` condition (each fails one case of the route test). Undo each exact line.
 
 - [ ] **Step 6: Commit:** `feat(follow): NPC parties step on the engine, and not after a flee`.
 
@@ -397,10 +471,12 @@ package follow
 import (
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/exit"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
@@ -459,6 +535,25 @@ func TestStepPack_AFightingPackmateStays(t *testing.T) {
 	require.Zero(t, m.WanderCount)
 }
 
+// One listing, one pending step (spec 1.2): a packmate that is also in its
+// alpha's party is left to the party's step, budget untouched, and one with a
+// step pending gets no second.
+func TestStepPack_SkipsAPartyMemberAndAPendingStep(t *testing.T) {
+	alpha, square := packScene(t)
+	member := mobs.GetInstance(502)
+	member.MaxWander = 0 // the pack's own check would break it off
+	p := parties.NewByActor(&actions.MobActor{Mob: alpha})
+	require.NotNil(t, p)
+	t.Cleanup(func() { p.Dissolve("test") })
+	require.True(t, p.AddActor(&actions.MobActor{Mob: member}))
+	pending[Who{MobInstanceId: 504}] = step{round: 1}
+
+	require.Zero(t, StepPack(alpha, square, "north", 2, nil))
+	require.Empty(t, events.DrainQueuedInputsForTest(502))
+	require.Equal(t, 501, member.PackAlphaId, "the pack's check was not asked")
+	require.Empty(t, events.DrainQueuedInputsForTest(504))
+}
+
 // #781 D17: a packmate behind its alpha learns the alpha's secret exit; an
 // open exit teaches nothing.
 func TestStepPack_PackmateLearnsTheAlphasSecretExit(t *testing.T) {
@@ -492,7 +587,8 @@ func wolfPack(t *testing.T) (alpha, mate *mobs.Mob) {
 // that is also in its alpha's NPC party is listed once, so it steps once.
 func TestFollowEngine_APackWandersOneRoomOn(t *testing.T) {
 	for _, alsoParty := range []bool{false, true} {
-		followEngineScene(t)
+		_, bob, _ := followEngineScene(t)
+		watchNextDoor(bob)
 		alpha, mate := wolfPack(t)
 		if alsoParty {
 			npcParty(t, alpha, mate)
@@ -502,6 +598,7 @@ func TestFollowEngine_APackWandersOneRoomOn(t *testing.T) {
 		require.Equal(t, 2, alpha.Character.RoomId, "fixture: the alpha wandered north")
 		require.Equal(t, 2, mate.Character.RoomId, "party=%v: the packmate ends one room on", alsoParty)
 		require.Equal(t, 1, strings.Count(told[1], `Grey Wolf</ansi> leaves`), "party=%v: %q", alsoParty, told[1])
+		require.Equal(t, 1, strings.Count(told[2], `Grey Wolf</ansi> enters`), "party=%v: %q", alsoParty, told[2])
 		require.False(t, follow.HasPendingStepForTest(follow.Who{MobInstanceId: 111}))
 		if p := parties.GetByMobInstanceId(110); p != nil {
 			p.Dissolve("test") // the next pass forms its own
@@ -649,7 +746,7 @@ Guard, `TestFollowFork_DeletedNamesStayDeleted`: the pattern gains `|\bpullMobPa
 
 - [ ] **Step 4: Run** `go build ./... && go test ./internal/mobs/ ./internal/follow/ ./internal/mobcommands/ ./internal/usercommands/ ./internal/hooks/ ./internal/guards/ -count=1`. Expected: ok.
 
-- [ ] **Step 5: Prove the tests bite,** undoing each exact line: add `KindPack` to `steppedKinds` (`APackDoesNotChaseItsAlpha` fails); drop `KindPack` from `staysToFight` (the fighting test fails); drop the `f.Kind != KindPack` check in `StepPack` (if no test fails, say so in the PR: the pending check may already cover it).
+- [ ] **Step 5: Prove the tests bite,** undoing each exact line: add `KindPack` to `steppedKinds` (`APackDoesNotChaseItsAlpha` fails); drop `KindPack` from `staysToFight` (the fighting test fails); drop the `f.Kind != KindPack` check in `StepPack`, then its pending check (each fails `SkipsAPartyMemberAndAPendingStep`).
 
 - [ ] **Step 6: Commit:** `feat(follow): packs step on the engine, from wander as before`.
 
@@ -664,7 +761,7 @@ Guard, `TestFollowFork_DeletedNamesStayDeleted`: the pattern gains `|\bpullMobPa
   - `internal/mobcommands/context.md:243-253`: the pack step and where the secret exit is learned.
   - `internal/behaviortree/context.md`, if it names the route, and `docs/schemas/behavior.md:215`: "takes only the secret exits the mob has found".
   - `docs/README.md`: rows for `follow_npc_groups_test.go` and `pack_test.go`; the `wander_pack_secret_test.go` row (line 373) goes.
-  - Spec 3.13: "Packs move as before" gains "except that a packmate in a fight stays in it (1.3 step 6)".
+  - Spec 3.13: "Packs move as before" gains "except that a packmate in a fight stays in it (1.3 step 6)". Spec 1.3 step 8, dated: mobs are sent `go <exit>` (`mobs.GoCommand`), since a mob command with the exit's name would win, and a pack step counts `WanderCount` too.
   - `docs/PATCH_NOTES.md`, a follow entry dated the build day:
 
 ```
