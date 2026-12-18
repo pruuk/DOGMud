@@ -53,6 +53,7 @@ Go tests, the touch golden record, `tools/jstest`.
 | Open, one lock where that one thing is Defuse | Open, Defuse | no change |
 | Craft at an enchanting circle, no recipes | Craft, Disenchant, the items | Disenchant, the items |
 | Look held, nothing in sight | Scout, then Scan, Track | Scan, Track |
+| Attack for a screen reader, one special move (row added while building Task 2, whose steps 1 and 3 already had it) | Special attacks, then Fire | Fire |
 | Recover or Stealth holding one action | the group, the action | the action, in More |
 | Steal, Shadow, Give, Plant, Sell, Buy, Eat, Quaff, Storage, containers, Craft's recipes | a list | no change |
 

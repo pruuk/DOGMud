@@ -842,8 +842,12 @@ func requireCastResolves(t *testing.T, user *users.UserRecord, room *rooms.Room,
 	case 1:
 		shown = l.key // a spell item, under [school]
 	default:
+		if spells.GetSpell(l.key) != nil {
+			shown = l.key // a spell item in the place of a school of one spell (#1044)
+			break
+		}
 		rec, ok := buttons.LastCastOf(user.UserId)
-		require.True(t, ok, "%q: a cast off the schools level repeats the last cast", l.line)
+		require.True(t, ok, "%q: a cast that is no spell's own item repeats the last cast", l.line)
 		shown = rec.SpellId
 	}
 	require.Equal(t, shown, sp.SpellId, "%q must cast the spell its button showed", l.line)

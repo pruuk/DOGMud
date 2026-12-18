@@ -66,12 +66,15 @@ func lootLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 }
 
 // corpseItem opens Assess and Salvage, picking the corpse first when there
-// are several (D1). Its long press, the corpse trigger, arrives with plan 3g.
+// are several (D1). With one corpse the menu only groups what can be done to
+// it, so a corpse you can only assess shows Assess (#1044). Its long press,
+// the corpse trigger, arrives with plan 3g.
 func corpseItem(s *interactScan) (buttons.Item, bool) {
-	if len(s.selectFor(ruleCorpse).list) == 0 {
+	sel := s.selectFor(ruleCorpse)
+	if len(sel.list) == 0 {
 		return buttons.Item{}, false
 	}
-	return buttons.Item{Label: `Corpse`, Opens: true, Sub: `corpse`}, true
+	return buttons.Item{Label: `Corpse`, Opens: true, Sub: `corpse`, Group: sel.def != nil}, true
 }
 
 // corpseLevel is one corpse's actions, or the pick of corpses, each opening

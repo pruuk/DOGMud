@@ -689,9 +689,11 @@ func (s *castScan) schoolsLevel() (buttons.LevelFace, bool) {
 }
 
 // schoolItem is sc's item on the schools level: its word over its glyph,
-// its full name for a screen reader, opening its level.
+// its full name for a screen reader, opening its level. A school only sorts
+// the casts, so it is a group (#1044): a school of one spell shows the
+// spell, and with no spell to cast the schools level opens Rhetoric's.
 func schoolItem(sc castSchool) buttons.Item {
-	return buttons.Item{Key: sc.id, Label: sc.word, Aria: sc.name, Icon: `art:schools/` + sc.id, Opens: true, Sub: sc.id}
+	return buttons.Item{Key: sc.id, Label: sc.word, Aria: sc.name, Icon: `art:schools/` + sc.id, Opens: true, Sub: sc.id, Group: true}
 }
 
 // rhetoricLevel is the Rhetoric moves (an empty rest, M15) or Taunt's

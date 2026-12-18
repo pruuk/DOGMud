@@ -319,7 +319,8 @@ func recipeHolds(id string) func(*buttons.Context) bool {
 // no station) while that recipe is one the recipes list here (recipeItems:
 // known, not locked here), with that recipe's line, dim rule and press-time
 // check, and the long press then opens the recipes. Otherwise the tap opens
-// them.
+// them. Recipes are a pick, so Craft keeps its name with one; with none its
+// level is Disenchant alone, which takes its place (#1044).
 func craftItem(s *interactScan) (buttons.Item, bool) {
 	if s.room.Station == `` && !mutations.HasPortableWorkshop(s.user.Character.Mutations) {
 		return buttons.Item{}, false
@@ -331,7 +332,7 @@ func craftItem(s *interactScan) (buttons.Item, bool) {
 	if len(recipes) == 0 && (s.room.Station != enchantingCircle || len(s.selectFor(ruleDisenchant).list) == 0) {
 		return buttons.Item{}, false
 	}
-	it := buttons.Item{Label: `Craft`, Opens: true, Sub: `craft`}
+	it := buttons.Item{Label: `Craft`, Opens: true, Sub: `craft`, Group: len(recipes) == 0}
 	if last, ok := lastCraftHere(s, recipes); ok {
 		it.Opens, it.Sub, it.LongSub = false, ``, `craft`
 		it.Aria, it.Dim, it.Holds, it.Line = last.Aria, last.Dim, last.Holds, last.Line

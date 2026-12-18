@@ -258,7 +258,8 @@ func (s *attackScan) movesOrMove(path []string) (buttons.LevelFace, bool) {
 // the moves while no one is here to attack and a move is lit (movesTap); in
 // a fight with several foes the pick (lines target, S16), with one the
 // moves. On a screen reader a pick ends with a "Special attacks" item (O7),
-// which opens the moves level, when that level lists something.
+// which opens the moves level, when that level lists something, and is the
+// move itself when it lists one (#1044).
 func (s *attackScan) tapLevel() (buttons.LevelFace, bool) {
 	lf := buttons.LevelFace{}
 	switch {
@@ -272,7 +273,7 @@ func (s *attackScan) tapLevel() (buttons.LevelFace, bool) {
 		return s.movesLevel()
 	}
 	if s.ctx.ScreenReader && s.hasMoves() {
-		lf.Items = append(lf.Items, buttons.Item{Key: movesStep, Label: `Special attacks`, Aria: `Special attacks`, Opens: true, Sub: movesStep})
+		lf.Items = append(lf.Items, buttons.Item{Key: movesStep, Label: `Special attacks`, Aria: `Special attacks`, Opens: true, Sub: movesStep, Group: true})
 	}
 	return lf, len(lf.Items) > 0
 }

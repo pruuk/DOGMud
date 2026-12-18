@@ -381,12 +381,13 @@ func TestInteract_Open(t *testing.T) {
 
 	user.Character.SetKey("key-1-iron chest", "1")
 	t.Cleanup(func() { user.Character.SetKey("key-1-iron chest", "") })
-	it := interactItems(t, user, room)
-	require.Equal(t, `unlock "iron chest"`, it["open"].Line, "one key, one lock: at once")
+	require.True(t, interactItems(t, user, room)["open"].Group, "one lock: its menu only groups actions, so the deck shows a lone one (TestRollUp_OneLock)")
+	require.Equal(t, []string{"unlock"}, keysOf(t, user, room, "open"), "one key, one lock: Unlock alone")
+	require.Equal(t, `unlock "iron chest"`, interactItems(t, user, room, "open")["unlock"].Line)
 
 	user.Character.SetSkill(string(skills.Skullduggery), 3)
 	t.Cleanup(func() { user.Character.SetSkill(string(skills.Skullduggery), 0) })
-	require.Equal(t, `unlock "iron chest"`, interactItems(t, user, room)["open"].Line,
+	require.Equal(t, []string{"unlock"}, keysOf(t, user, room, "open"),
 		"rank 3 with no lockpicks and no kit: picklock and defuse would refuse, so still only Unlock")
 
 	picks := items.Item{ItemId: 90001, Spec: &items.ItemSpec{ItemId: 90001, Name: "lockpicks", Type: items.Lockpicks}}

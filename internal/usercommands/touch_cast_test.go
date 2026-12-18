@@ -1250,8 +1250,9 @@ func TestCast_ARepeatWhoseTargetIsGoneSendsTheBareCast(t *testing.T) {
 // Owner ruling 2026-12-05 ("After a kill: Do what it does now: The press
 // runs as the same button would now, like your stale-repeat ruling: Spike
 // sends the cast and the game says \"You have no target.\""): Spike's item,
-// pressed from a school level opened in a fight that has since ended, runs
-// as the item does now.
+// pressed from a Cast level opened in a fight that has since ended, runs
+// as the item does now. The Elemental school holds Spike alone, so Spike is
+// on Cast's own level, in the school's place (#1044).
 func TestCast_ASpellPressedAfterTheFightEndsRunsAsItDoesNow(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
@@ -1265,16 +1266,8 @@ func TestCast_ASpellPressedAfterTheFightEndsRunsAsItDoesNow(t *testing.T) {
 	t.Cleanup(func() { buttons.ExpireLevel(user.UserId) })
 	fight(t, user)
 
-	schools := buttons.Open(interactCtx(user, room), buttons.RoleId(user.UserId, buttons.RoleCast), 1, false).Level
-	var elemental string
-	for _, b := range schools.Items {
-		if b.Aria == "Elemental" {
-			elemental = b.Id
-		}
-	}
-	require.NotEmpty(t, elemental, "premise: the Elemental school is listed")
 	var spike buttons.Button
-	for _, b := range buttons.Open(interactCtx(user, room), elemental, 2, false).Level.Items {
+	for _, b := range buttons.Open(interactCtx(user, room), buttons.RoleId(user.UserId, buttons.RoleCast), 1, false).Level.Items {
 		if strings.Contains(b.Aria, "Spike") {
 			spike = b
 		}

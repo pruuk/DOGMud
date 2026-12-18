@@ -203,32 +203,35 @@ func goldenHeader(scene, deckName string) string {
 }
 
 // goldenLine is one record line as recordDeck builds it, with what
-// resolveChildren needs: a level header's depth and path, an opening item's
-// depth and the path of the level it opens.
+// resolveChildren needs: a level header's place and path, an opening item's
+// place and the path of the level it opens.
 type goldenLine struct {
-	text   string
-	header bool   // a level's "L" line
-	item   bool   // a level item's "I" line
-	depth  int    // the level's depth (header, item)
-	path   string // a header's path; an opening item's child's path
-	opens  bool   // an item that opens a level on a tap or a long press
+	text    string
+	header  bool   // a level's "L" line
+	item    bool   // a level item's "I" line
+	shown   int    // the levels shown so far, this one included (Visit.Shown; header, item)
+	path    string // a header's path; the path of the level an opening item opens (Visit.Opens)
+	opens   bool   // an item that opens a level on a tap or a long press
+	tooDeep bool   // an opening item whose level is past MaxDepth, which the walk leaves
 }
 
 // resolveChildren ends each opening item's line with what its level held
 // when the walk opened it: "child=N" items, "child=none" when it built no
 // item or reset (the walk visits nothing there), "child=unwalked" at
 // MaxDepth. Walk visits a level's items, then each child level's subtree in
-// the items' order, so a level's children are the next headers one level
-// deeper before its subtree ends, matched to its opening items in order.
+// the items' order, so a level's children are the headers shown next after it
+// (shown, not depth: a menu rolled up or skipped on the way makes a child
+// more than one level deeper) before its subtree ends, matched by path to its
+// opening items in order.
 func resolveChildren(lines []goldenLine) {
 	for h := range lines {
 		if !lines[h].header {
 			continue
 		}
-		d := lines[h].depth
+		shown := lines[h].shown
 		var openers []int
 		k := h + 1
-		for ; k < len(lines) && lines[k].item && lines[k].depth == d; k++ {
+		for ; k < len(lines) && lines[k].item && lines[k].shown == shown; k++ {
 			if lines[k].opens {
 				openers = append(openers, k)
 			}
@@ -238,16 +241,16 @@ func resolveChildren(lines []goldenLine) {
 			if !lines[k].header && !lines[k].item {
 				break // the next top-level button
 			}
-			if lines[k].header && lines[k].depth <= d {
+			if lines[k].header && lines[k].shown <= shown {
 				break // the subtree ended
 			}
-			if lines[k].header && lines[k].depth == d+1 {
+			if lines[k].header && lines[k].shown == shown+1 {
 				children = append(children, k)
 			}
 		}
 		for _, o := range openers {
 			switch {
-			case d >= buttons.MaxDepth:
+			case lines[o].tooDeep:
 				lines[o].text += ` child=unwalked`
 			case len(children) > 0 && lines[children[0]].path == lines[o].path:
 				lines[o].text += fmt.Sprintf(` child=%d`, lines[children[0]].items())
@@ -289,7 +292,7 @@ func recordDeck(user *users.UserRecord, room *rooms.Room, sc touchScene, deckNam
 			if v.Level.Back != nil {
 				back = q(v.Level.Back.Label) + `/` + q(v.Level.Back.Aria)
 			}
-			lines = append(lines, goldenLine{header: true, depth: v.Depth, path: path,
+			lines = append(lines, goldenLine{header: true, shown: v.Shown, path: path,
 				text: fmt.Sprintf("  L root=%s depth=%d path=%s back=%s more=%v stay=%v items=%d",
 					q(v.Root), v.Depth, path, back, v.Level.More, v.Level.Stay, len(v.Level.Items))})
 		}
@@ -311,13 +314,9 @@ func recordDeck(user *users.UserRecord, room *rooms.Room, sc touchScene, deckNam
 			fmt.Fprintf(&b, " | key=%s ref=%s need=%d holds=%s holdsNow=%s line=%s sub=%s longSub=%s itemHome=%s itemKind=%s stay=%v fullLabel=%s itemAria=%s",
 				q(it.Key), q(it.Ref), it.Need, holdsName(it.Holds), holdsNow, q(it.Line), q(it.Sub), q(it.LongSub),
 				q(it.Home), q(it.Kind), v.Level.Stay, q(it.Label), q(it.Aria))
-			gl.item, gl.depth = true, v.Depth
-			step := it.Sub
-			if !it.Opens {
-				step = it.LongSub
-			}
-			if step != `` {
-				gl.opens, gl.path = true, qPath(append(slices.Clone(v.Path), step))
+			gl.item, gl.shown = true, v.Shown
+			if v.Opens != nil {
+				gl.opens, gl.path, gl.tooDeep = true, qPath(v.Opens), len(v.Opens) >= buttons.MaxDepth
 			}
 		} else if !bt.Opens {
 			// A top-level button that runs a line, pressed as the deck presses
