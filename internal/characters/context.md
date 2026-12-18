@@ -2573,6 +2573,12 @@ float64, so all four read; anything else (nil included) is not a round. It is
 the one reader: `hooks.readMiscRound` delegates to it, and the item tree node
 `hunger_overdue` reads the `pinnacle_hunger_anchor` through it.
 
+`MiscInts(v any) []int` is its list sibling: a saved `[]int` comes back from
+YAML as `[]any`, so both shapes read; anything else is nil. Read by
+`AmbientBandolierConditions` and by the shadow sensed record
+(`internal/actions/shadow.go`). A live `[]int` is returned as stored, not
+copied.
+
 ## `ReturnToPack` (2026-10-06, #413)
 
 `ReturnToPack(i)` puts an item the character was already carrying, one just

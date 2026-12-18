@@ -1998,17 +1998,31 @@ all by the same rules (player/mob parity slice 6).
 - **Gates:** the actor must be hidden (`Character.IsHidden`), not in combat,
   name a target, and be off the shadow cooldown (`Balance.ShadowCooldown`
   rounds; the Go default is 0, which a cooldown rounds to one round, and
-  `config.yaml` ships 5).
-- **Start:** stores the quarry (read back with `ShadowTargetOf`), applies
-  `ShadowingConditionId` (condition 87, 25 rounds), sends the start line, and
-  runs `ShadowSenseRoll`: `Detected` reports it; the shadow starts either way.
+  `config.yaml` ships 5). A player quarry with Followers off that has ever
+  sensed the actor refuses it, before the cooldown is spent.
+- **Start:** stores the quarry (read back with `ShadowTargetOf`), sends the
+  start line, runs `ShadowSenseRoll` (`Detected` reports it) and queues
+  `ShadowingConditionId` (condition 87, 25 rounds). The shadow starts either
+  way, unless a player quarry with Followers off senses it: that is decided
+  before the condition is queued, because `Actor.AddCondition` only queues and
+  the condition would land on a shadow already ended.
+- **The sensed record:** a player quarry that wins a sense roll remembers the
+  shadower: player ids in its MiscData (saved for good), mob instance ids in
+  memory (`sensedMobs`, dropped by `ForgetSensedShadower` at the mob's death
+  or when read after it is gone). `ShadowSensedBy(target, shadower)` reads it.
+  Seeing a revealed shadower does not count.
+- **Followers off:** `ShakeOffSensed(shadower, quarry)` ends one sensed live
+  shadow through `EndShadow`; `ShakeOffSensedShadowers(quarry)` does it for
+  everyone in the record. The follow engine calls them at `set followers off`,
+  on each walk under it and on arrival. The quarry reads nothing.
 - **Following:** the follow engine (`internal/follow/shadow.go`) moves the
   shadower after its quarry when the quarry walks out through an exit and runs
   the arrival check. This package owns no follow logic.
 - **`ShadowSenseRoll(shadower, target Actor, room *rooms.Room) bool`** is the
   one shadow contest: the target's `CalcDetectionScore` (as attacker) against
   the shadower's `CalcSneakScoreVsObserver` times its `SightMult`, through
-  `combat.RunContest`, in `room`'s light. It awards the shadower's
+  `shadowSenseContest` (`combat.RunContest`; a test forces it with
+  `SetShadowSenseContestForTest`), in `room`'s light. It awards the shadower's
   Skullduggery on both outcomes (a win when unsensed), sends a player target
   "You sense someone following close behind you." when it senses the
   shadower, shows a mob target nothing, reveals no one, and returns whether
@@ -2021,11 +2035,12 @@ all by the same rules (player/mob parity slice 6).
 - **`DropShadow(c) bool`** is `ClearShadow` with condition 87 discarded
   (`Character.DiscardCondition`) rather than expired, so its end line never
   prints: the logoff cleanup, which tells the shadower the quarry has
-  retired instead (#275).
-- **`EndShadow(actor, reason)`** is `ClearShadow` plus the cooldown plus
-  `reason` to the actor: `shadow stop` and the spotted end.
-- `RemoveCondition` only expires condition 87; it is pruned, and a player
-  reads its end line, at the next turn.
+  retired instead (#275), and `EndShadow`.
+- **`EndShadow(actor, reason)`** is `DropShadow` plus the cooldown plus
+  `reason` to the actor, the only line it reads (#1063): `shadow stop`, the
+  spotted end, lost sight and the shake-off.
+- `RemoveCondition` (`ClearShadow`) only expires condition 87; it is pruned,
+  and a player reads its end line, at the next turn.
 
 **Result struct:**
 ```go
