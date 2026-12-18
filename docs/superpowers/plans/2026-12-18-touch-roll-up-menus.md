@@ -511,13 +511,18 @@ func cellKey(it Item) string {
   2. In your first room, before casting anything, tap **Cast**. Right: **Spike**, **Mental** and
      **Rhetor**. Wrong: **Elem** in Spike's place. Tap **Mental**: **Glow** and **Ident**. Back
      goes to Cast.
-  3. From The Awakening Pool walk east four times, north, east three times, south, east, to the
-     Cracked Cistern. The button beside the arrows shows a northeast arrow. One tap goes there,
-     and the next room shows southwest, which brings you back.
-  4. Kill a creature on the way and take what it carried, then tap **Interact**: **Corpse** is
-     still there and opens Assess and Salvage.
-  5. With one creature near, look for a button that asks who (**Give**, if you carry anything
-     and someone is there): it still opens its list.
+  Steps 3 to 6 were rewritten after a dry run in the real page (the tutorial start holds you at
+  the pool until Hadwen's rite is done). Start as Veteran, in Thornwall's temple:
+  3. The button beside the arrows says **portal**. Tap More, Recover, Rest: it says **Stand**.
+     Double tap Stand: you stand up and stay in the temple.
+  4. South, south, west, to the City Beggar. Interact, **Steal**: it opens a list with the
+     beggar's name and steals nothing yet.
+  5. South, to the Thornwall Thug. Kill the thug, then Interact: **Corpse** opens Assess and
+     Salvage.
+  6. Back to the temple (north, east, north, north) and through the **portal**. Optional: north,
+     north, east, north, east three times, north, east three times, south, east, to the Cracked
+     Cistern. The button shows a northeast arrow; one tap goes, and the next room shows
+     southwest, which brings you back.
 
   The one-companion menu and the Cast menu with no spells are covered by tests only.
 - [ ] **Step 6: Merge on green** after the owner's yes, close #1044, comment on #779.
