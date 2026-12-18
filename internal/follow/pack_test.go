@@ -65,6 +65,13 @@ func TestStepPack_AFightingPackmateStays(t *testing.T) {
 	require.Empty(t, events.DrainQueuedInputsForTest(502))
 	require.Equal(t, 501, m.PackAlphaId)
 	require.Zero(t, m.WanderCount)
+
+	// The pack's own check is asked before the fight: one that may never
+	// wander leaves the pack, fighting or not.
+	m.MaxWander = 0
+	require.Zero(t, StepPack(alpha, square, "north", 2, nil))
+	require.Empty(t, events.DrainQueuedInputsForTest(502))
+	require.Zero(t, m.PackAlphaId)
 }
 
 // One listing, one pending step (spec 1.2): a packmate that is also in its

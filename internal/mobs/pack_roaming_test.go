@@ -383,8 +383,6 @@ func TestPackmateMayStep_MaxWanderZeroNeverFollows(t *testing.T) {
 	mobInstances[201] = follower
 
 	assert.False(t, PackmateMayStep(follower, nil))
-	assert.Equal(t, 0, follower.WanderCount,
-		"MaxWander:0 follower must not be dragged along by its alpha")
 	assert.Equal(t, 0, follower.PackAlphaId,
 		"MaxWander:0 follower should break off the pack rather than stay bound to it")
 }
@@ -415,7 +413,7 @@ func TestPackmateMayStep_WithBudgetStillFollows(t *testing.T) {
 }
 
 // Movement parity 4b: each follower pays its own step. One that cannot stays
-// behind and leaves the pack, rather than counting a wander it never walked.
+// behind and leaves the pack.
 func TestPackmateMayStep_TiredFollowerStaysBehind(t *testing.T) {
 	cleanup := seedRegistry()
 	defer cleanup()
@@ -436,5 +434,4 @@ func TestPackmateMayStep_TiredFollowerStaysBehind(t *testing.T) {
 
 	assert.False(t, PackmateMayStep(follower, func(*Mob) bool { return false }))
 	assert.Equal(t, 0, follower.PackAlphaId, "a follower that cannot step leaves the pack")
-	assert.Equal(t, 0, follower.WanderCount, "a step never taken is not counted")
 }

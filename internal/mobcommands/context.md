@@ -269,7 +269,8 @@ The `internal/mobcommands` package implements the AI command system for non-play
   exit (`mapper.GetPathKnown` with `mapper.AnySecretExit`, the same route as
   `mapper.GetPath`).
 - `pathto found <ids>` (the word is `mobs.PathtoFoundOnly`) is a planner's
-  errand, sent by `behaviortree.RunGoalPlanner`: the route takes only the
+  errand, sent by `behaviortree.RunGoalPlanner`, or a follower's way back to
+  its leader, sent by `internal/follow`: the route takes only the
   secret exits this mob found (`mapper.SecretExitsKnownTo`). `pathtoTargets`
   reads the words first (ids, `foundOnly`, and `homeOnly`, the one-target
   `home` route `home-impossible` is about, marked or not); `mobs.PathtoCommand`

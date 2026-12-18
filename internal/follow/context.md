@@ -84,8 +84,8 @@ anyone: the fleer's companions.
   alpha through hunts and flights.
 - An NPC party member or a packmate in a fight stays (`staysToFight`), with no
   catch-up: those are for followers of a player. A member stepped along drops
-  a found-only route it still holds (its way back to the leader); its other
-  routes are kept.
+  any found-only route it holds (its way back to the leader, or a goal
+  planner's errand, which is planned again); a plain `pathto` is kept.
 - A mob's step is sent as `go <exit>` (`mobs.GoCommand`), since a mob command
   with the exit's name would win over the exit. A player's is the bare exit.
 - Kind charmed is stepped on a walk by `stepFollower` (`steppedKinds`). A

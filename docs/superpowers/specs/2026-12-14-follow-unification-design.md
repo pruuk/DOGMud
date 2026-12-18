@@ -745,7 +745,8 @@ later shows "Followers: on/off" from the same field.
    notice as party steps do (F1).
 12. **The Followers setting** (F3), section 2.
 13. **NPC parties** take only secret exits they found when they track their leader, and
-   no longer follow a leader who flees (F4). Packs move as before: same trigger, same
+   are no longer pulled along when a leader flees (F4); an idle caravan guard still walks
+   back to its leader (`party_follow_leader`). Packs move as before: same trigger, same
    budget, same secret-exit result (V38), except that a packmate in a fight stays in it
    (1.3 step 6; owner, 2026-12-18: "A is good").
 

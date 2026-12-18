@@ -103,6 +103,7 @@ func TestFollowEngine_AnNPCPartyWalksOneRoomOn(t *testing.T) {
 	told := pump(t)
 	require.Equal(t, 2, leader.Character.RoomId)
 	require.Equal(t, 2, guard.Character.RoomId, "the member ends one room on")
+	require.Zero(t, guard.WanderCount, "a party step is no wander")
 	require.Equal(t, 1, fighter.Character.RoomId, "the fighting member stays")
 	require.False(t, follow.HasPendingStepForTest(follow.Who{MobInstanceId: 111}))
 	require.False(t, follow.HasCatchUpForTest(follow.Who{MobInstanceId: 112}), "no catch-up behind a mob leader")

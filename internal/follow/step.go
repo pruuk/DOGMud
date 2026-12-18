@@ -200,8 +200,9 @@ func stepFollower(f Follower, leader Who, leaderChar *characters.Character, from
 			m.Path.Clear()
 		}
 		// An NPC party member's route back to its leader (RouteToLeader,
-		// found-only) goes the same way. Its other routes are plain `pathto`
-		// and stay: a patrol, a help call, the flee home.
+		// found-only) goes the same way. So does a goal planner's errand,
+		// which is found-only too and is planned again. Plain `pathto` routes
+		// stay: a patrol, a help call, the flee home.
 		if f.Kind == KindNPCParty && m.Path.FoundOnly() {
 			m.Path.Clear()
 		}

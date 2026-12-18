@@ -215,6 +215,24 @@ func TestActPartyRespondToHelp_NoHelpRoomReturnsFailure(t *testing.T) {
 	}
 }
 
+// A help call's route is a plain `pathto`: the follow engine drops only
+// found-only routes when a member is stepped along with its leader.
+func TestActPartyRespondToHelp_RouteIsPlain(t *testing.T) {
+	t.Cleanup(seedTestRoom(t, 59, "TestZone"))
+	_, p := makePartyMob(t, 5010, 59)
+	p.HelpRoomId = 60
+	events.DrainQueuedInputsForTest(5010)
+
+	fn := LookupAction("party_respond_to_help")
+	if result := fn(nil, &EvalContext{InstanceId: 5010, RoomId: 59}); result != Success {
+		t.Fatalf("expected Success, got %v", result)
+	}
+	got := events.DrainQueuedInputsForTest(5010)
+	if len(got) != 1 || got[0] != "pathto 60" {
+		t.Errorf("expected one plain route to room 60, got %q", got)
+	}
+}
+
 func TestActPartyRespondToHelp_AlreadyAtHelpRoomNoTargetReturnsFailure(t *testing.T) {
 	// On arrival at the rally room the responder tries to engage a hostile
 	// player in the room (synchronous SetAggro). When the room has no
