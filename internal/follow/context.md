@@ -82,7 +82,8 @@ moves them in. On a flee, one exception: `fleeFollowers` steps the fleer's compa
   despawn, mob death) ends a link. A follower who cannot go (a player who
   cannot see the leader leave, an NPC at a secret exit it has not found) stays
   where it is and keeps the link. The exception is a shadow: lost sight ends a
-  player's shadow, and a mob refused a secret exit drops it.
+  player's shadow, a mob refused a secret exit drops it, and Followers off
+  shakes off one the quarry has sensed.
 - One pending step per follower. `dispatchStep` is the single function that
   issues a step, and stamps it with the round it is issued in (a catch-up
   reuses the leader's walk, so the backstop must not count from that walk);

@@ -197,7 +197,8 @@ const shadowSensedUsersKey = "shadow-sensed-users"
 
 // sensedMobs holds the mob shadowers players have sensed: mob instance id,
 // then the user ids that sensed it. Memory only, since an instance id does
-// not outlive a restart.
+// not outlive a restart. A mob removed with no death leaves its entry until
+// something reads it; ids are never reused, so a leftover entry means nothing.
 var sensedMobs = map[int]map[int]bool{}
 
 // shadowSenseContest is the contest behind ShadowSenseRoll. Production never

@@ -5,7 +5,7 @@
 - If you have sensed someone shadowing you, set followers off now shakes
   them off, and they can't shadow you again until you set followers on.
   Someone you never sensed stays on your trail.
-- If you are shadowing someone who has not sensed you and you could not
+- If you are shadowing someone who has never sensed you and you could not
   move when they left, you now go after them if they stop in the next room.
 - When your shadow ends, you read one line saying why, not two.
 
