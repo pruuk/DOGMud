@@ -498,7 +498,7 @@ type pressedLine struct {
 // six characters a cell line, as the web client does (B24), so every label
 // is shortened as a phone shows it. It holds guard 4's shape on every root:
 // three levels at most, nothing at the third opening a fourth, Back from
-// the second level and never on the first.
+// the second level shown and never on the first.
 func walkScene(t *testing.T, sc touchScene, user *users.UserRecord, room *rooms.Room) []pressedLine {
 	t.Helper()
 	deck := uprightDeck
@@ -507,8 +507,8 @@ func walkScene(t *testing.T, sc touchScene, user *users.UserRecord, room *rooms.
 	var out []pressedLine
 	buttons.Walk(ctx, func(v buttons.Visit) {
 		require.LessOrEqual(t, v.Depth, buttons.MaxDepth, "%s: guard 4, at most three levels", sc.name)
-		if v.Depth >= 2 {
-			require.NotNil(t, v.Level.Back, "%s: guard 4, Back from the second level", sc.name)
+		if v.Shown >= 2 {
+			require.NotNil(t, v.Level.Back, "%s: guard 4, Back from the second level shown", sc.name)
 		}
 		if v.Level != nil {
 			// Guard 7, labels (B5): no two items of one built level read alike.
@@ -521,7 +521,7 @@ func walkScene(t *testing.T, sc touchScene, user *users.UserRecord, room *rooms.
 		if v.Depth == buttons.MaxDepth && v.Level != nil {
 			require.False(t, v.Button.Opens, "%s: guard 4, nothing at the third level opens a fourth", sc.name)
 		}
-		if v.Depth == 1 && v.Level != nil {
+		if v.Shown == 1 {
 			require.Nil(t, v.Level.Back, "%s: guard 4, a first level's Back is the client's (P4)", sc.name)
 		}
 		if sc.sr {
@@ -842,8 +842,12 @@ func requireCastResolves(t *testing.T, user *users.UserRecord, room *rooms.Room,
 	case 1:
 		shown = l.key // a spell item, under [school]
 	default:
+		if spells.GetSpell(l.key) != nil {
+			shown = l.key // a spell item in the place of a school of one spell (#1044)
+			break
+		}
 		rec, ok := buttons.LastCastOf(user.UserId)
-		require.True(t, ok, "%q: a cast off the schools level repeats the last cast", l.line)
+		require.True(t, ok, "%q: a cast that is no spell's own item repeats the last cast", l.line)
 		shown = rec.SpellId
 	}
 	require.Equal(t, shown, sp.SpellId, "%q must cast the spell its button showed", l.line)

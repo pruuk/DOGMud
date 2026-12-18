@@ -25,7 +25,7 @@ var SIDE = TD.shape(0, 300, true, true);       // 5 by 3, Menu in cell 14
 var T0 = 10000;
 var MOVES = { north: 'm1', south: 'm2', east: 'm3', west: 'm4', up: 'm5', down: 'm6' };
 function ex(kind, id) { return { num: 1, dx: 0, dy: 0, dz: 0, details: [], kind: kind, id: id }; }
-var tower = TD.moves({ num: 5243, dark: false, exitsv2: { west: ex('compass', 'm4'), shrine: ex('named', 'x1') }, moves: MOVES, darkmarks: {} }, '');
+var tower = TD.moves({ num: 5243, dark: false, exitsv2: { west: ex('compass', 'm4'), shrine: ex('named', 'x1'), ledge: ex('named', 'x2') }, moves: MOVES, darkmarks: {} }, '');
 
 // A choice as Char.Buttons sends it in a choice state (plan 3f Task 5):
 // cell is its place in the list from 1; a kind back choice takes cell 0.

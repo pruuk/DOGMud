@@ -57,21 +57,22 @@ func (s *interactScan) lockActions(t lockTarget) []buttons.Item {
 	return out
 }
 
-// openItem acts at once only for a single Unlock on the one lock (ruleLock);
-// any other mix opens the level, because a pick can spring a trap (B14).
+// openItem opens the locks (ruleLock). With one lock the menu only groups
+// what can be done to it, so a lone Unlock, Lock or Pick lock takes its
+// place (#1044). A lone Defuse keeps Open in front of it: it rolls once and
+// can spring the trap, where Pick lock opens its own mini-game first. With
+// several locks Open asks which.
 func openItem(s *interactScan) (buttons.Item, bool) {
 	sel := s.selectFor(ruleLock)
 	if len(sel.list) == 0 {
 		return buttons.Item{}, false
 	}
+	group := false
 	if len(sel.list) == 1 {
-		if acts := s.lockActions(s.locks[sel.list[0].idx]); len(acts) == 1 && acts[0].Key == `unlock` {
-			it := acts[0]
-			it.Label = `Open`
-			return it, true
-		}
+		acts := s.lockActions(s.locks[sel.list[0].idx])
+		group = len(acts) != 1 || acts[0].Key != `defuse`
 	}
-	return buttons.Item{Label: `Open`, Opens: true, Sub: `open`}, true
+	return buttons.Item{Label: `Open`, Opens: true, Sub: `open`, Group: group}, true
 }
 
 // openLevel is the one lock's actions, or the pick of locks (ruleLock), each

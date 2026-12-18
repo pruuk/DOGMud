@@ -11,13 +11,22 @@ type Visit struct {
 	Root     string // the top-level slot it hangs from; RootT for movement
 	RootHome string // that top-level button's home
 	Depth    int    // 0 for a top-level button, else its level's depth
-	Button   Button
-	Level    *Level // the level it sits in; nil at the top
-	Item     *Item  // the level item behind it; nil at the top
+	// Shown counts the levels shown on the way, this one included: 0 for a
+	// top-level button, 1 for a level one of those opened. It is less than
+	// Depth below a menu that was rolled up or skipped (rollup.go).
+	Shown  int
+	Button Button
+	Level  *Level // the level it sits in; nil at the top
+	Item   *Item  // the level item behind it; nil at the top
 	// Path is the steps (each opening item's Sub) from the top-level
 	// button to the level it sits in, as its Descriptor holds them; nil at
 	// the top. A guard reads what an item was chosen under from it.
 	Path []string
+	// Opens is the Path of the level the item opens, on its tap or else on
+	// its long press (checkItem lets an item open only one way), past any
+	// menu rolled up or skipped on the way; nil at the top and for an item
+	// that opens nothing.
+	Opens []string
 	// Press presses it against the world as it is now (a fresh context).
 	// Valid only during the visit.
 	Press func(long bool) PressResult
@@ -52,19 +61,20 @@ func walk(ctx *Context, fresh bool, visit func(Visit)) {
 			continue
 		}
 		if b.Opens {
-			walkLevel(ctx, fresh, Descriptor{Slot: root, Key: key, Titles: []string{b.Label}}, root, home, id, visit)
+			walkLevel(ctx, fresh, Descriptor{Slot: root, Key: key, Titles: []string{b.Label}}, 1, root, home, id, visit)
 		}
 		if b.LongOpens {
-			walkLevel(ctx, fresh, Descriptor{Slot: root, Key: key, Long: true, Titles: []string{b.Label}}, root, home, id, visit)
+			walkLevel(ctx, fresh, Descriptor{Slot: root, Key: key, Long: true, Titles: []string{b.Label}}, 1, root, home, id, visit)
 		}
 	}
 	ExpireLevel(uid)
 }
 
-// walkLevel visits the level d names: its pressable items first, while it is
-// the open level, then the levels its opening items lead to. With fresh the
-// level is built on ctx.Fresh().
-func walkLevel(ctx *Context, fresh bool, d Descriptor, root, home, parent string, visit func(Visit)) {
+// walkLevel visits the level a button opening d really opens, the shown-th
+// on the way: its pressable items first, while it is the open level, then
+// the levels its opening items lead to. With fresh the level is built on
+// ctx.Fresh().
+func walkLevel(ctx *Context, fresh bool, d Descriptor, shown int, root, home, parent string, visit func(Visit)) {
 	build := ctx
 	if fresh {
 		build = ctx.Fresh()
@@ -74,28 +84,33 @@ func walkLevel(ctx *Context, fresh bool, d Descriptor, root, home, parent string
 		return
 	}
 	lv := res.Level
-	type step struct{ sub, title string }
-	var deeper []step
+	// The open level's own descriptor: settle may have moved it below d.
+	mu.Lock()
+	d = heldBy[ctx.User.UserId].level.desc
+	mu.Unlock()
+	var deeper []Descriptor
 	for _, b := range lv.Items {
 		it := lookup(ctx.User.UserId, b.Id).item
-		v := Visit{Root: root, RootHome: home, Depth: d.depth(), Button: b, Level: &lv, Item: &it, Path: slices.Clone(d.Path)}
+		v := Visit{Root: root, RootHome: home, Depth: d.depth(), Shown: shown, Button: b, Level: &lv, Item: &it, Path: slices.Clone(d.Path)}
 		id := b.Id
 		if it.Opens {
 			v.Press = func(bool) PressResult { return PressResult{} }
-			deeper = append(deeper, step{it.Sub, it.Label})
 		} else {
 			v.Press = func(long bool) PressResult { return Press(ctx.Fresh(), id, long) }
 		}
-		if it.LongSub != `` {
-			deeper = append(deeper, step{it.LongSub, it.Label})
+		if it.Opens || it.LongSub != `` {
+			to := opened(d, it, !it.Opens)
+			v.Opens = to.Path
+			if to.depth() <= MaxDepth {
+				deeper = append(deeper, to)
+				reached, _, _ := settle(build, to)
+				v.Opens = reached.Path
+			}
 		}
 		visit(v)
 	}
-	if d.depth() >= MaxDepth {
-		return
-	}
-	for _, s := range deeper {
-		walkLevel(ctx, fresh, d.child(s.sub, s.title), root, home, parent, visit)
+	for _, to := range deeper {
+		walkLevel(ctx, fresh, to, shown+1, root, home, parent, visit)
 	}
 }
 

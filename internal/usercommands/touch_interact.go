@@ -171,7 +171,7 @@ func lookItem(*interactScan) (buttons.Item, bool) {
 // lookLevel is Look's long level: Scout, then what is here
 // (ruleLook's pick, as selPickLevel builds it: each at the sight its look
 // needs, then the room's nouns and found hidden nouns, 3n). Scout's
-// own level is Scan and Track.
+// own level is Scan and Track; with nothing here, Look opens them (#1044).
 func lookLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	if len(rest) == 1 && rest[0] == lookAroundStep {
 		items := []buttons.Item{}
@@ -190,7 +190,7 @@ func lookLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	if len(rest) != 0 {
 		return buttons.LevelFace{}, false
 	}
-	items := []buttons.Item{{Key: lookAroundStep, Label: `Scout`, Aria: `Scout: scan or track`, Opens: true, Sub: lookAroundStep}}
+	items := []buttons.Item{{Key: lookAroundStep, Label: `Scout`, Aria: `Scout: scan or track`, Opens: true, Sub: lookAroundStep, Group: true}}
 	if here, ok := s.selPickLevel(nil, s.selectFor(ruleLook), ruleLook.verb); ok {
 		items = append(items, here.Items...)
 	}

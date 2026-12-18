@@ -53,6 +53,7 @@ Go tests, the touch golden record, `tools/jstest`.
 | Open, one lock where that one thing is Defuse | Open, Defuse | no change |
 | Craft at an enchanting circle, no recipes | Craft, Disenchant, the items | Disenchant, the items |
 | Look held, nothing in sight | Scout, then Scan, Track | Scan, Track |
+| Attack for a screen reader, one special move (row added while building Task 2, whose steps 1 and 3 already had it) | Special attacks, then Fire | Fire |
 | Recover or Stealth holding one action | the group, the action | the action, in More |
 | Steal, Shadow, Give, Plant, Sell, Buy, Eat, Quaff, Storage, containers, Craft's recipes | a list | no change |
 
@@ -100,6 +101,8 @@ Go tests, the touch golden record, `tools/jstest`.
 | A late press on a rolled-up button runs its own action while that is still offered, even when the menu has since gained a second option; another action never runs in its place | Owner ruling 2026-12-05 ("Do what it does now"): `itemNow` looks in the level the item came from, by the item's own key | The press is refused |
 | An exits list already open stays open when only one exit is left | Redrawing under a finger is worse than one more tap | Close it |
 | No extra hold when a portal closing turns the exits button into the last exit just before a tap | It needs the change to land in that instant; a tap on an exit already holds the deck for half a second | Hold that slot when its exit changes |
+| Added in code review: Stand, Cancel and a choice share the exits button's place. When one gives way to the one other exit, that exit ignores taps for half a second and does not take the keyboard focus (`slotHold`, `focusAfter`) | A second tap on Stand or Cancel would walk the player out; before this plan it only opened the list | No hold |
+| Added in code review: a late press on a rolled-up Assess is refused once a second corpse makes Corpse a menu that asks which | The action is no longer offered in that menu, and which corpse is the player's decision | Run it on the first corpse |
 | Closing a menu in a one-exit room puts keyboard focus on the first role button | Focus on a live exit would walk the player out on the next Enter (R21) | Focus the exit |
 | Help's topic lists do not roll up | A topic is which page, a choice of thing | Mark the categories |
 
@@ -508,13 +511,18 @@ func cellKey(it Item) string {
   2. In your first room, before casting anything, tap **Cast**. Right: **Spike**, **Mental** and
      **Rhetor**. Wrong: **Elem** in Spike's place. Tap **Mental**: **Glow** and **Ident**. Back
      goes to Cast.
-  3. From The Awakening Pool walk east four times, north, east three times, south, east, to the
-     Cracked Cistern. The button beside the arrows shows a northeast arrow. One tap goes there,
-     and the next room shows southwest, which brings you back.
-  4. Kill a creature on the way and take what it carried, then tap **Interact**: **Corpse** is
-     still there and opens Assess and Salvage.
-  5. With one creature near, look for a button that asks who (**Give**, if you carry anything
-     and someone is there): it still opens its list.
+  Steps 3 to 6 were rewritten after a dry run in the real page (the tutorial start holds you at
+  the pool until Hadwen's rite is done). Start as Veteran, in Thornwall's temple:
+  3. The button beside the arrows says **portal**. Tap More, Recover, Rest: it says **Stand**.
+     Double tap Stand: you stand up and stay in the temple.
+  4. South, south, west, to the City Beggar. Interact, **Steal**: it opens a list with the
+     beggar's name and steals nothing yet.
+  5. South, to the Thornwall Thug. Kill the thug, then Interact: **Corpse** opens Assess and
+     Salvage.
+  6. Back to the temple (north, east, north, north) and through the **portal**. Optional: north,
+     north, east, north, east three times, north, east three times, south, east, to the Cracked
+     Cistern. The button shows a northeast arrow; one tap goes, and the next room shows
+     southwest, which brings you back.
 
   The one-companion menu and the Cast menu with no spells are covered by tests only.
 - [ ] **Step 6: Merge on green** after the owner's yes, close #1044, comment on #779.

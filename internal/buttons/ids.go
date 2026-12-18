@@ -264,8 +264,9 @@ func ExpiredItem(userId int, id string) bool {
 // Site names the button id is to userId in a form that outlives the id, for
 // a caller that keeps a record per button (gmcp's provider failure record).
 // A role is named by its slot and a shortcut by its cell and content, as
-// their ids are; a level item by its level's descriptor and its item key,
-// and Back by its level's descriptor, because their ids are new on every
+// their ids are; a level item by the descriptor of the level it was made in
+// (cameFrom: two items rolled up into one level may share a key) and its
+// item key, and Back by its level's descriptor, because their ids are new on every
 // build (decision A7 keeps an item's cell, not its id). An answer of the
 // open menu is "menu". An id userId does not hold has no site, "": nothing
 // it names can run a provider.
@@ -277,7 +278,7 @@ func Site(userId int, id string) string {
 	case entryShortcut:
 		return `shortcut ` + e.slot + ` ` + e.key
 	case entryItem:
-		return `item ` + e.level.desc.key() + ` > ` + strconv.Quote(itemKey(e.item))
+		return `item ` + cameFrom(e.level.desc, e.item).key() + ` > ` + strconv.Quote(itemKey(e.item))
 	case entryBack:
 		return `back ` + e.level.desc.key()
 	case entryMenu:

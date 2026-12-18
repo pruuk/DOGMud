@@ -99,8 +99,9 @@ func addGuard(t *testing.T, room *rooms.Room, id int) {
 }
 
 // shapeViolations is guard 4 (menu shape) over Walk: no level past three,
-// nothing at the third that opens a fourth, Back from the second level on
-// and never on the first (P4).
+// nothing at the third that opens a fourth, Back from the second level shown
+// on and never on the first shown (P4; a menu rolled up or skipped is not
+// shown, #1044).
 func shapeViolations(ctx *Context) []string {
 	var out []string
 	Walk(ctx, func(v Visit) {
@@ -114,10 +115,10 @@ func shapeViolations(ctx *Context) []string {
 		if v.Depth == MaxDepth && v.Button.Opens {
 			out = append(out, name+" opens a fourth level")
 		}
-		if v.Depth >= 2 && v.Level.Back == nil {
+		if v.Shown >= 2 && v.Level.Back == nil {
 			out = append(out, name+" has no Back")
 		}
-		if v.Depth == 1 && v.Level.Back != nil {
+		if v.Shown == 1 && v.Level.Back != nil {
 			out = append(out, name+": the first level's Back is the client's")
 		}
 	})

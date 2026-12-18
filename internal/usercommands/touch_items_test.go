@@ -107,7 +107,13 @@ func openPath(t *testing.T, ctx *buttons.Context, steps ...string) buttons.Level
 // openPathOn opens role, then each level item whose label is a step.
 func openPathOn(t *testing.T, ctx *buttons.Context, role string, steps ...string) buttons.Level {
 	t.Helper()
-	lv := buttons.Open(ctx.Fresh(), buttons.RoleId(ctx.User.UserId, role), 1, false).Level
+	return openPathFrom(t, ctx, role, false, steps...)
+}
+
+// openPathFrom is openPathOn, opening role with a long press when long.
+func openPathFrom(t *testing.T, ctx *buttons.Context, role string, long bool, steps ...string) buttons.Level {
+	t.Helper()
+	lv := buttons.Open(ctx.Fresh(), buttons.RoleId(ctx.User.UserId, role), 1, long).Level
 	for i, step := range steps {
 		j := slices.IndexFunc(lv.Items, func(b buttons.Button) bool { return b.Label == step })
 		require.GreaterOrEqual(t, j, 0, "premise: %q is offered at %v", step, steps[:i])

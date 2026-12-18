@@ -72,7 +72,9 @@ func assistIs(key string, on bool) func(*buttons.Context) bool {
 
 // companionsLevel is Companions' level: one button per companion in the
 // player's own list order, twins numbered " #N" as look numbers them (D19);
-// under one (its companionKey), companionActions.
+// under one (its companionKey), companionActions. Each is a group of what
+// that companion can be told, so with one companion Companions opens its
+// actions at once (#1044).
 func companionsLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	c := s.user.Character
 	switch len(rest) {
@@ -95,7 +97,7 @@ func companionsLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 			key := companionKey(c, i)
 			lf.Items = append(lf.Items, buttons.Item{Key: `companion:` + ref, Label: label,
 				Aria: label + `: ` + actionWords(companionActions(ci, ref, key, s.combat)), Opens: true, Sub: key,
-				Holds: holdsCompanion(key)})
+				Holds: holdsCompanion(key), Group: true})
 		}
 		return lf, len(lf.Items) > 0
 	case 1:

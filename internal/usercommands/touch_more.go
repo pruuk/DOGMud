@@ -84,14 +84,15 @@ func fightAllows(verb string) bool {
 // entryItem is e's item now; in a fight only when the command it runs (its
 // line's verb, or for an item that opens, the entry's verb) is allowed
 // there. A group's item shows while one of its entries does, each already
-// checked so.
+// checked so, and gives way to that entry when it holds only the one
+// (Item.Group, #1044).
 func (e moreEntry) entryItem(s *interactScan) (buttons.Item, bool) {
 	if e.group != nil {
 		shown := e.groupItems(s)
 		if len(shown) == 0 {
 			return buttons.Item{}, false
 		}
-		return buttons.Item{Key: e.key, Label: e.label, Aria: e.groupAria(shown), Opens: true, Sub: e.key}, true
+		return buttons.Item{Key: e.key, Label: e.label, Aria: e.groupAria(shown), Opens: true, Sub: e.key, Group: true}, true
 	}
 	it, ok := e.item(s)
 	if !ok {

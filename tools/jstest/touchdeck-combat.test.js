@@ -23,7 +23,9 @@ var SIDE = TD.shape(0, 300, true, true);       // 5 by 3, Menu in cell 14
 var T0 = 10000;
 var MOVES = { north: 'm1', south: 'm2', east: 'm3', west: 'm4', up: 'm5', down: 'm6' };
 function ex(kind, id) { return { num: 1, dx: 0, dy: 0, dz: 0, details: [], kind: kind, id: id }; }
-var tower = TD.moves({ num: 5243, dark: false, exitsv2: { west: ex('compass', 'm4'), shrine: ex('named', 'x1') }, moves: MOVES, darkmarks: {} }, '');
+var tower = TD.moves({ num: 5243, dark: false, exitsv2: { west: ex('compass', 'm4'), shrine: ex('named', 'x1'), ledge: ex('named', 'x2') }, moves: MOVES, darkmarks: {} }, '');
+// One other exit (#1044): the exit itself takes the exits button's place.
+var lone = TD.moves({ num: 5244, dark: false, exitsv2: { west: ex('compass', 'm4'), start: ex('named', 'xs') }, moves: MOVES, darkmarks: {} }, '');
 var pitch = TD.moves({ num: 6418, dark: true, exitsv2: {}, moves: MOVES, darkmarks: {} }, '');
 
 // A button as Char.Buttons sends it (internal/buttons Button). Its id is
@@ -137,6 +139,32 @@ var talkMap = mapAt({ state: 'dialogue', reset: false, top: [btn('b00005001', 1,
 check('a talk: the Map\'s T live, no Flee', [kinds(talkMap)[0], talkMap.some(function (x) { return !!x.held; })], ['up', false]);
 var sleepMap = mapAt({ state: 'asleep', reset: false, top: [INTERACT_UP] });
 check('asleep: the Map\'s T live, no Flee', [kinds(sleepMap)[0], sleepMap.some(function (x) { return !!x.held; })], ['up', false]);
+
+// --- one other exit holds and blanks as the exits button does (#1044) ---------
+
+var loneAsleep = { state: 'asleep', reset: false, top: [INTERACT_UP] };
+check('free: the lone exit is drawn in the exits slot on the deck',
+    [kinds(TD.deckCells(lone, PHONE, at(FREE))).slice(0, 4), TD.deckCells(lone, PHONE, at(FREE))[3].slot], [['up', 'north', 'down', 'exit'], true]);
+check('in a fight the deck blanks the lone exit\'s place, as the exits button\'s',
+    kinds(TD.deckCells(lone, PHONE, at(COMBAT)))[3], 'srv');
+check('in a fight the deck leaves the place empty when the server sends nothing there',
+    kinds(TD.deckCells(lone, PHONE, at({ state: 'combat', reset: false, top: [FLEE] })))[3], 'empty');
+check('asleep the deck blanks the lone exit\'s place',
+    kinds(TD.deckCells(lone, PHONE, at(loneAsleep)))[3], 'empty');
+var loneFight = TD.mapCells(lone, mapS, at(COMBAT));
+check('in a fight the Map holds the lone exit: held, disabled, no tap',
+    [loneFight[6].kind, loneFight[6].held, TD.tap(at(COMBAT), loneFight[6], T0 + 600, false, {}).send], ['exit', true, '']);
+var lonePrompt = TD.mapCells(lone, mapS, at({ state: 'prompt', reset: false, top: [btn('b00003001', 1, '1')] }));
+check('under a prompt the Map holds the lone exit',
+    [lonePrompt[6].kind, lonePrompt[6].held, TD.tap(at({ state: 'prompt', reset: false, top: [btn('b00003001', 1, '1')] }), lonePrompt[6], T0 + 600, false, {}).send], ['exit', true, '']);
+var loneHeldEl = new El('div');
+TD.render(loneHeldEl, loneFight, fakeDoc);
+check('a held lone exit is a disabled button with no corner mark',
+    [loneHeldEl.children[6].disabled, cls(loneHeldEl.children[6]).indexOf('deck-held') >= 0, cls(loneHeldEl.children[6]).indexOf('deck-nest')], [true, true, -1]);
+check('asleep: the Map\'s lone exit stays live',
+    [TD.mapCells(lone, mapS, at(loneAsleep))[6].kind, !!TD.mapCells(lone, mapS, at(loneAsleep))[6].held], ['exit', false]);
+check('a greyed deck (a question with nothing to pick) holds the lone exit',
+    TD.deckCells(lone, PHONE, at({ state: 'prompt', reset: false, top: [] }))[3].held, true);
 
 // --- the Health tab's buttons (plan 3c, O3 to O5) --------------------------------
 

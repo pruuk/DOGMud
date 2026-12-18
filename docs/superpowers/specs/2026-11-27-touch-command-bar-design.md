@@ -245,6 +245,8 @@ Each tree is at most three levels from its button (R10). Back sits top left and 
 | Steal / Plant | Skullduggery 1 and a target | no | pick a target | Plant: then the item |
 | Hint | D7 | no | `hint` | |
 
+2026-12-18, #1044: with one corpse or one lock, Corpse or Open shows its only action in its place (never a lone Defuse), and with no recipe to pick Craft shows Disenchant. A room's one other exit takes the Other exits button's place. Rule and rulings: the 3b spec, section 4.
+
 ### 7.2 Attack (plan 3c)
 Tap: D20. Long press: the special moves this character can do (`MoveAvailable`), not Rhetoric (D13), dimmed while `special-move` cools; a move out of combat with no target: D21. The same level holds **Break off** (`break`, in a fight) and **Cancel** (`cancel`, while casting, crafting or salvaging), their fixed homes; Cancel also comes forward as a shortcut cell while the player is acting.
 
