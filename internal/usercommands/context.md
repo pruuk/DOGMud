@@ -1395,7 +1395,7 @@ line; nil where the caller builds lines or the pick opens a level).
 candidates), `def` (the default, or nil) and `bare` (the tap sends the bare
 line). Rules are package vars (`ruleTalk`, `ruleConsider`, `ruleLook`,
 `ruleGet`, `ruleLoot`, `ruleCorpse`, `ruleContainer`, `ruleLock`,
-`ruleRecipient`, `ruleMark`, `ruleDisenchant`, `ruleBackpack`, `ruleAttack`,
+`ruleRecipient`, `ruleMark`, `ruleFollow`, `ruleInvite`, `ruleDisenchant`, `ruleBackpack`, `ruleAttack`,
 `ruleSwitch`, `ruleTaunt`) or built by a constructor for a family
 (`spellRule`, `moveRule` over `moveRules`, `enchantRule`,
 `containerContentRule`).
@@ -1408,7 +1408,8 @@ line). Rules are package vars (`ruleTalk`, `ruleConsider`, `ruleLook`,
 - `tkAlly`: "You", then every shape, every player seen, and the creatures
   `actions.HelpSingleMobAllowed` allows.
 - `tkCreature`: creatures seen at the rule's `need`.
-- `tkPerson`: creatures, then players, seen clearly (Give).
+- `tkPerson`: creatures, then players, seen clearly (Give, Invite); for a rule
+  whose `need` takes shapes, then every figure in Consider's order (Follow).
 - `tkConsider`: creatures at the rule's `need`, players only as shapes.
 - `tkLookable`: figures by name, corpses at a shape, floor items, containers;
   then (3n) the room's nouns in `Room.NounReadingOrder` and the hidden
@@ -1712,7 +1713,7 @@ in front of it: it rolls once and can spring the trap, where Pick lock opens
 its own mini-game first. `groupRules` in `touch_rollup_test.go` names every
 menu that may be marked, with its reason; a new mark goes there first.
 
-### More and Hint (`touch_more.go`, `touch_hint.go`, plan 3b-1a; `touch_recover.go`, `touch_companions.go`, plan 3b-1b)
+### More and Hint (`touch_more.go`, `touch_hint.go`, plan 3b-1a; `touch_recover.go`, `touch_companions.go`, plan 3b-1b; `touch_people.go`, plan 3b-1c-2)
 
 `moreProvider` fills the `buttons.RoleMore` role; its face always opens
 More's level and reads nothing. `moreTop` is More's level in deck order
@@ -1733,7 +1734,15 @@ aria), then Recover (`touch_recover.go`: one posture entry per move,
 `postureOffered`, out of a fight `postureRow` offers it; then Eat or drink,
 `eatItem` and `eatLevel`, and Quaff, `quaffItem` and `quaffLevel`, one
 button per pile with a line `eat`, `drink` or `quaff @pile:<key>`, levels
-that stay open), then Stealth
+that stay open), then People (`touch_people.go`: `personAct` rows, each a typed
+command shown while its `when` holds and pressed through `stillOffers`;
+`answerItem` is Accept or Decline, bound to the party that invited; a switch is
+two rows keyed by what the press does; `inviteLevel` by `ruleInvite`,
+`followLevel` by `ruleFollow`; `assistItem` while `assistNow` finds the member a
+bare assist helps, by `assistDefault`, against a foe the player can make out;
+`spokenSwitches` says a shortened switch whole in the group's aria. `inParty`
+tells a member from someone only invited, which `parties.Get` does not), then
+Stealth
 (Sneak, Shadow with a pick of who by `ruleShadow`, Hood or Unhood by
 `lanternHood`), then Hint (`hintMoreItem`, runs `hint`), then Help
 (`helpMoreItem`: a tap runs `help`, a long press, `LongSub`, opens

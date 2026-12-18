@@ -22,6 +22,8 @@ anyone: the fleer's companions.
   (spec order); `Follower` (`Who`, `Kind`); `FollowersOf(leader, room)`, each
   follower listed once under its first kind; `LeaderOf(w)`, who `w` follows and
   why, in `kindOf` order (a live shadow target first, then the party leader);
+  `Following(w)` (`who.go`) is whom `w` follows by `follow` alone, which
+  `LeaderOf` cannot say for a party member (the deck's Unfollow reads it);
   `occupants(room)`, the players and mobs in a room as `Who` values.
 - `shadow.go`: the shadow helpers (see Shadow below).
 - `step.go`: `OnRoomChange`, the step rule (`stepAfter`, then `shadowArrival`); `StepRefused(w)`, which clears a

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go, testify. No client change.
 
-Issue: #779 (touch arc). Spec: `docs/superpowers/specs/2026-12-09-touch-3b-more-items-design.md` section 2, with its 2026-12-12 amendment. Followers: `docs/superpowers/specs/2026-12-14-follow-unification-design.md` section 2. Drawing: `docs/roadmaps/touch-arc-mocks/s21-people.html`. Status: waiting for the owner.
+Issue: #779 (touch arc). Spec: `docs/superpowers/specs/2026-12-09-touch-3b-more-items-design.md` section 2, with its 2026-12-12 amendment. Followers: `docs/superpowers/specs/2026-12-14-follow-unification-design.md` section 2. Drawing: `docs/roadmaps/touch-arc-mocks/s21-people.html`. Status: approved by the owner 2026-12-18.
 
 **The split:** this plan is the player's own side. The leader's tools (Kick, Promote, Loot rule, Disband) and Split gold, which any member may use while the pool holds gold (`party.go`, `cmdPartyGold`), are plan 3b-1c-3.
 
@@ -51,7 +51,7 @@ Issue: #779 (touch arc). Spec: `docs/superpowers/specs/2026-12-09-touch-3b-more-
 | Unfollow | following someone by `follow` | `follow stop` |
 | Assist | the member a bare `assist` helps is fighting here, the player can make out the foe, and is not already on it | `assist` |
 | Who's online | always | `online` |
-| Flwrs: on / off | always | `set followers off` / `on` |
+| Fol: on / off | always | `set followers off` / `on` |
 
 A leader with everything going on has nine buttons: one page either way up.
 
@@ -61,7 +61,7 @@ A leader with everything going on has nine buttons: one page either way up.
 |---|---|---|
 | People is flat, with no Party menu inside | F12, and the spec's row lists them side by side | a fourth level, as Help has |
 | The order is the spec's row, then Followers | the owner approved that row | reorder `moreTop` |
-| Party list is not shown while only invited | F3: it would end in a refusal; question 3 asks | drop to `parties.Get != nil` |
+| Party list is not shown while only invited | F3: it would end in a refusal; owner 2026-12-18, question 3: A | drop to `parties.Get != nil` |
 | Invite leaves out players who have a party or an invitation | the command refuses them | drop `canInvite`'s last test |
 | Invite needs clear sight; Follow takes shapes | a shape does not say who is a player; the owner's ruling on Follow is "as typed `follow` accepts" | change the rule's `need` |
 | Figures in dim light are listed in Consider's order | a typed `follow 2.figure` counts by it, so "Figure #2" is one figure everywhere (B40) | change the order for every list at once |
@@ -664,13 +664,13 @@ var (
 	unfollowAct  = []personAct{{`unfollow`, `Unfollow`, `Stop following`, `follow stop`, followsSomeone}}
 	onlineAct    = []personAct{{`online`, `Who's online`, `Who's online`, `online`, func(*users.UserRecord) bool { return true }}}
 	followersAct = []personAct{
-		{`followers on`, `Flwrs: off`, `Followers are off: others cannot follow you, your companions still do. Turn them on`, `set followers on`, func(u *users.UserRecord) bool { return u.Character.FollowersAreOff() }},
-		{`followers off`, `Flwrs: on`, `Followers are on: others can follow you. Turn them off`, `set followers off`, func(u *users.UserRecord) bool { return !u.Character.FollowersAreOff() }},
+		{`followers on`, `Fol: off`, `Followers are off: others cannot follow you, your companions still do. Turn them on`, `set followers on`, func(u *users.UserRecord) bool { return u.Character.FollowersAreOff() }},
+		{`followers off`, `Fol: on`, `Followers are on: others can follow you. Turn them off`, `set followers off`, func(u *users.UserRecord) bool { return !u.Character.FollowersAreOff() }},
 	}
 )
 
 // spokenSwitches says a shortened switch whole, for People's own aria.
-var spokenSwitches = strings.NewReplacer(`flwrs:`, `followers`, `auto:`, `auto-assist`)
+var spokenSwitches = strings.NewReplacer(`fol:`, `followers`, `auto:`, `auto-assist`)
 
 // inParty reports whether u belongs to a party. parties.Get also returns a
 // party u is only invited to, which is not one.
@@ -1192,7 +1192,7 @@ EOF
 
 - [ ] **Step 1: `internal/usercommands/context.md`.** In "More and Hint", add `touch_people.go`, plan 3b-1c-2 to the heading, and after Recover's description add: "then People (`touch_people.go`: `personAct` rows, each a typed command shown while its `when` holds and pressed through `stillOffers`; `answerItem` is Accept or Decline, bound to the party that invited; a switch is two rows keyed by what the press does; `inviteLevel` by `ruleInvite` and `followLevel` by `ruleFollow`; `assistItem` while `assistNow` finds the member a bare assist helps, by `assistDefault`). `spokenSwitches` says a shortened switch whole in the group's aria. `inParty` tells a member from someone only invited, which `parties.Get` does not." In "Targets: start here", add `ruleFollow` and `ruleInvite` to the list of rules, and make `tkPerson`'s line: "creatures, then players, seen clearly (Give, Invite); for a rule whose `need` takes shapes, then every figure in the room's order (Follow)."
 - [ ] **Step 2: `internal/follow/context.md`.** Name `Following` (whom a character follows by `follow`) among the readers beside `LeaderOf`, with why both exist (F7).
-- [ ] **Step 3: The 3b spec.** Under the 2026-12-12 amendment add: "**Plan 3b-1c was built as 3b-1c-2 (the player's side) and 3b-1c-3 (the leader's tools, and Split gold for any member).** On the buttons, Auto-assist reads `Auto: on` and Followers reads the owner's chosen short word, since the full words lose their on or off at six characters a line."
+- [ ] **Step 3: The 3b spec.** Under the 2026-12-12 amendment add: "**Plan 3b-1c was built as 3b-1c-2 (the player's side) and 3b-1c-3 (the leader's tools, and Split gold for any member).** On the buttons, Auto-assist reads `Auto: on` and Followers reads `Fol: on` (owner 2026-12-18), since the full words lose their on or off at six characters a line."
 - [ ] **Step 4: `docs/PATCH_NOTES.md`**, a new entry at the top with the merge date:
 
 ```markdown
@@ -1218,7 +1218,7 @@ EOF
   3. Swap: the other invites the phone's player instead (leave first). The phone shows Accept and Decline; Accept joins.
   4. People now shows Party list, Leave party and Auto: on. Tap Auto; open People again: Auto: off.
   5. Leave party. Follow > the other player. The other walks off: the phone's player goes along. Unfollow stops it.
-  6. Tap Flwrs: on. The other types `follow <name>` and is refused. Tap it again to allow it.
+  6. Tap Fol: on. The other types `follow <name>` and is refused. Tap it again to allow it.
   7. Who's online lists both.
 - [ ] **Step 5:** PR with `--repo pruuk/DOGMud`, body "Part of #779"; merge with `--merge` once CI is green and the hands-on is approved. Comment on #779: People's first half landed, the leader's tools are next.
 
@@ -1249,9 +1249,11 @@ Until 3b-1c-3, Kick, Promote, Loot rule, Disband and Split gold stay typed. An i
 
 ## Questions for the owner
 
-1. **The Followers button's word.** "Followers: on" does not fit a phone button: it is cut before the on or off. This plan uses "Flwrs: on" and "Flwrs: off", shortened as "Cons" is for Consider; a screen reader hears the whole word.
-2. **The People menu as drawn**, including "Auto: on" for auto-assist. The companion switch says "Assist: on"; here a plain Assist button sits in the same menu, so this plan uses "Auto".
-3. **Should someone who is only invited see Party list?** It shows who leads the party and who is in it. It also prints "You haven't accepted an invitation to the party." under the list. This plan leaves the button out: the invitation line already names who asked, unless it was too dark to see them.
+All answered 2026-12-18; the plan was approved with them. None open.
+
+1. **The Followers button's word.** "Followers: on" is cut on a phone before the on or off. Offered: "Flwrs: on", or a word of the owner's. **Answered: "Fol: on".**
+2. **The People menu as drawn**, "Auto: on" for auto-assist included (the companion switch says "Assist: on"; here a plain Assist button sits in the same menu). **Answered: "looks fine".**
+3. **Should someone who is only invited see Party list?** A: no, the invitation names who asked unless it was too dark. B: yes, with the game's "You haven't accepted" line under the list. **Answered: A.**
 
 ## Deploy notes
 
