@@ -1527,6 +1527,8 @@ Creating a party without inviting anyone (`party create`) stays typed; Invite ma
 3. The updated plan, with the Leave rule and counting companions: "approved".
 
 4. Should a shot into the next room count as fighting: "A", count the shooter as fighting. The shot that hurts a creature puts it in `Character.DistantFoes`; the shooter counts as fighting until it dies, or until 30 rounds (2 minutes) pass with no player hurting it, which is how long the game remembers the damage. A shooter who walks away from a wounded creature cannot leave the party for that long either; told to the owner with the question. Test: `TestParty_AShotIntoTheNextRoomIsAFight`.
+5. The hands-on test: "smoke all passes". Asked about a member who fled and so no longer counts as fighting: "I think the decision for after fleeing is the right one", so fleeing ends your fight for this rule.
+6. `party gold` paying out at once (#1080): "is intended, we just need to update the helpfile". Done here.
 
 ## Deploy notes
 

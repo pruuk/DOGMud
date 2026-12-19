@@ -6,6 +6,7 @@
   there from People. Leaders can kick, promote, set the loot rule and
   disband. Any member can split the party's gold.
 - party disband now asks you to confirm.
+- The party help page now says that party gold splits the shared gold at once.
 - While anyone in the party is fighting, the leader can't kick, promote,
   change the loot rule or disband. You can't leave the party during your
   own fight. A companion's fight counts as its owner's. If you shoot and
