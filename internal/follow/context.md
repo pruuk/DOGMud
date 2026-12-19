@@ -4,7 +4,7 @@
 
 `internal/follow` is the one engine that moves a character because someone
 else moved. It replaced `modules/follow` and Go's own party loop (spec
-`docs/superpowers/specs/2026-12-14-follow-unification-design.md`). It
+`docs/superpowers/specs/completed/2026-12-14-follow-unification-design.md`). It
 moves all seven kinds. Six step after their leader's walk; a pack steps only
 when its alpha wanders (`StepPack`). On a flee, only `fleeFollowers` steps
 anyone: the fleer's companions.

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go, testify. No client change.
 
-Issue: #779 (touch arc). Spec: `docs/superpowers/specs/2026-12-09-touch-3b-more-items-design.md` section 2, with its 2026-12-12 amendment. Before it: plan 3b-1c-2 (PR #1077). Drawing: `docs/roadmaps/touch-arc-mocks/s21-party.html`. Status: waiting for the owner.
+Issue: #779 (touch arc). Spec: `docs/superpowers/specs/2026-12-09-touch-3b-more-items-design.md` section 2, with its 2026-12-12 amendment. Before it: plan 3b-1c-2 (PR #1077). Drawing: `docs/roadmaps/touch-arc-mocks/s21-party.html`. Status: approved by the owner 2026-12-18; building starts 2026-12-19.
 
 ## Owner rulings behind this plan
 
@@ -17,6 +17,8 @@ Issue: #779 (touch arc). Spec: `docs/superpowers/specs/2026-12-09-touch-3b-more-
 | 2026-12-12 | The party commands: "All of them": Split gold when the pool holds gold; for the leader Kick and Promote (each lists the members), Loot rule (its three choices) and Disband |
 | 2026-12-18 | Where they go: "B sounds good". Party gets its own button in More, beside People. This replaces the 2026-12-12 row that put the party in People |
 | 2026-12-18 | Should Disband ask first, typed too: "yes, it should" |
+| 2026-12-18 | Disband in a fight: "We should not allow it midfight, it could lead to abuse of the loot system. As usual, create parity for touchscreen and typed commands" |
+| 2026-12-18 | The button that shows the loot rule now ("Loot: anyone / turns / leader"): "yes this is good" |
 | 2026-12-18 (#1044) | A menu that asks who or what never rolls up; a group holding one action does |
 
 ## Facts verified against source (master `0a1f10e1e`, 2026-12-18)
@@ -62,13 +64,11 @@ A leader with everything has nine buttons: one page either way up. **People** ke
 
 | Decision | Why | If it is wrong |
 |---|---|---|
-| The Loot button names the rule now ("Loot: anyone"), where the ruling said "Loot rule" | a leader cannot see the rule without opening it; Auto and Fol do the same | label it "Loot rule" |
 | The choices read Anyone, Take turns, Leader only | the command's own words do not fit (F12) | change `lootRules` |
 | All three choices are listed, the one in force too | the owner's ruling says its three choices | leave the current one out |
 | Kick and Promote act when the name is tapped | the list is already a second tap, and typing acts at once; told to the owner with the question | a Yes or No, as Disband has |
 | Kick and Promote list members in other rooms and in the dark | F2 and F3 | list only who is seen |
 | You are not in your own Kick and Promote lists | Leave party does it | drop the test |
-| Typed `party disband` stops working in a fight (it works today) | no question opens in a fight (F5); `dismiss` has the same rule by the owner's word. The owner was not told this in so many words | act at once in a fight, with no question |
 | The question always mentions the gold | F13: gold can come in while it waits for an answer | fix the words at the first ask |
 | `party stop` asks too | it is the same command | ask for `disband` only |
 | Leave party does not ask, also when a leader alone disbands by leaving | not part of the ruling, and nobody else is affected | ask there as well |
@@ -296,7 +296,19 @@ func TestParty_NoDisbandInAFight(t *testing.T) {
 	require.Contains(t, strings.Join(runLine(t, user, "party disband"), "\n"), "while fighting")
 	require.Nil(t, user.GetPrompt())
 	require.Same(t, p, parties.Get(user.UserId))
-	require.NotNil(t, users.GetByUserId(2))
+}
+
+// A question opened before the fight does not disband during it.
+func TestParty_AFightEndsTheDisbandQuestion(t *testing.T) {
+	user, _ := peopleScene(t)
+	t.Cleanup(user.ClearPrompt)
+	p := partyOf(t, user.UserId, 2)
+	runLine(t, user, "party disband")
+	require.NotNil(t, user.GetPrompt(), "premise: it asks")
+	fight(t, user)
+	require.Contains(t, answerPrompt(t, user, "1"), "while fighting")
+	require.Same(t, p, parties.Get(user.UserId))
+	require.Nil(t, user.GetPrompt())
 }
 ```
 
@@ -1192,7 +1204,7 @@ EOF
 - party disband now asks you to confirm. You can't disband during a fight.
 ```
 
-- [ ] **Step 5: `docs/README.md`**: rows for this plan and for `roadmaps/touch-arc-mocks/s21-party.html`, after the 3b-1c-2 rows.
+- [ ] **Step 5: `docs/README.md`**: the rows for this plan and its drawing are there already; take "not built yet" off the plan's row.
 - [ ] **Step 6: Run** `python tools/context_md_audit.py` (no new phantom) and `go test ./internal/templates ./internal/usercommands -run Help`. Commit the named files as `docs(touch): the Party menu (#779)`.
 
 ### Task 4: Checks, the hands-on test and the merge
@@ -1231,11 +1243,11 @@ Creating a party without inviting anyone (`party create`) stays typed; Invite ma
 
 `dismiss` words its question from where the companion stands, so it has the same small fault as A-001. It is in the game today and gets its own issue.
 
-## Questions for the owner
+## The owner's answers (2026-12-18)
 
-1. **The Party menu as drawn**, "Loot: anyone / turns / leader" included.
-2. **Typed `party disband` will no longer work in the middle of a fight**, as `dismiss` already does not. OK?
-3. **Approval of this plan.**
+1. The Loot button shows the rule now: "yes this is good".
+2. Disband in a fight: not allowed, typed or tapped. The button is left out of a fight, the typed command is refused, and a fight that starts while the question is open ends it (`TestParty_AFightEndsTheDisbandQuestion`).
+3. The plan and the menu as drawn: "lgtm once the disband thing is sorted. I'd say just mark the plan approved".
 
 ## Deploy notes
 
