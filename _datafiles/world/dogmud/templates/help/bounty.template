@@ -8,12 +8,13 @@ reputation with the issuing faction.
 
   <ansi fg="command">bounty list</ansi> [<ansi fg="yellow">filter</ansi>]
 
-    List open bounties. Optional filter:
+    List open bounties. Optional filter (a faction can follow mob
+    or player):
 ::rows
       <ansi fg="yellow">mob</ansi>                 only bounties on creatures
       <ansi fg="yellow">player</ansi>              only bounties on players
-      <ansi fg="yellow"><faction-slug></ansi>       only bounties from that faction
-                           e.g. <ansi fg="command">bounty list thornwall_guards</ansi>
+      <ansi fg="yellow">a faction</ansi>           only bounties from that faction
+                          e.g. <ansi fg="command">bounty list thornwall guards</ansi>
 ::
 
   <ansi fg="command">bounty show</ansi> <ansi fg="yellow"><id></ansi>
@@ -25,7 +26,7 @@ reputation with the issuing faction.
 ::keep
   <ansi fg="command">bounty list</ansi>
   <ansi fg="command">bounty list mob</ansi>
-  <ansi fg="command">bounty list thornwall_guards</ansi>
+  <ansi fg="command">bounty list thornwall guards</ansi>
   <ansi fg="command">bounty show 3</ansi>
 ::
 
