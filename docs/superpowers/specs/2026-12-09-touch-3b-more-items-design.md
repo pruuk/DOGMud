@@ -17,8 +17,9 @@ Malia's device check (owner 2026-12-09: "One spec, multiple plans").
   who's online), Stealth (sneak, shadow, hood) and Help (hint, help, tutorial). Anyone
   with an active quest gets Hint as a shortcut. Holding Look offers Scout (was Look around, owner 2026-12-12): Scan and
   Track.
-- **Plan 3b-2:** More gains Character (status, skills, cooldowns, mutations, achievements,
-  kill stats, bounties). **Items** takes the empty Target cell on the deck itself:
+- **Plan 3b-2** (three plans since 2026-12-19: 3b-2a Character, 3b-2b item groundwork,
+  3b-2c Items)**:** More gains Character (status, skills, cooldowns, mutations, kill stats,
+  bounties, leaderboard). **Items** takes the empty Target cell on the deck itself:
   everything worn and carried, bandolier and component bag included, in one list, each
   with what can be done to it where it is.
 - **Plan 3b-3:** on a tablet, More's six groups come up to the top row in a fixed order;
@@ -281,8 +282,10 @@ differ):
 
 ### 3.1 The groups
 
-- **Character:** Status, Skills, Cooldowns, Mutations, Achievements, Kill stats, Bounties.
-  Each tap runs its screen.
+- **Character:** Status, Skills, Cooldowns, Mutations, Kill stats, Bounties, Leaderboard.
+  Each tap runs its screen. Achievements has no button (owner 2026-12-19: "Why not just
+  leave this command off? Do we have a command to show the leaderboard? That would work
+  better anyways"); `achievements` stays typed.
 - **Items has its own cell** (owner 2026-12-09, option A): the Target role's cell (F17a;
   upright row 1 column 5, sideways row 3 column 2) becomes Items, "given away without a
   layout change" as spec 3 planned. The role is renamed for what it holds; Items is not
@@ -365,6 +368,10 @@ ready, and a creature in the room for the blast to hit (`throw.go:69-78`, the ta
 command stages). Otherwise it is dim. This applies to Attack's Throw as built too, which
 today is "never dim for want of a target" (`touch_attack.go:330`). One helper says whether
 a throw can land; Attack's Throw and Items' Throw both call it.
+
+**Quest gear in Items** (owner 2026-12-19, option A): Drop, Stash and Salvage are left off
+a quest-given item's actions on the deck, since it fades when it leaves you. The typed
+commands are unchanged. Asking Yes or No first instead stays possible later.
 
 ### 3.3 Coverage
 
@@ -450,6 +457,8 @@ do our due diligence."
 | party disband asks first | It acted at once | It asks Yes or No; No or Enter keeps the party; typed and on the buttons alike (owner 2026-12-18) | 3b-1c-3 |
 | party kick, promote, loot (a change) and disband while anyone in the party fights | Allowed | Refused, typed or tapped (owner 2026-12-19: "while anyone is fighting") | 3b-1c-3 |
 | party leave during your own fight | Allowed | Refused, typed or tapped (owner 2026-12-19) | 3b-1c-3 |
+| `bounty list` and `bounty show` | A table about 100 columns wide, with ids and round numbers | A block per bounty in words, at every width (owner 2026-12-19, "1A"). Staff keep the table as `bounty list --all` and their own `bounty show` | 3b-2a |
+| `bounty list <faction>` | The faction's id only | Its id or its name | 3b-2a |
 
 Everything else in this spec adds buttons that send the typed commands as they are; no
 other command's own behaviour changes.
