@@ -319,7 +319,7 @@ three load-bearing rows re-read by hand):
 | eat, drink | yes | yes | no | no | `actions/food.go:151-163` |
 | throw | first | yes | no | no | `throw.go:48-54` |
 | appraise, look at | yes | yes | appraise yes; look by name no | yes | `appraise.go:59-64`; `look.go:356` |
-| salvage | yes | yes | no | refused ("remove that first") | `salvage.go:40-65, 254-259` (and #1030: by `@` handle every item is refused) |
+| salvage | yes | yes | no | refused ("remove that first") | `salvage.go:40-65, 254-259` (by `@` handle or pile ref too, since plan 3b-2b; #1030) |
 | get X from bandolier / bag | (the destination) | yes | yes | no | `get.go:321-383`; one item, straight to the pack; a preserved potion can rot and the player is told |
 
 The deck's own item lists today read the pack only for Give, Plant, Sell, Appraise and Offer
@@ -340,14 +340,15 @@ not reach it and salvage does not. Left out on purpose, each needing someone or 
 in the room: Give (a person, a fourth level, R10), Sell and Appraise (a merchant; Interact >
 Shop), Offer (a merchant; Interact > Shop > Offer), Plant (a mark). Those keep their Interact homes.
 
-Sell's item list in Interact widens to the bandolier and the bag, because `sell` already
-reaches them (F19); a preserved potion still meets `sell`'s own refusal. Giving a bandolier
+Sell's and Appraise's item lists in Interact widen to the bandolier and the bag (Appraise
+since plan 3b-2b), because `sell` and `appraise` already
+reach them (F19); a preserved potion still meets `sell`'s own refusal. Giving a bandolier
 potion to a friend is Take out, then Interact > Give: `give` stays pack only for players, as
 it is now.
 
 **One reach per verb:** which places a verb's deck list reads is stated once in
-`usercommands`, as `actions.CarriedThrowables` already does for Throw and `identifyPools`
-for Identify, and each list (Items, Recover's Quaff and Eat, Interact's Sell, Storage's Put
+`usercommands`, as `actions.CarriedThrowables` already does for Throw and `itemReach` (plan
+3b-2b) for the rest, and each list (Items, Recover's Quaff and Eat, Interact's Sell, Storage's Put
 in) reads that statement. A guard test drives each verb's real command against an item in
 each place the statement names, so the statement cannot drift from the command (the drift
 F16 found).
@@ -365,7 +366,9 @@ but they are basically offensive potions. only needs to be lit if you have a val
 grenade-style potion available AND the cooldown is available AND you have a valid target to
 chuck it at"): a throwable carried (pack or bandolier), the shared special-move cooldown
 ready, and a creature in the room for the blast to hit (`throw.go:69-78`, the targets the
-command stages). Otherwise it is dim. This applies to Attack's Throw as built too, which
+command stages; out of a fight, plan 3b-2b, someone here the player can make out; in a
+fight, a creature fighting you or one you see clearly; so a lit Throw never gives away a
+hidden creature). Otherwise it is dim. This applies to Attack's Throw as built too, which
 today is "never dim for want of a target" (`touch_attack.go:330`). One helper says whether
 a throw can land; Attack's Throw and Items' Throw both call it.
 
@@ -450,7 +453,10 @@ do our due diligence."
 | The panel's stacking | Stacks by name and charges (`webclient-pure.html:1632-1646`); a stack's menu acts on its first item's handle | Stacks by `items.SameStack`, the rule `inventory` and storage slots already use (`inventory.go:231, 304, 361`; `users/storage.go:93, 116`). It also splits quest copies, enchanted items, preserved potions and renamed items from plain ones | 3b-0 |
 | `inventory`'s grouping | Three copies of one loop: pack and bandolier compare spoiled too, the component bag does not | One helper, taking "how to tell spoiled" (none for the bag); the text stays byte for byte | 3b-0 |
 | The Void's exit | `drift` (goes nowhere) | `start`, which runs Start | 3b-0 |
-| Attack's Throw on the deck | Never dim for want of a target | Dim with no creature here (owner ruling) | 3b-2 |
+| Attack's Throw on the deck | Never dim for want of a target | Dim with nobody you know of to hit (owner ruling; section 3.2 has the rule) | 3b-2b |
+| `salvage @<handle>` or a pile ref | Every item refused (#1030) | Works from the pack and the bandolier, as by name. No page sends it yet | 3b-2b |
+| `get @<handle>` or a pile ref `from bandolier` or `from bag` | "You aren't carrying" it | Takes that copy | 3b-2b |
+| The panel's Look on a carried item | "You look at the Trail Ration backpack:" | "You look at the Trail Ration in your backpack:", as by name | 3b-2b |
 | Typed dismiss with two companions of one name and no live creature | dismiss 2.<name> removed the first record (both have instance id 0) | It removes the record its name found (owner 2026-12-12: "yes, this fix is needed") | 3b-1b |
 | dismiss asks first | It acted at once | It asks a yes/no question that says what happens to the companion's gear; Yes dismisses, No or Enter keeps it; typed and on the buttons alike (owner 2026-12-12: "dismiss also destroys any gear on that companion, so we need to be cautious. B", then "Both ask") | 3b-1b |
 | dismiss in a fight | Allowed | Refused, "You can't do that while fighting.", as no question can open in a fight (owner 2026-12-12: "Not in a fight") | 3b-1b |

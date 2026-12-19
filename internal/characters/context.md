@@ -605,7 +605,9 @@ The handle grammar lives in package `items` (`items/handle.go`:
 starting with `items.ItemHandleSigil` ("@") is a handle, read only against
 the character's own items. Each handle-first finder tests items with the
 one `handleMatch`, and reads `@<uuid>` exactly as before the pile ref came:
-`FindItem` (pack, worn, bandolier, bag), `FindInBackpackWhere` (an exact
+`FindItem` (pack, bandolier, worn, bag; it says where in the same words for a
+handle as for a name, `InBackpack`, `InBandolier`, `InComponentBag` or the worn
+slot, #1030), `FindInBackpackWhere` (an exact
 pick bypasses keep), `FindInPotionsWhere` (keep applies), `FindOnBody`;
 `FindInComponentsWhere` reads only the pile ref. A pile ref names any copy,
 so every keep filter applies to its copies (review A-006):

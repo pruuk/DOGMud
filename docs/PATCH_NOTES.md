@@ -1,5 +1,13 @@
 # DOGMud Patch Notes
 
+## 2026-12-19 (touch and items)
+
+- On the touch controls, Sell and Appraise at a shop now list what is in your
+  bandolier and component bag as well as your backpack.
+- Throw greys out when there is nobody here to hit.
+- Looking at something you carry from the inventory panel now says where it
+  is in plain words: in your backpack, not just backpack.
+
 ## 2026-12-19 (touch and bounties)
 
 - On the touch controls, More now has Character: your status, skills,
