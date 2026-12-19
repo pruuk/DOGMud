@@ -197,34 +197,29 @@ commands:
   - verb: online
     home: "More > People > Who's online"
   - verb: party
-    home: "More > People"
+    home: "More > Party"
   - verb: party accept
-    home: "More > People > Accept"
+    home: "More > Party > Accept"
   - verb: party autoattack
-    home: "More > People > Auto-assist"
+    home: "More > Party > Auto-assist"
   - verb: party chat
     typed: "say and the channels (spec 7.5)"
   - verb: party decline
-    home: "More > People > Decline"
+    home: "More > Party > Decline"
   - verb: party disband
-    home: "More > People > Disband"
-    plan: "3b-1c-3"
+    home: "More > Party > Disband"
   - verb: party gold
-    home: "More > People > Split gold"
-    plan: "3b-1c-3"
+    home: "More > Party > Split gold"
   - verb: party invite
-    home: "More > People > Invite"
+    home: "More > Party > Invite"
   - verb: party kick
-    home: "More > People > Kick"
-    plan: "3b-1c-3"
+    home: "More > Party > Kick"
   - verb: party leave
-    home: "More > People > Leave party"
+    home: "More > Party > Leave party"
   - verb: party loot
-    home: "More > People > Loot rule"
-    plan: "3b-1c-3"
+    home: "More > Party > Loot"
   - verb: party promote
-    home: "More > People > Promote"
-    plan: "3b-1c-3"
+    home: "More > Party > Promote"
   - verb: party say
     typed: "say and the channels (spec 7.5)"
   - verb: password

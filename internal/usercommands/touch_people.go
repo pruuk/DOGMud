@@ -4,7 +4,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/follow"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
@@ -15,15 +14,14 @@ import (
 )
 
 // More > People (spec 3b section 2 and its 2026-12-12 amendment, plan
-// 3b-1c-2): the party, following, and who is online. Each button sends the
-// typed command and shows only while that command would do something for the
-// player, which a button that names nobody checks again at the press
-// (stillOffers). The people Invite and Follow list are bound by their ref and
-// sight, as Shadow's are, and the command checks the rest. Split gold and the
-// leader's tools are plan 3b-1c-3. Asleep the group is hidden
-// (moreGroupShown).
+// 3b-1c-2): following, helping in a fight, and who is online. The party has
+// its own menu (touch_party.go). Each button sends the typed command and
+// shows only while that command would do something for the player, which a
+// button that names nobody checks again at the press (stillOffers). The
+// people Follow lists are bound by their ref and sight, as Shadow's are, and
+// the command checks the rest. Asleep the group is hidden (moreGroupShown).
 
-// personAct is one People button that names nobody: a switch is two of
+// personAct is one People or Party button that names nobody: a switch is two of
 // them, keyed by what the press does, as Hood and Unhood are.
 type personAct struct {
 	key, label, aria, line string
@@ -32,12 +30,6 @@ type personAct struct {
 
 // People's buttons that name nobody, in deck order within their entry.
 var (
-	partyListAct = []personAct{{`party`, `Party list`, `Who is in your party`, `party`, inParty}}
-	// The short words fit a phone's button (guard 7); the aria says it whole.
-	autoAssistActs = []personAct{
-		{`auto on`, `Auto: off`, `Party auto-assist is off. Turn it on`, `party autoattack on`, func(u *users.UserRecord) bool { return inParty(u) && !autoAssists(u) }},
-		{`auto off`, `Auto: on`, `Party auto-assist is on. Turn it off`, `party autoattack off`, func(u *users.UserRecord) bool { return inParty(u) && autoAssists(u) }},
-	}
 	unfollowAct  = []personAct{{`unfollow`, `Unfollow`, `Stop following`, `follow stop`, followsSomeone}}
 	onlineAct    = []personAct{{`online`, `Who's online`, `Who's online`, `online`, func(*users.UserRecord) bool { return true }}}
 	followersAct = []personAct{
@@ -46,35 +38,8 @@ var (
 	}
 )
 
-// spokenSwitches says a shortened switch whole, for People's own aria.
+// spokenSwitches says a shortened switch whole, for its group's own aria.
 var spokenSwitches = strings.NewReplacer(`fol:`, `followers`, `auto:`, `auto-assist`)
-
-// inParty reports whether u belongs to a party. parties.Get also returns a
-// party u is only invited to, which is not one.
-func inParty(u *users.UserRecord) bool {
-	p := parties.Get(u.UserId)
-	return p != nil && p.IsMember(u.UserId)
-}
-
-// onePartyItem is Accept, Decline or Leave while shows holds for the player.
-// It acts on that party only: its key names the party's leader and its press
-// check holds the party, so a tap never acts on another one that came since.
-func onePartyItem(word, label, aria string, shows func(p *parties.Party, id int) bool) func(*interactScan) (buttons.Item, bool) {
-	return func(s *interactScan) (buttons.Item, bool) {
-		p := parties.Get(s.user.UserId)
-		if p == nil || !shows(p, s.user.UserId) {
-			return buttons.Item{}, false
-		}
-		return buttons.Item{Key: word + `:@` + strconv.Itoa(p.LeaderUserId), Label: label, Aria: aria, Line: `party ` + word,
-			Holds: stillOffers(func(ctx *buttons.Context) bool {
-				id := ctx.User.UserId
-				return parties.Get(id) == p && shows(p, id)
-			})}, true
-	}
-}
-
-// autoAssists reads the setting party autoattack writes: on unless "off".
-func autoAssists(u *users.UserRecord) bool { return u.Character.GetSetting(`autoattack`) != `off` }
 
 // followsSomeone reports whether `follow stop` would end a follow.
 func followsSomeone(u *users.UserRecord) bool {
@@ -95,31 +60,9 @@ func personItem(acts []personAct) func(*interactScan) (buttons.Item, bool) {
 	}
 }
 
-// stillOffers is a People button's press check (B31): what showed it holds.
+// stillOffers is a People or Party button's press check (B31): what showed it holds.
 func stillOffers(when func(*buttons.Context) bool) func(*buttons.Context) bool {
 	return func(ctx *buttons.Context) bool { return when(ctx) }
-}
-
-// canInvite is whom Invite lists: a player in no party and with no
-// invitation waiting, as party invite requires.
-func canInvite(_ *interactScan, c candidate) bool {
-	id, player, ok := actions.FigureRef(c.ref)
-	return ok && player && parties.Get(id) == nil
-}
-
-// inviteItem opens Invite for a party's leader, or a player in no party,
-// while someone here can be invited.
-func inviteItem(s *interactScan) (buttons.Item, bool) {
-	p := parties.Get(s.user.UserId)
-	if (p != nil && !p.IsLeader(s.user.UserId)) || len(s.selectFor(ruleInvite).list) == 0 {
-		return buttons.Item{}, false
-	}
-	return buttons.Item{Label: `Invite`, Aria: `Invite someone to your party`, Opens: true, Sub: `invite`}, true
-}
-
-// inviteLevel picks whom to invite.
-func inviteLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
-	return s.selPickLevel(rest, s.selectFor(ruleInvite), ruleInvite.verb)
 }
 
 // followItem opens Follow while someone here can be made out.

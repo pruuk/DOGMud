@@ -7,7 +7,7 @@ import (
 )
 
 // groupKeys are More's top-level items in deck order (plan 3b-1a M2).
-var groupKeys = []string{GroupCharacter, GroupCompanions, GroupRecover, GroupPeople, GroupStealth, GroupHint, GroupHelp}
+var groupKeys = []string{GroupCharacter, GroupCompanions, GroupRecover, GroupParty, GroupPeople, GroupStealth, GroupHint, GroupHelp}
 
 // groupProbe fills slot with one item per group key and, under each, one
 // item, so the asleep rule can be seen at both depths.

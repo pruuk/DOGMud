@@ -93,16 +93,26 @@ var unboundItems = map[string]string{
 	`sleep`: `the player's own posture: holdsPosture checks the position still offers it`,
 	`stand`: `the player's own posture: holdsPosture checks the position still offers it`,
 	`wake`:  `the player's own posture: holdsPosture checks the position still offers it`,
-	// Plan 3b-1c-2, More > People: the player's own party, follow and
-	// switches (stillOffers checks each; TestPeople_* take each away).
-	`party`:                `the player's own party`,
-	`party accept`:         `the player's own invitation`,
-	`party decline`:        `the player's own invitation`,
-	`party leave`:          `the player's own party`,
-	`party autoattack off`: `the player's own switch`,
-	`follow stop`:          `the player's own follow`,
-	`online`:               `everyone online`,
-	`set followers off`:    `the player's own switch`,
+	// Plans 3b-1c-2 and 3b-1c-3, More > Party and People: the player's own
+	// party, follow and switches (stillOffers checks each; TestPeople_* and
+	// TestParty_* take each away).
+	`party`:                 `the player's own party`,
+	`party accept`:          `the player's own invitation`,
+	`party decline`:         `the player's own invitation`,
+	`party leave`:           `the player's own party`,
+	`party autoattack off`:  `the player's own switch`,
+	`party disband`:         `the player's own party`,
+	`party gold split`:      `the player's own party`,
+	`party loot ffa`:        `the player's own party`,
+	`party loot leaderhold`: `the player's own party`,
+	`party loot roundrobin`: `the player's own party`,
+	// A member may stand in any room, so no object here decides it:
+	// TestParty_AnOldPressIsRefused takes the member, the lead and the party.
+	`party kick Bobrick`:    `a member of the player's own party, wherever they are`,
+	`party promote Bobrick`: `a member of the player's own party, wherever they are`,
+	`follow stop`:           `the player's own follow`,
+	`online`:                `everyone online`,
+	`set followers off`:     `the player's own switch`,
 	// U16: Rally and Warcry check the move (rhetoricHolds), no object.
 	`rally`:  `a Rhetoric shout names no object: rhetoricHolds checks the move is still listed`,
 	`warcry`: `a Rhetoric shout names no object: rhetoricHolds checks the move is still listed`,

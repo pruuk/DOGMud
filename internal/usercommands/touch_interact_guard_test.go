@@ -312,11 +312,13 @@ var touchScenes = []touchScene{
 		u.Character.PotionItems = append(slices.Clone(wasB), items.New(testTonicId))
 		withCompanions(t, u, characters.CompanionInfo{MobId: 9902, Name: "Gravelfist", SourceType: characters.CompanionConjured})
 	}},
-	// Plan 3b-1c-2: More > People for a party's leader who follows someone,
+	// Plans 3b-1c-2 and 3b-1c-3: Party and People for a party's leader with
+	// gold in the pool who follows someone,
 	// and for a player with an invitation waiting.
 	{name: "a party leader who follows a creature", setup: func(t *testing.T, u *users.UserRecord, r *rooms.Room) {
 		addPlayer(t, r)
 		p := partyOf(t, u.UserId, 2)
+		p.AddGold(7)
 		t.Cleanup(func() { p.Disband() })
 		t.Cleanup(follow.ResetForTest())
 		follow.StartFollowForTest(follow.Who{MobInstanceId: 100}, follow.Who{UserId: u.UserId})

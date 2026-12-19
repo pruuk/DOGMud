@@ -88,15 +88,16 @@ var Roles = []string{RoleTarget, RoleInteract, RoleAttack, RoleCast, RoleMore}
 
 // More's top-level items (spec 3 section 7.5, spec 3b section 2, plan 3b-1a
 // amendment M2), each the Key (and for one that opens, the Sub) of its item
-// on More's level, in deck order: Character, Companions, Recover, People,
-// Stealth, Hint, Help. The groups open a level of their items; Hint is one
+// on More's level, in deck order: Character, Companions, Recover, Party,
+// People, Stealth, Hint, Help. The groups open a level of their items; Hint is one
 // button that runs hint; Help opens help's topics by category (M3). Plan
 // 3b-1a builds Stealth, Hint and Help; 3b-1b Companions and Recover;
-// 3b-1c-2 People; 3b-2 Character.
+// 3b-1c-2 and 3b-1c-3 Party and People; 3b-2 Character.
 const (
 	GroupCharacter  = `character`
 	GroupCompanions = `companions`
 	GroupRecover    = `recover`
+	GroupParty      = `party`
 	GroupPeople     = `people`
 	GroupStealth    = `stealth`
 	GroupHint       = `hint`
