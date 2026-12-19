@@ -191,6 +191,7 @@ func (l *LeaderboardModule) RefreshConfig() {
 func (l *LeaderboardModule) Update() {
 	start := time.Now()
 
+	l.RefreshConfig() // the first count runs before any board was read: without it the boards hold nobody
 	l.Reset(l.LBSize)
 
 	userCount := 0
