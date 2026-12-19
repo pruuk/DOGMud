@@ -2,13 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The party gets its own menu, More > Party. It holds the party buttons that are in People today, and adds Kick, Promote, Loot and Disband for the leader and Split gold for any member. `party disband` asks Yes or No first.
+**Goal:** The party gets its own menu, More > Party. It holds the party buttons that are in People today, and adds Kick, Promote, Loot and Disband for the leader and Split gold for any member. `party disband` asks Yes or No first. While anyone in the party fights, Kick, Promote, Loot and Disband are refused, typed or tapped; you can't leave during your own fight.
 
-**Architecture:** Party is one more group in `moreTop` (`touch_more.go`), built in a new file `touch_party.go`. The party code in `touch_people.go` moves there unchanged. Each button sends a typed command that exists today. The one command that changes is `party disband` (and its alias `party stop`), which asks through the same prompt `dismiss` uses.
+**Architecture:** Party is one more group in `moreTop` (`touch_more.go`), built in a new file `touch_party.go`. The party code in `touch_people.go` moves there unchanged. Each button sends a typed command that exists today. Two things change in the commands: `party disband` (and its alias `party stop`) asks through the same prompt `dismiss` uses, and five party commands wait for a fight to end (`partyFights`, `fightsNow` in `party.go`). The buttons read the same two functions.
 
 **Tech Stack:** Go, testify. No client change.
 
-Issue: #779 (touch arc). Spec: `docs/superpowers/specs/2026-12-09-touch-3b-more-items-design.md` section 2, with its 2026-12-12 amendment. Before it: plan 3b-1c-2 (PR #1077). Drawing: `docs/roadmaps/touch-arc-mocks/s21-party.html`. Status: approved by the owner 2026-12-18; building starts 2026-12-19.
+Issue: #779 (touch arc). Spec: `docs/superpowers/specs/2026-12-09-touch-3b-more-items-design.md` section 2, with its 2026-12-12 amendment. Before it: plan 3b-1c-2 (PR #1077). Drawing: `docs/roadmaps/touch-arc-mocks/s21-party.html`. Status: approved by the owner 2026-12-18; the wider fight rule approved 2026-12-19. Built on `feature/touch-party-leader`.
 
 ## Owner rulings behind this plan
 
@@ -18,6 +18,9 @@ Issue: #779 (touch arc). Spec: `docs/superpowers/specs/2026-12-09-touch-3b-more-
 | 2026-12-18 | Where they go: "B sounds good". Party gets its own button in More, beside People. This replaces the 2026-12-12 row that put the party in People |
 | 2026-12-18 | Should Disband ask first, typed too: "yes, it should" |
 | 2026-12-18 | Disband in a fight: "We should not allow it midfight, it could lead to abuse of the loot system. As usual, create parity for touchscreen and typed commands" |
+| 2026-12-19 | Kick, Promote, Loot and Leave in a fight: "Can we close off this hole as well?" |
+| 2026-12-19 | Asked whether Kick, Promote, Loot and Disband wait for anyone's fight or only the leader's: "while anyone is fighting" |
+| 2026-12-19 | Asked whether the updated plan is approved, with Leave refused only in your own fight and a companion's fight counting as its owner's: "approved" |
 | 2026-12-18 | The button that shows the loot rule now ("Loot: anyone / turns / leader"): "yes this is good" |
 | 2026-12-18 (#1044) | A menu that asks who or what never rolls up; a group holding one action does |
 
@@ -40,8 +43,12 @@ Issue: #779 (touch arc). Spec: `docs/superpowers/specs/2026-12-09-touch-3b-more-
 | F13 | The prompt knows a question by its text, so a question whose words change between the asking and the answer loses the answer | `internal/prompt/prompt.go` `AskMenu`, `GetNextQuestion` |
 | F14 | Logging out takes the player out of the party, so a member who is gone for good never holds back a share | `internal/hooks/PlayerDespawn_HandleLeave.go` |
 | F15 | `lootItem` and `lootLevel` are already Interact's corpse loot | `touch_interact_floor.go` |
+| F16 | The kill decides the loot from the party as it stands then: the rule and who each item is for (`corpseLootMode`, `assignCorpseLoot`), who may loot (`computeCorpseOwners`), and whether the gold goes to the party or to the player who did the most damage (`planAutoLootGold`) | `internal/hooks/corpse_ownership.go`, `Death_MobLoot.go` |
+| F17 | A charmed creature's damage is recorded as its owner's | `internal/combat/combat.go` (`GetCharmedUserId`), `internal/hooks/spell_effects.go` |
+| F18 | `quit` is refused in a fight, so it is no way round Leave | `internal/usercommands/quit.go` |
+| F19 | The buttons are built again every round, so a fight that starts in another room changes the leader's buttons within a round; a tap before that is refused by its press check | `modules/gmcp/gmcp.Buttons.go` `buttonsWatchHandler` |
 
-**Dry run.** Every code block below was applied to a scratch worktree at `0a1f10e1e` on 2026-12-18. `go test` passed for `internal/usercommands`, `internal/buttons`, `internal/guards`, `internal/users`, `modules/gmcp` and `modules/aicompanion`. Twelve deliberate breaks (Task 1 Step 8) each failed a test. The recorded buttons changed only in More's menus. Not yet run: the whole test suite, lint, the boot check, the real page.
+**Dry run.** Every code block below was applied to a worktree at `6fa92f404` on 2026-12-19. `go test` passed for `internal/usercommands`, `internal/buttons`, `internal/guards`, `internal/users`, `internal/refusal`, `modules/gmcp` and `modules/aicompanion`. Twenty-four deliberate breaks (Task 1 Step 8) each failed a test. The recorded buttons changed only in More's menus. Not yet run: the whole test suite, lint, the boot check, the real page.
 
 ## What the player sees
 
@@ -49,16 +56,19 @@ Issue: #779 (touch arc). Spec: `docs/superpowers/specs/2026-12-09-touch-3b-more-
 
 | Party button | Shown | Sends |
 |---|---|---|
-| Party list, Invite, Accept, Decline, Leave party, Auto: on / off | as today in People | as today |
-| Kick (list) | you lead, with another member logged in | `party kick <name>` |
+| Party list, Invite, Accept, Decline, Auto: on / off | as today in People | as today |
+| Leave party | you are a member, and neither you nor your companion is fighting | `party leave` |
+| Kick (list) | you lead, with another member logged in, and nobody in the party is fighting | `party kick <name>` |
 | Promote (list) | the same | `party promote <name>` |
-| Loot: anyone / turns / leader (list) | you lead; the word is the rule now | `party loot ffa`, `roundrobin` or `leaderhold` |
-| Disband | you lead, and no fight | `party disband`, which asks Yes or No |
+| Loot: anyone / turns / leader (list) | you lead, and nobody in the party is fighting; the word is the rule now | `party loot ffa`, `roundrobin` or `leaderhold` |
+| Disband | you lead, and nobody in the party is fighting | `party disband`, which asks Yes or No |
 | Split gold | you are a member and the pool holds gold | `party gold split` |
 
 A leader with everything has nine buttons: one page either way up. **People** keeps Follow, Unfollow, Assist, Who's online and Fol: on / off.
 
 **The question**, typed or tapped: "Disband the party? Everyone leaves it. Any shared gold is split first." No, or Enter, answers "You keep the party together."
+
+**In a fight** the typed commands say why: "You can't kick anyone while fighting." when it is your fight, "You can't kick anyone while someone in the party is fighting." when it is another member's. The same two lines serve promote, the loot rule, disband and leave. `party loot` with no rule still says which rule is set. Party list, Auto, Split gold, Invite and answering an invitation work as before.
 
 ## Decisions taken without asking
 
@@ -70,6 +80,8 @@ A leader with everything has nine buttons: one page either way up. **People** ke
 | Kick and Promote list members in other rooms and in the dark | F2 and F3 | list only who is seen |
 | You are not in your own Kick and Promote lists | Leave party does it | drop the test |
 | The question always mentions the gold | F13: gold can come in while it waits for an answer | fix the words at the first ask |
+| A fight in any room counts | the owner said "anyone"; a kill in another room uses the same party (F16) | check the leader's room in `partyFights` |
+| Joining in a fight stays allowed | not part of the ruling; told to the owner 2026-12-19 | the same check in `cmdPartyAccept` |
 | `party stop` asks too | it is the same command | ask for `disband` only |
 | Leave party does not ask, also when a leader alone disbands by leaving | not part of the ruling, and nobody else is affected | ask there as well |
 | The answers are Yes and No | F12, and `dismiss` uses them | longer words |
@@ -77,9 +89,9 @@ A leader with everything has nine buttons: one page either way up. **People** ke
 ## Files
 
 - Create: `internal/usercommands/touch_party.go`, `internal/usercommands/touch_party_test.go`
-- Modify: `internal/usercommands/{party,touch_more,touch_people}.go`, `internal/buttons/{coverage.yaml,layout.go}`
-- Tests and guards: `internal/usercommands/{touch_people,touch_more,touch_rollup,touch_targets_guard,touch_interact_guard}_test.go`, `testdata/touch_deck_golden.txt`, `internal/buttons/more_test.go`
-- Docs: `internal/usercommands/context.md`, `internal/buttons/context.md`, `docs/PATCH_NOTES.md`, `docs/README.md`, the 3b spec, `_datafiles/world/dogmud/templates/help/party.template`
+- Modify: `internal/usercommands/{party,touch_more,touch_people}.go`, `internal/refusal/membership.go`, `internal/buttons/{coverage.yaml,layout.go}`
+- Tests and guards: `internal/usercommands/{touch_people,touch_more,touch_rollup,touch_targets_guard,touch_interact_guard}_test.go`, `testdata/touch_deck_golden.txt`, `internal/buttons/more_test.go`, `internal/refusal/refusal_test.go`
+- Docs: `internal/usercommands/context.md`, `internal/refusal/context.md`, `internal/buttons/context.md`, `docs/PATCH_NOTES.md`, `docs/README.md`, the 3b spec, `_datafiles/world/dogmud/templates/help/party.template`
 
 Blocks marked `diff` are applied as they stand. Edit files with the Edit and Write tools.
 
@@ -98,7 +110,10 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/parties"
+	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
@@ -288,37 +303,166 @@ func TestParty_AStaleDisbandAnswerIsRefused(t *testing.T) {
 	require.Nil(t, user.GetPrompt())
 }
 
-// In a fight disband says why and asks nothing.
-func TestParty_NoDisbandInAFight(t *testing.T) {
-	user, _ := peopleScene(t)
-	p := partyOf(t, user.UserId, 2)
-	fight(t, user)
-	require.Contains(t, strings.Join(runLine(t, user, "party disband"), "\n"), "while fighting")
-	require.Nil(t, user.GetPrompt())
-	require.Same(t, p, parties.Get(user.UserId))
+// partyFighters are who may be fighting in a party led by the player, and
+// what a refused leader's command then says.
+var partyFighters = []struct {
+	who, says string
+	start     func(t *testing.T, user *users.UserRecord)
+}{
+	{"the leader", "while fighting", fight},
+	{"a member in another room", "while someone in the party is fighting", func(t *testing.T, _ *users.UserRecord) {
+		bob := users.GetByUserId(2)
+		was := bob.Character.RoomId
+		bob.Character.RoomId = was + 1
+		t.Cleanup(func() { bob.Character.RoomId = was })
+		fight(t, bob)
+	}},
+	{"a member's creature", "while someone in the party is fighting", func(t *testing.T, _ *users.UserRecord) {
+		creatureFights(t, users.GetByUserId(2))
+	}},
 }
 
-// A question opened before the fight does not disband during it.
+// creatureFights charms the Skeleton to u and puts it in a fight.
+func creatureFights(t *testing.T, u *users.UserRecord) {
+	t.Helper()
+	m := mobs.GetInstance(100)
+	require.NotNil(t, m)
+	was, machine := u.Character.CharmedMobs, m.Character.CombatPhase
+	u.Character.CharmedMobs = []int{100}
+	m.Character.CombatPhase = combatphase.NewMachine()
+	require.NoError(t, m.Character.CombatPhase.TransitionToEngaging(
+		combatphase.EngagingData{Target: state.ActorRef{MobInstanceId: 101}}, state.TransitionReason{}))
+	t.Cleanup(func() { u.Character.CharmedMobs, m.Character.CombatPhase = was, machine })
+}
+
+// Owner 2026-12-18 and 2026-12-19: while anyone in the party fights, the
+// leader cannot kick, promote, change the loot rule or disband, typed or
+// tapped. The kill shares its loot by the party as it stands then.
+func TestParty_TheLeaderWaitsForEveryFight(t *testing.T) {
+	for _, f := range partyFighters {
+		t.Run(f.who, func(t *testing.T) {
+			user, room := peopleScene(t)
+			p := partyOf(t, user.UserId, 2)
+			p.AddGold(7)
+			p.LootMode = "roundrobin"
+			ctx := interactCtx(user, room)
+			old := []buttons.Item{peopleItem(t, ctx, "disband:@1")}
+			for _, menu := range []string{"kick", "promote", "loot"} {
+				old = append(old, moreLevel(t, ctx, buttons.GroupParty, menu)...)
+			}
+			require.Len(t, old, 6, "premise: Disband, Kick and Promote for Bobrick, three loot rules")
+			f.start(t, user)
+			for _, it := range old {
+				require.False(t, it.Holds(interactCtx(user, room)), "an old tap: "+it.Line)
+				require.Contains(t, strings.Join(runLine(t, user, it.Line), "\n"), f.says, it.Line)
+			}
+			require.Nil(t, user.GetPrompt(), "nothing is asked")
+			require.Same(t, p, parties.Get(user.UserId))
+			require.Equal(t, []int{1, 2}, p.GetMembers())
+			require.True(t, p.IsLeader(user.UserId))
+			require.Equal(t, "roundrobin", p.LootMode)
+			require.Equal(t, 7, p.GoldPool, "a refused command splits nothing")
+			for _, k := range moreKeys(t, user, room, buttons.GroupParty) {
+				require.NotContains(t, []string{"kick", "promote", "loot", "disband:@1"}, k)
+			}
+			require.Contains(t, strings.Join(runLine(t, user, "party loot"), "\n"), "The current loot mode is", "asking is fine")
+		})
+	}
+}
+
+// A member leaves unless they or their own creature fight; another member's
+// fight never holds them in the party.
+func TestParty_LeaveWaitsForYourOwnFight(t *testing.T) {
+	for who, start := range map[string]func(t *testing.T, user *users.UserRecord){"yours": fight, "your creature's": creatureFights} {
+		t.Run(who, func(t *testing.T) {
+			user, room := peopleScene(t)
+			p := partyOf(t, 2, user.UserId)
+			p.AddGold(7)
+			leave := peopleItem(t, interactCtx(user, room), "leave:@2")
+			require.True(t, leave.Holds(interactCtx(user, room)))
+			start(t, user)
+			require.False(t, leave.Holds(interactCtx(user, room)))
+			require.Empty(t, peopleItem(t, interactCtx(user, room), "leave:@2").Key)
+			for _, line := range []string{"party leave", "party quit"} {
+				require.Contains(t, strings.Join(runLine(t, user, line), "\n"), "You can't leave the party while")
+				require.True(t, p.IsMember(user.UserId))
+				require.Equal(t, 7, p.GoldPool)
+			}
+		})
+	}
+	t.Run("another member's", func(t *testing.T) {
+		user, room := peopleScene(t)
+		p := partyOf(t, 2, user.UserId)
+		fight(t, users.GetByUserId(2))
+		leave := peopleItem(t, interactCtx(user, room), "leave:@2")
+		require.Equal(t, "party leave", leave.Line)
+		runLine(t, user, leave.Line)
+		require.False(t, p.IsMember(user.UserId))
+	})
+}
+
+// A question opened before a fight does not disband during it, whoever of
+// the party fights.
 func TestParty_AFightEndsTheDisbandQuestion(t *testing.T) {
-	user, _ := peopleScene(t)
-	t.Cleanup(user.ClearPrompt)
-	p := partyOf(t, user.UserId, 2)
-	runLine(t, user, "party disband")
-	require.NotNil(t, user.GetPrompt(), "premise: it asks")
-	fight(t, user)
-	require.Contains(t, answerPrompt(t, user, "1"), "while fighting")
-	require.Same(t, p, parties.Get(user.UserId))
-	require.Nil(t, user.GetPrompt())
+	for _, f := range partyFighters {
+		t.Run(f.who, func(t *testing.T) {
+			user, _ := peopleScene(t)
+			t.Cleanup(user.ClearPrompt)
+			p := partyOf(t, user.UserId, 2)
+			runLine(t, user, "party disband")
+			require.NotNil(t, user.GetPrompt(), "premise: it asks")
+			f.start(t, user)
+			require.Contains(t, answerPrompt(t, user, "1"), f.says)
+			require.Same(t, p, parties.Get(user.UserId))
+			require.Nil(t, user.GetPrompt())
+		})
+	}
 }
 ```
 
 - [ ] **Step 2: Run** `go test ./internal/usercommands -run TestParty_`. Expected: the build fails, `buttons.GroupParty` undefined.
 
-- [ ] **Step 3: Disband asks, and one reader for the loot rule**, in `party.go`:
+- [ ] **Step 3: Disband asks, five commands wait for a fight to end, and one reader for the loot rule**, in `party.go`, with the new line in `internal/refusal`:
 
 ```diff
+diff --git a/internal/refusal/membership.go b/internal/refusal/membership.go
+index 9ddb70936..120441087 100644
+--- a/internal/refusal/membership.go
++++ b/internal/refusal/membership.go
+@@ -13,6 +13,14 @@ func NotPartyLeaderText(action string) string {
+ 	return `Only the party leader can ` + orDoThat(action) + `.`
+ }
+ 
++// PartyFightingText answers a party command refused while anyone in the
++// party fights; doing names what the player tried ("kick anyone").
++func PartyFightingText(doing string) string {
++	return `You can't ` + doing + ` while someone in the party is fighting.`
++}
++
++func PartyFighting(to Recipient, doing string) { send(to, PartyFightingText(doing)) }
++
+ func NotInGuild(to Recipient)                    { send(to, NotInGuildText()) }
+ func NoCompanion(to Recipient)                   { send(to, NoCompanionLine) }
+ func NotPartyLeader(to Recipient, action string) { send(to, NotPartyLeaderText(action)) }
+diff --git a/internal/refusal/refusal_test.go b/internal/refusal/refusal_test.go
+index 38ea39d22..53d3c0de2 100644
+--- a/internal/refusal/refusal_test.go
++++ b/internal/refusal/refusal_test.go
+@@ -123,6 +123,12 @@ func TestMembershipFamily(t *testing.T) {
+ 	NotPartyLeader(f, "set the loot mode")
+ 	assert.Equal(t, "Only the party leader can set the loot mode.", one(t, f, messaging.CategoryRefusal))
+ 	assert.Equal(t, "Only the party leader can do that.", NotPartyLeaderText(""))
++
++	f = &fakeRecipient{}
++	PartyFighting(f, "change the loot rule")
++	line = one(t, f, messaging.CategoryRefusal)
++	assert.Equal(t, "You can't change the loot rule while someone in the party is fighting.", line)
++	fits80(t, line)
+ }
+ 
+ func TestFailedTellsPlainlyOnError(t *testing.T) {
 diff --git a/internal/usercommands/party.go b/internal/usercommands/party.go
-index 414143784..d5b4d067a 100644
+index 414143784..a8999b134 100644
 --- a/internal/usercommands/party.go
 +++ b/internal/usercommands/party.go
 @@ -10,6 +10,7 @@ import (
@@ -338,7 +482,67 @@ index 414143784..d5b4d067a 100644
  
  	args := util.SplitButRespectQuotes(rest)
  
-@@ -574,11 +577,47 @@ func cmdPartyLeave(user *users.UserRecord, currentParty *parties.Party) (bool, e
+@@ -125,6 +128,48 @@ func dispatchPartyEvent(party *parties.Party, action string) {
+ 	})
+ }
+ 
++// fightsNow reports whether u or a creature with u is in a fight. A charmed
++// creature's damage counts as its owner's when a kill's loot is shared out.
++func fightsNow(u *users.UserRecord) bool {
++	if u.Character.IsInCombat() {
++		return true
++	}
++	for _, id := range u.Character.GetCharmIds() {
++		if m := mobs.GetInstance(id); m != nil && m.Character.IsInCombat() {
++			return true
++		}
++	}
++	return false
++}
++
++// partyFights reports whether any member of p is fighting, in any room. The
++// kill decides who gets the loot and the gold from the party as it stands
++// then, so kick, promote, loot and disband wait until nobody is (owner
++// 2026-12-19). A member may not leave during their own fight alone: another
++// member's fight elsewhere never holds them in the party.
++func partyFights(p *parties.Party) bool {
++	for _, id := range p.UserIds {
++		if u := users.GetByUserId(id); u != nil && fightsNow(u) {
++			return true
++		}
++	}
++	return false
++}
++
++// refuseInFight says why doing must wait when fights is true, and reports
++// whether it did.
++func refuseInFight(user *users.UserRecord, fights bool, doing string) bool {
++	if !fights {
++		return false
++	}
++	if user.Character.IsInCombat() {
++		refusal.WhileFighting(user, doing)
++	} else {
++		refusal.PartyFighting(user, doing)
++	}
++	return true
++}
++
+ func findPartyMemberByName(party *parties.Party, name string) (int, string, bool) {
+ 	allMembers := []string{}
+ 	memberIds := map[string]int{}
+@@ -496,6 +541,10 @@ func cmdPartyAutoattack(user *users.UserRecord, currentParty *parties.Party, res
+ }
+ 
+ func cmdPartyLeave(user *users.UserRecord, currentParty *parties.Party) (bool, error) {
++	if refuseInFight(user, fightsNow(user), "leave the party") {
++		return true, nil
++	}
++
+ 	// Settle the shared gold pool BEFORE the departing member is removed, so
+ 	// they still receive their share.
+ 	settlePartyGold(currentParty)
+@@ -574,11 +623,50 @@ func cmdPartyLeave(user *users.UserRecord, currentParty *parties.Party) (bool, e
  	return true, nil
  }
  
@@ -349,7 +553,7 @@ index 414143784..d5b4d067a 100644
 +func confirmPartyDisband(user *users.UserRecord, currentParty *parties.Party) bool {
 +	p, _ := user.StartPrompt(`party`, `disband`)
 +	if p == nil {
-+		return false // refused in a fight; StartPrompt said why
++		return false // refused (the player is dead or busy); StartPrompt said why
 +	}
 +	p.NonModal = true
 +	id := strconv.Itoa(currentParty.PartyIdInternal())
@@ -380,13 +584,36 @@ index 414143784..d5b4d067a 100644
  		refusal.NotPartyLeader(user, "disband the party")
  		return true, nil
  	}
++	if refuseInFight(user, partyFights(currentParty), "disband the party") {
++		return true, nil
++	}
 +	if !confirmPartyDisband(user, currentParty) {
 +		return true, nil
 +	}
  
  	// Settle the shared gold pool BEFORE disbanding, so every member gets
  	// their share.
-@@ -685,6 +724,14 @@ func cmdPartyPromote(user *users.UserRecord, currentParty *parties.Party, rest s
+@@ -612,6 +700,9 @@ func cmdPartyKick(user *users.UserRecord, currentParty *parties.Party, rest stri
+ 		refusal.NotPartyLeader(user, "remove members")
+ 		return
+ 	}
++	if refuseInFight(user, partyFights(currentParty), "kick anyone") {
++		return
++	}
+ 
+ 	if rest == `` {
+ 		refusal.Prompt(user, "kick", refusal.Whom, "party kick <name>")
+@@ -653,6 +744,9 @@ func cmdPartyPromote(user *users.UserRecord, currentParty *parties.Party, rest s
+ 		refusal.NotPartyLeader(user, "promote a member")
+ 		return
+ 	}
++	if refuseInFight(user, partyFights(currentParty), "promote anyone") {
++		return
++	}
+ 
+ 	if rest == `` {
+ 		refusal.Prompt(user, "promote", refusal.Whom, "party promote <name>")
+@@ -685,6 +779,14 @@ func cmdPartyPromote(user *users.UserRecord, currentParty *parties.Party, rest s
  	follow.PartyLeaderChanged(currentParty, user.UserId)
  }
  
@@ -401,7 +628,7 @@ index 414143784..d5b4d067a 100644
  // cmdPartyLoot sets the party's corpse-loot distribution mode. Leader-only.
  // Accepts several aliases for each of the three canonical modes and announces
  // the change to the whole party.
-@@ -707,10 +754,7 @@ func cmdPartyLoot(user *users.UserRecord, currentParty *parties.Party, rest stri
+@@ -707,10 +809,7 @@ func cmdPartyLoot(user *users.UserRecord, currentParty *parties.Party, rest stri
  
  	if mode == `` {
  		// Unrecognized or empty: show usage + the current mode without changing.
@@ -413,6 +640,18 @@ index 414143784..d5b4d067a 100644
  		user.SendText(messaging.CategoryUsage, `Usage: <ansi fg="command">party loot [ffa/roundrobin/leaderhold]</ansi>`)
  		user.SendText(messaging.CategoryUsage, `  <ansi fg="command">ffa</ansi>         - Free-for-all: anyone can loot corpses.`)
  		user.SendText(messaging.CategoryUsage, `  <ansi fg="command">roundrobin</ansi>  - Loot rights rotate through party members.`)
+@@ -719,6 +818,11 @@ func cmdPartyLoot(user *users.UserRecord, currentParty *parties.Party, rest stri
+ 		return true, nil
+ 	}
+ 
++	// Asking for the rule (above) is fine in a fight; changing it is not.
++	if refuseInFight(user, partyFights(currentParty), "change the loot rule") {
++		return true, nil
++	}
++
+ 	currentParty.LootMode = mode
+ 
+ 	// Friendly label for the announcement.
 ```
 
 - [ ] **Step 4: Name the group**, and put it in the asleep test's list:
@@ -537,22 +776,23 @@ func inviteLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	return s.selPickLevel(rest, s.selectFor(ruleInvite), ruleInvite.verb)
 }
 
-// disbandItem is Disband for the party's leader. It is left out of a fight:
-// disband asks first, and no question opens there (StartPrompt).
-func disbandItem(s *interactScan) (buttons.Item, bool) {
-	if s.combat {
-		return buttons.Item{}, false
-	}
-	return onePartyItem(`disband`, `Disband`, `Disband the party`, (*parties.Party).IsLeader)(s)
+// mayLead reports whether id may kick, promote, set the loot rule or disband
+// now: the leader, while nobody in the party fights, as the commands require.
+func mayLead(p *parties.Party, id int) bool { return p.IsLeader(id) && !partyFights(p) }
+
+// mayLeave reports whether id may leave p now: a member not in a fight.
+func mayLeave(p *parties.Party, id int) bool {
+	u := users.GetByUserId(id)
+	return p.IsMember(id) && u != nil && !fightsNow(u)
 }
 
 // holdsGold reports whether id may split p's gold now: a member, while the
 // pool holds some.
 func holdsGold(p *parties.Party, id int) bool { return p.IsMember(id) && p.GoldPool > 0 }
 
-// ledParty is the party the player leads, nil for none.
+// ledParty is the party the player may lead now (mayLead), nil for none.
 func ledParty(u *users.UserRecord) *parties.Party {
-	if p := parties.Get(u.UserId); p != nil && p.IsLeader(u.UserId) {
+	if p := parties.Get(u.UserId); p != nil && mayLead(p, u.UserId) {
 		return p
 	}
 	return nil
@@ -568,7 +808,7 @@ var (
 
 // buttons is one button per other member of p the command can find, in the
 // party's own order, wherever they are: party list names them all. Each is
-// refused once the player no longer leads p or the name finds someone else.
+// refused once the player may not lead p now or the name finds someone else.
 func (v memberVerb) buttons(p *parties.Party) []buttons.Item {
 	out := []buttons.Item{}
 	for _, id := range p.GetMembers() {
@@ -772,7 +1012,7 @@ index 5befb3e08..9fa4b9405 100644
  func followItem(s *interactScan) (buttons.Item, bool) {
  	if s.countOf(ruleFollow.key()) == 0 {
 diff --git a/internal/usercommands/touch_more.go b/internal/usercommands/touch_more.go
-index 6403acce1..755816794 100644
+index 6403acce1..8f011580c 100644
 --- a/internal/usercommands/touch_more.go
 +++ b/internal/usercommands/touch_more.go
 @@ -15,7 +15,7 @@ import (
@@ -794,12 +1034,13 @@ index 6403acce1..755816794 100644
  		{key: `invite`, verbs: []string{`party`}, item: inviteItem, level: inviteLevel},
  		{key: `accept`, verbs: []string{`party`}, item: onePartyItem(`accept`, `Accept`, `Accept the party invitation`, (*parties.Party).Invited)},
  		{key: `decline`, verbs: []string{`party`}, item: onePartyItem(`decline`, `Decline`, `Decline the party invitation`, (*parties.Party).Invited)},
- 		{key: `leave`, verbs: []string{`party`}, item: onePartyItem(`leave`, `Leave party`, `Leave your party`, (*parties.Party).IsMember)},
+-		{key: `leave`, verbs: []string{`party`}, item: onePartyItem(`leave`, `Leave party`, `Leave your party`, (*parties.Party).IsMember)},
++		{key: `leave`, verbs: []string{`party`}, item: onePartyItem(`leave`, `Leave party`, `Leave your party`, mayLeave)},
  		{key: `auto`, verbs: []string{`party`}, item: personItem(autoAssistActs)},
 +		{key: `kick`, verbs: []string{`party`}, item: kickVerb.item, level: kickVerb.level},
 +		{key: `promote`, verbs: []string{`party`}, item: promoteVerb.item, level: promoteVerb.level},
 +		{key: `loot`, verbs: []string{`party`}, item: lootRuleItem, level: lootRuleLevel},
-+		{key: `disband`, verbs: []string{`party`}, item: disbandItem},
++		{key: `disband`, verbs: []string{`party`}, item: onePartyItem(`disband`, `Disband`, `Disband the party`, mayLead)},
 +		{key: `gold`, verbs: []string{`party`}, item: onePartyItem(`gold split`, `Split gold`, `Split the party's gold between the members`, holdsGold)},
 +	}},
 +	{key: buttons.GroupPeople, label: `People`, group: []moreEntry{
@@ -812,7 +1053,7 @@ index 6403acce1..755816794 100644
 
 ```diff
 diff --git a/internal/usercommands/touch_people_test.go b/internal/usercommands/touch_people_test.go
-index a7cf0700e..1d371a932 100644
+index a7cf0700e..5a3cc9e7d 100644
 --- a/internal/usercommands/touch_people_test.go
 +++ b/internal/usercommands/touch_people_test.go
 @@ -48,22 +48,25 @@ func partyOf(t *testing.T, leader, member int) *parties.Party {
@@ -959,7 +1200,7 @@ index a7cf0700e..1d371a932 100644
  	}
 -	require.Equal(t, []string{"party", "leave:@1", "auto off", "online", "followers off"}, keys)
 +	require.Equal(t, []string{"online", "followers off"}, keys(buttons.GroupPeople))
-+	require.Equal(t, []string{"party", "leave:@1", "auto off", "kick", "promote", "loot"}, keys(buttons.GroupParty), "Disband asks first, and no question opens in a fight")
++	require.Equal(t, []string{"party", "auto off"}, keys(buttons.GroupParty), "leaving and the leader's tools wait for the fight to end")
  }
 diff --git a/internal/usercommands/touch_more_test.go b/internal/usercommands/touch_more_test.go
 index 35caa700b..d89f05f45 100644
@@ -1034,19 +1275,27 @@ index 6c8edfa89..f7933e2e6 100644
 
 Run `go test ./internal/usercommands -run 'TestParty_|TestPeople_|TestMore_|TestRollUp_'`. Expected: ok.
 
-- [ ] **Step 8: Break it twelve ways**, one at a time, undoing each exact line after. Each must fail a `TestParty_` or `TestPeople_` test:
-  1. The member button's press check drops `ledParty(ctx.User) == p`.
-  2. The member button's press check drops `finds()`.
-  3. Loot's press check is always true.
-  4. `memberVerb.buttons` drops `p.IsLeader(id)`.
-  5. `holdsGold` drops the pool test.
-  6. `disbandItem` drops its fight test.
-  7. `confirmPartyDisband` drops `asked != id`.
-  8. `cmdPartyDisband` does not ask.
-  9. `Party` drops the deferred `ClearFinishedPrompt`.
-  10. `finds()` accepts any member the name finds, whatever the id.
-  11. `holdsGold` drops `IsMember`.
-  12. The question's words follow the pool.
+- [ ] **Step 8: Break it twenty-four ways**, one at a time, through `go test -overlay` or undoing each exact line after. Each must fail a `TestParty_` or `TestPeople_` test:
+  1. to 5. Each of the five commands skips its fight check: kick, promote, loot, disband, leave.
+  6. `partyFights` counts the leader's fight only.
+  7. `fightsNow` ignores creatures.
+  8. `party leave` waits for everyone's fight.
+  9. The Leave button waits for everyone's fight.
+  10. `mayLeave` ignores fights.
+  11. `mayLead` ignores fights.
+  12. `mayLead` sees the leader's fight only.
+  13. The Disband button uses `IsLeader` in place of `mayLead`.
+  14. The member button's press check drops `ledParty(ctx.User) == p`.
+  15. The member button's press check drops `finds()`.
+  16. Loot's press check is always true.
+  17. `memberVerb.buttons` drops `p.IsLeader(id)`.
+  18. `holdsGold` drops the pool test.
+  19. `holdsGold` drops `IsMember`.
+  20. `confirmPartyDisband` drops `asked != id`.
+  21. `cmdPartyDisband` does not ask.
+  22. `Party` drops the deferred `ClearFinishedPrompt`.
+  23. `finds()` accepts any member the name finds, whatever the id.
+  24. The question's words follow the pool.
 
 Commit with Task 2: the guards fail until then.
 
@@ -1177,14 +1426,17 @@ git diff -U0 internal/usercommands/testdata | grep '^-[^-]' | grep -vc 'root="mo
 
 Expected: `0`. Anything else is a fault: stop. Read the added rows too: each key beside the line it sends.
 
-- [ ] **Step 4: Run** `go test ./internal/usercommands ./internal/buttons ./internal/guards ./internal/users ./modules/gmcp ./modules/aicompanion`. Expected: ok.
+- [ ] **Step 4: Run** `go test ./internal/usercommands ./internal/buttons ./internal/guards ./internal/users ./internal/refusal ./modules/gmcp ./modules/aicompanion`. Expected: ok.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add internal/usercommands/touch_party.go internal/usercommands/touch_party_test.go internal/usercommands/party.go internal/usercommands/touch_more.go internal/usercommands/touch_people.go internal/buttons/layout.go internal/buttons/more_test.go internal/buttons/coverage.yaml internal/usercommands/touch_people_test.go internal/usercommands/touch_more_test.go internal/usercommands/touch_rollup_test.go internal/usercommands/touch_targets_guard_test.go internal/usercommands/touch_interact_guard_test.go internal/usercommands/testdata/touch_deck_golden.txt
+git add internal/refusal/membership.go internal/refusal/refusal_test.go internal/usercommands/touch_party.go internal/usercommands/touch_party_test.go internal/usercommands/party.go internal/usercommands/touch_more.go internal/usercommands/touch_people.go internal/buttons/layout.go internal/buttons/more_test.go internal/buttons/coverage.yaml internal/usercommands/touch_people_test.go internal/usercommands/touch_more_test.go internal/usercommands/touch_rollup_test.go internal/usercommands/touch_targets_guard_test.go internal/usercommands/touch_interact_guard_test.go internal/usercommands/testdata/touch_deck_golden.txt
 git commit -F - <<'EOF'
 feat(touch): More > Party with the leader's tools; party disband asks first (#779)
+
+Kick, promote, the loot rule and disband wait until nobody in the party is
+fighting, and leaving waits for your own fight to end, typed or tapped.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 EOF
@@ -1192,16 +1444,23 @@ EOF
 
 ### Task 3: Docs
 
-- [ ] **Step 1: `internal/usercommands/context.md`.** In the More paragraph, give People and Party their own sentences. People (`touch_people.go`): `personAct`, `stillOffers`, `followLevel`, `assistItem`, `spokenSwitches`. Party (`touch_party.go`): `onePartyItem` is bound to its one party; `memberVerb` is Kick or Promote, listing the members the command finds in any room; `lootRules` are the three rules' words; `disbandItem` is left out of a fight. Name `confirmPartyDisband` beside `confirmDismiss`, and `lootModeOf`. In `internal/buttons/context.md`, add `GroupParty` between `GroupRecover` and `GroupPeople` in the list of More's keys.
-- [ ] **Step 2: The 3b spec.** Under the 2026-12-12 amendment, after the 3b-1c split, add: "**Party has its own menu** (owner 2026-12-18, "B sounds good"): More's level is Character, Companions, Recover, Party, People, Stealth, Hint, Help. Party holds every party button; People keeps Follow, Unfollow, Assist, Who's online and Followers. **Disband asks first**, typed too (owner 2026-12-18, "yes, it should")." In section 4, the wide deck's order becomes "Character, Companions, Recover, Party, People, Stealth, Help". In section 6a, after the dismiss rows, add two: "party disband asks first | It acted at once | It asks Yes or No; No or Enter keeps the party; typed and on the buttons alike (owner 2026-12-18) | 3b-1c-3" and "party disband in a fight | Allowed | Refused, as no question can open in a fight | 3b-1c-3".
-- [ ] **Step 3: Help.** In `_datafiles/world/dogmud/templates/help/party.template` the disband row becomes `Destroys a party you lead; it asks you first`. Check the row's columns line up.
+- [ ] **Step 1: `internal/usercommands/context.md`.** In the More paragraph, give People and Party their own sentences. People (`touch_people.go`): `personAct`, `stillOffers`, `followLevel`, `assistItem`, `spokenSwitches`. Party (`touch_party.go`): `onePartyItem` is bound to its one party; `memberVerb` is Kick or Promote, listing the members the command finds in any room; `lootRules` are the three rules' words; `mayLead` and `mayLeave` hide the leader's tools and Leave during a fight. Name `confirmPartyDisband` beside `confirmDismiss`, `lootModeOf`, and `partyFights` and `fightsNow`, which the commands and the buttons share. In `internal/refusal/context.md`, add a row for `PartyFighting` / `PartyFightingText` after `NotPartyLeader`. In `internal/buttons/context.md`, add `GroupParty` between `GroupRecover` and `GroupPeople` in the list of More's keys.
+- [ ] **Step 2: The 3b spec.** Under the 2026-12-12 amendment, after the 3b-1c split, add: "**Party has its own menu** (owner 2026-12-18, "B sounds good"): More's level is Character, Companions, Recover, Party, People, Stealth, Hint, Help. Party holds every party button; People keeps Follow, Unfollow, Assist, Who's online and Followers. **Disband asks first**, typed too (owner 2026-12-18, "yes, it should")." In section 4, the wide deck's order becomes "Character, Companions, Recover, Party, People, Stealth, Help". In section 6a, after the dismiss rows, add three: "party disband asks first | It acted at once | It asks Yes or No; No or Enter keeps the party; typed and on the buttons alike (owner 2026-12-18) | 3b-1c-3" and "party kick, promote, loot (a change) and disband while anyone in the party fights | Allowed | Refused, typed or tapped (owner 2026-12-19: "while anyone is fighting") | 3b-1c-3" and "party leave during your own fight | Allowed | Refused, typed or tapped (owner 2026-12-19) | 3b-1c-3".
+- [ ] **Step 3: Help.** In `_datafiles/world/dogmud/templates/help/party.template` the disband row becomes `Destroys a party you lead; it asks you first`. Check the row's columns line up. After the table, add:
+
+```
+While anyone in the party is fighting, the leader can't kick, promote,
+change the loot mode or disband. You can't leave during your own fight.
+```
 - [ ] **Step 4: `docs/PATCH_NOTES.md`**, under the day's touch heading:
 
 ```markdown
 - More now has Party, and the party buttons moved there from People. Leaders
   can kick, promote, set the loot rule and disband. Any member can split the
   party's gold.
-- party disband now asks you to confirm. You can't disband during a fight.
+- party disband now asks you to confirm.
+- While anyone in the party is fighting, the leader can't kick, promote, change
+  the loot rule or disband. You can't leave the party during your own fight.
 ```
 
 - [ ] **Step 5: `docs/README.md`**: the rows for this plan and its drawing are there already; take "not built yet" off the plan's row.
@@ -1220,7 +1479,8 @@ EOF
   5. Invite again and accept. Kick > the other player: they are told.
   6. Invite again and accept. Promote > the other player: your Kick, Promote, Loot and Disband go away.
   7. Turn the phone sideways and open Party.
-  8. Split gold shows only once the party has looted gold: kill a creature together and loot its gold, then tap it.
+  8. Invite again and accept. Both turn Auto off, so one fight stays one person's. The one who does not lead attacks a creature: on the leader's phone Kick, Promote, Loot and Disband go away within a round, and typing `party disband` says someone in the party is fighting. The one who fights has no Leave party; the other still has it. After the fight they all come back.
+  9. Split gold shows only once the party has looted gold: kill a creature together and loot its gold, then tap it.
 - [ ] **Step 5:** PR with `--repo pruuk/DOGMud`, body "Part of #779"; merge with `--merge` once CI is green and the hands-on is approved. Comment on #779: plan 3b-1c is complete; 3b-2 is next.
 
 ## Interim (P24)
@@ -1248,6 +1508,14 @@ Creating a party without inviting anyone (`party create`) stays typed; Invite ma
 1. The Loot button shows the rule now: "yes this is good".
 2. Disband in a fight: not allowed, typed or tapped. The button is left out of a fight, the typed command is refused, and a fight that starts while the question is open ends it (`TestParty_AFightEndsTheDisbandQuestion`).
 3. The plan and the menu as drawn: "lgtm once the disband thing is sorted. I'd say just mark the plan approved".
+
+## The owner's answers (2026-12-19)
+
+1. Kick, Promote and Loot get the same block as Disband: "This is actually a great point. Can we close off this hole as well?"
+2. Whose fight counts: "while anyone is fighting".
+3. The updated plan, with the Leave rule and counting companions: "approved".
+
+The change was tested here (the dry run above). Skeptics has not read it yet; it does in Task 4 Step 2, with the rest of the code.
 
 ## Deploy notes
 
