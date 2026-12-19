@@ -1,16 +1,21 @@
 package usercommands
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/parties"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
 )
 
@@ -304,6 +309,82 @@ func TestParty_LeaveWaitsForYourOwnFight(t *testing.T) {
 		runLine(t, user, "party leave")
 		require.False(t, p.IsMember(user.UserId))
 		require.True(t, p.IsLeader(2))
+	})
+}
+
+// Owner 2026-12-19 ("A"): a shot that hurts a creature in the next room starts
+// no fight, yet it earns a share of the kill, so the shooter counts as fighting
+// until the creature dies or forgets it.
+func TestParty_AShotIntoTheNextRoomIsAFight(t *testing.T) {
+	pinContestFloorOff(t)
+	// shoots has the player, who leads the party, hurt a creature next door.
+	shoots := func(t *testing.T) (*users.UserRecord, *rooms.Room, *mobs.Mob) {
+		user, room := peopleScene(t)
+		isolateOpinions(t)
+		partyOf(t, user.UserId, 2)
+		user.Character.DistantFoes = nil
+		was := user.Character.Stats.Perception.ValueAdj
+		user.Character.Stats.Perception.ValueAdj = 300
+		lamp := room.Lamp
+		room.Lamp = rooms.LampPtr(90)
+		foe := &mobs.Mob{MobId: 1, InstanceId: 400, HomeRoomId: 2, Character: characters.Character{
+			Name: "Skeleton", RoomId: 2, Health: 100000, Conditions: conditions.New(), Cooldowns: map[string]int{}}}
+		foe.Character.HealthMax.Value = 100000
+		foe.Character.Stats.Dexterity.ValueAdj = 80
+		mobs.SetInstanceForTest(400, foe)
+		next := rooms.LoadRoom(2)
+		require.NotNil(t, next)
+		nextLamp := next.Lamp
+		next.Lamp = rooms.LampPtr(90)
+		next.AddMob(400)
+		round := util.GetRoundCount()
+		util.SetRoundCountForTest(5000)
+		t.Cleanup(func() {
+			util.SetRoundCountForTest(round)
+			next.RemoveMob(400)
+			next.Lamp, room.Lamp = nextLamp, lamp
+			mobs.SetInstanceForTest(400, nil)
+			user.Character.Stats.Perception.ValueAdj = was
+			user.Character.DistantFoes = nil
+		})
+		require.False(t, fightsNow(user), "premise: nobody fights yet")
+		shootUntilItLands(t, user, room, "skeleton north", func() int { return foe.Character.Health })
+		require.False(t, user.Character.IsInCombat(), "premise: the shot starts no fight")
+		return user, room, foe
+	}
+	waits := func(t *testing.T, user *users.UserRecord, room *rooms.Room, want bool) {
+		t.Helper()
+		keys := moreKeys(t, user, room, buttons.GroupParty)
+		for _, k := range []string{"kick", "promote", "loot", "disband:@1", "leave:@1"} {
+			require.Equal(t, !want, slices.Contains(keys, k), k)
+		}
+		out := strings.Join(runLine(t, user, "party loot leaderhold"), "\n")
+		require.Equal(t, want, strings.Contains(out, "while fighting"), out)
+		if want {
+			require.Contains(t, strings.Join(runLine(t, user, "party leave"), "\n"), "You can't leave the party while fighting.")
+		}
+	}
+	t.Run("until it forgets", func(t *testing.T) {
+		user, room, _ := shoots(t)
+		waits(t, user, room, true)
+		util.SetRoundCountForTest(5030)
+		waits(t, user, room, true)
+		util.SetRoundCountForTest(5031)
+		waits(t, user, room, false)
+	})
+	t.Run("until it dies", func(t *testing.T) {
+		user, room, _ := shoots(t)
+		waits(t, user, room, true)
+		mobs.SetInstanceForTest(400, nil)
+		waits(t, user, room, false)
+	})
+	t.Run("a shot at another creature keeps the first", func(t *testing.T) {
+		user, room, _ := shoots(t)
+		noteDistantFoe(user, 401)
+		require.Equal(t, []int{400, 401}, user.Character.DistantFoes)
+		waits(t, user, room, true)
+		noteDistantFoe(user, 400)
+		require.Equal(t, []int{400}, user.Character.DistantFoes, "the one that is gone is dropped")
 	})
 }
 

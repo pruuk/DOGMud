@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -129,7 +130,9 @@ func dispatchPartyEvent(party *parties.Party, action string) {
 }
 
 // fightsNow reports whether u or a creature with u is in a fight. A charmed
-// creature's damage counts as its owner's when a kill's loot is shared out.
+// creature's damage counts as its owner's when a kill's loot is shared out. So
+// does a shot into another room, which starts no fight: the shooter counts as
+// fighting while the creature lives and remembers it (owner 2026-12-19).
 func fightsNow(u *users.UserRecord) bool {
 	if u.Character.IsInCombat() {
 		return true
@@ -139,7 +142,22 @@ func fightsNow(u *users.UserRecord) bool {
 			return true
 		}
 	}
-	return false
+	return slices.ContainsFunc(u.Character.DistantFoes, func(id int) bool { return remembersShot(u, id) })
+}
+
+// remembersShot reports whether the creature mobInstanceId lives and still
+// remembers u hurting it.
+func remembersShot(u *users.UserRecord, mobInstanceId int) bool {
+	m := mobs.GetInstance(mobInstanceId)
+	return m != nil && m.Character.RemembersDamageFrom(u.UserId)
+}
+
+// noteDistantFoe records a creature u's shot into another room hurt, and drops
+// those that died or forgot.
+func noteDistantFoe(u *users.UserRecord, mobInstanceId int) {
+	c := u.Character
+	c.DistantFoes = slices.DeleteFunc(c.DistantFoes, func(id int) bool { return id == mobInstanceId || !remembersShot(u, id) })
+	c.DistantFoes = append(c.DistantFoes, mobInstanceId)
 }
 
 // partyFights reports whether any member of p is fighting, in any room. The

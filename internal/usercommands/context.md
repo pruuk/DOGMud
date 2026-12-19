@@ -255,7 +255,10 @@ already known, so no presence leaks.
   shares its loot and gold by the party as it stands then, so `party kick`,
   `promote`, `disband` and a change of `loot` are refused while `partyFights`
   (any member, in any room), and `party leave` while `fightsNow` (the member,
-  or a creature charmed to them, whose damage counts as theirs).
+  or a creature charmed to them, whose damage counts as theirs). A shot that
+  hurts a creature in another room starts no fight, so `noteDistantFoe` puts it
+  in `Character.DistantFoes`, and the shooter counts as fighting while the
+  creature lives and remembers them (`Character.RemembersDamageFrom`).
   `refuseInFight` says whose fight it is. The deck reads the same two.
   `confirmPartyDisband` asks Yes or No first, as `confirmDismiss` does, in one
   constant wording (a prompt knows a question by its text). `lootModeOf` reads

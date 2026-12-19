@@ -45,7 +45,7 @@ Issue: #779 (touch arc). Spec: `docs/superpowers/specs/2026-12-09-touch-3b-more-
 | F15 | `lootItem` and `lootLevel` are already Interact's corpse loot | `touch_interact_floor.go` |
 | F16 | The kill decides the loot from the party as it stands then: the rule and who each item is for (`corpseLootMode`, `assignCorpseLoot`), who may loot (`computeCorpseOwners`), and whether the gold goes to the party or to the player who did the most damage (`planAutoLootGold`) | `internal/hooks/corpse_ownership.go`, `Death_MobLoot.go` |
 | F17 | A charmed creature's damage is recorded as its owner's | `internal/combat/combat.go` (`GetCharmedUserId`), `internal/hooks/spell_effects.go` |
-| F18 | `quit` is refused in a fight, so it is no way round Leave | `internal/usercommands/quit.go` |
+| F18 | `quit` is refused in your own fight. It does not check your creature's, but you and the creature leave together, so it is no way round Leave | `internal/usercommands/quit.go` |
 | F19 | The buttons are built again every round, so a fight that starts in another room changes the leader's buttons within a round; a tap before that is refused by its press check | `modules/gmcp/gmcp.Buttons.go` `buttonsWatchHandler` |
 
 **Dry run.** Every code block below was applied to a worktree at `6fa92f404` on 2026-12-19. `go test` passed for `internal/usercommands`, `internal/buttons`, `internal/guards`, `internal/users`, `internal/refusal`, `modules/gmcp` and `modules/aicompanion`. Twenty-four deliberate breaks (Task 1 Step 8) each failed a test. The recorded buttons changed only in More's menus. Not yet run: the whole test suite, lint, the boot check, the real page.
@@ -1501,6 +1501,17 @@ Creating a party without inviting anyone (`party create`) stays typed; Invite ma
 | A-006: a share held back for an absent member | Cannot happen by logging out (F14). No change |
 | A-007, A-008: two weak tests | Both tightened |
 
+**Skeptics, CAR on the branch, 2026-12-19** (4m 19s). Each was checked against source. The code blocks above predate these fixes; the branch is right where they differ.
+
+| Item | Outcome |
+|---|---|
+| A-001: a comment edit broke the compile | Right. Fixed, and the whole suite run again |
+| A-002: a shot into the next room hurts a creature and starts no fight, so the party could change before the kill | Right. Put to the owner, who chose to count the shooter as fighting (below) |
+| A-003: the wrong reason when only your own creature fights | Right. `refuseInFight` now asks `fightsNow`, with tests |
+| A-004: gofmt | Right. Fixed |
+| A-005: an idle leader may leave in another member's fight, which passes the lead on | Follows the approved rule. Now has a test |
+| A-006: `quit` while only your creature fights | Harmless (F18, reworded) |
+
 `dismiss` words its question from where the companion stands, so it has the same small fault as A-001. It is in the game today and gets its own issue.
 
 ## The owner's answers (2026-12-18)
@@ -1515,7 +1526,7 @@ Creating a party without inviting anyone (`party create`) stays typed; Invite ma
 2. Whose fight counts: "while anyone is fighting".
 3. The updated plan, with the Leave rule and counting companions: "approved".
 
-The change was tested here (the dry run above). Skeptics has not read it yet; it does in Task 4 Step 2, with the rest of the code.
+4. Should a shot into the next room count as fighting: "A", count the shooter as fighting. The shot that hurts a creature puts it in `Character.DistantFoes`; the shooter counts as fighting until it dies, or until 30 rounds (2 minutes) pass with no player hurting it, which is how long the game remembers the damage. A shooter who walks away from a wounded creature cannot leave the party for that long either; told to the owner with the question. Test: `TestParty_AShotIntoTheNextRoomIsAFight`.
 
 ## Deploy notes
 

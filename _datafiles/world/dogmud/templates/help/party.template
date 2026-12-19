@@ -22,6 +22,8 @@ The <ansi fg="command">party</ansi> manages player parties/groups.
 
 While anyone in the party is fighting, the leader can't kick, promote,
 change the loot mode or disband. You can't leave during your own fight.
+If you shoot and hurt a creature in another room, you count as fighting
+until it dies or forgets you.
 
 When the party leader leaves a room, every member in that room follows,
 as long as they can see the leader go. The leader's own light counts, so
