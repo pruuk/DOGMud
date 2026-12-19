@@ -99,28 +99,29 @@ func shopItem(s *interactScan) (buttons.Item, bool) {
 // the room's merchant as typing does (owner ruling R23: one merchant a
 // room), so no line names a merchant. Offer shows only with a merchant mob
 // here, offer's own gate (offer.go:40). Sell, Appraise and Offer list one
-// button per carried stack, each bound to its pile in the pack (carriesPile,
-// B31), and stay open after a press; each Buy row is bound to the dealer
+// button per stack, each bound to its pile (carriedPile.holds, B31), and stay
+// open after a press: Sell and Appraise what the merchant can be shown
+// (ruleDealable: the pack, the bandolier, the component bag), Offer the pack; each Buy row is bound to the dealer
 // (Ref, seen clearly).
 func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	d, ok := s.dealer()
 	if !ok || !s.shopShown() {
 		return buttons.LevelFace{}, false
 	}
-	carried := s.selectFor(ruleBackpack).list
 	offers := len(s.room.GetMobs(rooms.FindMerchant)) > 0
 	if len(rest) == 0 {
+		deals := s.countOf(ruleDealable.key()) > 0
 		lf := buttons.LevelFace{Items: []buttons.Item{{Key: `list`, Label: `List`, Aria: `List what is for sale`, Line: `list`}}}
-		if len(carried) > 0 {
+		if deals {
 			lf.Items = append(lf.Items, buttons.Item{Key: `sell`, Label: `Sell`, Opens: true, Sub: `sell`})
 		}
 		lf.Items = append(lf.Items, buttons.Item{Key: `buy`, Label: `Buy`, Aria: `Buy from ` + d.name, Ref: d.ref,
 			Need: messaging.SightFull, Opens: true, Sub: `buy`})
-		if len(carried) > 0 {
+		if deals {
 			lf.Items = append(lf.Items, buttons.Item{Key: `appraise`, Label: `Appraise`, Opens: true, Sub: `appraise`})
-			if offers {
-				lf.Items = append(lf.Items, buttons.Item{Key: `offer`, Label: `Offer`, Opens: true, Sub: `offer`})
-			}
+		}
+		if offers && s.countOf(ruleBackpack.key()) > 0 {
+			lf.Items = append(lf.Items, buttons.Item{Key: `offer`, Label: `Offer`, Opens: true, Sub: `offer`})
 		}
 		return lf, true
 	}
@@ -129,12 +130,16 @@ func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	}
 	switch step := rest[0]; {
 	case step == `sell` || step == `appraise` || (step == `offer` && offers):
-		// One button per stack (pilesOf ruleBackpack), its line naming the
+		// One button per stack (pilesOf), its line naming the
 		// pile, and the level stays open after a press (rebuilt once the line
 		// ran), so selling three rations is three taps.
 		verb := map[string]string{`sell`: `Sell`, `appraise`: `Appraise`, `offer`: `Offer`}[step]
+		rule := ruleDealable
+		if step == `offer` {
+			rule = ruleBackpack
+		}
 		lf := buttons.LevelFace{Stay: true}
-		for _, p := range pilesOf(s, ruleBackpack) {
+		for _, p := range pilesOf(s, rule) {
 			it := s.pileItem(p, func(label string) string { return verb + ` ` + label })
 			it.Line = step + ` ` + p.ref()
 			lf.Items = append(lf.Items, it)

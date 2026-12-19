@@ -20,20 +20,20 @@ func TestSellFind_TypedUUIDNeverReachesTheBag(t *testing.T) {
 	ore := items.New(oreId)
 	char := &characters.Character{ComponentItems: []items.Item{ore}}
 
-	_, found := sellFindItemInChar(char, items.ItemHandleSigil+ore.UUID.String())
+	_, found := FindToSell(char, items.ItemHandleSigil+ore.UUID.String())
 	require.False(t, found, "typed sell @<bag uuid> finds nothing, as on master")
 
-	got, found := sellFindItemInChar(char, "ore")
+	got, found := FindToSell(char, "ore")
 	require.True(t, found, "a typed name still reaches the bag, as on master")
 	require.Equal(t, ore.UUID, got.UUID)
 
-	got, found = sellFindItemInChar(char, items.PileRef(items.StackKey(ore, false)))
+	got, found = FindToSell(char, items.PileRef(items.StackKey(ore, false)))
 	require.True(t, found, "the bag's pile ref reaches the bag, as the name does")
 	require.Equal(t, ore.UUID, got.UUID)
 
 	pack := items.New(oreId)
 	char.Items = []items.Item{pack}
-	got, found = sellFindItemInChar(char, items.ItemHandleSigil+pack.UUID.String())
+	got, found = FindToSell(char, items.ItemHandleSigil+pack.UUID.String())
 	require.True(t, found, "the pack by handle, as on master")
 	require.Equal(t, pack.UUID, got.UUID)
 }

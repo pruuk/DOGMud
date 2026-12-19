@@ -52,6 +52,7 @@ var knownHoldsBuilders = map[string]string{
 	`rhetoricHolds`:   `the Rhetoric move is still listed`,
 	`hasNoun`:         `the room still has the noun, or the found hidden noun (3n)`,
 	`storesPile`:      `storage add still stores a copy of the pile, from the pack or the bag (Put in)`,
+	`dealsPile`:       `sell still finds a copy of the pile, from the pack, the bandolier or the bag (Sell, Appraise)`,
 	`inStorage`:       `storage still holds the slot the handle names (Take out)`,
 	// Plan 3b-1b: More > Recover and More > Companions.
 	`holdsPosture`:   `out of a fight, the position still offers the posture`,

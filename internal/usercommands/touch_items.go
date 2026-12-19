@@ -1,6 +1,7 @@
 package usercommands
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
@@ -26,6 +27,7 @@ type carriedPile struct {
 	st    items.Stack
 	key   string
 	first candidate
+	split bool // copies in more than one place; first is the one a line takes
 }
 
 // ref is the pile ref the pile's lines name (items.PileRef): a copy of
@@ -48,7 +50,8 @@ func (p carriedPile) place() string {
 
 // holds is the pile's press check (B31): Put in's storesPile, Take out's
 // inStorage on the slot's handle, Eat or drink's eatsPile, Quaff's
-// quaffsPile, else carriesPile (a copy is still in the pack).
+// quaffsPile, Sell's and Appraise's dealsPile, else carriesPile (a copy is
+// still in the pack).
 func (p carriedPile) holds() func(*buttons.Context) bool {
 	switch p.first.check {
 	case holdsStorable:
@@ -59,6 +62,8 @@ func (p carriedPile) holds() func(*buttons.Context) bool {
 		return eatsPile(p.key)
 	case holdsPotion:
 		return quaffsPile(p.key)
+	case holdsDealable:
+		return dealsPile(p.key)
 	}
 	return carriesPile(p.key)
 }
@@ -66,8 +71,8 @@ func (p carriedPile) holds() func(*buttons.Context) bool {
 // pilesOf is r's candidates as the piles a level lists: stacked by
 // items.Stacks with the player's spoiled test, the one stacking rule
 // inventory and the panel use, or for storage's slots (tkStored) one pile a
-// slot with the slot's count. Only a level's items call it (Sell, Appraise,
-// Offer, Give, Plant on ruleBackpack; Put in, Take out): the top build
+// slot with the slot's count. Only a level's items call it (Sell and Appraise
+// on ruleDealable; Offer, Give, Plant on ruleBackpack; Put in, Take out): the top build
 // counts its rules through the iterator and stacks nothing (the cost rule).
 func pilesOf(s *interactScan, r *targetRule) []carriedPile {
 	cands := s.selectFor(r).list
@@ -83,7 +88,9 @@ func pilesOf(s *interactScan, r *targetRule) []carriedPile {
 		list[i] = *c.item
 	}
 	for _, st := range items.Stacks(list, s.user.Character.SpoiledNow()) {
-		out = append(out, carriedPile{st: st, key: st.Key(), first: cands[st.Members[0]]})
+		p := carriedPile{st: st, key: st.Key(), first: cands[st.Members[0]]}
+		p.split = slices.ContainsFunc(st.Members, func(i int) bool { return cands[i].place != p.first.place })
+		out = append(out, p)
 	}
 	return out
 }
@@ -100,13 +107,18 @@ func (s *interactScan) pileLabel(p carriedPile) string {
 
 // pileItem is the button for p with no line yet: its key, its label
 // (pileLabel), its face, an aria of action with the count and the place
-// ("Sell Trail Ration, 3 of them, in your pack"), and its press check
+// ("Sell Trail Ration, 3 of them, in your pack"; "3 of them, the first in
+// your pack" when they are not all there), and its press check
 // (carriedPile.holds).
 func (s *interactScan) pileItem(p carriedPile, action func(label string) string) buttons.Item {
 	label := s.pileLabel(p)
 	aria := action(label) + `, ` + p.place()
 	if p.st.Count > 1 {
-		aria = action(label) + `, ` + strconv.Itoa(p.st.Count) + ` of them, ` + p.place()
+		where := p.place()
+		if p.split {
+			where = `the first ` + where
+		}
+		aria = action(label) + `, ` + strconv.Itoa(p.st.Count) + ` of them, ` + where
 	}
 	return buttons.Item{Key: p.key, Label: label, Aria: aria, Holds: p.holds(), Item: itemFace(s.user.UserId, p.st)}
 }

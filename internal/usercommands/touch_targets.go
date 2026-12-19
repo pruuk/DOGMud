@@ -38,6 +38,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
@@ -72,7 +73,8 @@ const (
 	tkContainer                          // containers seen clearly; label CapitalizeStart(name), key and aria the name
 	tkContainerContent                   // the items in container param, Ref the container, Holds inContainer
 	tkLock                               // the locks on containers and known exits
-	tkCarried                            // the backpack
+	tkCarried                            // the backpack (itemReach)
+	tkDealable                           // what a merchant can be shown: sold or appraised (itemReach; plan 3b-2b)
 	tkThrowable                          // actions.CarriedThrowables
 	tkIdentifiable                       // identify's pools
 	tkWornSlot                           // buildSlotCandidates(param), each "<slot>#N", key the item's UUID, no Ref (plan 3d Task 9)
@@ -88,7 +90,43 @@ const (
 	placeBag       = `in your component bag`
 	placeStorage   = `in storage`
 	placeBandolier = `in your bandolier`
+	placeWorn      = `worn`
 )
+
+// itemPlace is one place a character holds items: its name, as an aria says
+// it, and what is there.
+type itemPlace struct {
+	name string
+	held func(c *characters.Character) []items.Item
+}
+
+// The places a character holds items (spec 3b section 3.2).
+var (
+	inPack      = itemPlace{placePack, func(c *characters.Character) []items.Item { return c.Items }}
+	inBandolier = itemPlace{placeBandolier, func(c *characters.Character) []items.Item { return c.PotionItems }}
+	inBag       = itemPlace{placeBag, func(c *characters.Character) []items.Item { return c.GetComponentBagContents() }}
+	onBody      = itemPlace{placeWorn, func(c *characters.Character) []items.Item { return c.GetAllWornItems() }}
+)
+
+// itemReach is the one statement of where each item list looks (spec 3b
+// section 3.2, "one reach per verb"), in the order its commands read the
+// places: a stack in two places is one pile, named by the first, which is
+// where the line takes from. (Identify's buttons name one item each, never a
+// pile, so its order is only the order they are listed in.)
+// TestItemReach_IsWhatEachCommandReaches runs every list's real commands in
+// every place, and identify's finder, so a place missing here, or one a
+// command does not reach, fails. Two lists say it themselves: Throw's is
+// actions.CarriedThrowables, and holdsAnItem reads identify's places with no
+// list built, since a face asks it each round (the same test holds it to
+// this table).
+var itemReach = map[targetKind][]itemPlace{
+	tkCarried:      {inPack},
+	tkDealable:     {inPack, inBandolier, inBag},
+	tkIdentifiable: {inPack, onBody, inBandolier, inBag},
+	tkStorable:     {inPack, inBag},
+	tkFood:         {inPack, inBandolier},
+	tkPotion:       {inBandolier, inPack},
+}
 
 // candKey is one candidate scan: a build scans each once.
 type candKey struct {
@@ -162,6 +200,7 @@ const (
 	holdsStored                        // inStorage(ref): storage still holds a slot with that handle
 	holdsFood                          // eatsPile(key) on its pile: eat still finds an edible copy not gone bad (carriedPile.holds)
 	holdsPotion                        // quaffsPile(key) on its pile: quaff still finds a drinkable copy not already sustained (carriedPile.holds)
+	holdsDealable                      // dealsPile(key) on its pile: sell still finds a copy (carriedPile.holds)
 )
 
 // holds is c's press-time check, built from its tag by the check's own
@@ -184,7 +223,7 @@ func (c candidate) holds() func(*buttons.Context) bool {
 	case holdsStored:
 		return inStorage(c.ref)
 	}
-	// holdsStorable, holdsFood and holdsPotion bind a pile, never one copy:
+	// holdsStorable, holdsFood, holdsPotion and holdsDealable bind a pile, never one copy:
 	// carriedPile.holds builds them from the pile's key.
 	return nil
 }
@@ -224,9 +263,13 @@ const (
 	foeHostile                 // listed first: a creature at full sight hostile to the player
 )
 
-// ruleBackpack is the backpack: Give, Plant, Sell, Appraise and Offer list
-// it (plan 3d Task 4).
-var ruleBackpack = &targetRule{name: `backpack`, kind: tkCarried}
+// ruleBackpack is the backpack: Give, Plant and Offer list it (plan 3d Task
+// 4). ruleDealable is what Sell and Appraise list: the backpack, the
+// bandolier and the component bag (plan 3b-2b).
+var (
+	ruleBackpack = &targetRule{name: `backpack`, kind: tkCarried}
+	ruleDealable = &targetRule{name: `dealable`, kind: tkDealable}
+)
 
 // ruleStorable and ruleStored are Storage's Put in and Take out (touch
 // 3b-0a Task 8): what storage add stores, and storage's slots.
@@ -248,8 +291,8 @@ func containerContentRule(name string) *targetRule {
 	return &targetRule{name: `contents:` + name, kind: tkContainerContent, param: name}
 }
 
-// Interact's rows (plan 3d Task 4). Give, Plant, Sell, Appraise and Offer
-// read ruleBackpack and ruleRecipient or ruleMark and build their own items
+// Interact's rows (plan 3d Task 4). Give, Plant and Offer read ruleBackpack,
+// Sell and Appraise ruleDealable, and Give and Plant ruleRecipient or ruleMark and build their own items
 // (P2: two picks, the caller's own aria).
 var (
 	// ruleTalk is whom Talk reaches: one talks at once, several pick (7.1).
@@ -932,20 +975,26 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 				return
 			}
 		}
-	case tkCarried:
-		// The backpack (Character.Items), where give, plant, sell, appraise
-		// and offer look for an ordinary item (give's potion hand-in for a
-		// topic goes through Talk, and sell also looks in the potion
-		// bandolier). An item with no spec is skipped, as a container's
-		// contents skip one: it has no name to show.
+	case tkCarried, tkDealable, tkIdentifiable, tkStorable, tkFood, tkPotion:
+		// What the player holds, in the places the kind's commands look
+		// (itemReach), of what they take (takesHeld). An item with no spec is
+		// skipped: it has no name to show. The commands' own finders cannot
+		// share this list (some interleave the places per filter), so the
+		// tests run the real commands both ways:
+		// TestItemReach_IsWhatEachCommandReaches and
+		// TestRecover_EachButtonTakesWhatItNames.
 		c := s.user.Character
-		for i := range c.Items {
-			it := &c.Items[i]
-			if !it.IsValid() {
-				continue
-			}
-			if !yield(candidate{ref: it.ShorthandId(), item: it, check: holdsCarries}) {
-				return
+		now, clock := util.GetRoundCount(), storageNow()
+		for _, place := range itemReach[k.kind] {
+			held := place.held(c)
+			for i := range held {
+				it := &held[i]
+				if !it.IsValid() || !s.takesHeld(k.kind, it, now, clock) {
+					continue
+				}
+				if !yield(candidate{ref: it.ShorthandId(), item: it, place: place.name, check: heldCheck(k.kind)}) {
+					return
+				}
 			}
 		}
 	case tkThrowable:
@@ -956,19 +1005,6 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 		for i := range throwables {
 			if !yield(candidate{ref: throwables[i].ShorthandId(), item: &throwables[i], check: holdsAnywhere}) {
 				return
-			}
-		}
-	case tkIdentifiable:
-		// What identify can read: every item in the pools
-		// Character.FindItemOrBagRef, identify's own lookup, searches
-		// (identifyPools), each named by its ref.
-		for _, pool := range identifyPools(s.user.Character) {
-			for i := range pool {
-				if it := &pool[i]; it.IsValid() {
-					if !yield(candidate{ref: it.ShorthandId(), item: it, check: holdsFinds}) {
-						return
-					}
-				}
 			}
 		}
 	case tkWornSlot:
@@ -985,27 +1021,6 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 			it := &cs[i].Item
 			if !yield(candidate{ref: spec + `#` + strconv.Itoa(i+1), item: it, key: it.UUID.String(), param: k.param, idx: i, check: holdsWorn}) {
 				return
-			}
-		}
-	case tkStorable:
-		// What storage add stores (storageTakes), where it looks
-		// (storageFindAddable): the backpack, then the component bag. A hot
-		// stolen bauble (refused) and a quest's copy (faded, #940) are left
-		// out. An item with no spec is skipped, as tkCarried skips one.
-		c := s.user.Character
-		now := storageNow()
-		for _, pool := range []struct {
-			its   []items.Item
-			place string
-		}{{c.Items, placePack}, {c.ComponentItems, placeBag}} {
-			for i := range pool.its {
-				it := &pool.its[i]
-				if !it.IsValid() || !storageTakes(*it, s.room.Zone, now) {
-					continue
-				}
-				if !yield(candidate{ref: it.ShorthandId(), item: it, place: pool.place, check: holdsStorable}) {
-					return
-				}
 			}
 		}
 	case tkStored:
@@ -1028,40 +1043,39 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 				return
 			}
 		}
-	case tkFood, tkPotion:
-		// What eat and drink, or quaff, take (recoverTakes: actions.EatTakes,
-		// actions.QuaffTakes), in the order each command's lookup reads the
-		// places (actions.FindFood: the pack, then the bandolier;
-		// actions.FindPotion: the bandolier, then the pack), each with its
-		// place. A stack in both places is one pile named by the place read
-		// first (pilesOf, the first copy's place), which is where the line
-		// takes from. An item with no spec is skipped, as tkCarried skips
-		// one. The finders cannot share this pool list (they interleave the
-		// places per filter), so TestRecover_EachButtonTakesWhatItNames runs
-		// the real commands both ways: a drift in order or filter fails it.
-		c := s.user.Character
-		pools := []struct {
-			its   []items.Item
-			place string
-		}{{c.Items, placePack}, {c.PotionItems, placeBandolier}}
-		check := holdsFood
-		if k.kind == tkPotion {
-			pools[0], pools[1] = pools[1], pools[0]
-			check = holdsPotion
-		}
-		now := util.GetRoundCount()
-		for _, pool := range pools {
-			for i := range pool.its {
-				it := &pool.its[i]
-				if !it.IsValid() || !recoverTakes(c, *it, k.kind, now) {
-					continue
-				}
-				if !yield(candidate{ref: it.ShorthandId(), item: it, place: pool.place, check: check}) {
-					return
-				}
-			}
-		}
 	}
+}
+
+// takesHeld reports whether the commands behind kind take it, a held item:
+// storage add by storageTakes (a hot stolen bauble, refused, and a quest's
+// copy, which would fade, #940, are left out), eat, drink and quaff by
+// recoverTakes; the rest take anything. now is the round and clock storage's
+// time (storageNow), read once a scan.
+func (s *interactScan) takesHeld(kind targetKind, it *items.Item, now uint64, clock time.Time) bool {
+	switch kind {
+	case tkStorable:
+		return storageTakes(*it, s.room.Zone, clock)
+	case tkFood, tkPotion:
+		return recoverTakes(s.user.Character, *it, kind, now)
+	}
+	return true
+}
+
+// heldCheck is the press check a kind's held items are bound by.
+func heldCheck(kind targetKind) holdsCheck {
+	switch kind {
+	case tkDealable:
+		return holdsDealable
+	case tkIdentifiable:
+		return holdsFinds
+	case tkStorable:
+		return holdsStorable
+	case tkFood:
+		return holdsFood
+	case tkPotion:
+		return holdsPotion
+	}
+	return holdsCarries
 }
 
 // foeClassOf is the i-th thing's place in tkFoe's list (foeClass), read
@@ -1323,8 +1337,7 @@ func (s *interactScan) corpseOf(ref string) *rooms.Corpse {
 // carries is the press-time check for a carried item (B31): the item ref
 // names is still in the presser's backpack. Disenchant binds its item
 // buttons to it, so a press after the item left the pack is refused as
-// stale; a stack's button (Give, Plant, Sell, Appraise, Offer) is bound by
-// carriesPile instead.
+// stale; a stack's button is bound by its pile instead (carriedPile.holds).
 func carries(ref string) func(*buttons.Context) bool {
 	return func(ctx *buttons.Context) bool {
 		return poolHolds(ctx.User.Character.Items, ref)
@@ -1334,13 +1347,23 @@ func carries(ref string) func(*buttons.Context) bool {
 // carriesPile is the press-time check for a stack's button (B31): a copy of
 // the pile with stack key key is still in the presser's backpack, found as
 // the line will find it (FindInBackpack reads the pile ref,
-// items.PileRef), so the match is the finder's own. Sell, Appraise,
-// Offer, Give and Plant bind their stack buttons to it (pilesOf
-// ruleBackpack, carriedPile.holds).
+// items.PileRef), so the match is the finder's own. Offer, Give and Plant
+// bind their stack buttons to it (pilesOf ruleBackpack, carriedPile.holds).
 func carriesPile(key string) func(*buttons.Context) bool {
 	ref := items.PileRef(key)
 	return func(ctx *buttons.Context) bool {
 		_, ok := ctx.User.Character.FindInBackpack(ref)
+		return ok
+	}
+}
+
+// dealsPile is the press-time check for a Sell or Appraise button (B31): a
+// copy of the pile with stack key key is still in the pack, the bandolier or
+// the component bag, found as sell finds it (actions.FindToSell).
+func dealsPile(key string) func(*buttons.Context) bool {
+	ref := items.PileRef(key)
+	return func(ctx *buttons.Context) bool {
+		_, ok := actions.FindToSell(ctx.User.Character, ref)
 		return ok
 	}
 }
@@ -1444,13 +1467,6 @@ func inContainer(name, ref string) func(*buttons.Context) bool {
 		}
 		return poolHolds(c.Items, ref)
 	}
-}
-
-// identifyPools are the item pools identify reads by ref
-// (Character.FindItemOrBagRef), in its order: the backpack, worn items, the
-// potion bandolier, the component bag.
-func identifyPools(c *characters.Character) [][]items.Item {
-	return [][]items.Item{c.Items, c.GetAllWornItems(), c.PotionItems, c.GetComponentBagContents()}
 }
 
 // holdsAnItem reports whether c holds anything identify could read, with no
