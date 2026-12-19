@@ -126,7 +126,12 @@ func (l *LeaderboardModule) saveLBs() error {
 
 func (l *LeaderboardModule) leaderboardCommand(rest string, user *users.UserRecord, room *rooms.Room, flags events.EventFlag) (bool, error) {
 
-	for _, lb := range l.getCurrentLeaderboards() {
+	boards := l.getCurrentLeaderboards()
+	if len(boards) == 0 {
+		user.SendText(messaging.CategorySystem, `There are no leaderboards.`)
+		return true, nil
+	}
+	for _, lb := range boards {
 
 		title := fmt.Sprintf(`%s Leaderboard`, lb.Name)
 
@@ -191,6 +196,7 @@ func (l *LeaderboardModule) RefreshConfig() {
 func (l *LeaderboardModule) Update() {
 	start := time.Now()
 
+	l.RefreshConfig() // the first count runs before any board was read: without it the boards hold nobody
 	l.Reset(l.LBSize)
 
 	userCount := 0

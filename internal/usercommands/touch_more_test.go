@@ -44,24 +44,24 @@ func moreKeys(t *testing.T, user *users.UserRecord, room *rooms.Room, path ...st
 
 // Spec 3b section 2, plan 3b-1a M2: More's level is its groups with
 // something in them, then Hint and Help, always; with no skill and no
-// lantern, a standing player has Recover (Rest, Sleep), Party (Bobrick
+// lantern, a standing player has Character, Recover (Rest, Sleep), Party (Bobrick
 // can be invited), People, Hint and Help. Every item
 // speaks.
 func TestMore_HintAndHelpAlwaysStealthWhenItApplies(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	user.Character.QuestProgress = map[int]string{44: "start"}
-	require.Equal(t, []string{buttons.GroupRecover, buttons.GroupParty, buttons.GroupPeople, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room))
+	require.Equal(t, []string{buttons.GroupCharacter, buttons.GroupRecover, buttons.GroupParty, buttons.GroupPeople, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room))
 	user.Character.QuestProgress = map[int]string{44: "end"}
-	require.Equal(t, []string{buttons.GroupRecover, buttons.GroupParty, buttons.GroupPeople, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room), "Hint's fixed home stays with no quest")
+	require.Equal(t, []string{buttons.GroupCharacter, buttons.GroupRecover, buttons.GroupParty, buttons.GroupPeople, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room), "Hint's fixed home stays with no quest")
 	top := moreLevel(t, interactCtx(user, room))
-	require.Equal(t, "hint", top[3].Line, "Hint runs hint")
-	require.False(t, top[3].Opens)
-	require.Equal(t, "help", top[4].Line, "a tap on Help runs help")
-	require.Equal(t, buttons.GroupHelp, top[4].LongSub, "a long press on Help opens its categories")
+	require.Equal(t, "hint", top[4].Line, "Hint runs hint")
+	require.False(t, top[4].Opens)
+	require.Equal(t, "help", top[5].Line, "a tap on Help runs help")
+	require.Equal(t, buttons.GroupHelp, top[5].LongSub, "a long press on Help opens its categories")
 
 	user.Character.SetSkill(string(skills.Skullduggery), 1)
-	require.Equal(t, []string{buttons.GroupRecover, buttons.GroupParty, buttons.GroupPeople, buttons.GroupStealth, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room))
+	require.Equal(t, []string{buttons.GroupCharacter, buttons.GroupRecover, buttons.GroupParty, buttons.GroupPeople, buttons.GroupStealth, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room))
 	require.Equal(t, []string{"sneak"}, moreKeys(t, user, room, buttons.GroupStealth), "rank 1: no Shadow")
 
 	user.Character.SetSkill(string(skills.Skullduggery), 3)
@@ -76,7 +76,7 @@ func TestMore_HintAndHelpAlwaysStealthWhenItApplies(t *testing.T) {
 	}
 }
 
-// In a fight, More offers what the registry allows there (H14): People, Hint and
+// In a fight, More offers what the registry allows there (H14): Character, People, Hint and
 // Help, Stealth without Sneak and Shadow, so with no lantern no Stealth at all,
 // and with a worn hooded lantern Stealth holds the hood face alone (hood is
 // allowed in a fight, not when downed, so the test tells the two flags apart).
@@ -91,18 +91,19 @@ func TestMore_AFightOffersWhatTheRegistryAllows(t *testing.T) {
 		}
 		return out
 	}
-	require.Equal(t, []string{buttons.GroupPeople, buttons.GroupHint, buttons.GroupHelp}, keys())
+	require.Equal(t, []string{buttons.GroupCharacter, buttons.GroupPeople, buttons.GroupHint, buttons.GroupHelp}, keys())
 	require.Nil(t, moreLevel(t, fight, buttons.GroupStealth, "shadow"), "Shadow's pick does not open in a fight")
 
 	_, worn, why := user.Character.Wear(items.New(hoodTestLanternItem))
 	require.True(t, worn, why)
-	require.Equal(t, []string{buttons.GroupPeople, buttons.GroupStealth, buttons.GroupHint, buttons.GroupHelp}, keys())
+	require.Equal(t, []string{buttons.GroupCharacter, buttons.GroupPeople, buttons.GroupStealth, buttons.GroupHint, buttons.GroupHelp}, keys())
 	require.Equal(t, []string{"hood"}, keys(buttons.GroupStealth), "Sneak and Shadow are not allowed in a fight; Hood is")
 }
 
 // Every verb More runs is a registered command, so fightAllows reads a real
 // flag, and every built item's line runs one of its entry's verbs.
 func TestMore_EveryVerbIsACommand(t *testing.T) {
+	withLeaderboardCommand(t)
 	// leaves is every entry that is not a group, at any depth.
 	var leaves []moreEntry
 	var collect func(entries []moreEntry)
@@ -138,7 +139,7 @@ func TestMore_EveryVerbIsACommand(t *testing.T) {
 		require.Contains(t, e.verbs, verb, "%s's line runs one of its verbs", e.key)
 		checked++
 	}
-	require.Equal(t, 8, checked, "premise: rest, sleep, online, followers, sneak, hood, hint and help each built a line")
+	require.Equal(t, 15, checked, "premise: Character's seven, rest, sleep, online, followers, sneak, hood, hint and help each built a line")
 }
 
 // helpTopicsFixture loads the shipped keywords.yaml and the dogmud help

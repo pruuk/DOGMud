@@ -62,13 +62,25 @@ func TestMaybeDeclareBounty_MurderDeclares(t *testing.T) {
 	var gotGold int
 	var gotIssuer bounties.Issuer
 	var gotExpiry uint64
+	var gotReason string
 	bDeclareFn = func(issuer bounties.Issuer, _ knowledge.Subject, _ bounties.Condition, expiry uint64, opts bounties.DeclareOpts) (int, error) {
 		gotIssuer, gotGold, gotExpiry = issuer, opts.GoldOverride, expiry
+		gotReason = opts.DeclaredReason
 		return 1, nil
 	}
 	MaybeDeclareBounty("thornwall_guards", 99017, crimes.KindMurder)
 	if gotGold != 200 || gotIssuer.Id != "thornwall_guards" {
 		t.Fatalf("declared gold=%d issuer=%q; want 200 / thornwall_guards", gotGold, gotIssuer.Id)
+	}
+	// The bounty screens turn these exact words into the faction's name
+	// (usercommands/bounty_screen.go bountyReason): change both together.
+	if gotReason != "Murder (faction thornwall_guards)" {
+		t.Errorf("murder reason = %q", gotReason)
+	}
+	bTierFn = func(string, int) opinions.Tier { return opinions.TierHostile }
+	MaybeDeclareBounty("thornwall_guards", 99017, crimes.KindAssault)
+	if gotReason != "Crimes against thornwall_guards" {
+		t.Errorf("crimes reason = %q", gotReason)
 	}
 	_ = gotExpiry // (expiry = now+expiryRounds; exercised, not asserted)
 }

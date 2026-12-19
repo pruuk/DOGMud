@@ -2,6 +2,7 @@ package usercommands
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -89,49 +90,56 @@ func bountyUserUsage(user *users.UserRecord) {
 			"  bounty list [filter]\r\n"+
 			"  bounty show <id>\r\n"+
 			"\r\n"+
-			"Filter: mob, player, or a faction name (e.g. thornwall_guards)\r\n",
+			"Filter: mob, player, or a faction name (e.g. Thornwall Guards)\r\n",
 	)
 }
 
 func bountyAdminList(args []string, user *users.UserRecord) (bool, error) {
-	includeNonOpen := false
-	filterStr := ""
+	staffTable := false // --all: every row, with ids and rounds, for staff
+	var words []string
 	for _, a := range args {
 		if a == "--all" {
-			includeNonOpen = true
+			staffTable = user.HasRolePermission("bounty", true)
 			continue
 		}
-		if filterStr == "" && !strings.HasPrefix(a, "--") {
-			filterStr = strings.ToLower(a)
+		if !strings.HasPrefix(a, "--") {
+			words = append(words, a)
 		}
 	}
+	// mob or player first, then a faction, by id or name; either may stand
+	// alone.
+	kind := ``
+	if len(words) > 0 && (strings.EqualFold(words[0], `mob`) || strings.EqualFold(words[0], `player`)) {
+		kind, words = strings.ToLower(words[0]), words[1:]
+	}
+	faction := strings.ToLower(strings.Join(words, " "))
 	var rows []*bounties.Bounty
-	if includeNonOpen {
+	if staffTable {
 		rows = bounties.AllRows()
 	} else {
 		rows = bounties.AllOpen()
 	}
-	if filterStr != "" {
-		filtered := make([]*bounties.Bounty, 0, len(rows))
-		for _, r := range rows {
-			switch filterStr {
-			case "mob", "player":
-				if string(r.Target.Type) == filterStr {
-					filtered = append(filtered, r)
-				}
-			default:
-				if r.Issuer.Type == bounties.IssuerFaction && r.Issuer.Id == filterStr {
-					filtered = append(filtered, r)
-				}
-			}
-		}
-		rows = filtered
-	}
+	rows = slices.DeleteFunc(slices.Clone(rows), func(r *bounties.Bounty) bool {
+		return (kind != `` && string(r.Target.Type) != kind) || (faction != `` && !bountyFromFaction(r.Issuer, faction))
+	})
 	if len(rows) == 0 {
-		user.SendText(messaging.CategorySystem, "No bounties.\r\n")
+		none := `There are no open bounties.`
+		if kind != `` || faction != `` {
+			none = `No bounties match that. Try mob, player, or a faction's full name.`
+		}
+		user.SendText(messaging.CategorySystem, none)
 		return true, nil
 	}
-	sort.Slice(rows, func(i, j int) bool { return rows[i].GoldReward > rows[j].GoldReward })
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].GoldReward != rows[j].GoldReward {
+			return rows[i].GoldReward > rows[j].GoldReward
+		}
+		return rows[i].Id < rows[j].Id
+	})
+	if !staffTable {
+		user.SendText(messaging.CategoryScreen, bountyListScreen(rows, min(user.WrapWidth(), users.MaxAutoWrapWidth)))
+		return true, nil
+	}
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "bounty list (%d):\r\n\r\n", len(rows))
@@ -159,7 +167,7 @@ func bountyAdminShow(args []string, user *users.UserRecord) (bool, error) {
 		}
 		return true, nil
 	}
-	id, err := strconv.Atoi(args[0])
+	id, err := bountyId(args[0])
 	if err != nil {
 		user.SendText(messaging.CategoryRefusal, fmt.Sprintf("Bad bounty id %q\r\n", args[0]))
 		return true, nil
@@ -167,6 +175,10 @@ func bountyAdminShow(args []string, user *users.UserRecord) (bool, error) {
 	b := bounties.Get(id)
 	if b == nil {
 		user.SendText(messaging.CategoryRefusal, fmt.Sprintf("No bounty with id %d\r\n", id))
+		return true, nil
+	}
+	if !user.HasRolePermission("bounty", true) {
+		user.SendText(messaging.CategoryScreen, bountyShowScreen(b, min(user.WrapWidth(), users.MaxAutoWrapWidth)))
 		return true, nil
 	}
 	var sb strings.Builder
@@ -253,7 +265,7 @@ func bountyAdminWithdraw(args []string, user *users.UserRecord) (bool, error) {
 		bountyAdminUsage(user)
 		return true, nil
 	}
-	id, err := strconv.Atoi(args[0])
+	id, err := bountyId(args[0])
 	if err != nil {
 		user.SendText(messaging.CategoryAdmin, fmt.Sprintf("Bad bounty id %q\r\n", args[0]))
 		return true, nil
@@ -262,6 +274,9 @@ func bountyAdminWithdraw(args []string, user *users.UserRecord) (bool, error) {
 	user.SendText(messaging.CategoryAdmin, fmt.Sprintf("Withdrew bounty #%d.\r\n", id))
 	return true, nil
 }
+
+// bountyId reads a bounty's number as the screens write it ("#42") or bare.
+func bountyId(s string) (int, error) { return strconv.Atoi(strings.TrimPrefix(s, `#`)) }
 
 func bountyAdminPrune(user *users.UserRecord) (bool, error) {
 	count := bounties.PruneExpired()
