@@ -54,8 +54,25 @@ func TestBountyScreens_ReadInWordsAtEveryWidth(t *testing.T) {
 	list := anyTag.ReplaceAllString(bountyListScreen(rows, 42), ``)
 	require.Contains(t, list, "Open bounties: 3\n\n#14 ")
 	require.Contains(t, list, "\n    1,150 gold and 3 reputation\n    from the Thornwall Guards\n    Standing contract\n")
-	require.Contains(t, anyTag.ReplaceAllString(bountyShowScreen(rows[1], 42), ``), "\n    Reason: Murder\n    Kill the target to collect.")
+	require.Contains(t, anyTag.ReplaceAllString(bountyShowScreen(rows[1], 42), ``), "\n    Reason: Murder\n")
 	require.Contains(t, list, " (player)\n    339 gold\n    from the Warren\n    For a limited time\n")
+}
+
+// With player fighting off no player can kill the target, so a bounty on a
+// player is the hunters' alone (owner 2026-12-19). A creature's never is.
+func TestBountyShow_PlayerTargetFollowsPlayerFighting(t *testing.T) {
+	rows := bountyRows(t)
+	for pvp, end := range map[string]string{
+		configs.PVPDisabled: "Only bounty hunters can collect this one.",
+		configs.PVPLimited:  "Kill the target to collect.",
+		configs.PVPEnabled:  "Kill the target to collect.",
+	} {
+		cfg := configs.GetConfig()
+		cfg.GamePlay.PVP = configs.ConfigString(pvp)
+		configs.SetConfigForTest(t, cfg)
+		require.Contains(t, bountyShowScreen(rows[1], 80), end, pvp)
+		require.Contains(t, bountyShowScreen(rows[0], 80), "Kill the target to collect.", pvp)
+	}
 }
 
 // How a bounty ended takes the place of how to collect it.

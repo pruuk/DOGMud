@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/bounties"
+	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/factions"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/knowledge"
@@ -52,6 +53,9 @@ func bountyShowScreen(b *bounties.Bounty, width int) string {
 		}
 	}
 	end := `Kill the target to collect.`
+	if b.Target.Type == knowledge.SubjectPlayer && string(configs.GetGamePlayConfig().PVP) == configs.PVPDisabled {
+		end = `Only bounty hunters can collect this one.` // owner 2026-12-19
+	}
 	switch b.Status {
 	case bounties.StatusClaimed:
 		end = `Someone has collected it.`

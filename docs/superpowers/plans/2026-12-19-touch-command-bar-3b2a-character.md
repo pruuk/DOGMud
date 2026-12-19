@@ -17,6 +17,7 @@ Issue: #779 (touch arc). Spec: `docs/superpowers/specs/2026-12-09-touch-3b-more-
 | 2026-12-19 | 3b-2 becomes three plans, each its own PR: "three way split is ok" |
 | 2026-12-19 | The bounty screens, shown as the block below: "1A" (redraw both in this plan) |
 | 2026-12-19 | Achievements: "Why not just leave this command off? Do we have a command to show the leaderboard? That would work better anyways" |
+| 2026-12-19 | After the hands-on, a bounty on a player while player fighting is off ends "Only bounty hunters can collect this one.": "A is fine for the choice". The code blocks below are from before this change |
 | 2026-12-18 (#1044) | A menu holding one action rolls up. Character always holds at least six, so it never does |
 
 ## Facts verified against source (master `561ed9dd3`, 2026-12-19)
@@ -80,7 +81,7 @@ A filter takes mob or player, a faction, or both: `bounty list mob thornwall gua
     from the Road Bandits
     For a limited time
     Reason: Crimes against the Road Bandits
-    Kill the target to collect.
+    Only bounty hunters can collect this one.
 
 #38 Goblin Shaman
     65 gold and 1 reputation
