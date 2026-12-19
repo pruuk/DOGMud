@@ -92,7 +92,7 @@ var Roles = []string{RoleTarget, RoleInteract, RoleAttack, RoleCast, RoleMore}
 // People, Stealth, Hint, Help. The groups open a level of their items; Hint is one
 // button that runs hint; Help opens help's topics by category (M3). Plan
 // 3b-1a builds Stealth, Hint and Help; 3b-1b Companions and Recover;
-// 3b-1c-2 and 3b-1c-3 Party and People; 3b-2 Character.
+// 3b-1c-2 and 3b-1c-3 Party and People; 3b-2a Character.
 const (
 	GroupCharacter  = `character`
 	GroupCompanions = `companions`

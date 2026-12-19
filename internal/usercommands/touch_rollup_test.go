@@ -227,14 +227,14 @@ func TestRollUp_MoreGroups(t *testing.T) {
 	t.Run("Stealth holding Sneak alone", func(t *testing.T) {
 		ctx := sceneCtx(t, sneakOnlyScene)
 		lv := openPathOn(t, ctx, buttons.RoleMore)
-		require.Equal(t, []string{"Recover", "Invite", "People", "Sneak", "Hint", "Help"}, levelLabels(lv), "Sneak in Stealth's place, Invite in Party's; Recover holds two")
+		require.Equal(t, []string{"Character", "Recover", "Invite", "People", "Sneak", "Hint", "Help"}, levelLabels(lv), "Sneak in Stealth's place, Invite in Party's; Recover holds two")
 		require.Equal(t, "sneak", buttons.Press(ctx.Fresh(), labelled(t, lv, "Sneak").Id, false).Line)
 		require.Equal(t, []string{"Rest", "Sleep"}, levelLabels(openPathOn(t, ctx, buttons.RoleMore, "Recover")))
 	})
 	t.Run("Recover holding Wake alone", func(t *testing.T) {
 		ctx := sceneCtx(t, touchScene{name: "a sleeper", setup: func(t *testing.T, u *users.UserRecord, _ *rooms.Room) { putAsleep(t, u) }})
 		lv := openPathOn(t, ctx, buttons.RoleMore)
-		require.Equal(t, []string{"Wake", "Hint", "Help"}, levelLabels(lv))
+		require.Equal(t, []string{"Character", "Wake", "Hint", "Help"}, levelLabels(lv))
 		require.Equal(t, "wake", buttons.Press(ctx.Fresh(), labelled(t, lv, "Wake").Id, false).Line)
 	})
 	t.Run("Stealth holding two", func(t *testing.T) {
@@ -305,6 +305,7 @@ func allOf(these ...string) func([]string) bool {
 var groupRules = func() []groupRule {
 	isLockAction := allOf(`unlock`, `picklock`, `lock`, `defuse`)
 	rules := []groupRule{
+		{root: buttons.RoleMore, key: buttons.GroupCharacter, why: `Character sorts the player's own screens`},
 		{root: buttons.RoleMore, key: buttons.GroupRecover, why: `Recover sorts the player's own actions`},
 		{root: buttons.RoleMore, key: buttons.GroupParty, why: `Party sorts what the player may do with the party`},
 		{root: buttons.RoleMore, key: buttons.GroupPeople, why: `People sorts following and who is online`},

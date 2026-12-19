@@ -12,8 +12,7 @@
 # A14 and A15 explain the choices the spec did not make.
 commands:
   - verb: achievements
-    home: "More > Character > Achievements"
-    plan: "3b-2"
+    typed: "the Leaderboard ranks achievements and the website lists them (owner 2026-12-19)"
   - verb: afk
     typed: "away status with an optional free-text message"
   - verb: alias
@@ -42,7 +41,6 @@ commands:
     typed: "a reference line about the biome; Look shows the room (owner 2026-11-28)"
   - verb: bounty
     home: "More > Character > Bounties"
-    plan: "3b-2"
   - verb: bug
     typed: "bug, report, suggest and petition take free text (spec 7.5)"
   - verb: buy
@@ -85,7 +83,6 @@ commands:
     home: "Interact > Consider"
   - verb: cooldowns
     home: "More > Character > Cooldowns"
-    plan: "3b-2"
   - verb: craft
     home: "Interact > Craft"
   - verb: default
@@ -156,11 +153,10 @@ commands:
     home: "Attack > special moves"
   - verb: killstats
     home: "More > Character > Kill stats"
-    plan: "3b-2"
   - verb: knee
     home: "Attack > special moves (Kick; owner 2026-12-09: \"knee and stomp are conditional kick actions ... We don't need separate buttons for those.\")"
   - verb: leaderboard
-    typed: "a reference table, rarely read"
+    home: "More > Character > Leaderboard"
   - verb: list
     home: "Interact > Shop > List"
   - verb: lock
@@ -187,7 +183,6 @@ commands:
     typed: "Mudlet only"
   - verb: mutations
     home: "More > Character > Mutations"
-    plan: "3b-2"
   - verb: newbie
     typed: "say and the channels (spec 7.5)"
   - verb: noop
@@ -306,7 +301,6 @@ commands:
     home: "More > Recover > Rest"
   - verb: skills
     home: "More > Character > Skills"
-    plan: "3b-2"
   - verb: sleep
     home: "More > Recover > Sleep (standing or sitting)"
   - verb: sneak
@@ -323,7 +317,6 @@ commands:
     panel: "4b"
   - verb: status
     home: "More > Character > Status"
-    plan: "3b-2"
   - verb: steal
     home: "Interact > Steal"
   - verb: stomp

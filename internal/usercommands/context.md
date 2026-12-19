@@ -1725,13 +1725,16 @@ in front of it: it rolls once and can spring the trap, where Pick lock opens
 its own mini-game first. `groupRules` in `touch_rollup_test.go` names every
 menu that may be marked, with its reason; a new mark goes there first.
 
-### More and Hint (`touch_more.go`, `touch_hint.go`, plan 3b-1a; `touch_recover.go`, `touch_companions.go`, plan 3b-1b; `touch_people.go`, `touch_party.go`, plans 3b-1c-2 and 3b-1c-3)
+### More and Hint (`touch_more.go`, `touch_hint.go`, plan 3b-1a; `touch_recover.go`, `touch_companions.go`, plan 3b-1b; `touch_people.go`, `touch_party.go`, plans 3b-1c-2 and 3b-1c-3; `touch_character.go`, plan 3b-2a)
 
 `moreProvider` fills the `buttons.RoleMore` role; its face always opens
 More's level and reads nothing. `moreTop` is More's level in deck order
 (plan 3b-1a amendment M2): `moreEntry` rows with their `verbs`, button and
 level, where an entry with `group` set is a group (its `label`, opening a
 level of its own entries, shown while one of them is). Built here:
+Character (`touch_character.go`: one `personAct` per screen of the player's
+own, always shown; `leaderboard` only while its module registered the
+command, `leaderboardRuns`, and never in a fight, as typed),
 Companions (`touch_companions.go`: `companionsItem` while the player has a
 companion; `companionsLevel` lists one button per companion in list order,
 twins numbered " #N", each line naming it by `companionRef` (the name or

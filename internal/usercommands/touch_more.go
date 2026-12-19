@@ -15,7 +15,7 @@ import (
 // 2, plan 3b-1a amendment M2 and M3): a level of groups and two buttons of
 // its own, Hint and Help. A group shows only when it holds something. Plan
 // 3b-1a builds Stealth, Hint and Help; 3b-1b Recover and Companions;
-// 3b-1c-2 and 3b-1c-3 Party and People; 3b-2 Character. This provider builds every
+// 3b-1c-2 and 3b-1c-3 Party and People; 3b-2a Character. This provider builds every
 // item in every state; asleep, buttons filters the room groups out of the level after the build
 // (moreGroupShown).
 
@@ -57,6 +57,15 @@ type moreEntry struct {
 // moreTop is More's level in deck order (M2): the groups, then Hint and
 // Help (owner 2026-12-12: "just nest it directly under more for now").
 var moreTop = []moreEntry{
+	{key: buttons.GroupCharacter, label: `Character`, group: []moreEntry{
+		{key: `status`, verbs: []string{`status`}, item: personItem(statusAct)},
+		{key: `skills`, verbs: []string{`skills`}, item: personItem(skillsAct)},
+		{key: `cooldowns`, verbs: []string{`cooldowns`}, item: personItem(cooldownsAct)},
+		{key: `mutations`, verbs: []string{`mutations`}, item: personItem(mutationsAct)},
+		{key: `killstats`, verbs: []string{`killstats`}, item: personItem(killStatsAct)},
+		{key: `bounties`, verbs: []string{`bounty`}, item: personItem(bountiesAct)},
+		{key: `leaderboard`, verbs: []string{`leaderboard`}, item: personItem(leaderboardAct)},
+	}},
 	{key: buttons.GroupCompanions, verbs: []string{`companion`, `dismiss`}, item: companionsItem, level: companionsLevel},
 	{key: buttons.GroupRecover, label: `Recover`, group: []moreEntry{
 		{key: postureRest.key, verbs: []string{`rest`}, item: postureItem(postureRest)},

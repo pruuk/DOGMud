@@ -113,6 +113,15 @@ var unboundItems = map[string]string{
 	`follow stop`:           `the player's own follow`,
 	`online`:                `everyone online`,
 	`set followers off`:     `the player's own switch`,
+	// Plan 3b-2a, More > Character: the player's own screens, offered always;
+	// the leaderboard only while its module runs.
+	`status`:      `the player's own screen`,
+	`skills`:      `the player's own screen`,
+	`cooldowns`:   `the player's own screen`,
+	`mutations`:   `the player's own screen`,
+	`killstats`:   `the player's own screen`,
+	`bounty list`: `every open bounty, in any room`,
+	`leaderboard`: `every player's ranks`,
 	// U16: Rally and Warcry check the move (rhetoricHolds), no object.
 	`rally`:  `a Rhetoric shout names no object: rhetoricHolds checks the move is still listed`,
 	`warcry`: `a Rhetoric shout names no object: rhetoricHolds checks the move is still listed`,

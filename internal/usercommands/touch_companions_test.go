@@ -28,7 +28,7 @@ func TestCompanions_ListAllAndTheirActions(t *testing.T) {
 	require.NotContains(t, moreKeys(t, user, room), buttons.GroupCompanions, "no companion: no group")
 
 	withCompanions(t, user, characters.CompanionInfo{MobId: 9902, Name: "Gravelfist", SourceType: characters.CompanionConjured})
-	require.Equal(t, buttons.GroupCompanions, moreKeys(t, user, room)[0], "first on More's level")
+	require.Equal(t, buttons.GroupCompanions, moreKeys(t, user, room)[1], "right after Character")
 	list := moreLevel(t, interactCtx(user, room), buttons.GroupCompanions)
 	require.Len(t, list, 1)
 	require.Equal(t, "Gravelfist", list[0].Label)
