@@ -123,6 +123,12 @@ func TestMembershipFamily(t *testing.T) {
 	NotPartyLeader(f, "set the loot mode")
 	assert.Equal(t, "Only the party leader can set the loot mode.", one(t, f, messaging.CategoryRefusal))
 	assert.Equal(t, "Only the party leader can do that.", NotPartyLeaderText(""))
+
+	f = &fakeRecipient{}
+	PartyFighting(f, "change the loot rule")
+	line = one(t, f, messaging.CategoryRefusal)
+	assert.Equal(t, "You can't change the loot rule while someone in the party is fighting.", line)
+	fits80(t, line)
 }
 
 func TestFailedTellsPlainlyOnError(t *testing.T) {

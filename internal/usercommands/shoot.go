@@ -225,6 +225,9 @@ func Fire(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 			}
 
 			if result.CrossRoom {
+				if dealt {
+					noteDistantFoe(user, m.InstanceId)
+				}
 				// Aggro alone won't make a mob chase cross-room — the unified
 				// combat handler drops a mob attacker's aggro the moment its
 				// target isn't in the room. Cross-room pursuit instead runs

@@ -1715,6 +1715,13 @@ deleted the struct and renamed that file `engagement_storage.go`, which is
 where `SetAggro`, `EndAggro` and `IsAggro` live now. Use the predicate methods
 above to ask about engagement.
 
+The file also keeps the damage memory: `TrackPlayerDamage` records which
+players hurt a character, and `RemembersDamageFrom(userId)` says whether it is
+alive and still remembers one (`playerDamageMemoryRounds` since any player last
+hurt it). `DistantFoes` (runtime only) lists the mobs a player hurt with a shot
+into another room, which starts no engagement; `fightsNow` in
+`internal/usercommands/party.go` reads it.
+
 `SetAggro` and `EndAggro` survived the collapse as the storage primitives, and
 they write `CombatPhase` alone. `SetAggroWithTrigger` is `SetAggro` with the
 combat-phase trigger named by the caller (empty derives it as `SetAggro`

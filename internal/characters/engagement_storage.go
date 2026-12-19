@@ -75,6 +75,10 @@ func SetUserUntargetableCheck(fn func(userId int) bool) {
 	userUntargetableFn = fn
 }
 
+// playerDamageMemoryRounds is how long a character remembers which players hurt
+// it, counted from the last time any player did.
+const playerDamageMemoryRounds = 30
+
 // TrackPlayerDamage records damage dealt by a player to this character.
 func (c *Character) TrackPlayerDamage(userId int, damageAmt int) {
 
@@ -82,7 +86,7 @@ func (c *Character) TrackPlayerDamage(userId int, damageAmt int) {
 	if len(c.PlayerDamage) == 0 {
 		c.PlayerDamage = map[int]int{}
 	} else {
-		if roundNow-c.LastPlayerDamage > 30 {
+		if roundNow-c.LastPlayerDamage > playerDamageMemoryRounds {
 			clear(c.PlayerDamage)
 		}
 	}
@@ -90,6 +94,13 @@ func (c *Character) TrackPlayerDamage(userId int, damageAmt int) {
 	c.PlayerDamage[userId] = c.PlayerDamage[userId] + damageAmt
 	c.LastPlayerDamage = roundNow
 
+}
+
+// RemembersDamageFrom reports whether this character is alive and still
+// remembers userId hurting it (TrackPlayerDamage).
+func (c *Character) RemembersDamageFrom(userId int) bool {
+	return c.IsAlive() && c.PlayerDamage[userId] > 0 &&
+		util.GetRoundCount()-c.LastPlayerDamage <= playerDamageMemoryRounds
 }
 
 // SetAggro sets the character's combat target and transitions Combat Phase to

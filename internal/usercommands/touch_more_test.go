@@ -44,23 +44,24 @@ func moreKeys(t *testing.T, user *users.UserRecord, room *rooms.Room, path ...st
 
 // Spec 3b section 2, plan 3b-1a M2: More's level is its groups with
 // something in them, then Hint and Help, always; with no skill and no
-// lantern, a standing player has Recover (Rest, Sleep), People, Hint and Help. Every item
+// lantern, a standing player has Recover (Rest, Sleep), Party (Bobrick
+// can be invited), People, Hint and Help. Every item
 // speaks.
 func TestMore_HintAndHelpAlwaysStealthWhenItApplies(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
 	user, room := getTestUserAndRoom(t)
 	user.Character.QuestProgress = map[int]string{44: "start"}
-	require.Equal(t, []string{buttons.GroupRecover, buttons.GroupPeople, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room))
+	require.Equal(t, []string{buttons.GroupRecover, buttons.GroupParty, buttons.GroupPeople, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room))
 	user.Character.QuestProgress = map[int]string{44: "end"}
-	require.Equal(t, []string{buttons.GroupRecover, buttons.GroupPeople, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room), "Hint's fixed home stays with no quest")
+	require.Equal(t, []string{buttons.GroupRecover, buttons.GroupParty, buttons.GroupPeople, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room), "Hint's fixed home stays with no quest")
 	top := moreLevel(t, interactCtx(user, room))
-	require.Equal(t, "hint", top[2].Line, "Hint runs hint")
-	require.False(t, top[2].Opens)
-	require.Equal(t, "help", top[3].Line, "a tap on Help runs help")
-	require.Equal(t, buttons.GroupHelp, top[3].LongSub, "a long press on Help opens its categories")
+	require.Equal(t, "hint", top[3].Line, "Hint runs hint")
+	require.False(t, top[3].Opens)
+	require.Equal(t, "help", top[4].Line, "a tap on Help runs help")
+	require.Equal(t, buttons.GroupHelp, top[4].LongSub, "a long press on Help opens its categories")
 
 	user.Character.SetSkill(string(skills.Skullduggery), 1)
-	require.Equal(t, []string{buttons.GroupRecover, buttons.GroupPeople, buttons.GroupStealth, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room))
+	require.Equal(t, []string{buttons.GroupRecover, buttons.GroupParty, buttons.GroupPeople, buttons.GroupStealth, buttons.GroupHint, buttons.GroupHelp}, moreKeys(t, user, room))
 	require.Equal(t, []string{"sneak"}, moreKeys(t, user, room, buttons.GroupStealth), "rank 1: no Shadow")
 
 	user.Character.SetSkill(string(skills.Skullduggery), 3)

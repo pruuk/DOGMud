@@ -15,7 +15,7 @@ import (
 // 2, plan 3b-1a amendment M2 and M3): a level of groups and two buttons of
 // its own, Hint and Help. A group shows only when it holds something. Plan
 // 3b-1a builds Stealth, Hint and Help; 3b-1b Recover and Companions;
-// 3b-1c-2 and 3b-1c-3 People; 3b-2 Character. This provider builds every
+// 3b-1c-2 and 3b-1c-3 Party and People; 3b-2 Character. This provider builds every
 // item in every state; asleep, buttons filters the room groups out of the level after the build
 // (moreGroupShown).
 
@@ -66,13 +66,20 @@ var moreTop = []moreEntry{
 		{key: `eat`, verbs: []string{`eat`, `drink`}, item: eatItem, level: eatLevel},
 		{key: `quaff`, verbs: []string{`quaff`}, item: quaffItem, level: quaffLevel},
 	}},
-	{key: buttons.GroupPeople, label: `People`, group: []moreEntry{
+	{key: buttons.GroupParty, label: `Party`, group: []moreEntry{
 		{key: `party`, verbs: []string{`party`}, item: personItem(partyListAct)},
 		{key: `invite`, verbs: []string{`party`}, item: inviteItem, level: inviteLevel},
 		{key: `accept`, verbs: []string{`party`}, item: onePartyItem(`accept`, `Accept`, `Accept the party invitation`, (*parties.Party).Invited)},
 		{key: `decline`, verbs: []string{`party`}, item: onePartyItem(`decline`, `Decline`, `Decline the party invitation`, (*parties.Party).Invited)},
-		{key: `leave`, verbs: []string{`party`}, item: onePartyItem(`leave`, `Leave party`, `Leave your party`, (*parties.Party).IsMember)},
+		{key: `leave`, verbs: []string{`party`}, item: onePartyItem(`leave`, `Leave party`, `Leave your party`, mayLeave)},
 		{key: `auto`, verbs: []string{`party`}, item: personItem(autoAssistActs)},
+		{key: `kick`, verbs: []string{`party`}, item: kickVerb.item, level: kickVerb.level},
+		{key: `promote`, verbs: []string{`party`}, item: promoteVerb.item, level: promoteVerb.level},
+		{key: `loot`, verbs: []string{`party`}, item: lootRuleItem, level: lootRuleLevel},
+		{key: `disband`, verbs: []string{`party`}, item: onePartyItem(`disband`, `Disband`, `Disband the party`, mayLead)},
+		{key: `gold`, verbs: []string{`party`}, item: onePartyItem(`gold split`, `Split gold`, `Split the party's gold between the members`, holdsGold)},
+	}},
+	{key: buttons.GroupPeople, label: `People`, group: []moreEntry{
 		{key: `follow`, verbs: []string{`follow`}, item: followItem, level: followLevel},
 		{key: `unfollow`, verbs: []string{`follow`}, item: personItem(unfollowAct)},
 		{key: `assist`, verbs: []string{`assist`}, item: assistItem},

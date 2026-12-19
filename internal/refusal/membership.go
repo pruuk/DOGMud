@@ -13,6 +13,15 @@ func NotPartyLeaderText(action string) string {
 	return `Only the party leader can ` + orDoThat(action) + `.`
 }
 
+// PartyFightingText answers a party command refused while anyone in the
+// party fights; doing names what the player tried ("kick anyone").
+func PartyFightingText(doing string) string {
+	return `You can't ` + doing + ` while someone in the party is fighting.`
+}
+
+// PartyFighting sends PartyFightingText as a refusal.
+func PartyFighting(to Recipient, doing string) { send(to, PartyFightingText(doing)) }
+
 func NotInGuild(to Recipient)                    { send(to, NotInGuildText()) }
 func NoCompanion(to Recipient)                   { send(to, NoCompanionLine) }
 func NotPartyLeader(to Recipient, action string) { send(to, NotPartyLeaderText(action)) }

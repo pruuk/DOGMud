@@ -4,12 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/follow"
+	"github.com/GoMudEngine/GoMud/internal/menu"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/parties"
@@ -21,6 +23,8 @@ import (
 )
 
 func Party(rest string, user *users.UserRecord, room *rooms.Room, flags events.EventFlag) (bool, error) {
+	// A refusal on the run that answers disband's question leaves no prompt open.
+	defer user.ClearFinishedPrompt()
 
 	args := util.SplitButRespectQuotes(rest)
 
@@ -123,6 +127,65 @@ func dispatchPartyEvent(party *parties.Party, action string) {
 		Action:  action,
 		UserIds: append(party.GetMembers(), party.GetInvited()...),
 	})
+}
+
+// fightsNow reports whether u or a creature with u is in a fight. A charmed
+// creature's damage counts as its owner's when a kill's loot is shared out. So
+// does a shot into another room, which starts no fight: the shooter counts as
+// fighting while the creature lives and remembers it (owner 2026-12-19).
+func fightsNow(u *users.UserRecord) bool {
+	if u.Character.IsInCombat() {
+		return true
+	}
+	for _, id := range u.Character.GetCharmIds() {
+		if m := mobs.GetInstance(id); m != nil && m.Character.IsInCombat() {
+			return true
+		}
+	}
+	return slices.ContainsFunc(u.Character.DistantFoes, func(id int) bool { return remembersShot(u, id) })
+}
+
+// remembersShot reports whether the creature mobInstanceId lives and still
+// remembers u hurting it.
+func remembersShot(u *users.UserRecord, mobInstanceId int) bool {
+	m := mobs.GetInstance(mobInstanceId)
+	return m != nil && m.Character.RemembersDamageFrom(u.UserId)
+}
+
+// noteDistantFoe records a creature u's shot into another room hurt, and drops
+// those that died or forgot.
+func noteDistantFoe(u *users.UserRecord, mobInstanceId int) {
+	c := u.Character
+	c.DistantFoes = slices.DeleteFunc(c.DistantFoes, func(id int) bool { return id == mobInstanceId || !remembersShot(u, id) })
+	c.DistantFoes = append(c.DistantFoes, mobInstanceId)
+}
+
+// partyFights reports whether any member of p is fighting, in any room. The
+// kill decides who gets the loot and the gold from the party as it stands
+// then, so kick, promote, loot and disband wait until nobody is (owner
+// 2026-12-19). A member may not leave during their own fight alone: another
+// member's fight elsewhere never holds them in the party.
+func partyFights(p *parties.Party) bool {
+	for _, id := range p.UserIds {
+		if u := users.GetByUserId(id); u != nil && fightsNow(u) {
+			return true
+		}
+	}
+	return false
+}
+
+// refuseInFight says why doing must wait when fights is true, and reports
+// whether it did. A creature's fight reads as its owner's own.
+func refuseInFight(user *users.UserRecord, fights bool, doing string) bool {
+	if !fights {
+		return false
+	}
+	if fightsNow(user) {
+		refusal.WhileFighting(user, doing)
+	} else {
+		refusal.PartyFighting(user, doing)
+	}
+	return true
 }
 
 func findPartyMemberByName(party *parties.Party, name string) (int, string, bool) {
@@ -496,6 +559,10 @@ func cmdPartyAutoattack(user *users.UserRecord, currentParty *parties.Party, res
 }
 
 func cmdPartyLeave(user *users.UserRecord, currentParty *parties.Party) (bool, error) {
+	if refuseInFight(user, fightsNow(user), "leave the party") {
+		return true, nil
+	}
+
 	// Settle the shared gold pool BEFORE the departing member is removed, so
 	// they still receive their share.
 	settlePartyGold(currentParty)
@@ -574,9 +641,48 @@ func cmdPartyLeave(user *users.UserRecord, currentParty *parties.Party) (bool, e
 	return true, nil
 }
 
+// confirmPartyDisband asks before disband acts (owner 2026-12-18), for typing
+// and the deck alike, as dismiss does. It is true once the player
+// answered Yes about this same party; a party changed since the question
+// (the player disbanded by leaving and leads another) is not disbanded.
+func confirmPartyDisband(user *users.UserRecord, currentParty *parties.Party) bool {
+	p, _ := user.StartPrompt(`party`, `disband`)
+	if p == nil {
+		return false // refused (the player is dead or busy); StartPrompt said why
+	}
+	p.NonModal = true
+	id := strconv.Itoa(currentParty.PartyIdInternal())
+	if asked, ok := p.Recall(`party`); !ok {
+		p.Store(`party`, id)
+	} else if asked != id {
+		user.ClearPrompt()
+		user.SendText(messaging.CategoryRefusal, `Your party changed before you answered. Nothing was disbanded.`)
+		return false
+	}
+	// One wording, whatever the pool holds: the prompt knows a question by its
+	// text, so words that followed the gold could lose the answer.
+	q := p.AskConfirm(`Disband the party? Everyone leaves it. Any shared gold is split first.`, `Yes`, `No`)
+	if !q.Done {
+		user.SendText(messaging.CategoryScreen, menu.Render(*q.Menu, user.WrapWidth()))
+		return false
+	}
+	user.ClearPrompt()
+	if q.Response != `yes` {
+		user.SendText(messaging.CategorySystem, `You keep the party together.`)
+		return false
+	}
+	return true
+}
+
 func cmdPartyDisband(user *users.UserRecord, currentParty *parties.Party) (bool, error) {
 	if !currentParty.IsLeader(user.UserId) {
 		refusal.NotPartyLeader(user, "disband the party")
+		return true, nil
+	}
+	if refuseInFight(user, partyFights(currentParty), "disband the party") {
+		return true, nil
+	}
+	if !confirmPartyDisband(user, currentParty) {
 		return true, nil
 	}
 
@@ -610,6 +716,9 @@ func cmdPartyDisband(user *users.UserRecord, currentParty *parties.Party) (bool,
 func cmdPartyKick(user *users.UserRecord, currentParty *parties.Party, rest string) {
 	if !currentParty.IsLeader(user.UserId) {
 		refusal.NotPartyLeader(user, "remove members")
+		return
+	}
+	if refuseInFight(user, partyFights(currentParty), "kick anyone") {
 		return
 	}
 
@@ -653,6 +762,9 @@ func cmdPartyPromote(user *users.UserRecord, currentParty *parties.Party, rest s
 		refusal.NotPartyLeader(user, "promote a member")
 		return
 	}
+	if refuseInFight(user, partyFights(currentParty), "promote anyone") {
+		return
+	}
 
 	if rest == `` {
 		refusal.Prompt(user, "promote", refusal.Whom, "party promote <name>")
@@ -685,6 +797,14 @@ func cmdPartyPromote(user *users.UserRecord, currentParty *parties.Party, rest s
 	follow.PartyLeaderChanged(currentParty, user.UserId)
 }
 
+// lootModeOf is p's loot mode, ffa until one is set.
+func lootModeOf(p *parties.Party) string {
+	if p.LootMode == `` {
+		return `ffa`
+	}
+	return p.LootMode
+}
+
 // cmdPartyLoot sets the party's corpse-loot distribution mode. Leader-only.
 // Accepts several aliases for each of the three canonical modes and announces
 // the change to the whole party.
@@ -707,15 +827,17 @@ func cmdPartyLoot(user *users.UserRecord, currentParty *parties.Party, rest stri
 
 	if mode == `` {
 		// Unrecognized or empty: show usage + the current mode without changing.
-		current := currentParty.LootMode
-		if current == `` {
-			current = `ffa`
-		}
+		current := lootModeOf(currentParty)
 		user.SendText(messaging.CategoryUsage, `Usage: <ansi fg="command">party loot [ffa/roundrobin/leaderhold]</ansi>`)
 		user.SendText(messaging.CategoryUsage, `  <ansi fg="command">ffa</ansi>         - Free-for-all: anyone can loot corpses.`)
 		user.SendText(messaging.CategoryUsage, `  <ansi fg="command">roundrobin</ansi>  - Loot rights rotate through party members.`)
 		user.SendText(messaging.CategoryUsage, `  <ansi fg="command">leaderhold</ansi>  - Only the leader may loot corpses.`)
 		user.SendText(messaging.CategorySystem, fmt.Sprintf(`The current loot mode is <ansi fg="magenta-bold">%s</ansi>.`, current))
+		return true, nil
+	}
+
+	// Asking for the rule (above) is fine in a fight; changing it is not.
+	if refuseInFight(user, partyFights(currentParty), "change the loot rule") {
 		return true, nil
 	}
 

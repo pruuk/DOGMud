@@ -1,5 +1,18 @@
 # DOGMud Patch Notes
 
+## 2026-12-19 (party)
+
+- On the touch controls, More now has Party, and the party buttons moved
+  there from People. Leaders can kick, promote, set the loot rule and
+  disband. Any member can split the party's gold.
+- party disband now asks you to confirm.
+- The party help page now says that party gold splits the shared gold at once.
+- While anyone in the party is fighting, the leader can't kick, promote,
+  change the loot rule or disband. You can't leave the party during your
+  own fight. A companion's fight counts as its owner's. If you shoot and
+  hurt a creature in another room, you count as fighting until it dies or
+  forgets you.
+
 ## 2026-12-18 (touch)
 
 - More now has People. See your party, invite someone, accept or decline an

@@ -251,6 +251,18 @@ already known, so no presence leaks.
   `companionIndex` (the index of the record `GetCompanion` returned). The
   `dismiss` question and the deck's Companions group both use them (plan
   3b-1b).
+- **Party and fights** (`party.go`, owner 2026-12-18 and 2026-12-19): a kill
+  shares its loot and gold by the party as it stands then, so `party kick`,
+  `promote`, `disband` and a change of `loot` are refused while `partyFights`
+  (any member, in any room), and `party leave` while `fightsNow` (the member,
+  or a creature charmed to them, whose damage counts as theirs). A shot that
+  hurts a creature in another room starts no fight, so `noteDistantFoe` puts it
+  in `Character.DistantFoes`, and the shooter counts as fighting while the
+  creature lives and remembers them (`Character.RemembersDamageFrom`).
+  `refuseInFight` says whose fight it is. The deck reads the same two.
+  `confirmPartyDisband` asks Yes or No first, as `confirmDismiss` does, in one
+  constant wording (a prompt knows a question by its text). `lootModeOf` reads
+  the loot mode, `ffa` until one is set.
 - **Dismiss**: `dismiss <name>` (`Dismiss`, `dismiss.go`) asks first, typed
   or on the buttons (owner 2026-12-12): `confirmDismiss` opens a
   `prompt.AskConfirm` yes/no with `dismissQuestion`'s words (what happens to
@@ -1713,7 +1725,7 @@ in front of it: it rolls once and can spring the trap, where Pick lock opens
 its own mini-game first. `groupRules` in `touch_rollup_test.go` names every
 menu that may be marked, with its reason; a new mark goes there first.
 
-### More and Hint (`touch_more.go`, `touch_hint.go`, plan 3b-1a; `touch_recover.go`, `touch_companions.go`, plan 3b-1b; `touch_people.go`, plan 3b-1c-2)
+### More and Hint (`touch_more.go`, `touch_hint.go`, plan 3b-1a; `touch_recover.go`, `touch_companions.go`, plan 3b-1b; `touch_people.go`, `touch_party.go`, plans 3b-1c-2 and 3b-1c-3)
 
 `moreProvider` fills the `buttons.RoleMore` role; its face always opens
 More's level and reads nothing. `moreTop` is More's level in deck order
@@ -1734,14 +1746,19 @@ aria), then Recover (`touch_recover.go`: one posture entry per move,
 `postureOffered`, out of a fight `postureRow` offers it; then Eat or drink,
 `eatItem` and `eatLevel`, and Quaff, `quaffItem` and `quaffLevel`, one
 button per pile with a line `eat`, `drink` or `quaff @pile:<key>`, levels
-that stay open), then People (`touch_people.go`: `personAct` rows, each a typed
-command shown while its `when` holds and pressed through `stillOffers`;
-`onePartyItem` is Accept, Decline or Leave, bound to its one party; a switch is
-two rows keyed by what the press does; `inviteLevel` by `ruleInvite`,
-`followLevel` by `ruleFollow`; `assistItem` while `assistNow` finds the member a
-bare assist helps, by `assistDefault`, against a foe the player can make out;
-`spokenSwitches` says a shortened switch whole in the group's aria. `inParty`
-tells a member from someone only invited, which `parties.Get` does not), then
+that stay open), then Party (`touch_party.go`: `onePartyItem` is Accept,
+Decline, Leave, Disband or Split gold, bound to its one party; `inviteLevel`
+by `ruleInvite`; `memberVerb` is Kick or Promote, listing the members the
+command finds, in any room; `lootRules` are the three loot modes' words, and
+Loot's label says the mode now; `mayLead` and `mayLeave` hide the leader's
+tools and Leave during a fight, as the commands refuse them. `inParty` tells a
+member from someone only invited, which `parties.Get` does not), then People
+(`touch_people.go`: `personAct` rows, each a typed command shown while its
+`when` holds and pressed through `stillOffers`; a switch is two rows keyed by
+what the press does; `followLevel` by `ruleFollow`; `assistItem` while
+`assistNow` finds the member a bare assist helps, by `assistDefault`, against
+a foe the player can make out; `spokenSwitches` says a shortened switch whole
+in its group's aria), then
 Stealth
 (Sneak, Shadow with a pick of who by `ruleShadow`, Hood or Unhood by
 `lanternHood`), then Hint (`hintMoreItem`, runs `hint`), then Help

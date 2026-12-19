@@ -48,22 +48,25 @@ func partyOf(t *testing.T, leader, member int) *parties.Party {
 	return p
 }
 
-// peopleItem is the People button keyed key, zero when it is not offered.
+// peopleItem is the Party or People button keyed key, zero when neither
+// offers it.
 func peopleItem(t *testing.T, ctx *buttons.Context, key string) buttons.Item {
 	t.Helper()
-	for _, it := range moreLevel(t, ctx, buttons.GroupPeople) {
-		if it.Key == key {
-			return it
+	for _, group := range []string{buttons.GroupParty, buttons.GroupPeople} {
+		for _, it := range moreLevel(t, ctx, group) {
+			if it.Key == key {
+				return it
+			}
 		}
 	}
 	return buttons.Item{}
 }
 
-// peopleLines is the lines of the People list path opens.
-func peopleLines(t *testing.T, ctx *buttons.Context, path string) []string {
+// peopleLines is the lines of the list path opens in group.
+func peopleLines(t *testing.T, ctx *buttons.Context, group, path string) []string {
 	t.Helper()
 	out := []string{}
-	for _, it := range moreLevel(t, ctx, buttons.GroupPeople, path) {
+	for _, it := range moreLevel(t, ctx, group, path) {
 		out = append(out, it.Line)
 	}
 	return out
@@ -71,21 +74,25 @@ func peopleLines(t *testing.T, ctx *buttons.Context, path string) []string {
 
 func TestPeople_AloneInvitedMemberLeader(t *testing.T) {
 	user, room := peopleScene(t)
-	keys := func() []string { return moreKeys(t, user, room, buttons.GroupPeople) }
-	require.Equal(t, []string{"invite", "follow", "online", "followers off"}, keys(), "no party")
+	keys := func() []string { return moreKeys(t, user, room, buttons.GroupParty) }
+	people := []string{"follow", "online", "followers off"}
+	require.Equal(t, people, moreKeys(t, user, room, buttons.GroupPeople))
+	require.Equal(t, []string{"invite"}, keys(), "no party")
 
 	addPlayer(t, room) // someone an invited player could wrongly be offered
 	p := parties.New(2)
 	require.True(t, p.InvitePlayer(user.UserId))
-	require.Equal(t, []string{"accept:@2", "decline:@2", "follow", "online", "followers off"}, keys(), "invited: not yet a member")
+	p.AddGold(7)
+	require.Equal(t, []string{"accept:@2", "decline:@2"}, keys(), "invited: not yet a member")
 
 	require.True(t, p.AcceptInvite(user.UserId))
-	require.Equal(t, []string{"party", "leave:@2", "auto off", "follow", "online", "followers off"}, keys(), "a member may not invite")
+	require.Equal(t, []string{"party", "leave:@2", "auto off", "gold split:@2"}, keys(), "a member may not invite, and may split the gold")
 
 	p.Disband()
 	partyOf(t, user.UserId, 2)
-	require.Equal(t, []string{"party", "invite", "leave:@1", "auto off", "follow", "online", "followers off"}, keys(), "the leader invites Cordelia")
-	for _, it := range moreLevel(t, interactCtx(user, room), buttons.GroupPeople) {
+	require.Equal(t, []string{"party", "invite", "leave:@1", "auto off", "kick", "promote", "loot", "disband:@1"}, keys(), "the leader invites Cordelia")
+	require.Equal(t, people, moreKeys(t, user, room, buttons.GroupPeople), "People never changes with the party")
+	for _, it := range moreLevel(t, interactCtx(user, room), buttons.GroupParty) {
 		require.NotEmpty(t, it.Aria, it.Key)
 	}
 }
@@ -131,17 +138,16 @@ func TestPeople_LeaveLeavesItsOwnParty(t *testing.T) {
 	require.Empty(t, peopleItem(t, interactCtx(user, room), "leave:@2").Key, "and another button")
 }
 
-// People's own spoken words say the shortened switches whole.
+// Party's and People's own spoken words say the shortened switches whole.
 func TestPeople_TheGroupSpeaksWholeWords(t *testing.T) {
 	user, room := peopleScene(t)
 	partyOf(t, user.UserId, 2)
+	said := map[string]string{}
 	for _, it := range moreLevel(t, interactCtx(user, room)) {
-		if it.Key == buttons.GroupPeople {
-			require.Equal(t, "People: party list, leave party, auto-assist on, follow, who's online, followers on", it.Aria)
-			return
-		}
+		said[it.Key] = it.Aria
 	}
-	t.Fatal("no People")
+	require.Equal(t, "Party: party list, leave party, auto-assist on, kick, promote, loot: anyone, disband", said[buttons.GroupParty])
+	require.Equal(t, "People: follow, who's online, followers on", said[buttons.GroupPeople])
 }
 
 // Every label is whole on the narrowest phone, the switch's state included.
@@ -156,10 +162,10 @@ func TestPeople_LabelsFitAPhone(t *testing.T) {
 func TestPeople_InviteListsWhoCanJoin(t *testing.T) {
 	user, room := peopleScene(t)
 	addPlayer(t, room)
-	require.Equal(t, []string{"party invite @2", "party invite @3"}, peopleLines(t, interactCtx(user, room), "invite"), "players only")
+	require.Equal(t, []string{"party invite @2", "party invite @3"}, peopleLines(t, interactCtx(user, room), buttons.GroupParty, "invite"), "players only")
 	other := parties.New(3)
 	t.Cleanup(func() { other.Disband() })
-	require.Equal(t, []string{"party invite @2"}, peopleLines(t, interactCtx(user, room), "invite"), "Cordelia has a party")
+	require.Equal(t, []string{"party invite @2"}, peopleLines(t, interactCtx(user, room), buttons.GroupParty, "invite"), "Cordelia has a party")
 
 	_, err := Party("invite @2", user, room, 0)
 	require.NoError(t, err)
@@ -173,7 +179,7 @@ func TestPeople_InviteListsWhoCanJoin(t *testing.T) {
 
 func TestPeople_FollowListsEveryoneSeen(t *testing.T) {
 	user, room := peopleScene(t)
-	require.Equal(t, []string{"follow #100", "follow @2"}, peopleLines(t, interactCtx(user, room), "follow"))
+	require.Equal(t, []string{"follow #100", "follow @2"}, peopleLines(t, interactCtx(user, room), buttons.GroupPeople, "follow"))
 	require.Empty(t, peopleItem(t, interactCtx(user, room), "unfollow").Key)
 
 	_, err := Follow("@2", user, room, 0)
@@ -191,7 +197,7 @@ func TestPeople_FollowListsEveryoneSeen(t *testing.T) {
 		consider = append(consider, "follow "+c.ref)
 	}
 	require.Len(t, consider, 2, "premise: both are figures")
-	require.Equal(t, consider, peopleLines(t, interactCtx(user, room), "follow"))
+	require.Equal(t, consider, peopleLines(t, interactCtx(user, room), buttons.GroupPeople, "follow"))
 	for _, it := range moreLevel(t, interactCtx(user, room), buttons.GroupPeople, "follow") {
 		require.True(t, strings.HasPrefix(it.Label, "Figure"), it.Label)
 	}
@@ -346,7 +352,7 @@ func TestPeople_FollowListsSomeoneWithFollowersOff(t *testing.T) {
 	bob := users.GetByUserId(2)
 	bob.Character.FollowersOff = true
 	t.Cleanup(func() { bob.Character.FollowersOff = false })
-	require.Contains(t, peopleLines(t, interactCtx(user, room), "follow"), "follow @2")
+	require.Contains(t, peopleLines(t, interactCtx(user, room), buttons.GroupPeople, "follow"), "follow @2")
 }
 
 func TestPeople_InAFightFollowIsGone(t *testing.T) {
@@ -354,9 +360,13 @@ func TestPeople_InAFightFollowIsGone(t *testing.T) {
 	partyOf(t, user.UserId, 2)
 	fight(t, user)
 	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateCombat, Deck: uprightDeck}
-	keys := []string{}
-	for _, it := range moreLevel(t, ctx, buttons.GroupPeople) {
-		keys = append(keys, it.Key)
+	keys := func(group string) []string {
+		out := []string{}
+		for _, it := range moreLevel(t, ctx, group) {
+			out = append(out, it.Key)
+		}
+		return out
 	}
-	require.Equal(t, []string{"party", "leave:@1", "auto off", "online", "followers off"}, keys)
+	require.Equal(t, []string{"online", "followers off"}, keys(buttons.GroupPeople))
+	require.Equal(t, []string{"party", "auto off"}, keys(buttons.GroupParty), "leaving and the leader's tools wait for the fight to end")
 }
