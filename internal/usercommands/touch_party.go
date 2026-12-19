@@ -33,8 +33,8 @@ func inParty(u *users.UserRecord) bool {
 	return p != nil && p.IsMember(u.UserId)
 }
 
-// onePartyItem is Accept, Decline or Leave while shows holds for the player.
-// It acts on that party only: its key names the party's leader and its press
+// onePartyItem is Accept, Decline, Leave, Disband or Split gold while shows
+// holds for the player. It acts on that party only: its key names the party's leader and its press
 // check holds the party, so a tap never acts on another one that came since.
 func onePartyItem(word, label, aria string, shows func(p *parties.Party, id int) bool) func(*interactScan) (buttons.Item, bool) {
 	return func(s *interactScan) (buttons.Item, bool) {
@@ -101,7 +101,9 @@ func ledParty(u *users.UserRecord) *parties.Party {
 type memberVerb struct{ word, label, aria, each string }
 
 var (
-	kickVerb    = memberVerb{`kick`, `Kick`, `Remove someone from the party`, `Kick %s from the party`}
+	// kickVerb is Kick, by party kick.
+	kickVerb = memberVerb{`kick`, `Kick`, `Remove someone from the party`, `Kick %s from the party`}
+	// promoteVerb is Promote, by party promote.
 	promoteVerb = memberVerb{`promote`, `Promote`, `Make someone else the party leader`, `Make %s the party leader`}
 )
 

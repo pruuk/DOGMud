@@ -19,6 +19,7 @@ func PartyFightingText(doing string) string {
 	return `You can't ` + doing + ` while someone in the party is fighting.`
 }
 
+// PartyFighting sends PartyFightingText as a refusal.
 func PartyFighting(to Recipient, doing string) { send(to, PartyFightingText(doing)) }
 
 func NotInGuild(to Recipient)                    { send(to, NotInGuildText()) }
