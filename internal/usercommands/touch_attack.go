@@ -7,6 +7,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/state"
 )
 
@@ -318,7 +319,8 @@ func (s *attackScan) movesLevel() (buttons.LevelFace, bool) {
 // moveItem is one move of the moves level (K8), built here, not by
 // selTapItem, since its shape is its own (P2: no long press). A move with
 // no rule (no aim) runs bare; throw opens the pick of what can be thrown
-// (S8). In a fight an aimed move named at its target (fire) reads its
+// (S8), and is dim with nobody to hit (throwCanLand). In a fight an aimed
+// move named at its target (fire) reads its
 // selection and names its default, the combat target, bound to it at full
 // sight (S7); a melee move reads none and runs bare, as typed it keeps the
 // target (S6). Out of a fight an aimed move opens a pick of what it may be
@@ -327,8 +329,8 @@ func (s *attackScan) movesLevel() (buttons.LevelFace, bool) {
 // refused, and a move with nobody to aim at is one (owner report 12-07).
 // That reads a count of the list, never a selection, since a move cell's
 // face reads it each round (moveProvider.Face, P4). dim is the special-move
-// timer's (K7); the item is dim when either holds. A move with no rule and
-// throw never dim for want of a target.
+// timer's (K7); the item is dim when either holds. A move with no rule
+// never dims for want of a target.
 func (s *attackScan) moveItem(m actions.PlayerMove, dim bool) buttons.Item {
 	it := buttons.Item{Key: m.Verb, Label: m.Label, Dim: dim, Line: m.Verb}
 	r := moveRule(m)
@@ -336,6 +338,7 @@ func (s *attackScan) moveItem(m actions.PlayerMove, dim bool) buttons.Item {
 	case r == nil:
 	case r.kind == tkThrowable:
 		it.Line, it.Opens, it.Sub = ``, true, m.Verb
+		it.Dim = dim || !s.throwCanLand()
 	case s.combat:
 		// Only a named move's default names anyone (dfCombatTargetNamed); a
 		// melee move's (dfGameAims) is bare, so it builds no list.
@@ -351,6 +354,27 @@ func (s *attackScan) moveItem(m actions.PlayerMove, dim bool) buttons.Item {
 		it.Dim = true
 	}
 	return it
+}
+
+// throwCanLand reports whether the player knows of someone here a throw would
+// hit (owner ruling 2026-12-09: lit only with "a valid target to chuck it
+// at"), so a lit Throw never gives away a creature the player does not
+// see. Out of a fight it is the melee moves' rule, a figure made out at
+// shapes or better. In one it is the creature the player fights, or one
+// fighting them, that a throw strikes (throwHits), even in the dark; else a
+// creature seen clearly. Another player is never a target, and a shape that
+// may be one does not count in a fight.
+func (s *interactScan) throwCanLand() bool {
+	if !s.combat {
+		return s.countOf(foeKey) > 0
+	}
+	c := s.user.Character
+	for _, ref := range append([]state.ActorRef{c.CurrentCombatTarget()}, c.Attackers()...) {
+		if m := mobs.GetInstance(ref.MobInstanceId); throwHits(m) && m.Character.RoomId == s.room.RoomId {
+			return true
+		}
+	}
+	return s.countOf(candKey{kind: tkFoe, need: messaging.SightFull}) > 0
 }
 
 // aimNeed is the sight a move's target pick needs, read from the move
