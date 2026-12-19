@@ -384,7 +384,7 @@ above in its place, rather than one button that opens them.
 that only groups actions and holds one is replaced by it, "and continue to roll up if it is the
 only option"; a middle menu that is the only choice is skipped. A menu that asks who or what
 stays, even with one choice: "Each is a real decision". Any menu this spec adds follows the
-rule. Plan: `docs/superpowers/plans/2026-12-18-touch-roll-up-menus.md`.
+rule. Plan: `docs/superpowers/plans/completed/2026-12-18-touch-roll-up-menus.md`.
 
 ## 5. Mockups
 

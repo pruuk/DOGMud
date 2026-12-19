@@ -1,5 +1,5 @@
 // Package follow is the one engine for everyone who moves because someone
-// else did (follow unification spec, docs/superpowers/specs/
+// else did (follow unification spec, docs/superpowers/specs/completed/
 // 2026-12-14-follow-unification-design.md). F1a steps kinds follow and
 // party; the other kinds are listed but keep their old movers until F2-F4.
 package follow
