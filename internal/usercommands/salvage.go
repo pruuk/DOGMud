@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/events"
@@ -221,19 +222,6 @@ func startCorpseSalvage(user *users.UserRecord, room *rooms.Room, corpse rooms.C
 
 // NOTE: Salvage resolution happens in hooks/NewRound_UserRoundTick.go resolveSalvage()
 
-// salvageableSource reports whether Character.FindItem's source label describes
-// an item the character is CARRYING rather than wearing or wielding.
-//
-// The labels come from Character.FindItem: "in your backpack", "in your
-// bandolier", and the equipment-slot names ("wielded", "offhand", "arm 3" to
-// "arm 6", and the wearable slots). Anything carried can be salvaged;
-// anything equipped must be removed first.
-//
-// ⚠️ The component bag is absent from this list because Character.FindItem does
-// not search c.ComponentItems at all -- a crafted is_component item auto-routed
-// there cannot even be NAMED by this command. That is a FindItem gap rather
-// than a salvage one, and it is filed separately; actions.salvageItem already
-// searches all three containers, so closing it there is enough.
 // boughtCopyFirst swaps a found quest copy (#940) for an ordinary copy of
 // the same item that one of the let-go lookups finds (a handle or an
 // explicit count keeps the quest copy, as there). A command that names its
@@ -251,10 +239,10 @@ func boughtCopyFirst(name string, found items.Item, finders ...func(string) (ite
 	return found
 }
 
-func salvageableSource(source string) bool {
-	switch source {
-	case "in your backpack", "in your bandolier":
-		return true
-	}
-	return false
+// salvageableSource reports whether where, the place Character.FindItem says
+// an item is in, is one salvage takes from: the backpack or the bandolier. A
+// worn or wielded item must be removed first. The component bag is left out:
+// a name never reaches it (FindItem), so a handle does not either.
+func salvageableSource(where string) bool {
+	return where == characters.InBackpack || where == characters.InBandolier
 }

@@ -547,38 +547,22 @@ func (c *Character) FindOnBody(itemName string) (items.Item, bool) {
 	return items.Item{}, false
 }
 
-// FindItem searches backpack and equipped items as a single pool for
-// disambiguation. Returns the item, a source description, and whether found.
+// The words FindItem says a carried item is in (its source), the same for a
+// name and for a handle: look prints them ("You look at the Firebomb in your
+// bandolier:") and salvage takes only an item in the first two.
+const (
+	InBackpack     = "in your backpack"
+	InBandolier    = "in your bandolier"
+	InComponentBag = "in your component bag"
+)
+
+// FindItem searches backpack, bandolier and equipped items as a single pool
+// for disambiguation. Returns the item, where it is (InBackpack and its
+// siblings, or the worn slot: "wielded", "worn - head"), and whether found. A
+// handle (items.ParseHandle) is read first, over the same pool and then the
+// component bag's contents, which a name never reaches.
 func (c *Character) FindItem(itemName string) (items.Item, string, bool) {
 	if itemName == "" {
-		return items.Item{}, "", false
-	}
-
-	// Handle-first: resolve an exact item instance by opaque handle (UUID)
-	// across all of the actor's OWN reachable collections (backpack, worn,
-	// bandolier, component-bag contents), or a copy of a pile
-	// (items.PileRef) in that order. Owner-scoped by construction.
-	if match, _, ok := c.handleMatch(itemName); ok {
-		for _, item := range c.Items {
-			if match(item) {
-				return item, "backpack", true
-			}
-		}
-		for _, item := range c.GetAllWornItems() {
-			if match(item) {
-				return item, "worn", true
-			}
-		}
-		for _, item := range c.PotionItems {
-			if match(item) {
-				return item, "bandolier", true
-			}
-		}
-		for _, item := range c.GetComponentBagContents() {
-			if match(item) {
-				return item, "components", true
-			}
-		}
 		return items.Item{}, "", false
 	}
 
@@ -591,13 +575,13 @@ func (c *Character) FindItem(itemName string) (items.Item, string, bool) {
 
 	for _, item := range c.Items {
 		if item.ItemId > 0 {
-			pool = append(pool, candidate{item, "in your backpack"})
+			pool = append(pool, candidate{item, InBackpack})
 		}
 	}
 
 	for _, item := range c.PotionItems {
 		if item.ItemId > 0 {
-			pool = append(pool, candidate{item, "in your bandolier"})
+			pool = append(pool, candidate{item, InBandolier})
 		}
 	}
 
@@ -638,6 +622,20 @@ func (c *Character) FindItem(itemName string) (items.Item, string, bool) {
 		}
 	}
 
+	if match, _, ok := c.handleMatch(itemName); ok {
+		for _, held := range pool {
+			if match(held.item) {
+				return held.item, held.source, true
+			}
+		}
+		for _, item := range c.ComponentItems {
+			if match(item) {
+				return item, InComponentBag, true
+			}
+		}
+		return items.Item{}, "", false
+	}
+
 	// Extract items for FindMatchIn
 	poolItems := make([]items.Item, len(pool))
 	for i, c := range pool {
@@ -653,7 +651,7 @@ func (c *Character) FindItem(itemName string) (items.Item, string, bool) {
 				return c.source
 			}
 		}
-		return "in your backpack"
+		return InBackpack
 	}
 
 	if fullMatch.ItemId != 0 {

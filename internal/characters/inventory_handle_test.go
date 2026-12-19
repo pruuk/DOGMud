@@ -46,7 +46,7 @@ func TestFindItem_HandleResolvesExactInstance(t *testing.T) {
 	if got.UUID.String() == item1.UUID.String() {
 		t.Fatalf("FindItem by handle: resolved item1, expected item2")
 	}
-	if src != "backpack" {
+	if src != InBackpack {
 		t.Fatalf("FindItem by handle: source = %q, want \"backpack\"", src)
 	}
 
@@ -84,13 +84,13 @@ func TestFindItem_HandleWornAndBandolierAndComponents(t *testing.T) {
 	}
 	c.Equipment.Weapon = worn
 
-	if got, src, found := c.FindItem(items.ItemHandleSigil + worn.UUID.String()); !found || got.UUID.String() != worn.UUID.String() || src != "worn" {
+	if got, src, found := c.FindItem(items.ItemHandleSigil + worn.UUID.String()); !found || got.UUID.String() != worn.UUID.String() || src != "wielded" {
 		t.Fatalf("worn handle: found=%v src=%q uuid=%s", found, src, got.UUID.String())
 	}
-	if got, src, found := c.FindItem(items.ItemHandleSigil + potion.UUID.String()); !found || got.UUID.String() != potion.UUID.String() || src != "bandolier" {
+	if got, src, found := c.FindItem(items.ItemHandleSigil + potion.UUID.String()); !found || got.UUID.String() != potion.UUID.String() || src != InBandolier {
 		t.Fatalf("bandolier handle: found=%v src=%q uuid=%s", found, src, got.UUID.String())
 	}
-	if got, src, found := c.FindItem(items.ItemHandleSigil + comp.UUID.String()); !found || got.UUID.String() != comp.UUID.String() || src != "components" {
+	if got, src, found := c.FindItem(items.ItemHandleSigil + comp.UUID.String()); !found || got.UUID.String() != comp.UUID.String() || src != InComponentBag {
 		t.Fatalf("components handle: found=%v src=%q uuid=%s", found, src, got.UUID.String())
 	}
 
@@ -154,7 +154,7 @@ func TestFindItemOrBagRef_TheBagByRefOnly(t *testing.T) {
 	c := &Character{ComponentItems: []items.Item{bagged}}
 
 	got, src, found := c.FindItemOrBagRef(bagged.ShorthandId())
-	if !found || got.UUID != bagged.UUID || src != "components" {
+	if !found || got.UUID != bagged.UUID || src != InComponentBag {
 		t.Fatalf("by ref: found=%v src=%q uuid=%s, want the bag item", found, src, got.UUID)
 	}
 	if _, _, found := c.FindItemOrBagRef("widget"); found {
@@ -190,7 +190,7 @@ func TestFindInComponents_APileRefAndTheOlderUUIDForm(t *testing.T) {
 	if got, found := c.FindInComponentsWhere(byUUID, func(items.Item) bool { return true }); found {
 		t.Fatalf("FindInComponentsWhere(@uuid) found %s: master never read a handle in the bag", got.UUID)
 	}
-	if got, src, found := c.FindItem(byUUID); !found || got.UUID != b.UUID || src != "components" {
+	if got, src, found := c.FindItem(byUUID); !found || got.UUID != b.UUID || src != InComponentBag {
 		t.Fatalf("FindItem(@uuid) = %v %q %s: it read the bag by handle on master", found, src, got.UUID)
 	}
 

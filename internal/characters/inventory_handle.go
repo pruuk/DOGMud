@@ -39,7 +39,7 @@ func (c *Character) FindItemOrBagRef(itemName string) (items.Item, string, bool)
 		return items.Item{}, "", false
 	}
 	if _, full := items.FindMatchIn(itemName, c.ComponentItems...); full.ItemId > 0 {
-		return full, "components", true
+		return full, InComponentBag, true
 	}
 	return items.Item{}, "", false
 }

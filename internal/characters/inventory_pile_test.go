@@ -27,7 +27,7 @@ func TestPileRef_FindsACopyOfItsOwnPile(t *testing.T) {
 	if boughtRef == questRef {
 		t.Fatalf("premise: two piles, two refs (%q)", boughtRef)
 	}
-	if got, src, ok := c.FindItem(boughtRef); !ok || got.UUID != bought1.UUID || src != "backpack" {
+	if got, src, ok := c.FindItem(boughtRef); !ok || got.UUID != bought1.UUID || src != InBackpack {
 		t.Fatalf("FindItem(bought pile) = %v %q %s, want the first bought copy", ok, src, got.UUID)
 	}
 	if got, ok := c.FindInBackpack(questRef); !ok || got.UUID != quest.UUID {

@@ -353,10 +353,15 @@ func Get(rest string, user *users.UserRecord, room *rooms.Room, flags events.Eve
 				label = "bandolier"
 			}
 
-			closeMatch, exactMatch := items.FindMatchIn(rest, *sourceItems...)
-			foundItem := exactMatch
-			if foundItem.ItemId == 0 {
-				foundItem = closeMatch
+			// A handle (the touch deck's Take out names a pile) is that item
+			// and never falls through to a name.
+			foundItem, _, isHandle := items.FindHandleIn(rest, *sourceItems, user.Character.SpoiledNow())
+			if !isHandle {
+				closeMatch, exactMatch := items.FindMatchIn(rest, *sourceItems...)
+				foundItem = exactMatch
+				if foundItem.ItemId == 0 {
+					foundItem = closeMatch
+				}
 			}
 
 			if foundItem.ItemId == 0 {
