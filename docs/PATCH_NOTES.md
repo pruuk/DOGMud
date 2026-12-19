@@ -1,5 +1,16 @@
 # DOGMud Patch Notes
 
+## 2026-12-19 (touch and bounties)
+
+- On the touch controls, More now has Character: your status, skills,
+  cooldowns, mutations and kill stats, the open bounties and the leaderboard.
+- bounty list and bounty show read in plain words and fit a phone. They say
+  who pays, what you earn, and whether the bounty stands or will run out.
+- You can list one faction's bounties by its name: bounty list thornwall
+  guards. Put mob or player first to narrow it further.
+- bounty show takes the number with or without its #.
+- The leaderboard is no longer empty for the first minutes of a new server.
+
 ## 2026-12-19 (party)
 
 - On the touch controls, More now has Party, and the party buttons moved
