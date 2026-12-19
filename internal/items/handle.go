@@ -72,18 +72,19 @@ func (h Handle) Matches(itm Item, spoiled func(Item) bool) bool {
 	return spoiled != nil && StackKey(itm, spoiled(itm)) == h.PileKey
 }
 
-// FindHandleIn is the item of list the item handle s names, for a holder
-// with no spoiled test (storage, users.Storage.FindItem, whose slots the
-// touch deck's Take out names by "@<uuid>"). isHandle reports whether s is a
+// FindHandleIn is the item of list the item handle s names. spoiled is the
+// holder's spoiled test, nil for a holder with none (storage,
+// users.Storage.FindItem, whose slots the touch deck's Take out names by
+// "@<uuid>"), which then finds nothing by a pile ref (Matches). isHandle reports whether s is a
 // handle at all; when it is, the caller looks no further, so a handle is
-// never read as a name. A pile ref finds nothing here (Matches with nil).
-func FindHandleIn(s string, list []Item) (itm Item, found, isHandle bool) {
+// never read as a name.
+func FindHandleIn(s string, list []Item, spoiled func(Item) bool) (itm Item, found, isHandle bool) {
 	h, ok := ParseHandle(s)
 	if !ok {
 		return Item{}, false, false
 	}
 	for _, it := range list {
-		if h.Matches(it, nil) {
+		if h.Matches(it, spoiled) {
 			return it, true, true
 		}
 	}

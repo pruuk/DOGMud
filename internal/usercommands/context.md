@@ -1407,7 +1407,8 @@ line; nil where the caller builds lines or the pick opens a level).
 candidates), `def` (the default, or nil) and `bare` (the tap sends the bare
 line). Rules are package vars (`ruleTalk`, `ruleConsider`, `ruleLook`,
 `ruleGet`, `ruleLoot`, `ruleCorpse`, `ruleContainer`, `ruleLock`,
-`ruleRecipient`, `ruleMark`, `ruleFollow`, `ruleInvite`, `ruleDisenchant`, `ruleBackpack`, `ruleAttack`,
+`ruleRecipient`, `ruleMark`, `ruleFollow`, `ruleInvite`, `ruleDisenchant`, `ruleBackpack`,
+`ruleDealable`, `ruleAttack`,
 `ruleSwitch`, `ruleTaunt`) or built by a constructor for a family
 (`spellRule`, `moveRule` over `moveRules`, `enchantRule`,
 `containerContentRule`).
@@ -1443,8 +1444,15 @@ line). Rules are package vars (`ruleTalk`, `ruleConsider`, `ruleLook`,
 - `tkContainerContent`: the items in the container `param`.
 - `tkLock`: the locks on visible containers and known exits (`lockTarget`).
 - `tkCarried`: the backpack.
+- `tkDealable`: what a merchant can be shown, sold or appraised: the pack, the
+  bandolier, then the component bag (`ruleDealable`, plan 3b-2b).
 - `tkThrowable`: `actions.CarriedThrowables`.
-- `tkIdentifiable`: identify's pools (`identifyPools`).
+- `tkIdentifiable`: what identify reads, in every place. Where `tkCarried`,
+  `tkDealable`, `tkIdentifiable`, `tkStorable`, `tkFood` and `tkPotion` look is
+  stated once, in `itemReach` (an `itemPlace` is a name and what is held
+  there); `takesHeld` is what each takes and `heldCheck` its press check. To
+  add an item list, add its row there and its commands to `reachCommands`
+  (`touch_reach_test.go`), which runs them in every place.
 - `tkWornSlot`: the worn items an enchant of target type `param` may take
   (`buildSlotCandidates`).
 - `tkStorable`: what storage add stores (`storageTakes`), the pack then the
@@ -1565,9 +1573,13 @@ These register providers beside their commands, as Interact does.
   aimed move (a `moveRule` other than Throw's) with nothing listed here at
   its sight (`countOf` zero, so pitch dark too) is dim and presses bare,
   refused as typed (owner report 2026-12-07 under the 12-05 ruling, P6). A
-  move with no rule (venom-coat, cocoon) and Throw never dim for it. Every
+  move with no rule (venom-coat, cocoon) never dims for it. Throw dims with
+  nobody to hit (`throwCanLand`, plan 3b-2b): out of a fight nobody the
+  player makes out (`tkFoe`'s list, so a lit Throw never gives away a hidden
+  creature), in one no creature the blast would strike (`throwHits`,
+  `throw.go`) that fights them, or that they see clearly. Every
   move cell and moves level item also dims while the special-move timer runs
-  (K7); in a fight only the timer dims them.
+  (K7); in a fight only the timer dims them, and Throw with nobody to hit.
 - `touch_combat_context.go`: `contextProvider` (the three contextual cells,
   kind `contextual`): `planContext` ranks Cancel, Taunt, Assist and a healing
   potion (`actions.FirstHealingPotion`), and `actingProvider` is Cancel's
@@ -1665,7 +1677,7 @@ These register providers beside their commands, as Interact does.
   (`actions.HelpSingleMobAllowed`) for a helpful one, the corpses
   `raiseTakes` accepts (`actions.FindRaiseCorpse` by `corpse!<serial>`) for
   a raise, every pool identify reads by ref (`Character.FindItemOrBagRef`,
-  the component bag included, owner ruling 2026-12-05: `identifyPools`) for
+  the component bag included, owner ruling 2026-12-05: `itemReach`) for
   identify. In `touch_cast.go`: `spellTap` is a spell button's tap and reads
   the iterator only (`oneHostileRef`, `countOf`, `oneRaisable`,
   `holdsAnItem`), since the face asks it; `targets` (the spell's
@@ -1706,9 +1718,9 @@ labels (`actions.VisibleLabels`).
 | `touch_interact.go` | the provider, `interactActions`, `interactScan` (the build's scan, its selector caches and memos), `lineFor`; look (`ruleLook`: Look's long level, shown only when something is listed), talk (`ruleTalk`, via `conversation.TopicsFor`), consider (`ruleConsider`: every figure below clear sight, B40), search |
 | `touch_interact_floor.go` | get, loot, corpse and container (`ruleGet`, `ruleLoot`, `ruleCorpse`, `ruleContainer`): `creatureCorpse` (below clear sight every corpse reads alike and gets a creature corpse's rows, B41), `lootable`, `corpseActions`, `containerContents` |
 | `touch_interact_locks.go` | open, give, steal and plant (`ruleLock`, `ruleBackpack`, `ruleRecipient`, `ruleMark`): `lockActions` (Unlock, Pick lock with `findLockpicks`, Lock, Defuse with `actions.DefuseMinRank` and `actions.FindDisarmKit`; Open lists the lock first, then its verbs), `quoteName`, `thief` |
-| `touch_items.go` | the carried stacks (touch 3b-0a): `itemFace` (the one place a deck item face is built: the panel icon's name, type and subtype, the count, `Stack.Mark`), `pilesOf(s, rule)` (a rule's candidates by `items.Stacks` with `SpoiledNow`, or for storage's slots, `tkStored`, one pile a slot with its count; called only where a level's items are made, so the top build stacks nothing), `carriedPile` (its key is `items.Stack.Key`, the panel tile's key too, or a slot's stored UUID; `ref` is `items.PileRef`; `place` the first copy's place, "in your pack" by default; `holds` is `carriesPile`, `storesPile` for Put in, `inStorage` for Take out, `eatsPile` for Eat or drink, `quaffsPile` for Quaff), `pileLabel` (`targetLabel` plus inventory's marks by `markedListName`: "Iron Sword (quest gear)") and `pileItem` (key, label, face, an aria with the count and the place, `carriedPile.holds`). Storage's Put in and Take out (touch 3b-0a Task 8) list piles the same way. Sell, Appraise and Offer list one button per stack; Give's stack pick opens by the stack key; Plant lists the stacks under a mark. Every level whose press runs a pile's line stays open after a press (Sell, Appraise, Offer, Give's people under a pile, Plant's stacks under a mark), so pressing again acts on another copy. Every such line names the pile ("sell @pile:<key>"), so a copy is chosen when the line runs and two quick taps act on two copies, as typing twice would (owner ruling 2026-12-10). Disenchant stays one button per item (`ruleDisenchant`, `carries`) |
+| `touch_items.go` | the carried stacks (touch 3b-0a): `itemFace` (the one place a deck item face is built: the panel icon's name, type and subtype, the count, `Stack.Mark`), `pilesOf(s, rule)` (a rule's candidates by `items.Stacks` with `SpoiledNow`, or for storage's slots, `tkStored`, one pile a slot with its count; called only where a level's items are made, so the top build stacks nothing), `carriedPile` (its key is `items.Stack.Key`, the panel tile's key too, or a slot's stored UUID; `ref` is `items.PileRef`; `place` the first copy's place, "in your pack" by default; `holds` is `carriesPile`, `dealsPile` for Sell and Appraise, `storesPile` for Put in, `inStorage` for Take out, `eatsPile` for Eat or drink, `quaffsPile` for Quaff), `pileLabel` (`targetLabel` plus inventory's marks by `markedListName`: "Iron Sword (quest gear)") and `pileItem` (key, label, face, an aria with the count and the place, `carriedPile.holds`). Storage's Put in and Take out (touch 3b-0a Task 8) list piles the same way. Sell, Appraise and Offer list one button per stack, Sell and Appraise from the pack, the bandolier and the component bag (`ruleDealable`), Offer from the pack; Give's stack pick opens by the stack key; Plant lists the stacks under a mark. Every level whose press runs a pile's line stays open after a press (Sell, Appraise, Offer, Give's people under a pile, Plant's stacks under a mark), so pressing again acts on another copy. Every such line names the pile ("sell @pile:<key>"), so a copy is chosen when the line runs and two quick taps act on two copies, as typing twice would (owner ruling 2026-12-10). Disenchant stays one button per item (`ruleDisenchant`, `carries`) |
 | `touch_interact_trade.go` | shop, bank, storage, craft and forage: `shopShown` (sends nothing, unlike `actions.RefuseIfShopClosed`), `merchantsHere`, `dealer` (the room's one merchant mob, owner ruling R23; none when any merchant here is not clearly seen), `recipeItems`, `recipeHolds`, `lastCraftHere`, `craftLevel` (Disenchant's items by `ruleDisenchant`; an enchant's slot pick, `slotPickOpens` and `slotLevel` over `enchantRule`), `storageLevel` (List, Stow, Put in over `ruleStorable` with lines "storage add @pile:<key>", Take out over `ruleStored` with lines "storage remove @<uuid>"; both stay open), `actions.ForageableBiome` |
-| `touch_targets.go` | the target selector (plan 3d; see "Targets: start here" above): the rules, `selectFor`, `eachCandidate` and the face reads (`countOf`, `listed`, `oneHostileRef`, `oneRaisable`), the item helpers (`selTapItem`, `selPickItems`, `selPickLevel`, `offersMore`), `cellKey` (an item keeps its cell by ref, but a figure seen only as a shape by its `Figure #N` label, so a cell never relabels in a way that tells a player from a creature, B40), the press-time checks `carries`, `carriedAnywhere`, `findsItem` and `inContainer` over `poolHolds`, `carriesPile` (a stack button's: a copy of its pile is still in the pack, found by `FindInBackpack` reading the pile ref), `storesPile` (Put in's: storage add still stores a copy of its pile, through `storageFindAddable` and `storageTakes`), `inStorage` (Take out's: `Storage.FindItem` still finds its slot's handle), Recover's food and potions (plan 3b-1b: kinds `tkFood` and `tkPotion`, rules `ruleFood` and `rulePotion`, listed with a place each, `placePack` or `placeBandolier`, in the finder's own order: the pack then the bandolier for food, the bandolier then the pack for potions; `recoverTakes` is what the command takes, `actions.EatTakes` or `actions.QuaffTakes`; the press checks `eatsPile` and `quaffsPile` find the pile as the line will, through `actions.FindFood` and `actions.FindPotion`), and `wornHolds` and `bothHold` for the enchant slot pick, `lockTarget` and `holdsKey` (over `keyFor`, the test unlock and lock use), and the spell targets; the room nouns in Look's list (3n: `nounCandidate`, `namedFigures`, `hasNoun`) |
+| `touch_targets.go` | the target selector (plan 3d; see "Targets: start here" above): the rules, `selectFor`, `eachCandidate` and the face reads (`countOf`, `listed`, `oneHostileRef`, `oneRaisable`), the item helpers (`selTapItem`, `selPickItems`, `selPickLevel`, `offersMore`), `cellKey` (an item keeps its cell by ref, but a figure seen only as a shape by its `Figure #N` label, so a cell never relabels in a way that tells a player from a creature, B40), the press-time checks `carries`, `carriedAnywhere`, `findsItem` and `inContainer` over `poolHolds`, `carriesPile` (a stack button's: a copy of its pile is still in the pack, found by `FindInBackpack` reading the pile ref), `dealsPile` (Sell's and Appraise's: `actions.FindToSell` still finds a copy), `storesPile` (Put in's: storage add still stores a copy of its pile, through `storageFindAddable` and `storageTakes`), `inStorage` (Take out's: `Storage.FindItem` still finds its slot's handle), Recover's food and potions (plan 3b-1b: kinds `tkFood` and `tkPotion`, rules `ruleFood` and `rulePotion`, listed with a place each, `placePack` or `placeBandolier`, in the finder's own order: the pack then the bandolier for food, the bandolier then the pack for potions; `recoverTakes` is what the command takes, `actions.EatTakes` or `actions.QuaffTakes`; the press checks `eatsPile` and `quaffsPile` find the pile as the line will, through `actions.FindFood` and `actions.FindPotion`), and `wornHolds` and `bothHold` for the enchant slot pick, `lockTarget` and `holdsKey` (over `keyFor`, the test unlock and lock use), and the spell targets; the room nouns in Look's list (3n: `nounCandidate`, `namedFigures`, `hasNoun`) |
 
 ### Menus of one option (#1044)
 

@@ -66,11 +66,17 @@ func revalidateThrowItem(char *characters.Character, snapshot items.Item, locati
 	return items.Item{}, false
 }
 
+// throwHits reports whether a throw strikes mob: a live creature
+// mobs.CheckPlayerHarm lets a player harm.
+func throwHits(mob *mobs.Mob) bool {
+	return mob != nil && !mobs.CheckPlayerHarm(mob).Blocked()
+}
+
 func stageThrowTargets(room *rooms.Room) []stagedThrowTarget {
 	targets := make([]stagedThrowTarget, 0)
 	for _, instanceID := range room.GetMobs(rooms.FindAll) {
 		mob := mobs.GetInstance(instanceID)
-		if mob == nil || mobs.CheckPlayerHarm(mob).Blocked() {
+		if !throwHits(mob) {
 			continue
 		}
 		targets = append(targets, stagedThrowTarget{instanceID: instanceID, mob: mob})
@@ -83,7 +89,7 @@ func revalidateThrowTarget(room *rooms.Room, staged stagedThrowTarget, liveIDs m
 		return nil
 	}
 	mob := mobs.GetInstance(staged.instanceID)
-	if mob == nil || mob != staged.mob || mob.Character.RoomId != room.RoomId || mobs.CheckPlayerHarm(mob).Blocked() {
+	if !throwHits(mob) || mob != staged.mob || mob.Character.RoomId != room.RoomId {
 		return nil
 	}
 	return mob

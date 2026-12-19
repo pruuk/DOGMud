@@ -1190,8 +1190,9 @@ handle: `@<uuid>` names one item, `@pile:<key>` (`PileRefPrefix`,
 `ParseHandle(s)` returns a `Handle{UUID, Pile, PileKey}`; `IsHandle(s)`
 reports either form. `Handle.Matches(itm, spoiled)` tests one item, spoiled
 being the holder's spoiled test (a holder with none, nil, reads no pile ref).
-`FindHandleIn(s, list)` is the lookup for a holder with no spoiled test
-(`users.Storage.FindItem`): a pile ref there is a handle that finds nothing.
+`FindHandleIn(s, list, spoiled)` is the lookup in one list: `get ... from`
+passes the character's spoiled test; storage (`users.Storage.FindItem`) has
+none and passes nil, so a pile ref there is a handle that finds nothing.
 The character's finders read it through `characters.(*Character).handleMatch`.
 
 ### Carry Capacity & Encumbrance

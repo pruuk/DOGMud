@@ -42,12 +42,12 @@ func TestHandleMatches(t *testing.T) {
 	assert.False(t, pile.Matches(a, func(Item) bool { return true }), "the spoiled split is the holder's")
 	assert.False(t, pile.Matches(a, nil), "a holder with no spoiled test reads no pile")
 
-	got, found, isHandle := FindHandleIn(ItemHandleSigil+b.UUID.String(), []Item{a, b})
+	got, found, isHandle := FindHandleIn(ItemHandleSigil+b.UUID.String(), []Item{a, b}, nil)
 	assert.True(t, found && isHandle)
 	assert.Equal(t, b.UUID, got.UUID)
-	_, found, isHandle = FindHandleIn(PileRef(StackKey(a, false)), []Item{a, b})
+	_, found, isHandle = FindHandleIn(PileRef(StackKey(a, false)), []Item{a, b}, nil)
 	assert.True(t, isHandle)
 	assert.False(t, found, "storage reads no pile ref")
-	_, _, isHandle = FindHandleIn("widget", []Item{a, b})
+	_, _, isHandle = FindHandleIn("widget", []Item{a, b}, nil)
 	assert.False(t, isHandle)
 }

@@ -169,7 +169,7 @@ func firstMerchantInRoom(room *rooms.Room) (*mobs.Mob, *shops.ShopInventory) {
 
 func sellNamed(seller Actor, room *rooms.Room, itemName string, quantity int) SellResult {
 	char := seller.GetCharacter()
-	probe, found := sellFindItemInChar(char, itemName)
+	probe, found := FindToSell(char, itemName)
 	if !found {
 		if seller.IsPlayer() {
 			refusal.NotCarrying(seller, itemName)
@@ -182,7 +182,7 @@ func sellNamed(seller Actor, room *rooms.Room, itemName string, quantity int) Se
 		}
 		return SellResult{Reason: SellStopRejected}
 	}
-	// sellFindItemInChar prefers a copy that is not quest gear, so the probe
+	// FindToSell prefers a copy that is not quest gear, so the probe
 	// is quest gear only when every match is (#940).
 	if probe.IsQuestGiven() {
 		if seller.IsPlayer() {
@@ -208,7 +208,7 @@ func sellNamed(seller Actor, room *rooms.Room, itemName string, quantity int) Se
 		soldName := probe.GetSpec().Name
 		soldId := probe.ItemId
 		soldBauble := probe.IsBauble()
-		if next, ok := sellFindItemInChar(char, itemName); ok {
+		if next, ok := FindToSell(char, itemName); ok {
 			// Only quest gear left (#940): `sell all cudgel` sold every
 			// other copy and keeps this one, as a completed sale.
 			if next.IsQuestGiven() && out.Sold > 0 {
@@ -304,7 +304,7 @@ func sellOneToMerchant(seller Actor, itemName string, room *rooms.Room,
 	awardProgression bool) (soldValue int, res SellStopReason) {
 
 	char := seller.GetCharacter()
-	item, found := sellFindItemInChar(char, itemName)
+	item, found := FindToSell(char, itemName)
 	if !found {
 		return 0, SellStopNoItem
 	}
@@ -449,12 +449,14 @@ func notifySaleToQuests(seller Actor, item items.Item, mob *mobs.Mob) {
 	questengine.NotifyCommand(u, room.RoomId, "sell", questengine.TargetItem(item.ItemId).WithMob(mob))
 }
 
-// sellFindItemInChar searches backpack → potions → components for a match.
+// FindToSell is the copy sell takes for name: it searches the backpack, the
+// bandolier, then the component bag. The touch deck's Sell press check reads
+// it too.
 // Each search prefers a copy that is not quest gear (#940,
 // characters.FindInBackpackToLetGo): `sell cudgel` with a bought cudgel and
 // the one a quest gave sells the bought one. Only when every copy is quest
 // gear does it come back, for QuoteSale to refuse.
-func sellFindItemInChar(char *characters.Character, name string) (items.Item, bool) {
+func FindToSell(char *characters.Character, name string) (items.Item, bool) {
 	item, found := char.FindInBackpackToLetGo(name)
 	if !found {
 		item, found = char.FindInPotionsToLetGo(name)

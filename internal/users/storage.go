@@ -76,7 +76,7 @@ func (s *Storage) FindItem(itemName string) (items.Item, bool) {
 		reps = append(reps, slot.Item)
 	}
 
-	if itm, found, isHandle := items.FindHandleIn(itemName, reps); isHandle {
+	if itm, found, isHandle := items.FindHandleIn(itemName, reps, nil); isHandle {
 		return itm, found
 	}
 
