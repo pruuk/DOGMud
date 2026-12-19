@@ -269,6 +269,13 @@ differ):
   3b-1c-3, the leader's tools and Split gold for any member. On the buttons Auto-assist
   reads "Auto: on" and Followers reads "Fol: on" (owner 2026-12-18), since the full words
   lose their on or off at six characters a line.
+- **Party has its own menu** (owner 2026-12-18, "B sounds good"): More's level is
+  Character, Companions, Recover, Party, People, Stealth, Hint, Help. Party holds every
+  party button; People keeps Follow, Unfollow, Assist, Who's online and Followers.
+  **Disband asks first**, typed too (owner 2026-12-18, "yes, it should").
+- **The party and fights** (owner 2026-12-19, "while anyone is fighting"): Kick, Promote,
+  Loot and Disband wait until nobody in the party fights, and Leave until your own fight
+  ends, typed or tapped. A companion's fight counts as its owner's.
 
 ## 3. Plan 3b-2: Character and Items
 
@@ -368,7 +375,7 @@ in the room (F13), not something the player carries, so it has no place in Items
 ## 4. Plan 3b-3: wide decks
 
 After the phone's six columns, a wide deck's free and combat states place More's groups in
-a fixed order: Character, Companions, Recover, People, Stealth, Help (R8, amended by
+a fixed order: Character, Companions, Recover, Party, People, Stealth, Help (R8, amended by
 Companions; Items already has its own cell), each only when it has something. More holds only the groups not
 brought up, and goes when all are (its cell stays blank, P9). The groups stay in a fight
 (P9). Remaining cells take the contextual buttons (free: dropped buffs, Hint under the
@@ -440,6 +447,9 @@ do our due diligence."
 | Typed dismiss with two companions of one name and no live creature | dismiss 2.<name> removed the first record (both have instance id 0) | It removes the record its name found (owner 2026-12-12: "yes, this fix is needed") | 3b-1b |
 | dismiss asks first | It acted at once | It asks a yes/no question that says what happens to the companion's gear; Yes dismisses, No or Enter keeps it; typed and on the buttons alike (owner 2026-12-12: "dismiss also destroys any gear on that companion, so we need to be cautious. B", then "Both ask") | 3b-1b |
 | dismiss in a fight | Allowed | Refused, "You can't do that while fighting.", as no question can open in a fight (owner 2026-12-12: "Not in a fight") | 3b-1b |
+| party disband asks first | It acted at once | It asks Yes or No; No or Enter keeps the party; typed and on the buttons alike (owner 2026-12-18) | 3b-1c-3 |
+| party kick, promote, loot (a change) and disband while anyone in the party fights | Allowed | Refused, typed or tapped (owner 2026-12-19: "while anyone is fighting") | 3b-1c-3 |
+| party leave during your own fight | Allowed | Refused, typed or tapped (owner 2026-12-19) | 3b-1c-3 |
 
 Everything else in this spec adds buttons that send the typed commands as they are; no
 other command's own behaviour changes.

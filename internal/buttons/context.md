@@ -204,7 +204,7 @@ plan 3b gives it away without a layout change.
 which states show a cell; the Interact role's cell is empty asleep, since
 typed play shows a sleeper nothing of the room (owner ruling R22).
 R22 applies to More the same way (plan 3b-1a): More's level keys are
-`GroupCharacter`, `GroupCompanions`, `GroupRecover`, `GroupPeople`,
+`GroupCharacter`, `GroupCompanions`, `GroupRecover`, `GroupParty`, `GroupPeople`,
 `GroupStealth` (groups), `GroupHint` and `GroupHelp` (buttons of their own,
 amendment M2), and `moreGroupShown(state, group)` shows asleep only
 Character, Recover, Hint and Help, which read nothing of the room.

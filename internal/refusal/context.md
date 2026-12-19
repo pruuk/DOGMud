@@ -78,6 +78,7 @@ Hints use the command colour: `hint` appends ` Try <ansi fg="command">x</ansi>.`
 | `NotInGuild` / `NotInGuildText` | You aren't in a guild. Try **guild create &lt;TAG&gt; &lt;name&gt;**. |
 | `NoCompanion` / `NoCompanionLine` | You have no companion travelling with you. |
 | `NotPartyLeader(u, "set the loot mode")` / `NotPartyLeaderText` | Only the party leader can set the loot mode. |
+| `PartyFighting(u, "kick anyone")` / `PartyFightingText` | You can't kick anyone while someone in the party is fighting. |
 | `NoPartyInvite` / `NoPartyInviteLine` | You have no party invitation to answer. |
 | `RecipientFull` / `RecipientFullLine` | They can't carry any more. |
 | `WhileBusy(u, "change equipment")` / `WhileBusyText` | You can't change equipment while you're busy. Try **cancel**. |
