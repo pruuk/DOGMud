@@ -89,6 +89,14 @@ func TestBountyReason_NamesTheFaction(t *testing.T) {
 	require.Equal(t, "He stole my pig", bountyReason(rows[1]))
 }
 
+// Who pays, when it is not a faction: in words, never as type and id.
+func TestBountyIssuerLabel_CreatureAndQuest(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	require.Equal(t, "Skeleton", bountyIssuerLabel(bounties.NPCIssuer(1)))
+	require.Empty(t, bountyIssuerLabel(bounties.NPCIssuer(987654)))
+	require.Equal(t, "a quest", bountyIssuerLabel(bounties.QuestIssuer(14)))
+}
+
 // A target whose account or creature is gone still reads in words.
 func TestBountyTargetName_NeverAnId(t *testing.T) {
 	t.Cleanup(seedAllRegistries())
@@ -158,6 +166,8 @@ func TestBounty_PlayersReadWordsStaffReadIds(t *testing.T) {
 	require.Contains(t, run(`list --all`), "faction:thornwall_g")
 	require.Contains(t, run(`list --all`), "withdrawn")
 	require.Contains(t, run(show), "faction:thornwall_guards")
+	require.Contains(t, run(`list --all`), "player:987654", "staff declare by id")
+	require.Contains(t, run(fmt.Sprintf(`show %d`, most)), "player:987654")
 }
 
 // A player who is not here is named by character, never by account: the
@@ -171,6 +181,14 @@ func TestBountyTargetName_OfflinePlayerByCharacter(t *testing.T) {
 	require.NoError(t, idx.Create())
 	require.NoError(t, idx.AddUser(7301, away.Username))
 	require.NoError(t, users.SaveUser(away))
+	save := filepath.Join(string(configs.GetFilePathsConfig().DataFiles), `users`, `7301.yaml`)
+	was, err := os.ReadFile(save)
+	require.NoError(t, err)
+	was = append(was, "# a new save would drop this line\n"...)
+	require.NoError(t, os.WriteFile(save, was, 0o644))
 	require.Equal(t, "Wrenna", bountyTargetName(knowledge.PlayerSubject(7301)))
+	now, err := os.ReadFile(save)
+	require.NoError(t, err)
+	require.Equal(t, string(was), string(now), "reading a name never writes the save")
 	require.Equal(t, "player:7301", bountyTargetLabel(knowledge.PlayerSubject(7301)), "staff declare and withdraw by id")
 }
