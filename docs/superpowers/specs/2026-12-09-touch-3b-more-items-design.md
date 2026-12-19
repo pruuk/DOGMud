@@ -322,8 +322,8 @@ three load-bearing rows re-read by hand):
 | salvage | yes | yes | no | refused ("remove that first") | `salvage.go:40-65, 254-259` (by `@` handle or pile ref too, since plan 3b-2b; #1030) |
 | get X from bandolier / bag | (the destination) | yes | yes | no | `get.go:321-383`; one item, straight to the pack; a preserved potion can rot and the player is told |
 
-The deck's own item lists today read the pack only for Give, Plant, Sell, Appraise and Offer
-(F16), though `sell` and `appraise` reach further.
+The deck's own item lists today read the pack only for Give, Plant and Offer, as those
+commands do. Sell and Appraise did too (F16) until plan 3b-2b.
 
 **Proposed actions by place** (an item shows only the actions that work for it):
 
@@ -365,11 +365,11 @@ Items level still fails the guard.
 but they are basically offensive potions. only needs to be lit if you have a valid
 grenade-style potion available AND the cooldown is available AND you have a valid target to
 chuck it at"): a throwable carried (pack or bandolier), the shared special-move cooldown
-ready, and a creature in the room for the blast to hit (`throw.go:69-78`, the targets the
-command stages; out of a fight, plan 3b-2b, someone here the player can make out; in a
+ready, and a creature in the room for the blast to hit (`stageThrowTargets`, the
+targets the command stages; out of a fight, plan 3b-2b, someone here the player can make out; in a
 fight, a creature fighting you or one you see clearly; so a lit Throw never gives away a
-hidden creature). Otherwise it is dim. This applies to Attack's Throw as built too, which
-today is "never dim for want of a target" (`touch_attack.go:330`). One helper says whether
+hidden creature). Otherwise it is dim. This applies to Attack's Throw as built too
+(never dim for want of a target until plan 3b-2b). One helper, `throwCanLand`, says whether
 a throw can land; Attack's Throw and Items' Throw both call it.
 
 **Quest gear in Items** (owner 2026-12-19, option A): Drop, Stash and Salvage are left off

@@ -167,8 +167,13 @@ func TestInteract_DealingFromTheBandolierAndTheBag(t *testing.T) {
 		hold(place, items.New(testSellItemId))
 		require.Equal(t, []string{"list", "sell", "buy", "appraise"}, keysOf(t, user, room, "shop"), place)
 		for _, step := range []string{"sell", "appraise"} {
-			hold(place, items.New(testSellItemId))
-			for _, it := range interactItems(t, user, room, "shop", step) {
+			sword := items.New(testSellItemId)
+			hold(place, sword)
+			_, pile := pileOf(user, sword)
+			listed := interactItems(t, user, room, "shop", step)
+			require.Len(t, listed, 1, "%s lists the one %s", step, place)
+			for _, it := range listed {
+				require.Equal(t, step+" "+pile, it.Line)
 				require.True(t, it.Holds(interactCtx(user, room)))
 				hold(``)
 				require.False(t, it.Holds(interactCtx(user, room)), "%s: the pile has gone", it.Aria)

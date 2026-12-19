@@ -1439,7 +1439,7 @@ func poolHolds(pool []items.Item, ref string) bool {
 // carriedAnywhere is the press-time check (B31) for an item quaff or throw
 // finds in either pool the player carries one in: the backpack or the potion
 // bandolier (drink.go:221-233, throw.go findThrowItem). carries checks the
-// backpack only, where give, plant and sell look.
+// backpack only, where give, plant and offer look.
 func carriedAnywhere(ref string) func(*buttons.Context) bool {
 	return func(ctx *buttons.Context) bool {
 		c := ctx.User.Character

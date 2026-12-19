@@ -89,7 +89,7 @@ func revalidateThrowTarget(room *rooms.Room, staged stagedThrowTarget, liveIDs m
 		return nil
 	}
 	mob := mobs.GetInstance(staged.instanceID)
-	if mob == nil || mob != staged.mob || mob.Character.RoomId != room.RoomId || mobs.CheckPlayerHarm(mob).Blocked() {
+	if !throwHits(mob) || mob != staged.mob || mob.Character.RoomId != room.RoomId {
 		return nil
 	}
 	return mob

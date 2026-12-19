@@ -9,6 +9,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
@@ -55,6 +56,25 @@ func TestAttack_ThrowInTheDark(t *testing.T) {
 	foe.Character.RoomId = here + 1
 	t.Cleanup(func() { room.AddMob(100); foe.Character.RoomId = here })
 	require.True(t, throwButton(t, user, room).Dim, "the one you fight is in another room")
+}
+
+// In the dark, where nobody is seen, either side of a fight lights Throw: a
+// creature attacking you while you fight someone else, and one you fight that
+// has not answered.
+func TestAttack_ThrowKnowsEitherSideOfAFight(t *testing.T) {
+	user, room := aimScene(t, aimDark)
+	forgetDeck(t, user)
+	throwableFlask(t, user)
+	fightWith(t, user, state.ActorRef{UserId: 2})
+	require.True(t, throwButton(t, user, room).Dim, "premise: only a player to fight")
+	foe := state.ActorRef{MobInstanceId: 100}
+	user.Character.CombatPhase.RecordInboundAttacker(foe)
+	require.False(t, throwButton(t, user, room).Dim, "a creature attacks you")
+
+	user.Character.CombatPhase = combatphase.NewMachine()
+	fight(t, user)
+	require.Empty(t, user.Character.Attackers(), "premise: it has not answered")
+	require.False(t, throwButton(t, user, room).Dim, "you fight a creature")
 }
 
 // The special-move timer greys Throw as it does every move, whoever is here.

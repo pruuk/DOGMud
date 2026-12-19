@@ -39,7 +39,7 @@ Issue: #779 (touch arc); #1030. Spec: `docs/superpowers/specs/2026-12-09-touch-3
 | F13 | The inventory panel's menu sends Look, Identify, Remove, Equip, a use command and Drop. It offers no Salvage and no Take out | `webclient-pure.html:4625-4735` |
 | F12 | A pile's key is 32 hex digits, one word, so it survives `get`'s word split and lowercasing | `internal/items/stacking.go` `StackKey` |
 
-**Dry run.** Every code block below was applied to the worktree on 2026-12-19 and is the code that ran: the whole suite passed (150 packages), lint found 0 issues, and 31 deliberate breaks each failed a test. The recorded deck changed in four places, all of them the name of a press check. Tasks 1 to 3 were also applied one at a time to a clean checkout, and each built and passed on its own. A skeptics review of this plan found 12 points; all were checked against the source and acted on. Not yet run: the isolated boot check, a phone page, the skeptics review of the finished work and the hands-on.
+**Dry run.** Every code block below was applied to the worktree on 2026-12-19 and is the code that ran: the whole suite passed (150 packages), lint found 0 issues, and 34 deliberate breaks each failed a test. The recorded deck changed in four places, all of them the name of a press check. Tasks 1 to 3 were also applied one at a time to a clean checkout, and each built and passed on its own. A skeptics review of this plan found 12 points; all were checked against the source and acted on. Not yet run: the isolated boot check, a phone page, the skeptics review of the finished work and the hands-on.
 
 ## What the player sees
 
@@ -264,8 +264,13 @@ func TestInteract_DealingFromTheBandolierAndTheBag(t *testing.T) {
 		hold(place, items.New(testSellItemId))
 		require.Equal(t, []string{"list", "sell", "buy", "appraise"}, keysOf(t, user, room, "shop"), place)
 		for _, step := range []string{"sell", "appraise"} {
-			hold(place, items.New(testSellItemId))
-			for _, it := range interactItems(t, user, room, "shop", step) {
+			sword := items.New(testSellItemId)
+			hold(place, sword)
+			_, pile := pileOf(user, sword)
+			listed := interactItems(t, user, room, "shop", step)
+			require.Len(t, listed, 1, "%s lists the one %s", step, place)
+			for _, it := range listed {
+				require.Equal(t, step+" "+pile, it.Line)
 				require.True(t, it.Holds(interactCtx(user, room)))
 				hold(``)
 				require.False(t, it.Holds(interactCtx(user, room)), "%s: the pile has gone", it.Aria)
@@ -618,6 +623,13 @@ diff --git a/internal/usercommands/touch_targets.go b/internal/usercommands/touc
 +
  // storesPile is the press-time check for a Put in button (B31): storage add
  // still stores a copy of the pile with stack key key, found as the line will
+@@ -1417,5 +1440,5 @@ func poolHolds(pool []items.Item, ref string) bool {
+ // finds in either pool the player carries one in: the backpack or the potion
+ // bandolier (drink.go:221-233, throw.go findThrowItem). carries checks the
+-// backpack only, where give, plant and sell look.
++// backpack only, where give, plant and offer look.
+ func carriedAnywhere(ref string) func(*buttons.Context) bool {
+ 	return func(ctx *buttons.Context) bool {
 @@ -1447,11 +1470,4 @@ func inContainer(name, ref string) func(*buttons.Context) bool {
  }
  
@@ -1230,6 +1242,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/combatphase"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
@@ -1276,6 +1289,25 @@ func TestAttack_ThrowInTheDark(t *testing.T) {
 	foe.Character.RoomId = here + 1
 	t.Cleanup(func() { room.AddMob(100); foe.Character.RoomId = here })
 	require.True(t, throwButton(t, user, room).Dim, "the one you fight is in another room")
+}
+
+// In the dark, where nobody is seen, either side of a fight lights Throw: a
+// creature attacking you while you fight someone else, and one you fight that
+// has not answered.
+func TestAttack_ThrowKnowsEitherSideOfAFight(t *testing.T) {
+	user, room := aimScene(t, aimDark)
+	forgetDeck(t, user)
+	throwableFlask(t, user)
+	fightWith(t, user, state.ActorRef{UserId: 2})
+	require.True(t, throwButton(t, user, room).Dim, "premise: only a player to fight")
+	foe := state.ActorRef{MobInstanceId: 100}
+	user.Character.CombatPhase.RecordInboundAttacker(foe)
+	require.False(t, throwButton(t, user, room).Dim, "a creature attacks you")
+
+	user.Character.CombatPhase = combatphase.NewMachine()
+	fight(t, user)
+	require.Empty(t, user.Character.Attackers(), "premise: it has not answered")
+	require.False(t, throwButton(t, user, room).Dim, "you fight a creature")
 }
 
 // The special-move timer greys Throw as it does every move, whoever is here.
@@ -1355,6 +1387,13 @@ diff --git a/internal/usercommands/throw.go b/internal/usercommands/throw.go
 +		if !throwHits(mob) {
  			continue
  		}
+@@ -84,5 +90,5 @@ func revalidateThrowTarget(room *rooms.Room, staged stagedThrowTarget, liveIDs m
+ 	}
+ 	mob := mobs.GetInstance(staged.instanceID)
+-	if mob == nil || mob != staged.mob || mob.Character.RoomId != room.RoomId || mobs.CheckPlayerHarm(mob).Blocked() {
++	if !throwHits(mob) || mob != staged.mob || mob.Character.RoomId != room.RoomId {
+ 		return nil
+ 	}
 diff --git a/internal/usercommands/touch_attack.go b/internal/usercommands/touch_attack.go
 --- a/internal/usercommands/touch_attack.go
 +++ b/internal/usercommands/touch_attack.go
@@ -1463,6 +1502,9 @@ Break the code one line at a time, run the package tests, and put the line back 
 - a throw counting protected creatures
 - a split stack said to be all in one place
 - identify's button ignoring the component bag
+- Throw in a fight reading only the one you fight
+- Throw in a fight reading only who fights you
+- Appraise listing the pack alone
 
 ## Task 5: docs
 
@@ -1488,13 +1530,19 @@ diff --git a/docs/PATCH_NOTES.md b/docs/PATCH_NOTES.md
 diff --git a/docs/superpowers/specs/2026-12-09-touch-3b-more-items-design.md b/docs/superpowers/specs/2026-12-09-touch-3b-more-items-design.md
 --- a/docs/superpowers/specs/2026-12-09-touch-3b-more-items-design.md
 +++ b/docs/superpowers/specs/2026-12-09-touch-3b-more-items-design.md
-@@ -320,5 +320,5 @@ three load-bearing rows re-read by hand):
+@@ -320,9 +320,9 @@ three load-bearing rows re-read by hand):
  | throw | first | yes | no | no | `throw.go:48-54` |
  | appraise, look at | yes | yes | appraise yes; look by name no | yes | `appraise.go:59-64`; `look.go:356` |
 -| salvage | yes | yes | no | refused ("remove that first") | `salvage.go:40-65, 254-259` (and #1030: by `@` handle every item is refused) |
 +| salvage | yes | yes | no | refused ("remove that first") | `salvage.go:40-65, 254-259` (by `@` handle or pile ref too, since plan 3b-2b; #1030) |
  | get X from bandolier / bag | (the destination) | yes | yes | no | `get.go:321-383`; one item, straight to the pack; a preserved potion can rot and the player is told |
  
+-The deck's own item lists today read the pack only for Give, Plant, Sell, Appraise and Offer
+-(F16), though `sell` and `appraise` reach further.
++The deck's own item lists today read the pack only for Give, Plant and Offer, as those
++commands do. Sell and Appraise did too (F16) until plan 3b-2b.
+ 
+ **Proposed actions by place** (an item shows only the actions that work for it):
 @@ -341,12 +341,13 @@ in the room: Give (a person, a fourth level, R10), Sell and Appraise (a merchant
  Shop), Offer (a merchant; Interact > Shop > Offer), Plant (a mark). Those keep their Interact homes.
  
@@ -1513,15 +1561,19 @@ diff --git a/docs/superpowers/specs/2026-12-09-touch-3b-more-items-design.md b/d
 +3b-2b) for the rest, and each list (Items, Recover's Quaff and Eat, Interact's Sell, Storage's Put
  in) reads that statement. A guard test drives each verb's real command against an item in
  each place the statement names, so the statement cannot drift from the command (the drift
-@@ -366,5 +367,7 @@ grenade-style potion available AND the cooldown is available AND you have a vali
+@@ -365,7 +366,9 @@ but they are basically offensive potions. only needs to be lit if you have a val
+ grenade-style potion available AND the cooldown is available AND you have a valid target to
  chuck it at"): a throwable carried (pack or bandolier), the shared special-move cooldown
- ready, and a creature in the room for the blast to hit (`throw.go:69-78`, the targets the
+-ready, and a creature in the room for the blast to hit (`throw.go:69-78`, the targets the
 -command stages). Otherwise it is dim. This applies to Attack's Throw as built too, which
-+command stages; out of a fight, plan 3b-2b, someone here the player can make out; in a
+-today is "never dim for want of a target" (`touch_attack.go:330`). One helper says whether
++ready, and a creature in the room for the blast to hit (`stageThrowTargets`, the
++targets the command stages; out of a fight, plan 3b-2b, someone here the player can make out; in a
 +fight, a creature fighting you or one you see clearly; so a lit Throw never gives away a
-+hidden creature). Otherwise it is dim. This applies to Attack's Throw as built too, which
- today is "never dim for want of a target" (`touch_attack.go:330`). One helper says whether
++hidden creature). Otherwise it is dim. This applies to Attack's Throw as built too
++(never dim for want of a target until plan 3b-2b). One helper, `throwCanLand`, says whether
  a throw can land; Attack's Throw and Items' Throw both call it.
+ 
 @@ -451,5 +454,8 @@ do our due diligence."
  | `inventory`'s grouping | Three copies of one loop: pack and bandolier compare spoiled too, the component bag does not | One helper, taking "how to tell spoiled" (none for the bag); the text stays byte for byte | 3b-0 |
  | The Void's exit | `drift` (goes nowhere) | `start`, which runs Start | 3b-0 |
