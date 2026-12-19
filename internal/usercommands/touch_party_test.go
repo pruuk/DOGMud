@@ -206,6 +206,7 @@ var partyFighters = []struct {
 	start     func(t *testing.T, user *users.UserRecord)
 }{
 	{"the leader", "while fighting", fight},
+	{"the leader's creature", "while fighting", creatureFights},
 	{"a member in another room", "while someone in the party is fighting", func(t *testing.T, _ *users.UserRecord) {
 		bob := users.GetByUserId(2)
 		was := bob.Character.RoomId
@@ -280,7 +281,7 @@ func TestParty_LeaveWaitsForYourOwnFight(t *testing.T) {
 			require.False(t, leave.Holds(interactCtx(user, room)))
 			require.Empty(t, peopleItem(t, interactCtx(user, room), "leave:@2").Key)
 			for _, line := range []string{"party leave", "party quit"} {
-				require.Contains(t, strings.Join(runLine(t, user, line), "\n"), "You can't leave the party while")
+				require.Contains(t, strings.Join(runLine(t, user, line), "\n"), "You can't leave the party while fighting.")
 				require.True(t, p.IsMember(user.UserId))
 				require.Equal(t, 7, p.GoldPool)
 			}
@@ -294,6 +295,15 @@ func TestParty_LeaveWaitsForYourOwnFight(t *testing.T) {
 		require.Equal(t, "party leave", leave.Line)
 		runLine(t, user, leave.Line)
 		require.False(t, p.IsMember(user.UserId))
+	})
+	// The leader too: the lead then passes on, as it does out of a fight.
+	t.Run("another member's, and you lead", func(t *testing.T) {
+		user, _ := peopleScene(t)
+		p := partyOf(t, user.UserId, 2)
+		fight(t, users.GetByUserId(2))
+		runLine(t, user, "party leave")
+		require.False(t, p.IsMember(user.UserId))
+		require.True(t, p.IsLeader(2))
 	})
 }
 

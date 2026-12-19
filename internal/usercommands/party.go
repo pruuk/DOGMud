@@ -157,12 +157,12 @@ func partyFights(p *parties.Party) bool {
 }
 
 // refuseInFight says why doing must wait when fights is true, and reports
-// whether it did.
+// whether it did. A creature's fight reads as its owner's own.
 func refuseInFight(user *users.UserRecord, fights bool, doing string) bool {
 	if !fights {
 		return false
 	}
-	if user.Character.IsInCombat() {
+	if fightsNow(user) {
 		refusal.WhileFighting(user, doing)
 	} else {
 		refusal.PartyFighting(user, doing)
