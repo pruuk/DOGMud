@@ -72,8 +72,10 @@ func (p carriedPile) holds() func(*buttons.Context) bool {
 // items.Stacks with the player's spoiled test, the one stacking rule
 // inventory and the panel use, or for storage's slots (tkStored) one pile a
 // slot with the slot's count. Only a level's items call it (Sell and Appraise
-// on ruleDealable; Offer, Give, Plant on ruleBackpack; Put in, Take out): the top build
-// counts its rules through the iterator and stacks nothing (the cost rule).
+// on ruleDealable; Offer, Give, Plant on ruleBackpack; Put in, Take out;
+// Items' carried list on ruleHeld, heldPiles): the top build counts its
+// rules through the iterator and stacks nothing (the cost rule). A stack's
+// Members index s.selectFor(r).list.
 func pilesOf(s *interactScan, r *targetRule) []carriedPile {
 	cands := s.selectFor(r).list
 	var out []carriedPile

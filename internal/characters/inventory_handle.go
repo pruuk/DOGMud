@@ -50,3 +50,21 @@ func (c *Character) FindItemOrBagRef(itemName string) (items.Item, string, bool)
 func (c *Character) GetComponentBagContents() []items.Item {
 	return append([]items.Item{}, c.ComponentItems...)
 }
+
+// HasAnyItem reports whether c wears or carries any item across all four
+// places (backpack, bandolier, component bag, worn slots) without allocating
+// (guard 9: called by the touch deck's Items/Inv face on every round build).
+func (c *Character) HasAnyItem() bool {
+	if c == nil {
+		return false
+	}
+	if len(c.Items) > 0 || len(c.PotionItems) > 0 || len(c.ComponentItems) > 0 {
+		return true
+	}
+	for _, s := range c.Equipment.AllSlots() {
+		if s.Item.ItemId > 0 {
+			return true
+		}
+	}
+	return false
+}

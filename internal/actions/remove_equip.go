@@ -60,8 +60,7 @@ func equipItem(actor Actor, itemName string, wear func(*characters.Character, it
 	// Equippable-first, unfiltered fallback: mirrors usercommands/equip.go
 	// so mob equips and gearup get the same preference.
 	matchItem, found := char.FindInBackpackWhere(itemName, func(it items.Item) bool {
-		spec := it.GetSpec()
-		return spec.Type == items.Weapon || spec.Subtype == items.Wearable
+		return it.GetSpec().IsEquippable()
 	})
 	if !found {
 		matchItem, found = char.FindInBackpack(itemName)

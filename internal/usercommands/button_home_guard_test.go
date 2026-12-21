@@ -39,21 +39,62 @@ func commandOfLine(user *users.UserRecord, room *rooms.Room, line string) string
 	return cmd
 }
 
+// itemsPanelVerbs is R16's one exception (spec 3b section 3.2, amended
+// 2026-12-09, option A): on Items' item levels these commands count as a
+// panel's own item actions, so they may show there as well as at their
+// homes (More > Recover, Attack's moves, Interact > Look, Interact > Corpse
+// > Salvage). A closed list: any other command homed elsewhere that an Items
+// level runs still counts against its one home.
+var itemsPanelVerbs = map[string]bool{`quaff`: true, `eat`: true, `drink`: true, `throw`: true, `look`: true, `salvage`: true}
+
+// itemsPanelAction reports whether v is a press R16's exception leaves out
+// of homeRoots: an item on one of Items' item levels (a path of one step or
+// more under the Items role) whose line runs a command itemsPanelVerbs
+// names.
+//
+// Take out is the list's seventh entry, by its form: get from one of the
+// places Take out reaches (itemReach[tkTakeOut], each itemPlace.from: "get
+// <ref> from bandolier", "from bag").
+// Interact's Get takes from the floor and from a room's containers, so the
+// two never run the same thing; a bare get on an Items level still counts.
+func itemsPanelAction(v buttons.Visit, cmd, line string) bool {
+	if v.Root != buttons.RoleItems || len(v.Path) < 1 {
+		return false
+	}
+	switch cmd {
+	case `get`:
+		for _, p := range itemReach[tkTakeOut] {
+			if strings.HasSuffix(line, ` from `+p.from) {
+				return true
+			}
+		}
+		return false
+	case `storage`:
+		// Store (owner 2026-12-21) is Put in's line; storage's list and
+		// Take out stay Interact's alone.
+		return strings.HasPrefix(line, `storage add `)
+	}
+	return itemsPanelVerbs[cmd]
+}
+
 // homeRoots walks the deck and maps each command a fixed button runs to the
 // top-level trees it is reached from. Shortcut cells, and shortcut items
 // wherever they sit (P11), are skipped; a shortcut item only when it names a
 // kind from the closed list (buildLevel already panics on one that does not;
 // this keeps the guard from trusting that alone). A button that opens a
 // level is still pressed: Press refuses its tap, and its long press may run
-// a line.
+// a line. Items' item levels' panel actions are left out (itemsPanelAction).
 func homeRoots(ctx *buttons.Context) map[string]map[string]bool {
 	roots := map[string]map[string]bool{}
-	add := func(line, root string) {
+	add := func(v buttons.Visit, line string) {
 		cmd := commandOfLine(ctx.User, ctx.Room, line)
+		if itemsPanelAction(v, cmd, line) {
+			return
+		}
 		if roots[cmd] == nil {
 			roots[cmd] = map[string]bool{}
 		}
-		roots[cmd][root] = true
+		roots[cmd][v.Root] = true
 	}
 	buttons.Walk(ctx, func(v buttons.Visit) {
 		if v.RootHome == buttons.HomeShortcut {
@@ -63,11 +104,11 @@ func homeRoots(ctx *buttons.Context) map[string]map[string]bool {
 			return
 		}
 		if res := v.Press(false); res.OK {
-			add(res.Line, v.Root)
+			add(v, res.Line)
 		}
 		if v.Level == nil && v.Button.Long && !v.Button.LongOpens {
 			if res := v.Press(true); res.OK {
-				add(res.Line, v.Root)
+				add(v, res.Line)
 			}
 		}
 	})
@@ -190,6 +231,131 @@ func TestButtons_OneHomeGuardCanFail(t *testing.T) {
 	t.Cleanup(buttons.RegisterForTest(attackProbe("look #100")))
 	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck}
 	require.Equal(t, []string{"look is reachable under attack and interact"}, oneHomeViolations(homeRoots(ctx)))
+}
+
+// itemsProbe stands in for Items in the exception's can-fail tests: one
+// item opening a level whose items run lines, so they sit on an Items item
+// level as an item's actions do.
+func itemsProbe(lines ...string) buttons.FuncProvider {
+	return buttons.FuncProvider{SlotName: buttons.RoleItems,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Items", Opens: true}, true },
+		LevelFunc: func(_ *buttons.Context, d buttons.Descriptor) (buttons.LevelFace, bool) {
+			if len(d.Path) == 0 {
+				return buttons.LevelFace{Items: []buttons.Item{{Key: `thing`, Label: `Thing`, Opens: true, Sub: `thing`}}}, true
+			}
+			lf := buttons.LevelFace{}
+			for i, line := range lines {
+				lf.Items = append(lf.Items, buttons.Item{Key: fmt.Sprintf(`a%d`, i), Label: fmt.Sprintf(`Act %d`, i), Line: line})
+			}
+			return lf, true
+		}}
+}
+
+// R16's exception (spec 3b section 3.2) can fail: Give is not on its closed
+// list, so Give on an Items item level counts against Give's one home; a
+// listed verb there does not.
+func TestButtons_ItemsExceptionLeavesGiveCounted(t *testing.T) {
+	cleanup := seedAllRegistries()
+	defer cleanup()
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	t.Cleanup(buttons.RegisterForTest(attackProbe("give ration #100")))
+	t.Cleanup(buttons.RegisterForTest(itemsProbe("give ration #100", "look #100")))
+	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck}
+	require.Equal(t, []string{"give is reachable under attack and items"}, oneHomeViolations(homeRoots(ctx)))
+}
+
+// The exception is only for Items' item levels: a listed verb with a second
+// home elsewhere (Attack and Interact both looking) still fails.
+func TestButtons_ItemsExceptionLeavesASecondHomeElsewhere(t *testing.T) {
+	cleanup := seedAllRegistries()
+	defer cleanup()
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	t.Cleanup(buttons.RegisterForTest(attackProbe("look #100")))
+	t.Cleanup(buttons.RegisterForTest(itemsProbe("look #100")))
+	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck}
+	require.Equal(t, []string{"look is reachable under attack and interact"}, oneHomeViolations(homeRoots(ctx)))
+}
+
+// The exception is only for Items' item levels: the Items cell's own tap
+// running a listed verb counts.
+func TestButtons_ItemsExceptionLeavesTheCellItself(t *testing.T) {
+	cleanup := seedAllRegistries()
+	defer cleanup()
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{SlotName: buttons.RoleItems,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) { return buttons.Face{Label: "Items"}, true },
+		LineFunc: func(*buttons.Context, bool) (string, bool) { return "look #100", true }}))
+	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck}
+	require.Equal(t, []string{"look is reachable under interact and items"}, oneHomeViolations(homeRoots(ctx)))
+}
+
+// Plan 3b-2c, guard 6 on the real Items: walked with something in every
+// place (including Readable, Usable, Salvageable, Drink), a floor item to
+// take, in a storage room, free, in a fight, and empty-handed (Inv ->
+// inventory), each command Items runs has one home but for the exception's
+// verbs. Take out's get from the bandolier or the bag is the exception's by
+// its form, so get keeps its one home, Interact; Store's storage add
+// likewise leaves storage with Interact.
+func TestButtons_ItemsCommandsHaveOneHome(t *testing.T) {
+	user, room, put := heldScene(t)
+	addSkeleton(t, room, 100)
+	room.IsStorage = true
+	put([]items.Item{items.New(heldBracerId)},
+		[]items.Item{items.New(testTonicId), items.New(heldFlaskId)},
+		[]items.Item{items.New(testRationId)},
+		[]items.Item{items.New(testRationId), items.New(testSellItemId), items.New(heldLetterId), items.New(heldWhetId), items.New(heldScrapId), items.New(heldAleId)})
+	floor := items.New(testRationId)
+	room.AddItem(floor, false)
+	t.Cleanup(func() { room.RemoveItem(floor, false) })
+	roots := homeRoots(&buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck})
+	for _, cmd := range []string{`drop`, `equip`, `read`, `remove`, `stash`, `use`} {
+		require.Equal(t, map[string]bool{buttons.RoleItems: true}, roots[cmd], cmd)
+	}
+	require.Equal(t, map[string]bool{buttons.RoleInteract: true}, roots[`get`], "premise: the floor item's Get was walked")
+	require.Equal(t, map[string]bool{buttons.RoleInteract: true}, roots[`storage`], "premise: Interact's Storage was walked")
+	require.Empty(t, oneHomeViolations(roots), "free")
+
+	// Empty-handed: RoleItems emits "inventory" at top level, which is its sole home.
+	put(nil, nil, nil, nil)
+	emptyRoots := homeRoots(&buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck})
+	require.Equal(t, map[string]bool{buttons.RoleItems: true}, emptyRoots[`inventory`], "inventory homed solely under RoleItems")
+	require.Empty(t, oneHomeViolations(emptyRoots), "empty-handed")
+
+	put([]items.Item{items.New(heldBracerId)}, []items.Item{items.New(testTonicId), items.New(heldFlaskId)},
+		[]items.Item{items.New(testRationId)}, []items.Item{items.New(testRationId), items.New(testSellItemId)})
+	fight(t, user)
+	roots = homeRoots(&buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck})
+	require.Contains(t, roots, `quaff`, "premise: the fight walk reached Items' Quaff or Recover's")
+	require.Empty(t, oneHomeViolations(roots), "in a fight")
+}
+
+// Store's exception is its form alone: storage remove (Interact > Storage >
+// Take out's) on an Items item level counts against storage's one home.
+func TestButtons_ItemsExceptionLeavesAStorageRemoveCounted(t *testing.T) {
+	cleanup := seedAllRegistries()
+	defer cleanup()
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	t.Cleanup(buttons.RegisterForTest(attackProbe("storage remove x")))
+	t.Cleanup(buttons.RegisterForTest(itemsProbe("storage remove x", "storage add x")))
+	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck}
+	require.Equal(t, []string{"storage is reachable under attack and items"}, oneHomeViolations(homeRoots(ctx)))
+}
+
+// Take out's exception is its form alone: a get from the floor on an Items
+// item level counts against Get's one home.
+func TestButtons_ItemsExceptionLeavesAFloorGetCounted(t *testing.T) {
+	cleanup := seedAllRegistries()
+	defer cleanup()
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	t.Cleanup(buttons.RegisterForTest(attackProbe("get ration")))
+	t.Cleanup(buttons.RegisterForTest(itemsProbe("get ration", "get ration from bag")))
+	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: uprightDeck}
+	require.Equal(t, []string{"get is reachable under attack and items"}, oneHomeViolations(homeRoots(ctx)))
 }
 
 // Guard 6 can fail through a long press: a top-level button that opens a

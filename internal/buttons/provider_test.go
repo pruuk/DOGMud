@@ -35,7 +35,7 @@ func TestRegisterForTest_RestoresWhatWasThere(t *testing.T) {
 }
 
 func TestFuncProvider_NilFunctionsDoNothing(t *testing.T) {
-	var p Provider = FuncProvider{SlotName: RoleTarget}
+	var p Provider = FuncProvider{SlotName: RoleItems}
 	_, ok := p.Face(nil)
 	require.False(t, ok)
 	_, ok = p.Line(nil, false)

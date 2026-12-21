@@ -7,6 +7,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/items"
+	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/state/activity"
@@ -45,17 +46,19 @@ func reachScene(t *testing.T) (user *users.UserRecord, room *rooms.Room, hold fu
 	_, cleanup := seedMerchantInRoom(t, user, 100000)
 	t.Cleanup(cleanup)
 	c := user.Character
-	was, stored := *c, room.IsStorage
+	was, stored, wasRoomItems, wasStash := *c, room.IsStorage, slices.Clone(room.Items), slices.Clone(room.Stash)
 	t.Cleanup(func() {
 		c.Items, c.PotionItems, c.ComponentItems = was.Items, was.PotionItems, was.ComponentItems
 		c.Equipment, c.Gold, c.Activity = was.Equipment, was.Gold, was.Activity
 		c.SetSkill(string(skills.Skullduggery), 0)
 		room.IsStorage = stored
+		room.Items, room.Stash = wasRoomItems, wasStash
 	})
 	room.IsStorage = true
 	c.SetSkill(string(skills.Skullduggery), 3)
 	return user, room, func(place string, its ...items.Item) {
-		c.Items, c.PotionItems, c.ComponentItems, c.Equipment.Light = nil, nil, nil, items.Item{}
+		c.Items, c.PotionItems, c.ComponentItems, c.Equipment = nil, nil, nil, characters.Worn{}
+		room.Items, room.Stash = slices.Clone(wasRoomItems), slices.Clone(wasStash)
 		c.Gold = 1000
 		c.Activity = activity.NewMachine()
 		for _, p := range reachPlaces {
@@ -67,27 +70,58 @@ func reachScene(t *testing.T) (user *users.UserRecord, room *rooms.Room, hold fu
 }
 
 // reachCommands are the commands behind each kind's list, as its buttons
-// send them, and what they act on. more names a place the command also
-// reaches that its list leaves out on purpose.
+// send them, and what they act on. line is the command's line for an item
+// in place p, "" when no line of the command names that place (Take out's
+// get names its place); more names a place the command also reaches that
+// its list leaves out on purpose.
 var reachCommands = map[targetKind][]struct {
-	line func(ref string) string
+	line func(ref string, p itemPlace) string
 	item int
 	more string
 }{
 	tkCarried: {
-		{line: func(ref string) string { return `give ` + ref + ` #100` }, item: testRationId},
-		{line: func(ref string) string { return `plant ` + ref + ` #100` }, item: testRationId},
-		{line: func(ref string) string { return `offer ` + ref }, item: testRationId},
+		{line: func(ref string, _ itemPlace) string { return `give ` + ref + ` #100` }, item: testRationId},
+		{line: func(ref string, _ itemPlace) string { return `plant ` + ref + ` #100` }, item: testRationId},
+		{line: func(ref string, _ itemPlace) string { return `offer ` + ref }, item: testRationId},
+		{line: func(ref string, _ itemPlace) string { return `equip ` + ref }, item: heldBracerId},
+		{line: func(ref string, _ itemPlace) string { return `use ` + ref }, item: heldWhetId},
+		{line: func(ref string, _ itemPlace) string { return `read ` + ref }, item: heldLetterId},
+		{line: func(ref string, _ itemPlace) string { return `drop ` + ref }, item: testRationId},
+		{line: func(ref string, _ itemPlace) string { return `stash ` + ref }, item: testRationId},
 	},
 	tkDealable: {
-		{line: func(ref string) string { return `sell ` + ref }, item: testRationId},
+		{line: func(ref string, _ itemPlace) string { return `sell ` + ref }, item: testRationId},
 		// A worn thing can be appraised by typing. The list keeps to what
 		// Sell shows beside it.
-		{line: func(ref string) string { return `appraise ` + ref }, item: testRationId, more: placeWorn},
+		{line: func(ref string, _ itemPlace) string { return `appraise ` + ref }, item: testRationId, more: placeWorn},
 	},
-	tkStorable: {{line: func(ref string) string { return `storage add ` + ref }, item: testRationId}},
-	tkFood:     {{line: func(ref string) string { return `eat ` + ref }, item: testRationId}},
-	tkPotion:   {{line: func(ref string) string { return `quaff ` + ref }, item: testTonicId}},
+	tkStorable: {{line: func(ref string, _ itemPlace) string { return `storage add ` + ref }, item: testRationId}},
+	tkFood:     {{line: func(ref string, _ itemPlace) string { return `eat ` + ref }, item: testRationId}},
+	tkPotion:   {{line: func(ref string, _ itemPlace) string { return `quaff ` + ref }, item: testTonicId}},
+	// Items (plan 3b-2c), whose actions read these rows (touch_held.go's
+	// heldActions): Look at reads the carried row and the worn row together
+	// (look reaches the worn slots too, the worn row's own list), Remove the
+	// worn row, Take out its own. What each item offers is
+	// TestItems_ActionsByPlace's.
+	tkHeld: {{line: func(ref string, _ itemPlace) string { return `look ` + ref }, item: testRationId, more: placeWorn}},
+	tkWorn: {{line: func(ref string, _ itemPlace) string { return `remove ` + ref }, item: testRationId}},
+	tkTakeOut: {{line: func(ref string, p itemPlace) string {
+		if p.from == `` {
+			return ``
+		}
+		return `get ` + ref + ` from ` + p.from
+	}, item: testRationId}},
+}
+
+// reachFound reports whether told, a command's answer, found its item:
+// none of the not-found refusals (carrying, wearing, having, here).
+func reachFound(told string) bool {
+	for _, miss := range []string{"You aren't carrying", "You don't have", "You aren't wearing", refusal.NotHereThingLine} {
+		if strings.Contains(told, miss) {
+			return false
+		}
+	}
+	return true
 }
 
 // TestItemReach_IsWhatEachCommandReaches: each list's statement (itemReach)
@@ -96,6 +130,7 @@ var reachCommands = map[targetKind][]struct {
 // by that place.
 func TestItemReach_IsWhatEachCommandReaches(t *testing.T) {
 	user, room, hold := reachScene(t)
+	registerHeldItems()
 	for kind := range itemReach {
 		if kind == tkIdentifiable {
 			continue // a spell, below
@@ -106,8 +141,16 @@ func TestItemReach_IsWhatEachCommandReaches(t *testing.T) {
 				it := items.New(cmd.item)
 				hold(p.place.name, it)
 				_, ref := pileOf(user, it)
-				line := cmd.line(ref)
+				if kind == tkWorn {
+					// Items sends a worn item's @<uuid> handle (heldPile.ref).
+					ref = items.ItemHandleSigil + it.UUID.String()
+				}
+				line := cmd.line(ref, p.place)
 				stated := slices.ContainsFunc(itemReach[kind], func(r itemPlace) bool { return r.name == p.place.name })
+				if line == `` {
+					require.False(t, stated, "kind %d states %s, which no line of its command names", kind, p.place.name)
+					continue
+				}
 
 				list := newInteractScan(interactCtx(user, room)).selectFor(&targetRule{name: `t-reach`, kind: kind}).list
 				if stated {
@@ -119,7 +162,7 @@ func TestItemReach_IsWhatEachCommandReaches(t *testing.T) {
 
 				told := strings.Join(runLine(t, user, line), "\n")
 				require.NotEmpty(t, told, "premise: %s answers", line)
-				found := !strings.Contains(told, "You aren't carrying") && !strings.Contains(told, "You don't have")
+				found := reachFound(told)
 				require.Equal(t, stated || cmd.more == p.place.name, found, "%s with the item %s answered %q", line, p.place.name, told)
 			}
 		}
@@ -131,6 +174,7 @@ func TestItemReach_IsWhatEachCommandReaches(t *testing.T) {
 		stated := slices.ContainsFunc(itemReach[tkIdentifiable], func(r itemPlace) bool { return r.name == p.place.name })
 		require.Equal(t, stated, found, "identify and an item %s", p.place.name)
 		require.Equal(t, stated, holdsAnItem(user.Character), "holdsAnItem and an item %s", p.place.name)
+		require.Equal(t, stated, holdsHeldItem(user.Character), "holdsHeldItem and an item %s", p.place.name)
 	}
 }
 

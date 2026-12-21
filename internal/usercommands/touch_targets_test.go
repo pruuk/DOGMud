@@ -316,6 +316,8 @@ func declaredRules() []*targetRule {
 		ruleRecipient, ruleMark, ruleShadow, ruleDisenchant,
 		// More > People (plan 3b-1c-2).
 		ruleFollow, ruleInvite,
+		// Items' list (plan 3b-2c).
+		ruleWorn, ruleHeld,
 		// Attack, Taunt's level and the moves (Task 5).
 		ruleAttack, ruleSwitch, ruleTaunt,
 		// The enchant slot pick (Task 9), for two recipes.

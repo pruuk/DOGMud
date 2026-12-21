@@ -3,8 +3,9 @@ package usercommands
 import (
 	"slices"
 
+	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
-	"github.com/GoMudEngine/GoMud/internal/items"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
 )
 
 // More > Recover (spec 3b section 2, plan 3b-1b): the posture row for the
@@ -58,10 +59,8 @@ func eatLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	}
 	lf := buttons.LevelFace{Stay: true}
 	for _, p := range pilesOf(s, ruleFood) {
-		verb, action := `eat`, `Eat `
-		if p.st.Item.GetSpec().Type == items.Drink {
-			verb, action = `drink`, `Drink `
-		}
+		verb := actions.EatWord(p.st.Item)
+		action := messaging.CapitalizeStart(verb) + ` `
 		it := s.pileItem(p, func(label string) string { return action + label })
 		it.Line = verb + ` ` + p.ref()
 		lf.Items = append(lf.Items, it)

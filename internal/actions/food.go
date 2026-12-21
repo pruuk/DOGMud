@@ -97,10 +97,8 @@ func ConsumeFood(actor Actor, verb string, rest string) {
 		roomExclude = []int{actor.GetUserId()}
 	}
 
-	you, they := `eat`, `eats`
-	if itemSpec.Type == items.Drink {
-		you, they = `drink`, `drinks`
-	}
+	you := EatWord(matchItem)
+	they := you + `s`
 	// The last use (UseItem removes an item at one use or none) finishes it:
 	// "You drink the Herbal Tea.", not "some of" a one-use cup (#755).
 	yourPart, theirPart := `some of the`, `some`
@@ -169,4 +167,14 @@ func FindFood(char *characters.Character, name string) (matchItem items.Item, fr
 // touch deck's Eat or drink list reads it (plan 3b-1b).
 func EatTakes(it items.Item, now uint64) bool {
 	return it.GetSpec().Subtype == items.Edible && !it.IsSpoiledFood(now)
+}
+
+// EatWord is the verb eat and drink say for it: "drink" for the Drink type,
+// "eat" for anything else (they are one command, #375 phase 7). ConsumeFood's
+// lines and the touch deck's Eat and Drink buttons read it (plan 3b-2c).
+func EatWord(it items.Item) string {
+	if it.GetSpec().Type == items.Drink {
+		return `drink`
+	}
+	return `eat`
 }

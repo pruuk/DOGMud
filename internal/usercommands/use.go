@@ -76,7 +76,7 @@ func Use(rest string, user *users.UserRecord, room *rooms.Room, flags events.Eve
 
 		itemSpec := matchItem.GetSpec()
 
-		if itemSpec.Subtype != items.Usable {
+		if !itemSpec.IsUsable() {
 			user.SendText(messaging.CategoryRefusal,
 				fmt.Sprintf(`You can't use <ansi fg="itemname">%s</ansi>.`, matchItem.DisplayName()))
 			return true, nil

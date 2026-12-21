@@ -1,5 +1,19 @@
 # DOGMud Patch Notes
 
+## 2026-12-21 (touch and items)
+
+- The touch controls have an Items button. It lists everything you wear and
+  carry: worn gear first, then your bandolier, your component bag and your
+  backpack. Tap an item to see what you can do with it: wear or wield it,
+  remove it, use, read, eat, drink, quaff or throw it, salvage it, look at
+  it, drop it, stash it, or take it out of a bandolier or bag. When you are
+  not wearing or carrying anything, the button reads Inv and runs inventory.
+- Something you carry in two places, such as tonics in your bandolier and
+  your pack, is one button. Its menu holds what you can do with any of them.
+- In a storage room each item you could put in storage also has Store.
+- Quest gear has no Drop, Stash, Salvage or Store button, since it fades
+  when it leaves you. The typed commands still work as before.
+
 ## 2026-12-21 (touch)
 
 - On the touch controls, when a button uses up the thing its menu was for,

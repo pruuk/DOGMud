@@ -73,23 +73,10 @@ func Salvage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 	itm = boughtCopyFirst(rest, itm, user.Character.FindInBackpackToLetGo, user.Character.FindInPotionsToLetGo)
 
 	spec := itm.GetSpec()
-
-	// Spoiled/declining potions can be salvaged for binding paste
-	isSpoiledPotion := false
-	// AgingAt, not PotionAging: salvaging takes the potion out of any
-	// bandolier, and a preserved one rots as it leaves (#794).
-	if spec.Type == items.Potion {
-		aging := itm.AgingAt(util.GetRoundCount())
-		if aging.Ages && (aging.Phase == items.PhaseSpoiled || aging.Phase == items.PhaseDeclining) {
-			isSpoiledPotion = true
-		}
-	}
-
-	// Determine salvage source: recipe reverse-lookup or tagged returns
+	isSpoiledPotion := salvageSpoiledPotion(itm)
 	recipe := crafting.GetRecipeByOutputItemId(spec.ItemId)
-	hasSalvageReturns := len(spec.SalvageReturns) > 0
 
-	if recipe == nil && !hasSalvageReturns && !isSpoiledPotion {
+	if !salvageYields(itm) {
 		user.SendText(messaging.CategoryRefusal, `<ansi fg="red">You can't find anything useful to salvage from that.</ansi>`)
 		return true, nil
 	}
@@ -237,6 +224,27 @@ func boughtCopyFirst(name string, found items.Item, finders ...func(string) (ite
 		}
 	}
 	return found
+}
+
+// salvageSpoiledPotion reports whether itm is a potion salvage scrapes for
+// binding paste: spoiled or declining. AgingAt, not PotionAging: salvaging
+// takes the potion out of any bandolier, and a preserved one rots as it
+// leaves (#794).
+func salvageSpoiledPotion(itm items.Item) bool {
+	if itm.GetSpec().Type != items.Potion {
+		return false
+	}
+	aging := itm.AgingAt(util.GetRoundCount())
+	return aging.Ages && (aging.Phase == items.PhaseSpoiled || aging.Phase == items.PhaseDeclining)
+}
+
+// salvageYields reports whether salvage finds anything useful in itm: a
+// recipe makes it (reverse lookup), it carries salvage returns, or it is a
+// potion gone bad (salvageSpoiledPotion). Salvage refuses anything else; the
+// touch deck's Items offers Salvage only where it would not (plan 3b-2c).
+func salvageYields(itm items.Item) bool {
+	spec := itm.GetSpec()
+	return crafting.GetRecipeByOutputItemId(spec.ItemId) != nil || len(spec.SalvageReturns) > 0 || salvageSpoiledPotion(itm)
 }
 
 // salvageableSource reports whether where, the place Character.FindItem says

@@ -28,19 +28,7 @@ func Read(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	// Search for an exact match first
 	if readItem, found := user.Character.FindInBackpack(rest); found {
 		iSpec := readItem.GetSpec()
-		// Readable items (books/scrolls) carry their text in the blob.
-		desc := ""
-		if iSpec.Type == items.Readable {
-			desc = string(readItem.GetBlob())
-		}
-		// Fall back to the item's description for anything else. Quest
-		// notices/letters/signs are frequently authored as `object`/`holdable`
-		// yet the game explicitly tells players to "read the notice on the
-		// post" — restricting `read` to the Readable type dead-ends that beat.
-		// Any held item that carries text can be read.
-		if len(desc) == 0 {
-			desc = iSpec.Description
-		}
+		desc := readText(readItem)
 		if len(desc) > 0 {
 			// What items_read achievements count. Only true readables: a
 			// notice authored as an object is read too, but is not a page.
@@ -89,4 +77,20 @@ func Read(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	}
 
 	return true, nil
+}
+
+// readText is what read shows of it, a carried item: a Readable item's
+// (books, scrolls) blob, else its description. Quest notices, letters and
+// signs are often authored as `object`/`holdable` yet the game tells players
+// to "read the notice on the post"; restricting read to the Readable type
+// dead-ends that beat, so any held item that carries text can be read. ""
+// is "There is nothing written on it." Read and the touch deck's Items
+// (plan 3b-2c) read it.
+func readText(it items.Item) string {
+	if it.GetSpec().Type == items.Readable {
+		if blob := it.GetBlob(); blob != `` {
+			return blob
+		}
+	}
+	return it.GetSpec().Description
 }
