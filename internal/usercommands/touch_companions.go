@@ -136,10 +136,10 @@ func actionWords(lf buttons.LevelFace) string {
 // shows as choice buttons. The level stays open, so Assist relabels in
 // place; once a dismiss went through, the rebuild finds the list changed,
 // companionAt refuses the path, and the deck goes back one step
-// (buttons.RefreshStay, owner 2026-12-21): to the Companions list, past it
-// to More when it holds one companion, or to the top when none is left. In
-// play Dismiss's question takes the deck first (a state change), so that
-// rebuild only runs when the level outlived the question.
+// (buttons.RefreshStay, owner 2026-12-21): to the Companions list, or past
+// it to More when one or none is left (since a list of one is skipped on
+// the way in). In play Dismiss's question takes the deck first (a state
+// change), so that rebuild only runs when the level outlived the question.
 func companionActions(ci *characters.CompanionInfo, ref, key string, fighting bool) buttons.LevelFace {
 	held := holdsCompanion(key)
 	assist := buttons.Item{Key: `assist on`, Label: `Assist: off`,

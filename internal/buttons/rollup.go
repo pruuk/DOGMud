@@ -87,14 +87,15 @@ func opened(d Descriptor, it Item, long bool) Descriptor {
 // backOf is the level Back opens from d: the nearest one above that was
 // shown. A level is passed over while it holds one option and was rolled up
 // or skipped (Descriptor.passed), or would be skipped if opened now
-// (settle). ok is false when none is left, so Back is the client's own, to
-// the top.
+// (settle); a passed level that no longer builds or is now empty is also
+// passed over so Back and RefreshStay reach the visible parent above. ok is
+// false when none is left, so Back is the client's own, to the top.
 func backOf(ctx *Context, d Descriptor) (Descriptor, bool) {
 	for len(d.Path) > 0 {
 		passed := len(d.passed) == len(d.Path) && d.passed[len(d.passed)-1]
 		d = d.parent()
 		lf, ok := levelItems(ctx, d)
-		if !ok || len(lf.Items) != 1 || (!passed && !lf.Items[0].Group) {
+		if (passed && ok && len(lf.Items) > 1) || (!passed && (!ok || len(lf.Items) != 1 || !lf.Items[0].Group)) {
 			return d, true
 		}
 	}

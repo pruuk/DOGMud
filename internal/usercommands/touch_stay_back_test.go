@@ -71,8 +71,9 @@ func dismissFrom(t *testing.T, ctx *buttons.Context, name string, path ...string
 // companion's level comes back as the level Back would open from it. With
 // two left that is the Companions list. With one left the list holds one
 // companion, a menu Back passes over (it opens straight to that companion's
-// actions, #1044), so the landing is More. With none left Companions does
-// not build, so the top. The question Dismiss asks is answered before the
+// actions, #1044), so the landing is More. With none left Companions was
+// skipped on the way in ("Back to More") and is now empty, so backOf passes
+// over it to More as well. The question Dismiss asks is answered before the
 // rebuild here; TestStayBack_DismissAsksFirstSoTheDeckGoesToTheQuestion is
 // the order play takes.
 func TestStayBack_CompanionsDismissLandsOnTheList(t *testing.T) {
@@ -98,7 +99,9 @@ func TestStayBack_CompanionsDismissLandsOnTheList(t *testing.T) {
 
 	_, res = dismissFrom(t, ctx, "Ember Sprite", "Companions")
 	require.Empty(t, user.Character.Companions, "premise: none is left")
-	require.True(t, res.Reset, "the level above, Companions, no longer builds: the top")
+	require.False(t, res.Reset, "Companions was skipped on the way in, so backOf passes over it to More")
+	require.NotContains(t, levelLabels(res.Level), "Companions", "no companion left to open")
+	require.Nil(t, res.Level.Back, "More is the first level")
 }
 
 // In play the stay refresh runs when Dismiss's line has run, and that line

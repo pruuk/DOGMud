@@ -467,7 +467,10 @@ func RefreshStay(ctx *Context) (OpenResult, bool) {
 	res := buildLevel(ctx, lv.desc, lv.seq, lv.parent)
 	if res.Reset {
 		if up, ok := backOf(ctx, lv.desc); ok {
-			return buildLevel(ctx, up, lv.seq, lv.parent), true
+			res = buildLevel(ctx, up, lv.seq, lv.parent)
+		}
+		if res.Reset {
+			ExpireLevel(uid)
 		}
 		return res, true
 	}

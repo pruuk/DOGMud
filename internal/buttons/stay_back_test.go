@@ -68,13 +68,15 @@ func TestStayBack_AGoneLevelLandsOnTheOneAbove(t *testing.T) {
 	require.Equal(t, []string{`look`, `bag`}, labelsOf(openOn(t, ctx, res.Level.Back.Id)), "its Back is current")
 }
 
-// The level above that does not build either: the top, as before.
+// The level above that does not build either: the top, as before. Any
+// second noted press is cleared with the expired level.
 func TestStayBack_AGoneLevelWithNothingAboveResets(t *testing.T) {
 	viewer, room := deckFixture(t, 60)
 	m := map[string][]Item{``: {act(`look`), pick(`bag`)}, `bag`: {pick(`a`)}, `bag/a`: {act(`drop a`)}}
 	stayMenus(t, m)
 	ctx := ctxFor(viewer, room, upright)
 	stayOpen(t, ctx, `bag`, `a`)
+	NoteStay(viewer.UserId)
 	delete(m, `bag/a`)
 	delete(m, `bag`)
 	m[``] = []Item{act(`look`)}
@@ -82,6 +84,8 @@ func TestStayBack_AGoneLevelWithNothingAboveResets(t *testing.T) {
 	res, ok := RefreshStay(ctx.Fresh())
 	require.True(t, ok)
 	require.True(t, res.Reset)
+	_, ok = RefreshStay(ctx.Fresh())
+	require.False(t, ok, "ExpireLevel cleared the dead stay level and its remaining press")
 }
 
 // A first level that stays and no longer builds has no level above it: the
@@ -139,6 +143,27 @@ func TestStayBack_ARolledUpLevelIsPassedOver(t *testing.T) {
 	require.True(t, ok)
 	require.False(t, res.Reset)
 	require.Equal(t, []string{`look`, `c`}, labelsOf(res.Level), "Interact, with bag rolled up again")
+	require.Nil(t, res.Level.Back, "the first level: Back is the client's own")
+}
+
+// A rolled-up level above that becomes empty when its sole child goes is
+// still passed over, landing on the visible parent the player came from.
+func TestStayBack_AnEmptyRolledUpLevelIsPassedOver(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	m := map[string][]Item{``: {act(`look`), group(`bag`)}, `bag`: {pick(`a`)}, `bag/a`: {act(`drop a`)}}
+	stayMenus(t, m)
+	ctx := ctxFor(viewer, room, upright)
+	require.Equal(t, []string{`look`, `a`}, labelsOf(openInteract(t, ctx, 1)), "premise: bag rolls up")
+	a := stayOpen(t, ctx, `a`)
+	require.Equal(t, `Back to Interact`, a.Back.Aria, "premise: Back passes over bag")
+	delete(m, `bag/a`)
+	delete(m, `bag`)
+	m[``] = []Item{act(`look`)}
+
+	res, ok := RefreshStay(ctx.Fresh())
+	require.True(t, ok)
+	require.False(t, res.Reset, "Interact still builds even though rolled-up bag is empty")
+	require.Equal(t, []string{`look`}, labelsOf(res.Level))
 	require.Nil(t, res.Level.Back, "the first level: Back is the client's own")
 }
 
