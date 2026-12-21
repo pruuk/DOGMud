@@ -162,3 +162,6 @@ runwithapi.sh
 
 # macOS Finder metadata
 .DS_Store
+
+# Local session handoff snapshot
+Status.md
