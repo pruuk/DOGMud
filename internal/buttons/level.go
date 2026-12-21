@@ -125,6 +125,11 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 	if !ok {
 		return resetResult()
 	}
+	prevKey := d.key()
+	if lf.Step != `` && len(d.Path) > 0 && d.Path[len(d.Path)-1] != lf.Step {
+		d.Path = slices.Clone(d.Path)
+		d.Path[len(d.Path)-1] = lf.Step
+	}
 	up, hasBack := backOf(ctx, d)
 	if ctx.ScreenReader {
 		for i := range lf.Items {
@@ -151,7 +156,7 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 		title := up.Titles[len(up.Titles)-1]
 		out.Back = &Button{Id: lv.backId, Label: ShortLabel(title, ctx.Deck.CellChars), Aria: `Back to ` + title, Kind: KindBack, Home: HomeFixed}
 	}
-	cells := assignCells(h.cellMemo[d.key()], lf.Items)
+	cells := assignCells(h.cellMemo[prevKey], lf.Items)
 	labels, fullLabels := distinctLabels(lf.Items, cells, ctx.Deck.CellChars)
 	memo := map[string]int{}
 	last := -1
@@ -174,7 +179,11 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 		}
 		out.Items = append(out.Items, b)
 	}
-	h.cellMemo[d.key()] = memo
+	newKey := d.key()
+	if newKey != prevKey {
+		delete(h.cellMemo, prevKey)
+	}
+	h.cellMemo[newKey] = memo
 	h.level, h.expired = lv, nil  // another Open: an expired level's ids are stale
 	h.stays, h.stayLevel = 0, nil // a noted press belongs to the level it was made in
 	slices.SortFunc(out.Items, func(a, b Button) int { return a.Cell - b.Cell })

@@ -46,17 +46,19 @@ func reachScene(t *testing.T) (user *users.UserRecord, room *rooms.Room, hold fu
 	_, cleanup := seedMerchantInRoom(t, user, 100000)
 	t.Cleanup(cleanup)
 	c := user.Character
-	was, stored := *c, room.IsStorage
+	was, stored, wasRoomItems, wasStash := *c, room.IsStorage, slices.Clone(room.Items), slices.Clone(room.Stash)
 	t.Cleanup(func() {
 		c.Items, c.PotionItems, c.ComponentItems = was.Items, was.PotionItems, was.ComponentItems
 		c.Equipment, c.Gold, c.Activity = was.Equipment, was.Gold, was.Activity
 		c.SetSkill(string(skills.Skullduggery), 0)
 		room.IsStorage = stored
+		room.Items, room.Stash = wasRoomItems, wasStash
 	})
 	room.IsStorage = true
 	c.SetSkill(string(skills.Skullduggery), 3)
 	return user, room, func(place string, its ...items.Item) {
-		c.Items, c.PotionItems, c.ComponentItems, c.Equipment.Light = nil, nil, nil, items.Item{}
+		c.Items, c.PotionItems, c.ComponentItems, c.Equipment = nil, nil, nil, characters.Worn{}
+		room.Items, room.Stash = slices.Clone(wasRoomItems), slices.Clone(wasStash)
 		c.Gold = 1000
 		c.Activity = activity.NewMachine()
 		for _, p := range reachPlaces {
@@ -81,6 +83,11 @@ var reachCommands = map[targetKind][]struct {
 		{line: func(ref string, _ itemPlace) string { return `give ` + ref + ` #100` }, item: testRationId},
 		{line: func(ref string, _ itemPlace) string { return `plant ` + ref + ` #100` }, item: testRationId},
 		{line: func(ref string, _ itemPlace) string { return `offer ` + ref }, item: testRationId},
+		{line: func(ref string, _ itemPlace) string { return `equip ` + ref }, item: heldBracerId},
+		{line: func(ref string, _ itemPlace) string { return `use ` + ref }, item: heldWhetId},
+		{line: func(ref string, _ itemPlace) string { return `read ` + ref }, item: heldLetterId},
+		{line: func(ref string, _ itemPlace) string { return `drop ` + ref }, item: testRationId},
+		{line: func(ref string, _ itemPlace) string { return `stash ` + ref }, item: testRationId},
 	},
 	tkDealable: {
 		{line: func(ref string, _ itemPlace) string { return `sell ` + ref }, item: testRationId},
@@ -123,6 +130,7 @@ func reachFound(told string) bool {
 // by that place.
 func TestItemReach_IsWhatEachCommandReaches(t *testing.T) {
 	user, room, hold := reachScene(t)
+	registerHeldItems()
 	for kind := range itemReach {
 		if kind == tkIdentifiable {
 			continue // a spell, below
@@ -133,6 +141,10 @@ func TestItemReach_IsWhatEachCommandReaches(t *testing.T) {
 				it := items.New(cmd.item)
 				hold(p.place.name, it)
 				_, ref := pileOf(user, it)
+				if kind == tkWorn {
+					// Items sends a worn item's @<uuid> handle (heldPile.ref).
+					ref = items.ItemHandleSigil + it.UUID.String()
+				}
 				line := cmd.line(ref, p.place)
 				stated := slices.ContainsFunc(itemReach[kind], func(r itemPlace) bool { return r.name == p.place.name })
 				if line == `` {
@@ -162,6 +174,7 @@ func TestItemReach_IsWhatEachCommandReaches(t *testing.T) {
 		stated := slices.ContainsFunc(itemReach[tkIdentifiable], func(r itemPlace) bool { return r.name == p.place.name })
 		require.Equal(t, stated, found, "identify and an item %s", p.place.name)
 		require.Equal(t, stated, holdsAnItem(user.Character), "holdsAnItem and an item %s", p.place.name)
+		require.Equal(t, stated, holdsHeldItem(user.Character), "holdsHeldItem and an item %s", p.place.name)
 	}
 }
 

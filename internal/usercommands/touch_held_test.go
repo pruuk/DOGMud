@@ -302,7 +302,18 @@ func TestItems_EachActionGoesStaleByItsOwnReach(t *testing.T) {
 		"premise: Take out names the bandolier, the first place in list order: %q", acts[`get`].Line)
 	c.PotionItems = nil
 	require.Len(t, c.ComponentItems, 1, "premise: the bag still holds one")
-	require.False(t, acts[`get`].Holds(ctx), "Take out from the bandolier: the bandolier holds none")
+	// Worn/carried stale-press isolation (B31): losing a carried copy while
+	// wearing an identical twin makes Look at stale too, and unequipping a
+	// worn item makes its Look at stale even though it moved to the pack.
+	put([]items.Item{items.New(heldBracerId)}, nil, nil, []items.Item{items.New(heldBracerId)})
+	twins := heldLevel(t, ctx)
+	require.Len(t, twins, 2, "premise: worn bracer and pack bracer")
+	wornActs := byKey(heldLevel(t, ctx, twins[0].Sub))
+	packActs := byKey(heldLevel(t, ctx, twins[1].Sub))
+	c.Items = nil
+	require.False(t, packActs[`look`].Holds(ctx), "carried Look at goes stale when pack copy leaves even with a worn twin")
+	put(nil, nil, nil, []items.Item{c.Equipment.Wrist1})
+	require.False(t, wornActs[`look`].Holds(ctx), "worn Look at goes stale when unequipped to pack")
 }
 
 // heldCounts is how many copies of id each place holds, and their uses
@@ -695,6 +706,20 @@ func TestItems_TheLevelOutlivesAUseSpent(t *testing.T) {
 	require.Equal(t, lv.Seq, res.Level.Seq)
 	require.Equal(t, arias(lv), arias(res.Level), "the same item's actions")
 	require.True(t, strings.HasSuffix(buttonByAria(t, res.Level, "Quaff Twin Draught").Aria, "Twin Draught"))
+
+	// Two copies of a two-use potion: three consecutive quaffs keep the menu
+	// open (LevelFace.Step refreshes lv.desc so consuming u1 on tap 3 still
+	// tracks u2), and the fourth quaff empties the stack and resets.
+	put(nil, []items.Item{items.New(heldDraughtId), items.New(heldDraughtId)}, nil, nil)
+	_, lv = openHeld(t, ctx, "Twin Draught, 2 of them, in your bandolier")
+	for tap := 1; tap <= 3; tap++ {
+		res = pressStay(t, ctx, lv, "Quaff Twin Draught")
+		require.False(t, res.Reset, "tap %d keeps the menu open", tap)
+		require.Equal(t, arias(lv), arias(res.Level), "tap %d stays on Twin Draught's actions", tap)
+		lv = res.Level
+	}
+	res = pressStay(t, ctx, lv, "Quaff Twin Draught")
+	require.True(t, res.Reset, "tap 4 consumes the last use and resets to top")
 }
 
 // Take out one of a stack of forty in the bandolier: the stack is the same

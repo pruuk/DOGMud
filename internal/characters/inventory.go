@@ -622,7 +622,29 @@ func (c *Character) FindItem(itemName string) (items.Item, string, bool) {
 		}
 	}
 
-	if match, _, ok := c.handleMatch(itemName); ok {
+	if match, pile, ok := c.handleMatch(itemName); ok {
+		if pile {
+			// Pile refs name carried stacks: search backpack, bandolier, and
+			// component bag before worn slots so a carried pile in the bag
+			// never shadows onto a worn twin, while worn-only lookups still
+			// find worn gear for salvage/appraise/look.
+			for _, held := range pool {
+				if (held.source == InBackpack || held.source == InBandolier) && match(held.item) {
+					return held.item, held.source, true
+				}
+			}
+			for _, item := range c.ComponentItems {
+				if match(item) {
+					return item, InComponentBag, true
+				}
+			}
+			for _, held := range pool {
+				if held.source != InBackpack && held.source != InBandolier && match(held.item) {
+					return held.item, held.source, true
+				}
+			}
+			return items.Item{}, "", false
+		}
 		for _, held := range pool {
 			if match(held.item) {
 				return held.item, held.source, true

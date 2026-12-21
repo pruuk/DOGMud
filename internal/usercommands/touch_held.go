@@ -19,7 +19,7 @@ import (
 // (owner 2026-12-21, "Always open"). An item shows each action whose command
 // reaches a place one of its copies sits in (heldActions). When the player
 // wears and carries nothing, the face shows "Inv" and runs "inventory" via
-// the zero-allocation Character.HasAnyItem check (owner 2026-12-21, guard 9).
+// the zero-allocation holdsHeldItem check (owner 2026-12-21, guard 9).
 
 // init registers Items' provider.
 func init() { buttons.Register(heldProvider{}) }
@@ -34,11 +34,11 @@ func (heldProvider) Slot() string { return buttons.RoleItems }
 func (heldProvider) Kind() string { return `` }
 
 // Face opens Items' level in every state the layout shows the cell (free,
-// asleep, in a fight) when the player wears or carries at least one item
-// (Character.HasAnyItem, zero allocations). When empty-handed, Face reads
-// "Inv" (Opens: false) and Line runs "inventory" (owner ruling 2026-12-21).
+// asleep, in a fight) when the player wears or carries at least one listable
+// item (holdsHeldItem, zero allocations). When empty-handed, Face reads "Inv"
+// (Opens: false) and Line runs "inventory" (owner ruling 2026-12-21).
 func (heldProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
-	if ctx != nil && ctx.User != nil && !ctx.User.Character.HasAnyItem() {
+	if ctx != nil && ctx.User != nil && !holdsHeldItem(ctx.User.Character) {
 		return buttons.Face{Label: `Inv`, Aria: `Inventory`, Opens: false}, true
 	}
 	return buttons.Face{Label: `Items`, Aria: `Your items`, Opens: true}, true
@@ -46,7 +46,7 @@ func (heldProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 
 // Line runs "inventory" when empty-handed; otherwise Items opens its level.
 func (heldProvider) Line(ctx *buttons.Context, long bool) (string, bool) {
-	if !long && ctx != nil && ctx.User != nil && !ctx.User.Character.HasAnyItem() {
+	if !long && ctx != nil && ctx.User != nil && !holdsHeldItem(ctx.User.Character) {
 		return `inventory`, true
 	}
 	return ``, false
@@ -77,7 +77,7 @@ func (heldProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (buttons.L
 	case 1:
 		if h, ok := heldAt(heldPiles(s), d.Path[0]); ok {
 			its := heldActionItems(s, h)
-			return buttons.LevelFace{Stay: true, Items: its}, len(its) > 0
+			return buttons.LevelFace{Stay: true, Step: h.step(), Items: its}, len(its) > 0
 		}
 	}
 	return buttons.LevelFace{}, false
@@ -189,10 +189,10 @@ var heldActions = []heldAction{
 			return slices.ContainsFunc(h.in, func(p itemPlace) bool { return salvageableSource(p.source) }) && salvageYields(h.st.Item)
 		},
 		byRef: salvagesPile},
-	// Every listed item has Look at (owner 2026-12-21, "Add it"): look
-	// reaches the worn slots and every carried place, the component bag by
-	// a handle (Character.FindItem).
-	{key: `look`, reach: []targetKind{tkWorn, tkHeld}, verb: fixed(`look`), label: fixed(`Look at`), byRef: looksAt},
+	// Every listed item has Look at (owner 2026-12-21, "Add it"): bound to
+	// heldListed (worn slots for a worn item, carried places for a carried
+	// stack) so worn and carried stale-press checks stay isolated (B31).
+	{key: `look`, reach: []targetKind{tkWorn, tkHeld}, verb: fixed(`look`), label: fixed(`Look at`), at: heldListed},
 	// Take out names one place, the first holding a copy (takeOutFrom), and
 	// is bound to that place.
 	{key: `get`, reach: []targetKind{tkTakeOut}, verb: fixed(`get`), label: fixed(`Take out`),

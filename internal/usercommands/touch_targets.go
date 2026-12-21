@@ -1509,16 +1509,6 @@ func heldIn(places []itemPlace, ref string) func(*buttons.Context) bool {
 	}
 }
 
-// looksAt is Items' Look at press check: look's own finder
-// (Character.FindItem, which reads a handle in the component bag too) still
-// finds ref.
-func looksAt(ref string) func(*buttons.Context) bool {
-	return func(ctx *buttons.Context) bool {
-		_, _, ok := ctx.User.Character.FindItem(ref)
-		return ok
-	}
-}
-
 // salvagesPile is Items' Salvage press check: salvage's own finder
 // (Character.FindItem) still finds ref in a place salvage takes from
 // (salvageableSource).
@@ -1665,6 +1655,26 @@ func holdsAnItem(c *characters.Character) bool {
 	}
 	worn := false
 	c.Equipment.WalkItems(func(it *items.Item) { worn = worn || it.IsValid() })
+	return worn
+}
+
+// holdsHeldItem reports whether Items has anything to list for c: any valid
+// carried item or any valid worn item with a UUID (matching eachCandidate and
+// heldPiles), with zero allocations (guard 9: called by heldProvider.Face and
+// Line on every top build).
+func holdsHeldItem(c *characters.Character) bool {
+	if c == nil {
+		return false
+	}
+	for _, pool := range [][]items.Item{c.Items, c.PotionItems, c.ComponentItems} {
+		for i := range pool {
+			if pool[i].IsValid() {
+				return true
+			}
+		}
+	}
+	worn := false
+	c.Equipment.WalkItems(func(it *items.Item) { worn = worn || (it.IsValid() && !it.UUID.IsNil()) })
 	return worn
 }
 

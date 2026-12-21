@@ -64,7 +64,6 @@ var knownHoldsBuilders = map[string]string{
 	`stillOffers`: `what showed the button still holds: the same party, the same member and foe (Assist), or still some follow or switch to turn`,
 	// Plan 3b-2c: Items.
 	`heldIn`:       `a place the action reaches still holds a copy, found by that place's own finder (the worn handle or the pile ref)`,
-	`looksAt`:      `look still finds the item, the component bag too by a handle (Character.FindItem)`,
 	`salvagesPile`: `salvage still finds a copy where it takes from (Character.FindItem, the pack or the bandolier)`,
 	`throwsPile`:   `throw still finds a throwable copy, pack then bandolier (findThrowItem)`,
 }

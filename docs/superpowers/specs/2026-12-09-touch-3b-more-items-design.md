@@ -336,8 +336,8 @@ commands do. Sell and Appraise did too (F16) until plan 3b-2b.
 
 **Amended 2026-12-21 (plan 3b-2c):**
 
-- **Empty-handed Inv** (owner 2026-12-21): when a player wears and carries nothing
-  (`Character.HasAnyItem`, zero allocations so Guard 9's budget holds), the cell shows
+- **Empty-handed Inv** (owner 2026-12-21): when a player wears and carries no listable
+  item (`holdsHeldItem`, zero allocations so Guard 9's budget holds), the cell shows
   **Inv** (`Opens: false`) and tapping it runs `inventory` rather than opening an empty menu.
 - **Store** (owner 2026-12-21: "When you are in a bank, stowing the item is an option we
   should have"): in a storage room (awake only, per R22), a pack or component bag item that

@@ -99,7 +99,8 @@ type Item struct {
 // LevelFace is what a provider builds for one level.
 type LevelFace struct {
 	Items []Item
-	Stay  bool // a press keeps the level open, rebuilt after its line ran (P1)
+	Stay  bool   // a press keeps the level open, rebuilt after its line ran (P1)
+	Step  string // optional refreshed last path step for Stay rebuilds (cloned into Descriptor.Path)
 }
 
 // Descriptor names one level: the slot whose button opened the chain,
