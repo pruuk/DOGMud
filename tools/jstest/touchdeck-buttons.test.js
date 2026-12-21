@@ -102,6 +102,17 @@ check('M2: the refresh ends the wait with its own hold', [refreshed.guardUntil, 
 var resetWait = TD.buttonsIn(TD.afterTap(stayLv, stayPress), { state: 'free', top: [], reset: true }, T0 + 2100);
 check('M2: a stale press answered by a reset ends the wait too',
     [resetWait.guardUntil, resetWait.stayUntil], [T0 + 2100 + TD.DOUBLE_TAP_MS, 0]);
+// Owner 2026-12-21 ("Back one step"): a stay level the press left unbuilt is
+// answered by the level above it, with the stay level's seq and parent; the
+// client takes it as the refresh with no change of its own. That level does
+// not stay, so a later Level with the same seq is dropped.
+var above = lv(1, { stay: false, back: { id: 'b00000020', label: 'Back', aria: 'Back to Items', kind: 'back', home: 'fixed' },
+    items: [{ id: 'b00000021', cell: 0, label: 'Bread', aria: 'Bread', kind: 'command', home: 'fixed', opens: true }] });
+var steppedBack = TD.levelIn(TD.afterTap(stayLv, stayPress), above, 5243, T0 + 2100);
+check('back one step: the level above is taken as the refresh',
+    [steppedBack.level, steppedBack.srv.items[0].label, steppedBack.srv.back.id, steppedBack.stayUntil], ['srv', 'Bread', 'b00000020', 0]);
+check('back one step: the level above does not stay, so no later refresh is taken',
+    TD.levelIn(steppedBack, lv(1, { stay: true, items: [] }), 5243, T0 + 2200), steppedBack);
 
 check('a long press on a button without the mark is a tap', TD.tap(st0, INTERACT, T0 + 600, true, {}).open.long, false);
 var longBtn = { kind: 'srv', id: 'b00000002', long: true, longOpens: true };
