@@ -74,9 +74,12 @@ var cellKinds = map[string]string{
 	CellHint:   `hint`,
 }
 
-// The five fixed buttons (roadmap open question 1; R16).
+// The five fixed buttons (roadmap open question 1; R16). RoleItems is the
+// cell spec 3 kept blank as Target; plan 3b-2c gives it to Items in the same
+// cell (spec 3b section 3.1). A role's name never reaches the client: its
+// button's id is opaque (RoleId).
 const (
-	RoleTarget   = `target`
+	RoleItems    = `items`
 	RoleInteract = `interact`
 	RoleAttack   = `attack`
 	RoleCast     = `cast`
@@ -84,7 +87,7 @@ const (
 )
 
 // Roles are the five fixed buttons in deck order.
-var Roles = []string{RoleTarget, RoleInteract, RoleAttack, RoleCast, RoleMore}
+var Roles = []string{RoleItems, RoleInteract, RoleAttack, RoleCast, RoleMore}
 
 // More's top-level items (spec 3 section 7.5, spec 3b section 2, plan 3b-1a
 // amendment M2), each the Key (and for one that opens, the Sub) of its item
@@ -170,14 +173,14 @@ func GridOf(d connections.DeckReport) Grid {
 type place struct{ row, col int }
 
 // uprightPlaces is section 5's upright phone, also the first six columns of
-// a wide deck: row 1 Up, North, Down, other exits, Target, Interact; row 2
+// a wide deck: row 1 Up, North, Down, other exits, Items, Interact; row 2
 // West, South, East, Attack, Cast, More. In a fight (plan 3c K1, the
 // approved mockup) Flee takes Up's place, the moves North, Down, West and
 // South, the contextual slots other exits then East; the acting and stand
 // cells are other exits' place (K11, plan 3e M9); the asleep Hint cell is
 // Interact's (plan 3b-1a M1).
 var uprightPlaces = map[string]place{
-	CellUp: {0, 0}, CellNorth: {0, 1}, CellDown: {0, 2}, CellOtherExits: {0, 3}, RoleTarget: {0, 4}, RoleInteract: {0, 5},
+	CellUp: {0, 0}, CellNorth: {0, 1}, CellDown: {0, 2}, CellOtherExits: {0, 3}, RoleItems: {0, 4}, RoleInteract: {0, 5},
 	CellWest: {1, 0}, CellSouth: {1, 1}, CellEast: {1, 2}, RoleAttack: {1, 3}, RoleCast: {1, 4}, RoleMore: {1, 5},
 	CellFlee: {0, 0}, CellMove1: {0, 1}, CellMove2: {0, 2}, CellMove3: {1, 0}, CellMove4: {1, 1},
 	CellContext1: {0, 3}, CellContext2: {1, 2},
@@ -185,7 +188,7 @@ var uprightPlaces = map[string]place{
 }
 
 // sidewaysPlaces is section 5's sideways phone (R19): rows 1 and 2 the T,
-// row 3 other exits, Target, Interact; row 4 Attack, Cast, More; row 5 two
+// row 3 other exits, Items, Interact; row 4 Attack, Cast, More; row 5 two
 // shortcut cells and the client's Menu. In a fight (K1) Flee takes Up's
 // place, the moves North, Down, West and South, the contextual slots East,
 // then other exits, then row 5's first cell; the acting and stand cells are
@@ -194,7 +197,7 @@ var uprightPlaces = map[string]place{
 var sidewaysPlaces = map[string]place{
 	CellUp: {0, 0}, CellNorth: {0, 1}, CellDown: {0, 2},
 	CellWest: {1, 0}, CellSouth: {1, 1}, CellEast: {1, 2},
-	CellOtherExits: {2, 0}, RoleTarget: {2, 1}, RoleInteract: {2, 2},
+	CellOtherExits: {2, 0}, RoleItems: {2, 1}, RoleInteract: {2, 2},
 	RoleAttack: {3, 0}, RoleCast: {3, 1}, RoleMore: {3, 2},
 	CellShortcut1: {4, 0}, CellShortcut2: {4, 1},
 	CellFlee: {0, 0}, CellMove1: {0, 1}, CellMove2: {0, 2}, CellMove3: {1, 0}, CellMove4: {1, 1},
@@ -254,7 +257,7 @@ func cellShown(state, cell string) bool {
 		// Asleep, Interact's cell is empty: typed play shows a sleeper
 		// nothing of the room, so neither does the deck (owner ruling R22).
 		return state == StateFree || state == StateCombat
-	case RoleTarget, RoleAttack, RoleCast, RoleMore:
+	case RoleItems, RoleAttack, RoleCast, RoleMore:
 		return state == StateFree || state == StateAsleep || state == StateCombat
 	case CellShortcut1:
 		return state == StateFree || state == StateAsleep

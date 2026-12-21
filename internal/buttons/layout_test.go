@@ -31,10 +31,10 @@ func TestCellIndex_PlacesTheNamedCells(t *testing.T) {
 		deck connections.DeckReport
 		want map[string]int
 	}{
-		{upright, map[string]int{CellUp: 0, CellNorth: 1, CellDown: 2, CellOtherExits: 3, RoleTarget: 4, RoleInteract: 5,
+		{upright, map[string]int{CellUp: 0, CellNorth: 1, CellDown: 2, CellOtherExits: 3, RoleItems: 4, RoleInteract: 5,
 			CellWest: 6, CellSouth: 7, CellEast: 8, RoleAttack: 9, RoleCast: 10, RoleMore: 11}},
 		{sideways, map[string]int{CellUp: 0, CellNorth: 1, CellDown: 2, CellWest: 3, CellSouth: 4, CellEast: 5,
-			CellOtherExits: 6, RoleTarget: 7, RoleInteract: 8, RoleAttack: 9, RoleCast: 10, RoleMore: 11,
+			CellOtherExits: 6, RoleItems: 7, RoleInteract: 8, RoleAttack: 9, RoleCast: 10, RoleMore: 11,
 			CellShortcut1: 12, CellShortcut2: 13}},
 		{connections.DeckReport{Reported: true, Rows: 2, Cols: 10, Reserved: []int{}, Touch: true},
 			map[string]int{CellUp: 0, RoleInteract: 5, CellWest: 10, RoleMore: 15}},
