@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify every .claude/skills/<name>/SKILL.md is well-formed.
+"""Verify every .agents/skills/<name>/SKILL.md is well-formed.
 
 Checks, per skill:
   - the directory contains a SKILL.md
@@ -15,13 +15,14 @@ from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = SCRIPT_DIR.parent
-SKILLS = PROJECT_ROOT / ".claude" / "skills"
+SKILLS = PROJECT_ROOT / ".agents" / "skills"
 EXPECTED = [
     "dogmud-shipping", "dogmud-deploying", "dogmud-authoring-content",
     "dogmud-authoring-quests", "dogmud-player-copy", "dogmud-writing-tests",
     "dogmud-playtesting", "dogmud-persistence", "dogmud-refactoring",
     "dogmud-combat", "dogmud-progression-model", "dogmud-balance-config",
-    "dogmud-end-of-day",
+    "dogmud-end-of-day", "source-command-playtest",
+    "source-command-playtest-scenario",
 ]
 
 
@@ -44,7 +45,7 @@ def parse_frontmatter(text):
 def main():
     errors = []
     if not SKILLS.is_dir():
-        print("FAIL: .claude/skills does not exist")
+        print("FAIL: .agents/skills does not exist")
         return 1
 
     found = sorted(p.name for p in SKILLS.iterdir() if p.is_dir())

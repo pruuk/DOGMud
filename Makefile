@@ -75,7 +75,7 @@ clean:
 	$(DOCKER_COMPOSE) down --volumes --remove-orphans
 	docker system prune -a
 
-# Mirrors the instance-save wipe in CLAUDE.md's smoke-test SOP: BOTH room and
+# Mirrors the instance-save wipe in AGENTS.md's smoke-test SOP: BOTH room and
 # mob instance saves for the live world, and nothing else. Deliberately does
 # NOT touch shops/, guilds/ or moderation/ — those are persistent living state,
 # not instance overrides, and deleting them resets the economy, dissolves
