@@ -118,10 +118,10 @@ include:
 - New commands players can type.
 - Anything you are unsure of. Saying so is welcome.
 
-## If you work with Claude Code
+## If you work with coding agents
 
-This repo ships the project instructions in `CLAUDE.md` and detailed
-procedures in `.claude/skills/` (balance config, persistence, player copy,
+This repo ships the project instructions in `AGENTS.md` and detailed
+procedures in `.agents/skills/` (balance config, persistence, player copy,
 content authoring, tests, shipping and more). They load automatically when
 you work in a checkout of this repo, and they are the same rules our reviewers
 apply. Keep your fork current so you get the latest ones.

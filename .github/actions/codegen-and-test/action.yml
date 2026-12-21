@@ -44,7 +44,7 @@ runs:
     # Loads every YAML data file through the real boot path (the same
     # loadAllDataFiles main() calls), so malformed content fails CI instead of
     # only surfacing when someone remembers to boot the server before pushing —
-    # the manual step in CLAUDE.md's Pre-Push SOP.
+    # the manual step in AGENTS.md's Pre-Push SOP.
     #
     # Its own step, opt-in via env var, and without -race: it takes ~20s and
     # materially longer under the race detector, which buys nothing here since
