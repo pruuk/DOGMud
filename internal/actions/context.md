@@ -113,7 +113,9 @@ the meal's conditions are applied; both verbs raise `eat`, a mob raises nothing
 
 The lookup (`FindFood`, exported for the touch deck's press check) and what it
 takes (`EatTakes(it, now)`: edible and not gone bad, the deck's Eat or drink
-list reads it). The lookup, in order: edible in the pack, edible in the bandolier
+list reads it). `EatWord(it)` is the verb the meal says, "drink" for the
+`Drink` type and "eat" for anything else; `ConsumeFood`'s lines, Recover's Eat
+or drink and Items' Eat or Drink read it (touch plan 3b-2c). The lookup, in order: edible in the pack, edible in the bandolier
 (`Character.FindInPotionsWhere`, oldest first), a potion in either (refused with
 `refusal.QuaffPotion`), anything else carried (the "can't" line), nothing
 (`refusal.NotCarrying`). An edible match always wins, so `drink tea` drinks the

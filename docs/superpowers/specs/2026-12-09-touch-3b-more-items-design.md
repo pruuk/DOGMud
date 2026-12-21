@@ -331,8 +331,44 @@ commands do. Sell and Appraise did too (F16) until plan 3b-2b.
 |---|---|
 | Worn | Remove, Look at |
 | Bandolier | Quaff or Eat or Drink (by kind), Throw (a throwable), Salvage (a salvageable item), Look at, Take out (`get <ref> from bandolier`) |
-| Component bag | Take out (`get <ref> from bag`) |
-| Pack | Wear, Wield or Hold (by kind, all `equip`), Use, Read, Quaff or Eat or Drink, Throw, Salvage, Look at, Drop, Stash |
+| Component bag | Look at, Take out (`get <ref> from bag`); in a storage room, Store |
+| Pack | Wear or Wield (by kind, both `equip`), Use, Read, Quaff or Eat or Drink, Throw, Salvage, Look at, Drop, Stash; in a storage room, Store |
+
+**Amended 2026-12-21 (plan 3b-2c):**
+
+- **Empty-handed Inv** (owner 2026-12-21): when a player wears and carries nothing
+  (`Character.HasAnyItem`, zero allocations so Guard 9's budget holds), the cell shows
+  **Inv** (`Opens: false`) and tapping it runs `inventory` rather than opening an empty menu.
+- **Store** (owner 2026-12-21: "When you are in a bank, stowing the item is an option we
+  should have"): in a storage room (awake only, per R22), a pack or component bag item that
+  `storage add` takes also offers Store, which sends Put in's line (`storage add <ref>`),
+  one a tap. Quest gear and a hot stolen item get none, as Put in lists none (`storageTakes`).
+- **An item always opens its actions**, even when it has only one (owner 2026-12-21, asked
+  as "Always open" or "Act at once": "Always open"). The roll-up rule of section 4 (#1044)
+  does not reach Items' list: every item button behaves alike, and a mis-tap moves nothing.
+- **The same item in two places is one button** (owner 2026-12-21, "One button"), stacked
+  across places as Give's and Sell's lists stack it: "Trail Tonic, 3 of them, the first in
+  your bandolier". It sits where its first copies are, in list order (bandolier, bag,
+  pack); worn items stay one button each. Its actions are every action that works on any
+  copy: an action shows when its own reach includes a place the stack sits in, and each
+  press is checked by the command's own finder (Take out goes grey when the bandolier and
+  the bag hold none, even if the pack does; Drop when the pack holds none). With copies in
+  both the bandolier and the bag, Take out names the bandolier, the first in list order
+  (a plan decision).
+- **Look at reaches the component bag too** (owner 2026-12-21, "Add it"): `look` finds a
+  bag item by its handle or pile ref (`Character.FindItem`), so every listed item has Look
+  at. The paragraph below about the bag getting only Take out is superseded.
+- **A menu that runs out goes back one step** (owner 2026-12-21, "Back one step"): when
+  an item's last copy goes (Remove, Wear, Wield, Drop, etc.), the deck lands on the Items
+  list, or the top when nothing is left; a use spent on a two-use item keeps its menu. One
+  rule for every staying menu (`buttons.RefreshStay`), not Items' own.
+- "Hold" is dropped (a plan decision): `equip` says "wear" for the Wearable subtype and
+  "wield" for anything else it takes, and the buttons use the command's own word.
+- Read shows on the Readable type only (a plan decision; 31 of the world's items), though
+  typed `read` shows any item's description: every item has one, so Read would sit on every
+  pack item. Look at shows the same text. `read` on a carried item fires no quest trigger
+  (`read.go` notifies a room feature only when nothing carried matches), so nothing a quest
+  waits for is lost.
 
 Look at and Salvage are added under option A because they work on the item wherever it
 reaches with no one else involved. The component bag gets only Take out: look by name does
@@ -359,7 +395,10 @@ panel's own item actions", so Quaff, Eat, Drink and Throw may show there as well
 their homes (More > Recover; Attack's moves; Interact > Look; Interact > Corpse > Salvage).
 The one-home guard learns the exception for Items' item levels and a closed list of verbs:
 quaff, eat, drink, throw, look, salvage. Any other verb homed elsewhere (Give, Sell) on an
-Items level still fails the guard.
+Items level still fails the guard. Amended 2026-12-21 (plan 3b-2c): two more entries, each
+by its form and no wider. Take out's `get <ref> from bandolier` or `from bag` (Interact's
+Get takes from the floor and a room's containers; a bare `get` on an Items level still
+fails), and Store's `storage add` (storage's list and Take out stay Interact's alone).
 
 **Throw is lit only when it can land** (owner 2026-12-09: "throw is only for the grenades,
 but they are basically offensive potions. only needs to be lit if you have a valid
