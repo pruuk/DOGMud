@@ -436,6 +436,15 @@ func NoteStay(userId int) {
 // events.CmdButtonStay), with the seq and parent it was opened with
 // (P1). ok is false when no noted press is waiting. A level whose room or
 // state has gone is expired and answers Reset.
+//
+// A level the press left unbuilt (Dismiss took the companion it was for, a
+// Quaff the last potion) goes back one step (owner ruling 2026-12-21, "Back
+// one step"): the level Back would open from it (backOf, so a level rolled
+// up or skipped is passed over as Back passes it) comes back with the same
+// seq and parent, which the client takes as this level's refresh. When that
+// level does not build either, or there is none above, the answer is Reset,
+// the top. The presses still waiting were made in the level that went, so
+// none carries to the one above.
 func RefreshStay(ctx *Context) (OpenResult, bool) {
 	uid := ctx.User.UserId
 	mu.Lock()
@@ -456,7 +465,13 @@ func RefreshStay(ctx *Context) (OpenResult, bool) {
 		return resetResult(), true
 	}
 	res := buildLevel(ctx, lv.desc, lv.seq, lv.parent)
-	if !res.Reset && left > 0 {
+	if res.Reset {
+		if up, ok := backOf(ctx, lv.desc); ok {
+			return buildLevel(ctx, up, lv.seq, lv.parent), true
+		}
+		return res, true
+	}
+	if left > 0 {
 		// The rebuilt level is the same level for the presses still waiting.
 		mu.Lock()
 		if h := heldBy[uid]; h != nil && h.level != nil && h.level.stay {
