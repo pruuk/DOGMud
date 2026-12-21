@@ -1,5 +1,11 @@
 # DOGMud Patch Notes
 
+## 2026-12-21 (touch)
+
+- On the touch controls, when a button uses up the thing its menu was for,
+  you now go back one menu instead of all the way out. Quaff your last
+  potion and you are back at Recover.
+
 ## 2026-12-19 (touch and items)
 
 - On the touch controls, Sell and Appraise at a shop now list what is in your

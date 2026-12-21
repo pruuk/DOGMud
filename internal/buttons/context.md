@@ -394,7 +394,14 @@ text's entries, `TestChoiceTop_ACardsButtonsAreItsTextsEntries`),
   press's line has run (`events.ButtonLineDone`, P1). Only a stay press's
   line carries `events.CmdButtonStay`, and only such a line queues
   `ButtonLineDone`, so a movement or role press queued ahead of it cannot
-  spend the refresh.
+  spend the refresh. A stay level the press left unbuilt goes back one step
+  (owner ruling 2026-12-21, "Back one step"): `RefreshStay` builds the level
+  `backOf` names, so a level rolled up or skipped is passed over as Back
+  passes it, with the stay level's `seq` and `parent`, which the client
+  takes as the refresh with no change of its own. When that level does not
+  build either, or the stay level was the first, the answer is `Reset`. A
+  room or state change still resets first, and the presses still waiting
+  do not carry to the level above. Tested in `stay_back_test.go`.
 - `Walk(ctx, visit)`: every button with its root tree (`RootT` for
   movement), level and item, the `Path` of steps to its level, the levels
   `Shown` so far (less than `Depth` below a menu rolled up or skipped), the

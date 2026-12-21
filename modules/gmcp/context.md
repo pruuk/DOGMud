@@ -794,6 +794,9 @@ Mudlet and the AI port get nothing new.
 - A `stay` level is rebuilt, with its first `seq`, when
   `events.ButtonLineDone` says a noted press's line has run
   (`buttonLineDoneHandler`, P1); only a `CmdButtonStay` line queues it.
+  One the press left unbuilt answers the level above it with the same
+  `seq` and `parent` (`buttons.RefreshStay`, owner 2026-12-21), sent as an
+  ordinary `Char.Button.Level`, or reset when that does not build either.
 - `buttonsPlayerSpawnHandler` drops the open level and the last-sent record
   on a login or reclaimed session; `forgetSentButtons` and
   `buttonsFailureForget` on despawn (`buttonsDespawnHandler`).

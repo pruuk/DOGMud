@@ -99,7 +99,9 @@ func TestCompanions_TwinsAStalePressIsRefused(t *testing.T) {
 // A double tap on Dismiss sends one companion away, never its twin: the
 // first press asks (the deck goes to the question, J55); the second press
 // on the old button is refused there; Yes dismisses #1 alone, and the old
-// level does not come back (the rebuild finds the list changed, J42).
+// level does not come back (the rebuild finds the list changed, J42): the
+// deck goes back one step (owner 2026-12-21), past the list of one twin, to
+// More.
 func TestCompanions_DismissTwiceInARowTakesOne(t *testing.T) {
 	user, room := edqScene(t)
 	forgetDeck(t, user)
@@ -117,7 +119,9 @@ func TestCompanions_DismissTwiceInARowTakesOne(t *testing.T) {
 	require.Len(t, user.Character.Companions, 1, "one twin is left")
 	buttons.NoteStay(user.UserId)
 	refreshed, ok := buttons.RefreshStay(ctx.Fresh())
-	require.True(t, !ok || refreshed.Reset, "the old level does not come back")
+	require.True(t, ok)
+	require.False(t, refreshed.Reset, "More still builds")
+	require.Contains(t, levelLabels(refreshed.Level), "Companions", "the old level does not come back: More does")
 }
 
 // B31: a companion's buttons are refused once it is gone, never run on

@@ -1761,7 +1761,8 @@ aria), then Recover (`touch_recover.go`: one posture entry per move,
 `postureOffered`, out of a fight `postureRow` offers it; then Eat or drink,
 `eatItem` and `eatLevel`, and Quaff, `quaffItem` and `quaffLevel`, one
 button per pile with a line `eat`, `drink` or `quaff @pile:<key>`, levels
-that stay open), then Party (`touch_party.go`: `onePartyItem` is Accept,
+that stay open; the last one taken goes back one step to Recover,
+`buttons.RefreshStay`, tested in `touch_stay_back_test.go`), then Party (`touch_party.go`: `onePartyItem` is Accept,
 Decline, Leave, Disband or Split gold, bound to its one party; `inviteLevel`
 by `ruleInvite`; `memberVerb` is Kick or Promote, listing the members the
 command finds, in any room; `lootRules` are the three loot modes' words, and
