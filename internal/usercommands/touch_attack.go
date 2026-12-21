@@ -338,7 +338,7 @@ func (s *attackScan) moveItem(m actions.PlayerMove, dim bool) buttons.Item {
 	case r == nil:
 	case r.kind == tkThrowable:
 		it.Line, it.Opens, it.Sub = ``, true, m.Verb
-		it.Dim = dim || !s.throwCanLand()
+		it.Dim = dim || !s.throwLit()
 	case s.combat:
 		// Only a named move's default names anyone (dfCombatTargetNamed); a
 		// melee move's (dfGameAims) is bare, so it builds no list.
@@ -354,6 +354,15 @@ func (s *attackScan) moveItem(m actions.PlayerMove, dim bool) buttons.Item {
 		it.Dim = true
 	}
 	return it
+}
+
+// throwLit reports whether a Throw button is lit (owner ruling 2026-12-09):
+// the shared special-move timer is ready (actions.SpecialMoveReady, throw's
+// own cooldown check) and a throw can land here (throwCanLand). That a
+// throwable is carried is the caller's: Attack's Throw lists them, Items'
+// Throw stands on one. The one statement both Throws read (plan 3b-2c).
+func (s *interactScan) throwLit() bool {
+	return actions.SpecialMoveReady(s.user.Character) && s.throwCanLand()
 }
 
 // throwCanLand reports whether the player knows of someone here a throw would

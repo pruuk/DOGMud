@@ -493,6 +493,20 @@ func (is ItemSpec) IsThrowable() bool {
 	return is.Subtype == Throwable
 }
 
+// IsEquippable reports whether equip takes this item: a weapon, or anything
+// of the Wearable subtype. The one statement of the test (plan 3b-2c);
+// equip, the actions' equip body and the touch deck's Items read it.
+func (is ItemSpec) IsEquippable() bool {
+	return is.Type == Weapon || is.Subtype == Wearable
+}
+
+// IsUsable reports whether use takes this item: its subtype is Usable. The
+// one statement of the test (plan 3b-2c); use and the touch deck's Items
+// read it.
+func (is ItemSpec) IsUsable() bool {
+	return is.Subtype == Usable
+}
+
 func FindItem(nameOrId string) int {
 	if itemId, err := strconv.Atoi(nameOrId); err == nil {
 		if itm := New(itemId); itm.ItemId != 0 {

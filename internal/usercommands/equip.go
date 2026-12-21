@@ -92,8 +92,7 @@ func Equip(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 	// the unfiltered match so the fashionable-flavor rejection still fires
 	// when the only match truly isn't equipment.
 	matchItem, found := user.Character.FindInBackpackWhere(rest, func(it items.Item) bool {
-		spec := it.GetSpec()
-		return spec.Type == items.Weapon || spec.Subtype == items.Wearable
+		return it.GetSpec().IsEquippable()
 	})
 	if !found {
 		matchItem, found = user.Character.FindInBackpack(rest)
@@ -104,7 +103,7 @@ func Equip(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 	} else {
 
 		iSpec := matchItem.GetSpec()
-		if iSpec.Type != items.Weapon && iSpec.Subtype != items.Wearable {
+		if !iSpec.IsEquippable() {
 			user.SendText(messaging.CategoryRefusal,
 				fmt.Sprintf(`Your <ansi fg="item">%s</ansi> doesn't look very fashionable.`, matchItem.DisplayName()),
 			)
@@ -166,7 +165,7 @@ func Equip(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 					fmt.Sprintf(`<ansi fg="username">%s</ansi> equips their <ansi fg="item">%s</ansi>.`, user.Character.Name, result.Item.DisplayName()),
 					nil, user.UserId,
 				)
-			} else if result.Item.GetSpec().Subtype == items.Wearable {
+			} else if equipWears(result.Item.GetSpec()) {
 				// A light says it is lit as it goes on (#260); the light
 				// notice that may follow speaks of the room, not the item.
 				lightNote := ``
@@ -238,4 +237,12 @@ func Equip(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 	}
 
 	return true, nil
+}
+
+// equipWears reports whether equip says "wear" for an item it takes with no
+// arm named: the Wearable subtype; anything else it takes is wielded. The
+// one statement of the word: equip's own line and the touch deck's Items
+// label (Wear or Wield, plan 3b-2c) read it.
+func equipWears(spec items.ItemSpec) bool {
+	return spec.Subtype == items.Wearable
 }
