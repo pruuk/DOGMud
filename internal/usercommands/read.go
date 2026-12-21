@@ -88,7 +88,7 @@ func Read(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 // (plan 3b-2c) read it.
 func readText(it items.Item) string {
 	if it.GetSpec().Type == items.Readable {
-		if blob := string(it.GetBlob()); blob != `` {
+		if blob := it.GetBlob(); blob != `` {
 			return blob
 		}
 	}
