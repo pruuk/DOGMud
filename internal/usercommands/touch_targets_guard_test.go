@@ -62,6 +62,11 @@ var knownHoldsBuilders = map[string]string{
 	`assistIs`:       `the companion list is as built, and auto-assist is unchanged`,
 	// Plan 3b-1c-2: More > People.
 	`stillOffers`: `what showed the button still holds: the same party, the same member and foe (Assist), or still some follow or switch to turn`,
+	// Plan 3b-2c: Items.
+	`heldIn`:       `a place the action reaches still holds a copy, found by that place's own finder (the worn handle or the pile ref)`,
+	`looksAt`:      `look still finds the item, the component bag too by a handle (Character.FindItem)`,
+	`salvagesPile`: `salvage still finds a copy where it takes from (Character.FindItem, the pack or the bandolier)`,
+	`throwsPile`:   `throw still finds a throwable copy, pack then bandolier (findThrowItem)`,
 }
 
 // unboundItems are the pressable level items that name no object a test
@@ -365,17 +370,20 @@ func removeBinding(t *testing.T, user *users.UserRecord, room *rooms.Room, b ite
 	case `pool`:
 		removePooled(t, user, room, b.id, rawId(t, names, b.id))
 	case `pile`:
-		// Every copy of the stack goes, from the pack and the bandolier (its
-		// stack key, items.StackKey with the holder's spoiled test, as the
-		// pile ref reads it; Quaff's piles live in the bandolier, 3b-1b).
+		// Every copy of the stack goes, from the pack, the bandolier and the
+		// component bag (its stack key, items.StackKey with the holder's
+		// spoiled test, as the pile ref reads it; Quaff's piles live in the
+		// bandolier, 3b-1b; an Items pile is one button across all three,
+		// 3b-2c, and its Look at finds a copy in the bag).
 		key, spoiled := rawId(t, names, b.id), c.SpoiledNow()
-		was := c.Items
-		t.Cleanup(func() { c.Items = was })
-		c.Items = slices.DeleteFunc(slices.Clone(was), func(it items.Item) bool { return items.StackKey(it, spoiled(it)) == key })
-		wasB := c.PotionItems
-		t.Cleanup(func() { c.PotionItems = wasB })
-		c.PotionItems = slices.DeleteFunc(slices.Clone(wasB), func(it items.Item) bool { return items.StackKey(it, spoiled(it)) == key })
-		require.Less(t, len(c.Items)+len(c.PotionItems), len(was)+len(wasB), "premise: the pack or the bandolier holds the pile %s", b.id)
+		gone := func(it items.Item) bool { return items.StackKey(it, spoiled(it)) == key }
+		was, wasB, wasG := c.Items, c.PotionItems, c.ComponentItems
+		t.Cleanup(func() { c.Items, c.PotionItems, c.ComponentItems = was, wasB, wasG })
+		c.Items = slices.DeleteFunc(slices.Clone(was), gone)
+		c.PotionItems = slices.DeleteFunc(slices.Clone(wasB), gone)
+		c.ComponentItems = slices.DeleteFunc(slices.Clone(wasG), gone)
+		require.Less(t, len(c.Items)+len(c.PotionItems)+len(c.ComponentItems), len(was)+len(wasB)+len(wasG),
+			"premise: the pack, the bandolier or the bag holds the pile %s", b.id)
 	case `companion`:
 		// The record the ref finds goes (plan 3b-1b). Removing any record
 		// changes the list, which holdsCompanion and assistIs refuse.

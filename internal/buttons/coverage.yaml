@@ -100,13 +100,13 @@ commands:
   - verb: drink
     home: "More > Recover > Eat or drink"
   - verb: drop
-    panel: "4b"
+    home: "Items > a pack item > Drop"
   - verb: eat
     home: "More > Recover > Eat or drink"
   - verb: emote
     typed: "free text (spec 7.5)"
   - verb: equip
-    panel: "4b"
+    home: "Items > a pack item > Wear or Wield"
   - verb: fine
     typed: "jail only; the jail text names it"
   - verb: fire
@@ -124,7 +124,7 @@ commands:
   - verb: gearup
     typed: "owner 2026-12-09: \"Thos can all stay out.\""
   - verb: get
-    home: "Interact > Get (and a container's contents)"
+    home: "Interact > Get (and a container's contents; get from your bandolier or bag is Items > an item > Take out, plan 3b-2c)"
   - verb: give
     home: "Interact > Give"
   - verb: go
@@ -146,7 +146,7 @@ commands:
   - verb: inbox
     typed: "mail and inbox (spec 7.5)"
   - verb: inventory
-    panel: "4b"
+    home: "Items (shows Inv when empty-handed)"
   - verb: keyring
     typed: "owner 2026-12-09: \"Thos can all stay out.\""
   - verb: kick
@@ -254,11 +254,11 @@ commands:
   - verb: rally
     home: "Cast > Rhetoric"
   - verb: read
-    panel: "4b"
+    home: "Items > a pack item > Read (Readable items; other text is Look at)"
   - verb: reload
     typed: "an admin data reload; a player who types it is pointed at fire"
   - verb: remove
-    panel: "4b"
+    home: "Items > a worn item > Remove"
   - verb: rename
     typed: "a new name is typed, then confirmed"
   - verb: rep
@@ -314,7 +314,7 @@ commands:
   - verb: start
     home: "The Void's start exit (Other exits > start)"
   - verb: stash
-    panel: "4b"
+    home: "Items > a pack item > Stash"
   - verb: status
     home: "More > Character > Status"
   - verb: steal
@@ -324,7 +324,7 @@ commands:
   - verb: storage
     home: "Interact > Storage > List"
   - verb: storage add
-    home: "Interact > Storage > Put in"
+    home: "Interact > Storage > Put in (and Items > an item > Store in a storage room, owner 2026-12-21)"
   - verb: storage remove
     home: "Interact > Storage > Take out"
   - verb: stow
@@ -362,7 +362,7 @@ commands:
   - verb: unlock
     home: "Interact > Open > Unlock (your key)"
   - verb: use
-    panel: "4b"
+    home: "Items > a pack item > Use"
   - verb: venom-coat
     home: "Attack > special moves"
   - verb: wake
