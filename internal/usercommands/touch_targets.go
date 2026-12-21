@@ -82,6 +82,9 @@ const (
 	tkStored                             // storage's slots, each named by its stored item's handle "@<uuid>", key that UUID, count the slot's (touch 3b-0a Task 8)
 	tkFood                               // what eat and drink take (actions.FindFood, actions.EatTakes): the backpack, then the bandolier, each with its place (plan 3b-1b)
 	tkPotion                             // what quaff takes (actions.FindPotion, actions.QuaffTakes): the bandolier, then the backpack, each with its place (plan 3b-1b)
+	tkHeld                               // Items' carried list (plan 3b-2c): the bandolier, the component bag, the backpack (itemReach), stacked across them as pilesOf stacks; also where look reaches a carried thing
+	tkWorn                               // Items' worn list and Remove's reach (plan 3b-2c): every worn item, one button each
+	tkTakeOut                            // Take out's reach (plan 3b-2c): the places get takes an item out of by name ("get <ref> from bandolier"), each place's itemPlace.from
 )
 
 // The places an item list's aria names (pileItem).
@@ -94,18 +97,30 @@ const (
 )
 
 // itemPlace is one place a character holds items: its name, as an aria says
-// it, and what is there.
+// it, and what is there. Items (plan 3b-2c) reads the rest: source is what
+// Character.FindItem says of an item there (salvageableSource reads it), ""
+// for the worn slots, which it names slot by slot; from is the word get
+// takes the item out of it by (get.go), "" where get takes nothing out;
+// find is the character's own finder for the place, which reads an item
+// handle or a pile ref as the commands that act there do.
 type itemPlace struct {
-	name string
-	held func(c *characters.Character) []items.Item
+	name   string
+	held   func(c *characters.Character) []items.Item
+	source string
+	from   string
+	find   func(c *characters.Character, ref string) (items.Item, bool)
 }
 
 // The places a character holds items (spec 3b section 3.2).
 var (
-	inPack      = itemPlace{placePack, func(c *characters.Character) []items.Item { return c.Items }}
-	inBandolier = itemPlace{placeBandolier, func(c *characters.Character) []items.Item { return c.PotionItems }}
-	inBag       = itemPlace{placeBag, func(c *characters.Character) []items.Item { return c.GetComponentBagContents() }}
-	onBody      = itemPlace{placeWorn, func(c *characters.Character) []items.Item { return c.GetAllWornItems() }}
+	inPack = itemPlace{name: placePack, held: func(c *characters.Character) []items.Item { return c.Items },
+		source: characters.InBackpack, find: (*characters.Character).FindInBackpack}
+	inBandolier = itemPlace{name: placeBandolier, held: func(c *characters.Character) []items.Item { return c.PotionItems },
+		source: characters.InBandolier, from: `bandolier`, find: (*characters.Character).FindInPotions}
+	inBag = itemPlace{name: placeBag, held: func(c *characters.Character) []items.Item { return c.GetComponentBagContents() },
+		source: characters.InComponentBag, from: `bag`, find: (*characters.Character).FindInComponents}
+	onBody = itemPlace{name: placeWorn, held: func(c *characters.Character) []items.Item { return c.GetAllWornItems() },
+		find: (*characters.Character).FindOnBody}
 )
 
 // itemReach is the one statement of where each item list looks (spec 3b
@@ -126,6 +141,15 @@ var itemReach = map[targetKind][]itemPlace{
 	tkStorable:     {inPack, inBag},
 	tkFood:         {inPack, inBandolier},
 	tkPotion:       {inBandolier, inPack},
+	// Items (plan 3b-2c), in the order spec 3b section 3.1 shows the places:
+	// the worn items, then the carried ones, a stack in several of them one
+	// button where its first copies are (owner 2026-12-21, "One button").
+	// Each of Items' actions reads its reach from a row here
+	// (touch_held.go's heldActions): Remove the worn row, Take out its own,
+	// Look at the worn and the carried rows together.
+	tkWorn:    {onBody},
+	tkHeld:    {inBandolier, inBag, inPack},
+	tkTakeOut: {inBandolier, inBag},
 }
 
 // candKey is one candidate scan: a build scans each once.
@@ -276,6 +300,14 @@ var (
 var (
 	ruleStorable = &targetRule{name: `storable`, kind: tkStorable}
 	ruleStored   = &targetRule{name: `stored`, kind: tkStored}
+)
+
+// ruleWorn and ruleHeld are Items' list (plan 3b-2c): what is worn
+// (tkWorn), then what is carried (tkHeld). Its buttons are built by
+// touch_held.go through heldPiles.
+var (
+	ruleWorn = &targetRule{name: `worn`, kind: tkWorn}
+	ruleHeld = &targetRule{name: `held`, kind: tkHeld}
 )
 
 // ruleFood and rulePotion are Recover's Eat or drink and Quaff (plan 3b-1b).
@@ -975,7 +1007,7 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 				return
 			}
 		}
-	case tkCarried, tkDealable, tkIdentifiable, tkStorable, tkFood, tkPotion:
+	case tkCarried, tkDealable, tkIdentifiable, tkStorable, tkFood, tkPotion, tkHeld, tkWorn, tkTakeOut:
 		// What the player holds, in the places the kind's commands look
 		// (itemReach), of what they take (takesHeld). An item with no spec is
 		// skipped: it has no name to show. The commands' own finders cannot
@@ -1074,6 +1106,10 @@ func heldCheck(kind targetKind) holdsCheck {
 		return holdsFood
 	case tkPotion:
 		return holdsPotion
+	case tkHeld, tkWorn, tkTakeOut:
+		// Items binds each button to the finders of the places its action
+		// reaches (heldIn and the commands' own checks, touch_held.go).
+		return holdsNone
 	}
 	return holdsCarries
 }
@@ -1455,6 +1491,153 @@ func findsItem(ref string) func(*buttons.Context) bool {
 		_, _, ok := ctx.User.Character.FindItemOrBagRef(ref)
 		return ok
 	}
+}
+
+// heldIn is an Items action's press check (B31, plan 3b-2c) for an action
+// whose command looks in places (its reach, itemReach): one place's own
+// finder (itemPlace.find, the one the command reads there) still finds ref,
+// a worn item's handle or a pile ref. A copy in a place the action does not
+// reach does not keep it lit.
+func heldIn(places []itemPlace, ref string) func(*buttons.Context) bool {
+	return func(ctx *buttons.Context) bool {
+		for _, p := range places {
+			if _, ok := p.find(ctx.User.Character, ref); ok {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// looksAt is Items' Look at press check: look's own finder
+// (Character.FindItem, which reads a handle in the component bag too) still
+// finds ref.
+func looksAt(ref string) func(*buttons.Context) bool {
+	return func(ctx *buttons.Context) bool {
+		_, _, ok := ctx.User.Character.FindItem(ref)
+		return ok
+	}
+}
+
+// salvagesPile is Items' Salvage press check: salvage's own finder
+// (Character.FindItem) still finds ref in a place salvage takes from
+// (salvageableSource).
+func salvagesPile(ref string) func(*buttons.Context) bool {
+	return func(ctx *buttons.Context) bool {
+		_, source, ok := ctx.User.Character.FindItem(ref)
+		return ok && salvageableSource(source)
+	}
+}
+
+// throwsPile is Items' Throw press check: throw's own finder
+// (findThrowItem: the backpack, then the bandolier) still finds a throwable
+// copy of ref.
+func throwsPile(ref string) func(*buttons.Context) bool {
+	return func(ctx *buttons.Context) bool {
+		it, _, ok := findThrowItem(ctx.User.Character, ref)
+		return ok && it.GetSpec().IsThrowable()
+	}
+}
+
+// heldPile is one button of Items' list (plan 3b-2c): a worn item, one
+// button each, or a stack of carried items, the copies in every carried
+// place together (pilesOf; owner 2026-12-21, "One button"). in is the
+// places holding its copies, in itemReach's order; ids its carried copies'
+// UUIDs (nil for worn items, so carried UUID fallback never crosses into
+// worn gear).
+type heldPile struct {
+	carriedPile
+	in  []itemPlace
+	ids []string
+}
+
+// worn reports whether h is a worn item.
+func (h heldPile) worn() bool { return h.first.place == placeWorn }
+
+// sitsIn reports whether a copy of h is in one of places.
+func (h heldPile) sitsIn(places []itemPlace) bool {
+	return slices.ContainsFunc(h.in, func(p itemPlace) bool {
+		return slices.ContainsFunc(places, func(q itemPlace) bool { return q.name == p.name })
+	})
+}
+
+// ref is what the pile's lines name: a worn item's handle (remove and look
+// read it, FindOnBody and FindItem), else the pile ref (carriedPile.ref).
+func (h heldPile) ref() string {
+	if h.worn() {
+		return items.ItemHandleSigil + h.carriedPile.key
+	}
+	return h.carriedPile.ref()
+}
+
+// step is the path step of h's actions level: a worn item's UUID, else the
+// stack key and its first copy's UUID, so the level still finds the copy a
+// press acted on once its stack key changed (a use spent, heldAt).
+func (h heldPile) step() string {
+	if h.worn() {
+		return h.carriedPile.key
+	}
+	return h.carriedPile.key + `,` + h.ids[0]
+}
+
+// heldAt is the pile step names in piles: the one with its key, else the
+// carried pile now holding the copy it named (a two-use potion quaffed once
+// has a new stack key, and the level stays on it). The UUID fallback skips
+// worn piles so wearing/wielding the last carried copy returns false and
+// steps back to the Items list instead of morphing into Remove/Look at.
+func heldAt(piles []heldPile, step string) (heldPile, bool) {
+	key, id, _ := strings.Cut(step, `,`)
+	if i := slices.IndexFunc(piles, func(h heldPile) bool { return h.carriedPile.key == key }); i >= 0 {
+		return piles[i], true
+	}
+	if id == `` {
+		return heldPile{}, false
+	}
+	i := slices.IndexFunc(piles, func(h heldPile) bool { return !h.worn() && slices.Contains(h.ids, id) })
+	if i < 0 {
+		return heldPile{}, false
+	}
+	return piles[i], true
+}
+
+// heldPiles is Items' list: the worn items, one each (spec 3b decisions:
+// worn twins never stack; the level numbers them), then the carried stacks
+// as pilesOf stacks ruleHeld, each where its first copies are, in
+// itemReach[tkHeld]'s order. A worn item with no UUID is left out (no
+// handle names it). Only Items' level calls it, never a face (guard 9).
+func heldPiles(s *interactScan) []heldPile {
+	var out []heldPile
+	for _, c := range s.selectFor(ruleWorn).list {
+		if c.item.UUID.IsNil() {
+			continue
+		}
+		id := c.item.UUID.String()
+		out = append(out, heldPile{carriedPile: carriedPile{st: items.Stack{Item: *c.item, Count: 1, Members: []int{0}},
+			key: id, first: c}, in: []itemPlace{onBody}})
+	}
+	cands := s.selectFor(ruleHeld).list
+	for _, p := range pilesOf(s, ruleHeld) {
+		h := heldPile{carriedPile: p}
+		for _, m := range p.st.Members {
+			h.ids = append(h.ids, cands[m].item.UUID.String())
+		}
+		for _, place := range itemReach[tkHeld] {
+			if slices.ContainsFunc(p.st.Members, func(m int) bool { return cands[m].place == place.name }) {
+				h.in = append(h.in, place)
+			}
+		}
+		out = append(out, h)
+	}
+	return out
+}
+
+// throwsHeld reports whether throw reaches a copy of h: one of its copies is
+// one of actions.CarriedThrowables, the one statement of what throw can
+// throw and where it looks (Items' Throw, plan 3b-2c).
+func (s *interactScan) throwsHeld(h heldPile) bool {
+	return slices.ContainsFunc(actions.CarriedThrowables(s.user.Character), func(t items.Item) bool {
+		return slices.Contains(h.ids, t.UUID.String())
+	})
 }
 
 // inContainer is the press-time check for a container's content (B31): the
