@@ -222,6 +222,21 @@
             });
         }
 
+        function onCharEvent(ev) {
+            if (!automationReady || !ev || !ev.kind) return;
+            var ref = (ev.ref !== undefined && ev.ref !== null) ? String(ev.ref) : "";
+            if (!ref) return;
+            var name = (ev.name !== undefined && ev.name !== null) ? String(ev.name) : "";
+            for (var i = 0; i < triggers.length; i++) {
+                var t = triggers[i];
+                if (!t.enabled || t.source !== ev.kind) continue;
+                if (ev.kind === "condition-ended") {
+                    if (!t.key || String(t.key) !== ref) continue;
+                }
+                enqueueEventTrigger(t, ref, ["", ref, name]);
+            }
+        }
+
         function testFireTrigger(t) {
             if (!t) return false;
             var ok = evalCondition(t.condition, []);
@@ -458,6 +473,7 @@
             enqueue: enqueue,
             runTriggers: runTriggers,
             enqueueEventTrigger: enqueueEventTrigger,
+            onCharEvent: onCharEvent,
             testFireTrigger: testFireTrigger,
             drain: drain,
             onActionResult: onActionResult,

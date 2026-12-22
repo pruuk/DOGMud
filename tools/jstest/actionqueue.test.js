@@ -383,4 +383,62 @@ describe("ActionQueue CAR regressions (A-002 through A-006)", () => {
         assert.ok(re.test("You are hungry"), "leading/trailing * matches 0 chars");
         assert.equal(re.test("you are hungry"), false, "case-sensitive match");
     });
+
+    it("onCharEvent dispatches condition-ended by key, allows repeat expiry, and guards empty ref/key (plan 3g-2)", () => {
+        const h = makeHarness();
+        h.settle(10);
+        h.q.syncAutomation({
+            triggerWindowRounds: 20,
+            triggers: [
+                { id: 10, name: "Renew Ward", source: "condition-ended", key: "79", thenCmds: "cast ward", enabled: true },
+                { id: 11, name: "Renew Other", source: "condition-ended", key: "80", thenCmds: "cast other", enabled: true },
+                { id: 12, name: "Bad Empty Key", source: "condition-ended", key: "", thenCmds: "say bad", enabled: true },
+                { id: 13, name: "Disabled", source: "condition-ended", key: "79", thenCmds: "say off", enabled: false },
+            ],
+        });
+
+        // Empty / missing ref is ignored even with empty-key trigger present (A-006).
+        h.q.onCharEvent({ kind: "condition-ended", ref: "", name: "Ward" });
+        h.q.onCharEvent({ kind: "condition-ended", name: "Ward" });
+        assert.equal(h.sent.length, 0);
+
+        // Matching key "79" fires only trigger 10.
+        h.q.onCharEvent({ kind: "condition-ended", ref: "79", name: "Ward" });
+        assert.equal(h.sent.length, 1);
+        assert.equal(h.sent[0].id, 10);
+        assert.equal(h.sent[0].cmd, "cast ward");
+
+        // Drain the first queued action.
+        h.q.onActionResult({ id: 10, seq: h.sent[0].seq, status: "fired" });
+        assert.equal(h.q.getQueue().length, 0);
+
+        // Next round: same condition "79" expires again -> enqueues again (A-008).
+        h.q.onCommandsState({ mode: "exploration", round: 11 });
+        h.q.onCharEvent({ kind: "condition-ended", ref: "79", name: "Ward" });
+        assert.equal(h.sent.length, 2);
+        assert.equal(h.sent[1].id, 10);
+        assert.equal(h.sent[1].cmd, "cast ward");
+    });
+
+    it("onCharEvent dispatches same-round corpses with distinct refs without dedup collision (plan 3g-2)", () => {
+        const h = makeHarness();
+        h.settle(10);
+        h.q.syncAutomation({
+            triggerWindowRounds: 20,
+            triggers: [
+                { id: 20, name: "Corpse", source: "corpse", thenCmds: "look $1;assess $1", enabled: true, queueMode: "back" },
+            ],
+        });
+
+        h.setHeld(true);
+        h.q.onCharEvent({ kind: "corpse", ref: "corpse!1", name: "Goblin" });
+        h.q.onCharEvent({ kind: "corpse", ref: "corpse!2", name: "Goblin" });
+        // Duplicate of corpse!1 while still queued is deduped.
+        h.q.onCharEvent({ kind: "corpse", ref: "corpse!1", name: "Goblin" });
+
+        const q = h.q.getQueue();
+        assert.equal(q.length, 2);
+        assert.deepEqual(q[0].cmds, ["look corpse!1", "assess corpse!1"]);
+        assert.deepEqual(q[1].cmds, ["look corpse!2", "assess corpse!2"]);
+    });
 });

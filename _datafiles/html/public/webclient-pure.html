@@ -1252,6 +1252,10 @@
             "Char.Action.Interrupted": function() {
                 actionQueueCtrl.onInterrupted(((GMCPStructs["Char"] || {}).Action || {}).Interrupted || {});
             },
+            // Server reports a structured character event (condition-ended, corpse) for sourced triggers.
+            "Char.Event": function() {
+                actionQueueCtrl.onCharEvent((GMCPStructs["Char"] || {}).Event || {});
+            },
         };
 
         /////////////////////////////////////////////
