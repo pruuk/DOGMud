@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/configs"
@@ -62,6 +63,9 @@ func wireLifeCrossMachineCascades(c *characters.Character) {
 				// 5. Conditions → cancel all, permanent ones included (All skips
 				//    only already-expired records, never Permanent).
 				c.CancelConditionsWithFlag(conditions.All)
+				if uid := c.GetUserId(); uid > 0 {
+					buttons.ClearDroppedBuffs(uid)
+				}
 
 				// 5a. End this life's epoch. THIS MUST STAY BESIDE THE CONDITION
 				// STRIP ABOVE. The strip clears every condition the character holds,

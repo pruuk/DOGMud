@@ -3,6 +3,7 @@ package hooks
 import (
 	"slices"
 
+	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
@@ -97,11 +98,16 @@ func PruneConditions(e events.Event) events.ListenerReturn {
 						if user.Character.Conditions.HasCondition(conditionInfo.ConditionId) {
 							continue
 						}
-						ended = append(ended, events.EndedCondition{
+						ec := events.EndedCondition{
 							ConditionId: conditionInfo.ConditionId,
 							SpellId:     conditionInfo.SpellId,
 							Source:      conditionInfo.Source,
-						})
+						}
+						if db, ok := buttons.QualifiesDroppedBuff(user, ec); ok {
+							buttons.RecordDroppedBuff(user.UserId, db, round)
+							ec.DroppedBuff = true
+						}
+						ended = append(ended, ec)
 					}
 					if len(ended) > 0 {
 						events.AddToQueue(events.ConditionsEnded{

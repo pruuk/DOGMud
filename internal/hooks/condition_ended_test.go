@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/combatvocab"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
@@ -13,7 +14,9 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/spells"
 	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/life"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
 )
 
@@ -295,4 +298,98 @@ func TestCorpseCreated_MobCorpseEmits_PlayerCorpseDoesNot(t *testing.T) {
 	})
 	events.ProcessEvents()
 	require.Empty(t, *corpseLog)
+}
+
+func TestDroppedBuffs_HooksLifecycle_PruneRenewDeathAndReconnect(t *testing.T) {
+	const condWard = 9230
+	restoreConds := conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		condWard:                    {ConditionId: condWard, Name: "Ward", TriggerCount: 1, RoundInterval: 1},
+		conditions.ConditionIdRally: {ConditionId: conditions.ConditionIdRally, Name: "Rallied", TriggerCount: 1, RoundInterval: 1},
+	})
+	t.Cleanup(restoreConds)
+
+	restoreSpell := spells.SeedSpellsForTest(map[string]*spells.SpellData{
+		"test_hook_ward": {
+			SpellId:    "test_hook_ward",
+			Name:       "Ward",
+			AttackType: combatvocab.AttackNone,
+			DamageType: combatvocab.DamageNonHarm,
+			Targeting:  combatvocab.TargetSingle,
+		},
+	})
+	t.Cleanup(restoreSpell)
+
+	_, u := seedConditionEndedFixture(t, 99230, 99230)
+	t.Cleanup(func() { buttons.Forget(u.UserId) })
+	u.Character.SpellBook = map[string]int{"test_hook_ward": 1}
+
+	// Verify synchronous recording BEFORE ConditionsEnded listeners run (A-003).
+	var sawRecordedInListener bool
+	var sawDroppedBuffFlag bool
+	lid := events.RegisterListener(events.ConditionsEnded{}, func(e events.Event) events.ListenerReturn {
+		if ce, ok := e.(events.ConditionsEnded); ok && ce.UserId == u.UserId {
+			for _, ec := range ce.Ended {
+				if ec.ConditionId == condWard {
+					sawDroppedBuffFlag = ec.DroppedBuff
+					got := buttons.DroppedBuffs(u.UserId, ce.Round)
+					sawRecordedInListener = len(got) > 0 && got[0].ConditionId == condWard
+				}
+			}
+		}
+		return events.Continue
+	})
+	t.Cleanup(func() { events.UnregisterListener(events.ConditionsEnded{}, lid) })
+
+	// 1. Natural expiry records dropped buff synchronously and sets DroppedBuff=true.
+	require.NoError(t, u.Character.AddCondition(condWard, false))
+	u.Character.Conditions.Stamp(condWard, "spell", "test_hook_ward", state.ActorRef{UserId: u.UserId})
+	u.Character.Conditions.Trigger()
+	PruneConditions(events.NewTurn{})
+	// Already recorded BEFORE events.ProcessEvents() runs listeners.
+	require.Len(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()), 1)
+	events.ProcessEvents()
+	require.True(t, sawDroppedBuffFlag)
+	require.True(t, sawRecordedInListener)
+
+	// 2. Renewing via Condition_ApplyConditions clears that dropped buff (D6).
+	ApplyConditions(events.Condition{
+		UserId:      u.UserId,
+		ConditionId: condWard,
+		Source:      "spell",
+		SpellId:     "test_hook_ward",
+		LifeEpoch:   u.Character.LifeEpoch,
+	})
+	require.Empty(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()))
+
+	// 3. End-to-end Rhetoric (ApplyRallyEffect) expires -> recorded -> renewed -> cleared.
+	// Remove condWard first so its 1-round duration doesn't also expire in step 3.
+	u.Character.RemoveCondition(condWard)
+	PruneConditions(events.NewTurn{})
+	events.ProcessEvents()
+	actions.ApplyRallyEffect(u.Character)
+	for _, c := range u.Character.Conditions.List {
+		if c.ConditionId == conditions.ConditionIdRally {
+			c.TriggersLeft = 1
+		}
+	}
+	u.Character.Conditions.Trigger()
+	PruneConditions(events.NewTurn{})
+	events.ProcessEvents()
+	gotRally := buttons.DroppedBuffs(u.UserId, util.GetRoundCount())
+	require.Len(t, gotRally, 1)
+	require.Equal(t, "rally", gotRally[0].Line)
+	actions.ApplyRallyEffect(u.Character)
+	require.Empty(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()))
+
+	// 4. Death cascade (Life_Cascades Alive -> Dead) clears all dropped buffs (D6/D40).
+	buttons.RecordDroppedBuff(u.UserId, buttons.DroppedBuff{ConditionId: condWard, Name: "Ward", Line: "cast test_hook_ward"}, util.GetRoundCount())
+	require.Len(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()), 1)
+	require.NoError(t, u.Character.Life.TransitionToDead(life.DeadData{}, state.TransitionReason{Trigger: "test"}))
+	require.Empty(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()))
+
+	// 5. Login / reconnect (HandleJoin on PlayerSpawn) clears all dropped buffs (D6/D40).
+	buttons.RecordDroppedBuff(u.UserId, buttons.DroppedBuff{ConditionId: condWard, Name: "Ward", Line: "cast test_hook_ward"}, util.GetRoundCount())
+	require.Len(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()), 1)
+	HandleJoin(events.PlayerSpawn{UserId: u.UserId, ConnectionId: u.ConnectionId(), RoomId: u.Character.RoomId})
+	require.Empty(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()))
 }
