@@ -94,7 +94,7 @@ func (u *UserRecord) tickFits(t UserTick, prev *UserTick) error {
 // triggerFits checks t against the caps; prev is the trigger it replaces,
 // nil when storing it adds one.
 func (u *UserRecord) triggerFits(t UserTrigger, prev *UserTrigger) error {
-	if !automationFieldsFit(t.Name, t.Pattern, t.ThenCmds, t.ElseCmds, t.QueueMode) {
+	if !automationFieldsFit(t.Name, t.Pattern, t.ThenCmds, t.ElseCmds, t.QueueMode, t.Source, t.Key) {
 		return ErrAutomationTooLong
 	}
 	if c := t.Condition; c != nil {

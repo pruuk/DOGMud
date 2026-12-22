@@ -67,6 +67,10 @@ func (g *GMCPModule) handleCharOp(e events.Event) events.ListenerReturn {
 			case `trigger`:
 				var decoded users.UserTrigger
 				if err := json.Unmarshal(evt.Payload, &decoded); err == nil {
+					// Source and Key are server-owned (spec §10.3, BAR A-004):
+					// unconditionally clear on GMCP ingress regardless of Id.
+					decoded.Source = ``
+					decoded.Key = ``
 					if uid := userIdForConnection(evt.ConnectionId); uid > 0 {
 						if u := users.GetByUserId(uid); u != nil {
 							if _, err := u.SetTrigger(decoded); err != nil {

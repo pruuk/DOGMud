@@ -181,8 +181,8 @@ type TriggerCondition struct {
 	Values     []string `yaml:"values" json:"values"`
 }
 
-// UserTrigger is a wildcard text pattern that fires commands (optionally gated by
-// one condition) when matched against incoming game text. Executed client-side.
+// UserTrigger is a wildcard text pattern (or server-sourced event trigger)
+// that fires commands (optionally gated by one condition). Executed client-side.
 type UserTrigger struct {
 	Id        int               `yaml:"id" json:"id"`
 	Name      string            `yaml:"name" json:"name"`
@@ -192,12 +192,19 @@ type UserTrigger struct {
 	ElseCmds  string            `yaml:"elsecmds,omitempty" json:"elseCmds,omitempty"`
 	Enabled   bool              `yaml:"enabled" json:"enabled"`
 	QueueMode string            `yaml:"queuemode,omitempty" json:"queueMode,omitempty"` // ""=fire now, "back", "front"
+	// Source and Key are server-owned (spec §10.3, plan 3g-1): "condition-ended"
+	// or "corpse". Cleared on create via SetTrigger, preserved on update, and
+	// only created through EnsureSourcedTrigger. A sourced trigger always keeps
+	// Pattern empty (P22).
+	Source string `yaml:"source,omitempty" json:"source,omitempty"`
+	Key    string `yaml:"key,omitempty" json:"key,omitempty"`
 }
 
-// SetTrigger creates (Id==0 → next id, append) or updates (matching Id) a trigger.
-// Returns the stored trigger, or an error (ErrAutomationFull,
-// ErrAutomationTooLong) and stores nothing when it is past a cap
-// (automation_limits.go).
+// SetTrigger creates (Id==0 or unknown Id → next id, append) or updates
+// (matching Id) a trigger. Returns the stored trigger, or an error
+// (ErrAutomationFull, ErrAutomationTooLong) and stores nothing when it is past
+// a cap (automation_limits.go). Server-owned Source and Key are cleared on
+// create and preserved on update; Pattern is cleared whenever Source != "" (P22).
 func (u *UserRecord) SetTrigger(t UserTrigger) (UserTrigger, error) {
 	at := -1
 	if t.Id != 0 {
@@ -211,6 +218,14 @@ func (u *UserRecord) SetTrigger(t UserTrigger) (UserTrigger, error) {
 	var prev *UserTrigger
 	if at >= 0 {
 		prev = &u.Triggers[at]
+		t.Source = prev.Source
+		t.Key = prev.Key
+	} else {
+		t.Source = ``
+		t.Key = ``
+	}
+	if t.Source != `` {
+		t.Pattern = ``
 	}
 	if err := u.triggerFits(t, prev); err != nil {
 		return UserTrigger{}, err
@@ -230,6 +245,34 @@ func (u *UserRecord) SetTrigger(t UserTrigger) (UserTrigger, error) {
 	}
 	u.Triggers = append(u.Triggers, t)
 	return t, nil
+}
+
+// EnsureSourcedTrigger is the sole constructor for server-sourced triggers
+// (Source != "", e.g. "condition-ended" or "corpse", spec §10.3). It clears
+// Pattern (P22), deduplicates on (Source, Key) returning (existing, true, nil)
+// when already present, and validates against triggerFits caps before appending.
+func (u *UserRecord) EnsureSourcedTrigger(t UserTrigger) (UserTrigger, bool, error) {
+	if t.Source == `` {
+		return UserTrigger{}, false, ErrAutomationTooLong
+	}
+	t.Pattern = ``
+	for _, ex := range u.Triggers {
+		if ex.Source == t.Source && ex.Key == t.Key {
+			return ex, true, nil
+		}
+	}
+	if err := u.triggerFits(t, nil); err != nil {
+		return UserTrigger{}, false, err
+	}
+	maxId := 0
+	for _, ex := range u.Triggers {
+		if ex.Id > maxId {
+			maxId = ex.Id
+		}
+	}
+	t.Id = maxId + 1
+	u.Triggers = append(u.Triggers, t)
+	return t, false, nil
 }
 
 // RemoveTrigger deletes the trigger with the given id, if present.
