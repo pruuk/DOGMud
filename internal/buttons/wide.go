@@ -185,6 +185,17 @@ func wideContext3Cell(ctx *Context) (int, bool) {
 	return spare[0], true
 }
 
+// HasContext3 reports whether ctx's deck places CellContext3 right now:
+// via CellIndex on sideways phones, or in a spare extra cell on wide decks
+// in combat.
+func HasContext3(ctx *Context) bool {
+	if _, ok := CellIndex(ctx.Deck, CellContext3); ok {
+		return true
+	}
+	_, ok := wideContext3Cell(ctx)
+	return ok
+}
+
 // wideTopButtons builds the extra-column buttons for BuildTop on a wide
 // deck: promoted More items plus CellContext3 in the first spare cell during
 // combat. showMore is true while at least one More item did not fit.
