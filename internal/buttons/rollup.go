@@ -55,7 +55,7 @@ func levelItems(ctx *Context, d Descriptor) (LevelFace, bool) {
 // An option that is itself a Group, or that would open a level past MaxDepth,
 // prevents expansion so the group keeps its own name.
 func expandItem(ctx *Context, d Descriptor, it Item, allowPair bool) []Item {
-	if !it.Group || d.depth() >= MaxDepth {
+	if !it.Group || d.depth() >= MaxDepth || itemHasLongTrigger(ctx, it) {
 		return []Item{it}
 	}
 	lf, ok := levelItems(ctx, d.child(it.Sub, it.Label, false))

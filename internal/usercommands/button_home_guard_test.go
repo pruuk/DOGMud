@@ -103,11 +103,11 @@ func homeRoots(ctx *buttons.Context) map[string]map[string]bool {
 		if v.Item != nil && v.Item.Home == buttons.HomeShortcut && buttons.ShortcutKinds[v.Item.Kind] {
 			return
 		}
-		if res := v.Press(false); res.OK {
+		if res := v.Press(false); res.OK && res.Line != `` {
 			add(v, res.Line)
 		}
 		if v.Level == nil && v.Button.Long && !v.Button.LongOpens {
-			if res := v.Press(true); res.OK {
+			if res := v.Press(true); res.OK && res.Line != `` {
 				add(v, res.Line)
 			}
 		}

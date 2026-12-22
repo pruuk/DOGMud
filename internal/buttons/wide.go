@@ -257,7 +257,7 @@ func wideTopButtons(ctx *Context) (btns []Button, showMore bool) {
 			Dim:       p.item.Dim,
 			Warn:      p.item.Warn,
 			Opens:     p.item.Opens,
-			Long:      p.item.LongSub != ``,
+			Long:      p.item.LongSub != `` || itemHasLongTrigger(ctx, p.item),
 			LongOpens: p.item.LongSub != ``,
 		})
 	}
