@@ -9,6 +9,10 @@
   one per round, instead of dropping commands after the first semicolon.
 - Interrupted casts triggered by automation now re-queue with their full
   original command and target, including player aliases.
+- The server now sends structured condition-ended and creature-corpse events
+  to web clients so event-based triggers can fire reliably when buffs wear off
+  or a fight leaves a corpse, while respecting room sight and keeping secret
+  conditions private.
 
 ## 2026-12-22 (touch)
 

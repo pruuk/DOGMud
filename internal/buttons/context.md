@@ -520,3 +520,14 @@ level's own sight filter is what drops them),
 fixtures: a talk list of 14 topics, a card, a two-question prompt, a stale
 Next; a talk's answer paging with Next and Topics or Choose; a fight
 closing a talk on the deck).
+
+## Dropped-buff tracker (`dropped_buffs.go`, plan 3g-2)
+
+Per-player in-memory `droppedBuffs map[int]DroppedBuff` on `held` (under `mu`,
+cleared on `Forget`). `QualifiesDroppedBuff` accepts known non-harmful spells
+(`"cast <SpellId>"`) and Rhetoric (`"rally"`, `"warcry"`), rejecting secret
+conditions, harmful spells, and unlearned spells. `RecordDroppedBuff` stamps
+`Round`, overwrites by `ConditionId`, and prunes entries older than
+`Touch.RenewOfferRounds` (or already active on the character) on both write and
+read (`DroppedBuffs`). `ClearDroppedBuff` and `ClearDroppedBuffs` clear on
+renew, death, and login/reconnect.

@@ -924,3 +924,13 @@ amount computes at the fallback scale of 1.0.
 
 This is the synchronous engine bus. `internal/worldevents` is a separate,
 passive record of notable happenings — do not confuse the two.
+
+## Condition lifecycle & corpse events (touch plan 3g-2)
+
+- `Condition.SpellId`: canonical spell id forwarded from the four spell doors
+  to `Conditions.Stamp`.
+- `ConditionsEnded` (`UserId`, `Round`, `Ended []EndedCondition`): emitted from
+  `NewTurn_PruneConditions` for naturally expired or dispelled player
+  conditions (`!NoRenew`), with `EndedCondition.DroppedBuff` precomputed.
+- `CorpseCreated` (`RoomId`, `Serial`, `MobId`, `CorpseName`, `CharacterName`,
+  `KillerUserIds`): emitted from `Death_MobLoot` for creature corpses only.
