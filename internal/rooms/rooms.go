@@ -163,10 +163,12 @@ func (r *Room) IsEphemeral() bool {
 	return r.RoomId >= ephemeralRoomIdMinimum
 }
 
-// AddCorpse lays c in the room and gives it the next serial (D16).
-func (r *Room) AddCorpse(c Corpse) {
+// AddCorpse lays c in the room, gives it the next serial (D16), and returns
+// the assigned serial.
+func (r *Room) AddCorpse(c Corpse) uint64 {
 	c.Serial = corpseSerials.Add(1)
 	r.Corpses = append(r.Corpses, c)
+	return c.Serial
 }
 
 // RemoveCorpse removes the corpse c names. A numbered c (Serial non-zero)

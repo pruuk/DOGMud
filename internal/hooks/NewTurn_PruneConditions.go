@@ -3,6 +3,7 @@ package hooks
 import (
 	"slices"
 
+	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
@@ -11,6 +12,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 //
@@ -84,6 +86,56 @@ func PruneConditions(e events.Event) events.ListenerReturn {
 						prunedIds = append(prunedIds, conditionInfo.ConditionId)
 					}
 					events.AddToQueue(events.ConditionsTriggered{UserId: user.UserId, ConditionIds: prunedIds})
+
+					// Emit ConditionsEnded for every pruned condition that did
+					// not carry NoRenew (natural expiry or external dispel, D4).
+					round := util.GetRoundCount()
+					var ended []events.EndedCondition
+					for _, conditionInfo := range conditionsToPrune {
+						if conditionInfo.ConditionId <= 0 {
+							continue
+						}
+						if conditionInfo.NoRenew {
+							// Clear any prior dropped-buff offer (and family
+							// rivals) so a synchronous renew followed by a
+							// NoRenew removal cannot resurrect a stale offer.
+							buttons.ClearRenewOffer(user.UserId, conditionInfo.ConditionId)
+							continue
+						}
+						// Enforce Listed() upfront: secret and Hidden-flagged
+						// stealth conditions never emit ConditionsEnded or
+						// dropped-buff offers (preserves stealth-lapse secrecy).
+						spec := conditions.GetConditionSpec(conditionInfo.ConditionId)
+						if spec == nil || !spec.Listed() {
+							continue
+						}
+						if user.Character.Conditions.HasCondition(conditionInfo.ConditionId) {
+							continue
+						}
+						// Exclusive family (ward/heal): if a stronger or newer
+						// family rival is already active, do not offer or
+						// auto-renew the superseded condition.
+						if spec.Family != "" && user.Character.Conditions.HasFamily(spec.Family) {
+							continue
+						}
+						ec := events.EndedCondition{
+							ConditionId: conditionInfo.ConditionId,
+							SpellId:     conditionInfo.SpellId,
+							Source:      conditionInfo.Source,
+						}
+						if ro, ok := buttons.QualifiesRenewOffer(user, ec); ok {
+							buttons.RecordRenewOffer(user.UserId, ro, round)
+							ec.Renewable = true
+						}
+						ended = append(ended, ec)
+					}
+					if len(ended) > 0 {
+						events.AddToQueue(events.ConditionsEnded{
+							UserId: user.UserId,
+							Round:  round,
+							Ended:  ended,
+						})
+					}
 
 					if logOff {
 						mudlog.Info("MEDITATION LOGOFF")

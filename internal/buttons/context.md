@@ -520,3 +520,15 @@ level's own sight filter is what drops them),
 fixtures: a talk list of 14 topics, a card, a two-question prompt, a stale
 Next; a talk's answer paging with Next and Topics or Choose; a fight
 closing a talk on the deck).
+
+## Renew-offer tracker (`renew_offers.go`, plan 3g-2)
+
+Per-player in-memory `renewOffers map[int]RenewOffer` on `held` (under `mu`,
+cleared on `Forget`). `QualifiesRenewOffer` accepts known non-harmful spells
+(`"cast <SpellId>"`) and Rhetoric (`"rally"`, `"warcry"`), rejecting secret or
+`Hidden`-flagged (`!spec.Listed()`) conditions, harmful spells, and unlearned
+spells. `RecordRenewOffer` stamps `Round`, overwrites by `ConditionId`, and
+prunes entries older than `Touch.RenewOfferRounds` on write; `RenewOffers`
+filters already-active and same-family conditions outside `mu` so `mu` stays a
+strict leaf lock. `ClearRenewOffer` (exact ID + family) and `ClearRenewOffers`
+clear on renew, `NoRenew` prune, death, and login/reconnect.

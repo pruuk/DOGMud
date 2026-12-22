@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/configs"
@@ -88,7 +89,7 @@ func dropMobLootAndSetCorpse(m *mobs.Mob, room *rooms.Room) {
 	if config.Death.CorpsesEnabled {
 		// Loot goes into the corpse container — nothing drops to the floor.
 		owners := computeCorpseOwners(m.Character.PlayerDamage, room.RoomId)
-		room.AddCorpse(rooms.Corpse{
+		serial := room.AddCorpse(rooms.Corpse{
 			MobId:             int(m.MobId),
 			Character:         m.Character,
 			RoundCreated:      currentRound,
@@ -101,6 +102,16 @@ func dropMobLootAndSetCorpse(m *mobs.Mob, room *rooms.Room) {
 			RoundOwnedUntil:   lootTimeoutRound(currentRound, config.Death.CorpseLootTimeout.String()),
 			RRAssignee:        assignCorpseLoot(loot, owners, m.Character.PlayerDamage),
 		})
+		if len(owners) > 0 && m.MobId > 0 {
+			events.AddToQueue(events.CorpseCreated{
+				RoomId:        room.RoomId,
+				Serial:        serial,
+				MobId:         int(m.MobId),
+				CorpseName:    m.CorpseName,
+				CharacterName: m.Character.Name,
+				KillerUserIds: slices.Clone(owners),
+			})
+		}
 		// A mob with an authored corpse_name (wreckage, a husk) gets the
 		// anonymous line: "<Name>'s remains" reads wrong for it.
 		identity := ""

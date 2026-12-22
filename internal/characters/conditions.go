@@ -318,7 +318,7 @@ func (c *Character) AddConditionMagnitudeBy(conditionId int, triggers int, magni
 	if !c.Conditions.AddConditionMagnitude(conditionId, triggers, magnitude) {
 		return fmt.Errorf(`failed to add condition. target: "%s" conditionId: %d`, c.Name, conditionId)
 	}
-	c.Conditions.Stamp(conditionId, source, caster)
+	c.Conditions.Stamp(conditionId, source, "", caster)
 	refused := c.hideForStealthRecord(conditionId)
 	_ = c.Validate()
 	if refused {
@@ -339,6 +339,16 @@ func (c *Character) RemoveCondition(conditionId int) {
 	conditionId = int(math.Abs(float64(conditionId)))
 	c.Conditions.RemoveCondition(conditionId)
 	// Validate brings Perception in line with the blind sources that remain.
+	_ = c.Validate()
+}
+
+// DispelCondition expires a held condition as an external dispel (touch plan
+// 3g-2, D4): unlike RemoveCondition (which marks NoRenew = true for cures,
+// btrees, and skill/voluntary ends), DispelCondition leaves NoRenew false so
+// the prune pass emits events.ConditionsEnded and triggers auto-renew.
+func (c *Character) DispelCondition(conditionId int) {
+	conditionId = int(math.Abs(float64(conditionId)))
+	c.Conditions.DispelCondition(conditionId)
 	_ = c.Validate()
 }
 

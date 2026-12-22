@@ -2644,3 +2644,10 @@ character has a user id, and the record was not there) queues
 `events.RoomExitsChanged{UserId, SecretExitFound: true}`, so `modules/gmcp`
 re-sends `Room.Info` and `Zone.Map` at once (#781 Task 11b); a re-find and an
 NPC's find queue nothing. A nil character knows none. `rooms.KnownExits` and every exit filter call it.
+
+## DispelCondition (touch plan 3g-2)
+
+`Character.RemoveCondition` sets `NoRenew = true` (safe-by-default for cures,
+btrees, skill ends, and voluntary cancels). `Character.DispelCondition` expires
+a held record with `NoRenew = false` so the prune pass emits
+`events.ConditionsEnded`.

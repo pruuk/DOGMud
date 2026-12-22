@@ -412,6 +412,9 @@ func applySpellDot(c spellEffectCtx) int {
 	// The character door, on purpose: an immune target refuses the record,
 	// and nothing that did not happen may be narrated.
 	afflicted := tc.AddConditionMagnitudeBy(dotId, dotDuration, -float64(dotAmount), "spell", c.casterRef()) == nil
+	if afflicted && c.spell != nil {
+		tc.Conditions.Stamp(dotId, "spell", c.spell.SpellId, c.casterRef())
+	}
 	if afflicted && narrated {
 		// Told before the fight is committed, so the line is judged against
 		// the room as the spell found it.

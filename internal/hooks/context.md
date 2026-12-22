@@ -2936,3 +2936,18 @@ death and sets `DeathQueued`, so no tick reaches them.
 - Telemetry: `advanceMobPath` counts path steps (`move_path`). The idle
   roll in `HandleIdleMobs` counts nothing; the move is counted when
   `mobcommands.Wander` commits its step.
+
+## ConditionsEnded, CorpseCreated & renew-offer lifecycle (touch plan 3g-2)
+
+- All four spell condition doors (`light_spell.go`, `spell_help_effects.go`
+  heal/shield, `spell_effects.go` dot) stamp `SpellId` onto the condition record.
+- `NewTurn_PruneConditions.go` gates on `spec.Listed()`, skips superseded
+  exclusive-family conditions, evaluates `buttons.QualifiesRenewOffer`,
+  synchronously calls `buttons.RecordRenewOffer`, and emits
+  `events.ConditionsEnded` for player conditions pruned with `!NoRenew` (while
+  clearing stale renew offers on `NoRenew` prune).
+- `Condition_ApplyConditions.go` calls `buttons.ClearRenewOffer` on renew;
+  `Life_Cascades.go` (player death) and `PlayerSpawn_HandleJoin.go`
+  (login/zombie reconnect/copyover reconnect) call `buttons.ClearRenewOffers`.
+- `Death_MobLoot.go` emits `events.CorpseCreated` with the serial returned by
+  `Room.AddCorpse` for creature corpses.

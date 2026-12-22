@@ -1262,3 +1262,8 @@ gmcp `Room.Info` builder calls it the same way), so
 the exits line follows the same rule. At no sight both are empty and
 `ExitsDark` is set, so no exits line reads "None": `exits` gives look's
 no-sight line and `lookRoom` leaves the line out.
+
+## AddCorpse serial return (touch plan 3g-2)
+
+`Room.AddCorpse(c Corpse) uint64` assigns `c.Serial` and returns it so callers
+such as `Death_MobLoot` can emit `events.CorpseCreated` with the exact serial.

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/GoMudEngine/GoMud/internal/behaviortree"
+	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/connections"
@@ -274,6 +275,9 @@ func HandleJoin(e events.Event) events.ListenerReturn {
 	// the first round tick (a save from before #794 can hold a throwable or
 	// a detox in a Vitalis Bandolier, which it lets go of now).
 	tickPreserveContents(user, util.GetRoundCount())
+
+	// Clear any stale dropped-buff renew offers on login/reconnect (D6/D40).
+	buttons.ClearRenewOffers(evt.UserId)
 
 	users.RemoveZombieUser(evt.UserId)
 

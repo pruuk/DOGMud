@@ -1252,6 +1252,10 @@
             "Char.Action.Interrupted": function() {
                 actionQueueCtrl.onInterrupted(((GMCPStructs["Char"] || {}).Action || {}).Interrupted || {});
             },
+            // Server reports a structured character event (condition-ended, corpse) for sourced triggers.
+            "Char.Event": function() {
+                actionQueueCtrl.onCharEvent((GMCPStructs["Char"] || {}).Event || {});
+            },
         };
 
         /////////////////////////////////////////////
@@ -1899,7 +1903,8 @@
                     if (queuePos) {
                         trSum.textContent = "queued → " + (trig.thenCmds || "");
                     } else {
-                        trSum.textContent = (trig.pattern || "") + (trig.enabled ? "" : " (off)");
+                        var sumLabel = trig.pattern || (trig.source ? "[" + trig.source + (trig.key ? ":" + trig.key : "") + "]" : "");
+                        trSum.textContent = sumLabel + (trig.enabled ? "" : " (off)");
                     }
                     trRow.appendChild(trSum);
 
@@ -2153,7 +2158,8 @@
                             condition: tTrig.condition || null,
                             thenCmds: tTrig.thenCmds,
                             elseCmds: tTrig.elseCmds || "",
-                            enabled: !tTrig.enabled
+                            enabled: !tTrig.enabled,
+                            queueMode: tTrig.queueMode || ""
                         });
                     }
                     e.stopPropagation();
@@ -2181,6 +2187,11 @@
                     }
                 }
                 if (trfTrig) {
+                    // Sourced triggers whose commands rely on event captures ($1/$2)
+                    // cannot be test-fired without an event payload (CAR A-002).
+                    if (trfTrig.source && (/\$\d/.test(trfTrig.thenCmds || "") || /\$\d/.test(trfTrig.elseCmds || ""))) {
+                        return;
+                    }
                     // Test-fire through the unified ActionQueue path.
                     actionQueueCtrl.testFireTrigger(trfTrig);
                 }
@@ -4997,7 +5008,7 @@
 
             // ── Trigger editor (progressive if/else builder) ───────────────
 
-            function openTriggerEditor(editingId, prefillName, prefillPattern, prefillCondition, prefillThenCmds, prefillElseCmds, prefillEnabled, prefillQueueMode) {
+            function openTriggerEditor(editingId, prefillName, prefillPattern, prefillCondition, prefillThenCmds, prefillElseCmds, prefillEnabled, prefillQueueMode, prefillSource) {
                 var body = document.createElement("div");
                 body.style.cssText = "display:flex;flex-direction:column;gap:10px;";
 
@@ -5008,12 +5019,13 @@
                 nameInput.placeholder = "e.g. Auto-heal on low HP";
                 body.appendChild(makeField("Name", nameInput));
 
-                // Pattern input
+                // Pattern input (disabled for server-owned event-sourced triggers)
                 var patInput = document.createElement("input");
                 patInput.type = "text";
-                patInput.value = prefillPattern || "";
-                patInput.placeholder = "e.g. *You are badly wounded* (* becomes $1, $2…)";
-                body.appendChild(makeField("When I see (pattern)", patInput));
+                patInput.value = prefillSource ? "" : (prefillPattern || "");
+                patInput.placeholder = prefillSource ? ("Event: " + prefillSource) : "e.g. *You are badly wounded* (* becomes $1, $2…)";
+                if (prefillSource) patInput.disabled = true;
+                body.appendChild(makeField(prefillSource ? "Event source" : "When I see (pattern)", patInput));
 
                 // ── Do section ────────────────────────────────────────────────
                 var doSection = document.createElement("div");
@@ -5250,8 +5262,8 @@
                     if (clauseWrap.style.display === "none" ? !simpleChain.fits() : (!thenChain.fits() || !elseChain.fits())) return false;
                     var name = nameInput.value.trim();
                     if (!name) { alert("Trigger name cannot be empty."); return; }
-                    var pattern = patInput.value.trim();
-                    if (!pattern) { alert("Pattern cannot be empty."); return; }
+                    var pattern = prefillSource ? "" : patInput.value.trim();
+                    if (!prefillSource && !pattern) { alert("Pattern cannot be empty."); return; }
 
                     var clauseVisible = clauseWrap.style.display !== "none";
                     var condition = null;
@@ -5321,7 +5333,7 @@
                     var trid = parseInt(key, 10);
                     var tr = isNaN(trid) ? null : findTrigger(trid);
                     if (tr) {
-                        openTriggerEditor(tr.id, tr.name, tr.pattern, tr.condition || null, tr.thenCmds, tr.elseCmds || "", tr.enabled, tr.queueMode || "");
+                        openTriggerEditor(tr.id, tr.name, tr.pattern, tr.condition || null, tr.thenCmds, tr.elseCmds || "", tr.enabled, tr.queueMode || "", tr.source || "");
                     }
                 }
             };
@@ -5347,6 +5359,10 @@
                     var trid = parseInt(key, 10);
                     var tr = isNaN(trid) ? null : findTrigger(trid);
                     if (tr) {
+                        if (tr.source) {
+                            alert("Event-sourced triggers cannot be duplicated.");
+                            return;
+                        }
                         // id=0 → server creates new trigger
                         openTriggerEditor(0, tr.name, tr.pattern, tr.condition || null, tr.thenCmds, tr.elseCmds || "", tr.enabled, tr.queueMode || "");
                     }

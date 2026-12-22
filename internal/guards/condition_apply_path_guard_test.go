@@ -110,9 +110,9 @@ var (
 var conditionApplyPathAllowlist = map[string]string{
 	// ── The sanctioned consumer of the event (re-keyed messaging M6 slice 1,
 	// when the family rival read landed above the adds) ──────────────────
-	"internal/hooks/Condition_ApplyConditions.go|123": "this IS the hook the event feeds; it is where every routed condition is finally applied",
-	"internal/hooks/Condition_ApplyConditions.go|125": "this IS the hook the event feeds; it is where every routed condition is finally applied",
-	"internal/hooks/Condition_ApplyConditions.go|127": "this IS the hook the event feeds; it is where every routed condition is finally applied",
+	"internal/hooks/Condition_ApplyConditions.go|124": "this IS the hook the event feeds; it is where every routed condition is finally applied",
+	"internal/hooks/Condition_ApplyConditions.go|126": "this IS the hook the event feeds; it is where every routed condition is finally applied",
+	"internal/hooks/Condition_ApplyConditions.go|128": "this IS the hook the event feeds; it is where every routed condition is finally applied",
 
 	// ── silent-start conditions whose applier narrates the moment itself ────
 	"internal/actions/combat_throttle.go|145": "condition 89 is silent-start; the throttle move narrates the choke as it lands and must apply it in the same tick",
@@ -143,7 +143,7 @@ var conditionApplyPathAllowlist = map[string]string{
 	"internal/hooks/manifester_companions.go|40":     "the holder is a MOB (a summoned companion), not a player",
 
 	// ── secret conditions: silence is the authored intent ───────────────────
-	"internal/hooks/Life_Cascades.go|138": "condition 81 Respawn Grace is secret:true, so StartUserNotice is empty by design and the event would narrate nothing anyway; the character door, for an exact RespawnGraceRounds trigger count (#589)",
+	"internal/hooks/Life_Cascades.go|142": "condition 81 Respawn Grace is secret:true, so StartUserNotice is empty by design and the event would narrate nothing anyway; the character door, for an exact RespawnGraceRounds trigger count (#589)",
 
 	// ── the event path cannot express what the call needs ───────────────────
 	// (Awareness_Cascades re-keyed messaging M6 slice 4, when the combat

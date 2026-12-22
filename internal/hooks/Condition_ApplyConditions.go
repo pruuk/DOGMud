@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
@@ -131,8 +132,14 @@ func ApplyConditions(e events.Event) events.ListenerReturn {
 	}
 
 	// The record remembers who applied it and from what, on every door
-	// (messaging M6 slice 1, section 1): the newest application owns it.
-	targetChar.Conditions.Stamp(evt.ConditionId, evt.Source, evt.Caster)
+	// (messaging M6 slice 1, section 1; touch plan 3g-2, D5): the newest
+	// application owns it.
+	targetChar.Conditions.Stamp(evt.ConditionId, evt.Source, evt.SpellId, evt.Caster)
+
+	// Renewing a buff clears its dropped-buff renew offer immediately (D6).
+	if evt.UserId > 0 {
+		buttons.ClearRenewOffer(evt.UserId, evt.ConditionId)
+	}
 
 	// Sleeping and the quit timer (condition 0) close an open menu (#375).
 	if evt.UserId > 0 {

@@ -2762,6 +2762,10 @@ Touch:
   #   while a menu/prompt is open, while asleep, or while the input queue is
   #   full.
   TriggerWindowRounds: 20
+  # - RenewOfferRounds -
+  #   How many server rounds a recently ended effect stays offered as a renew
+  #   shortcut on the touch deck before expiring (spec D6/D35, plan 3g-2).
+  RenewOfferRounds: 15
 
 ################################################################################
 #

@@ -1086,3 +1086,13 @@ Completed tabs; `done` rows are the Completed tab and carry a name only.
 
 The GMCP twin of "On the Ground" skips fixtures (`items.Item.IsFixture`,
 owner ruling R9): a fixture is part of the room, shown in its look.
+
+## Char.Event (`gmcp.Event.go`, touch plan 3g-2)
+
+Read-only GMCP transport presenter emitting `Char.Event {kind, name, ref}` to
+every websocket+GMCP client (with or without a touch deck):
+- `events.ConditionsEnded`: checks `spec == nil || !spec.Listed()` upfront
+  before emitting for `ec.Renewable` or matching stored `(Source, Key)` triggers.
+- `events.CorpseCreated`: emits `corpse!<serial>` to fighting players still in
+  the room, applying `messaging.ParticipantSight` (`SightNone` suppressed,
+  `SightShapes` `"a corpse"`, `SightFull` ANSI-stripped corpse name).

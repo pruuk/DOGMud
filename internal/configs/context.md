@@ -1132,3 +1132,7 @@ bit, stage your hunks, then set it again.
 **Override files are flat dot-separated keys** (`Network.TelnetPort: [33334]`)
 layered over `config.yaml` via `CONFIG_PATH`. That is how the pre-push boot
 test runs on alternate ports without touching the tracked config.
+
+**Touch settings (`config.touch.go`):** `Touch.CombatMoveOrder`,
+`Touch.TriggerWindowRounds` (default 20), and `Touch.RenewOfferRounds`
+(default 15, lifetime of dropped-buff renew offers on the touch deck).
