@@ -215,6 +215,7 @@
     <script src="{{ .CONFIG.FilePaths.WebCDNLocation }}/static/js/winbox.bundle.min.js?v={{ .ASSET_VERSION }}"></script>
     <script src="{{ .CONFIG.FilePaths.WebCDNLocation }}/static/js/hotinput.js?v={{ .ASSET_VERSION }}"></script>
     <script src="{{ .CONFIG.FilePaths.WebCDNLocation }}/static/js/commandchain.js?v={{ .ASSET_VERSION }}"></script>
+    <script src="{{ .CONFIG.FilePaths.WebCDNLocation }}/static/js/actionqueue.js?v={{ .ASSET_VERSION }}"></script>
     <script src="{{ .CONFIG.FilePaths.WebCDNLocation }}/static/js/questtabs.js?v={{ .ASSET_VERSION }}"></script>
     <script src="{{ .CONFIG.FilePaths.WebCDNLocation }}/static/js/mapwhere.js?v={{ .ASSET_VERSION }}"></script>
     <script src="{{ .CONFIG.FilePaths.WebCDNLocation }}/static/js/longpress.js?v={{ .ASSET_VERSION }}"></script>
@@ -1191,8 +1192,7 @@
             },
             "Char.Automation": function() {
                 automationReady = true; // first push of the session: the character is in the world
-                renderAutomation();
-                rebuildTickTimers();
+                actionQueueCtrl.syncAutomation((GMCPStructs["Char"] || {}).Automation || {});
             },
             "Char.Menu": function() {
                 var m = (GMCPStructs["Char"] || {}).Menu || {};
@@ -1213,7 +1213,9 @@
                 // The server holds as many of our commands as it will
                 // (full), or has room again. Sent only when that changes.
                 var q = ((GMCPStructs["Char"] || {}).Input || {}).Queue || {};
+                var wasFull = inputQueueFull;
                 setInputQueueFull(q.full === true);
+                if (wasFull && !inputQueueFull) drainQueue();
             },
             // The touch deck's top level (touch arc spec 3, plan 3a-2): the
             // state and the server's buttons for the grid this client
@@ -1231,54 +1233,23 @@
                 var m = (GMCPStructs["Char"] || {}).Mutation;
                 if (m && m.name) { mutationRevealEnqueue(m); }
             },
-            // Commands.State carries the cooldowns map and mode — drain + death-clear here.
+            // Commands.State carries the cooldowns map, mode, round, and asleep — drain + death-clear here.
             "Commands": function() {
-                drainQueue();
-                checkDeathClearsQueue();
+                actionQueueCtrl.onCommandsState(((GMCPStructs["Commands"] || {}).State) || {});
                 syncDeckMode();
             },
             "Commands.State": function() {
-                checkDeathClearsQueue();
                 syncDeckMode();
-                // First per-round push after login → the connection has settled and
-                // player state is loaded; release the queue's login-burst hold.
-                queueLoginSettled = true;
-                if (queueSettleTimer) { clearTimeout(queueSettleTimer); queueSettleTimer = null; }
-                // New round: the queue may release one more action.
-                // Commands.State also arrives on a change into or out of a fight
-                // outside a round (#779, plan 3c), as vitals and character-changed
-                // pushes already send it, so the queue may release a second action
-                // in that round.
-                queueFiredThisRound = false;
-                // Smart action queue: retry a deferred head once per round, and
-                // expire a stale interruption-rearm candidate.
-                if (queueRearm) { queueRearmAge++; if (queueRearmAge >= QUEUE_STALENESS_ROUNDS) { queueRearm = null; } }
-                drainQueue();
+                actionQueueCtrl.onCommandsState(((GMCPStructs["Commands"] || {}).State) || {});
             },
-            // Server replied to a Char.Action.Try: fire→dequeue, deferred→increment attempts,
-            // rejected→dequeue silently. Re-arm interrupted casts for automatic retry.
+            // Server replied to a Char.Action.Try: fire→advance/dequeue, deferred→staleness,
+            // rejected→dequeue silently.
             "Char.Action.Result": function() {
-                handleActionResult(((GMCPStructs["Char"] || {}).Action || {}).Result || {});
+                actionQueueCtrl.onActionResult(((GMCPStructs["Char"] || {}).Action || {}).Result || {});
             },
-            // Server reports a cast was interrupted — re-enqueue the spell at the front
-            // for one automatic retry, provided we still have a rearm candidate and budget.
+            // Server reports a cast was interrupted — re-enqueue the full command at the front.
             "Char.Action.Interrupted": function() {
-                var inp = ((GMCPStructs["Char"] || {}).Action || {}).Interrupted || {};
-                if (!queueRearm) return;
-                // Strict match: an empty/absent interrupted-spell must NOT re-arm an
-                // unrelated queued cast (loose && would short-circuit and re-arm any).
-                if (String(inp.spell || "").toLowerCase() !== String(queueRearm.spell || "").toLowerCase()) return;
-                if (queueRearm.attempts >= QUEUE_STALENESS_ROUNDS) { queueRearm = null; return; }
-                actionQueue.unshift({
-                    triggerId: queueRearm.triggerId,
-                    name: "(re-cast " + queueRearm.spell + ")",
-                    commands: "cast " + queueRearm.spell,
-                    attempts: queueRearm.attempts,
-                    _front: true,
-                });
-                queueRearm = null;
-                renderAutomation();
-                drainQueue();
+                actionQueueCtrl.onInterrupted(((GMCPStructs["Char"] || {}).Action || {}).Interrupted || {});
             },
         };
 
@@ -1764,8 +1735,7 @@
         //
         /////////////////////////////////////////////
         var autoActiveTab = 'macros';
-        var tickTimers = {};
-        var tickTimersSig = '';   // signature of the currently-running tick set (idempotency guard)
+        // Tick timers are managed inside actionQueueCtrl (static/js/actionqueue.js).
 
         function renderAutomation() {
             var list = document.getElementById("auto-list");
@@ -1863,25 +1833,26 @@
                     list.appendChild(tRow);
                 }
             } else if (autoActiveTab === 'triggers') {
+                var liveQueue = actionQueueCtrl.getQueue();
                 // Build a set of queued trigger IDs (in queue order for badge numbering)
                 var queuedIds = {};
-                for (var qi = 0; qi < actionQueue.length; qi++) {
-                    queuedIds[actionQueue[qi].triggerId] = qi + 1; // 1-based FIFO position
+                for (var qi = 0; qi < liveQueue.length; qi++) {
+                    queuedIds[liveQueue[qi].triggerId] = qi + 1; // 1-based FIFO position
                 }
 
                 // Status bar — only when queue is non-empty
-                if (actionQueue.length) {
+                if (liveQueue.length) {
                     var qbar = document.createElement("div");
                     qbar.className = "auto-qbar";
 
                     var qcount = document.createElement("span");
                     qcount.className = "auto-qcount";
-                    qcount.textContent = "▸ " + actionQueue.length + " queued";
+                    qcount.textContent = "▸ " + liveQueue.length + " queued";
                     qbar.appendChild(qcount);
 
                     var qcd = document.createElement("span");
                     qcd.className = "auto-qcd";
-                    qcd.textContent = queueInFlight ? "in-flight…" : "ready";
+                    qcd.textContent = actionQueueCtrl.isInFlight() ? "in-flight…" : "ready";
                     qbar.appendChild(qcd);
 
                     var qclear = document.createElement("button");
@@ -1935,14 +1906,14 @@
                 }
 
                 // 1) Render queued triggers first, in actionQueue order
-                for (var qi2 = 0; qi2 < actionQueue.length; qi2++) {
-                    var qentry = actionQueue[qi2];
+                for (var qi2 = 0; qi2 < liveQueue.length; qi2++) {
+                    var qentry = liveQueue[qi2];
+                    var pendingCmds = qentry.cmds.slice(qentry.cmdIdx).join("; ");
                     if (qentry.triggerId < 0) {
-                        // A tick queued while a menu was open (#375). It has no
-                        // trigger behind it, so show the entry's own "tick: ..."
-                        // name and leave the row unwired: no toggle, no
-                        // test-fire, no context menu.
-                        var qtickRow = makeTriggerRow({ id: qentry.triggerId, name: qentry.name, thenCmds: qentry.commands, enabled: true }, qi2 + 1);
+                        // A queued tick. It has no trigger behind it, so show
+                        // the entry's own "tick: ..." name and leave the row
+                        // unwired: no toggle, no test-fire, no context menu.
+                        var qtickRow = makeTriggerRow({ id: qentry.triggerId, name: qentry.name, thenCmds: pendingCmds, enabled: true }, qi2 + 1);
                         delete qtickRow.dataset.autoType;
                         delete qtickRow.dataset.autoId;
                         delete qtickRow.dataset.autoKey;
@@ -1958,13 +1929,13 @@
                     }
                     if (!qtrig) {
                         // Trigger deleted mid-queue — render with stored name only
-                        qtrig = { id: qentry.triggerId, name: qentry.name, thenCmds: qentry.commands, enabled: true };
+                        qtrig = { id: qentry.triggerId, name: qentry.name, thenCmds: pendingCmds, enabled: true };
                     }
                     list.appendChild(makeTriggerRow(qtrig, qi2 + 1));
                 }
 
                 // Divider between queued + normal (only when queue is non-empty)
-                if (actionQueue.length) {
+                if (liveQueue.length) {
                     var qsep = document.createElement("hr");
                     qsep.className = "auto-qsep";
                     list.appendChild(qsep);
@@ -1986,37 +1957,7 @@
             }
         }
 
-        function rebuildTickTimers() {
-            var a = GMCPStructs["Char"] && GMCPStructs["Char"].Automation;
-            var ticks = (a && a.ticks) || [];
-
-            // Idempotency guard: only tear down + recreate timers when the enabled-
-            // tick set actually CHANGED. rebuildTickTimers runs on every automation-
-            // bearing GMCP push, and clearInterval()+setInterval() resets each timer's
-            // countdown to zero. Without this guard, frequent pushes (CharacterChanged
-            // fires constantly during play — and firing immediate triggers spams
-            // character-changing commands) reset the intervals before they ever elapse,
-            // so longer-interval ticks would never fire. Signature = enabled ticks'
-            // id/interval/commands; unchanged → leave the running timers alone.
-            var sig = ticks
-                .filter(function(t) { return t.enabled && t.intervalSec >= 1; })
-                .map(function(t) { return t.id + ':' + t.intervalSec + ':' + (t.commands || ''); })
-                .join('|');
-            if (sig === tickTimersSig) return;
-            tickTimersSig = sig;
-
-            for (var id in tickTimers) { clearInterval(tickTimers[id]); }
-            tickTimers = {};
-            ticks.forEach(function(t) {
-                if (!t.enabled || !t.intervalSec || t.intervalSec < 1) return;
-                var cmds = String(t.commands || "");
-                tickTimers[t.id] = setInterval(function() {
-                    if (!automationReady) return;
-                    if (automationHeld()) { enqueueDirectAction(-t.id, "tick: " + (t.name || t.id), cmds); return; }
-                    cmds.split(";").forEach(function(c) { c = c.trim(); if (c) SendData(c); });
-                }, t.intervalSec * 1000);
-            });
-        }
+        // Tick timers are managed inside actionQueueCtrl (static/js/actionqueue.js).
 
         /////////////////////////////////////////////
         //
@@ -2091,37 +2032,12 @@
             return true;
         }
 
-        var triggerLastFire = {};   // id -> last fire ms (cooldown)
-        var TRIGGER_MIN_INTERVAL_MS = 1000; // per-trigger floor (runaway guard)
-
-        function fireTriggerCommands(cmds, caps) {
-            String(cmds || "").split(";").forEach(function(c){
-                c = c.trim();
-                if (!c) return;
-                c = c.replace(/\$([0-9])/g, function(_, d){ return caps[parseInt(d,10)] || ""; });
-                SendData(c);
-            });
-        }
-
         /////////////////////////////////////////////
         //
-        // Action Queue — cooldown-gated ability FIFO
+        // Action Queue — unified trigger/tick FIFO (static/js/actionqueue.js)
         //
         /////////////////////////////////////////////
 
-        var actionQueue = []; // entries: { triggerId, name, commands, _front }
-        var QUEUE_CAP = 10;
-        var QUEUE_STALENESS_ROUNDS = 6; // give up on a blocked queued action after this many rounds
-        var queueInFlight = null;       // entry awaiting a Char.Action.Result
-        var queueInFlightAt = 0;        // when that Try was sent (see the timeout in drainQueue)
-        var queueFiredAt = 0;           // when the queue last released an action (round pacing)
-        var queueFiredThisRound = false; // cleared by the per-round Commands.State push
-        var QUEUE_ROUND_FALLBACK_MS = 6000; // ~1.5 rounds at RoundSeconds 4, if no round push arrives
-        var QUEUE_INFLIGHT_TIMEOUT_MS = 5000; // release a Try that never got answered
-        var queueRearm = null;          // { triggerId, spell, attempts } — fired cast eligible for interruption re-arm
-        var queueRearmAge = 0;          // rounds since the rearm candidate fired (cleared when stale)
-        var queueLoginSettled = false;  // hold draining until the login burst settles (see drainQueue)
-        var queueSettleTimer = null;    // fallback so the queue never holds forever if no round push arrives
         var menuOpen = false;           // a game menu or prompt is open (Char.Menu, #375): queue, don't send
         var automationReady = false;    // this session's Char.Automation has arrived: ticks/triggers may run
         var inputQueueFull = false;     // the server holds as many of our commands as it will (Char.Input.Queue)
@@ -2137,225 +2053,33 @@
             if (window.Dashboard && Dashboard.setDeckQueueFull) Dashboard.setDeckQueueFull(inputQueueFull);
         }
 
-        // Queue an action that would have fired immediately (a tick, or a
-        // trigger with no queue mode) while a menu is open. It keeps all its
-        // commands and is sent straight, paced one entry per round, when the
-        // menu closes. Ticks use negative ids so they never collide with
-        // trigger ids.
-        function enqueueDirectAction(id, name, commands) {
-            for (var i = 0; i < actionQueue.length; i++) {
-                if (actionQueue[i].triggerId === id) return;
-            }
-            if (actionQueue.length >= QUEUE_CAP) return;
-            actionQueue.push({ triggerId: id, name: name, commands: commands, direct: true });
-            renderAutomation();
-        }
-
-        // Ticks and immediate triggers wait in the queue, and the queue does
-        // not drain, while a game menu or prompt is open (#375) and while the
-        // command box is a password field (plan 3c K31): a fight may have
-        // dropped the password question, and the server sets the next typed
-        // line aside. A tick or trigger line sent then would take that
-        // set-aside, and the half-typed password would run next.
+        // Ticks and triggers wait in the queue while a game menu or prompt is
+        // open (#375) and while the command box is a password field (plan 3c K31).
         function automationHeld() {
             return menuOpen || textInput.type === "password";
         }
 
+        var actionQueueCtrl = ActionQueue.createActionQueue({
+            sendTry: function (payload) { SendGMCP("Char.Action.Try", payload); },
+            onChange: function () { renderAutomation(); },
+            isHeld: automationHeld,
+            isInputQueueFull: function () { return inputQueueFull; },
+            evalCondition: evalTriggerCondition,
+            compilePattern: compileTriggerPattern,
+        });
+
+        function drainQueue() { actionQueueCtrl.drain(); }
+        function clearActionQueue() { actionQueueCtrl.clearQueue(); }
+        function runTriggers(line, nowMs) { actionQueueCtrl.runTriggers(line, nowMs); }
+
         // Disconnect: stop every timer, empty the queue, and wait for the next
         // session's Char.Automation before anything runs again (#375).
         function stopAutomation() {
-            for (var id in tickTimers) { clearInterval(tickTimers[id]); }
-            tickTimers = {};
-            tickTimersSig = '';
-            clearActionQueue();
-            if (queueSettleTimer) { clearTimeout(queueSettleTimer); queueSettleTimer = null; }
-            queueLoginSettled = false;
             menuOpen = false;
             automationReady = false;
+            actionQueueCtrl.reset();
         }
 
-        // Resolve $1..$9 captures into a command string (same logic as fireTriggerCommands).
-        function substituteCaptures(cmds, caps) {
-            return String(cmds || "").replace(/\$([0-9])/g, function(_, d){ return caps[parseInt(d,10)] || ""; });
-        }
-
-        // Enqueue a trigger action (dedup by triggerId, cap, priority-FIFO insert).
-        function enqueueTriggerAction(trigger, resolvedCmds) {
-            // dedup: one entry per trigger
-            for (var i = 0; i < actionQueue.length; i++) {
-                if (actionQueue[i].triggerId === trigger.id) return;
-            }
-            if (actionQueue.length >= QUEUE_CAP) return; // cap (quiet drop)
-            var entry = { triggerId: trigger.id, name: trigger.name, commands: resolvedCmds };
-            if (trigger.queueMode === "front") {
-                // priority FIFO: insert after the last existing front entry, before any back entries
-                var insertAt = 0;
-                while (insertAt < actionQueue.length && actionQueue[insertAt]._front) insertAt++;
-                entry._front = true;
-                actionQueue.splice(insertAt, 0, entry);
-            } else {
-                actionQueue.push(entry); // back
-            }
-            renderAutomation();
-            drainQueue();
-        }
-
-        // Drain: send the head entry to the server's try-or-defer endpoint. One
-        // action in flight at a time so the server's per-action gating is respected.
-        // Char.Action.Result drives progression: fired→dequeue, deferred→retry next
-        // round (Commands.State tick), rejected→dequeue silently. Staleness window
-        // (QUEUE_STALENESS_ROUNDS) drops a permanently-deferred entry after N rounds.
-        function drainQueue() {
-            if (!queueLoginSettled) {
-                // A trigger that fires during the login text burst (e.g. on the
-                // initial room description) must not act before the player's state
-                // and input pipeline are ready on the server — otherwise the Try is
-                // mis-resolved and the entry vanishes without casting. Hold until the
-                // first per-round Commands.State marks us settled; a timer fallback
-                // guarantees we never hold forever (e.g. if that push lags).
-                if (!queueSettleTimer) {
-                    queueSettleTimer = setTimeout(function(){ queueLoginSettled = true; queueSettleTimer = null; drainQueue(); }, 2500);
-                }
-                return;
-            }
-            if (automationHeld()) return; // paused while a menu is open (#375) or the box is masked (K31)
-            // ⚠️ ONE ACTION PER ROUND. Without this the queue is indistinguishable
-            // from no queue at all. The server's ActionReadiness only gates `cast` and
-            // the 14 special-move verbs; its final line returns ActionReady for
-            // EVERYTHING else ("Commands it does not specifically gate return
-            // ActionReady and execute verbatim"). So a queue of ordinary commands --
-            // drink, wear, sneak, an alias -- got "fired" back instantly for every
-            // entry, and the fired branch re-drained immediately, emptying the whole
-            // queue in a single burst. That is the owner-reported "stuff queued in the
-            // back fires right away".
-            //
-            // Pacing belongs here rather than in ActionReadiness: the server answers
-            // "can this run?", which for an ungated command is honestly yes. "How fast
-            // may the QUEUE release them?" is a client-side policy question.
-            //
-            // Released by the per-round Commands.State push. The time fallback covers
-            // the case where that push stops arriving, so the queue slows down but
-            // never stalls.
-            if (queueFiredThisRound && (Date.now() - queueFiredAt) < QUEUE_ROUND_FALLBACK_MS) return;
-
-            if (queueInFlight) {
-                // ⚠️ WITHOUT THIS THE QUEUE WEDGES PERMANENTLY. queueInFlight is
-                // cleared in exactly two other places: the Char.Action.Result handler
-                // and clearActionQueue (the manual Clear button / death). So a SINGLE
-                // unanswered Try parks the queue forever -- the 500ms drain interval
-                // returns here every time, entries pile up in the panel, and nothing
-                // fires until the player notices and hits Clear.
-                //
-                // A Try really can go unanswered: the server's Char.Action.Try handler
-                // breaks without replying when the payload fails to unmarshal, when the
-                // connection maps to no user, or when the user record is gone, and
-                // sendActionResult itself returns early if GMCP is no longer enabled on
-                // that connection (a reconnect between Try and Result does this).
-                //
-                // The pre-Try/Result implementation had a 4s fallback for exactly this
-                // reason; the protocol rewrite dropped it. Treat a timeout as a deferral
-                // so the entry retries and eventually ages out on the normal staleness
-                // path rather than hanging.
-                if (Date.now() - queueInFlightAt < QUEUE_INFLIGHT_TIMEOUT_MS) return;
-                var stalled = queueInFlight;
-                queueInFlight = null;
-                stalled.attempts = (stalled.attempts || 0) + 1;
-                console.log("[queue] no reply within " + QUEUE_INFLIGHT_TIMEOUT_MS + "ms, retrying:", stalled.name);
-                if (stalled.attempts >= QUEUE_STALENESS_ROUNDS) {
-                    removeQueueEntry(stalled);
-                    console.log("[queue] dropped (no reply):", stalled.name);
-                }
-                renderAutomation();
-            }
-            if (!actionQueue.length) return;
-            var entry = actionQueue[0];
-            if (entry.direct) {
-                // A paused tick or immediate trigger: send all its commands now,
-                // and count it as this round's release.
-                String(entry.commands || "").split(";").forEach(function (c) { c = c.trim(); if (c) SendData(c); });
-                queueFiredThisRound = true;
-                queueFiredAt = Date.now();
-                removeQueueEntry(entry);
-                renderAutomation();
-                return;
-            }
-            entry.attempts = entry.attempts || 0;
-            var cmd = String(entry.commands || "").split(";")[0].trim(); // one command per queued action
-            entry.isCast = /^cast\b/i.test(cmd);
-            entry.spell  = entry.isCast ? cmd.replace(/^cast\s+/i, "").split(" ")[0].toLowerCase() : "";
-            queueInFlight = entry;
-            queueInFlightAt = Date.now();
-            SendGMCP("Char.Action.Try", { id: entry.triggerId, cmd: cmd });
-        }
-
-        // Take one entry out of the queue by IDENTITY, wherever it now sits.
-        //
-        // ⚠️ Never actionQueue.shift() to retire the entry a Result answers. A
-        // "front" trigger that fires while a Try is in flight (the round-start
-        // burst does exactly this: Commands.State drains the head while the
-        // round's combat lines run the triggers) is spliced in AHEAD of the
-        // in-flight entry. shift() then removed the front entry instead, so it
-        // vanished unsent while the in-flight entry stayed queued and fired a
-        // second time. That was "queue at front does not queue" (playtest
-        // 2026-10-17); "back" never hit it because it appends.
-        function removeQueueEntry(entry) {
-            var idx = actionQueue.indexOf(entry);
-            if (idx >= 0) actionQueue.splice(idx, 1);
-        }
-
-        // Server replied to a Char.Action.Try: fired -> dequeue, deferred -> count
-        // an attempt and retry next round, rejected -> dequeue silently. A fired
-        // cast becomes the interruption re-arm candidate.
-        function handleActionResult(r) {
-            r = r || {};
-            if (!queueInFlight || r.id !== queueInFlight.triggerId) return;
-            var entry = queueInFlight;
-            queueInFlight = null;
-            if (r.status === "fired") {
-                // Pace the NEXT release to the next round (see drainQueue).
-                queueFiredThisRound = true;
-                queueFiredAt = Date.now();
-                removeQueueEntry(entry);
-                if (entry.isCast) {
-                    queueRearm = { triggerId: entry.triggerId, spell: entry.spell, attempts: entry.attempts };
-                    queueRearmAge = 0;
-                }
-                renderAutomation();
-                drainQueue();
-            } else if (r.status === "rejected") {
-                removeQueueEntry(entry);      // server already showed the real error once
-                renderAutomation();
-                drainQueue();
-            } else {                          // "deferred": transiently blocked, retry next round
-                // A deferral consumes this round's attempt too, which is what the
-                // line below always claimed but never enforced: the 500ms drain
-                // interval re-fired the Try immediately because queueInFlight was
-                // already null, so a blocked head re-sent ~8 Trys per round.
-                queueFiredThisRound = true;
-                queueFiredAt = Date.now();
-                entry.attempts++;
-                if (entry.attempts >= QUEUE_STALENESS_ROUNDS) {
-                    removeQueueEntry(entry);  // give up quietly after staleness window
-                    console.log("[queue] dropped (staleness):", entry.name);
-                }
-                renderAutomation();
-                // do not re-send now; Commands.State per-round tick re-drains
-            }
-        }
-
-        // Clear the entire action queue (manual Clear button + death signal).
-        // Also resets in-flight + rearm state so the queue doesn't stall after a clear.
-        function clearActionQueue() {
-            actionQueue = [];
-            queueInFlight = null;
-            queueInFlightAt = 0;
-            queueFiredThisRound = false;
-            queueRearm = null;
-            renderAutomation();
-        }
-
-        // Death-clear: when mode transitions to "dead", wipe the queue.
-        var _lastMode = "";
         // Commands.State's mode: exploration, combat or dead.
         function commandsMode() {
             return (((GMCPStructs["Commands"] || {}).State) || {}).mode || "";
@@ -2365,37 +2089,6 @@
         // dim (plan 2b).
         function syncDeckMode() {
             if (window.Dashboard && Dashboard.setDeckMode) Dashboard.setDeckMode(commandsMode());
-        }
-
-        function checkDeathClearsQueue() {
-            var mode = commandsMode();
-            if (mode === "dead" && _lastMode !== "dead") clearActionQueue();
-            _lastMode = mode;
-        }
-
-        function runTriggers(line, nowMs) {
-            var a = GMCPStructs["Char"] && GMCPStructs["Char"].Automation;
-            if (!a || !a.triggers) return;
-            if (!automationReady) return; // never during login (#375)
-            a.triggers.forEach(function(t){
-                if (!t.enabled || !t.pattern) return;
-                var re = compileTriggerPattern(t.pattern);
-                if (!re) return;
-                var m = re.exec(line);
-                if (!m) return;
-                if (triggerLastFire[t.id] && (nowMs - triggerLastFire[t.id]) < TRIGGER_MIN_INTERVAL_MS) return; // cooldown
-                triggerLastFire[t.id] = nowMs;
-                var ok = evalTriggerCondition(t.condition, m); // m[1..n] are captures
-                if (t.queueMode === "back" || t.queueMode === "front") {
-                    // Resolve captures NOW (they're gone by drain time)
-                    var resolved = substituteCaptures(ok ? t.thenCmds : t.elseCmds, m);
-                    enqueueTriggerAction(t, resolved);
-                } else if (automationHeld()) {
-                    enqueueDirectAction(t.id, t.name, substituteCaptures(ok ? t.thenCmds : t.elseCmds, m));
-                } else {
-                    fireTriggerCommands(ok ? t.thenCmds : t.elseCmds, m);
-                }
-            });
         }
 
         // Left-click on an auto-chip fires the macro/alias immediately;
@@ -2491,10 +2184,8 @@
                     }
                 }
                 if (trfTrig) {
-                    // Test-fire: evaluate condition against live state with empty captures
-                    var emptyCaps = [];
-                    var ok = evalTriggerCondition(trfTrig.condition, emptyCaps);
-                    fireTriggerCommands(ok ? trfTrig.thenCmds : trfTrig.elseCmds, emptyCaps);
+                    // Test-fire through the unified ActionQueue path.
+                    actionQueueCtrl.testFireTrigger(trfTrig);
                 }
                 return;
             }
