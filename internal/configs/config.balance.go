@@ -1476,6 +1476,9 @@ type Balance struct {
 	ConsiderBandBarely       ConfigFloat `yaml:"ConsiderBandBarely"`       // default 1.0
 	ConsiderBandLethal       ConfigFloat `yaml:"ConsiderBandLethal"`       // default 3.0
 	ConsiderClearReadZ       ConfigFloat `yaml:"ConsiderClearReadZ"`       // default 1.0
+
+	// ── CORPSE ASSESS COOLDOWN (plan 3g-1, spec D35) ────────────────────────
+	AssessCooldownRounds ConfigInt `yaml:"AssessCooldownRounds"` // Rounds between assess uses (default 6)
 }
 
 func (b *Balance) Validate() {

@@ -17,7 +17,16 @@ type Touch struct {
 	// listed twice; a guard in internal/guards (plan 3c Task 10) checks the
 	// shipped list, because this package cannot import internal/actions.
 	CombatMoveOrder ConfigSliceString `yaml:"CombatMoveOrder"`
+	// TriggerWindowRounds is how many server rounds a queued trigger waits at
+	// the head of the web client's action queue before expiring (plan 3g-1,
+	// spec D39; default 20). Non-expiring blocks (menu open, asleep, queue
+	// full) pause this counter.
+	TriggerWindowRounds ConfigInt `yaml:"TriggerWindowRounds"`
 }
+
+// defaultTriggerWindowRounds is the shipped staleness window for queued
+// triggers (spec D39).
+const defaultTriggerWindowRounds = 20
 
 // defaultCombatMoveOrder is the shipped order (config.yaml
 // Touch.CombatMoveOrder, plan 3c K6): Fire first for a bow, then the
@@ -47,6 +56,9 @@ func (t *Touch) Validate() {
 		clean = append(ConfigSliceString(nil), defaultCombatMoveOrder...)
 	}
 	t.CombatMoveOrder = clean
+	if t.TriggerWindowRounds <= 0 {
+		t.TriggerWindowRounds = defaultTriggerWindowRounds
+	}
 }
 
 // GetTouchConfig returns the Touch section with its own copy of the list, so

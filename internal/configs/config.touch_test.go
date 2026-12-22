@@ -60,3 +60,25 @@ func TestGetTouchConfig_HandsOutACopy(t *testing.T) {
 	first.CombatMoveOrder[0] = `changed`
 	require.NotEqual(t, `changed`, GetTouchConfig().CombatMoveOrder[0])
 }
+
+func TestTouch_TriggerWindowRoundsDefaultAndShipped(t *testing.T) {
+	cfg, err := loadConfig([]byte("Server:\n  MudName: test\n"))
+	require.NoError(t, err)
+	require.Equal(t, ConfigInt(0), cfg.Touch.TriggerWindowRounds)
+	cfg.Validate()
+	require.Equal(t, ConfigInt(defaultTriggerWindowRounds), cfg.Touch.TriggerWindowRounds)
+	require.Equal(t, ConfigInt(20), cfg.Touch.TriggerWindowRounds)
+
+	tc := Touch{TriggerWindowRounds: -5}
+	tc.Validate()
+	require.Equal(t, ConfigInt(20), tc.TriggerWindowRounds)
+
+	raw, err := os.ReadFile(repoFile(t, "_datafiles", "config.yaml"))
+	require.NoError(t, err)
+	shipped, err := loadConfig(raw)
+	require.NoError(t, err)
+	require.Equal(t, ConfigInt(20), shipped.Touch.TriggerWindowRounds,
+		"config.yaml must explicitly set Touch.TriggerWindowRounds")
+	require.Equal(t, ConfigInt(6), shipped.Balance.AssessCooldownRounds,
+		"config.yaml must explicitly set Balance.AssessCooldownRounds")
+}

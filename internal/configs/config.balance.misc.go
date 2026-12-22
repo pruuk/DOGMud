@@ -46,6 +46,9 @@ func (b *Balance) validateMisc() {
 	if b.MovementSearchTrainChance > 1.0 {
 		b.MovementSearchTrainChance = 1.0
 	}
+	if b.AssessCooldownRounds <= 0 {
+		b.AssessCooldownRounds = 6
+	}
 	// #375 phase 3a: search difficulties. config.yaml ships the same values.
 	if b.SearchRoomHiddenDifficulty <= 0 {
 		b.SearchRoomHiddenDifficulty = 175
