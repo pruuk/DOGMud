@@ -120,6 +120,12 @@ type Descriptor struct {
 	// step was rolled up or skipped, so never shown (rollup.go; backOf reads
 	// it). Nil on a descriptor written without it: none was.
 	passed []bool
+	// TopDepth is the Path length that acts as the first level below the top
+	// deck (0 for a normal role/shortcut; len(openedPath) for a wide-deck
+	// promoted More group or flattened sub-menu). backOf stops once
+	// len(d.Path) <= d.TopDepth so Back is the client's own Back to Top and
+	// RefreshStay resets to Top when the level empties.
+	TopDepth int
 }
 
 // depth is how many levels deep d is, counted from the button pressed.
@@ -130,13 +136,14 @@ func (d Descriptor) depth() int { return len(d.Path) + 1 }
 func (d Descriptor) child(step, title string, passed bool) Descriptor {
 	return Descriptor{Slot: d.Slot, Key: d.Key, Long: d.Long,
 		Path: append(slices.Clone(d.Path), step), Titles: append(slices.Clone(d.Titles), title),
-		passed: append(slices.Clone(d.passed), passed)}
+		passed: append(slices.Clone(d.passed), passed), TopDepth: d.TopDepth}
 }
 
 // parent is the descriptor of the level above d; d must have a non-empty Path.
 func (d Descriptor) parent() Descriptor {
 	up := Descriptor{Slot: d.Slot, Key: d.Key, Long: d.Long,
-		Path: slices.Clone(d.Path[:len(d.Path)-1]), Titles: slices.Clone(d.Titles[:len(d.Titles)-1])}
+		Path: slices.Clone(d.Path[:len(d.Path)-1]), Titles: slices.Clone(d.Titles[:len(d.Titles)-1]),
+		TopDepth: d.TopDepth}
 	if len(d.passed) == len(d.Path) {
 		up.passed = slices.Clone(d.passed[:len(d.passed)-1])
 	}

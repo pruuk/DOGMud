@@ -8,9 +8,10 @@ type step struct{ sub, title string }
 
 // levelItems is d's level as the player would see it: levelNow's items less
 // the ones not here or not seen well enough for their action (itemSeen, spec
-// section 11), each group of one replaced by what it holds (rollUp). Folding
-// for a screen reader comes after it (buildLevel). The slice is the caller's
-// own, never the provider's.
+// section 11), each group of one replaced by what it holds (#1044), and on
+// wide decks each group of two non-Group items flattened into its two items
+// (expandItem, plan 3b-3). Folding for a screen reader comes after it
+// (buildLevel). The slice is the caller's own, never the provider's.
 //
 // It asks providers, and they take mu (LastCastOf, LastCraftOf), so neither
 // it nor anything that calls it may run while mu is held.
@@ -19,35 +20,63 @@ func levelItems(ctx *Context, d Descriptor) (LevelFace, bool) {
 	if !ok {
 		return LevelFace{}, false
 	}
-	lf.Items = slices.DeleteFunc(slices.Clone(lf.Items), func(it Item) bool { return !itemSeen(ctx, it) })
-	for i, it := range lf.Items {
-		lf.Items[i] = rollUp(ctx, d, it)
+	seen := slices.DeleteFunc(slices.Clone(lf.Items), func(it Item) bool { return !itemSeen(ctx, it) })
+	allowPair := GridOf(ctx.Deck) == GridWide
+	expanded := make([]Item, 0, len(seen))
+	for _, it := range seen {
+		expanded = append(expanded, expandItem(ctx, d, it, allowPair)...)
 	}
+	lf.Items = expanded
 	return lf, true
 }
 
-// rollUp is it, an item of d's level, or the one option its level holds when
-// it is a group of one (#1044). levelItems has rolled up that level first,
-// so a chain of groups comes all the way up. An option that is a group
-// itself (then not of one) is not brought up: the group keeps its own name,
-// and settle skips the menu between them. Nor is an option that would open
-// a level past MaxDepth: Open refuses that, and one level higher it would
-// read as a good button, to the player and to guard 4.
-func rollUp(ctx *Context, d Descriptor, it Item) Item {
+// expandItem expands it, an item of d's level:
+//   - Always applies #1044 1-item roll-up: a Group holding one non-Group
+//     option is replaced by it (keeping the group's cell via one.cell).
+//   - When allowPair is true (wide decks inside levels, or wide top-deck
+//     promotion with >= 2 cells left), flattens a Group holding two non-Group
+//     options into those two items in place, each keeping its own cellKey.
+//
+// An option that is itself a Group, or that would open a level past MaxDepth,
+// prevents expansion so the group keeps its own name.
+func expandItem(ctx *Context, d Descriptor, it Item, allowPair bool) []Item {
 	if !it.Group || d.depth() >= MaxDepth {
-		return it
+		return []Item{it}
 	}
 	lf, ok := levelItems(ctx, d.child(it.Sub, it.Label, false))
-	if !ok || len(lf.Items) != 1 || lf.Items[0].Group {
-		return it
+	if !ok {
+		return []Item{it}
 	}
-	one := lf.Items[0]
-	one.via = append([]step{{it.Sub, it.Label}}, one.via...)
-	if (one.Opens || one.LongSub != ``) && cameFrom(d, one).depth() >= MaxDepth {
-		return it
+	if len(lf.Items) == 1 && !lf.Items[0].Group {
+		one := lf.Items[0]
+		one.via = append([]step{{it.Sub, it.Label}}, one.via...)
+		if (one.Opens || one.LongSub != ``) && cameFrom(d, one).depth() >= MaxDepth {
+			return []Item{it}
+		}
+		one.cell = cellKey(it)
+		return []Item{one}
 	}
-	one.cell = cellKey(it)
-	return one
+	if allowPair && len(lf.Items) == 2 && !lf.Items[0].Group && !lf.Items[1].Group {
+		pair := make([]Item, 2)
+		for i, child := range lf.Items {
+			child.via = append([]step{{it.Sub, it.Label}}, child.via...)
+			if (child.Opens || child.LongSub != ``) && cameFrom(d, child).depth() >= MaxDepth {
+				return []Item{it}
+			}
+			pair[i] = child
+		}
+		return pair
+	}
+	return []Item{it}
+}
+
+// rolledUpMax is the largest group size that rolls up / flattens on ctx's
+// grid: 2 on a wide deck (plan 3b-3), 1 on a phone (#1044).
+func rolledUpMax(ctx *Context) int {
+	if GridOf(ctx.Deck) == GridWide {
+		return 2
+	}
+	return 1
 }
 
 // settle is the level a button opening d really opens, with its items: d,
@@ -84,18 +113,20 @@ func opened(d Descriptor, it Item, long bool) Descriptor {
 	return cameFrom(d, it).child(sub, it.Label, len(it.via) > 0)
 }
 
-// backOf is the level Back opens from d: the nearest one above that was
-// shown. A level is passed over while it holds one option and was rolled up
-// or skipped (Descriptor.passed), or would be skipped if opened now
-// (settle); a passed level that no longer builds or is now empty is also
-// passed over so Back and RefreshStay reach the visible parent above. ok is
-// false when none is left, so Back is the client's own, to the top.
+// backOf is the level Back opens from d: the nearest one above d.TopDepth
+// that was shown. A level is passed over while it holds at most rolledUpMax
+// options and was rolled up, flattened or skipped (Descriptor.passed), or
+// would be skipped if opened now (settle); a passed level that no longer
+// builds or is now empty is also passed over so Back and RefreshStay reach
+// the visible parent above. ok is false when none is left above d.TopDepth,
+// so Back is the client's own, to the top.
 func backOf(ctx *Context, d Descriptor) (Descriptor, bool) {
-	for len(d.Path) > 0 {
+	maxPassed := rolledUpMax(ctx)
+	for len(d.Path) > d.TopDepth {
 		passed := len(d.passed) == len(d.Path) && d.passed[len(d.passed)-1]
 		d = d.parent()
 		lf, ok := levelItems(ctx, d)
-		if (passed && ok && len(lf.Items) > 1) || (!passed && (!ok || len(lf.Items) != 1 || !lf.Items[0].Group)) {
+		if (passed && ok && len(lf.Items) > maxPassed) || (!passed && (!ok || len(lf.Items) != 1 || !lf.Items[0].Group)) {
 			return d, true
 		}
 	}
