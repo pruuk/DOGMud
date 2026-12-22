@@ -76,7 +76,7 @@ func BuildTop(ctx *Context) Top {
 		if sideShown(ctx.State, slot) {
 			continue // sideButtons builds it: asked here, its id would be dropped every build (K29)
 		}
-		if isWide && (slot == CellContext3 || (slot == RoleMore && !showMore)) {
+		if isWide && (slot == CellContext3 || slot == CellShortcut2 || (slot == RoleMore && !showMore)) {
 			continue
 		}
 		if b, ok := providerButton(ctx, slot); ok {
@@ -256,7 +256,7 @@ func placedButtonAt(ctx *Context, slot string, idx int, placed, shown bool) (But
 		return Button{}, false
 	}
 	b := Button{Cell: idx, Label: shortFaceLabel(slot, face.Label, ctx.Deck.CellChars), Aria: face.Aria, Icon: face.Icon,
-		Kind: KindCommand, Home: HomeFixed, Dim: face.Dim, Long: face.Long || face.LongOpens, Opens: face.Opens,
+		Kind: KindCommand, Home: HomeFixed, Dim: face.Dim, Long: !ctx.ScreenReader && (face.Long || face.LongOpens || face.LongTrigger), Opens: face.Opens,
 		LongOpens: face.LongOpens, Health: healthSlots[ctx.State][slot], Flee: slot == CellFlee, Warn: face.Warn}
 	if b.Aria == `` {
 		b.Aria = face.Label // the full text (P18)

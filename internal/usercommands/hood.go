@@ -2,7 +2,6 @@ package usercommands
 
 import (
 	"fmt"
-	"slices"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
@@ -23,13 +22,7 @@ func lanternHood(c *characters.Character) (recs []*conditions.Condition, refusal
 	if lightItem.ItemId < 1 {
 		return nil, `You have no lantern with a hood.`
 	}
-	for _, id := range lightItem.GetSpec().WornConditionIds {
-		spec := conditions.GetConditionSpec(id)
-		if spec == nil || !spec.IsLightSource() || !slices.Contains(spec.Flags, conditions.Adjustable) {
-			continue
-		}
-		recs = append(recs, c.Conditions.GetConditions(id)...)
-	}
+	recs = c.AdjustableLightRecords()
 	if len(recs) == 0 {
 		return nil, fmt.Sprintf(`Your <ansi fg="item">%s</ansi> has no hood.`, lightItem.DisplayName())
 	}
@@ -70,6 +63,7 @@ func Hood(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 	for _, rec := range recs {
 		rec.Hooded = true
 	}
+	events.AddToQueue(events.EquipmentChange{UserId: user.UserId, StateOnly: true})
 	user.SendText(messaging.CategorySystem, `You lower the hood over your lantern, and its light narrows to nothing.`)
 	if room != nil {
 		room.SendTextVisualToSnapshot(beforeHood, messaging.CategoryMobEmote,
@@ -107,6 +101,7 @@ func Unhood(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 	for _, rec := range recs {
 		rec.ResetLight()
 	}
+	events.AddToQueue(events.EquipmentChange{UserId: user.UserId, StateOnly: true})
 	user.SendText(messaging.CategorySystem, `You throw back the hood of your lantern, and light floods out around you.`)
 	if room != nil {
 		// Judged by the room after the light is back (owner ruling,

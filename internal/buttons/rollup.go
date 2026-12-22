@@ -54,8 +54,15 @@ func levelItems(ctx *Context, d Descriptor) (LevelFace, bool) {
 //
 // An option that is itself a Group, or that would open a level past MaxDepth,
 // prevents expansion so the group keeps its own name.
+// collapsibleGroup reports whether it is a Group item eligible to roll up,
+// settle-skip, or be passed over on Back. A Group carrying an active
+// LongTrigger stays visible so its long press remains reachable.
+func collapsibleGroup(ctx *Context, it Item) bool {
+	return it.Group && !itemHasLongTrigger(ctx, it)
+}
+
 func expandItem(ctx *Context, d Descriptor, it Item, allowPair bool) []Item {
-	if !it.Group || d.depth() >= MaxDepth {
+	if !collapsibleGroup(ctx, it) || d.depth() >= MaxDepth {
 		return []Item{it}
 	}
 	lf, ok := levelItems(ctx, d.child(it.Sub, it.Label, false))
@@ -94,7 +101,7 @@ func expandItem(ctx *Context, d Descriptor, it Item, allowPair bool) []Item {
 func settle(ctx *Context, d Descriptor) (Descriptor, LevelFace, bool) {
 	for {
 		lf, ok := levelItems(ctx, d)
-		if !ok || len(lf.Items) != 1 || !lf.Items[0].Group || d.depth() >= MaxDepth {
+		if !ok || len(lf.Items) != 1 || !collapsibleGroup(ctx, lf.Items[0]) || d.depth() >= MaxDepth {
 			return d, lf, ok
 		}
 		// A group is never itself rolled up, so it hangs from d directly.
@@ -135,7 +142,10 @@ func backOf(ctx *Context, d Descriptor) (Descriptor, bool) {
 		d = d.parent()
 		lf, ok := levelItems(ctx, d)
 		if passed {
-			if !ok || len(lf.Items) <= 1 {
+			if !ok || len(lf.Items) == 0 {
+				continue
+			}
+			if len(lf.Items) == 1 && (!lf.Items[0].Group || collapsibleGroup(ctx, lf.Items[0])) {
 				continue
 			}
 			// A non-root 2-item group level that still flattens on GridWide
@@ -146,7 +156,7 @@ func backOf(ctx *Context, d Descriptor) (Descriptor, bool) {
 			}
 			return d, true
 		}
-		if !ok || len(lf.Items) != 1 || !lf.Items[0].Group {
+		if !ok || len(lf.Items) != 1 || !collapsibleGroup(ctx, lf.Items[0]) {
 			return d, true
 		}
 	}

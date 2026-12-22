@@ -1,8 +1,11 @@
 package gmcp
 
 import (
+	"fmt"
+
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
@@ -78,6 +81,7 @@ func pressButtonAs(u *users.UserRecord, id string, long bool) bool {
 	}
 	line, ok := buttons.Resolve(u.UserId, u.Character.RoomId, id)
 	stay := false
+	var trigger *users.UserTrigger
 	if !ok {
 		if room := rooms.LoadRoom(u.Character.RoomId); room != nil {
 			// A role's or a shortcut's press runs a provider, and their ids
@@ -86,13 +90,17 @@ func pressButtonAs(u *users.UserRecord, id string, long bool) bool {
 			// 2026-12-05). The site is named by buttons.Site, as an Open's is.
 			containButtons(u.UserId, buttonsSitePress(u.UserId, id), func() {
 				res := buttons.Press(buttons.NewContext(u, room), id, long)
-				line, ok, stay = res.Line, res.OK, res.Stay
+				line, trigger, ok, stay = res.Line, res.Trigger, res.OK, res.Stay
 			})
 		}
 	}
 	if !ok {
 		stalePress(u)
 		return false
+	}
+	if trigger != nil {
+		createSourcedTriggerFromPress(u, *trigger)
+		return true
 	}
 	flags := events.CmdTyped | events.CmdFromClient | events.CmdButton
 	if stay {
@@ -103,6 +111,24 @@ func pressButtonAs(u *users.UserRecord, id string, long bool) bool {
 		buttons.NoteStay(u.UserId)
 	}
 	return queued
+}
+
+// createSourcedTriggerFromPress persists a server-owned sourced trigger
+// created by a touch button press (plan 3g-3, spec §10.3): deduplicated on
+// (Source, Key) via EnsureSourcedTrigger, refusing at the cap via
+// refuseAutomation, and emitting AutomationChanged on creation.
+func createSourcedTriggerFromPress(u *users.UserRecord, tr users.UserTrigger) {
+	_, alreadyExisted, err := u.EnsureSourcedTrigger(tr)
+	if err != nil {
+		refuseAutomation(u, err, `trigger`, `triggers`)
+		return
+	}
+	if alreadyExisted {
+		u.SendText(messaging.CategorySystem, `That is already set.`)
+		return
+	}
+	events.AddToQueue(events.AutomationChanged{UserId: u.UserId})
+	u.SendText(messaging.CategorySystem, fmt.Sprintf(`Trigger set: %s.`, tr.Name))
 }
 
 // pressChoice queues line, the answer a choice the deck showed was issued

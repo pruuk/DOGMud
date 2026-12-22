@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/GoMudEngine/GoMud/internal/connections"
+	"github.com/GoMudEngine/GoMud/internal/users"
 )
 
 // OpenResult answers one Char.Button.Open: a Level to send, or Reset when
@@ -73,8 +74,11 @@ func Open(ctx *Context, id string, seq int, long bool) OpenResult {
 
 // openItem resolves the child Descriptor that pressing it in base opens,
 // shared by entryItem and entryWide. A long press on an item without LongSub
-// falls back to a tap (A20).
+// (and without LongTrigger) falls back to a tap (A20).
 func openItem(base Descriptor, it Item, long bool) (Descriptor, bool) {
+	if long && it.LongTrigger != nil {
+		return Descriptor{}, false
+	}
 	if long && it.LongSub == `` {
 		long = false
 	}
@@ -89,13 +93,27 @@ func openItem(base Descriptor, it Item, long bool) (Descriptor, bool) {
 }
 
 // pressItem resolves a non-opening press on it, shared by entryItem and
-// entryWide. A long press on an item without LongSub falls back to a tap
-// (A20); a long press on an item with LongSub is stale (it opens instead).
+// entryWide. A long press on an item with LongTrigger creates its trigger
+// (suppressed centrally on screen-reader connections per D30). A long press on
+// an item without LongSub or LongTrigger falls back to a tap (A20); a long
+// press on an item with LongSub is stale (it opens instead).
 func pressItem(ctx *Context, it Item, long, stay bool) PressResult {
+	if long && it.LongTrigger != nil {
+		if ctx.ScreenReader || !itemSeen(ctx, it) {
+			return PressResult{}
+		}
+		return PressResult{Trigger: it.LongTrigger, OK: true, Stay: stay}
+	}
 	if long && it.LongSub == `` {
 		long = false
 	}
-	if long || it.Opens || it.Line == `` || !itemSeen(ctx, it) {
+	if long || it.Opens || !itemSeen(ctx, it) {
+		return PressResult{}
+	}
+	if it.Trigger != nil {
+		return PressResult{Trigger: it.Trigger, OK: true, Stay: stay}
+	}
+	if it.Line == `` {
 		return PressResult{}
 	}
 	return PressResult{Line: it.Line, OK: true, Stay: stay}
@@ -114,6 +132,11 @@ func currentFace(ctx *Context, e entry) (Face, bool) {
 			return Face{}, false
 		}
 	}
+	if e.slot == CellShortcut2 && GridOf(ctx.Deck) == GridWide {
+		if _, ok := wideShortcut2Cell(ctx); !ok {
+			return Face{}, false
+		}
+	}
 	p := providerFor(e.slot)
 	if p == nil {
 		return Face{}, false
@@ -125,9 +148,10 @@ func currentFace(ctx *Context, e entry) (Face, bool) {
 	return face, true
 }
 
-// levelCurrent reports whether lv is still the player's open level and ctx
-// is in the room and state it was built in. lv's fields are read without mu:
-// an openLevel is never mutated once stored (see lookup).
+// levelCurrent reports whether lv is still the player's open level, ctx is in
+// the room and state it was built in, and any shortcut that opened it still
+// carries the same content. lv's fields are read without mu: an openLevel is
+// never mutated once stored (see lookup).
 func levelCurrent(ctx *Context, lv *openLevel) bool {
 	if lv == nil {
 		return false
@@ -136,7 +160,15 @@ func levelCurrent(ctx *Context, lv *openLevel) bool {
 	h := heldBy[ctx.User.UserId]
 	same := h != nil && h.level == lv
 	mu.Unlock()
-	return same && lv.roomId == ctx.Room.RoomId && lv.state == ctx.State
+	if !same || lv.roomId != ctx.Room.RoomId || lv.state != ctx.State {
+		return false
+	}
+	if lv.desc.Key != `` {
+		if _, ok := currentFace(ctx, entry{kind: entryShortcut, slot: lv.desc.Slot, key: lv.desc.Key}); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // itemSeen is the press-time object check (section 6): the item's object is
@@ -203,7 +235,8 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 		memo[cellKey(it)] = cells[i]
 		last = max(last, cells[i])
 		b := Button{Id: id, Cell: cells[i], Label: labels[i], Aria: it.Aria, Icon: it.Icon, Item: it.Item,
-			Kind: KindCommand, Home: it.Home, Dim: it.Dim, Warn: it.Warn, Opens: it.Opens, Long: it.LongSub != ``, LongOpens: it.LongSub != ``}
+			Kind: KindCommand, Home: it.Home, Dim: it.Dim, Warn: it.Warn, Opens: it.Opens,
+			Long: it.LongSub != `` || itemHasLongTrigger(ctx, it), LongOpens: it.LongSub != ``}
 		if b.Aria == `` {
 			b.Aria = fullLabels[i] // the full text (P18), numbered as the label is (B5)
 		} else if fullLabels[i] != it.Label {
@@ -362,12 +395,13 @@ func ownedCells(d connections.DeckReport) int {
 	return max(d.Rows*d.Cols-len(d.Reserved)-1, 1)
 }
 
-// PressResult is a press resolved: the line to queue, whether the id was
-// current, and whether its level stays open (P1).
+// PressResult is a press resolved: the line to queue (or server-owned Trigger
+// to create), whether the id was current, and whether its level stays open (P1).
 type PressResult struct {
-	Line string
-	OK   bool
-	Stay bool
+	Line    string
+	Trigger *users.UserTrigger
+	OK      bool
+	Stay    bool
 }
 
 // Press resolves Char.Button.Press {id, long} for a role, shortcut or level
@@ -393,7 +427,10 @@ func Press(ctx *Context, id string, long bool) PressResult {
 		if !ok {
 			return PressResult{}
 		}
-		if long && !face.Long && !face.LongOpens {
+		if ctx.ScreenReader && long && face.LongTrigger {
+			return PressResult{}
+		}
+		if long && !face.Long && !face.LongOpens && !face.LongTrigger {
 			long = false
 		}
 		if (!long && face.Opens) || (long && face.LongOpens) {
@@ -402,6 +439,20 @@ func Press(ctx *Context, id string, long bool) PressResult {
 		p := providerFor(e.slot)
 		if p == nil {
 			return PressResult{}
+		}
+		if long && face.LongTrigger {
+			if pl, ok := p.(plainLabels); ok {
+				p = pl.Provider
+			}
+			tp, ok := p.(LongTriggerProvider)
+			if !ok {
+				return PressResult{}
+			}
+			tr, ok := tp.LongTrigger(ctx)
+			if !ok || tr == nil {
+				return PressResult{}
+			}
+			return PressResult{Trigger: tr, OK: true}
 		}
 		line, ok := p.Line(ctx, long)
 		if !ok || line == `` {

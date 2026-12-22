@@ -569,6 +569,11 @@ func walkScene(t *testing.T, sc touchScene, user *users.UserRecord, room *rooms.
 		}
 		res := v.Press(false)
 		require.True(t, res.OK, "%s: %q must press", sc.name, v.Item.Line)
+		if res.Trigger != nil {
+			require.NotEmpty(t, res.Trigger.Source, "%s: trigger-creating item must set Source", sc.name)
+			require.NotEmpty(t, res.Trigger.ThenCmds, "%s: trigger-creating item must set ThenCmds", sc.name)
+			return
+		}
 		out = append(out, pressedLine{ref: v.Item.Ref, key: v.Item.Key, aria: v.Item.Aria, line: res.Line, path: v.Path, dim: v.Item.Dim, depth: v.Depth})
 	})
 	return out

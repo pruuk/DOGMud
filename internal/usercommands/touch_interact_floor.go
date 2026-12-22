@@ -4,6 +4,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
@@ -65,31 +66,68 @@ func lootLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	return s.selPickLevel(rest, s.selectFor(ruleLoot), ruleLoot.verb)
 }
 
+// corpseTriggerSpec builds the server-owned corpse trigger (plan 3g-3, §10.2,
+// D2): looks at and assesses every creature corpse left by a fight.
+func corpseTriggerSpec() *users.UserTrigger {
+	return &users.UserTrigger{
+		Source:    `corpse`,
+		Name:      `Look at and assess corpses`,
+		ThenCmds:  `look $1;assess $1`,
+		QueueMode: `back`,
+		Enabled:   true,
+	}
+}
+
+// corpseTriggerItem is the D30 screen-reader labelled item for creating the
+// corpse trigger inside Corpse's level (spec D30).
+func corpseTriggerItem() buttons.Item {
+	return buttons.Item{
+		Key:     `corpse-trigger`,
+		Label:   `Look at and assess every kill`,
+		Aria:    `Create trigger to look at and assess every kill`,
+		Trigger: corpseTriggerSpec(),
+	}
+}
+
 // corpseItem opens Assess and Salvage, picking the corpse first when there
-// are several (D1). With one corpse the menu only groups what can be done to
-// it, so a corpse you can only assess shows Assess (#1044). Its long press,
-// the corpse trigger, arrives with plan 3g.
+// are several (D1). Long press creates the corpse trigger (§10.2); central
+// D30 handling in internal/buttons suppresses LongTrigger on screen readers
+// while corpseLevel exposes corpseTriggerItem instead.
 func corpseItem(s *interactScan) (buttons.Item, bool) {
 	sel := s.selectFor(ruleCorpse)
 	if len(sel.list) == 0 {
 		return buttons.Item{}, false
 	}
-	return buttons.Item{Label: `Corpse`, Opens: true, Sub: `corpse`, Group: sel.def != nil}, true
+	return buttons.Item{
+		Label:       `Corpse`,
+		Opens:       true,
+		Sub:         `corpse`,
+		Group:       sel.def != nil,
+		LongTrigger: corpseTriggerSpec(),
+	}, true
 }
 
 // corpseLevel is one corpse's actions, or the pick of corpses, each opening
-// its actions.
+// its actions. On screen-reader connections (D30), appends corpseTriggerItem
+// at Corpse's top level.
 func corpseLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	sel := s.selectFor(ruleCorpse)
 	switch {
 	case len(rest) == 0 && sel.def != nil:
-		return s.corpseActions(sel.def.ref)
+		lf, ok := s.corpseActions(sel.def.ref)
+		if ok && s.ctx != nil && s.ctx.ScreenReader {
+			lf.Items = append(lf.Items, corpseTriggerItem())
+		}
+		return lf, ok
 	case len(rest) == 0:
 		lf := buttons.LevelFace{}
 		for _, c := range sel.list {
 			it := s.targetItem(ruleCorpse, c, ruleCorpse.verb)
 			it.Opens, it.Sub = true, c.ref
 			lf.Items = append(lf.Items, it)
+		}
+		if s.ctx != nil && s.ctx.ScreenReader && len(lf.Items) > 0 {
+			lf.Items = append(lf.Items, corpseTriggerItem())
 		}
 		return lf, true
 	case len(rest) == 1:

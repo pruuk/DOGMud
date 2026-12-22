@@ -499,7 +499,10 @@ func TestLevels_AShortcutsLevelsGoStaleWhenItsContentChanges(t *testing.T) {
 		SlotName: CellShortcut1, KindName: "contextual",
 		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Ward", Opens: true, Key: key}, true },
 		LevelFunc: func(_ *Context, d Descriptor) (LevelFace, bool) {
-			return LevelFace{Stay: true, Items: []Item{{Label: "More", Opens: true, Sub: fmt.Sprint(len(d.Path))}}}, true
+			return LevelFace{Stay: true, Items: []Item{
+				{Label: "More", Opens: true, Sub: fmt.Sprint(len(d.Path))},
+				{Label: "Act", Line: "cast " + key},
+			}}, true
 		},
 	}))
 	open := func() (*Context, OpenResult) {
@@ -512,6 +515,7 @@ func TestLevels_AShortcutsLevelsGoStaleWhenItsContentChanges(t *testing.T) {
 	require.False(t, l1.Reset, "premise")
 	key = "bless"
 	require.True(t, Open(ctx.Fresh(), l1.Level.Items[0].Id, 2, false).Reset, "a deeper Open")
+	require.False(t, Press(ctx.Fresh(), l1.Level.Items[1].Id, false).OK, "a leaf Press")
 
 	ctx, l1 = open()
 	l2 := Open(ctx, l1.Level.Items[0].Id, 2, false)

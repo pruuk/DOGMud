@@ -2651,3 +2651,9 @@ NPC's find queue nothing. A nil character knows none. `rooms.KnownExits` and eve
 btrees, skill ends, and voluntary cancels). `Character.DispelCondition` expires
 a held record with `NoRenew = false` so the prune pass emits
 `events.ConditionsEnded`.
+
+## Hooded lantern helpers (`lantern.go`, touch plan 3g-3)
+
+`Character.AdjustableLightRecords()` and `Character.HoodedLanternState()`
+provide the single shared check for worn hoodable light sources used by both
+`internal/usercommands/hood.go` and `modules/gmcp/gmcp.Char.go`.

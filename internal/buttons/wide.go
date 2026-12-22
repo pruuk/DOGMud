@@ -217,6 +217,20 @@ func wideContext3Cell(ctx *Context) (int, bool) {
 	return wp.spare[0], true
 }
 
+// wideShortcut2Cell returns the first spare extra cell for CellShortcut2
+// (renew offer) out of combat on a wide deck after GroupHint (§9.2), or ok
+// false when not wide, not in StateFree, or no spare cell remains.
+func wideShortcut2Cell(ctx *Context) (int, bool) {
+	if GridOf(ctx.Deck) != GridWide || ctx.State != StateFree {
+		return 0, false
+	}
+	wp := widePartition(ctx)
+	if len(wp.spare) == 0 {
+		return 0, false
+	}
+	return wp.spare[0], true
+}
+
 // HasContext3 reports whether ctx's deck places CellContext3 right now:
 // via CellIndex on sideways phones, or in a spare extra cell on wide decks
 // in combat.
@@ -257,19 +271,28 @@ func wideTopButtons(ctx *Context) (btns []Button, showMore bool) {
 			Dim:       p.item.Dim,
 			Warn:      p.item.Warn,
 			Opens:     p.item.Opens,
-			Long:      p.item.LongSub != ``,
+			Long:      p.item.LongSub != `` || itemHasLongTrigger(ctx, p.item),
 			LongOpens: p.item.LongSub != ``,
 		})
 	}
 
-	// CellContext3 in the first spare extra cell during combat (reusing
-	// placedButtonAt so Face/Button fields and dropShortcut stay unified).
+	// CellContext3 in the first spare extra cell during combat, or
+	// CellShortcut2 (renew offer) in the first spare extra cell in StateFree
+	// after GroupHint (§9.2). Both reuse placedButtonAt so Face/Button fields
+	// and dropShortcut stay unified.
 	if ctx.State == StateCombat && len(wp.spare) > 0 {
 		if b, ok := placedButtonAt(ctx, CellContext3, wp.spare[0], true, true); ok {
 			btns = append(btns, b)
 		}
+		dropShortcut(uid, CellShortcut2)
+	} else if ctx.State == StateFree && len(wp.spare) > 0 {
+		if b, ok := placedButtonAt(ctx, CellShortcut2, wp.spare[0], true, true); ok {
+			btns = append(btns, b)
+		}
+		dropShortcut(uid, CellContext3)
 	} else {
 		dropShortcut(uid, CellContext3)
+		dropShortcut(uid, CellShortcut2)
 	}
 
 	return btns, len(wp.remaining) > 0

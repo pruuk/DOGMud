@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/ansitags"
 )
 
@@ -18,13 +19,14 @@ const MaxDepth = 3
 
 // Face is what a role or shortcut cell shows now.
 type Face struct {
-	Label     string
-	Aria      string // the screen reader's words; Label when empty
-	Icon      string
-	Dim       bool // never from per-round busy state (P19)
-	Long      bool // the corner mark: a long press does more
-	Opens     bool // a tap opens a level
-	LongOpens bool // a long press opens a level; else it runs Line(ctx, true)
+	Label       string
+	Aria        string // the screen reader's words; Label when empty
+	Icon        string
+	Dim         bool // never from per-round busy state (P19)
+	Long        bool // the corner mark: a long press does more
+	Opens       bool // a tap opens a level
+	LongOpens   bool // a long press opens a level; else it runs Line(ctx, true) or LongTrigger(ctx)
+	LongTrigger bool // a long press creates a server-owned trigger via LongTriggerProvider (mutually exclusive with LongOpens)
 	// Key names a shortcut's content (the buff, the potion, the move); new
 	// content gets a new id (ShortcutId). Ignored for a role.
 	Key string
@@ -77,6 +79,14 @@ type Item struct {
 	// (checkItem). On a screen reader connection buildLevel folds it (D30):
 	// its tap opens this level, whose first item is the item's own tap.
 	LongSub string
+	// Trigger makes a tap create a server-owned sourced trigger directly (plan
+	// 3g-3, spec §10.3/D30) instead of queueing a typed command. Mutually
+	// exclusive with Opens and Line.
+	Trigger *users.UserTrigger
+	// LongTrigger makes a long press create a server-owned sourced trigger
+	// directly (plan 3g-3, spec §10.2: Interact > Corpse). Mutually exclusive
+	// with LongSub; suppressed centrally when ctx.ScreenReader is true (D30).
+	LongTrigger *users.UserTrigger
 	// Holds is the press-time check for an object Visible does not list (a
 	// carried item, a container's content, a recipe): nil means none. Press
 	// and Open refuse the item, as stale, when it reports false. It reads
@@ -184,6 +194,19 @@ type Provider interface {
 	Line(ctx *Context, long bool) (string, bool)
 	// Level builds the level d names; ok false means it no longer applies.
 	Level(ctx *Context, d Descriptor) (LevelFace, bool)
+}
+
+// LongTriggerProvider is an optional interface implemented by providers whose
+// Face sets LongTrigger: true (plan 3g-3, spec §10.1/§10.3). buttons.Press
+// calls LongTrigger(ctx) on long press with no fallthrough to Line on miss.
+type LongTriggerProvider interface {
+	LongTrigger(ctx *Context) (*users.UserTrigger, bool)
+}
+
+// itemHasLongTrigger reports whether it carries an active long-press trigger
+// for ctx (suppressed centrally on screen-reader connections per D30).
+func itemHasLongTrigger(ctx *Context, it Item) bool {
+	return (ctx == nil || !ctx.ScreenReader) && it.LongTrigger != nil
 }
 
 // FuncProvider is a Provider built from functions: a nil function shows
@@ -346,6 +369,12 @@ func checkItem(slot string, it Item) error {
 	}
 	if it.Opens && it.LongSub != `` {
 		return fmt.Errorf("buttons: %s level item %q opens on a tap and on a long press; give it one", slot, it.Label)
+	}
+	if it.LongSub != `` && it.LongTrigger != nil {
+		return fmt.Errorf("buttons: %s level item %q sets both LongSub and LongTrigger; give it one", slot, it.Label)
+	}
+	if it.Trigger != nil && (it.Opens || it.Line != ``) {
+		return fmt.Errorf("buttons: %s level item %q sets Trigger alongside Opens or Line", slot, it.Label)
 	}
 	if strings.HasPrefix(it.Sub, foldStep) || strings.HasPrefix(it.LongSub, foldStep) {
 		return fmt.Errorf("buttons: %s level item %q names a step starting %q, which buttons keeps for folded levels", slot, it.Label, foldStep)

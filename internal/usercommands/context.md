@@ -1845,3 +1845,15 @@ real provider are in `touch_interact_guard_test.go`: guard 1 (every button's
 line resolves its object and runs), guard 4 (depth and Back), guard 5 (what
 cannot be seen yields no button) and the label half of guard 7 (no two items
 of one level read alike).
+
+## Touch renew shortcut, Corpse trigger & Hood refresh (plan 3g-3)
+
+- `touch_renew.go`: registers `CellShortcut2` (`Kind: "dropped-condition"`,
+  guarded to `StateFree`) and exports shared `renewOfferFace`, `renewTriggerSpec`,
+  `renewLevelFace`, and `renewOfferByKey` reused by `touch_combat_context.go`
+  (D9 combat contextual top rank in chronological drop order).
+- `touch_interact_floor.go`: attaches `LongTrigger` (`corpseTriggerSpec`) to
+  `Interact > Corpse` and appends the D30 labelled trigger item in `corpseLevel`
+  on screen-reader connections.
+- `hood.go`: reuses `Character.AdjustableLightRecords()` and emits
+  `events.EquipmentChange{UserId, StateOnly: true}` on both `Hood` and `Unhood`.
