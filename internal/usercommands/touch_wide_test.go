@@ -29,7 +29,7 @@ func topExtraLabels(top buttons.Top, cols int) []string {
 		byCell[b.Cell] = b.Label
 	}
 	var out []string
-	for row := 0; row < 2; row++ {
+	for row := range 2 {
 		for col := 6; col < cols; col++ {
 			if lbl, ok := byCell[row*cols+col]; ok {
 				out = append(out, lbl)

@@ -37,7 +37,7 @@ func extraCells(d connections.DeckReport) []int {
 		return nil
 	}
 	out := make([]int, 0, 2*(d.Cols-6))
-	for row := 0; row < d.Rows; row++ {
+	for row := range d.Rows {
 		for col := 6; col < d.Cols; col++ {
 			idx := row*d.Cols + col
 			if !slices.Contains(d.Reserved, idx) {
