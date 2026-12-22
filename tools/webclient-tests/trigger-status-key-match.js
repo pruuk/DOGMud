@@ -40,7 +40,7 @@ function extract(src, startMarker, endMarker) {
 }
 
 const html = fs.readFileSync(HTML, 'utf8');
-const code = extract(html, 'function evalTriggerCondition(', 'function fireTriggerCommands(');
+const code = extract(html, 'function evalTriggerCondition(', '// Action Queue — unified');
 
 global.GMCPStructs = {};
 

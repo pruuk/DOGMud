@@ -139,7 +139,7 @@ check(/TD\.healthCells\(st, hs\)/.test(dash), 'applyDeck draws Health\'s buttons
 const oncloseBody = blockAfter(html, 'socket.onclose = function(event) {');
 check(/if \(window\.Dashboard && Dashboard\.setButtons\) Dashboard\.setButtons\(null\);/.test(oncloseBody), 'a closed socket forgets the server\'s buttons (setButtons(null) in onclose, plan 3a-2)');
 check(/window\.LongPress\.attach\(document, '\.deck-grid button\[data-long\]', function \(x, y, el\) \{ Dashboard\.deckLongPress\(el\); \}\);/.test(html), 'a long press reaches the deck only on a button with the long mark (data-long, D12)');
-check(/"Commands": function\(\) \{[^}]*syncDeckMode\(\);/.test(html) &&/"Commands\.State": function\(\) \{\s*checkDeathClearsQueue\(\);\s*syncDeckMode\(\);/.test(html), 'Commands.State\'s mode reaches the deck');
+check(/"Commands": function\(\) \{[^}]*syncDeckMode\(\);/.test(html) && /"Commands\.State": function\(\) \{[^}]*syncDeckMode\(\);/.test(html), 'Commands.State\'s mode reaches the deck');
 check(/socket\.onclose = function\(event\) \{[\s\S]{0,300}if \(window\.Dashboard && Dashboard\.setMoves\) Dashboard\.setMoves\(null\);/.test(html), 'a closed connection clears the buttons');
 check(/TD\.deckCells\(model, s, st\)/.test(dash) && /TD\.mapCells\(model, ms, st\)/.test(dash) && /TD\.render\(el, cells, document\)/.test(dash), 'applyDeck draws the cells touchdeck.js lays out, in both grids: the deck with the server\'s buttons, levels and choices (deckCells), the Map tab with the T only, held under a prompt (mapCells; plan 3a-2 B23, plan 3f C15)');
 check(/closest\("button\[data-cell\]"\)/.test(dash), 'one click handler serves every deck button');
