@@ -39,10 +39,10 @@ type held struct {
 	// with a fight; Forget drops them.
 	lastCast  *LastCast
 	lastCraft map[string]string
-	// droppedBuffs holds recently expired/dispelled buffs offered for quick
-	// renewal on the touch deck (dropped_buffs.go, plan 3g-2 D6/D40), keyed by
+	// renewOffers holds recently expired/dispelled effects offered for quick
+	// renewal on the touch deck (renew_offers.go, plan 3g-2 D6/D40), keyed by
 	// ConditionId. Cleared on renew, death, login/reconnect, and Forget.
-	droppedBuffs map[int]DroppedBuff
+	renewOffers map[int]RenewOffer
 }
 
 // shortcutIssue is the id a shortcut cell's content was given.

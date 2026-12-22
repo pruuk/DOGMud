@@ -1091,8 +1091,8 @@ owner ruling R9): a fixture is part of the room, shown in its look.
 
 Read-only GMCP transport presenter emitting `Char.Event {kind, name, ref}` to
 every websocket+GMCP client (with or without a touch deck):
-- `events.ConditionsEnded`: checks `spec == nil || spec.Secret` upfront before
-  emitting for `ec.DroppedBuff` or matching stored `(Source, Key)` triggers.
+- `events.ConditionsEnded`: checks `spec == nil || !spec.Listed()` upfront
+  before emitting for `ec.Renewable` or matching stored `(Source, Key)` triggers.
 - `events.CorpseCreated`: emits `corpse!<serial>` to fighting players still in
   the room, applying `messaging.ParticipantSight` (`SightNone` suppressed,
   `SightShapes` `"a corpse"`, `SightFull` ANSI-stripped corpse name).

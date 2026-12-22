@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestQualifiesDroppedBuff(t *testing.T) {
+func TestQualifiesRenewOffer(t *testing.T) {
 	const (
 		condWard   = 9301
 		condSecret = 9302
@@ -65,7 +65,7 @@ func TestQualifiesDroppedBuff(t *testing.T) {
 	}
 
 	// Known non-harmful spell qualifies with bare "cast <SpellId>".
-	db, ok := QualifiesDroppedBuff(u, events.EndedCondition{
+	db, ok := QualifiesRenewOffer(u, events.EndedCondition{
 		ConditionId: condWard,
 		SpellId:     "test_db_ward",
 		Source:      "spell",
@@ -77,14 +77,14 @@ func TestQualifiesDroppedBuff(t *testing.T) {
 	require.Equal(t, "cast test_db_ward", db.Line)
 
 	// Rhetoric buffs qualify (P21).
-	dbRally, ok := QualifiesDroppedBuff(u, events.EndedCondition{
+	dbRally, ok := QualifiesRenewOffer(u, events.EndedCondition{
 		ConditionId: condRally,
 		Source:      "rally",
 	})
 	require.True(t, ok)
 	require.Equal(t, "rally", dbRally.Line)
 
-	dbWarcry, ok := QualifiesDroppedBuff(u, events.EndedCondition{
+	dbWarcry, ok := QualifiesRenewOffer(u, events.EndedCondition{
 		ConditionId: condWarcry,
 		Source:      "warcry",
 	})
@@ -93,29 +93,29 @@ func TestQualifiesDroppedBuff(t *testing.T) {
 
 	// Rejects: secret condition, harmful spell, unlearned spell, unknown spell,
 	// non-spell/non-rhetoric potion, unknown condition.
-	_, ok = QualifiesDroppedBuff(u, events.EndedCondition{ConditionId: condSecret, SpellId: "test_db_ward"})
+	_, ok = QualifiesRenewOffer(u, events.EndedCondition{ConditionId: condSecret, SpellId: "test_db_ward"})
 	require.False(t, ok, "secret condition must never qualify")
 
-	_, ok = QualifiesDroppedBuff(u, events.EndedCondition{ConditionId: condHidden, SpellId: "test_db_ward"})
+	_, ok = QualifiesRenewOffer(u, events.EndedCondition{ConditionId: condHidden, SpellId: "test_db_ward"})
 	require.False(t, ok, "Hidden-flagged stealth condition (!Listed) must never qualify (CAR A-001)")
 
-	_, ok = QualifiesDroppedBuff(u, events.EndedCondition{ConditionId: condHarm, SpellId: "test_db_harm"})
+	_, ok = QualifiesRenewOffer(u, events.EndedCondition{ConditionId: condHarm, SpellId: "test_db_harm"})
 	require.False(t, ok, "harmful spell must never qualify")
 
-	_, ok = QualifiesDroppedBuff(u, events.EndedCondition{ConditionId: condWard, SpellId: "test_db_unlearned"})
+	_, ok = QualifiesRenewOffer(u, events.EndedCondition{ConditionId: condWard, SpellId: "test_db_unlearned"})
 	require.False(t, ok, "unlearned spell must never qualify")
 
-	_, ok = QualifiesDroppedBuff(u, events.EndedCondition{ConditionId: condWard, SpellId: "no_such_spell"})
+	_, ok = QualifiesRenewOffer(u, events.EndedCondition{ConditionId: condWard, SpellId: "no_such_spell"})
 	require.False(t, ok, "unknown spell must never qualify")
 
-	_, ok = QualifiesDroppedBuff(u, events.EndedCondition{ConditionId: condPotion, Source: "potion"})
+	_, ok = QualifiesRenewOffer(u, events.EndedCondition{ConditionId: condPotion, Source: "potion"})
 	require.False(t, ok, "potion must never qualify")
 
-	_, ok = QualifiesDroppedBuff(u, events.EndedCondition{ConditionId: 999999, SpellId: "test_db_ward"})
+	_, ok = QualifiesRenewOffer(u, events.EndedCondition{ConditionId: 999999, SpellId: "test_db_ward"})
 	require.False(t, ok, "unknown condition must never qualify")
 }
 
-func TestDroppedBuffs_RecordOverwritePruneClearAndForget(t *testing.T) {
+func TestRenewOffers_RecordOverwritePruneClearAndForget(t *testing.T) {
 	cfg := configs.GetConfig()
 	cfg.Touch.RenewOfferRounds = 15
 	configs.SetConfigForTest(t, cfg)
@@ -124,50 +124,50 @@ func TestDroppedBuffs_RecordOverwritePruneClearAndForget(t *testing.T) {
 	t.Cleanup(func() { Forget(uid) })
 
 	// Record two buffs at rounds 10 and 12; newest-first ordering.
-	RecordDroppedBuff(uid, DroppedBuff{ConditionId: 10, Name: "Old", Line: "cast old"}, 10)
-	RecordDroppedBuff(uid, DroppedBuff{ConditionId: 20, Name: "New", Line: "cast new"}, 12)
+	RecordRenewOffer(uid, RenewOffer{ConditionId: 10, Name: "Old", Line: "cast old"}, 10)
+	RecordRenewOffer(uid, RenewOffer{ConditionId: 20, Name: "New", Line: "cast new"}, 12)
 
-	got := DroppedBuffs(uid, 20)
+	got := RenewOffers(uid, 20)
 	require.Len(t, got, 2)
 	require.Equal(t, 20, got[0].ConditionId)
 	require.Equal(t, uint64(12), got[0].Round)
 	require.Equal(t, 10, got[1].ConditionId)
 
 	// Re-recording ConditionId 10 overwrites in place with new round.
-	RecordDroppedBuff(uid, DroppedBuff{ConditionId: 10, Name: "Old Refreshed", Line: "cast old"}, 22)
-	got = DroppedBuffs(uid, 22)
+	RecordRenewOffer(uid, RenewOffer{ConditionId: 10, Name: "Old Refreshed", Line: "cast old"}, 22)
+	got = RenewOffers(uid, 22)
 	require.Len(t, got, 2)
 	require.Equal(t, 10, got[0].ConditionId)
 	require.Equal(t, uint64(22), got[0].Round)
 
 	// Boundary: ConditionId 20 (round 12) is active at round 26 (26-12=14 < 15)
 	// and pruned at round 27 (27-12=15 >= 15).
-	require.Len(t, DroppedBuffs(uid, 26), 2)
-	got = DroppedBuffs(uid, 27)
+	require.Len(t, RenewOffers(uid, 26), 2)
+	got = RenewOffers(uid, 27)
 	require.Len(t, got, 1)
 	require.Equal(t, 10, got[0].ConditionId)
 
 	// Write-side pruning: recording a new buff at round 40 prunes round-22 entry.
-	RecordDroppedBuff(uid, DroppedBuff{ConditionId: 30, Name: "Fresh", Line: "rally"}, 40)
-	got = DroppedBuffs(uid, 40)
+	RecordRenewOffer(uid, RenewOffer{ConditionId: 30, Name: "Fresh", Line: "rally"}, 40)
+	got = RenewOffers(uid, 40)
 	require.Len(t, got, 1)
 	require.Equal(t, 30, got[0].ConditionId)
 
 	// ClearDroppedBuff removes one.
-	RecordDroppedBuff(uid, DroppedBuff{ConditionId: 31, Name: "Second", Line: "warcry"}, 40)
-	ClearDroppedBuff(uid, 30)
-	got = DroppedBuffs(uid, 40)
+	RecordRenewOffer(uid, RenewOffer{ConditionId: 31, Name: "Second", Line: "warcry"}, 40)
+	ClearRenewOffer(uid, 30)
+	got = RenewOffers(uid, 40)
 	require.Len(t, got, 1)
 	require.Equal(t, 31, got[0].ConditionId)
 
 	// ClearDroppedBuffs removes all.
-	ClearDroppedBuffs(uid)
-	require.Empty(t, DroppedBuffs(uid, 40))
+	ClearRenewOffers(uid)
+	require.Empty(t, RenewOffers(uid, 40))
 
 	// Forget clears all.
-	RecordDroppedBuff(uid, DroppedBuff{ConditionId: 32, Name: "Third", Line: "rally"}, 40)
+	RecordRenewOffer(uid, RenewOffer{ConditionId: 32, Name: "Third", Line: "rally"}, 40)
 	Forget(uid)
-	require.Empty(t, DroppedBuffs(uid, 40))
+	require.Empty(t, RenewOffers(uid, 40))
 
 	// CAR A-004: ClearDroppedBuff also evicts same-family rivals (FamilyWard).
 	const (
@@ -179,7 +179,7 @@ func TestDroppedBuffs_RecordOverwritePruneClearAndForget(t *testing.T) {
 		wardHigh: {ConditionId: wardHigh, Name: "Bulwark", TriggerCount: 5, RoundInterval: 1, Family: conditions.FamilyWard},
 	})
 	t.Cleanup(restoreFam)
-	RecordDroppedBuff(uid, DroppedBuff{ConditionId: wardLow, Name: "Ward", Line: "cast ward"}, 40)
-	ClearDroppedBuff(uid, wardHigh)
-	require.Empty(t, DroppedBuffs(uid, 40), "applying a stronger ward must clear the dropped weaker ward offer")
+	RecordRenewOffer(uid, RenewOffer{ConditionId: wardLow, Name: "Ward", Line: "cast ward"}, 40)
+	ClearRenewOffer(uid, wardHigh)
+	require.Empty(t, RenewOffers(uid, 40), "applying a stronger ward must clear the dropped weaker ward offer")
 }

@@ -99,7 +99,7 @@ func PruneConditions(e events.Event) events.ListenerReturn {
 							// Clear any prior dropped-buff offer (and family
 							// rivals) so a synchronous renew followed by a
 							// NoRenew removal cannot resurrect a stale offer.
-							buttons.ClearDroppedBuff(user.UserId, conditionInfo.ConditionId)
+							buttons.ClearRenewOffer(user.UserId, conditionInfo.ConditionId)
 							continue
 						}
 						// Enforce Listed() upfront: secret and Hidden-flagged
@@ -123,9 +123,9 @@ func PruneConditions(e events.Event) events.ListenerReturn {
 							SpellId:     conditionInfo.SpellId,
 							Source:      conditionInfo.Source,
 						}
-						if db, ok := buttons.QualifiesDroppedBuff(user, ec); ok {
-							buttons.RecordDroppedBuff(user.UserId, db, round)
-							ec.DroppedBuff = true
+						if ro, ok := buttons.QualifiesRenewOffer(user, ec); ok {
+							buttons.RecordRenewOffer(user.UserId, ro, round)
+							ec.Renewable = true
 						}
 						ended = append(ended, ec)
 					}

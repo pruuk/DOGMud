@@ -277,7 +277,7 @@ func HandleJoin(e events.Event) events.ListenerReturn {
 	tickPreserveContents(user, util.GetRoundCount())
 
 	// Clear any stale dropped-buff renew offers on login/reconnect (D6/D40).
-	buttons.ClearDroppedBuffs(evt.UserId)
+	buttons.ClearRenewOffers(evt.UserId)
 
 	users.RemoveZombieUser(evt.UserId)
 

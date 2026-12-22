@@ -64,7 +64,7 @@ func wireLifeCrossMachineCascades(c *characters.Character) {
 				//    only already-expired records, never Permanent).
 				c.CancelConditionsWithFlag(conditions.All)
 				if uid := c.GetUserId(); uid > 0 {
-					buttons.ClearDroppedBuffs(uid)
+					buttons.ClearRenewOffers(uid)
 				}
 
 				// 5a. End this life's epoch. THIS MUST STAY BESIDE THE CONDITION

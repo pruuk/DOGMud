@@ -35,7 +35,7 @@ func drainCharEvents(userId int) []GMCPEventPayload {
 	return out
 }
 
-func TestGMCPEvent_ConditionEnded_DroppedBuffTriggerAndSecrecyGate(t *testing.T) {
+func TestGMCPEvent_ConditionEnded_RenewableTriggerAndSecrecyGate(t *testing.T) {
 	const (
 		condWard      = 9401
 		condTriggered = 9402
@@ -82,12 +82,12 @@ func TestGMCPEvent_ConditionEnded_DroppedBuffTriggerAndSecrecyGate(t *testing.T)
 		UserId: u.UserId,
 		Round:  100,
 		Ended: []events.EndedCondition{
-			{ConditionId: condWard, DroppedBuff: true},
-			{ConditionId: condTriggered, DroppedBuff: false},
-			{ConditionId: condUnrelated, DroppedBuff: false},
-			{ConditionId: condSecret, DroppedBuff: true}, // even if DroppedBuff were set, upfront gate blocks it
-			{ConditionId: condHidden, DroppedBuff: true}, // Hidden-flagged stealth condition (!Listed) blocked too
-			{ConditionId: 999999, DroppedBuff: true},     // unknown spec
+			{ConditionId: condWard, Renewable: true},
+			{ConditionId: condTriggered, Renewable: false},
+			{ConditionId: condUnrelated, Renewable: false},
+			{ConditionId: condSecret, Renewable: true}, // even if DroppedBuff were set, upfront gate blocks it
+			{ConditionId: condHidden, Renewable: true}, // Hidden-flagged stealth condition (!Listed) blocked too
+			{ConditionId: 999999, Renewable: true},     // unknown spec
 		},
 	})
 	got := drainCharEvents(u.UserId)
@@ -99,7 +99,7 @@ func TestGMCPEvent_ConditionEnded_DroppedBuffTriggerAndSecrecyGate(t *testing.T)
 	mod.onConditionsEnded(events.ConditionsEnded{
 		UserId: telnet.UserId,
 		Round:  100,
-		Ended:  []events.EndedCondition{{ConditionId: condWard, DroppedBuff: true}},
+		Ended:  []events.EndedCondition{{ConditionId: condWard, Renewable: true}},
 	})
 	require.Empty(t, drainCharEvents(telnet.UserId))
 }

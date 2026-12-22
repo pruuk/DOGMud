@@ -138,7 +138,7 @@ func ApplyConditions(e events.Event) events.ListenerReturn {
 
 	// Renewing a buff clears its dropped-buff renew offer immediately (D6).
 	if evt.UserId > 0 {
-		buttons.ClearDroppedBuff(evt.UserId, evt.ConditionId)
+		buttons.ClearRenewOffer(evt.UserId, evt.ConditionId)
 	}
 
 	// Sleeping and the quit timer (condition 0) close an open menu (#375).

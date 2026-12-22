@@ -13,7 +13,7 @@ func seedSpellIdTestSpec(t *testing.T, id int, flags ...Flag) {
 	restore := SeedConditionsForTest(map[int]*ConditionSpec{
 		id: {
 			ConditionId:   id,
-			Name:          "Test SpellId Buff",
+			Name:          "Test SpellId Effect",
 			TriggerCount:  5,
 			RoundInterval: 1,
 			Flags:         flags,

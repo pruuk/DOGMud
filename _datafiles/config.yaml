@@ -2763,8 +2763,8 @@ Touch:
   #   full.
   TriggerWindowRounds: 20
   # - RenewOfferRounds -
-  #   How many server rounds a dropped buff stays offered as a renew shortcut
-  #   on the touch deck before expiring (spec D6/D35, plan 3g-2).
+  #   How many server rounds a recently ended effect stays offered as a renew
+  #   shortcut on the touch deck before expiring (spec D6/D35, plan 3g-2).
   RenewOfferRounds: 15
 
 ################################################################################

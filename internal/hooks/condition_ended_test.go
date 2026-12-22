@@ -64,13 +64,13 @@ func captureCorpseCreated(t *testing.T) *[]events.CorpseCreated {
 
 func TestSpellDoors_StampSpellIdAcrossAllFourDoors(t *testing.T) {
 	const (
-		condBuffId   = 9201
+		condEffectId = 9201
 		condHealId   = 9202
 		condShieldId = 9203
 		condDotId    = 9204
 	)
 	restoreConds := conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
-		condBuffId:   {ConditionId: condBuffId, Name: "Test Buff", TriggerCount: 5, RoundInterval: 1},
+		condEffectId: {ConditionId: condEffectId, Name: "Test Effect", TriggerCount: 5, RoundInterval: 1},
 		condHealId:   {ConditionId: condHealId, Name: "Test Heal", TriggerCount: 5, RoundInterval: 1, Family: "heal"},
 		condShieldId: {ConditionId: condShieldId, Name: "Test Ward", TriggerCount: 5, RoundInterval: 1, Family: "ward"},
 		condDotId:    {ConditionId: condDotId, Name: "Test Burn", TriggerCount: 5, RoundInterval: 1},
@@ -88,13 +88,13 @@ func TestSpellDoors_StampSpellIdAcrossAllFourDoors(t *testing.T) {
 		DamageType:   combatvocab.DamageNonHarm,
 		Targeting:    combatvocab.TargetSingle,
 		EffectType:   "condition",
-		ConditionIds: []int{condBuffId},
+		ConditionIds: []int{condEffectId},
 	}
-	applySpellCondition(spellConditionTargetOf(actor), spCond, u.Character, condBuffId, state.ActorRef{UserId: u.UserId}, false, false)
+	applySpellCondition(spellConditionTargetOf(actor), spCond, u.Character, condEffectId, state.ActorRef{UserId: u.UserId}, false, false)
 	landQueuedConditions()
-	gotBuff := u.Character.GetConditions(condBuffId)
-	require.Len(t, gotBuff, 1)
-	require.Equal(t, "test_cond_spell", gotBuff[0].SpellId)
+	gotEffect := u.Character.GetConditions(condEffectId)
+	require.Len(t, gotEffect, 1)
+	require.Equal(t, "test_cond_spell", gotEffect[0].SpellId)
 
 	// 2. applySpellHeal
 	spHeal := &spells.SpellData{
@@ -180,14 +180,14 @@ func TestConditionsEnded_NaturalExpiryAndDispelEmit_CuresAndRemovalsSuppress(t *
 		condReapply  = 9217
 	)
 	restoreConds := conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
-		condNatural:  {ConditionId: condNatural, Name: "Natural Buff", TriggerCount: 1, RoundInterval: 1},
-		condDispel:   {ConditionId: condDispel, Name: "Dispel Buff", TriggerCount: 5, RoundInterval: 1},
-		condRemoved:  {ConditionId: condRemoved, Name: "Removed Buff", TriggerCount: 5, RoundInterval: 1},
+		condNatural:  {ConditionId: condNatural, Name: "Natural Effect", TriggerCount: 1, RoundInterval: 1},
+		condDispel:   {ConditionId: condDispel, Name: "Dispel Effect", TriggerCount: 5, RoundInterval: 1},
+		condRemoved:  {ConditionId: condRemoved, Name: "Removed Effect", TriggerCount: 5, RoundInterval: 1},
 		condPoison:   {ConditionId: condPoison, Name: "Test Poison", TriggerCount: 5, RoundInterval: 1, Flags: []conditions.Flag{conditions.Poison}},
 		condFamilyA:  {ConditionId: condFamilyA, Name: "Ward A", TriggerCount: 5, RoundInterval: 1, Family: "ward"},
 		condFamilyB:  {ConditionId: condFamilyB, Name: "Ward B", TriggerCount: 5, RoundInterval: 1, Family: "ward"},
-		condStacking: {ConditionId: condStacking, Name: "Stacking Buff", TriggerCount: 5, RoundInterval: 1, Flags: []conditions.Flag{conditions.Stacking}},
-		condReapply:  {ConditionId: condReapply, Name: "Reapply Buff", TriggerCount: 5, RoundInterval: 1},
+		condStacking: {ConditionId: condStacking, Name: "Stacking Effect", TriggerCount: 5, RoundInterval: 1, Flags: []conditions.Flag{conditions.Stacking}},
+		condReapply:  {ConditionId: condReapply, Name: "Reapply Effect", TriggerCount: 5, RoundInterval: 1},
 	})
 	t.Cleanup(restoreConds)
 
@@ -300,7 +300,7 @@ func TestCorpseCreated_MobCorpseEmits_PlayerCorpseDoesNot(t *testing.T) {
 	require.Empty(t, *corpseLog)
 }
 
-func TestDroppedBuffs_HooksLifecycle_PruneRenewDeathAndReconnect(t *testing.T) {
+func TestRenewOffers_HooksLifecycle_PruneRenewDeathAndReconnect(t *testing.T) {
 	const condWard = 9230
 	restoreConds := conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
 		condWard:                    {ConditionId: condWard, Name: "Ward", TriggerCount: 1, RoundInterval: 1},
@@ -325,13 +325,13 @@ func TestDroppedBuffs_HooksLifecycle_PruneRenewDeathAndReconnect(t *testing.T) {
 
 	// Verify synchronous recording BEFORE ConditionsEnded listeners run (A-003).
 	var sawRecordedInListener bool
-	var sawDroppedBuffFlag bool
+	var sawRenewableFlag bool
 	lid := events.RegisterListener(events.ConditionsEnded{}, func(e events.Event) events.ListenerReturn {
 		if ce, ok := e.(events.ConditionsEnded); ok && ce.UserId == u.UserId {
 			for _, ec := range ce.Ended {
 				if ec.ConditionId == condWard {
-					sawDroppedBuffFlag = ec.DroppedBuff
-					got := buttons.DroppedBuffs(u.UserId, ce.Round)
+					sawRenewableFlag = ec.Renewable
+					got := buttons.RenewOffers(u.UserId, ce.Round)
 					sawRecordedInListener = len(got) > 0 && got[0].ConditionId == condWard
 				}
 			}
@@ -346,9 +346,9 @@ func TestDroppedBuffs_HooksLifecycle_PruneRenewDeathAndReconnect(t *testing.T) {
 	u.Character.Conditions.Trigger()
 	PruneConditions(events.NewTurn{})
 	// Already recorded BEFORE events.ProcessEvents() runs listeners.
-	require.Len(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()), 1)
+	require.Len(t, buttons.RenewOffers(u.UserId, util.GetRoundCount()), 1)
 	events.ProcessEvents()
-	require.True(t, sawDroppedBuffFlag)
+	require.True(t, sawRenewableFlag)
 	require.True(t, sawRecordedInListener)
 
 	// 2. Renewing via Condition_ApplyConditions clears that dropped buff (D6).
@@ -359,7 +359,7 @@ func TestDroppedBuffs_HooksLifecycle_PruneRenewDeathAndReconnect(t *testing.T) {
 		SpellId:     "test_hook_ward",
 		LifeEpoch:   u.Character.LifeEpoch,
 	})
-	require.Empty(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()))
+	require.Empty(t, buttons.RenewOffers(u.UserId, util.GetRoundCount()))
 
 	// 3. End-to-end Rhetoric (ApplyRallyEffect) expires -> recorded -> renewed -> cleared.
 	// Remove condWard first so its 1-round duration doesn't also expire in step 3.
@@ -375,23 +375,23 @@ func TestDroppedBuffs_HooksLifecycle_PruneRenewDeathAndReconnect(t *testing.T) {
 	u.Character.Conditions.Trigger()
 	PruneConditions(events.NewTurn{})
 	events.ProcessEvents()
-	gotRally := buttons.DroppedBuffs(u.UserId, util.GetRoundCount())
+	gotRally := buttons.RenewOffers(u.UserId, util.GetRoundCount())
 	require.Len(t, gotRally, 1)
 	require.Equal(t, "rally", gotRally[0].Line)
 	actions.ApplyRallyEffect(u.Character)
-	require.Empty(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()))
+	require.Empty(t, buttons.RenewOffers(u.UserId, util.GetRoundCount()))
 
 	// 4. Death cascade (Life_Cascades Alive -> Dead) clears all dropped buffs (D6/D40).
-	buttons.RecordDroppedBuff(u.UserId, buttons.DroppedBuff{ConditionId: condWard, Name: "Ward", Line: "cast test_hook_ward"}, util.GetRoundCount())
-	require.Len(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()), 1)
+	buttons.RecordRenewOffer(u.UserId, buttons.RenewOffer{ConditionId: condWard, Name: "Ward", Line: "cast test_hook_ward"}, util.GetRoundCount())
+	require.Len(t, buttons.RenewOffers(u.UserId, util.GetRoundCount()), 1)
 	require.NoError(t, u.Character.Life.TransitionToDead(life.DeadData{}, state.TransitionReason{Trigger: "test"}))
-	require.Empty(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()))
+	require.Empty(t, buttons.RenewOffers(u.UserId, util.GetRoundCount()))
 
 	// 5. Login / reconnect (HandleJoin on PlayerSpawn) clears all dropped buffs (D6/D40).
-	buttons.RecordDroppedBuff(u.UserId, buttons.DroppedBuff{ConditionId: condWard, Name: "Ward", Line: "cast test_hook_ward"}, util.GetRoundCount())
-	require.Len(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()), 1)
+	buttons.RecordRenewOffer(u.UserId, buttons.RenewOffer{ConditionId: condWard, Name: "Ward", Line: "cast test_hook_ward"}, util.GetRoundCount())
+	require.Len(t, buttons.RenewOffers(u.UserId, util.GetRoundCount()), 1)
 	HandleJoin(events.PlayerSpawn{UserId: u.UserId, ConnectionId: u.ConnectionId(), RoomId: u.Character.RoomId})
-	require.Empty(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()))
+	require.Empty(t, buttons.RenewOffers(u.UserId, util.GetRoundCount()))
 }
 
 func TestCARRegressions_HiddenStealth_FamilyUpgrade_NoRenewResurrection(t *testing.T) {
@@ -427,7 +427,7 @@ func TestCARRegressions_HiddenStealth_FamilyUpgrade_NoRenewResurrection(t *testi
 	PruneConditions(events.NewTurn{})
 	events.ProcessEvents()
 	require.Empty(t, *endedLog, "Hidden-flagged stealth condition must not emit ConditionsEnded")
-	require.Empty(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()), "Hidden-flagged stealth condition must not record dropped buff")
+	require.Empty(t, buttons.RenewOffers(u.UserId, util.GetRoundCount()), "Hidden-flagged stealth condition must not record renew offer")
 
 	// 2. CAR A-004 Scenario B: same-turn ward upgrade (Ward A expires, Bulwark B
 	// is applied before Prune) must NOT emit ConditionsEnded or record Ward A.
@@ -438,14 +438,14 @@ func TestCARRegressions_HiddenStealth_FamilyUpgrade_NoRenewResurrection(t *testi
 	PruneConditions(events.NewTurn{})
 	events.ProcessEvents()
 	require.Empty(t, *endedLog, "superseded ward must not emit ConditionsEnded when stronger ward is active")
-	require.Empty(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()))
+	require.Empty(t, buttons.RenewOffers(u.UserId, util.GetRoundCount()))
 
 	// 3. CAR A-005: synchronous rally renewal followed by NoRenew removal
 	// without an intervening DroppedBuffs() read must NOT resurrect stale offer.
-	buttons.RecordDroppedBuff(u.UserId, buttons.DroppedBuff{ConditionId: conditions.ConditionIdRally, Name: "Rallied", Line: "rally"}, util.GetRoundCount())
+	buttons.RecordRenewOffer(u.UserId, buttons.RenewOffer{ConditionId: conditions.ConditionIdRally, Name: "Rallied", Line: "rally"}, util.GetRoundCount())
 	actions.ApplyRallyEffect(u.Character)
 	u.Character.RemoveCondition(conditions.ConditionIdRally) // NoRenew = true
 	PruneConditions(events.NewTurn{})
 	events.ProcessEvents()
-	require.Empty(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()), "NoRenew prune must clear stale dropped-buff offer")
+	require.Empty(t, buttons.RenewOffers(u.UserId, util.GetRoundCount()), "NoRenew prune must clear stale renew offer")
 }

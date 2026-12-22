@@ -78,7 +78,7 @@ type EndedCondition struct {
 	ConditionId int
 	SpellId     string
 	Source      string
-	DroppedBuff bool // precomputed in NewTurn_PruneConditions before emitting
+	Renewable   bool // precomputed in NewTurn_PruneConditions before emitting
 }
 
 // ConditionsEnded fires after the player prune pass for every ended condition

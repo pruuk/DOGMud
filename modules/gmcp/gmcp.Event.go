@@ -78,7 +78,7 @@ func (g GMCPEventModule) onConditionsEnded(e events.Event) events.ListenerReturn
 			continue
 		}
 		ref := strconv.Itoa(ec.ConditionId)
-		if !ec.DroppedBuff && !hasMatchingSourcedTrigger(u, "condition-ended", ref) {
+		if !ec.Renewable && !hasMatchingSourcedTrigger(u, "condition-ended", ref) {
 			continue
 		}
 		events.AddToQueue(GMCPOut{

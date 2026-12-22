@@ -931,6 +931,6 @@ passive record of notable happenings — do not confuse the two.
   to `Conditions.Stamp`.
 - `ConditionsEnded` (`UserId`, `Round`, `Ended []EndedCondition`): emitted from
   `NewTurn_PruneConditions` for naturally expired or dispelled player
-  conditions (`!NoRenew`), with `EndedCondition.DroppedBuff` precomputed.
+  conditions (`!NoRenew`), with `EndedCondition.Renewable` precomputed.
 - `CorpseCreated` (`RoomId`, `Serial`, `MobId`, `CorpseName`, `CharacterName`,
   `KillerUserIds`): emitted from `Death_MobLoot` for creature corpses only.
