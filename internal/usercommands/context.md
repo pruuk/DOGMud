@@ -1766,7 +1766,13 @@ in front of it: it rolls once and can spring the trap, where Pick lock opens
 its own mini-game first. `groupRules` in `touch_rollup_test.go` names every
 menu that may be marked, with its reason; a new mark goes there first.
 
-### More and Hint (`touch_more.go`, `touch_hint.go`, plan 3b-1a; `touch_recover.go`, `touch_companions.go`, plan 3b-1b; `touch_people.go`, `touch_party.go`, plans 3b-1c-2 and 3b-1c-3; `touch_character.go`, plan 3b-2a)
+### More and Hint (`touch_more.go`, `touch_hint.go`, plan 3b-1a; `touch_recover.go`, `touch_companions.go`, plan 3b-1b; `touch_people.go`, `touch_party.go`, plans 3b-1c-2 and 3b-1c-3; `touch_character.go`, plan 3b-2a; wide decks, plan 3b-3)
+
+On wide decks (`buttons.GridWide`), `buttons` promotes `More`'s groups and
+`Hint` into columns 6+ and places `buttons.CellContext3` in the first spare
+extra cell during combat (`touch_combat_context.go`'s `contextSlots` checks
+`buttons.HasContext3(ctx)` so all three contextual slots are planned when a
+spare cell exists). Tested end-to-end by `touch_wide_test.go`.
 
 `moreProvider` fills the `buttons.RoleMore` role; its face always opens
 More's level and reads nothing. `moreTop` is More's level in deck order

@@ -1,5 +1,19 @@
 # DOGMud Patch Notes
 
+## 2026-12-22 (touch)
+
+- On tablets and wide touchscreens, the extra columns past the phone deck now
+  hold your Character, Companions, Recover, Party, People, Stealth, Help and
+  Hint buttons directly on the top row of controls.
+- Groups that hold only one or two actions open right onto the wide deck, and
+  two-option groups inside menus flatten in place too.
+- When everything fits on the wide deck, the More cell stays blank. When only
+  some groups fit, More holds only the ones left over.
+- During combat on a wide deck, a spare extra cell holds the third contextual
+  action when one applies.
+- While asleep, only Character, Recover and Help appear in the extra columns,
+  and Hint stays in its sleep slot without repeating.
+
 ## 2026-12-21 (touch and items)
 
 - The touch controls have an Items button. It lists everything you wear and

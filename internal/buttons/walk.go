@@ -50,16 +50,36 @@ func walk(ctx *Context, fresh bool, visit func(Visit)) {
 	uid := ctx.User.UserId
 	for _, b := range BuildTop(ctx).Top {
 		root, home := RootT, HomeFixed
-		if b.Kind == KindCommand {
-			root, home = lookup(uid, b.Id).slot, b.Home
-		}
 		id := b.Id
-		key := lookup(uid, id).key
+		e := lookup(uid, id)
+		if b.Kind == KindCommand {
+			root, home = e.slot, b.Home
+		}
 		visit(Visit{Root: root, RootHome: home, Button: b,
 			Press: func(long bool) PressResult { return pressTop(ctx.Fresh(), id, long) }})
 		if b.Kind != KindCommand {
 			continue
 		}
+		if e.kind == entryWide {
+			rootDesc, it, ok := wideResolve(ctx, e.key)
+			if !ok {
+				continue
+			}
+			if b.Opens {
+				if d, ok := openItem(rootDesc, it, false); ok && d.depth() <= MaxDepth {
+					d.TopDepth = len(d.Path)
+					walkLevel(ctx, fresh, d, 1, root, home, id, visit)
+				}
+			}
+			if b.LongOpens {
+				if d, ok := openItem(rootDesc, it, true); ok && d.depth() <= MaxDepth {
+					d.TopDepth = len(d.Path)
+					walkLevel(ctx, fresh, d, 1, root, home, id, visit)
+				}
+			}
+			continue
+		}
+		key := e.key
 		if b.Opens {
 			walkLevel(ctx, fresh, Descriptor{Slot: root, Key: key, Titles: []string{b.Label}}, 1, root, home, id, visit)
 		}

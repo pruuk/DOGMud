@@ -68,6 +68,12 @@ func contextCandidates(ctx *buttons.Context) []contextual {
 func contextSlots(ctx *buttons.Context) int {
 	n := 0
 	for _, c := range contextCells {
+		if c == buttons.CellContext3 {
+			if buttons.HasContext3(ctx) {
+				n++
+			}
+			continue
+		}
 		if _, ok := buttons.CellIndex(ctx.Deck, c); ok {
 			n++
 		}

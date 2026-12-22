@@ -64,13 +64,27 @@ func BuildTop(ctx *Context) Top {
 	if forwardShows {
 		top.Top = append(top.Top, forward)
 	}
+	isWide := GridOf(ctx.Deck) == GridWide
+	var wideBtns []Button
+	showMore := true
+	if isWide {
+		wideBtns, showMore = wideTopButtons(ctx)
+	} else {
+		clearWideTop(ctx.User.UserId)
+	}
 	for _, slot := range topSlots {
 		if sideShown(ctx.State, slot) {
 			continue // sideButtons builds it: asked here, its id would be dropped every build (K29)
 		}
+		if isWide && (slot == CellContext3 || (slot == RoleMore && !showMore)) {
+			continue
+		}
 		if b, ok := providerButton(ctx, slot); ok {
 			top.Top = append(top.Top, b)
 		}
+	}
+	if len(wideBtns) > 0 {
+		top.Top = append(top.Top, wideBtns...)
 	}
 	slices.SortFunc(top.Top, func(a, b Button) int { return a.Cell - b.Cell })
 	top.Side = sideButtons(ctx)
@@ -220,9 +234,15 @@ func providerButton(ctx *Context, slot string) (Button, bool) {
 // marks its button Flee, for the Map tab (K17). sideButtons
 // passes shown true for a move cell out of a fight (K29).
 func placedButton(ctx *Context, slot string, shown bool) (Button, bool) {
+	idx, placed := CellIndex(ctx.Deck, slot)
+	return placedButtonAt(ctx, slot, idx, placed, shown)
+}
+
+// placedButtonAt builds slot's button at cell idx (shared by placedButton
+// and wideTopButtons' dynamic CellContext3 placement).
+func placedButtonAt(ctx *Context, slot string, idx int, placed, shown bool) (Button, bool) {
 	uid := ctx.User.UserId
 	shortcut := isShortcutCell(slot)
-	idx, placed := CellIndex(ctx.Deck, slot)
 	p := providerFor(slot)
 	var face Face
 	ok := placed && p != nil && shown
