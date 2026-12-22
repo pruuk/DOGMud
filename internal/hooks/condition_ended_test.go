@@ -1,0 +1,298 @@
+package hooks
+
+import (
+	"testing"
+
+	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/combatvocab"
+	"github.com/GoMudEngine/GoMud/internal/conditions"
+	"github.com/GoMudEngine/GoMud/internal/configs"
+	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/spells"
+	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/stretchr/testify/require"
+)
+
+func seedConditionEndedFixture(t *testing.T, roomId, userId int) (*rooms.Room, *users.UserRecord) {
+	t.Helper()
+	room, cleanupRoom := seedHookRoom(t, roomId)
+	t.Cleanup(cleanupRoom)
+
+	u := users.NewTestUser(userId, "condended", "CondEnded", 1001)
+	u.Character.RoomId = roomId
+	u.Character.Health = 100
+	u.Character.HealthMax.Value = 100
+	restoreUsers := users.SeedUsersForTest(map[int]*users.UserRecord{userId: u})
+	t.Cleanup(restoreUsers)
+	require.NoError(t, rooms.MoveToRoom(userId, roomId))
+	t.Cleanup(func() { room.RemovePlayer(userId) })
+	return room, u
+}
+
+func captureConditionsEnded(t *testing.T) *[]events.ConditionsEnded {
+	t.Helper()
+	var got []events.ConditionsEnded
+	lid := events.RegisterListener(events.ConditionsEnded{}, func(e events.Event) events.ListenerReturn {
+		if ce, ok := e.(events.ConditionsEnded); ok {
+			got = append(got, ce)
+		}
+		return events.Continue
+	})
+	t.Cleanup(func() { events.UnregisterListener(events.ConditionsEnded{}, lid) })
+	return &got
+}
+
+func captureCorpseCreated(t *testing.T) *[]events.CorpseCreated {
+	t.Helper()
+	var got []events.CorpseCreated
+	lid := events.RegisterListener(events.CorpseCreated{}, func(e events.Event) events.ListenerReturn {
+		if cc, ok := e.(events.CorpseCreated); ok {
+			got = append(got, cc)
+		}
+		return events.Continue
+	})
+	t.Cleanup(func() { events.UnregisterListener(events.CorpseCreated{}, lid) })
+	return &got
+}
+
+func TestSpellDoors_StampSpellIdAcrossAllFourDoors(t *testing.T) {
+	const (
+		condBuffId   = 9201
+		condHealId   = 9202
+		condShieldId = 9203
+		condDotId    = 9204
+	)
+	restoreConds := conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		condBuffId:   {ConditionId: condBuffId, Name: "Test Buff", TriggerCount: 5, RoundInterval: 1},
+		condHealId:   {ConditionId: condHealId, Name: "Test Heal", TriggerCount: 5, RoundInterval: 1, Family: "heal"},
+		condShieldId: {ConditionId: condShieldId, Name: "Test Ward", TriggerCount: 5, RoundInterval: 1, Family: "ward"},
+		condDotId:    {ConditionId: condDotId, Name: "Test Burn", TriggerCount: 5, RoundInterval: 1},
+	})
+	t.Cleanup(restoreConds)
+
+	room, u := seedConditionEndedFixture(t, 99201, 99201)
+	actor := actions.NewUserActorInRoom(u, room)
+
+	// 1. applySpellCondition
+	spCond := &spells.SpellData{
+		SpellId:      "test_cond_spell",
+		Name:         "Test Cond",
+		AttackType:   combatvocab.AttackNone,
+		DamageType:   combatvocab.DamageNonHarm,
+		Targeting:    combatvocab.TargetSingle,
+		EffectType:   "condition",
+		ConditionIds: []int{condBuffId},
+	}
+	applySpellCondition(spellConditionTargetOf(actor), spCond, u.Character, condBuffId, state.ActorRef{UserId: u.UserId}, false, false)
+	landQueuedConditions()
+	gotBuff := u.Character.GetConditions(condBuffId)
+	require.Len(t, gotBuff, 1)
+	require.Equal(t, "test_cond_spell", gotBuff[0].SpellId)
+
+	// 2. applySpellHeal
+	spHeal := &spells.SpellData{
+		SpellId:      "test_heal_spell",
+		Name:         "Test Heal",
+		AttackType:   combatvocab.AttackNone,
+		DamageType:   combatvocab.DamageNonHarm,
+		Targeting:    combatvocab.TargetSingle,
+		EffectType:   "heal",
+		ConditionIds: []int{condHealId},
+		BaseFolds:    2,
+	}
+	applySpellHeal(spellEffectCtx{
+		spell:      spHeal,
+		casterChar: u.Character,
+		caster:     actor,
+		target:     actor,
+		room:       room,
+		magnitude:  2,
+	})
+	landQueuedConditions()
+	gotHeal := u.Character.GetConditions(condHealId)
+	require.Len(t, gotHeal, 1)
+	require.Equal(t, "test_heal_spell", gotHeal[0].SpellId)
+
+	// 3. applySpellShield
+	spShield := &spells.SpellData{
+		SpellId:      "test_ward_spell",
+		Name:         "Test Ward",
+		AttackType:   combatvocab.AttackNone,
+		DamageType:   combatvocab.DamageNonHarm,
+		Targeting:    combatvocab.TargetSingle,
+		EffectType:   "shield",
+		ConditionIds: []int{condShieldId},
+		BaseFolds:    2,
+	}
+	applySpellShield(spellEffectCtx{
+		spell:      spShield,
+		casterChar: u.Character,
+		caster:     actor,
+		target:     actor,
+		room:       room,
+		magnitude:  100,
+	})
+	landQueuedConditions()
+	gotShield := u.Character.GetConditions(condShieldId)
+	require.Len(t, gotShield, 1)
+	require.Equal(t, "test_ward_spell", gotShield[0].SpellId)
+
+	// 4. applySpellDot
+	spDot := &spells.SpellData{
+		SpellId:        "test_dot_spell",
+		Name:           "Test Dot",
+		AttackType:     combatvocab.AttackNone,
+		DamageType:     combatvocab.DamageNonHarm,
+		Targeting:      combatvocab.TargetSingle,
+		EffectType:     "dot",
+		ConditionIds:   []int{condDotId},
+		EffectDuration: 3,
+	}
+	applySpellDot(spellEffectCtx{
+		spell:      spDot,
+		casterChar: u.Character,
+		caster:     actor,
+		target:     actor,
+		room:       room,
+		magnitude:  5,
+	})
+	gotDot := u.Character.GetConditions(condDotId)
+	require.Len(t, gotDot, 1)
+	require.Equal(t, "test_dot_spell", gotDot[0].SpellId)
+}
+
+func TestConditionsEnded_NaturalExpiryAndDispelEmit_CuresAndRemovalsSuppress(t *testing.T) {
+	const (
+		condNatural  = 9210
+		condDispel   = 9211
+		condRemoved  = 9212
+		condPoison   = 9213
+		condFamilyA  = 9214
+		condFamilyB  = 9215
+		condStacking = 9216
+		condReapply  = 9217
+	)
+	restoreConds := conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		condNatural:  {ConditionId: condNatural, Name: "Natural Buff", TriggerCount: 1, RoundInterval: 1},
+		condDispel:   {ConditionId: condDispel, Name: "Dispel Buff", TriggerCount: 5, RoundInterval: 1},
+		condRemoved:  {ConditionId: condRemoved, Name: "Removed Buff", TriggerCount: 5, RoundInterval: 1},
+		condPoison:   {ConditionId: condPoison, Name: "Test Poison", TriggerCount: 5, RoundInterval: 1, Flags: []conditions.Flag{conditions.Poison}},
+		condFamilyA:  {ConditionId: condFamilyA, Name: "Ward A", TriggerCount: 5, RoundInterval: 1, Family: "ward"},
+		condFamilyB:  {ConditionId: condFamilyB, Name: "Ward B", TriggerCount: 5, RoundInterval: 1, Family: "ward"},
+		condStacking: {ConditionId: condStacking, Name: "Stacking Buff", TriggerCount: 5, RoundInterval: 1, Flags: []conditions.Flag{conditions.Stacking}},
+		condReapply:  {ConditionId: condReapply, Name: "Reapply Buff", TriggerCount: 5, RoundInterval: 1},
+	})
+	t.Cleanup(restoreConds)
+
+	_, u := seedConditionEndedFixture(t, 99210, 99210)
+	endedLog := captureConditionsEnded(t)
+
+	// 1. Natural expiry emits ConditionsEnded with SpellId + Source.
+	require.NoError(t, u.Character.AddCondition(condNatural, false))
+	u.Character.Conditions.Stamp(condNatural, "spell", "natural_spell", state.ActorRef{UserId: u.UserId})
+	u.Character.Conditions.Trigger() // TriggersLeft 1 -> 0
+	PruneConditions(events.NewTurn{})
+	events.ProcessEvents()
+	require.Len(t, *endedLog, 1)
+	require.Equal(t, u.UserId, (*endedLog)[0].UserId)
+	require.Len(t, (*endedLog)[0].Ended, 1)
+	require.Equal(t, condNatural, (*endedLog)[0].Ended[0].ConditionId)
+	require.Equal(t, "natural_spell", (*endedLog)[0].Ended[0].SpellId)
+	require.Equal(t, "spell", (*endedLog)[0].Ended[0].Source)
+
+	*endedLog = nil
+
+	// 2. DispelCondition emits ConditionsEnded.
+	require.NoError(t, u.Character.AddCondition(condDispel, false))
+	u.Character.Conditions.Stamp(condDispel, "spell", "dispel_spell", state.ActorRef{UserId: u.UserId})
+	u.Character.DispelCondition(condDispel)
+	PruneConditions(events.NewTurn{})
+	events.ProcessEvents()
+	require.Len(t, *endedLog, 1)
+	require.Equal(t, condDispel, (*endedLog)[0].Ended[0].ConditionId)
+	require.Equal(t, "dispel_spell", (*endedLog)[0].Ended[0].SpellId)
+
+	*endedLog = nil
+
+	// 3. RemoveCondition, purgeAfflictions (CancelConditionsWithFlag(Poison)),
+	// DiscardCondition, family replacement, and same-turn remove-then-reapply
+	// do NOT emit ConditionsEnded.
+	require.NoError(t, u.Character.AddCondition(condRemoved, false))
+	u.Character.RemoveCondition(condRemoved)
+
+	require.NoError(t, u.Character.AddCondition(condPoison, false))
+	purgeAfflictions(u.Character)
+
+	require.NoError(t, u.Character.AddCondition(condFamilyA, false))
+	require.NoError(t, u.Character.AddCondition(condFamilyB, false)) // replaces condFamilyA via Discard
+	u.Character.DiscardCondition(condFamilyB)
+
+	require.NoError(t, u.Character.AddCondition(condReapply, false))
+	u.Character.RemoveCondition(condReapply)
+	require.NoError(t, u.Character.AddCondition(condReapply, false)) // revived before Prune
+
+	PruneConditions(events.NewTurn{})
+	events.ProcessEvents()
+	require.Empty(t, *endedLog, "cures, removals, discards, family replacements, and same-turn revivals must not emit ConditionsEnded")
+
+	// 4. Stacked condition (P21): 1 stack expiring while another remains does NOT emit;
+	// final stack expiring DOES emit.
+	require.NoError(t, u.Character.AddConditionMagnitude(condStacking, 1, 1.0, "rally"))
+	require.NoError(t, u.Character.AddConditionMagnitude(condStacking, 2, 1.0, "rally"))
+	u.Character.Conditions.Trigger() // stack 1 expires, stack 2 remains (1 round left)
+	PruneConditions(events.NewTurn{})
+	events.ProcessEvents()
+	require.Empty(t, *endedLog, "expiring one stack while another remains must not emit ConditionsEnded")
+
+	u.Character.Conditions.Trigger() // final stack expires
+	PruneConditions(events.NewTurn{})
+	events.ProcessEvents()
+	require.Len(t, *endedLog, 1)
+	require.Equal(t, condStacking, (*endedLog)[0].Ended[0].ConditionId)
+	require.Equal(t, "rally", (*endedLog)[0].Ended[0].Source)
+}
+
+func TestCorpseCreated_MobCorpseEmits_PlayerCorpseDoesNot(t *testing.T) {
+	cfg := configs.GetConfig()
+	cfg.GamePlay.Death.CorpsesEnabled = true
+	configs.SetConfigForTest(t, cfg)
+
+	room, u := seedConditionEndedFixture(t, 99220, 99220)
+	corpseLog := captureCorpseCreated(t)
+
+	// Creature corpse emits CorpseCreated with the assigned serial and KillerUserIds.
+	mob := &mobs.Mob{
+		MobId:      4242,
+		InstanceId: 88220,
+		Character:  *characters.New(),
+		CorpseName: "a goblin husk",
+	}
+	mob.Character.Name = "Goblin"
+	mob.Character.RoomId = room.RoomId
+	mob.Character.PlayerDamage = map[int]int{u.UserId: 25}
+
+	dropMobLootAndSetCorpse(mob, room)
+	events.ProcessEvents()
+
+	require.Len(t, *corpseLog, 1)
+	require.Equal(t, room.RoomId, (*corpseLog)[0].RoomId)
+	require.NotZero(t, (*corpseLog)[0].Serial)
+	require.Equal(t, room.Corpses[len(room.Corpses)-1].Serial, (*corpseLog)[0].Serial)
+	require.Equal(t, 4242, (*corpseLog)[0].MobId)
+	require.Equal(t, "a goblin husk", (*corpseLog)[0].CorpseName)
+	require.Equal(t, "Goblin", (*corpseLog)[0].CharacterName)
+	require.Equal(t, []int{u.UserId}, (*corpseLog)[0].KillerUserIds)
+
+	// Player corpse (P23) does NOT emit CorpseCreated.
+	*corpseLog = nil
+	room.AddCorpse(rooms.Corpse{
+		UserId:    u.UserId,
+		Character: *u.Character,
+	})
+	events.ProcessEvents()
+	require.Empty(t, *corpseLog)
+}

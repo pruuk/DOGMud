@@ -72,6 +72,38 @@ type ConditionsTriggered struct {
 
 func (b ConditionsTriggered) Type() string { return `ConditionsTriggered` }
 
+// EndedCondition describes one condition record that ended in the player prune
+// pass without NoRenew (natural expiry or external dispel; touch plan 3g-2, D4).
+type EndedCondition struct {
+	ConditionId int
+	SpellId     string
+	Source      string
+	DroppedBuff bool // precomputed in NewTurn_PruneConditions before emitting
+}
+
+// ConditionsEnded fires after the player prune pass for every ended condition
+// eligible for auto-renew / Char.Event (D4, D5).
+type ConditionsEnded struct {
+	UserId int
+	Round  uint64
+	Ended  []EndedCondition
+}
+
+func (c ConditionsEnded) Type() string { return `ConditionsEnded` }
+
+// CorpseCreated fires when a creature corpse is laid in a room (touch plan
+// 3g-2, D2, P23). Player corpses never emit it.
+type CorpseCreated struct {
+	RoomId        int
+	Serial        uint64
+	MobId         int
+	CorpseName    string
+	CharacterName string
+	KillerUserIds []int
+}
+
+func (c CorpseCreated) Type() string { return `CorpseCreated` }
+
 // AutomationChanged fires when a user's macros/aliases/ticks/triggers change,
 // so the Char.Automation GMCP payload can be re-pushed.
 type AutomationChanged struct {

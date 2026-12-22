@@ -11,6 +11,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 //
@@ -84,6 +85,31 @@ func PruneConditions(e events.Event) events.ListenerReturn {
 						prunedIds = append(prunedIds, conditionInfo.ConditionId)
 					}
 					events.AddToQueue(events.ConditionsTriggered{UserId: user.UserId, ConditionIds: prunedIds})
+
+					// Emit ConditionsEnded for every pruned condition that did
+					// not carry NoRenew (natural expiry or external dispel, D4).
+					round := util.GetRoundCount()
+					var ended []events.EndedCondition
+					for _, conditionInfo := range conditionsToPrune {
+						if conditionInfo.NoRenew || conditionInfo.ConditionId <= 0 {
+							continue
+						}
+						if user.Character.Conditions.HasCondition(conditionInfo.ConditionId) {
+							continue
+						}
+						ended = append(ended, events.EndedCondition{
+							ConditionId: conditionInfo.ConditionId,
+							SpellId:     conditionInfo.SpellId,
+							Source:      conditionInfo.Source,
+						})
+					}
+					if len(ended) > 0 {
+						events.AddToQueue(events.ConditionsEnded{
+							UserId: user.UserId,
+							Round:  round,
+							Ended:  ended,
+						})
+					}
 
 					if logOff {
 						mudlog.Info("MEDITATION LOGOFF")
