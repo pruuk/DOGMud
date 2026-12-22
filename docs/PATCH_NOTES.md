@@ -1,5 +1,15 @@
 # DOGMud Patch Notes
 
+## 2026-12-22 (automation and triggers)
+
+- Web client triggers and ticks now share one action queue through the server's
+  readiness gate. Queued buffs wait through cooldowns, busy actions, sleep and
+  open menus instead of firing early or timing out during busy combat rounds.
+- Semicolon command chains in queued triggers now run every command in order,
+  one per round, instead of dropping commands after the first semicolon.
+- Interrupted casts triggered by automation now re-queue with their full
+  original command and target, including player aliases.
+
 ## 2026-12-22 (touch)
 
 - On tablets and wide touchscreens, the extra columns past the phone deck now

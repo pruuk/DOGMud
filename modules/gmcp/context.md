@@ -629,19 +629,25 @@ while it is `true`; telnet clients with GMCP can read the same signal.
   client starts unpaused. The module re-sends `{"open": true}` on `PlayerSpawn`
   and again on the next `NewRound`, only when a menu or prompt is open. A fresh
   client already assumes closed, so `false` is never re-sent.
-- `Char.Action.Try` (`gmcp.CharOp.go`): while `MenuOrPromptOpen()` is true the
-  queued action is not run; the module replies `Char.Action.Result` with status
-  `deferred` and reason `menu open`. Every exit from that handler must reply,
-  or the client parks its action queue. On an AI-port connection each Try
-  first spends one command from the same per-round budget typed lines use
-  (`connections.ConnectionDetails.AIRateLimited`); a Try over the budget is
-  not run, the connection gets the typed path's drop line, and the reply is
-  status `rejected`, reason `rate limit`. Other ports have no budget.
-- A Try that runs queues its command with `events.CmdFromClient`
-  (`UserRecord.CommandFlagged`), so it counts against the player's pending
-  inputs and runs at the client pace. Refused at the cap, the reply is status
-  `deferred`, reason `queue full` (`actionQueueFullReason`), and the client
-  tries it again later.
+- `Char.Action.Try` (`gmcp.CharOp.go`, plan 3g-1): gates every trigger and
+  tick through `actions.AutomationReadiness(actor, req.Cmd)` (deferring with
+  `PauseStaleness: true` while `MenuOrPromptOpen()`, asleep, or at the input
+  queue cap `actionQueueFullReason`), echoes `Seq`, and returns resolved
+  `Spell` on fired casts so `static/js/actionqueue.js` can match
+  `Char.Action.Interrupted` even through user aliases. Every exit from that
+  handler must reply, or the client parks its action queue. On an AI-port
+  connection each Try first spends one command from the same per-round budget
+  typed lines use (`connections.ConnectionDetails.AIRateLimited`); a Try over
+  the budget is not run, the connection gets the typed path's drop line, and
+  the reply is status `rejected`, reason `rate limit`. Other ports have no
+  budget.
+- `Char.Automation` (`gmcp.Automation.go`): `GMCPAutomation_Payload` includes
+  `TriggerWindowRounds` (`configs.GetTouchConfig().TriggerWindowRounds`) and
+  `GMCPAutomation_Trigger` includes server-owned `Source` and `Key` (cleared
+  unconditionally on `Char.Automation.Set` ingress).
+- `Commands.State` (`gmcp.Commands.go`): `GMCPCommandsState` includes
+  `Round` (`util.GetRoundCount()`) and `Asleep` so the client's action queue
+  counts real rounds rather than mid-round vitals/combat pushes.
 
 ## Char.Input.Queue: the pending command queue filled or freed (`gmcp.InputQueue.go`)
 
