@@ -113,11 +113,7 @@ func walkLevel(ctx *Context, fresh bool, d Descriptor, shown int, root, home, pa
 		it := lookup(ctx.User.UserId, b.Id).item
 		v := Visit{Root: root, RootHome: home, Depth: d.depth(), Shown: shown, Button: b, Level: &lv, Item: &it, Path: slices.Clone(d.Path)}
 		id := b.Id
-		if it.Opens {
-			v.Press = func(bool) PressResult { return PressResult{} }
-		} else {
-			v.Press = func(long bool) PressResult { return Press(ctx.Fresh(), id, long) }
-		}
+		v.Press = func(long bool) PressResult { return Press(ctx.Fresh(), id, long) }
 		if it.Opens || it.LongSub != `` {
 			to := opened(d, it, !it.Opens)
 			v.Opens = to.Path

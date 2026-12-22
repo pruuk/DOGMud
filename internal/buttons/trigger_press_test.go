@@ -195,3 +195,93 @@ func TestCheckItem_TriggerGuards(t *testing.T) {
 	require.NoError(t, checkItem(RoleInteract, Item{Label: "Good", Opens: true, Sub: "corpse", LongTrigger: tr}))
 	require.NoError(t, checkItem(RoleInteract, Item{Label: "Good2", Trigger: tr}))
 }
+
+func TestTriggerPress_WalkPreservesOpensLongTrigger(t *testing.T) {
+	corpseTr := &users.UserTrigger{Source: "corpse", Name: "Look at and assess corpses", ThenCmds: "look $1;assess $1", QueueMode: "back", Enabled: true}
+	probe := triggerProbeProvider{
+		slot: RoleInteract,
+		face: Face{Label: "Interact", Opens: true},
+		level: func(_ *Context, d Descriptor) (LevelFace, bool) {
+			if len(d.Path) == 0 {
+				return LevelFace{Items: []Item{
+					{Key: "corpse", Label: "Corpse", Opens: true, Sub: "corpse", Group: true, LongTrigger: corpseTr},
+				}}, true
+			}
+			if d.Path[0] == "corpse" {
+				return LevelFace{Items: []Item{
+					{Key: "assess", Label: "Assess", Line: "assess corpse!1"},
+				}}, true
+			}
+			return LevelFace{}, false
+		},
+	}
+	t.Cleanup(RegisterForTest(probe))
+
+	_, _, ctx := triggerTestFixture(t, 99504, false)
+	var found bool
+	Walk(ctx, func(v Visit) {
+		if v.Level != nil && v.Button.Label == "Corpse" {
+			found = true
+			require.True(t, v.Button.Opens)
+			require.True(t, v.Button.Long)
+			require.False(t, v.Press(false).OK, "tap on an Opens item must remain empty")
+			lp := v.Press(true)
+			require.True(t, lp.OK, "Walk Visit.Press(true) must preserve Item.LongTrigger")
+			require.Equal(t, corpseTr, lp.Trigger)
+		}
+	})
+	require.True(t, found, "Walk must visit the Opens+LongTrigger Corpse item")
+}
+
+func TestTriggerPress_LoneGroupWithLongTrigger_SettleAndBack(t *testing.T) {
+	corpseTr := &users.UserTrigger{Source: "corpse", Name: "Look at and assess corpses", ThenCmds: "look $1;assess $1", QueueMode: "back", Enabled: true}
+	probe := triggerProbeProvider{
+		slot: RoleInteract,
+		face: Face{Label: "Interact", Opens: true},
+		level: func(_ *Context, d Descriptor) (LevelFace, bool) {
+			if len(d.Path) == 0 {
+				return LevelFace{Items: []Item{
+					{Key: "corpse", Label: "Corpse", Opens: true, Sub: "corpse", Group: true, LongTrigger: corpseTr},
+				}}, true
+			}
+			if d.Path[0] == "corpse" {
+				return LevelFace{Items: []Item{
+					{Key: "assess", Label: "Assess", Line: "assess corpse!1"},
+				}}, true
+			}
+			return LevelFace{}, false
+		},
+	}
+	t.Cleanup(RegisterForTest(probe))
+
+	_, _, ctx := triggerTestFixture(t, 99505, false)
+	top := BuildTop(ctx)
+	var interactId string
+	for _, b := range top.Top {
+		if b.Label == "Interact" {
+			interactId = b.Id
+		}
+	}
+	require.NotEmpty(t, interactId)
+
+	// Open stops at the lone Group+LongTrigger button rather than settle-skipping it.
+	l1 := Open(ctx, interactId, 1, false)
+	require.False(t, l1.Reset)
+	require.Len(t, l1.Level.Items, 1)
+	require.Equal(t, "Corpse", l1.Level.Items[0].Label)
+	require.True(t, l1.Level.Items[0].Long)
+
+	// Tapping the Group button opens its child level with a non-nil Back button.
+	l2 := Open(ctx.Fresh(), l1.Level.Items[0].Id, 2, false)
+	require.False(t, l2.Reset)
+	require.Len(t, l2.Level.Items, 1)
+	require.Equal(t, "Assess", l2.Level.Items[0].Label)
+	require.NotNil(t, l2.Level.Back, "Back must return to the visible lone Group+LongTrigger parent")
+
+	// Back returns to the lone Group+LongTrigger level, and shapeViolations passes.
+	back := Open(ctx.Fresh(), l2.Level.Back.Id, 3, false)
+	require.False(t, back.Reset)
+	require.Len(t, back.Level.Items, 1)
+	require.Equal(t, "Corpse", back.Level.Items[0].Label)
+	require.Empty(t, shapeViolations(ctx.Fresh()), "lone Group+LongTrigger must satisfy Guard 4 shapeViolations")
+}

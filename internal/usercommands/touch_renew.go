@@ -65,8 +65,10 @@ func renewOfferFace(ctx *buttons.Context, ro buttons.RenewOffer) buttons.Face {
 	return f
 }
 
-// renewLevelFace builds the D30 two-item screen-reader level for ro with
-// condition-scoped item keys so an offer change while open refuses stale presses.
+// renewLevelFace builds the D30 two-item screen-reader level for ro. Shortcut
+// staleness when the offer expires or changes while open is enforced centrally
+// by buttons.levelCurrent via Descriptor.Key; item keys are condition-scoped so
+// each offer keeps distinct cell positions.
 func renewLevelFace(ro buttons.RenewOffer) buttons.LevelFace {
 	idStr := strconv.Itoa(ro.ConditionId)
 	return buttons.LevelFace{

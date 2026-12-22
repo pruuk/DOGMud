@@ -77,8 +77,10 @@ func TestRollUp_RealMenus(t *testing.T) {
 	}{
 		{name: "Cast with no spell opens the Rhetoric moves", scene: sceneNamed(t, "an NPC room"), role: buttons.RoleCast,
 			all: []string{"Taunt", "Rally", "Warcry"}, press: map[string]string{"Rally": "rally"}},
-		{name: "a corpse you can only assess", scene: sceneNamed(t, "a player corpse"), role: buttons.RoleInteract,
-			shows: []string{"Assess"}, gone: []string{"Corpse"}, press: map[string]string{"Assess": "assess corpse!"}},
+		// Stage 3g-3: Corpse carries an active LongTrigger on non-screen-reader
+		// decks, so it stays visible instead of rolling up to Assess.
+		{name: "a corpse you can only assess keeps Corpse for LongTrigger", scene: sceneNamed(t, "a player corpse"), role: buttons.RoleInteract,
+			shows: []string{"Corpse"}, gone: []string{"Assess"}},
 		{name: "one companion", scene: sceneNamed(t, "a companion and a meal"), role: buttons.RoleMore, steps: []string{"Companions"},
 			all: []string{"Look", "Assist: off", "Dismiss"}, back: "More", press: map[string]string{"Dismiss": "dismiss Gravelfist"}},
 		// Enhancement (Iron Will), Mental (Identify) and Vital (Mend Flesh)

@@ -148,9 +148,10 @@ func currentFace(ctx *Context, e entry) (Face, bool) {
 	return face, true
 }
 
-// levelCurrent reports whether lv is still the player's open level and ctx
-// is in the room and state it was built in. lv's fields are read without mu:
-// an openLevel is never mutated once stored (see lookup).
+// levelCurrent reports whether lv is still the player's open level, ctx is in
+// the room and state it was built in, and any shortcut that opened it still
+// carries the same content. lv's fields are read without mu: an openLevel is
+// never mutated once stored (see lookup).
 func levelCurrent(ctx *Context, lv *openLevel) bool {
 	if lv == nil {
 		return false
@@ -159,7 +160,15 @@ func levelCurrent(ctx *Context, lv *openLevel) bool {
 	h := heldBy[ctx.User.UserId]
 	same := h != nil && h.level == lv
 	mu.Unlock()
-	return same && lv.roomId == ctx.Room.RoomId && lv.state == ctx.State
+	if !same || lv.roomId != ctx.Room.RoomId || lv.state != ctx.State {
+		return false
+	}
+	if lv.desc.Key != `` {
+		if _, ok := currentFace(ctx, entry{kind: entryShortcut, slot: lv.desc.Slot, key: lv.desc.Key}); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // itemSeen is the press-time object check (section 6): the item's object is

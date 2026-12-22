@@ -157,12 +157,20 @@ func TestTouchRenew_ScreenReaderD30_StaleOfferChangeRefused(t *testing.T) {
 	oldTriggerBtnId := lv.Level.Items[1].Id
 
 	// Now Rally drops and becomes offers[0] (replacing Ward on CellShortcut2).
-	// Pressing the old Ward level's item MUST NOT execute Rally (A-008)!
+	// Pressing the old Ward level's item MUST be refused as stale (A-001).
 	buttons.RecordRenewOffer(u.UserId, buttons.RenewOffer{ConditionId: 80, Name: "Rally", Source: "rally", Line: "rally"}, now+1)
 	buttons.BuildTop(ctx)
-	stale := buttons.Press(ctx, oldTriggerBtnId, false)
-	if stale.OK {
-		require.NotNil(t, stale.Trigger)
-		require.Equal(t, "119", stale.Trigger.Key, "must never silently execute the newer Rally offer")
-	}
+	stale := buttons.Press(ctx.Fresh(), oldTriggerBtnId, false)
+	require.False(t, stale.OK, "replacing the shortcut's renew offer must make open D30 level items stale")
+
+	// Also verify clearing/expiring the offer makes an open D30 level stale.
+	top2 := buttons.BuildTop(ctx.Fresh())
+	rallyBtn, ok := findButtonByLabel(top2, "Rally")
+	require.True(t, ok)
+	lv2 := buttons.Open(ctx.Fresh(), rallyBtn.Id, 2, false)
+	require.False(t, lv2.Reset)
+	require.Len(t, lv2.Level.Items, 2)
+	buttons.ClearRenewOffer(u.UserId, 80)
+	require.False(t, buttons.Press(ctx.Fresh(), lv2.Level.Items[0].Id, false).OK, "clearing the renew offer must make open D30 Renew now stale")
+	require.False(t, buttons.Press(ctx.Fresh(), lv2.Level.Items[1].Id, false).OK, "clearing the renew offer must make open D30 Renew trigger stale")
 }
