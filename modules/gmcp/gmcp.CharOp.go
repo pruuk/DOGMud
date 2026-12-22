@@ -67,6 +67,10 @@ func (g *GMCPModule) handleCharOp(e events.Event) events.ListenerReturn {
 			case `trigger`:
 				var decoded users.UserTrigger
 				if err := json.Unmarshal(evt.Payload, &decoded); err == nil {
+					// Source and Key are server-owned (spec §10.3, BAR A-004):
+					// unconditionally clear on GMCP ingress regardless of Id.
+					decoded.Source = ``
+					decoded.Key = ``
 					if uid := userIdForConnection(evt.ConnectionId); uid > 0 {
 						if u := users.GetByUserId(uid); u != nil {
 							if _, err := u.SetTrigger(decoded); err != nil {
@@ -103,60 +107,54 @@ func (g *GMCPModule) handleCharOp(e events.Event) events.ListenerReturn {
 	case `Char.Action.Try`:
 		var req struct {
 			Id  int    `json:"id"`
+			Seq int    `json:"seq,omitempty"`
 			Cmd string `json:"cmd"`
 		}
 		if err := json.Unmarshal(evt.Payload, &req); err != nil {
 			break
 		}
 		// ⚠️ EVERY exit from here MUST reply. The web client parks the action
-		// queue on `queueInFlight` until a Char.Action.Result arrives for this id,
-		// and a silent break leaves it parked -- entries visibly pile up in the
-		// Triggers panel and nothing fires again until the player hits Clear. The
-		// client now also times out, but the queue should not depend on that.
+		// queue on `inFlight` until a Char.Action.Result arrives for this seq,
+		// and a silent break leaves it parked until the in-flight timeout.
 		uid := userIdForConnection(evt.ConnectionId)
 		if uid <= 0 {
 			break // no user to reply TO; the client timeout is the only recourse
 		}
 		u := users.GetByUserId(uid)
 		if u == nil {
-			sendActionResult(uid, req.Id, "rejected", "no character")
+			sendActionResult(uid, GMCPAction_Result{Id: req.Id, Seq: req.Seq, Status: "rejected", Reason: "no character"})
 			break
 		}
 		// A Try spends the AI port's per-round command budget exactly as a
 		// typed line does, from the same counter; a refused Try is dropped
 		// with the same line the typed path sends. Other ports are unlimited.
 		if cd := connections.Get(evt.ConnectionId); cd != nil && cd.AIRateLimited() {
-			sendActionResult(uid, req.Id, "rejected", "rate limit")
-			break
-		}
-		// Belt and suspenders for the client's pause (#375): a queued action
-		// never runs while a menu or prompt is open.
-		if u.MenuOrPromptOpen() {
-			sendActionResult(uid, req.Id, "deferred", "menu open")
+			sendActionResult(uid, GMCPAction_Result{Id: req.Id, Seq: req.Seq, Status: "rejected", Reason: "rate limit"})
 			break
 		}
 		room := rooms.LoadRoom(u.Character.RoomId)
 		actor := actions.NewUserActorInRoom(u, room)
-		result := actions.ActionReadiness(actor, req.Cmd)
+		result := actions.AutomationReadiness(actor, req.Cmd)
 		// A Try is a command from the player's client: it counts against
 		// their pending inputs and runs at the client pace. Refused at the
-		// cap, it is answered "deferred", so the client tries it again later.
+		// cap, it is answered "deferred" with PauseStaleness, so the client
+		// tries it again later without burning staleness rounds.
 		switch result.Status {
 		case actions.ActionReady:
 			if !u.CommandFlagged(req.Cmd, events.CmdFromClient) {
-				sendActionResult(uid, req.Id, "deferred", actionQueueFullReason)
+				sendActionResult(uid, GMCPAction_Result{Id: req.Id, Seq: req.Seq, Status: "deferred", Reason: actionQueueFullReason, PauseStaleness: true})
 				break
 			}
-			sendActionResult(uid, req.Id, "fired", "")
+			sendActionResult(uid, GMCPAction_Result{Id: req.Id, Seq: req.Seq, Status: "fired", Spell: result.Spell})
 		case actions.ActionDeferred:
-			sendActionResult(uid, req.Id, "deferred", result.Reason)
+			sendActionResult(uid, GMCPAction_Result{Id: req.Id, Seq: req.Seq, Status: "deferred", Reason: result.Reason, PauseStaleness: result.PauseStaleness})
 		case actions.ActionRejected:
 			// Run normally so the player sees the real error message.
 			if !u.CommandFlagged(req.Cmd, events.CmdFromClient) {
-				sendActionResult(uid, req.Id, "deferred", actionQueueFullReason)
+				sendActionResult(uid, GMCPAction_Result{Id: req.Id, Seq: req.Seq, Status: "deferred", Reason: actionQueueFullReason, PauseStaleness: true})
 				break
 			}
-			sendActionResult(uid, req.Id, "rejected", result.Reason)
+			sendActionResult(uid, GMCPAction_Result{Id: req.Id, Seq: req.Seq, Status: "rejected", Reason: result.Reason})
 		}
 
 	case `Char.Button.Press`:

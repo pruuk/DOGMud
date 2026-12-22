@@ -123,7 +123,7 @@ func TestActionTry_FullQueueIsDeferred(t *testing.T) {
 			result = o.Payload.(GMCPAction_Result)
 		}
 	}
-	require.Equal(t, GMCPAction_Result{Id: 2, Status: "deferred", Reason: actionQueueFullReason}, result)
+	require.Equal(t, GMCPAction_Result{Id: 2, Status: "deferred", Reason: actionQueueFullReason, PauseStaleness: true}, result)
 	require.Len(t, events.DrainQueuedByTypeForTest(`Input`), 2, "only the two that filled it")
 }
 

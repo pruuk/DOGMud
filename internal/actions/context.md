@@ -1066,12 +1066,19 @@ strand a word on its own line (#430). A line for one actor alone wraps at
   Gate 8 reads it (skipped under `IgnoreMoveCooldown`), so a button, a
   trigger and the cast agree; the readiness reason is `<key> cooldown`.
 - **`CastReadiness(actor, spell)`** is `castReadiness` past its spell lookup
-  (gates 2 to 9) for a spell already resolved; `castReadiness` calls it. The
-  touch deck's Cast button reads it per known spell (plan 3e).
+  (gates 2 to 9) for a spell already resolved; `castReadiness` calls it and
+  sets `ReadinessResult.Spell` to `spellInfo.SpellId` on `ActionReady` (even
+  through user aliases via `ExpandAliases`). The touch deck's Cast button
+  reads it per known spell (plan 3e).
   **`CastComponentsPresent(char, spell)`** is its gate 9, exported: the deck
   reads it before `CastReadiness`, so a spell missing its component stays
   hidden while a cooldown runs (gate 8 would otherwise defer it, dim).
   `CastReadiness` keeps its gate order; triggers read it.
+- **`AutomationReadiness(actor, cmd)`** (`action_readiness.go`, plan 3g-1,
+  spec §10.3 / R21) is the single server gate for `Char.Action.Try`: defers
+  with `PauseStaleness: true` when `MenuOrPromptOpen()` or `Sleeping`, defers
+  when `IsActing()` (including non-cast/non-move commands) or `ActionReadiness`
+  defers (which also gates `assess` on `"assess"` cooldown).
 - **`InitiateCast`** runs `admitCastAim` (`cast_admission.go`) for every
   caster's single-target casts of either kind and harmful multi casts. It
   does not check `IsPlayer`, so a mob caster is held to the same sight rule

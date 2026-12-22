@@ -120,6 +120,7 @@ type UserRecord struct {
 ```
 
 `UserTick` (`Id, Name, Commands, IntervalSec, Enabled`) and `UserTrigger`
+(`Id, Name, Pattern, Condition, ThenCmds, ElseCmds, Enabled, QueueMode, Source, Key`)
 are both defined in `userrecord.go` alongside `UserRecord`; they back the
 web client's automation panel. They come from the client (GMCP
 `Char.Automation.Set`) and live in the save, so `SetTick` and `SetTrigger`
@@ -127,8 +128,13 @@ return `(stored, error)` and refuse past the caps in `config.yaml`
 (`automation_limits.go`): `ErrAutomationFull` for a new one past
 `Network.MaxAutomationTicks` / `MaxAutomationTriggers` (changing one already
 kept is never refused for this), `ErrAutomationTooLong` for any text field
-longer than `MaxAutomationFieldLength` characters or a condition with more
-than `MaxAutomationConditionValues` values. A refusal stores nothing.
+longer than `MaxAutomationFieldLength` characters (including `Source` and
+`Key`) or a condition with more than `MaxAutomationConditionValues` values.
+A refusal stores nothing. `Source` and `Key` are server-owned (plan 3g-1,
+spec §10.3): `SetTrigger` clears them on create (`at < 0`) and preserves
+them on update (`at >= 0`), clearing `Pattern` whenever `Source != ""` (P22).
+`EnsureSourcedTrigger` is the sole constructor for sourced triggers,
+deduplicating on `(Source, Key)`. Tests: `trigger_source_test.go`.
 
 One limit holds every command chain (owner follow-up 2026-11-25):
 `MaxCommandChain()` is `Network.MaxPendingInputs`, since a longer chain sent

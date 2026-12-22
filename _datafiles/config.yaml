@@ -2364,6 +2364,7 @@ Balance:
   ItemChatterChattyChancePct: 25
   ItemChatterListenerCapRounds: 10
   HungerFeedingLineCooldownRounds: 20 # Rounds between a hungry weapon's feeding lines (the drain runs every round)
+  AssessCooldownRounds: 6             # Rounds between corpse assess uses (spec D35)
 
 
   # ── TOXICITY ──────────────────────────────────────────────────────────────
@@ -2755,6 +2756,12 @@ Touch:
   #   PlayerMoves). taunt, rally and warcry live under Cast, and throw needs
   #   an item, so none of them belongs here. A guard test enforces both.
   CombatMoveOrder: [fire, bash, trip, kick, grapple, pounce, maul, rake, gore, throttle, drain, venom-coat, cocoon]
+  # - TriggerWindowRounds -
+  #   How many server rounds a queued trigger waits at the head of the web
+  #   client's action queue before giving up (spec D39, plan 3g-1). Paused
+  #   while a menu/prompt is open, while asleep, or while the input queue is
+  #   full.
+  TriggerWindowRounds: 20
 
 ################################################################################
 #

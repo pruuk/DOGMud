@@ -4,6 +4,7 @@ import (
 	"sort"
 	"sync"
 
+	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/plugins"
@@ -130,11 +131,12 @@ func (g GMCPAutomationModule) sendAutomation(userId int) {
 func buildAutomationPayload(macros map[string]string, aliases map[string]string, ticks []users.UserTick, triggers []users.UserTrigger) GMCPAutomation_Payload {
 
 	payload := GMCPAutomation_Payload{
-		Macros:      make([]GMCPAutomation_Macro, 0, len(macros)),
-		Aliases:     make([]GMCPAutomation_Alias, 0, len(aliases)),
-		Ticks:       make([]GMCPAutomation_Tick, 0, len(ticks)),
-		Triggers:    make([]GMCPAutomation_Trigger, 0, len(triggers)),
-		MaxCommands: users.MaxCommandChain(),
+		Macros:              make([]GMCPAutomation_Macro, 0, len(macros)),
+		Aliases:             make([]GMCPAutomation_Alias, 0, len(aliases)),
+		Ticks:               make([]GMCPAutomation_Tick, 0, len(ticks)),
+		Triggers:            make([]GMCPAutomation_Trigger, 0, len(triggers)),
+		MaxCommands:         users.MaxCommandChain(),
+		TriggerWindowRounds: int(configs.GetTouchConfig().TriggerWindowRounds),
 	}
 
 	macroKeys := make([]string, 0, len(macros))
@@ -180,6 +182,8 @@ func buildAutomationPayload(macros map[string]string, aliases map[string]string,
 			ElseCmds:  tr.ElseCmds,
 			Enabled:   tr.Enabled,
 			QueueMode: tr.QueueMode,
+			Source:    tr.Source,
+			Key:       tr.Key,
 		}
 		if tr.Condition != nil {
 			gt.Condition = &GMCPAutomation_Condition{
@@ -232,6 +236,8 @@ type GMCPAutomation_Trigger struct {
 	ElseCmds  string                    `json:"elseCmds,omitempty"`
 	Enabled   bool                      `json:"enabled"`
 	QueueMode string                    `json:"queueMode,omitempty"`
+	Source    string                    `json:"source,omitempty"`
+	Key       string                    `json:"key,omitempty"`
 }
 
 type GMCPAutomation_Payload struct {
@@ -244,4 +250,7 @@ type GMCPAutomation_Payload struct {
 	// tick and trigger editors count against it. Char.Automation is pushed
 	// on login, so it is known before an editor can open.
 	MaxCommands int `json:"maxCommands"`
+	// TriggerWindowRounds is how many server rounds a queued trigger waits at
+	// the head of the client action queue before expiring (Touch.TriggerWindowRounds).
+	TriggerWindowRounds int `json:"triggerWindowRounds"`
 }

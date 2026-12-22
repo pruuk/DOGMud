@@ -4,11 +4,13 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/plugins"
 	"github.com/GoMudEngine/GoMud/internal/usercommands"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 func init() {
@@ -248,6 +250,8 @@ func buildCommandsState(user *users.UserRecord) GMCPCommandsState {
 		Mode:      mode,
 		Cooldowns: cooldowns,
 		Blocked:   blocked,
+		Round:     util.GetRoundCount(),
+		Asleep:    user.Character.HasConditionFlag(conditions.Sleeping),
 	}
 }
 
@@ -269,4 +273,6 @@ type GMCPCommandsState struct {
 	Mode      string            `json:"mode"`
 	Cooldowns map[string]string `json:"cooldowns"`
 	Blocked   []string          `json:"blocked"`
+	Round     uint64            `json:"round"`
+	Asleep    bool              `json:"asleep,omitempty"`
 }

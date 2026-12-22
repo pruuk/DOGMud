@@ -7,6 +7,8 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/combatvocab"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/spells"
+	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/activity"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -443,4 +445,77 @@ func TestActionReadinessSpellNameResolutionDrift(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestActionReadiness_AssessCooldownAndAliasedAssess(t *testing.T) {
+	u := users.NewTestUser(701, "assessor", "Assessor", 70101)
+	u.Aliases = map[string]string{"as": "assess"}
+	actor := NewUserActorInRoom(u, nil)
+
+	// Ready when assess cooldown is clear.
+	res := ActionReadiness(actor, "assess corpse")
+	require.Equal(t, ActionReady, res.Status)
+
+	// Deferred when assess cooldown is active (direct and via user alias).
+	u.Character.Cooldowns = characters.Cooldowns{"assess": 4}
+	res = ActionReadiness(actor, "assess corpse")
+	require.Equal(t, ActionDeferred, res.Status)
+	require.Equal(t, "assess cooldown", res.Reason)
+
+	resAlias := ActionReadiness(actor, "as corpse")
+	require.Equal(t, ActionDeferred, resAlias.Status)
+	require.Equal(t, "assess cooldown", resAlias.Reason)
+}
+
+func TestActionReadiness_CastReturnsResolvedSpellThroughAlias(t *testing.T) {
+	t.Cleanup(spells.SeedSpellsForTest(map[string]*spells.SpellData{
+		"ward": {SpellId: "ward", Name: "Ward", Schools: []string{spells.SchoolEnhancement}},
+	}))
+	u := users.NewTestUser(702, "caster", "Caster", 70201)
+	u.Character.SetSkill(string(skills.Spellcasting), 1)
+	u.Character.LearnSpell("ward")
+	u.Aliases = map[string]string{"w": "cast ward self"}
+	actor := NewUserActorInRoom(u, nil)
+
+	res := ActionReadiness(actor, "cast ward self")
+	require.Equal(t, ActionReady, res.Status)
+	require.Equal(t, "ward", res.Spell)
+
+	resAlias := ActionReadiness(actor, "w")
+	require.Equal(t, ActionReady, resAlias.Status)
+	require.Equal(t, "ward", resAlias.Spell)
+}
+
+func TestAutomationReadiness_GatesMenuAsleepAndActing(t *testing.T) {
+	t.Cleanup(seedConditionsForTest())
+	u := users.NewTestUser(703, "sleeper", "Sleeper", 70301)
+	actor := NewUserActorInRoom(u, nil)
+
+	// Nil actor rejected.
+	require.Equal(t, ActionRejected, AutomationReadiness(nil, "look").Status)
+
+	// Menu/prompt open -> deferred with PauseStaleness.
+	u.StartPrompt("q", "")
+	res := AutomationReadiness(actor, "look")
+	require.Equal(t, ActionDeferred, res.Status)
+	require.True(t, res.PauseStaleness)
+	u.ClearPrompt()
+
+	// Asleep -> deferred with PauseStaleness.
+	require.NoError(t, u.Character.AddCondition(readinessSleepConditionId, true))
+	res = AutomationReadiness(actor, "look")
+	require.Equal(t, ActionDeferred, res.Status)
+	require.Equal(t, "asleep", res.Reason)
+	require.True(t, res.PauseStaleness)
+
+	// Acting (casting/crafting) on an awake player -> deferred for ordinary commands too (BAR A-010).
+	u2 := users.NewTestUser(704, "actor", "Actor", 70401)
+	u2.Character.Activity = activity.NewMachine()
+	require.NoError(t, u2.Character.Activity.TransitionToCasting(
+		activity.CastingData{SpellId: "ward", ConvictionSpent: 1, FoldsNeeded: 2},
+		state.TransitionReason{Trigger: activity.TriggerCastBegin}))
+	resBusy := AutomationReadiness(NewUserActorInRoom(u2, nil), "look")
+	require.Equal(t, ActionDeferred, resBusy.Status)
+	require.Equal(t, "busy", resBusy.Reason)
+	require.False(t, resBusy.PauseStaleness)
 }

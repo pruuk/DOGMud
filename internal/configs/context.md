@@ -392,11 +392,15 @@ shipped curve. An absent key reads 0, so aim 0 is not expressible (0.0001 is
 the approach-only curve in practice). `config_mitigation_curve_test.go` pins
 the defaults, every fallback and the shipped file.
 
-### Touch section (`config.touch.go`, touch plan 3c, D35)
+### Touch section (`config.touch.go`, touch plan 3c, 3g-1, D35, D39)
 `Touch.CombatMoveOrder` is the order a fight fills the deck's four special
-attack cells in (the first four the character can do). `Touch.Validate`
-trims, lowercases and drops blanks and repeats, and an empty list takes
-`defaultCombatMoveOrder`; `GetTouchConfig` returns a copy with its own list.
+attack cells in (the first four the character can do). `Touch.TriggerWindowRounds`
+is the staleness window (default `defaultTriggerWindowRounds`, 20 rounds) for
+queued triggers in the web client's action queue. `Touch.Validate` trims,
+lowercases and drops blanks and repeats, restores `defaultCombatMoveOrder`
+when empty, and defaults non-positive `TriggerWindowRounds`. `GetTouchConfig`
+returns a copy with its own list. `Balance.AssessCooldownRounds` (default 6,
+validated in `validateMisc`) configures `usercommands.Assess`'s cooldown.
 This package cannot import `internal/actions`, so
 `internal/guards/touch_combat_move_order_guard_test.go` checks the shipped
 names against `actions.PlayerMoves`. Tests: `config.touch_test.go`.

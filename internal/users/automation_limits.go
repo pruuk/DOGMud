@@ -24,6 +24,8 @@ var (
 	// ErrAutomationTooManyCommands: a command chain (a tick's commands, a
 	// trigger's then or else commands) holding more than MaxCommandChain.
 	ErrAutomationTooManyCommands = errors.New(`automation: too many commands in a chain`)
+	// ErrAutomationInvalidSource: EnsureSourcedTrigger called with empty Source.
+	ErrAutomationInvalidSource = errors.New(`automation: source is required`)
 )
 
 // MaxCommandChain is the most commands one chain may hold: a macro, a tick,
@@ -94,7 +96,7 @@ func (u *UserRecord) tickFits(t UserTick, prev *UserTick) error {
 // triggerFits checks t against the caps; prev is the trigger it replaces,
 // nil when storing it adds one.
 func (u *UserRecord) triggerFits(t UserTrigger, prev *UserTrigger) error {
-	if !automationFieldsFit(t.Name, t.Pattern, t.ThenCmds, t.ElseCmds, t.QueueMode) {
+	if !automationFieldsFit(t.Name, t.Pattern, t.ThenCmds, t.ElseCmds, t.QueueMode, t.Source, t.Key) {
 		return ErrAutomationTooLong
 	}
 	if c := t.Condition; c != nil {

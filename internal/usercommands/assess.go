@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
@@ -46,7 +47,8 @@ func Assess(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 		return true, nil
 	}
 
-	if !user.Character.TryCooldown(`assess`, "6 rounds") {
+	assessCooldown := int(configs.GetBalanceConfig().AssessCooldownRounds)
+	if !user.Character.TryCooldown(`assess`, fmt.Sprintf("%d rounds", assessCooldown)) {
 		refusal.Cooldown(user, "assess again")
 		return true, nil
 	}

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/mutations"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/spells"
@@ -18,10 +19,16 @@ const (
 	ActionRejected                    // permanently invalid — surface the real error, then drop
 )
 
-// ReadinessResult is the verdict from ActionReadiness.
+// ReadinessResult is the verdict from ActionReadiness / AutomationReadiness.
 type ReadinessResult struct {
 	Status ReadyStatus
 	Reason string // short tag for logging/telemetry; never shown to the player
+	// PauseStaleness is true when a deferral is a non-expiring hold (menu/prompt
+	// open, asleep) so the client does not count staleness rounds against it.
+	PauseStaleness bool
+	// Spell is the resolved SpellId when cmd resolved to a cast (including
+	// through user aliases), so the client can match Char.Action.Interrupted.
+	Spell string
 }
 
 // specialMoveVerbs mirrors the switch in CommandIsReady (command_readiness.go).
@@ -50,11 +57,11 @@ func splitVerb(cmd string) (verb, rest string) {
 // not specifically gate return ActionReady and execute verbatim.
 func ActionReadiness(actor Actor, cmd string) ReadinessResult {
 	if actor == nil {
-		return ReadinessResult{ActionRejected, "no actor"}
+		return ReadinessResult{Status: ActionRejected, Reason: "no actor"}
 	}
 	char := actor.GetCharacter()
 	if char == nil {
-		return ReadinessResult{ActionRejected, "no character"}
+		return ReadinessResult{Status: ActionRejected, Reason: "no character"}
 	}
 
 	verb, rest := splitVerb(cmd)
@@ -75,19 +82,48 @@ func ActionReadiness(actor Actor, cmd string) ReadinessResult {
 		return castReadiness(actor, rest)
 	}
 
+	if verb == "assess" {
+		if !char.CooldownReady("assess") {
+			return ReadinessResult{Status: ActionDeferred, Reason: "assess cooldown"}
+		}
+		return ReadinessResult{Status: ActionReady}
+	}
+
 	if specialMoveVerbs[verb] {
 		if CommandIsReady(actor, verb) {
-			return ReadinessResult{ActionReady, ""}
+			return ReadinessResult{Status: ActionReady}
 		}
 		// Transient: shared cooldown or an active Activity (cast/craft/salvage).
 		if char.IsActing() || !SpecialMoveReady(char) {
-			return ReadinessResult{ActionDeferred, "special-move busy"}
+			return ReadinessResult{Status: ActionDeferred, Reason: "special-move busy"}
 		}
 		// Structural: missing body part / wrong species / no valid target.
-		return ReadinessResult{ActionRejected, "special-move unavailable"}
+		return ReadinessResult{Status: ActionRejected, Reason: "special-move unavailable"}
 	}
 
-	return ReadinessResult{ActionReady, ""}
+	return ReadinessResult{Status: ActionReady}
+}
+
+// AutomationReadiness is the single server gate for automated triggers and
+// ticks (Char.Action.Try, spec §10.3 / R21): defers while a menu or prompt is
+// open, while asleep (both with PauseStaleness), while acting/busy (even for
+// non-cast/non-move commands), or while ActionReadiness defers.
+func AutomationReadiness(actor Actor, cmd string) ReadinessResult {
+	if actor == nil || actor.GetCharacter() == nil {
+		return ReadinessResult{Status: ActionRejected, Reason: "no character"}
+	}
+	if ua, ok := actor.(*UserActor); ok && ua.User != nil && ua.User.MenuOrPromptOpen() {
+		return ReadinessResult{Status: ActionDeferred, Reason: "menu open", PauseStaleness: true}
+	}
+	char := actor.GetCharacter()
+	if char.HasConditionFlag(conditions.Sleeping) {
+		return ReadinessResult{Status: ActionDeferred, Reason: "asleep", PauseStaleness: true}
+	}
+	res := ActionReadiness(actor, cmd)
+	if res.Status == ActionReady && char.IsActing() {
+		return ReadinessResult{Status: ActionDeferred, Reason: "busy"}
+	}
+	return res
 }
 
 // castReadiness is a READ-ONLY probe mirroring the player cast gates in
@@ -101,7 +137,7 @@ func castReadiness(actor Actor, rest string) ReadinessResult {
 	// name the live path would accept.
 	spellInfo, _ := spells.ResolveSpellGreedy(rest)
 	if spellInfo == nil {
-		return ReadinessResult{ActionRejected, "unknown spell"}
+		return ReadinessResult{Status: ActionRejected, Reason: "unknown spell"}
 	}
 	return CastReadiness(actor, spellInfo)
 }
@@ -123,29 +159,29 @@ func CastReadiness(actor Actor, spellInfo *spells.SpellData) ReadinessResult {
 		need = skills.Manifestation
 	}
 	if char.GetSkillLevel(need) == 0 {
-		return ReadinessResult{ActionRejected, "no skill"}
+		return ReadinessResult{Status: ActionRejected, Reason: "no skill"}
 	}
 
 	// Gate 3: Spell known (structural — must learn the spell first).
 	if !characterKnowsSpell(char, spellInfo) {
-		return ReadinessResult{ActionRejected, "spell not known"}
+		return ReadinessResult{Status: ActionRejected, Reason: "spell not known"}
 	}
 
 	// Gate 4: Already casting (transient — wait for current cast to complete).
 	if char.IsCasting() {
-		return ReadinessResult{ActionDeferred, "already casting"}
+		return ReadinessResult{Status: ActionDeferred, Reason: "already casting"}
 	}
 
 	// Gate 5: Busy with another activity — crafting, salvaging, etc. (transient).
 	if !char.IsFree() {
-		return ReadinessResult{ActionDeferred, "busy"}
+		return ReadinessResult{Status: ActionDeferred, Reason: "busy"}
 	}
 
 	// Gate 6: Conviction cost (transient — CP regenerates over time).
 	convMult := 1.0 + mutations.GetConvictionCostMultiplier(char.Mutations)
 	cost := spellInfo.GetTotalConvictionCost(convMult)
 	if cost > 0 && char.Conviction < cost {
-		return ReadinessResult{ActionDeferred, "insufficient conviction"}
+		return ReadinessResult{Status: ActionDeferred, Reason: "insufficient conviction"}
 	}
 
 	// Gate 7: Cast-init cooldown (transient — set when a prior initiation failed).
@@ -158,16 +194,16 @@ func CastReadiness(actor Actor, spellInfo *spells.SpellData) ReadinessResult {
 	// same IgnoreMoveCooldown bypass as InitiateCast.
 	if !spellInfo.IgnoreMoveCooldown {
 		if key, _ := CastCooldown(spellInfo); !char.CooldownReady(key) {
-			return ReadinessResult{ActionDeferred, key + " cooldown"}
+			return ReadinessResult{Status: ActionDeferred, Reason: key + " cooldown"}
 		}
 	}
 
 	// Gate 9: Required components (structural — must acquire the item first).
 	if !CastComponentsPresent(char, spellInfo) {
-		return ReadinessResult{ActionRejected, "missing component"}
+		return ReadinessResult{Status: ActionRejected, Reason: "missing component"}
 	}
 
-	return ReadinessResult{ActionReady, ""}
+	return ReadinessResult{Status: ActionReady, Spell: spellInfo.SpellId}
 }
 
 // characterKnowsSpell reports whether char has the spell in their SpellBook
