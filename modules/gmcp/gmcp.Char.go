@@ -348,6 +348,8 @@ func (g *GMCPCharModule) equipmentChangeHandler(e events.Event) events.ListenerR
 
 	if len(evt.ItemsRemoved) > 0 || len(evt.ItemsWorn) > 0 {
 		statsToChange += `Char.Inventory, Char.Stats, Char.Vitals`
+	} else if evt.StateOnly {
+		statsToChange += `Char.Inventory`
 	}
 
 	// If only gold or bank changed
@@ -1024,6 +1026,10 @@ type GMCPCharModule_Payload_Inventory_Item struct {
 	// Mark is the stack's items.Stack.Marks joined by ", ": inventory's own
 	// words ("turned", "quest gear") that tell same-named tiles apart.
 	Mark string `json:"mark,omitempty"`
+	// Hoodable and Hooded report a worn hooded lantern's state for the
+	// Equipment panel's Hood/Unhood action (touch plan 3g-3, §10.4).
+	Hoodable bool `json:"hoodable,omitempty"`
+	Hooded   bool `json:"hooded,omitempty"`
 }
 
 // stackItems builds the payload items for one container's list, giving each
@@ -1128,10 +1134,14 @@ func buildWornSlots(c *characters.Character) []GMCPCharModule_Payload_Slot {
 		if !includeSlot(s.Key) {
 			continue
 		}
+		itemPtr := newInventory_ItemPtr(*s.Item)
+		if itemPtr != nil && s.Key == `light` {
+			itemPtr.Hoodable, itemPtr.Hooded = c.HoodedLanternState()
+		}
 		slots = append(slots, GMCPCharModule_Payload_Slot{
 			Slot:    s.Label,
 			SlotKey: s.Key,
-			Item:    newInventory_ItemPtr(*s.Item),
+			Item:    itemPtr,
 		})
 	}
 

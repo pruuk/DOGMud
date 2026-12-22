@@ -450,6 +450,10 @@ type EquipmentChange struct {
 	BankChange    int
 	ItemsWorn     []items.Item
 	ItemsRemoved  []items.Item
+	// StateOnly marks an in-place worn-item state change (such as hooding or
+	// unhooding a lantern) that needs a Char.Inventory GMCP refresh without
+	// firing equip/unequip lifecycle hooks (touch plan 3g-3, §10.4).
+	StateOnly bool
 }
 
 func (i EquipmentChange) Type() string { return `EquipmentChange` }

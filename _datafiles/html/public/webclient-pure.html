@@ -1572,6 +1572,8 @@
                     tile.dataset.subtype    = item.subtype || "";
                     tile.dataset.collection = "worn";
                     tile.dataset.slotkey    = entry.slotKey || "";
+                    tile.dataset.hoodable   = item.hoodable ? "1" : "0";
+                    tile.dataset.hooded     = item.hooded ? "1" : "0";
                     appendChargeMeter(tile, item.uses || 0, item.usesMax || 0);
 
                     var slab = document.createElement("div");
@@ -4386,10 +4388,16 @@
                 menu.appendChild(makeRow("Identify", false, function() { send("cast identify"); }));
 
                 if (collection === "worn") {
-                    // Worn: offer Remove
+                    // Worn: offer Hood/Unhood on a worn hooded lantern (§10.4), plus Remove.
                     var sep = document.createElement("div");
                     sep.className = "ctx-sep";
                     menu.appendChild(sep);
+                    if (tile.dataset.hoodable === "1") {
+                        var isHooded = tile.dataset.hooded === "1";
+                        menu.appendChild(makeRow(isHooded ? "Unhood" : "Hood", false, function() {
+                            playerSend(isHooded ? "unhood" : "hood");
+                        }));
+                    }
                     menu.appendChild(makeRow("Remove", false, function() { send("remove"); }));
                 } else {
                     // Not worn: offer Equip if equippable
