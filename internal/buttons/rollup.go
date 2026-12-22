@@ -1,6 +1,9 @@
 package buttons
 
-import "slices"
+import (
+	"slices"
+	"strconv"
+)
 
 // step is one opening button passed on the way to a level: the path step it
 // opens and its label, which Back names.
@@ -16,14 +19,21 @@ type step struct{ sub, title string }
 // It asks providers, and they take mu (LastCastOf, LastCraftOf), so neither
 // it nor anything that calls it may run while mu is held.
 func levelItems(ctx *Context, d Descriptor) (LevelFace, bool) {
-	lf, ok := levelNow(ctx, d)
-	if !ok {
-		return LevelFace{}, false
-	}
+	var lf LevelFace
 	var seen []Item
 	if d.Slot == RoleMore && len(d.Path) == 0 && GridOf(ctx.Deck) == GridWide {
-		seen = wideMoreRemaining(ctx)
+		wp := widePartition(ctx)
+		if !wp.ok || len(wp.remaining) == 0 {
+			return LevelFace{}, false
+		}
+		lf = LevelFace{Stay: wp.stay, Step: wp.step}
+		seen = wp.remaining
 	} else {
+		var ok bool
+		lf, ok = levelNow(ctx, d)
+		if !ok {
+			return LevelFace{}, false
+		}
 		seen = slices.DeleteFunc(slices.Clone(lf.Items), func(it Item) bool { return !itemSeen(ctx, it) })
 	}
 	allowPair := GridOf(ctx.Deck) == GridWide
@@ -61,27 +71,20 @@ func expandItem(ctx *Context, d Descriptor, it Item, allowPair bool) []Item {
 		one.cell = cellKey(it)
 		return []Item{one}
 	}
-	if allowPair && len(lf.Items) == 2 && !lf.Items[0].Group && !lf.Items[1].Group {
+	if allowPair && !lf.Stay && lf.Step == `` && len(lf.Items) == 2 && !lf.Items[0].Group && !lf.Items[1].Group {
 		pair := make([]Item, 2)
+		parentKey := strconv.Quote(cellKey(it))
 		for i, child := range lf.Items {
 			child.via = append([]step{{it.Sub, it.Label}}, child.via...)
 			if (child.Opens || child.LongSub != ``) && cameFrom(d, child).depth() >= MaxDepth {
 				return []Item{it}
 			}
+			child.cell = parentKey + ` > ` + strconv.Quote(cellKey(child))
 			pair[i] = child
 		}
 		return pair
 	}
 	return []Item{it}
-}
-
-// rolledUpMax is the largest group size that rolls up / flattens on ctx's
-// grid: 2 on a wide deck (plan 3b-3), 1 on a phone (#1044).
-func rolledUpMax(ctx *Context) int {
-	if GridOf(ctx.Deck) == GridWide {
-		return 2
-	}
-	return 1
 }
 
 // settle is the level a button opening d really opens, with its items: d,
@@ -126,12 +129,24 @@ func opened(d Descriptor, it Item, long bool) Descriptor {
 // the visible parent above. ok is false when none is left above d.TopDepth,
 // so Back is the client's own, to the top.
 func backOf(ctx *Context, d Descriptor) (Descriptor, bool) {
-	maxPassed := rolledUpMax(ctx)
+	isWide := GridOf(ctx.Deck) == GridWide
 	for len(d.Path) > d.TopDepth {
 		passed := len(d.passed) == len(d.Path) && d.passed[len(d.passed)-1]
 		d = d.parent()
 		lf, ok := levelItems(ctx, d)
-		if (passed && ok && len(lf.Items) > maxPassed) || (!passed && (!ok || len(lf.Items) != 1 || !lf.Items[0].Group)) {
+		if passed {
+			if !ok || len(lf.Items) <= 1 {
+				continue
+			}
+			// A non-root 2-item group level that still flattens on GridWide
+			// stays passed over; a settle-skipped root level, a 2-Group level,
+			// or a Stay/Step level is visible and stops Back.
+			if isWide && len(d.Path) > 0 && len(lf.Items) == 2 && !lf.Stay && lf.Step == `` && !lf.Items[0].Group && !lf.Items[1].Group {
+				continue
+			}
+			return d, true
+		}
+		if !ok || len(lf.Items) != 1 || !lf.Items[0].Group {
 			return d, true
 		}
 	}

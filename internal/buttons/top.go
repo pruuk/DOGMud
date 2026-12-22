@@ -234,9 +234,15 @@ func providerButton(ctx *Context, slot string) (Button, bool) {
 // marks its button Flee, for the Map tab (K17). sideButtons
 // passes shown true for a move cell out of a fight (K29).
 func placedButton(ctx *Context, slot string, shown bool) (Button, bool) {
+	idx, placed := CellIndex(ctx.Deck, slot)
+	return placedButtonAt(ctx, slot, idx, placed, shown)
+}
+
+// placedButtonAt builds slot's button at cell idx (shared by placedButton
+// and wideTopButtons' dynamic CellContext3 placement).
+func placedButtonAt(ctx *Context, slot string, idx int, placed, shown bool) (Button, bool) {
 	uid := ctx.User.UserId
 	shortcut := isShortcutCell(slot)
-	idx, placed := CellIndex(ctx.Deck, slot)
 	p := providerFor(slot)
 	var face Face
 	ok := placed && p != nil && shown

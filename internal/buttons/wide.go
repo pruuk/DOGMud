@@ -21,12 +21,25 @@ var wideGroupOrder = []string{
 	GroupHelp,
 }
 
+// widePartitionMemo is the Context.Memo key for widePartition.
+const widePartitionMemo = `wide-partition`
+
 // widePromoted is one expanded More item placed into an extra top-deck cell
 // on a wide deck.
 type widePromoted struct {
 	cell int
 	key  string
 	item Item
+}
+
+// widePart is the memoized result of partitioning RoleMore on a wide deck.
+type widePart struct {
+	ok        bool
+	stay      bool
+	step      string
+	promoted  []widePromoted
+	remaining []Item
+	spare     []int
 }
 
 // extraCells returns the cell indices past column 5 on a wide deck in
@@ -86,16 +99,24 @@ func wideItemKey(it Item) string {
 // widePartition splits RoleMore's live top-level items on a wide deck into
 // items promoted onto extraCells, items remaining in More, and any spare
 // extraCells left over after promotion (available for CellContext3 in
-// combat). Returns nil slices on non-wide grids.
-func widePartition(ctx *Context) (promoted []widePromoted, remaining []Item, spareCells []int) {
-	if GridOf(ctx.Deck) != GridWide {
-		return nil, nil, nil
+// combat). Memoized per Context so combat BuildTop, CellContext3, More open,
+// and Walk scan RoleMore once per context. Returns zero widePart when not on
+// a wide grid or when cellShown hides RoleMore (choice states, D25).
+func widePartition(ctx *Context) widePart {
+	if GridOf(ctx.Deck) != GridWide || !cellShown(ctx.State, RoleMore) {
+		return widePart{}
 	}
+	return ctx.Memo(widePartitionMemo, func() any { return computeWidePartition(ctx) }).(widePart)
+}
+
+// computeWidePartition computes RoleMore's wide-deck promotion, remaining
+// items, and spare extra cells for widePartition's Context.Memo entry.
+func computeWidePartition(ctx *Context) widePart {
 	cells := extraCells(ctx.Deck)
 	rootDesc := Descriptor{Slot: RoleMore}
 	lf, ok := levelNow(ctx, rootDesc)
 	if !ok {
-		return nil, nil, cells
+		return widePart{spare: cells}
 	}
 
 	// Filter by sight/Holds and separate GroupHint from the rest.
@@ -132,6 +153,17 @@ func widePartition(ctx *Context) (promoted []widePromoted, remaining []Item, spa
 		}
 	}
 
+	var promoted []widePromoted
+	var remaining []Item
+	promote := func(cell int, ex Item) {
+		// Apply D30 screen-reader fold once on promoted items (after
+		// expandItem's MaxDepth checks, leaving remaining raw for buildLevel).
+		if ctx.ScreenReader {
+			ex = foldItem(ex)
+		}
+		promoted = append(promoted, widePromoted{cell: cell, key: wideItemKey(ex), item: ex})
+	}
+
 	ci := 0
 	for _, it := range ordered {
 		cellsLeft := len(cells) - ci
@@ -142,7 +174,7 @@ func widePartition(ctx *Context) (promoted []widePromoted, remaining []Item, spa
 		expanded := expandItem(ctx, rootDesc, it, cellsLeft >= 2)
 		if len(expanded) <= cellsLeft {
 			for _, ex := range expanded {
-				promoted = append(promoted, widePromoted{cell: cells[ci], key: wideItemKey(ex), item: ex})
+				promote(cells[ci], ex)
 				ci++
 			}
 		} else {
@@ -154,21 +186,21 @@ func widePartition(ctx *Context) (promoted []widePromoted, remaining []Item, spa
 	// promote into the next free extra cell or keep in More.
 	if hasHint && !cellHintShown(ctx) {
 		if ci < len(cells) {
-			promoted = append(promoted, widePromoted{cell: cells[ci], key: wideItemKey(hintItem), item: hintItem})
+			promote(cells[ci], hintItem)
 			ci++
 		} else {
 			remaining = append(remaining, hintItem)
 		}
 	}
 
-	return promoted, remaining, cells[ci:]
-}
-
-// wideMoreRemaining returns the RoleMore top-level items not promoted onto
-// the top deck on a wide grid.
-func wideMoreRemaining(ctx *Context) []Item {
-	_, remaining, _ := widePartition(ctx)
-	return remaining
+	return widePart{
+		ok:        true,
+		stay:      lf.Stay,
+		step:      lf.Step,
+		promoted:  promoted,
+		remaining: remaining,
+		spare:     cells[ci:],
+	}
 }
 
 // wideContext3Cell returns the first spare extra cell for CellContext3 in
@@ -178,11 +210,11 @@ func wideContext3Cell(ctx *Context) (int, bool) {
 	if GridOf(ctx.Deck) != GridWide || ctx.State != StateCombat {
 		return 0, false
 	}
-	_, _, spare := widePartition(ctx)
-	if len(spare) == 0 {
+	wp := widePartition(ctx)
+	if len(wp.spare) == 0 {
 		return 0, false
 	}
-	return spare[0], true
+	return wp.spare[0], true
 }
 
 // HasContext3 reports whether ctx's deck places CellContext3 right now:
@@ -201,11 +233,11 @@ func HasContext3(ctx *Context) bool {
 // combat. showMore is true while at least one More item did not fit.
 func wideTopButtons(ctx *Context) (btns []Button, showMore bool) {
 	uid := ctx.User.UserId
-	promoted, remaining, spare := widePartition(ctx)
-	ids := syncWideTop(uid, promoted)
+	wp := widePartition(ctx)
+	ids := syncWideTop(uid, wp.promoted)
 
-	btns = make([]Button, 0, len(promoted)+1)
-	for i, p := range promoted {
+	btns = make([]Button, 0, len(wp.promoted)+1)
+	for i, p := range wp.promoted {
 		home := p.item.Home
 		if home == `` {
 			home = HomeFixed
@@ -217,10 +249,9 @@ func wideTopButtons(ctx *Context) (btns []Button, showMore bool) {
 		btns = append(btns, Button{
 			Id:        ids[i],
 			Cell:      p.cell,
-			Label:     ShortLabel(p.item.Label, ctx.Deck.CellChars),
+			Label:     shortFaceLabel(p.key, p.item.Label, ctx.Deck.CellChars),
 			Aria:      aria,
 			Icon:      p.item.Icon,
-			Item:      p.item.Item,
 			Kind:      KindCommand,
 			Home:      home,
 			Dim:       p.item.Dim,
@@ -231,51 +262,26 @@ func wideTopButtons(ctx *Context) (btns []Button, showMore bool) {
 		})
 	}
 
-	// CellContext3 in the first spare extra cell during combat.
-	if ctx.State == StateCombat && len(spare) > 0 {
-		if p := providerFor(CellContext3); p != nil {
-			if face, ok := p.Face(ctx); ok {
-				b := Button{
-					Id:        ShortcutId(uid, CellContext3, face.Key),
-					Cell:      spare[0],
-					Label:     shortFaceLabel(CellContext3, face.Label, ctx.Deck.CellChars),
-					Aria:      face.Aria,
-					Icon:      face.Icon,
-					Kind:      KindCommand,
-					Home:      HomeShortcut,
-					Dim:       face.Dim,
-					Long:      face.Long || face.LongOpens,
-					Opens:     face.Opens,
-					LongOpens: face.LongOpens,
-					Health:    healthSlots[ctx.State][CellContext3],
-					Warn:      face.Warn,
-				}
-				if b.Aria == `` {
-					b.Aria = face.Label
-				}
-				btns = append(btns, b)
-			} else {
-				dropShortcut(uid, CellContext3)
-			}
-		} else {
-			dropShortcut(uid, CellContext3)
+	// CellContext3 in the first spare extra cell during combat (reusing
+	// placedButtonAt so Face/Button fields and dropShortcut stay unified).
+	if ctx.State == StateCombat && len(wp.spare) > 0 {
+		if b, ok := placedButtonAt(ctx, CellContext3, wp.spare[0], true, true); ok {
+			btns = append(btns, b)
 		}
 	} else {
 		dropShortcut(uid, CellContext3)
 	}
 
-	return btns, len(remaining) > 0
+	return btns, len(wp.remaining) > 0
 }
 
 // wideResolve re-validates a promoted wide-deck button against the live
 // state and grid on Open or Press, blocking stale presses before BuildTop
-// runs (e.g. falling asleep, entering combat, or resizing to a phone).
+// runs (e.g. falling asleep, entering combat, entering a choice state, or
+// resizing to a phone).
 func wideResolve(ctx *Context, key string) (Descriptor, Item, bool) {
-	if GridOf(ctx.Deck) != GridWide {
-		return Descriptor{}, Item{}, false
-	}
-	promoted, _, _ := widePartition(ctx)
-	for _, p := range promoted {
+	wp := widePartition(ctx)
+	for _, p := range wp.promoted {
 		if p.key == key {
 			return Descriptor{Slot: RoleMore}, p.item, true
 		}

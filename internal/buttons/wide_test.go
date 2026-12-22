@@ -585,3 +585,194 @@ func TestWide_CellContext3InSpareCombatCellAndWalk(t *testing.T) {
 	require.True(t, sawHint)
 	require.True(t, sawStatus)
 }
+
+// CAR A-001: Screen-reader mode folds promoted LongSub items (e.g. Help) into
+// tap-to-open fold:help levels so screen-reader clients without long press can
+// still reach Help categories and run Help from item 0.
+func TestWide_ScreenReaderFoldsPromotedLongSub(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	moreMenus(t, func(_ *Context, path string) (LevelFace, bool) {
+		switch path {
+		case ``:
+			return LevelFace{Items: []Item{
+				{Key: GroupHelp, Label: `Help`, Line: `help`, LongSub: GroupHelp},
+				{Key: GroupHint, Label: `Hint`, Line: `hint`},
+			}}, true
+		case GroupHelp:
+			return LevelFace{Items: []Item{act(`basics`), act(`combat`)}}, true
+		}
+		return LevelFace{}, false
+	})
+
+	ctx := ctxFor(viewer, room, wideDeck(10))
+	ctx.ScreenReader = true
+	top := BuildTop(ctx)
+	helpBtn, ok := findTopLabel(top, `Help`)
+	require.True(t, ok)
+	require.True(t, helpBtn.Opens, "screen-reader promoted Help must open on tap")
+	require.False(t, helpBtn.Long, "screen-reader promoted Help must not require long press")
+	require.False(t, helpBtn.LongOpens)
+
+	lv := Open(ctx.Fresh(), helpBtn.Id, 1, false)
+	require.False(t, lv.Reset)
+	require.Nil(t, lv.Level.Back)
+	require.Equal(t, []string{`Help`, `basics`, `combat`}, labelsOf(lv.Level))
+	pr := Press(ctx.Fresh(), lv.Level.Items[0].Id, false)
+	require.True(t, pr.OK)
+	require.Equal(t, `help`, pr.Line)
+}
+
+// CAR A-002: Promoted wide-deck IDs must be refused in choice states (D25).
+func TestWide_ChoiceStatesRefuseWideTopButtons(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	moreMenus(t, func(_ *Context, path string) (LevelFace, bool) {
+		switch path {
+		case ``:
+			return LevelFace{Items: []Item{
+				group(GroupCharacter),
+				{Key: GroupHint, Label: `Hint`, Line: `hint`},
+			}}, true
+		case GroupCharacter:
+			return LevelFace{Items: []Item{act(`status`), act(`skills`), act(`bounties`)}}, true
+		}
+		return LevelFace{}, false
+	})
+
+	ctxFree := ctxFor(viewer, room, wideDeck(10))
+	top := BuildTop(ctxFree)
+	hintBtn, ok := findTopLabel(top, `Hint`)
+	require.True(t, ok)
+	charBtn, ok := findTopLabel(top, GroupCharacter)
+	require.True(t, ok)
+
+	for _, choiceState := range []string{StatePrompt, StatePages, StateDialogue} {
+		ctxChoice := &Context{User: viewer, Room: room, State: choiceState, Deck: wideDeck(10)}
+		require.False(t, Press(ctxChoice, hintBtn.Id, false).OK, "Press must refuse wide id in %s", choiceState)
+		require.True(t, Open(ctxChoice, charBtn.Id, 1, false).Reset, "Open must Reset wide id in %s", choiceState)
+	}
+}
+
+// CAR A-003: When all More items fit on GridWide, stale Open(moreId), Back to
+// emptied More, and RefreshStay stepping back to emptied More all return Reset.
+func TestWide_EmptiedMoreReturnsReset(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	showExtra := true
+	hasTea := true
+	moreMenus(t, func(_ *Context, path string) (LevelFace, bool) {
+		switch path {
+		case ``:
+			items := []Item{group(GroupCharacter), group(GroupRecover)}
+			if showExtra {
+				items = append(items, group(GroupStealth), Item{Key: GroupHint, Label: `Hint`, Line: `hint`})
+			}
+			return LevelFace{Items: items}, true
+		case GroupCharacter:
+			return LevelFace{Items: []Item{act(`s1`), act(`s2`), act(`s3`)}}, true
+		case GroupRecover:
+			return LevelFace{Items: []Item{act(`r1`), act(`r2`), act(`r3`)}}, true
+		case GroupStealth:
+			if !hasTea {
+				return LevelFace{}, false
+			}
+			return LevelFace{Items: []Item{act(`sneak`), act(`hood`), act(`shadow`)}, Stay: true}, true
+		}
+		return LevelFace{}, false
+	})
+
+	// On 10x2, all 3 groups fit -> More is omitted -> stale Open(moreId) returns Reset.
+	ctx10 := ctxFor(viewer, room, wideDeck(10))
+	_ = BuildTop(ctx10)
+	moreId := RoleId(viewer.UserId, RoleMore)
+	require.True(t, Open(ctx10.Fresh(), moreId, 1, false).Reset, "stale Open on omitted More must Reset")
+
+	// On 7x2 (2 extra cells), Stealth overflows into More. Open More -> Stealth.
+	ctx7 := ctxFor(viewer, room, wideDeck(7))
+	_ = BuildTop(ctx7)
+	moreLv := Open(ctx7.Fresh(), moreId, 2, false)
+	require.False(t, moreLv.Reset)
+	stealthLv := Open(ctx7.Fresh(), moreLv.Level.Items[0].Id, 3, false)
+	require.False(t, stealthLv.Reset)
+	require.NotNil(t, stealthLv.Level.Back)
+
+	// While inside Stealth, Stealth empties -> More now has 0 remaining items -> RefreshStay resets to Top (not blank More).
+	NoteStay(viewer.UserId)
+	showExtra = false
+	hasTea = false
+	ref, ok := RefreshStay(ctx7.Fresh())
+	require.True(t, ok)
+	require.True(t, ref.Reset, "RefreshStay stepping back to emptied More must Reset to Top")
+}
+
+// CAR A-004: Sibling 2-item groups sharing child keys keep stable, non-swapping
+// cells across rebuilds on GridWide.
+func TestWide_SiblingTwoItemGroupsKeepStableCells(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	menus(t, map[string][]Item{
+		``:   {group(`g1`), group(`g2`)},
+		`g1`: {{Key: `look`, Label: `Look`, Line: `look g1`}, {Key: `use`, Label: `Use`, Line: `use g1`}},
+		`g2`: {{Key: `look`, Label: `Look`, Line: `look g2`}, {Key: `use`, Label: `Use`, Line: `use g2`}},
+	})
+	ctx := ctxFor(viewer, room, wideDeck(10))
+	lv1 := openInteract(t, ctx, 1)
+	require.Len(t, lv1.Items, 4)
+	lines1 := make([]string, 4)
+	for i, b := range lv1.Items {
+		lines1[i] = Press(ctx.Fresh(), b.Id, false).Line
+	}
+
+	// Reopen: cell order must remain identical (no swapping).
+	lv2 := openInteract(t, ctx, 2)
+	lines2 := make([]string, 4)
+	for i, b := range lv2.Items {
+		lines2[i] = Press(ctx.Fresh(), b.Id, false).Line
+	}
+	require.Equal(t, lines1, lines2, "sibling 2-item flattened groups must not swap cells on rebuild")
+}
+
+// CAR A-005 & A-007: On GridWide, backOf stops on a visible 2-option
+// settle-skipped menu (e.g. 2 multi-action groups), and expandItem does not
+// flatten a 2-item Stay: true group.
+func TestWide_BackStopsOnTwoGroupSettleAndPreservesStay(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	// A-005: settle skips Interact root when only 1 group (rex) exists; once fido joins (2 groups), Back stops at Interact.
+	twoGroups := false
+	menuFunc(t, func(path string) (LevelFace, bool) {
+		switch path {
+		case ``:
+			if !twoGroups {
+				return LevelFace{Items: []Item{group(`rex`)}}, true
+			}
+			return LevelFace{Items: []Item{group(`rex`), group(`fido`)}}, true
+		case `rex`:
+			return LevelFace{Items: []Item{act(`look`), act(`assist`), act(`dismiss`)}}, true
+		case `fido`:
+			return LevelFace{Items: []Item{act(`look`), act(`assist`), act(`dismiss`)}}, true
+		}
+		return LevelFace{}, false
+	})
+	ctx := ctxFor(viewer, room, wideDeck(10))
+	rexLv := openInteract(t, ctx, 1)
+	require.Equal(t, []string{`look`, `assist`, `dismiss`}, labelsOf(rexLv))
+	twoGroups = true
+	mu.Lock()
+	rexDesc := heldBy[viewer.UserId].level.desc
+	mu.Unlock()
+	up, ok := backOf(ctx.Fresh(), rexDesc)
+	require.True(t, ok, "Back must stop at visible 2-group settle-skipped parent on GridWide")
+	require.Empty(t, up.Path)
+
+	// A-007: a lone 2-item Stay: true group settles into its own Stay level instead of flattening and dropping Stay.
+	ExpireLevel(viewer.UserId)
+	menuFunc(t, func(path string) (LevelFace, bool) {
+		switch path {
+		case ``:
+			return LevelFace{Items: []Item{group(`rex`)}}, true
+		case `rex`:
+			return LevelFace{Items: []Item{act(`look`), act(`assist`)}, Stay: true}, true
+		}
+		return LevelFace{}, false
+	})
+	stayLv := openInteract(t, ctx.Fresh(), 2)
+	require.True(t, stayLv.Stay, "2-item Stay group must preserve Stay: true on GridWide")
+	require.Equal(t, []string{`look`, `assist`}, labelsOf(stayLv))
+}
