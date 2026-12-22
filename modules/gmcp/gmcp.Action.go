@@ -8,9 +8,12 @@ import (
 
 // Char.Action.Result — direct reply to an inbound Char.Action.Try.
 type GMCPAction_Result struct {
-	Id     int    `json:"id"`
-	Status string `json:"status"` // "fired" | "deferred" | "rejected"
-	Reason string `json:"reason,omitempty"`
+	Id             int    `json:"id"`
+	Seq            int    `json:"seq,omitempty"`
+	Status         string `json:"status"` // "fired" | "deferred" | "rejected"
+	Reason         string `json:"reason,omitempty"`
+	PauseStaleness bool   `json:"pauseStaleness,omitempty"`
+	Spell          string `json:"spell,omitempty"`
 }
 
 // Char.Action.Interrupted — a player's queued cast was interrupted; client re-arms.
@@ -18,9 +21,8 @@ type GMCPAction_Interrupted struct {
 	Spell string `json:"spell"`
 }
 
-// sendActionResult pushes a Char.Action.Result reply to the user. Signature is
-// relied on by the Char.Action.Try inbound handler (next task) — keep stable.
-func sendActionResult(userId, id int, status, reason string) {
+// sendActionResult pushes a Char.Action.Result reply to the user.
+func sendActionResult(userId int, res GMCPAction_Result) {
 	u := users.GetByUserId(userId)
 	if u == nil || !isGMCPEnabled(u.ConnectionId()) {
 		return
@@ -28,7 +30,7 @@ func sendActionResult(userId, id int, status, reason string) {
 	events.AddToQueue(GMCPOut{
 		UserId:  userId,
 		Module:  `Char.Action.Result`,
-		Payload: GMCPAction_Result{Id: id, Status: status, Reason: reason},
+		Payload: res,
 	})
 }
 

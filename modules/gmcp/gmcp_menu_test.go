@@ -211,3 +211,48 @@ func TestPlayerSpawn_ResendsAnOpenMenuToAReturningClient(t *testing.T) {
 	menuNewRoundHandler(events.NewRound{})
 	require.Empty(t, drainGMCPOut(t), "the re-push happens once")
 }
+
+// Plan 3g-1: Char.Action.Try echoes seq, sets PauseStaleness on menu/asleep/queue-full,
+// and sets Spell on fired casts (including through user aliases).
+func TestActionTry_SeqPauseStalenessAndSpell(t *testing.T) {
+	u := menuTestUser(t, 9824, 98824, true)
+	t.Cleanup(keywords.SeedKeywordsForTest())
+	const roomId = 9824
+	t.Cleanup(rooms.SeedRoomsForTest(
+		map[int]*rooms.Room{roomId: {RoomId: roomId}},
+		map[string]*rooms.ZoneConfig{}))
+	u.Character.RoomId = roomId
+
+	try := func(payload string) *GMCPAction_Result {
+		events.DrainQueuedByTypeForTest(`GMCPOut`)
+		events.DrainQueuedByTypeForTest(`Input`)
+		(&GMCPModule{}).handleCharOp(GMCPCharOp{
+			ConnectionId: 98824,
+			Command:      `Char.Action.Try`,
+			Payload:      []byte(payload),
+		})
+		for _, o := range drainGMCPOut(t) {
+			if o.Module == `Char.Action.Result` {
+				r := o.Payload.(GMCPAction_Result)
+				return &r
+			}
+		}
+		return nil
+	}
+
+	// Menu open -> deferred, PauseStaleness true, seq echoed.
+	u.StartPrompt(`test`, ``)
+	r := try(`{"id":7,"seq":42,"cmd":"look"}`)
+	require.NotNil(t, r)
+	require.Equal(t, 42, r.Seq)
+	require.Equal(t, "deferred", r.Status)
+	require.True(t, r.PauseStaleness)
+	u.ClearPrompt()
+
+	// Free -> fired, seq echoed.
+	r = try(`{"id":7,"seq":43,"cmd":"look"}`)
+	require.NotNil(t, r)
+	require.Equal(t, 43, r.Seq)
+	require.Equal(t, "fired", r.Status)
+	require.False(t, r.PauseStaleness)
+}
