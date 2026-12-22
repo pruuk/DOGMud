@@ -21,7 +21,7 @@ func corpseTriggerFixture(t *testing.T, uid int, deck connections.DeckReport, co
 	r := &rooms.Room{RoomId: uid, Title: "Lit Arena", Biome: "city"}
 	u.Character.RoomId = r.RoomId
 	t.Cleanup(func() { buttons.Forget(uid) })
-	for i := 0; i < corpses; i++ {
+	for i := range corpses {
 		c := characters.New()
 		c.Name = "Goblin"
 		r.AddCorpse(rooms.Corpse{

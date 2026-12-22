@@ -20,8 +20,10 @@ import (
 // ("Renew now", "Renew whenever it drops") with condition-scoped keys.
 
 const (
+	// kindDroppedCondition is the closed-list shortcut kind for renew offers.
 	kindDroppedCondition = `dropped-condition`
-	renewKeyPrefix       = `renew:`
+	// renewKeyPrefix prefixes condition-scoped renew shortcut Face.Key values.
+	renewKeyPrefix = `renew:`
 )
 
 // init registers the out-of-combat renew-offer shortcut on CellShortcut2.

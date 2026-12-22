@@ -1096,3 +1096,11 @@ every websocket+GMCP client (with or without a touch deck):
 - `events.CorpseCreated`: emits `corpse!<serial>` to fighting players still in
   the room, applying `messaging.ParticipantSight` (`SightNone` suppressed,
   `SightShapes` `"a corpse"`, `SightFull` ANSI-stripped corpse name).
+- `gmcp.ButtonPress.go` (`createSourcedTriggerFromPress`): handles
+  `PressResult.Trigger` via `EnsureSourcedTrigger`, refusing at cap with
+  `refuseAutomation` and emitting `AutomationChanged` on creation.
+- `gmcp.Buttons.go` (`buttonsConditionsEndedHandler`): queues
+  `GMCPButtonsUpdate` for deck connections when a renewable condition ends.
+- `gmcp.Char.go`: serializes `Hoodable`/`Hooded` on the worn `light` slot via
+  `Character.HoodedLanternState()` and refreshes `Char.Inventory` on
+  `EquipmentChange{StateOnly: true}`.

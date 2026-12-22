@@ -85,8 +85,7 @@ func renewCandidates(ctx *buttons.Context) []contextual {
 		return nil
 	}
 	out := make([]contextual, 0, len(offers))
-	for i := len(offers) - 1; i >= 0; i-- {
-		ro := offers[i]
+	for _, ro := range slices.Backward(offers) {
 		face := renewOfferFace(ctx, ro)
 		key := face.Key
 		out = append(out, contextual{

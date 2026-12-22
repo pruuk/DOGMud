@@ -13,6 +13,15 @@
   to web clients so event-based triggers can fire reliably when buffs wear off
   or a fight leaves a corpse, while respecting room sight and keeping secret
   conditions private.
+- Touch decks now surface recently ended self-cast spells and rhetoric abilities
+  as a renew shortcut (out of combat on sideways phones and wide decks, and at
+  the top of combat contextual slots). Tap renews immediately; long press
+  creates a server-owned renew trigger (screen readers open a two-item menu
+  instead).
+- Long-pressing Interact > Corpse now creates a server-owned trigger that looks
+  at and assesses every creature corpse left by a fight (screen readers get the
+  labelled option inside the Corpse menu).
+- Worn hooded lanterns now show Hood or Unhood in the Equipment panel menu.
 
 ## 2026-12-22 (touch)
 

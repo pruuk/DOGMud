@@ -934,3 +934,6 @@ passive record of notable happenings — do not confuse the two.
   conditions (`!NoRenew`), with `EndedCondition.Renewable` precomputed.
 - `CorpseCreated` (`RoomId`, `Serial`, `MobId`, `CorpseName`, `CharacterName`,
   `KillerUserIds`): emitted from `Death_MobLoot` for creature corpses only.
+- `EquipmentChange.StateOnly`: marks an in-place worn-item state change (such as
+  hooding/unhooding a lantern) that triggers a `Char.Inventory` GMCP refresh
+  without equip/unequip lifecycle side effects.

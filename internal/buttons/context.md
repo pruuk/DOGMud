@@ -532,3 +532,14 @@ prunes entries older than `Touch.RenewOfferRounds` on write; `RenewOffers`
 filters already-active and same-family conditions outside `mu` so `mu` stays a
 strict leaf lock. `ClearRenewOffer` (exact ID + family) and `ClearRenewOffers`
 clear on renew, `NoRenew` prune, death, and login/reconnect.
+
+## Trigger-creating presses & wide `CellShortcut2` (plan 3g-3)
+
+- `Face.LongTrigger`, `LongTriggerProvider` (`LongTrigger(ctx)`), `Item.Trigger`,
+  `Item.LongTrigger`, and `PressResult.Trigger` route server-owned trigger
+  creation through `buttons.Press` with no fallthrough to `Line` on miss.
+- Central D30 screen-reader guard: `itemHasLongTrigger` suppresses wire `Long`
+  and `rollup.go` collapse blocking when `ctx.ScreenReader` is true, and
+  `buttons.Press` rejects trigger long presses on screen readers.
+- `wideShortcut2Cell` places `CellShortcut2` in `wp.spare[0]` (after `GroupHint`)
+  on `GridWide` in `StateFree`.

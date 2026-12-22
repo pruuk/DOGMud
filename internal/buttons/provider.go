@@ -19,11 +19,11 @@ const MaxDepth = 3
 
 // Face is what a role or shortcut cell shows now.
 type Face struct {
-	Label     string
-	Aria      string // the screen reader's words; Label when empty
-	Icon      string
-	Dim       bool // never from per-round busy state (P19)
-	Long      bool // the corner mark: a long press does more
+	Label       string
+	Aria        string // the screen reader's words; Label when empty
+	Icon        string
+	Dim         bool // never from per-round busy state (P19)
+	Long        bool // the corner mark: a long press does more
 	Opens       bool // a tap opens a level
 	LongOpens   bool // a long press opens a level; else it runs Line(ctx, true) or LongTrigger(ctx)
 	LongTrigger bool // a long press creates a server-owned trigger via LongTriggerProvider (mutually exclusive with LongOpens)
