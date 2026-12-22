@@ -93,3 +93,34 @@ func TestPressButton_CreatesSourcedTriggerDedupsAndRefusesAtCap(t *testing.T) {
 	require.Len(t, msgs, 1)
 	require.Contains(t, msgs[0], refusal.AutomationLimitText(`triggers`, 1))
 }
+
+func TestButtonsConditionsEndedHandler_RefreshesOnlyRenewableOnDeck(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	events.DrainQueuedByTypeForTest(`GMCPButtonsUpdate`)
+	t.Cleanup(func() { events.DrainQueuedByTypeForTest(`GMCPButtonsUpdate`) })
+
+	// Non-renewable condition -> no deck update.
+	buttonsConditionsEndedHandler(events.ConditionsEnded{
+		UserId: viewer.UserId,
+		Ended:  []events.EndedCondition{{ConditionId: 50, Renewable: false}},
+	})
+	require.Empty(t, events.DrainQueuedByTypeForTest(`GMCPButtonsUpdate`))
+
+	// Renewable condition on deck connection -> queues GMCPButtonsUpdate.
+	buttonsConditionsEndedHandler(events.ConditionsEnded{
+		UserId: viewer.UserId,
+		Ended:  []events.EndedCondition{{ConditionId: 119, Renewable: true}},
+	})
+	require.Len(t, events.DrainQueuedByTypeForTest(`GMCPButtonsUpdate`), 1)
+
+	// Non-deck web user -> no deck update.
+	nonDeck := users.NewTestUser(99699, "nondeck", "NonDeck", 99699)
+	restoreUsers := users.SeedUsersForTest(map[int]*users.UserRecord{nonDeck.UserId: nonDeck})
+	t.Cleanup(restoreUsers)
+	putOnWebGMCP(t, nonDeck.ConnectionId())
+	buttonsConditionsEndedHandler(events.ConditionsEnded{
+		UserId: nonDeck.UserId,
+		Ended:  []events.EndedCondition{{ConditionId: 119, Renewable: true}},
+	})
+	require.Empty(t, events.DrainQueuedByTypeForTest(`GMCPButtonsUpdate`))
+}

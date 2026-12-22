@@ -76,7 +76,7 @@ func BuildTop(ctx *Context) Top {
 		if sideShown(ctx.State, slot) {
 			continue // sideButtons builds it: asked here, its id would be dropped every build (K29)
 		}
-		if isWide && (slot == CellContext3 || (slot == RoleMore && !showMore)) {
+		if isWide && (slot == CellContext3 || slot == CellShortcut2 || (slot == RoleMore && !showMore)) {
 			continue
 		}
 		if b, ok := providerButton(ctx, slot); ok {

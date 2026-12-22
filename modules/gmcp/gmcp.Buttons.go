@@ -57,6 +57,7 @@ func init() {
 	events.RegisterListener(events.UserSettingChanged{}, buttonsSettingChangedHandler)
 	events.RegisterListener(events.MenuChanged{}, buttonsMenuChangedHandler)
 	events.RegisterListener(events.CombatStateChanged{}, buttonsCombatStateChangedHandler)
+	events.RegisterListener(events.ConditionsEnded{}, buttonsConditionsEndedHandler)
 	events.RegisterListener(events.ButtonStale{}, buttonStaleHandler)
 	registerButtonsInputDoneListener()
 }
@@ -337,6 +338,22 @@ func refreshButtons(u *users.UserRecord, reset bool) {
 		reset = true
 	}
 	sendButtons(u, reset)
+}
+
+// buttonsConditionsEndedHandler refreshes the player's touch deck immediately
+// when a renewable condition ends (plan 3g-3, D6/D9).
+func buttonsConditionsEndedHandler(e events.Event) events.ListenerReturn {
+	evt, ok := e.(events.ConditionsEnded)
+	if !ok || evt.UserId <= 0 {
+		return events.Continue
+	}
+	for _, ec := range evt.Ended {
+		if ec.Renewable {
+			queueButtonsUpdate(evt.UserId)
+			break
+		}
+	}
+	return events.Continue
 }
 
 // queueButtonsUpdate asks for userId's top when they are on a deck

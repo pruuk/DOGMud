@@ -132,6 +132,11 @@ func currentFace(ctx *Context, e entry) (Face, bool) {
 			return Face{}, false
 		}
 	}
+	if e.slot == CellShortcut2 && GridOf(ctx.Deck) == GridWide {
+		if _, ok := wideShortcut2Cell(ctx); !ok {
+			return Face{}, false
+		}
+	}
 	p := providerFor(e.slot)
 	if p == nil {
 		return Face{}, false

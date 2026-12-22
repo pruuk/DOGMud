@@ -9,6 +9,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/parties"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 // The touch deck's contextual slots in a fight (#779, touch arc spec 3
@@ -48,18 +49,78 @@ const combatContextMemo = `combat-context`
 type contextual struct {
 	key, label, aria string
 	dim              bool
+	long             bool
+	longTrigger      bool
+	opens            bool
 	line             func(ctx *buttons.Context) (string, bool)
+	trigger          func(ctx *buttons.Context) (*users.UserTrigger, bool)
+	level            func(ctx *buttons.Context, d buttons.Descriptor) (buttons.LevelFace, bool)
 }
 
 // contextCandidates are the candidates that apply now, highest rank first
-// (K9): Cancel while acting, Taunt, Assist, a healing potion. Dropped
-// conditions arrive at the top in plan 3g (P24).
+// (K9, D9, P27): Cancel while acting, active renew offers in chronological
+// drop order (oldest-first), then Taunt, Assist, and a healing potion.
 func contextCandidates(ctx *buttons.Context) []contextual {
-	out := make([]contextual, 0, 4)
-	for _, c := range [...]func(*buttons.Context) (contextual, bool){cancelCandidate, tauntCandidate, assistCandidate, potionCandidate} {
+	out := make([]contextual, 0, 6)
+	if cand, ok := cancelCandidate(ctx); ok {
+		out = append(out, cand)
+	}
+	out = append(out, renewCandidates(ctx)...)
+	for _, c := range [...]func(*buttons.Context) (contextual, bool){tauntCandidate, assistCandidate, potionCandidate} {
 		if cand, ok := c(ctx); ok {
 			out = append(out, cand)
 		}
+	}
+	return out
+}
+
+// renewCandidates returns active renew offers in chronological drop order
+// (oldest-first per P27; buttons.RenewOffers returns newest-first).
+func renewCandidates(ctx *buttons.Context) []contextual {
+	if ctx == nil || ctx.User == nil {
+		return nil
+	}
+	offers := buttons.RenewOffers(ctx.User.UserId, util.GetRoundCount())
+	if len(offers) == 0 {
+		return nil
+	}
+	out := make([]contextual, 0, len(offers))
+	for i := len(offers) - 1; i >= 0; i-- {
+		ro := offers[i]
+		face := renewOfferFace(ctx, ro)
+		key := face.Key
+		out = append(out, contextual{
+			key:         key,
+			label:       face.Label,
+			aria:        face.Aria,
+			long:        face.Long,
+			longTrigger: face.LongTrigger,
+			opens:       face.Opens,
+			line: func(c *buttons.Context) (string, bool) {
+				live, ok := renewOfferByKey(c, key)
+				if !ok {
+					return ``, false
+				}
+				return live.Line, true
+			},
+			trigger: func(c *buttons.Context) (*users.UserTrigger, bool) {
+				live, ok := renewOfferByKey(c, key)
+				if !ok {
+					return nil, false
+				}
+				return renewTriggerSpec(live), true
+			},
+			level: func(c *buttons.Context, d buttons.Descriptor) (buttons.LevelFace, bool) {
+				if c == nil || !c.ScreenReader || len(d.Path) > 0 {
+					return buttons.LevelFace{}, false
+				}
+				live, ok := renewOfferByKey(c, d.Key)
+				if !ok {
+					return buttons.LevelFace{}, false
+				}
+				return renewLevelFace(live), true
+			},
+		})
 	}
 	return out
 }
@@ -156,21 +217,42 @@ func (p contextProvider) Face(ctx *buttons.Context) (buttons.Face, bool) {
 	if !ok {
 		return buttons.Face{}, false
 	}
-	return buttons.Face{Label: c.label, Aria: c.aria, Key: c.key, Dim: c.dim}, true
+	return buttons.Face{
+		Label:       c.label,
+		Aria:        c.aria,
+		Key:         c.key,
+		Dim:         c.dim,
+		Long:        c.long,
+		LongTrigger: c.longTrigger,
+		Opens:       c.opens,
+	}, true
 }
 
 // Line is the content's line, checked at the press.
-func (p contextProvider) Line(ctx *buttons.Context, _ bool) (string, bool) {
+func (p contextProvider) Line(ctx *buttons.Context, long bool) (string, bool) {
 	c, ok := p.content(ctx)
-	if !ok {
+	if !ok || (long && c.longTrigger) {
 		return ``, false
 	}
 	return c.line(ctx)
 }
 
-// Level opens nothing.
-func (contextProvider) Level(*buttons.Context, buttons.Descriptor) (buttons.LevelFace, bool) {
-	return buttons.LevelFace{}, false
+// LongTrigger returns the server-owned trigger for a contextual renew offer.
+func (p contextProvider) LongTrigger(ctx *buttons.Context) (*users.UserTrigger, bool) {
+	c, ok := p.content(ctx)
+	if !ok || c.trigger == nil {
+		return nil, false
+	}
+	return c.trigger(ctx)
+}
+
+// Level opens the D30 two-item level for a screen-reader contextual renew offer.
+func (p contextProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (buttons.LevelFace, bool) {
+	c, ok := p.content(ctx)
+	if !ok || c.level == nil {
+		return buttons.LevelFace{}, false
+	}
+	return c.level(ctx, d)
 }
 
 // cancelCandidate is Cancel while the player is acting (K9; in a fight that
