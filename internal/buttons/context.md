@@ -270,32 +270,72 @@ stands for, read from the parent level as the provider built it.
 the reserved ones and Back's, since every level has a Back in its first cell
 (B6), so the client's paging and More agree.
 
-## Menus of one option (`rollup.go`, #1044)
+## Menus of one option and wide flattening (`rollup.go`, #1044, plan 3b-3)
 
 `Item.Group` marks an item whose level only groups actions; it must open on a
 tap (`checkItem`). Leave it unset on a menu that asks who or what: that is a
 decision of its own, even with one choice (owner 2026-12-18).
 
 - `levelItems` is a level as the player would see it: `levelNow` less the
-  items not seen (`itemSeen`), each group of one replaced by its option
-  (`rollUp`), all the way up. An option that would open a level past
-  `MaxDepth` stays under its menu.
+  items not seen (`itemSeen`), then each item expanded via `expandItem`:
+  groups of one non-Group option roll up on every grid (#1044), and on
+  `GridWide` groups of two non-Group options flatten into two items in place
+  (plan 3b-3). An option that would open a level past `MaxDepth` stays under
+  its menu. When `d.Slot == RoleMore && len(d.Path) == 0` on `GridWide`,
+  `levelItems` takes only `wideMoreRemaining(ctx)` so `More` stays disjoint
+  from promoted top-deck buttons while `levelNow` stays unfiltered.
 - `settle` is the level a button really opens: while a level's only item is a
   group, that group's level.
-- A rolled-up item keeps its own key. `via` is its way down to the level it
-  was made in (`cameFrom`, read by `Open`, `itemNow` and `Site`), and `cell`
-  its group's key, so it takes the group's cell (`cellKey`). Two items of one
-  level may therefore share an `itemKey`.
-- `backOf` is where Back goes: the nearest level above that was shown.
-  `Descriptor.passed` records the levels that were rolled up or skipped; one
-  that holds two options by now is shown again.
+- A rolled-up or flattened item keeps its own key. `via` is its way down to
+  the level it was made in (`cameFrom`, read by `Open`, `itemNow` and `Site`).
+  A 1-item rolled-up item sets `cell` to its group's key (`cellKey`); a
+  2-item flattened pair keeps each child's own `itemKey` so their cells stay
+  distinct.
+- `backOf` is where Back goes: the nearest level above `Descriptor.TopDepth`
+  that was shown. `Descriptor.passed` records the levels that were rolled up,
+  flattened or skipped; one that holds more than `rolledUpMax(ctx)` options
+  (2 on `GridWide`, 1 on phones) is shown again. `TopDepth` is preserved by
+  `Descriptor.child` and `Descriptor.parent`, and bounds both Back and
+  `RefreshStay` so wide-deck promoted openers act as first-level menus.
 - All of these ask providers, which take `mu` (`LastCastOf`, `LastCraftOf`),
   so none may run while `mu` is held: `buildLevel` calls them first.
 - The five roles never roll up: that would read their levels every round.
 
-Tests: `rollup_test.go`. Which menus are marked:
+Tests: `rollup_test.go`, `wide_test.go`. Which menus are marked:
 `internal/usercommands/context.md`, "Menus of one option". The one other exit
 that takes the Other exits button's place is the client's (`touchdeck.js`).
+
+## Wide decks (`wide.go`, plan 3b-3)
+
+On `GridWide` (`Rows == 2 && Cols > 6`), `BuildTop` promotes `RoleMore`'s
+non-empty groups and `GroupHint` into the extra columns past column 5 in
+row-major order (`extraCells`, skipping `Reserved`):
+
+- `widePartition(ctx)` reads unfiltered `levelNow(ctx, Descriptor{Slot: RoleMore})`
+  (which already enforces R22 `moreGroupShown` asleep filtering), orders
+  non-`GroupHint` items by `wideGroupOrder` (`Character`, `Companions`,
+  `Recover`, `Party`, `People`, `Stealth`, `Help`, with any unlisted items
+  appended before `GroupHint`), and expands each with `expandItem(ctx, root, it, cellsLeft >= 2)`:
+  1-item groups always roll up, 2-item groups split onto 2 top-deck cells
+  when `cellsLeft >= 2` (falling back to 1 opening group button when
+  `cellsLeft == 1`), and overflow stays in `remaining`.
+- `GroupHint` is considered already placed when `cellHintShown(ctx)` is true
+  (asleep `CellHint` active at `(0, 5)`); otherwise it promotes into the next
+  free extra cell or stays in `remaining`. When `len(remaining) == 0`,
+  `BuildTop` omits `RoleMore` at `(1, 5)`.
+- `wideTopButtons(ctx)` issues stable session ids in `held.wideTop` via
+  `syncWideTop` keyed by `wideItemKey` (full `via` + child key, never parent
+  `cell`, avoiding aliasing) and places `CellContext3` in the first spare
+  extra cell during combat (`wideContext3Cell`, exported as `HasContext3` for
+  `usercommands.contextSlots`). Switching off `GridWide` clears `held.wideTop`
+  (`clearWideTop`, O(1) zero-alloc on phones).
+- `Open`, `Press` and `Walk` resolve `entryWide` ids via `wideResolve(ctx, key)`,
+  which re-validates `GridWide` and live `widePartition(ctx)` on every tap or
+  open (blocking pre-`BuildTop` R22/combat/resize stale presses), delegating
+  to shared `openItem`/`pressItem` in `level.go` with `TopDepth = len(d.Path)`.
+  `currentFace` also gates `CellContext3` on `GridWide` via `wideContext3Cell`.
+
+Tests: `wide_test.go` and `internal/usercommands/touch_wide_test.go`.
 
 ## The top level (`top.go`)
 
