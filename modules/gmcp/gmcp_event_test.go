@@ -41,12 +41,14 @@ func TestGMCPEvent_ConditionEnded_DroppedBuffTriggerAndSecrecyGate(t *testing.T)
 		condTriggered = 9402
 		condUnrelated = 9403
 		condSecret    = 9404
+		condHidden    = 9405
 	)
 	restoreConds := conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
 		condWard:      {ConditionId: condWard, Name: "Conviction Ward", TriggerCount: 5, RoundInterval: 1},
 		condTriggered: {ConditionId: condTriggered, Name: "Eagle Eye", TriggerCount: 5, RoundInterval: 1},
 		condUnrelated: {ConditionId: condUnrelated, Name: "Wet", TriggerCount: 5, RoundInterval: 1},
 		condSecret:    {ConditionId: condSecret, Name: "Secret Mark", Secret: true, TriggerCount: 5, RoundInterval: 1},
+		condHidden:    {ConditionId: condHidden, Name: "Empathic Shroud", TriggerCount: 5, RoundInterval: 1, Flags: []conditions.Flag{conditions.Hidden}},
 	})
 	t.Cleanup(restoreConds)
 
@@ -57,9 +59,10 @@ func TestGMCPEvent_ConditionEnded_DroppedBuffTriggerAndSecrecyGate(t *testing.T)
 	u := users.NewTestUser(99401, "evuser", "EvUser", 99401)
 	u.Triggers = []users.UserTrigger{
 		{Id: 1, Name: "Renew Eagle", Source: "condition-ended", Key: "9402", ThenCmds: "cast eagle", Enabled: true},
-		// Even if a player somehow stored a trigger matching a secret condition ID,
-		// Char.Event MUST suppress it (A-002, D4).
+		// Even if a player somehow stored a trigger matching a secret or Hidden
+		// condition ID, Char.Event MUST suppress it (CAR A-001, D4).
 		{Id: 2, Name: "Probe Secret", Source: "condition-ended", Key: "9404", ThenCmds: "say leaked", Enabled: true},
+		{Id: 3, Name: "Probe Hidden", Source: "condition-ended", Key: "9405", ThenCmds: "say leaked", Enabled: true},
 	}
 	// Non-websocket user (telnet/Mudlet with GMCP enabled, not websocket).
 	telnet := users.NewTestUser(99402, "telnetuser", "TelnetUser", 99402)
@@ -83,6 +86,7 @@ func TestGMCPEvent_ConditionEnded_DroppedBuffTriggerAndSecrecyGate(t *testing.T)
 			{ConditionId: condTriggered, DroppedBuff: false},
 			{ConditionId: condUnrelated, DroppedBuff: false},
 			{ConditionId: condSecret, DroppedBuff: true}, // even if DroppedBuff were set, upfront gate blocks it
+			{ConditionId: condHidden, DroppedBuff: true}, // Hidden-flagged stealth condition (!Listed) blocked too
 			{ConditionId: 999999, DroppedBuff: true},     // unknown spec
 		},
 	})
@@ -163,4 +167,46 @@ func TestGMCPEvent_CorpseCreated_SightGatesAndANSIStripping(t *testing.T) {
 		KillerUserIds: []int{darkViewer.UserId},
 	})
 	require.Empty(t, drainCharEvents(darkViewer.UserId), "blind/dark player must not receive corpse Char.Event (P30)")
+}
+
+func TestAutomationSet_PreservesServerOwnedSourceOnUpdateAndBlocksForgery(t *testing.T) {
+	u := menuTestUser(t, 99420, 99420, true)
+	events.DrainQueuedByTypeForTest(`AutomationChanged`)
+	t.Cleanup(func() { events.DrainQueuedByTypeForTest(`AutomationChanged`) })
+
+	// Seed a server-owned sourced trigger.
+	tr, _, err := u.EnsureSourcedTrigger(users.UserTrigger{
+		Source:    "condition-ended",
+		Key:       "119",
+		Name:      "Renew Ward",
+		ThenCmds:  "cast ward",
+		QueueMode: "back",
+		Enabled:   true,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "condition-ended", tr.Source)
+	require.Equal(t, "119", tr.Key)
+
+	// Toggle enabled via Char.Automation.Set (client omits source/key) -> must preserve Source/Key/QueueMode.
+	(&GMCPModule{}).handleCharOp(GMCPCharOp{
+		ConnectionId: u.ConnectionId(),
+		Command:      `Char.Automation.Set`,
+		Payload:      []byte(`{"kind":"trigger","id":1,"name":"Renew Ward","pattern":"forged","thenCmds":"cast ward","enabled":false,"queueMode":"back"}`),
+	})
+	require.Len(t, u.Triggers, 1)
+	require.Equal(t, "condition-ended", u.Triggers[0].Source)
+	require.Equal(t, "119", u.Triggers[0].Key)
+	require.Equal(t, "", u.Triggers[0].Pattern, "sourced triggers keep blank pattern")
+	require.Equal(t, "back", u.Triggers[0].QueueMode)
+	require.False(t, u.Triggers[0].Enabled)
+
+	// Client attempting to forge Source/Key on a NEW trigger -> stripped.
+	(&GMCPModule{}).handleCharOp(GMCPCharOp{
+		ConnectionId: u.ConnectionId(),
+		Command:      `Char.Automation.Set`,
+		Payload:      []byte(`{"kind":"trigger","id":0,"name":"Forged","pattern":"*hi*","source":"condition-ended","key":"9404","thenCmds":"say hi","enabled":true}`),
+	})
+	require.Len(t, u.Triggers, 2)
+	require.Empty(t, u.Triggers[1].Source)
+	require.Empty(t, u.Triggers[1].Key)
 }

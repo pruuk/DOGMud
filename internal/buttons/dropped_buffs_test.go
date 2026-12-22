@@ -20,14 +20,16 @@ func TestQualifiesDroppedBuff(t *testing.T) {
 		condRally  = 9304
 		condWarcry = 9305
 		condPotion = 9306
+		condHidden = 9307
 	)
 	restoreConds := conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
-		condWard:   {ConditionId: condWard, Name: "Conviction Ward", TriggerCount: 5, RoundInterval: 1},
+		condWard:   {ConditionId: condWard, Name: "Conviction Ward", TriggerCount: 5, RoundInterval: 1, Family: conditions.FamilyWard},
 		condSecret: {ConditionId: condSecret, Name: "Hidden Mark", Secret: true, TriggerCount: 5, RoundInterval: 1},
 		condHarm:   {ConditionId: condHarm, Name: "Burn", TriggerCount: 5, RoundInterval: 1},
 		condRally:  {ConditionId: condRally, Name: "Rallied", TriggerCount: 5, RoundInterval: 1},
 		condWarcry: {ConditionId: condWarcry, Name: "Warcried", TriggerCount: 5, RoundInterval: 1},
 		condPotion: {ConditionId: condPotion, Name: "Salve", TriggerCount: 5, RoundInterval: 1},
+		condHidden: {ConditionId: condHidden, Name: "Empathic Shroud", TriggerCount: 5, RoundInterval: 1, Flags: []conditions.Flag{conditions.Hidden}},
 	})
 	t.Cleanup(restoreConds)
 
@@ -93,6 +95,9 @@ func TestQualifiesDroppedBuff(t *testing.T) {
 	// non-spell/non-rhetoric potion, unknown condition.
 	_, ok = QualifiesDroppedBuff(u, events.EndedCondition{ConditionId: condSecret, SpellId: "test_db_ward"})
 	require.False(t, ok, "secret condition must never qualify")
+
+	_, ok = QualifiesDroppedBuff(u, events.EndedCondition{ConditionId: condHidden, SpellId: "test_db_ward"})
+	require.False(t, ok, "Hidden-flagged stealth condition (!Listed) must never qualify (CAR A-001)")
 
 	_, ok = QualifiesDroppedBuff(u, events.EndedCondition{ConditionId: condHarm, SpellId: "test_db_harm"})
 	require.False(t, ok, "harmful spell must never qualify")
@@ -163,4 +168,18 @@ func TestDroppedBuffs_RecordOverwritePruneClearAndForget(t *testing.T) {
 	RecordDroppedBuff(uid, DroppedBuff{ConditionId: 32, Name: "Third", Line: "rally"}, 40)
 	Forget(uid)
 	require.Empty(t, DroppedBuffs(uid, 40))
+
+	// CAR A-004: ClearDroppedBuff also evicts same-family rivals (FamilyWard).
+	const (
+		wardLow  = 9310
+		wardHigh = 9311
+	)
+	restoreFam := conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		wardLow:  {ConditionId: wardLow, Name: "Ward", TriggerCount: 5, RoundInterval: 1, Family: conditions.FamilyWard},
+		wardHigh: {ConditionId: wardHigh, Name: "Bulwark", TriggerCount: 5, RoundInterval: 1, Family: conditions.FamilyWard},
+	})
+	t.Cleanup(restoreFam)
+	RecordDroppedBuff(uid, DroppedBuff{ConditionId: wardLow, Name: "Ward", Line: "cast ward"}, 40)
+	ClearDroppedBuff(uid, wardHigh)
+	require.Empty(t, DroppedBuffs(uid, 40), "applying a stronger ward must clear the dropped weaker ward offer")
 }

@@ -68,11 +68,24 @@ func (g *GMCPModule) handleCharOp(e events.Event) events.ListenerReturn {
 				var decoded users.UserTrigger
 				if err := json.Unmarshal(evt.Payload, &decoded); err == nil {
 					// Source and Key are server-owned (spec §10.3, BAR A-004):
-					// unconditionally clear on GMCP ingress regardless of Id.
+					// always clear client-supplied values on ingress. When
+					// updating an existing server-created sourced trigger
+					// (e.g. toggling enabled or editing commands), preserve its
+					// existing server-owned Source/Key and blank Pattern.
 					decoded.Source = ``
 					decoded.Key = ``
 					if uid := userIdForConnection(evt.ConnectionId); uid > 0 {
 						if u := users.GetByUserId(uid); u != nil {
+							if decoded.Id > 0 {
+								for _, existing := range u.Triggers {
+									if existing.Id == decoded.Id && existing.Source != `` {
+										decoded.Source = existing.Source
+										decoded.Key = existing.Key
+										decoded.Pattern = ``
+										break
+									}
+								}
+							}
 							if _, err := u.SetTrigger(decoded); err != nil {
 								refuseAutomation(u, err, `trigger`, `triggers`)
 								break

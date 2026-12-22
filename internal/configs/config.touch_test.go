@@ -88,7 +88,7 @@ func TestTouch_RenewOfferRoundsDefaultAndShipped(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, ConfigInt(0), cfg.Touch.RenewOfferRounds)
 	cfg.Validate()
-	require.Equal(t, ConfigInt(defaultRenewOfferRounds), cfg.Touch.RenewOfferRounds)
+	require.Equal(t, ConfigInt(DefaultRenewOfferRounds), cfg.Touch.RenewOfferRounds)
 	require.Equal(t, ConfigInt(15), cfg.Touch.RenewOfferRounds)
 
 	tc := Touch{RenewOfferRounds: -3}

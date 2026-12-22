@@ -45,5 +45,11 @@ func (b *Condition) UnmarshalYAML(unmarshal func(any) error) error {
 	}
 	*b = Condition(p)
 	b.Caster.MobInstanceId = 0
+	// Any already-expired record loaded from disk belongs to a prior session
+	// (e.g. saved after a NoRenew removal before prune) and must not emit a
+	// stale ConditionsEnded or dropped-buff offer on the first post-login turn.
+	if b.Expired() {
+		b.NoRenew = true
+	}
 	return nil
 }

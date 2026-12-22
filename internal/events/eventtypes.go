@@ -89,6 +89,7 @@ type ConditionsEnded struct {
 	Ended  []EndedCondition
 }
 
+// Type returns the event bus type name for ConditionsEnded.
 func (c ConditionsEnded) Type() string { return `ConditionsEnded` }
 
 // CorpseCreated fires when a creature corpse is laid in a room (touch plan
@@ -102,6 +103,7 @@ type CorpseCreated struct {
 	KillerUserIds []int
 }
 
+// Type returns the event bus type name for CorpseCreated.
 func (c CorpseCreated) Type() string { return `CorpseCreated` }
 
 // AutomationChanged fires when a user's macros/aliases/ticks/triggers change,

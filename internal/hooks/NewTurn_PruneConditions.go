@@ -92,10 +92,30 @@ func PruneConditions(e events.Event) events.ListenerReturn {
 					round := util.GetRoundCount()
 					var ended []events.EndedCondition
 					for _, conditionInfo := range conditionsToPrune {
-						if conditionInfo.NoRenew || conditionInfo.ConditionId <= 0 {
+						if conditionInfo.ConditionId <= 0 {
+							continue
+						}
+						if conditionInfo.NoRenew {
+							// Clear any prior dropped-buff offer (and family
+							// rivals) so a synchronous renew followed by a
+							// NoRenew removal cannot resurrect a stale offer.
+							buttons.ClearDroppedBuff(user.UserId, conditionInfo.ConditionId)
+							continue
+						}
+						// Enforce Listed() upfront: secret and Hidden-flagged
+						// stealth conditions never emit ConditionsEnded or
+						// dropped-buff offers (preserves stealth-lapse secrecy).
+						spec := conditions.GetConditionSpec(conditionInfo.ConditionId)
+						if spec == nil || !spec.Listed() {
 							continue
 						}
 						if user.Character.Conditions.HasCondition(conditionInfo.ConditionId) {
+							continue
+						}
+						// Exclusive family (ward/heal): if a stronger or newer
+						// family rival is already active, do not offer or
+						// auto-renew the superseded condition.
+						if spec.Family != "" && user.Character.Conditions.HasFamily(spec.Family) {
 							continue
 						}
 						ec := events.EndedCondition{

@@ -39,6 +39,20 @@ func TestCondition_SpellIdYAMLRoundTripAndNoRenewExcluded(t *testing.T) {
 	require.NoError(t, yaml.Unmarshal(raw, &loaded))
 	require.Equal(t, "conviction_ward", loaded.SpellId)
 	require.False(t, loaded.NoRenew, "NoRenew is runtime-only and must not persist across YAML")
+
+	// CAR A-006: an already-expired record loaded from YAML gets NoRenew=true
+	// so it never emits a stale ConditionsEnded on the first post-login turn.
+	expiredRaw, err := yaml.Marshal(Condition{
+		ConditionId:  9101,
+		Source:       "spell",
+		SpellId:      "conviction_ward",
+		TriggersLeft: 0,
+	})
+	require.NoError(t, err)
+	var loadedExpired Condition
+	require.NoError(t, yaml.Unmarshal(expiredRaw, &loadedExpired))
+	require.True(t, loadedExpired.Expired())
+	require.True(t, loadedExpired.NoRenew)
 }
 
 func TestConditions_StampSetsAndClearsSpellIdAndResetsNoRenew(t *testing.T) {

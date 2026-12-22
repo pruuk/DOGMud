@@ -32,9 +32,9 @@ type Touch struct {
 // triggers (spec D39).
 const defaultTriggerWindowRounds = 20
 
-// defaultRenewOfferRounds is the shipped lifetime for dropped-buff renew
+// DefaultRenewOfferRounds is the shipped lifetime for dropped-buff renew
 // offers on the touch deck (spec D6/D35).
-const defaultRenewOfferRounds = 15
+const DefaultRenewOfferRounds = 15
 
 // defaultCombatMoveOrder is the shipped order (config.yaml
 // Touch.CombatMoveOrder, plan 3c K6): Fire first for a bow, then the
@@ -68,7 +68,7 @@ func (t *Touch) Validate() {
 		t.TriggerWindowRounds = defaultTriggerWindowRounds
 	}
 	if t.RenewOfferRounds <= 0 {
-		t.RenewOfferRounds = defaultRenewOfferRounds
+		t.RenewOfferRounds = DefaultRenewOfferRounds
 	}
 }
 

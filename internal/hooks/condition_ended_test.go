@@ -393,3 +393,59 @@ func TestDroppedBuffs_HooksLifecycle_PruneRenewDeathAndReconnect(t *testing.T) {
 	HandleJoin(events.PlayerSpawn{UserId: u.UserId, ConnectionId: u.ConnectionId(), RoomId: u.Character.RoomId})
 	require.Empty(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()))
 }
+
+func TestCARRegressions_HiddenStealth_FamilyUpgrade_NoRenewResurrection(t *testing.T) {
+	const (
+		condShroud = 9240
+		condWardA  = 9241
+		condWardB  = 9242
+	)
+	restoreConds := conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		condShroud:                  {ConditionId: condShroud, Name: "Empathic Shroud", TriggerCount: 1, RoundInterval: 1, Flags: []conditions.Flag{conditions.Hidden}},
+		condWardA:                   {ConditionId: condWardA, Name: "Ward A", TriggerCount: 1, RoundInterval: 1, Family: conditions.FamilyWard},
+		condWardB:                   {ConditionId: condWardB, Name: "Bulwark B", TriggerCount: 5, RoundInterval: 1, Family: conditions.FamilyWard},
+		conditions.ConditionIdRally: {ConditionId: conditions.ConditionIdRally, Name: "Rallied", TriggerCount: 1, RoundInterval: 1},
+	})
+	t.Cleanup(restoreConds)
+
+	restoreSpells := spells.SeedSpellsForTest(map[string]*spells.SpellData{
+		"test_shroud": {SpellId: "test_shroud", Name: "Shroud", AttackType: combatvocab.AttackNone, DamageType: combatvocab.DamageNonHarm, Targeting: combatvocab.TargetSingle},
+		"test_ward_a": {SpellId: "test_ward_a", Name: "Ward A", AttackType: combatvocab.AttackNone, DamageType: combatvocab.DamageNonHarm, Targeting: combatvocab.TargetSingle},
+	})
+	t.Cleanup(restoreSpells)
+
+	_, u := seedConditionEndedFixture(t, 99240, 99240)
+	t.Cleanup(func() { buttons.Forget(u.UserId) })
+	u.Character.SpellBook = map[string]int{"test_shroud": 1, "test_ward_a": 1}
+	endedLog := captureConditionsEnded(t)
+
+	// 1. CAR A-001: Hidden-flagged spell condition (Empathic Shroud) must NOT
+	// emit ConditionsEnded or record a dropped buff on natural expiry.
+	require.NoError(t, u.Character.AddCondition(condShroud, false))
+	u.Character.Conditions.Stamp(condShroud, "spell", "test_shroud", state.ActorRef{UserId: u.UserId})
+	u.Character.Conditions.Trigger()
+	PruneConditions(events.NewTurn{})
+	events.ProcessEvents()
+	require.Empty(t, *endedLog, "Hidden-flagged stealth condition must not emit ConditionsEnded")
+	require.Empty(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()), "Hidden-flagged stealth condition must not record dropped buff")
+
+	// 2. CAR A-004 Scenario B: same-turn ward upgrade (Ward A expires, Bulwark B
+	// is applied before Prune) must NOT emit ConditionsEnded or record Ward A.
+	require.NoError(t, u.Character.AddCondition(condWardA, false))
+	u.Character.Conditions.Stamp(condWardA, "spell", "test_ward_a", state.ActorRef{UserId: u.UserId})
+	u.Character.Conditions.Trigger() // Ward A now expired, unpruned
+	require.NoError(t, u.Character.AddCondition(condWardB, false))
+	PruneConditions(events.NewTurn{})
+	events.ProcessEvents()
+	require.Empty(t, *endedLog, "superseded ward must not emit ConditionsEnded when stronger ward is active")
+	require.Empty(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()))
+
+	// 3. CAR A-005: synchronous rally renewal followed by NoRenew removal
+	// without an intervening DroppedBuffs() read must NOT resurrect stale offer.
+	buttons.RecordDroppedBuff(u.UserId, buttons.DroppedBuff{ConditionId: conditions.ConditionIdRally, Name: "Rallied", Line: "rally"}, util.GetRoundCount())
+	actions.ApplyRallyEffect(u.Character)
+	u.Character.RemoveCondition(conditions.ConditionIdRally) // NoRenew = true
+	PruneConditions(events.NewTurn{})
+	events.ProcessEvents()
+	require.Empty(t, buttons.DroppedBuffs(u.UserId, util.GetRoundCount()), "NoRenew prune must clear stale dropped-buff offer")
+}

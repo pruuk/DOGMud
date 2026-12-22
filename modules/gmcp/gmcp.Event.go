@@ -1,12 +1,10 @@
 package gmcp
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/conditions"
-	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
@@ -25,6 +23,7 @@ type GMCPEventPayload struct {
 	Ref  string `json:"ref"`
 }
 
+// init registers the Char.Event GMCP listeners on the engine event bus.
 func init() {
 	g := GMCPEventModule{
 		plug: plugins.New(`gmcp.Event`, `1.0`),
@@ -33,17 +32,12 @@ func init() {
 	events.RegisterListener(events.CorpseCreated{}, g.onCorpseCreated)
 }
 
+// GMCPEventModule emits Char.Event pushes for condition-ended and corpse events.
 type GMCPEventModule struct {
 	plug *plugins.Plugin
 }
 
-// isWebClientGMCP reports whether connId is a websocket connection with GMCP
-// enabled (D3: every web client receives Char.Event, with or without a touch
-// deck; telnet/Mudlet clients do not).
-func isWebClientGMCP(connId connections.ConnectionId) bool {
-	return connections.IsWebsocket(connId) && isGMCPEnabled(connId)
-}
-
+// hasMatchingSourcedTrigger reports whether u holds a trigger matching (source, key).
 func hasMatchingSourcedTrigger(u *users.UserRecord, source, key string) bool {
 	if u == nil || source == "" || key == "" {
 		return false
@@ -71,15 +65,16 @@ func (g GMCPEventModule) onConditionsEnded(e events.Event) events.ListenerReturn
 		return events.Continue
 	}
 	u := users.GetByUserId(evt.UserId)
-	if u == nil || !isWebClientGMCP(u.ConnectionId()) {
+	if u == nil || !isWebClientConnection(u.ConnectionId()) || !isGMCPEnabled(u.ConnectionId()) {
 		return events.Continue
 	}
 
 	for _, ec := range evt.Ended {
-		// Upfront secrecy & existence gate (D4): secret/unknown conditions
-		// never leak, even if a stored trigger names that ConditionId.
+		// Upfront secrecy & existence gate (D4): secret, Hidden-flagged
+		// (!spec.Listed()), and unknown conditions never leak, even if a
+		// stored trigger names that ConditionId.
 		spec := conditions.GetConditionSpec(ec.ConditionId)
-		if spec == nil || spec.Secret {
+		if spec == nil || !spec.Listed() {
 			continue
 		}
 		ref := strconv.Itoa(ec.ConditionId)
@@ -99,6 +94,7 @@ func (g GMCPEventModule) onConditionsEnded(e events.Event) events.ListenerReturn
 	return events.Continue
 }
 
+// plainCorpseName strips ANSI tags from corpseName (falling back to characterName).
 func plainCorpseName(corpseName, characterName string) string {
 	raw := strings.TrimSpace(corpseName)
 	if raw == "" {
@@ -127,7 +123,7 @@ func (g GMCPEventModule) onCorpseCreated(e events.Event) events.ListenerReturn {
 	if room == nil {
 		return events.Continue
 	}
-	ref := fmt.Sprintf("corpse!%d", evt.Serial)
+	ref := rooms.CorpseRefPrefix + strconv.FormatUint(evt.Serial, 10)
 	fullName := plainCorpseName(evt.CorpseName, evt.CharacterName)
 
 	for _, uid := range evt.KillerUserIds {
@@ -135,7 +131,7 @@ func (g GMCPEventModule) onCorpseCreated(e events.Event) events.ListenerReturn {
 		if u == nil || u.Character == nil || u.Character.RoomId != evt.RoomId {
 			continue
 		}
-		if !isWebClientGMCP(u.ConnectionId()) {
+		if !isWebClientConnection(u.ConnectionId()) || !isGMCPEnabled(u.ConnectionId()) {
 			continue
 		}
 		// Sight gate (P30): blind players cannot see the corpse; dim/shapes
