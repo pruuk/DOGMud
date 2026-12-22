@@ -2,20 +2,22 @@ package conditions
 
 import "github.com/GoMudEngine/GoMud/internal/state"
 
-// Stamp records who applied a held record and from what, after an add door
-// landed it (messaging M6 slice 1, section 1). The newest application owns
-// the record: a re-application by a different caster takes it over, and a
-// re-application with a zero caster (a potion re-applying a spell's record)
-// leaves it with none. Source is stamped beside it, so every door, not only
-// the magnitude one, carries the applier's source. A record not held is left
-// alone.
-func (bs *Conditions) Stamp(conditionId int, source string, caster state.ActorRef) {
+// Stamp records who applied a held record, from what, and which spell landed
+// it, after an add door landed it (messaging M6 slice 1, section 1; touch plan
+// 3g-2, D5). The newest application owns the record: a re-application by a
+// different caster takes it over, and a re-application with a zero caster or
+// empty spellId (a potion re-applying a spell's record) clears them. NoRenew
+// is reset to false so a re-applied record is eligible for natural expiry. A
+// record not held is left alone.
+func (bs *Conditions) Stamp(conditionId int, source string, spellId string, caster state.ActorRef) {
 	idx, ok := bs.conditionIds[conditionId]
 	if !ok {
 		return
 	}
 	bs.List[idx].Source = source
+	bs.List[idx].SpellId = spellId
 	bs.List[idx].Caster = caster
+	bs.List[idx].NoRenew = false
 }
 
 // plainCondition is Condition without its YAML methods, so MarshalYAML and

@@ -29,17 +29,17 @@ func TestStamp_NewestApplicationOwnsTheRecord(t *testing.T) {
 	bs := New()
 	require.True(t, bs.AddCondition(casterTestConditionId, false))
 
-	bs.Stamp(casterTestConditionId, "spell", state.ActorRef{UserId: 7})
+	bs.Stamp(casterTestConditionId, "spell", "", state.ActorRef{UserId: 7})
 	got := bs.GetConditions(casterTestConditionId)
 	require.Len(t, got, 1)
 	assert.Equal(t, state.ActorRef{UserId: 7}, got[0].Caster)
 	assert.Equal(t, "spell", got[0].Source)
 
 	require.True(t, bs.AddCondition(casterTestConditionId, false))
-	bs.Stamp(casterTestConditionId, "spell", state.ActorRef{MobInstanceId: 42})
+	bs.Stamp(casterTestConditionId, "spell", "", state.ActorRef{MobInstanceId: 42})
 	assert.Equal(t, state.ActorRef{MobInstanceId: 42}, bs.GetConditions(casterTestConditionId)[0].Caster)
 
-	bs.Stamp(casterTestConditionId, "potion", state.ActorRef{})
+	bs.Stamp(casterTestConditionId, "potion", "", state.ActorRef{})
 	assert.True(t, bs.GetConditions(casterTestConditionId)[0].Caster.IsZero())
 	assert.Equal(t, "potion", bs.GetConditions(casterTestConditionId)[0].Source)
 }
@@ -48,7 +48,7 @@ func TestStamp_NewestApplicationOwnsTheRecord(t *testing.T) {
 func TestStamp_UnheldIsANoOp(t *testing.T) {
 	seedCasterTestSpec(t)
 	bs := New()
-	bs.Stamp(casterTestConditionId, "spell", state.ActorRef{UserId: 7})
+	bs.Stamp(casterTestConditionId, "spell", "", state.ActorRef{UserId: 7})
 	assert.Empty(t, bs.List)
 }
 

@@ -48,6 +48,18 @@ type Condition struct {
 	// potion, a hazard, a mutation, gear). The newest application owns the
 	// record (Stamp). Only a player caster is saved; see caster.go.
 	Caster state.ActorRef `yaml:"caster,omitempty"`
+
+	// SpellId is the canonical spell id that applied this record, when a spell
+	// door landed it (touch plan 3g-2, D5). Persisted in YAML so a buff that
+	// survives a save/reload still knows which spell to offer for renewal.
+	// Cleared by Stamp on non-spell re-applications.
+	SpellId string `yaml:"spellid,omitempty"`
+
+	// NoRenew is runtime-only (touch plan 3g-2, D4): set when a condition is
+	// removed by a cure, behavior tree, skill end, voluntary cancel, or flag
+	// cancel so the prune pass does not emit ConditionsEnded / auto-renew.
+	// Natural expiry and DispelCondition leave NoRenew false.
+	NoRenew bool `yaml:"-"`
 }
 
 func (b *Condition) StatMod(statName string) int {
@@ -137,6 +149,20 @@ func (bs *Condition) Name() string {
 
 func (bs *Conditions) RemoveCondition(conditionId int) bool {
 	if index, ok := bs.conditionIds[conditionId]; ok {
+		bs.List[index].NoRenew = true
+		bs.List[index].expire()
+		return true
+	}
+	return false
+}
+
+// DispelCondition expires a held condition as an external dispel (touch plan
+// 3g-2, D4): unlike RemoveCondition (which sets NoRenew = true for cures,
+// btrees, and skill/voluntary ends), DispelCondition leaves NoRenew false so
+// the prune pass emits events.ConditionsEnded and triggers auto-renew.
+func (bs *Conditions) DispelCondition(conditionId int) bool {
+	if index, ok := bs.conditionIds[conditionId]; ok {
+		bs.List[index].NoRenew = false
 		bs.List[index].expire()
 		return true
 	}
@@ -241,6 +267,7 @@ func (bs *Conditions) scanFlag(action Flag, expire bool) bool {
 		if b.ConditionId == 0 {
 			bs.List = append(bs.List[:index], bs.List[index+1:]...)
 		} else {
+			b.NoRenew = true
 			b.expire()
 			bs.List[index] = b
 		}
@@ -352,6 +379,7 @@ func (bs *Conditions) addConditionScaled(conditionId int, durationMult float64) 
 			bs.List[idx].TriggersLeft = newCondition.TriggersLeft
 			bs.List[idx].RoundCounter = 0
 			bs.List[idx].Permanent = newCondition.Permanent
+			bs.List[idx].NoRenew = false
 			return true
 		}
 
@@ -449,6 +477,7 @@ func (bs *Conditions) RefreshCondition(conditionId int) bool {
 	}
 
 	bs.List[idx].TriggersLeft = conditionInfo.TriggerCount
+	bs.List[idx].NoRenew = false
 	return true
 }
 
@@ -491,6 +520,7 @@ func (bs *Conditions) AddCondition(conditionId int, isPermanent bool) bool {
 			bs.List[idx].TriggersLeft = newCondition.TriggersLeft
 			bs.List[idx].RoundCounter = 0
 			bs.List[idx].Permanent = newCondition.Permanent
+			bs.List[idx].NoRenew = false
 			return true
 		}
 

@@ -177,7 +177,7 @@ func applySpellHeal(c spellEffectCtx) int {
 	}
 	narrated := spellConditionNarratesStart(c, healId)
 	if target := spellConditionTargetOf(c.target); target != nil {
-		target.QueueCondition(events.Condition{ConditionId: healId, Source: "heal spell",
+		target.QueueCondition(events.Condition{ConditionId: healId, Source: "heal spell", SpellId: c.spell.SpellId,
 			Triggers: healTriggers(healId, stat, skill), Magnitude: regenMult, Caster: c.casterRef(), CastStart: narrated})
 	}
 	if narrated {
@@ -235,7 +235,7 @@ func applySpellShield(c spellEffectCtx) int {
 	wardId := spellWardConditionId(c.spell)
 	narrated := spellConditionNarratesStart(c, wardId)
 	if target := spellConditionTargetOf(c.target); target != nil {
-		target.QueueCondition(events.Condition{ConditionId: wardId, Source: "spell",
+		target.QueueCondition(events.Condition{ConditionId: wardId, Source: "spell", SpellId: c.spell.SpellId,
 			Triggers: duration, Magnitude: float64(shieldBonus), Caster: c.casterRef(), CastStart: narrated})
 	}
 	if narrated {

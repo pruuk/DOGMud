@@ -24,6 +24,7 @@ type Condition struct {
 	MobInstanceId int
 	ConditionId   int
 	Source        string // optional source such as spell,
+	SpellId       string // canonical spell id when applied by a spell door (touch plan 3g-2, D5)
 	// DurationMult scales how long the condition lasts. 0 or 1 means the authored
 	// duration; anything else scales TriggersLeft, as Character.AddConditionScaled
 	// does. Carried on the event so scaled applications still travel the one

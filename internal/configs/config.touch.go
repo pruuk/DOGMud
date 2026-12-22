@@ -22,11 +22,19 @@ type Touch struct {
 	// spec D39; default 20). Non-expiring blocks (menu open, asleep, queue
 	// full) pause this counter.
 	TriggerWindowRounds ConfigInt `yaml:"TriggerWindowRounds"`
+	// RenewOfferRounds is how many server rounds a dropped buff remains
+	// offered on the touch deck as a renew shortcut before expiring (plan
+	// 3g-2, spec D6/D35; default 15).
+	RenewOfferRounds ConfigInt `yaml:"RenewOfferRounds"`
 }
 
 // defaultTriggerWindowRounds is the shipped staleness window for queued
 // triggers (spec D39).
 const defaultTriggerWindowRounds = 20
+
+// defaultRenewOfferRounds is the shipped lifetime for dropped-buff renew
+// offers on the touch deck (spec D6/D35).
+const defaultRenewOfferRounds = 15
 
 // defaultCombatMoveOrder is the shipped order (config.yaml
 // Touch.CombatMoveOrder, plan 3c K6): Fire first for a bow, then the
@@ -58,6 +66,9 @@ func (t *Touch) Validate() {
 	t.CombatMoveOrder = clean
 	if t.TriggerWindowRounds <= 0 {
 		t.TriggerWindowRounds = defaultTriggerWindowRounds
+	}
+	if t.RenewOfferRounds <= 0 {
+		t.RenewOfferRounds = defaultRenewOfferRounds
 	}
 }
 

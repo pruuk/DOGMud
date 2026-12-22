@@ -82,3 +82,23 @@ func TestTouch_TriggerWindowRoundsDefaultAndShipped(t *testing.T) {
 	require.Equal(t, ConfigInt(6), shipped.Balance.AssessCooldownRounds,
 		"config.yaml must explicitly set Balance.AssessCooldownRounds")
 }
+
+func TestTouch_RenewOfferRoundsDefaultAndShipped(t *testing.T) {
+	cfg, err := loadConfig([]byte("Server:\n  MudName: test\n"))
+	require.NoError(t, err)
+	require.Equal(t, ConfigInt(0), cfg.Touch.RenewOfferRounds)
+	cfg.Validate()
+	require.Equal(t, ConfigInt(defaultRenewOfferRounds), cfg.Touch.RenewOfferRounds)
+	require.Equal(t, ConfigInt(15), cfg.Touch.RenewOfferRounds)
+
+	tc := Touch{RenewOfferRounds: -3}
+	tc.Validate()
+	require.Equal(t, ConfigInt(15), tc.RenewOfferRounds)
+
+	raw, err := os.ReadFile(repoFile(t, "_datafiles", "config.yaml"))
+	require.NoError(t, err)
+	shipped, err := loadConfig(raw)
+	require.NoError(t, err)
+	require.Equal(t, ConfigInt(15), shipped.Touch.RenewOfferRounds,
+		"config.yaml must explicitly set Touch.RenewOfferRounds")
+}

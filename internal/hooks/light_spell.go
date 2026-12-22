@@ -71,7 +71,11 @@ type spellConditionTarget interface {
 // (events.Condition.CastStart).
 func applySpellCondition(target spellConditionTarget, spellData *spells.SpellData, caster *characters.Character, conditionId int,
 	casterRef state.ActorRef, castStart, crit bool) {
-	evt := events.Condition{ConditionId: conditionId, Source: "spell", Caster: casterRef, CastStart: castStart, CasterCrit: crit}
+	spellId := ""
+	if spellData != nil {
+		spellId = spellData.SpellId
+	}
+	evt := events.Condition{ConditionId: conditionId, Source: "spell", SpellId: spellId, Caster: casterRef, CastStart: castStart, CasterCrit: crit}
 	if mag, ok := shroudSpellApplication(spellData, caster, conditionId); ok {
 		evt.Magnitude = mag
 	} else if mag, trig, ok := magnitudeSpellApplication(spellData, caster, conditionId); ok {

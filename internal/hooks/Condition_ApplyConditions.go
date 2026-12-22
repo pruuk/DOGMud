@@ -131,8 +131,9 @@ func ApplyConditions(e events.Event) events.ListenerReturn {
 	}
 
 	// The record remembers who applied it and from what, on every door
-	// (messaging M6 slice 1, section 1): the newest application owns it.
-	targetChar.Conditions.Stamp(evt.ConditionId, evt.Source, evt.Caster)
+	// (messaging M6 slice 1, section 1; touch plan 3g-2, D5): the newest
+	// application owns it.
+	targetChar.Conditions.Stamp(evt.ConditionId, evt.Source, evt.SpellId, evt.Caster)
 
 	// Sleeping and the quit timer (condition 0) close an open menu (#375).
 	if evt.UserId > 0 {

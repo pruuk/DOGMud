@@ -513,10 +513,14 @@ func TestActRemoveCondition_RemovesConditionFromUser(t *testing.T) {
 		t.Fatalf("expected Success, got %v", result)
 	}
 
-	// RemoveCondition sets TriggersLeft=0 (Expired). GetConditions filters expired
-	// out, so a zero-length result confirms the removal contract.
+	// RemoveCondition sets TriggersLeft=0 (Expired) and NoRenew=true (D4).
+	// GetConditions filters expired out, so a zero-length result confirms the
+	// removal contract, and inspecting List directly confirms NoRenew.
 	if got := user.Character.GetConditions(100); len(got) != 0 {
 		t.Errorf("expected 0 active conditions with id 100 after remove, got %d", len(got))
+	}
+	if len(user.Character.Conditions.List) != 1 || !user.Character.Conditions.List[0].NoRenew {
+		t.Errorf("expected actRemoveCondition to set NoRenew=true (D4), got %+v", user.Character.Conditions.List)
 	}
 
 	// Nil user → Failure.
