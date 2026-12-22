@@ -146,15 +146,13 @@ func (u *UserRecord) SetTick(t UserTick) (UserTick, error) {
 		u.Ticks[at] = t
 		return t, nil
 	}
-	if t.Id == 0 {
-		maxId := 0
-		for _, ex := range u.Ticks {
-			if ex.Id > maxId {
-				maxId = ex.Id
-			}
+	maxId := 0
+	for _, ex := range u.Ticks {
+		if ex.Id > maxId {
+			maxId = ex.Id
 		}
-		t.Id = maxId + 1
 	}
+	t.Id = maxId + 1
 	u.Ticks = append(u.Ticks, t)
 	return t, nil
 }
@@ -234,15 +232,13 @@ func (u *UserRecord) SetTrigger(t UserTrigger) (UserTrigger, error) {
 		u.Triggers[at] = t
 		return t, nil
 	}
-	if t.Id == 0 {
-		maxId := 0
-		for _, ex := range u.Triggers {
-			if ex.Id > maxId {
-				maxId = ex.Id
-			}
+	maxId := 0
+	for _, ex := range u.Triggers {
+		if ex.Id > maxId {
+			maxId = ex.Id
 		}
-		t.Id = maxId + 1
 	}
+	t.Id = maxId + 1
 	u.Triggers = append(u.Triggers, t)
 	return t, nil
 }
@@ -253,7 +249,7 @@ func (u *UserRecord) SetTrigger(t UserTrigger) (UserTrigger, error) {
 // when already present, and validates against triggerFits caps before appending.
 func (u *UserRecord) EnsureSourcedTrigger(t UserTrigger) (UserTrigger, bool, error) {
 	if t.Source == `` {
-		return UserTrigger{}, false, ErrAutomationTooLong
+		return UserTrigger{}, false, ErrAutomationInvalidSource
 	}
 	t.Pattern = ``
 	for _, ex := range u.Triggers {

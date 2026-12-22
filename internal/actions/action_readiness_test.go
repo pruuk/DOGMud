@@ -7,6 +7,8 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/combatvocab"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/spells"
+	"github.com/GoMudEngine/GoMud/internal/state"
+	"github.com/GoMudEngine/GoMud/internal/state/activity"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -505,4 +507,15 @@ func TestAutomationReadiness_GatesMenuAsleepAndActing(t *testing.T) {
 	require.Equal(t, ActionDeferred, res.Status)
 	require.Equal(t, "asleep", res.Reason)
 	require.True(t, res.PauseStaleness)
+
+	// Acting (casting/crafting) on an awake player -> deferred for ordinary commands too (BAR A-010).
+	u2 := users.NewTestUser(704, "actor", "Actor", 70401)
+	u2.Character.Activity = activity.NewMachine()
+	require.NoError(t, u2.Character.Activity.TransitionToCasting(
+		activity.CastingData{SpellId: "ward", ConvictionSpent: 1, FoldsNeeded: 2},
+		state.TransitionReason{Trigger: activity.TriggerCastBegin}))
+	resBusy := AutomationReadiness(NewUserActorInRoom(u2, nil), "look")
+	require.Equal(t, ActionDeferred, resBusy.Status)
+	require.Equal(t, "busy", resBusy.Reason)
+	require.False(t, resBusy.PauseStaleness)
 }

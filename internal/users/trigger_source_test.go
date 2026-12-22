@@ -23,10 +23,10 @@ func TestTrigger_SetTriggerEnforcesServerOwnedSourceAndKey(t *testing.T) {
 	require.Empty(t, created.Source)
 	require.Empty(t, created.Key)
 
-	// Create with unknown non-zero Id ALSO strips Source/Key (BAR A-004).
+	// Create with unknown non-zero/negative Id ALSO strips Source/Key and allocates a positive Id (BAR A-004, A-008).
 	forged, err := u.SetTrigger(UserTrigger{
-		Id:       99999,
-		Name:     "ForgedNonZero",
+		Id:       -5,
+		Name:     "ForgedNegative",
 		Pattern:  "hello",
 		ThenCmds: "say hi",
 		Enabled:  true,
@@ -34,8 +34,18 @@ func TestTrigger_SetTriggerEnforcesServerOwnedSourceAndKey(t *testing.T) {
 		Key:      "79",
 	})
 	require.NoError(t, err)
+	require.Greater(t, forged.Id, 0, "unknown/negative trigger Id must be reassigned to positive maxId+1")
 	require.Empty(t, forged.Source)
 	require.Empty(t, forged.Key)
+
+	// SetTick with negative Id also allocates positive maxId+1 (BAR A-008).
+	tk, err := u.SetTick(UserTick{Id: -3, Name: "T", Commands: "look", IntervalSec: 10, Enabled: true})
+	require.NoError(t, err)
+	require.Equal(t, 1, tk.Id)
+
+	// Empty Source returns ErrAutomationInvalidSource (BAR A-008).
+	_, _, err = u.EnsureSourcedTrigger(UserTrigger{Name: "NoSrc", ThenCmds: "look"})
+	require.ErrorIs(t, err, ErrAutomationInvalidSource)
 
 	// EnsureSourcedTrigger creates a sourced trigger, clears Pattern (P22), and deduplicates on (Source, Key).
 	src, dup, err := u.EnsureSourcedTrigger(UserTrigger{

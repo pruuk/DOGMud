@@ -3,9 +3,12 @@ package gmcp
 import (
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/keywords"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/skills"
+	"github.com/GoMudEngine/GoMud/internal/spells"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
 )
@@ -255,4 +258,34 @@ func TestActionTry_SeqPauseStalenessAndSpell(t *testing.T) {
 	require.Equal(t, 43, r.Seq)
 	require.Equal(t, "fired", r.Status)
 	require.False(t, r.PauseStaleness)
+
+	// Direct and aliased cast -> fired with resolved Spell on wire (BAR A-010).
+	t.Cleanup(spells.SeedSpellsForTest(map[string]*spells.SpellData{
+		"ward": {SpellId: "ward", Name: "Ward", Schools: []string{spells.SchoolEnhancement}},
+	}))
+	u.Character.SetSkill(string(skills.Spellcasting), 1)
+	u.Character.LearnSpell("ward")
+	u.Aliases = map[string]string{"w": "cast ward self"}
+
+	r = try(`{"id":7,"seq":44,"cmd":"cast ward self"}`)
+	require.NotNil(t, r)
+	require.Equal(t, "fired", r.Status)
+	require.Equal(t, "ward", r.Spell)
+
+	r = try(`{"id":7,"seq":45,"cmd":"w"}`)
+	require.NotNil(t, r)
+	require.Equal(t, "fired", r.Status)
+	require.Equal(t, "ward", r.Spell)
+
+	// Asleep -> deferred with PauseStaleness true (BAR A-010).
+	t.Cleanup(conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		15: {ConditionId: 15, Name: "Sleeping", TriggerCount: 1000000, Flags: []conditions.Flag{conditions.Sleeping}},
+	}))
+	require.NoError(t, u.Character.AddCondition(15, false))
+	r = try(`{"id":7,"seq":46,"cmd":"look"}`)
+	require.NotNil(t, r)
+	require.Equal(t, 46, r.Seq)
+	require.Equal(t, "deferred", r.Status)
+	require.Equal(t, "asleep", r.Reason)
+	require.True(t, r.PauseStaleness)
 }

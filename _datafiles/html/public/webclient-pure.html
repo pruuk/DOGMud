@@ -1233,9 +1233,10 @@
                 var m = (GMCPStructs["Char"] || {}).Mutation;
                 if (m && m.name) { mutationRevealEnqueue(m); }
             },
-            // Commands.State carries the cooldowns map, mode, round, and asleep — drain + death-clear here.
+            // Commands.List has no dedicated handler and falls back here; do NOT call
+            // onCommandsState() here or Commands.List settles login early and replays
+            // stale prior-session state on reconnect (CAR A-007).
             "Commands": function() {
-                actionQueueCtrl.onCommandsState(((GMCPStructs["Commands"] || {}).State) || {});
                 syncDeckMode();
             },
             "Commands.State": function() {
@@ -1930,6 +1931,9 @@
                     if (!qtrig) {
                         // Trigger deleted mid-queue — render with stored name only
                         qtrig = { id: qentry.triggerId, name: qentry.name, thenCmds: pendingCmds, enabled: true };
+                    } else {
+                        // Show remaining resolved commands for live queued triggers (CAR A-009).
+                        qtrig = { id: qtrig.id, name: qtrig.name, thenCmds: pendingCmds, enabled: qtrig.enabled };
                     }
                     list.appendChild(makeTriggerRow(qtrig, qi2 + 1));
                 }
@@ -1968,16 +1972,8 @@
         // Strip ANSI/escape sequences for trigger matching.
         function stripAnsi(s) { return String(s).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/\x1b\][^\x07]*\x07/g, ""); }
 
-        // Compile a "*"-wildcard pattern to a regex with capture groups.
-        // Escape every regex metacharacter EXCEPT "*", then turn "*" into a
-        // non-greedy capture group. Literal spaces stay literal (a pattern like
-        // "* tells you '*'" must match real spaces, and only the "*"s become
-        // $1..$n captures).
-        function compileTriggerPattern(pat) {
-            var esc = String(pat).replace(/[.+?^${}()|[\]\\]/g, "\\$&");
-            esc = esc.replace(/\*/g, "(.*?)");
-            try { return new RegExp(esc); } catch (e) { return null; }
-        }
+        // Single source of truth for wildcard compilation (static/js/actionqueue.js, CAR A-006).
+        var compileTriggerPattern = ActionQueue.compileTriggerPattern;
 
         function availablePct(cur, mx, reserved) {
             var avail = Math.max(1, (mx || 0) - (reserved || 0));
@@ -2065,18 +2061,19 @@
             isHeld: automationHeld,
             isInputQueueFull: function () { return inputQueueFull; },
             evalCondition: evalTriggerCondition,
-            compilePattern: compileTriggerPattern,
         });
 
         function drainQueue() { actionQueueCtrl.drain(); }
         function clearActionQueue() { actionQueueCtrl.clearQueue(); }
         function runTriggers(line, nowMs) { actionQueueCtrl.runTriggers(line, nowMs); }
 
-        // Disconnect: stop every timer, empty the queue, and wait for the next
-        // session's Char.Automation before anything runs again (#375).
+        // Disconnect: stop every timer, empty the queue, clear stale Commands
+        // state, and wait for the next session's Char.Automation before anything
+        // runs again (#375, CAR A-007).
         function stopAutomation() {
             menuOpen = false;
             automationReady = false;
+            if (GMCPStructs["Commands"]) delete GMCPStructs["Commands"];
             actionQueueCtrl.reset();
         }
 
@@ -2226,7 +2223,6 @@
 
         // Render once on load (empty state until GMCP arrives)
         renderAutomation();
-        rebuildTickTimers();
 
         // Safety drain — fires even if the Commands GMCP nudge doesn't arrive
         // (e.g. cooldown freed between heartbeats).

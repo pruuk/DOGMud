@@ -14,9 +14,9 @@
     var INFLIGHT_TIMEOUT_MS = 5000;
     var LOGIN_SETTLE_MS = 2500;
 
-    function substituteCaptures(cmds, caps) {
+    function substituteCaptures(cmd, caps) {
         caps = caps || [];
-        return String(cmds || "").replace(/\$([0-9])/g, function (_, d) {
+        return String(cmd || "").replace(/\$([0-9])/g, function (_, d) {
             return caps[parseInt(d, 10)] || "";
         });
     }
@@ -31,13 +31,28 @@
         return out;
     }
 
-    function defaultCompilePattern(pattern) {
+    // Split rawCmds on ';' FIRST, then substitute $0..$9 captures per command
+    // so untrusted captures containing ';' can never inject extra commands (CAR A-002).
+    function resolveTriggerCommands(rawCmds, caps) {
+        var parts = parseCommands(rawCmds);
+        var out = [];
+        for (var i = 0; i < parts.length; i++) {
+            var resolved = substituteCaptures(parts[i], caps).trim();
+            if (resolved) out.push(resolved);
+        }
+        return out;
+    }
+
+    // Compile a "*"-wildcard pattern to a regex with capture groups.
+    // Escape every regex metacharacter EXCEPT "*", then turn "*" into a
+    // non-greedy capture group (0+ chars, case-sensitive — single source of truth, CAR A-006).
+    function compileTriggerPattern(pattern) {
         if (!pattern) return null;
+        var escaped = String(pattern)
+            .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+            .replace(/\*/g, "(.*?)");
         try {
-            var escaped = String(pattern)
-                .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
-                .replace(/\*/g, "(.+?)");
-            return new RegExp(escaped, "i");
+            return new RegExp(escaped);
         } catch (e) {
             return null;
         }
@@ -50,7 +65,6 @@
         var isHeld = opts.isHeld || function () { return false; };
         var isInputQueueFull = opts.isInputQueueFull || function () { return false; };
         var evalCondition = opts.evalCondition || function () { return true; };
-        var compilePattern = opts.compilePattern || defaultCompilePattern;
         var now = opts.now || function () { return Date.now(); };
         var setTimer = opts.setTimer || function (fn, ms) { return setTimeout(fn, ms); };
         var clearTimer = opts.clearTimer || function (id) { clearTimeout(id); };
@@ -58,7 +72,7 @@
         var clearIntervalFn = opts.clearIntervalFn || function (id) { clearInterval(id); };
 
         var queue = [];
-        var inFlight = null;          // { seq, entry, cmdIdx, sentAt }
+        var inFlight = null;          // { seq, entry, cmdIdx, sentAt, superseded }
         var nextSeq = 0;
         var firedThisRound = false;
         var firedAt = 0;
@@ -71,7 +85,7 @@
         var triggerWindowRounds = DEFAULT_TRIGGER_WINDOW_ROUNDS;
         var triggers = [];
         var triggerLastFire = {};
-        var rearm = null;             // { triggerId, ref, name, spell, cmds, failedIdx, age }
+        var rearm = null;             // { entry, triggerId, ref, name, spell, cmds, failedIdx, age }
         var tickTimers = {};
         var tickTimersSig = "";
 
@@ -174,13 +188,12 @@
                 var t = triggers[i];
                 // P22: sourced triggers never fire on text, and empty patterns never match.
                 if (!t.enabled || t.source || !t.pattern) continue;
-                var re = compilePattern(t.pattern);
+                var re = compileTriggerPattern(t.pattern);
                 if (!re) continue;
                 var m = re.exec(line);
                 if (!m) continue;
                 var ok = evalCondition(t.condition, m);
-                var rawCmds = ok ? t.thenCmds : t.elseCmds;
-                var cmds = parseCommands(substituteCaptures(rawCmds, m));
+                var cmds = resolveTriggerCommands(ok ? t.thenCmds : t.elseCmds, m);
                 // Do not stamp cooldown or enqueue when resolved commands are empty.
                 if (!cmds.length) continue;
                 if (triggerLastFire[t.id] && (ts - triggerLastFire[t.id]) < TRIGGER_MIN_INTERVAL_MS) continue;
@@ -198,7 +211,7 @@
         function enqueueEventTrigger(t, ref, caps) {
             if (!automationReady || !t || !t.enabled) return false;
             var ok = evalCondition(t.condition, caps || []);
-            var cmds = parseCommands(substituteCaptures(ok ? t.thenCmds : t.elseCmds, caps || []));
+            var cmds = resolveTriggerCommands(ok ? t.thenCmds : t.elseCmds, caps || []);
             if (!cmds.length) return false;
             return enqueue({
                 triggerId: t.id,
@@ -212,7 +225,7 @@
         function testFireTrigger(t) {
             if (!t) return false;
             var ok = evalCondition(t.condition, []);
-            var cmds = parseCommands(substituteCaptures(ok ? t.thenCmds : t.elseCmds, []));
+            var cmds = resolveTriggerCommands(ok ? t.thenCmds : t.elseCmds, []);
             if (!cmds.length) return false;
             return enqueue({
                 triggerId: t.id,
@@ -224,6 +237,8 @@
         }
 
         function drain() {
+            // Do not arm the login-settle timer on an empty idle queue (CAR A-005).
+            if (!queue.length) return;
             if (!loginSettled) {
                 if (!settleTimer) {
                     settleTimer = setTimer(function () {
@@ -239,11 +254,13 @@
 
             if (inFlight) {
                 if ((now() - inFlight.sentAt) < INFLIGHT_TIMEOUT_MS) return;
-                var timedOut = inFlight.entry;
+                var timedOut = inFlight;
                 inFlight = null;
-                timedOut.headRounds++;
-                if (timedOut.headRounds >= triggerWindowRounds) {
-                    removeEntry(timedOut);
+                if (!timedOut.superseded) {
+                    timedOut.entry.headRounds++;
+                    if (timedOut.entry.headRounds >= triggerWindowRounds) {
+                        removeEntry(timedOut.entry);
+                    }
                 }
                 onChange();
             }
@@ -258,7 +275,7 @@
                 return;
             }
             var seq = ++nextSeq;
-            inFlight = { seq: seq, entry: entry, cmdIdx: entry.cmdIdx, sentAt: now() };
+            inFlight = { seq: seq, entry: entry, cmdIdx: entry.cmdIdx, sentAt: now(), superseded: false };
             sendTry({ id: entry.triggerId, seq: seq, cmd: cmd });
         }
 
@@ -272,13 +289,28 @@
             }
             var entry = inFlight.entry;
             var cmdIdx = inFlight.cmdIdx;
+            var superseded = inFlight.superseded;
             inFlight = null;
+
+            // If onInterrupted rewound this entry while its next step was in flight,
+            // preserve round pacing without mutating or removing the rewound entry (CAR A-003).
+            if (superseded) {
+                if (r.status === "fired" || r.status !== "rejected") {
+                    firedThisRound = true;
+                    firedAt = now();
+                } else {
+                    drain();
+                }
+                onChange();
+                return;
+            }
 
             if (r.status === "fired") {
                 firedThisRound = true;
                 firedAt = now();
                 if (r.spell) {
                     rearm = {
+                        entry: entry,
                         triggerId: entry.triggerId,
                         ref: entry.ref,
                         name: entry.name,
@@ -363,9 +395,12 @@
                 rearm = null;
                 return;
             }
-            var existing = findEntry(rearm.triggerId, rearm.ref);
-            if (existing) {
-                // Multi-command ; chain still queued: rewind to the interrupted step and promote to front.
+            // Match by object identity (never findEntry) so sibling trigger invocations are never clobbered (CAR A-003).
+            if (rearm.entry && queue.indexOf(rearm.entry) >= 0) {
+                var existing = rearm.entry;
+                if (inFlight && inFlight.entry === existing) {
+                    inFlight.superseded = true;
+                }
                 removeEntry(existing);
                 existing.cmdIdx = rearm.failedIdx;
                 existing.headRounds = 0;
@@ -434,14 +469,19 @@
             getQueue: function () { return queue; },
             isInFlight: function () { return inFlight !== null; },
             isReady: function () { return automationReady; },
+            isLoginSettled: function () { return loginSettled; },
             getTriggerWindowRounds: function () { return triggerWindowRounds; },
         };
     }
 
     return {
         createActionQueue: createActionQueue,
+        compileTriggerPattern: compileTriggerPattern,
         substituteCaptures: substituteCaptures,
         parseCommands: parseCommands,
+        resolveTriggerCommands: resolveTriggerCommands,
         DEFAULT_TRIGGER_WINDOW_ROUNDS: DEFAULT_TRIGGER_WINDOW_ROUNDS,
+        QUEUE_CAP: QUEUE_CAP,
+        LOGIN_SETTLE_MS: LOGIN_SETTLE_MS,
     };
 }));

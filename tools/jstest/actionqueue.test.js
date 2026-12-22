@@ -293,3 +293,94 @@ describe("ActionQueue (plan 3g-1)", () => {
         assert.equal(h.q.isReady(), false);
     });
 });
+
+describe("ActionQueue CAR regressions (A-002 through A-006)", () => {
+    it("prevents command injection when wildcard captures contain semicolons (CAR A-002)", () => {
+        const h = makeHarness();
+        h.settle(10);
+        h.q.syncAutomation({
+            triggers: [
+                { id: 1, name: "Reply", pattern: "* tells you '*'", thenCmds: "reply $2", enabled: true, queueMode: "back" },
+            ],
+        });
+        h.q.runTriggers("Attacker tells you 'hi;drop all;quit'", 1000);
+        assert.equal(h.q.getQueue().length, 1);
+        assert.deepEqual(h.q.getQueue()[0].cmds, ["reply hi;drop all;quit"],
+            "semicolons inside $2 capture must NOT split into extra commands");
+    });
+
+    it("handles onInterrupted while next ; step is inFlight without clobbering or double-dispatching (CAR A-003)", () => {
+        const h = makeHarness();
+        h.settle(10);
+        h.q.syncAutomation({ triggerWindowRounds: 5, triggers: [] });
+
+        h.q.enqueue({ triggerId: 2, ref: "corpse!1", name: "Chain", cmds: ["w", "assess corpse!1"], front: false });
+        h.q.onActionResult({ id: 2, seq: h.sent[0].seq, status: "fired", spell: "ward" });
+
+        // Round 11: step 1 ("assess corpse!1") goes inFlight.
+        h.q.onCommandsState({ mode: "combat", round: 11 });
+        assert.equal(h.sent.length, 2);
+        const seqStep1 = h.sent[1].seq;
+
+        // Interrupt arrives while step 1 is inFlight -> rewinds cmdIdx to 0, marks inFlight superseded, does NOT double-dispatch.
+        h.q.onInterrupted({ spell: "ward" });
+        assert.equal(h.sent.length, 2, "must not double-dispatch in same round while old Try is in flight");
+        assert.equal(h.q.getQueue().length, 1);
+        assert.equal(h.q.getQueue()[0].cmdIdx, 0);
+
+        // Old step 1 result arrives ("fired") -> superseded, so entry stays at cmdIdx 0 and is NOT removed!
+        h.q.onActionResult({ id: 2, seq: seqStep1, status: "fired" });
+        assert.equal(h.q.getQueue().length, 1);
+        assert.equal(h.q.getQueue()[0].cmdIdx, 0);
+
+        // Next round re-sends "w".
+        h.q.onCommandsState({ mode: "combat", round: 12 });
+        assert.equal(h.sent[2].cmd, "w");
+    });
+
+    it("does not arm login-settle timer on an empty idle queue, and settles via 2.5s timer when queued (CAR A-005)", () => {
+        const h = makeHarness();
+        h.q.drain();
+        assert.equal(h.timers.size, 0, "empty idle queue must NOT arm settleTimer");
+        assert.equal(h.q.isLoginSettled(), false);
+
+        // Once an entry is enqueued before Commands.State, settleTimer arms and fires after 2.5s.
+        h.q.enqueue({ triggerId: 1, name: "Ward", cmds: ["cast ward self"], front: false });
+        assert.equal(h.sent.length, 0, "held until login settles");
+        assert.equal(h.timers.size, 1);
+        for (const { fn } of h.timers.values()) fn();
+        assert.equal(h.q.isLoginSettled(), true);
+        assert.equal(h.sent.length, 1);
+    });
+
+    it("enforces QUEUE_CAP, clears on mode===dead, and expires at headRounds>=triggerWindowRounds (CAR A-004)", () => {
+        const h = makeHarness();
+        h.settle(10);
+        h.q.syncAutomation({ triggerWindowRounds: 2, triggers: [] });
+        h.setHeld(true);
+        for (let i = 1; i <= 12; i++) {
+            h.q.enqueue({ triggerId: i, name: "T" + i, cmds: ["look"], front: false });
+        }
+        assert.equal(h.q.getQueue().length, AQ.QUEUE_CAP, "queue capped at QUEUE_CAP");
+
+        // Death clears queue.
+        h.q.onCommandsState({ mode: "dead", round: 11 });
+        assert.equal(h.q.getQueue().length, 0);
+
+        // Staleness expiry at triggerWindowRounds == 2.
+        h.setHeld(false);
+        h.q.onCommandsState({ mode: "exploration", round: 12 });
+        h.q.enqueue({ triggerId: 99, name: "Slow", cmds: ["cast ward self"], front: false });
+        h.q.onActionResult({ id: 99, seq: h.sent[h.sent.length - 1].seq, status: "deferred", reason: "cooldown" });
+        assert.equal(h.q.getQueue().length, 1);
+        h.q.onCommandsState({ mode: "exploration", round: 13 });
+        h.q.onActionResult({ id: 99, seq: h.sent[h.sent.length - 1].seq, status: "deferred", reason: "cooldown" });
+        assert.equal(h.q.getQueue().length, 0, "dropped after 2 deferred rounds");
+    });
+
+    it("uses single case-sensitive (.*?) wildcard compiler matching edge-of-line patterns (CAR A-006)", () => {
+        const re = AQ.compileTriggerPattern("*You are hungry*");
+        assert.ok(re.test("You are hungry"), "leading/trailing * matches 0 chars");
+        assert.equal(re.test("you are hungry"), false, "case-sensitive match");
+    });
+});

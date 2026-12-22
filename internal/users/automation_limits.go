@@ -24,6 +24,8 @@ var (
 	// ErrAutomationTooManyCommands: a command chain (a tick's commands, a
 	// trigger's then or else commands) holding more than MaxCommandChain.
 	ErrAutomationTooManyCommands = errors.New(`automation: too many commands in a chain`)
+	// ErrAutomationInvalidSource: EnsureSourcedTrigger called with empty Source.
+	ErrAutomationInvalidSource = errors.New(`automation: source is required`)
 )
 
 // MaxCommandChain is the most commands one chain may hold: a macro, a tick,
