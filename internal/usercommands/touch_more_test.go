@@ -442,12 +442,18 @@ func TestMore_AsleepListsNothingFromTheRoom(t *testing.T) {
 	wide := connections.DeckReport{Reported: true, Rows: 2, Cols: 9, Reserved: []int{}, Touch: true}
 	walkMore := func(ctx *buttons.Context) (roomLines, lines []string) {
 		buttons.Walk(ctx, func(v buttons.Visit) {
-			if v.Root != buttons.RoleMore || v.Item == nil {
+			if v.Root != buttons.RoleMore && v.Root != buttons.CellHint {
 				return
 			}
-			lines = append(lines, v.Item.Line)
-			if v.Item.Ref != `` {
-				roomLines = append(roomLines, v.Item.Line)
+			if v.Item != nil {
+				lines = append(lines, v.Item.Line)
+				if v.Item.Ref != `` {
+					roomLines = append(roomLines, v.Item.Line)
+				}
+				return
+			}
+			if res := v.Press(false); res.OK {
+				lines = append(lines, res.Line)
 			}
 		})
 		return roomLines, lines
