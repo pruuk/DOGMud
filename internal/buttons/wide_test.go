@@ -1,6 +1,7 @@
 package buttons
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/connections"
@@ -224,4 +225,363 @@ func TestWide_RefreshStayResetsToTopAtTopDepth(t *testing.T) {
 	ref, ok = RefreshStay(ctx.Fresh())
 	require.True(t, ok)
 	require.True(t, ref.Reset, "emptied TopDepth==1 stay level must Reset to Top")
+}
+
+// moreMenus registers RoleMore with the levels of m (keyed by path).
+func moreMenus(t *testing.T, build func(ctx *Context, path string) (LevelFace, bool)) {
+	t.Helper()
+	t.Cleanup(RegisterForTest(FuncProvider{
+		SlotName:  RoleMore,
+		FaceFunc:  func(*Context) (Face, bool) { return Face{Label: `More`, Opens: true}, true },
+		LevelFunc: func(ctx *Context, d Descriptor) (LevelFace, bool) { return build(ctx, strings.Join(d.Path, `/`)) },
+	}))
+}
+
+func topByCell(top Top) map[int]Button {
+	out := map[int]Button{}
+	for _, b := range top.Top {
+		out[b.Cell] = b
+	}
+	return out
+}
+
+func findTopLabel(top Top, label string) (Button, bool) {
+	for _, b := range top.Top {
+		if b.Label == label {
+			return b, true
+		}
+	}
+	return Button{}, false
+}
+
+func TestWide_ExtraCellsRowMajorAndReserved(t *testing.T) {
+	require.Nil(t, extraCells(upright))
+	require.Nil(t, extraCells(sideways))
+	// 8x2: row 0 cols 6,7 -> 6,7; row 1 cols 6,7 -> 14,15
+	require.Equal(t, []int{6, 7, 14, 15}, extraCells(wideDeck(8)))
+	// Reserved cells (e.g. Menu at bottom-right cell 15, plus 6) are skipped.
+	require.Equal(t, []int{7, 14}, extraCells(wideDeck(8, 6, 15)))
+}
+
+func TestWide_PromotionOrderUnlistedFallbackAndMoreBlank(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	moreMenus(t, func(_ *Context, path string) (LevelFace, bool) {
+		switch path {
+		case ``:
+			// Intentionally out of R8 order plus an unlisted item "custom" and Hint.
+			return LevelFace{Items: []Item{
+				{Key: GroupHelp, Label: `Help`, Line: `help`, LongSub: GroupHelp},
+				{Key: `custom`, Label: `Custom`, Line: `custom`},
+				{Key: GroupHint, Label: `Hint`, Line: `hint`},
+				group(GroupStealth),
+				group(GroupCharacter),
+				group(GroupRecover),
+			}}, true
+		case GroupCharacter:
+			return LevelFace{Items: []Item{act(`status`), act(`skills`), act(`bounties`)}}, true
+		case GroupRecover:
+			return LevelFace{Items: []Item{act(`rest`), act(`sleep`), act(`eat`)}}, true
+		case GroupStealth:
+			return LevelFace{Items: []Item{act(`sneak`), act(`hood`), act(`shadow`)}}, true
+		case GroupHelp:
+			return LevelFace{Items: []Item{act(`basics`)}}, true
+		}
+		return LevelFace{}, false
+	})
+
+	// 10x2 has 8 extra cells: row 0 = 6,7,8,9; row 1 = 16,17,18,19.
+	// 6 items total: Character, Recover, Stealth, Help, Custom (unlisted before Hint), Hint.
+	// All fit -> More at (1, 5) = cell 15 must be blank!
+	ctx := ctxFor(viewer, room, wideDeck(10))
+	top := BuildTop(ctx)
+	byCell := topByCell(top)
+	require.Equal(t, GroupCharacter, byCell[6].Label)
+	require.Equal(t, GroupRecover, byCell[7].Label)
+	require.Equal(t, GroupStealth, byCell[8].Label)
+	require.Equal(t, `Help`, byCell[9].Label)
+	require.Equal(t, `Custom`, byCell[16].Label)
+	require.Equal(t, `Hint`, byCell[17].Label)
+	_, hasMore := byCell[15] // (1, 5) on 10-col deck
+	require.False(t, hasMore, "More must be omitted when all items fit")
+
+	// Help tap runs `help`; Help long-press opens Help level with Back == nil.
+	helpBtn := byCell[9]
+	require.True(t, helpBtn.Long)
+	require.True(t, helpBtn.LongOpens)
+	require.False(t, helpBtn.Opens)
+	pr := Press(ctx.Fresh(), helpBtn.Id, false)
+	require.True(t, pr.OK)
+	require.Equal(t, `help`, pr.Line)
+	openHelp := Open(ctx.Fresh(), helpBtn.Id, 1, true)
+	require.False(t, openHelp.Reset)
+	require.Nil(t, openHelp.Level.Back)
+	require.Equal(t, []string{`basics`}, labelsOf(openHelp.Level))
+
+	// 7x2 has 2 extra cells: row 0 = 6, row 1 = 13.
+	// Only Character (6) and Recover (13) fit; More at (1, 5) = cell 12 stays and holds only remaining items.
+	ctx7 := ctxFor(viewer, room, wideDeck(7))
+	top7 := BuildTop(ctx7)
+	byCell7 := topByCell(top7)
+	require.Equal(t, GroupCharacter, byCell7[6].Label)
+	require.Equal(t, GroupRecover, byCell7[13].Label)
+	moreBtn, hasMore7 := byCell7[12]
+	require.True(t, hasMore7, "More must remain when items overflow")
+	moreLv := Open(ctx7.Fresh(), moreBtn.Id, 2, false)
+	require.False(t, moreLv.Reset)
+	// Disjoint: Character and Recover are NOT in More; Stealth, Custom, Hint, Help remain.
+	moreLabels := labelsOf(moreLv.Level)
+	require.NotContains(t, moreLabels, GroupCharacter)
+	require.NotContains(t, moreLabels, GroupRecover)
+	require.Contains(t, moreLabels, GroupStealth)
+	require.Contains(t, moreLabels, `Custom`)
+	require.Contains(t, moreLabels, `Hint`)
+	require.Contains(t, moreLabels, `Help`)
+}
+
+func TestWide_TopDeckOneItemRollUpAndTwoItemSplitAndFallback(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	stealthItems := []Item{act(`sneak`)}
+	moreMenus(t, func(_ *Context, path string) (LevelFace, bool) {
+		switch path {
+		case ``:
+			return LevelFace{Items: []Item{group(GroupCharacter), group(GroupStealth), {Key: GroupHint, Label: `Hint`, Line: `hint`}}}, true
+		case GroupCharacter:
+			return LevelFace{Items: []Item{act(`status`), act(`skills`), act(`bounties`)}}, true
+		case GroupStealth:
+			return LevelFace{Items: stealthItems}, true
+		}
+		return LevelFace{}, false
+	})
+
+	// 7x2 (2 extra cells: 6, 13):
+	// Case 1: Stealth has 1 item (sneak) -> #1044 rolls up to `sneak` at cell 13, Hint stays in More.
+	ctx7 := ctxFor(viewer, room, wideDeck(7))
+	top1 := BuildTop(ctx7)
+	sneakBtn, ok := findTopLabel(top1, `sneak`)
+	require.True(t, ok, "1-item Stealth rolls up onto top deck")
+	require.Equal(t, 13, sneakBtn.Cell)
+	require.Equal(t, `sneak`, Press(ctx7.Fresh(), sneakBtn.Id, false).Line)
+
+	// Case 2: Stealth grows to 2 items (sneak, hood) on 7x2 -> only 1 cell left (cell 13), so falls back to 1 opening group button `stealth` with a NEW id (no parent-key aliasing!).
+	stealthItems = []Item{act(`sneak`), act(`hood`)}
+	top2 := BuildTop(ctx7.Fresh())
+	stealthBtn, ok := findTopLabel(top2, GroupStealth)
+	require.True(t, ok, "2-item group with 1 cell left falls back to 1 opening group button")
+	require.Equal(t, 13, stealthBtn.Cell)
+	require.True(t, stealthBtn.Opens)
+	require.NotEqual(t, sneakBtn.Id, stealthBtn.Id, "rolled-up child id must not alias parent group id")
+
+	// Case 3: On 8x2 (4 extra cells: 6, 7, 14, 15), 2-item Stealth splits into `sneak` (7) and `hood` (14), Hint takes 15, More is blank.
+	ctx8 := ctxFor(viewer, room, wideDeck(8))
+	top3 := BuildTop(ctx8)
+	byCell8 := topByCell(top3)
+	require.Equal(t, GroupCharacter, byCell8[6].Label)
+	require.Equal(t, `sneak`, byCell8[7].Label)
+	require.Equal(t, `hood`, byCell8[14].Label)
+	require.Equal(t, `Hint`, byCell8[15].Label)
+	_, hasMore := byCell8[13] // (1, 5) on 8-col deck
+	require.False(t, hasMore)
+	require.Equal(t, `sneak`, Press(ctx8.Fresh(), byCell8[7].Id, false).Line)
+	require.Equal(t, `hood`, Press(ctx8.Fresh(), byCell8[14].Id, false).Line)
+}
+
+func TestWide_PromotedOpenersDepth1AndDepth2HaveNoBack(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	recoverItems := []Item{pick(`eat`), pick(`quaff`)}
+	moreMenus(t, func(_ *Context, path string) (LevelFace, bool) {
+		switch path {
+		case ``:
+			return LevelFace{Items: []Item{group(GroupCharacter), group(GroupRecover)}}, true
+		case GroupCharacter:
+			return LevelFace{Items: []Item{pick(`titles`), act(`skills`), act(`bounties`)}}, true
+		case GroupCharacter + `/titles`:
+			return LevelFace{Items: []Item{act(`hero`)}}, true
+		case GroupRecover:
+			return LevelFace{Items: recoverItems}, true
+		case GroupRecover + `/eat`:
+			return LevelFace{Items: []Item{act(`bread`)}}, true
+		case GroupRecover + `/quaff`:
+			return LevelFace{Items: []Item{act(`tea`)}}, true
+		}
+		return LevelFace{}, false
+	})
+
+	ctx := ctxFor(viewer, room, wideDeck(10))
+	top := BuildTop(ctx)
+
+	// Depth-1 promoted group: Character opens with Back == nil; child `titles` has Back to character.
+	charBtn, ok := findTopLabel(top, GroupCharacter)
+	require.True(t, ok)
+	charLv := Open(ctx.Fresh(), charBtn.Id, 1, false)
+	require.False(t, charLv.Reset)
+	require.Nil(t, charLv.Level.Back)
+	titlesLv := Open(ctx.Fresh(), charLv.Level.Items[0].Id, 2, false)
+	require.False(t, titlesLv.Reset)
+	require.NotNil(t, titlesLv.Level.Back)
+	require.Equal(t, `Back to `+GroupCharacter, titlesLv.Level.Back.Aria)
+
+	// Depth-2 promoted flattened opener: `quaff` opens directly with Back == nil even if recover grows to 3 items.
+	quaffBtn, ok := findTopLabel(top, `quaff`)
+	require.True(t, ok)
+	require.True(t, quaffBtn.Opens)
+	quaffLv := Open(ctx.Fresh(), quaffBtn.Id, 3, false)
+	require.False(t, quaffLv.Reset)
+	require.Nil(t, quaffLv.Level.Back, "flattened top-deck opener must have Back == nil")
+	require.Equal(t, []string{`tea`}, labelsOf(quaffLv.Level))
+
+	// Even if recover grows to 3 items, TopDepth == 2 keeps Back == nil on quaff.
+	recoverItems = []Item{pick(`eat`), pick(`quaff`), act(`rest`)}
+	mu.Lock()
+	quaffDesc := heldBy[viewer.UserId].level.desc
+	mu.Unlock()
+	_, hasBack := backOf(ctx.Fresh(), quaffDesc)
+	require.False(t, hasBack)
+}
+
+func TestWide_AsleepCellHintDedupAndPreBuildTopLiveValidation(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	cellHintActive := true
+	t.Cleanup(RegisterForTest(FuncProvider{
+		SlotName: CellHint,
+		KindName: `hint`,
+		FaceFunc: func(*Context) (Face, bool) {
+			if !cellHintActive {
+				return Face{}, false
+			}
+			return Face{Label: `Hint`, Key: `hint`}, true
+		},
+		LineFunc: func(*Context, bool) (string, bool) { return `hint`, true },
+	}))
+	moreMenus(t, func(_ *Context, path string) (LevelFace, bool) {
+		switch path {
+		case ``:
+			return LevelFace{Items: []Item{
+				group(GroupCharacter),
+				group(GroupStealth),
+				{Key: GroupHint, Label: `Hint`, Line: `hint`},
+			}}, true
+		case GroupCharacter:
+			return LevelFace{Items: []Item{act(`status`), act(`skills`), act(`bounties`)}}, true
+		case GroupStealth:
+			return LevelFace{Items: []Item{act(`sneak`), act(`hood`)}}, true
+		}
+		return LevelFace{}, false
+	})
+
+	// Awake on 10x2: Sneak is promoted to top deck.
+	ctxAwake := ctxFor(viewer, room, wideDeck(10))
+	topAwake := BuildTop(ctxAwake)
+	sneakBtn, ok := findTopLabel(topAwake, `sneak`)
+	require.True(t, ok)
+
+	// Player falls asleep BEFORE BuildTop runs: pressing sneak must be refused by live wideResolve!
+	putToSleep(t, viewer)
+	ctxAsleep := ctxFor(viewer, room, wideDeck(10))
+	require.Equal(t, StateAsleep, ctxAsleep.State)
+	require.False(t, Press(ctxAsleep.Fresh(), sneakBtn.Id, false).OK, "pre-BuildTop asleep press on Stealth must be refused")
+
+	// Asleep BuildTop with CellHint active at (0, 5): Hint is NOT duplicated in cols 6+, Stealth is absent (R22), More is blank.
+	topAsleep1 := BuildTop(ctxAsleep.Fresh())
+	hintCount := 0
+	for _, b := range topAsleep1.Top {
+		if b.Label == `Hint` {
+			hintCount++
+			require.Equal(t, 5, b.Cell, "asleep Hint sits at CellHint (0, 5)")
+		}
+		require.NotEqual(t, `sneak`, b.Label)
+		require.NotEqual(t, `hood`, b.Label)
+		require.NotEqual(t, GroupStealth, b.Label)
+	}
+	require.Equal(t, 1, hintCount, "asleep CellHint must not duplicate Hint onto cols 6+")
+	_, hasMore1 := topByCell(topAsleep1)[15]
+	require.False(t, hasMore1, "asleep More is blank when Character fits and CellHint covers Hint")
+
+	// Asleep BuildTop with CellHint inactive: Hint promotes to col 6+ (cell 7) and More is still blank.
+	cellHintActive = false
+	topAsleep2 := BuildTop(ctxAsleep.Fresh())
+	byCell2 := topByCell(topAsleep2)
+	require.Equal(t, GroupCharacter, byCell2[6].Label)
+	require.Equal(t, `Hint`, byCell2[7].Label)
+	_, hasMore2 := byCell2[15]
+	require.False(t, hasMore2)
+}
+
+func TestWide_EvictsWideTopOnPhoneResize(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	moreMenus(t, func(_ *Context, path string) (LevelFace, bool) {
+		if path == `` {
+			return LevelFace{Items: []Item{{Key: GroupHint, Label: `Hint`, Line: `hint`}}}, true
+		}
+		return LevelFace{}, false
+	})
+
+	ctxWide := ctxFor(viewer, room, wideDeck(10))
+	hintBtn, ok := findTopLabel(BuildTop(ctxWide), `Hint`)
+	require.True(t, ok)
+
+	// Switch to upright phone deck -> BuildTop evicts wideTop.
+	_ = BuildTop(ctxFor(viewer, room, upright))
+	require.False(t, Press(ctxFor(viewer, room, upright), hintBtn.Id, false).OK)
+
+	// Switching back to wide issues a fresh id (old wide id was evicted, not resurrected).
+	hintBtn2, ok := findTopLabel(BuildTop(ctxWide.Fresh()), `Hint`)
+	require.True(t, ok)
+	require.NotEqual(t, hintBtn.Id, hintBtn2.Id)
+}
+
+func TestWide_CellContext3InSpareCombatCellAndWalk(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	startFight(t, viewer)
+	t.Cleanup(RegisterForTest(FuncProvider{
+		SlotName: CellContext3,
+		KindName: `contextual`,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: `Bash`, Key: `bash`}, true },
+		LineFunc: func(*Context, bool) (string, bool) { return `bash`, true },
+	}))
+	moreMenus(t, func(_ *Context, path string) (LevelFace, bool) {
+		switch path {
+		case ``:
+			return LevelFace{Items: []Item{group(GroupCharacter), {Key: GroupHint, Label: `Hint`, Line: `hint`}}}, true
+		case GroupCharacter:
+			return LevelFace{Items: []Item{act(`status`), act(`skills`), act(`bounties`)}}, true
+		}
+		return LevelFace{}, false
+	})
+
+	// 8x2 (4 extra cells: 6, 7, 14, 15): Character=6, Hint=7, CellContext3=14!
+	ctx8 := ctxFor(viewer, room, wideDeck(8))
+	top8 := BuildTop(ctx8)
+	byCell8 := topByCell(top8)
+	require.Equal(t, GroupCharacter, byCell8[6].Label)
+	require.Equal(t, `Hint`, byCell8[7].Label)
+	ctx3Btn := byCell8[14]
+	require.Equal(t, `Bash`, ctx3Btn.Label)
+	require.Equal(t, HomeShortcut, ctx3Btn.Home)
+	require.Equal(t, `bash`, Press(ctx8.Fresh(), ctx3Btn.Id, false).Line)
+
+	// On 7x2 (2 extra cells: 6, 13): Character=6, Hint=13 -> 0 spare cells, so old CellContext3 id is refused live!
+	ctx7 := ctxFor(viewer, room, wideDeck(7))
+	require.False(t, Press(ctx7, ctx3Btn.Id, false).OK, "CellContext3 press must be refused when no spare cell exists")
+
+	// Walk on 8x2 visits CellContext3 under Root==CellContext3 (HomeShortcut) and promoted More items under Root==RoleMore (HomeFixed).
+	var sawCtx3, sawHint, sawStatus bool
+	Walk(ctx8.Fresh(), func(v Visit) {
+		switch v.Button.Label {
+		case `Bash`:
+			sawCtx3 = true
+			require.Equal(t, CellContext3, v.Root)
+			require.Equal(t, HomeShortcut, v.RootHome)
+		case `Hint`:
+			sawHint = true
+			require.Equal(t, RoleMore, v.Root)
+			require.Equal(t, HomeFixed, v.RootHome)
+		case `status`:
+			sawStatus = true
+			require.Equal(t, RoleMore, v.Root)
+			require.Equal(t, HomeFixed, v.RootHome)
+		}
+	})
+	require.True(t, sawCtx3)
+	require.True(t, sawHint)
+	require.True(t, sawStatus)
 }

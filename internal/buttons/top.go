@@ -64,13 +64,27 @@ func BuildTop(ctx *Context) Top {
 	if forwardShows {
 		top.Top = append(top.Top, forward)
 	}
+	isWide := GridOf(ctx.Deck) == GridWide
+	var wideBtns []Button
+	showMore := true
+	if isWide {
+		wideBtns, showMore = wideTopButtons(ctx)
+	} else {
+		clearWideTop(ctx.User.UserId)
+	}
 	for _, slot := range topSlots {
 		if sideShown(ctx.State, slot) {
 			continue // sideButtons builds it: asked here, its id would be dropped every build (K29)
 		}
+		if isWide && (slot == CellContext3 || (slot == RoleMore && !showMore)) {
+			continue
+		}
 		if b, ok := providerButton(ctx, slot); ok {
 			top.Top = append(top.Top, b)
 		}
+	}
+	if len(wideBtns) > 0 {
+		top.Top = append(top.Top, wideBtns...)
 	}
 	slices.SortFunc(top.Top, func(a, b Button) int { return a.Cell - b.Cell })
 	top.Side = sideButtons(ctx)

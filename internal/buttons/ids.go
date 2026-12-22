@@ -16,7 +16,11 @@ import (
 type held struct {
 	roles     map[string]string
 	shortcuts map[string]shortcutIssue
-	level     *openLevel
+	// wideTop holds session ids for More items promoted onto a wide deck's
+	// extra columns, keyed by wideItemKey (plan 3b-3). Nil on phone sessions
+	// and cleared when BuildTop runs on a non-wide grid.
+	wideTop map[string]string
+	level   *openLevel
 	// expired is the level ExpireLevel last dropped, until another Open: a
 	// press on one of its items after a state change runs that item as
 	// the level would build it now (lookup, Press; owner ruling 2026-12-05).
@@ -93,6 +97,11 @@ func (h *held) holds(id string) bool {
 	}
 	for _, s := range h.shortcuts {
 		if s.id == id {
+			return true
+		}
+	}
+	for _, v := range h.wideTop {
+		if v == id {
 			return true
 		}
 	}
@@ -178,6 +187,56 @@ func dropShortcut(userId int, cell string) {
 	}
 }
 
+// syncWideTop reconciles userId's wide-deck promoted item ids with promoted:
+// keys still promoted keep their session id, new keys get fresh ids (never
+// colliding with replaced ids), and keys no longer promoted are dropped.
+func syncWideTop(userId int, promoted []widePromoted) []string {
+	mu.Lock()
+	defer mu.Unlock()
+	h := heldFor(userId)
+	if len(promoted) == 0 {
+		h.wideTop = nil
+		return nil
+	}
+	next := make(map[string]string, len(promoted))
+	ids := make([]string, len(promoted))
+	for i, p := range promoted {
+		if id, ok := h.wideTop[p.key]; ok {
+			next[p.key] = id
+			ids[i] = id
+			continue
+		}
+		id := newButtonId(h)
+		for {
+			dup := false
+			for _, v := range next {
+				if v == id {
+					dup = true
+					break
+				}
+			}
+			if !dup {
+				break
+			}
+			id = newButtonId(h)
+		}
+		next[p.key] = id
+		ids[i] = id
+	}
+	h.wideTop = next
+	return ids
+}
+
+// clearWideTop drops userId's wide-deck promoted item ids when switching off
+// a wide grid. O(1) and zero-allocation on phone-only sessions.
+func clearWideTop(userId int) {
+	mu.Lock()
+	defer mu.Unlock()
+	if h := heldBy[userId]; h != nil && len(h.wideTop) > 0 {
+		h.wideTop = nil
+	}
+}
+
 // IssueMenu gives each answer of one menu or prompt question an id bound to
 // owner, the menu object it answers (compared by identity: pass a pointer,
 // such as prompt.Question.Menu, P29). It replaces the ids issued for the
@@ -239,6 +298,8 @@ const (
 	entryBack
 	// entryMenu is an answer of the open menu or prompt question.
 	entryMenu
+	// entryWide is a More item promoted onto a wide deck's extra columns.
+	entryWide
 )
 
 // entry is what lookup found.
@@ -283,6 +344,8 @@ func Site(userId int, id string) string {
 		return `back ` + e.level.desc.key()
 	case entryMenu:
 		return `menu`
+	case entryWide:
+		return `wide ` + e.key
 	}
 	return ``
 }
@@ -307,6 +370,11 @@ func lookup(userId int, id string) entry {
 	for cell, s := range h.shortcuts {
 		if s.id == id {
 			return entry{kind: entryShortcut, slot: cell, key: s.key}
+		}
+	}
+	for k, v := range h.wideTop {
+		if v == id {
+			return entry{kind: entryWide, slot: RoleMore, key: k}
 		}
 	}
 	if lv := h.level; lv != nil {

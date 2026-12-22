@@ -20,7 +20,12 @@ func levelItems(ctx *Context, d Descriptor) (LevelFace, bool) {
 	if !ok {
 		return LevelFace{}, false
 	}
-	seen := slices.DeleteFunc(slices.Clone(lf.Items), func(it Item) bool { return !itemSeen(ctx, it) })
+	var seen []Item
+	if d.Slot == RoleMore && len(d.Path) == 0 && GridOf(ctx.Deck) == GridWide {
+		seen = wideMoreRemaining(ctx)
+	} else {
+		seen = slices.DeleteFunc(slices.Clone(lf.Items), func(it Item) bool { return !itemSeen(ctx, it) })
+	}
 	allowPair := GridOf(ctx.Deck) == GridWide
 	expanded := make([]Item, 0, len(seen))
 	for _, it := range seen {

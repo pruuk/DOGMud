@@ -40,17 +40,19 @@ func Open(ctx *Context, id string, seq int, long bool) OpenResult {
 		if !levelCurrent(ctx, e.level) || !itemSeen(ctx, e.item) {
 			return resetResult()
 		}
-		if long && e.item.LongSub == `` {
-			long = false // a long press on an item without the mark is a tap (A20)
-		}
-		switch {
-		case long:
-			d = opened(e.level.desc, e.item, true)
-		case e.item.Opens:
-			d = opened(e.level.desc, e.item, false)
-		default:
+		var ok bool
+		if d, ok = openItem(e.level.desc, e.item, long); !ok {
 			return resetResult()
 		}
+	case entryWide:
+		root, it, ok := wideResolve(ctx, e.key)
+		if !ok {
+			return resetResult()
+		}
+		if d, ok = openItem(root, it, long); !ok {
+			return resetResult()
+		}
+		d.TopDepth = len(d.Path)
 	case entryBack:
 		if !levelCurrent(ctx, e.level) {
 			return resetResult()
@@ -69,6 +71,36 @@ func Open(ctx *Context, id string, seq int, long bool) OpenResult {
 	return buildLevel(ctx, d, seq, id)
 }
 
+// openItem resolves the child Descriptor that pressing it in base opens,
+// shared by entryItem and entryWide. A long press on an item without LongSub
+// falls back to a tap (A20).
+func openItem(base Descriptor, it Item, long bool) (Descriptor, bool) {
+	if long && it.LongSub == `` {
+		long = false
+	}
+	switch {
+	case long:
+		return opened(base, it, true), true
+	case it.Opens:
+		return opened(base, it, false), true
+	default:
+		return Descriptor{}, false
+	}
+}
+
+// pressItem resolves a non-opening press on it, shared by entryItem and
+// entryWide. A long press on an item without LongSub falls back to a tap
+// (A20); a long press on an item with LongSub is stale (it opens instead).
+func pressItem(ctx *Context, it Item, long, stay bool) PressResult {
+	if long && it.LongSub == `` {
+		long = false
+	}
+	if long || it.Opens || it.Line == `` || !itemSeen(ctx, it) {
+		return PressResult{}
+	}
+	return PressResult{Line: it.Line, OK: true, Stay: stay}
+}
+
 // currentFace is what the cell e was issued for shows now. ok is false when
 // the state shows the cell neither on the grid nor in Top.Side (decision
 // A22, plan 3c K29), no provider fills it, it shows nothing, or (a shortcut)
@@ -76,6 +108,11 @@ func Open(ctx *Context, id string, seq int, long bool) OpenResult {
 func currentFace(ctx *Context, e entry) (Face, bool) {
 	if !cellShown(ctx.State, e.slot) && !sideShown(ctx.State, e.slot) {
 		return Face{}, false
+	}
+	if e.slot == CellContext3 && GridOf(ctx.Deck) == GridWide {
+		if _, ok := wideContext3Cell(ctx); !ok {
+			return Face{}, false
+		}
 	}
 	p := providerFor(e.slot)
 	if p == nil {
@@ -372,14 +409,6 @@ func Press(ctx *Context, id string, long bool) PressResult {
 		}
 		return PressResult{Line: line, OK: true}
 	case entryItem:
-		if long && e.item.LongSub == `` {
-			long = false // a long press without the mark is a tap (A20)
-		}
-		// A long press on an item with LongSub opens its level, so a Press
-		// for it is stale, as a press on an opening button is.
-		if long {
-			return PressResult{}
-		}
 		it, stay := e.item, e.level.stay
 		if !levelCurrent(ctx, e.level) {
 			var ok bool
@@ -388,10 +417,13 @@ func Press(ctx *Context, id string, long bool) PressResult {
 			}
 			stay = false // its level is gone: the client is back at the top
 		}
-		if it.Opens || it.Line == `` || !itemSeen(ctx, it) {
+		return pressItem(ctx, it, long, stay)
+	case entryWide:
+		_, it, ok := wideResolve(ctx, e.key)
+		if !ok {
 			return PressResult{}
 		}
-		return PressResult{Line: it.Line, OK: true, Stay: stay}
+		return pressItem(ctx, it, long, false)
 	}
 	return PressResult{}
 }
