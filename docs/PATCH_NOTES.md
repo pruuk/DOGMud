@@ -1,5 +1,18 @@
 # DOGMud Patch Notes
 
+## 2026-12-23 (comms panel)
+
+- Tapping or clicking a player message in the web client Comms panel now
+  prefills the command box with the matching reply command and focuses the
+  input so you can type and send right away. On phones and tablets, tapping a
+  message also closes the Comms drawer so the command box is ready.
+- Your own outgoing lines fill the channel command cleanly, whispers reply to
+  the other player, and existing drafts you have typed in the command box are
+  never overwritten. Broadcasts, creature lines and unseen speakers stay plain
+  text.
+- The Comms channel tabs now stay on one horizontal scrolling row instead of
+  wrapping into multiple rows, keeping more room for messages on narrow screens.
+
 ## 2026-12-23 (conditions panel)
 
 - Conditions in the web client Conditions panel are now clickable buttons on
