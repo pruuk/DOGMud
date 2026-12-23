@@ -2841,6 +2841,15 @@
                 var key = chipBtn.dataset.condKey || '';
                 st.selectedKey = (st.selectedKey === key) ? '' : key;
                 renderConditionsPanel();
+                if (st.selectedKey) {
+                    var detail = document.getElementById('cond-detail-card');
+                    var firstAct = detail && detail.querySelector ? detail.querySelector('.cond-action-btn') : null;
+                    if (firstAct && firstAct.scrollIntoView) {
+                        firstAct.scrollIntoView({ block: 'nearest' });
+                    } else if (detail && detail.scrollIntoView) {
+                        detail.scrollIntoView({ block: 'nearest' });
+                    }
+                }
                 return;
             }
 

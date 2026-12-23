@@ -899,6 +899,9 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
     "map    status"
     "vitals vitals";
 }
+#dashboard[data-mode="column"][data-column="side"] #dash-panels:has(#panel-status #cond-detail-card) {
+  grid-template-rows: minmax(var(--col-map), auto) auto;
+}
 #dashboard[data-mode="column"][data-column="swapped"] #dash-panels {
   grid-template-rows: var(--col-map) 96px;
   grid-template-areas:
@@ -1333,6 +1336,18 @@ html.layout-column.keyboard-open #dash-drawer {
   flex-direction: column;
 }
 
+/* When a condition's inline detail card is open in the drawer (phones and
+   portrait tablets), relax --drawer-cap enough (~300px+) so the primary
+   Renew / Auto-renew action button is visible immediately without scrolling. */
+html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-status #cond-detail-card) {
+  --drawer-cap: max(300px, 52vh);
+}
+@supports (height: 1dvh) {
+  html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-status #cond-detail-card) {
+    --drawer-cap: max(300px, 52dvh);
+  }
+}
+
 /* Short tabs (Health, Conditions, Quests and the rest) stay short. */
 #dash-drawer .dash-panel {
   flex: 0 0 auto;
@@ -1609,11 +1624,9 @@ html.layout-column.keyboard-open #dash-drawer {
      30%, and its buttons may scroll. */
   html:not(.layout-column):not(.keyboard-open) #dash-drawer.deck-fight:has(#panel-vitals),
   html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-map) { --drawer-cap: max(80px, 45vh, 156px); }
-  html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-status #cond-detail-card) { --drawer-cap: max(80px, 50vh, 240px); }
   @supports (height: 1dvh) {
     html:not(.layout-column):not(.keyboard-open) #dash-drawer.deck-fight:has(#panel-vitals),
     html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-map) { --drawer-cap: max(80px, 45dvh, 156px); }
-    html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-status #cond-detail-card) { --drawer-cap: max(80px, 50dvh, 240px); }
   }
 }
 /* Sideways only: the tab name pill under the game tabs goes too (the
