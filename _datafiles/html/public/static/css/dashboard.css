@@ -1740,6 +1740,20 @@ html:has(#dashboard[data-bars="folded"]) #dash-tabbar { display: none !important
 @media (pointer: coarse) {
   .inv-tile, .qrow, .auto-chip, .auto-row, .deck-grid, .deck-grid button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 }
+@media (pointer: coarse) {
+  .cond-chips { gap: 8px; }
+  .cond-chip {
+    min-height: 48px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid var(--brass-border, var(--panel-border));
+    background: linear-gradient(var(--brass-light, #c9a653), var(--brass-mid, #9b7a32));
+    color: var(--brass-ink, #1a1408);
+  }
+  .cond-chip .cond-dur { color: var(--brass-ink, #1a1408); opacity: 0.8; }
+  .cond-actions { gap: 8px; }
+  .cond-action-btn { min-height: 48px; padding: 0 14px; border-radius: 8px; }
+}
 
 /* The square tile — antique leather frame, icon centered */
 .inv-tile {
@@ -2284,6 +2298,7 @@ html:has(#dashboard[data-bars="folded"]) #dash-tabbar { display: none !important
    frees. The page also ignores their clicks (setInputQueueFull). */
 body.input-queue-full .auto-chip,
 body.input-queue-full .auto-row,
+body.input-queue-full .cond-action-btn[data-sends-cmd="1"],
 body.input-queue-full .deck-grid > :not(.deck-menu):not(.deck-opens):not(.deck-back):not(.deck-more):not(.deck-page) {
   opacity: 0.45;
   filter: grayscale(1);
@@ -2293,6 +2308,7 @@ body.input-queue-full .deck-grid > :not(.deck-menu):not(.deck-opens):not(.deck-b
    that opens a level, Back, More exits and More choices run no command (spec
    3 section 6; touchdeck.js tap lets them through), so the grey-out is per
    cell, never on the grid (a child cannot undo its parent's opacity). */
+body.input-queue-full .cond-action-btn[data-sends-cmd="1"],
 body.input-queue-full .deck-grid > :not(.deck-menu):not(.deck-opens):not(.deck-back):not(.deck-more):not(.deck-page) { pointer-events: none; }
 
 /* ── Action queue UI — queued/pending trigger rows, badges, status bar ──── */
