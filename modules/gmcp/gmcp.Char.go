@@ -648,7 +648,8 @@ func (g *GMCPCharModule) GetCharNode(user *users.UserRecord, gmcpModule string) 
 		payload.Inventory = &GMCPCharModule_Payload_Inventory{
 
 			Backpack: &GMCPCharModule_Payload_Inventory_Backpack{
-				Items: []GMCPCharModule_Payload_Inventory_Item{},
+				Items:         []GMCPCharModule_Payload_Inventory_Item{},
+				HasEquippable: hasEquippableItem(user.Character.Items),
 				Summary: GMCPCharModule_Payload_Inventory_Backpack_Summary{
 					Count: len(user.Character.Items),
 					Max:   int(user.Character.CarryCapacity()),
@@ -1067,8 +1068,18 @@ type GMCPCharModule_Payload_Container struct {
 }
 
 type GMCPCharModule_Payload_Inventory_Backpack struct {
-	Items   []GMCPCharModule_Payload_Inventory_Item           `json:"items,omitempty"`
-	Summary GMCPCharModule_Payload_Inventory_Backpack_Summary `json:"Summary,omitempty"`
+	Items         []GMCPCharModule_Payload_Inventory_Item           `json:"items,omitempty"`
+	HasEquippable bool                                              `json:"hasEquippable"`
+	Summary       GMCPCharModule_Payload_Inventory_Backpack_Summary `json:"Summary,omitempty"`
+}
+
+func hasEquippableItem(list []items.Item) bool {
+	for _, itm := range list {
+		if itm.IsValid() && itm.GetSpec().IsEquippable() {
+			return true
+		}
+	}
+	return false
 }
 
 type GMCPCharModule_Payload_Inventory_Backpack_Summary struct {
