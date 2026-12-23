@@ -1114,3 +1114,9 @@ every websocket+GMCP client (with or without a touch deck):
   `Char.Conditions.RenewTrigger` (`{condition_id}`) runs on `MainWorker` via
   `qualifyConditionRenewForUser` (active scan + `RecentRenewOffers` fallback)
   and `createSourcedTriggerFromPress(u, *buttons.RenewTriggerSpec(ro))`.
+- **Stage 4a Comms reply (`gmcp.Comm.go`):** `GMCPCommModule_Payload` adds
+  `Reply` (`json:"reply,omitempty"`), computed per recipient via
+  `whisperReplyPrefix`, `publicReplyPrefix`, and `publicDeliveries` across
+  `say`, `shout`, `whisper`, `party`, and global channels (`chat`, `newbie`,
+  `trade`) while preserving sight secrecy, mute rules, and non-replyable
+  broadcasts/mobs.
