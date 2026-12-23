@@ -183,3 +183,129 @@ func TestRenewOffers_RecordOverwritePruneClearAndForget(t *testing.T) {
 	ClearRenewOffer(uid, wardHigh)
 	require.Empty(t, RenewOffers(uid, 40), "applying a stronger ward must clear the dropped weaker ward offer")
 }
+
+func TestQualifiesActiveRenewOffer_RejectsPermanentAndDelegates(t *testing.T) {
+	const (
+		condWard  = 9321
+		condRally = 9322
+	)
+	t.Cleanup(conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		condWard:  {ConditionId: condWard, Name: "Conviction Ward", TriggerCount: 5, RoundInterval: 1},
+		condRally: {ConditionId: condRally, Name: "Rallied", TriggerCount: 5, RoundInterval: 1},
+	}))
+	t.Cleanup(spells.SeedSpellsForTest(map[string]*spells.SpellData{
+		"test_act_ward": {
+			SpellId:      "test_act_ward",
+			Name:         "Conviction Ward",
+			AttackType:   combatvocab.AttackNone,
+			DamageType:   combatvocab.DamageNonHarm,
+			Targeting:    combatvocab.TargetSingle,
+			ConditionIds: []int{condWard},
+		},
+	}))
+
+	u := users.NewTestUser(99321, "actuser", "ActUser", 99321)
+	u.Character.SpellBook = map[string]int{"test_act_ward": 1}
+
+	ro, ok := QualifiesActiveRenewOffer(u, condWard, "test_act_ward", "spell", false)
+	require.True(t, ok)
+	require.Equal(t, "cast test_act_ward", ro.Line)
+
+	// Legacy saved spell condition (empty SpellId, Source "spell") resolves via known SpellBook.
+	roLegacy, ok := QualifiesActiveRenewOffer(u, condWard, "", "spell", false)
+	require.True(t, ok)
+	require.Equal(t, "test_act_ward", roLegacy.SpellId)
+	require.Equal(t, "cast test_act_ward", roLegacy.Line)
+
+	_, ok = QualifiesActiveRenewOffer(u, condWard, "test_act_ward", "spell", true)
+	require.False(t, ok, "permanent active conditions must never qualify as renewable")
+
+	roRally, ok := QualifiesActiveRenewOffer(u, condRally, "", "rally", false)
+	require.True(t, ok)
+	require.Equal(t, "rally", roRally.Line)
+
+	_, ok = QualifiesActiveRenewOffer(u, condRally, "", "rally", true)
+	require.False(t, ok, "permanent rhetoric condition must not qualify")
+}
+
+func TestRenewTriggerSpec_BuildsServerOwnedBackQueuedTrigger(t *testing.T) {
+	tr := RenewTriggerSpec(RenewOffer{
+		ConditionId: 119,
+		Name:        "Conviction Ward",
+		SpellId:     "conviction_ward",
+		Line:        "cast conviction_ward",
+	})
+	require.NotNil(t, tr)
+	require.Equal(t, "condition-ended", tr.Source)
+	require.Equal(t, "119", tr.Key)
+	require.Equal(t, "Renew Conviction Ward", tr.Name)
+	require.Equal(t, "cast conviction_ward", tr.ThenCmds)
+	require.Equal(t, "back", tr.QueueMode)
+	require.True(t, tr.Enabled)
+}
+
+func TestRecentRenewOffers_SessionScopedCapClearsAndLiveReverify(t *testing.T) {
+	cfg := configs.GetConfig()
+	cfg.Touch.RenewOfferRounds = 15
+	configs.SetConfigForTest(t, cfg)
+
+	const uid = 99325
+	u := users.NewTestUser(uid, "recentuser", "RecentUser", uint64(uid))
+	t.Cleanup(users.SeedUsersForTest(map[int]*users.UserRecord{uid: u}))
+	t.Cleanup(func() { Forget(uid) })
+
+	condSpecs := map[int]*conditions.ConditionSpec{}
+	spellSpecs := map[string]*spells.SpellData{}
+	u.Character.SpellBook = map[string]int{}
+	for i := 1; i <= 10; i++ {
+		cid := 9400 + i
+		sid := "test_rec_spell_" + string(rune('a'+i-1))
+		condSpecs[cid] = &conditions.ConditionSpec{ConditionId: cid, Name: "Effect " + string(rune('A'+i-1)), TriggerCount: 5, RoundInterval: 1}
+		spellSpecs[sid] = &spells.SpellData{
+			SpellId:    sid,
+			Name:       "Effect " + string(rune('A'+i-1)),
+			AttackType: combatvocab.AttackNone,
+			DamageType: combatvocab.DamageNonHarm,
+			Targeting:  combatvocab.TargetSingle,
+		}
+		u.Character.SpellBook[sid] = 1
+	}
+	t.Cleanup(conditions.SeedConditionsForTest(condSpecs))
+	t.Cleanup(spells.SeedSpellsForTest(spellSpecs))
+
+	// Record 10 offers across rounds 10..19.
+	for i := 1; i <= 10; i++ {
+		cid := 9400 + i
+		sid := "test_rec_spell_" + string(rune('a'+i-1))
+		RecordRenewOffer(uid, RenewOffer{ConditionId: cid, Name: condSpecs[cid].Name, SpellId: sid, Source: "spell", Line: "cast " + sid}, uint64(9+i))
+	}
+
+	// Past RenewOfferRounds (+50): touch deck RenewOffers is empty, but
+	// RecentRenewOffers retains the 8 newest entries sorted newest-first.
+	require.Empty(t, RenewOffers(uid, 70))
+	recent := RecentRenewOffers(uid)
+	require.Len(t, recent, RecentRenewOfferCap)
+	require.Equal(t, 9410, recent[0].ConditionId)
+	require.Equal(t, 9403, recent[len(recent)-1].ConditionId)
+
+	// Unlearning a spell filters it out of RecentRenewOffers and prunes both maps (BAR A-003).
+	delete(u.Character.SpellBook, "test_rec_spell_j") // cid 9410
+	recent = RecentRenewOffers(uid)
+	require.Len(t, recent, RecentRenewOfferCap-1)
+	require.Equal(t, 9409, recent[0].ConditionId)
+
+	// Re-applying condition 9409 filters it out and prunes both maps (BAR A-002).
+	u.Character.Conditions.AddCondition(9409, false)
+	recent = RecentRenewOffers(uid)
+	require.Len(t, recent, RecentRenewOfferCap-2)
+	require.Equal(t, 9408, recent[0].ConditionId)
+
+	// ClearRenewOffer removes one; ClearRenewOffers clears all.
+	ClearRenewOffer(uid, 9408)
+	recent = RecentRenewOffers(uid)
+	require.Len(t, recent, RecentRenewOfferCap-3)
+	require.Equal(t, 9407, recent[0].ConditionId)
+
+	ClearRenewOffers(uid)
+	require.Empty(t, RecentRenewOffers(uid))
+}

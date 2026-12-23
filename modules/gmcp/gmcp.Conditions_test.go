@@ -27,7 +27,7 @@ func TestBuildConditionsPayload_ListsWhatTheConditionsCommandLists(t *testing.T)
 	require.True(t, c.Conditions.AddConditionMagnitude(conditions.ConditionIdBleeding, 3, -2))
 	require.True(t, c.Conditions.AddConditionMagnitude(conditions.ConditionIdBleeding, 5, -3))
 
-	payload := buildConditionsPayload(c)
+	payload := buildConditionsPayload(c, nil)
 
 	names := []string{}
 	for _, cond := range payload {

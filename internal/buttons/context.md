@@ -521,17 +521,22 @@ fixtures: a talk list of 14 topics, a card, a two-question prompt, a stale
 Next; a talk's answer paging with Next and Topics or Choose; a fight
 closing a talk on the deck).
 
-## Renew-offer tracker (`renew_offers.go`, plan 3g-2)
+## Renew-offer tracker (`renew_offers.go`, plan 3g-2 / 4d)
 
-Per-player in-memory `renewOffers map[int]RenewOffer` on `held` (under `mu`,
-cleared on `Forget`). `QualifiesRenewOffer` accepts known non-harmful spells
-(`"cast <SpellId>"`) and Rhetoric (`"rally"`, `"warcry"`), rejecting secret or
-`Hidden`-flagged (`!spec.Listed()`) conditions, harmful spells, and unlearned
-spells. `RecordRenewOffer` stamps `Round`, overwrites by `ConditionId`, and
-prunes entries older than `Touch.RenewOfferRounds` on write; `RenewOffers`
-filters already-active and same-family conditions outside `mu` so `mu` stays a
-strict leaf lock. `ClearRenewOffer` (exact ID + family) and `ClearRenewOffers`
-clear on renew, `NoRenew` prune, death, and login/reconnect.
+Per-player in-memory `renewOffers` (15-round deck window) and `recentRenewOffers`
+(session-scoped cap `RecentRenewOfferCap = 8`, not subject to `RenewOfferRounds`)
+maps on `held` (under `mu`, cleared on `Forget`). `QualifiesRenewOffer` accepts
+known non-harmful spells (`"cast <SpellId>"`) and Rhetoric (`"rally"`,
+`"warcry"`), rejecting secret or `Hidden`-flagged (`!spec.Listed()`) conditions,
+harmful spells, and unlearned spells. `QualifiesActiveRenewOffer` adds a
+`!permanent` guard for active conditions; `RenewTriggerSpec` builds the shared
+server-owned `condition-ended` `UserTrigger` (`QueueMode: "back"`).
+`RecordRenewOffer` writes to both maps (pruning timed deck entries and capping
+recent entries); `RenewOffers` and `RecentRenewOffers` share outside-`mu`
+filtering (active condition, same-family rival, and live `QualifiesRenewOffer`)
+with synchronized cross-map pruning so `mu` stays a strict leaf lock.
+`ClearRenewOffer` (exact ID + family) and `ClearRenewOffers` clear both maps on
+renew, `NoRenew` prune, death, and login/reconnect.
 
 ## Trigger-creating presses & wide `CellShortcut2` (plan 3g-3)
 

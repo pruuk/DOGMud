@@ -5,9 +5,11 @@ import (
 	"errors"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
+	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/usercommands"
@@ -116,6 +118,29 @@ func (g *GMCPModule) handleCharOp(e events.Event) events.ListenerReturn {
 				}
 			}
 		}
+
+	case `Char.Conditions.RenewTrigger`:
+		var req struct {
+			ConditionId int `json:"condition_id"`
+		}
+		if err := json.Unmarshal(evt.Payload, &req); err != nil || req.ConditionId <= 0 {
+			break
+		}
+		uid := userIdForConnection(evt.ConnectionId)
+		if uid <= 0 {
+			break
+		}
+		u := users.GetByUserId(uid)
+		if u == nil || u.Character == nil {
+			break
+		}
+		ro, ok := qualifyConditionRenewForUser(u, req.ConditionId)
+		if !ok {
+			u.SendText(messaging.CategoryError, `That effect cannot be auto-renewed.`)
+			break
+		}
+		tr := buttons.RenewTriggerSpec(ro)
+		createSourcedTriggerFromPress(u, *tr)
 
 	case `Char.Action.Try`:
 		var req struct {
@@ -312,4 +337,28 @@ func refuseAutomation(u *users.UserRecord, err error, one, many string) {
 		return
 	}
 	refusal.AutomationTooLong(u, one)
+}
+
+// qualifyConditionRenewForUser resolves condId against u's active non-permanent
+// conditions first (scanning all instances for stacked mixed-source parity),
+// then falls back to u's session-scoped RecentRenewOffers (which already
+// re-verifies live QualifiesRenewOffer inside internal/buttons, plan 4d).
+func qualifyConditionRenewForUser(u *users.UserRecord, condId int) (buttons.RenewOffer, bool) {
+	if u == nil || u.Character == nil || condId <= 0 {
+		return buttons.RenewOffer{}, false
+	}
+	for _, c := range u.Character.GetConditions() {
+		if c.ConditionId != condId {
+			continue
+		}
+		if ro, ok := buttons.QualifiesActiveRenewOffer(u, c.ConditionId, c.SpellId, c.Source, c.Permanent); ok {
+			return ro, true
+		}
+	}
+	for _, ro := range buttons.RecentRenewOffers(u.UserId) {
+		if ro.ConditionId == condId {
+			return ro, true
+		}
+	}
+	return buttons.RenewOffer{}, false
 }

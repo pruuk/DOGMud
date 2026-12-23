@@ -1,5 +1,20 @@
 # DOGMud Patch Notes
 
+## 2026-12-23 (conditions panel)
+
+- Conditions in the web client Conditions panel are now clickable buttons on
+  both desktop and touch. Tapping or clicking any active condition opens an
+  inline card showing its description, qualitative duration and contextual
+  actions without needing hover or hidden gestures.
+- Active renewable spells and rhetoric effects now offer Renew when it drops
+  (creating a server-owned auto-renew trigger in Automation), Renew now, New
+  trigger and New alias right inside the Conditions panel. Once an auto-renew
+  trigger exists, the card shows an inline Auto-renew On or Off toggle and an
+  Edit in Automation shortcut.
+- Added a Recent tab to the Conditions panel listing recently expired renewable
+  effects from the current session so players on desktop and touch can renew
+  them or set up auto-renew triggers and aliases even after an effect drops.
+
 ## 2026-12-22 (automation and triggers)
 
 - Web client triggers and ticks now share one action queue through the server's

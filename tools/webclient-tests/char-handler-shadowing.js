@@ -51,6 +51,7 @@ const EVENT_ONLY = {
   'Char.Action.Interrupted': 'per-action event push',
   'Char.Event': 'per-event push (condition-ended, corpse) for sourced triggers (plan 3g-2); never part of the Char node',
   'Char.Conditions': 'covered by updateStatusPanel(), which the Char handler calls unconditionally',
+  'Char.RecentConditions': 'covered by updateStatusPanel() -> renderConditionsPanel(), which the Char handler calls unconditionally',
   'Char.Input.Done': 'per-line marker for the phone keyboard (plan 6), sent alone after each typed line; never part of the Char node',
   'Char.Input.Queue': 'sent alone when the pending command queue fills or frees (modules/gmcp/gmcp.InputQueue.go); never part of the Char node',
   'Char.Buttons': 'the touch deck top level, sent alone by its round watcher to deck connections (modules/gmcp/gmcp.Buttons.go); never part of the Char node',

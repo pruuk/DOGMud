@@ -1104,3 +1104,13 @@ every websocket+GMCP client (with or without a touch deck):
 - `gmcp.Char.go`: serializes `Hoodable`/`Hooded` on the worn `light` slot via
   `Character.HoodedLanternState()` and refreshes `Char.Inventory` on
   `EquipmentChange{StateOnly: true}`.
+- **Stage 4d Conditions panel (`gmcp.Char.go`, `gmcp.CharOp.go`, `gmcp.go`):**
+  `GMCPCondition` adds `id`, `renewable`, and `renew_cmd` via
+  `buttons.QualifiesActiveRenewOffer` (accepting `buildConditionsPayload(ch, user)`
+  with `ch == nil` / `user == nil` guards). Sibling `Char.RecentConditions`
+  (`*[]GMCPRecentCondition` on `GMCPCharModule_Payload`, non-nil `[]` from
+  `buildRecentConditionsPayload`) carries `buttons.RecentRenewOffers` on
+  `ConditionsTriggered`, `ConditionsEnded`, and full `Char` snapshots. Inbound
+  `Char.Conditions.RenewTrigger` (`{condition_id}`) runs on `MainWorker` via
+  `qualifyConditionRenewForUser` (active scan + `RecentRenewOffers` fallback)
+  and `createSourcedTriggerFromPress(u, *buttons.RenewTriggerSpec(ro))`.

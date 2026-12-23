@@ -1113,7 +1113,10 @@
                 drainQueue();
             },
             "Char.Conditions": function() {
-                updateStatusPanel();
+                renderConditionsPanel();
+            },
+            "Char.RecentConditions": function() {
+                renderConditionsPanel();
             },
             "Char.Vitals": function() {
                 updateVitalsWindow();
@@ -1193,6 +1196,7 @@
             "Char.Automation": function() {
                 automationReady = true; // first push of the session: the character is in the world
                 actionQueueCtrl.syncAutomation((GMCPStructs["Char"] || {}).Automation || {});
+                if (typeof renderConditionsPanel === "function") renderConditionsPanel();
             },
             "Char.Menu": function() {
                 var m = (GMCPStructs["Char"] || {}).Menu || {};
@@ -2144,25 +2148,8 @@
                 var trRow = togTarget.closest(".auto-row[data-auto-type='trigger']");
                 if (trRow) {
                     var trid = parseInt(trRow.dataset.autoId, 10);
-                    var trAutomation = GMCPStructs["Char"] && GMCPStructs["Char"].Automation;
-                    var tTrig = null;
-                    if (trAutomation && trAutomation.triggers) {
-                        for (var tri = 0; tri < trAutomation.triggers.length; tri++) {
-                            if (trAutomation.triggers[tri].id === trid) { tTrig = trAutomation.triggers[tri]; break; }
-                        }
-                    }
-                    if (tTrig) {
-                        SendGMCP("Char.Automation.Set", {
-                            kind: "trigger",
-                            id: tTrig.id,
-                            name: tTrig.name,
-                            pattern: tTrig.pattern,
-                            condition: tTrig.condition || null,
-                            thenCmds: tTrig.thenCmds,
-                            elseCmds: tTrig.elseCmds || "",
-                            enabled: !tTrig.enabled,
-                            queueMode: tTrig.queueMode || ""
-                        });
+                    if (window.AutomationBridge && window.AutomationBridge.toggleTriggerEnabled) {
+                        window.AutomationBridge.toggleTriggerEnabled(trid);
                     }
                     e.stopPropagation();
                     return;
@@ -2614,13 +2601,77 @@
             mutationRevealShowNext();
         }
 
-        function updateStatusPanel() {
+        // conditionsViewItems normalizes Active (Char.Conditions map) and
+        // Recent (Char.RecentConditions array) into one uniform view model
+        // so chip rendering, detail rendering, trigger lookup, and clicks
+        // share one code path (plan 4d, BAR A-001).
+        function conditionsViewItems(tab) {
+            var charObj = GMCPStructs["Char"] || {};
+            var out = [];
+            if (tab === "recent") {
+                var recent = Array.isArray(charObj.RecentConditions) ? charObj.RecentConditions : [];
+                for (var ri = 0; ri < recent.length; ri++) {
+                    var r = recent[ri];
+                    if (!r || !(r.id > 0)) continue;
+                    out.push({
+                        key: String(r.id),
+                        id: r.id,
+                        displayName: r.name || "",
+                        plainName: r.name || "",
+                        duration: "recently expired",
+                        description: r.description || "",
+                        renewable: true,
+                        renewCmd: r.renew_cmd || "",
+                        triggerOp: "exclude"
+                    });
+                }
+                return out;
+            }
+            var conditions = charObj.Conditions || null;
+            if (conditions && typeof conditions === "object") {
+                var cNames = Object.keys(conditions);
+                for (var ci = 0; ci < cNames.length; ci++) {
+                    var k = cNames[ci];
+                    var c = conditions[k];
+                    if (!c) continue;
+                    out.push({
+                        key: k,
+                        id: c.id || 0,
+                        displayName: c.name || k,
+                        plainName: k.replace(/#\d+$/, ""),
+                        duration: c.duration || "",
+                        description: c.description || "",
+                        renewable: !!c.renewable,
+                        renewCmd: c.renew_cmd || "",
+                        triggerOp: "include"
+                    });
+                }
+            }
+            return out;
+        }
+
+        function renderConditionsPanel() {
             var container = document.getElementById('status-conditions');
             if (!container) return;
 
+            var st = renderConditionsPanel.state || (renderConditionsPanel.state = { tab: 'active', selectedKey: '', lastHtml: '' });
             var charObj = GMCPStructs["Char"] || {};
+            var bridge = window.AutomationBridge || null;
 
-            // Build HTML into a fragment to replace in one shot
+            var items = conditionsViewItems(st.tab);
+            var selectedItem = null;
+            if (st.selectedKey) {
+                for (var si = 0; si < items.length; si++) {
+                    if (items[si].key === st.selectedKey) {
+                        selectedItem = items[si];
+                        break;
+                    }
+                }
+                if (!selectedItem) {
+                    st.selectedKey = '';
+                }
+            }
+
             var html = '';
 
             // Optional top line: name (Race Class)
@@ -2641,50 +2692,235 @@
                 }
             }
 
-            // Everything affecting the character, rendered as chips. One list:
-            // Char.Conditions is a name-keyed map of held condition records (the
-            // server omits hidden records like Hidden/Empathic Shroud and
-            // secret ones like Respawn Grace, and supplies the qualitative
-            // duration word itself). This used to be two loops over two
-            // payloads, one for conditions and one array for the combat-condition
-            // enum; the enum is gone and the second payload was retired with
-            // it.
-            var chips = '';
+            // Active / Recent sub-tabs (plan 4d, R4/R5, BAR A-004).
+            html += '<div class="subtabs cond-tabs" role="tablist" aria-label="Conditions view">' +
+                        '<button type="button" class="subtab' + (st.tab === 'active' ? ' active' : '') + '" role="tab" data-cond-tab="active" aria-selected="' + (st.tab === 'active' ? 'true' : 'false') + '">Active</button>' +
+                        '<button type="button" class="subtab' + (st.tab === 'recent' ? ' active' : '') + '" role="tab" data-cond-tab="recent" aria-selected="' + (st.tab === 'recent' ? 'true' : 'false') + '">Recent</button>' +
+                    '</div>';
 
-            var conditions = charObj.Conditions || null;
-            if (conditions && typeof conditions === 'object') {
-                var cNames = Object.keys(conditions);
-                for (var ci = 0; ci < cNames.length; ci++) {
-                    var cond = conditions[cNames[ci]];
-                    if (!cond) continue;
-                    var label    = escapeHTML(cond.name        || cNames[ci]);
-                    var tooltip  = escapeHTML(cond.description || '');
-                    var duration = escapeHTML(cond.duration    || '');
-                    chips += '<span class="cond-chip" title="' + tooltip + '">' +
-                                label +
-                                (duration ? '<span class="cond-dur">' + duration + '</span>' : '') +
-                             '</span>';
-                }
+            var chips = '';
+            for (var i = 0; i < items.length; i++) {
+                var it = items[i];
+                var tr = bridge && bridge.findConditionRenewTrigger ? bridge.findConditionRenewTrigger(it) : null;
+                var isExpanded = !!(selectedItem && selectedItem.key === it.key);
+                var hasEnabledRenew = !!(tr && tr.enabled);
+                var cls = 'cond-chip' + (hasEnabledRenew ? ' cond-autorenew' : '');
+                var label = escapeHTML(it.displayName);
+                var tooltip = escapeHTML(it.description);
+                var duration = escapeHTML(it.duration);
+                var keyAttr = escapeHTML(it.key);
+                chips += '<button type="button" class="' + cls + '" data-cond-key="' + keyAttr + '" title="' + tooltip + '" aria-expanded="' + (isExpanded ? 'true' : 'false') + '"' +
+                            (isExpanded ? ' aria-controls="cond-detail-card"' : '') + '>' +
+                            label +
+                            (duration ? '<span class="cond-dur">' + duration + '</span>' : '') +
+                            (hasEnabledRenew ? '<span class="visually-hidden">, auto-renew on</span>' : '') +
+                         '</button>';
             }
 
             if (chips) {
                 html += '<div class="cond-chips">' + chips + '</div>';
             } else {
-                html += '<div class="status-empty">No active effects.</div>';
+                html += '<div class="status-empty">' + (st.tab === 'recent' ? 'No recently expired effects.' : 'No active effects.') + '</div>';
             }
 
-            // Char.Conditions ships with Char.Vitals, so this ran every round
-            // even though conditions almost never change between rounds
-            // (finding 19). Identical markup is not rewritten.
-            // Safe: every GMCP string above (name, race, class, condition
-            // name, description, duration) went through escapeHTML; the rest
-            // is constant markup (tools/jstest/webclient-html-escape.test.js).
+            if (selectedItem) {
+                var selTr = bridge && bridge.findConditionRenewTrigger ? bridge.findConditionRenewTrigger(selectedItem) : null;
+                var actions = '';
+                if (selectedItem.renewable && selectedItem.id > 0) {
+                    if (selTr) {
+                        var isOn = !!selTr.enabled;
+                        actions += '<button type="button" class="cond-action-btn' + (isOn ? ' active' : '') + '" data-cond-action="renew-toggle" aria-pressed="' + (isOn ? 'true' : 'false') + '">' +
+                                       (isOn ? 'Auto-renew: On' : 'Auto-renew: Off') +
+                                   '</button>';
+                        actions += '<button type="button" class="cond-action-btn" data-cond-action="renew-edit">Edit in Automation</button>';
+                    } else {
+                        actions += '<button type="button" class="cond-action-btn" data-cond-action="renew-create">Renew when it drops</button>';
+                    }
+                    if (selectedItem.renewCmd) {
+                        actions += '<button type="button" class="cond-action-btn" data-cond-action="renew-now" data-sends-cmd="1">Renew now</button>';
+                    }
+                }
+                actions += '<button type="button" class="cond-action-btn" data-cond-action="new-trigger">New trigger\u2026</button>';
+                if (selectedItem.renewable && selectedItem.renewCmd) {
+                    actions += '<button type="button" class="cond-action-btn" data-cond-action="new-alias">New alias\u2026</button>';
+                }
+
+                html += '<div id="cond-detail-card" class="cond-detail">' +
+                            '<div class="cond-detail-head">' +
+                                '<span class="cond-detail-name">' + escapeHTML(selectedItem.displayName) + '</span>' +
+                                (selectedItem.duration ? '<span class="cond-detail-dur">' + escapeHTML(selectedItem.duration) + '</span>' : '') +
+                            '</div>' +
+                            (selectedItem.description ? '<div class="cond-detail-desc">' + escapeHTML(selectedItem.description) + '</div>' : '') +
+                            '<div class="cond-actions">' + actions + '</div>' +
+                        '</div>';
+            }
+
+            if (st.lastHtml === html) {
+                return;
+            }
+
+            // Capture focused control ONLY when focus is already inside #status-conditions
+            // so background Char.Conditions pushes never steal focus from the command input.
+            var focusTarget = null;
+            var activeEl = document.activeElement;
+            if (activeEl && container.contains && container.contains(activeEl)) {
+                var ds = activeEl.dataset || {};
+                if (ds.condTab)         focusTarget = { kind: 'tab',    id: ds.condTab };
+                else if (ds.condKey)    focusTarget = { kind: 'chip',   id: ds.condKey };
+                else if (ds.condAction) focusTarget = { kind: 'action', id: ds.condAction };
+            }
+
+            st.lastHtml = html;
             if (window.RenderGuard) {
                 RenderGuard.setHTML(container, html);
             } else {
                 container.innerHTML = html;
             }
+
+            if (focusTarget && container.querySelectorAll) {
+                var btns = container.querySelectorAll('button');
+                var want = null;
+                var firstChip = null;
+                for (var bi = 0; bi < btns.length; bi++) {
+                    var b = btns[bi];
+                    var bds = b.dataset || {};
+                    if (!firstChip && bds.condKey) firstChip = b;
+                    if (focusTarget.kind === 'tab' && bds.condTab === focusTarget.id) { want = b; break; }
+                    if (focusTarget.kind === 'chip' && bds.condKey === focusTarget.id) { want = b; break; }
+                    if (focusTarget.kind === 'action') {
+                        if (bds.condAction === focusTarget.id) { want = b; break; }
+                        if (focusTarget.id === 'renew-create' && bds.condAction === 'renew-toggle') { want = b; break; }
+                    }
+                }
+                if (want && want.focus) {
+                    want.focus();
+                } else if (firstChip && firstChip.focus) {
+                    firstChip.focus();
+                } else if (container.focus) {
+                    container.tabIndex = -1;
+                    container.focus();
+                }
+            }
         }
+
+        function canSendLiveConditionCommand() {
+            if (inputQueueFull) return false;
+            if (typeof inGame !== 'undefined' && !inGame) return false;
+            if (typeof textInput !== 'undefined' && textInput && textInput.type === 'password') return false;
+            if (typeof setAsideHeld !== 'undefined' && setAsideHeld) return false;
+            return true;
+        }
+
+        function resetConditionsPanelState() {
+            if (GMCPStructs.Char) {
+                delete GMCPStructs.Char.Conditions;
+                delete GMCPStructs.Char.RecentConditions;
+            }
+            renderConditionsPanel.state = { tab: 'active', selectedKey: '', lastHtml: '' };
+            renderConditionsPanel();
+        }
+
+        function handleConditionsPanelClick(e) {
+            if (!e || !e.target || !e.target.closest) return;
+            var st = renderConditionsPanel.state || (renderConditionsPanel.state = { tab: 'active', selectedKey: '', lastHtml: '' });
+            var bridge = window.AutomationBridge || null;
+
+            var tabBtn = e.target.closest('[data-cond-tab]');
+            if (tabBtn) {
+                var nextTab = tabBtn.dataset.condTab === 'recent' ? 'recent' : 'active';
+                if (st.tab !== nextTab) {
+                    st.tab = nextTab;
+                    st.selectedKey = '';
+                    renderConditionsPanel();
+                }
+                return;
+            }
+
+            var chipBtn = e.target.closest('[data-cond-key]');
+            if (chipBtn) {
+                var key = chipBtn.dataset.condKey || '';
+                st.selectedKey = (st.selectedKey === key) ? '' : key;
+                renderConditionsPanel();
+                if (st.selectedKey) {
+                    var detail = document.getElementById('cond-detail-card');
+                    var firstAct = detail && detail.querySelector ? detail.querySelector('.cond-action-btn') : null;
+                    if (firstAct && firstAct.scrollIntoView) {
+                        firstAct.scrollIntoView({ block: 'nearest' });
+                    } else if (detail && detail.scrollIntoView) {
+                        detail.scrollIntoView({ block: 'nearest' });
+                    }
+                }
+                return;
+            }
+
+            var actBtn = e.target.closest('[data-cond-action]');
+            if (!actBtn || !st.selectedKey) return;
+            var action = actBtn.dataset.condAction;
+            var items = conditionsViewItems(st.tab);
+            var item = null;
+            for (var i = 0; i < items.length; i++) {
+                if (items[i].key === st.selectedKey) { item = items[i]; break; }
+            }
+            if (!item) return;
+
+            if (action === 'renew-create') {
+                if (item.renewable && item.id > 0 && bridge && bridge.createConditionRenewTrigger) {
+                    bridge.createConditionRenewTrigger(item.id);
+                }
+            } else if (action === 'renew-toggle') {
+                var tr = bridge && bridge.findConditionRenewTrigger ? bridge.findConditionRenewTrigger(item) : null;
+                if (tr && bridge.toggleTriggerEnabled) {
+                    bridge.toggleTriggerEnabled(tr.id);
+                }
+            } else if (action === 'renew-edit') {
+                var etr = bridge && bridge.findConditionRenewTrigger ? bridge.findConditionRenewTrigger(item) : null;
+                if (etr && bridge.openTrigger) {
+                    bridge.openTrigger({
+                        id: etr.id,
+                        name: etr.name,
+                        pattern: etr.pattern,
+                        condition: etr.condition || null,
+                        thenCmds: etr.thenCmds,
+                        elseCmds: etr.elseCmds || '',
+                        enabled: etr.enabled,
+                        queueMode: etr.queueMode || '',
+                        source: etr.source || ''
+                    });
+                }
+            } else if (action === 'renew-now') {
+                if (!canSendLiveConditionCommand()) return;
+                if (item.renewCmd) {
+                    playerSend(item.renewCmd);
+                }
+            } else if (action === 'new-trigger') {
+                if (bridge && bridge.openTrigger) {
+                    bridge.openTrigger({
+                        id: 0,
+                        name: item.plainName + ' trigger',
+                        pattern: '',
+                        condition: { sourceKind: 'status', op: item.triggerOp, values: [item.plainName] },
+                        thenCmds: '',
+                        elseCmds: '',
+                        enabled: true,
+                        queueMode: 'back',
+                        source: ''
+                    });
+                }
+            } else if (action === 'new-alias') {
+                if (item.renewable && item.renewCmd && bridge && bridge.openAlias) {
+                    bridge.openAlias({ name: '', cmd: item.renewCmd });
+                }
+            }
+        }
+
+        function updateStatusPanel() {
+            renderConditionsPanel();
+        }
+
+        (function wireConditionsPanelClicks() {
+            var el = document.getElementById('status-conditions');
+            if (el) el.addEventListener('click', handleConditionsPanelClick);
+        })();
 
         // escapeHTML makes a GMCP string safe as element text or as a quoted
         // attribute value (either quote style). A non-string renders empty.
@@ -3175,6 +3411,7 @@
                 // Char handler re-reads it for other Char packages: forget it,
                 // so the new login's own Char.Info is the first value seen.
                 if (GMCPStructs.Char) { delete GMCPStructs.Char.Info; }
+                if (typeof resetConditionsPanelState === "function") resetConditionsPanelState();
 
                 // Copyover: if we reconnected after a restart, send the token first
                 // so the server re-attaches our session (skips the login prompt).
@@ -3356,6 +3593,7 @@
                 setInputQueueFull(false); // the next connection's queue starts empty
                 if (window.Dashboard && Dashboard.setMoves) Dashboard.setMoves(null); // no buttons until the next Room.Info (plan 2b)
                 if (window.Dashboard && Dashboard.setButtons) Dashboard.setButtons(null); // nor the server's (plan 3a-2)
+                if (typeof resetConditionsPanelState === "function") resetConditionsPanelState(); // clear stale Conditions/Recent across reconnects (CAR A-004)
                 // Logged out: hide the companion key button and its form.
                 if (companionGlue) { companionGlue.disconnected(); }
 
@@ -4160,40 +4398,9 @@
             color: var(--chat-whisper);
         }
 
-        /* Conditions panel (#panel-status) */
-        #status-conditions {
-            padding: 6px;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-        .status-line {
-            font-family: var(--font-body);
-            font-size: var(--text);
-            color: var(--vellum);
-        }
-        .status-empty {
-            color: var(--text-secondary);
-            font-size: var(--text);
-        }
-        .cond-chips {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px;
-        }
-        .cond-chip {
-            font-size: var(--text);
-            padding: 2px 10px;
-            border-radius: 12px;
-            border: 1px solid var(--panel-border);
-            background: var(--chip-bg);
-            color: var(--ink-gold);
-        }
-        .cond-chip .cond-dur {
-            color: var(--text-secondary);
-            margin-left: 1ch;
-            font-size: var(--text);
-        }
+        /* Conditions panel (#panel-status) styles live in dashboard.css so
+           coarse-pointer touch rules and Light-mode dark-tile overrides stay
+           in canonical cascade order (CAR A-002/A-003/A-005). */
         /* ── Mutation reveal (toast → ceremonial card) ─────────────────── */
         #mut-toast {
             position: fixed; top: 14px; right: 14px; z-index: 60;
@@ -5308,8 +5515,7 @@
                         finalElseCmds = "";
                     }
 
-                    SendGMCP("Char.Automation.Set", {
-                        kind:      "trigger",
+                    sendTriggerSet({
                         id:        editingId || 0,
                         name:      name,
                         pattern:   pattern,
@@ -5317,7 +5523,8 @@
                         thenCmds:  finalThenCmds,
                         elseCmds:  finalElseCmds,
                         enabled:   enabledState,
-                        queueMode: queueSelect.value
+                        queueMode: queueSelect.value,
+                        source:    prefillSource || ""
                     });
                 });
             }
@@ -5398,6 +5605,70 @@
                     }
                 }
                 // Server pushes updated Char.Automation → renderAutomation() fires
+            };
+
+            // Shared trigger-save serializer inside the Automation IIFE (BAR A-006).
+            function sendTriggerSet(tr, overrides) {
+                if (!tr) return;
+                var o = overrides || {};
+                var src = (o.source !== undefined ? o.source : tr.source) || "";
+                SendGMCP("Char.Automation.Set", {
+                    kind:      "trigger",
+                    id:        o.id        !== undefined ? o.id        : (tr.id || 0),
+                    name:      o.name      !== undefined ? o.name      : (tr.name || ""),
+                    pattern:   src ? "" : (o.pattern !== undefined ? o.pattern : (tr.pattern || "")),
+                    condition: o.condition !== undefined ? o.condition : (tr.condition || null),
+                    thenCmds:  o.thenCmds  !== undefined ? o.thenCmds  : (tr.thenCmds || ""),
+                    elseCmds:  o.elseCmds  !== undefined ? o.elseCmds  : (tr.elseCmds || ""),
+                    enabled:   o.enabled   !== undefined ? !!o.enabled : !!tr.enabled,
+                    queueMode: o.queueMode !== undefined ? o.queueMode : (tr.queueMode || "")
+                });
+            }
+
+            // Named-option bridge so the Conditions panel never duplicates
+            // trigger wire serialization or positional editor arguments (plan 4d).
+            window.AutomationBridge = {
+                findConditionRenewTrigger: function(cond) {
+                    if (!cond || !cond.renewable || !(cond.id > 0)) return null;
+                    var list = ((GMCPStructs["Char"] || {}).Automation || {}).triggers || [];
+                    var key = String(cond.id);
+                    for (var i = 0; i < list.length; i++) {
+                        if (list[i] && list[i].source === "condition-ended" && list[i].key === key) {
+                            return list[i];
+                        }
+                    }
+                    return null;
+                },
+                createConditionRenewTrigger: function(condId) {
+                    if (automationNeedsLogin()) return;
+                    if (condId > 0) {
+                        SendGMCP("Char.Conditions.RenewTrigger", { condition_id: condId });
+                    }
+                },
+                toggleTriggerEnabled: function(triggerId) {
+                    if (automationNeedsLogin()) return;
+                    var list = ((GMCPStructs["Char"] || {}).Automation || {}).triggers || [];
+                    for (var i = 0; i < list.length; i++) {
+                        if (list[i] && list[i].id === triggerId) {
+                            sendTriggerSet(list[i], { enabled: !list[i].enabled });
+                            return;
+                        }
+                    }
+                },
+                openTrigger: function(opts) {
+                    if (automationNeedsLogin()) return;
+                    opts = opts || {};
+                    openTriggerEditor(
+                        opts.id || 0, opts.name || "", opts.pattern || "",
+                        opts.condition || null, opts.thenCmds || "", opts.elseCmds || "",
+                        opts.enabled !== false, opts.queueMode || "", opts.source || ""
+                    );
+                },
+                openAlias: function(opts) {
+                    if (automationNeedsLogin()) return;
+                    opts = opts || {};
+                    openAliasEditor(opts.name || "", opts.cmd || "");
+                }
             };
 
             // ── "+ New" button wiring ──────────────────────────────────────

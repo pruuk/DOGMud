@@ -62,8 +62,10 @@ function makeEnv(gmcp) {
         funcSrc('updateQuestTabs'),
         funcSrc('renderQuests'),
         funcSrc('charDisplayName'),
+        funcSrc('conditionsViewItems'),
+        funcSrc('renderConditionsPanel'),
         funcSrc('updateStatusPanel'),
-        'return { escapeHTML: escapeHTML, renderQuests: renderQuests, updateStatusPanel: updateStatusPanel };'
+        'return { escapeHTML: escapeHTML, renderQuests: renderQuests, renderConditionsPanel: renderConditionsPanel, updateStatusPanel: updateStatusPanel };'
     ].join('\n'));
     var QuestTabs = require(path.join(__dirname, '..', '..', '_datafiles', 'html', 'public', 'static', 'js', 'questtabs.js'));
     var fns = factory(document, { QuestTabs: QuestTabs }, gmcp, { rooms: new Map() }, function () {});
@@ -179,6 +181,13 @@ function noMarkupFrom(html) {
     check('a condition description stays inside its title attribute',
         html.indexOf('title="&lt;img src=x onerror=alert(1)&gt;&quot; onmouseover=&quot;alert(1)&quot; x=&quot;&#39;&amp;"') !== -1, true);
     check('a condition named only by its key is escaped', html.indexOf('>plain<') !== -1, true);
+
+    // Select a hostile condition so .cond-detail renders and verify full escaping.
+    env.fns.renderConditionsPanel.state.selectedKey = BOTH;
+    env.fns.renderConditionsPanel();
+    var detailHtml = env.html('status-conditions');
+    check('selected condition detail card rendered', detailHtml.indexOf('cond-detail-card') !== -1, true);
+    check('no detail card field becomes markup', noMarkupFrom(detailHtml), true);
 }());
 
 console.log('\n' + (checks - failures) + '/' + checks + ' checks passed');

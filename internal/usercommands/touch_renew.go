@@ -36,18 +36,6 @@ func renewKey(condId int) string {
 	return renewKeyPrefix + strconv.Itoa(condId)
 }
 
-// renewTriggerSpec builds the server-owned condition-ended trigger for ro.
-func renewTriggerSpec(ro buttons.RenewOffer) *users.UserTrigger {
-	return &users.UserTrigger{
-		Source:    `condition-ended`,
-		Key:       strconv.Itoa(ro.ConditionId),
-		Name:      `Renew ` + ro.Name,
-		ThenCmds:  ro.Line,
-		QueueMode: `back`,
-		Enabled:   true,
-	}
-}
-
 // renewOfferFace builds the shared top-level Face for ro (used by both
 // CellShortcut2 out of combat and touch_combat_context.go in combat).
 func renewOfferFace(ctx *buttons.Context, ro buttons.RenewOffer) buttons.Face {
@@ -83,7 +71,7 @@ func renewLevelFace(ro buttons.RenewOffer) buttons.LevelFace {
 				Key:     `renew-trigger:` + idStr,
 				Label:   `Renew whenever it drops`,
 				Aria:    `Create trigger to renew ` + ro.Name + ` whenever it drops`,
-				Trigger: renewTriggerSpec(ro),
+				Trigger: buttons.RenewTriggerSpec(ro),
 			},
 		},
 	}
@@ -155,7 +143,7 @@ func (renewShortcutProvider) LongTrigger(ctx *buttons.Context) (*users.UserTrigg
 	if !ok {
 		return nil, false
 	}
-	return renewTriggerSpec(ro), true
+	return buttons.RenewTriggerSpec(ro), true
 }
 
 // Level builds the D30 two-item level for the exact condition named by d.Key.
