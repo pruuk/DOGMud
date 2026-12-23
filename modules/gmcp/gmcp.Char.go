@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/casing"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
@@ -115,6 +116,7 @@ func init() {
 	events.RegisterListener(events.CharacterStatsChanged{}, g.statsChangeHandler)
 	events.RegisterListener(events.CharacterChanged{}, g.charChangeHandler)
 	events.RegisterListener(events.ConditionsTriggered{}, g.conditionTriggeredHandler)
+	events.RegisterListener(events.ConditionsEnded{}, g.conditionsEndedHandler)
 	// Char.Quests carries the quest marker's next_room / next_dir, and BOTH are
 	// computed from where the player is standing at send time. Without this the
 	// payload only ever refreshed when a quest changed, so the next-step arrow
@@ -253,9 +255,21 @@ func (g *GMCPCharModule) conditionTriggeredHandler(e events.Event) events.Listen
 
 	events.AddToQueue(GMCPCharUpdate{
 		UserId:     evt.UserId,
-		Identifier: `Char.Conditions`,
+		Identifier: `Char.Conditions, Char.RecentConditions`,
 	})
 
+	return events.Continue
+}
+
+func (g *GMCPCharModule) conditionsEndedHandler(e events.Event) events.ListenerReturn {
+	evt, typeOk := e.(events.ConditionsEnded)
+	if !typeOk || evt.UserId == 0 {
+		return events.Continue
+	}
+	events.AddToQueue(GMCPCharUpdate{
+		UserId:     evt.UserId,
+		Identifier: `Char.RecentConditions`,
+	})
 	return events.Continue
 }
 
@@ -793,10 +807,20 @@ func (g *GMCPCharModule) GetCharNode(user *users.UserRecord, gmcpModule string) 
 
 	if all || g.wantsGMCPPayload(`Char.Conditions`, gmcpModule) {
 
-		payload.Conditions = buildConditionsPayload(user.Character)
+		payload.Conditions = buildConditionsPayload(user.Character, user)
 
 		if !all {
 			return payload.Conditions, `Char.Conditions`
+		}
+	}
+
+	if all || g.wantsGMCPPayload(`Char.RecentConditions`, gmcpModule) {
+
+		recent := buildRecentConditionsPayload(user)
+		payload.RecentConditions = &recent
+
+		if !all {
+			return recent, `Char.RecentConditions`
 		}
 	}
 
@@ -844,9 +868,10 @@ type GMCPCharModule_Payload struct {
 	Worth      *GMCPCharModule_Payload_Worth     `json:"Worth,omitempty"`
 	Quests     []GMCPCharModule_Payload_Quest    `json:"Quests,omitempty"`
 	Pets       []GMCPCharModule_Payload_Pet      `json:"Pets,omitempty"`
-	Skills     map[string]string                 `json:"Skills,omitempty"`
-	Conditions map[string]GMCPCondition          `json:"Conditions,omitempty"`
-	Sight      *GMCPCharModule_Payload_Sight     `json:"Sight,omitempty"`
+	Skills           map[string]string                 `json:"Skills,omitempty"`
+	Conditions       map[string]GMCPCondition          `json:"Conditions,omitempty"`
+	RecentConditions *[]GMCPRecentCondition            `json:"RecentConditions,omitempty"`
+	Sight            *GMCPCharModule_Payload_Sight     `json:"Sight,omitempty"`
 }
 
 // /////////////////
@@ -858,6 +883,7 @@ type GMCPCharModule_Payload struct {
 // qualitative word the retired Char.Conditions list carried; a permanent condition
 // reports DurationMax/DurationLeft -1 and Duration "sustained".
 type GMCPCondition struct {
+	Id           int            `json:"id,omitempty"`
 	Name         string         `json:"name"`
 	Description  string         `json:"description"`
 	DurationMax  int            `json:"duration_max"`
@@ -865,6 +891,17 @@ type GMCPCondition struct {
 	Duration     string         `json:"duration"` // "sustained", "briefly", "for a while", "extended"
 	Type         string         `json:"type"`
 	Mods         map[string]int `json:"affects"`
+	Renewable    bool           `json:"renewable,omitempty"`
+	RenewCmd     string         `json:"renew_cmd,omitempty"`
+}
+
+// GMCPRecentCondition is one recently ended renewable effect for the Conditions
+// panel's Recent tab (plan 4d, R4/R5).
+type GMCPRecentCondition struct {
+	Id          int    `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	RenewCmd    string `json:"renew_cmd"`
 }
 
 // conditionDurationLabel converts a record's time left to a qualitative label:
@@ -894,9 +931,12 @@ func conditionDurationLabel(permanent bool, rounds int) string {
 // the web client and the text list show the same records. The map is keyed by
 // the plain spec name (a repeat takes a `#n` suffix); the entry's name is
 // conditions.DisplayName, which appends a stacking record's live count.
-func buildConditionsPayload(ch *characters.Character) map[string]GMCPCondition {
-	c := configs.GetTimingConfig()
+func buildConditionsPayload(ch *characters.Character, user *users.UserRecord) map[string]GMCPCondition {
 	held := make(map[string]GMCPCondition)
+	if ch == nil {
+		return held
+	}
+	c := configs.GetTimingConfig()
 
 	nameIncrement := 0
 	for _, condition := range ch.GetConditions() {
@@ -924,6 +964,7 @@ func buildConditionsPayload(ch *characters.Character) map[string]GMCPCondition {
 			conditionSource = `unknown`
 		}
 		cond := GMCPCondition{
+			Id:           condition.ConditionId,
 			Name:         conditions.DisplayName(condition, conditionSpec),
 			Description:  conditionSpec.Description,
 			DurationMax:  timeMax,
@@ -932,6 +973,12 @@ func buildConditionsPayload(ch *characters.Character) map[string]GMCPCondition {
 			// condition list used for a permanent entry.
 			Duration: conditionDurationLabel(condition.Permanent, roundsLeft),
 			Type:     conditionSource,
+		}
+		if user != nil {
+			if ro, ok := buttons.QualifiesActiveRenewOffer(user, condition.ConditionId, condition.SpellId, condition.Source, condition.Permanent); ok {
+				cond.Renewable = true
+				cond.RenewCmd = ro.Line
+			}
 		}
 
 		cond.Mods = make(map[string]int)
@@ -947,6 +994,29 @@ func buildConditionsPayload(ch *characters.Character) map[string]GMCPCondition {
 	}
 
 	return held
+}
+
+// buildRecentConditionsPayload returns the session-scoped list of recently
+// ended renewable effects for user, always returning a non-nil slice so JSON
+// marshaling produces [] (never null) to clear stale client state (plan 4d).
+func buildRecentConditionsPayload(user *users.UserRecord) []GMCPRecentCondition {
+	out := make([]GMCPRecentCondition, 0)
+	if user == nil {
+		return out
+	}
+	for _, ro := range buttons.RecentRenewOffers(user.UserId) {
+		desc := ``
+		if spec := conditions.GetConditionSpec(ro.ConditionId); spec != nil {
+			desc = spec.Description
+		}
+		out = append(out, GMCPRecentCondition{
+			Id:          ro.ConditionId,
+			Name:        ro.Name,
+			Description: desc,
+			RenewCmd:    ro.Line,
+		})
+	}
+	return out
 }
 
 // /////////////////
