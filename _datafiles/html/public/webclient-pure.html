@@ -423,6 +423,9 @@
               <button type="button" class="inv-tab subtab" aria-pressed="false" data-tab="components">Components</button>
               <button type="button" class="inv-tab subtab" aria-pressed="false" data-tab="backpack">Backpack</button>
             </div>
+            <div id="inv-actionbar" class="inv-actionbar" hidden>
+              <button type="button" id="inv-equip-all" class="inv-equip-all">Equip all</button>
+            </div>
             <div id="inv-grid" class="inv-grid"></div>
           </div>
         </section>
@@ -1296,6 +1299,12 @@
             "Char.Inventory": function() {
                 renderInventory();
             },
+            "Char.InventoryActions": function() {
+                var resp = GMCPStructs["Char"] && GMCPStructs["Char"].InventoryActions;
+                if (typeof window.handleInventoryActionsResponse === "function") {
+                    window.handleInventoryActionsResponse(resp);
+                }
+            },
             "Char.Quests": function() {
                 renderQuests();
                 updateMapWhere();
@@ -1654,14 +1663,76 @@
                 if (invSig !== null && !RenderGuard.changed(grid, invSig)) { return; }
             }
 
+            // Capture keyboard focus inside #inv-grid before replacing children so
+            // async Char.Inventory pushes never drop focus to document.body (BAR A-013).
+            var focusedHandle = null;
+            var focusedIdx = -1;
+            var activeEl = document.activeElement;
+            if (activeEl && grid.contains(activeEl)) {
+                var prevTiles = grid.querySelectorAll(".inv-tile");
+                for (var fi = 0; fi < prevTiles.length; fi++) {
+                    if (prevTiles[fi] === activeEl || prevTiles[fi].contains(activeEl)) {
+                        focusedHandle = prevTiles[fi].dataset.handle || "";
+                        focusedIdx = fi;
+                        break;
+                    }
+                }
+            }
+
+            // Update Backpack Equip all bar visibility (#1088, BAR A-010/A-013).
+            var actionBar = document.getElementById("inv-actionbar");
+            var equipAllBtn = document.getElementById("inv-equip-all");
+            var showEquipAll = invActiveTab === "backpack" && !!(inv && inv.Backpack && inv.Backpack.hasEquippable);
+            var equipAllHadFocus = !!(equipAllBtn && document.activeElement === equipAllBtn);
+            if (actionBar) {
+                actionBar.hidden = !showEquipAll;
+            }
+
             // Clear previous content safely
             while (grid.firstChild) { grid.removeChild(grid.firstChild); }
+
+            function finishInventoryRender() {
+                if (typeof window.reconcileInvMenuAfterRender === "function") {
+                    window.reconcileInvMenuAfterRender();
+                }
+                if (focusedHandle !== null || focusedIdx >= 0) {
+                    var target = null;
+                    if (focusedHandle) {
+                        var tiles = grid.querySelectorAll(".inv-tile");
+                        for (var ti = 0; ti < tiles.length; ti++) {
+                            if (tiles[ti].dataset.handle === focusedHandle) { target = tiles[ti]; break; }
+                        }
+                    }
+                    if (!target) {
+                        var allTiles = grid.querySelectorAll(".inv-tile");
+                        if (allTiles.length > 0) {
+                            var clamped = Math.max(0, Math.min(focusedIdx, allTiles.length - 1));
+                            target = allTiles[clamped];
+                        }
+                    }
+                    if (target && target.focus) {
+                        target.focus();
+                    } else if (grid.focus) {
+                        grid.tabIndex = -1;
+                        grid.focus();
+                    }
+                } else if (equipAllHadFocus && !showEquipAll) {
+                    var firstTile = grid.querySelector(".inv-tile");
+                    if (firstTile && firstTile.focus) {
+                        firstTile.focus();
+                    } else {
+                        var actTab = document.querySelector("#inv-tabs .inv-tab.active");
+                        if (actTab && actTab.focus) actTab.focus();
+                    }
+                }
+            }
 
             if (!inv) {
                 var msg = document.createElement("div");
                 msg.className = "inv-empty-msg";
                 msg.textContent = "—";
                 grid.appendChild(msg);
+                finishInventoryRender();
                 return;
             }
 
@@ -1672,6 +1743,7 @@
                     msg.className = "inv-empty-msg";
                     msg.textContent = "No equipped items.";
                     grid.appendChild(msg);
+                    finishInventoryRender();
                     return;
                 }
                 var wornShown = 0;
@@ -1688,10 +1760,15 @@
                     var cell = document.createElement("div");
                     cell.className = "inv-cell";
 
-                    var tile = document.createElement("div");
+                    var tile = document.createElement("button");
+                    tile.type = "button";
                     tile.className = "inv-tile";
                     renderTileIcon(tile, item);
+                    var wornLabel = (entry.slot ? entry.slot + ": " : "") + (item.name || "");
                     tile.title = item.name || "";
+                    tile.setAttribute("aria-label", wornLabel);
+                    tile.setAttribute("aria-haspopup", "menu");
+                    tile.setAttribute("aria-expanded", "false");
                     // Data attributes for Task 8 action menu
                     tile.dataset.handle     = item.handle  || "";
                     tile.dataset.name       = item.name    || "";
@@ -1731,6 +1808,7 @@
                     msg.className = "inv-empty-msg";
                     msg.textContent = (cfg && cfg.emptyMsg) ? cfg.emptyMsg : "Nothing here.";
                     grid.appendChild(msg);
+                    finishInventoryRender();
                     return;
                 }
                 var displayItems = invStackItems(cfg.data.items);
@@ -1738,6 +1816,7 @@
                     grid.appendChild(invContainerCell(displayItems[j], invActiveTab));
                 }
             }
+            finishInventoryRender();
         }
 
         // Collapse a container's items into tiles with an xN badge, by the
@@ -1808,12 +1887,15 @@
             var cell = document.createElement("div");
             cell.className = "inv-cell";
 
-            var tile = document.createElement("div");
+            var tile = document.createElement("button");
+            tile.type = "button";
             tile.className = "inv-tile";
             renderTileIcon(tile, item);
             var said = (item.name || "") + (item.mark ? " (" + item.mark + ")" : "");
             tile.title = said;
             tile.setAttribute("aria-label", said + (count > 1 ? ", " + count : ""));
+            tile.setAttribute("aria-haspopup", "menu");
+            tile.setAttribute("aria-expanded", "false");
             tile.dataset.handle     = item.handle  || "";
             tile.dataset.name       = item.name    || "";
             tile.dataset.mark       = item.mark    || "";
@@ -1849,6 +1931,9 @@
                 if (!btn) return;
                 var newTab = btn.dataset.tab;
                 if (!newTab || newTab === invActiveTab) return;
+                if (window.CtxMenu && window.CtxMenu.cancelActive) {
+                    window.CtxMenu.cancelActive({ restoreFocus: false });
+                }
                 invActiveTab = newTab;
                 // Toggle active class
                 var allTabs = tabBar.querySelectorAll(".inv-tab");
@@ -3536,6 +3621,7 @@
                 if (GMCPStructs.Char) { delete GMCPStructs.Char.Info; }
                 if (typeof resetConditionsPanelState === "function") resetConditionsPanelState();
                 lastCommsReplyPrefix = '';
+                if (window.CtxMenu && window.CtxMenu.cancelActive) window.CtxMenu.cancelActive({ restoreFocus: false });
 
                 // Copyover: if we reconnected after a restart, send the token first
                 // so the server re-attaches our session (skips the login prompt).
@@ -3719,6 +3805,7 @@
                 if (window.Dashboard && Dashboard.setButtons) Dashboard.setButtons(null); // nor the server's (plan 3a-2)
                 if (typeof resetConditionsPanelState === "function") resetConditionsPanelState(); // clear stale Conditions/Recent across reconnects (CAR A-004)
                 lastCommsReplyPrefix = '';
+                if (window.CtxMenu && window.CtxMenu.cancelActive) window.CtxMenu.cancelActive({ restoreFocus: false });
                 // Logged out: hide the companion key button and its form.
                 if (companionGlue) { companionGlue.disconnected(); }
 
@@ -4637,164 +4724,344 @@
             }
         });
 
-        // ── Inventory right-click context menu ──────────────────────────────
-        // Single shared menu element (created once, reused per open).
+        // ── Shared CtxMenu ──────────────────────────────────────────────────
+        // Single active session manager (pending -> open) shared by Inventory
+        // (Stage 4b) and adoptable by Quests (4c) and Automation (4e).
+        window.CtxMenu = (function() {
+            var active = null; // { state: 'pending'|'open', menuEl, onCancel, restoreFocusFn, triggerEl }
+
+            function onOutsideClick(e) {
+                if (!active) return;
+                if (active.menuEl && active.menuEl.contains && active.menuEl.contains(e.target)) return;
+                if (active.triggerEl && active.triggerEl.contains && active.triggerEl.contains(e.target)) return;
+                if (e.target && e.target.closest && e.target.closest(".inv-tile[data-handle]")) return;
+                cancelActive({ restoreFocus: false });
+            }
+
+            function onScroll(e) {
+                if (!active) return;
+                if (active.menuEl && active.menuEl.contains && active.menuEl.contains(e.target)) return;
+                cancelActive({ restoreFocus: false });
+            }
+
+            function onKeydown(e) {
+                if (!active) return;
+                if (e.key === "Escape") {
+                    if (e.preventDefault) e.preventDefault();
+                    cancelActive({ restoreFocus: true });
+                    return;
+                }
+                if (active.state !== "open" || !active.menuEl) return;
+                if (e.key === "Tab") {
+                    // Synchronously refocus trigger BEFORE hiding without preventDefault()
+                    // so native browser Tab order advances cleanly (BAR A-005).
+                    var restore = active.restoreFocusFn;
+                    if (restore) restore();
+                    cancelActive({ restoreFocus: false });
+                    return;
+                }
+                if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
+                    var rows = active.menuEl.querySelectorAll("button.ctx-row");
+                    if (!rows || !rows.length) return;
+                    if (e.preventDefault) e.preventDefault();
+                    var idx = -1;
+                    for (var i = 0; i < rows.length; i++) {
+                        if (rows[i] === document.activeElement) { idx = i; break; }
+                    }
+                    var next = 0;
+                    if (e.key === "ArrowDown") next = (idx + 1) % rows.length;
+                    else if (e.key === "ArrowUp") next = (idx <= 0 ? rows.length - 1 : idx - 1);
+                    else if (e.key === "Home") next = 0;
+                    else if (e.key === "End") next = rows.length - 1;
+                    if (rows[next] && rows[next].focus) rows[next].focus();
+                }
+            }
+
+            function attachListeners() {
+                document.addEventListener("click", onOutsideClick, true);
+                document.addEventListener("keydown", onKeydown, true);
+                document.addEventListener("scroll", onScroll, true);
+            }
+
+            function detachListeners() {
+                document.removeEventListener("click", onOutsideClick, true);
+                document.removeEventListener("keydown", onKeydown, true);
+                document.removeEventListener("scroll", onScroll, true);
+            }
+
+            function cancelActive(opts) {
+                if (!active) return;
+                var prev = active;
+                active = null;
+                detachListeners();
+                if (prev.menuEl) prev.menuEl.style.display = "none";
+                if (prev.onCancel) prev.onCancel(opts || {});
+                if (opts && opts.restoreFocus && prev.restoreFocusFn) {
+                    prev.restoreFocusFn();
+                }
+            }
+
+            function startPending(session) {
+                cancelActive({ restoreFocus: false });
+                active = {
+                    state: "pending",
+                    menuEl: session.menuEl || null,
+                    onCancel: session.onCancel || null,
+                    restoreFocusFn: session.restoreFocusFn || null,
+                    triggerEl: session.triggerEl || null
+                };
+                attachListeners();
+            }
+
+            function openMenu(menuEl, x, y, session) {
+                if (!active) {
+                    attachListeners();
+                }
+                active = {
+                    state: "open",
+                    menuEl: menuEl,
+                    onCancel: (session && session.onCancel) || (active && active.onCancel) || null,
+                    restoreFocusFn: (session && session.restoreFocusFn) || (active && active.restoreFocusFn) || null,
+                    triggerEl: (session && session.triggerEl) || (active && active.triggerEl) || null
+                };
+                menuEl.style.display = "block";
+                var vw = window.innerWidth || document.documentElement.clientWidth;
+                var vh = window.innerHeight || document.documentElement.clientHeight;
+                var mw = menuEl.offsetWidth;
+                var mh = menuEl.offsetHeight;
+                var cx = Math.min(x, vw - mw - 4);
+                var cy = Math.min(y, vh - mh - 4);
+                if (cx < 4) cx = 4;
+                if (cy < 4) cy = 4;
+                menuEl.style.left = cx + "px";
+                menuEl.style.top = cy + "px";
+                var firstRow = menuEl.querySelector ? menuEl.querySelector("button.ctx-row") : null;
+                if (firstRow && firstRow.focus) firstRow.focus();
+            }
+
+            return {
+                startPending: startPending,
+                openMenu: openMenu,
+                cancelActive: cancelActive,
+                isOpen: function() { return !!(active && active.state === "open"); }
+            };
+        })();
+
+        // ── Inventory async action menu ─────────────────────────────────────
+        // On-demand server-computed actions (Char.Inventory.Actions ->
+        // Char.InventoryActions) keyed by { handle, collection } (Stage 4b).
         (function() {
             var menu = null;
+            var seqCounter = 0;
+            var state = "idle"; // 'idle' | 'pending' | 'open'
+            var activeReq = null; // { seq, handle, collection, x, y, timerId }
 
-            function buildMenu() {
+            function ensureMenu() {
+                if (menu) return menu;
                 var el = document.createElement("div");
                 el.className = "inv-ctx ctx-menu";
+                el.setAttribute("role", "menu");
                 el.style.display = "none";
                 document.body.appendChild(el);
+                menu = el;
                 return el;
             }
 
-            function closeMenu() {
-                if (!menu) return;
-                menu.style.display = "none";
-                // Remove per-open listeners
-                document.removeEventListener("click",   closeOnOutside, true);
-                document.removeEventListener("keydown", closeOnEscape,  true);
-                document.removeEventListener("scroll",  closeMenu,      true);
+            function findTileByHandle(handle) {
+                var grid = document.getElementById("inv-grid");
+                if (!grid || !handle) return null;
+                var tiles = grid.querySelectorAll(".inv-tile[data-handle]");
+                for (var i = 0; i < tiles.length; i++) {
+                    if (tiles[i].dataset.handle === handle) return tiles[i];
+                }
+                return null;
             }
 
-            function closeOnOutside(e) {
-                if (menu && !menu.contains(e.target)) closeMenu();
-            }
-            function closeOnEscape(e) {
-                if (e.key === "Escape") closeMenu();
+            function setTileExpanded(handle, expanded) {
+                var tile = findTileByHandle(handle);
+                if (tile) tile.setAttribute("aria-expanded", expanded ? "true" : "false");
             }
 
-            // Equippable item types — "equip @<handle>" for these
-            var EQUIPPABLE_TYPES = {
-                weapon: true, offhand: true,
-                head: true, neck: true, shoulders: true, body: true,
-                back: true, belt: true, gloves: true, wrist: true,
-                ring: true, legs: true, feet: true, tail: true,
-                componentbag: true, light: true
-            };
-
-            // Consumable item types → verb
-            function consumeVerb(type, subtype) {
-                // Potions are quaffed; cooked drinks are drunk and food is
-                // eaten (eat and drink are one command, #375 phase 7).
-                if (type === "potion" || subtype === "drinkable") return "quaff";
-                if (type === "drink") return "drink";
-                if (type === "food"   || subtype === "edible") return "eat";
-                return null;   // "use" is for items with explicit use-ability — omit generic
+            function restoreFocusForHandle(handle) {
+                var tile = findTileByHandle(handle);
+                if (tile && tile.focus) { tile.focus(); return; }
+                var grid = document.getElementById("inv-grid");
+                if (grid) {
+                    var first = grid.querySelector ? grid.querySelector(".inv-tile") : null;
+                    if (first && first.focus) { first.focus(); return; }
+                    if (grid.focus) { grid.tabIndex = -1; grid.focus(); return; }
+                }
+                var tab = document.querySelector("#inv-tabs .inv-tab.active");
+                if (tab && tab.focus) tab.focus();
             }
 
-            function makeRow(label, isDefault, onAction) {
-                var row = document.createElement("div");
-                row.className = "ctx-row" + (isDefault ? " ctx-default" : "");
-                row.textContent = label;
-                row.addEventListener("click", function() {
-                    closeMenu();
-                    onAction();
+            function clearPendingTimer() {
+                if (activeReq && activeReq.timerId) {
+                    clearTimeout(activeReq.timerId);
+                    activeReq.timerId = null;
+                }
+            }
+
+            function onSessionCancel() {
+                clearPendingTimer();
+                if (activeReq && activeReq.handle) {
+                    setTileExpanded(activeReq.handle, false);
+                }
+                state = "idle";
+                activeReq = null;
+            }
+
+            function requestMenu(e, tile) {
+                var handle = tile && tile.dataset ? tile.dataset.handle : "";
+                var collection = tile && tile.dataset ? tile.dataset.collection : "";
+                if (!handle || !collection) return;
+
+                // Re-clicking the currently open triggering tile toggles closed (BAR A-007).
+                if (state === "open" && activeReq && activeReq.handle === handle && activeReq.collection === collection) {
+                    window.CtxMenu.cancelActive({ restoreFocus: true });
+                    return;
+                }
+
+                var x = (e && e.clientX) ? e.clientX : 0;
+                var y = (e && e.clientY) ? e.clientY : 0;
+                if (!x && !y && tile.getBoundingClientRect) {
+                    var r = tile.getBoundingClientRect();
+                    x = r.left + r.width / 2;
+                    y = r.bottom;
+                }
+
+                seqCounter++;
+                var mySeq = seqCounter;
+                var myHandle = handle;
+
+                window.CtxMenu.startPending({
+                    menuEl: ensureMenu(),
+                    onCancel: onSessionCancel,
+                    restoreFocusFn: function() { restoreFocusForHandle(myHandle); },
+                    triggerEl: tile
                 });
-                return row;
+
+                state = "pending";
+                activeReq = {
+                    seq: mySeq,
+                    handle: handle,
+                    collection: collection,
+                    x: x,
+                    y: y,
+                    timerId: setTimeout(function() {
+                        if (state === "pending" && activeReq && activeReq.seq === mySeq) {
+                            window.CtxMenu.cancelActive({ restoreFocus: false });
+                        }
+                    }, 3000)
+                };
+
+                SendGMCP("Char.Inventory.Actions", {
+                    seq: mySeq,
+                    handle: handle,
+                    collection: collection
+                });
             }
 
-            function openMenu(e, tile) {
-                var handle = tile.dataset.handle;
-                if (!handle) return;                   // guard: skip empty tiles
-                var name       = tile.dataset.name       || "";
-                if (name && tile.dataset.mark) name += " (" + tile.dataset.mark + ")";
-                var type       = (tile.dataset.type      || "").toLowerCase();
-                var subtype    = (tile.dataset.subtype   || "").toLowerCase();
-                var collection = (tile.dataset.collection || "");
+            window.handleInventoryActionsResponse = function(resp) {
+                // Out-of-order stale seq or arrival outside pending is a strict NO-OP (BAR A-002).
+                if (state !== "pending" || !activeReq || !resp || resp.seq !== activeReq.seq) {
+                    return;
+                }
+                clearPendingTimer();
 
-                if (!menu) menu = buildMenu();
+                var actions = Array.isArray(resp.actions) ? resp.actions : [];
+                var tile = findTileByHandle(activeReq.handle);
+                if (resp.collection !== activeReq.collection || actions.length === 0 || !tile) {
+                    window.CtxMenu.cancelActive({ restoreFocus: false });
+                    return;
+                }
 
-                // Clear previous rows
-                while (menu.firstChild) menu.removeChild(menu.firstChild);
+                var el = ensureMenu();
+                while (el.firstChild) el.removeChild(el.firstChild);
 
-                // Header — item name as non-interactive label
+                var hdrId = "inv-ctx-hdr";
+                var name = resp.name || tile.dataset.name || "";
+                if (name && tile.dataset.mark && name.indexOf("(" + tile.dataset.mark + ")") === -1) {
+                    name += " (" + tile.dataset.mark + ")";
+                }
                 if (name) {
                     var hdr = document.createElement("div");
+                    hdr.id = hdrId;
                     hdr.className = "ctx-header";
                     hdr.textContent = name;
-                    menu.appendChild(hdr);
+                    el.appendChild(hdr);
+                    el.setAttribute("aria-labelledby", hdrId);
                 }
 
-                function send(verb) {
-                    playerSend(verb + " @" + handle);
-                }
-
-                // Look (always — default/highlighted)
-                menu.appendChild(makeRow("Look", true,  function() { send("look"); }));
-
-                // Identify (always — it's a spell, but @handle-targeted)
-                menu.appendChild(makeRow("Identify", false, function() { send("cast identify"); }));
-
-                if (collection === "worn") {
-                    // Worn: offer Hood/Unhood on a worn hooded lantern (§10.4), plus Remove.
-                    var sep = document.createElement("div");
-                    sep.className = "ctx-sep";
-                    menu.appendChild(sep);
-                    if (tile.dataset.hoodable === "1") {
-                        var isHooded = tile.dataset.hooded === "1";
-                        menu.appendChild(makeRow(isHooded ? "Unhood" : "Hood", false, function() {
-                            playerSend(isHooded ? "unhood" : "hood");
-                        }));
+                var lastGroup = null;
+                var myHandle = activeReq.handle;
+                for (var i = 0; i < actions.length; i++) {
+                    var act = actions[i];
+                    if (lastGroup !== null && act.group !== lastGroup) {
+                        var sep = document.createElement("div");
+                        sep.className = "ctx-sep";
+                        sep.setAttribute("role", "separator");
+                        el.appendChild(sep);
                     }
-                    menu.appendChild(makeRow("Remove", false, function() { send("remove"); }));
-                } else {
-                    // Not worn: offer Equip if equippable
-                    if (EQUIPPABLE_TYPES[type]) {
-                        var sep2 = document.createElement("div");
-                        sep2.className = "ctx-sep";
-                        menu.appendChild(sep2);
-                        menu.appendChild(makeRow("Equip", false, function() { send("equip"); }));
-                    }
-                    // Consumable?
-                    var cv = consumeVerb(type, subtype);
-                    if (cv) {
-                        var sep3 = document.createElement("div");
-                        sep3.className = "ctx-sep";
-                        menu.appendChild(sep3);
-                        menu.appendChild(makeRow(
-                            cv.charAt(0).toUpperCase() + cv.slice(1), // Drink / Eat
-                            false,
-                            function() { send(cv); }
-                        ));
-                    }
+                    lastGroup = act.group;
+
+                    (function(a) {
+                        var row = document.createElement("button");
+                        row.type = "button";
+                        row.className = "ctx-row" + (a.default ? " ctx-default" : "");
+                        row.setAttribute("role", "menuitem");
+                        row.textContent = a.label || "";
+                        row.addEventListener("click", function() {
+                            if (inputQueueFull) return;
+                            window.CtxMenu.cancelActive({ restoreFocus: true });
+                            if (a.op === "drop_worn") {
+                                SendGMCP("Char.Inventory.DropWorn", { handle: myHandle });
+                            } else if (a.command) {
+                                playerSend(a.command);
+                            }
+                        });
+                        el.appendChild(row);
+                    })(act);
                 }
 
-                // Drop (always, separator before it). The server's `drop` only
-                // searches the backpack, so a worn item must be unequipped first.
-                // For worn items, chain remove → drop so one click drops equipped
-                // gear (the item keeps its handle across the unequip).
-                var sepDrop = document.createElement("div");
-                sepDrop.className = "ctx-sep";
-                menu.appendChild(sepDrop);
-                if (collection === "worn") {
-                    menu.appendChild(makeRow("Drop", false, function() {
-                        playerSend("remove @" + handle);
-                        playerSend("drop @" + handle);
-                    }));
-                } else {
-                    menu.appendChild(makeRow("Drop", false, function() { send("drop"); }));
+                var ax = activeReq.x;
+                var ay = activeReq.y;
+                if ((!ax && !ay) && tile.getBoundingClientRect) {
+                    var rect = tile.getBoundingClientRect();
+                    ax = rect.left + rect.width / 2;
+                    ay = rect.bottom;
                 }
 
-                // Position: clamp to viewport
-                menu.style.display = "block";
-                var vw = window.innerWidth  || document.documentElement.clientWidth;
-                var vh = window.innerHeight || document.documentElement.clientHeight;
-                var mw = menu.offsetWidth;
-                var mh = menu.offsetHeight;
-                var x  = Math.min(e.clientX, vw - mw - 4);
-                var y  = Math.min(e.clientY, vh - mh - 4);
-                if (x < 0) x = 0;
-                if (y < 0) y = 0;
-                menu.style.left = x + "px";
-                menu.style.top  = y + "px";
+                state = "open";
+                setTileExpanded(myHandle, true);
+                window.CtxMenu.openMenu(el, ax, ay, {
+                    onCancel: onSessionCancel,
+                    restoreFocusFn: function() { restoreFocusForHandle(myHandle); },
+                    triggerEl: tile
+                });
+            };
 
-                // Attach close listeners
-                document.addEventListener("click",   closeOnOutside, true);
-                document.addEventListener("keydown", closeOnEscape,  true);
-                document.addEventListener("scroll",  closeMenu,      true);
+            window.reconcileInvMenuAfterRender = function() {
+                if (state === "idle" || !activeReq) return;
+                var tile = findTileByHandle(activeReq.handle);
+                if (!tile || activeReq.collection !== invActiveTab) {
+                    var hadFocusInMenu = !!(menu && document.activeElement && menu.contains(document.activeElement));
+                    window.CtxMenu.cancelActive({ restoreFocus: hadFocusInMenu });
+                    return;
+                }
+                if (state === "open") {
+                    tile.setAttribute("aria-expanded", "true");
+                }
+            };
+
+            // Backpack Equip all button (#1088)
+            var eqAllBtn = document.getElementById("inv-equip-all");
+            if (eqAllBtn) {
+                eqAllBtn.addEventListener("click", function() {
+                    if (inputQueueFull) return;
+                    window.CtxMenu.cancelActive({ restoreFocus: false });
+                    playerSend("equip all");
+                });
             }
 
             // Attach via event delegation on the inv-grid container
@@ -4802,18 +5069,19 @@
                 var tile = e.target.closest(".inv-tile[data-handle]");
                 if (!tile || !tile.dataset.handle) return;
                 e.preventDefault();
-                openMenu(e, tile);
+                requestMenu(e, tile);
             });
-            // A tap (or a click) on a tile opens its menu at the tile
-            // (ruling 20); a long touch opens it where the finger is (P2).
+            // A tap (or a click or keyboard Enter/Space on <button>) on a tile
+            // opens its menu at the tile (ruling 20); a long touch opens it
+            // where the finger is (P2).
             document.addEventListener("click", function(e) {
                 var tile = e.target.closest(".inv-tile[data-handle]");
                 if (!tile || !tile.dataset.handle) return;
                 var r = tile.getBoundingClientRect();
-                openMenu({ clientX: r.left + r.width / 2, clientY: r.bottom, preventDefault: function () {} }, tile);
+                requestMenu({ clientX: r.left + r.width / 2, clientY: r.bottom, preventDefault: function () {} }, tile);
             });
             if (window.LongPress) LongPress.attach(document, ".inv-tile[data-handle]", function (x, y, el) {
-                openMenu({ clientX: x, clientY: y, preventDefault: function () {} }, el);
+                requestMenu({ clientX: x, clientY: y, preventDefault: function () {} }, el);
             });
         })();
         // ── End inventory context menu ───────────────────────────────────────

@@ -56,6 +56,7 @@ const EVENT_ONLY = {
   'Char.Input.Queue': 'sent alone when the pending command queue fills or frees (modules/gmcp/gmcp.InputQueue.go); never part of the Char node',
   'Char.Buttons': 'the touch deck top level, sent alone by its round watcher to deck connections (modules/gmcp/gmcp.Buttons.go); never part of the Char node',
   'Char.Button.Level': 'one level answering a Char.Button.Open (modules/gmcp/gmcp.ButtonPress.go openButton); never part of the Char node',
+  'Char.InventoryActions': 'on-demand item action menu response answering Char.Inventory.Actions (modules/gmcp/gmcp.CharOp.go); never part of the Char node',
 };
 
 // ---------------------------------------------------------------- extraction

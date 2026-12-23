@@ -1303,6 +1303,9 @@
     // when transferring focus straight to #command (CAR A-005).
     _closeDrawer: function (opts) {
       if (!this._drawerActive) return;
+      if (window.CtxMenu && window.CtxMenu.cancelActive) {
+        window.CtxMenu.cancelActive({ restoreFocus: false });
+      }
 
       var panel = document.getElementById("panel-" + this._drawerActive);
       if (panel && this._drawerBody && this._drawerBody.contains(panel)) {

@@ -89,12 +89,18 @@ global.document = {
     removeEventListener: function () {},
 };
 var sent = [];
+var gmcpReqs = [];
 global.playerSend = function (line) { sent.push(line); };
+global.SendGMCP = function (mod, payload) { gmcpReqs.push({ mod: mod, payload: payload }); };
+global.inputQueueFull = false;
+global.invActiveTab = 'backpack';
 global.renderTileIcon = function () {};     // icons are not under test
 global.appendChargeMeter = function () {};
+document.getElementById = function () { return null; };
+document.querySelector = function () { return null; };
 
 (0, eval)(extract('        function invStackItems(rawItems) {', '        // Tab switching'));
-(0, eval)(extract('        // ── Inventory right-click context menu', '        // ── End inventory context menu'));
+(0, eval)(extract('        // ── Shared CtxMenu', '        // ── End inventory context menu'));
 // The menu's tap delegation; an open menu adds its own close listeners later.
 var tileClick = docListeners.click[docListeners.click.length - 1];
 
@@ -146,21 +152,43 @@ check('quest gear is the Quests tab\'s icon', quest[0] === questsTabIcon.join(' 
 check('an unknown word gets a plain dot, not nothing', odd.length === 1 && odd[0] !== quest[0] && odd[0] !== turned[0], JSON.stringify(odd));
 check('no mark, no corner', invMarkFlags('') === null && invMarkFlags(undefined) === null, 'drew a corner for no mark'); // eslint-disable-line no-undef
 
-// Drop through the tile menu's own path: a click on the tile opens its menu,
-// and the Drop row sends the line.
-function dropFrom(tile) {
+// Action through the tile menu's async Stage 4b path: clicking a tile requests
+// Char.Inventory.Actions for that stack's handle, and the server response
+// populates the menu with its marked header and handle-scoped command.
+var invGridEl = document.createElement('div');
+invGridEl.id = 'inv-grid';
+invGridEl.appendChild(cells[0]);
+invGridEl.appendChild(cells[1]);
+document.getElementById = function (id) { return id === 'inv-grid' ? invGridEl : null; };
+document.querySelector = function () { return null; };
+invGridEl.querySelectorAll = function (sel) {
+    if (sel === '.inv-tile[data-handle]' || sel === '.inv-tile') return [boughtTile, questTile];
+    return [];
+};
+
+function runFrom(tile, label, cmd) {
     sent = [];
+    gmcpReqs = [];
     tileClick({ target: tile });
+    var req = gmcpReqs[gmcpReqs.length - 1];
+    if (!req || req.mod !== 'Char.Inventory.Actions') return 'no request';
+    window.handleInventoryActionsResponse({
+        seq: req.payload.seq,
+        handle: req.payload.handle,
+        collection: req.payload.collection,
+        name: tile.dataset.name,
+        actions: [{ label: label, group: 'inspect', command: cmd, default: true }]
+    });
     var menu = document.body.children[0];
-    var row = menu.children.filter(function (r) { return r.textContent === 'Drop'; })[0];
-    if (!row) return 'no Drop row';
+    var row = menu.children.filter(function (r) { return r.textContent === label; })[0];
+    if (!row) return 'no ' + label + ' row';
     row.listeners.click[0]();
     return sent.join(' | ');
 }
-var boughtDrop = dropFrom(boughtTile);
+var boughtDrop = runFrom(boughtTile, 'Drop', 'drop @u-bought-1');
 check('Drop on the bought tile names the bought copy', boughtDrop === 'drop @u-bought-1', boughtDrop);
-var questDrop = dropFrom(questTile);
-check('Drop on the quest tile names the quest copy', questDrop === 'drop @u-quest-1', questDrop);
+var questLook = runFrom(questTile, 'Look', 'look @u-quest-1');
+check('Look on the quest tile names the quest copy', questLook === 'look @u-quest-1', questLook);
 var hdr = document.body.children[0].children[0];
 check('the quest tile menu header names its mark', hdr.textContent === 'Brass Lantern (quest gear)', hdr.textContent);
 
