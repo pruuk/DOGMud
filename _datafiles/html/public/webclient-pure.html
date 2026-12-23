@@ -834,6 +834,126 @@
             roomZones: {},
             lastRoomId: null,
         };
+        var lastCommsReplyPrefix = '';
+
+        // Build a single Comms line via DOM + textContent (never innerHTML)
+        // because sender/message/source are player-controlled. When replyPrefix
+        // is non-empty, wrap nameSpan in a roving-tabindex button and keep
+        // bodySpan outside as selectable inline text for desktop copy-paste.
+        function buildCommMessageElement(channelName, fromName, fromSource, message, replyPrefix, displaySender) {
+            var srcClass = String(fromSource || '').replace(/[^a-z0-9_-]/gi, '');
+            var p = document.createElement('p');
+            var nameSpan = document.createElement('span');
+            nameSpan.className = 'text-name ' + srcClass;
+            nameSpan.textContent = (displaySender != null) ? displaySender : ((fromName != null ? fromName : '') + (channelName === 'shout' ? ' shouts' : ''));
+            var bodySpan = document.createElement('span');
+            bodySpan.className = 'text-body ' + srcClass;
+            bodySpan.textContent = (message != null ? message : '');
+
+            if (replyPrefix) {
+                p.className = 'comm-line comm-replyable';
+                p.dataset.reply = replyPrefix;
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'comm-reply-btn';
+                btn.tabIndex = -1;
+                btn.dataset.reply = replyPrefix;
+                btn.title = 'Reply';
+                var isOwnPublic = replyPrefix.indexOf('whisper ') !== 0 && replyPrefix.indexOf(' @') === -1;
+                btn.setAttribute('aria-label', isOwnPublic ? ('Reply on ' + (channelName || '')) : ('Reply to ' + (fromName != null ? fromName : '')));
+                btn.appendChild(nameSpan);
+                p.appendChild(btn);
+            } else {
+                p.appendChild(nameSpan);
+            }
+            p.appendChild(document.createTextNode(': '));
+            p.appendChild(bodySpan);
+            return p;
+        }
+
+        // Trim channel history to 200 lines and keep exactly one roving
+        // tabindex="0" button per channel; hand focus to the first surviving
+        // reply button only if the focused element was evicted by trimming.
+        function enforceCommTabindexAndTrim(panel) {
+            var focusEvicted = false;
+            var activeEl = document.activeElement;
+            while (panel.childElementCount > 200) {
+                var first = panel.firstElementChild;
+                if (activeEl && first && first.contains && first.contains(activeEl)) {
+                    focusEvicted = true;
+                }
+                panel.removeChild(first);
+            }
+            var currentZero = panel.querySelector('button.comm-reply-btn[tabindex="0"]');
+            if (!currentZero) {
+                var firstBtn = panel.querySelector('button.comm-reply-btn');
+                if (firstBtn) {
+                    firstBtn.tabIndex = 0;
+                    currentZero = firstBtn;
+                }
+            }
+            if (focusEvicted && currentZero && currentZero.focus) {
+                currentZero.focus();
+            }
+        }
+
+        // Delegated click handler on #comm-output: tap/click any replyable
+        // message to prefill #command (without clobbering user-edited drafts),
+        // close the Comms drawer if open, and focus #command at the end.
+        function handleCommReplyClick(e) {
+            if (!e || !e.target || !e.target.closest) return;
+            var btn = e.target.closest('button.comm-reply-btn[data-reply]');
+            var target = btn || e.target.closest('p.comm-replyable[data-reply]');
+            if (!target || !target.dataset || !target.dataset.reply) return;
+
+            if (!btn) {
+                var commOutput = document.getElementById('comm-output');
+                var sel = window.getSelection ? window.getSelection() : null;
+                if (sel && !sel.isCollapsed && commOutput) {
+                    var a = sel.anchorNode;
+                    var f = sel.focusNode;
+                    if ((a && commOutput.contains(a)) || (f && commOutput.contains(f))) return;
+                }
+            }
+
+            if (!inGame || !textInput || textInput.type === 'password' || textInput.disabled || textInput.readOnly) return;
+
+            var prefix = target.dataset.reply;
+            var cur = textInput.value || '';
+            if (window.Dashboard && window.Dashboard.closeDrawerIfActive) {
+                window.Dashboard.closeDrawerIfActive('chat', { restoreFocus: false });
+            }
+            if (cur === '' || cur === lastCommsReplyPrefix) {
+                textInput.value = prefix;
+                lastCommsReplyPrefix = prefix;
+            }
+            textInput.focus();
+            if (textInput.setSelectionRange) {
+                var len = textInput.value.length;
+                textInput.setSelectionRange(len, len);
+            }
+        }
+
+        // Delegated keydown handler on #comm-output: ArrowUp/ArrowDown moves
+        // roving tabindex between replyable sender buttons in the active channel.
+        function handleCommKeydown(e) {
+            if (!e || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+            if (!e.target || !e.target.closest) return;
+            var btn = e.target.closest('button.comm-reply-btn');
+            if (!btn) return;
+            var panel = btn.closest('.chat-window');
+            if (!panel) return;
+            var btns = Array.prototype.slice.call(panel.querySelectorAll('button.comm-reply-btn'));
+            var idx = btns.indexOf(btn);
+            if (idx < 0) return;
+            var nextIdx = e.key === 'ArrowDown' ? idx + 1 : idx - 1;
+            if (nextIdx < 0 || nextIdx >= btns.length) return;
+            e.preventDefault();
+            btn.tabIndex = -1;
+            btns[nextIdx].tabIndex = 0;
+            btns[nextIdx].focus();
+        }
+
         let GMCPUpdateHandlers = {
             "Comm": function() {
 
@@ -847,6 +967,7 @@
                 var fromName    = obj.Channel.sender;
                 var fromSource  = obj.Channel.source;
                 var message     = obj.Channel.text;
+                var replyPrefix = (typeof obj.Channel.reply === 'string') ? obj.Channel.reply : '';
 
                 // Shouts go into the Chat window (Calabe 2026-11-07).
                 var windowName = channelName === 'shout' ? 'chat' : channelName;
@@ -863,28 +984,13 @@
                     tab.innerText = tab.dataset.label + " (" + String(tab.dataset.unread) + ")";
                 }
 
-                // Build via DOM + textContent (never innerHTML) — fromName/
-                // message/fromSource are player-controlled (stored-XSS otherwise).
-                var srcClass = String(fromSource || '').replace(/[^a-z0-9_-]/gi, '');
-                var p = document.createElement('p');
-                var nameSpan = document.createElement('span');
-                nameSpan.className = 'text-name ' + srcClass;
-                nameSpan.textContent = (fromName != null ? fromName : '') + (channelName === 'shout' ? ' shouts' : '');
-                var bodySpan = document.createElement('span');
-                bodySpan.className = 'text-body ' + srcClass;
-                bodySpan.textContent = (message != null ? message : '');
-                p.appendChild(nameSpan);
-                p.appendChild(document.createTextNode(': '));
-                p.appendChild(bodySpan);
+                var displaySender = (fromName != null ? fromName : '') + (channelName === 'shout' ? ' shouts' : '');
+                var p = buildCommMessageElement(channelName, fromName, fromSource, message, replyPrefix, displaySender);
                 // The channel's hint goes once it has a line (#808).
                 var hint = panel.querySelector('.chat-hint');
                 if (hint) panel.removeChild(hint);
                 panel.appendChild(p);
-
-                // Trim overflow — cap at 200 messages per channel
-                while (panel.childElementCount > 200) {
-                    panel.removeChild(panel.firstElementChild);
-                }
+                enforceCommTabindexAndTrim(panel);
 
                 // Auto-scroll the active channel
                 if (tab.classList.contains('active')) {
@@ -3412,6 +3518,7 @@
                 // so the new login's own Char.Info is the first value seen.
                 if (GMCPStructs.Char) { delete GMCPStructs.Char.Info; }
                 if (typeof resetConditionsPanelState === "function") resetConditionsPanelState();
+                lastCommsReplyPrefix = '';
 
                 // Copyover: if we reconnected after a restart, send the token first
                 // so the server re-attaches our session (skips the login prompt).
@@ -3594,6 +3701,7 @@
                 if (window.Dashboard && Dashboard.setMoves) Dashboard.setMoves(null); // no buttons until the next Room.Info (plan 2b)
                 if (window.Dashboard && Dashboard.setButtons) Dashboard.setButtons(null); // nor the server's (plan 3a-2)
                 if (typeof resetConditionsPanelState === "function") resetConditionsPanelState(); // clear stale Conditions/Recent across reconnects (CAR A-004)
+                lastCommsReplyPrefix = '';
                 // Logged out: hide the companion key button and its form.
                 if (companionGlue) { companionGlue.disconnected(); }
 
@@ -4499,8 +4607,17 @@
                 btn.dataset.unread = 0;
                 btn.innerText = btn.dataset.label;
                 document.getElementById(target).classList.add('active');
+                if (btn.closest && btn.closest('#comm-output .subtabs') && btn.scrollIntoView) {
+                    btn.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+                }
                 });
             });
+
+            const commOutputEl = document.getElementById('comm-output');
+            if (commOutputEl) {
+                commOutputEl.addEventListener('click', handleCommReplyClick);
+                commOutputEl.addEventListener('keydown', handleCommKeydown);
+            }
         });
 
         // ── Inventory right-click context menu ──────────────────────────────

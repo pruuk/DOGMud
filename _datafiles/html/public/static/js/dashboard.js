@@ -1298,7 +1298,7 @@
       out.querySelectorAll(".chat-window").forEach(function (w) { resized.observe(w); });
     },
 
-    _closeDrawer: function () {
+    _closeDrawer: function (opts) {
       if (!this._drawerActive) return;
 
       var panel = document.getElementById("panel-" + this._drawerActive);
@@ -1318,6 +1318,10 @@
       }
       this._updateTabbarActive(null);
       this.applyDeck();
+    },
+
+    closeDrawerIfActive: function (name, opts) {
+      if (this._drawerActive === name) this._closeDrawer(opts);
     },
 
     _updateTabbarActive: function (activeName) {

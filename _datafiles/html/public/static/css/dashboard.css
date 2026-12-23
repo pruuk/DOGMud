@@ -1547,9 +1547,54 @@ html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-status #con
   box-shadow: inset 0 2px 4px color-mix(in srgb, var(--brass-shade) 60%, transparent),
               inset 0 -1px 1px color-mix(in srgb, var(--brass-glint) 40%, transparent);
 }
+/* Comms channel bar (Stage 4a): single horizontal scrolling row so all
+   7 channels stay reachable without wrapping into multiple rows. */
+#comm-output .subtabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 2px;
+}
+#comm-output .subtabs::after { display: none; }
+#comm-output .subtab {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* Comms tap-to-reply (Stage 4a): inline flow keeps sender + ": " + body
+   on one line and preserves desktop text selection on bodySpan. */
+p.comm-replyable {
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+p.comm-replyable:hover {
+  background: color-mix(in srgb, var(--ink-gold) 12%, transparent);
+}
+.comm-reply-btn {
+  display: inline;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.comm-reply-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
 /* Fingers need a bigger target than a mouse. */
 @media (pointer: coarse) {
   .subtab { min-height: 44px; }
+  p.comm-replyable { min-height: 48px; padding: 12px 8px; box-sizing: border-box; }
+  #comm-output .chat-window p + p { margin-top: 8px; }
 }
 /* Chat channel hints (#808, Calabe 2026-11-07): shown until the channel's
    first line. The quest hint colour: 4.95 on the dark panel, 4.97 in Light. */
