@@ -195,11 +195,12 @@ func TestQualifiesActiveRenewOffer_RejectsPermanentAndDelegates(t *testing.T) {
 	}))
 	t.Cleanup(spells.SeedSpellsForTest(map[string]*spells.SpellData{
 		"test_act_ward": {
-			SpellId:    "test_act_ward",
-			Name:       "Conviction Ward",
-			AttackType: combatvocab.AttackNone,
-			DamageType: combatvocab.DamageNonHarm,
-			Targeting:  combatvocab.TargetSingle,
+			SpellId:      "test_act_ward",
+			Name:         "Conviction Ward",
+			AttackType:   combatvocab.AttackNone,
+			DamageType:   combatvocab.DamageNonHarm,
+			Targeting:    combatvocab.TargetSingle,
+			ConditionIds: []int{condWard},
 		},
 	}))
 
@@ -209,6 +210,12 @@ func TestQualifiesActiveRenewOffer_RejectsPermanentAndDelegates(t *testing.T) {
 	ro, ok := QualifiesActiveRenewOffer(u, condWard, "test_act_ward", "spell", false)
 	require.True(t, ok)
 	require.Equal(t, "cast test_act_ward", ro.Line)
+
+	// Legacy saved spell condition (empty SpellId, Source "spell") resolves via known SpellBook.
+	roLegacy, ok := QualifiesActiveRenewOffer(u, condWard, "", "spell", false)
+	require.True(t, ok)
+	require.Equal(t, "test_act_ward", roLegacy.SpellId)
+	require.Equal(t, "cast test_act_ward", roLegacy.Line)
 
 	_, ok = QualifiesActiveRenewOffer(u, condWard, "test_act_ward", "spell", true)
 	require.False(t, ok, "permanent active conditions must never qualify as renewable")

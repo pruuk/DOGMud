@@ -1,6 +1,7 @@
 package buttons
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 
@@ -58,6 +59,21 @@ func QualifiesRenewOffer(u *users.UserRecord, ended events.EndedCondition) (Rene
 		}, true
 	}
 
+	// Pre-3g-2 saved spell conditions carry Source "spell"/"heal spell" with an
+	// empty SpellId. Resolve against the player's known non-harmful spells so
+	// existing characters' active effects qualify seamlessly after deploy.
+	if ended.Source == "spell" || ended.Source == "heal spell" {
+		if sp := knownNonHarmSpellForCondition(u, ended.ConditionId); sp != nil {
+			return RenewOffer{
+				ConditionId: ended.ConditionId,
+				Name:        spec.Name,
+				SpellId:     sp.SpellId,
+				Source:      ended.Source,
+				Line:        "cast " + sp.SpellId,
+			}, true
+		}
+	}
+
 	if ended.Source == "rally" || ended.Source == "warcry" {
 		return RenewOffer{
 			ConditionId: ended.ConditionId,
@@ -68,6 +84,25 @@ func QualifiesRenewOffer(u *users.UserRecord, ended events.EndedCondition) (Rene
 	}
 
 	return RenewOffer{}, false
+}
+
+// knownNonHarmSpellForCondition returns the deterministically lowest-SpellId
+// non-harmful spell known by u whose ConditionIds contains condId, or nil.
+func knownNonHarmSpellForCondition(u *users.UserRecord, condId int) *spells.SpellData {
+	var best *spells.SpellData
+	for spellId, rank := range u.Character.SpellBook {
+		if rank <= 0 {
+			continue
+		}
+		sp := spells.GetSpell(spellId)
+		if sp == nil || sp.IsHarm() || !slices.Contains(sp.ConditionIds, condId) {
+			continue
+		}
+		if best == nil || sp.SpellId < best.SpellId {
+			best = sp
+		}
+	}
+	return best
 }
 
 // QualifiesActiveRenewOffer reports whether an active condition on u qualifies
