@@ -916,6 +916,14 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
   column-width: 14ch;
   column-gap: 16px;
 }
+#dashboard[data-mode="column"][data-column="swapped"] #dash-panels:has(#panel-status #cond-detail-card) {
+  grid-template-rows: var(--col-map) minmax(96px, auto);
+}
+#dashboard[data-mode="column"][data-column="swapped"] #status-conditions:has(#cond-detail-card) {
+  display: flex;
+  flex-direction: column;
+  column-width: auto;
+}
 #dashboard[data-mode="column"][data-column="swapped"] #status-conditions > * {
   break-inside: avoid;
   margin-bottom: 6px;
@@ -1601,9 +1609,11 @@ html.layout-column.keyboard-open #dash-drawer {
      30%, and its buttons may scroll. */
   html:not(.layout-column):not(.keyboard-open) #dash-drawer.deck-fight:has(#panel-vitals),
   html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-map) { --drawer-cap: max(80px, 45vh, 156px); }
+  html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-status #cond-detail-card) { --drawer-cap: max(80px, 50vh, 240px); }
   @supports (height: 1dvh) {
     html:not(.layout-column):not(.keyboard-open) #dash-drawer.deck-fight:has(#panel-vitals),
     html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-map) { --drawer-cap: max(80px, 45dvh, 156px); }
+    html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-status #cond-detail-card) { --drawer-cap: max(80px, 50dvh, 240px); }
   }
 }
 /* Sideways only: the tab name pill under the game tabs goes too (the
