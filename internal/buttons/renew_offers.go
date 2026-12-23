@@ -185,6 +185,8 @@ func ClearRenewOffer(userId, conditionId int) {
 	clearRenewMapLocked(h.recentRenewOffers, conditionId, family)
 }
 
+// clearRenewMapLocked deletes conditionId and any entry sharing its non-empty
+// exclusive condition family from m. Caller must hold mu.
 func clearRenewMapLocked(m map[int]RenewOffer, conditionId int, family string) {
 	if len(m) == 0 {
 		return

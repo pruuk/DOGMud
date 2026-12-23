@@ -261,6 +261,8 @@ func (g *GMCPCharModule) conditionTriggeredHandler(e events.Event) events.Listen
 	return events.Continue
 }
 
+// conditionsEndedHandler refreshes Char.RecentConditions when conditions end so
+// the web client's Recent tab reflects newly expired renewable effects.
 func (g *GMCPCharModule) conditionsEndedHandler(e events.Event) events.ListenerReturn {
 	evt, typeOk := e.(events.ConditionsEnded)
 	if !typeOk || evt.UserId == 0 {
@@ -860,14 +862,14 @@ func (g *GMCPCharModule) wantsGMCPPayload(packageToConsider string, packageReque
 }
 
 type GMCPCharModule_Payload struct {
-	Info       *GMCPCharModule_Payload_Info      `json:"Info,omitempty"`
-	Enemies    []GMCPCharModule_Enemy            `json:"Enemies,omitempty"`
-	Inventory  *GMCPCharModule_Payload_Inventory `json:"Inventory,omitempty"`
-	Stats      *GMCPCharModule_Payload_Stats     `json:"Stats,omitempty"`
-	Vitals     *GMCPCharModule_Payload_Vitals    `json:"Vitals,omitempty"`
-	Worth      *GMCPCharModule_Payload_Worth     `json:"Worth,omitempty"`
-	Quests     []GMCPCharModule_Payload_Quest    `json:"Quests,omitempty"`
-	Pets       []GMCPCharModule_Payload_Pet      `json:"Pets,omitempty"`
+	Info             *GMCPCharModule_Payload_Info      `json:"Info,omitempty"`
+	Enemies          []GMCPCharModule_Enemy            `json:"Enemies,omitempty"`
+	Inventory        *GMCPCharModule_Payload_Inventory `json:"Inventory,omitempty"`
+	Stats            *GMCPCharModule_Payload_Stats     `json:"Stats,omitempty"`
+	Vitals           *GMCPCharModule_Payload_Vitals    `json:"Vitals,omitempty"`
+	Worth            *GMCPCharModule_Payload_Worth     `json:"Worth,omitempty"`
+	Quests           []GMCPCharModule_Payload_Quest    `json:"Quests,omitempty"`
+	Pets             []GMCPCharModule_Payload_Pet      `json:"Pets,omitempty"`
 	Skills           map[string]string                 `json:"Skills,omitempty"`
 	Conditions       map[string]GMCPCondition          `json:"Conditions,omitempty"`
 	RecentConditions *[]GMCPRecentCondition            `json:"RecentConditions,omitempty"`
