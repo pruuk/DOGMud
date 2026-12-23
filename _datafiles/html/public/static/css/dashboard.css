@@ -1581,7 +1581,10 @@ p.comm-replyable:hover {
   border: 0;
   padding: 0;
   margin: 0;
-  font: inherit;
+  font-family: var(--font-body);
+  font-size: var(--text);
+  font-weight: 400;
+  line-height: inherit;
   color: inherit;
   cursor: pointer;
   text-align: left;
