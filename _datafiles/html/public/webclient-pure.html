@@ -859,8 +859,16 @@
                 btn.tabIndex = -1;
                 btn.dataset.reply = replyPrefix;
                 btn.title = 'Reply';
-                var isOwnPublic = replyPrefix.indexOf('whisper ') !== 0 && replyPrefix.indexOf(' @') === -1;
-                btn.setAttribute('aria-label', isOwnPublic ? ('Reply on ' + (channelName || '')) : ('Reply to ' + (fromName != null ? fromName : '')));
+                var ariaLabel;
+                if (replyPrefix.indexOf('whisper ') === 0) {
+                    var peer = replyPrefix.slice('whisper '.length).trim() || (fromName != null ? fromName : '');
+                    ariaLabel = 'Reply to ' + peer;
+                } else if (replyPrefix.indexOf(' @') === -1) {
+                    ariaLabel = 'Reply on ' + (channelName || '');
+                } else {
+                    ariaLabel = 'Reply to ' + (fromName != null ? fromName : '');
+                }
+                btn.setAttribute('aria-label', ariaLabel);
                 btn.appendChild(nameSpan);
                 p.appendChild(btn);
             } else {
@@ -892,8 +900,15 @@
                     currentZero = firstBtn;
                 }
             }
-            if (focusEvicted && currentZero && currentZero.focus) {
-                currentZero.focus();
+            if (focusEvicted) {
+                if (currentZero && currentZero.focus) {
+                    currentZero.focus();
+                } else if (panel && panel.focus) {
+                    // Keep keyboard/SR focus inside Comms when zero replyable
+                    // lines survive trimming (matches renderConditionsPanel, CAR A-003).
+                    panel.tabIndex = -1;
+                    panel.focus();
+                }
             }
         }
 
@@ -949,7 +964,9 @@
             var nextIdx = e.key === 'ArrowDown' ? idx + 1 : idx - 1;
             if (nextIdx < 0 || nextIdx >= btns.length) return;
             e.preventDefault();
-            btn.tabIndex = -1;
+            for (var i = 0; i < btns.length; i++) {
+                btns[i].tabIndex = -1;
+            }
             btns[nextIdx].tabIndex = 0;
             btns[nextIdx].focus();
         }

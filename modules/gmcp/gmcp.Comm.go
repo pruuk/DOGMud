@@ -63,99 +63,55 @@ func (g *GMCPCommModule) onComm(e events.Event) events.ListenerReturn {
 	}
 
 	// Sent to everyone.
-	// say, shout, party, broadcast, whisper
+	// say, shout, party, broadcast, whisper, global channels.
+	var deliveries []commDelivery
 
-	sendToUserIds := []int{}
-
-	if evt.CommType == `say` {
-
+	switch evt.CommType {
+	case `say`:
 		// Say is room speech and follows each listener, as the text lane does
 		// (actions.sendSpoken): its own payload per listener.
-		for _, d := range sayDeliveries(evt, payload) {
-			events.AddToQueue(GMCPOut{
-				UserId:  d.UserId,
-				Module:  `Comm.Channel`,
-				Payload: d.Payload,
-			})
-		}
-		return events.Continue
+		deliveries = sayDeliveries(evt, payload)
 
-	} else if evt.CommType == `shout` {
-
+	case `shout`:
 		// A shout is louder than say: the speaker's room and the rooms next
 		// door, each listener with its own payload (owner 2026-11-07).
-		for _, d := range shoutDeliveries(evt, payload) {
-			events.AddToQueue(GMCPOut{
-				UserId:  d.UserId,
-				Module:  `Comm.Channel`,
-				Payload: d.Payload,
-			})
-		}
-		return events.Continue
+		deliveries = shoutDeliveries(evt, payload)
 
-	} else if evt.CommType == `party` {
-
+	case `party`:
 		if evt.SourceUserId > 0 {
 			if party := parties.Get(evt.SourceUserId); party != nil {
-				for _, d := range publicDeliveries(evt, payload, party.UserIds) {
-					events.AddToQueue(GMCPOut{
-						UserId:  d.UserId,
-						Module:  `Comm.Channel`,
-						Payload: d.Payload,
-					})
+				deliveries = publicDeliveries(evt, payload, party.UserIds)
+			}
+		}
+
+	case `broadcast`:
+		for _, uid := range broadcastRecipients(evt, users.GetOnlineUserIds()) {
+			deliveries = append(deliveries, commDelivery{UserId: uid, Payload: payload})
+		}
+
+	case `whisper`:
+		deliveries = whisperDeliveries(evt, payload)
+
+	default:
+		if ch, ok := channels.Get(evt.CommType); ok {
+			// Global chat channels: every online user who has the channel on (the
+			// sender always sees their own line), mirroring the terminal fan-out.
+			recipients := make([]*users.UserRecord, 0)
+			for _, u := range users.GetAllActiveUsers() {
+				if channels.ShouldReceive(u.UserId == evt.SourceUserId, u.Deafened, u.GetConfigOption(ch.ConfigKey)) {
+					recipients = append(recipients, u)
 				}
 			}
+			deliveries = publicDeliveriesForUsers(evt, payload, recipients)
 		}
-		return events.Continue
-
-	} else if evt.CommType == `broadcast` {
-
-		sendToUserIds = broadcastRecipients(evt, users.GetOnlineUserIds())
-
-	} else if evt.CommType == `whisper` {
-
-		for _, d := range whisperDeliveries(evt, payload) {
-			events.AddToQueue(GMCPOut{
-				UserId:  d.UserId,
-				Module:  `Comm.Channel`,
-				Payload: d.Payload,
-			})
-		}
-		return events.Continue
-
-	} else if ch, ok := channels.Get(evt.CommType); ok {
-
-		// Global chat channels: every online user who has the channel on (the
-		// sender always sees their own line), mirroring the terminal fan-out.
-		for _, u := range users.GetAllActiveUsers() {
-			if channels.ShouldReceive(u.UserId == evt.SourceUserId, u.Deafened, u.GetConfigOption(ch.ConfigKey)) {
-				sendToUserIds = append(sendToUserIds, u.UserId)
-			}
-		}
-		for _, d := range publicDeliveries(evt, payload, sendToUserIds) {
-			events.AddToQueue(GMCPOut{
-				UserId:  d.UserId,
-				Module:  `Comm.Channel`,
-				Payload: d.Payload,
-			})
-		}
-		return events.Continue
-
 	}
 
-	for _, userId := range sendToUserIds {
-
-		// Exclude user from receiving their own messages?
-		//if userId == evt.SourceUserId && evt.CommType != `broadcast` {
-		//continue
-		//}
-
+	for _, d := range deliveries {
 		events.AddToQueue(GMCPOut{
-			UserId:  userId,
+			UserId:  d.UserId,
 			Module:  `Comm.Channel`,
-			Payload: payload,
+			Payload: d.Payload,
 		})
-
 	}
 
 	return events.Continue
@@ -340,17 +296,25 @@ func whisperReplyPrefix(recipient, peer *users.UserRecord) string {
 	return `whisper ` + peer.Character.Name + ` `
 }
 
+// publicReplyCommand maps a replyable public channel (explicit 6-channel
+// allowlist) to its command verb. Non-replyable channels return ok=false.
+func publicReplyCommand(channel string) (string, bool) {
+	switch channel {
+	case `say`, `shout`, `chat`, `newbie`, `trade`:
+		return channel, true
+	case `party`:
+		return `party say`, true
+	default:
+		return ``, false
+	}
+}
+
 // publicReplyPrefix returns the server-computed reply prefix for a replyable
 // public channel (explicit 6-channel allowlist), mirroring mute rules in
 // internal/usercommands/{say.go:20, shout.go:22, channel.go:24, party.go:938}.
 func publicReplyPrefix(channel string, recipient, speaker *users.UserRecord) string {
-	var cmd string
-	switch channel {
-	case `say`, `shout`, `chat`, `newbie`, `trade`:
-		cmd = channel
-	case `party`:
-		cmd = `party say`
-	default:
+	cmd, ok := publicReplyCommand(channel)
+	if !ok {
 		return ``
 	}
 	if recipient == nil || speaker == nil || speaker.Character == nil || speaker.Character.Name == `` {
@@ -365,13 +329,14 @@ func publicReplyPrefix(channel string, recipient, speaker *users.UserRecord) str
 	return cmd + ` @` + speaker.Character.Name + ` `
 }
 
-// publicDeliveries builds per-recipient Comm.Channel payloads for party and
-// global channels, short-circuiting without per-recipient user lookups when
-// the speaker is not a player or the channel is not replyable (plan 4a).
+// publicDeliveries builds per-recipient Comm.Channel payloads from user IDs
+// (used by party), short-circuiting without per-recipient user lookups when
+// the speaker is not a player or the channel is not replyable (plan 4a, CAR A-004).
 func publicDeliveries(evt events.Communication, base GMCPCommModule_Payload, userIds []int) []commDelivery {
 	deliveries := make([]commDelivery, 0, len(userIds))
+	_, replyable := publicReplyCommand(base.Channel)
 	var speaker *users.UserRecord
-	if evt.SourceUserId > 0 {
+	if replyable && evt.SourceUserId > 0 {
 		speaker = users.GetByUserId(evt.SourceUserId)
 	}
 	for _, uid := range userIds {
@@ -380,6 +345,29 @@ func publicDeliveries(evt events.Communication, base GMCPCommModule_Payload, use
 			p.Reply = publicReplyPrefix(base.Channel, users.GetByUserId(uid), speaker)
 		}
 		deliveries = append(deliveries, commDelivery{UserId: uid, Payload: p})
+	}
+	return deliveries
+}
+
+// publicDeliveriesForUsers builds per-recipient Comm.Channel payloads when the
+// caller already holds *users.UserRecord values (global channels), avoiding
+// redundant O(N) users.GetByUserId lookups (CAR A-004).
+func publicDeliveriesForUsers(evt events.Communication, base GMCPCommModule_Payload, recipients []*users.UserRecord) []commDelivery {
+	deliveries := make([]commDelivery, 0, len(recipients))
+	_, replyable := publicReplyCommand(base.Channel)
+	var speaker *users.UserRecord
+	if replyable && evt.SourceUserId > 0 {
+		speaker = users.GetByUserId(evt.SourceUserId)
+	}
+	for _, u := range recipients {
+		if u == nil {
+			continue
+		}
+		p := base
+		if speaker != nil {
+			p.Reply = publicReplyPrefix(base.Channel, u, speaker)
+		}
+		deliveries = append(deliveries, commDelivery{UserId: u.UserId, Payload: p})
 	}
 	return deliveries
 }

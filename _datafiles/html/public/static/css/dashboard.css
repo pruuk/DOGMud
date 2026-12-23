@@ -1548,8 +1548,10 @@ html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-status #con
               inset 0 -1px 1px color-mix(in srgb, var(--brass-glint) 40%, transparent);
 }
 /* Comms channel bar (Stage 4a): single horizontal scrolling row so all
-   7 channels stay reachable without wrapping into multiple rows. */
-#comm-output .subtabs {
+   7 channels stay reachable without wrapping into multiple rows. Use :where()
+   to keep specificity at (0,1,0) so the later phone @media .subtabs rules
+   (scrollbar-width: none, phone padding) win cleanly by source order (CAR A-001). */
+:where(#comm-output) .subtabs {
   flex-wrap: nowrap;
   overflow-x: auto;
   overflow-y: hidden;
@@ -1557,8 +1559,8 @@ html:not(.layout-column):not(.keyboard-open) #dash-drawer:has(#panel-status #con
   -webkit-overflow-scrolling: touch;
   padding: 4px 2px;
 }
-#comm-output .subtabs::after { display: none; }
-#comm-output .subtab {
+:where(#comm-output) .subtabs::after { display: none; }
+:where(#comm-output) .subtab {
   flex: 0 0 auto;
   white-space: nowrap;
 }

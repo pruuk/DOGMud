@@ -206,6 +206,11 @@ test('Rendering, button attributes, conditional aria-label, and XSS safety (BAR 
     const btnOwn = pOwn.querySelector('button.comm-reply-btn');
     assert.equal(btnOwn.attrs['aria-label'], 'Reply on party');
 
+    // Outgoing whisper echo -> aria-label "Reply to <peer>", never "Reply to You (to <peer>)" (CAR A-002).
+    const pEcho = h.fns.buildCommMessageElement('whisper', 'You (to Ana)', 'player', 'hi', 'whisper Ana ');
+    const btnEcho = pEcho.querySelector('button.comm-reply-btn');
+    assert.equal(btnEcho.attrs['aria-label'], 'Reply to Ana');
+
     // Non-replyable (broadcast/mob/unseen) -> plain <p>, no button or data-reply.
     const pPlain = h.fns.buildCommMessageElement('broadcast', 'System', '', 'tip', '');
     assert.equal(pPlain.dataset.reply, undefined);
@@ -319,9 +324,37 @@ test('Roving tabindex, ArrowUp/ArrowDown, and 200-line trim eviction focus hando
     }
     assert.equal(h.doc.activeElement, h.textInput);
     assert.equal(h.panel.querySelectorAll('button.comm-reply-btn[tabindex="0"]').length, 1);
+
+    // ArrowDown from a pointer-focused tabindex="-1" button leaves strictly ONE tabindex="0" (CAR A-003).
+    const h2 = makeHarness();
+    const mA = h2.fns.buildCommMessageElement('say', 'A', 'player', '1', 'say @A ');
+    const mB = h2.fns.buildCommMessageElement('say', 'B', 'player', '2', 'say @B ');
+    const mC = h2.fns.buildCommMessageElement('say', 'C', 'player', '3', 'say @C ');
+    [mA, mB, mC].forEach(m => { h2.panel.appendChild(m); h2.fns.enforceCommTabindexAndTrim(h2.panel); });
+    const bB = mB.querySelector('button.comm-reply-btn');
+    const bC = mC.querySelector('button.comm-reply-btn');
+    bB.focus(); // pointer-focused while bA holds tabIndex=0
+    h2.fns.handleCommKeydown({ key: 'ArrowDown', target: bB, preventDefault() {} });
+    assert.equal(h2.doc.activeElement, bC);
+    assert.equal(h2.panel.querySelectorAll('button.comm-reply-btn[tabindex="0"]').length, 1);
+
+    // Trim eviction when zero replyable lines survive keeps focus on panel (CAR A-003).
+    const h3 = makeHarness();
+    const sole = h3.fns.buildCommMessageElement('say', 'Kesh', 'player', 'only', 'say @Kesh ');
+    h3.panel.appendChild(sole);
+    h3.fns.enforceCommTabindexAndTrim(h3.panel);
+    for (let i = 2; i <= 200; i++) {
+        h3.panel.appendChild(h3.fns.buildCommMessageElement('say', 'Someone', '', 'noise ' + i, ''));
+        h3.fns.enforceCommTabindexAndTrim(h3.panel);
+    }
+    sole.querySelector('button.comm-reply-btn').focus();
+    h3.panel.appendChild(h3.fns.buildCommMessageElement('say', 'Someone', '', 'noise 201', ''));
+    h3.fns.enforceCommTabindexAndTrim(h3.panel);
+    assert.equal(h3.panel.tabIndex, -1);
+    assert.equal(h3.doc.activeElement, h3.panel);
 });
 
-test('Dashboard.closeDrawerIfActive seam, scoped tab scrollIntoView, and CSS guards (BAR A-001/A-006/A-009)', () => {
+test('Dashboard.closeDrawerIfActive seam, scoped tab scrollIntoView, and CSS guards (BAR A-001/A-006/A-009, CAR A-001)', () => {
     // dashboard.js exposes closeDrawerIfActive(name, opts) forwarding opts to _closeDrawer(opts).
     assert.match(DASH, /closeDrawerIfActive:\s*function\s*\(\s*name\s*,\s*opts\s*\)/);
     assert.match(DASH, /if\s*\(\s*this\._drawerActive\s*===\s*name\s*\)\s*this\._closeDrawer\(\s*opts\s*\)/);
@@ -329,10 +362,11 @@ test('Dashboard.closeDrawerIfActive seam, scoped tab scrollIntoView, and CSS gua
     // webclient-pure.html scopes scrollIntoView strictly to #comm-output .subtabs.
     assert.match(PAGE, /btn\.closest\(['"]#comm-output \.subtabs['"]\)[\s\S]{0,80}scrollIntoView\(\{\s*inline:\s*['"]nearest['"],\s*block:\s*['"]nearest['"]\s*\}\)/);
 
-    // CSS guards in dashboard.css: single scrolling row, no ::after spacer, no flex on touch p.comm-replyable, 48px + 8px gap, :focus-visible ring.
-    assert.match(CSS, /#comm-output \.subtabs\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto/);
-    assert.match(CSS, /#comm-output \.subtabs::after\s*\{\s*display:\s*none;\s*\}/);
-    assert.match(CSS, /#comm-output \.subtab\s*\{[^}]*flex:\s*0 0 auto[^}]*white-space:\s*nowrap/);
+    // CSS guards in dashboard.css: :where(#comm-output) keeps specificity (0,1,0) so phone @media .subtabs wins (CAR A-001).
+    assert.match(CSS, /:where\(#comm-output\) \.subtabs\s*\{[^}]*flex-wrap:\s*nowrap[^}]*overflow-x:\s*auto/);
+    assert.match(CSS, /:where\(#comm-output\) \.subtabs::after\s*\{\s*display:\s*none;\s*\}/);
+    assert.match(CSS, /:where\(#comm-output\) \.subtab\s*\{[^}]*flex:\s*0 0 auto[^}]*white-space:\s*nowrap/);
+    assert.doesNotMatch(CSS, /(^|\n)\s*#comm-output \.subtabs\b/, 'unwrapped #comm-output .subtabs outranks phone @media .subtabs (CAR A-001)');
     assert.match(CSS, /\.comm-reply-btn:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--focus-ring\)/);
     const touchReplyRule = CSS.match(/p\.comm-replyable\s*\{[^}]*min-height:\s*48px[^}]*\}/);
     assert.ok(touchReplyRule, 'touch p.comm-replyable must set min-height: 48px');

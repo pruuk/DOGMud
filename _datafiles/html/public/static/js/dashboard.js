@@ -1298,6 +1298,9 @@
       out.querySelectorAll(".chat-window").forEach(function (w) { resized.observe(w); });
     },
 
+    // opts.restoreFocus (default true when future focus restoration is added)
+    // lets callers like Comms tap-to-reply suppress drawer focus restoration
+    // when transferring focus straight to #command (CAR A-005).
     _closeDrawer: function (opts) {
       if (!this._drawerActive) return;
 
