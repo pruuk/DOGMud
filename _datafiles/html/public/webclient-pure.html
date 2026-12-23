@@ -2713,7 +2713,7 @@
                             (isExpanded ? ' aria-controls="cond-detail-card"' : '') + '>' +
                             label +
                             (duration ? '<span class="cond-dur">' + duration + '</span>' : '') +
-                            (hasEnabledRenew ? '<span class="sr-only">, auto-renew on</span>' : '') +
+                            (hasEnabledRenew ? '<span class="visually-hidden">, auto-renew on</span>' : '') +
                          '</button>';
             }
 
@@ -2803,6 +2803,23 @@
             }
         }
 
+        function canSendLiveConditionCommand() {
+            if (inputQueueFull) return false;
+            if (typeof inGame !== 'undefined' && !inGame) return false;
+            if (typeof textInput !== 'undefined' && textInput && textInput.type === 'password') return false;
+            if (typeof setAsideHeld !== 'undefined' && setAsideHeld) return false;
+            return true;
+        }
+
+        function resetConditionsPanelState() {
+            if (GMCPStructs.Char) {
+                delete GMCPStructs.Char.Conditions;
+                delete GMCPStructs.Char.RecentConditions;
+            }
+            renderConditionsPanel.state = { tab: 'active', selectedKey: '', lastHtml: '' };
+            renderConditionsPanel();
+        }
+
         function handleConditionsPanelClick(e) {
             if (!e || !e.target || !e.target.closest) return;
             var st = renderConditionsPanel.state || (renderConditionsPanel.state = { tab: 'active', selectedKey: '', lastHtml: '' });
@@ -2838,8 +2855,8 @@
             if (!item) return;
 
             if (action === 'renew-create') {
-                if (item.renewable && item.id > 0) {
-                    SendGMCP('Char.Conditions.RenewTrigger', { condition_id: item.id });
+                if (item.renewable && item.id > 0 && bridge && bridge.createConditionRenewTrigger) {
+                    bridge.createConditionRenewTrigger(item.id);
                 }
             } else if (action === 'renew-toggle') {
                 var tr = bridge && bridge.findConditionRenewTrigger ? bridge.findConditionRenewTrigger(item) : null;
@@ -2862,7 +2879,7 @@
                     });
                 }
             } else if (action === 'renew-now') {
-                if (inputQueueFull) return;
+                if (!canSendLiveConditionCommand()) return;
                 if (item.renewCmd) {
                     playerSend(item.renewCmd);
                 }
@@ -3385,6 +3402,7 @@
                 // Char handler re-reads it for other Char packages: forget it,
                 // so the new login's own Char.Info is the first value seen.
                 if (GMCPStructs.Char) { delete GMCPStructs.Char.Info; }
+                if (typeof resetConditionsPanelState === "function") resetConditionsPanelState();
 
                 // Copyover: if we reconnected after a restart, send the token first
                 // so the server re-attaches our session (skips the login prompt).
@@ -3564,6 +3582,7 @@
                 stopAutomation(); // nothing fires at the login prompts (#375)
                 endSetAside(); // a new connection starts with nothing set aside (plan 3c O9)
                 setInputQueueFull(false); // the next connection's queue starts empty
+                if (typeof resetConditionsPanelState === "function") resetConditionsPanelState(); // clear stale Conditions/Recent across reconnects (CAR A-004)
                 if (window.Dashboard && Dashboard.setMoves) Dashboard.setMoves(null); // no buttons until the next Room.Info (plan 2b)
                 if (window.Dashboard && Dashboard.setButtons) Dashboard.setButtons(null); // nor the server's (plan 3a-2)
                 // Logged out: hide the companion key button and its form.
@@ -4370,120 +4389,9 @@
             color: var(--chat-whisper);
         }
 
-        /* Conditions panel (#panel-status) */
-        #status-conditions {
-            padding: 6px;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-        .status-line {
-            font-family: var(--font-body);
-            font-size: var(--text);
-            color: var(--vellum);
-        }
-        .status-empty {
-            color: var(--text-secondary);
-            font-size: var(--text);
-        }
-        .cond-chips {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px;
-        }
-        .cond-chip {
-            font-family: var(--font-mono);
-            font-size: var(--text);
-            padding: 2px 10px;
-            border-radius: 12px;
-            border: 1px solid var(--panel-border);
-            background: var(--chip-bg);
-            color: var(--ink-gold);
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-        }
-        .cond-chip:hover,
-        .cond-chip:focus-visible {
-            border-color: var(--ink-gold);
-            outline: none;
-        }
-        .cond-chip[aria-expanded="true"] {
-            background: var(--brass-pressed, var(--brass-dark, #3b2f17));
-            color: var(--vellum);
-            border-color: var(--gold-rule, var(--ink-gold));
-        }
-        .cond-chip.cond-autorenew {
-            border-color: var(--gold-rule, var(--ink-gold));
-            box-shadow: inset 3px 0 0 var(--gold-rule, var(--ink-gold));
-        }
-        .cond-chip .cond-dur {
-            color: var(--text-secondary);
-            margin-left: 1ch;
-            font-size: var(--text);
-        }
-        .cond-chip[aria-expanded="true"] .cond-dur {
-            color: var(--vellum);
-            opacity: 0.85;
-        }
-        .cond-detail {
-            border: 1px solid var(--panel-border);
-            border-radius: 6px;
-            padding: 8px;
-            background: var(--well);
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-        .cond-detail-head {
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            gap: 8px;
-            font-family: var(--font-body);
-            font-size: var(--text);
-            color: var(--title-gold, var(--ink-gold));
-        }
-        .cond-detail-dur {
-            color: var(--text-secondary);
-            font-size: var(--text);
-        }
-        .cond-detail-desc {
-            font-family: var(--font-body);
-            font-size: var(--text);
-            color: var(--vellum);
-        }
-        .cond-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-        .cond-action-btn {
-            font-family: var(--font-mono);
-            font-size: var(--text);
-            padding: 4px 10px;
-            border-radius: 6px;
-            border: 1px solid var(--brass-border, var(--panel-border));
-            background: linear-gradient(var(--brass-light, #c9a653), var(--brass-mid, #9b7a32));
-            color: var(--brass-ink, #1a1408);
-            cursor: pointer;
-        }
-        .cond-action-btn.active {
-            background: var(--brass-pressed, var(--brass-dark, #3b2f17));
-            color: var(--vellum);
-            border-color: var(--gold-rule, var(--ink-gold));
-        }
-        .sr-only {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            padding: 0;
-            margin: -1px;
-            overflow: hidden;
-            clip: rect(0, 0, 0, 0);
-            white-space: nowrap;
-            border: 0;
-        }
+        /* Conditions panel (#panel-status) styles live in dashboard.css so
+           coarse-pointer touch rules and Light-mode dark-tile overrides stay
+           in canonical cascade order (CAR A-002/A-003/A-005). */
         /* ── Mutation reveal (toast → ceremonial card) ─────────────────── */
         #mut-toast {
             position: fixed; top: 14px; right: 14px; z-index: 60;
@@ -5721,6 +5629,12 @@
                         }
                     }
                     return null;
+                },
+                createConditionRenewTrigger: function(condId) {
+                    if (automationNeedsLogin()) return;
+                    if (condId > 0) {
+                        SendGMCP("Char.Conditions.RenewTrigger", { condition_id: condId });
+                    }
                 },
                 toggleTriggerEnabled: function(triggerId) {
                     if (automationNeedsLogin()) return;

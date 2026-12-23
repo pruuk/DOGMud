@@ -8,6 +8,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/combatvocab"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/configs"
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/spells"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/stretchr/testify/require"
@@ -221,4 +222,32 @@ func TestRecentConditionsPush_FreshPayloadOnExpiryAndClear(t *testing.T) {
 	b2, err := json.Marshal(raw2)
 	require.NoError(t, err)
 	require.Equal(t, "[]", string(b2))
+
+	// End-to-end buildAndSendGMCPPayload must preserve canonical
+	// "Char.RecentConditions" module casing (CAR A-001).
+	gmcpModule.cache.Add(u.ConnectionId(), GMCPSettings{GMCPAccepted: true, HelloReceived: true})
+	t.Cleanup(func() { gmcpModule.cache.Remove(u.ConnectionId()) })
+	buttons.RecordRenewOffer(uid, buttons.RenewOffer{
+		ConditionId: condWard, Name: "Conviction Ward", SpellId: "test_cp_ward", Source: "spell", Line: "cast test_cp_ward",
+	}, 31)
+	events.DrainQueuedByTypeForTest(`GMCPOut`)
+	g.buildAndSendGMCPPayload(GMCPCharUpdate{
+		UserId:     uid,
+		Identifier: `Char.Conditions, Char.RecentConditions`,
+	})
+	outs := events.DrainQueuedByTypeForTest(`GMCPOut`)
+	var sawRecent bool
+	for _, ev := range outs {
+		out, ok := ev.(GMCPOut)
+		if !ok || out.UserId != uid {
+			continue
+		}
+		if out.Module == `Char.RecentConditions` {
+			sawRecent = true
+			mb, merr := json.Marshal(out.Payload)
+			require.NoError(t, merr)
+			require.Contains(t, string(mb), `"renew_cmd":"cast test_cp_ward"`)
+		}
+	}
+	require.True(t, sawRecent, "buildAndSendGMCPPayload must emit canonical Char.RecentConditions module")
 }

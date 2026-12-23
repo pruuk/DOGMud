@@ -485,15 +485,11 @@ func (g *GMCPCharModule) buildAndSendGMCPPayload(e events.Event) events.Listener
 		for identifier := range strings.SplitSeq(evt.Identifier, `,`) {
 
 			identifier = strings.TrimSpace(identifier)
-
-			identifierParts := strings.Split(strings.ToLower(identifier), `.`)
-			for i := range identifierParts {
-				identifierParts[i] = strings.Title(identifierParts[i])
+			if identifier == `` {
+				continue
 			}
 
-			requestedId := strings.Join(identifierParts, `.`)
-
-			payload, moduleName := g.GetCharNode(user, requestedId)
+			payload, moduleName := g.GetCharNode(user, identifier)
 
 			// Note what Char.Vitals now says, so the round watcher
 			// (vitalsWatchHandler) only pushes again when it changes.
@@ -521,7 +517,7 @@ func (g *GMCPCharModule) buildAndSendGMCPPayload(e events.Event) events.Listener
 
 func (g *GMCPCharModule) GetCharNode(user *users.UserRecord, gmcpModule string) (data any, moduleName string) {
 
-	all := gmcpModule == `Char`
+	all := strings.EqualFold(gmcpModule, `Char`)
 
 	payload := GMCPCharModule_Payload{}
 
@@ -633,7 +629,7 @@ func (g *GMCPCharModule) GetCharNode(user *users.UserRecord, gmcpModule string) 
 	}
 
 	// Allow specifically updating the Backpack Summary
-	if `Char.Inventory.Backpack.Summary` == gmcpModule {
+	if strings.EqualFold(`Char.Inventory.Backpack.Summary`, gmcpModule) {
 
 		payload.Inventory = &GMCPCharModule_Payload_Inventory{
 			Backpack: &GMCPCharModule_Payload_Inventory_Backpack{
@@ -668,7 +664,7 @@ func (g *GMCPCharModule) GetCharNode(user *users.UserRecord, gmcpModule string) 
 
 		if !all {
 
-			if `Char.Inventory.Backpack` == gmcpModule {
+			if strings.EqualFold(`Char.Inventory.Backpack`, gmcpModule) {
 				return payload.Inventory.Backpack, `Char.Inventory.Backpack`
 			}
 
@@ -843,22 +839,21 @@ func (g *GMCPCharModule) GetCharNode(user *users.UserRecord, gmcpModule string) 
 	return payload, `Char`
 }
 
-// wantsGMCPPayload(`Char.Info`, `Char`)
+// wantsGMCPPayload(`Char.Info`, `Char`) compares case-insensitively on full
+// match or dot-delimited prefix so mixed-case sub-packages like
+// `Char.RecentConditions` never lose their canonical casing (CAR A-001).
 func (g *GMCPCharModule) wantsGMCPPayload(packageToConsider string, packageRequested string) bool {
 
-	if packageToConsider == packageRequested {
+	if strings.EqualFold(packageToConsider, packageRequested) {
 		return true
 	}
 
-	if len(packageToConsider) < len(packageRequested) {
+	if len(packageToConsider) <= len(packageRequested) {
 		return false
 	}
 
-	if packageToConsider[0:len(packageRequested)] == packageRequested {
-		return true
-	}
-
-	return false
+	return packageToConsider[len(packageRequested)] == '.' &&
+		strings.EqualFold(packageToConsider[:len(packageRequested)], packageRequested)
 }
 
 type GMCPCharModule_Payload struct {
