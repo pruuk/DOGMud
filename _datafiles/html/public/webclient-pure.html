@@ -3591,9 +3591,9 @@
                 stopAutomation(); // nothing fires at the login prompts (#375)
                 endSetAside(); // a new connection starts with nothing set aside (plan 3c O9)
                 setInputQueueFull(false); // the next connection's queue starts empty
-                if (typeof resetConditionsPanelState === "function") resetConditionsPanelState(); // clear stale Conditions/Recent across reconnects (CAR A-004)
                 if (window.Dashboard && Dashboard.setMoves) Dashboard.setMoves(null); // no buttons until the next Room.Info (plan 2b)
                 if (window.Dashboard && Dashboard.setButtons) Dashboard.setButtons(null); // nor the server's (plan 3a-2)
+                if (typeof resetConditionsPanelState === "function") resetConditionsPanelState(); // clear stale Conditions/Recent across reconnects (CAR A-004)
                 // Logged out: hide the companion key button and its form.
                 if (companionGlue) { companionGlue.disconnected(); }
 
