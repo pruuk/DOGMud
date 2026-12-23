@@ -107,7 +107,7 @@ func renewCandidates(ctx *buttons.Context) []contextual {
 				if !ok {
 					return nil, false
 				}
-				return renewTriggerSpec(live), true
+				return buttons.RenewTriggerSpec(live), true
 			},
 			level: func(c *buttons.Context, d buttons.Descriptor) (buttons.LevelFace, bool) {
 				if c == nil || !c.ScreenReader || len(d.Path) > 0 {

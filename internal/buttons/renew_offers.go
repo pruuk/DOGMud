@@ -2,6 +2,7 @@ package buttons
 
 import (
 	"sort"
+	"strconv"
 
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/configs"
@@ -9,6 +10,10 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/spells"
 	"github.com/GoMudEngine/GoMud/internal/users"
 )
+
+// RecentRenewOfferCap is the maximum number of recently ended renewable
+// effects retained per session for the Conditions panel's Recent tab (plan 4d, R4).
+const RecentRenewOfferCap = 8
 
 // RenewOffer records one recently ended effect offered as a quick-renew
 // shortcut on the touch deck (touch plan 3g-2, spec D6/D40/P21).
@@ -65,6 +70,33 @@ func QualifiesRenewOffer(u *users.UserRecord, ended events.EndedCondition) (Rene
 	return RenewOffer{}, false
 }
 
+// QualifiesActiveRenewOffer reports whether an active condition on u qualifies
+// as renewable (plan 4d). Permanent conditions (worn gear, Vitalis Bandolier)
+// never expire naturally and are rejected before delegating to QualifiesRenewOffer.
+func QualifiesActiveRenewOffer(u *users.UserRecord, condId int, spellId, source string, permanent bool) (RenewOffer, bool) {
+	if permanent {
+		return RenewOffer{}, false
+	}
+	return QualifiesRenewOffer(u, events.EndedCondition{
+		ConditionId: condId,
+		SpellId:     spellId,
+		Source:      source,
+	})
+}
+
+// RenewTriggerSpec builds the server-owned condition-ended trigger for ro
+// (shared by touch deck shortcuts and the Conditions panel, plan 3g-3 / 4d R6).
+func RenewTriggerSpec(ro RenewOffer) *users.UserTrigger {
+	return &users.UserTrigger{
+		Source:    `condition-ended`,
+		Key:       strconv.Itoa(ro.ConditionId),
+		Name:      `Renew ` + ro.Name,
+		ThenCmds:  ro.Line,
+		QueueMode: `back`,
+		Enabled:   true,
+	}
+}
+
 // renewOfferWindow returns the configured RenewOfferRounds window.
 // Callers must invoke this BEFORE acquiring mu so mu stays a leaf lock.
 func renewOfferWindow() uint64 {
@@ -87,9 +119,29 @@ func pruneExpiredRenewOffersLocked(h *held, currentRound, window uint64) {
 	}
 }
 
-// RecordRenewOffer stores b for userId stamped at currentRound, overwriting
-// any prior entry for the same ConditionId and pruning expired entries on
-// write so non-touch sessions never accumulate stale entries.
+// evictOldestRecentRenewOfferLocked trims h.recentRenewOffers down to
+// RecentRenewOfferCap by deleting the oldest entry (Round asc, ConditionId desc
+// tie-break). Caller must hold mu.
+func evictOldestRecentRenewOfferLocked(h *held) {
+	for len(h.recentRenewOffers) > RecentRenewOfferCap {
+		var oldestId int
+		var oldestRound uint64
+		first := true
+		for id, b := range h.recentRenewOffers {
+			if first || b.Round < oldestRound || (b.Round == oldestRound && id > oldestId) {
+				oldestId = id
+				oldestRound = b.Round
+				first = false
+			}
+		}
+		delete(h.recentRenewOffers, oldestId)
+	}
+}
+
+// RecordRenewOffer stores b for userId stamped at currentRound in both the
+// touch deck's timed renewOffers map and the session-scoped recentRenewOffers
+// map, overwriting any prior entry for the same ConditionId and pruning
+// expired deck entries on write.
 // MainWorker only (like FightOf / SetFight).
 func RecordRenewOffer(userId int, b RenewOffer, currentRound uint64) {
 	if userId <= 0 || b.ConditionId <= 0 {
@@ -102,14 +154,19 @@ func RecordRenewOffer(userId int, b RenewOffer, currentRound uint64) {
 	if h.renewOffers == nil {
 		h.renewOffers = map[int]RenewOffer{}
 	}
+	if h.recentRenewOffers == nil {
+		h.recentRenewOffers = map[int]RenewOffer{}
+	}
 	pruneExpiredRenewOffersLocked(h, currentRound, window)
 	b.Round = currentRound
 	h.renewOffers[b.ConditionId] = b
+	h.recentRenewOffers[b.ConditionId] = b
+	evictOldestRecentRenewOfferLocked(h)
 }
 
 // ClearRenewOffer removes conditionId — and any held renew offer sharing its
-// non-empty exclusive condition family (FamilyWard, FamilyHeal) — from
-// userId's active renew offers (called on renew and NoRenew prune, D6).
+// non-empty exclusive condition family (FamilyWard, FamilyHeal) — from both
+// userId's touch-deck renew offers and session-scoped recent offers (D6, 4d R4).
 func ClearRenewOffer(userId, conditionId int) {
 	if userId <= 0 || conditionId <= 0 {
 		return
@@ -121,21 +178,29 @@ func ClearRenewOffer(userId, conditionId int) {
 	mu.Lock()
 	defer mu.Unlock()
 	h := heldBy[userId]
-	if h == nil || len(h.renewOffers) == 0 {
+	if h == nil || (len(h.renewOffers) == 0 && len(h.recentRenewOffers) == 0) {
 		return
 	}
-	delete(h.renewOffers, conditionId)
+	clearRenewMapLocked(h.renewOffers, conditionId, family)
+	clearRenewMapLocked(h.recentRenewOffers, conditionId, family)
+}
+
+func clearRenewMapLocked(m map[int]RenewOffer, conditionId int, family string) {
+	if len(m) == 0 {
+		return
+	}
+	delete(m, conditionId)
 	if family != "" {
-		for id := range h.renewOffers {
+		for id := range m {
 			if sp := conditions.GetConditionSpec(id); sp != nil && sp.Family == family {
-				delete(h.renewOffers, id)
+				delete(m, id)
 			}
 		}
 	}
 }
 
-// ClearRenewOffers drops all held renew offers for userId (called on
-// death and login/reconnect, spec D6/D40).
+// ClearRenewOffers drops all held touch-deck and session-recent renew offers
+// for userId (called on death and login/reconnect, spec D6/D40, 4d R4).
 func ClearRenewOffers(userId int) {
 	if userId <= 0 {
 		return
@@ -147,6 +212,61 @@ func ClearRenewOffers(userId int) {
 		return
 	}
 	h.renewOffers = nil
+	h.recentRenewOffers = nil
+}
+
+// filterValidRenewOffers filters out any candidate that is currently active,
+// superseded by an exclusive-family rival, or no longer passes live
+// QualifiesRenewOffer on userId's live UserRecord, prunes discovered stale IDs
+// from both h.renewOffers and h.recentRenewOffers (BAR A-002/A-003), and sorts
+// surviving offers newest-first (Round descending, ConditionId ascending).
+// Runs character reads OUTSIDE mu so mu stays a strict leaf lock.
+func filterValidRenewOffers(userId int, candidates []RenewOffer) []RenewOffer {
+	u := users.GetByUserId(userId)
+	var staleIds []int
+	out := candidates[:0]
+	for _, b := range candidates {
+		if u != nil && u.Character != nil {
+			if u.Character.HasCondition(b.ConditionId) {
+				staleIds = append(staleIds, b.ConditionId)
+				continue
+			}
+			if sp := conditions.GetConditionSpec(b.ConditionId); sp != nil && sp.Family != "" && u.Character.Conditions.HasFamily(sp.Family) {
+				staleIds = append(staleIds, b.ConditionId)
+				continue
+			}
+			if _, ok := QualifiesRenewOffer(u, events.EndedCondition{
+				ConditionId: b.ConditionId,
+				SpellId:     b.SpellId,
+				Source:      b.Source,
+			}); !ok {
+				staleIds = append(staleIds, b.ConditionId)
+				continue
+			}
+		}
+		out = append(out, b)
+	}
+	if len(staleIds) > 0 {
+		mu.Lock()
+		if h := heldBy[userId]; h != nil {
+			for _, id := range staleIds {
+				delete(h.renewOffers, id)
+				delete(h.recentRenewOffers, id)
+			}
+		}
+		mu.Unlock()
+	}
+	if len(out) == 0 {
+		return nil
+	}
+
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Round != out[j].Round {
+			return out[i].Round > out[j].Round
+		}
+		return out[i].ConditionId < out[j].ConditionId
+	})
+	return out
 }
 
 // RenewOffers prunes expired or already-active offers for userId at
@@ -177,43 +297,29 @@ func RenewOffers(userId int, currentRound uint64) []RenewOffer {
 	}
 	mu.Unlock()
 
-	// Filter out any condition (or exclusive-family rival) currently active on
-	// the character OUTSIDE mu so buttons.mu never nests external locks or reads
-	// unsynchronized Character state under mu.
-	u := users.GetByUserId(userId)
-	var staleIds []int
-	out := candidates[:0]
-	for _, b := range candidates {
-		if u != nil && u.Character != nil {
-			if u.Character.HasCondition(b.ConditionId) {
-				staleIds = append(staleIds, b.ConditionId)
-				continue
-			}
-			if sp := conditions.GetConditionSpec(b.ConditionId); sp != nil && sp.Family != "" && u.Character.Conditions.HasFamily(sp.Family) {
-				staleIds = append(staleIds, b.ConditionId)
-				continue
-			}
-		}
-		out = append(out, b)
-	}
-	if len(staleIds) > 0 {
-		mu.Lock()
-		if h := heldBy[userId]; h != nil && len(h.renewOffers) > 0 {
-			for _, id := range staleIds {
-				delete(h.renewOffers, id)
-			}
-		}
-		mu.Unlock()
-	}
-	if len(out) == 0 {
+	return filterValidRenewOffers(userId, candidates)
+}
+
+// RecentRenewOffers returns the session-scoped list of up to
+// RecentRenewOfferCap recently ended renewable effects for userId (not expired
+// by RenewOfferRounds), filtered against active conditions, exclusive-family
+// rivals, and live QualifiesRenewOffer, sorted newest-first (plan 4d, R4/R5).
+// MainWorker only.
+func RecentRenewOffers(userId int) []RenewOffer {
+	if userId <= 0 {
 		return nil
 	}
+	mu.Lock()
+	h := heldBy[userId]
+	if h == nil || len(h.recentRenewOffers) == 0 {
+		mu.Unlock()
+		return nil
+	}
+	candidates := make([]RenewOffer, 0, len(h.recentRenewOffers))
+	for _, b := range h.recentRenewOffers {
+		candidates = append(candidates, b)
+	}
+	mu.Unlock()
 
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Round != out[j].Round {
-			return out[i].Round > out[j].Round
-		}
-		return out[i].ConditionId < out[j].ConditionId
-	})
-	return out
+	return filterValidRenewOffers(userId, candidates)
 }

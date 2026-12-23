@@ -43,6 +43,10 @@ type held struct {
 	// renewal on the touch deck (renew_offers.go, plan 3g-2 D6/D40), keyed by
 	// ConditionId. Cleared on renew, death, login/reconnect, and Forget.
 	renewOffers map[int]RenewOffer
+	// recentRenewOffers holds the session-scoped Recent tab list of up to
+	// RecentRenewOfferCap recently ended renewable effects (plan 4d, R4/R5),
+	// not subject to RenewOfferRounds expiry.
+	recentRenewOffers map[int]RenewOffer
 }
 
 // shortcutIssue is the id a shortcut cell's content was given.
