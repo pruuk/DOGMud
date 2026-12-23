@@ -382,13 +382,13 @@ func TestRenewOffers_HooksLifecycle_PruneRenewDeathAndReconnect(t *testing.T) {
 	require.Empty(t, buttons.RenewOffers(u.UserId, util.GetRoundCount()))
 
 	// 4. Death cascade (Life_Cascades Alive -> Dead) clears all dropped buffs (D6/D40).
-	buttons.RecordRenewOffer(u.UserId, buttons.RenewOffer{ConditionId: condWard, Name: "Ward", Line: "cast test_hook_ward"}, util.GetRoundCount())
+	buttons.RecordRenewOffer(u.UserId, buttons.RenewOffer{ConditionId: condWard, Name: "Ward", SpellId: "test_hook_ward", Source: "spell", Line: "cast test_hook_ward"}, util.GetRoundCount())
 	require.Len(t, buttons.RenewOffers(u.UserId, util.GetRoundCount()), 1)
 	require.NoError(t, u.Character.Life.TransitionToDead(life.DeadData{}, state.TransitionReason{Trigger: "test"}))
 	require.Empty(t, buttons.RenewOffers(u.UserId, util.GetRoundCount()))
 
 	// 5. Login / reconnect (HandleJoin on PlayerSpawn) clears all dropped buffs (D6/D40).
-	buttons.RecordRenewOffer(u.UserId, buttons.RenewOffer{ConditionId: condWard, Name: "Ward", Line: "cast test_hook_ward"}, util.GetRoundCount())
+	buttons.RecordRenewOffer(u.UserId, buttons.RenewOffer{ConditionId: condWard, Name: "Ward", SpellId: "test_hook_ward", Source: "spell", Line: "cast test_hook_ward"}, util.GetRoundCount())
 	require.Len(t, buttons.RenewOffers(u.UserId, util.GetRoundCount()), 1)
 	HandleJoin(events.PlayerSpawn{UserId: u.UserId, ConnectionId: u.ConnectionId(), RoomId: u.Character.RoomId})
 	require.Empty(t, buttons.RenewOffers(u.UserId, util.GetRoundCount()))
