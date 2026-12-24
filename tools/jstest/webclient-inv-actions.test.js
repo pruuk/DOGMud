@@ -347,3 +347,62 @@ test('Stage 3 runtime: window.CtxMenu + async Char.InventoryActions lifecycle, s
     invEquipAll.dispatchEvent('click', { target: invEquipAll });
     assert.deepEqual(sentCmds, ['equip all']);
 });
+
+test('Stage 4c CtxMenu extensions: initialFocus, finite coords, isActiveMenu, reposition', () => {
+    const doc = {
+        body: null,
+        documentElement: { clientWidth: 400, clientHeight: 600 },
+        activeElement: null,
+        listeners: {},
+        createElement(tag) { return makeEl(tag, this); },
+        addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); },
+        removeEventListener(type, fn) { this.listeners[type] = (this.listeners[type] || []).filter(f => f !== fn); }
+    };
+    doc.body = makeEl('body', doc);
+    const win = { innerWidth: 400, innerHeight: 600, addEventListener() {}, removeEventListener() {} };
+    const ctxSrc = extractBlock(PAGE, 'window.CtxMenu = (function()');
+    const CtxMenu = new Function('window', 'document', ctxSrc + '\nreturn window.CtxMenu;')(win, doc);
+
+    const menuA = makeEl('div', doc);
+    const menuB = makeEl('div', doc);
+    const trigger = makeEl('button', doc);
+    const row1 = makeEl('button', doc); row1.className = 'ctx-row';
+    const row2 = makeEl('button', doc); row2.className = 'ctx-row';
+    let row1Focused = 0;
+    row1.focus = () => { row1Focused++; doc.activeElement = row1; };
+    menuA.appendChild(row1);
+    menuA.appendChild(row2);
+    doc.body.appendChild(menuA);
+    doc.body.appendChild(menuB);
+
+    // 1. isActiveMenu tracks pending -> open -> closed without matching other menus.
+    assert.equal(typeof CtxMenu.isActiveMenu, 'function');
+    assert.equal(CtxMenu.isActiveMenu(menuA), false);
+    CtxMenu.startPending({ menuEl: menuA, triggerEl: trigger });
+    assert.equal(CtxMenu.isActiveMenu(menuA), true);
+    assert.equal(CtxMenu.isActiveMenu(menuB), false);
+
+    // 2. openMenu with non-finite coords falls back to triggerEl.getBoundingClientRect() and respects initialFocus.
+    CtxMenu.openMenu(menuA, undefined, undefined, { triggerEl: trigger, initialFocus: row2 });
+    assert.equal(CtxMenu.isActiveMenu(menuA), true);
+    assert.equal(CtxMenu.isActiveMenu(menuB), false);
+    assert.equal(row1Focused, 0, 'initialFocus must prevent focusing row 1 first');
+    assert.equal(doc.activeElement, row2);
+    assert.notEqual(menuA.style.left, 'NaNpx');
+    assert.notEqual(menuA.style.top, 'NaNpx');
+    assert.equal(menuA.style.left, '65px'); // trigger rect left=40, width=50 -> x=65
+    assert.equal(menuA.style.top, '130px'); // trigger rect bottom=130
+
+    // 3. reposition clamps inside viewport, focuses requested element, and ignores inactive menus.
+    assert.equal(typeof CtxMenu.reposition, 'function');
+    CtxMenu.reposition(menuB, 10, 10, row1);
+    assert.equal(doc.activeElement, row2, 'reposition on inactive menu must be a no-op');
+    CtxMenu.reposition(menuA, 999, 999, row1);
+    assert.equal(menuA.style.left, '216px'); // 400 - 180 - 4
+    assert.equal(menuA.style.top, '396px');  // 600 - 200 - 4
+    assert.equal(doc.activeElement, row1);
+
+    // 4. cancelActive clears isActiveMenu.
+    CtxMenu.cancelActive({ restoreFocus: false });
+    assert.equal(CtxMenu.isActiveMenu(menuA), false);
+});

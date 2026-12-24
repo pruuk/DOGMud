@@ -687,7 +687,8 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
 #panel-quests { flex: 0 1 auto; min-height: 80px; }
 #panel-quests .dash-panel-body { max-height: 220px; overflow: auto; }
 .quests-empty { color: var(--quest-dim); font-family: var(--font-body); font-size: var(--text); padding: 4px 2px; }
-.qrow { display:flex; align-items:baseline; gap:7px; padding:5px 5px 4px; border-radius:4px; cursor:pointer; }
+.qrow { display:flex; align-items:baseline; gap:7px; width:100%; text-align:left; background:none; border:0; margin:0; padding:5px 5px 4px; border-radius:4px; color:inherit; appearance:none; font-family:var(--font-body); font-size:var(--text); font-weight:400; cursor:pointer; }
+.qrow:focus-visible { outline:2px solid var(--focus-ring); outline-offset:-2px; }
 .qrow + .qrow, .qhint + .qrow { margin-top:1px; }
 .qrow:hover { background:color-mix(in srgb, var(--ink-gold) 7%, transparent); }
 .qrow.focus { background:color-mix(in srgb, var(--brass-mid) 14%, transparent); box-shadow:inset 2px 0 0 var(--brass-mid); }
@@ -733,6 +734,13 @@ html.keyboard-open #cmd-close-kbd { display: flex; }
 /* In Light mode --quest-dim is darker than --quest-name, so colour alone cannot
    make these rows quieter there. Weight does it in both modes. */
 .qrepeatrow:not(.ready) .qname, .qdonerow .qname { font-weight: 400; }
+@media (pointer: coarse) {
+  .qrow { min-height: 48px; align-items: center; padding: 8px 10px; }
+  #quests-list > * + .qrow { margin-top: 8px; }
+  .qrow + .qhint { margin-top: 8px; }
+  .qhint-more { min-height: 48px; min-width: 48px; display: inline-flex; align-items: center; justify-content: center; padding: 0 8px; margin-top: 8px; }
+  .qrepeatrow, .qdonerow { min-height: 44px; align-items: center; padding: 10px 8px; }
+}
 #quest-tabs { margin: 0 0 4px; }
 .qonmap { color:var(--party-teal); font-style:normal; white-space:nowrap; }
 #panel-vitals { flex: 0 0 auto; }                    /* content-compact; grows with party rows */
@@ -1979,7 +1987,7 @@ html:has(#dashboard[data-bars="folded"]) #dash-tabbar { display: none !important
 .inv-equip-all:hover { filter: brightness(1.06); }
 .inv-equip-all:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 body.input-queue-full .inv-equip-all,
-body.input-queue-full .ctx-menu button.ctx-row {
+body.input-queue-full .ctx-menu button.ctx-row:not([data-local-action="1"]) {
   opacity: 0.45;
   cursor: default;
 }

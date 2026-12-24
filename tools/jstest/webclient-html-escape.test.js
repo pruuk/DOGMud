@@ -160,6 +160,26 @@ function noMarkupFrom(html) {
     check('a non-number quest id cannot leave the toggle attribute', html.indexOf('onclick') === -1, true);
 }());
 
+// Stage 4c: non-focused quest with hintShown[id] renders escaped .qhint with
+// data-quest-id, clamps >200-char hints, and omits map destination markers.
+(function () {
+    var env = makeEnv({
+        Char: {
+            Quests: [
+                { id: 12, name: 'Unfocused Quest', completion: 25, focused: false,
+                  hint: new Array(12).join(BOTH), guide: 'head north', next_dir: 'north' }
+            ]
+        }
+    });
+    env.fns.renderQuests.hintShown = { 12: true };
+    env.fns.renderQuests();
+    var html = env.html('quests-list');
+    check('non-focused hintShown renders .qhint with data-quest-id', html.indexOf('<div class="qhint" data-quest-id="12">') !== -1, true);
+    check('non-focused hintShown clamps >200-char hints with .qhint-more', html.indexOf('qhint-more') !== -1, true);
+    check('non-focused hintShown omits destination markers', html.indexOf('qonmap') === -1 && html.indexOf('head north') === -1, true);
+    check('non-focused hintShown escapes all markup', noMarkupFrom(html), true);
+}());
+
 // --- the Status panel (webclient-pure.html updateStatusPanel) ---------------------
 
 (function () {

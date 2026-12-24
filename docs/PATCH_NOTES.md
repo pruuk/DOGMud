@@ -1,5 +1,18 @@
 # DOGMud Patch Notes
 
+## 2026-12-24 (quests panel)
+
+- Tapping any active quest in the web client Quests panel on phones and tablets
+  now opens the shared action menu with Abandon, Hint and Focus, keeping the
+  Quests drawer open after actions. Desktop left-click still focuses a quest
+  right away, while right-click or Shift+F10 opens the same action menu.
+- Selecting Hint on an unfocused quest reveals or hides its current hint right
+  inside the Quests panel without changing your focused map destination.
+- Abandon now sits at the top of the menu away from the command bar and asks
+  for an in-menu confirmation with a brief pause before confirming so an
+  accidental double-tap cannot drop a quest. Active quest rows and menu items
+  are keyboard-accessible buttons with larger touch targets on touch screens.
+
 ## 2026-12-23 (inventory panel)
 
 - Tapping, clicking, right-clicking or activating any item in the web client
