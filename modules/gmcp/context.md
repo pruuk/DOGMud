@@ -1120,3 +1120,14 @@ every websocket+GMCP client (with or without a touch deck):
   `say`, `shout`, `whisper`, `party`, and global channels (`chat`, `newbie`,
   `trade`) while preserving sight secrecy, mute rules, and non-replyable
   broadcasts/mobs.
+- **Stage 4b Inventory & Equipment actions (`gmcp.Char.go`, `gmcp.CharOp.go`, `gmcp.go`):**
+  `GMCPCharModule_Payload_Inventory_Backpack` adds `HasEquippable`
+  (`json:"hasEquippable"`, explicit false, via `hasEquippableItem` calling
+  `ItemSpec.IsEquippable()`). Inbound `Char.Inventory.Actions`
+  (`{seq, handle, collection}`) validates collection via
+  `usercommands.ParsePanelCollection`, calls `usercommands.PanelItemActions`,
+  maps `PanelActionCategory` via `panelActionGroup`, and replies with sibling
+  `Char.InventoryActions` (`GMCPInventoryActionsPayload` /
+  `GMCPInventoryAction`, always emitting non-nil `actions: []` on stale handle
+  or nil room). Inbound `Char.Inventory.DropWorn` (`{handle}`) executes
+  `usercommands.DropWornItem` atomically on `MainWorker`.

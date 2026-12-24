@@ -5,7 +5,6 @@ import (
 	"sort"
 
 	"github.com/GoMudEngine/GoMud/internal/events"
-	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
@@ -42,7 +41,7 @@ func Gearup(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 	for _, itm := range allBackpackItems {
 		itmSpec := itm.GetSpec()
 
-		if itmSpec.Type != items.Weapon && itmSpec.Subtype != items.Wearable {
+		if !itmSpec.IsEquippable() {
 			continue
 		}
 

@@ -409,6 +409,7 @@ func (g *GMCPModule) HandleIAC(connectionId uint64, iacCmd []byte) bool {
 		case `Char.Automation.Set`, `Char.Automation.Remove`,
 			`Char.Action.Try`, `Char.Quests.Focus`, `Char.Quests.Abandon`,
 			`Char.Conditions.RenewTrigger`,
+			`Char.Inventory.Actions`, `Char.Inventory.DropWorn`,
 			`Char.Button.Press`, `Char.Button.Open`, `Char.Input.Cleared`:
 			events.AddToQueue(GMCPCharOp{
 				ConnectionId: connectionId,

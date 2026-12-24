@@ -142,6 +142,80 @@ func (g *GMCPModule) handleCharOp(e events.Event) events.ListenerReturn {
 		tr := buttons.RenewTriggerSpec(ro)
 		createSourcedTriggerFromPress(u, *tr)
 
+	case `Char.Inventory.Actions`:
+		var req struct {
+			Seq        int    `json:"seq"`
+			Handle     string `json:"handle"`
+			Collection string `json:"collection"`
+		}
+		if err := json.Unmarshal(evt.Payload, &req); err != nil {
+			break
+		}
+		col, ok := usercommands.ParsePanelCollection(req.Collection)
+		if !ok {
+			break
+		}
+		uid := userIdForConnection(evt.ConnectionId)
+		if uid <= 0 {
+			break
+		}
+		u := users.GetByUserId(uid)
+		if u == nil || u.Character == nil {
+			break
+		}
+		resp := GMCPInventoryActionsPayload{
+			Seq:        req.Seq,
+			Handle:     req.Handle,
+			Collection: string(col),
+			Actions:    []GMCPInventoryAction{},
+		}
+		if room := rooms.LoadRoom(u.Character.RoomId); room != nil {
+			name, acts := usercommands.PanelItemActions(u, room, col, req.Handle)
+			resp.Name = name
+			if len(acts) > 0 {
+				resp.Actions = make([]GMCPInventoryAction, 0, len(acts))
+				for _, a := range acts {
+					resp.Actions = append(resp.Actions, GMCPInventoryAction{
+						Label:   a.Label,
+						Group:   panelActionGroup(a.Category),
+						Command: a.Command,
+						Op:      a.Op,
+						Default: a.Default,
+					})
+				}
+			}
+		}
+		events.AddToQueue(GMCPOut{
+			UserId:  uid,
+			Module:  `Char.InventoryActions`,
+			Payload: resp,
+		})
+
+	case `Char.Inventory.DropWorn`:
+		var req struct {
+			Handle string `json:"handle"`
+		}
+		if err := json.Unmarshal(evt.Payload, &req); err != nil || req.Handle == `` {
+			break
+		}
+		if cd := connections.Get(evt.ConnectionId); cd != nil && cd.AIRateLimited() {
+			break
+		}
+		uid := userIdForConnection(evt.ConnectionId)
+		if uid <= 0 {
+			break
+		}
+		if maxPending := int(configs.GetNetworkConfig().MaxPendingInputs); maxPending > 0 && events.PendingInputs(uid) >= maxPending {
+			break
+		}
+		u := users.GetByUserId(uid)
+		if u == nil || u.Character == nil || u.Character.IsDisabled() || u.MenuOrPromptOpen() {
+			break
+		}
+		if room := rooms.LoadRoom(u.Character.RoomId); room != nil {
+			usercommands.DropWornItem(u, room, req.Handle)
+		}
+
 	case `Char.Action.Try`:
 		var req struct {
 			Id  int    `json:"id"`
@@ -361,4 +435,40 @@ func qualifyConditionRenewForUser(u *users.UserRecord, condId int) (buttons.Rene
 		}
 	}
 	return buttons.RenewOffer{}, false
+}
+
+// GMCPInventoryAction is one row in the outbound Char.InventoryActions menu
+// response (Stage 4b, BAR A-003).
+type GMCPInventoryAction struct {
+	Label   string `json:"label"`
+	Group   string `json:"group"`
+	Command string `json:"command,omitempty"`
+	Op      string `json:"op,omitempty"`
+	Default bool   `json:"default,omitempty"`
+}
+
+// GMCPInventoryActionsPayload answers an inbound Char.Inventory.Actions request
+// as a 2-segment sibling Char.InventoryActions (never mutating Char.Inventory).
+type GMCPInventoryActionsPayload struct {
+	Seq        int                   `json:"seq"`
+	Handle     string                `json:"handle"`
+	Collection string                `json:"collection"`
+	Name       string                `json:"name,omitempty"`
+	Actions    []GMCPInventoryAction `json:"actions"`
+}
+
+// panelActionGroup maps a semantic PanelActionCategory to its wire group name.
+func panelActionGroup(cat usercommands.PanelActionCategory) string {
+	switch cat {
+	case usercommands.PanelActionInspect:
+		return `inspect`
+	case usercommands.PanelActionUse:
+		return `use`
+	case usercommands.PanelActionRoom:
+		return `room`
+	case usercommands.PanelActionDispose:
+		return `dispose`
+	default:
+		return `use`
+	}
 }

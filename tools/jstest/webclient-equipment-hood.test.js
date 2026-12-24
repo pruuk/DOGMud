@@ -14,9 +14,9 @@ describe("Equipment panel Hood/Unhood (plan 3g-3, §10.4)", () => {
         assert.match(html, /tile\.dataset\.hooded\s*=\s*item\.hooded\s*\?\s*"1"\s*:\s*"0"/);
     });
 
-    it("renders Hood or Unhood in the worn-item context menu when hoodable", () => {
-        assert.match(html, /if\s*\(\s*tile\.dataset\.hoodable\s*===\s*"1"\s*\)/);
-        assert.match(html, /isHooded\s*\?\s*"Unhood"\s*:\s*"Hood"/);
-        assert.match(html, /playerSend\(\s*isHooded\s*\?\s*"unhood"\s*:\s*"hood"\s*\)/);
+    it("fetches worn-item actions (including server-computed Hood/Unhood) via Char.Inventory.Actions", () => {
+        assert.match(html, /SendGMCP\("Char\.Inventory\.Actions"/);
+        assert.match(html, /"Char\.InventoryActions":\s*function\(\)/);
+        assert.match(html, /playerSend\(a\.command\)/);
     });
 });

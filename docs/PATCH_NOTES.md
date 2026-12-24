@@ -1,5 +1,20 @@
 # DOGMud Patch Notes
 
+## 2026-12-23 (inventory panel)
+
+- Tapping, clicking, right-clicking or activating any item in the web client
+  Inventory panel now fetches context-aware actions from the server for that
+  container and current room, including Store in storage rooms, Sell and
+  Appraise at merchants, Salvage, Throw, Stash, Use, Read, Take out from a
+  bandolier or component bag, Hood or Unhood on a worn hooded lantern, and
+  Identify when known.
+- Added an Equip all button at the top of the Backpack tab whenever your
+  backpack holds equippable gear so you can re-equip with one tap.
+- Inventory item tiles and action menu rows are now keyboard-accessible
+  buttons with larger touch targets on phones and tablets, scrolling menu
+  overflow on small screens, and atomic worn-item Drop. The Inventory drawer
+  stays open after item actions so you can manage multiple items in a row.
+
 ## 2026-12-23 (comms panel)
 
 - Tapping or clicking a player message in the web client Comms panel now
