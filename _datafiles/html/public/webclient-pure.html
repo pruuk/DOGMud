@@ -1310,7 +1310,7 @@
                 updateMapWhere();
                 if (gr && gr.setQuestMarker) {
                     var data = (GMCPStructs.Char && GMCPStructs.Char.Quests) ? GMCPStructs.Char.Quests : [];
-                    var f = Array.isArray(data) ? data.filter(function (q) { return q.focused; })[0] : null;
+                    var f = Array.isArray(data) ? data.filter(function (q) { return q && q.focused && !q.status; })[0] : null;
                     // A cross-zone destination has no room on this map (target_room 0) but still a
                     // next hop, and an area the player stands in has no pin or hop but still draws
                     // its wash (#375 p4). The marker carries no names: the Destination bar says them (plan 7).
@@ -1473,136 +1473,206 @@
             if (bar) { bar.hidden = !t.location && !t.destination; }
         }
 
+        function isTouchActivation(e) {
+            if (e && typeof e.pointerType === "string" && e.pointerType !== "") {
+                return e.pointerType === "touch" || e.pointerType === "pen";
+            }
+            if (e && e.detail === 0) {
+                return !!(window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches);
+            }
+            return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+        }
+
         function renderQuests() {
             var host = document.getElementById("quests-list");
             if (!host) { return; }
-            var data = (GMCPStructs.Char && GMCPStructs.Char.Quests) ? GMCPStructs.Char.Quests : null;
-            var quests = Array.isArray(data) ? data.slice() : []; // copy: don't sort shared GMCP state in place
-            // Every write to this host goes through writeQuestsHTML. A direct
-            // innerHTML assignment on ANY path would leave the guard's recorded
-            // signature stale, and the next render whose markup matched that
-            // stale value would be skipped -- leaving the panel showing
-            // something the player no longer has (finding 19).
-            // Plan 7: Active, Repeat and Completed tabs (QuestTabs). The list
-            // host shows the selected tab; the choice lives on the function so
-            // it survives every push, per page load.
-            var QT = window.QuestTabs;
-            var tabs = QT.split(quests);
-            var tab = renderQuests.tab = QT.tabOrDefault(renderQuests.tab);
-            updateQuestTabs(tab, tabs.ready);
-            if (tab === "repeat" || tab === "done") {
-                var rows = tab === "repeat" ? tabs.repeat : tabs.done;
-                var listHTML = rows.length ? "" : '<div class="quests-empty">' + QT.EMPTY[tab] + '</div>';
-                rows.forEach(function (q) {
-                    if (tab === "repeat") {
-                        var ready = q.status === "ready";
-                        listHTML += '<div class="qrepeatrow' + (ready ? ' ready' : '') + '" data-quest-id="' + Number(q.id) + '">'
-                            + '<span class="qname">' + escapeHTML(q.name || "") + '</span>'
-                            + '<span class="qstate">' + (ready ? 'Ready now' : 'Not yet') + '</span></div>';
-                    } else {
-                        listHTML += '<div class="qdonerow" data-quest-id="' + Number(q.id) + '">'
-                            + '<span class="qname">' + escapeHTML(q.name || "") + '</span></div>';
+            try {
+                var data = (GMCPStructs.Char && GMCPStructs.Char.Quests) ? GMCPStructs.Char.Quests : null;
+                var quests = Array.isArray(data) ? data.slice() : []; // copy: don't sort shared GMCP state in place
+                // Every write to this host goes through writeQuestsHTML. A direct
+                // innerHTML assignment on ANY path would leave the guard's recorded
+                // signature stale, and the next render whose markup matched that
+                // stale value would be skipped -- leaving the panel showing
+                // something the player no longer has (finding 19).
+                // Plan 7: Active, Repeat and Completed tabs (QuestTabs). The list
+                // host shows the selected tab; the choice lives on the function so
+                // it survives every push, per page load.
+                var QT = window.QuestTabs;
+                var tabs = QT.split(quests);
+                var tab = renderQuests.tab = QT.tabOrDefault(renderQuests.tab);
+                updateQuestTabs(tab, tabs.ready);
+                if (tab === "repeat" || tab === "done") {
+                    var rows = tab === "repeat" ? tabs.repeat : tabs.done;
+                    var listHTML = rows.length ? "" : '<div class="quests-empty">' + QT.EMPTY[tab] + '</div>';
+                    rows.forEach(function (q) {
+                        if (tab === "repeat") {
+                            var ready = q.status === "ready";
+                            listHTML += '<div class="qrepeatrow' + (ready ? ' ready' : '') + '" data-quest-id="' + Number(q.id) + '">'
+                                + '<span class="qname">' + escapeHTML(q.name || "") + '</span>'
+                                + '<span class="qstate">' + (ready ? 'Ready now' : 'Not yet') + '</span></div>';
+                        } else {
+                            listHTML += '<div class="qdonerow" data-quest-id="' + Number(q.id) + '">'
+                                + '<span class="qname">' + escapeHTML(q.name || "") + '</span></div>';
+                        }
+                    });
+                    writeQuestsHTML(host, listHTML);
+                    return;
+                }
+                quests = tabs.active;
+                // Preserve keyboard focus across DOM replacement ONLY when focus
+                // was already inside #quests-list and no CtxMenu is open.
+                var savedFocus = null;
+                if (!(window.CtxMenu && window.CtxMenu.isOpen()) && document.activeElement && host.contains && host.contains(document.activeElement)) {
+                    var ae = document.activeElement;
+                    var qidAttr = ae.getAttribute ? ae.getAttribute("data-quest-id") : null;
+                    if (qidAttr !== null) {
+                        if (ae.classList && ae.classList.contains("qhint-more")) savedFocus = { kind: "qhint-more", id: qidAttr };
+                        else if (ae.classList && ae.classList.contains("qrow")) savedFocus = { kind: "qrow", id: qidAttr };
                     }
+                }
+                if (!quests.length) {
+                    renderQuests.hintOpen = {};
+                    renderQuests.hintShown = {};
+                    if (writeQuestsHTML(host, '<div class="quests-empty">' + QT.EMPTY.active + '</div>') && savedFocus && host.focus) {
+                        host.tabIndex = -1;
+                        host.focus();
+                    }
+                    return;
+                }
+                quests.sort(function (a, b) {
+                    if ((!!b.focused) - (!!a.focused)) { return (!!b.focused) - (!!a.focused); }
+                    return (a.name || "").localeCompare(b.name || "");
                 });
-                writeQuestsHTML(host, listHTML);
-                return;
-            }
-            quests = tabs.active;
-            if (!quests.length) {
-                writeQuestsHTML(host, '<div class="quests-empty">' + QT.EMPTY.active + '</div>');
-                return;
-            }
-            quests.sort(function (a, b) {
-                if ((!!b.focused) - (!!a.focused)) { return (!!b.focused) - (!!a.focused); }
-                return (a.name || "").localeCompare(b.name || "");
-            });
-            var html = "";
-            // Which long hints the player expanded, by quest id. Kept on the
-            // function so it outlives each render, and read into the markup,
-            // so a re-render (new push or a toggle click) keeps the choice.
-            var hintOpen = renderQuests.hintOpen || {};
-            var keepOpen = {};
-            quests.forEach(function (q) {
-                var focused = !!q.focused;
-                if (hintOpen[Number(q.id)]) { keepOpen[Number(q.id)] = true; }
-                var pct = Math.max(0, Math.min(100, q.completion || 0));
-                html += '<div class="qrow' + (focused ? " focus" : "") + '" data-quest-id="' + Number(q.id) + '" data-abandonable="' + (q.abandonable ? 1 : 0) + '">'
-                      + '<span class="qdot">' + (focused ? "◉" : "◎") + '</span>'
-                      + '<span class="qname">' + escapeHTML(q.name || "") + '</span>'
-                      + (q.repeatable ? '<span class="qrepeat">(repeatable)</span>' : '')
-                      + '<span class="qbar"><i style="width:' + pct + '%"></i></span>'
-                      + '</div>';
-                if (focused && q.hint) {
-                    // Only claim "marked on map" when the destination is actually
-                    // ON the current map. Zone.Map only carries rooms of the zone
-                    // you are standing in, so a cross-zone target has no node to
-                    // mark and the dot can never be drawn — the panel used to
-                    // promise one anyway, purely because target_room was non-zero,
-                    // which sent players hunting for a marker that did not exist.
-                    // Cross-zone routing still gives a next-step direction, so say
-                    // that instead: it is true, and more use than a dot would be.
-                    var onMap = false;
-                    if (q.target_room && gr && gr.rooms) {
-                        onMap = !!(gr.rooms.get(q.target_room) || gr.rooms.get(String(q.target_room)));
-                    }
-                    var mark = '';
-                    if (onMap) {
-                        mark = ' <span class="qonmap">◆ marked on map</span>';
-                    } else if (q.guide) {
-                        // The server's destination line (#375 phase 4, questengine.GuideLine), the same
-                        // words the `quest` command prints.
-                        mark = ' <span class="qonmap">' + escapeHTML(q.guide) + '</span>';
-                    } else if (q.next_dir) {
-                        mark = ' <span class="qonmap">→ head ' + escapeHTML(q.next_dir) + '</span>';
-                    }
-                    // A hint over the cap (#375 P8: 200 characters once
-                    // whitespace collapses, questloop.HintMaxRunes) is clamped
-                    // to three lines with a "more" / "less" toggle, so one long
-                    // hint cannot flood the panel. Shorter hints show in full.
-                    // The toggle and the direction sit outside the clamped
-                    // span, so clamping never hides where to head.
-                    var hintText = String(q.hint).replace(/\s+/g, " ").trim();
+                var html = "";
+                // Which long hints the player expanded, and which non-focused
+                // hints were revealed from the action menu, by quest id. Kept on
+                // the function so they outlive each render and pruned here so
+                // completed or abandoned quests never leak.
+                var hintOpen = renderQuests.hintOpen || {};
+                var hintShown = renderQuests.hintShown || {};
+                var keepOpen = {};
+                var keepShown = {};
+                quests.forEach(function (q) {
+                    var focused = !!q.focused;
                     var qid = Number(q.id);
-                    var hintBody = '<span class="qhint-text">' + escapeHTML(q.hint) + '</span>';
-                    if (Array.from(hintText).length > 200) {
-                        var open = !!hintOpen[qid];
-                        hintBody = '<span class="qhint-text' + (open ? '' : ' qhint-clamp') + '">' + escapeHTML(q.hint) + '</span>'
-                            + ' <button type="button" class="qhint-more" data-quest-id="' + qid + '" aria-expanded="' + open + '">'
-                            + (open ? "less" : "more") + '</button>';
+                    if (hintOpen[qid]) { keepOpen[qid] = true; }
+                    // Focusing a quest always shows its hint inline; clear any
+                    // prior manual hintShown flag so moving focus later doesn't
+                    // leave stale revealed state behind.
+                    if (!focused && hintShown[qid]) { keepShown[qid] = true; }
+                    var pct = Math.max(0, Math.min(100, q.completion || 0));
+                    html += '<button type="button" class="qrow' + (focused ? " focus" : "") + '" data-quest-id="' + qid + '" data-abandonable="' + (q.abandonable ? 1 : 0) + '" aria-keyshortcuts="Shift+F10 ContextMenu">'
+                          + '<span class="qdot">' + (focused ? "◉" : "◎") + '</span>'
+                          + '<span class="qname">' + escapeHTML(q.name || "") + '</span>'
+                          + (q.repeatable ? '<span class="qrepeat">(repeatable)</span>' : '')
+                          + '<span class="qbar"><i style="width:' + pct + '%"></i></span>'
+                          + '</button>';
+                    if ((focused || keepShown[qid]) && q.hint) {
+                        var mark = '';
+                        if (focused) {
+                            // Only claim "marked on map" when the destination is actually
+                            // ON the current map. Zone.Map only carries rooms of the zone
+                            // you are standing in, so a cross-zone target has no node to
+                            // mark and the dot can never be drawn — the panel used to
+                            // promise one anyway, purely because target_room was non-zero,
+                            // which sent players hunting for a marker that did not exist.
+                            // Cross-zone routing still gives a next-step direction, so say
+                            // that instead: it is true, and more use than a dot would be.
+                            var onMap = false;
+                            if (q.target_room && gr && gr.rooms) {
+                                onMap = !!(gr.rooms.get(q.target_room) || gr.rooms.get(String(q.target_room)));
+                            }
+                            if (onMap) {
+                                mark = ' <span class="qonmap">◆ marked on map</span>';
+                            } else if (q.guide) {
+                                // The server's destination line (#375 phase 4, questengine.GuideLine), the same
+                                // words the `quest` command prints.
+                                mark = ' <span class="qonmap">' + escapeHTML(q.guide) + '</span>';
+                            } else if (q.next_dir) {
+                                mark = ' <span class="qonmap">→ head ' + escapeHTML(q.next_dir) + '</span>';
+                            }
+                        }
+                        // A hint over the cap (#375 P8: 200 characters once
+                        // whitespace collapses, questloop.HintMaxRunes) is clamped
+                        // to three lines with a "more" / "less" toggle, so one long
+                        // hint cannot flood the panel. Shorter hints show in full.
+                        // The toggle and the direction sit outside the clamped
+                        // span, so clamping never hides where to head.
+                        var hintText = String(q.hint).replace(/\s+/g, " ").trim();
+                        var hintBody = '<span class="qhint-text">' + escapeHTML(q.hint) + '</span>';
+                        if (Array.from(hintText).length > 200) {
+                            var open = !!keepOpen[qid];
+                            hintBody = '<span class="qhint-text' + (open ? '' : ' qhint-clamp') + '">' + escapeHTML(q.hint) + '</span>'
+                                + ' <button type="button" class="qhint-more" data-quest-id="' + qid + '" aria-expanded="' + open + '">'
+                                + (open ? "less" : "more") + '</button>';
+                        }
+                        html += '<div class="qhint" data-quest-id="' + qid + '">' + hintBody + mark + '</div>';
                     }
-                    html += '<div class="qhint">' + hintBody + mark + '</div>';
-                }
-                // A count or explore step's progress, "Roots gathered: 2 of 5"
-                // (#375 phase 3b slice 4), plain text under the row.
-                if (q.progress) {
-                    html += '<div class="qprogress">' + escapeHTML(q.progress) + '</div>';
-                }
-            });
-            renderQuests.hintOpen = keepOpen; // forget quests that left the panel
-            // Attach handlers ONLY when the markup was actually rewritten. The
-            // rows are recreated by that write, so binding without it would add
-            // a second listener to rows that already have one, and a single
-            // click would send two focus requests.
-            if (writeQuestsHTML(host, html)) {
-                Array.prototype.forEach.call(host.querySelectorAll(".qrow"), function (row) {
-                    row.addEventListener("click", function () {
-                        var id = parseInt(row.getAttribute("data-quest-id"), 10);
-                        if (!isNaN(id)) { SendGMCP("Char.Quests.Focus", { id: id }); }
-                    });
+                    // A count or explore step's progress, "Roots gathered: 2 of 5"
+                    // (#375 phase 3b slice 4), plain text under the row.
+                    if (q.progress) {
+                        html += '<div class="qprogress">' + escapeHTML(q.progress) + '</div>';
+                    }
                 });
-                // The toggle flips its quest's state and re-renders: the
-                // markup changes, so the guard rewrites and this binds again.
-                // It stops propagation so a click never reaches a focus handler.
-                Array.prototype.forEach.call(host.querySelectorAll(".qhint-more"), function (btn) {
-                    btn.addEventListener("click", function (ev) {
-                        if (ev) { ev.stopPropagation(); ev.preventDefault(); }
-                        var id = parseInt(btn.getAttribute("data-quest-id"), 10);
-                        if (isNaN(id)) { return; }
-                        var state = renderQuests.hintOpen || (renderQuests.hintOpen = {});
-                        state[id] = !state[id];
-                        renderQuests();
+                renderQuests.hintOpen = keepOpen; // forget quests that left the panel
+                renderQuests.hintShown = keepShown;
+
+                // Attach handlers ONLY when the markup was actually rewritten. The
+                // rows are recreated by that write, so binding without it would add
+                // a second listener to rows that already have one, and a single
+                // click would send two focus requests.
+                if (writeQuestsHTML(host, html)) {
+                    Array.prototype.forEach.call(host.querySelectorAll(".qrow"), function (row) {
+                        row.addEventListener("click", function (ev) {
+                            if (isTouchActivation(ev)) {
+                                if (typeof openQuestMenuFromRow === "function") {
+                                    openQuestMenuFromRow(ev, row, { toggleIfSame: true });
+                                }
+                                return;
+                            }
+                            if (typeof closeQuestMenuIfActive === "function") closeQuestMenuIfActive();
+                            var id = parseInt(row.getAttribute("data-quest-id"), 10);
+                            if (!isNaN(id) && canSendLivePanelCommand()) {
+                                SendGMCP("Char.Quests.Focus", { id: id });
+                            }
+                        });
+                        row.addEventListener("keydown", function (ev) {
+                            if (ev && (ev.key === "ContextMenu" || (ev.shiftKey && ev.key === "F10"))) {
+                                if (ev.preventDefault) ev.preventDefault();
+                                if (typeof openQuestMenuFromRow === "function") {
+                                    openQuestMenuFromRow(null, row, { suppressNextContextMenu: true });
+                                }
+                            }
+                        });
                     });
-                });
+                    // The toggle flips its quest's state and re-renders: the
+                    // markup changes, so the guard rewrites and this binds again.
+                    // It stops propagation so a click never reaches a focus handler.
+                    Array.prototype.forEach.call(host.querySelectorAll(".qhint-more"), function (btn) {
+                        btn.addEventListener("click", function (ev) {
+                            if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+                            var id = parseInt(btn.getAttribute("data-quest-id"), 10);
+                            if (isNaN(id)) { return; }
+                            var state = renderQuests.hintOpen || (renderQuests.hintOpen = {});
+                            state[id] = !state[id];
+                            renderQuests();
+                        });
+                    });
+                    if (savedFocus && host.querySelector) {
+                        var restoreEl = host.querySelector("." + savedFocus.kind + '[data-quest-id="' + savedFocus.id + '"]')
+                            || host.querySelector(".qrow");
+                        if (restoreEl && restoreEl.focus) {
+                            restoreEl.focus();
+                        } else if (host.focus) {
+                            host.tabIndex = -1;
+                            host.focus();
+                        }
+                    }
+                }
+            } finally {
+                if (typeof syncQuestMenuAfterRender === "function") {
+                    syncQuestMenuAfterRender();
+                }
             }
         }
 
@@ -1634,6 +1704,7 @@
             bar.addEventListener("click", function (e) {
                 var b = e.target.closest("button[data-qtab]");
                 if (!b) { return; }
+                if (typeof closeQuestMenuIfActive === "function") closeQuestMenuIfActive();
                 renderQuests.tab = b.getAttribute("data-qtab");
                 renderQuests();
             });
@@ -3012,8 +3083,8 @@
         }
 
         // Shared live-command guard for Conditions and Inventory panels (CAR A-001).
-        function canSendLiveConditionCommand() {
-            if (typeof inputQueueFull !== 'undefined' && inputQueueFull) return false;
+        function canSendLiveConditionCommand(opts) {
+            if (!(opts && opts.ignoreQueueFull) && typeof inputQueueFull !== 'undefined' && inputQueueFull) return false;
             if (typeof inGame !== 'undefined' && !inGame) return false;
             if (typeof textInput !== 'undefined' && textInput && textInput.type === 'password') return false;
             if (typeof setAsideHeld !== 'undefined' && setAsideHeld) return false;
@@ -3028,6 +3099,19 @@
                 delete GMCPStructs.Char.InventoryActions;
             }
             if (typeof renderInventory === 'function') renderInventory();
+        }
+
+        function resetQuestsPanelState() {
+            if (typeof closeQuestMenuIfActive === 'function') closeQuestMenuIfActive();
+            if (GMCPStructs.Char) {
+                delete GMCPStructs.Char.Quests;
+            }
+            renderQuests.hintShown = {};
+            renderQuests.hintOpen = {};
+            renderQuests.tab = "active";
+            if (typeof renderQuests === 'function') renderQuests();
+            if (typeof updateMapWhere === 'function') updateMapWhere();
+            if (typeof gr !== 'undefined' && gr && gr.setQuestMarker) gr.setQuestMarker(null);
         }
 
         function resetConditionsPanelState() {
@@ -3632,6 +3716,7 @@
                 if (GMCPStructs.Char) { delete GMCPStructs.Char.Info; }
                 if (typeof resetConditionsPanelState === "function") resetConditionsPanelState();
                 if (typeof resetInventoryPanelState === "function") resetInventoryPanelState();
+                if (typeof resetQuestsPanelState === "function") resetQuestsPanelState();
                 lastCommsReplyPrefix = '';
                 if (window.CtxMenu && window.CtxMenu.cancelActive) window.CtxMenu.cancelActive({ restoreFocus: false });
 
@@ -3817,6 +3902,7 @@
                 if (window.Dashboard && Dashboard.setButtons) Dashboard.setButtons(null); // nor the server's (plan 3a-2)
                 if (typeof resetConditionsPanelState === "function") resetConditionsPanelState(); // clear stale Conditions/Recent across reconnects (CAR A-004)
                 if (typeof resetInventoryPanelState === "function") resetInventoryPanelState(); // clear stale Inventory/Equip-all across reconnects (CAR A-001)
+                if (typeof resetQuestsPanelState === "function") resetQuestsPanelState(); // clear stale Quests/hints across reconnects (Stage 4c)
                 lastCommsReplyPrefix = '';
                 if (window.CtxMenu && window.CtxMenu.cancelActive) window.CtxMenu.cancelActive({ restoreFocus: false });
                 // Logged out: hide the companion key button and its form.
@@ -4867,6 +4953,33 @@
                 if (active && el) active.triggerEl = el;
             }
 
+            function resolveAnchorCoords(x, y, triggerEl) {
+                if (typeof x === "number" && isFinite(x) && typeof y === "number" && isFinite(y) && !(x === 0 && y === 0)) {
+                    return { x: x, y: y };
+                }
+                if (triggerEl && typeof triggerEl.getBoundingClientRect === "function") {
+                    var r = triggerEl.getBoundingClientRect();
+                    if (r && isFinite(r.left) && isFinite(r.bottom)) {
+                        return { x: r.left + (isFinite(r.width) ? r.width / 2 : 0), y: r.bottom };
+                    }
+                }
+                return { x: 4, y: 4 };
+            }
+
+            function clampAndPosition(menuEl, x, y, triggerEl) {
+                var pt = resolveAnchorCoords(x, y, triggerEl);
+                var vw = window.innerWidth || document.documentElement.clientWidth;
+                var vh = window.innerHeight || document.documentElement.clientHeight;
+                var mw = menuEl.offsetWidth || 0;
+                var mh = menuEl.offsetHeight || 0;
+                var cx = Math.min(pt.x, vw - mw - 4);
+                var cy = Math.min(pt.y, vh - mh - 4);
+                if (cx < 4) cx = 4;
+                if (cy < 4) cy = 4;
+                menuEl.style.left = cx + "px";
+                menuEl.style.top = cy + "px";
+            }
+
             function openMenu(menuEl, x, y, session) {
                 // Tear down any different prior session before installing a new one (CAR A-005).
                 if (active && active.menuEl !== menuEl) {
@@ -4884,25 +4997,28 @@
                     triggerEl: (session && session.triggerEl) || (sameSession ? active.triggerEl : null)
                 };
                 menuEl.style.display = "block";
-                var vw = window.innerWidth || document.documentElement.clientWidth;
-                var vh = window.innerHeight || document.documentElement.clientHeight;
-                var mw = menuEl.offsetWidth;
-                var mh = menuEl.offsetHeight;
-                var cx = Math.min(x, vw - mw - 4);
-                var cy = Math.min(y, vh - mh - 4);
-                if (cx < 4) cx = 4;
-                if (cy < 4) cy = 4;
-                menuEl.style.left = cx + "px";
-                menuEl.style.top = cy + "px";
-                var firstRow = menuEl.querySelector ? menuEl.querySelector("button.ctx-row") : null;
-                if (firstRow && firstRow.focus) firstRow.focus();
+                clampAndPosition(menuEl, x, y, active.triggerEl);
+                var focusEl = (session && session.initialFocus) || (menuEl.querySelector ? menuEl.querySelector("button.ctx-row") : null);
+                if (focusEl && focusEl.focus) focusEl.focus();
+            }
+
+            function reposition(menuEl, x, y, focusEl) {
+                if (!active || active.state !== "open" || active.menuEl !== menuEl) return;
+                clampAndPosition(menuEl, x, y, active.triggerEl);
+                if (focusEl && focusEl.focus) focusEl.focus();
+            }
+
+            function isActiveMenu(menuEl) {
+                return !!(active && menuEl && active.menuEl === menuEl);
             }
 
             return {
                 startPending: startPending,
                 openMenu: openMenu,
+                reposition: reposition,
                 updateTrigger: updateTrigger,
                 cancelActive: cancelActive,
+                isActiveMenu: isActiveMenu,
                 isOpen: function() { return !!(active && active.state === "open"); }
             };
         })();
@@ -5354,110 +5470,356 @@
         // Quest right-click context menu (Focus / Abandon, #375 p5)
         //
         /////////////////////////////////////////////
+        var openQuestMenuFromRow = null;
+        var syncQuestMenuAfterRender = null;
+        var closeQuestMenuIfActive = null;
+
         (function() {
             var menu = null;
+            var activeSession = null; // { id, snapshot, x, y, armTimer }
+            var suppressNextContextMenu = false;
+            var suppressNextClick = false;
 
-            function buildMenu() {
+            function ensureMenu() {
+                if (menu) return menu;
                 var el = document.createElement("div");
                 el.className = "quest-ctx ctx-menu";
+                el.setAttribute("role", "menu");
                 el.style.display = "none";
                 document.body.appendChild(el);
+                menu = el;
                 return el;
             }
 
-            function closeMenu() {
-                if (!menu) return;
-                menu.style.display = "none";
-                document.removeEventListener("click",   closeOnOutside, true);
-                document.removeEventListener("keydown", closeOnEscape,  true);
-                document.removeEventListener("scroll",  closeMenu,      true);
+            function findQuestRow(id) {
+                var host = document.getElementById("quests-list");
+                if (!host || !host.querySelector) return null;
+                return host.querySelector('.qrow[data-quest-id="' + Number(id) + '"]');
             }
 
-            function closeOnOutside(e) {
-                if (menu && !menu.contains(e.target)) closeMenu();
-            }
-            function closeOnEscape(e) {
-                if (e.key === "Escape") closeMenu();
+            function findQuestHint(id) {
+                var host = document.getElementById("quests-list");
+                if (!host || !host.querySelector) return null;
+                return host.querySelector('.qhint[data-quest-id="' + Number(id) + '"]');
             }
 
-            function makeCtxRow(label, isDefault, onAction) {
-                var row = document.createElement("div");
-                row.className = "ctx-row" + (isDefault ? " ctx-default" : "");
-                row.textContent = label;
-                row.addEventListener("click", function() {
-                    closeMenu();
-                    onAction();
+            function lookupQuestSnapshot(id) {
+                var list = (GMCPStructs.Char && Array.isArray(GMCPStructs.Char.Quests)) ? GMCPStructs.Char.Quests : null;
+                if (!list) return null;
+                var nid = Number(id);
+                for (var i = 0; i < list.length; i++) {
+                    var q = list[i];
+                    if (q && Number(q.id) === nid && !q.status) {
+                        return {
+                            id: nid,
+                            name: q.name || "",
+                            abandonable: !!q.abandonable,
+                            focused: !!q.focused,
+                            hint: q.hint || ""
+                        };
+                    }
+                }
+                return null;
+            }
+
+            function restoreFocusForQuest(id) {
+                var row = findQuestRow(id);
+                if (row && row.focus) { row.focus(); return; }
+                var host = document.getElementById("quests-list");
+                if (host) {
+                    var first = host.querySelector ? host.querySelector(".qrow") : null;
+                    if (first && first.focus) { first.focus(); return; }
+                    if (host.focus) { host.tabIndex = -1; host.focus(); return; }
+                }
+                var tab = document.querySelector ? document.querySelector("#quest-tabs button.active") : null;
+                if (tab && tab.focus) tab.focus();
+            }
+
+            function teardownSession(session) {
+                if (session.armTimer) {
+                    clearTimeout(session.armTimer);
+                    session.armTimer = null;
+                }
+                var row = findQuestRow(session.id);
+                if (row && row.removeAttribute) row.removeAttribute("aria-expanded");
+                if (activeSession === session) {
+                    activeSession = null;
+                }
+            }
+
+            function makeMenuBtn(label, opts) {
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "ctx-row" + (opts && opts.isDefault ? " ctx-default" : "") + (opts && opts.disabled ? " ctx-disabled" : "");
+                btn.setAttribute("role", "menuitem");
+                btn.textContent = label;
+                if (opts && opts.localAction) btn.setAttribute("data-local-action", "1");
+                if (opts && opts.disabled) btn.setAttribute("aria-disabled", "true");
+                if (opts && opts.title) btn.title = opts.title;
+                btn.addEventListener("click", function() {
+                    if (opts && opts.onClick) opts.onClick(btn);
                 });
-                return row;
+                return btn;
             }
 
-            function openMenu(e, row) {
-                var id = parseInt(row.getAttribute("data-quest-id"), 10);
-                if (isNaN(id)) return;
-                if (!menu) menu = buildMenu();
+            function showAbandonConfirm(session) {
+                if (activeSession !== session || !window.CtxMenu || !window.CtxMenu.isActiveMenu(menu)) return;
                 while (menu.firstChild) menu.removeChild(menu.firstChild);
 
-                var nameEl = row.querySelector(".qname");
-                var qName = nameEl ? nameEl.textContent : "";
-                if (qName) {
-                    var hdr = document.createElement("div");
-                    hdr.className = "ctx-header";
-                    hdr.textContent = qName;
-                    menu.appendChild(hdr);
-                }
+                var hdr = document.createElement("div");
+                hdr.id = "quest-ctx-hdr";
+                hdr.className = "ctx-header";
+                hdr.textContent = 'Abandon "' + session.snapshot.name + '"?';
+                menu.appendChild(hdr);
+                menu.setAttribute("aria-labelledby", "quest-ctx-hdr");
 
-                menu.appendChild(makeCtxRow("Focus", true, function() {
-                    SendGMCP("Char.Quests.Focus", { id: id });
-                }));
+                var confirmed = false;
+                var armed = false;
+
+                var confirmBtn = makeMenuBtn("Confirm abandon", {
+                    disabled: true,
+                    onClick: function() {
+                        if (!armed || confirmed || activeSession !== session) return;
+                        if (!window.CtxMenu || !window.CtxMenu.isActiveMenu(menu)) return;
+                        if (!canSendLivePanelCommand()) return;
+                        confirmed = true;
+                        window.CtxMenu.cancelActive({ restoreFocus: true });
+                        SendGMCP("Char.Quests.Abandon", { id: session.id });
+                    }
+                });
+                menu.appendChild(confirmBtn);
 
                 var sep = document.createElement("div");
                 sep.className = "ctx-sep";
+                sep.setAttribute("role", "separator");
                 menu.appendChild(sep);
 
-                // A quest the server does not offer to set aside stays in the
-                // menu, dimmed with its reason as a tooltip, so
-                // the player learns why instead of wondering where it went.
-                var canDrop = row.getAttribute("data-abandonable") === "1";
-                var drop = makeCtxRow("Abandon", false, function() {
-                    if (canDrop) SendGMCP("Char.Quests.Abandon", { id: id });
+                var cancelBtn = makeMenuBtn("Cancel", {
+                    isDefault: true,
+                    localAction: true,
+                    onClick: function() {
+                        if (window.CtxMenu && window.CtxMenu.isActiveMenu(menu)) {
+                            window.CtxMenu.cancelActive({ restoreFocus: true });
+                        }
+                    }
                 });
-                if (!canDrop) {
-                    drop.className += " ctx-disabled";
-                    drop.title = "Nobody would take this back from you. It has to be finished.";
-                }
-                menu.appendChild(drop);
+                menu.appendChild(cancelBtn);
 
-                // Position: clamp to viewport
-                menu.style.display = "block";
-                var vw = window.innerWidth  || document.documentElement.clientWidth;
-                var vh = window.innerHeight || document.documentElement.clientHeight;
-                var mw = menu.offsetWidth || 0;
-                var mh = menu.offsetHeight || 0;
-                var x  = Math.min(e.clientX, vw - mw - 4);
-                var y  = Math.min(e.clientY, vh - mh - 4);
-                if (x < 0) x = 0;
-                if (y < 0) y = 0;
-                menu.style.left = x + "px";
-                menu.style.top  = y + "px";
+                // 350ms arming delay stops an accidental double-tap on row 1
+                // from immediately confirming abandonment (BAR A-001).
+                session.armTimer = setTimeout(function() {
+                    if (activeSession !== session || !window.CtxMenu || !window.CtxMenu.isActiveMenu(menu)) return;
+                    session.armTimer = null;
+                    if (canSendLivePanelCommand({ ignoreQueueFull: true })) {
+                        armed = true;
+                        confirmBtn.classList.remove("ctx-disabled");
+                        confirmBtn.removeAttribute("aria-disabled");
+                    }
+                }, 350);
 
-                document.addEventListener("click",   closeOnOutside, true);
-                document.addEventListener("keydown", closeOnEscape,  true);
-                document.addEventListener("scroll",  closeMenu,      true);
+                window.CtxMenu.reposition(menu, session.x, session.y, cancelBtn);
             }
 
+            function openPrimaryMenu(x, y, row, opts) {
+                var id = parseInt(row.getAttribute("data-quest-id"), 10);
+                if (isNaN(id)) return;
+                var m = ensureMenu();
+
+                // Touch tap on the currently open row toggles the menu closed.
+                if (opts && opts.toggleIfSame && window.CtxMenu && window.CtxMenu.isActiveMenu(m) && activeSession && activeSession.id === id) {
+                    window.CtxMenu.cancelActive({ restoreFocus: true });
+                    return;
+                }
+
+                // Tear down any prior quest session cleanly before switching.
+                if (window.CtxMenu && window.CtxMenu.isActiveMenu(m)) {
+                    window.CtxMenu.cancelActive({ restoreFocus: false });
+                }
+
+                var snapshot = lookupQuestSnapshot(id);
+                if (!snapshot) return;
+
+                var session = { id: id, snapshot: snapshot, x: x, y: y, armTimer: null };
+                activeSession = session;
+
+                while (m.firstChild) m.removeChild(m.firstChild);
+
+                var qName = snapshot.name;
+                if (qName) {
+                    var hdr = document.createElement("div");
+                    hdr.id = "quest-ctx-hdr";
+                    hdr.className = "ctx-header";
+                    hdr.textContent = qName;
+                    m.appendChild(hdr);
+                    m.setAttribute("aria-labelledby", "quest-ctx-hdr");
+                } else if (m.removeAttribute) {
+                    m.removeAttribute("aria-labelledby");
+                }
+
+                // Transient inputQueueFull is styled dynamically via body.input-queue-full
+                // CSS so opening while full never bakes stale ctx-disabled (CAR A-005).
+                var canStaticLive = canSendLivePanelCommand({ ignoreQueueFull: true });
+
+                // Row 1 (top, farthest from bottom input bar): Abandon
+                var abandonDisabled = !snapshot.abandonable || !canStaticLive;
+                var abandonBtn = makeMenuBtn("Abandon", {
+                    disabled: abandonDisabled,
+                    title: !snapshot.abandonable ? "Nobody would take this back from you. It has to be finished." : "",
+                    onClick: function() {
+                        if (!snapshot.abandonable || !canSendLivePanelCommand()) return;
+                        showAbandonConfirm(session);
+                    }
+                });
+                m.appendChild(abandonBtn);
+
+                var sep = document.createElement("div");
+                sep.className = "ctx-sep";
+                sep.setAttribute("role", "separator");
+                m.appendChild(sep);
+
+                // Row 2: Hint / Hide hint (local-only action; exempt from queue-full dimming)
+                var hasHint = !!snapshot.hint;
+                var hintShownMap = renderQuests.hintShown || {};
+                var isShowingUnfocused = !snapshot.focused && !!hintShownMap[id];
+                var hintLabel = isShowingUnfocused ? "Hide hint" : "Hint";
+                var hintBtn = makeMenuBtn(hintLabel, {
+                    disabled: !hasHint,
+                    localAction: true,
+                    onClick: function() {
+                        if (!hasHint) return;
+                        var qid = snapshot.id;
+                        var wasFocused = snapshot.focused;
+                        // Close CtxMenu BEFORE calling renderQuests() to avoid re-entrant sync.
+                        if (window.CtxMenu && window.CtxMenu.isActiveMenu(m)) {
+                            window.CtxMenu.cancelActive({ restoreFocus: false });
+                        }
+                        if (!wasFocused) {
+                            var shown = renderQuests.hintShown || (renderQuests.hintShown = {});
+                            if (shown[qid]) {
+                                delete shown[qid];
+                                if (renderQuests.hintOpen) delete renderQuests.hintOpen[qid];
+                                renderQuests();
+                                var rHide = findQuestRow(qid);
+                                if (rHide && rHide.focus) rHide.focus();
+                            } else {
+                                shown[qid] = true;
+                                renderQuests();
+                                var rShow = findQuestRow(qid);
+                                if (rShow && rShow.focus) rShow.focus({ preventScroll: true });
+                                var hEl = findQuestHint(qid);
+                                if (hEl && hEl.scrollIntoView) hEl.scrollIntoView({ block: "nearest" });
+                            }
+                        } else {
+                            var openMap = renderQuests.hintOpen || (renderQuests.hintOpen = {});
+                            if (!openMap[qid]) {
+                                openMap[qid] = true;
+                                renderQuests();
+                            }
+                            var rFoc = findQuestRow(qid);
+                            if (rFoc && rFoc.focus) rFoc.focus({ preventScroll: true });
+                            var hFoc = findQuestHint(qid);
+                            if (hFoc && hFoc.scrollIntoView) hFoc.scrollIntoView({ block: "nearest" });
+                        }
+                    }
+                });
+                m.appendChild(hintBtn);
+
+                // Row 3 (bottom, safe default): Focus
+                var focusBtn = makeMenuBtn("Focus", {
+                    isDefault: true,
+                    disabled: !canStaticLive,
+                    onClick: function() {
+                        if (!canSendLivePanelCommand()) return;
+                        if (window.CtxMenu && window.CtxMenu.isActiveMenu(m)) {
+                            window.CtxMenu.cancelActive({ restoreFocus: true });
+                        }
+                        SendGMCP("Char.Quests.Focus", { id: id });
+                    }
+                });
+                m.appendChild(focusBtn);
+
+                row.setAttribute("aria-expanded", "true");
+                window.CtxMenu.openMenu(m, x, y, {
+                    triggerEl: row,
+                    onCancel: function() { teardownSession(session); },
+                    restoreFocusFn: function() { restoreFocusForQuest(id); },
+                    initialFocus: focusBtn
+                });
+            }
+
+            openQuestMenuFromRow = function(ev, row, opts) {
+                if (opts && opts.toggleIfSame && suppressNextClick) {
+                    suppressNextClick = false;
+                    return;
+                }
+                if (opts && opts.suppressNextContextMenu) {
+                    suppressNextContextMenu = true;
+                }
+                var syntheticZero = !!(ev && ev.detail === 0);
+                var x = (!syntheticZero && ev && typeof ev.clientX === "number" && isFinite(ev.clientX)) ? ev.clientX : undefined;
+                var y = (!syntheticZero && ev && typeof ev.clientY === "number" && isFinite(ev.clientY)) ? ev.clientY : undefined;
+                openPrimaryMenu(x, y, row, opts || {});
+            };
+
+            closeQuestMenuIfActive = function() {
+                if (menu && window.CtxMenu && window.CtxMenu.isActiveMenu(menu)) {
+                    window.CtxMenu.cancelActive({ restoreFocus: false });
+                }
+            };
+
+            syncQuestMenuAfterRender = function() {
+                if (!activeSession || !menu || !window.CtxMenu || !window.CtxMenu.isActiveMenu(menu)) return;
+                var hadFocusInMenu = !!(document.activeElement && menu.contains && menu.contains(document.activeElement));
+                if (renderQuests.tab !== "active") {
+                    window.CtxMenu.cancelActive({ restoreFocus: hadFocusInMenu });
+                    return;
+                }
+                var cur = lookupQuestSnapshot(activeSession.id);
+                var newRow = findQuestRow(activeSession.id);
+                if (!cur || !newRow ||
+                    cur.name !== activeSession.snapshot.name ||
+                    cur.abandonable !== activeSession.snapshot.abandonable ||
+                    cur.focused !== activeSession.snapshot.focused ||
+                    cur.hint !== activeSession.snapshot.hint) {
+                    window.CtxMenu.cancelActive({ restoreFocus: hadFocusInMenu });
+                    return;
+                }
+                newRow.setAttribute("aria-expanded", "true");
+                window.CtxMenu.updateTrigger(newRow);
+            };
+
+            function clearGestureSuppression() {
+                suppressNextContextMenu = false;
+                suppressNextClick = false;
+            }
+            document.addEventListener("pointerdown", clearGestureSuppression, true);
+            document.addEventListener("touchstart", clearGestureSuppression, true);
+
             // The menu lives on document.body, outside the row, so its own
-            // clicks never reach the row's left-click Focus handler. Finished
-            // repeatables render as .qrepeatrow and finished quests as
-            // .qdonerow; neither gets a menu.
+            // clicks never reach the row's click handler. Finished repeatables
+            // render as .qrepeatrow and finished quests as .qdonerow; neither
+            // gets a menu.
             document.addEventListener("contextmenu", function(e) {
-                var row = e.target.closest(".qrow[data-quest-id]");
-                if (!row) return;
+                var row = e.target && e.target.closest ? e.target.closest(".qrow[data-quest-id]") : null;
+                if (!row) {
+                    if (suppressNextContextMenu && menu && menu.contains && menu.contains(e.target)) {
+                        suppressNextContextMenu = false;
+                        if (e.preventDefault) e.preventDefault();
+                    }
+                    return;
+                }
                 e.preventDefault();
-                openMenu(e, row);
+                if (suppressNextContextMenu) {
+                    suppressNextContextMenu = false;
+                    return;
+                }
+                openPrimaryMenu(e.clientX, e.clientY, row, {});
             });
-            // A tap keeps its job (focus the quest); a long touch opens the menu (P2).
+
             if (window.LongPress) LongPress.attach(document, ".qrow[data-quest-id]", function (x, y, el) {
-                openMenu({ clientX: x, clientY: y, preventDefault: function () {} }, el);
+                suppressNextContextMenu = true;
+                suppressNextClick = true;
+                openPrimaryMenu(x, y, el, {});
             });
         })();
         // ── End quest context menu ───────────────────────────────────────────

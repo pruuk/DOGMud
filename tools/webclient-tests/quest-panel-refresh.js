@@ -113,6 +113,9 @@ global.gr = { setQuestMarker: (m) => markerCalls.push(m), rooms: mapRooms };
 // eslint-disable-next-line no-eval
 (0, eval)([
   escapeHTMLSrc,
+  funcSrc(html, 'function isTouchActivation('),
+  funcSrc(html, 'function canSendLiveConditionCommand('),
+  'var canSendLivePanelCommand = canSendLiveConditionCommand;',
   renderQuestsSrc,
   writeQuestsHTMLSrc,
   updateQuestTabsSrc,
