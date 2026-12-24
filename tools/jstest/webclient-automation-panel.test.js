@@ -171,6 +171,7 @@ test('Stage 1 static markup & CSS guards: #730 ON/OFF switch, mode toggle, token
     assert.match(CSS, /\.subtabs\[hidden\],\s*\.auto-addbar\[hidden\]\s*\{\s*display:\s*none;\s*\}/, '[hidden] must override display:flex (CAR A-001)');
     assert.match(CSS, /:root\[data-theme="light"\]\[data-client\] \.auto-tog:not\(\.on\)/, 'Light mode OFF .auto-tog must restore light-on-dark text token (CAR A-007)');
     assert.doesNotMatch(CSS, /\.auto-tog(?:\.on)?::after/, 'orphaned .auto-tog::after rules must be deleted (CAR A-003)');
+    assert.match(CSS, /\.auto-row-simple \.auto-row-body \.name,\s*\.auto-row-simple \.auto-row-body \.sum\s*\{[^}]*flex:\s*0 0 auto;/, 'simple two-line .sum must not collapse under flex: 1 1 0 in column flex');
     assert.doesNotMatch(PAGE, /enableTog\.className = "auto-tog"[\s\S]{0,60}document\.createElement\("span"\)/, 'modal editors must not use blank span .auto-tog');
 });
 

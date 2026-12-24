@@ -2177,10 +2177,12 @@
                     nameSpan.textContent = item.name || "";
                     body.appendChild(nameSpan);
 
-                    var sumSpan = document.createElement("span");
-                    sumSpan.className = "sum";
-                    sumSpan.textContent = sumText;
-                    body.appendChild(sumSpan);
+                    if (sumText) {
+                        var sumSpan = document.createElement("span");
+                        sumSpan.className = "sum";
+                        sumSpan.textContent = sumText;
+                        body.appendChild(sumSpan);
+                    }
 
                     if (isSimple) {
                         var corner = document.createElement("span");
@@ -2222,9 +2224,12 @@
                     list.appendChild(qbar);
                 }
 
-                function triggerSummary(trig, queuePos, pendingCmds) {
+                function triggerSummary(trig, queuePos, pendingCmds, isSimple) {
                     if (queuePos) return "queued → " + (pendingCmds !== undefined ? pendingCmds : (trig.thenCmds || ""));
-                    var sumLabel = trig.pattern || (trig.source ? "[" + trig.source + (trig.key ? ":" + trig.key : "") + "]" : "");
+                    // In Button-forward (simple) mode, omit raw internal [source:key]
+                    // metadata so event-sourced triggers show only their clean name.
+                    var sumLabel = trig.pattern || (!isSimple && trig.source ? "[" + trig.source + (trig.key ? ":" + trig.key : "") + "]" : "");
+                    if (!sumLabel) return trig.enabled ? "" : "(off)";
                     return sumLabel + (trig.enabled ? "" : " (off)");
                 }
 
@@ -2251,7 +2256,7 @@
                             list.appendChild(makePassiveQueuedRow(qentry.name, pendingCmds, qi2 + 1));
                         } else {
                             renderedTrig[qtrig.id] = true;
-                            list.appendChild(makeInteractiveRow("trigger", qtrig, triggerSummary(qtrig, qi2 + 1, pendingCmds), qi2 + 1, isSimple));
+                            list.appendChild(makeInteractiveRow("trigger", qtrig, triggerSummary(qtrig, qi2 + 1, pendingCmds, isSimple), qi2 + 1, isSimple));
                         }
                     }
                     return renderedTrig;
@@ -2299,7 +2304,7 @@
                         for (var tiR = 0; tiR < triggers.length; tiR++) {
                             var strig = triggers[tiR];
                             if (renderedTrig[strig.id]) continue;
-                            list.appendChild(makeInteractiveRow("trigger", strig, triggerSummary(strig, 0), 0, true));
+                            list.appendChild(makeInteractiveRow("trigger", strig, triggerSummary(strig, 0, undefined, true), 0, true));
                         }
                         for (var tki = 0; tki < ticks.length; tki++) {
                             var stick = ticks[tki];

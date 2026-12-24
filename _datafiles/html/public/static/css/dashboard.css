@@ -2365,6 +2365,11 @@ body.input-queue-full .ctx-menu button.ctx-row:not([data-local-action="1"]) {
   gap: 2px;
   padding: 6px 14px 6px 8px;
 }
+.auto-row-simple .auto-row-body .name,
+.auto-row-simple .auto-row-body .sum {
+  flex: 0 0 auto;
+  line-height: 1.2;
+}
 
 /* Key / alias name — mono, gold */
 .auto-row .name {
