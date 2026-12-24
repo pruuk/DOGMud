@@ -406,13 +406,12 @@ check('active row 42 carries data-abandonable="1"', row42 && row42.getAttribute(
 check('active row 28 carries data-abandonable="0"', row28 && row28.getAttribute('data-abandonable') === '0');
 check('focused .qhint carries data-quest-id="42"', !!host.querySelector('.qhint[data-quest-id="42"]'));
 
-check('right click on row 42 is intercepted', rightClick(row42) === true);
+check('right click on focused row 42 is intercepted', rightClick(row42) === true);
 const r42 = menuRows();
-check('primary menu has 3 button rows in order Abandon, Hint, Focus',
-  r42.length === 3 && r42[0].textContent === 'Abandon' && r42[1].textContent === 'Hint' && r42[2].textContent === 'Focus',
+check('focused quest menu omits redundant Hint and has Abandon, Focus',
+  r42.length === 2 && r42[0].textContent === 'Abandon' && r42[1].textContent === 'Focus',
   r42.map((x) => x.textContent).join(', '));
-check('initial focus lands on Focus (safe default, not Abandon)', document.activeElement === r42[2], document.activeElement && document.activeElement.textContent);
-check('Hint carries data-local-action="1"', r42[1].getAttribute('data-local-action') === '1');
+check('initial focus lands on Focus (safe default, not Abandon)', document.activeElement === r42[1], document.activeElement && document.activeElement.textContent);
 check('header names the quest safely', menuEl().children[0].textContent === 'The Hunt');
 check('menu carries aria-labelledby="quest-ctx-hdr" and separator carries role="separator"',
   menuEl().getAttribute('aria-labelledby') === 'quest-ctx-hdr' &&
@@ -475,7 +474,11 @@ window.CtxMenu.cancelActive({ restoreFocus: false });
 
 // Non-focused quest with hint: Hint -> reveals .qhint without destination mark, scrolls into view; re-open -> Hide hint
 rightClick(row28);
-check('non-focused hidden quest shows label Hint', !!menuRow('Hint'));
+const r28Rows = menuRows();
+check('unfocused quest menu has 3 button rows in order Abandon, Hint, Focus',
+  r28Rows.length === 3 && r28Rows[0].textContent === 'Abandon' && r28Rows[1].textContent === 'Hint' && r28Rows[2].textContent === 'Focus',
+  r28Rows.map((x) => x.textContent).join(', '));
+check('Hint carries data-local-action="1"', r28Rows[1].getAttribute('data-local-action') === '1');
 clickEl(menuRow('Hint'));
 check('clicking Hint closes menu and renders .qhint[data-quest-id="28"]',
   menuEl().style.display === 'none' && !!host.querySelector('.qhint[data-quest-id="28"]'));
@@ -486,20 +489,19 @@ check('re-opening menu on hint-shown unfocused quest shows Hide hint', !!menuRow
 clickEl(menuRow('Hide hint'));
 check('Hide hint removes .qhint[data-quest-id="28"]', !host.querySelector('.qhint[data-quest-id="28"]'));
 
-// Focusing clears hintShown[28]
+// Focusing clears hintShown[28] and omits Hint from menu
 renderQuests.hintShown = { 28: true };
 global.GMCPStructs.Char.Quests[0].focused = false;
 global.GMCPStructs.Char.Quests[1].focused = true;
 renderQuests();
 check('focusing quest 28 clears hintShown[28]', !renderQuests.hintShown[28]);
 
-// Restore base quests; focused >200-char hint expands & scrolls
+// Restore base quests; focused quest 42 omits Hint because its hint is already inline
 global.GMCPStructs = { Char: { Quests: BASE_QUESTS() } };
 renderQuests();
 rightClick(host.querySelector('.qrow[data-quest-id="42"]'));
-clickEl(menuRow('Hint'));
-check('focused >200-char Hint expands hintOpen[42]', !!renderQuests.hintOpen[42]);
-check('focused Hint scrolls .qhint[data-quest-id="42"] into view', host.querySelector('.qhint[data-quest-id="42"]').scrolledIntoView > 0);
+check('focused quest omits Hint from action menu', !menuRow('Hint'));
+window.CtxMenu.cancelActive({ restoreFocus: false });
 
 console.log('SCENARIO 4: command gating (initial, TOCTOU, transient queue-full)');
 global.inGame = false;

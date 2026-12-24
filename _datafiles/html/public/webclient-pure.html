@@ -5677,23 +5677,23 @@
                 sep.setAttribute("role", "separator");
                 m.appendChild(sep);
 
-                // Row 2: Hint / Hide hint (local-only action; exempt from queue-full dimming)
-                var hasHint = !!snapshot.hint;
-                var hintShownMap = renderQuests.hintShown || {};
-                var isShowingUnfocused = !snapshot.focused && !!hintShownMap[id];
-                var hintLabel = isShowingUnfocused ? "Hide hint" : "Hint";
-                var hintBtn = makeMenuBtn(hintLabel, {
-                    disabled: !hasHint,
-                    localAction: true,
-                    onClick: function() {
-                        if (!hasHint) return;
-                        var qid = snapshot.id;
-                        var wasFocused = snapshot.focused;
-                        // Close CtxMenu BEFORE calling renderQuests() to avoid re-entrant sync.
-                        if (window.CtxMenu && window.CtxMenu.isActiveMenu(m)) {
-                            window.CtxMenu.cancelActive({ restoreFocus: false });
-                        }
-                        if (!wasFocused) {
+                // Row 2 (unfocused quests only): Hint / Hide hint (local-only action;
+                // focused quests already display their hint inline below the row).
+                if (!snapshot.focused) {
+                    var hasHint = !!snapshot.hint;
+                    var hintShownMap = renderQuests.hintShown || {};
+                    var isShowingUnfocused = !!hintShownMap[id];
+                    var hintLabel = isShowingUnfocused ? "Hide hint" : "Hint";
+                    var hintBtn = makeMenuBtn(hintLabel, {
+                        disabled: !hasHint,
+                        localAction: true,
+                        onClick: function() {
+                            if (!hasHint) return;
+                            var qid = snapshot.id;
+                            // Close CtxMenu BEFORE calling renderQuests() to avoid re-entrant sync.
+                            if (window.CtxMenu && window.CtxMenu.isActiveMenu(m)) {
+                                window.CtxMenu.cancelActive({ restoreFocus: false });
+                            }
                             var shown = renderQuests.hintShown || (renderQuests.hintShown = {});
                             if (shown[qid]) {
                                 delete shown[qid];
@@ -5709,20 +5709,10 @@
                                 var hEl = findQuestHint(qid);
                                 if (hEl && hEl.scrollIntoView) hEl.scrollIntoView({ block: "nearest" });
                             }
-                        } else {
-                            var openMap = renderQuests.hintOpen || (renderQuests.hintOpen = {});
-                            if (!openMap[qid]) {
-                                openMap[qid] = true;
-                                renderQuests();
-                            }
-                            var rFoc = findQuestRow(qid);
-                            if (rFoc && rFoc.focus) rFoc.focus({ preventScroll: true });
-                            var hFoc = findQuestHint(qid);
-                            if (hFoc && hFoc.scrollIntoView) hFoc.scrollIntoView({ block: "nearest" });
                         }
-                    }
-                });
-                m.appendChild(hintBtn);
+                    });
+                    m.appendChild(hintBtn);
+                }
 
                 // Row 3 (bottom, safe default): Focus
                 var focusBtn = makeMenuBtn("Focus", {
