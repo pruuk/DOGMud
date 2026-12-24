@@ -3,6 +3,7 @@ package usercommands
 import (
 	"slices"
 
+	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/items"
@@ -15,9 +16,13 @@ import (
 type PanelCollection string
 
 const (
-	PanelCollectionWorn       PanelCollection = `worn`
-	PanelCollectionBackpack   PanelCollection = `backpack`
-	PanelCollectionBandolier  PanelCollection = `bandolier`
+	// PanelCollectionWorn identifies worn/equipped items.
+	PanelCollectionWorn PanelCollection = `worn`
+	// PanelCollectionBackpack identifies backpack items.
+	PanelCollectionBackpack PanelCollection = `backpack`
+	// PanelCollectionBandolier identifies potion bandolier items.
+	PanelCollectionBandolier PanelCollection = `bandolier`
+	// PanelCollectionComponents identifies component bag items.
 	PanelCollectionComponents PanelCollection = `components`
 )
 
@@ -37,9 +42,13 @@ func ParsePanelCollection(s string) (PanelCollection, bool) {
 type PanelActionCategory int
 
 const (
+	// PanelActionInspect groups inspection actions (Look, Identify, Appraise).
 	PanelActionInspect PanelActionCategory = iota
+	// PanelActionUse groups equip, consume, use, read, throw, and take-out actions.
 	PanelActionUse
+	// PanelActionRoom groups room-dependent actions (Sell, Salvage, Store).
 	PanelActionRoom
+	// PanelActionDispose groups disposal actions (Stash, Drop).
 	PanelActionDispose
 )
 
@@ -54,6 +63,7 @@ type PanelItemAction struct {
 	Category PanelActionCategory
 }
 
+// placeForCollection maps a PanelCollection to its corresponding itemPlace.
 func placeForCollection(col PanelCollection) (itemPlace, bool) {
 	switch col {
 	case PanelCollectionWorn:
@@ -69,6 +79,7 @@ func placeForCollection(col PanelCollection) (itemPlace, bool) {
 	}
 }
 
+// findItemInCollection looks up handle strictly within col's item slice.
 func findItemInCollection(c *characters.Character, col PanelCollection, handle string) (items.Item, itemPlace, bool) {
 	if c == nil || handle == `` {
 		return items.Item{}, itemPlace{}, false
@@ -87,9 +98,12 @@ func findItemInCollection(c *characters.Character, col PanelCollection, handle s
 
 // canDropWornItem is the single eligibility predicate shared by PanelItemActions
 // and DropWornItem so worn Drop never removes an item that Drop would refuse or
-// bypass quest/asleep/combat/curse gates (Stage 4b, BAR A-001).
+// bypass disabled/prompt/quest/asleep/combat/curse gates (Stage 4b, CAR A-003).
 func canDropWornItem(user *users.UserRecord, room *rooms.Room, itm items.Item) bool {
 	if user == nil || user.Character == nil || room == nil || !itm.IsValid() || itm.UUID.IsNil() {
+		return false
+	}
+	if user.Character.IsDisabled() || user.MenuOrPromptOpen() {
 		return false
 	}
 	if buttons.StateOf(user) == buttons.StateAsleep || user.Character.IsInCombat() {
@@ -98,8 +112,7 @@ func canDropWornItem(user *users.UserRecord, room *rooms.Room, itm items.Item) b
 	if itm.IsQuestGiven() {
 		return false
 	}
-	spec := itm.GetSpec()
-	if !itm.Uncursed && spec.Cursed {
+	if holds, _ := actions.CursedHolds(user.Character, itm); holds {
 		return false
 	}
 	return slices.ContainsFunc(user.Character.GetAllWornItems(), func(w items.Item) bool {
@@ -128,6 +141,7 @@ func PanelItemActions(user *users.UserRecord, room *rooms.Room, col PanelCollect
 	asleep := ctx.State == buttons.StateAsleep
 	quest := itm.IsQuestGiven()
 	ref := `@` + handle
+	itemName := itm.NameFor(user.UserId)
 
 	// Single-container heldPile so heldActions predicates evaluate strictly
 	// against the requested collection.
@@ -150,6 +164,10 @@ func PanelItemActions(user *users.UserRecord, room *rooms.Room, col PanelCollect
 		Default:  true,
 		Category: PanelActionInspect,
 	})
+	// Disabled (dead) or in an active prompt/dialogue menu: offer Look only (CAR A-003).
+	if user.Character.IsDisabled() || user.MenuOrPromptOpen() {
+		return itemName, inspect
+	}
 	if !asleep && !s.combat && user.Character.HasSpell(`identify`) {
 		inspect = append(inspect, PanelItemAction{
 			Label:    `Identify`,
@@ -157,12 +175,14 @@ func PanelItemActions(user *users.UserRecord, room *rooms.Room, col PanelCollect
 			Category: PanelActionInspect,
 		})
 	}
-	if !asleep && !s.combat && s.shopShown() && len(room.GetMobs(rooms.FindMerchant)) > 0 {
-		inspect = append(inspect, PanelItemAction{
-			Label:    `Appraise`,
-			Command:  `appraise ` + ref,
-			Category: PanelActionInspect,
-		})
+	if !quest && !asleep && !s.combat && s.shopShown() && !actions.ShopSightRefusal(user.Character, room) {
+		if d, dealerOk := s.dealer(); dealerOk && d.mob != nil {
+			inspect = append(inspect, PanelItemAction{
+				Label:    `Appraise`,
+				Command:  `appraise ` + ref,
+				Category: PanelActionInspect,
+			})
+		}
 	}
 
 	// 2. Use bucket: Hood/Unhood on worn hooded lantern, then heldActions use verbs.
@@ -249,7 +269,7 @@ func PanelItemActions(user *users.UserRecord, room *rooms.Room, col PanelCollect
 	out = append(out, useActs...)
 	out = append(out, roomActs...)
 	out = append(out, dispose...)
-	return itm.NameFor(user.UserId), out
+	return itemName, out
 }
 
 // DropWornItem atomically removes a worn item and drops it on the room floor,

@@ -3011,12 +3011,23 @@
             }
         }
 
+        // Shared live-command guard for Conditions and Inventory panels (CAR A-001).
         function canSendLiveConditionCommand() {
-            if (inputQueueFull) return false;
+            if (typeof inputQueueFull !== 'undefined' && inputQueueFull) return false;
             if (typeof inGame !== 'undefined' && !inGame) return false;
             if (typeof textInput !== 'undefined' && textInput && textInput.type === 'password') return false;
             if (typeof setAsideHeld !== 'undefined' && setAsideHeld) return false;
+            if (typeof menuOpen !== 'undefined' && menuOpen) return false;
             return true;
+        }
+        var canSendLivePanelCommand = canSendLiveConditionCommand;
+
+        function resetInventoryPanelState() {
+            if (GMCPStructs.Char) {
+                delete GMCPStructs.Char.Inventory;
+                delete GMCPStructs.Char.InventoryActions;
+            }
+            if (typeof renderInventory === 'function') renderInventory();
         }
 
         function resetConditionsPanelState() {
@@ -3620,6 +3631,7 @@
                 // so the new login's own Char.Info is the first value seen.
                 if (GMCPStructs.Char) { delete GMCPStructs.Char.Info; }
                 if (typeof resetConditionsPanelState === "function") resetConditionsPanelState();
+                if (typeof resetInventoryPanelState === "function") resetInventoryPanelState();
                 lastCommsReplyPrefix = '';
                 if (window.CtxMenu && window.CtxMenu.cancelActive) window.CtxMenu.cancelActive({ restoreFocus: false });
 
@@ -3804,6 +3816,7 @@
                 if (window.Dashboard && Dashboard.setMoves) Dashboard.setMoves(null); // no buttons until the next Room.Info (plan 2b)
                 if (window.Dashboard && Dashboard.setButtons) Dashboard.setButtons(null); // nor the server's (plan 3a-2)
                 if (typeof resetConditionsPanelState === "function") resetConditionsPanelState(); // clear stale Conditions/Recent across reconnects (CAR A-004)
+                if (typeof resetInventoryPanelState === "function") resetInventoryPanelState(); // clear stale Inventory/Equip-all across reconnects (CAR A-001)
                 lastCommsReplyPrefix = '';
                 if (window.CtxMenu && window.CtxMenu.cancelActive) window.CtxMenu.cancelActive({ restoreFocus: false });
                 // Logged out: hide the companion key button and its form.
@@ -4730,28 +4743,59 @@
         window.CtxMenu = (function() {
             var active = null; // { state: 'pending'|'open', menuEl, onCancel, restoreFocusFn, triggerEl }
 
+            function isInsideActive(target) {
+                if (!active || !target) return false;
+                if (active.menuEl && active.menuEl.contains && active.menuEl.contains(target)) return true;
+                if (active.triggerEl && active.triggerEl.contains && active.triggerEl.contains(target)) return true;
+                return false;
+            }
+
             function onOutsideClick(e) {
                 if (!active) return;
-                if (active.menuEl && active.menuEl.contains && active.menuEl.contains(e.target)) return;
-                if (active.triggerEl && active.triggerEl.contains && active.triggerEl.contains(e.target)) return;
-                if (e.target && e.target.closest && e.target.closest(".inv-tile[data-handle]")) return;
+                if (isInsideActive(e.target)) return;
                 cancelActive({ restoreFocus: false });
             }
 
+            function onOutsideContextMenu(e) {
+                if (!active) return;
+                if (isInsideActive(e.target)) return;
+                cancelActive({ restoreFocus: false });
+            }
+
+            // Scope scroll cancellation to document or ancestors of triggerEl so
+            // auto-scrolling Comms or xterm panes never dismiss an inventory menu (CAR A-002).
             function onScroll(e) {
                 if (!active) return;
                 if (active.menuEl && active.menuEl.contains && active.menuEl.contains(e.target)) return;
+                var t = e && e.target;
+                if (t === document || t === document.documentElement ||
+                    (active.triggerEl && t && t.contains && t.contains(active.triggerEl))) {
+                    cancelActive({ restoreFocus: false });
+                }
+            }
+
+            // Dismiss if focus moves outside menuEl and triggerEl (e.g. HotInput
+            // moving focus to #command-input while menu was mouse-opened, CAR A-004).
+            function onFocusIn(e) {
+                if (!active) return;
+                if (isInsideActive(e.target)) return;
                 cancelActive({ restoreFocus: false });
+            }
+
+            function onOrientationChange() {
+                if (active) cancelActive({ restoreFocus: false });
             }
 
             function onKeydown(e) {
                 if (!active) return;
+                var focusInMenu = !!(active.menuEl && document.activeElement && active.menuEl.contains && active.menuEl.contains(document.activeElement));
+                var focusOnTrigger = !!(active.triggerEl && document.activeElement && active.triggerEl.contains && active.triggerEl.contains(document.activeElement));
                 if (e.key === "Escape") {
                     if (e.preventDefault) e.preventDefault();
-                    cancelActive({ restoreFocus: true });
+                    cancelActive({ restoreFocus: focusInMenu || focusOnTrigger });
                     return;
                 }
-                if (active.state !== "open" || !active.menuEl) return;
+                if (active.state !== "open" || !active.menuEl || !focusInMenu) return;
                 if (e.key === "Tab") {
                     // Synchronously refocus trigger BEFORE hiding without preventDefault()
                     // so native browser Tab order advances cleanly (BAR A-005).
@@ -4779,14 +4823,20 @@
 
             function attachListeners() {
                 document.addEventListener("click", onOutsideClick, true);
+                document.addEventListener("contextmenu", onOutsideContextMenu, true);
                 document.addEventListener("keydown", onKeydown, true);
                 document.addEventListener("scroll", onScroll, true);
+                document.addEventListener("focusin", onFocusIn, true);
+                if (window.addEventListener) window.addEventListener("orientationchange", onOrientationChange);
             }
 
             function detachListeners() {
                 document.removeEventListener("click", onOutsideClick, true);
+                document.removeEventListener("contextmenu", onOutsideContextMenu, true);
                 document.removeEventListener("keydown", onKeydown, true);
                 document.removeEventListener("scroll", onScroll, true);
+                document.removeEventListener("focusin", onFocusIn, true);
+                if (window.removeEventListener) window.removeEventListener("orientationchange", onOrientationChange);
             }
 
             function cancelActive(opts) {
@@ -4813,16 +4863,25 @@
                 attachListeners();
             }
 
+            function updateTrigger(el) {
+                if (active && el) active.triggerEl = el;
+            }
+
             function openMenu(menuEl, x, y, session) {
+                // Tear down any different prior session before installing a new one (CAR A-005).
+                if (active && active.menuEl !== menuEl) {
+                    cancelActive({ restoreFocus: false });
+                }
+                var sameSession = !!(active && active.menuEl === menuEl);
                 if (!active) {
                     attachListeners();
                 }
                 active = {
                     state: "open",
                     menuEl: menuEl,
-                    onCancel: (session && session.onCancel) || (active && active.onCancel) || null,
-                    restoreFocusFn: (session && session.restoreFocusFn) || (active && active.restoreFocusFn) || null,
-                    triggerEl: (session && session.triggerEl) || (active && active.triggerEl) || null
+                    onCancel: (session && session.onCancel) || (sameSession ? active.onCancel : null),
+                    restoreFocusFn: (session && session.restoreFocusFn) || (sameSession ? active.restoreFocusFn : null),
+                    triggerEl: (session && session.triggerEl) || (sameSession ? active.triggerEl : null)
                 };
                 menuEl.style.display = "block";
                 var vw = window.innerWidth || document.documentElement.clientWidth;
@@ -4842,6 +4901,7 @@
             return {
                 startPending: startPending,
                 openMenu: openMenu,
+                updateTrigger: updateTrigger,
                 cancelActive: cancelActive,
                 isOpen: function() { return !!(active && active.state === "open"); }
             };
@@ -4855,6 +4915,8 @@
             var seqCounter = 0;
             var state = "idle"; // 'idle' | 'pending' | 'open'
             var activeReq = null; // { seq, handle, collection, x, y, timerId }
+            var lastLongPressAt = 0;
+            var lastLongPressHandle = "";
 
             function ensureMenu() {
                 if (menu) return menu;
@@ -4912,6 +4974,7 @@
             }
 
             function requestMenu(e, tile) {
+                if (typeof inGame !== "undefined" && !inGame) return;
                 var handle = tile && tile.dataset ? tile.dataset.handle : "";
                 var collection = tile && tile.dataset ? tile.dataset.collection : "";
                 if (!handle || !collection) return;
@@ -4955,11 +5018,14 @@
                     }, 3000)
                 };
 
-                SendGMCP("Char.Inventory.Actions", {
+                var ok = SendGMCP("Char.Inventory.Actions", {
                     seq: mySeq,
                     handle: handle,
                     collection: collection
                 });
+                if (ok === false) {
+                    window.CtxMenu.cancelActive({ restoreFocus: false });
+                }
             }
 
             window.handleInventoryActionsResponse = function(resp) {
@@ -5012,10 +5078,12 @@
                         row.setAttribute("role", "menuitem");
                         row.textContent = a.label || "";
                         row.addEventListener("click", function() {
-                            if (inputQueueFull) return;
+                            if (typeof canSendLivePanelCommand === "function" ? !canSendLivePanelCommand() : inputQueueFull) return;
                             window.CtxMenu.cancelActive({ restoreFocus: true });
                             if (a.op === "drop_worn") {
-                                SendGMCP("Char.Inventory.DropWorn", { handle: myHandle });
+                                if (SendGMCP("Char.Inventory.DropWorn", { handle: myHandle }) !== false) {
+                                    if (typeof playerActed === "function") playerActed(false);
+                                }
                             } else if (a.command) {
                                 playerSend(a.command);
                             }
@@ -5049,6 +5117,9 @@
                     window.CtxMenu.cancelActive({ restoreFocus: hadFocusInMenu });
                     return;
                 }
+                if (window.CtxMenu && window.CtxMenu.updateTrigger) {
+                    window.CtxMenu.updateTrigger(tile);
+                }
                 if (state === "open") {
                     tile.setAttribute("aria-expanded", "true");
                 }
@@ -5058,7 +5129,7 @@
             var eqAllBtn = document.getElementById("inv-equip-all");
             if (eqAllBtn) {
                 eqAllBtn.addEventListener("click", function() {
-                    if (inputQueueFull) return;
+                    if (typeof canSendLivePanelCommand === "function" ? !canSendLivePanelCommand() : inputQueueFull) return;
                     window.CtxMenu.cancelActive({ restoreFocus: false });
                     playerSend("equip all");
                 });
@@ -5069,6 +5140,11 @@
                 var tile = e.target.closest(".inv-tile[data-handle]");
                 if (!tile || !tile.dataset.handle) return;
                 e.preventDefault();
+                // Suppress browser's synthetic contextmenu (~500ms) right after
+                // LongPress (400ms) on the same tile (CAR A-006).
+                if (tile.dataset.handle === lastLongPressHandle && (Date.now() - lastLongPressAt) < 800) {
+                    return;
+                }
                 requestMenu(e, tile);
             });
             // A tap (or a click or keyboard Enter/Space on <button>) on a tile
@@ -5081,6 +5157,8 @@
                 requestMenu({ clientX: r.left + r.width / 2, clientY: r.bottom, preventDefault: function () {} }, tile);
             });
             if (window.LongPress) LongPress.attach(document, ".inv-tile[data-handle]", function (x, y, el) {
+                lastLongPressAt = Date.now();
+                lastLongPressHandle = (el && el.dataset && el.dataset.handle) ? el.dataset.handle : "";
                 requestMenu({ clientX: x, clientY: y, preventDefault: function () {} }, el);
             });
         })();

@@ -242,12 +242,22 @@ func TestPanelItemActions_MerchantSellAndAppraise(t *testing.T) {
 	require.Equal(t, PanelActionRoom, sellAct.Category)
 	require.Equal(t, `sell @`+cup.UUID.String(), sellAct.Command)
 
-	// Quest gear at merchant: Appraise kept, Sell hidden.
+	// Quest gear at merchant: BOTH Appraise and Sell hidden (appraise.go refuses quest gear, CAR A-007).
 	_, qActs := PanelItemActions(u, room, PanelCollectionBackpack, qCup.UUID.String())
 	_, qAppraise := findAction(qActs, `Appraise`)
 	_, qSell := findAction(qActs, `Sell`)
-	require.True(t, qAppraise)
+	require.False(t, qAppraise, "Appraise must be hidden on quest-given items")
 	require.False(t, qSell)
+
+	// Dim/dark room at merchant: Appraise and Sell both hidden (ShopSightRefusal, CAR A-008).
+	du, dRoom := listSightRoom(t, `cave`)
+	dCup := items.New(84001)
+	du.Character.StoreItem(dCup)
+	_, darkActs := PanelItemActions(du, dRoom, PanelCollectionBackpack, dCup.UUID.String())
+	_, darkAppraise := findAction(darkActs, `Appraise`)
+	_, darkSell := findAction(darkActs, `Sell`)
+	require.False(t, darkAppraise, "Appraise must be hidden in dark room")
+	require.False(t, darkSell, "Sell must be hidden in dark room")
 }
 
 func TestPanelItemActions_HoodedLanternAndDropWornItem(t *testing.T) {

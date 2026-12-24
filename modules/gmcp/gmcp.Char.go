@@ -1073,6 +1073,7 @@ type GMCPCharModule_Payload_Inventory_Backpack struct {
 	Summary       GMCPCharModule_Payload_Inventory_Backpack_Summary `json:"Summary,omitempty"`
 }
 
+// hasEquippableItem reports whether list holds at least one equippable item.
 func hasEquippableItem(list []items.Item) bool {
 	for _, itm := range list {
 		if itm.IsValid() && itm.GetSpec().IsEquippable() {

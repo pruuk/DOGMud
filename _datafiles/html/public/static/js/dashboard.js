@@ -1200,8 +1200,11 @@
     },
 
     _openDrawer: function (name) {
-      // Return current drawer panel to its home col first
+      // Cancel any active floating CtxMenu when switching drawer panels (CAR A-005).
       if (this._drawerActive && this._drawerActive !== name) {
+        if (window.CtxMenu && window.CtxMenu.cancelActive) {
+          window.CtxMenu.cancelActive({ restoreFocus: false });
+        }
         var prev = document.getElementById("panel-" + this._drawerActive);
         if (prev && this._drawerBody.contains(prev)) {
           this._drawerBody.removeChild(prev);

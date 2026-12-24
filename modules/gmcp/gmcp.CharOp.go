@@ -198,12 +198,18 @@ func (g *GMCPModule) handleCharOp(e events.Event) events.ListenerReturn {
 		if err := json.Unmarshal(evt.Payload, &req); err != nil || req.Handle == `` {
 			break
 		}
+		if cd := connections.Get(evt.ConnectionId); cd != nil && cd.AIRateLimited() {
+			break
+		}
 		uid := userIdForConnection(evt.ConnectionId)
 		if uid <= 0 {
 			break
 		}
+		if maxPending := int(configs.GetNetworkConfig().MaxPendingInputs); maxPending > 0 && events.PendingInputs(uid) >= maxPending {
+			break
+		}
 		u := users.GetByUserId(uid)
-		if u == nil || u.Character == nil {
+		if u == nil || u.Character == nil || u.Character.IsDisabled() || u.MenuOrPromptOpen() {
 			break
 		}
 		if room := rooms.LoadRoom(u.Character.RoomId); room != nil {
@@ -451,6 +457,7 @@ type GMCPInventoryActionsPayload struct {
 	Actions    []GMCPInventoryAction `json:"actions"`
 }
 
+// panelActionGroup maps a semantic PanelActionCategory to its wire group name.
 func panelActionGroup(cat usercommands.PanelActionCategory) string {
 	switch cat {
 	case usercommands.PanelActionInspect:
