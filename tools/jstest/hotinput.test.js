@@ -585,7 +585,7 @@ check('the unused empty-tile rule is gone', /\.inv-tile\.empty\b/.test(css), fal
 // Plan 7, P2: a long-press opens each menu on touch; a tap on an item tile
 // opens its menu; other taps keep their jobs.
 check('the page loads longpress.js', /static\/js\/longpress\.js\?v=/.test(page), true);
-['.inv-tile[data-handle]', '.auto-chip[data-auto-type], .auto-row[data-auto-type]', '.qrow[data-quest-id]'].forEach(function (sel) {
+['.inv-tile[data-handle]', '.auto-chip[data-auto-type], .auto-row-body', '.qrow[data-quest-id]'].forEach(function (sel) {
     check('long-press opens the menu on ' + sel,
         page.indexOf('LongPress.attach(document, "' + sel + '"') >= 0, true);
 });

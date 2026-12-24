@@ -1,5 +1,20 @@
 # DOGMud Patch Notes
 
+## 2026-12-24 (automation panel)
+
+- On phones and tablets, the web client Automation panel now opens in a
+  button-forward view showing Quick Actions (macros and aliases) and Triggers
+  and Ticks as large touch buttons, with an Advanced button to switch to the
+  tabbed Ticks, Triggers, Macros and Aliases screens and + New editor.
+- Replaced the tiny tick and trigger switches with proper ON/OFF toggle
+  buttons on both desktop and touch screens so turning automations on or off
+  is easy to see and tap.
+- Tapping a tick or trigger row on touch (or right-clicking or pressing
+  Shift+F10 on desktop) opens the shared action menu with Remove, Duplicate,
+  Edit, Turn on or off, and Fire now or Test-fire. Remove sits at the top of
+  the menu away from the command bar and asks for an in-menu confirmation with
+  a brief pause before deleting.
+
 ## 2026-12-24 (quests panel)
 
 - Tapping any active quest in the web client Quests panel on phones and tablets
