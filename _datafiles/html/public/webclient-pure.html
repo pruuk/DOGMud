@@ -472,13 +472,16 @@
           <div class="dash-panel-head"><span class="ph-title">Automation</span>
             <span class="ph-btns"><span class="ph-btn ph-collapse">▾</span><span class="ph-btn ph-popout">⧉</span></span></div>
           <div class="dash-panel-body" style="display:flex;flex-direction:column;padding:0;">
+            <div class="auto-modebar">
+              <button type="button" id="auto-mode-btn" class="auto-mode-btn">Advanced</button>
+            </div>
             <div class="auto-tabs subtabs" role="group" aria-label="Automation">
               <button type="button" class="auto-tab subtab" aria-pressed="false" data-tab="ticks">Ticks</button>
               <button type="button" class="auto-tab subtab" aria-pressed="false" data-tab="triggers">Triggers</button>
               <button type="button" class="auto-tab subtab active" aria-pressed="true" data-tab="macros">Macros</button>
               <button type="button" class="auto-tab subtab" aria-pressed="false" data-tab="aliases">Aliases</button>
             </div>
-            <div class="auto-addbar"><span class="auto-add" title="Add">+ New</span></div>
+            <div class="auto-addbar"><button type="button" class="auto-add" title="Add">+ New</button></div>
             <!-- "Log in first ..." right where the player tapped, shown while
                  nobody is logged in (#819); hidden again once they are. -->
             <p id="auto-login-msg" class="auto-login-msg" role="alert" hidden></p>
@@ -2025,113 +2028,176 @@
         //
         /////////////////////////////////////////////
         var autoActiveTab = 'macros';
+        var autoViewMode = (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ? "simple" : "advanced";
         // Tick timers are managed inside actionQueueCtrl (static/js/actionqueue.js).
 
         function renderAutomation() {
             var list = document.getElementById("auto-list");
             if (!list) return;
 
-            // Logged in now: the "Log in first" note in the Automation tab
-            // goes away (#819).
-            var loginNote = document.getElementById("auto-login-msg");
-            if (loginNote && automationReady) loginNote.hidden = true;
-
-            // Clear previous content safely
-            while (list.firstChild) { list.removeChild(list.firstChild); }
-
-            var a = GMCPStructs["Char"] && GMCPStructs["Char"].Automation;
-
-            function makeEmptyMsg(text) {
-                var el = document.createElement("div");
-                el.className = "auto-empty";
-                el.textContent = text;
-                list.appendChild(el);
+            // Capture focused control identity before wiping #auto-list so
+            // keyboard focus survives re-renders when CtxMenu is closed (CAR A-004).
+            var savedFocus = null;
+            if (!(typeof window !== "undefined" && window.CtxMenu && window.CtxMenu.isOpen()) &&
+                document.activeElement && list.contains && list.contains(document.activeElement)) {
+                var ae = document.activeElement;
+                if (ae.classList) {
+                    if (ae.classList.contains("auto-qclear")) savedFocus = { kind: "qclear" };
+                    else if (ae.classList.contains("auto-empty-adv")) savedFocus = { kind: "empty-adv" };
+                    else if (ae.classList.contains("auto-chip")) savedFocus = { kind: "chip", type: ae.dataset.autoType, key: ae.dataset.autoKey };
+                    else if (ae.classList.contains("auto-tog") || ae.classList.contains("auto-row-body")) {
+                        var ownerRow = ae.closest ? ae.closest(".auto-row[data-auto-type]") : null;
+                        if (ownerRow && ownerRow.dataset) {
+                            savedFocus = { kind: ae.classList.contains("auto-tog") ? "tog" : "body", type: ownerRow.dataset.autoType, key: ownerRow.dataset.autoKey };
+                        }
+                    }
+                }
             }
 
-            // A compact oval "sticker" chip (like the Conditions panel).
-            // Shows only the shortcut/F-key; the full expansion is the hover tooltip.
-            // dataset carries the data for left-click fire + right-click menu.
-            function makeAutoChip(type, key, cmd, label) {
-                var chip = document.createElement("span");
-                chip.className = "auto-chip";
-                chip.dataset.autoType = type;
-                chip.dataset.autoKey  = key;   // XSS-safe: dataset/textContent, never innerHTML
-                chip.dataset.autoCmd  = cmd;
-                chip.title = (label && cmd) ? (label + " → " + cmd) : (cmd || label);
-                chip.textContent = label;
-                return chip;
-            }
+            try {
+                // Logged in now: the "Log in first" note in the Automation tab
+                // goes away (#819).
+                var loginNote = document.getElementById("auto-login-msg");
+                if (loginNote && automationReady) loginNote.hidden = true;
 
-            if (autoActiveTab === 'macros') {
-                if (!a || !a.macros || !a.macros.length) {
-                    makeEmptyMsg("No macros configured.");
-                    return;
-                }
-                var mChips = document.createElement("div");
-                mChips.className = "auto-chips";
-                for (var i = 0; i < a.macros.length; i++) {
-                    var m = a.macros[i];
-                    var mNum = (m.key || "").replace(/^=/, "");
-                    // Macro shortcut shows as its F-key (=1 -> F1).
-                    mChips.appendChild(makeAutoChip("macro", m.key || "", m.commands || "", "F" + mNum));
-                }
-                list.appendChild(mChips);
+                // Sync mode toggle + Advanced tab/add bars (null-guarded for minimal test harnesses).
+                var mode = (typeof autoViewMode === "string" && autoViewMode === "simple") ? "simple" : "advanced";
+                var modeBtn = document.getElementById("auto-mode-btn");
+                if (modeBtn) modeBtn.textContent = (mode === "simple") ? "Advanced" : "‹ Buttons";
+                var tabsBar = document.querySelector ? document.querySelector(".auto-tabs") : null;
+                if (tabsBar) tabsBar.hidden = (mode === "simple");
+                var addBar = document.querySelector ? document.querySelector(".auto-addbar") : null;
+                if (addBar) addBar.hidden = (mode === "simple");
 
-            } else if (autoActiveTab === 'aliases') {
-                if (!a || !a.aliases || !a.aliases.length) {
-                    makeEmptyMsg("No aliases configured.");
-                    return;
-                }
-                var aChips = document.createElement("div");
-                aChips.className = "auto-chips";
-                for (var j = 0; j < a.aliases.length; j++) {
-                    var al = a.aliases[j];
-                    // Alias chip shows just the shortcut name (war=warcry -> "war").
-                    aChips.appendChild(makeAutoChip("alias", al.name || "", al.command || "", al.name || ""));
-                }
-                list.appendChild(aChips);
+                // Clear previous content safely
+                while (list.firstChild) { list.removeChild(list.firstChild); }
 
-            } else if (autoActiveTab === 'ticks') {
-                if (!a || !a.ticks || !a.ticks.length) {
-                    makeEmptyMsg("No ticks configured.");
-                    return;
-                }
-                for (var ti = 0; ti < a.ticks.length; ti++) {
-                    var tick = a.ticks[ti];
-                    var tRow = document.createElement("div");
-                    tRow.className = "auto-row";
-                    tRow.dataset.autoType = "tick";
-                    tRow.dataset.autoId   = String(tick.id);
-                    tRow.dataset.autoKey  = String(tick.id); // ctx-menu uses autoKey as header
-                    tRow.dataset.autoCmd  = tick.commands || "";
+                var a = GMCPStructs["Char"] && GMCPStructs["Char"].Automation;
 
-                    var tog = document.createElement("span");
-                    tog.className = "auto-tog" + (tick.enabled ? " on" : "");
-                    tRow.appendChild(tog);
+                function makeEmptyMsg(text) {
+                    var el = document.createElement("div");
+                    el.className = "auto-empty";
+                    el.textContent = text;
+                    list.appendChild(el);
+                }
+
+                // Semantic <button> chip for Macros and Aliases.
+                function makeAutoChip(type, key, cmd, label, showSub) {
+                    var chip = document.createElement("button");
+                    chip.type = "button";
+                    chip.className = "auto-chip" + (showSub ? " auto-chip-simple" : "");
+                    chip.dataset.autoType = type;
+                    chip.dataset.autoKey  = key;   // XSS-safe: dataset/textContent, never innerHTML
+                    chip.dataset.autoCmd  = cmd;
+                    chip.setAttribute("aria-keyshortcuts", "Shift+F10 ContextMenu");
+                    chip.title = (label && cmd) ? (label + " → " + cmd) : (cmd || label);
+                    if (showSub) {
+                        var lbl = document.createElement("span");
+                        lbl.className = "auto-chip-lbl";
+                        lbl.textContent = label;
+                        chip.appendChild(lbl);
+                        if (cmd) {
+                            var sub = document.createElement("span");
+                            sub.className = "auto-chip-sub";
+                            sub.textContent = cmd;
+                            chip.appendChild(sub);
+                        }
+                        var corner = document.createElement("span");
+                        corner.className = "auto-corner";
+                        corner.setAttribute("aria-hidden", "true");
+                        corner.textContent = "◢";
+                        chip.appendChild(corner);
+                    } else {
+                        chip.textContent = label;
+                    }
+                    return chip;
+                }
+
+                // Accessible ON/OFF switch button (replaces legacy 28x13 switch, closes #730).
+                function makeToggleBtn(name, enabled) {
+                    var tog = document.createElement("button");
+                    tog.type = "button";
+                    tog.className = "auto-tog" + (enabled ? " on" : "");
+                    tog.setAttribute("role", "switch");
+                    tog.setAttribute("aria-checked", enabled ? "true" : "false");
+                    tog.setAttribute("aria-label", name || "Automation");
+                    var lbl = document.createElement("span");
+                    lbl.setAttribute("aria-hidden", "true");
+                    lbl.textContent = enabled ? "ON" : "OFF";
+                    tog.appendChild(lbl);
+                    return tog;
+                }
+
+                // Unwired passive row for queued ticks (triggerId < 0) or deleted queued triggers.
+                // Keeps direct .auto-badge/.name/.sum children for D1/D2 assertions.
+                function makePassiveQueuedRow(name, pendingCmds, queuePos) {
+                    var row = document.createElement("div");
+                    row.className = "auto-row pending";
+                    var badge = document.createElement("span");
+                    badge.className = "auto-badge" + (queuePos === 1 ? " next" : "");
+                    badge.textContent = String(queuePos);
+                    row.appendChild(badge);
+                    var nSpan = document.createElement("span");
+                    nSpan.className = "name";
+                    nSpan.textContent = name || "";
+                    row.appendChild(nSpan);
+                    var sSpan = document.createElement("span");
+                    sSpan.className = "sum";
+                    sSpan.textContent = "queued → " + (pendingCmds || "");
+                    row.appendChild(sSpan);
+                    return row;
+                }
+
+                // Unified 2A interactive row: <div class="auto-row"> with sibling
+                // <button class="auto-tog"> and <button class="auto-row-body"> (no nested buttons).
+                function makeInteractiveRow(type, item, sumText, queuePos, isSimple) {
+                    var row = document.createElement("div");
+                    row.className = "auto-row" + (queuePos ? " pending" : "") + (isSimple ? " auto-row-simple" : "");
+                    row.dataset.autoType = type;
+                    row.dataset.autoId   = String(item.id);
+                    row.dataset.autoKey  = String(item.id);
+                    if (type === "tick") row.dataset.autoCmd = item.commands || "";
+
+                    row.appendChild(makeToggleBtn(item.name || "", !!item.enabled));
+
+                    var body = document.createElement("button");
+                    body.type = "button";
+                    body.className = "auto-row-body";
+                    body.setAttribute("aria-keyshortcuts", "Shift+F10 ContextMenu");
+
+                    if (queuePos) {
+                        var badge = document.createElement("span");
+                        badge.className = "auto-badge" + (queuePos === 1 ? " next" : "");
+                        badge.textContent = String(queuePos);
+                        body.appendChild(badge);
+                    }
 
                     var nameSpan = document.createElement("span");
                     nameSpan.className = "name";
-                    nameSpan.textContent = tick.name || "";
-                    tRow.appendChild(nameSpan);
+                    nameSpan.textContent = item.name || "";
+                    body.appendChild(nameSpan);
 
-                    var sumSpan = document.createElement("span");
-                    sumSpan.className = "sum";
-                    sumSpan.textContent = "every " + (tick.intervalSec || 0) + "s" +
-                                          (tick.enabled ? "" : " (off)");
-                    tRow.appendChild(sumSpan);
+                    if (sumText) {
+                        var sumSpan = document.createElement("span");
+                        sumSpan.className = "sum";
+                        sumSpan.textContent = sumText;
+                        body.appendChild(sumSpan);
+                    }
 
-                    list.appendChild(tRow);
+                    if (isSimple) {
+                        var corner = document.createElement("span");
+                        corner.className = "auto-corner";
+                        corner.setAttribute("aria-hidden", "true");
+                        corner.textContent = "◢";
+                        body.appendChild(corner);
+                    }
+
+                    row.appendChild(body);
+                    return row;
                 }
-            } else if (autoActiveTab === 'triggers') {
-                var liveQueue = actionQueueCtrl.getQueue();
-                // Build a set of queued trigger IDs (in queue order for badge numbering)
-                var queuedIds = {};
-                for (var qi = 0; qi < liveQueue.length; qi++) {
-                    queuedIds[liveQueue[qi].triggerId] = qi + 1; // 1-based FIFO position
-                }
 
-                // Status bar — only when queue is non-empty
-                if (liveQueue.length) {
+                function renderQueueBar(liveQueue) {
+                    if (!liveQueue.length) return;
                     var qbar = document.createElement("div");
                     qbar.className = "auto-qbar";
 
@@ -2158,95 +2224,202 @@
                     list.appendChild(qbar);
                 }
 
-                // Helper: build one trigger row
-                function makeTriggerRow(trig, queuePos) {
-                    var trRow = document.createElement("div");
-                    trRow.className = "auto-row" + (queuePos ? " pending" : "");
-                    trRow.dataset.autoType = "trigger";
-                    trRow.dataset.autoId   = String(trig.id);
-                    trRow.dataset.autoKey  = String(trig.id);
-
-                    if (queuePos) {
-                        // FIFO badge: position 1 = brass (.next), rest = red
-                        var badge = document.createElement("span");
-                        badge.className = "auto-badge" + (queuePos === 1 ? " next" : "");
-                        badge.textContent = String(queuePos);
-                        trRow.appendChild(badge);
-                    } else {
-                        var trTog = document.createElement("span");
-                        trTog.className = "auto-tog" + (trig.enabled ? " on" : "");
-                        trRow.appendChild(trTog);
-                    }
-
-                    var trName = document.createElement("span");
-                    trName.className = "name";
-                    trName.textContent = trig.name || "";
-                    trRow.appendChild(trName);
-
-                    var trSum = document.createElement("span");
-                    trSum.className = "sum";
-                    if (queuePos) {
-                        trSum.textContent = "queued → " + (trig.thenCmds || "");
-                    } else {
-                        var sumLabel = trig.pattern || (trig.source ? "[" + trig.source + (trig.key ? ":" + trig.key : "") + "]" : "");
-                        trSum.textContent = sumLabel + (trig.enabled ? "" : " (off)");
-                    }
-                    trRow.appendChild(trSum);
-
-                    return trRow;
+                function triggerSummary(trig, queuePos, pendingCmds, isSimple) {
+                    if (queuePos) return "queued → " + (pendingCmds !== undefined ? pendingCmds : (trig.thenCmds || ""));
+                    // In Button-forward (simple) mode, omit raw internal [source:key]
+                    // metadata so event-sourced triggers show only their clean name.
+                    var sumLabel = trig.pattern || (!isSimple && trig.source ? "[" + trig.source + (trig.key ? ":" + trig.key : "") + "]" : "");
+                    if (!sumLabel) return trig.enabled ? "" : "(off)";
+                    return sumLabel + (trig.enabled ? "" : " (off)");
                 }
 
-                // 1) Render queued triggers first, in actionQueue order
-                for (var qi2 = 0; qi2 < liveQueue.length; qi2++) {
-                    var qentry = liveQueue[qi2];
-                    var pendingCmds = qentry.cmds.slice(qentry.cmdIdx).join("; ");
-                    if (qentry.triggerId < 0) {
-                        // A queued tick. It has no trigger behind it, so show
-                        // the entry's own "tick: ..." name and leave the row
-                        // unwired: no toggle, no test-fire, no context menu.
-                        var qtickRow = makeTriggerRow({ id: qentry.triggerId, name: qentry.name, thenCmds: pendingCmds, enabled: true }, qi2 + 1);
-                        delete qtickRow.dataset.autoType;
-                        delete qtickRow.dataset.autoId;
-                        delete qtickRow.dataset.autoKey;
-                        list.appendChild(qtickRow);
-                        continue;
-                    }
-                    // Find the trigger in Automation to get its live data
-                    var qtrig = null;
-                    if (a && a.triggers) {
-                        for (var qti = 0; qti < a.triggers.length; qti++) {
-                            if (a.triggers[qti].id === qentry.triggerId) { qtrig = a.triggers[qti]; break; }
+                // Shared queue-entry renderer for both Simple and Advanced modes (CAR A-005/A-008):
+                // first queued occurrence of a live trigger renders as an interactive 2A row;
+                // queued ticks (triggerId < 0), deleted triggers, and 2nd+ multi-ref entries
+                // render via makePassiveQueuedRow so every queued item is visible and data-auto-key stays unique.
+                function renderQueuedEntries(liveQueue, triggers, isSimple) {
+                    var renderedTrig = {};
+                    for (var qi2 = 0; qi2 < liveQueue.length; qi2++) {
+                        var qentry = liveQueue[qi2];
+                        var pendingCmds = qentry.cmds.slice(qentry.cmdIdx).join("; ");
+                        if (qentry.triggerId < 0 || renderedTrig[qentry.triggerId]) {
+                            list.appendChild(makePassiveQueuedRow(qentry.name, pendingCmds, qi2 + 1));
+                            continue;
+                        }
+                        var qtrig = null;
+                        if (triggers) {
+                            for (var qti = 0; qti < triggers.length; qti++) {
+                                if (triggers[qti].id === qentry.triggerId) { qtrig = triggers[qti]; break; }
+                            }
+                        }
+                        if (!qtrig) {
+                            list.appendChild(makePassiveQueuedRow(qentry.name, pendingCmds, qi2 + 1));
+                        } else {
+                            renderedTrig[qtrig.id] = true;
+                            list.appendChild(makeInteractiveRow("trigger", qtrig, triggerSummary(qtrig, qi2 + 1, pendingCmds, isSimple), qi2 + 1, isSimple));
                         }
                     }
-                    if (!qtrig) {
-                        // Trigger deleted mid-queue — render with stored name only
-                        qtrig = { id: qentry.triggerId, name: qentry.name, thenCmds: pendingCmds, enabled: true };
-                    } else {
-                        // Show remaining resolved commands for live queued triggers (CAR A-009).
-                        qtrig = { id: qtrig.id, name: qtrig.name, thenCmds: pendingCmds, enabled: qtrig.enabled };
+                    return renderedTrig;
+                }
+
+                // ── Button-forward ("simple") view ────────────────────────────
+                if (mode === "simple") {
+                    var sQueue = actionQueueCtrl.getQueue();
+                    renderQueueBar(sQueue);
+
+                    var macros = (a && Array.isArray(a.macros)) ? a.macros : [];
+                    var aliases = (a && Array.isArray(a.aliases)) ? a.aliases : [];
+                    var triggers = (a && Array.isArray(a.triggers)) ? a.triggers : [];
+                    var ticks = (a && Array.isArray(a.ticks)) ? a.ticks : [];
+
+                    var renderedTrig = renderQueuedEntries(sQueue, triggers, true);
+
+                    if (macros.length || aliases.length) {
+                        var qaLbl = document.createElement("div");
+                        qaLbl.className = "auto-sec-lbl";
+                        qaLbl.textContent = "Quick Actions";
+                        list.appendChild(qaLbl);
+
+                        var qaChips = document.createElement("div");
+                        qaChips.className = "auto-chips";
+                        for (var mi = 0; mi < macros.length; mi++) {
+                            var sm = macros[mi];
+                            var smNum = (sm.key || "").replace(/^=/, "");
+                            qaChips.appendChild(makeAutoChip("macro", sm.key || "", sm.commands || "", "F" + smNum, true));
+                        }
+                        for (var ai = 0; ai < aliases.length; ai++) {
+                            var sal = aliases[ai];
+                            qaChips.appendChild(makeAutoChip("alias", sal.name || "", sal.command || "", sal.name || "", true));
+                        }
+                        list.appendChild(qaChips);
                     }
-                    list.appendChild(makeTriggerRow(qtrig, qi2 + 1));
-                }
 
-                // Divider between queued + normal (only when queue is non-empty)
-                if (liveQueue.length) {
-                    var qsep = document.createElement("hr");
-                    qsep.className = "auto-qsep";
-                    list.appendChild(qsep);
-                }
+                    var hasUnqueuedTrigs = triggers.some(function(t) { return !renderedTrig[t.id]; });
+                    if (hasUnqueuedTrigs || ticks.length) {
+                        var ttLbl = document.createElement("div");
+                        ttLbl.className = "auto-sec-lbl";
+                        ttLbl.textContent = "Triggers & Ticks";
+                        list.appendChild(ttLbl);
 
-                // Checked after the queued rows, so ticks queued during a menu
-                // still show when no triggers are configured.
-                if (!a || !a.triggers || !a.triggers.length) {
-                    makeEmptyMsg("No triggers configured.");
+                        for (var tiR = 0; tiR < triggers.length; tiR++) {
+                            var strig = triggers[tiR];
+                            if (renderedTrig[strig.id]) continue;
+                            list.appendChild(makeInteractiveRow("trigger", strig, triggerSummary(strig, 0, undefined, true), 0, true));
+                        }
+                        for (var tki = 0; tki < ticks.length; tki++) {
+                            var stick = ticks[tki];
+                            var tSum = "every " + (stick.intervalSec || 0) + "s" + (stick.enabled ? "" : " (off)");
+                            list.appendChild(makeInteractiveRow("tick", stick, tSum, 0, true));
+                        }
+                    }
+
+                    if (!macros.length && !aliases.length && !triggers.length && !ticks.length) {
+                        makeEmptyMsg("No automations configured yet.");
+                        var advBtn = document.createElement("button");
+                        advBtn.type = "button";
+                        advBtn.className = "auto-empty-adv";
+                        advBtn.textContent = "Open Advanced to add";
+                        advBtn.addEventListener("click", function() {
+                            if (typeof closeAutoMenuIfActive === "function") closeAutoMenuIfActive();
+                            autoViewMode = "advanced";
+                            renderAutomation();
+                        });
+                        list.appendChild(advBtn);
+                    }
                     return;
                 }
 
-                // 2) Render non-queued triggers normally
-                for (var tri = 0; tri < a.triggers.length; tri++) {
-                    var trig = a.triggers[tri];
-                    if (queuedIds[trig.id]) continue; // already rendered above
-                    list.appendChild(makeTriggerRow(trig, 0));
+                // ── Advanced (tabbed) view ────────────────────────────────────
+                if (autoActiveTab === 'macros') {
+                    if (!a || !a.macros || !a.macros.length) {
+                        makeEmptyMsg("No macros configured.");
+                        return;
+                    }
+                    var mChips = document.createElement("div");
+                    mChips.className = "auto-chips";
+                    for (var i = 0; i < a.macros.length; i++) {
+                        var m = a.macros[i];
+                        var mNum = (m.key || "").replace(/^=/, "");
+                        mChips.appendChild(makeAutoChip("macro", m.key || "", m.commands || "", "F" + mNum, false));
+                    }
+                    list.appendChild(mChips);
+
+                } else if (autoActiveTab === 'aliases') {
+                    if (!a || !a.aliases || !a.aliases.length) {
+                        makeEmptyMsg("No aliases configured.");
+                        return;
+                    }
+                    var aChips = document.createElement("div");
+                    aChips.className = "auto-chips";
+                    for (var j = 0; j < a.aliases.length; j++) {
+                        var al = a.aliases[j];
+                        aChips.appendChild(makeAutoChip("alias", al.name || "", al.command || "", al.name || "", false));
+                    }
+                    list.appendChild(aChips);
+
+                } else if (autoActiveTab === 'ticks') {
+                    if (!a || !a.ticks || !a.ticks.length) {
+                        makeEmptyMsg("No ticks configured.");
+                        return;
+                    }
+                    for (var ti = 0; ti < a.ticks.length; ti++) {
+                        var tick = a.ticks[ti];
+                        var tickSum = "every " + (tick.intervalSec || 0) + "s" + (tick.enabled ? "" : " (off)");
+                        list.appendChild(makeInteractiveRow("tick", tick, tickSum, 0, false));
+                    }
+                } else if (autoActiveTab === 'triggers') {
+                    var liveQueue = actionQueueCtrl.getQueue();
+                    renderQueueBar(liveQueue);
+
+                    var advRendered = renderQueuedEntries(liveQueue, a && a.triggers, false);
+
+                    if (liveQueue.length) {
+                        var qsep = document.createElement("hr");
+                        qsep.className = "auto-qsep";
+                        list.appendChild(qsep);
+                    }
+
+                    if (!a || !a.triggers || !a.triggers.length) {
+                        makeEmptyMsg("No triggers configured.");
+                        return;
+                    }
+
+                    // 2) Render non-queued triggers normally
+                    for (var tri = 0; tri < a.triggers.length; tri++) {
+                        var trig = a.triggers[tri];
+                        if (advRendered[trig.id]) continue;
+                        list.appendChild(makeInteractiveRow("trigger", trig, triggerSummary(trig, 0), 0, false));
+                    }
+                }
+            } finally {
+                if (typeof syncAutoMenuAfterRender === "function") {
+                    syncAutoMenuAfterRender();
+                }
+                if (savedFocus && !(typeof window !== "undefined" && window.CtxMenu && window.CtxMenu.isOpen()) && list.querySelector) {
+                    var restored = null;
+                    if (savedFocus.kind === "qclear") restored = list.querySelector("button.auto-qclear");
+                    else if (savedFocus.kind === "empty-adv") restored = list.querySelector("button.auto-empty-adv");
+                    else if (savedFocus.kind === "chip") {
+                        var cs = list.querySelectorAll("button.auto-chip");
+                        for (var ci = 0; ci < cs.length; ci++) {
+                            if (cs[ci].dataset && cs[ci].dataset.autoType === savedFocus.type && cs[ci].dataset.autoKey === savedFocus.key) { restored = cs[ci]; break; }
+                        }
+                    } else if (savedFocus.kind === "tog" || savedFocus.kind === "body") {
+                        var rs = list.querySelectorAll(".auto-row[data-auto-type]");
+                        for (var ri = 0; ri < rs.length; ri++) {
+                            if (rs[ri].dataset && rs[ri].dataset.autoType === savedFocus.type && rs[ri].dataset.autoKey === savedFocus.key) {
+                                restored = rs[ri].querySelector(savedFocus.kind === "tog" ? "button.auto-tog" : "button.auto-row-body");
+                                break;
+                            }
+                        }
+                    }
+                    if (!restored) restored = list.querySelector("button.auto-row-body, button.auto-chip, button.auto-empty-adv");
+                    if (restored && restored.focus) {
+                        restored.focus();
+                    } else {
+                        var mb = document.getElementById("auto-mode-btn");
+                        if (mb && mb.focus) mb.focus();
+                    }
                 }
             }
         }
@@ -2378,39 +2551,22 @@
             if (window.Dashboard && Dashboard.setDeckMode) Dashboard.setDeckMode(commandsMode());
         }
 
-        // Left-click on an auto-chip fires the macro/alias immediately;
-        // for tick rows, click on the toggle to enable/disable, or click the
-        // row body to fire all tick commands immediately.
-        document.getElementById("auto-list").addEventListener("click", function(e) {
-            // Logged out: switching, firing or test-firing an entry would send
-            // nothing useful (or send text to the login prompt), so say why
-            // and stop. The rows can still show from the last session.
-            if (e.target.closest(".auto-tog, .auto-row, .auto-chip") && automationNeedsLogin()) {
-                e.stopPropagation();
-                return;
-            }
-            // The server's queue of our commands is full: a row or chip
-            // sends nothing until it frees. Switching an entry on or off is
-            // not a command and still works.
-            if (inputQueueFull && e.target.closest(".auto-row, .auto-chip") && !e.target.closest(".auto-tog")) {
-                e.stopPropagation();
-                return;
-            }
+        // Shared automation mutation & fire helpers (Stage 4e).
+        function canMutateAutomation() {
+            if (typeof automationNeedsLogin === "function" && automationNeedsLogin()) return false;
+            return typeof inGame !== "undefined" && !!inGame;
+        }
 
-            // ── Tick enable toggle ────────────────────────────────────────────
-            var togTarget = e.target.closest(".auto-tog");
-            if (togTarget) {
-                var tRow = togTarget.closest(".auto-row[data-auto-type='tick']");
-                if (tRow) {
-                    var tid = parseInt(tRow.dataset.autoId, 10);
-                    var tAutomation = GMCPStructs["Char"] && GMCPStructs["Char"].Automation;
-                    var tTick = null;
-                    if (tAutomation && tAutomation.ticks) {
-                        for (var ti = 0; ti < tAutomation.ticks.length; ti++) {
-                            if (tAutomation.ticks[ti].id === tid) { tTick = tAutomation.ticks[ti]; break; }
-                        }
-                    }
-                    if (tTick) {
+        function toggleAutomationItem(type, id) {
+            if (!canMutateAutomation()) return;
+            var a = GMCPStructs["Char"] && GMCPStructs["Char"].Automation;
+            if (!a) return;
+            var nid = parseInt(id, 10);
+            if (isNaN(nid)) return;
+            if (type === "tick" && Array.isArray(a.ticks)) {
+                for (var ti = 0; ti < a.ticks.length; ti++) {
+                    var tTick = a.ticks[ti];
+                    if (tTick && tTick.id === nid) {
                         SendGMCP("Char.Automation.Set", {
                             kind: "tick",
                             id: tTick.id,
@@ -2419,70 +2575,117 @@
                             intervalSec: tTick.intervalSec,
                             enabled: !tTick.enabled
                         });
-                    }
-                    e.stopPropagation();
-                    return;
-                }
-                // ── Trigger enable toggle ─────────────────────────────────────
-                var trRow = togTarget.closest(".auto-row[data-auto-type='trigger']");
-                if (trRow) {
-                    var trid = parseInt(trRow.dataset.autoId, 10);
-                    if (window.AutomationBridge && window.AutomationBridge.toggleTriggerEnabled) {
-                        window.AutomationBridge.toggleTriggerEnabled(trid);
-                    }
-                    e.stopPropagation();
-                    return;
-                }
-            }
-
-            // ── Tick fire-now (click anywhere else on the row) ───────────────
-            var tickRow = e.target.closest(".auto-row[data-auto-type='tick']");
-            if (tickRow) {
-                var cmds = tickRow.dataset.autoCmd || "";
-                cmds.split(";").forEach(function(c) { c = c.trim(); if (c) playerSend(c); });
-                return;
-            }
-
-            // ── Trigger test-fire (click anywhere else on the row) ────────────
-            var trigRow = e.target.closest(".auto-row[data-auto-type='trigger']");
-            if (trigRow) {
-                var trfid = parseInt(trigRow.dataset.autoId, 10);
-                var trfAutomation = GMCPStructs["Char"] && GMCPStructs["Char"].Automation;
-                var trfTrig = null;
-                if (trfAutomation && trfAutomation.triggers) {
-                    for (var fi = 0; fi < trfAutomation.triggers.length; fi++) {
-                        if (trfAutomation.triggers[fi].id === trfid) { trfTrig = trfAutomation.triggers[fi]; break; }
-                    }
-                }
-                if (trfTrig) {
-                    // Sourced triggers whose commands rely on event captures ($1/$2)
-                    // cannot be test-fired without an event payload (CAR A-002).
-                    if (trfTrig.source && (/\$\d/.test(trfTrig.thenCmds || "") || /\$\d/.test(trfTrig.elseCmds || ""))) {
                         return;
                     }
-                    // Test-fire through the unified ActionQueue path.
-                    actionQueueCtrl.testFireTrigger(trfTrig);
                 }
+            } else if (type === "trigger") {
+                if (window.AutomationBridge && window.AutomationBridge.toggleTriggerEnabled) {
+                    window.AutomationBridge.toggleTriggerEnabled(nid);
+                }
+            }
+        }
+
+        function fireAutomationItem(type, keyOrId) {
+            if (!canMutateAutomation() || !canSendLivePanelCommand()) return;
+            if (type === "macro") {
+                if (!keyOrId) return;
+                var num = String(keyOrId).replace(/^=/, "");
+                playerSend("=" + num);
+            } else if (type === "alias") {
+                if (!keyOrId) return;
+                playerSend(String(keyOrId));
+            } else if (type === "tick") {
+                var tid = parseInt(keyOrId, 10);
+                var a = GMCPStructs["Char"] && GMCPStructs["Char"].Automation;
+                if (!a || !Array.isArray(a.ticks) || isNaN(tid)) return;
+                for (var ti = 0; ti < a.ticks.length; ti++) {
+                    if (a.ticks[ti] && a.ticks[ti].id === tid) {
+                        var cmds = a.ticks[ti].commands || "";
+                        cmds.split(";").forEach(function(c) { c = c.trim(); if (c) playerSend(c); });
+                        return;
+                    }
+                }
+            } else if (type === "trigger") {
+                var trfid = parseInt(keyOrId, 10);
+                var trA = GMCPStructs["Char"] && GMCPStructs["Char"].Automation;
+                if (!trA || !Array.isArray(trA.triggers) || isNaN(trfid)) return;
+                for (var fi = 0; fi < trA.triggers.length; fi++) {
+                    var trfTrig = trA.triggers[fi];
+                    if (trfTrig && trfTrig.id === trfid) {
+                        // Sourced triggers whose commands rely on event captures ($1/$2)
+                        // cannot be test-fired without an event payload (CAR A-002).
+                        if (trfTrig.source && (/\$\d/.test(trfTrig.thenCmds || "") || /\$\d/.test(trfTrig.elseCmds || ""))) {
+                            return;
+                        }
+                        actionQueueCtrl.testFireTrigger(trfTrig);
+                        return;
+                    }
+                }
+            }
+        }
+
+        // Left-click on an auto-chip fires the macro/alias immediately;
+        // .auto-tog toggles tick/trigger enabled state (even when inputQueueFull);
+        // .auto-row-body opens auto-ctx on touch, or fires/test-fires on desktop.
+        document.getElementById("auto-list").addEventListener("click", function(e) {
+            if (e.target.closest(".auto-tog, .auto-row-body, .auto-chip") && automationNeedsLogin()) {
+                e.stopPropagation();
+                return;
+            }
+            var togTarget = e.target.closest(".auto-tog");
+            if (togTarget) {
+                if (typeof closeAutoMenuIfActive === "function") closeAutoMenuIfActive();
+                var togRow = togTarget.closest(".auto-row[data-auto-type]");
+                if (togRow) {
+                    toggleAutomationItem(togRow.dataset.autoType, togRow.dataset.autoId);
+                }
+                e.stopPropagation();
                 return;
             }
 
-            // ── Macro / alias chip fire ───────────────────────────────────────
-            var row = e.target.closest(".auto-chip");
-            if (!row) return;
-            var type = row.dataset.autoType;
-            var key  = row.dataset.autoKey;
-            if (!key) return;
-            if (type === "macro") {
-                // Strip leading '=' if present, then send '=N'
-                var num = key.replace(/^=/, "");
-                playerSend("=" + num);
-            } else if (type === "alias") {
-                playerSend(key);
+            var bodyBtn = e.target.closest(".auto-row-body");
+            if (bodyBtn) {
+                var parentRow = bodyBtn.closest(".auto-row[data-auto-type]");
+                if (!parentRow) return;
+                if (isTouchActivation(e)) {
+                    if (typeof openAutoMenuFromEl === "function") {
+                        openAutoMenuFromEl(e, bodyBtn, { toggleIfSame: true });
+                    }
+                    return;
+                }
+                if (typeof closeAutoMenuIfActive === "function") closeAutoMenuIfActive();
+                fireAutomationItem(parentRow.dataset.autoType, parentRow.dataset.autoId);
+                return;
+            }
+
+            var chip = e.target.closest(".auto-chip[data-auto-type]");
+            if (chip) {
+                if (typeof closeAutoMenuIfActive === "function") closeAutoMenuIfActive();
+                fireAutomationItem(chip.dataset.autoType, chip.dataset.autoKey);
             }
         });
 
-        // Tab switching for the automation panel
+        document.getElementById("auto-list").addEventListener("keydown", function(e) {
+            if (!e || !(e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) return;
+            if (e.target && e.target.closest && e.target.closest(".auto-tog")) return;
+            var target = e.target && e.target.closest ? e.target.closest(".auto-chip[data-auto-type], .auto-row-body") : null;
+            if (!target) return;
+            if (e.preventDefault) e.preventDefault();
+            if (typeof openAutoMenuFromEl === "function") {
+                openAutoMenuFromEl(null, target, { suppressNextContextMenu: true });
+            }
+        });
+
+        // Mode switching (Button-forward <-> Advanced) and tab switching for Automation
         (function() {
+            var modeBtn = document.getElementById("auto-mode-btn");
+            if (modeBtn) {
+                modeBtn.addEventListener("click", function() {
+                    if (typeof closeAutoMenuIfActive === "function") closeAutoMenuIfActive();
+                    autoViewMode = (autoViewMode === "simple") ? "advanced" : "simple";
+                    renderAutomation();
+                });
+            }
             var autoTabBar = document.querySelector(".auto-tabs");
             if (!autoTabBar) return;
             autoTabBar.addEventListener("click", function(e) {
@@ -2490,6 +2693,7 @@
                 if (!btn) return;
                 var newTab = btn.dataset.tab;
                 if (!newTab || newTab === autoActiveTab) return;
+                if (typeof closeAutoMenuIfActive === "function") closeAutoMenuIfActive();
                 autoActiveTab = newTab;
                 var allTabs = autoTabBar.querySelectorAll(".auto-tab");
                 for (var i = 0; i < allTabs.length; i++) {
@@ -3114,6 +3318,15 @@
             if (typeof gr !== 'undefined' && gr && gr.setQuestMarker) gr.setQuestMarker(null);
         }
 
+        function resetAutomationPanelState() {
+            if (typeof closeAutoMenuIfActive === 'function') closeAutoMenuIfActive();
+            if (GMCPStructs.Char) {
+                delete GMCPStructs.Char.Automation;
+            }
+            if (typeof clearActionQueue === 'function') clearActionQueue();
+            if (typeof renderAutomation === 'function') renderAutomation();
+        }
+
         function resetConditionsPanelState() {
             if (GMCPStructs.Char) {
                 delete GMCPStructs.Char.Conditions;
@@ -3717,6 +3930,7 @@
                 if (typeof resetConditionsPanelState === "function") resetConditionsPanelState();
                 if (typeof resetInventoryPanelState === "function") resetInventoryPanelState();
                 if (typeof resetQuestsPanelState === "function") resetQuestsPanelState();
+                if (typeof resetAutomationPanelState === "function") resetAutomationPanelState();
                 lastCommsReplyPrefix = '';
                 if (window.CtxMenu && window.CtxMenu.cancelActive) window.CtxMenu.cancelActive({ restoreFocus: false });
 
@@ -3903,6 +4117,7 @@
                 if (typeof resetConditionsPanelState === "function") resetConditionsPanelState(); // clear stale Conditions/Recent across reconnects (CAR A-004)
                 if (typeof resetInventoryPanelState === "function") resetInventoryPanelState(); // clear stale Inventory/Equip-all across reconnects (CAR A-001)
                 if (typeof resetQuestsPanelState === "function") resetQuestsPanelState(); // clear stale Quests/hints across reconnects (Stage 4c)
+                if (typeof resetAutomationPanelState === "function") resetAutomationPanelState(); // clear stale Automation/queue across reconnects (Stage 4e)
                 lastCommsReplyPrefix = '';
                 if (window.CtxMenu && window.CtxMenu.cancelActive) window.CtxMenu.cancelActive({ restoreFocus: false });
                 // Logged out: hide the companion key button and its form.
@@ -5357,110 +5572,431 @@
         // Automation right-click context menu
         //
         /////////////////////////////////////////////
+        var openAutoMenuFromEl = null;
+        var syncAutoMenuAfterRender = null;
+        var closeAutoMenuIfActive = null;
+
         (function() {
             var menu = null;
+            var activeSession = null; // { type, key, snapshot, x, y, armTimer }
+            var suppressNextContextMenu = false;
+            var suppressNextClick = false;
 
-            function buildMenu() {
+            function ensureMenu() {
+                if (menu) return menu;
                 var el = document.createElement("div");
                 el.className = "auto-ctx ctx-menu";
+                el.setAttribute("role", "menu");
                 el.style.display = "none";
                 document.body.appendChild(el);
+                menu = el;
                 return el;
             }
 
-            function closeMenu() {
-                if (!menu) return;
-                menu.style.display = "none";
-                document.removeEventListener("click",   closeOnOutside, true);
-                document.removeEventListener("keydown", closeOnEscape,  true);
-                document.removeEventListener("scroll",  closeMenu,      true);
+            function resolveAutoTrigger(el) {
+                if (!el) return null;
+                if (el.closest && el.closest(".auto-tog")) return null;
+                if (el.classList && (el.classList.contains("auto-chip") || el.classList.contains("auto-row-body"))) {
+                    return el;
+                }
+                var row = el.closest ? el.closest(".auto-row[data-auto-type]") : null;
+                if (row && row.querySelector) return row.querySelector(".auto-row-body");
+                var chip = el.closest ? el.closest(".auto-chip[data-auto-type]") : null;
+                return chip || null;
             }
 
-            function closeOnOutside(e) {
-                if (menu && !menu.contains(e.target)) closeMenu();
-            }
-            function closeOnEscape(e) {
-                if (e.key === "Escape") closeMenu();
+            function getMetaFromTrigger(trigger) {
+                if (!trigger) return null;
+                var owner = trigger.closest ? trigger.closest("[data-auto-type]") : null;
+                if (!owner || !owner.dataset || !owner.dataset.autoType || !owner.dataset.autoKey) return null;
+                return { type: owner.dataset.autoType, key: owner.dataset.autoKey };
             }
 
-            function makeCtxRow(label, isDefault, onAction) {
-                var row = document.createElement("div");
-                row.className = "ctx-row" + (isDefault ? " ctx-default" : "");
-                row.textContent = label;
-                row.addEventListener("click", function() {
-                    closeMenu();
-                    onAction();
+            function findLiveTrigger(type, key) {
+                var list = document.getElementById("auto-list");
+                if (!list || !list.querySelectorAll) return null;
+                var nodes = list.querySelectorAll('[data-auto-type]');
+                for (var i = 0; i < nodes.length; i++) {
+                    var n = nodes[i];
+                    if (n.dataset && n.dataset.autoType === type && n.dataset.autoKey === key) {
+                        return resolveAutoTrigger(n);
+                    }
+                }
+                return null;
+            }
+
+            function focusSurvivingControl(preferredTrigger) {
+                if (preferredTrigger && preferredTrigger.isConnected && preferredTrigger.focus) {
+                    preferredTrigger.focus();
+                    return;
+                }
+                var list = document.getElementById("auto-list");
+                if (list && list.querySelector) {
+                    var next = list.querySelector("button.auto-row-body, button.auto-chip, button.auto-empty-adv");
+                    if (next && next.focus) { next.focus(); return; }
+                }
+                var modeBtn = document.getElementById("auto-mode-btn");
+                if (modeBtn && modeBtn.focus) modeBtn.focus();
+            }
+
+            function lookupAutoSnapshot(type, key) {
+                var a = GMCPStructs["Char"] && GMCPStructs["Char"].Automation;
+                if (!a) return null;
+                if (type === "macro" && Array.isArray(a.macros)) {
+                    for (var i = 0; i < a.macros.length; i++) {
+                        var m = a.macros[i];
+                        if (m && m.key === key) {
+                            var num = (m.key || "").replace(/^=/, "");
+                            return { type: "macro", key: m.key, header: "F" + num, cmd: m.commands || "" };
+                        }
+                    }
+                } else if (type === "alias" && Array.isArray(a.aliases)) {
+                    for (var j = 0; j < a.aliases.length; j++) {
+                        var al = a.aliases[j];
+                        if (al && al.name === key) {
+                            return { type: "alias", key: al.name, header: al.name, cmd: al.command || "" };
+                        }
+                    }
+                } else if (type === "tick" && Array.isArray(a.ticks)) {
+                    var tid = parseInt(key, 10);
+                    for (var ti = 0; ti < a.ticks.length; ti++) {
+                        var t = a.ticks[ti];
+                        if (t && t.id === tid) {
+                            var tHdr = (t.name && t.name.trim()) || (t.commands && t.commands.trim()) || "Tick";
+                            return {
+                                type: "tick", key: String(t.id), id: t.id, header: tHdr,
+                                name: t.name || "", cmd: t.commands || "",
+                                intervalSec: t.intervalSec || 0, enabled: !!t.enabled,
+                                canTestFire: !!(t.commands && t.commands.trim())
+                            };
+                        }
+                    }
+                } else if (type === "trigger" && Array.isArray(a.triggers)) {
+                    var trid = parseInt(key, 10);
+                    for (var tri = 0; tri < a.triggers.length; tri++) {
+                        var tr = a.triggers[tri];
+                        if (tr && tr.id === trid) {
+                            var trHdr = (tr.name && tr.name.trim()) || (tr.pattern && tr.pattern.trim()) || (tr.thenCmds && tr.thenCmds.trim()) || "Trigger";
+                            return {
+                                type: "trigger", key: String(tr.id), id: tr.id, header: trHdr,
+                                name: tr.name || "", cmd: tr.thenCmds || "",
+                                pattern: tr.pattern || "", source: tr.source || "", trigKey: tr.key || "",
+                                condition: JSON.stringify(tr.condition || null),
+                                elseCmds: tr.elseCmds || "", enabled: !!tr.enabled, queueMode: tr.queueMode || "",
+                                canTestFire: !(tr.source && (/\$\d/.test(tr.thenCmds || "") || /\$\d/.test(tr.elseCmds || "")))
+                            };
+                        }
+                    }
+                }
+                return null;
+            }
+
+            function teardownSession(session) {
+                if (session.armTimer) {
+                    clearTimeout(session.armTimer);
+                    session.armTimer = null;
+                }
+                var trig = findLiveTrigger(session.type, session.key);
+                if (trig && trig.removeAttribute) trig.removeAttribute("aria-expanded");
+                if (activeSession === session) {
+                    activeSession = null;
+                }
+            }
+
+            function makeMenuBtn(label, opts) {
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "ctx-row" + (opts && opts.isDefault ? " ctx-default" : "") + (opts && opts.disabled ? " ctx-disabled" : "");
+                btn.setAttribute("role", "menuitem");
+                btn.textContent = label;
+                if (opts && opts.localAction) btn.setAttribute("data-local-action", "1");
+                if (opts && opts.disabled) btn.setAttribute("aria-disabled", "true");
+                if (opts && opts.title) btn.title = opts.title;
+                btn.addEventListener("click", function() {
+                    if (opts && opts.onClick) opts.onClick(btn);
                 });
-                return row;
+                return btn;
             }
 
-            function openMenu(e, autoRow) {
-                var type = autoRow.dataset.autoType;
-                var key  = autoRow.dataset.autoKey;
-                var cmd  = autoRow.dataset.autoCmd;
-                if (!type || !key) return;
-
-                if (!menu) menu = buildMenu();
+            function showRemoveConfirm(session) {
+                if (activeSession !== session || !window.CtxMenu || !window.CtxMenu.isActiveMenu(menu)) return;
                 while (menu.firstChild) menu.removeChild(menu.firstChild);
 
-                // Header — key as non-interactive label
                 var hdr = document.createElement("div");
+                hdr.id = "auto-ctx-hdr";
                 hdr.className = "ctx-header";
-                hdr.textContent = key;
+                hdr.textContent = 'Remove "' + session.snapshot.header + '"?';
                 menu.appendChild(hdr);
+                menu.setAttribute("aria-labelledby", "auto-ctx-hdr");
 
-                // Edit
-                menu.appendChild(makeCtxRow("Edit", true, function() {
-                    // Dispatched to Task 7 handler
-                    if (typeof window.autoEditRow === "function") window.autoEditRow(type, key, cmd);
-                }));
+                // Macros and aliases delete via raw SendData() text commands, so they
+                // must obey live-command gates (menuOpen/password/setAside/inputQueueFull, CAR A-002).
+                var isTextCmd = (session.type === "macro" || session.type === "alias");
+                var confirmed = false;
+                var armed = false;
+
+                var confirmBtn = makeMenuBtn("Confirm remove", {
+                    disabled: true,
+                    localAction: !isTextCmd,
+                    onClick: function() {
+                        if (!armed || confirmed || activeSession !== session) return;
+                        if (!window.CtxMenu || !window.CtxMenu.isActiveMenu(menu)) return;
+                        if (!canMutateAutomation()) return;
+                        if (isTextCmd && !canSendLivePanelCommand()) return;
+                        confirmed = true;
+                        window.CtxMenu.cancelActive({ restoreFocus: false });
+                        if (typeof window.autoRemoveRow === "function") {
+                            window.autoRemoveRow(session.type, session.key);
+                        }
+                        focusSurvivingControl(null);
+                    }
+                });
+                menu.appendChild(confirmBtn);
+
+                var sep = document.createElement("div");
+                sep.className = "ctx-sep";
+                sep.setAttribute("role", "separator");
+                menu.appendChild(sep);
+
+                var cancelBtn = makeMenuBtn("Cancel", {
+                    isDefault: true,
+                    localAction: true,
+                    onClick: function() {
+                        if (window.CtxMenu && window.CtxMenu.isActiveMenu(menu)) {
+                            window.CtxMenu.cancelActive({ restoreFocus: true });
+                        }
+                    }
+                });
+                menu.appendChild(cancelBtn);
+
+                session.armTimer = setTimeout(function() {
+                    if (activeSession !== session || !window.CtxMenu || !window.CtxMenu.isActiveMenu(menu)) return;
+                    session.armTimer = null;
+                    if (canMutateAutomation() && (!isTextCmd || canSendLivePanelCommand({ ignoreQueueFull: true }))) {
+                        armed = true;
+                        confirmBtn.classList.remove("ctx-disabled");
+                        confirmBtn.removeAttribute("aria-disabled");
+                    }
+                }, 350);
+
+                window.CtxMenu.reposition(menu, session.x, session.y, cancelBtn);
+            }
+
+            function openPrimaryMenu(x, y, el, opts) {
+                var trigger = resolveAutoTrigger(el);
+                if (!trigger) return;
+                var meta = getMetaFromTrigger(trigger);
+                if (!meta) return;
+
+                var m = ensureMenu();
+                if (opts && opts.toggleIfSame && window.CtxMenu && window.CtxMenu.isActiveMenu(m) &&
+                    activeSession && activeSession.type === meta.type && activeSession.key === meta.key) {
+                    window.CtxMenu.cancelActive({ restoreFocus: true });
+                    return;
+                }
+
+                if (window.CtxMenu && window.CtxMenu.isActiveMenu(m)) {
+                    window.CtxMenu.cancelActive({ restoreFocus: false });
+                }
+
+                var snapshot = lookupAutoSnapshot(meta.type, meta.key);
+                if (!snapshot) return;
+
+                var session = { type: meta.type, key: meta.key, snapshot: snapshot, x: x, y: y, armTimer: null };
+                activeSession = session;
+
+                while (m.firstChild) m.removeChild(m.firstChild);
+
+                var hdr = document.createElement("div");
+                hdr.id = "auto-ctx-hdr";
+                hdr.className = "ctx-header";
+                hdr.textContent = snapshot.header;
+                m.appendChild(hdr);
+                m.setAttribute("aria-labelledby", "auto-ctx-hdr");
+
+                var canMut = canMutateAutomation();
+                var isTextCmd = (snapshot.type === "macro" || snapshot.type === "alias");
+                var canRemoveStatic = canMut && (!isTextCmd || canSendLivePanelCommand({ ignoreQueueFull: true }));
+
+                // Row 1 (top, farthest from bottom input bar): Remove
+                var removeBtn = makeMenuBtn("Remove", {
+                    disabled: !canRemoveStatic,
+                    localAction: !isTextCmd,
+                    onClick: function() {
+                        if (!canMutateAutomation()) return;
+                        if (isTextCmd && !canSendLivePanelCommand()) return;
+                        showRemoveConfirm(session);
+                    }
+                });
+                m.appendChild(removeBtn);
 
                 var sep1 = document.createElement("div");
                 sep1.className = "ctx-sep";
-                menu.appendChild(sep1);
+                sep1.setAttribute("role", "separator");
+                m.appendChild(sep1);
 
-                // Duplicate
-                menu.appendChild(makeCtxRow("Duplicate", false, function() {
-                    if (typeof window.autoDuplicateRow === "function") window.autoDuplicateRow(type, key, cmd);
-                }));
+                // Row 2: Duplicate (disabled for event-sourced triggers)
+                var canDup = canMut && !(snapshot.type === "trigger" && snapshot.source);
+                var dupBtn = makeMenuBtn("Duplicate", {
+                    disabled: !canDup,
+                    localAction: true,
+                    title: (snapshot.type === "trigger" && snapshot.source) ? "Event-sourced triggers cannot be duplicated." : "",
+                    onClick: function() {
+                        if (!canMutateAutomation()) return;
+                        if (snapshot.type === "trigger" && snapshot.source) return;
+                        if (window.CtxMenu && window.CtxMenu.isActiveMenu(m)) {
+                            window.CtxMenu.cancelActive({ restoreFocus: false });
+                        }
+                        if (typeof window.autoDuplicateRow === "function") {
+                            window.autoDuplicateRow(snapshot.type, snapshot.key, snapshot.cmd);
+                        }
+                    }
+                });
+                m.appendChild(dupBtn);
 
-                var sep2 = document.createElement("div");
-                sep2.className = "ctx-sep";
-                menu.appendChild(sep2);
+                // Row 3: Edit
+                var editBtn = makeMenuBtn("Edit", {
+                    isDefault: (snapshot.type === "macro" || snapshot.type === "alias"),
+                    disabled: !canMut,
+                    localAction: true,
+                    onClick: function() {
+                        if (!canMutateAutomation()) return;
+                        if (window.CtxMenu && window.CtxMenu.isActiveMenu(m)) {
+                            window.CtxMenu.cancelActive({ restoreFocus: false });
+                        }
+                        if (typeof window.autoEditRow === "function") {
+                            window.autoEditRow(snapshot.type, snapshot.key, snapshot.cmd);
+                        }
+                    }
+                });
+                m.appendChild(editBtn);
 
-                // Remove
-                menu.appendChild(makeCtxRow("Remove", false, function() {
-                    if (typeof window.autoRemoveRow === "function") window.autoRemoveRow(type, key);
-                }));
+                var initialFocusBtn = null;
+                if (snapshot.type === "tick" || snapshot.type === "trigger") {
+                    var sep2 = document.createElement("div");
+                    sep2.className = "ctx-sep";
+                    sep2.setAttribute("role", "separator");
+                    m.appendChild(sep2);
 
-                // Position: clamp to viewport
-                menu.style.display = "block";
-                var vw = window.innerWidth  || document.documentElement.clientWidth;
-                var vh = window.innerHeight || document.documentElement.clientHeight;
-                var mw = menu.offsetWidth;
-                var mh = menu.offsetHeight;
-                var x  = Math.min(e.clientX, vw - mw - 4);
-                var y  = Math.min(e.clientY, vh - mh - 4);
-                if (x < 0) x = 0;
-                if (y < 0) y = 0;
-                menu.style.left = x + "px";
-                menu.style.top  = y + "px";
+                    var toggleBtn = makeMenuBtn(snapshot.enabled ? "Turn off" : "Turn on", {
+                        disabled: !canMut,
+                        localAction: true,
+                        onClick: function() {
+                            if (!canMutateAutomation()) return;
+                            if (window.CtxMenu && window.CtxMenu.isActiveMenu(m)) {
+                                window.CtxMenu.cancelActive({ restoreFocus: true });
+                            }
+                            toggleAutomationItem(snapshot.type, snapshot.id);
+                        }
+                    });
+                    m.appendChild(toggleBtn);
 
-                document.addEventListener("click",   closeOnOutside, true);
-                document.addEventListener("keydown", closeOnEscape,  true);
-                document.addEventListener("scroll",  closeMenu,      true);
+                    var canStaticFire = canMut && snapshot.canTestFire && canSendLivePanelCommand({ ignoreQueueFull: true });
+                    var fireBtn = makeMenuBtn(snapshot.type === "tick" ? "Fire now" : "Test-fire", {
+                        isDefault: true,
+                        disabled: !canStaticFire,
+                        localAction: false,
+                        onClick: function() {
+                            if (!canMutateAutomation() || !snapshot.canTestFire || !canSendLivePanelCommand()) return;
+                            if (window.CtxMenu && window.CtxMenu.isActiveMenu(m)) {
+                                window.CtxMenu.cancelActive({ restoreFocus: true });
+                            }
+                            fireAutomationItem(snapshot.type, snapshot.id);
+                        }
+                    });
+                    m.appendChild(fireBtn);
+
+                    if (canStaticFire) initialFocusBtn = fireBtn;
+                    else if (canMut) initialFocusBtn = toggleBtn;
+                    else if (canDup) initialFocusBtn = dupBtn;
+                    else initialFocusBtn = editBtn;
+                } else {
+                    initialFocusBtn = canMut ? editBtn : dupBtn;
+                }
+
+                trigger.setAttribute("aria-expanded", "true");
+                window.CtxMenu.openMenu(m, x, y, {
+                    triggerEl: trigger,
+                    onCancel: function() { teardownSession(session); },
+                    restoreFocusFn: function() { focusSurvivingControl(findLiveTrigger(meta.type, meta.key)); },
+                    initialFocus: initialFocusBtn
+                });
             }
 
-            // Delegation on #auto-list — covers both chip and row element types
+            openAutoMenuFromEl = function(ev, el, opts) {
+                if (opts && opts.toggleIfSame && suppressNextClick) {
+                    suppressNextClick = false;
+                    return;
+                }
+                if (opts && opts.suppressNextContextMenu) {
+                    suppressNextContextMenu = true;
+                }
+                var syntheticZero = !!(ev && ev.detail === 0);
+                var x = (!syntheticZero && ev && typeof ev.clientX === "number" && isFinite(ev.clientX)) ? ev.clientX : undefined;
+                var y = (!syntheticZero && ev && typeof ev.clientY === "number" && isFinite(ev.clientY)) ? ev.clientY : undefined;
+                openPrimaryMenu(x, y, el, opts || {});
+            };
+
+            closeAutoMenuIfActive = function() {
+                if (menu && window.CtxMenu && window.CtxMenu.isActiveMenu(menu)) {
+                    window.CtxMenu.cancelActive({ restoreFocus: false });
+                }
+            };
+
+            syncAutoMenuAfterRender = function() {
+                if (!activeSession || !menu || !window.CtxMenu || !window.CtxMenu.isActiveMenu(menu)) return;
+                var hadFocusInMenu = !!(document.activeElement && menu.contains && menu.contains(document.activeElement));
+                var cur = lookupAutoSnapshot(activeSession.type, activeSession.key);
+                var newTrigger = findLiveTrigger(activeSession.type, activeSession.key);
+                if (!cur || !newTrigger) {
+                    window.CtxMenu.cancelActive({ restoreFocus: false });
+                    if (hadFocusInMenu) focusSurvivingControl(null);
+                    return;
+                }
+                if (JSON.stringify(cur) !== JSON.stringify(activeSession.snapshot)) {
+                    // Rebind to live replacement trigger BEFORE cancelling so restoreFocus targets connected DOM (BAR A-003).
+                    window.CtxMenu.updateTrigger(newTrigger);
+                    window.CtxMenu.cancelActive({ restoreFocus: hadFocusInMenu });
+                    return;
+                }
+                newTrigger.setAttribute("aria-expanded", "true");
+                window.CtxMenu.updateTrigger(newTrigger);
+            };
+
+            function clearGestureSuppression() {
+                suppressNextContextMenu = false;
+                suppressNextClick = false;
+            }
+            document.addEventListener("pointerdown", clearGestureSuppression, true);
+            document.addEventListener("touchstart", clearGestureSuppression, true);
+
+            // Delegation on #auto-list — covers both chip and row-body triggers, ignoring .auto-tog
             document.addEventListener("contextmenu", function(e) {
-                var row = e.target.closest(".auto-chip[data-auto-type], .auto-row[data-auto-type]");
-                if (!row) return;
+                if (e.target && e.target.closest && e.target.closest(".auto-tog")) return;
+                var row = e.target && e.target.closest ? e.target.closest(".auto-chip[data-auto-type], .auto-row[data-auto-type]") : null;
+                if (!row) {
+                    if (suppressNextContextMenu && menu && menu.contains && menu.contains(e.target)) {
+                        suppressNextContextMenu = false;
+                        if (e.preventDefault) e.preventDefault();
+                    }
+                    return;
+                }
+                var trigger = resolveAutoTrigger(row);
+                if (!trigger) return;
                 e.preventDefault();
-                openMenu(e, row);
+                if (suppressNextContextMenu) {
+                    suppressNextContextMenu = false;
+                    return;
+                }
+                openPrimaryMenu(e.clientX, e.clientY, trigger, {});
             });
-            // A tap keeps its job (run the automation); a long touch opens the menu (P2).
-            if (window.LongPress) LongPress.attach(document, ".auto-chip[data-auto-type], .auto-row[data-auto-type]", function (x, y, el) {
-                openMenu({ clientX: x, clientY: y, preventDefault: function () {} }, el);
+
+            if (window.LongPress) LongPress.attach(document, ".auto-chip[data-auto-type], .auto-row-body", function (x, y, el) {
+                var trigger = resolveAutoTrigger(el);
+                if (!trigger) return;
+                suppressNextContextMenu = true;
+                suppressNextClick = true;
+                openPrimaryMenu(x, y, trigger, {});
             });
         })();
         // ── End automation context menu ──────────────────────────────────────
@@ -5924,10 +6460,11 @@
 
                 openAutoModal("Macro Editor", body, function() {
                     if (!macroChain.fits()) return false;
+                    if (!canSendLivePanelCommand()) return false;
                     var num = parseInt(numInput.value, 10);
                     if (isNaN(num) || num < 1 || num > 9) {
                         alert("Please enter a number between 1 and 9.");
-                        return;
+                        return false;
                     }
                     var cmds = cmdInput.value.trim();
                     // 'set =N commands' — empty cmds string deletes the macro
@@ -5955,10 +6492,11 @@
                 body.appendChild(makeField("Expands To", cmdInput));
 
                 openAutoModal("Alias Editor", body, function() {
+                    if (!canSendLivePanelCommand()) return false;
                     var name = nameInput.value.trim();
                     if (!name) {
                         alert("Alias name cannot be empty.");
-                        return;
+                        return false;
                     }
                     var cmd = cmdInput.value.trim();
                     // 'alias name=command' — empty command deletes the alias
@@ -5988,16 +6526,25 @@
                 secsInput.value = prefillInterval != null ? String(prefillInterval) : "30";
                 secsInput.placeholder = "30";
 
-                // Enabled toggle — a visual .auto-tog that also writes to a hidden checkbox
+                // Enabled toggle — semantic ON/OFF switch button (CAR A-003)
                 var enableWrap = document.createElement("div");
                 enableWrap.style.cssText = "display:flex;align-items:center;gap:8px;";
-                var enableTog = document.createElement("span");
+                var enableTog = document.createElement("button");
+                enableTog.type = "button";
                 var enabledState = (prefillEnabled !== false); // default on for new ticks
                 enableTog.className = "auto-tog" + (enabledState ? " on" : "");
-                enableTog.style.cursor = "pointer";
+                enableTog.setAttribute("role", "switch");
+                enableTog.setAttribute("aria-checked", enabledState ? "true" : "false");
+                enableTog.setAttribute("aria-label", "Enabled");
+                var enableTogTxt = document.createElement("span");
+                enableTogTxt.setAttribute("aria-hidden", "true");
+                enableTogTxt.textContent = enabledState ? "ON" : "OFF";
+                enableTog.appendChild(enableTogTxt);
                 enableTog.addEventListener("click", function() {
                     enabledState = !enabledState;
                     enableTog.classList.toggle("on", enabledState);
+                    enableTog.setAttribute("aria-checked", enabledState ? "true" : "false");
+                    enableTogTxt.textContent = enabledState ? "ON" : "OFF";
                 });
                 var enableLabel = document.createElement("span");
                 enableLabel.textContent = "Enabled";
@@ -6229,16 +6776,25 @@
                 doSection.appendChild(addClauseBtn);
                 body.appendChild(doSection);
 
-                // Enabled toggle
+                // Enabled toggle — semantic ON/OFF switch button (CAR A-003)
                 var enableWrap = document.createElement("div");
                 enableWrap.style.cssText = "display:flex;align-items:center;gap:8px;";
-                var enableTog = document.createElement("span");
+                var enableTog = document.createElement("button");
+                enableTog.type = "button";
                 var enabledState = (prefillEnabled !== false);
                 enableTog.className = "auto-tog" + (enabledState ? " on" : "");
-                enableTog.style.cursor = "pointer";
+                enableTog.setAttribute("role", "switch");
+                enableTog.setAttribute("aria-checked", enabledState ? "true" : "false");
+                enableTog.setAttribute("aria-label", "Enabled");
+                var enableTogTxt = document.createElement("span");
+                enableTogTxt.setAttribute("aria-hidden", "true");
+                enableTogTxt.textContent = enabledState ? "ON" : "OFF";
+                enableTog.appendChild(enableTogTxt);
                 enableTog.addEventListener("click", function() {
                     enabledState = !enabledState;
                     enableTog.classList.toggle("on", enabledState);
+                    enableTog.setAttribute("aria-checked", enabledState ? "true" : "false");
+                    enableTogTxt.textContent = enabledState ? "ON" : "OFF";
                 });
                 var enableLbl = document.createElement("span");
                 enableLbl.textContent = "Enabled";
@@ -6421,9 +6977,11 @@
                 // Logged out: a delete could not reach the character.
                 if (automationNeedsLogin()) return;
                 if (type === "macro") {
+                    if (!canSendLivePanelCommand()) return;
                     var num = parseInt(key.replace(/^=/, ""), 10);
                     if (!isNaN(num)) SendData("set =" + num + " ");
                 } else if (type === "alias") {
+                    if (!canSendLivePanelCommand()) return;
                     SendData("alias " + key + "=");
                 } else if (type === "tick") {
                     var tid = parseInt(key, 10);

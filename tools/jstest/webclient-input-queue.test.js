@@ -55,12 +55,14 @@ frame({ depth: 10, full: true });
 frame({});
 check('a frame without full reads as not full', full() === false, String(full()));
 
-// The click handler on the automation list refuses rows and chips while
-// full, before any of them fires, but leaves the on/off switches working.
-var clicks = extract('document.getElementById("auto-list").addEventListener("click"', '// ── Tick enable toggle');
-check('rows and chips send nothing while full',
-    /if \(inputQueueFull && e\.target\.closest\("\.auto-row, \.auto-chip"\) && !e\.target\.closest\("\.auto-tog"\)\)/.test(clicks),
-    clicks);
+// The fire helper on the automation list refuses command-firing while full
+// (via canSendLivePanelCommand), while toggleAutomationItem leaves .auto-tog
+// working (Stage 4e).
+var autoHelpers = extract('// Shared automation mutation & fire helpers', '// Mode switching (Button-forward <-> Advanced)');
+check('fireAutomationItem checks canSendLivePanelCommand (inputQueueFull) while toggleAutomationItem stays independent',
+    /function fireAutomationItem\([^)]*\)\s*\{\s*if \(!canMutateAutomation\(\) \|\| !canSendLivePanelCommand\(\)\) return;/.test(autoHelpers) &&
+    /function toggleAutomationItem\([^)]*\)\s*\{\s*if \(!canMutateAutomation\(\)\) return;/.test(autoHelpers),
+    autoHelpers.slice(0, 260));
 
 // A dropped connection starts the next one empty.
 var onclose = extract('socket.onclose = function(event) {', 'if (pendingReconnectToken)');

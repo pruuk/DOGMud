@@ -458,13 +458,25 @@ global.SendData = stubSendData;
 // ---- Display: D1-D2 (renderAutomation queued tick + pendingCmds) ----
 function fakeEl(tag) {
     return {
-        tagName: tag, className: '', textContent: '', dataset: {}, children: [],
+        tagName: tag, className: '', textContent: '', dataset: {}, attrs: {}, children: [],
         get firstChild() { return this.children[0] || null; },
+        get classList() {
+            var self = this;
+            return {
+                contains: function (c) { return self.className.split(/\s+/).indexOf(c) !== -1; },
+                add: function (c) { if (!this.contains(c)) self.className = (self.className + ' ' + c).trim(); },
+                remove: function (c) { self.className = self.className.split(/\s+/).filter(function (x) { return x && x !== c; }).join(' '); },
+                toggle: function (c, on) { if (on) this.add(c); else this.remove(c); }
+            };
+        },
+        setAttribute: function (k, v) { this.attrs[k] = String(v); },
+        removeAttribute: function (k) { delete this.attrs[k]; },
         appendChild: function (c) { this.children.push(c); return c; },
         removeChild: function (c) { this.children.splice(this.children.indexOf(c), 1); return c; },
         addEventListener: function () {}
     };
 }
+global.autoViewMode = 'advanced';
 var autoList = fakeEl('div');
 global.document = { getElementById: function (id) { return id === 'auto-list' ? autoList : null; }, createElement: fakeEl };
 function rowText(row) { return row.children.map(function (c) { return c.textContent; }).join(' | '); }

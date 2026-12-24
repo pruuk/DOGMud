@@ -2246,15 +2246,55 @@ body.input-queue-full .ctx-menu button.ctx-row:not([data-local-action="1"]) {
   flex-shrink: 0;
 }
 
-.auto-add {
+.auto-modebar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--panel-border);
+  flex-shrink: 0;
+}
+.subtabs[hidden],
+.auto-addbar[hidden] {
+  display: none;
+}
+.auto-mode-btn,
+.auto-empty-adv {
+  font-family: var(--font-mono);
   font-size: var(--text);
+  font-weight: var(--bold);
+  min-height: 28px;
+  padding: 2px 10px;
+  margin: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--brass-text);
+  background: var(--brass-grad);
+  border: 1px solid var(--brass-border);
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.auto-empty-adv { align-self: center; margin-top: 6px; }
+.auto-sec-lbl {
+  font-family: var(--font-mono);
+  font-size: var(--text);
+  font-weight: 400;
+  color: var(--text-secondary);
+  margin: 4px 2px 2px;
+}
+.auto-add {
+  font-family: var(--font-body);
+  font-size: var(--text);
+  font-weight: 400;
   padding: 2px 8px;
+  margin: 0;
   border-radius: 3px;
   cursor: pointer;
   color: var(--brass-text);
   background: var(--brass-grad);
   border: 1px solid var(--brass-border);
-  font-family: var(--font-body);
+  appearance: none;
   filter: brightness(0.85);
   transition: filter 0.08s;
   user-select: none;
@@ -2279,16 +2319,15 @@ body.input-queue-full .ctx-menu button.ctx-row:not([data-local-action="1"]) {
   min-height: 0;
 }
 
-/* Individual row tile — brass-bordered, gold hover */
+/* Individual row tile — flex wrapper with sibling ON/OFF switch + body button */
 .auto-row {
   display: flex;
-  align-items: baseline;
+  align-items: stretch;
   gap: 6px;
-  padding: 5px 8px;
+  padding: 3px;
   border: 1px solid var(--brass-border);
   border-radius: 4px;
   background: radial-gradient(circle at 35% 28%, var(--tile-top), var(--well));
-  cursor: pointer;
   transition: border-color 0.08s, background 0.08s;
   overflow: hidden;
   /* Hold natural height — without this, the queue bar + divider steal vertical
@@ -2300,6 +2339,37 @@ body.input-queue-full .ctx-menu button.ctx-row:not([data-local-action="1"]) {
   border-color: var(--ink-gold);
   background: radial-gradient(circle at 35% 28%, var(--tile-hover-top), var(--tile-hover-bottom));
 }
+.auto-row-body {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  margin: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  appearance: none;
+  font-family: var(--font-body);
+  font-size: var(--text);
+  font-weight: 400;
+  cursor: pointer;
+  position: relative;
+}
+.auto-row-simple .auto-row-body {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 14px 6px 8px;
+}
+.auto-row-simple .auto-row-body .name,
+.auto-row-simple .auto-row-body .sum {
+  flex: 0 0 auto;
+  line-height: 1.2;
+}
 
 /* Key / alias name — mono, gold */
 .auto-row .name {
@@ -2308,6 +2378,9 @@ body.input-queue-full .ctx-menu button.ctx-row:not([data-local-action="1"]) {
   color: var(--ink-gold);
   flex-shrink: 0;
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Command summary — muted, ellipsis overflow */
@@ -2320,49 +2393,66 @@ body.input-queue-full .ctx-menu button.ctx-row:not([data-local-action="1"]) {
   white-space: nowrap;
   flex: 1 1 0;
   min-width: 0;
+  max-width: 100%;
 }
 
-/* Enable-pill toggle — small inline toggle, wired in later phases */
+/* Accessible ON/OFF switch button (replaces legacy 28x13 pill, closes #730). */
 .auto-tog {
-  flex-shrink: 0;
-  width: 28px;
-  height: 13px;
-  border-radius: 7px;
-  background: var(--panel-border);
+  flex: 0 0 auto;
+  min-width: 42px;
+  min-height: 28px;
+  padding: 0 8px;
+  margin: 0;
+  border-radius: 5px;
+  background: var(--well);
   border: 1px solid var(--panel-border);
-  position: relative;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text);
+  font-weight: var(--bold);
   cursor: pointer;
-  transition: background 0.12s;
-}
-.auto-tog::after {
-  content: '';
-  position: absolute;
-  top: 1px;
-  left: 1px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--text-secondary);
-  transition: left 0.12s, background 0.12s;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
 .auto-tog.on {
   /* On is the lit lamp, never red (Malia 2026-11-05): green 8.48 to 11.2 on
      the dark row tile and editor box, umber knob 8.11 on the green. */
   background: var(--lamp-green);
   border-color: var(--lamp-rim);
+  color: var(--lamp-rim);
 }
-.auto-tog.on::after {
-  left: 16px;
-  background: var(--lamp-rim);
+.auto-tog:focus-visible,
+.auto-row-body:focus-visible,
+.auto-chip:focus-visible,
+.auto-add:focus-visible,
+.auto-mode-btn:focus-visible,
+.auto-empty-adv:focus-visible,
+.auto-qclear:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
-/* Touch screens: "+ New" is 44px tall, and the small switch answers a
-   finger anywhere in a 44px square around it (an invisible ::before; the
-   switch looks the same). Rows are 46px, so inside their 1px borders
-   (which clip) that square is whole. */
+.auto-corner {
+  position: absolute;
+  right: 4px;
+  bottom: 3px;
+  font-size: var(--text);
+  line-height: 1;
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+/* Touch screens: 48px targets with 8px gaps across Automation buttons. */
 @media (pointer: coarse) {
-  .auto-add { min-height: 44px; display: inline-flex; align-items: center; }
-  .auto-row { min-height: 46px; align-items: center; }
-  .auto-tog::before { content: ''; position: absolute; inset: -17px -9px; }
+  .auto-list { gap: 8px; }
+  .auto-chips { gap: 8px; }
+  .auto-add, .auto-mode-btn, .auto-empty-adv, .auto-qclear { min-height: 48px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; }
+  .auto-row { min-height: 48px; gap: 8px; padding: 4px; }
+  .auto-row-body { min-height: 48px; }
+  .auto-tog { min-width: 52px; min-height: 48px; padding: 0 10px; }
+  .auto-chip { min-height: 48px; min-width: 64px; padding: 6px 14px 6px 12px; }
 }
 
 /* Empty / coming-soon message in the list */
@@ -2545,12 +2635,31 @@ body.input-queue-full .ctx-menu button.ctx-row:not([data-local-action="1"]) {
    expansion is the hover title. Wraps to fit many in the panel. */
 .auto-chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px; align-content: flex-start; }
 .auto-chip {
-  font-family: var(--font-mono); font-size: var(--text);
-  padding: 2px 10px; border-radius: 12px;
+  font-family: var(--font-mono); font-size: var(--text); font-weight: 400;
+  padding: 2px 10px; margin: 0; border-radius: 12px;
   border: 1px solid var(--panel-border); background: var(--chip-bg);
   color: var(--ink-gold);
+  appearance: none; position: relative;
   cursor: pointer; white-space: nowrap; user-select: none;
   transition: border-color 0.1s, box-shadow 0.1s, color 0.1s;
+}
+.auto-chip-simple {
+  border-radius: 8px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+  gap: 2px;
+}
+.auto-chip-sub {
+  font-family: var(--font-body);
+  font-size: var(--text);
+  color: var(--text-secondary);
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* Type accents — mirror the Conditions panel's two-tone chips so the
    automation tabs read with the same polish. Macros = warm brass (F-key action
@@ -2569,12 +2678,19 @@ body.input-queue-full .ctx-menu button.ctx-row:not([data-local-action="1"]) {
    (Char.Input.Queue full): the controls that send commands grey out until it
    frees. The page also ignores their clicks (setInputQueueFull). */
 body.input-queue-full .auto-chip,
-body.input-queue-full .auto-row,
+body.input-queue-full .auto-row .auto-row-body,
 body.input-queue-full .cond-action-btn[data-sends-cmd="1"],
 body.input-queue-full .deck-grid > :not(.deck-menu):not(.deck-opens):not(.deck-back):not(.deck-more):not(.deck-page) {
   opacity: 0.45;
   filter: grayscale(1);
   cursor: not-allowed;
+}
+@media (hover: none) and (pointer: coarse) {
+  body.input-queue-full .auto-row .auto-row-body {
+    opacity: 1;
+    filter: none;
+    cursor: pointer;
+  }
 }
 /* Menu keeps its slot in every state and sends nothing (D3), and a button
    that opens a level, Back, More exits and More choices run no command (spec
@@ -2645,7 +2761,11 @@ body.input-queue-full .deck-grid > :not(.deck-menu):not(.deck-opens):not(.deck-b
 }
 /* Brass Clear button */
 .auto-qclear {
+  font-family: var(--font-mono);
   font-size: var(--text);
+  font-weight: 400;
+  margin: 0;
+  appearance: none;
   color: var(--brass-text);
   background: radial-gradient(circle at 34% 26%, var(--brass-light), var(--brass-mid) 46%, var(--brass-dark));
   border: 1px solid var(--brass-border);
@@ -2742,22 +2862,12 @@ body.input-queue-full .deck-grid > :not(.deck-menu):not(.deck-opens):not(.deck-b
 /* Charge meters live on the dark inventory tiles, so they keep a light gold
    (6.34 on the tile); the Light link gold would sink to about 2. */
 :root[data-theme="light"][data-client] .inv-charge-fill { background: #b5a26c; }
-/* Automation switch, off: a light knob on the darker track (4.39). */
-:root[data-theme="light"][data-client] .auto-tog::after { background: #e3dcc4; }
-/* The toggle tiles stay dark in Light, so on keeps the lamp's umber knob
-   (8.11 on the green); the light knob above would be 1.24 on it. */
-:root[data-theme="light"][data-client] .auto-tog.on::after { background: var(--lamp-rim); }
-/* High contrast mode replaces the fills; keep the knob drawn so its place
-   still tells on from off. */
-@media (forced-colors: active) {
-  .auto-tog::after { forced-color-adjust: none; background: CanvasText; }
-}
-/* Automation rows and the queue bar stay dark tiles, so their text keeps the
-   Dark mode light golds (Malia 2026-11-05); the umber golds were 1.81 to 2.24
-   on them. Name 6.34 to 7.56 on the tile (5.73 hovered), summary 4.54 to
-   5.42 (4.11 hovered, as in Dark mode); queue count 11.51, state 4.86. A
-   queued row turns cream (--chip-alert-bg) and keeps the umber text. */
+/* Automation rows, OFF switches, and the queue bar stay dark tiles, so their
+   text keeps the Dark mode light golds (Malia 2026-11-05); the umber golds
+   were 1.81 to 2.24 on them (including OFF .auto-tog inside cream pending
+   rows in Light mode, CAR A-007). */
 :root[data-theme="light"][data-client] .auto-row:not(.pending),
+:root[data-theme="light"][data-client] .auto-tog:not(.on),
 :root[data-theme="light"][data-client] .auto-qbar,
 :root[data-theme="light"][data-client] .cond-detail {
   --ink-gold: #b5a26c;
