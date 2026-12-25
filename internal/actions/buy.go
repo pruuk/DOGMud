@@ -552,6 +552,9 @@ func tryPurchaseLegacy(buyer Actor, request string, shopMob *mobs.Mob, shopUser 
 	return tryPurchaseLegacyPinned(buyer, request, shopMob, shopUser, buyPin{})
 }
 
+// tryPurchaseLegacyPinned runs tryPurchaseLegacy with an optional multi-buy
+// continuation pin so units 2..N match only unit 1's exact SaleType and
+// ItemId/ConditionId without falling back to closeMatch (#1097 CAR A-001).
 func tryPurchaseLegacyPinned(buyer Actor, request string, shopMob *mobs.Mob, shopUser *users.UserRecord, pin buyPin) BuyResult {
 	var saleItems characters.Shop
 	if shopMob != nil {
@@ -630,6 +633,10 @@ func tryPurchaseFromInventory(buyer Actor, request string, shopMob *mobs.Mob, sh
 	return tryPurchaseFromInventoryPinned(buyer, request, shopMob, shopInv, buyPin{})
 }
 
+// tryPurchaseFromInventoryPinned runs tryPurchaseFromInventory with an
+// optional multi-buy continuation pin so units 2..N match only unit 1's base
+// StockEntry.ItemId without falling back to AffixedStock or closePick
+// (#1097 CAR A-001).
 func tryPurchaseFromInventoryPinned(buyer Actor, request string, shopMob *mobs.Mob, shopInv *shops.ShopInventory, pin buyPin) BuyResult {
 	// The shelf cap is enforced lazily (baubles slice D): a hold that ended
 	// since the last trade can push the listed entries over it. The trim is
@@ -967,6 +974,8 @@ func HasBuyChoices(shopMob *mobs.Mob, shopUser *users.UserRecord) bool {
 	return false
 }
 
+// hasLegacyBuyChoices reports whether saleItems contains at least one valid
+// item or condition spec (#1097 CAR A-005).
 func hasLegacyBuyChoices(saleItems characters.Shop) bool {
 	for _, saleItem := range saleItems {
 		if saleItem.ItemId > 0 && items.New(saleItem.ItemId).ItemId > 0 {
