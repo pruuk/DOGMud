@@ -1,5 +1,15 @@
 # DOGMud Patch Notes
 
+## 2026-12-24 (touch shop buying)
+
+- Touch controls Interact > Shop > Buy now stays open after each purchase so
+  you can buy several items in a row without reopening the shop menu, and tap
+  Back to return to Shop when finished.
+- Long-pressing any item in Shop > Buy with more than one in stock opens a
+  stock-aware quantity picker (x1, x5, x10, x20, x50, and All) so you can buy
+  multiples with one tap. Screen-reader connections open the quantity picker
+  on tap with x1 first.
+
 ## 2026-12-24 (automation panel)
 
 - On phones and tablets, the web client Automation panel now opens in a

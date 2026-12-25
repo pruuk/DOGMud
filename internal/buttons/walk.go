@@ -14,10 +14,13 @@ type Visit struct {
 	// Shown counts the levels shown on the way, this one included: 0 for a
 	// top-level button, 1 for a level one of those opened. It is less than
 	// Depth below a menu that was rolled up or skipped (rollup.go).
-	Shown  int
-	Button Button
-	Level  *Level // the level it sits in; nil at the top
-	Item   *Item  // the level item behind it; nil at the top
+	Shown int
+	// LeafOnly is true when this visit sits inside a leaf-only LongSub picker
+	// at MaxLongDepth (#1097).
+	LeafOnly bool
+	Button   Button
+	Level    *Level // the level it sits in; nil at the top
+	Item     *Item  // the level item behind it; nil at the top
 	// Path is the steps (each opening item's Sub) from the top-level
 	// button to the level it sits in, as its Descriptor holds them; nil at
 	// the top. A guard reads what an item was chosen under from it.
@@ -66,13 +69,13 @@ func walk(ctx *Context, fresh bool, visit func(Visit)) {
 				continue
 			}
 			if b.Opens {
-				if d, ok := openItem(rootDesc, it, false); ok && d.depth() <= MaxDepth {
+				if d, ok := openItem(rootDesc, it, false); ok && d.depth() <= d.allowedDepth() {
 					d.TopDepth = len(d.Path)
 					walkLevel(ctx, fresh, d, 1, root, home, id, visit)
 				}
 			}
 			if b.LongOpens {
-				if d, ok := openItem(rootDesc, it, true); ok && d.depth() <= MaxDepth {
+				if d, ok := openItem(rootDesc, it, true); ok && d.depth() <= d.allowedDepth() {
 					d.TopDepth = len(d.Path)
 					walkLevel(ctx, fresh, d, 1, root, home, id, visit)
 				}
@@ -111,13 +114,13 @@ func walkLevel(ctx *Context, fresh bool, d Descriptor, shown int, root, home, pa
 	var deeper []Descriptor
 	for _, b := range lv.Items {
 		it := lookup(ctx.User.UserId, b.Id).item
-		v := Visit{Root: root, RootHome: home, Depth: d.depth(), Shown: shown, Button: b, Level: &lv, Item: &it, Path: slices.Clone(d.Path)}
+		v := Visit{Root: root, RootHome: home, Depth: d.depth(), Shown: shown, LeafOnly: d.leafOnly, Button: b, Level: &lv, Item: &it, Path: slices.Clone(d.Path)}
 		id := b.Id
 		v.Press = func(long bool) PressResult { return Press(ctx.Fresh(), id, long) }
 		if it.Opens || it.LongSub != `` {
 			to := opened(d, it, !it.Opens)
 			v.Opens = to.Path
-			if to.depth() <= MaxDepth {
+			if to.depth() <= to.allowedDepth() {
 				deeper = append(deeper, to)
 				reached, _, _ := settle(build, to)
 				v.Opens = reached.Path

@@ -66,7 +66,7 @@ func Open(ctx *Context, id string, seq int, long bool) OpenResult {
 	default:
 		return resetResult()
 	}
-	if d.depth() > MaxDepth {
+	if d.depth() > d.allowedDepth() {
 		return resetResult()
 	}
 	return buildLevel(ctx, d, seq, id)
@@ -292,10 +292,14 @@ func levelNow(ctx *Context, d Descriptor) (LevelFace, bool) {
 		return LevelFace{}, false
 	}
 	// Every item is checked, seen or not, so a bad one cannot hide behind
-	// the room's contents.
+	// the room's contents. A leafOnly level at MaxLongDepth may contain only
+	// leaf items (no further Opens or LongSub).
 	for _, it := range lf.Items {
 		if err := checkItem(d.Slot, it); err != nil {
 			panic(err)
+		}
+		if d.leafOnly && (it.Opens || it.LongSub != ``) {
+			panic(`buttons: ` + d.Slot + ` leaf-only level item ` + it.Label + ` may not open another level`)
 		}
 	}
 	if d.Slot == RoleMore && len(cleanPath(d).Path) == 0 {

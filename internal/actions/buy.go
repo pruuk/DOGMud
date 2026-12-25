@@ -44,12 +44,25 @@ type BuyOptions struct {
 
 // BuyResult is the outcome of an attempted purchase.
 type BuyResult struct {
-	Success   bool   // at least one unit purchased
-	Purchased int    // actual units purchased (may be < Requested)
-	Requested int    // requested quantity (1 if unspecified)
-	SaleType  string // "item" | "condition" | "" on failure
-	ItemId    int    // template id of the item bought; 0 for a condition sale
-	Reason    string // populated on failure
+	Success     bool   // at least one unit purchased
+	Purchased   int    // actual units purchased (may be < Requested)
+	Requested   int    // requested quantity (1 if unspecified)
+	SaleType    string // "item" | "condition" | "" on failure
+	ItemId      int    // template id of the item bought; 0 for a condition sale
+	Reason      string // populated on failure
+	conditionId int    // condition id bought; used to pin multi-buy continuation
+	fromShelf   bool   // true when an affixed shelf item was bought (never multi-buy)
+}
+
+// buyPin locks iterations 2..N of a multi-buy to the exact item/condition and
+// tier bought on unit 1 (#1097 CAR A-001), preventing silent fallthrough to
+// higher-priced affixed shelf items or close-matching names when base stock
+// runs out mid-loop.
+type buyPin struct {
+	pinned      bool
+	saleType    string
+	itemId      int
+	conditionId int
 }
 
 // Failure-reason vocabulary returned in BuyResult.Reason.
@@ -74,8 +87,11 @@ type legacyShopCatalog struct {
 	itemNames       []string
 	itemNamesFancy  []string
 	itemObjs        []items.Item // the item each itemNames entry was built from, parallel to it
+	itemStocks      []int        // available quantity per itemNames entry (>0 finite, -1 unlimited)
+	itemKeys        []string     // stable per-row identity key parallel to itemNames
 	itemPrices      map[int]int
 	conditionNames  []string
+	conditionKeys   []string
 	conditionPrices map[int]int
 }
 
@@ -95,6 +111,12 @@ func buildLegacyCatalog(saleItems characters.Shop) legacyShopCatalog {
 			cat.itemNames = append(cat.itemNames, item.GetSpec().Name)
 			cat.itemNamesFancy = append(cat.itemNamesFancy, item.DisplayName())
 			cat.itemObjs = append(cat.itemObjs, item)
+			stock := -1
+			if saleItem.Quantity > 0 {
+				stock = saleItem.Quantity
+			}
+			cat.itemStocks = append(cat.itemStocks, stock)
+			cat.itemKeys = append(cat.itemKeys, fmt.Sprintf(`item:%d`, saleItem.ItemId))
 			cat.nameToShopItem[item.GetSpec().Name] = saleItem
 
 			price := saleItem.Price
@@ -112,6 +134,7 @@ func buildLegacyCatalog(saleItems characters.Shop) legacyShopCatalog {
 				continue
 			}
 			cat.conditionNames = append(cat.conditionNames, conditionInfo.Name)
+			cat.conditionKeys = append(cat.conditionKeys, fmt.Sprintf(`cond:%d`, saleItem.ConditionId))
 			cat.nameToShopItem[conditionInfo.Name] = saleItem
 
 			price := saleItem.Price
@@ -147,6 +170,25 @@ func (c *legacyShopCatalog) allItems() []*items.Item {
 	for range c.conditionNames {
 		all = append(all, nil)
 	}
+	return all
+}
+
+// allStocks is allNames' available stock counts, row for row: >0 for finite
+// stock, -1 for unlimited stock, and 1 for condition/buff rows.
+func (c *legacyShopCatalog) allStocks() []int {
+	all := make([]int, 0, len(c.itemStocks)+len(c.conditionNames))
+	all = append(all, c.itemStocks...)
+	for range c.conditionNames {
+		all = append(all, 1)
+	}
+	return all
+}
+
+// allKeys is allNames' stable per-row identity keys, row for row.
+func (c *legacyShopCatalog) allKeys() []string {
+	all := make([]string, 0, len(c.itemKeys)+len(c.conditionKeys))
+	all = append(all, c.itemKeys...)
+	all = append(all, c.conditionKeys...)
 	return all
 }
 
@@ -405,18 +447,28 @@ func Buy(buyer Actor, opts BuyOptions) BuyResult {
 	// for each additional unit purchase.
 	// attempt receives isFirst so the callback can award bartering progression
 	// exactly once per command rather than once per unit (Phase D Task 3).
-	tryMerchant := func(attempt func(isFirst bool) BuyResult) (BuyResult, bool) {
-		first := attempt(true)
+	tryMerchant := func(attempt func(isFirst bool, pin buyPin) BuyResult) (BuyResult, bool) {
+		first := attempt(true, buyPin{})
 		if !first.Success {
 			return first, false
 		}
 		purchased := 1
-		for purchased < quantity {
-			next := attempt(false)
-			if !next.Success {
-				break
+		// Affixed secondhand shelf items are unique; never multi-buy them
+		// even if another affixed copy shares the same name (#1097 CAR A-001).
+		if !first.fromShelf && quantity > 1 {
+			pin := buyPin{
+				pinned:      true,
+				saleType:    first.SaleType,
+				itemId:      first.ItemId,
+				conditionId: first.conditionId,
 			}
-			purchased++
+			for purchased < quantity {
+				next := attempt(false, pin)
+				if !next.Success {
+					break
+				}
+				purchased++
+			}
 		}
 		if quantity > 1 && purchased < quantity {
 			if buyer.IsPlayer() {
@@ -441,8 +493,8 @@ func Buy(buyer Actor, opts BuyOptions) BuyResult {
 		if shopUser == nil {
 			continue
 		}
-		result, sold := tryMerchant(func(isFirst bool) BuyResult {
-			r := tryPurchaseLegacy(buyer, itemRequest, nil, shopUser)
+		result, sold := tryMerchant(func(isFirst bool, pin buyPin) BuyResult {
+			r := tryPurchaseLegacyPinned(buyer, itemRequest, nil, shopUser, pin)
 			if r.Success {
 				postSuccessBookkeeping(buyer, nil, shopUser, r.ItemId, isFirst)
 			}
@@ -464,8 +516,8 @@ func Buy(buyer Actor, opts BuyOptions) BuyResult {
 
 		shopInv := shops.GetShopInventory(shopMob.Zone, int(shopMob.MobId), shopMob.HomeRoomId)
 		if shopInv != nil {
-			result, sold := tryMerchant(func(isFirst bool) BuyResult {
-				r := tryPurchaseFromInventory(buyer, itemRequest, shopMob, shopInv)
+			result, sold := tryMerchant(func(isFirst bool, pin buyPin) BuyResult {
+				r := tryPurchaseFromInventoryPinned(buyer, itemRequest, shopMob, shopInv, pin)
 				if r.Success {
 					postSuccessBookkeeping(buyer, shopMob, nil, r.ItemId, isFirst)
 				}
@@ -475,9 +527,9 @@ func Buy(buyer Actor, opts BuyOptions) BuyResult {
 				return result
 			}
 		} else {
-			result, sold := tryMerchant(func(isFirst bool) BuyResult {
+			result, sold := tryMerchant(func(isFirst bool, pin buyPin) BuyResult {
 				shopMob.Character.Shop.Restock()
-				r := tryPurchaseLegacy(buyer, itemRequest, shopMob, nil)
+				r := tryPurchaseLegacyPinned(buyer, itemRequest, shopMob, nil, pin)
 				if r.Success {
 					postSuccessBookkeeping(buyer, shopMob, nil, r.ItemId, isFirst)
 				}
@@ -497,6 +549,13 @@ func Buy(buyer Actor, opts BuyOptions) BuyResult {
 // BuyResult on either success or failure; non-empty Reason on
 // failure means the outer Buy loop should try the next merchant.
 func tryPurchaseLegacy(buyer Actor, request string, shopMob *mobs.Mob, shopUser *users.UserRecord) BuyResult {
+	return tryPurchaseLegacyPinned(buyer, request, shopMob, shopUser, buyPin{})
+}
+
+// tryPurchaseLegacyPinned runs tryPurchaseLegacy with an optional multi-buy
+// continuation pin so units 2..N match only unit 1's exact SaleType and
+// ItemId/ConditionId without falling back to closeMatch (#1097 CAR A-001).
+func tryPurchaseLegacyPinned(buyer Actor, request string, shopMob *mobs.Mob, shopUser *users.UserRecord, pin buyPin) BuyResult {
 	var saleItems characters.Shop
 	if shopMob != nil {
 		saleItems = shopMob.Character.Shop.GetInstock()
@@ -506,30 +565,49 @@ func tryPurchaseLegacy(buyer Actor, request string, shopMob *mobs.Mob, shopUser 
 
 	cat := buildLegacyCatalog(saleItems)
 
-	match, closeMatch := util.FindMatchIn(request, cat.allNames()...)
-	if match == "" {
-		match = closeMatch
-	}
-	if match == "" {
-		if shopMob != nil {
-			extraSay := ""
-			if len(cat.itemNamesFancy) > 0 {
-				randSelection := util.Rand(len(cat.itemNamesFancy))
-				extraSay = fmt.Sprintf(` Any interest in this <ansi fg="itemname">%s</ansi>?`, cat.itemNamesFancy[randSelection])
-			} else if len(cat.conditionNames) > 0 {
-				randSelection := util.Rand(len(cat.conditionNames))
-				extraSay = fmt.Sprintf(` Maybe you would enjoy this %s enchantment?`, cat.conditionNames[randSelection])
+	var matchedShopItem characters.ShopItem
+	if pin.pinned {
+		found := false
+		for _, si := range saleItems {
+			if pin.saleType == "item" && si.ItemId == pin.itemId && pin.itemId > 0 {
+				matchedShopItem, found = si, true
+				break
 			}
-			shopMob.Command(`say Sorry, I can't offer that right now.`+extraSay, 1)
+			if pin.saleType == "condition" && si.ConditionId == pin.conditionId && pin.conditionId > 0 {
+				matchedShopItem, found = si, true
+				break
+			}
 		}
-		return BuyResult{Reason: BuyReasonNoMatch}
+		if !found {
+			return BuyResult{Reason: BuyReasonOutOfStock}
+		}
+	} else {
+		match, closeMatch := util.FindMatchIn(request, cat.allNames()...)
+		if match == "" {
+			match = closeMatch
+		}
+		if match == "" {
+			if shopMob != nil {
+				extraSay := ""
+				if len(cat.itemNamesFancy) > 0 {
+					randSelection := util.Rand(len(cat.itemNamesFancy))
+					extraSay = fmt.Sprintf(` Any interest in this <ansi fg="itemname">%s</ansi>?`, cat.itemNamesFancy[randSelection])
+				} else if len(cat.conditionNames) > 0 {
+					randSelection := util.Rand(len(cat.conditionNames))
+					extraSay = fmt.Sprintf(` Maybe you would enjoy this %s enchantment?`, cat.conditionNames[randSelection])
+				}
+				shopMob.Command(`say Sorry, I can't offer that right now.`+extraSay, 1)
+			}
+			return BuyResult{Reason: BuyReasonNoMatch}
+		}
+		matchedShopItem = cat.nameToShopItem[match]
 	}
 
-	if refuseIfBuyLimited(buyer, shopMob, shopUser, cat.nameToShopItem[match].ItemId) {
+	if refuseIfBuyLimited(buyer, shopMob, shopUser, matchedShopItem.ItemId) {
 		return BuyResult{Reason: BuyReasonLimit}
 	}
 
-	ctx, reason, ok := validatePurchase(buyer, shopMob, shopUser, cat.nameToShopItem[match], cat.itemPrices, cat.conditionPrices)
+	ctx, reason, ok := validatePurchase(buyer, shopMob, shopUser, matchedShopItem, cat.itemPrices, cat.conditionPrices)
 	if !ok {
 		return BuyResult{Reason: reason}
 	}
@@ -540,7 +618,7 @@ func tryPurchaseLegacy(buyer Actor, request string, shopMob *mobs.Mob, shopUser 
 	}
 	if ctx.matchedShopItem.ConditionId > 0 {
 		executePurchaseCondition(buyer, shopMob, shopUser, ctx.matchedShopItem, ctx.price, ctx.tradeInString)
-		return BuyResult{Success: true, Purchased: 1, SaleType: "condition"}
+		return BuyResult{Success: true, Purchased: 1, SaleType: "condition", conditionId: ctx.matchedShopItem.ConditionId}
 	}
 
 	// Merc/pet sale types are filtered out at catalog build time;
@@ -552,6 +630,14 @@ func tryPurchaseLegacy(buyer Actor, request string, shopMob *mobs.Mob, shopUser 
 // ShopInventory-backed mob merchant. Condition/merc/pet purchases are
 // NOT handled here — ShopInventory only carries items.
 func tryPurchaseFromInventory(buyer Actor, request string, shopMob *mobs.Mob, shopInv *shops.ShopInventory) BuyResult {
+	return tryPurchaseFromInventoryPinned(buyer, request, shopMob, shopInv, buyPin{})
+}
+
+// tryPurchaseFromInventoryPinned runs tryPurchaseFromInventory with an
+// optional multi-buy continuation pin so units 2..N match only unit 1's base
+// StockEntry.ItemId without falling back to AffixedStock or closePick
+// (#1097 CAR A-001).
+func tryPurchaseFromInventoryPinned(buyer Actor, request string, shopMob *mobs.Mob, shopInv *shops.ShopInventory, pin buyPin) BuyResult {
 	// The shelf cap is enforced lazily (baubles slice D): a hold that ended
 	// since the last trade can push the listed entries over it. The trim is
 	// saved before returning unless a purchase below saves the shop anyway.
@@ -570,24 +656,41 @@ func tryPurchaseFromInventory(buyer Actor, request string, shopMob *mobs.Mob, sh
 	available, itemNames, itemNamesFancy := inventoryCatalog(buyer, shopInv, now)
 	char := buyer.GetCharacter()
 
-	// Select by position, not by name (baubles slice D): two rows can share
-	// a name (two shelved trinkets), and `buy 2.trinket` must take the second.
-	// Counted in available order: stock first, then the shelf in list order.
-	// A full match anywhere outranks a close match, as FindMatchIn rules.
-	pick, closePick := util.FindMatchIndexIn(request, itemNames...)
-	if pick < 0 {
-		pick = closePick
-	}
-	if pick < 0 {
-		if shopMob != nil {
-			extraSay := ""
-			if len(itemNamesFancy) > 0 {
-				randSelection := util.Rand(len(itemNamesFancy))
-				extraSay = fmt.Sprintf(` Any interest in this <ansi fg="itemname">%s</ansi>?`, itemNamesFancy[randSelection])
+	pick := -1
+	if pin.pinned {
+		// Continuation of a multi-buy: match ONLY the exact base StockEntry
+		// bought on unit 1, never falling through to AffixedStock or closePick
+		// (#1097 CAR A-001).
+		for i := range available {
+			if available[i].affixedIdx < 0 && available[i].item.ItemId == pin.itemId {
+				pick = i
+				break
 			}
-			shopMob.Command(`say Sorry, I can't offer that right now.` + extraSay)
 		}
-		return BuyResult{Reason: BuyReasonNoMatch}
+		if pick < 0 {
+			return BuyResult{Reason: BuyReasonOutOfStock}
+		}
+	} else {
+		// Select by position, not by name (baubles slice D): two rows can share
+		// a name (two shelved trinkets), and `buy 2.trinket` must take the second.
+		// Counted in available order: stock first, then the shelf in list order.
+		// A full match anywhere outranks a close match, as FindMatchIn rules.
+		var closePick int
+		pick, closePick = util.FindMatchIndexIn(request, itemNames...)
+		if pick < 0 {
+			pick = closePick
+		}
+		if pick < 0 {
+			if shopMob != nil {
+				extraSay := ""
+				if len(itemNamesFancy) > 0 {
+					randSelection := util.Rand(len(itemNamesFancy))
+					extraSay = fmt.Sprintf(` Any interest in this <ansi fg="itemname">%s</ansi>?`, itemNamesFancy[randSelection])
+				}
+				shopMob.Command(`say Sorry, I can't offer that right now.` + extraSay)
+			}
+			return BuyResult{Reason: BuyReasonNoMatch}
+		}
 	}
 
 	matched := &available[pick]
@@ -656,7 +759,7 @@ func tryPurchaseFromInventory(buyer Actor, request string, shopMob *mobs.Mob, sh
 		if room := buyer.GetRoom(); room != nil {
 			room.SendTextVisual(messaging.CategoryLoot, fmt.Sprintf(`<ansi fg="username">%s</ansi> buys the <ansi fg="itemname">%s</ansi>.`, buyer.GetName(), bought.DisplayName()), buyer.GetUserId())
 		}
-		return BuyResult{Success: true, Purchased: 1, SaleType: "item", ItemId: bought.ItemId}
+		return BuyResult{Success: true, Purchased: 1, SaleType: "item", ItemId: bought.ItemId, fromShelf: true}
 	}
 
 	if matched.entry.Current <= 0 {
@@ -795,13 +898,19 @@ func inventoryCatalog(buyer Actor, shopInv *shops.ShopInventory, now time.Time) 
 }
 
 // BuyChoice is one row a merchant sells, as a touch button offers it (spec
-// 3, 7.1 and D17): Label is what the buyer reads, Request the name a buy
-// line asks for it by. Item is the item the row sells, for the button's icon;
-// nil for a row that is not an item (a condition).
+// 3, 7.1 and D17): Key is the stable per-row identity (item:<id>, cond:<id>,
+// shelf:<uuid>, or bauble:<id>) so Stay cell assignment never teleports a
+// twin row into cell 0 when row 1 is bought out (#1097 CAR A-003). Label is
+// what the buyer reads, Request the name a buy line asks for it by. Item is
+// the item the row sells, for the button's icon; nil for a row that is not an
+// item (a condition). Stock is the available count (>0 finite, <0 unlimited,
+// 1 for unique shelf items and conditions).
 type BuyChoice struct {
+	Key     string
 	Label   string
 	Request string
 	Item    *items.Item
+	Stock   int
 }
 
 // shelfCap is the secondhand shelf's cap, read by Buy's lazy trim and by
@@ -815,17 +924,68 @@ func shelfCap() int {
 // (tryPurchaseFromInventory's EnforceAffixedCap), so the count runs on a copy
 // trimmed the same way. The copy's AffixedStock is its own slice, because
 // EnforceAffixedCap deletes in place; the living shop is unchanged.
-// It also returns the item each name was built from, row for row.
-func shelfChoiceNames(buyer Actor, shopInv *shops.ShopInventory, now time.Time) ([]string, []*items.Item) {
+// It also returns the item, available stock count, and stable per-row key.
+func shelfChoiceNames(buyer Actor, shopInv *shops.ShopInventory, now time.Time) ([]string, []*items.Item, []int, []string) {
 	view := *shopInv
 	view.AffixedStock = slices.Clone(shopInv.AffixedStock)
 	view.EnforceAffixedCap(shelfCap(), now)
 	available, names, _ := inventoryCatalog(buyer, &view, now)
 	itms := make([]*items.Item, len(available))
+	stocks := make([]int, len(available))
+	keys := make([]string, len(available))
 	for i := range available {
 		itms[i] = &available[i].item
+		if available[i].entry != nil {
+			stocks[i] = available[i].entry.Current
+			keys[i] = fmt.Sprintf(`item:%d`, available[i].entry.ItemId)
+		} else {
+			stocks[i] = 1
+			switch {
+			case available[i].item.Bauble != ``:
+				keys[i] = `bauble:` + available[i].item.Bauble
+			case available[i].item.UUID.String() != ``:
+				keys[i] = `shelf:` + available[i].item.UUID.String()
+			default:
+				keys[i] = fmt.Sprintf(`shelf:%d:%d`, available[i].item.ItemId, available[i].affixedIdx)
+			}
+		}
 	}
-	return names, itms
+	return names, itms, stocks, keys
+}
+
+// HasBuyChoices reports whether shopMob or shopUser currently has at least
+// one item or condition available to buy, short-circuiting without cloning
+// AffixedStock or building the full catalog (#1097 CAR A-005).
+func HasBuyChoices(shopMob *mobs.Mob, shopUser *users.UserRecord) bool {
+	switch {
+	case shopMob != nil:
+		if shopInv := shops.GetShopInventory(shopMob.Zone, int(shopMob.MobId), shopMob.HomeRoomId); shopInv != nil {
+			for i := range shopInv.Stock {
+				if shopInv.Stock[i].Current > 0 && items.New(shopInv.Stock[i].ItemId).ItemId > 0 {
+					return true
+				}
+			}
+			return len(shopInv.ListedIndexes(shops.ShelfNow())) > 0
+		}
+		return hasLegacyBuyChoices(shopMob.Character.Shop.GetInstock())
+	case shopUser != nil:
+		return hasLegacyBuyChoices(shopUser.Character.Shop.GetInstock())
+	}
+	return false
+}
+
+// hasLegacyBuyChoices reports whether saleItems contains at least one valid
+// item or condition spec (#1097 CAR A-005).
+func hasLegacyBuyChoices(saleItems characters.Shop) bool {
+	for _, saleItem := range saleItems {
+		if saleItem.ItemId > 0 && items.New(saleItem.ItemId).ItemId > 0 {
+			return true
+		}
+		if saleItem.ConditionId > 0 && conditions.GetConditionSpec(saleItem.ConditionId) != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // BuyChoices lists what shopMob, or the merchant player shopUser, sells
@@ -836,19 +996,21 @@ func shelfChoiceNames(buyer Actor, shopInv *shops.ShopInventory, now time.Time) 
 func BuyChoices(buyer Actor, shopMob *mobs.Mob, shopUser *users.UserRecord) []BuyChoice {
 	var names []string
 	var itms []*items.Item
+	var stocks []int
+	var keys []string
 	switch {
 	case shopMob != nil:
 		if shopInv := shops.GetShopInventory(shopMob.Zone, int(shopMob.MobId), shopMob.HomeRoomId); shopInv != nil {
-			names, itms = shelfChoiceNames(buyer, shopInv, shops.ShelfNow())
+			names, itms, stocks, keys = shelfChoiceNames(buyer, shopInv, shops.ShelfNow())
 		} else {
 			cat := buildLegacyCatalog(shopMob.Character.Shop.GetInstock())
-			names, itms = cat.allNames(), cat.allItems()
+			names, itms, stocks, keys = cat.allNames(), cat.allItems(), cat.allStocks(), cat.allKeys()
 		}
 	case shopUser != nil:
 		cat := buildLegacyCatalog(shopUser.Character.Shop.GetInstock())
-		names, itms = cat.allNames(), cat.allItems()
+		names, itms, stocks, keys = cat.allNames(), cat.allItems(), cat.allStocks(), cat.allKeys()
 	}
-	return choicesNamed(names, itms)
+	return choicesNamed(names, itms, stocks, keys)
 }
 
 // choicesNamed turns catalogue names into choices: a second row of one name
@@ -856,24 +1018,37 @@ func BuyChoices(buyer Actor, shopMob *mobs.Mob, shopUser *users.UserRecord) []Bu
 // labelled "name #2", an ordinal ShortLabel keeps whole (review I1). Names
 // are counted as Buy's match compares them (util.NormalizeForMatch: case and
 // apostrophes ignored), so "Healers Root" after "Healer's Root" is a twin.
-// itms is parallel to names: the item each row was built from, nil for a row
-// that is not an item (a condition) or past the end of itms.
-func choicesNamed(names []string, itms []*items.Item) []BuyChoice {
+// itms, stocks, and keys are parallel to names (omitted entries default to
+// nil item, stock 1, and key == request).
+func choicesNamed(names []string, itms []*items.Item, stocks []int, keys []string) []BuyChoice {
 	out := make([]BuyChoice, 0, len(names))
 	seen := map[string]int{}
+	seenKeys := map[string]int{}
 	for i, n := range names {
 		var itm *items.Item
 		if i < len(itms) {
 			itm = itms[i]
 		}
-		key := util.NormalizeForMatch(n)
-		seen[key]++
-		label, req := n, n
-		if seen[key] > 1 {
-			label = fmt.Sprintf(`%s #%d`, n, seen[key])
-			req = fmt.Sprintf(`%d.%s`, seen[key], n)
+		stock := 1
+		if i < len(stocks) {
+			stock = stocks[i]
 		}
-		out = append(out, BuyChoice{Label: label, Request: req, Item: itm})
+		norm := util.NormalizeForMatch(n)
+		seen[norm]++
+		label, req := n, n
+		if seen[norm] > 1 {
+			label = fmt.Sprintf(`%s #%d`, n, seen[norm])
+			req = fmt.Sprintf(`%d.%s`, seen[norm], n)
+		}
+		rowKey := req
+		if i < len(keys) && keys[i] != `` {
+			rowKey = keys[i]
+		}
+		seenKeys[rowKey]++
+		if seenKeys[rowKey] > 1 {
+			rowKey = fmt.Sprintf(`%s#%d`, rowKey, seenKeys[rowKey])
+		}
+		out = append(out, BuyChoice{Key: rowKey, Label: label, Request: req, Item: itm, Stock: stock})
 	}
 	return out
 }

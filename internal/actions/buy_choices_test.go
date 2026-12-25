@@ -7,6 +7,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/baubles"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/shops"
@@ -19,10 +20,10 @@ import (
 // I1).
 func TestChoicesNamed_TellsTwinRowsApartByPosition(t *testing.T) {
 	require.Equal(t, []BuyChoice{
-		{Label: "Trinket", Request: "Trinket"},
-		{Label: "Rusty Pot", Request: "Rusty Pot"},
-		{Label: "Trinket #2", Request: "2.Trinket"},
-	}, choicesNamed([]string{"Trinket", "Rusty Pot", "Trinket"}, nil))
+		{Key: "Trinket", Label: "Trinket", Request: "Trinket", Stock: 1},
+		{Key: "Rusty Pot", Label: "Rusty Pot", Request: "Rusty Pot", Stock: 1},
+		{Key: "2.Trinket", Label: "Trinket #2", Request: "2.Trinket", Stock: 1},
+	}, choicesNamed([]string{"Trinket", "Rusty Pot", "Trinket"}, nil, nil, nil))
 }
 
 // B12 (review): Buy's match ignores case and apostrophes
@@ -30,11 +31,11 @@ func TestChoicesNamed_TellsTwinRowsApartByPosition(t *testing.T) {
 // it, and the second must ask by position or its press buys the first.
 func TestChoicesNamed_TwinsAsBuyMatchesThem(t *testing.T) {
 	names := []string{"Healer's Root", "Healers Root", "healers root"}
-	choices := choicesNamed(names, nil)
+	choices := choicesNamed(names, nil, nil, nil)
 	require.Equal(t, []BuyChoice{
-		{Label: "Healer's Root", Request: "Healer's Root"},
-		{Label: "Healers Root #2", Request: "2.Healers Root"},
-		{Label: "healers root #3", Request: "3.healers root"},
+		{Key: "Healer's Root", Label: "Healer's Root", Request: "Healer's Root", Stock: 1},
+		{Key: "2.Healers Root", Label: "Healers Root #2", Request: "2.Healers Root", Stock: 1},
+		{Key: "3.healers root", Label: "healers root #3", Request: "3.healers root", Stock: 1},
 	}, choices)
 	for i, c := range choices {
 		pick, _ := util.FindMatchIndexIn(c.Request, names...)
@@ -56,12 +57,13 @@ func TestBuyChoices_CountRowsAsBuyDoesAfterTheCap(t *testing.T) {
 		{Item: newer, Price: 14, AddedAt: now.Add(-time.Hour)},
 	}
 	buyer := shelfBuyer(t, 1, 100)
-	names, _ := shelfChoiceNames(buyer, si, now)
+	names, _, stocks, keys := shelfChoiceNames(buyer, si, now)
 	require.Equal(t, []string{"Trinket"}, names, "the cap of one leaves one row, as Buy will see it")
+	require.Equal(t, []int{1}, stocks, "each shelf row has stock 1")
 	require.Len(t, si.AffixedStock, 2, "the living shop is not trimmed by a level build")
 	require.Equal(t, []int{12, 14}, []int{si.AffixedStock[0].Price, si.AffixedStock[1].Price},
 		"nor shifted in place: slices.Delete on a shared backing array would move the rows")
-	res := tryPurchaseFromInventory(buyer, choicesNamed(names, nil)[0].Request, nil, si)
+	res := tryPurchaseFromInventory(buyer, choicesNamed(names, nil, stocks, keys)[0].Request, nil, si)
 	require.True(t, res.Success, "res=%+v", res)
 	require.Equal(t, 86, buyer.GetCharacter().Gold, "the row the button named: the newer one, which the cap kept")
 }
@@ -78,12 +80,14 @@ func TestBuyChoices_NameARowBuyFinds(t *testing.T) {
 		{Item: second, Price: 14, AddedAt: now.Add(-time.Hour)},
 	}
 	buyer := shelfBuyer(t, 1, 100)
-	names, itms := shelfChoiceNames(buyer, si, now)
-	choices := choicesNamed(names, itms)
+	names, itms, stocks, keys := shelfChoiceNames(buyer, si, now)
+	choices := choicesNamed(names, itms, stocks, keys)
 	require.Len(t, choices, 2)
+	require.NotEqual(t, choices[0].Key, choices[1].Key, "twin shelf baubles have distinct stable keys")
 	for _, c := range choices {
 		require.NotNil(t, c.Item, "a shelf row carries the item it sells")
 		require.Equal(t, "Trinket", c.Item.NameFor(buyer.GetUserId()))
+		require.Equal(t, 1, c.Stock, "each shelf row is a single unique item")
 	}
 	// A button's line has no "from" clause, so Buy passes the request on as
 	// written (buy.go:333-349 lower-cases only when it parses "from"); the
@@ -120,6 +124,80 @@ func TestBuyChoices_ItemRowsCarryTheirItem(t *testing.T) {
 	require.Equal(t, sellTestComponentId, choices[1].Item.ItemId)
 	require.Equal(t, "Blessing", choices[2].Label)
 	require.Nil(t, choices[2].Item, "a condition row is not an item")
+	require.Equal(t, 1, choices[0].Stock)
+	require.Equal(t, 1, choices[1].Stock)
+	require.Equal(t, 1, choices[2].Stock)
+}
+
+// #1097: BuyChoices reports available stock for legacy shops (finite > 0,
+// unlimited -1 when Quantity <= 0, and 1 for conditions) and for
+// ShopInventory base stock + shelf items.
+func TestBuyChoices_ReportsStockForLegacyAndInventoryShops(t *testing.T) {
+	defer seedSellItemSpecs()()
+	defer conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{1: {ConditionId: 1, Name: "Blessing"}})()
+	shops.IsolateForTest(t)
+	buyer := shelfBuyer(t, 1, 100)
+
+	shopMob := &mobs.Mob{MobId: 78, Zone: "NoShelfZone"}
+	shopMob.Character.Shop = characters.Shop{
+		{ItemId: sellTestItemId, Quantity: 15, QuantityMax: 20},
+		{ItemId: sellTestComponentId, Quantity: 0, QuantityMax: 0},
+		{ConditionId: 1, Price: 100, Quantity: 5, QuantityMax: 5},
+	}
+	choices := BuyChoices(buyer, shopMob, nil)
+	require.Len(t, choices, 3)
+	require.Equal(t, 15, choices[0].Stock, "finite legacy stock")
+	require.Equal(t, -1, choices[1].Stock, "unlimited legacy stock when Quantity <= 0")
+	require.Equal(t, 1, choices[2].Stock, "condition rows always report stock 1")
+
+	now := stolenTestNow
+	si := shelfBuyFixture(t, 12, now)
+	si.Stock = []shops.StockEntry{
+		{ItemId: sellTestItemId, Current: 7},
+	}
+	si.AffixedStock = []shops.AffixedStockEntry{
+		{Item: newBauble(t, "Trinket", "trinket", 12, baubles.StatusFallback), Price: 12, AddedAt: now},
+	}
+	names, itms, stocks, keys := shelfChoiceNames(buyer, si, now)
+	invChoices := choicesNamed(names, itms, stocks, keys)
+	require.Len(t, invChoices, 2)
+	require.Equal(t, 7, invChoices[0].Stock, "ShopInventory base stock uses entry.Current")
+	require.Equal(t, 1, invChoices[1].Stock, "ShopInventory affixed shelf item has stock 1")
+	require.NotEqual(t, invChoices[0].Key, invChoices[1].Key)
+	require.True(t, HasBuyChoices(shopMob, nil))
+	shopMob.Character.Shop = nil
+	require.False(t, HasBuyChoices(shopMob, nil))
+}
+
+// #1097 CAR A-001: multi-buy pins continuation to unit 1's base StockEntry
+// and never silently falls through to a higher-priced AffixedStock shelf item
+// when base stock runs out mid-loop; buying an affixed shelf item with
+// quantity > 1 stops after 1 unit.
+func TestBuy_MultiBuyPinsBaseStockAndStopsBeforeAffixedShelf(t *testing.T) {
+	defer seedSellItemSpecs()()
+	now := stolenTestNow
+	si := shelfBuyFixture(t, 12, now)
+	si.Stock = []shops.StockEntry{
+		{ItemId: sellTestItemId, Current: 2},
+	}
+	affixedSword := items.New(sellTestItemId)
+	si.AffixedStock = []shops.AffixedStockEntry{
+		{Item: affixedSword, Price: 400, AddedAt: now},
+	}
+	buyer := shelfBuyer(t, 1, 1000)
+
+	// Simulate tryMerchant's pinned loop: buy 3 when only 2 base exist and 1
+	// expensive affixed shelf sword shares the same Spec.Name.
+	first := tryPurchaseFromInventoryPinned(buyer, "iron sword", nil, si, buyPin{})
+	require.True(t, first.Success)
+	require.False(t, first.fromShelf)
+	pin := buyPin{pinned: true, saleType: first.SaleType, itemId: first.ItemId}
+	second := tryPurchaseFromInventoryPinned(buyer, "iron sword", nil, si, pin)
+	require.True(t, second.Success)
+	third := tryPurchaseFromInventoryPinned(buyer, "iron sword", nil, si, pin)
+	require.False(t, third.Success, "must stop when base stock hits 0 instead of buying the 400g affixed shelf item")
+	require.Equal(t, BuyReasonOutOfStock, third.Reason)
+	require.Len(t, si.AffixedStock, 1, "affixed shelf item remains untouched")
 }
 
 // B19: the biome rule Forage reads.
