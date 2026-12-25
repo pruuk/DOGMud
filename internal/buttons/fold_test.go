@@ -197,3 +197,78 @@ func TestLevels_AnItemsWarnReachesItsButtonAndItsFoldedTap(t *testing.T) {
 	require.Equal(t, "Sparks", folded.Items[0].Label, "premise: the folded tap")
 	require.Equal(t, "position", folded.Items[0].Warn, "the folded tap keeps the warn")
 }
+
+// #1097: a LongSub picker opened from an item at MaxDepth sits at MaxLongDepth
+// (4) as a leaf-only level on both touch long-press and screen-reader tap,
+// preserving full Descriptor.Path ancestry so Back returns to the depth-3
+// parent ("Buy"), and passing Guard 4 (shapeViolations) with Shown <= Depth.
+func TestLevels_LeafOnlyLongSubAtMaxDepthPreservesBackAndPassesGuard4(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(FuncProvider{SlotName: RoleInteract,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Interact", Opens: true}, true },
+		LevelFunc: func(ctx *Context, d Descriptor) (LevelFace, bool) {
+			switch {
+			case len(d.Path) == 0:
+				return LevelFace{Items: []Item{{Key: "shop", Label: "Shop", Opens: true, Sub: "shop"}}}, true
+			case len(d.Path) == 1 && d.Path[0] == "shop":
+				return LevelFace{Items: []Item{{Key: "buy", Label: "Buy", Opens: true, Sub: "buy"}}}, true
+			case len(d.Path) == 2 && d.Path[0] == "shop" && d.Path[1] == "buy":
+				return LevelFace{Stay: true, Items: []Item{
+					{Key: "item:9", Label: "Wire", Line: "buy wire", LongSub: "qty:item:9"},
+				}}, true
+			case len(d.Path) == 3 && d.Path[0] == "shop" && d.Path[1] == "buy" && d.Path[2] == "qty:item:9":
+				items := []Item{{Key: "x5", Label: "x5", Line: "buy 5 wire"}}
+				if !ctx.ScreenReader {
+					items = append([]Item{{Key: "x1", Label: "x1", Line: "buy wire"}}, items...)
+				}
+				return LevelFace{Stay: true, Items: items}, true
+			}
+			return LevelFace{}, false
+		}}))
+
+	for _, sr := range []bool{false, true} {
+		ctx := ctxFor(viewer, room, upright)
+		ctx.ScreenReader = sr
+		require.Empty(t, shapeViolations(ctx.Fresh()), "Guard 4 passes for sr=%v", sr)
+
+		lvl1 := Open(ctx, RoleId(viewer.UserId, RoleInteract), 1, false).Level
+		lvl2 := Open(ctx.Fresh(), itemByKey(t, ctx, lvl1, "shop").Id, 2, false).Level
+		lvl3 := Open(ctx.Fresh(), itemByKey(t, ctx, lvl2, "buy").Id, 3, false).Level
+		wire := itemByKey(t, ctx, lvl3, "item:9")
+		if sr {
+			require.True(t, wire.Opens, "screen reader folds LongSub onto tap")
+			require.False(t, wire.Long, "screen reader gets no long press")
+		} else {
+			require.True(t, wire.LongOpens, "touch opens LongSub on long press")
+			require.Equal(t, "buy wire", Press(ctx.Fresh(), wire.Id, false).Line)
+		}
+		qty := Open(ctx.Fresh(), wire.Id, 4, !sr)
+		require.False(t, qty.Reset, "leaf-only LongSub opens at MaxLongDepth=%d (sr=%v)", MaxLongDepth, sr)
+		require.Len(t, qty.Level.Items, 2)
+		if sr {
+			require.Equal(t, "Wire", qty.Level.Items[0].Label, "foldedTap prepends the 1x tap")
+			require.Equal(t, "buy wire", Press(ctx.Fresh(), qty.Level.Items[0].Id, false).Line)
+		} else {
+			require.Equal(t, "x1", qty.Level.Items[0].Label)
+		}
+		require.Equal(t, "buy 5 wire", Press(ctx.Fresh(), qty.Level.Items[1].Id, false).Line)
+		require.NotNil(t, qty.Level.Back)
+		require.Equal(t, "Buy", qty.Level.Back.Label, "Back returns to Buy, not Shop")
+
+		backRes := Open(ctx.Fresh(), qty.Level.Back.Id, 5, false)
+		require.False(t, backRes.Reset)
+		require.NotNil(t, backRes.Level.Back)
+		require.Equal(t, "Shop", backRes.Level.Back.Label)
+
+		sawQty := false
+		Walk(ctx.Fresh(), func(v Visit) {
+			require.LessOrEqual(t, v.Shown, v.Depth)
+			if v.Item != nil && v.Item.Line == "buy 5 wire" {
+				sawQty = true
+				require.Equal(t, MaxLongDepth, v.Depth)
+				require.True(t, v.LeafOnly)
+			}
+		})
+		require.True(t, sawQty, "Walk reached leaf-only LongSub level (sr=%v)", sr)
+	}
+}

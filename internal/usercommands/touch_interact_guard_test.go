@@ -525,7 +525,15 @@ func walkScene(t *testing.T, sc touchScene, user *users.UserRecord, room *rooms.
 	ctx := &buttons.Context{User: user, Room: room, State: buttons.StateOf(user), Deck: deck, ScreenReader: sc.sr}
 	var out []pressedLine
 	buttons.Walk(ctx, func(v buttons.Visit) {
-		require.LessOrEqual(t, v.Depth, buttons.MaxDepth, "%s: guard 4, at most three levels", sc.name)
+		maxAllowed := buttons.MaxDepth
+		if v.LeafOnly {
+			maxAllowed = buttons.MaxLongDepth
+		}
+		require.LessOrEqual(t, v.Depth, maxAllowed, "%s: guard 4, within allowed depth", sc.name)
+		require.LessOrEqual(t, v.Shown, v.Depth, "%s: guard 4, Shown <= Depth", sc.name)
+		if v.LeafOnly {
+			require.False(t, v.Button.Opens || v.Button.LongOpens, "%s: guard 4, leaf-only picker opens nothing further", sc.name)
+		}
 		if v.Shown >= 2 {
 			require.NotNil(t, v.Level.Back, "%s: guard 4, Back from the second level shown", sc.name)
 		}
@@ -537,7 +545,7 @@ func walkScene(t *testing.T, sc touchScene, user *users.UserRecord, room *rooms.
 				seen[b.Label] = true
 			}
 		}
-		if v.Depth == buttons.MaxDepth && v.Level != nil {
+		if v.Depth == buttons.MaxDepth && v.Level != nil && !(sc.sr && v.Item != nil && strings.HasPrefix(v.Item.Sub, `fold:`)) {
 			require.False(t, v.Button.Opens, "%s: guard 4, nothing at the third level opens a fourth", sc.name)
 		}
 		if v.Shown == 1 {
@@ -599,7 +607,32 @@ func namesRef(line, ref string) bool {
 func buysFromTheOneMerchant(user *users.UserRecord, room *rooms.Room, l pressedLine) bool {
 	verb, rest := SplitInput(l.line)
 	ms := merchantsHere(room, user.UserId)
-	return verb == `buy` && rest == l.key && len(ms) == 1 && ms[0].mob != nil && ms[0].ref == l.ref
+	if verb != `buy` || len(ms) != 1 || ms[0].mob == nil || ms[0].ref != l.ref {
+		return false
+	}
+	choices := actions.BuyChoices(&actions.UserActor{User: user, Room: room}, ms[0].mob, nil)
+	choiceByKey := func(k string) (actions.BuyChoice, bool) {
+		for _, c := range choices {
+			if c.Key == k {
+				return c, true
+			}
+		}
+		return actions.BuyChoice{}, false
+	}
+	if len(l.path) > 0 && strings.HasPrefix(l.path[len(l.path)-1], `qty:`) {
+		c, ok := choiceByKey(strings.TrimPrefix(l.path[len(l.path)-1], `qty:`))
+		if !ok {
+			return false
+		}
+		if rest == c.Request {
+			return l.key == `x1` || strings.HasPrefix(l.key, `fold:`)
+		}
+		qtyStr, itemReq := SplitInput(rest)
+		qty, err := strconv.Atoi(qtyStr)
+		return err == nil && qty > 1 && itemReq == c.Request
+	}
+	c, ok := choiceByKey(l.key)
+	return ok && rest == c.Request
 }
 
 // resolveHere is the canonical ref of what word finds in room as the

@@ -115,8 +115,10 @@ func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 		if deals {
 			lf.Items = append(lf.Items, buttons.Item{Key: `sell`, Label: `Sell`, Opens: true, Sub: `sell`})
 		}
-		lf.Items = append(lf.Items, buttons.Item{Key: `buy`, Label: `Buy`, Aria: `Buy from ` + d.name, Ref: d.ref,
-			Need: messaging.SightFull, Opens: true, Sub: `buy`})
+		if actions.HasBuyChoices(d.mob, d.user) {
+			lf.Items = append(lf.Items, buttons.Item{Key: `buy`, Label: `Buy`, Aria: `Buy from ` + d.name, Ref: d.ref,
+				Need: messaging.SightFull, Opens: true, Sub: `buy`})
+		}
 		if deals {
 			lf.Items = append(lf.Items, buttons.Item{Key: `appraise`, Label: `Appraise`, Opens: true, Sub: `appraise`})
 		}
@@ -124,6 +126,43 @@ func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 			lf.Items = append(lf.Items, buttons.Item{Key: `offer`, Label: `Offer`, Opens: true, Sub: `offer`})
 		}
 		return lf, true
+	}
+	if len(rest) == 2 && rest[0] == `buy` && strings.HasPrefix(rest[1], `qty:`) {
+		// Per-item leaf-only quantity picker opened by long-pressing a
+		// multi-stock item in Shop > Buy (MaxLongDepth = 4, #1097).
+		itemKey := strings.TrimPrefix(rest[1], `qty:`)
+		choices := actions.BuyChoices(&actions.UserActor{User: s.user, Room: s.room}, d.mob, d.user)
+		var matched *actions.BuyChoice
+		for i := range choices {
+			if choices[i].Key == itemKey {
+				matched = &choices[i]
+				break
+			}
+		}
+		if matched == nil || (matched.Stock >= 0 && matched.Stock <= 1) {
+			return buttons.LevelFace{}, false
+		}
+		lf := buttons.LevelFace{Stay: true}
+		includeSingle := s.ctx == nil || !s.ctx.ScreenReader
+		for _, opt := range buyQuantityOptions(matched.Stock, includeSingle) {
+			line := `buy ` + matched.Request
+			if opt.qty > 1 {
+				line = fmt.Sprintf(`buy %d %s`, opt.qty, matched.Request)
+			}
+			aria := fmt.Sprintf(`Buy %d %s from %s`, opt.qty, matched.Label, d.name)
+			if opt.all {
+				aria = fmt.Sprintf(`Buy all %d %s from %s`, opt.qty, matched.Label, d.name)
+			}
+			lf.Items = append(lf.Items, buttons.Item{
+				Key:   opt.key,
+				Label: opt.label,
+				Aria:  aria,
+				Ref:   d.ref,
+				Need:  messaging.SightFull,
+				Line:  line,
+			})
+		}
+		return lf, len(lf.Items) > 0
 	}
 	if len(rest) != 1 {
 		return buttons.LevelFace{}, false
@@ -148,19 +187,70 @@ func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	case step == `buy`:
 		// The buyer is the deck's own viewer: BuyChoices labels a shelf
 		// bauble by its finder-only name for the buyer passed in, and these
-		// buttons go to that viewer alone.
-		lf := buttons.LevelFace{}
+		// buttons go to that viewer alone. Stay keeps the buy list open after
+		// each purchase (#1097); each button uses stable BuyChoice.Key so
+		// buying out row 1 never teleports a twin row into cell 0 (CAR A-003);
+		// multi-stock items offer a leaf-only long-press quantity picker at
+		// MaxLongDepth (4) with Back returning to Buy (CAR A-002).
+		lf := buttons.LevelFace{Stay: true}
 		for _, c := range actions.BuyChoices(&actions.UserActor{User: s.user, Room: s.room}, d.mob, d.user) {
-			btn := buttons.Item{Key: c.Request, Label: c.Label, Aria: `Buy ` + c.Label + ` from ` + d.name,
+			btn := buttons.Item{Key: c.Key, Label: c.Label, Aria: `Buy ` + c.Label + ` from ` + d.name,
 				Ref: d.ref, Need: messaging.SightFull, Line: `buy ` + c.Request}
 			if c.Item != nil { // a buff row has no icon; a shop row is no held stack, so no count
 				btn.Item = itemFace(s.user.UserId, items.Stack{Item: *c.Item, Count: 1})
 			}
+			if c.Stock < 0 || c.Stock > 1 {
+				btn.LongSub = `qty:` + c.Key
+			}
 			lf.Items = append(lf.Items, btn)
 		}
-		return lf, true
+		return lf, len(lf.Items) > 0
 	}
 	return buttons.LevelFace{}, false
+}
+
+// buyQtyOption describes one quantity button in the Shop > Buy long-press
+// picker (#1097).
+type buyQtyOption struct {
+	key   string
+	label string
+	qty   int
+	all   bool
+}
+
+// buyQuantityOptions returns stock-aware quantity buttons for a multi-stock
+// shop item (#1097): finite stock > 1 yields buckets strictly under stock from
+// [1, 5, 10, 20, 50] plus "All (<stock>)"; unlimited stock (< 0) yields
+// [1, 5, 10, 20]. When includeSingle is false (screen-reader folded level,
+// where foldedTap already prepends the 1x tap button), the x1 option is
+// omitted. Stock == 1 (or 0) returns nil.
+func buyQuantityOptions(stock int, includeSingle bool) []buyQtyOption {
+	if stock == 0 || stock == 1 {
+		return nil
+	}
+	if stock < 0 {
+		buckets := []int{1, 5, 10, 20}
+		if !includeSingle {
+			buckets = buckets[1:]
+		}
+		out := make([]buyQtyOption, 0, len(buckets))
+		for _, n := range buckets {
+			out = append(out, buyQtyOption{key: fmt.Sprintf(`x%d`, n), label: fmt.Sprintf(`x%d`, n), qty: n})
+		}
+		return out
+	}
+	buckets := []int{1, 5, 10, 20, 50}
+	if !includeSingle {
+		buckets = buckets[1:]
+	}
+	out := make([]buyQtyOption, 0, len(buckets)+1)
+	for _, n := range buckets {
+		if n < stock {
+			out = append(out, buyQtyOption{key: fmt.Sprintf(`x%d`, n), label: fmt.Sprintf(`x%d`, n), qty: n})
+		}
+	}
+	out = append(out, buyQtyOption{key: `all`, label: fmt.Sprintf(`All (%d)`, stock), qty: stock, all: true})
+	return out
 }
 
 // bankItem shows the balance at a bank (P25).

@@ -13,9 +13,15 @@ import (
 	"github.com/GoMudEngine/ansitags"
 )
 
-// MaxDepth is the deepest level under a top-level button (R10: three
-// levels, counted from the button pressed).
+// MaxDepth is the deepest level under a top-level button for normal tap
+// navigation (R10: three levels, counted from the button pressed).
 const MaxDepth = 3
+
+// MaxLongDepth is the deepest level permitted strictly for a leaf-only
+// LongSub picker opened from an item at MaxDepth (e.g. Shop > Buy > item
+// quantity picker, #1097). Items inside a MaxLongDepth level may not open
+// any deeper level.
+const MaxLongDepth = MaxDepth + 1
 
 // Face is what a role or shortcut cell shows now.
 type Face struct {
@@ -136,10 +142,23 @@ type Descriptor struct {
 	// len(d.Path) <= d.TopDepth so Back is the client's own Back to Top and
 	// RefreshStay resets to Top when the level empties.
 	TopDepth int
+	// leafOnly is true when this level was opened from a MaxDepth item via
+	// LongSub (or its screen-reader foldStep equivalent, #1097). Such a level
+	// may sit at MaxLongDepth (4) and may contain only leaf items.
+	leafOnly bool
 }
 
 // depth is how many levels deep d is, counted from the button pressed.
 func (d Descriptor) depth() int { return len(d.Path) + 1 }
+
+// allowedDepth is the deepest level d is allowed to sit at: MaxLongDepth for
+// a leaf-only LongSub picker opened from MaxDepth, else MaxDepth (R10).
+func (d Descriptor) allowedDepth() int {
+	if d.leafOnly {
+		return MaxLongDepth
+	}
+	return MaxDepth
+}
 
 // child is the descriptor of the level under d that step opens, titled for
 // Back; passed is whether d itself was rolled up or skipped, never shown.

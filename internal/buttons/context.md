@@ -255,7 +255,11 @@ nothing cached.
 
 `Item.LongSub` (B2) makes a long press open the deeper level it names; the
 button carries the corner mark, and an item never both opens on a tap and has
-one (`checkItem`). `Item.Holds` (B31) is the press-time check for an object
+one (`checkItem`). Opening a `LongSub` (or its screen-reader `foldStep`
+equivalent) from an item at `MaxDepth` (3) marks the child `leafOnly` so it
+may sit at `MaxLongDepth` (4) while preserving full `Descriptor.Path` ancestry
+for Back and `RefreshStay` (#1097); `levelNow` panics if any item in a
+`leafOnly` level opens further. `Item.Holds` (B31) is the press-time check for an object
 `Visible` does not list (a carried item, a container's content, a recipe):
 `Press` and `Open` refuse the item as stale when it reports false.
 

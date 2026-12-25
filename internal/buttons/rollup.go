@@ -3,6 +3,7 @@ package buttons
 import (
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // step is one opening button passed on the way to a level: the path step it
@@ -119,13 +120,21 @@ func cameFrom(d Descriptor, it Item) Descriptor {
 }
 
 // opened is the descriptor of the level it, an item of d's level, opens on
-// a tap, or on a long press when long.
+// a tap, or on a long press when long. Opening a LongSub (or its screen-reader
+// foldStep equivalent) from an item at MaxDepth marks the child leafOnly so it
+// may sit at MaxLongDepth (4) while preserving full Descriptor.Path ancestry
+// for Back and RefreshStay (#1097).
 func opened(d Descriptor, it Item, long bool) Descriptor {
 	sub := it.Sub
 	if long {
 		sub = it.LongSub
 	}
-	return cameFrom(d, it).child(sub, it.Label, len(it.via) > 0)
+	base := cameFrom(d, it)
+	out := base.child(sub, it.Label, len(it.via) > 0)
+	if (long || strings.HasPrefix(sub, foldStep)) && base.depth() == MaxDepth {
+		out.leafOnly = true
+	}
+	return out
 }
 
 // backOf is the level Back opens from d: the nearest one above d.TopDepth

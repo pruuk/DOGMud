@@ -3,6 +3,7 @@ package buttons
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
@@ -98,10 +99,12 @@ func addGuard(t *testing.T, room *rooms.Room, id int) {
 	room.AddMob(id)
 }
 
-// shapeViolations is guard 4 (menu shape) over Walk: no level past three,
-// nothing at the third that opens a fourth, Back from the second level shown
-// on and never on the first shown (P4; a menu rolled up or skipped is not
-// shown, #1044).
+// shapeViolations is guard 4 (menu shape) over Walk: no level past three
+// (except a leaf-only LongSub picker at MaxLongDepth = 4, #1097), nothing at
+// depth 3 that opens a fourth level unless it is a screen-reader folded
+// LongSub, nothing inside a leaf-only level that opens further, Shown <= Depth,
+// Back from the second level shown on and never on the first shown (P4; a
+// menu rolled up or skipped is not shown, #1044).
 func shapeViolations(ctx *Context) []string {
 	var out []string
 	Walk(ctx, func(v Visit) {
@@ -109,10 +112,20 @@ func shapeViolations(ctx *Context) []string {
 			return
 		}
 		name := fmt.Sprintf("%s at depth %d: %s", v.Root, v.Depth, v.Button.Label)
-		if v.Depth > MaxDepth {
-			out = append(out, name+" is past three levels")
+		maxAllowed := MaxDepth
+		if v.LeafOnly {
+			maxAllowed = MaxLongDepth
 		}
-		if v.Depth == MaxDepth && v.Button.Opens {
+		if v.Depth > maxAllowed {
+			out = append(out, name+" is past allowed depth")
+		}
+		if v.Shown > v.Depth {
+			out = append(out, name+" has Shown > Depth")
+		}
+		if v.LeafOnly && (v.Button.Opens || v.Button.LongOpens) {
+			out = append(out, name+" opens a level from a leaf-only picker")
+		}
+		if v.Depth == MaxDepth && v.Button.Opens && !(ctx.ScreenReader && v.Item != nil && strings.HasPrefix(v.Item.Sub, foldStep)) {
 			out = append(out, name+" opens a fourth level")
 		}
 		if v.Shown >= 2 && v.Level.Back == nil {
