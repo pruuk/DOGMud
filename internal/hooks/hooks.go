@@ -148,6 +148,8 @@ func RegisterListeners() {
 	// A reconnect continued a link-dead session whose new connection reported
 	// a screen reader: turn it on from here, not from the login goroutine.
 	events.RegisterListener(events.ScreenReaderReported{}, TurnOnReportedScreenReader)
+	// Telnet NAWS / ANSI screen resize: send one-time small-screen notice on MainWorker (#777).
+	events.RegisterListener(events.ScreenSizeChanged{}, ScreenSizeChangedNotice)
 
 	events.RegisterListener(events.WebClientCommand{}, WebClientCommand_SendWebClientCommand)
 

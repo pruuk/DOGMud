@@ -643,12 +643,9 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 			handled = true
 
 			// Skip onEnter scripts when hidden — NPCs shouldn't react
-			// to a player they can't see. Still show the room via Look.
-			if isSneaking {
-				Look(``, user, destRoom, events.CmdSecretly)
-			} else {
-				Look(``, user, destRoom, events.CmdSecretly)
-			}
+			// to a player they can't see. Show brief prose on revisits when
+			// brief mode is active, and full prose on first seen visit (#777).
+			lookWithBrief(``, user, destRoom, events.CmdSecretly, !newlyMapped && user.IsBriefMode())
 
 			if newlyMapped {
 				questengine.NotifyRoomMapped(user, destRoom.RoomId)

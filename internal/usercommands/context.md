@@ -279,14 +279,22 @@ already known, so no presence leaks.
   (`cmdSetArrest` in `set.go`) that stores `characters.ArrestPolicy` on the
   character. Default is `surrender`. The `resist` policy causes guards to
   attack immediately rather than wait through the arrest grace window.
-  The `set combatverbosity <full|medium|light>` subcommand sets
-  `UserRecord.CombatVerbosity` (persisted in the user YAML). `full` is
-  the historical default; `medium` shows landed hits only (dodge/parry/block
-  lines suppressed); `light` replaces per-swing lines with one compact
-  summary per round. The viewer's floor rules (deaths, position-changing
-  moves, and blows directed at the viewer) always pass regardless of
-  setting; spectated fights render one step quieter than the viewer's own
-  setting.
+  The `set brief <on|off|auto>` subcommand (`cmdSetBrief` in `set.go`, `#777`)
+  sets `UserRecord.BriefMode` (`""` = `auto`: brief on small screens, full on
+  desktop). When brief mode is active, walking back into a previously mapped
+  room (`go.go` calling `lookWithBrief(..., !newlyMapped && user.IsBriefMode())`)
+  shows the first sentence of prose via `rooms.GetDetailsBrief` plus fixtures,
+  signs, roster, floor items, and exits; first seen visits and explicit `look`
+  always show full prose.
+  The `set combatverbosity <full|medium|light|auto>` subcommand sets
+  `UserRecord.CombatVerbosity` (persisted in the user YAML; `""`/`auto`
+  defaults to `light` on small screens and `full` on desktop, `#777`). `full`
+  persists explicitly so phone players can override the small-screen default;
+  `medium` shows landed hits only (dodge/parry/block lines suppressed); `light`
+  replaces per-swing lines with one compact summary per round. The viewer's
+  floor rules (deaths, position-changing moves, and blows directed at the
+  viewer) always pass regardless of setting; spectated fights render one step
+  quieter than the viewer's own setting.
 
 #### **Administrative Commands** (Admin-only)
 - **World building**: `room`, `build`, `zone` - Environment creation and modification

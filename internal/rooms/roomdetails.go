@@ -58,7 +58,20 @@ const (
 	AlertStart         = `<ansi fg="yellow-bold">Type <ansi fg="command">start</ansi> to begin playing.</ansi>`
 )
 
+// GetDetails builds full room template details for user viewing r.
 func GetDetails(r *Room, user *users.UserRecord, tinymap ...[]string) RoomTemplateDetails {
+	return getDetails(r, user, false, tinymap...)
+}
+
+// GetDetailsBrief builds brief room template details for user revisiting r:
+// first sentence of prose (with room nouns highlighted, TextReplace mutators
+// applied, and TextPrepend/TextAppend prose omitted), while preserving
+// NameModifier, RoomAlerts, TrackingString, and tinymap layout (#777).
+func GetDetailsBrief(r *Room, user *users.UserRecord, tinymap ...[]string) RoomTemplateDetails {
+	return getDetails(r, user, true, tinymap...)
+}
+
+func getDetails(r *Room, user *users.UserRecord, brief bool, tinymap ...[]string) RoomTemplateDetails {
 
 	c := configs.GetGamePlayConfig()
 
@@ -127,8 +140,14 @@ func GetDetails(r *Room, user *users.UserRecord, tinymap ...[]string) RoomTempla
 	// tag's attribute and broke the tag (#455).
 
 	// A mutator's description modifier joins the description BEFORE the
-	// wrap, so a long modifier wraps with the rest (#455).
-	descParts := descriptionWithModifiers(r, details.Description)
+	// wrap, so a long modifier wraps with the rest (#455). Brief mode applies
+	// TextReplace mutators then takes the first sentence (#777).
+	var descParts []descriptionPart
+	if brief {
+		descParts = briefDescriptionParts(r, details.Description)
+	} else {
+		descParts = descriptionWithModifiers(r, details.Description)
+	}
 
 	if len(tinymap) > 0 && user.WrapWidth() <= minimapAboveWidth {
 		// A phone-width screen has no room for the map beside the prose
@@ -612,6 +631,29 @@ func descriptionWithModifiers(r *Room, description string) []descriptionPart {
 		}
 	}
 	return parts
+}
+
+// briefDescriptionParts builds the single-part brief description for
+// GetDetailsBrief (#777): applies any TextReplace mutator first, then extracts
+// the first sentence (omitting TextPrepend/TextAppend prose modifiers).
+func briefDescriptionParts(r *Room, description string) []descriptionPart {
+	part := descriptionPart{text: description}
+	for mut := range r.ActiveMutators {
+		mutSpec := mut.GetSpec()
+		if mutSpec == nil || mutSpec.DescriptionModifier == nil {
+			continue
+		}
+		mod := mutSpec.DescriptionModifier
+		if mod.Behavior == mutators.TextReplace {
+			if mod.Text != `` {
+				part = descriptionPart{text: mod.Text, colorPattern: mod.ColorPattern}
+			} else if part.colorPattern == `` {
+				part.colorPattern = mod.ColorPattern
+			}
+		}
+	}
+	part.text = FirstSentence(part.text)
+	return []descriptionPart{part}
 }
 
 // wrapDescriptionParts lights each part's nouns on its unwrapped text

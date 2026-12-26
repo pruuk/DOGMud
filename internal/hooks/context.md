@@ -109,6 +109,7 @@ events.RegisterListener(events.PlayerDrop{}, HandlePlayerDrop)    // Unexpected 
 events.RegisterListener(events.CharacterCreated{}, BroadcastNewChar) // New character announcements
 events.RegisterListener(events.CharacterChanged{}, BroadcastNewChar) // Character update announcements
 events.RegisterListener(events.ScreenReaderReported{}, TurnOnReportedScreenReader) // Reconnect reported a screen reader (ScreenReaderReported_TurnOn.go)
+events.RegisterListener(events.ScreenSizeChanged{}, ScreenSizeChangedNotice) // Telnet NAWS / ANSI resize small-screen notice (ScreenSizeChanged_Notice.go, #777)
 ```
 
 ### Game Mechanics Handlers

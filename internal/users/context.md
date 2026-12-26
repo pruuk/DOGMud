@@ -92,7 +92,8 @@ type UserRecord struct {
     ScreenReader    bool                  // Accessibility mode
     AsciiMode       bool                  // Convert UTF-8 decorative chars to ASCII for legacy clients
     LineWidth       int                   // Column width for line wrapping; 0 = default 80
-    CombatVerbosity string                // Combat text level: ""/full, medium (hits only), light (round tally)
+    BriefMode       string                // Room brief mode (#777): "" (auto: on for small screens), "on", "off"
+    CombatVerbosity string                // Combat text level: "" (auto: light on small screens, full on desktop), "full", "medium", "light"
     EmailAddress    string                // Contact email (optional)
     TipsComplete    map[string]bool       // Tutorial completion tracking
 

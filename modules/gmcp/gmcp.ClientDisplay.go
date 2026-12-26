@@ -64,13 +64,16 @@ func clientDisplayHandler(e events.Event) events.ListenerReturn {
 		buttonsDeckChanged(evt.ConnectionId)
 	}
 	cols, ok := reportedCols(evt.Payload)
-	if !ok {
-		if (!hasSR && !hasRows && !hasDeck) || hasColsKey(evt.Payload) {
-			mudlog.Debug("gmcp.ClientDisplay", "connectionId", evt.ConnectionId, "ignored", "payload is not a whole column count")
-		}
-		return events.Continue
+	if ok {
+		users.StoreReportedCols(evt.ConnectionId, cols)
+	} else if (!hasSR && !hasRows && !hasDeck) || hasColsKey(evt.Payload) {
+		mudlog.Debug("gmcp.ClientDisplay", "connectionId", evt.ConnectionId, "ignored", "payload is not a whole column count")
 	}
-	users.StoreReportedCols(evt.ConnectionId, cols)
+	if hasDeck || ok {
+		if u := users.GetByConnectionId(evt.ConnectionId); u != nil {
+			u.MaybeSendSmallScreenNotice()
+		}
+	}
 	return events.Continue
 }
 

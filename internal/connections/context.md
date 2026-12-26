@@ -23,7 +23,8 @@ The connections system is built around several key components:
 - Input buffering and clipboard support
 
 **Client Settings:**
-- Screen dimension tracking and defaults
+- Screen dimension tracking and defaults (`DefaultScreenWidth`, `DefaultScreenHeight`, `SmallScreenMaxWidth`)
+- Small-screen detection (`DeckReport.IsPhoneGrid`, `ClientSettings.IsSmallScreen`) and atomic one-time notice claiming (`ClaimSmallScreenNotice`, `ClientSettings.SmallScreenNoticed`)
 - MSP (MUD Sound Protocol) support detection
 - Telnet protocol option management
 - Display preference configuration

@@ -2,6 +2,7 @@ package users
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/events"
@@ -58,7 +59,7 @@ func (u *UserRecord) TurnOnScreenReader() bool {
 	}
 	u.ScreenReader = true
 	events.AddToQueue(events.UserSettingChanged{UserId: u.UserId, Name: `screenreader`})
-	if u.GetCombatVerbosity() == messaging.VerbosityLight {
+	if strings.EqualFold(strings.TrimSpace(u.CombatVerbosity), messaging.VerbosityLight.String()) {
 		return false
 	}
 	u.CombatVerbosity = messaging.VerbosityLight.String()

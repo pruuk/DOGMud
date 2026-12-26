@@ -165,3 +165,23 @@ func TestClientDisplay_ScreenReaderIgnoredOnTelnet(t *testing.T) {
 	reportCols(id, `{"screenreader":true}`)
 	require.False(t, storedScreenReader(id))
 }
+
+// #777: pre-login Client.Display does not claim SmallScreenNoticed; once a
+// user is logged in, Client.Display reporting a narrow width or phone deck
+// delivers the one-time notice once.
+func TestClientDisplay_SmallScreenNoticePostLoginOnly(t *testing.T) {
+	id := clientDisplayConn(t, 80)
+	reportCols(id, `{"cols":38}`)
+	require.False(t, connections.GetClientSettings(id).SmallScreenNoticed, "pre-login report must not claim notice")
+
+	viewer, _ := deckViewer(t, 80)
+	events.DrainQueuedMessagesForTest(viewer.UserId)
+	reportCols(viewer.ConnectionId(), `{"cols":38}`)
+	msgs := events.DrainQueuedMessagesForTest(viewer.UserId)
+	require.NotEmpty(t, msgs, "logged-in user gets small-screen notice on Client.Display")
+	require.True(t, connections.GetClientSettings(viewer.ConnectionId()).SmallScreenNoticed)
+
+	// Repeat report sends nothing more.
+	reportCols(viewer.ConnectionId(), `{"deck":{"rows":2,"cols":6,"touch":true,"cellChars":6}}`)
+	require.Empty(t, events.DrainQueuedMessagesForTest(viewer.UserId))
+}

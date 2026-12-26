@@ -2,6 +2,7 @@ package inputhandlers
 
 import (
 	"github.com/GoMudEngine/GoMud/internal/connections"
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/term"
 	"github.com/GoMudEngine/GoMud/internal/users"
@@ -197,11 +198,18 @@ func storeAnsiScreenSize(id connections.ConnectionId, w, h int) {
 	if connections.IsWebsocket(id) {
 		return
 	}
+	widthChanged := false
 	connections.UpdateClientSettings(id, func(cs *connections.ClientSettings) {
 		if cs.NAWSReported {
 			return
 		}
+		if cs.Display.ScreenWidth != uint32(w) {
+			widthChanged = true
+		}
 		cs.Display.ScreenWidth = uint32(w)
 		cs.Display.ScreenHeight = uint32(h)
 	})
+	if widthChanged {
+		events.AddToQueue(events.ScreenSizeChanged{ConnectionId: id})
+	}
 }

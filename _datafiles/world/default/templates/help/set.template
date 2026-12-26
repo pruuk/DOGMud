@@ -38,3 +38,11 @@ There are a handful of settings you can adjust with this command, including:
   <ansi fg="command">set charset</ansi>
   Toggles between UTF-8 and ASCII display modes. If your client
   shows garbled characters in tables and borders, switch to ASCII.
+
+  <ansi fg="command">set brief [on|off|auto]</ansi>
+  Controls brief room descriptions when walking into rooms you have
+  already seen (See <ansi fg="command">help brief</ansi>).
+
+  <ansi fg="command">set combatverbosity [full|medium|light|auto]</ansi>
+  Controls how detailed combat narration is. Auto uses light on small
+  screens and full on desktop (See <ansi fg="command">help combatverbosity</ansi>).
