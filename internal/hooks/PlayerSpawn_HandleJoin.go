@@ -296,6 +296,9 @@ func HandleJoin(e events.Event) events.ListenerReturn {
 	// Respawn any saved companions.
 	respawnCompanions(user)
 
+	// One-time small-screen auto-default notice (brief rooms / light combat, #777).
+	user.MaybeSendSmallScreenNotice()
+
 	// Reconcile jail state: if the sentence elapsed while the player was offline,
 	// release them; otherwise re-create a fresh instanced cell and place them
 	// inside. This must run after default room placement (above) so that

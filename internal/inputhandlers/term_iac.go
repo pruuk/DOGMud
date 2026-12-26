@@ -3,6 +3,7 @@ package inputhandlers
 import (
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/connections"
+	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/term"
 )
@@ -204,13 +205,18 @@ func TelnetIACHandler(clientInput *connections.ClientInput, sharedState map[stri
 				mudlog.Debug("Received", "type", "IAC (Screensize)", "width", w, "height", h)
 
 				if err == nil {
-
+					widthChanged := false
 					connections.UpdateClientSettings(clientInput.ConnectionId, func(cs *connections.ClientSettings) {
+						if cs.Display.ScreenWidth != uint32(w) {
+							widthChanged = true
+						}
 						cs.Display.ScreenWidth = uint32(w)
 						cs.Display.ScreenHeight = uint32(h)
 						cs.NAWSReported = true
 					})
-
+					if widthChanged {
+						events.AddToQueue(events.ScreenSizeChanged{ConnectionId: clientInput.ConnectionId})
+					}
 				}
 
 			}

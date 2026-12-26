@@ -318,8 +318,8 @@ func validateEmail(input string, results map[string]string) (string, error) {
 | `cleanser.go` | Input sanitising |
 | `echo.go` | Echo control (password entry). While `inputMasked(connectionId)` is true (the player's next line answers a secret prompt question, #868) the echo is one `*` per printable character (a multi-byte letter shows one) and other bytes pass through; seams `inputMasked` (default: `users.GetByConnectionId(id).InputMasked()`) and `echoSend` (default `connections.SendEcho` per connection, so typed characters extend the connection's prompt record and Enter ends it, #922) |
 | `inputhistory.go` | Per-connection command history; a line typed while `inputMasked` is true is not added, so the up arrow cannot recall it (#868) |
-| `term_iac.go` | Telnet IAC negotiation |
-| `term_ansi.go` | ANSI sequence handling |
+| `term_iac.go` | Telnet IAC negotiation (queues `events.ScreenSizeChanged` on NAWS width updates, `#777`) |
+| `term_ansi.go` | ANSI sequence handling (queues `events.ScreenSizeChanged` on cursor-report width updates, `#777`) |
 | `mssp.go` | MSSP crawler responses |
 | `signals.go` | Connection signal handling |
 | `systemcommands.go` | Out-of-band system commands |

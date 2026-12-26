@@ -27,6 +27,15 @@ import (
 )
 
 func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.EventFlag) (bool, error) {
+	return lookWithBrief(rest, user, room, flags, false)
+}
+
+// lookWithBrief runs Look with optional brief room prose on bare room views
+// (#777): go.go passes brief=true when revisiting an already-mapped room while
+// user.IsBriefMode() is active, while explicit Look always passes brief=false.
+// Sight resolution (actions.ResolveLook) runs first in both paths so darkness
+// and blindness refusals are never bypassed.
+func lookWithBrief(rest string, user *users.UserRecord, room *rooms.Room, flags events.EventFlag, brief bool) (bool, error) {
 
 	secretLook := flags.Has(events.CmdSecretly)
 
@@ -74,7 +83,7 @@ func Look(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 			// Make it a "secret looks" now because we don't want another look message sent out by the lookRoom() func
 			secretLook = true
 		}
-		lookRoom(user, room.RoomId, secretLook || isSneaking)
+		lookRoomWithBrief(user, room.RoomId, secretLook || isSneaking, brief)
 		return true, nil
 
 	case actions.LookCreature:
@@ -662,6 +671,11 @@ func lookAtFloorItem(user *users.UserRecord, room *rooms.Room, floorItem items.I
 }
 
 func lookRoom(user *users.UserRecord, roomId int, secretLook bool) {
+	lookRoomWithBrief(user, roomId, secretLook, false)
+}
+
+// lookRoomWithBrief renders roomId to user, using brief prose when brief is true.
+func lookRoomWithBrief(user *users.UserRecord, roomId int, secretLook bool, brief bool) {
 
 	room := rooms.LoadRoom(roomId)
 
@@ -714,6 +728,13 @@ func lookRoom(user *users.UserRecord, roomId int, secretLook bool) {
 		tinyMapOn = false
 	}
 
+	roomDetails := func(r *rooms.Room, u *users.UserRecord, tm ...[]string) rooms.RoomTemplateDetails {
+		if brief {
+			return rooms.GetDetailsBrief(r, u, tm...)
+		}
+		return rooms.GetDetails(r, u, tm...)
+	}
+
 	if tinyMapOn.(bool) && roomId > 0 {
 
 		zMapper := mapper.GetMapper(room.RoomId)
@@ -721,7 +742,7 @@ func lookRoom(user *users.UserRecord, roomId int, secretLook bool) {
 
 			mudlog.Error("Map", "error", "Could not find mapper for zone:"+room.Zone)
 
-			details = rooms.GetDetails(room, user)
+			details = roomDetails(room, user)
 
 		} else {
 
@@ -759,12 +780,12 @@ func lookRoom(user *users.UserRecord, roomId int, secretLook bool) {
 				tinyMap[i] = mapper.ColorizeLegendLine(tinyMap[i], legend)
 			}
 
-			details = rooms.GetDetails(room, user, tinyMap)
+			details = roomDetails(room, user, tinyMap)
 
 		}
 
 	} else {
-		details = rooms.GetDetails(room, user)
+		details = roomDetails(room, user)
 	}
 
 	textOut, _ := templates.Process("descriptions/room-title", details, user.UserId)

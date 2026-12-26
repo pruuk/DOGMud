@@ -1123,7 +1123,12 @@ Comprehensive test coverage in `*_test.go` files covering:
 
 Every sender passes `UserRecord.WrapWidth()` as the pipeline's width.
 `GetDetails` wraps the description to the viewer's `WrapWidth()`, and to
-that less the minimap's 7 columns beside a minimap. A viewer 42 columns wide
+that less the minimap's 7 columns beside a minimap. `GetDetailsBrief` shares
+the same pipeline (`getDetails`), applying `TextReplace` mutators and
+extracting the first sentence via `FirstSentence` (ANSI-tag-safe and
+abbreviation-aware, `#777`) while omitting `TextPrepend`/`TextAppend` prose
+modifiers and preserving `NameModifier`, `RoomAlerts`, `TrackingString`,
+room-noun highlighting, and minimap layout. A viewer 42 columns wide
 or narrower (`minimapAboveWidth`) gets the minimap above the prose instead,
 and the prose takes the whole width.
 

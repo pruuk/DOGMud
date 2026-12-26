@@ -1,5 +1,17 @@
 # DOGMud Patch Notes
 
+## 2026-12-26 (brief rooms and small-screen combat text)
+
+- Phones and narrow screens now automatically use brief room descriptions
+  (first sentence of prose plus fixtures, signs, creatures, items, and exits)
+  when walking back into rooms you have already visited, and light combat
+  verbosity (round summaries) by default.
+- Your first visit to any room and typing look (or tapping Interact > Look)
+  always show the full room description.
+- Added set brief on|off|auto and set combatverbosity auto so any player can
+  choose brief or full rooms and combat verbosity on any device without
+  overwriting their desktop defaults.
+
 ## 2026-12-26 (touch shop list)
 
 - Tapping Interact > Shop > List when a merchant has items in stock now runs

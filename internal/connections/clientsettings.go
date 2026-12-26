@@ -5,6 +5,9 @@ const (
 	DefaultScreenWidth = 80
 	// DefaultScreenHeight is the default height of the screen
 	DefaultScreenHeight = 24
+	// SmallScreenMaxWidth is the exclusive column threshold below which a
+	// connection is treated as a small screen (phones and narrow panes, #777).
+	SmallScreenMaxWidth = 60
 )
 
 // ClientSettings are what a connection's client has told the server about
@@ -34,6 +37,9 @@ type ClientSettings struct {
 	// arc spec 3, section 6): its grid and the cells it keeps. Zero until
 	// reported; users.StoreReportedDeck writes it.
 	Deck DeckReport
+	// SmallScreenNoticed is true once the one-time small-screen auto-default
+	// notice has been sent on this connection (in-memory only, #777).
+	SmallScreenNoticed bool
 }
 
 // DeckReport is a web client's touch deck as Client.Display reports it
@@ -59,6 +65,37 @@ func (d DeckReport) Equal(o DeckReport) bool {
 		}
 	}
 	return true
+}
+
+// IsPhoneGrid reports whether d describes an upright (2x6) or sideways (5x3)
+// phone touch deck (#777).
+func (d DeckReport) IsPhoneGrid() bool {
+	if !d.Reported || !d.Touch {
+		return false
+	}
+	return (d.Rows == 2 && d.Cols == 6) || (d.Rows == 5 && d.Cols == 3)
+}
+
+// IsSmallScreen reports whether this connection is a phone or narrow screen
+// (< SmallScreenMaxWidth columns, or a phone touch deck in either orientation).
+func (c ClientSettings) IsSmallScreen() bool {
+	if c.Deck.IsPhoneGrid() {
+		return true
+	}
+	return c.Display.ScreenWidth > 0 && int(c.Display.ScreenWidth) < SmallScreenMaxWidth
+}
+
+// ClaimSmallScreenNotice atomically marks SmallScreenNoticed on id and returns
+// true only on the first call for that registered connection (#777).
+func ClaimSmallScreenNotice(id ConnectionId) bool {
+	claimed := false
+	UpdateClientSettings(id, func(cs *ClientSettings) {
+		if !cs.SmallScreenNoticed {
+			cs.SmallScreenNoticed = true
+			claimed = true
+		}
+	})
+	return claimed
 }
 
 func (c ClientSettings) IsMsp() bool {

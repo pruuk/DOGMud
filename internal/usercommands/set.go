@@ -65,6 +65,8 @@ func Set(rest string, user *users.UserRecord, room *rooms.Room, flags events.Eve
 		return cmdSetLineWidth(user, args)
 	case `pagesize`:
 		return cmdSetPageSize(user, args)
+	case `brief`:
+		return cmdSetBrief(user, args)
 	case `combatverbosity`:
 		return cmdSetCombatVerbosity(user, args)
 	default:
@@ -171,7 +173,8 @@ func displaySetStatus(user *users.UserRecord) {
 	row(`wimpy`, fmt.Sprintf(`%d%%`, currentWimpy.(int)))
 
 	row(`submission`, fmt.Sprintf(`<ansi fg="green">%s</ansi>`, user.Character.SubmissionPolicy))
-	row(`combatverbosity`, fmt.Sprintf(`<ansi fg="green">%s</ansi>`, user.GetCombatVerbosity().String()))
+	row(`brief`, fmt.Sprintf(`<ansi fg="green">%s</ansi>`, user.BriefModeLabel()))
+	row(`combatverbosity`, fmt.Sprintf(`<ansi fg="green">%s</ansi>`, user.CombatVerbosityLabel()))
 
 	rows = append(rows, ``, `See: <ansi fg="command">help set</ansi>`)
 	user.SendText(messaging.CategoryScreen, strings.Join(rows, "\n"))
@@ -652,25 +655,56 @@ func cmdSetPageSize(user *users.UserRecord, args []string) (bool, error) {
 	return true, nil
 }
 
-func cmdSetCombatVerbosity(user *users.UserRecord, args []string) (bool, error) {
+// cmdSetBrief handles `set brief [on|off|auto]` for user.
+func cmdSetBrief(user *users.UserRecord, args []string) (bool, error) {
 	if len(args) < 1 {
 		user.SendText(messaging.CategorySystem,
-			fmt.Sprintf("Combat verbosity is currently <ansi fg=\"yellow-bold\">%s</ansi>.", user.GetCombatVerbosity().String()))
-		user.SendText(messaging.CategorySystem, `Options: <ansi fg="command">full</ansi> (everything), <ansi fg="command">medium</ansi> (hits only), <ansi fg="command">light</ansi> (round summaries). See <ansi fg="command">help combatverbosity</ansi>.`)
+			fmt.Sprintf("Brief room mode is currently <ansi fg=\"yellow-bold\">%s</ansi>.", user.BriefModeLabel()))
+		user.SendText(messaging.CategorySystem, `Options: <ansi fg="command">on</ansi> (first sentence on revisit), <ansi fg="command">off</ansi> (always full), <ansi fg="command">auto</ansi> (brief on small screens). See <ansi fg="command">help brief</ansi>.`)
 		return true, nil
 	}
 	choice := strings.ToLower(args[0])
-	if choice != `full` && choice != `medium` && choice != `light` {
-		user.SendText(messaging.CategoryRefusal, `Combat verbosity must be <ansi fg="command">full</ansi>, <ansi fg="command">medium</ansi>, or <ansi fg="command">light</ansi>.`)
+	if choice != `on` && choice != `off` && choice != `auto` {
+		user.SendText(messaging.CategoryRefusal, `Brief mode must be <ansi fg="command">on</ansi>, <ansi fg="command">off</ansi>, or <ansi fg="command">auto</ansi>.`)
 		return true, nil
 	}
-	if choice == `full` {
-		user.CombatVerbosity = `` // empty = default = full (omitempty keeps saves clean)
+	if choice == `auto` {
+		user.BriefMode = ``
+		user.SendText(messaging.CategorySystem,
+			fmt.Sprintf("Brief room mode set to <ansi fg=\"yellow-bold\">%s</ansi>.", user.BriefModeLabel()))
+	} else {
+		user.BriefMode = choice
+		user.SendText(messaging.CategorySystem,
+			fmt.Sprintf("Brief room mode set to <ansi fg=\"yellow-bold\">%s</ansi>.", choice))
+	}
+	events.AddToQueue(events.UserSettingChanged{
+		UserId: user.UserId,
+		Name:   `brief`,
+	})
+	return true, nil
+}
+
+func cmdSetCombatVerbosity(user *users.UserRecord, args []string) (bool, error) {
+	if len(args) < 1 {
+		user.SendText(messaging.CategorySystem,
+			fmt.Sprintf("Combat verbosity is currently <ansi fg=\"yellow-bold\">%s</ansi>.", user.CombatVerbosityLabel()))
+		user.SendText(messaging.CategorySystem, `Options: <ansi fg="command">full</ansi> (everything), <ansi fg="command">medium</ansi> (hits only), <ansi fg="command">light</ansi> (round summaries), <ansi fg="command">auto</ansi> (light on small screens, full on desktop). See <ansi fg="command">help combatverbosity</ansi>.`)
+		return true, nil
+	}
+	choice := strings.ToLower(args[0])
+	if choice != `full` && choice != `medium` && choice != `light` && choice != `auto` {
+		user.SendText(messaging.CategoryRefusal, `Combat verbosity must be <ansi fg="command">full</ansi>, <ansi fg="command">medium</ansi>, <ansi fg="command">light</ansi>, or <ansi fg="command">auto</ansi>.`)
+		return true, nil
+	}
+	if choice == `auto` {
+		user.CombatVerbosity = ``
+		user.SendText(messaging.CategorySystem,
+			fmt.Sprintf("Combat verbosity set to <ansi fg=\"yellow-bold\">%s</ansi>.", user.CombatVerbosityLabel()))
 	} else {
 		user.CombatVerbosity = choice
+		user.SendText(messaging.CategorySystem,
+			fmt.Sprintf("Combat verbosity set to <ansi fg=\"yellow-bold\">%s</ansi>.", choice))
 	}
-	user.SendText(messaging.CategorySystem,
-		fmt.Sprintf("Combat verbosity set to <ansi fg=\"yellow-bold\">%s</ansi>.", choice))
 
 	events.AddToQueue(events.UserSettingChanged{
 		UserId: user.UserId,

@@ -56,7 +56,8 @@ type UserRecord struct {
 	AsciiMode       bool                  `yaml:"asciimode,omitempty"`       // Convert UTF-8 decorative chars to ASCII for legacy clients
 	LineWidth       int                   `yaml:"linewidth,omitempty"`       // Column width for line wrapping; 0 = default 80
 	PageSize        int                   `yaml:"pagesize,omitempty"`        // Lines per page of a long reply (#842): 0 follows the screen, -1 (pager.SettingOff) is off
-	CombatVerbosity string                `yaml:"combatverbosity,omitempty"` // Combat text level: ""/full, medium (hits only), light (round tally)
+	BriefMode       string                `yaml:"briefmode,omitempty"`       // Room brief mode (#777): "" (auto), "on", "off"
+	CombatVerbosity string                `yaml:"combatverbosity,omitempty"` // Combat text level: "" (auto: light on small screens, full on desktop), "full", "medium", "light"
 	EmailAddress    string                `yaml:"emailaddress,omitempty"`    // Email address (if provided)
 	TipsComplete    map[string]bool       `yaml:"tipscomplete,omitempty"`    // Tips the user has followed/completed so they can be quiet
 	EventLog        UserLog               `yaml:"-"`                         // Do not retain in user file (for now)
@@ -690,14 +691,79 @@ func (u *UserRecord) GetLineWidth() int {
 	return u.LineWidth
 }
 
-// GetCombatVerbosity returns the user's combat-text verbosity, defaulting
-// to full for unset/unknown values and nil receivers. The combat round
-// hook reads this when draining attack narration.
+// IsSmallScreen reports whether u's active connection is a phone or narrow
+// screen (< connections.SmallScreenMaxWidth columns, or a phone touch deck).
+func (u *UserRecord) IsSmallScreen() bool {
+	if u == nil || u.connectionId == 0 {
+		return false
+	}
+	return connections.GetClientSettings(u.connectionId).IsSmallScreen()
+}
+
+// IsBriefAuto reports whether u's room brief mode follows the device default.
+func (u *UserRecord) IsBriefAuto() bool {
+	return u != nil && strings.TrimSpace(u.BriefMode) == ``
+}
+
+// IsBriefMode reports whether u currently receives brief (first-sentence) room
+// descriptions when revisiting previously seen rooms (#777).
+func (u *UserRecord) IsBriefMode() bool {
+	if u == nil {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(u.BriefMode)) {
+	case `on`:
+		return true
+	case `off`:
+		return false
+	default:
+		return u.IsSmallScreen()
+	}
+}
+
+// BriefModeLabel returns the human-readable brief mode setting for `set`,
+// appending " (auto)" when device-driven (#777).
+func (u *UserRecord) BriefModeLabel() string {
+	state := `off`
+	if u.IsBriefMode() {
+		state = `on`
+	}
+	if u.IsBriefAuto() {
+		return state + ` (auto)`
+	}
+	return state
+}
+
+// IsCombatVerbosityAuto reports whether u's combat verbosity follows the
+// device default (#777).
+func (u *UserRecord) IsCombatVerbosityAuto() bool {
+	return u != nil && strings.TrimSpace(u.CombatVerbosity) == ``
+}
+
+// GetCombatVerbosity returns the user's effective combat-text verbosity: when
+// unset ("auto"), defaults to light on small screens and full on desktop/tablet
+// (#777). Explicit "full", "medium", or "light" overrides every device.
 func (u *UserRecord) GetCombatVerbosity() messaging.Verbosity {
 	if u == nil {
 		return messaging.VerbosityFull
 	}
+	if u.IsCombatVerbosityAuto() {
+		if u.IsSmallScreen() {
+			return messaging.VerbosityLight
+		}
+		return messaging.VerbosityFull
+	}
 	return messaging.ParseVerbosity(u.CombatVerbosity)
+}
+
+// CombatVerbosityLabel returns the human-readable combat verbosity setting for
+// `set`, appending " (auto)" when device-driven (#777).
+func (u *UserRecord) CombatVerbosityLabel() string {
+	v := u.GetCombatVerbosity().String()
+	if u.IsCombatVerbosityAuto() {
+		return v + ` (auto)`
+	}
+	return v
 }
 
 func (u *UserRecord) SendWebClientCommand(txt string) {
