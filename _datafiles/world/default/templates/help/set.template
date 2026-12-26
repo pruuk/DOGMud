@@ -29,8 +29,9 @@ There are a handful of settings you can adjust with this command, including:
   <ansi fg="command">set tinymap</ansi>
   This toggles the automatic tinymap on or off. It shows when looking at rooms.
 
-  <ansi fg="command">set tips</ansi>
-  This toggles the periodic gameplay tips on or off.
+  <ansi fg="command">set tips [on|off|auto]</ansi>
+  Controls periodic gameplay tips. Auto routes tips to the Comms tab
+  on small-screen web clients without repeating them in scrollback.
 
   <ansi fg="command">set wimpy</ansi>
   Set your wimpy percentage (See <ansi fg="command">help wimpy</ansi>)
@@ -40,8 +41,7 @@ There are a handful of settings you can adjust with this command, including:
   shows garbled characters in tables and borders, switch to ASCII.
 
   <ansi fg="command">set brief [on|off|auto]</ansi>
-  Controls brief room descriptions when walking into rooms you have
-  already seen (See <ansi fg="command">help brief</ansi>).
+  Controls brief room descriptions when walking (See <ansi fg="command">help brief</ansi>).
 
   <ansi fg="command">set combatverbosity [full|medium|light|auto]</ansi>
   Controls how detailed combat narration is. Auto uses light on small

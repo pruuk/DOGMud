@@ -379,10 +379,12 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 						fmt.Sprintf(`You <ansi fg="black-bold">sneak</ansi> %s.`, exit.DeparturePhrase(exitName)),
 					))
 			} else {
-				user.SendText(messaging.CategoryRoomExit,
-					fmt.Sprintf(string(c.ExitRoomMessageWrapper),
-						fmt.Sprintf(`You head %s.`, exit.DeparturePhrase(exitName)),
-					))
+				if !user.IsBriefMode() {
+					user.SendText(messaging.CategoryRoomExit,
+						fmt.Sprintf(string(c.ExitRoomMessageWrapper),
+							fmt.Sprintf(`You head %s.`, exit.DeparturePhrase(exitName)),
+						))
+				}
 
 				// Tell the old room they are leaving
 				if user.Character.Pet.Exists() {
@@ -643,9 +645,9 @@ func Go(rest string, user *users.UserRecord, room *rooms.Room, flags events.Even
 			handled = true
 
 			// Skip onEnter scripts when hidden — NPCs shouldn't react
-			// to a player they can't see. Show brief prose on revisits when
-			// brief mode is active, and full prose on first seen visit (#777).
-			_, _ = lookWithBrief(``, user, destRoom, events.CmdSecretly, !newlyMapped && user.IsBriefMode())
+			// to a player they can't see. Show brief prose whenever brief
+			// mode is active (#777, #782); explicit `look` shows full prose.
+			_, _ = lookWithBrief(``, user, destRoom, events.CmdSecretly, user.IsBriefMode())
 
 			if newlyMapped {
 				questengine.NotifyRoomMapped(user, destRoom.RoomId)

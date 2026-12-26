@@ -1,15 +1,14 @@
 <ansi fg="black-bold">.:</ansi> <ansi fg="magenta">Help for </ansi><ansi fg="command">brief</ansi> setting
 
-Brief room mode shortens room descriptions to their first sentence when
-you walk into a room you have already visited. Fixtures, signs, creatures,
-items on the floor, and exits are still shown.
+Brief room mode shortens room descriptions to their first sentence and
+hides movement and zone headers when you walk into a room. Fixtures,
+signs, creatures, items on the floor, and exits are still shown.
 
-Your first seen visit to any room and typing <ansi fg="command">look</ansi> always show
-the full room description.
+Typing <ansi fg="command">look</ansi> always shows the full room description and zone.
 
 <ansi fg="yellow">Usage:</ansi>
 
   <ansi fg="command">set brief</ansi>        Show your current brief mode setting.
-  <ansi fg="command">set brief on</ansi>     Always use brief descriptions on revisits.
+  <ansi fg="command">set brief on</ansi>     Always use brief descriptions when walking.
   <ansi fg="command">set brief off</ansi>    Always show full room descriptions.
   <ansi fg="command">set brief auto</ansi>   Use brief mode on small screens and full on desktop.

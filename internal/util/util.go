@@ -1446,6 +1446,8 @@ var unicodeToAscii = map[rune]string{
 	// Map / directional
 	'▲': "^", '▼': "v", '△': "^", '▽': "v",
 	'≈': "~", '⌂': "#", '◆': "*", '●': "o", '○': "o",
+	// Narrow-prompt vital pips (#782): 4 distinct 1-col ASCII forms, none colliding with ':' (reserved marker).
+	'◕': "O", '◐': "/", '◔': ".",
 	// Map markers that carry meaning (#253 follow-up): one letter each, so a
 	// cell keeps its width. P and K, not @ and L: @ is You and L is the
 	// Loom's room symbol (owner call 2026-10-10).

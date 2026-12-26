@@ -92,8 +92,9 @@ type UserRecord struct {
     ScreenReader    bool                  // Accessibility mode
     AsciiMode       bool                  // Convert UTF-8 decorative chars to ASCII for legacy clients
     LineWidth       int                   // Column width for line wrapping; 0 = default 80
-    BriefMode       string                // Room brief mode (#777): "" (auto: on for small screens), "on", "off"
+    BriefMode       string                // Room brief mode (#777, #782): "" (auto: on for small screens), "on", "off"
     CombatVerbosity string                // Combat text level: "" (auto: light on small screens, full on desktop), "full", "medium", "light"
+    // Small-screen helpers (#782): IsCompactSmallScreenWeb(), IsTipsAuto(), TipsInScrollback(), TipsInComms(), TipsLabel(); narrow non-SR prompts render single-glyph colored pips via renderVitalPip/vitalPoolState/vitalTier.
     EmailAddress    string                // Contact email (optional)
     TipsComplete    map[string]bool       // Tutorial completion tracking
 

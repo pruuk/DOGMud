@@ -42,7 +42,7 @@ func Set(rest string, user *users.UserRecord, room *rooms.Room, flags events.Eve
 	case `tinymap`:
 		return cmdSetToggle(user, `tinymap`, `Tinymap`, true)
 	case `tips`, `hints`: // `hints` kept as an alias: the setting was renamed in 0.18.0
-		return cmdSetToggle(user, `tips`, `Tips`, true)
+		return cmdSetTips(user, args)
 	case `screenreader`:
 		return cmdSetScreenReader(user, args)
 	case `followers`:
@@ -151,7 +151,11 @@ func displaySetStatus(user *users.UserRecord) {
 	boolSetting(`auction`)
 	boolSetting(`shortadjectives`)
 	boolSetting(`tinymap`)
-	boolSetting(`tips`)
+	tipsColor := `green`
+	if !user.TipsInComms() {
+		tipsColor = `red`
+	}
+	row(`tips`, fmt.Sprintf(`<ansi fg="%s">%s</ansi>`, tipsColor, user.TipsLabel()))
 	row(`followers`, onOff(!user.Character.FollowersAreOff()))
 
 	currentPrompt := user.GetConfigOption(`prompt`)
@@ -655,12 +659,51 @@ func cmdSetPageSize(user *users.UserRecord, args []string) (bool, error) {
 	return true, nil
 }
 
+// cmdSetTips handles `set tips [on|off|auto]` (or bare toggle) for user (#782).
+func cmdSetTips(user *users.UserRecord, args []string) (bool, error) {
+	if len(args) < 1 {
+		next := !user.TipsInScrollback()
+		user.SetConfigOption(`tips`, next)
+		if next {
+			user.SendText(messaging.CategorySystem, `Tips turned <ansi fg="green">ON</ansi>.`)
+		} else {
+			user.SendText(messaging.CategorySystem, `Tips turned <ansi fg="red">OFF</ansi>.`)
+		}
+		events.AddToQueue(events.UserSettingChanged{
+			UserId: user.UserId,
+			Name:   `tips`,
+		})
+		return true, nil
+	}
+	choice := strings.ToLower(args[0])
+	switch choice {
+	case `on`:
+		user.SetConfigOption(`tips`, true)
+		user.SendText(messaging.CategorySystem, `Tips set to <ansi fg="yellow-bold">on</ansi>.`)
+	case `off`:
+		user.SetConfigOption(`tips`, false)
+		user.SendText(messaging.CategorySystem, `Tips set to <ansi fg="yellow-bold">off</ansi>.`)
+	case `auto`:
+		user.SetConfigOption(`tips`, nil)
+		user.SendText(messaging.CategorySystem,
+			fmt.Sprintf(`Tips set to <ansi fg="yellow-bold">%s</ansi>.`, user.TipsLabel()))
+	default:
+		user.SendText(messaging.CategoryRefusal, `Tips must be <ansi fg="command">on</ansi>, <ansi fg="command">off</ansi>, or <ansi fg="command">auto</ansi>.`)
+		return true, nil
+	}
+	events.AddToQueue(events.UserSettingChanged{
+		UserId: user.UserId,
+		Name:   `tips`,
+	})
+	return true, nil
+}
+
 // cmdSetBrief handles `set brief [on|off|auto]` for user.
 func cmdSetBrief(user *users.UserRecord, args []string) (bool, error) {
 	if len(args) < 1 {
 		user.SendText(messaging.CategorySystem,
 			fmt.Sprintf("Brief room mode is currently <ansi fg=\"yellow-bold\">%s</ansi>.", user.BriefModeLabel()))
-		user.SendText(messaging.CategorySystem, `Options: <ansi fg="command">on</ansi> (first sentence on revisit), <ansi fg="command">off</ansi> (always full), <ansi fg="command">auto</ansi> (brief on small screens). See <ansi fg="command">help brief</ansi>.`)
+		user.SendText(messaging.CategorySystem, `Options: <ansi fg="command">on</ansi> (first sentence when walking), <ansi fg="command">off</ansi> (always full), <ansi fg="command">auto</ansi> (brief on small screens). See <ansi fg="command">help brief</ansi>.`)
 		return true, nil
 	}
 	choice := strings.ToLower(args[0])

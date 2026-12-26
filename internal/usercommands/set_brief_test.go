@@ -66,4 +66,51 @@ func TestSetBriefAndCombatVerbosityAuto(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, handled)
 	require.Empty(t, user.CombatVerbosity)
+
+	// Device-aware set tips (#782): starts as comms only (auto) on phone web.
+	require.Equal(t, `comms only (auto)`, user.TipsLabel())
+
+	// Bare `set tips` toggles based on !TipsInScrollback() -> explicit ON on phone.
+	handled, err = Set(`tips`, user, room, 0)
+	require.NoError(t, err)
+	require.True(t, handled)
+	require.Equal(t, `on`, user.TipsLabel())
+	require.True(t, user.TipsInScrollback())
+
+	// Bare `set tips` again toggles to explicit OFF.
+	handled, err = Set(`tips`, user, room, 0)
+	require.NoError(t, err)
+	require.True(t, handled)
+	require.Equal(t, `off`, user.TipsLabel())
+	require.False(t, user.TipsInComms())
+
+	// `set tips auto` restores device-aware auto.
+	handled, err = Set(`tips auto`, user, room, 0)
+	require.NoError(t, err)
+	require.True(t, handled)
+	require.True(t, user.IsTipsAuto())
+	require.Equal(t, `comms only (auto)`, user.TipsLabel())
+
+	// Invalid arg does not mutate.
+	handled, err = Set(`tips banana`, user, room, 0)
+	require.NoError(t, err)
+	require.True(t, handled)
+	require.True(t, user.IsTipsAuto())
+
+	// Bare `set` status output displays TipsLabel().
+	events.DrainQueuedMessagesForTest(user.UserId)
+	handled, err = Set(``, user, room, 0)
+	require.NoError(t, err)
+	require.True(t, handled)
+	require.Contains(t, drainedText(user), `comms only (auto)`)
+
+	// On desktop (80 cols), bare `set tips` from `on (auto)` toggles to explicit `off`.
+	connections.UpdateClientSettings(phoneConn, func(cs *connections.ClientSettings) {
+		cs.Display.ScreenWidth = 80
+	})
+	require.Equal(t, `on (auto)`, user.TipsLabel())
+	handled, err = Set(`tips`, user, room, 0)
+	require.NoError(t, err)
+	require.True(t, handled)
+	require.Equal(t, `off`, user.TipsLabel())
 }

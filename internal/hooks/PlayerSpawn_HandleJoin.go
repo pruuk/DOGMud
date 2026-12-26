@@ -2,6 +2,7 @@ package hooks
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/behaviortree"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
@@ -238,6 +239,46 @@ func emitFirstSpawnMobEvents(user *users.UserRecord, room *rooms.Room) {
 	}
 }
 
+// normalizeLoginCmd collapses case and internal whitespace for login command
+// matching (e.g. "  Inbox   Check " -> "inbox check").
+func normalizeLoginCmd(raw string) string {
+	return strings.Join(strings.Fields(strings.ToLower(raw)), ` `)
+}
+
+// filterLoginCommands trims redundant login commands (online, zero-unread
+// inbox check, and orphaned print spacers) for compact small-screen web
+// sessions while leaving desktop, telnet, and screen-reader logins intact (#782).
+func filterLoginCommands(cmds []string, compactWeb bool, unreadMail int) []string {
+	if !compactWeb {
+		return cmds
+	}
+	out := make([]string, 0, len(cmds))
+	justSkipped := false
+	for _, raw := range cmds {
+		norm := normalizeLoginCmd(raw)
+		if norm == `online` || (norm == `inbox check` && unreadMail == 0) {
+			if len(out) > 0 && normalizeLoginCmd(out[len(out)-1]) == `print` {
+				out = out[:len(out)-1]
+			}
+			justSkipped = true
+			continue
+		}
+		if norm == `print` {
+			if justSkipped || len(out) == 0 || normalizeLoginCmd(out[len(out)-1]) == `print` {
+				continue
+			}
+			out = append(out, raw)
+			continue
+		}
+		justSkipped = false
+		out = append(out, raw)
+	}
+	for len(out) > 0 && normalizeLoginCmd(out[len(out)-1]) == `print` {
+		out = out[:len(out)-1]
+	}
+	return out
+}
+
 func HandleJoin(e events.Event) events.ListenerReturn {
 
 	evt, typeOk := e.(events.PlayerSpawn)
@@ -309,7 +350,11 @@ func HandleJoin(e events.Event) events.ListenerReturn {
 		user.SendText(messaging.CategoryRefusal, `<ansi fg="alert-5">You must change your password before doing anything else.</ansi>`)
 		user.SendText(messaging.CategoryRefusal, `<ansi fg="yellow">Type <ansi fg="yellow-bold">password</ansi> to set a new password.</ansi>`)
 	} else {
-		loginCmds := configs.GetConfig().Server.OnLoginCommands
+		loginCmds := filterLoginCommands(
+			[]string(configs.GetConfig().Server.OnLoginCommands),
+			user.IsCompactSmallScreenWeb(),
+			user.Inbox.CountUnread(),
+		)
 		if len(loginCmds) > 0 {
 
 			for _, cmd := range loginCmds {

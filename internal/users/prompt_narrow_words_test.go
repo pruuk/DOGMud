@@ -1,7 +1,6 @@
 package users
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
@@ -11,16 +10,28 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Owner ruling, 2026-11-26 (Malia's Galaxy S21 check): a prompt whose
-// health, stamina and conviction bars would make it wider than the player's
-// screen is drawn with the words a screen reader account hears instead
-// (vitalWord), below 80 columns only. An 80 column (desktop) screen keeps
-// the bars even when the prompt wraps. A go-ahead client and an AI port
-// connection keep the prompt whole and unchanged, bars and all. A screen
-// reader account hears words at any width.
+// Owner ruling, 2026-12-26 (#782, superseding 2026-11-26 word fallback): a
+// prompt whose health, stamina and conviction bars would make it wider than
+// the player's screen is drawn with single-glyph colored pips (renderVitalPip)
+// below 80 columns only. An 80 column (desktop) screen keeps the bars even
+// when the prompt wraps. A go-ahead client and an AI port connection keep the
+// prompt whole and unchanged, bars and all. A screen reader account still hears
+// words (vitalWord) at any width.
 
 // barGlyphs are the three glyphs renderVitalBar draws.
 var barGlyphs = []string{`█`, `░`, `▒`}
+
+// requirePips checks that prompt uses pip glyphs (no bars, no word fallback).
+func requirePips(t *testing.T, prompt string, glyphs ...string) {
+	t.Helper()
+	shown := promptVisible(prompt)
+	for _, g := range barGlyphs {
+		require.NotContains(t, shown, g, "no bar glyph in %q", shown)
+	}
+	for _, g := range glyphs {
+		require.Contains(t, shown, g, "the pip form shows %q: %q", g, shown)
+	}
+}
 
 func requireBars(t *testing.T, prompt string) {
 	t.Helper()
@@ -65,9 +76,8 @@ func TestCommandPromptBody_DefaultPromptWordsWhenTheBarsDoNotFit(t *testing.T) {
 		require.Equal(t, width, u.WrapWidth())
 		got := u.CommandPromptBody()
 		t.Logf("at %d: %q", width, promptVisible(got))
-		requireWords(t, got, `unhurt`, `fresh`, `strong`)
-		require.Equal(t, strings.Fields(promptVisible(wordForm(u, tmpl))), strings.Fields(promptVisible(got)),
-			"at %d the prompt is the word form", width)
+		requirePips(t, got, `●`)
+		require.NotContains(t, got, "\n", "pip prompt fits one line at %d cols", width)
 	}
 }
 
@@ -91,7 +101,7 @@ func TestCommandPromptBody_NarrowScreenKeepsBarsThatFit(t *testing.T) {
 	require.Equal(t, bars, got, "at %d columns the bars fit and are unchanged", exact)
 
 	u.LineWidth = exact - 1
-	requireWords(t, u.CommandPromptBody(), `unhurt`)
+	requirePips(t, u.CommandPromptBody(), `●`)
 }
 
 // The shipped fight prompt: bars at 80 when it fits, words at 38, the
@@ -122,14 +132,15 @@ func TestCommandPromptBody_FightPromptWordsWhenTheBarsDoNotFit(t *testing.T) {
 	require.Contains(t, at80, "\n", "the bar form wraps at 80")
 	require.Contains(t, promptVisible(at80), `Thp:`, "the tank block shows with its bar")
 
-	// At 79 the word form itself is a column too wide, so it wraps too.
+	// At 79 the bar form overflows, so it switches to pips (which fits 1 line!).
 	fx.player.LineWidth = 79
-	requireWords(t, fx.player.CommandPromptBody(), `unhurt`, `Thp:badly`)
+	requirePips(t, fx.player.CommandPromptBody(), `●`, `◐`)
 
 	fx.player.LineWidth = 38
 	got := fx.player.CommandPromptBody()
 	t.Logf("at 38: %q", promptVisible(got))
-	requireWords(t, got, `unhurt`, `fresh`, `strong`, `Thp:badly hurt`)
+	requirePips(t, got, `●`, `◐`)
+	require.NotContains(t, promptVisible(got), `Thp:`)
 }
 
 // A screen reader account hears words at any width, 80 included.
@@ -172,18 +183,19 @@ func TestCommandPromptBody_GoAheadAndAIPortKeepTheBarsWhole(t *testing.T) {
 	require.Equal(t, ai.ProcessPromptString(tmpl), ai.CommandPromptBody(),
 		"an AI port connection gets the bar form whole")
 
-	// The same human connection without the go-ahead gets words, so the
+	// The same human connection without the go-ahead gets pips, so the
 	// test can fail.
 	connections.UpdateClientSettings(goAheadConn, func(cs *connections.ClientSettings) { cs.SendTelnetGoAhead = false })
-	requireWords(t, ga.CommandPromptBody(), `unhurt`)
+	requirePips(t, ga.CommandPromptBody(), `●`)
 }
 
-// When even the word form does not fit (30 columns, the longest words), it
-// still wraps between words.
+// When a screen reader account's word form does not fit (30 columns, the
+// longest words), it still wraps between words.
 func TestCommandPromptBody_WordFormWrapsBetweenWords(t *testing.T) {
 	yamlPrompt, _ := shippedTextFormats(t)
 	tmpl := util.ConvertColorShortTags(yamlPrompt)
 	u := NewTestUser(7125, "worst", "Worsta", 0)
+	u.ScreenReader = true
 	u.SetConfigOption(`prompt-compiled`, tmpl)
 	u.Character.Health = 5
 	u.Character.Stamina = 0

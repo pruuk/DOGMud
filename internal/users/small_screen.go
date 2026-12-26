@@ -13,7 +13,7 @@ func (u *UserRecord) MaybeSendSmallScreenNotice() bool {
 	if u == nil || u.UserId == 0 || !u.IsSmallScreen() {
 		return false
 	}
-	briefAuto := u.IsBriefAuto()
+	briefAuto := u.IsBriefAuto() && u.IsBriefMode()
 	combatAuto := u.IsCombatVerbosityAuto()
 	if !briefAuto && !combatAuto {
 		return false
@@ -26,7 +26,7 @@ func (u *UserRecord) MaybeSendSmallScreenNotice() bool {
 		u.SendText(messaging.CategorySystem, `Small screen: brief room descriptions and light combat text are active.`)
 		u.SendText(messaging.CategorySystem, `Type look for full rooms, or set brief / set combatverbosity to change.`)
 	case briefAuto:
-		u.SendText(messaging.CategorySystem, `Small screen: brief room descriptions are active on revisits.`)
+		u.SendText(messaging.CategorySystem, `Small screen: brief room descriptions are active when walking.`)
 		u.SendText(messaging.CategorySystem, `Type look for full rooms, or set brief off to always show full rooms.`)
 	case combatAuto:
 		u.SendText(messaging.CategorySystem, `Small screen: light combat text is active.`)

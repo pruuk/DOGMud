@@ -50,14 +50,19 @@ func TestGo_FirstVisitFullRevisitBriefAndExplicitLookFull(t *testing.T) {
 	user.BriefMode = `on`
 	delete(user.Character.VisitedRooms, dest.Zone)
 
-	// 1. First visit to dest: full prose even with brief mode active.
+	// 1. First visit to dest: brief prose, omits Zone and "You head ...", AND still marks room mapped (#782).
 	events.DrainQueuedMessagesForTest(user.UserId)
 	handled, err := Go(dir, user, start, 0)
 	require.NoError(t, err)
 	require.True(t, handled)
 	out := drainedText(user)
 	require.Contains(t, out, `North sentence one.`)
-	require.Contains(t, out, `North sentence two should hide in brief.`, "first seen visit shows full prose")
+	require.NotContains(t, out, `North sentence two should hide in brief.`, "first visit shows brief prose when brief mode is active")
+	require.NotContains(t, out, `You head `, "brief walking omits 'You head ...' chrome")
+	if dest.Zone != `` {
+		require.NotContains(t, out, `[`+dest.Zone+`]`, "brief walking omits [Zone] title suffix")
+	}
+	require.True(t, user.Character.HasVisitedRoom(dest.Zone, dest.RoomId), "first visit still marks room mapped")
 
 	// Step back to start.
 	handled, err = Go(backDir, user, dest, 0)
@@ -65,22 +70,26 @@ func TestGo_FirstVisitFullRevisitBriefAndExplicitLookFull(t *testing.T) {
 	require.True(t, handled)
 	events.DrainQueuedMessagesForTest(user.UserId)
 
-	// 2. Revisit to dest: brief (first sentence only).
+	// 2. Revisit to dest: brief (first sentence only), still omits "You head ...".
 	handled, err = Go(dir, user, start, 0)
 	require.NoError(t, err)
 	require.True(t, handled)
 	out = drainedText(user)
 	require.Contains(t, out, `North sentence one.`)
 	require.NotContains(t, out, `North sentence two should hide in brief.`, "revisit shows brief first sentence only")
+	require.NotContains(t, out, `You head `, "brief revisit omits 'You head ...' chrome")
 
-	// 3. Explicit Look always shows full prose.
+	// 3. Explicit Look always shows full prose and [Zone].
 	handled, err = Look(``, user, dest, 0)
 	require.NoError(t, err)
 	require.True(t, handled)
 	out = drainedText(user)
 	require.Contains(t, out, `North sentence two should hide in brief.`, "explicit look always shows full prose")
+	if dest.Zone != `` {
+		require.Contains(t, out, `[`+dest.Zone+`]`, "explicit look keeps [Zone]")
+	}
 
-	// 4. Explicit `brief off` shows full prose on revisit.
+	// 4. Explicit `brief off` shows full prose, "You head ...", and [Zone] on walking.
 	user.BriefMode = `off`
 	handled, err = Go(backDir, user, dest, 0)
 	require.NoError(t, err)
@@ -90,7 +99,11 @@ func TestGo_FirstVisitFullRevisitBriefAndExplicitLookFull(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, handled)
 	out = drainedText(user)
-	require.Contains(t, out, `North sentence two should hide in brief.`, "brief off shows full prose on revisit")
+	require.Contains(t, out, `North sentence two should hide in brief.`, "brief off shows full prose on walk")
+	require.Contains(t, out, `You head `, "brief off restores 'You head ...' chrome")
+	if dest.Zone != `` {
+		require.Contains(t, out, `[`+dest.Zone+`]`, "brief off restores [Zone]")
+	}
 }
 
 func TestGo_DarkRevisitStillShowsDarkRefusal(t *testing.T) {
