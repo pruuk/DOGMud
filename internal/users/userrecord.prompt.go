@@ -108,8 +108,11 @@ var vitalWords = map[string][4]string{
 type promptVitalStyle uint8
 
 const (
+	// promptVitalBars renders 10-block vital bars (desktop, Go-Ahead, AI, wide-enough screens).
 	promptVitalBars promptVitalStyle = iota
+	// promptVitalWords renders screen-reader vital words (unhurt/fresh/strong).
 	promptVitalWords
+	// promptVitalPips renders single-column colored vital pips on narrow non-SR screens (#782).
 	promptVitalPips
 )
 
