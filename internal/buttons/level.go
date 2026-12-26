@@ -9,9 +9,12 @@ import (
 
 // OpenResult answers one Char.Button.Open: a Level to send, or Reset when
 // the level asked for no longer applies, so the client goes back to the top
-// level (P2 to P4).
+// level (P2 to P4). Line, when non-empty on a non-Reset result, is a typed
+// command to run alongside opening the level (e.g. Shop > List running "list"
+// while opening Shop > Buy, #1102).
 type OpenResult struct {
 	Level Level
+	Line  string
 	Reset bool
 }
 
@@ -30,6 +33,7 @@ func Open(ctx *Context, id string, seq int, long bool) OpenResult {
 	}
 	e := lookup(ctx.User.UserId, id)
 	var d Descriptor
+	var openLine string
 	switch e.kind {
 	case entryRole, entryShortcut:
 		face, ok := currentFace(ctx, e)
@@ -45,6 +49,9 @@ func Open(ctx *Context, id string, seq int, long bool) OpenResult {
 		if d, ok = openItem(e.level.desc, e.item, long); !ok {
 			return resetResult()
 		}
+		if (!long || e.item.LongSub == ``) && e.item.Opens && e.item.Line != `` {
+			openLine = e.item.Line
+		}
 	case entryWide:
 		root, it, ok := wideResolve(ctx, e.key)
 		if !ok {
@@ -52,6 +59,9 @@ func Open(ctx *Context, id string, seq int, long bool) OpenResult {
 		}
 		if d, ok = openItem(root, it, long); !ok {
 			return resetResult()
+		}
+		if (!long || it.LongSub == ``) && it.Opens && it.Line != `` {
+			openLine = it.Line
 		}
 		d.TopDepth = len(d.Path)
 	case entryBack:
@@ -69,7 +79,11 @@ func Open(ctx *Context, id string, seq int, long bool) OpenResult {
 	if d.depth() > d.allowedDepth() {
 		return resetResult()
 	}
-	return buildLevel(ctx, d, seq, id)
+	res := buildLevel(ctx, d, seq, id)
+	if !res.Reset {
+		res.Line = openLine
+	}
+	return res
 }
 
 // openItem resolves the child Descriptor that pressing it in base opens,
@@ -198,6 +212,10 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 	if lf.Step != `` && len(d.Path) > 0 && d.Path[len(d.Path)-1] != lf.Step {
 		d.Path = slices.Clone(d.Path)
 		d.Path[len(d.Path)-1] = lf.Step
+	}
+	if lf.Title != `` && len(d.Titles) > 0 && d.Titles[len(d.Titles)-1] != lf.Title {
+		d.Titles = slices.Clone(d.Titles)
+		d.Titles[len(d.Titles)-1] = lf.Title
 	}
 	up, hasBack := backOf(ctx, d)
 	if ctx.ScreenReader {

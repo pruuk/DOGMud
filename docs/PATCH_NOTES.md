@@ -1,5 +1,11 @@
 # DOGMud Patch Notes
 
+## 2026-12-26 (touch shop list)
+
+- Tapping Interact > Shop > List when a merchant has items in stock now runs
+  list and opens the Shop > Buy menu right away so you can see prices and
+  start buying without reopening the shop menu.
+
 ## 2026-12-24 (touch shop buying)
 
 - Touch controls Interact > Shop > Buy now stays open after each purchase so

@@ -487,3 +487,45 @@ func TestReset_ExpiresTheOpenLevel(t *testing.T) {
 		})
 	}
 }
+
+// #1102: an opening item that also carries a Line (e.g. Shop > List opening
+// Shop > Buy while running "list") sends Char.Button.Level and queues the
+// command on open.
+func TestOpenButton_QueuesLineAlongsideLevel(t *testing.T) {
+	if util.GetTurnCount() == 0 {
+		util.IncrementTurnCount()
+	}
+	viewer, _ := deckViewer(t, 60)
+	t.Cleanup(buttons.RegisterForTest(buttons.FuncProvider{
+		SlotName: buttons.RoleInteract,
+		FaceFunc: func(*buttons.Context) (buttons.Face, bool) {
+			return buttons.Face{Label: "Interact", Opens: true}, true
+		},
+		LevelFunc: func(_ *buttons.Context, d buttons.Descriptor) (buttons.LevelFace, bool) {
+			if len(d.Path) == 0 {
+				return buttons.LevelFace{Items: []buttons.Item{
+					{Key: "list", Label: "List", Opens: true, Sub: "buy", Line: "list"},
+				}}, true
+			}
+			if len(d.Path) == 1 && d.Path[0] == "buy" {
+				return buttons.LevelFace{Stay: true, Title: "Buy", Items: []buttons.Item{
+					{Key: "item:1", Label: "Sword", Line: "buy sword"},
+				}}, true
+			}
+			return buttons.LevelFace{}, false
+		},
+	}))
+
+	openButton(viewer, buttons.RoleId(viewer.UserId, buttons.RoleInteract), 1, false)
+	lvl1 := drainFrames(viewer.UserId)[`Char.Button.Level`][0].(buttons.Level)
+	require.Len(t, lvl1.Items, 1)
+	require.Empty(t, queuedInputs(viewer.UserId), "plain Open queues no command")
+
+	openButton(viewer, lvl1.Items[0].Id, 2, false)
+	frames := drainFrames(viewer.UserId)[`Char.Button.Level`]
+	require.Len(t, frames, 1, "opened Buy level was sent")
+	require.True(t, frames[0].(buttons.Level).Stay)
+	got := queuedInputs(viewer.UserId)
+	require.Len(t, got, 1, "List's Line was queued alongside opening Buy")
+	require.Equal(t, "list", got[0].InputText)
+}

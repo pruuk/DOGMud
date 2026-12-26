@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/GoMudEngine/GoMud/internal/buttons"
+	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/refusal"
@@ -205,7 +206,13 @@ func openButton(u *users.UserRecord, id string, seq int, long bool) {
 	// top it builds runs at the top site (buttonsUpdateHandler).
 	answered := false
 	containButtons(u.UserId, buttonsSiteOpen(u.UserId, id), func() {
-		sendLevel(u, buttons.Open(buttons.NewContext(u, room), id, seq, long))
+		res := buttons.Open(buttons.NewContext(u, room), id, seq, long)
+		sendLevel(u, res)
+		if !res.Reset && res.Line != `` && u.GetPrompt() == nil {
+			if cd := connections.Get(u.ConnectionId()); cd == nil || !cd.AIRateLimited() {
+				u.CommandFlagged(res.Line, events.CmdTyped|events.CmdFromClient|events.CmdButton)
+			}
+		}
 		answered = true
 	})
 	if !answered {

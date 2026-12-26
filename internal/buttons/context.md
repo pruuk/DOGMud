@@ -236,7 +236,10 @@ still here and seen at the sight the action needs (`ctx.Visible().Sees`),
 and answer ok false otherwise, which `Press` turns into a stale press.
 `Face` is what a cell shows (a shortcut's `Key` names its content; `Dim`
 never reads per-round busy state, P19; `Warn` becomes the Button's warn);
-`LevelFace{Items, Stay}` is a level;
+`LevelFace{Items, Stay, Step, Title}` is a level (`Title` optionally sets
+the canonical Back label when more than one button opens the same level,
+`#1102`; an opening item with `Line` also returns `OpenResult.Line` so the
+caller can queue that command alongside opening the level);
 `Item` is one level button bound to `Ref` at `Need` (`messaging.SightFull`
 for a named-only action such as Talk). An item brought forward (`Home` is
 `HomeShortcut`, P11) names its `Kind` from `ShortcutKinds` (D7's Hint item is
