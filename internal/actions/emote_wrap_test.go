@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/messaging"
-	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 var emoteWrapTags = regexp.MustCompile(`<[^>]*>`)
@@ -95,7 +94,7 @@ func TestMobEmote_WrapsOnceAtTheReadersWidth(t *testing.T) {
 // formatter ever wraps again, the test above sees this output.
 func TestMobEmote_DoubleWrapPathIsCaught(t *testing.T) {
 	doubleWrapped := func(emote string) string {
-		return util.SplitStringNL(FormatMobEmoteText("Sly Tam", emote), 80)
+		return strings.ReplaceAll(messaging.WrapAnsi(FormatMobEmoteText("Sly Tam", emote), 80), "\n", "\r\n")
 	}
 	for _, width := range []int{80, 60} {
 		for _, emote := range longMobEmotes {

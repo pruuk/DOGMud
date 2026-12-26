@@ -7,7 +7,7 @@
     {{ if not .Anonymous -}}Owner:       <ansi fg="username">{{- .SellerName }}</ansi>
     {{ end -}}
     Item:        <ansi fg="item">{{ .ItemData.NameComplex }}</ansi>
-    Description: <ansi fg="itemdesc">{{ splitstring .ItemData.GetSpec.Description 60 "                 " }}</ansi>
+    Description: <ansi fg="itemdesc">{{ wraptext .ItemData.GetSpec.Description 60 "                 " }}</ansi>
 
     Highest Bid: {{ if lt .HighestBid 1 }}none{{ else }}<ansi fg="gold">{{ .HighestBid }} gold</ansi>{{ if not .Anonymous }} by <ansi fg="username">{{ .HighestBidderName }}</ansi>{{ end }}{{ end }}
     {{ if lt .HighestBid 1 }}Minimum Bid: <ansi fg="gold">{{ .MinimumBid }} gold</ansi>

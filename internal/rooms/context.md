@@ -273,28 +273,13 @@ The `internal/rooms` package is the core world management system for GoMud, hand
   `tools/noun_tag_convert` share).
   `ColourTags(text)` is the one reading of an `<ansi ...>` open tag and its
   fg value, attributes in any order: the finder blocks a kept one through
-  its close, and the label guard fails any other in room text. `BalanceNounTags` then closes a noun tag the wrap split at the
-  line's end and reopens it on the next line, so every line holds whole
-  tags before any modifier colour pattern (which leaves whole tags alone)
-  and before the minimap joins the line: nouns stay highlighted under a
-  recolour (wildfire), inside a coloured modifier, and never rewrite a map
-  tag's attribute (#455). Before the wrap, `HoldNounContractions` moves a
-  noun's close tag past a contraction straight after it ("lake's"), which
-  `util.SplitString` would otherwise break as "lake'" and "s", or past a
-  run of spaces and punctuation it glues to the word unlit ("saplings (",
-  room 4160), and
-  `ReleaseNounContractions` puts it back after (trimming a held run's
-  trailing space only at a fold, never at a paragraph's end, as
-  `util.SplitString` does; `WrapLitText` wraps each paragraph on its own so
-  release knows the last line), so lighting never moves a
-  fold (`TestShippedRooms_LitDescriptionsWrapAsUnlit` holds it over the
-  shipped rooms). `WrapLitText(text, width)` is the one chain (hold,
-  `util.SplitString`, release, balance) for any lit text:
-  `wrapDescriptionParts` and look's noun and item texts call it, and the
-  one-wrapper guard allows it by name (owner 2026-12-08, "yes, please do").
-  It and all three helpers go when #1012 folds `util.SplitString` into
-  `messaging.WrapAnsi`, which reopens tags itself; #1012 checks that
-  `WrapAnsi` keeps such a contraction whole.
+  its close, and the label guard fails any other in room text.
+  `wrapDescriptionParts` wraps lit text directly through `messaging.WrapAnsi`
+  (`#1012`), which closes and reopens open tags across folds and keeps
+  contractions and accented words whole so lighting never moves a fold
+  (`TestShippedRooms_LitDescriptionsWrapAsUnlit` holds it over the shipped
+  rooms). Every line therefore holds whole tags before any modifier colour
+  pattern and before the minimap joins the line.
 - **Naming in full**: `NameForm(s)` is the one form two names are compared
   in when a player names a thing in full: `items.NameWithoutArticle`, then
   `util.NounNameForm` (lower case, hyphen as space, one space, apostrophes
@@ -934,7 +919,7 @@ When writing hidden noun descriptions:
 | `light_trim.go` | `Room.TrimLightFor` (lighting plan 5a, darkness 5d): trims an arrival's adjustable lights and darknesses to their eyes; called from `MoveToRoom` and `AddMob` only |
 | `save_and_load.go` | Room YAML + instance-save persistence, `restoreSkipTaggedFields` |
 | `prose_wrap.go` | Re-folds long prose into wrapped `>` block scalars on template save; `WrapProse` and `ProseWrapWidth` exported for `tools/noun_tag_convert` |
-| `noun_find.go` | The noun finder and one highlighter (3n): `FindNounSpans`, `HighlightNouns`, `HighlightItemNouns`, `Room.HighlightText`, `Room.PlacedNouns`, `NameForm`, `NamedExactly`, `NounWithThe`/`NounWithTheLit`, `KeptRoomTextTags`, `ColourTags`, and the lit-text wrap chain (`WrapLitText`, `HoldNounContractions`, `ReleaseNounContractions`, `BalanceNounTags`) |
+| `noun_find.go` | The noun finder and one highlighter (3n): `FindNounSpans`, `HighlightNouns`, `HighlightItemNouns`, `Room.HighlightText`, `Room.PlacedNouns`, `NameForm`, `NamedExactly`, `NounWithThe`/`NounWithTheLit`, `KeptRoomTextTags`, `ColourTags` |
 | `noun_order.go` | The deck's nouns and look's steps before them (3n): `NounReadingOrder`, `NounButtonText`, `TrimLookFiller`, `LookObjectBeforeNouns`, `NounShadowed`, `LookObjectOfKey`, `NounLeftOffDeck`, `NounStandsForCreature`, `SpawnedMobNames` |
 | `roomdetails.go` | Assembled per-look detail payload |
 | `known_exits.go` | `KnownExits` and the known-exit filters: the one rule for the exits a character knows (#781) |

@@ -34,9 +34,8 @@ import (
 // wrapWidthFuncs names every function that wraps text for a reader, and which
 // argument is the width.
 var wrapWidthFuncs = map[string]int{
-	"SplitString":          1,
-	"SplitStringNL":        1,
 	"WrapAnsi":             1,
+	"WrapAnsiPrefix":       1,
 	"wrap":                 1, // internal/menu and internal/messaging
 	"wrapPrompt":           1, // internal/usercommands/set.go
 	"wrapDescriptionParts": 1, // internal/rooms/roomdetails.go
@@ -469,20 +468,20 @@ func TestWrapWidthGuard_CanFail(t *testing.T) {
 		body string
 		want []string
 	}{
-		{"literal", `func f(s string) { util.SplitStringNL(s, 80) }`, []string{"80"}},
+		{"literal", `func f(s string) { messaging.WrapAnsiPrefix(s, 80, "") }`, []string{"80"}},
 		{"WrapAnsi literal", `func f(s string) { messaging.WrapAnsi(s, 72) }`, []string{"72"}},
-		{"named constant", `func f(s string) { util.SplitStringNL(s, fixed) }`, []string{"fixed"}},
-		{"qualified constant", `func f(s string) { util.SplitStringNL(s, p.fixed) }`, []string{"p.fixed"}},
-		{"constant arithmetic", `func f(s string) { util.SplitStringNL(s, fixed-margin) }`, []string{"fixed - margin"}},
+		{"named constant", `func f(s string) { messaging.WrapAnsiPrefix(s, fixed, "") }`, []string{"fixed"}},
+		{"qualified constant", `func f(s string) { messaging.WrapAnsiPrefix(s, p.fixed, "") }`, []string{"p.fixed"}},
+		{"constant arithmetic", `func f(s string) { messaging.WrapAnsiPrefix(s, fixed-margin, "") }`, []string{"fixed - margin"}},
 		{"constant less a length", `func f(s, i string) { wrapPrompt(s, fixed-len(i), i) }`, []string{"fixed - len(i)"}},
-		{"local set to a literal", `func f(s string) { w := 80; util.SplitStringNL(s, w) }`, []string{"w"}},
-		{"unqualified inside its package", `func f(s string) { SplitString(s, 80) }`, []string{"80"}},
+		{"local set to a literal", `func f(s string) { w := 80; messaging.WrapAnsiPrefix(s, w, "") }`, []string{"w"}},
+		{"unqualified inside its package", `func f(s string) { WrapAnsi(s, 80) }`, []string{"80"}},
 		{"RenderInput literal", `func f() { _ = messaging.RenderInput{LineWidth: 80} }`, []string{"80"}},
-		{"reader's width", `func f(s string, u *U) { util.SplitStringNL(s, u.WrapWidth()) }`, nil},
-		{"parameter", `func f(s string, width int) { util.SplitStringNL(s, width) }`, nil},
-		{"parameter with a floor", `func f(s string, lw int) { if lw < 20 { lw = 20 }; w := lw - 4; util.SplitStringNL(s, w-1) }`, nil},
-		{"parameter less a length", `func f(s, i string, width int) { util.SplitStringNL(s, width-len(i), i) }`, nil},
-		{"local from the reader", `func f(s string, u *U) { w := u.WrapWidth() - 7; util.SplitStringNL(s, w-1) }`, nil},
+		{"reader's width", `func f(s string, u *U) { messaging.WrapAnsiPrefix(s, u.WrapWidth(), "") }`, nil},
+		{"parameter", `func f(s string, width int) { messaging.WrapAnsiPrefix(s, width, "") }`, nil},
+		{"parameter with a floor", `func f(s string, lw int) { if lw < 20 { lw = 20 }; w := lw - 4; messaging.WrapAnsiPrefix(s, w-1, "") }`, nil},
+		{"parameter less a length", `func f(s, i string, width int) { messaging.WrapAnsiPrefix(s, width-len(i), i) }`, nil},
+		{"local from the reader", `func f(s string, u *U) { w := u.WrapWidth() - 7; messaging.WrapAnsiPrefix(s, w-1, "") }`, nil},
 		{"RenderInput from the reader", `func f(u *U) { _ = messaging.RenderInput{LineWidth: u.WrapWidth()} }`, nil},
 
 		{"menu.Render literal", `func f(m M) { menu.Render(m, 80) }`, []string{"80"}},
@@ -493,20 +492,20 @@ func TestWrapWidthGuard_CanFail(t *testing.T) {
 		{"a bare Render elsewhere", `func f(p P) { Render(p, 80) }`, nil},
 		{"motdBox literal", `func f(s string) { motdBox(s, 80) }`, []string{"80"}},
 		{"motdBox from the reader", `func f(s string, u *U) { motdBox(s, u.WrapWidth()) }`, nil},
-		{"package-level var", `func f(s string) { util.SplitStringNL(s, shared) }`, []string{"shared"}},
-		{"package-level var in a sum", `func f(s string) { util.SplitStringNL(s, shared-margin) }`, []string{"shared - margin"}},
-		{"another package's var", `func f(s string) { util.SplitStringNL(s, ly.Cols) }`, []string{"ly.Cols"}},
-		{"local shadows the package var", `func f(s string, u *U) { shared := u.WrapWidth(); util.SplitStringNL(s, shared) }`, nil},
-		{"parameter shadows the constant", `func f(s string, fixed int) { util.SplitStringNL(s, fixed) }`, nil},
-		{"conversion of a literal", `func f(s string) { util.SplitStringNL(s, int(80)) }`, []string{"int(80)"}},
-		{"conversion of a constant", `func f(s string) { util.SplitStringNL(s, int(fixed)) }`, []string{"int(fixed)"}},
-		{"conversion of the reader's width", `func f(s string, u *U) { util.SplitStringNL(s, int(u.WrapWidth())) }`, nil},
-		{"constant through an alias", `func f(s string) { util.SplitStringNL(s, ly.Width) }`, []string{"ly.Width"}},
-		{"alias shadowed by a parameter", `func f(s string, ly U) { util.SplitStringNL(s, ly.Width) }`, nil},
+		{"package-level var", `func f(s string) { messaging.WrapAnsiPrefix(s, shared, "") }`, []string{"shared"}},
+		{"package-level var in a sum", `func f(s string) { messaging.WrapAnsiPrefix(s, shared-margin, "") }`, []string{"shared - margin"}},
+		{"another package's var", `func f(s string) { messaging.WrapAnsiPrefix(s, ly.Cols, "") }`, []string{"ly.Cols"}},
+		{"local shadows the package var", `func f(s string, u *U) { shared := u.WrapWidth(); messaging.WrapAnsiPrefix(s, shared, "") }`, nil},
+		{"parameter shadows the constant", `func f(s string, fixed int) { messaging.WrapAnsiPrefix(s, fixed, "") }`, nil},
+		{"conversion of a literal", `func f(s string) { messaging.WrapAnsiPrefix(s, int(80), "") }`, []string{"int(80)"}},
+		{"conversion of a constant", `func f(s string) { messaging.WrapAnsiPrefix(s, int(fixed), "") }`, []string{"int(fixed)"}},
+		{"conversion of the reader's width", `func f(s string, u *U) { messaging.WrapAnsiPrefix(s, int(u.WrapWidth()), "") }`, nil},
+		{"constant through an alias", `func f(s string) { messaging.WrapAnsiPrefix(s, ly.Width, "") }`, []string{"ly.Width"}},
+		{"alias shadowed by a parameter", `func f(s string, ly U) { messaging.WrapAnsiPrefix(s, ly.Width, "") }`, nil},
 		{"field set to a literal", `func f(in *messaging.RenderInput) { in.LineWidth = 80 }`, []string{"80"}},
 		{"field set to a constant", `func f(in *messaging.RenderInput) { in.LineWidth = fixed - margin }`, []string{"fixed - margin"}},
 		{"field set from the reader", `func f(in *messaging.RenderInput, u *U) { in.LineWidth = u.WrapWidth() }`, nil},
-		{"locals assigned from each other", `func f(s string) { a, b := 1, 2; a = b; b = a; util.SplitStringNL(s, a) }`, nil},
+		{"locals assigned from each other", `func f(s string) { a, b := 1, 2; a = b; b = a; messaging.WrapAnsiPrefix(s, a, "") }`, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := "probe"

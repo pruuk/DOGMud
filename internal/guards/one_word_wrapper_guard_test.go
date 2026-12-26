@@ -47,35 +47,22 @@ import (
 var oneWrapperName = regexp.MustCompile(`(?i)(wrap|splitstring)`)
 
 // oneWrapperShared are the shared wrappers a delegator may call.
-var oneWrapperShared = map[string]bool{"WrapAnsi": true, "WrapPrompt": true}
+var oneWrapperShared = map[string]bool{"WrapAnsi": true, "WrapAnsiPrefix": true, "WrapPrompt": true}
 
 // oneWrapperAllowed are the word wrappers outside internal/messaging that exist
 // today, keyed by package directory and function name (receiver type first for
 // a method), each with the reason it is not yet a call to messaging. A new one
 // needs the owner's yes.
 var oneWrapperAllowed = map[string]string{
-	"internal/util.SplitString": "A second full word wrapper (regexp words, own width count), " +
-		"used in about 30 files and, as SplitStringNL, by the splitstring template function. " +
-		"Folding it into messaging.WrapAnsi changes player-visible text across the game and " +
-		"needs its own snapshot review: a separate change awaiting the owner " +
-		"(plan 2026-11-21-prompt-wrap-unify, Out of scope).",
-	"internal/util.SplitStringNL": "Joins util.SplitString's lines with CRLF and a prefix; " +
-		"it goes when SplitString is folded into messaging.WrapAnsi (same Out of scope entry).",
 	"internal/usercommands.wrapPrompt": "Wraps a raw prompt TEMPLATE for the `set` status screen, " +
 		"breaking only at a space or before a `{` so no {token} is split; messaging.WrapPrompt " +
 		"wraps rendered text and would break inside a token.",
 	"internal/rooms.WrapProse": "Folds authored room YAML prose into lines that YAML folding " +
 		"rejoins into exactly the input (byte counts, single spaces only, refuses a word wider " +
 		"than the line); a file-format job, not text sent to a player.",
-	"internal/rooms.wrapDescriptionParts": "Wraps each description part, its nouns already lit, " +
-		"with rooms.WrapLitText (util.SplitString, not its own word loop) and colours each line; " +
-		"it moves to messaging.WrapAnsi when SplitString is folded in (#1012), and " +
-		"rooms.WrapLitText and rooms.BalanceNounTags go with it, since WrapAnsi already closes " +
-		"and reopens open tags at a fold.",
-	"internal/rooms.WrapLitText": "Wraps text that the noun finder lit, with util.SplitString " +
-		"(not its own word loop): holds a contraction after a noun tag on its word, then releases " +
-		"it and balances the noun tags per line. Owner 2026-12-08 ('yes, please do'); it goes " +
-		"with BalanceNounTags when SplitString is folded into messaging.WrapAnsi (#1012).",
+	"internal/rooms.wrapDescriptionParts": "Delegates wrapping directly to messaging.WrapAnsi " +
+		"(#1012); its loop only iterates over room description parts to apply each part's " +
+		"per-line ColorPattern.",
 	"internal/templates.wrapBreak": "Its loop only splits a word wider than a whole line into " +
 		"line-wide pieces (player-written signs and runes); the wrapping itself is wrapText, " +
 		"which is messaging.WrapAnsi.",

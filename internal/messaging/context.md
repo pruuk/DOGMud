@@ -610,6 +610,7 @@ Functions:
   item tag. A move name in `{attack}` renders untagged through
   `items.RenderMoveDefenseMessage`, and `{bodypart}` is never tagged.
 - `WrapAnsi(text string, maxWidth int) string`
+- `WrapAnsiPrefix(text string, maxWidth int, nlPrefix string) string` (`#1012`): `WrapAnsi` with `nlPrefix` prepended to every continuation line after a newline (used by `templates.wrapText` and indented command listings).
 - `WrapPrompt(text string, maxWidth int) string` (plan 5): `WrapAnsi` for
   text that ends where the reader types, such as a login prompt's `": "`. It
   sets aside the trailing run of spaces and `</ansi>` closers, wraps the

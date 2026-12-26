@@ -137,7 +137,7 @@ func displaySetStatus(user *users.UserRecord) {
 
 	rows = append(rows, `<ansi fg="yellow-bold">description:</ansi>`)
 	if user.Character.Description != `` {
-		rows = append(rows, `<ansi fg="yellow">`+util.SplitStringNL(user.Character.Description, width)+`</ansi>`)
+		rows = append(rows, `<ansi fg="yellow">`+messaging.WrapAnsi(user.Character.Description, width)+`</ansi>`)
 	}
 	rows = append(rows, ``)
 
@@ -360,11 +360,11 @@ func cmdSetFprompt(user *users.UserRecord, rest string, setTarget string, args [
 		width := user.WrapWidth()
 		rows := []string{`<ansi fg="yellow-bold">Fight Prompt:</ansi>`}
 		if customPrompt == nil {
-			rows = append(rows, util.SplitStringNL(`  <ansi fg="8">[system default - toggle-driven]</ansi>`, width, `  `))
+			rows = append(rows, `  `+messaging.WrapAnsiPrefix(`<ansi fg="8">[system default - toggle-driven]</ansi>`, max(width-2, 1), `  `))
 		} else {
 			rows = append(rows, `  `+wrapPrompt(customPrompt.(string), width-2, `  `))
 		}
-		rows = append(rows, ``, util.SplitStringNL(`<ansi fg="yellow">Toggle Settings</ansi> <ansi fg="8">(set fprompt tog <name> to change):</ansi>`, width))
+		rows = append(rows, ``, messaging.WrapAnsi(`<ansi fg="yellow">Toggle Settings</ansi> <ansi fg="8">(set fprompt tog <name> to change):</ansi>`, width))
 		toggleList := []struct{ name, desc string }{
 			{"bars", "HP/SP/CP vital bars"},
 			{"pos", "Your combat position"},
@@ -380,9 +380,14 @@ func cmdSetFprompt(user *users.UserRecord, rest string, setTarget string, args [
 			if !on {
 				state = `<ansi fg="red">[OFF]</ansi>`
 			}
-			rows = append(rows, util.SplitStringNL(fmt.Sprintf(`  <ansi fg="magenta">%-14s</ansi> %s %s`, t.name, state, t.desc), width, `    `))
+			prefix := fmt.Sprintf(`  <ansi fg="magenta">%-14s</ansi> %s`, t.name, state)
+			if width-23 >= 15 {
+				rows = append(rows, prefix+` `+messaging.WrapAnsiPrefix(t.desc, width-23, `    `))
+			} else {
+				rows = append(rows, prefix+"\n    "+messaging.WrapAnsiPrefix(t.desc, max(width-4, 1), `    `))
+			}
 		}
-		rows = append(rows, ``, util.SplitStringNL(`Type <ansi fg="command">help set-prompt</ansi> for more info on customizing prompts.`, width))
+		rows = append(rows, ``, messaging.WrapAnsi(`Type <ansi fg="command">help set-prompt</ansi> for more info on customizing prompts.`, width))
 		user.SendText(messaging.CategoryScreen, strings.Join(rows, "\n"))
 		return true, nil
 	}

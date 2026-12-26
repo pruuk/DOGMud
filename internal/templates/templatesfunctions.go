@@ -132,7 +132,6 @@ var (
 		"mod":          func(a, b int) int { return a % b },
 		"divFloat":     func(a int, b int) float64 { return float64(a) / float64(b) },
 		"stringor":     stringOr,
-		"splitstring":  util.SplitStringNL,
 		// screenwidth is the reader's width; Process replaces it per render
 		// (forms.go). Rendered with no reader, it is FullWidth.
 		"screenwidth": func() int { return FullWidth },
@@ -499,7 +498,7 @@ func wrapText(s string, width int, prefix ...string) string {
 	if len(prefix) > 0 {
 		pad = prefix[0]
 	}
-	return strings.ReplaceAll(messaging.WrapAnsi(s, width), "\n", "\n"+pad)
+	return messaging.WrapAnsiPrefix(s, width, pad)
 }
 
 // wrapSpans wraps as wrapText does, but keeps each colour span (a name, an

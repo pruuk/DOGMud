@@ -8,7 +8,7 @@ owner approved in the 2026-11-10 mock). */}}{{ $readMarker := "" -}}
 <ansi fg="mail-title{{ $readMarker }}">{{ t "Inbox.Sent" }}</ansi><ansi fg="mail-date{{ $readMarker }}">{{ .DateString }}</ansi>
 <ansi fg="mail-title{{ $readMarker }}">{{ t "Inbox.From" }}</ansi><ansi fg="username">{{ .FromName }}</ansi>
 
-{{ $lw := visiblewidth (t "Inbox.Message") }}{{ $nw := visiblewidth (t "Inbox.Note") }}<ansi fg="mail-title{{ $readMarker }}">{{ t "Inbox.Message" }}</ansi><ansi fg="mail-message{{ $readMarker }}">{{ splitstring .Message (sub 80 $lw) (repeat " " $lw) }}</ansi>
+{{ $lw := visiblewidth (t "Inbox.Message") }}{{ $nw := visiblewidth (t "Inbox.Note") }}<ansi fg="mail-title{{ $readMarker }}">{{ t "Inbox.Message" }}</ansi><ansi fg="mail-message{{ $readMarker }}">{{ wraptext .Message (sub 80 $lw) (repeat " " $lw) }}</ansi>
 {{ if gt .Gold 0 }}
 {{ $mapNoteGold := map "Gold" .Gold -}}
 <ansi fg="alert-4">{{ t "Inbox.Note" }}</ansi>{{ wrapspans (print `<ansi fg="mail-note` $readMarker `">` (t "Inbox.NoteGold" $mapNoteGold) `</ansi>`) (sub 80 $nw) (repeat " " $nw) }}

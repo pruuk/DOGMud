@@ -22,7 +22,7 @@ var pipelineWrappedAfterM7 = map[string]bool{
 // wrapOnceFuncs wrap prose. A layout that wraps its own inner column (motdBox)
 // is deliberately absent: its lines fit the reader and pass the pipeline
 // untouched.
-var wrapOnceFuncs = map[string]bool{"SplitString": true, "SplitStringNL": true, "WrapAnsi": true}
+var wrapOnceFuncs = map[string]bool{"WrapAnsi": true, "WrapAnsiPrefix": true}
 
 // wrapOnceSends are the calls that take a category as their first argument.
 var wrapOnceSends = map[string]bool{"SendText": true, "Say": true}
@@ -85,11 +85,11 @@ func TestWrapOnceGuard_CanFail(t *testing.T) {
 		body string
 		want int
 	}{
-		{"SplitStringNL on System", `func f(u U) { u.SendText(messaging.CategorySystem, util.SplitStringNL(s, 80)) }`, 1},
+		{"WrapAnsiPrefix on System", `func f(u U) { u.SendText(messaging.CategorySystem, messaging.WrapAnsiPrefix(s, 80, "  ")) }`, 1},
 		{"WrapAnsi on Warning", `func f(u U) { u.SendText(messaging.CategoryWarning, messaging.WrapAnsi(s, w)) }`, 1},
 		{"inside a concatenation", `func f(u U) { u.SendText(messaging.CategorySystem, term.CRLFStr+messaging.WrapAnsi(s, w)) }`, 1},
 		{"a Trio line", `func f() { _ = messaging.Say(messaging.CategorySystem, messaging.WrapAnsi(s, w)) }`, 1},
-		{"a whisper keeps its wrap", `func f(u U) { u.SendText(messaging.CategoryWhisper, util.SplitStringNL(s, w)) }`, 0},
+		{"a whisper keeps its wrap", `func f(u U) { u.SendText(messaging.CategoryWhisper, messaging.WrapAnsi(s, w)) }`, 0},
 		{"a box lays out its own lines", `func f(u U) { u.SendText(messaging.CategoryBroadcast, motdBox(s, w)) }`, 0},
 		{"plain text", `func f(u U) { u.SendText(messaging.CategorySystem, s) }`, 0},
 	} {

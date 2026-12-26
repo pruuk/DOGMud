@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/colorpatterns"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mutators"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
@@ -248,14 +249,12 @@ func TestGetDetails_AContractionAfterANounWrapsAsOneWord(t *testing.T) {
 		{"curly ’s", "lake", "the lake’", "s eastern retaining wall.", `<ansi fg="noun">lake</ansi>’s`},
 		{"'ll", "lake", "the lake'", "ll freeze by winter.", `<ansi fg="noun">lake</ansi>'ll`},
 		{"plural possessive", "stalls", "the stalls", "' awnings flap.", `<ansi fg="noun">stalls</ansi>'`},
-		// Task 10b: SplitString glues a word to the run of spaces and
-		// punctuation after it ("saplings (", room 4160; "marsh-water (",
-		// 4177) only when no tag sits between, so the noun's close moved the
-		// fold. A word holding an apostrophe ("lake's") is glued to the run
-		// before it instead and keeps no run after it, lit or not.
-		{"a paren after the noun", "saplings", "the saplings", " (oak and birch both).", `<ansi fg="noun">saplings</ansi> (oak`},
+		// #1012: WrapAnsi splits only on spaces/newlines, so `(oak` and `- dry`
+		// move cleanly to the next line while the lit noun stays whole and
+		// lit-vs-unlit fold parity holds identically.
+		{"a paren after the noun", "saplings", "the saplings", " (oak and birch both).", `<ansi fg="noun">saplings</ansi>`},
 		{"a paren after a contraction", "lake", "the lake's", " (east) wall.", `<ansi fg="noun">lake</ansi>'s`},
-		{"a spaced dash after the noun", "well", "the well", " - dry now.", `<ansi fg="noun">well</ansi> - dry`},
+		{"a spaced dash after the noun", "well", "the well", " - dry now.", `<ansi fg="noun">well</ansi>`},
 		{"a spaced dash at the fold", "well", "the well - ", "dry now.", `<ansi fg="noun">well</ansi> -`},
 		// Task 10c: SplitString trims a line at a fold, never a paragraph's
 		// last line, so a run that ends the text keeps its space lit too.
@@ -273,7 +272,7 @@ func TestGetDetails_AContractionAfterANounWrapsAsOneWord(t *testing.T) {
 			r.Nouns = map[string]string{c.noun: "x"}
 			r.Description = strings.Repeat("x ", gap/2) + c.head + c.tail
 			got := strings.Split(GetDetails(r, viewer).Description, "\n")
-			want := util.SplitString(r.Description, w)
+			want := strings.Split(messaging.WrapAnsi(r.Description, w), "\n")
 			if !slices.Equal(visibleLines(got), visibleLines(want)) {
 				t.Errorf("%s at %d: the lit text wraps differently\n got %q\nwant %q", c.name, w, got, want)
 			}

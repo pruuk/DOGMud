@@ -18,14 +18,12 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"crypto/md5"
 
 	"github.com/GoMudEngine/GoMud/internal/dice"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
-	"github.com/GoMudEngine/GoMud/internal/term"
 	"github.com/mattn/go-runewidth"
 )
 
@@ -77,9 +75,8 @@ var (
 	// (both straight and curly apostrophes). A trailing/leading apostrophe with
 	// no adjacent word char (e.g. a quote, or a plural possessive "dogs'") is
 	// still handled by the punctuation alternative, unchanged.
-	wordRegex        = regexp.MustCompile(`(</?ansi[^>]*>|[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]|\w+(?:['’]\w+)*|[^\w<\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]+|<)`)
-	punctuationRegex = regexp.MustCompile(`[\p{P}]+`)
-	ansiTagRegex     = regexp.MustCompile(`</?ansi[^>]*>`)
+	// wordRegex / punctuationRegex retired with SplitString (#1012).
+	ansiTagRegex = regexp.MustCompile(`</?ansi[^>]*>`)
 
 	mudLock = sync.RWMutex{}
 )
@@ -244,126 +241,8 @@ func WidestLine(s string) int {
 	return widest
 }
 
-const ansiCloseTag = `</ansi>`
-
-// startsWithPunctuation reports whether the token's first rune is punctuation
-// (not a space), so a token like ` "` that opens a new phrase is not glued.
-func startsWithPunctuation(tok string) bool {
-	r, _ := utf8.DecodeRuneInString(tok)
-	return r != utf8.RuneError && unicode.IsPunct(r)
-}
-
-func SplitString(input string, lineWidth int) []string {
-	var result []string
-	var currentLine string
-	currentLen := 0
-
-	parts := strings.SplitSeq(input, "\n")
-
-	for textLine := range parts {
-		words := wordRegex.FindAllString(textLine, -1)
-
-		l := len(words)
-
-		// True from an over-long word until the next visible text, which must
-		// start its line without the space that followed the word.
-		afterLongWord := false
-
-		skipCount := 0
-		for idx, word := range words {
-			if skipCount > 0 {
-				skipCount--
-				continue
-			}
-
-			wordLen := VisibleWidth(word)
-
-			// Trailing punctuation rides on the word before it, and so does
-			// any closing punctuation that follows closing tags: the quote in
-			// `hold.</ansi>"` must not wrap onto a line of its own (#603).
-			glued := 0
-			if idx < l-1 && punctuationRegex.MatchString(words[idx+1]) {
-				glued = 1
-			}
-			for {
-				next := idx + 1 + glued
-				for next < l && words[next] == ansiCloseTag {
-					next++
-				}
-				if next >= l || !startsWithPunctuation(words[next]) {
-					break
-				}
-				glued = next - idx
-			}
-			for g := 1; g <= glued; g++ {
-				wordLen += VisibleWidth(words[idx+g])
-				word += words[idx+g]
-			}
-			skipCount = glued
-
-			if afterLongWord {
-				word = strings.TrimLeft(word, " ")
-				if word == "" {
-					continue
-				}
-				wordLen = VisibleWidth(word)
-				afterLongWord = wordLen == 0
-			}
-
-			if wordLen > lineWidth {
-				// The sentence so far goes first, so the word keeps its place.
-				// Anything invisible held back (a color tag) rides on the word
-				// rather than printing as an empty line.
-				if VisibleWidth(strings.TrimRight(currentLine, " ")) > 0 {
-					result = append(result, strings.TrimRight(currentLine, " "))
-					currentLine = ""
-				}
-				result = append(result, strings.TrimRight(currentLine+word, " "))
-				currentLine = ""
-				currentLen = 0
-				afterLongWord = true
-				continue
-			}
-
-			if currentLen+wordLen > lineWidth {
-				if currentLine != "" {
-					result = append(result, strings.TrimRight(currentLine, " "))
-				}
-				// clear spaces at the beginning of the line
-				currentLine = strings.TrimLeft(word, " ")
-				currentLen = VisibleWidth(currentLine)
-			} else {
-				currentLine += word
-				currentLen += wordLen
-			}
-		}
-
-		if currentLine != "" {
-			if afterLongWord {
-				// Only tags since the over-long word: they belong on its line.
-				result[len(result)-1] += currentLine
-			} else {
-				result = append(result, currentLine)
-			}
-			currentLine = ""
-			currentLen = 0
-		}
-	}
-
-	return result
-}
-
-// Splits a string by adding line breaks at the end of each line
-func SplitStringNL(input string, lineWidth int, nlPrefix ...string) string {
-	lines := SplitString(input, lineWidth)
-
-	linePrefix := ""
-	if len(nlPrefix) > 0 {
-		linePrefix = nlPrefix[0]
-	}
-
-	return strings.Join(lines, term.CRLFStr+linePrefix)
-}
+// SplitString and SplitStringNL were folded into messaging.WrapAnsi /
+// messaging.WrapAnsiPrefix (#1012).
 
 func SplitButRespectQuotes(s string) []string {
 
