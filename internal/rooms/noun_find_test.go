@@ -1,11 +1,7 @@
 package rooms
 
 import (
-	"slices"
-	"strings"
 	"testing"
-
-	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 func TestHighlightNouns_FindsNounsAsTheMatcherDoes(t *testing.T) {
@@ -119,114 +115,10 @@ func TestNounSpans_AreSortedAndKeyedByTheNoun(t *testing.T) {
 	}
 }
 
-func TestBalanceNounTags(t *testing.T) {
-	const open, closeTag = `<ansi fg="noun">`, `</ansi>`
-	cases := []struct {
-		name  string
-		lines []string
-		want  []string
-	}{
-		{"a tag over three lines",
-			[]string{"x " + open + "old", "market", "cross" + closeTag + " here"},
-			[]string{"x " + open + "old" + closeTag, open + "market" + closeTag, open + "cross" + closeTag + " here"}},
-		{"a bare open tag at a line's end moves down",
-			[]string{"x the " + open, "market cross" + closeTag + " here"},
-			[]string{"x the", open + "market cross" + closeTag + " here"}},
-		{"whole tags and untagged lines are unchanged",
-			[]string{"plain line", "a " + open + "well" + closeTag + " here", ""},
-			[]string{"plain line", "a " + open + "well" + closeTag + " here", ""}},
-	}
-	for _, c := range cases {
-		got := BalanceNounTags(append([]string{}, c.lines...))
-		if !slices.Equal(got, c.want) {
-			t.Errorf("%s:\n got %q\nwant %q", c.name, got, c.want)
-		}
-	}
-}
-
-func TestHoldNounContractions_RoundTripsAndMovesOnlyHeldCloses(t *testing.T) {
-	const open, closeTag = `<ansi fg="noun">`, `</ansi>`
-	cases := []struct{ lit, held string }{
-		{"the " + open + "lake" + closeTag + "'s wall", "the " + open + "lake's" + `</ansi held="2">` + " wall"},
-		{open + "lake" + closeTag + "’s", open + "lake’s" + `</ansi held="4">`},
-		{open + "lake" + closeTag + "'ll've go", open + "lake'll've" + `</ansi held="6">` + " go"},
-		// a plural's bare apostrophe, a key ending in 's, an authored close
-		{open + "stalls" + closeTag + "' awnings", open + "stalls" + closeTag + "' awnings"},
-		{open + "candlemaker's" + closeTag + " shop", open + "candlemaker's" + closeTag + " shop"},
-		{`<ansi fg="itemname">lake</ansi>'s`, `<ansi fg="itemname">lake</ansi>'s`},
-		// Task 10b: a run SplitString glues to the word unlit but not across
-		// a close (punctuation, not first) is held; one that starts with
-		// punctuation, or follows a word holding an apostrophe, is not.
-		{open + "saplings" + closeTag + " (oak", open + "saplings (" + `</ansi held="2">` + "oak"},
-		// a run's trailing spaces are not counted in held (Task 10c)
-		{open + "well" + closeTag + " - dry", open + "well - " + `</ansi held="2">` + "dry"},
-		{open + "well" + closeTag + ", dry", open + "well" + closeTag + ", dry"},
-		{open + "well" + closeTag + " dry", open + "well" + closeTag + " dry"},
-		{open + "candlemaker's" + closeTag + " (shop", open + "candlemaker's" + closeTag + " (shop"},
-		{open + "lake" + closeTag + "'s (east", open + "lake's" + `</ansi held="2">` + " (east"},
-	}
-	for _, c := range cases {
-		held := HoldNounContractions(c.lit)
-		if held != c.held {
-			t.Errorf("Hold(%q) = %q, want %q", c.lit, held, c.held)
-		}
-		if got := ReleaseNounContractions([]string{held}); got[0] != c.lit {
-			t.Errorf("Release(%q) = %q, want %q", held, got[0], c.lit)
-		}
-	}
-	// Each line is released on its own: a noun split by the wrap.
-	got := ReleaseNounContractions([]string{"x " + open + "market", `cross's</ansi held="2"> here`})
-	if want := []string{"x " + open + "market", "cross" + closeTag + "'s here"}; !slices.Equal(got, want) {
-		t.Errorf("split release = %q, want %q", got, want)
-	}
-	// A held close that ends its line no longer shields the run's trailing
-	// space from the wrap's trim.
-	got = ReleaseNounContractions([]string{"the " + open + "well - " + `</ansi held="2">`, "dry"})
-	if want := []string{"the " + open + "well" + closeTag + " -", "dry"}; !slices.Equal(got, want) {
-		t.Errorf("release at a line end = %q, want %q", got, want)
-	}
-	// Task 10c: a paragraph's last line keeps the space, as SplitString
-	// does; a run whose space the wrap dropped (after a word wider than the
-	// line) still puts the close straight after the noun.
-	got = ReleaseNounContractions([]string{"x", "the " + open + "well - " + `</ansi held="2">`})
-	if want := []string{"x", "the " + open + "well" + closeTag + " - "}; !slices.Equal(got, want) {
-		t.Errorf("release at a paragraph end = %q, want %q", got, want)
-	}
-	got = ReleaseNounContractions([]string{open + "well -" + `</ansi held="2">`})
-	if want := []string{open + "well" + closeTag + " -"}; !slices.Equal(got, want) {
-		t.Errorf("release with the space dropped = %q, want %q", got, want)
-	}
-}
-
-// WrapLitText trims a held run's trailing space only where util.SplitString
-// trims, at a fold, never at a paragraph's end (Task 10c, review M1): the
-// lit lines show what the unlit lines show.
-func TestWrapLitText_KeepsAParagraphEndAsSplitStringDoes(t *testing.T) {
-	r := &Room{Nouns: map[string]string{"well": "x"}}
-	for _, c := range []struct {
-		text  string
-		width int
-	}{
-		{"the old stone well - ", 40},
-		{"the old stone well - \nNext line here.", 40},
-		{"the old stone well - dry now and for good.", 20},
-		{"the old stone well - ", 10},
-		// a word wider than the line ("well - " at 6): SplitString trims it,
-		// last line or not
-		{"the old stone well - ", 6},
-		{"the old stone well - \nNext line here.", 6},
-	} {
-		lit := WrapLitText(r.HighlightText(c.text), c.width)
-		want := util.SplitString(c.text, c.width)
-		if got := visibleLines(lit); !slices.Equal(got, want) {
-			t.Errorf("%q at %d: lit %q, unlit %q", c.text, c.width, got, want)
-		}
-		// The close goes back after the noun, not into it.
-		if !slices.ContainsFunc(lit, func(l string) bool { return strings.Contains(l, `<ansi fg="noun">well</ansi>`) }) {
-			t.Errorf("%q at %d: the noun is not lit whole: %q", c.text, c.width, lit)
-		}
-	}
-}
+// BalanceNounTags, HoldNounContractions, ReleaseNounContractions, and
+// WrapLitText tests were retired in #1012 with those functions; equivalent
+// WrapAnsi noun-contraction and tag-balance tests live in internal/messaging/wrap_test.go
+// and internal/rooms/roomdetails_noun_wrap_world_test.go.
 
 func TestKeptRoomTextTags_AreTheFindersSkipList(t *testing.T) {
 	for _, fg := range KeptRoomTextTags {

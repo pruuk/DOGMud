@@ -13,6 +13,6 @@
               <ansi fg="253">The chrysalis splits. Something new is true.</ansi>
 
      <ansi fg="229">{{ .name }}</ansi>
-<ansi fg="133">{{ splitstring .description 73 }}</ansi>
+<ansi fg="133">{{ wraptext .description 73 }}</ansi>
 
  <ansi fg="239">└─────────────────────────────────────────────────────────────────────────┘</ansi>

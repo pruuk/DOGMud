@@ -5,7 +5,7 @@
 <ansi fg="yellow-bold">MapSymbol:</ansi>      <ansi fg="map-{{ mapslug $room.MapLegend }}">{{ $room.GetMapSymbol }}</ansi>
 <ansi fg="yellow-bold">MapLegend:</ansi>      <ansi fg="map-{{ mapslug $room.MapLegend }}">{{ $room.MapLegend }}</ansi>
 <ansi fg="yellow-bold">Title:</ansi>          <ansi fg="room-title">{{ $room.Title }}</ansi>
-<ansi fg="yellow-bold">Description:</ansi>    {{ splitstring $room.GetDescription 64 "                " }}
+<ansi fg="yellow-bold">Description:</ansi>    {{ wraptext $room.GetDescription 64 "                " }}
 <ansi fg="yellow-bold">Exits:</ansi>          {{ if eq (len $room.Exits) 0 }}None{{ else }}
 {{- range $command, $exitInfo := $room.Exits }}[<ansi fg="{{ if $exitInfo.Secret }}secret-{{ end }}exit">{{ $command }}</ansi> ⇒ <ansi fg="red">{{ $exitInfo.RoomId }}</ansi>] {{ end -}}{{ end }}
 <ansi fg="yellow-bold">Temp Exits:</ansi>     {{ if eq (len $room.ExitsTemp) 0 }}None{{ else }}

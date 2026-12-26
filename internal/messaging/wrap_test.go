@@ -321,3 +321,90 @@ func TestWrapAnsiCountsRunesNotBytes(t *testing.T) {
 		}
 	}
 }
+
+func TestWrapAnsiPrefix(t *testing.T) {
+	// Empty input stays empty.
+	if got := WrapAnsiPrefix("", 20, "  "); got != "" {
+		t.Fatalf("empty input = %q, want empty", got)
+	}
+	// Empty prefix matches WrapAnsi.
+	in := "one two three four five six seven"
+	if got, want := WrapAnsiPrefix(in, 12, ""), WrapAnsi(in, 12); got != want {
+		t.Fatalf("empty prefix: got %q, want %q", got, want)
+	}
+	// Continuation lines receive nlPrefix after every newline.
+	got := WrapAnsiPrefix("alpha beta gamma delta", 11, "   ")
+	want := "alpha beta\n   gamma delta"
+	if got != want {
+		t.Fatalf("soft fold prefix:\n got %q\nwant %q", got, want)
+	}
+	// Explicit newlines with maxWidth <= 0 still receive nlPrefix (matching templates.wrapText).
+	gotZero := WrapAnsiPrefix("line one\nline two", 0, "  ")
+	wantZero := "line one\n  line two"
+	if gotZero != wantZero {
+		t.Fatalf("maxWidth<=0 explicit newline prefix:\n got %q\nwant %q", gotZero, wantZero)
+	}
+	// Nested tags close before \n and reopen after nlPrefix.
+	nested := `<ansi fg="yellow">alpha beta gamma delta</ansi>`
+	gotNested := WrapAnsiPrefix(nested, 11, "  ")
+	wantNested := "<ansi fg=\"yellow\">alpha beta</ansi>\n  <ansi fg=\"yellow\">gamma delta</ansi>"
+	if gotNested != wantNested {
+		t.Fatalf("nested tag prefix:\n got %q\nwant %q", gotNested, wantNested)
+	}
+}
+
+// TestWrapAnsi_WordBoundariesAndPortedSplitStringCases pins the #1012
+// word-boundary fixes and the edge cases ported from legacy util.SplitString.
+func TestWrapAnsi_WordBoundariesAndPortedSplitStringCases(t *testing.T) {
+	// #1012 comment 2 case 1: apostrophe after comma/paren never splits "candlemaker's (" / "shop)".
+	got := WrapAnsi("dust, candlemaker's (shop) stands.", 20)
+	if strings.Contains(got, "candlemaker's (\n") {
+		t.Fatalf("apostrophe/paren folded mid-token: %q", got)
+	}
+	want := "dust, candlemaker's\n(shop) stands."
+	if got != want {
+		t.Fatalf("apostrophe case:\n got %q\nwant %q", got, want)
+	}
+
+	// #1012 comment 2 case 2: accented non-ASCII word "café" never splits into "caf" / "é".
+	for _, w := range []int{6, 7, 8, 9, 10} {
+		cafe := WrapAnsi("near café here", w)
+		for _, line := range splitLines(cafe) {
+			if strings.HasSuffix(line, "caf") || strings.HasPrefix(line, "é") {
+				t.Fatalf("width %d split accented word café: %q", w, cafe)
+			}
+		}
+	}
+
+	// Contraction right after </ansi> stays glued to its noun word.
+	noun := `beside the <ansi fg="noun">lake</ansi>'s edge`
+	for _, w := range []int{12, 13, 14, 15, 16, 17, 18} {
+		wrapped := WrapAnsi(noun, w)
+		for _, line := range splitLines(wrapped) {
+			if strings.HasPrefix(strings.TrimSpace(line), "'s") {
+				t.Fatalf("width %d stranded contraction 's after </ansi>: %q", w, wrapped)
+			}
+		}
+	}
+
+	// Closing punctuation after </ansi> stays with its word (#603).
+	quote := `<ansi fg="saytext-mob">bb ` + strings.Repeat("a", 76) + `.</ansi>"`
+	qLines := splitLines(WrapAnsi(quote, 80))
+	if len(qLines) != 2 || qLines[0] != `<ansi fg="saytext-mob">bb</ansi>` || qLines[1] != `<ansi fg="saytext-mob">`+strings.Repeat("a", 76)+`.</ansi>"` {
+		t.Fatalf("closing quote after </ansi>: got %q", qLines)
+	}
+
+	// Over-long word keeps its place on its own line.
+	long := strings.Repeat("a", 30)
+	longGot := splitLines(WrapAnsi("before it "+long+" after it", 20))
+	if len(longGot) != 3 || longGot[0] != "before it" || longGot[1] != long || longGot[2] != "after it" {
+		t.Fatalf("over-long word: got %q", longGot)
+	}
+
+	// Explicit newline on a fitting line still closes and reopens open <ansi> tags.
+	fittingNL := "<ansi fg=\"noun\">first line\nsecond line</ansi>"
+	nlLines := splitLines(WrapAnsi(fittingNL, 80))
+	if len(nlLines) != 2 || nlLines[0] != `<ansi fg="noun">first line</ansi>` || nlLines[1] != `<ansi fg="noun">second line</ansi>` {
+		t.Fatalf("explicit newline tag balance on fitting line: got %q", nlLines)
+	}
+}

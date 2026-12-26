@@ -89,7 +89,7 @@ func Server(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 				}
 				extraSpace := strings.Repeat(` `, longestKey-len(k))
 
-				user.SendText(messaging.CategoryAdmin, `<ansi fg="yellow-bold">`+nameColorized+displayName+`</ansi>: <ansi fg="red-bold">`+extraSpace+util.SplitStringNL(fmt.Sprintf(`%v`, cfgData[k]), lineLength, strings.Repeat(` `, longestKey+2))+`</ansi>`)
+				user.SendText(messaging.CategoryAdmin, `<ansi fg="yellow-bold">`+nameColorized+displayName+`</ansi>: <ansi fg="red-bold">`+extraSpace+messaging.WrapAnsiPrefix(fmt.Sprintf(`%v`, cfgData[k]), lineLength, strings.Repeat(` `, longestKey+2))+`</ansi>`)
 
 			}
 

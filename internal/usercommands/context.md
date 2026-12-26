@@ -124,9 +124,9 @@ The `internal/usercommands` package implements the complete command system for p
     hood; looking at an item highlights its `ItemSpec.Nouns` before wrapping
     (`rooms.HighlightItemNouns`: only where the text is the key as written),
     and a room noun's text is lit for every looker, sneaking or not, by
-    `Room.HighlightText` (3n). Both wrap with `rooms.WrapLitText`, the room
-    description's one lit-text chain, so a lit noun keeps a contraction after
-    it on its line at a fold; no inline copy of the chain. Look's header
+    `Room.HighlightText` (3n). Both wrap directly with `messaging.WrapAnsi`
+    (`#1012`), which balances open noun tags across folds and keeps
+    contractions on their word. Look's header
     ("You look at ...:", for a room noun and a worn item's noun), its room
     line ("is examining ...") and `get`'s refusal name the noun by
     `rooms.NounWithTheLit`: "You look at Elgar's grave:", "You look at the

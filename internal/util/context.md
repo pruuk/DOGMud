@@ -52,8 +52,6 @@ the engine's single biggest contention point.
 
 ```go
 func VisibleWidth(s string) int
-func SplitString(input string, lineWidth int) []string
-func SplitStringNL(input string, lineWidth int, nlPrefix ...string) string
 func SplitButRespectQuotes(s string) []string
 func BreakIntoParts(full string) []string
 func StripPrepositions(input string) string
@@ -68,11 +66,8 @@ func StringWildcardMatch(stringToSearch, patternToSearch string) bool
 
 **`VisibleWidth` is not `len`.** Colour tags and multi-byte runes mean the byte
 length of a MUD string bears no relation to how wide it prints. Every wrapping
-and alignment decision must use `VisibleWidth`, and `SplitString` already does.
-
-`SplitString` keeps trailing punctuation on the word before it, including
-punctuation that follows `</ansi>` tags (`hold.</ansi>"` stays one unit), so a
-closing quote is never left alone on a line (#603).
+and alignment decision must use `VisibleWidth`. Prose wrapping lives in
+`internal/messaging` (`WrapAnsi`, `WrapAnsiPrefix`, `WrapPrompt`; `#1012`).
 
 `ConvertToAscii` (backed by the `unicodeToAscii` table) and
 `StripCharsForScreenReaders` serve the accessibility and

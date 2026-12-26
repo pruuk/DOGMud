@@ -10,7 +10,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/pets"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
-	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
 )
 
@@ -139,8 +138,7 @@ func TestLook_AnItemsTextLightsItsNounsAsWritten(t *testing.T) {
 }
 
 // A lit noun followed by a contraction stays whole at a fold: the noun's
-// text wraps with util.SplitString, which broke "cross</ansi>'s" into
-// "cross'" and "s" (Task 2 review); HoldNounContractions holds it together.
+// text wraps with messaging.WrapAnsi (#1012), which keeps "well</ansi>'s" whole.
 func TestLook_ALitNounKeepsItsContractionAtAFold(t *testing.T) {
 	user, room := marketCrossRoom(t)
 	oldWidth := user.LineWidth
@@ -152,10 +150,10 @@ func TestLook_ALitNounKeepsItsContractionAtAFold(t *testing.T) {
 	room.Nouns = map[string]string{"the market cross": text, "the well": "A well."}
 	out := lookOutput(t, user, room, "market cross")
 	require.Contains(t, out, `<ansi fg="noun">well</ansi>'s`)
-	plain := craftHidingTagPattern.ReplaceAllString(out, "")
-	require.Contains(t, plain, strings.Join(util.SplitString(text, 40), "\r\n"),
+	plain := strings.ReplaceAll(craftHidingTagPattern.ReplaceAllString(out, ""), "\r\n", "\n")
+	require.Contains(t, plain, messaging.WrapAnsi(text, 40),
 		"the lit text must wrap as the unlit text does: %q", out)
-	require.NotContains(t, plain, "\r\ns rim", "a contraction split at the fold: %q", out)
+	require.NotContains(t, plain, "\ns rim", "a contraction split at the fold: %q", out)
 }
 
 // A room noun named in full beats a pet matched by part of its name, and the

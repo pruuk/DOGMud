@@ -11,7 +11,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/mutations"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
-	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 // Mutations lists all mutations the player has acquired from the Chrysalis.
@@ -27,12 +26,12 @@ func Mutations(rest string, user *users.UserRecord, room *rooms.Room, flags even
 	user.SendBlankLine(messaging.CategorySystem)
 
 	// Each prose line lays itself out to the reader's width, continuation
-	// lines keeping the line's indent (util.SplitStringNL's prefix, as
+	// lines keeping the line's indent (messaging.WrapAnsiPrefix, as
 	// admin.server.go uses). The pipeline has no hanging indent, and the
 	// finished lines fit the reader, so it leaves them as they are.
 	width := user.WrapWidth()
 	indented := func(indent, text string) string {
-		return indent + util.SplitStringNL(text, width-len(indent), indent)
+		return indent + messaging.WrapAnsiPrefix(text, width-len(indent), indent)
 	}
 
 	// By id, so the list reads the same every time and does not shuffle with

@@ -283,6 +283,20 @@ func WrapAnsi(text string, maxWidth int) (wrapped string) {
 	return out.String()
 }
 
+// WrapAnsiPrefix wraps text at maxWidth display columns via WrapAnsi and
+// inserts nlPrefix at the start of every continuation line after a newline.
+// maxWidth is the content-column budget passed to WrapAnsi (callers wanting
+// continuation lines inside a total screen width pass width - len(nlPrefix),
+// matching templates.wrapText). When nlPrefix is empty, it returns WrapAnsi
+// unchanged (#1012).
+func WrapAnsiPrefix(text string, maxWidth int, nlPrefix string) string {
+	wrapped := WrapAnsi(text, maxWidth)
+	if nlPrefix == "" {
+		return wrapped
+	}
+	return strings.ReplaceAll(wrapped, "\n", "\n"+nlPrefix)
+}
+
 // WrapPrompt wraps text that ends where the reader types, such as a login
 // prompt ending in ": ", to maxWidth as WrapAnsi does, and keeps its trailing
 // spaces on its last line, so the cursor stays after the ": " instead of

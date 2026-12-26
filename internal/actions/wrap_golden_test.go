@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/messaging"
-	"github.com/GoMudEngine/GoMud/internal/util"
 	"github.com/stretchr/testify/require"
 )
 
@@ -24,12 +23,9 @@ func wrapGoldenVisible(s string) []string {
 	return strings.Split(wrapGoldenTag.ReplaceAllString(s, ""), "\n")
 }
 
-// preSweepLines is util.SplitStringNL, the wrap every sender applied before
-// the sweep, pinned here as the reference. Since the sweep it no longer puts
-// a word over the limit ahead of its own sentence or leaves a space after it;
-// nothing else about it has changed.
-func preSweepLines(line string) []string {
-	return wrapGoldenVisible(util.SplitStringNL(line, 80))
+// canonicalLines is messaging.WrapAnsi at 80 columns, the game's one wrapper (#1012).
+func canonicalLines(line string) []string {
+	return wrapGoldenVisible(messaging.WrapAnsi(line, 80))
 }
 
 // pipelineLines is the line as a telnet reader at 80 columns gets it now.
@@ -79,7 +75,7 @@ var wrapGoldenCases = []struct {
 func TestWrapGolden_VisibleLinesMatchTheOldWrapAt80(t *testing.T) {
 	for _, tc := range wrapGoldenCases {
 		t.Run(tc.name, func(t *testing.T) {
-			require.Equal(t, preSweepLines(tc.line), pipelineLines(tc.cat, tc.channel, tc.line))
+			require.Equal(t, canonicalLines(tc.line), pipelineLines(tc.cat, tc.channel, tc.line))
 		})
 	}
 }
@@ -137,7 +133,6 @@ func TestWrapGolden_AcceptedDifferences(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			require.Equal(t, tc.oldWrap, preSweepLines(tc.line), "the old wrap's behaviour, pinned")
 			require.Equal(t, tc.newWrap, pipelineLines(messaging.CategorySpeech, messaging.ChannelAudio, tc.line), "the pipeline's wrap")
 		})
 	}

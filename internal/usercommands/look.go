@@ -21,7 +21,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/templates"
-	"github.com/GoMudEngine/GoMud/internal/term"
 	"github.com/GoMudEngine/GoMud/internal/users"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
@@ -354,7 +353,7 @@ func lookWithBrief(rest string, user *users.UserRecord, room *rooms.Room, flags 
 		user.SendBlankLine(messaging.CategoryRoomDescription)
 		user.SendText(messaging.CategoryRoomDescription, fmt.Sprintf(`You look at %s:`, rooms.NounWithTheLit(noun)))
 		user.SendBlankLine(messaging.CategoryRoomDescription)
-		user.SendText(messaging.CategoryRoomDescription, util.SplitStringNL(desc, user.WrapWidth()))
+		user.SendText(messaging.CategoryRoomDescription, messaging.WrapAnsi(desc, user.WrapWidth()))
 		user.SendBlankLine(messaging.CategoryRoomDescription)
 		return true, nil
 	}
@@ -394,14 +393,11 @@ func lookWithBrief(rest string, user *users.UserRecord, room *rooms.Room, flags 
 
 		// Light the item's nouns by the one finder, each only where the text
 		// is the key as written (FindItemNoun matches exactly; 3n), then
-		// wrap, the same order the room-noun branch below uses, so a
-		// multi-word noun is never split by a wrap before it can be matched.
-		// The wrap is rooms.WrapLitText, the one lit-text chain room
-		// descriptions use (contraction hold, util.SplitString, release, noun
-		// tags balanced per line); it goes with #1012.
+		// wrap via messaging.WrapAnsi (#1012), so a multi-word noun is never
+		// split before it can be matched and open noun tags balance across folds.
 		itemDesc := rooms.HighlightItemNouns(lookItem.LongDescriptionFor(user.UserId), lookItem.GetSpec().Nouns)
 		user.SendText(messaging.CategoryRoomDescription,
-			strings.Join(rooms.WrapLitText(itemDesc, user.WrapWidth()), term.CRLFStr))
+			messaging.WrapAnsi(itemDesc, user.WrapWidth()))
 
 		// Show potion aging info based on alchemy skill
 		lookSpec := lookItem.GetSpec()
@@ -426,7 +422,7 @@ func lookWithBrief(rest string, user *users.UserRecord, room *rooms.Room, flags 
 		// Quest gear says so, so no one loses it by surprise (#940).
 		if lookItem.IsQuestGiven() {
 			user.SendText(messaging.CategoryRoomDescription,
-				util.SplitStringNL(actions.QuestGearLookLine, user.WrapWidth()))
+				messaging.WrapAnsi(actions.QuestGearLookLine, user.WrapWidth()))
 		}
 
 		user.SendBlankLine(messaging.CategoryRoomDescription)
@@ -475,9 +471,8 @@ func lookWithBrief(rest string, user *users.UserRecord, room *rooms.Room, flags 
 			)
 		}
 
-		// Wrapped as an item's text is above (rooms.WrapLitText).
 		user.SendText(messaging.CategoryRoomDescription,
-			strings.Join(rooms.WrapLitText(foundDesc, user.WrapWidth()), term.CRLFStr))
+			messaging.WrapAnsi(foundDesc, user.WrapWidth()))
 
 		user.SendBlankLine(messaging.CategoryRoomDescription)
 
@@ -661,7 +656,7 @@ func lookAtFloorItem(user *users.UserRecord, room *rooms.Room, floorItem items.I
 	}
 
 	user.SendText(messaging.CategoryRoomDescription,
-		util.SplitStringNL(floorItem.LongDescriptionFor(user.UserId), user.WrapWidth()),
+		messaging.WrapAnsi(floorItem.LongDescriptionFor(user.UserId), user.WrapWidth()),
 	)
 	if floorItem.BaubleBelongsTo(room.RoomId) {
 		user.SendText(messaging.CategoryRoomDescription,

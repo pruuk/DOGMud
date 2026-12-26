@@ -155,13 +155,11 @@ Cached template with metadata for efficient reuse and cache invalidation.
 - The `screenwidth` template function returns that width, capped at
   `FullWidth`, so a template can fit a rule or a wrapped paragraph to its
   reader: `{{ repeat "*" (sub screenwidth 1) }}`,
-  `{{ splitstring .X (sub screenwidth 9) "  " }}`. `min` is there for caps:
+  `{{ wraptext .X (sub screenwidth 9) "  " }}`. `min` is there for caps:
   `(min 67 (sub screenwidth 12))`.
-- `wraptext text width prefix` wraps with `messaging.WrapAnsi`, the game's
-  one wrapper, and starts each later line with prefix. It breaks only at
-  spaces and reopens a colour tag on each line, where `splitstring`
-  (`util.SplitString`) can leave an opening bracket at the end of a line
-  ("Missing Person (" / "following)"). Narrow forms use it.
+- `wraptext text width prefix` wraps with `messaging.WrapAnsiPrefix`, the
+  game's one wrapper (`#1012`), and starts each later line with prefix. It
+  breaks only at spaces and reopens open colour tags on each line.
 - `visiblewidth s` is the columns s takes, colour tags not counted, so a form
   can test whether a coloured value (a `vitalQuality` word, a `NameComplex`)
   fits beside its label.

@@ -1,5 +1,12 @@
 # DOGMud Patch Notes
 
+## 2026-12-26 (unified word wrapping)
+
+- Room descriptions, look details, whispers, mail, quests, conditions, and
+  narrow tables now all use the same word wrapper. Accented words and
+  apostrophes after punctuation no longer split mid-word at a line wrap, and
+  highlighted text keeps its color cleanly across wrapped lines.
+
 ## 2026-12-26 (compact phone prompts and small-screen text cuts)
 
 - Narrow screens now render compact colored vital pips in prompts and fight

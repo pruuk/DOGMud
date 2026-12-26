@@ -181,8 +181,7 @@ package main.
   `rooms.RoomFilePattern`, and `loadNounWorldData`, a wrapper over
   `devtools.LoadNounWorldData` that pins the dogmud world and restores
   everything when the test ends. The one-wrapper guard allows
-  `internal/rooms.WrapProse` (a YAML fold, not player text) and
-  `internal/rooms.WrapLitText` by name.
+  `internal/rooms.WrapProse` (a YAML fold, not player text) by name.
 
 A guard that walks or globs must prove its input is not empty (a floor on
 files scanned, or a probe it must find), so a broken path fails instead of

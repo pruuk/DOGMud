@@ -1,7 +1,7 @@
 {{- $tableData := . -}}
 {{- $headers := .Header -}}
 {{- $lead := .Lead -}}
-<ansi fg="black-bold">.:</ansi> <ansi fg="table-title">{{ splitstring .Title (sub screenwidth 3) "   " }}</ansi>
+<ansi fg="black-bold">.:</ansi> <ansi fg="table-title">{{ wraptext .Title (sub screenwidth 3) "   " }}</ansi>
 {{ range $rowIndex, $row := .Rows }}<ansi fg="{{ lowercase (index $headers $lead) }}">{{ wrapspans (index $row $lead) screenwidth }}</ansi>
 {{ with $tableData.DetailLines $rowIndex screenwidth }}{{ . }}
 {{ end }}{{ end }}

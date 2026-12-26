@@ -664,16 +664,19 @@ func briefDescriptionParts(r *Room, description string) []descriptionPart {
 }
 
 // wrapDescriptionParts lights each part's nouns on its unwrapped text
-// (r.HighlightText, the one highlighter), wraps it with WrapLitText (the
-// one lit-text chain: contraction hold, util.SplitString, release, noun
-// tags balanced per line), then colours each line. Lighting never moves a
-// fold.
+// (r.HighlightText, the one highlighter), wraps it via messaging.WrapAnsi
+// (which closes and reopens nested <ansi> tags across folds and keeps
+// contractions/accents intact, #1012), then colours each line.
 // ApplyColorPattern leaves whole noun tags alone, so a noun keeps its
 // highlight in the description and in any modifier, coloured or not (#455).
 func wrapDescriptionParts(parts []descriptionPart, width int, r *Room) []string {
 	var lines []string
 	for _, p := range parts {
-		for _, line := range WrapLitText(r.HighlightText(p.text), width) {
+		wrapped := messaging.WrapAnsi(r.HighlightText(p.text), width)
+		if wrapped == `` {
+			continue
+		}
+		for line := range strings.SplitSeq(wrapped, "\n") {
 			lines = append(lines, colorpatterns.ApplyColorPattern(line, p.colorPattern))
 		}
 	}

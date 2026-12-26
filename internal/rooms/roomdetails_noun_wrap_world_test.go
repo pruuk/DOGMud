@@ -6,9 +6,11 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/fileloader"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
@@ -61,7 +63,10 @@ func litWrapDiffs(r *Room) []string {
 	var out []string
 	for _, w := range []int{30, 34, 42, 45, 50, 64, 72, 80} {
 		got := visibleLines(wrapDescriptionParts([]descriptionPart{{text: r.Description}}, w, r))
-		want := visibleLines(util.SplitString(r.Description, w))
+		var want []string
+		if unlit := messaging.WrapAnsi(r.Description, w); unlit != `` {
+			want = visibleLines(strings.Split(unlit, "\n"))
+		}
 		if slices.Equal(got, want) {
 			continue
 		}

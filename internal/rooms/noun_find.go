@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -337,203 +336,15 @@ func HighlightItemNouns(text string, nouns map[string]string) string {
 	return highlightNounSpans(text, findNounSpans(text, nouns, true))
 }
 
-// The noun tag the highlighter writes and BalanceNounTags repairs.
+// The noun tag the highlighter writes.
 const (
 	nounTagOpen  = `<ansi fg="noun">`
 	nounTagClose = `</ansi>`
 )
 
-// WrapLitText is the one chain for text the noun finder lit and
-// util.SplitString wraps: it holds a noun's close past a contraction after
-// it (HoldNounContractions), wraps (SplitString treats tags as zero width),
-// puts those closes back (ReleaseNounContractions) and balances the noun
-// tags per line (BalanceNounTags). Room descriptions and look's noun and
-// item texts call it (owner 2026-12-08, "yes, please do"). It goes with
-// #1012 (touch arc roadmap slice 6) together with BalanceNounTags, when
-// SplitString is folded into messaging.WrapAnsi.
-//
-// Each paragraph ("\n"-separated) is wrapped and released on its own, so
-// ReleaseNounContractions knows its last line, which SplitString never
-// trims. SplitString keeps no state from one paragraph to the next, so the
-// lines are the ones the whole text gives; a held run never holds "\n"
-// (runAfterNoun), and a noun span never crosses a line break.
-func WrapLitText(text string, width int) []string {
-	var lines []string
-	for para := range strings.SplitSeq(HoldNounContractions(text), "\n") {
-		lines = append(lines, ReleaseNounContractions(util.SplitString(para, width))...)
-	}
-	return BalanceNounTags(lines)
-}
-
-// BalanceNounTags closes a noun tag the wrap left open at a line's end and
-// reopens it at the next line's start, so every line holds whole tags: the
-// colour wrapper shields only whole tags (colorpatterns.ApplyColors) and the
-// minimap is appended to each line beside the text. An open tag the wrap
-// left with nothing after it (util.SplitString keeps a zero-width tag on
-// the line before a word it moves down, BAR round 2) moves to the next
-// line, with the space before it, so no empty tag is written. A noun span
-// never holds "<" (FindNounSpans skips markup), so the first close after
-// an open is its own.
-//
-// It repairs util.SplitString's lines and measures no width (owner
-// 2026-12-08: a second copy beside the wrapper, "that seems fine"). It goes
-// with #1012, which folds SplitString into messaging.WrapAnsi; WrapAnsi
-// closes and reopens open tags at a fold itself (wrap.go:53-57), and that
-// fold awaits its own snapshot review (one_word_wrapper_guard_test.go:57-61).
-func BalanceNounTags(lines []string) []string {
-	carry := false
-	for i, l := range lines {
-		if carry {
-			l = nounTagOpen + l
-		}
-		if before, bare := strings.CutSuffix(l, nounTagOpen); bare {
-			lines[i], carry = strings.TrimRight(before, ` `), true
-			continue
-		}
-		o := strings.LastIndex(l, nounTagOpen)
-		carry = o >= 0 && !strings.Contains(l[o+len(nounTagOpen):], nounTagClose)
-		if carry {
-			l += nounTagClose
-		}
-		lines[i] = l
-	}
-	return lines
-}
-
-// contractionAfterNoun is the rest of a contraction straight after a noun's
-// close tag ('s, 'll, ’s, 's'll), as util.SplitString's wordRegex reads one
-// word: \w+ then any run of an apostrophe and \w+ (util.go wordRegex).
-var contractionAfterNoun = regexp.MustCompile(`^(?:['’]\w+)+`)
-
-// heldNounClose is a noun close tag moved past the contraction after the
-// noun (HoldNounContractions). It is still a tag to util.SplitString (its
-// pattern </?ansi[^>]*>, zero width) and carries the byte length of what it
-// holds less any trailing spaces, so ReleaseNounContractions puts the close
-// back exactly whether or not the wrap kept those spaces (it drops them
-// after a word wider than the line, Task 10c: "well - " at 6 lit "wel"). A noun
-// key that itself ends in "'s" has its own close straight after the "'s",
-// never held, so it is never moved.
-var heldNounClose = regexp.MustCompile(`</ansi held="(\d+)">`)
-
-// runAfterNoun is the run of text util.SplitString's wordRegex reads as one
-// token after a noun's last word: anything but a word character, "<", a CJK
-// character or (SplitString wraps each line on its own) a line break.
-var runAfterNoun = regexp.MustCompile(`^[^\w<\n\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]+`)
-
-// lastWordHoldsApostrophe reports whether the last word of span, as
-// util.SplitString's wordRegex reads a word (\w+ then any run of an
-// apostrophe and \w+), holds an apostrophe ("candlemaker's").
-var lastWordHoldsApostrophe = regexp.MustCompile(`\w+['’]\w+$`)
-
-// gluedRunAfterNoun is the run after a noun's close tag that
-// util.SplitString glues to the noun's last word in unlit text but not
-// across the close: SplitString glues to a word the token after it when
-// that token holds any punctuation (its punctuationRegex, \p{P}, matched
-// anywhere), and across a close tag only a token that starts with
-// punctuation (startsWithPunctuation). So the run counts when it holds
-// punctuation and does not start with it (" (", " - ", ` "`). A last word
-// holding an apostrophe is itself glued to the token before it in unlit
-// text and takes no run, so none is held for it (span is the noun's text).
-func gluedRunAfterNoun(span, after string) string {
-	run := runAfterNoun.FindString(after)
-	if run == `` || lastWordHoldsApostrophe.MatchString(span) {
-		return ``
-	}
-	first, _ := utf8.DecodeRuneInString(run)
-	if unicode.IsPunct(first) || !strings.ContainsFunc(run, unicode.IsPunct) {
-		return ``
-	}
-	return run
-}
-
-// HoldNounContractions moves each noun's close tag past what util.SplitString
-// glues to the noun's last word in unlit text, so the lit text wraps as the
-// unlit does: a contraction straight after it ("lake's"; SplitString keeps
-// \w+'\w+ together only when no tag sits inside it, so "lake</ansi>'s" broke
-// into "lake'" and "s" at a fold, room 4113 at width 50, Task 2 review), or
-// else the run of spaces and punctuation gluedRunAfterNoun names
-// ("saplings (", room 4160; Task 10b). A run that starts with punctuation
-// (", ", "' " after a plural) is left alone: SplitString already glues it
-// after a close tag (#603). ReleaseNounContractions undoes it after the wrap,
-// so what is lit does not change.
-//
-// Like BalanceNounTags it repairs util.SplitString and goes with #1012,
-// which folds SplitString into messaging.WrapAnsi; #1012 should check that
-// WrapAnsi keeps a contraction whole when a tag closes inside it.
-func HoldNounContractions(lit string) string {
-	var b strings.Builder
-	rest := lit
-	for {
-		o := strings.Index(rest, nounTagOpen)
-		if o < 0 {
-			break
-		}
-		// A noun span holds no "<", so the next close is its own.
-		c := strings.Index(rest[o:], nounTagClose)
-		if c < 0 {
-			break
-		}
-		c += o
-		after := rest[c+len(nounTagClose):]
-		suffix := contractionAfterNoun.FindString(after)
-		if suffix == `` {
-			suffix = gluedRunAfterNoun(rest[o+len(nounTagOpen):c], after)
-		}
-		if suffix == `` {
-			b.WriteString(rest[:c+len(nounTagClose)])
-			rest = after
-			continue
-		}
-		b.WriteString(rest[:c])
-		b.WriteString(suffix)
-		b.WriteString(`</ansi held="` + strconv.Itoa(len(strings.TrimRight(suffix, ` `))) + `">`)
-		rest = after[len(suffix):]
-	}
-	b.WriteString(rest)
-	return b.String()
-}
-
-// ReleaseNounContractions puts each close HoldNounContractions moved back
-// before its contraction or run, on each wrapped line. The held text and the
-// held close are one word to the wrap, so they share a line; the close
-// steps back over any spaces before it, then over the held length
-// (heldNounClose). lines are one paragraph's util.SplitString lines. A line
-// that ends in a held close loses the spaces the close kept SplitString from
-// trimming only where SplitString trims, at a fold (every line but the
-// last; Task 10c). The paragraph's last line keeps them, as the unlit line
-// does ("the old stone well - "). After a word wider than the line
-// SplitString drops the spaces itself, so there is nothing left to trim.
-// That last case holds only where the noun and its run end a paragraph:
-// mid-paragraph at widths 6 to 12 a line after an over-long word still
-// differs from the unlit one, as it did before Task 10c, at widths no
-// player reaches (a web session wraps at users.MinWrapWidth, 30, or wider,
-// and `set linewidth` refuses under 40).
-func ReleaseNounContractions(lines []string) []string {
-	for i, l := range lines {
-		locs := heldNounClose.FindAllStringSubmatchIndex(l, -1)
-		if locs == nil {
-			continue
-		}
-		var b strings.Builder
-		last := 0
-		for _, m := range locs {
-			n, _ := strconv.Atoi(l[m[2]:m[3]])
-			before := l[last:m[0]]
-			spaces := len(before) - len(strings.TrimRight(before, ` `))
-			start := max(m[0]-spaces-n, last)
-			b.WriteString(l[last:start])
-			b.WriteString(nounTagClose)
-			b.WriteString(l[start:m[0]])
-			last = m[1]
-		}
-		b.WriteString(l[last:])
-		lines[i] = b.String()
-		if last == len(l) && i < len(lines)-1 {
-			lines[i] = strings.TrimRight(lines[i], ` `)
-		}
-	}
-	return lines
-}
+// WrapLitText, BalanceNounTags, HoldNounContractions, and
+// ReleaseNounContractions were retired in #1012 now that room descriptions and
+// look text wrap directly through messaging.WrapAnsi.
 
 // TextNounSpans are the spans HighlightText lights in room text (its
 // description, a noun's text, an idle line).

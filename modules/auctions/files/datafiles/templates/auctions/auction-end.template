@@ -8,7 +8,7 @@
     Bid:         {{ if lt .HighestBid 1 }}none{{ else }}<ansi fg="gold">{{ .HighestBid }} gold</ansi>{{ end }}
 
     Item:        <ansi fg="item">{{ .ItemData.NameComplex }}</ansi>
-    Description: <ansi fg="item">{{ splitstring .ItemData.GetSpec.Description 60 "                 " }}</ansi>
+    Description: <ansi fg="item">{{ wraptext .ItemData.GetSpec.Description 60 "                 " }}</ansi>
 
     Type <ansi fg="command">help auction</ansi> to learn more about auctions.
 
