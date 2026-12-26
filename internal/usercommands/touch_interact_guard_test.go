@@ -573,6 +573,9 @@ func walkScene(t *testing.T, sc touchScene, user *users.UserRecord, room *rooms.
 			return
 		}
 		if v.Item.Opens {
+			if v.Item.Line != `` {
+				out = append(out, pressedLine{ref: v.Item.Ref, key: v.Item.Key, aria: v.Item.Aria, line: v.Item.Line, path: v.Path, dim: v.Item.Dim, depth: v.Depth})
+			}
 			return
 		}
 		res := v.Press(false)

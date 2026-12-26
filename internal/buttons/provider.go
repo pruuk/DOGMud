@@ -75,7 +75,7 @@ type Item struct {
 	// object (a spell, a recipe).
 	Ref  string
 	Need messaging.SightDecision // SightFull: named only (Talk); SightShapes: a shape will do
-	Line string                  // the typed line a press runs
+	Line string                  // the typed line a press runs; when paired with Opens, also queued on Open (#1102)
 	// Opens makes a tap open the deeper level named by Sub.
 	Opens bool
 	Sub   string
@@ -117,6 +117,7 @@ type LevelFace struct {
 	Items []Item
 	Stay  bool   // a press keeps the level open, rebuilt after its line ran (P1)
 	Step  string // optional refreshed last path step for Stay rebuilds (cloned into Descriptor.Path)
+	Title string // optional canonical title for this level's Back label (cloned into Descriptor.Titles, #1102)
 }
 
 // Descriptor names one level: the slot whose button opened the chain,

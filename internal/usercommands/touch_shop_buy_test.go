@@ -180,3 +180,73 @@ func TestInteract_ShopBuyStaysOpenAndLongPressOpensQuantityPicker(t *testing.T) 
 	require.Equal(t, "x20", unlimLF.Items[3].Label)
 	require.Equal(t, "buy 20 Iron Sword", unlimLF.Items[3].Line)
 }
+
+func TestInteract_ShopListRunsListAndOpensBuy(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	shops.IsolateForTest(t)
+	user, room := getTestUserAndRoom(t)
+	t.Cleanup(func() { buttons.Forget(user.UserId) })
+	ana := shopkeeper(t, room, 102, "Ana")
+	ana.Character.Shop = characters.Shop{
+		{ItemId: 10001, Quantity: 5, QuantityMax: 5},
+	}
+
+	ctx := interactCtx(user, room)
+	buttons.BuildTop(ctx)
+	lvl1 := buttons.Open(ctx.Fresh(), buttons.RoleId(user.UserId, buttons.RoleInteract), 1, false).Level
+	var shopId string
+	for _, b := range lvl1.Items {
+		if b.Label == "Shop" {
+			shopId = b.Id
+		}
+	}
+	require.NotEmpty(t, shopId)
+	lvl2 := buttons.Open(ctx.Fresh(), shopId, 2, false).Level
+	var listBtn buttons.Button
+	for _, b := range lvl2.Items {
+		if b.Label == "List" {
+			listBtn = b
+		}
+	}
+	require.NotEmpty(t, listBtn.Id)
+	require.True(t, listBtn.Opens, "List opens Buy when merchant has stock (#1102)")
+
+	// Opening List returns Line="list" and opens Shop > Buy (Stay=true).
+	res := buttons.Open(ctx.Fresh(), listBtn.Id, 3, false)
+	require.False(t, res.Reset)
+	require.Equal(t, "list", res.Line)
+	require.True(t, res.Level.Stay)
+	require.Len(t, res.Level.Items, 1)
+	require.NotNil(t, res.Level.Back)
+	require.Equal(t, "Shop", res.Level.Back.Label)
+
+	// Long-pressing an item in the Buy level opened via List still labels Back "Buy".
+	qty := buttons.Open(ctx.Fresh(), res.Level.Items[0].Id, 4, true)
+	require.False(t, qty.Reset)
+	require.Empty(t, qty.Line)
+	require.NotNil(t, qty.Level.Back)
+	require.Equal(t, "Buy", qty.Level.Back.Label)
+
+	// When the merchant is sold out, List does not open Buy; it just presses "list".
+	ana.Character.Shop = characters.Shop{
+		{ItemId: 10001, Quantity: 0, QuantityMax: 5},
+	}
+	lvl1 = buttons.Open(ctx.Fresh(), buttons.RoleId(user.UserId, buttons.RoleInteract), 5, false).Level
+	for _, b := range lvl1.Items {
+		if b.Label == "Shop" {
+			shopId = b.Id
+		}
+	}
+	lvl2 = buttons.Open(ctx.Fresh(), shopId, 6, false).Level
+	listBtn = buttons.Button{}
+	for _, b := range lvl2.Items {
+		if b.Label == "List" {
+			listBtn = b
+		}
+	}
+	require.NotEmpty(t, listBtn.Id)
+	require.False(t, listBtn.Opens, "sold-out shop List runs list without opening Buy")
+	press := buttons.Press(ctx.Fresh(), listBtn.Id, false)
+	require.True(t, press.OK)
+	require.Equal(t, "list", press.Line)
+}

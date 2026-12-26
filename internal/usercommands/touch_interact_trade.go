@@ -111,11 +111,17 @@ func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 	offers := len(s.room.GetMobs(rooms.FindMerchant)) > 0
 	if len(rest) == 0 {
 		deals := s.countOf(ruleDealable.key()) > 0
-		lf := buttons.LevelFace{Items: []buttons.Item{{Key: `list`, Label: `List`, Aria: `List what is for sale`, Line: `list`}}}
+		hasBuy := actions.HasBuyChoices(d.mob, d.user)
+		listItem := buttons.Item{Key: `list`, Label: `List`, Aria: `List what is for sale`, Line: `list`}
+		if hasBuy {
+			listItem.Opens = true
+			listItem.Sub = `buy`
+		}
+		lf := buttons.LevelFace{Items: []buttons.Item{listItem}}
 		if deals {
 			lf.Items = append(lf.Items, buttons.Item{Key: `sell`, Label: `Sell`, Opens: true, Sub: `sell`})
 		}
-		if actions.HasBuyChoices(d.mob, d.user) {
+		if hasBuy {
 			lf.Items = append(lf.Items, buttons.Item{Key: `buy`, Label: `Buy`, Aria: `Buy from ` + d.name, Ref: d.ref,
 				Need: messaging.SightFull, Opens: true, Sub: `buy`})
 		}
@@ -192,7 +198,7 @@ func shopLevel(s *interactScan, rest []string) (buttons.LevelFace, bool) {
 		// buying out row 1 never teleports a twin row into cell 0 (CAR A-003);
 		// multi-stock items offer a leaf-only long-press quantity picker at
 		// MaxLongDepth (4) with Back returning to Buy (CAR A-002).
-		lf := buttons.LevelFace{Stay: true}
+		lf := buttons.LevelFace{Stay: true, Title: `Buy`}
 		for _, c := range actions.BuyChoices(&actions.UserActor{User: s.user, Room: s.room}, d.mob, d.user) {
 			btn := buttons.Item{Key: c.Key, Label: c.Label, Aria: `Buy ` + c.Label + ` from ` + d.name,
 				Ref: d.ref, Need: messaging.SightFull, Line: `buy ` + c.Request}
