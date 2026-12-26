@@ -1,5 +1,20 @@
 # DOGMud Patch Notes
 
+## 2026-12-26 (compact phone prompts and small-screen text cuts)
+
+- Narrow screens now render compact colored vital pips in prompts and fight
+  prompts so normal prompts and solo fight prompts fit on a single line on
+  phones. Screen-reader accounts keep word vitals, and desktop screens keep
+  full bars.
+- Brief room mode now applies on first visits as well as revisits while
+  walking, and omits movement and zone headers so new rooms fit cleanly on a
+  phone screen without paging past exits and creatures. Type look anytime for
+  the full room description and zone.
+- Small-screen web logins skip the online player list and empty-inbox notices
+  (who and inbox still work anytime), and periodic gameplay tips default to
+  the Comms tab without repeating in scrollback. Use set tips on|off|auto to
+  change this at any time.
+
 ## 2026-12-26 (brief rooms and small-screen combat text)
 
 - Phones and narrow screens now automatically use brief room descriptions

@@ -5,9 +5,11 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/configs"
+	"github.com/GoMudEngine/GoMud/internal/connections"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/tips"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/stretchr/testify/require"
 )
 
 func TestBroadcastTips(t *testing.T) {
@@ -64,4 +66,55 @@ func TestBroadcastTips_ZeroIntervalIsOff(t *testing.T) {
 	if got := events.DrainQueuedMessagesForTest(9311); len(got) != 0 {
 		t.Fatalf("TipIntervalRounds 0 must send no tip, got %q", got)
 	}
+}
+
+func TestBroadcastTips_CompactSmallScreenWebAutoCommsOnly(t *testing.T) {
+	drainEventQueueOnCleanup(t)
+	const phoneConn uint64 = 19320
+	connections.RegisterTestWebsocketConnection(phoneConn)
+	t.Cleanup(func() { connections.UnregisterTestConnection(phoneConn) })
+	connections.UpdateClientSettings(phoneConn, func(cs *connections.ClientSettings) {
+		cs.Display.ScreenWidth = 38
+	})
+
+	phoneAuto := users.NewTestUser(9320, "phoneauto", "Phoneauto", phoneConn)
+	phoneOn := users.NewTestUser(9321, "phoneon", "Phoneon", phoneConn)
+	phoneOn.SetConfigOption("tips", true)
+	phoneOff := users.NewTestUser(9322, "phoneoff", "Phoneoff", phoneConn)
+	phoneOff.SetConfigOption("tips", false)
+	phoneSR := users.NewTestUser(9323, "phonesr", "Phonesr", phoneConn)
+	phoneSR.ScreenReader = true
+
+	defer users.SeedUsersForTest(map[int]*users.UserRecord{
+		9320: phoneAuto,
+		9321: phoneOn,
+		9322: phoneOff,
+		9323: phoneSR,
+	})()
+	defer tips.SeedForTest([]string{"Comms tip."})()
+	for _, id := range []int{9320, 9321, 9322, 9323} {
+		events.DrainQueuedMessagesForTest(id)
+	}
+	events.DrainQueuedByTypeForTest(events.Communication{}.Type())
+
+	tipIntervalRounds := uint64(configs.GetBalanceConfig().TipIntervalRounds)
+	BroadcastTips(events.NewRound{RoundNumber: tipIntervalRounds})
+
+	// Scrollback: auto skips, explicit on gets it, explicit off skips, SR auto gets it.
+	require.Empty(t, events.DrainQueuedMessagesForTest(9320), "compact phone auto must not duplicate tip in scrollback")
+	require.Len(t, events.DrainQueuedMessagesForTest(9321), 1, "explicit set tips on gets scrollback tip")
+	require.Empty(t, events.DrainQueuedMessagesForTest(9322), "explicit set tips off gets no scrollback tip")
+	require.Len(t, events.DrainQueuedMessagesForTest(9323), 1, "screen-reader phone auto keeps scrollback tip")
+
+	// Comms/Broadcasts: auto, SR, and explicit on get it; explicit off gets none.
+	commTargets := map[int]bool{}
+	for _, e := range events.DrainQueuedByTypeForTest(events.Communication{}.Type()) {
+		if c, ok := e.(events.Communication); ok && c.CommType == "broadcast" && c.Name == "Tip" {
+			commTargets[c.TargetUserId] = true
+		}
+	}
+	require.True(t, commTargets[9320], "compact phone auto still gets tip in Comms/Broadcasts")
+	require.True(t, commTargets[9321], "explicit on gets tip in Comms/Broadcasts")
+	require.False(t, commTargets[9322], "explicit off gets no Comms tip")
+	require.True(t, commTargets[9323], "screen-reader phone auto gets Comms tip")
 }

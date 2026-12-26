@@ -28,9 +28,9 @@ func requireWrappedBetweenWords(t *testing.T, prompt, unwrapped string, width in
 		"a word was broken: %q", shown)
 }
 
-// The shipped default prompt fits 80 columns unchanged. At 30 its bars do
-// not fit, so it shows its vitals as words (prompt_narrow_words_test.go),
-// and those break between words, never inside one ("near death" too).
+// The shipped default prompt fits 80 columns unchanged. At 30 a screen reader
+// account shows words that break between words, while a sighted narrow screen
+// switches to single-glyph pips that fit on one line (#782).
 func TestCommandPromptBody_WrapsTheDefaultPromptBetweenWords(t *testing.T) {
 	yamlPrompt, _ := shippedTextFormats(t)
 	tmpl := util.ConvertColorShortTags(yamlPrompt)
@@ -44,11 +44,14 @@ func TestCommandPromptBody_WrapsTheDefaultPromptBetweenWords(t *testing.T) {
 
 	u.LineWidth = 30
 	require.Equal(t, 30, u.WrapWidth())
+	require.NotContains(t, u.CommandPromptBody(), "\n", "at 30 columns the pip prompt fits on one line")
+
+	u.ScreenReader = true
 	requireWrappedBetweenWords(t, u.CommandPromptBody(), wordForm(u, tmpl), 30)
 }
 
 // The shipped fight prompt, with a tank, at 38 columns (Malia's S21): the
-// word form, broken between words.
+// pip form, broken between words when a tank block makes it wider than 38.
 func TestCommandPromptBody_WrapsTheFightPromptBetweenWords(t *testing.T) {
 	defer SetPromptSightCheck(nil)
 	_, fight := shippedTextFormats(t)
@@ -57,7 +60,7 @@ func TestCommandPromptBody_WrapsTheFightPromptBetweenWords(t *testing.T) {
 	fx.player.SetConfigOption(`fprompt-compiled`, tmpl)
 	require.True(t, fx.player.Character.IsInCombat())
 
-	unwrapped := wordForm(fx.player, tmpl)
+	unwrapped := fx.player.processPromptString(tmpl, promptVitalPips)
 	require.Contains(t, promptVisible(unwrapped), "T:Tanker", "the fixture's tank block shows")
 
 	fx.player.LineWidth = 38

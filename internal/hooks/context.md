@@ -724,7 +724,13 @@ func HandleIdleMobs(e events.Event) events.ListenerReturn {
   run, the schedule puts them back to sleep. `ScheduleWakeGraceRounds` (50)
   is now shipped in `_datafiles/config.yaml`.
 - `BroadcastTips` (`NewRound_BroadcastTips.go`) reaches deafened players too
-  (owner 2026-11-07); only `set tips off` skips a player.
+  (owner 2026-11-07); gates scrollback on `TipsInScrollback()` and Comms on
+  `TipsInComms()` (`#782`, compact small-screen web `auto` skips duplicate
+  scrollback while keeping Comms).
+- `HandleJoin` (`PlayerSpawn_HandleJoin.go`) filters `Server.OnLoginCommands`
+  through `filterLoginCommands` (`#782`) for `IsCompactSmallScreenWeb()`
+  sessions (skipping `online`, zero-unread `inbox check`, and orphaned `print`
+  spacers).
 - `MobIdle_HandleIdleMobs`: `TickMobCraft` now respects the schedule
   `activity:` gate — it returns nil immediately when the mob's current
   segment `activity` is not `"craft"`.

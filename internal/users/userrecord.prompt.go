@@ -104,23 +104,78 @@ var vitalWords = map[string][4]string{
 	`cp`: {`strong`, `steady`, `shaken`, `broken`},
 }
 
+// promptVitalStyle selects how vital gauges render in processPromptString.
+type promptVitalStyle uint8
+
+const (
+	// promptVitalBars renders 10-block vital bars (desktop, Go-Ahead, AI, wide-enough screens).
+	promptVitalBars promptVitalStyle = iota
+	// promptVitalWords renders screen-reader vital words (unhurt/fresh/strong).
+	promptVitalWords
+	// promptVitalPips renders single-column colored vital pips on narrow non-SR screens (#782).
+	promptVitalPips
+)
+
+// vitalPoolState clamps current/maxValue/reserved, computes effectiveMax and
+// float64 effective percentage, and selects the 256-color band matching the
+// web Vitals panel (71 green >60%, 221 gold >30%, 203 red <=30%). Shared by
+// renderVitalBar, vitalWord, and renderVitalPip (#782).
+func vitalPoolState(current, maxValue, reserved int) (effectiveMax, clamped int, pct float64, color string) {
+	if maxValue <= 0 {
+		maxValue = 1
+	}
+	if reserved < 0 {
+		reserved = 0
+	}
+	effectiveMax = max(maxValue-reserved, 1)
+	clamped = min(max(current, 0), effectiveMax)
+	pct = float64(clamped) / float64(effectiveMax) * 100.0
+	switch {
+	case pct > 60:
+		color = "71" // green ≈ vitals #4caf50
+	case pct > 30:
+		color = "221" // gold/yellow ≈ vitals #ffeb3b
+	default:
+		color = "203" // red ≈ vitals #f44336
+	}
+	return effectiveMax, clamped, pct, color
+}
+
+// vitalTier maps an effective pool percentage to the 4-tier bucket index
+// (0: >=75%, 1: 50-74%, 2: 25-49%, 3: <25%) shared by vitalWord and renderVitalPip.
+func vitalTier(pct float64) int {
+	switch {
+	case pct >= 75:
+		return 0
+	case pct >= 50:
+		return 1
+	case pct >= 25:
+		return 2
+	default:
+		return 3
+	}
+}
+
+// vitalPipGlyphs are the 4 single-column pip glyphs matching vitalTier buckets.
+var vitalPipGlyphs = [4]string{`●`, `◕`, `◐`, `◔`}
+
+// renderVitalPip renders a single-column colored shape pip (●/◕/◐/◔) for narrow
+// non-screen-reader prompts, appending a dim ':' when reserved > 0 (#782).
+func renderVitalPip(current, maxValue, reserved int) string {
+	_, _, pct, color := vitalPoolState(current, maxValue, reserved)
+	out := fmt.Sprintf(`<ansi fg="%s">%s</ansi>`, color, vitalPipGlyphs[vitalTier(pct)])
+	if reserved > 0 {
+		out += `<ansi fg="black-bold">:</ansi>`
+	}
+	return out
+}
+
 // vitalWord is a pool's bucket word, measured against the reachable pool
 // (maxValue less reserved) as renderVitalBar measures its colour.
 func vitalWord(pool string, current, maxValue, reserved int) string {
 	words := vitalWords[pool]
-	effectiveMax := max(maxValue-max(reserved, 0), 1)
-	current = min(max(current, 0), effectiveMax)
-	pct := float64(current) / float64(effectiveMax) * 100.0
-	switch {
-	case pct >= 75:
-		return words[0]
-	case pct >= 50:
-		return words[1]
-	case pct >= 25:
-		return words[2]
-	default:
-		return words[3]
-	}
+	_, _, pct, _ := vitalPoolState(current, maxValue, reserved)
+	return words[vitalTier(pct)]
 }
 
 // RenderVitalBar is the exported version of renderVitalBar.
@@ -195,20 +250,10 @@ func renderVitalBar(current, max, reserved int) string {
 	if max <= 0 {
 		max = 1
 	}
-	if current < 0 {
-		current = 0
-	}
 	if reserved < 0 {
 		reserved = 0
 	}
-
-	effectiveMax := max - reserved
-	if effectiveMax < 1 {
-		effectiveMax = 1
-	}
-	if current > effectiveMax {
-		current = effectiveMax
-	}
+	effectiveMax, clamped, _, barColor := vitalPoolState(current, max, reserved)
 
 	// The reserved band: proportional slice of the whole bar, never zero-width
 	// when a real reservation exists, never wide enough to swallow the gauge.
@@ -224,25 +269,11 @@ func renderVitalBar(current, max, reserved int) string {
 	}
 	usableBlocks := 10 - reservedBlocks
 
-	filledBlocks := min(int(math.Floor(float64(current)/float64(effectiveMax)*float64(usableBlocks))), usableBlocks)
+	filledBlocks := min(int(math.Floor(float64(clamped)/float64(effectiveMax)*float64(usableBlocks))), usableBlocks)
 	if filledBlocks < 0 {
 		filledBlocks = 0
 	}
 	emptyBlocks := usableBlocks - filledBlocks
-
-	// Color based on current vs effective max. 256-color indices chosen to match
-	// the web vitals gradient (Material colors) as closely as the cube allows —
-	// softer than pure 82/226/196: green ≈ #4caf50, gold ≈ #ffeb3b, red ≈ #f44336.
-	effectivePct := float64(current) / float64(effectiveMax) * 100.0
-	var barColor string
-	switch {
-	case effectivePct > 60:
-		barColor = "71" // green ≈ vitals #4caf50
-	case effectivePct > 30:
-		barColor = "221" // gold/yellow ≈ vitals #ffeb3b
-	default:
-		barColor = "203" // red ≈ vitals #f44336
-	}
 
 	result := ``
 	if filledBlocks > 0 {
@@ -464,30 +495,33 @@ func (u *UserRecord) CommandPromptBody() string {
 			customPrompt = u.GetConfigOption(`prompt-compiled`)
 		}
 
-		render := func(words bool) string {
+		render := func(style promptVitalStyle) string {
 			out := ``
 			if ansiPrompt, ok := customPrompt.(string); ok {
-				out = u.processPromptString(ansiPrompt, words)
+				out = u.processPromptString(ansiPrompt, style)
 			}
 			// Still nothing? Default to ... default
 			if len(out) == 0 {
-				out = u.processPromptString(promptDefaultCompiled, words)
+				out = u.processPromptString(promptDefaultCompiled, style)
 			}
 			return out
 		}
 
 		// A prompt whose health, stamina and conviction bars make a line of
-		// it wider than the screen is drawn with the words a screen reader
-		// account hears instead (vitalWord), so a phone shows the vitals on
-		// as few lines as it can (owner, 2026-11-26, from Malia's Galaxy S21
-		// check). Only where the prompt wraps: a go-ahead client and an AI
-		// port connection get it whole and unchanged, bars and all. A screen
-		// reader account has words already. Only below MaxAutoWrapWidth
-		// columns too: a desktop screen keeps the bars and lets a long line
-		// (the fight prompt with its tank block) wrap (owner, 2026-11-26).
-		promptOut = render(u.ScreenReader)
+		// it wider than the screen is drawn with single-glyph colored pips
+		// (renderVitalPip, #782, owner 2026-12-26) so a phone fits the prompt
+		// on one line. Only where the prompt wraps: a go-ahead client and an
+		// AI port connection get it whole and unchanged, bars and all. A screen
+		// reader account always hears words (vitalWord). Only below
+		// MaxAutoWrapWidth columns too: a desktop screen keeps the bars and
+		// lets a long line (the fight prompt with its tank block) wrap.
+		baseStyle := promptVitalBars
+		if u.ScreenReader {
+			baseStyle = promptVitalWords
+		}
+		promptOut = render(baseStyle)
 		if wraps && !u.ScreenReader && width < MaxAutoWrapWidth && util.WidestLine(promptOut) > width {
-			promptOut = render(true)
+			promptOut = render(promptVitalPips)
 		}
 
 	}
@@ -522,14 +556,18 @@ func (u *UserRecord) CommandPromptBody() string {
 // ProcessPromptString renders promptStr for this player: the vitals as bars,
 // or as words for a screen reader account.
 func (u *UserRecord) ProcessPromptString(promptStr string) string {
-	return u.processPromptString(promptStr, u.ScreenReader)
+	style := promptVitalBars
+	if u.ScreenReader {
+		style = promptVitalWords
+	}
+	return u.processPromptString(promptStr, style)
 }
 
-// processPromptString renders promptStr, drawing {hpbar} {stbar} {cvbar} and
-// {tankbar} as words (vitalWord) when words is set, else as bars
-// (renderVitalBar). CommandPromptBody sets it for a screen reader account and
-// for a bar prompt too wide for the screen.
-func (u *UserRecord) processPromptString(promptStr string, words bool) string {
+// processPromptString renders promptStr, drawing {hpbar} {stbar} {cvbar},
+// {tankbar}, and {targethealth} according to style: 10-block bars
+// (promptVitalBars), screen-reader words (promptVitalWords), or single-glyph
+// colored pips (promptVitalPips, #782).
+func (u *UserRecord) processPromptString(promptStr string, style promptVitalStyle) string {
 
 	promptOut := strings.Builder{}
 
@@ -677,25 +715,34 @@ func (u *UserRecord) processPromptString(promptStr string, words bool) string {
 
 			case `{hpbar}`:
 				reservedHP := u.Character.GetPoolReservation("health", u.Character.HealthMax.Value)
-				if words {
+				switch style {
+				case promptVitalWords:
 					promptOut.WriteString(vitalWord(`hp`, u.Character.Health, u.Character.HealthMax.Value, reservedHP))
-				} else {
+				case promptVitalPips:
+					promptOut.WriteString(renderVitalPip(u.Character.Health, u.Character.HealthMax.Value, reservedHP))
+				default:
 					promptOut.WriteString(renderVitalBar(u.Character.Health, u.Character.HealthMax.Value, reservedHP))
 				}
 
 			case `{stbar}`:
 				reservedSP := u.Character.GetPoolReservation("stamina", u.Character.StaminaMax.Value)
-				if words {
+				switch style {
+				case promptVitalWords:
 					promptOut.WriteString(vitalWord(`sp`, u.Character.Stamina, u.Character.StaminaMax.Value, reservedSP))
-				} else {
+				case promptVitalPips:
+					promptOut.WriteString(renderVitalPip(u.Character.Stamina, u.Character.StaminaMax.Value, reservedSP))
+				default:
 					promptOut.WriteString(renderVitalBar(u.Character.Stamina, u.Character.StaminaMax.Value, reservedSP))
 				}
 
 			case `{cvbar}`:
 				reservedCP := u.Character.GetPoolReservation("conviction", u.Character.ConvictionMax.Value)
-				if words {
+				switch style {
+				case promptVitalWords:
 					promptOut.WriteString(vitalWord(`cp`, u.Character.Conviction, u.Character.ConvictionMax.Value, reservedCP))
-				} else {
+				case promptVitalPips:
+					promptOut.WriteString(renderVitalPip(u.Character.Conviction, u.Character.ConvictionMax.Value, reservedCP))
+				default:
 					promptOut.WriteString(renderVitalBar(u.Character.Conviction, u.Character.ConvictionMax.Value, reservedCP))
 				}
 
@@ -766,8 +813,12 @@ func (u *UserRecord) processPromptString(promptStr string, words bool) string {
 					}
 				}
 				if tMax > 0 {
-					desc, color := targetHealthDesc(tHealth, tMax)
-					promptOut.WriteString(fmt.Sprintf(`<ansi fg="%s">%s</ansi>`, color, desc))
+					if style == promptVitalPips {
+						promptOut.WriteString(renderVitalPip(tHealth, tMax, 0))
+					} else {
+						desc, color := targetHealthDesc(tHealth, tMax)
+						promptOut.WriteString(fmt.Sprintf(`<ansi fg="%s">%s</ansi>`, color, desc))
+					}
 				}
 
 			case `{targetpos}`:
@@ -818,12 +869,14 @@ func (u *UserRecord) processPromptString(promptStr string, words bool) string {
 
 			case `{tankbar}`:
 				if tank, _ := tankOf(); tank != nil {
-					promptOut.WriteString(` <ansi fg="255">Thp:</ansi>`)
 					reservedTank := tank.GetPoolReservation("health", tank.HealthMax.Value)
-					if words {
-						promptOut.WriteString(vitalWord(`hp`, tank.Health, tank.HealthMax.Value, reservedTank))
-					} else {
-						promptOut.WriteString(renderVitalBar(tank.Health, tank.HealthMax.Value, reservedTank))
+					switch style {
+					case promptVitalPips:
+						promptOut.WriteString(` ` + renderVitalPip(tank.Health, tank.HealthMax.Value, reservedTank))
+					case promptVitalWords:
+						promptOut.WriteString(` <ansi fg="255">Thp:</ansi>` + vitalWord(`hp`, tank.Health, tank.HealthMax.Value, reservedTank))
+					default:
+						promptOut.WriteString(` <ansi fg="255">Thp:</ansi>` + renderVitalBar(tank.Health, tank.HealthMax.Value, reservedTank))
 					}
 				}
 

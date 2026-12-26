@@ -700,13 +700,24 @@ func (u *UserRecord) IsSmallScreen() bool {
 	return connections.GetClientSettings(u.connectionId).IsSmallScreen()
 }
 
+// IsCompactSmallScreenWeb reports whether u is on a small-screen websocket
+// connection with screen-reader mode off, eligible for compact web-only text
+// trims such as omitting GMCP-duplicated login output and scrollback tips (#782).
+func (u *UserRecord) IsCompactSmallScreenWeb() bool {
+	if u == nil || u.ScreenReader {
+		return false
+	}
+	return u.IsSmallScreen() && connections.IsWebsocket(u.ConnectionId())
+}
+
 // IsBriefAuto reports whether u's room brief mode follows the device default.
 func (u *UserRecord) IsBriefAuto() bool {
 	return u != nil && strings.TrimSpace(u.BriefMode) == ``
 }
 
 // IsBriefMode reports whether u currently receives brief (first-sentence) room
-// descriptions when revisiting previously seen rooms (#777).
+// descriptions when walking (#777, #782). Screen-reader accounts are exempt
+// from auto-brief so they keep full room prose unless explicitly opting in.
 func (u *UserRecord) IsBriefMode() bool {
 	if u == nil {
 		return false
@@ -717,7 +728,7 @@ func (u *UserRecord) IsBriefMode() bool {
 	case `off`:
 		return false
 	default:
-		return u.IsSmallScreen()
+		return !u.ScreenReader && u.IsSmallScreen()
 	}
 }
 
@@ -764,6 +775,59 @@ func (u *UserRecord) CombatVerbosityLabel() string {
 		return v + ` (auto)`
 	}
 	return v
+}
+
+// tipsSetting decodes the persisted `tips` config option into (explicit, value).
+func (u *UserRecord) tipsSetting() (explicit bool, val bool) {
+	if u == nil {
+		return false, true
+	}
+	if b, ok := u.GetConfigOption(`tips`).(bool); ok {
+		return true, b
+	}
+	return false, true
+}
+
+// IsTipsAuto reports whether periodic tips follow the device-aware default (#782).
+func (u *UserRecord) IsTipsAuto() bool {
+	explicit, _ := u.tipsSetting()
+	return u != nil && !explicit
+}
+
+// TipsInScrollback reports whether periodic [Tip] lines print in main scrollback
+// for u: explicit on/off overrides everywhere, while auto omits duplicate
+// scrollback tips on compact small-screen web clients (#782).
+func (u *UserRecord) TipsInScrollback() bool {
+	explicit, val := u.tipsSetting()
+	if explicit {
+		return val
+	}
+	return !u.IsCompactSmallScreenWeb()
+}
+
+// TipsInComms reports whether periodic tips are sent to Comms/Broadcasts for u:
+// disabled only when explicitly set to off (#782).
+func (u *UserRecord) TipsInComms() bool {
+	explicit, val := u.tipsSetting()
+	if explicit {
+		return val
+	}
+	return true
+}
+
+// TipsLabel returns the human-readable tips setting for `set` (#782).
+func (u *UserRecord) TipsLabel() string {
+	explicit, val := u.tipsSetting()
+	if explicit {
+		if val {
+			return `on`
+		}
+		return `off`
+	}
+	if u.IsCompactSmallScreenWeb() {
+		return `comms only (auto)`
+	}
+	return `on (auto)`
 }
 
 func (u *UserRecord) SendWebClientCommand(txt string) {

@@ -279,13 +279,17 @@ already known, so no presence leaks.
   (`cmdSetArrest` in `set.go`) that stores `characters.ArrestPolicy` on the
   character. Default is `surrender`. The `resist` policy causes guards to
   attack immediately rather than wait through the arrest grace window.
-  The `set brief <on|off|auto>` subcommand (`cmdSetBrief` in `set.go`, `#777`)
+  The `set brief <on|off|auto>` subcommand (`cmdSetBrief` in `set.go`, `#777`, `#782`)
   sets `UserRecord.BriefMode` (`""` = `auto`: brief on small screens, full on
-  desktop). When brief mode is active, walking back into a previously mapped
-  room (`go.go` calling `lookWithBrief(..., !newlyMapped && user.IsBriefMode())`)
-  shows the first sentence of prose via `rooms.GetDetailsBrief` plus fixtures,
-  signs, roster, floor items, and exits; first seen visits and explicit `look`
-  always show full prose.
+  desktop). When brief mode is active, walking into any room (`go.go` calling
+  `lookWithBrief(..., user.IsBriefMode())`) omits `You head <dir>.` and `[Zone]`
+  and shows the first sentence of prose via `rooms.GetDetailsBrief` plus fixtures,
+  signs, roster, floor items, and exits; explicit `look` always shows full prose
+  and `[Zone]`.
+  The `set tips <on|off|auto>` subcommand (`cmdSetTips` in `set.go`, `#782`;
+  bare `set tips` toggles `!user.TipsInScrollback()`) controls periodic tips
+  (`auto` routes tips to Comms/Broadcasts only on compact small-screen web
+  clients without repeating them in scrollback).
   The `set combatverbosity <full|medium|light|auto>` subcommand sets
   `UserRecord.CombatVerbosity` (persisted in the user YAML; `""`/`auto`
   defaults to `light` on small screens and `full` on desktop, `#777`). `full`

@@ -157,3 +157,97 @@ func TestMaybeSendSmallScreenNotice(t *testing.T) {
 	require.Empty(t, events.DrainQueuedMessagesForTest(u2.UserId))
 	require.False(t, connections.GetClientSettings(conn2).SmallScreenNoticed, "must not claim when nothing sent")
 }
+
+func TestIsCompactSmallScreenWeb(t *testing.T) {
+	var nilUser *UserRecord
+	require.False(t, nilUser.IsCompactSmallScreenWeb())
+
+	const wsPhone uint64 = 98840
+	connections.RegisterTestWebsocketConnection(wsPhone)
+	t.Cleanup(func() { connections.UnregisterTestConnection(wsPhone) })
+	connections.UpdateClientSettings(wsPhone, func(cs *connections.ClientSettings) {
+		cs.Display.ScreenWidth = 38
+	})
+
+	const wsDesktop uint64 = 98841
+	connections.RegisterTestWebsocketConnection(wsDesktop)
+	t.Cleanup(func() { connections.UnregisterTestConnection(wsDesktop) })
+	connections.UpdateClientSettings(wsDesktop, func(cs *connections.ClientSettings) {
+		cs.Display.ScreenWidth = 80
+	})
+
+	const telnetNarrow uint64 = 98842
+	connections.RegisterTestConnection(telnetNarrow)
+	t.Cleanup(func() { connections.UnregisterTestConnection(telnetNarrow) })
+	connections.UpdateClientSettings(telnetNarrow, func(cs *connections.ClientSettings) {
+		cs.Display.ScreenWidth = 38
+	})
+
+	require.True(t, (&UserRecord{connectionId: wsPhone}).IsCompactSmallScreenWeb(), "small-screen websocket with SR off")
+	require.False(t, (&UserRecord{connectionId: wsPhone, ScreenReader: true}).IsCompactSmallScreenWeb(), "screen reader exempt")
+	require.False(t, (&UserRecord{connectionId: wsPhone, ScreenReader: true}).IsBriefMode(), "screen reader exempt from auto-brief (#782)")
+	require.True(t, (&UserRecord{connectionId: wsPhone, ScreenReader: true, BriefMode: `on`}).IsBriefMode(), "explicit brief on still works for SR")
+	require.False(t, (&UserRecord{connectionId: wsDesktop}).IsCompactSmallScreenWeb(), "desktop websocket exempt")
+	require.False(t, (&UserRecord{connectionId: telnetNarrow}).IsCompactSmallScreenWeb(), "narrow telnet exempt")
+}
+
+func TestTipsAutoAndOverrides(t *testing.T) {
+	const wsPhone uint64 = 98850
+	connections.RegisterTestWebsocketConnection(wsPhone)
+	t.Cleanup(func() { connections.UnregisterTestConnection(wsPhone) })
+	connections.UpdateClientSettings(wsPhone, func(cs *connections.ClientSettings) {
+		cs.Display.ScreenWidth = 38
+	})
+
+	const wsDesktop uint64 = 98851
+	connections.RegisterTestWebsocketConnection(wsDesktop)
+	t.Cleanup(func() { connections.UnregisterTestConnection(wsDesktop) })
+	connections.UpdateClientSettings(wsDesktop, func(cs *connections.ClientSettings) {
+		cs.Display.ScreenWidth = 80
+	})
+
+	const telnetNarrow uint64 = 98852
+	connections.RegisterTestConnection(telnetNarrow)
+	t.Cleanup(func() { connections.UnregisterTestConnection(telnetNarrow) })
+	connections.UpdateClientSettings(telnetNarrow, func(cs *connections.ClientSettings) {
+		cs.Display.ScreenWidth = 38
+	})
+
+	// Compact small-screen web auto -> comms only.
+	phone := &UserRecord{connectionId: wsPhone}
+	require.True(t, phone.IsTipsAuto())
+	require.False(t, phone.TipsInScrollback())
+	require.True(t, phone.TipsInComms())
+	require.Equal(t, `comms only (auto)`, phone.TipsLabel())
+
+	// Explicit on overrides small-screen web.
+	phone.SetConfigOption(`tips`, true)
+	require.False(t, phone.IsTipsAuto())
+	require.True(t, phone.TipsInScrollback())
+	require.True(t, phone.TipsInComms())
+	require.Equal(t, `on`, phone.TipsLabel())
+
+	// Explicit off turns both off.
+	phone.SetConfigOption(`tips`, false)
+	require.False(t, phone.IsTipsAuto())
+	require.False(t, phone.TipsInScrollback())
+	require.False(t, phone.TipsInComms())
+	require.Equal(t, `off`, phone.TipsLabel())
+
+	// Clear back to auto.
+	phone.SetConfigOption(`tips`, nil)
+	require.True(t, phone.IsTipsAuto())
+	require.Equal(t, `comms only (auto)`, phone.TipsLabel())
+
+	// Desktop web, narrow telnet, and SR small-screen web all default to scrollback + comms on auto.
+	for _, u := range []*UserRecord{
+		{connectionId: wsDesktop},
+		{connectionId: telnetNarrow},
+		{connectionId: wsPhone, ScreenReader: true},
+	} {
+		require.True(t, u.IsTipsAuto())
+		require.True(t, u.TipsInScrollback())
+		require.True(t, u.TipsInComms())
+		require.Equal(t, `on (auto)`, u.TipsLabel())
+	}
+}

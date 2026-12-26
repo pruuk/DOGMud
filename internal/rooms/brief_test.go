@@ -70,6 +70,8 @@ func TestGetDetailsBrief_UnifiesNounsMutatorsAlertsAndMinimap(t *testing.T) {
 
 	full := GetDetails(r, viewer)
 	require.Contains(t, full.Description, "second sentence")
+	require.Equal(t, r.Zone, full.Zone, "full GetDetails preserves Zone")
+	require.Empty(t, brief.Zone, "brief GetDetailsBrief omits Zone to avoid title wrap (#782)")
 
 	// Tinymap works identically in brief mode.
 	tiny := []string{"+-----+", "|  @  |", "+-----+"}

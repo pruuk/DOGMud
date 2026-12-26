@@ -96,7 +96,8 @@ character or its row shifts; `internal/mapper`'s
 to that.
 The splash and banner art has rows too: the star-field dots `· ˙`, the wave
 bars `▁▂▃▅▆▇`, the quadrants, flowers and sparkles, the prompt pointer `»`
-(`>`), and the shield emoji (dropped, the words SHIELD SLAM say it). Runes
+(`>`), the narrow-prompt vital pips (`●`→`o`, `◕`→`O`, `◐`→`/`, `◔`→`.`, `#782`),
+and the shield emoji (dropped, the words SHIELD SLAM say it). Runes
 the table does not name go through `asciiFallback`: a Braille cell (the
 goodbye art) becomes a shade by its dot count, any other box-drawing piece
 becomes `+`, and anything else passes through. `TestAsciiModeCoversEveryShippedGlyph`

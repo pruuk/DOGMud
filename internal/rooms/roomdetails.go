@@ -87,13 +87,18 @@ func getDetails(r *Room, user *users.UserRecord, brief bool, tinymap ...[]string
 		showPvp = r.IsPvp()
 	}
 
+	zoneName := r.Zone
+	if brief {
+		zoneName = ``
+	}
+
 	details := RoomTemplateDetails{
 		VisiblePlayers: []string{},
 		VisibleMobs:    []string{},
 		VisibleCorpses: []string{},
 		VisibleExits:   make(map[string]exit.RoomExit),
 		TemporaryExits: make(map[string]exit.TemporaryRoomExit),
-		Zone:           r.Zone,
+		Zone:           zoneName,
 		Title:          r.Title,
 		Description:    r.GetDescription(),
 		UserId:         user.UserId,    // Who is viewing the room
