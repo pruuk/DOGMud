@@ -674,6 +674,7 @@ func lookRoom(user *users.UserRecord, roomId int, secretLook bool) {
 	lookRoomWithBrief(user, roomId, secretLook, false)
 }
 
+// lookRoomWithBrief renders roomId to user, using brief prose when brief is true.
 func lookRoomWithBrief(user *users.UserRecord, roomId int, secretLook bool, brief bool) {
 
 	room := rooms.LoadRoom(roomId)

@@ -71,6 +71,8 @@ func GetDetailsBrief(r *Room, user *users.UserRecord, tinymap ...[]string) RoomT
 	return getDetails(r, user, true, tinymap...)
 }
 
+// getDetails builds room template details for user viewing r, using brief prose
+// when brief is true.
 func getDetails(r *Room, user *users.UserRecord, brief bool, tinymap ...[]string) RoomTemplateDetails {
 
 	c := configs.GetGamePlayConfig()

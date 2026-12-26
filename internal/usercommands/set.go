@@ -655,6 +655,7 @@ func cmdSetPageSize(user *users.UserRecord, args []string) (bool, error) {
 	return true, nil
 }
 
+// cmdSetBrief handles `set brief [on|off|auto]` for user.
 func cmdSetBrief(user *users.UserRecord, args []string) (bool, error) {
 	if len(args) < 1 {
 		user.SendText(messaging.CategorySystem,

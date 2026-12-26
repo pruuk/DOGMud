@@ -71,7 +71,7 @@ func FirstSentence(text string) string {
 
 // firstNonEmptyParagraph returns the first non-whitespace line/paragraph of s.
 func firstNonEmptyParagraph(s string) string {
-	for _, line := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
 		if trimmed := strings.TrimSpace(line); trimmed != `` {
 			return trimmed
 		}

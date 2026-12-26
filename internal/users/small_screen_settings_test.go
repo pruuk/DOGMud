@@ -135,7 +135,7 @@ func TestMaybeSendSmallScreenNotice(t *testing.T) {
 	msgs := events.DrainQueuedMessagesForTest(u1.UserId)
 	require.Len(t, msgs, 2)
 	for _, m := range msgs {
-		for _, line := range strings.Split(strings.TrimSpace(m), "\n") {
+		for line := range strings.SplitSeq(strings.TrimSpace(m), "\n") {
 			require.LessOrEqual(t, util.VisibleWidth(line), 38, "notice line must wrap cleanly to 38 cols: %q", line)
 		}
 	}
