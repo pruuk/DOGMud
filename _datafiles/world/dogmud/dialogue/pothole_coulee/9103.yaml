@@ -26,10 +26,11 @@ topics:
 - key: bank_lesson
   kind: info
   label: How do I keep my gold safe?
-  text: Simple as stone. Type <ansi fg="command">bank</ansi> and I tell you what you
+  text: Simple as stone. <touch>Tap Interact > Bank to see what you carry and what
+    you keep here, deposit your gold, or withdraw from the ledger.</touch><typed>Type <ansi fg="command">bank</ansi> and I tell you what you
     carry and what you keep here. Type <ansi fg="command">bank deposit all</ansi>,
     or a number if you are sentimental about pocket money, and it is in the
-    ledger. <ansi fg="command">bank withdraw</ansi> works the same, the other direction.
+    ledger. <ansi fg="command">bank withdraw</ansi> works the same, the other direction.</typed>
     What sits in the ledger cannot be lost on a bad road or spent on a worse evening.
     I recommend the ledger.
   hints: Type bank at the counter to see your balance. Deposits keep gold safe no

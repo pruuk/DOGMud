@@ -259,6 +259,6 @@ topics:
   kind: info
   label: What do I do when I don't know something?
   text: When I do not know a thing, I ask the water. When you do not know a thing,
-    type <ansi fg="command">help</ansi>. It is patient, thorough, and never tired
+    <touch>tap More > Help</touch><typed>type <ansi fg="command">help</ansi></typed>. It is patient, thorough, and never tired
     of the question. Add a word to narrow it, like <ansi fg="command">help sleep</ansi>.
   hints: Choose a line below to hear about the rite or the Chrysalis.

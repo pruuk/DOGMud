@@ -3,8 +3,9 @@ name: Hooded Lantern
 namesimple: lantern
 description: A brass lantern with a hinged hood over its glass. It
   trims its own light to your eyes each time you step somewhere new,
-  and the hood can close it off entirely. Type <ansi fg="command">hood</ansi>
-  to close it and <ansi fg="command">unhood</ansi> to open it again.
+  and the hood can close it off entirely. <touch>Tap the lantern in
+  Inventory or Interact > Hood</touch><typed>Type <ansi fg="command">hood</ansi></typed>
+  to close it and <touch>open it again the same way</touch><typed><ansi fg="command">unhood</ansi> to open it again</typed>.
 type: light
 subtype: wearable
 weight: 0.3
@@ -15,6 +16,7 @@ vendor_categories:
 wornconditionids:
   - 127
 nouns:
-  hood: The hood swings down over the glass. Type <ansi fg="command">hood</ansi>
-    to close it and shut the light away, and <ansi fg="command">unhood</ansi> to
+  hood: The hood swings down over the glass. <touch>Tap the lantern in
+    Inventory or Interact > Hood</touch><typed>Type <ansi fg="command">hood</ansi></typed>
+    to close it and shut the light away, and <touch>open it again</touch><typed><ansi fg="command">unhood</ansi></typed> to
     throw it open at full strength.

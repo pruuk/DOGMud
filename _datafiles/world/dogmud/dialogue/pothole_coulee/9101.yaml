@@ -26,8 +26,8 @@ topics:
   kind: info
   label: Can I sleep in the loft?
   text: 'The loft is up the stairs, with pallets and blankets, and no charge while
-    you are learning the town. Go up to the loft and type <ansi fg="command">sleep</ansi>.
-    The body mends itself faster asleep than any salve can manage, and <ansi fg="command">stand</ansi>
+    you are learning the town. Go up to the loft and <touch>tap More > Sleep</touch><typed>type <ansi fg="command">sleep</ansi></typed>.
+    The body mends itself faster asleep than any salve can manage, and <touch>Wake</touch><typed><ansi fg="command">stand</ansi></typed>
     wakes you when you have had enough. One honest warning, love: a sleeper is soft.
     Anything that catches you sleeping catches you undefended, so sleep where it
     is safe: up there, or anywhere the town wraps around you. Out in the wilds, sleep
