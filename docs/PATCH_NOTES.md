@@ -1,5 +1,14 @@
 # DOGMud Patch Notes
 
+## 2026-12-28 (iPad Home Screen tip and fresh web client after updates)
+
+- iPad players opening the web client in a browser now see the once-per-device
+  tip to add the page to their Home Screen in Safari so the on-screen keyboard
+  does not drop full screen.
+- The web client HTML now revalidates on load and automatically reloads
+  suspended Home Screen apps once after a server update so players always run
+  the current client.
+
 ## 2026-12-28 (touch deck login and logout visibility)
 
 - The touch button deck now stays hidden on the login screen, during character

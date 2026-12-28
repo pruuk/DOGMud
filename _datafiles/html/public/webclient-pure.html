@@ -244,6 +244,7 @@
     <!-- JSON string literals encoded by the server (web.go itemIconBaseJSON, relayOriginJSON), so no quotes here. -->
     <script>window.ITEM_ICON_BASE = {{ .ITEM_ICON_BASE_JSON }};</script>
     <script>window.COMPANION_RELAY_ORIGIN = {{ .COMPANION_RELAY_ORIGIN_JSON }};</script>
+    <script>window.CLIENT_ASSET_VERSION = "{{ .ASSET_VERSION }}";</script>
 </head>
 <body onLoad="init(); return false;">
     <!-- Read first by a screen reader, seen by no one (touch arc Task 0;
@@ -1394,6 +1395,18 @@
             // Server reports a structured character event (condition-ended, corpse) for sourced triggers.
             "Char.Event": function() {
                 actionQueueCtrl.onCharEvent((GMCPStructs["Char"] || {}).Event || {});
+            },
+            // #1001: if a suspended standalone/home-screen web client reconnects
+            // after a deploy, reload the outer page once when the server reports
+            // a newer client asset version in Game.Info.
+            "Game": function() {
+                var info = (GMCPStructs["Game"] || {}).Info;
+                if (!info || !info.clientVersion || !window.ViewportFit || !window.ViewportFit.shouldReloadForClientVersion) return;
+                var ss = null;
+                try { ss = window.sessionStorage; } catch (e) {}
+                if (window.ViewportFit.shouldReloadForClientVersion(window.CLIENT_ASSET_VERSION || '', info.clientVersion, ss)) {
+                    try { (window.top || window).location.reload(); } catch (e) { window.location.reload(); }
+                }
             },
         };
 

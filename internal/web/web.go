@@ -156,6 +156,11 @@ func serveTemplate(w http.ResponseWriter, r *http.Request) {
 	// that frames webclient-pure.html from our own origin, and a frame-src
 	// naming only the relay would block that frame. No script-src: the game
 	// page runs inline and CDN scripts.
+	if pageFound && (fileBase == `webclient.html` || fileBase == `webclient-pure.html`) {
+		// #1001: always revalidate web client HTML so standalone/home-screen
+		// apps and returning browsers never keep a stale client after a deploy.
+		w.Header().Set(`Cache-Control`, `no-cache`)
+	}
 	if pageFound && fileBase == `webclient-pure.html` {
 		if relay := companionai.RelayOrigin(); relay != `` {
 			w.Header().Set(`Content-Security-Policy`,
