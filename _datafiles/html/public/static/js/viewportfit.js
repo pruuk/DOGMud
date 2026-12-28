@@ -97,22 +97,47 @@
     var TIP_KEY_PREFIX = 'dogmud.tip.';
     var TIPS = {
         fullscreen: 'Tap ⛶ for more room to play.',
-        homescreen: 'For more room, add this page to your Home Screen: tap Share, then Add to Home Screen.',
+        homescreen: 'For more room, add this page to your Home Screen (in Safari, tap Share, then Add to Home Screen).',
         desktopsite: "This page is showing as a desktop site, so everything is small. Turn off Desktop site in your browser's menu."
     };
 
-    // Which tip a phone gets: 'desktopsite', 'fullscreen', 'homescreen' or
-    // null. Desktop site comes first (full screen cannot help a zoomed-out
-    // page). No full screen or Home Screen tip from the Home Screen, or for a
-    // player who turned full screen off in the game. o: { phone, desktopSite,
-    // standalone (opened from the Home Screen), turnedOff, canFullScreen
-    // (false on iPhone Safari), fullScreenOn }.
+    // iPadOS 13+ reports a desktop Mac user agent with maxTouchPoints > 1;
+    // older iPads name iPad in userAgent (#993).
+    function isIPad(nav) {
+        if (!nav) return false;
+        var ua = String(nav.userAgent || '');
+        if (/iPad/i.test(ua)) return true;
+        return String(nav.platform || '') === 'MacIntel' && Number(nav.maxTouchPoints || 0) > 1;
+    }
+
+    // Which tip a phone or iPad gets: 'desktopsite', 'fullscreen', 'homescreen'
+    // or null. Desktop site comes first on phones (full screen cannot help a
+    // zoomed-out page). No full screen or Home Screen tip from the Home Screen,
+    // or for a player who turned full screen off in the game. iPads always get
+    // the Home Screen tip when not standalone because browser full screen drops
+    // whenever the on-screen keyboard opens (#993). o: { phone, ipad,
+    // desktopSite, standalone (opened from the Home Screen), turnedOff,
+    // canFullScreen (false on iPhone Safari), fullScreenOn }.
     function phoneTip(o) {
-        if (!o.phone) return null;
-        if (o.desktopSite) return 'desktopsite';
+        if (!o.phone && !o.ipad) return null;
+        if (o.phone && o.desktopSite) return 'desktopsite';
         if (o.standalone || o.turnedOff) return null;
+        if (o.ipad) return 'homescreen';
         if (o.canFullScreen) return o.fullScreenOn ? null : 'fullscreen';
         return 'homescreen';
+    }
+
+    // #1001: reload a suspended standalone/cached web client when the server
+    // reports a newer client asset version at login, guarded once per version
+    // in sessionStorage so a misconfigured cache can never loop.
+    var RELOAD_VERSION_KEY = 'dogmud.reloadedForVersion';
+    function shouldReloadForClientVersion(loadedVersion, serverVersion, storage) {
+        if (!loadedVersion || !serverVersion || loadedVersion === serverVersion) return false;
+        try {
+            if (storage && storage.getItem(RELOAD_VERSION_KEY) === serverVersion) return false;
+            if (storage) storage.setItem(RELOAD_VERSION_KEY, serverVersion);
+        } catch (e) { /* blocked storage: allow one reload */ }
+        return true;
     }
 
     function watchUprightPhone(win) {
@@ -196,6 +221,7 @@
         keyboardOpen: keyboardOpen,
         editableFocused: editableFocused,
         isPhone: isPhone,
+        isIPad: isIPad,
         isShortScreen: isShortScreen,
         isUprightPhone: isUprightPhone,
         isSidewaysPhone: isSidewaysPhone,
@@ -204,6 +230,7 @@
         takeOnce: takeOnce,
         isDesktopSite: isDesktopSite,
         phoneTip: phoneTip,
+        shouldReloadForClientVersion: shouldReloadForClientVersion,
         TIPS: TIPS,
         TIP_KEY_PREFIX: TIP_KEY_PREFIX,
         SIDEWAYS_TOAST: SIDEWAYS_TOAST,

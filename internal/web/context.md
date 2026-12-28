@@ -122,11 +122,14 @@ The web system is built around Go's standard `net/http` package with several key
 {{.CONFIG}}   <!-- Game configuration -->
 {{.STATS}}    <!-- Server statistics -->
 {{.NAV}}      <!-- Navigation menu items -->
-{{.ASSET_VERSION}}  <!-- staticAssetVersion() (asset_version.go): a hash of every
-     file under static/css and static/js, worked out once per boot. Put it on
-     every stylesheet and script link as ?v={{ .ASSET_VERSION }};
-     asset_version_test.go fails on an untagged one. Images are not hashed, so
-     they carry no tag: a changed image gets a new file name. PR #768's
+{{.ASSET_VERSION}}  <!-- staticAssetVersion() / ClientAssetVersion()
+     (asset_version.go): a hash of every file under static/css and static/js
+     plus webclient.html and webclient-pure.html, worked out once per boot. Put
+     it on every stylesheet and script link as ?v={{ .ASSET_VERSION }} and as
+     window.CLIENT_ASSET_VERSION in webclient-pure.html (#1001); webclient HTML
+     responses also set Cache-Control: no-cache. asset_version_test.go fails on
+     an untagged asset link or missing no-cache header. Images are not hashed,
+     so they carry no tag: a changed image gets a new file name. PR #768's
      start-time tag was folded into this on 2026-11-03. -->
 {{.COMPANION_RELAY_ORIGIN_JSON}}  <!-- relayOriginJSON(): the companion key relay origin
      as a JSON string literal ("" when none). Templates are text/template and escape

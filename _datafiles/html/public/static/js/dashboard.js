@@ -541,6 +541,7 @@
                             win.navigator.standalone === true);
         var kind = VF.phoneTip({
           phone: VF.isPhone(screen.width, screen.height) && coarse,
+          ipad: VF.isIPad(win.navigator),
           desktopSite: outer.desktopSite(),
           standalone: standalone,
           turnedOff: outer.turnedOff(),

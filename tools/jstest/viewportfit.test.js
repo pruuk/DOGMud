@@ -375,9 +375,35 @@ check('Desktop site comes first', tip(Object.assign({}, android, { desktopSite: 
 check('Desktop site even with full screen turned off', tip(Object.assign({}, android, { desktopSite: true, turnedOff: true })), 'desktopsite');
 check('not a phone: no tip', tip(Object.assign({}, android, { phone: false })), null);
 check('the full screen words', VF.TIPS.fullscreen, 'Tap ⛶ for more room to play.');
-check('the Home Screen words', VF.TIPS.homescreen, 'For more room, add this page to your Home Screen: tap Share, then Add to Home Screen.');
+check('the Home Screen words', VF.TIPS.homescreen, 'For more room, add this page to your Home Screen (in Safari, tap Share, then Add to Home Screen).');
 check('the Desktop site words', VF.TIPS.desktopsite, "This page is showing as a desktop site, so everything is small. Turn off Desktop site in your browser's menu.");
 check('the tip keys', VF.TIP_KEY_PREFIX, 'dogmud.tip.');
+
+// #993: iPad detection and Home Screen tip.
+check('iPadOS desktop-UA detection (MacIntel + touch)', VF.isIPad({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', platform: 'MacIntel', maxTouchPoints: 5 }), true);
+check('classic iPad UA detection', VF.isIPad({ userAgent: 'Mozilla/5.0 (iPad; CPU OS 12_5 like Mac OS X)', platform: 'iPad', maxTouchPoints: 5 }), true);
+check('desktop Mac is not iPad', VF.isIPad({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', platform: 'MacIntel', maxTouchPoints: 0 }), false);
+check('iPhone is not iPad', VF.isIPad({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)', platform: 'iPhone', maxTouchPoints: 5 }), false);
+var ipad = { phone: false, ipad: true, desktopSite: false, standalone: false, turnedOff: false, canFullScreen: true, fullScreenOn: false };
+check('#993: iPad in browser (even with canFullScreen) gets homescreen tip', tip(ipad), 'homescreen');
+check('#993: iPad opened from Home Screen gets no tip', tip(Object.assign({}, ipad, { standalone: true })), null);
+check('#993: iPad with full screen turned off gets no tip', tip(Object.assign({}, ipad, { turnedOff: true })), null);
+check('#993: dashboard passes ipad to phoneTip', /ipad:\s*VF\.isIPad\(/.test(dashSrc), true);
+
+// #1001: stale home-screen client reload check.
+(function () {
+    var store = {};
+    var ss = { getItem: function (k) { return k in store ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); } };
+    check('#1001: matching versions do not reload', VF.shouldReloadForClientVersion('abc123', 'abc123', ss), false);
+    check('#1001: missing version does not reload', VF.shouldReloadForClientVersion('', 'abc123', ss), false);
+    check('#1001: newer server version triggers reload once', VF.shouldReloadForClientVersion('abc123', 'def456', ss), true);
+    check('#1001: same newer version does not loop reload', VF.shouldReloadForClientVersion('abc123', 'def456', ss), false);
+    check('#1001: subsequent deploy triggers reload again', VF.shouldReloadForClientVersion('abc123', '789abc', ss), true);
+})();
+check('#1001: webclient-pure embeds CLIENT_ASSET_VERSION',
+    game.indexOf('window.CLIENT_ASSET_VERSION = "{{ .ASSET_VERSION }}";') !== -1, true);
+check('#1001: webclient-pure checks clientVersion on Game GMCP',
+    /shouldReloadForClientVersion\(window\.CLIENT_ASSET_VERSION/.test(game), true);
 
 console.log(failures ? failures + ' checks FAILED' : 'all checks passed');
 process.exit(failures ? 1 : 0);

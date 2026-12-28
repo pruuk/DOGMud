@@ -7,6 +7,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/plugins"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/web"
 )
 
 // ////////////////////////////////////////////////////////////////////
@@ -47,10 +48,11 @@ func (g *GMCPGameModule) onJoinLeave(e events.Event) events.ListenerReturn {
 
 	infoPayloads := map[int]string{}
 
+	clientVer := web.ClientAssetVersion()
 	pCt := 0
 	for _, user := range users.GetAllActiveUsers() {
 
-		infoPayloads[user.UserId] = `"Info": { "logintime": "` + user.GetConnectTime().Format(tFormat) + `", "name": "` + string(c.Server.MudName) + `" }`
+		infoPayloads[user.UserId] = `"Info": { "logintime": "` + user.GetConnectTime().Format(tFormat) + `", "name": "` + string(c.Server.MudName) + `", "clientVersion": "` + clientVer + `" }`
 
 		if pCt > 0 {
 			whoPayload.WriteString(`, `)
