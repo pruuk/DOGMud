@@ -1,5 +1,11 @@
 # DOGMud Patch Notes
 
+## 2026-12-28 (dismiss: reset confirmation if companion moves rooms)
+
+- If a charmed companion enters or leaves your room while a `dismiss`
+  confirmation prompt is open, the prompt now resets and re-asks cleanly with
+  the updated warning instead of risking reusing an earlier answer.
+
 ## 2026-12-28 (webclient: clear party/companions panel between character logins)
 
 - Switching characters in the web client now clears the previous character's

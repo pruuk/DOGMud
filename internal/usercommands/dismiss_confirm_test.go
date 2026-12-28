@@ -153,3 +153,50 @@ func TestDismiss_TheDeckShowsTheQuestionAsChoices(t *testing.T) {
 	answerPrompt(t, user, "1")
 	require.Len(t, user.Character.Companions, 1)
 }
+
+// #1078: a charmed companion moving rooms while the confirmation prompt is
+// open changes the wording (whether it will attack). Dismiss must drop the
+// old prompt and its answer and re-ask cleanly, so an earlier Yes can never
+// be reused if the companion moves back and the player answers No.
+func TestDismiss_CompanionMovingReasksAndDropsOldAnswer(t *testing.T) {
+	u, mob, room, cleanup := seedCharmDismisser(t, 999911, 999911)
+	defer cleanup()
+	defer u.ClearPrompt()
+
+	// 1. Ask while companion is in the room (wording warns of attack).
+	_, err := Dismiss("Bandit Scout", u, room, 0)
+	require.NoError(t, err)
+	events.DrainQueuedMessagesForTest(u.UserId)
+	require.NotNil(t, u.GetPrompt(), "premise: prompt open")
+
+	// 2. Companion leaves the room; player answers Yes to the old question.
+	//    Must NOT dismiss — must drop the old prompt and re-ask with away wording.
+	mob.Character.RoomId = 999912
+	_, had := u.RoutePromptInput("1", true)
+	require.True(t, had)
+	_, err = Dismiss("Bandit Scout", u, room, 0)
+	require.NoError(t, err)
+	require.Len(t, u.Character.Companions, 1, "must not dismiss when wording changed")
+	out := strings.ReplaceAll(strings.Join(events.DrainQueuedMessagesForTest(u.UserId), "\n"), "\n", " ")
+	require.Contains(t, out, "Dismiss Bandit Scout? It keeps what it carries and wears.")
+	require.NotContains(t, out, "will attack you")
+
+	// 3. Companion moves back into the room; player answers No.
+	//    The earlier Yes must have been dropped — must NOT dismiss.
+	mob.Character.RoomId = 999911
+	_, had = u.RoutePromptInput("2", true)
+	require.True(t, had)
+	_, err = Dismiss("Bandit Scout", u, room, 0)
+	require.NoError(t, err)
+	require.Len(t, u.Character.Companions, 1, "old Yes must not be reused when companion returns")
+	out = strings.ReplaceAll(strings.Join(events.DrainQueuedMessagesForTest(u.UserId), "\n"), "\n", " ")
+	require.Contains(t, out, "will attack you")
+
+	// 4. Answering No to the current wording cancels cleanly.
+	_, had = u.RoutePromptInput("2", true)
+	require.True(t, had)
+	_, err = Dismiss("Bandit Scout", u, room, 0)
+	require.NoError(t, err)
+	require.Len(t, u.Character.Companions, 1)
+	require.Nil(t, u.GetPrompt())
+}
