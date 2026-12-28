@@ -6,7 +6,7 @@ import (
 )
 
 // Inline touch-copy tags (#1040): a single unified markup pair usable across
-// Go command replies, templates, tips.yaml, dialogue, items, and rooms.
+// Go command replies, templates, periodic tips, dialogue, items, and rooms.
 const (
 	tagTouchOpen  = `<touch>`
 	tagTouchClose = `</touch>`
@@ -23,13 +23,19 @@ func hasTouchCopyTag(text string) bool {
 		strings.Contains(text, tagTypedClose)
 }
 
+// touchTagKind classifies the next literal touch-copy tag token found in text.
 type touchTagKind uint8
 
 const (
+	// tagKindNone indicates no touch-copy tag token remains.
 	tagKindNone touchTagKind = iota
+	// tagKindTouchOpen matches <touch>.
 	tagKindTouchOpen
+	// tagKindTouchClose matches </touch>.
 	tagKindTouchClose
+	// tagKindTypedOpen matches <typed>.
 	tagKindTypedOpen
+	// tagKindTypedClose matches </typed>.
 	tagKindTypedClose
 )
 

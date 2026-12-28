@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/util"
 	"gopkg.in/yaml.v3"
 )
 
@@ -23,7 +24,7 @@ func TestTouchCopy_AllTagsValidAcrossRepo(t *testing.T) {
 
 	// 1. Templates (help and non-help).
 	tplRoot := filepath.Join(root, `_datafiles`, `world`, `dogmud`, `templates`)
-	err := filepath.WalkDir(tplRoot, func(p string, d fs.DirEntry, err error) error {
+	err := util.WalkDirTolerant(tplRoot, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
@@ -89,7 +90,7 @@ func TestTouchCopy_AllTagsValidAcrossRepo(t *testing.T) {
 			checkFile(target)
 			continue
 		}
-		_ = filepath.WalkDir(target, func(p string, d fs.DirEntry, err error) error {
+		_ = util.WalkDirTolerant(target, func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".yaml") {
 				return err
 			}
@@ -101,7 +102,7 @@ func TestTouchCopy_AllTagsValidAcrossRepo(t *testing.T) {
 	// 3. Non-test Go string literals (excluding touch_copy.go's tag constants).
 	fset := token.NewFileSet()
 	for _, dir := range []string{`internal`, `modules`} {
-		_ = filepath.WalkDir(filepath.Join(root, dir), func(p string, d fs.DirEntry, err error) error {
+		_ = util.WalkDirTolerant(filepath.Join(root, dir), func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || !strings.HasSuffix(p, `.go`) || strings.HasSuffix(p, `_test.go`) {
 				return err
 			}
@@ -142,7 +143,7 @@ func TestTouchCopy_AllRenderInputsWireTouchDeck(t *testing.T) {
 	fset := token.NewFileSet()
 	checked := 0
 	for _, dir := range []string{`internal`, `modules`} {
-		_ = filepath.WalkDir(filepath.Join(root, dir), func(p string, d fs.DirEntry, err error) error {
+		_ = util.WalkDirTolerant(filepath.Join(root, dir), func(p string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || !strings.HasSuffix(p, `.go`) || strings.HasSuffix(p, `_test.go`) {
 				return err
 			}
