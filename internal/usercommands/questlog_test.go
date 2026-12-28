@@ -243,12 +243,14 @@ func TestQuestsCommand_WiresAbandonAndFocus(t *testing.T) {
 
 func TestHelpQuestsNamesFocusAndAbandon(t *testing.T) {
 	useDogmudTemplates(t)
-	txt, err := templates.Process("help/quests", nil, 0)
-	require.NoError(t, err)
-	require.Contains(t, txt, "quests focus <name>")
-	require.Contains(t, txt, "quests abandon <name>")
-	for ln := range strings.SplitSeq(txt, "\n") {
-		require.LessOrEqual(t, len([]rune(stripAnsiTags(ln))), 80, ln)
+	for _, touch := range []bool{false, true} {
+		txt, err := templates.ProcessHelp("help/quests", nil, 80, touch)
+		require.NoError(t, err)
+		require.Contains(t, txt, "quests focus <name>")
+		require.Contains(t, txt, "quests abandon <name>")
+		for ln := range strings.SplitSeq(txt, "\n") {
+			require.LessOrEqual(t, len([]rune(stripAnsiTags(ln))), 80, ln)
+		}
 	}
 }
 
