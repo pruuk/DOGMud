@@ -64,6 +64,8 @@ func (g *GMCPPartyModule) playerSpawnHandler(e events.Event) events.ListenerRetu
 		return events.Continue
 	}
 	if !g.sendFullParty(evt.UserId) {
+		// Solo player: push active companion vitals immediately on login if any.
+		g.maybeSendSoloCompanionVitals(evt.UserId)
 		return events.Continue
 	}
 	pendingPartySpawnRefreshMu.Lock()

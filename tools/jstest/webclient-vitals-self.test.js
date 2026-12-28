@@ -33,7 +33,8 @@ function extract(startMarker, endMarker) {
 
 var code =
     extract('function availablePct(', 'function evalTriggerCondition(') + '\n' +
-    extract('function buildVitalsSeg(', 'function handleGMCP(');
+    extract('function buildVitalsSeg(', 'function handleGMCP(') + '\n' +
+    extract('function resetPartyPanelState(', 'function handleConditionsPanelClick(');
 
 // --- DOM stub --------------------------------------------------------------
 function El(tag) {
@@ -158,6 +159,35 @@ GMCPStructs.Party = {
 };
 var r4 = render();
 check('transition: still two rows, leader first', r4.length === 2 && r4[0].label === 'Calabe', show(r4));
+
+// 5. #1041: switching characters in the same page clears prior companions.
+viewer();
+GMCPStructs.Party = {
+    Vitals: {
+        'Wolf#1': member('Wolf', 100),
+        'Wolf#2': member('Wolf', 90),
+        'Hawk#3': member('Hawk', 80),
+        'Bear#4': member('Bear', 70)
+    }
+};
+var r5a = render();
+check('#1041 setup: first character renders self + 4 companions', r5a.length === 5, show(r5a));
+resetPartyPanelState(); // eslint-disable-line no-undef
+check('#1041 reset clears GMCPStructs.Party', GMCPStructs.Party === undefined, String(GMCPStructs.Party));
+check('#1041 reset empties stale DOM rows immediately', container.querySelectorAll('.vitals-row').length === 0, show(container.querySelectorAll('.vitals-row')));
+// Second character logs in with no companions and no Party GMCP payload.
+GMCPStructs.Char = {
+    Info: { account: 'calabe', name: 'Aldric', race: 'Human', 'class': 'Mage' },
+    Vitals: { hp: 50, hp_max: 50, stamina: 30, stamina_max: 30,
+              conviction: 20, conviction_max: 20,
+              hp_reserved: 0, stamina_reserved: 0, conviction_reserved: 0 }
+};
+var r5b = render();
+check('#1041 second login: only new character row shown, no stale companions',
+    r5b.length === 1 && r5b[0].label === 'Aldric' && r5b[0].self, show(r5b));
+check('#1041 wiring: onopen and onclose both call resetPartyPanelState',
+    (html.match(/resetPartyPanelState\(\)/g) || []).length >= 2,
+    'expected at least 2 calls to resetPartyPanelState() in webclient-pure.html');
 
 console.log((failures ? failures + ' of ' : 'all ') + checks + ' checks ' + (failures ? 'FAILED' : 'passed'));
 process.exit(failures ? 1 : 0);

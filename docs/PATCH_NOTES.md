@@ -1,5 +1,11 @@
 # DOGMud Patch Notes
 
+## 2026-12-28 (webclient: clear party/companions panel between character logins)
+
+- Switching characters in the web client now clears the previous character's
+  party members and companions from the Vitals panel instead of leaving them
+  visible until a page refresh.
+
 ## 2026-12-28 (touch smoke follow-ups: Equip all, iPad scroll, cooldown border)
 
 - Added an Equip all button at the top of the touch deck's Items menu when your

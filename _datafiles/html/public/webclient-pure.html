@@ -3362,6 +3362,21 @@
             renderConditionsPanel();
         }
 
+        function resetPartyPanelState() {
+            delete GMCPStructs.Party;
+            if (GMCPStructs.Char) {
+                delete GMCPStructs.Char.Vitals;
+            }
+            var container = typeof document !== 'undefined' ? document.getElementById('vitals-bars') : null;
+            if (container && container.querySelectorAll) {
+                var rows = container.querySelectorAll('.vitals-row');
+                for (var i = 0; i < rows.length; i++) {
+                    if (rows[i] && rows[i].remove) rows[i].remove();
+                }
+            }
+            if (typeof updateVitalsWindow === 'function') updateVitalsWindow();
+        }
+
         function handleConditionsPanelClick(e) {
             if (!e || !e.target || !e.target.closest) return;
             var st = renderConditionsPanel.state || (renderConditionsPanel.state = { tab: 'active', selectedKey: '', lastHtml: '' });
@@ -3957,6 +3972,7 @@
                 if (typeof resetInventoryPanelState === "function") resetInventoryPanelState();
                 if (typeof resetQuestsPanelState === "function") resetQuestsPanelState();
                 if (typeof resetAutomationPanelState === "function") resetAutomationPanelState();
+                if (typeof resetPartyPanelState === "function") resetPartyPanelState();
                 lastCommsReplyPrefix = '';
                 if (window.CtxMenu && window.CtxMenu.cancelActive) window.CtxMenu.cancelActive({ restoreFocus: false });
 
@@ -4144,6 +4160,7 @@
                 if (typeof resetInventoryPanelState === "function") resetInventoryPanelState(); // clear stale Inventory/Equip-all across reconnects (CAR A-001)
                 if (typeof resetQuestsPanelState === "function") resetQuestsPanelState(); // clear stale Quests/hints across reconnects (Stage 4c)
                 if (typeof resetAutomationPanelState === "function") resetAutomationPanelState(); // clear stale Automation/queue across reconnects (Stage 4e)
+                if (typeof resetPartyPanelState === "function") resetPartyPanelState(); // clear stale Party/companions across reconnects (#1041)
                 var _feedPanel = typeof document !== "undefined" ? document.getElementById("panel-feed") : null;
                 if (_feedPanel && _feedPanel.classList && _feedPanel.classList.remove) _feedPanel.classList.remove("special-move-cooldown");
                 lastCommsReplyPrefix = '';
