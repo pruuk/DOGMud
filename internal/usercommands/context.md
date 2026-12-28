@@ -1587,7 +1587,8 @@ craft picks the one or refuses. `slotLevel` selects `enchantRule(r)`
 `Ref`, and it is bound by `bothHold(wornHolds(...), recipeHolds(id))`, so a
 ring swapped or moved after the level opened is stale. With materials
 missing each item is dim with the recipe's ` (you lack the materials)`
-suffix (`lacksMaterials`). `parseCraftInput` in `craft.go` is the one
+suffix (`lacksMaterials`) carried in `Item.AriaNote` so `#N` clash numbers
+precede it (#1007). `parseCraftInput` in `craft.go` is the one
 reading of craft's input (recipe and slot specifier), shared by `Craft`
 (which hands the specifier to `craftEnchanting`) and guard 1's craft case
 in `touch_interact_guard_test.go`.

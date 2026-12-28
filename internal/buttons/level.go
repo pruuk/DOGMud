@@ -262,6 +262,9 @@ func buildLevel(ctx *Context, d Descriptor, seq int, parent string) OpenResult {
 			// (B5): fullLabels[i] is Label + " #N", so its tail is the number.
 			b.Aria += fullLabels[i][len(it.Label):]
 		}
+		if it.AriaNote != `` {
+			b.Aria += it.AriaNote
+		}
 		if b.Home == `` {
 			b.Home = HomeFixed
 		}

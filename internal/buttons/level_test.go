@@ -608,3 +608,37 @@ func TestLevels_AnItemsFaceReachesItsButtonAndItsFoldedTap(t *testing.T) {
 	require.Equal(t, "Petal", folded.Items[0].Label, "premise: the folded tap")
 	require.Equal(t, face, folded.Items[0].Item, "the folded tap keeps the face")
 }
+
+// #1007: AriaNote is appended after any #N clash number, whether Aria is set
+// or defaulted from fullLabels, and survives screen-reader LongSub folding.
+func TestLevels_AriaNoteAppendedAfterClashNumber(t *testing.T) {
+	viewer, room := deckFixture(t, 60)
+	t.Cleanup(RegisterForTest(FuncProvider{
+		SlotName: RoleInteract,
+		FaceFunc: func(*Context) (Face, bool) { return Face{Label: "Interact", Opens: true}, true },
+		LevelFunc: func(_ *Context, d Descriptor) (LevelFace, bool) {
+			if len(d.Path) == 1 && d.Path[0] == "more" {
+				return LevelFace{Items: []Item{{Key: "list", Label: "List", Line: "list"}}}, true
+			}
+			return LevelFace{Items: []Item{
+				{Key: "ring1", Label: "Copper Ring", Aria: "Test Bond on your Copper Ring", AriaNote: " (you lack the materials)", Line: "craft bond ring#1"},
+				{Key: "ring2", Label: "Copper Ring", Aria: "Test Bond on your Copper Ring", AriaNote: " (you lack the materials)", Line: "craft bond ring#2"},
+				{Key: "stone1", Label: "Stone", AriaNote: " (heavy)", Line: "get stone#1"},
+				{Key: "stone2", Label: "Stone", AriaNote: " (heavy)", Line: "get stone#2"},
+				{Key: "craft", Label: "Craft", Aria: "Craft Iron Sword", AriaNote: " (you lack the materials)", Line: "craft iron sword", LongSub: "more"},
+			}}, true
+		},
+	}))
+	ctx := ctxFor(viewer, room, upright)
+	lv := Open(ctx, RoleId(viewer.UserId, RoleInteract), 1, false).Level
+	require.Equal(t, "Test Bond on your Copper Ring #1 (you lack the materials)", itemByKey(t, ctx, lv, "ring1").Aria)
+	require.Equal(t, "Test Bond on your Copper Ring #2 (you lack the materials)", itemByKey(t, ctx, lv, "ring2").Aria)
+	require.Equal(t, "Stone #1 (heavy)", itemByKey(t, ctx, lv, "stone1").Aria)
+	require.Equal(t, "Stone #2 (heavy)", itemByKey(t, ctx, lv, "stone2").Aria)
+	require.Equal(t, "Craft Iron Sword (you lack the materials)", itemByKey(t, ctx, lv, "craft").Aria)
+
+	ctx.ScreenReader = true
+	sr := Open(ctx, RoleId(viewer.UserId, RoleInteract), 2, false).Level
+	folded := Open(ctx.Fresh(), itemByKey(t, ctx, sr, "craft").Id, 3, false).Level
+	require.Equal(t, "Craft Iron Sword (you lack the materials)", folded.Items[0].Aria, "folded tap keeps AriaNote")
+}

@@ -69,7 +69,9 @@ client draws its item icon and a count badge (none at Count 1); Mark is
 inventory's words for a split stack. `usercommands.itemFace` is the one
 builder. `buildLevel` and `foldedTap` copy it; `Signature` does not read it,
 because only top-level buttons (built from a `Face`, which has no item) are
-signed. `Button.Icon` names
+signed. `Item.AriaNote` (#1007) holds trailing context (such as missing
+materials) that `buildLevel` appends to `Button.Aria` after any `#N` clash
+number; `foldedTap` preserves it on screen-reader folded taps. `Button.Icon` names
 either a line icon the client draws (`stairs-up`, `lock`, ...) or a raster
 icon as `art:<set>/<name>` (plan 3e M5, E2: `art:spells/conviction-spike`,
 `art:schools/elemental`), which the client draws from

@@ -1,12 +1,14 @@
 package usercommands
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
+	"github.com/GoMudEngine/GoMud/internal/gamelock"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
@@ -645,20 +647,78 @@ func TestEnchant_TwoRingsOfOneName(t *testing.T) {
 }
 
 // Missing materials: the pick still opens (P6), every slot dimmed, its aria
-// saying why, as a recipe row says it (U14).
+// saying why after any #N clash number (#1007, U14).
 func TestEnchant_MissingMaterialsDimTheSlots(t *testing.T) {
 	user, room := enchanter(t)
 	user.Character.Items = nil
 	it := recipeItem(t, user, room, `t-bond`)
 	require.True(t, it.Opens)
 	require.True(t, it.Dim)
+	require.Equal(t, lacksMaterials, it.AriaNote)
 	its, ok := craftLevelAt(user, room, `t-bond`)
 	require.True(t, ok)
 	require.Len(t, its, 2)
 	for _, it := range its {
 		require.True(t, it.Dim, "%s is dimmed", it.Label)
-		require.True(t, strings.HasSuffix(it.Aria, ` (you lack the materials)`), "%q says why", it.Aria)
+		require.Equal(t, lacksMaterials, it.AriaNote, "%q carries lacksMaterials in AriaNote", it.Label)
 	}
+
+	// #1007: two rings of the same name with missing materials put #N before
+	// "(you lack the materials)".
+	user.Character.Equipment.Ring2.Spec = &items.ItemSpec{ItemId: 96032, Name: "copper ring", Type: items.Ring}
+	pick := openSlotPick(t, interactCtx(user, room), `Test Bond`)
+	require.Len(t, pick.Items, 2)
+	require.Equal(t, []string{
+		`Test Bond on your Copper Ring #1 (you lack the materials)`,
+		`Test Bond on your Copper Ring #2 (you lack the materials)`,
+	}, []string{pick.Items[0].Aria, pick.Items[1].Aria})
+}
+
+// #1025: container button labels are capitalized uniformly across Look,
+// Open/Unlock/Lock/Picklock, Get, and Put, while command lines stay lowercase.
+func TestInteract_ContainerLabelsAreCapitalizedUniformly(t *testing.T) {
+	user, room := enchanter(t)
+	keepRoom(t, room)
+	room.Containers = map[string]rooms.Container{
+		"lockbox": {
+			Lock:  gamelock.Lock{Difficulty: 5},
+			Items: []items.Item{items.New(1)},
+		},
+		"chest": {
+			Lock: gamelock.Lock{Difficulty: 5},
+		},
+	}
+	user.Character.SetKey(fmt.Sprintf("key-%d-lockbox", room.RoomId), "1")
+	user.Character.SetKey(fmt.Sprintf("key-%d-chest", room.RoomId), "1")
+	findBtn := func(lv buttons.Level, label string) buttons.Button {
+		t.Helper()
+		for _, b := range lv.Items {
+			if b.Label == label {
+				return b
+			}
+		}
+		t.Fatalf("button %q not found in %+v", label, lv.Items)
+		return buttons.Button{}
+	}
+
+	ctx := interactCtx(user, room)
+	top := buttons.Open(ctx, buttons.RoleId(user.UserId, buttons.RoleInteract), 1, false).Level
+
+	// Look (long press on Look opens room things including containers)
+	lookBtn := findBtn(top, "Look")
+	lookLv := buttons.Open(ctx.Fresh(), lookBtn.Id, 2, true).Level
+	lookBox := findBtn(lookLv, "Lockbox")
+	require.Equal(t, "Lockbox", lookBox.Label)
+	res := buttons.Press(ctx.Fresh(), lookBox.Id, false)
+	require.True(t, res.OK)
+	require.Equal(t, "look lockbox", res.Line)
+
+	// Open (locks level lists the locked containers)
+	top = buttons.Open(ctx.Fresh(), buttons.RoleId(user.UserId, buttons.RoleInteract), 3, false).Level
+	openBtn := findBtn(top, "Open")
+	openLv := buttons.Open(ctx.Fresh(), openBtn.Id, 4, false).Level
+	require.Equal(t, "Lockbox", findBtn(openLv, "Lockbox").Label)
+	require.Equal(t, "Chest", findBtn(openLv, "Chest").Label)
 }
 
 // A shield enchant lists the shields worn, named as typing names them.
