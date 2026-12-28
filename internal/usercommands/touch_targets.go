@@ -786,9 +786,15 @@ func (s *interactScan) oneRaisable(sp *spells.SpellData) (ref string, n int) {
 	return ref, n
 }
 
-// roomCandidate is th as a candidate bound by its ref at need.
+// roomCandidate is th as a candidate bound by its ref at need. Container
+// labels are capitalized uniformly across Look, Open/locks, Get, and Put
+// (#1025) while keeping key and ariaName lowercase.
 func roomCandidate(th *actions.VisibleThing, need messaging.SightDecision) candidate {
-	return candidate{ref: th.Ref, thing: th, room: true, need: need}
+	c := candidate{ref: th.Ref, thing: th, room: true, need: need}
+	if th.Kind == actions.VisibleContainer {
+		c.name, c.key, c.ariaName = messaging.CapitalizeStart(th.Ref), th.Ref, th.Ref
+	}
+	return c
 }
 
 // eachCandidate yields k's candidates in order, building no list: every
@@ -867,13 +873,7 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 			if th.Kind != kind || th.Sight > need {
 				continue
 			}
-			c := roomCandidate(th, need)
-			if k.kind == tkContainer {
-				// The same case as the one-container row (review M6), by the
-				// game's own sentence capitalizer (messaging/normalize.go:190).
-				c.name, c.key, c.ariaName = messaging.CapitalizeStart(th.Ref), th.Ref, th.Ref
-			}
-			if !yield(c) {
+			if !yield(roomCandidate(th, need)) {
 				return
 			}
 		}
@@ -1003,7 +1003,7 @@ func (s *interactScan) eachCandidate(k candKey, yield func(candidate) bool) {
 			}
 		}
 		for i, lt := range s.locks {
-			if !yield(candidate{ref: lt.ref, name: lt.name, key: lt.name, room: lt.ref != ``, need: messaging.SightFull, idx: i}) {
+			if !yield(candidate{ref: lt.ref, name: messaging.CapitalizeStart(lt.name), key: lt.name, ariaName: lt.name, room: lt.ref != ``, need: messaging.SightFull, idx: i}) {
 				return
 			}
 		}

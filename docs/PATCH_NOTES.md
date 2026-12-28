@@ -1,5 +1,12 @@
 # DOGMud Patch Notes
 
+## 2026-12-28 (touch container labels and enchant aria)
+
+- Container buttons in the touch deck (Look, Open, Lock, Unlock, Picklock, Get,
+  and Put) now consistently capitalize container names on the button face.
+- Screen-reader labels for enchant slot buttons with duplicate item names and
+  missing materials now place the item number before the missing-materials note.
+
 ## 2026-12-26 (unified word wrapping)
 
 - Room descriptions, look details, whispers, mail, quests, conditions, and

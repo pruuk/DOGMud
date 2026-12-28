@@ -59,11 +59,14 @@ type Item struct {
 	Key   string
 	Label string
 	Aria  string // Label when empty
-	Icon  string
-	Item  *ItemFace // the item the button stands for; nil for none (sent as the Button's item)
-	Dim   bool
-	Warn  string // the Button's warn: why the hazard edge is drawn; empty for none
-	Home  string // HomeFixed when empty; HomeShortcut for a brought-forward item (P11)
+	// AriaNote is trailing context (such as " (you lack the materials)")
+	// appended to the built Button's Aria after any #N clash number (#1007).
+	AriaNote string
+	Icon     string
+	Item     *ItemFace // the item the button stands for; nil for none (sent as the Button's item)
+	Dim      bool
+	Warn     string // the Button's warn: why the hazard edge is drawn; empty for none
+	Home     string // HomeFixed when empty; HomeShortcut for a brought-forward item (P11)
 	// Kind names the shortcut provider a brought-forward item stands for
 	// (D7: a brought-forward Hint item is "hint"). Required when Home is
 	// HomeShortcut and then from ShortcutKinds; empty on any other item. It

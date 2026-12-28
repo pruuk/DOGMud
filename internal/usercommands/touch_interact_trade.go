@@ -343,11 +343,11 @@ func (s *interactScan) recipeItems() []buttons.Item {
 	})
 	items := make([]buttons.Item, 0, len(rs))
 	for _, x := range rs {
-		aria := `Craft ` + x.r.Name
+		var note string
 		if x.missing {
-			aria += lacksMaterials
+			note = lacksMaterials
 		}
-		it := buttons.Item{Key: x.r.RecipeId, Label: x.r.Name, Aria: aria, Dim: x.missing,
+		it := buttons.Item{Key: x.r.RecipeId, Label: x.r.Name, Aria: `Craft ` + x.r.Name, AriaNote: note, Dim: x.missing,
 			Holds: recipeHolds(x.r.RecipeId), Line: `craft ` + x.r.Name}
 		if slotPickOpens(s, x.r) {
 			it.Opens, it.Sub, it.Line = true, x.r.RecipeId, ``
@@ -393,7 +393,7 @@ func slotLevel(s *interactScan, id string) (buttons.LevelFace, bool) {
 		it.Holds = bothHold(it.Holds, recipeHolds(id))
 		if class == `missing` {
 			it.Dim = true
-			it.Aria += lacksMaterials
+			it.AriaNote = lacksMaterials
 		}
 	}
 	return lf, true
@@ -436,7 +436,7 @@ func craftItem(s *interactScan) (buttons.Item, bool) {
 	it := buttons.Item{Label: `Craft`, Opens: true, Sub: `craft`, Group: len(recipes) == 0}
 	if last, ok := lastCraftHere(s, recipes); ok {
 		it.Opens, it.Sub, it.LongSub = false, ``, `craft`
-		it.Aria, it.Dim, it.Holds, it.Line = last.Aria, last.Dim, last.Holds, last.Line
+		it.Aria, it.AriaNote, it.Dim, it.Holds, it.Line = last.Aria, last.AriaNote, last.Dim, last.Holds, last.Line
 	}
 	return it, true
 }
