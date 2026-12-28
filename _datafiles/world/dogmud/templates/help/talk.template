@@ -15,7 +15,7 @@ light first.
 
 <ansi fg="yellow">Choosing from the list: </ansi>
 
-  Type the number of a line and press Enter to say it. They answer, and
+  <touch>Tap a topic button on the deck</touch><typed>Type the number of a line and press Enter</typed> to say it. They answer, and
   the list comes back so you can say more. To end the conversation,
   choose <ansi fg="yellow">Leave</ansi>, the last line. Pressing Enter without typing a number
   does nothing. Typing any other command also ends the conversation, and
@@ -71,7 +71,7 @@ light first.
   Some quests ask you to bring an item. When you have it, choose the
   line about it and you hand the item over. That line is marked <ansi fg="yellow">[?]</ansi>
   when it finishes the quest, or <ansi fg="yellow">[*]</ansi> when it is one step of a longer
-  quest. You can also type <ansi fg="command">give</ansi> <ansi fg="cyan"><item> <name></ansi>, and it works the
+  quest. You can also <touch>tap Interact > Give</touch><typed>type <ansi fg="command">give</ansi> <ansi fg="cyan"><item> <name></ansi></typed>, and it works the
   same way. If a quest needs the item but you cannot hand it in yet (for
   example, you have not accepted the quest), they look at it and give it
   back to you.

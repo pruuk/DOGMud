@@ -21,7 +21,7 @@ Casting the same one again renews it.
 Healing spells do not cancel other healing. Salves, potions, healing food
 and mutations that help you heal still add on top.
 
-Type <ansi fg="command">conditions</ansi> to see which healing spell is on you.
+<touch>Open the Conditions tab</touch><typed>Type <ansi fg="command">conditions</ansi></typed> to see which healing spell is on you.
 
 ::rows
 <ansi fg="magenta-bold">See also:</ansi>  <ansi fg="command">help heal</ansi>, <ansi fg="command">help mend-wounds</ansi>, <ansi fg="command">help mend-all</ansi>,

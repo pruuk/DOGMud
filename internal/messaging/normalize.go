@@ -22,33 +22,38 @@ const (
 	stageNameCanon                                  // ANSI name canonicalization (T8 stub; future polish)
 )
 
+// isPlayerChatCategory reports whether cat carries player-authored chat text
+// that must never be rewritten by server prose transforms or touch-copy tags
+// (#1040).
+func isPlayerChatCategory(cat Category) bool {
+	switch cat {
+	case CategorySpeech, CategoryWhisper, CategoryShout, CategoryEmote, CategoryBroadcast:
+		return true
+	}
+	return false
+}
+
 // skipStages returns the stage mask of stages to SKIP for cat.
 func skipStages(cat Category) normalizeStage {
+	if isPlayerChatCategory(cat) {
+		return stageCapitalize | stageAAnAgreement | stageDupWordCollapse |
+			stageEndPunct | stageNameCanon
+	}
 	switch cat {
 	case CategoryMobEmote:
 		// Authored mob prose keeps its casing, articles and words, but a
 		// sentence still ends: 700+ shipped idle emotes were written with
 		// no full stop and printed that way (#455). Player-typed emotes
-		// ride CategoryEmote, which stays fully exempt below.
+		// ride CategoryEmote, which stays fully exempt above.
 		return stageCapitalize | stageAAnAgreement | stageDupWordCollapse |
 			stageNameCanon
 	case CategoryRoomDescription, CategoryRoomIdle, CategoryRoomEntry, CategoryRoomExit,
 		CategoryWeather, CategoryTimeOfDay, CategoryLight, CategorySplash,
 		CategoryNPCDialogue, CategoryDialogueHint,
 		CategoryMobIdle,
-		CategorySpeech, CategoryWhisper, CategoryShout, CategoryEmote,
-		CategoryCraftSeen, // rode CategoryEmote / CategoryMobIdle (owner ruling C)
-		CategoryBroadcast,
+		CategoryCraftSeen,     // rode CategoryEmote / CategoryMobIdle (owner ruling C)
 		CategoryScreen,        // headings, legends and rows, not sentences
 		CategorySkillProgress: // banner has its own formatting
-		// CategoryBroadcast has exactly two production senders and
-		// neither wants the server rewriting its text: the MOTD box
-		// (internal/usercommands/motd.go:77) owns its formatting
-		// completely, down to the hand-spaced banner title, and
-		// channel chat (internal/hooks/ChannelMessage_SendToAll.go:30)
-		// sends text a player typed, same as the other player-typed
-		// categories (CategorySpeech, CategoryWhisper, CategoryShout,
-		// CategoryEmote) already exempted above.
 		// These categories own their prose shape. Skip everything.
 		return stageCapitalize | stageAAnAgreement | stageDupWordCollapse |
 			stageEndPunct | stageNameCanon

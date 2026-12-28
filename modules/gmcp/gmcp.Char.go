@@ -751,7 +751,7 @@ func (g *GMCPCharModule) GetCharNode(user *users.UserRecord, gmcpModule string) 
 
 			if step, ok := qDef.Step(questStep); ok {
 				questPayload.Description = step.Description
-				questPayload.Hint = step.Hint
+				questPayload.Hint = messaging.SelectTouchVariant(step.Hint, user.HasTouchDeck())
 			}
 			questPayload.Progress = engine.UserStepProgress(user, questId, questStep)
 

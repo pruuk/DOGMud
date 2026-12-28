@@ -53,7 +53,9 @@ const minimapAboveWidth = 42
 // (owner, 2026-11-10).
 const (
 	AlertBank          = `<ansi fg="yellow-bold">This is a bank!</ansi> Type <ansi fg="command">bank</ansi> to deposit/withdraw.`
+	AlertBankTouch     = `<ansi fg="yellow-bold">This is a bank!</ansi> Tap Interact > Bank to deposit/withdraw.`
 	AlertStorage       = `<ansi fg="yellow-bold">This is an item storage location!</ansi> Type <ansi fg="command">storage</ansi> to store/unstore.`
+	AlertStorageTouch  = `<ansi fg="yellow-bold">This is an item storage location!</ansi> Tap Interact > Storage to store/unstore.`
 	AlertCharacterRoom = `<ansi fg="yellow-bold">This is a character room!</ansi> Type <ansi fg="command">character</ansi> to interact.`
 	AlertStart         = `<ansi fg="yellow-bold">Type <ansi fg="command">start</ansi> to begin playing.</ansi>`
 )
@@ -116,11 +118,19 @@ func getDetails(r *Room, user *users.UserRecord, brief bool, tinymap ...[]string
 	//
 
 	if r.IsBank {
-		details.RoomAlerts = append(details.RoomAlerts, AlertBank)
+		if user.HasTouchDeck() {
+			details.RoomAlerts = append(details.RoomAlerts, AlertBankTouch)
+		} else {
+			details.RoomAlerts = append(details.RoomAlerts, AlertBank)
+		}
 	}
 
 	if r.IsStorage {
-		details.RoomAlerts = append(details.RoomAlerts, AlertStorage)
+		if user.HasTouchDeck() {
+			details.RoomAlerts = append(details.RoomAlerts, AlertStorageTouch)
+		} else {
+			details.RoomAlerts = append(details.RoomAlerts, AlertStorage)
+		}
 	}
 
 	if r.IsCharacterRoom {

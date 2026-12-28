@@ -36,12 +36,14 @@ var (
 // ProcessHelp renders a help template for a reader whose screen is width
 // columns wide, without the screen-reader cleanup (owner ruling 2026-11-12:
 // that cleanup blanks "[", "]" and "+", which help uses for optional
-// arguments and formulas), and lays it out to that width.
-func ProcessHelp(fname string, data any, width int) (string, error) {
+// arguments and formulas), resolves <touch>/<typed> variants for touch (#1040),
+// and lays it out to that width.
+func ProcessHelp(fname string, data any, width int, touch bool) (string, error) {
 	out, err := ProcessForWidth(fname, data, false, width)
 	if err != nil {
 		return out, err
 	}
+	out = messaging.SelectTouchVariant(out, touch)
 	return LayoutHelp(out, width), nil
 }
 

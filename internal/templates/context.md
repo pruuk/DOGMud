@@ -281,13 +281,15 @@ open a block and `::` closes it. Blocks never nest. Outside a block the text is
 paragraphs.
 
 ```go
-func ProcessHelp(fname string, data any, width int) (string, error)
+func ProcessHelp(fname string, data any, width int, touch bool) (string, error)
 func LayoutHelp(text string, width int) string
 ```
 
 - `ProcessHelp` renders a help template through `ProcessForWidth` with the
-  screen-reader cleanup off, then runs `LayoutHelp`. The cleanup blanks `[`,
-  `]` and `+`, which help pages use for optional arguments and formulas.
+  screen-reader cleanup off, resolves `<touch>`/`<typed>` variants for `touch`
+  via `messaging.SelectTouchVariant` (#1040), then runs `LayoutHelp`. The
+  cleanup blanks `[`, `]` and `+`, which help pages use for optional arguments
+  and formulas.
 - `LayoutHelp` lays a rendered page out to `width` (at most `FullWidth`; zero or
   less means `FullWidth`). A paragraph or list whose lines all fit keeps its
   authored breaks; one that does not is rejoined and packed. A row always takes

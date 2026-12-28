@@ -118,3 +118,49 @@ func TestBroadcastTips_CompactSmallScreenWebAutoCommsOnly(t *testing.T) {
 	require.False(t, commTargets[9322], "explicit off gets no Comms tip")
 	require.True(t, commTargets[9323], "screen-reader phone auto gets Comms tip")
 }
+
+func TestBroadcastTips_ResolvesTouchCopyInScrollbackAndComms(t *testing.T) {
+	phoneConn := connections.Add(nil, nil).ConnectionId()
+	desktopConn := connections.Add(nil, nil).ConnectionId()
+	t.Cleanup(func() {
+		connections.Remove(phoneConn)
+		connections.Remove(desktopConn)
+	})
+	connections.OverwriteClientSettings(phoneConn, connections.ClientSettings{
+		Deck: connections.DeckReport{Reported: true, Touch: true, Rows: 2, Cols: 6},
+	})
+	connections.OverwriteClientSettings(desktopConn, connections.ClientSettings{
+		Display: connections.DisplaySettings{ScreenWidth: 100},
+	})
+
+	phone := users.NewTestUser(9330, "touchtip", "Touchtip", phoneConn)
+	phone.SetConfigOption("tips", true) // verify scrollback + Comms both resolve
+	desktop := users.NewTestUser(9331, "desktip", "Desktip", desktopConn)
+
+	defer users.SeedUsersForTest(map[int]*users.UserRecord{9330: phone, 9331: desktop})()
+	defer tips.SeedForTest([]string{`Stuck? <touch>Tap Hint</touch><typed>Type hint</typed>.`})()
+	events.DrainQueuedMessagesForTest(9330)
+	events.DrainQueuedMessagesForTest(9331)
+	events.DrainQueuedByTypeForTest(events.Communication{}.Type())
+
+	tipIntervalRounds := uint64(configs.GetBalanceConfig().TipIntervalRounds)
+	BroadcastTips(events.NewRound{RoundNumber: tipIntervalRounds})
+
+	phoneScroll := events.DrainQueuedMessagesForTest(9330)
+	desktopScroll := events.DrainQueuedMessagesForTest(9331)
+	require.Len(t, phoneScroll, 1)
+	require.Contains(t, phoneScroll[0], "Tap Hint")
+	require.NotContains(t, phoneScroll[0], "Type hint")
+	require.Len(t, desktopScroll, 1)
+	require.Contains(t, desktopScroll[0], "Type hint")
+	require.NotContains(t, desktopScroll[0], "Tap Hint")
+
+	comms := map[int]string{}
+	for _, e := range events.DrainQueuedByTypeForTest(events.Communication{}.Type()) {
+		if c, ok := e.(events.Communication); ok && c.CommType == "broadcast" && c.Name == "Tip" {
+			comms[c.TargetUserId] = c.Message
+		}
+	}
+	require.Equal(t, "Stuck? Tap Hint.", comms[9330])
+	require.Equal(t, "Stuck? Type hint.", comms[9331])
+}

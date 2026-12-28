@@ -42,7 +42,7 @@ back on themselves and elementals roam freely.
 <ansi fg="yellow">How to Enter:</ansi>
 
   Visit the Rift Chamber (down from Temple District).
-  Type <ansi fg="command">talk sable</ansi>, choose the Planar Oasis, and
+  <touch>Tap Interact > Talk to speak with Sable</touch><typed>Type <ansi fg="command">talk sable</ansi></typed>, choose the Planar Oasis, and
   stake 100 gold or more. Sable names the word to type to
   enter.
 

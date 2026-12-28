@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/keywords"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/species"
 	"github.com/GoMudEngine/GoMud/internal/spells"
 	"github.com/GoMudEngine/GoMud/internal/templates"
@@ -86,17 +87,23 @@ func helpTopics(t *testing.T) []string {
 func TestEveryHelpPageFitsEveryWidth(t *testing.T) {
 	helpRenderSetup(t)
 	for _, topic := range helpTopics(t) {
-		for _, width := range templateWidths {
-			out, err := usercommands.GetHelpContents(topic, width)
-			if err != nil {
-				t.Errorf("help %s at %d: %v", topic, width, err)
-				continue
-			}
-			if topic == "spell blood-boil" && !strings.Contains(out, "Blood Boil") {
-				t.Errorf("help %s at %d did not render the spell page:\n%s", topic, width, out)
-			}
-			if got := templates.WidestLine(out); got > width {
-				t.Errorf("help %s at %d has a line %d wide:\n%s", topic, width, got, out)
+		for _, touch := range []bool{false, true} {
+			for _, width := range templateWidths {
+				out, err := usercommands.GetHelpContentsFor(topic, width, touch)
+				if err != nil {
+					t.Errorf("help %s (touch=%v) at %d: %v", topic, touch, width, err)
+					continue
+				}
+				if strings.Contains(out, "<touch>") || strings.Contains(out, "</touch>") ||
+					strings.Contains(out, "<typed>") || strings.Contains(out, "</typed>") {
+					t.Errorf("help %s (touch=%v) at %d leaked raw touch/typed tag:\n%s", topic, touch, width, out)
+				}
+				if topic == "spell blood-boil" && !strings.Contains(out, "Blood Boil") {
+					t.Errorf("help %s (touch=%v) at %d did not render the spell page:\n%s", topic, touch, width, out)
+				}
+				if got := templates.WidestLine(out); got > width {
+					t.Errorf("help %s (touch=%v) at %d has a line %d wide:\n%s", topic, touch, width, got, out)
+				}
 			}
 		}
 	}
@@ -104,16 +111,22 @@ func TestEveryHelpPageFitsEveryWidth(t *testing.T) {
 
 func TestHelpIndexFitsEveryWidth(t *testing.T) {
 	helpRenderSetup(t)
-	for _, width := range templateWidths {
-		out, err := templates.ProcessHelp("help/help", helpIndexFixture(), width)
-		if err != nil {
-			t.Fatalf("help index at %d: %v", width, err)
-		}
-		if !strings.Contains(out, "unwritten-page") {
-			t.Errorf("help index at %d lost the missing entry:\n%s", width, out)
-		}
-		if got := templates.WidestLine(out); got > width {
-			t.Errorf("help index at %d has a line %d wide:\n%s", width, got, out)
+	for _, touch := range []bool{false, true} {
+		for _, width := range templateWidths {
+			out, err := templates.ProcessHelp("help/help", helpIndexFixture(), width, touch)
+			if err != nil {
+				t.Fatalf("help index (touch=%v) at %d: %v", touch, width, err)
+			}
+			if strings.Contains(out, "<touch>") || strings.Contains(out, "</touch>") ||
+				strings.Contains(out, "<typed>") || strings.Contains(out, "</typed>") {
+				t.Errorf("help index (touch=%v) at %d leaked raw touch/typed tag:\n%s", touch, width, out)
+			}
+			if !strings.Contains(out, "unwritten-page") {
+				t.Errorf("help index (touch=%v) at %d lost the missing entry:\n%s", touch, width, out)
+			}
+			if got := templates.WidestLine(out); got > width {
+				t.Errorf("help index (touch=%v) at %d has a line %d wide:\n%s", touch, width, got, out)
+			}
 		}
 	}
 }
@@ -156,10 +169,13 @@ func TestHelpLayoutKeepsEveryWord(t *testing.T) {
 			continue // a page that needs data; its words are held through GetHelpContents above
 		}
 		rendered++
-		for _, width := range templateWidths {
-			laid := templates.LayoutHelp(raw, width)
-			if !helpWordsKept(helpWords(raw), helpWords(laid), width) {
-				t.Errorf("%s at %d: words differ after layout", name, width)
+		for _, touch := range []bool{false, true} {
+			resolved := messaging.SelectTouchVariant(raw, touch)
+			for _, width := range templateWidths {
+				laid := templates.LayoutHelp(resolved, width)
+				if !helpWordsKept(helpWords(resolved), helpWords(laid), width) {
+					t.Errorf("%s (touch=%v) at %d: words differ after layout", name, touch, width)
+				}
 			}
 		}
 	}

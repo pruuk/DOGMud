@@ -73,3 +73,12 @@ func TestLoad_ReadsTheTipsKey(t *testing.T) {
 		t.Errorf("All() = %q", all)
 	}
 }
+
+func TestValidate_RejectsMalformedTouchCopyTags(t *testing.T) {
+	if err := Validate([]string{"<touch>Tap Hint</touch><typed>Type hint</typed>"}); err != nil {
+		t.Fatalf("valid paired tags should pass: %v", err)
+	}
+	if err := Validate([]string{"<touch>unclosed"}); err == nil {
+		t.Fatalf("unclosed <touch> tag must fail Validate")
+	}
+}

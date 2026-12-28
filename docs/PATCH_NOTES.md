@@ -1,5 +1,13 @@
 # DOGMud Patch Notes
 
+## 2026-12-28 (touch-aware help, hints, and tips)
+
+- Players using the touch deck now see touch button and panel instructions
+  instead of typed commands in hint replies, periodic tips (both scrollback and
+  Comms), bank and storage room banners, and help pages (quests, talk, get, go,
+  look, spells, healing spells, wards, sit, wake, reservation, and instances).
+- Desktop and telnet players keep the existing typed wording unchanged.
+
 ## 2026-12-28 (iPad Home Screen tip and fresh web client after updates)
 
 - iPad players opening the web client in a browser now see the once-per-device

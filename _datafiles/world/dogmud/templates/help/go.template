@@ -2,7 +2,7 @@
 
 The <ansi fg="command">go</ansi> command is used to travel from area to area.
 
-Typing <ansi fg="command">go</ansi> is unnecessary though, you can just type the exit name.
+<touch>Tap an arrow on the deck (or Exits for named ways out) to move.</touch><typed>Typing <ansi fg="command">go</ansi> is unnecessary though, you can just type the exit name.</typed>
 
 <ansi fg="yellow">Usage: </ansi>
 

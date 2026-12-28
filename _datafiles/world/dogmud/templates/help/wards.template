@@ -16,7 +16,7 @@ ward again renews it.
 Wards do not cancel other protection. Potions, armor, gear and mutations
 that guard you still add their protection on top of a ward.
 
-Type <ansi fg="command">conditions</ansi> to see which ward is on you.
+<touch>Open the Conditions tab</touch><typed>Type <ansi fg="command">conditions</ansi></typed> to see which ward is on you.
 
 ::rows
 <ansi fg="magenta-bold">See also:</ansi>  <ansi fg="command">help conviction-ward</ansi>, <ansi fg="command">help conviction-bulwark</ansi>,

@@ -9,7 +9,7 @@ tougher the enemies, and the better the potential loot.
 ::list
   1. Find Sable the riftkeeper in the Rift Chamber, down
      from the Temple District in Thornwall.
-  2. Type <ansi fg="command">talk sable</ansi> and choose where to go.
+  2. <touch>Tap Interact > Talk to speak with Sable</touch><typed>Type <ansi fg="command">talk sable</ansi></typed> and choose where to go.
   3. Answer how much gold you will stake, for example 200.
      The gold is taken at once. The least Sable takes is
      100 gold.
@@ -25,7 +25,7 @@ tougher the enemies, and the better the potential loot.
   A door in a buried face, far out in the Eastern
   Highlands. The Threshold-Keeper waits beside it and
   opens it only for someone who carries the woken disc.
-  Type <ansi fg="command">talk keeper</ansi> and choose to have her open
+  <touch>Tap Interact > Talk to speak with the Keeper</touch><typed>Type <ansi fg="command">talk keeper</ansi></typed> and choose to have her open
   the way. She takes no less than 400 gold.
 
   No one goes in alone and comes out. For the smallest

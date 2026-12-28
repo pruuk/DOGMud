@@ -41,7 +41,7 @@ func BroadcastTips(e events.Event) events.ListenerReturn {
 				TargetUserId: u.UserId,
 				CommType:     "broadcast",
 				Name:         "Tip",
-				Message:      tip,
+				Message:      messaging.SelectTouchVariant(tip, u.HasTouchDeck()),
 			})
 		}
 	}
