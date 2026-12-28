@@ -98,7 +98,24 @@ func confirmDismiss(user *users.UserRecord, rest string, comp *characters.Compan
 		user.SendText(messaging.CategoryRefusal, `Your companions changed before you answered. Nothing was dismissed.`)
 		return false
 	}
-	q := p.AskConfirm(dismissQuestion(user, comp, mob), `Yes`, `No`)
+	question := dismissQuestion(user, comp, mob)
+	if asked, ok := p.Recall(`question`); !ok {
+		p.Store(`question`, question)
+	} else if asked != question {
+		// #1078: a charmed companion entered or left the room while the
+		// question was open, changing whether it will attack on dismissal.
+		// Drop the old prompt (and any answer to its old wording) and re-ask
+		// cleanly with the current wording so an old Yes can never be reused.
+		user.ClearPrompt()
+		p, _ = user.StartPrompt(`dismiss`, rest)
+		if p == nil {
+			return false
+		}
+		p.NonModal = true
+		p.Store(`companion`, key)
+		p.Store(`question`, question)
+	}
+	q := p.AskConfirm(question, `Yes`, `No`)
 	if !q.Done {
 		user.SendText(messaging.CategoryScreen, menu.Render(*q.Menu, user.WrapWidth()))
 		return false
