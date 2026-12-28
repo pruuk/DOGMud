@@ -23,12 +23,13 @@ const (
 // Neither + ChannelVisual → empty return ("don't deliver").
 // ChannelAudio ignores SightDecision entirely.
 type RenderInput struct {
-	Category      Category
-	Text          string
-	Channel       Channel
-	SightDecision SightDecision
-	LineWidth     int
-	TouchDeck     bool
+	Category       Category
+	Text           string
+	Channel        Channel
+	SightDecision  SightDecision
+	LineWidth      int
+	TouchDeck      bool
+	TrustTouchTags bool // server-authored content on chat categories (e.g. NPC speech)
 }
 
 // SightDecision is the precomputed visibility verdict for one recipient.
@@ -67,9 +68,10 @@ func RenderForRecipient(in RenderInput) string {
 	}
 
 	// Stage 0: resolve <touch>/<typed> variants before normalization and
-	// wrapping (#1040). Player-authored chat categories are skipped so typed
+	// wrapping (#1040). Player-authored chat categories are skipped unless
+	// TrustTouchTags is set (server-authored NPC speech), so typed player
 	// chat can never spoof touch/typed markup.
-	if !isPlayerChatCategory(in.Category) {
+	if in.TrustTouchTags || !isPlayerChatCategory(in.Category) {
 		text = SelectTouchVariant(text, in.TouchDeck)
 		text = strings.TrimRight(text, "\r\n")
 		if text == "" {

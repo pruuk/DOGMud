@@ -107,6 +107,11 @@ func (g *GMCPCommModule) onComm(e events.Event) events.ListenerReturn {
 	}
 
 	for _, d := range deliveries {
+		if evt.SourceMobInstanceId > 0 && evt.SourceUserId == 0 {
+			if u := users.GetByUserId(d.UserId); u != nil {
+				d.Payload.Text = ansitags.Parse(messaging.SelectTouchVariant(evt.Message, u.HasTouchDeck()), ansitags.StripTags)
+			}
+		}
 		events.AddToQueue(GMCPOut{
 			UserId:  d.UserId,
 			Module:  `Comm.Channel`,

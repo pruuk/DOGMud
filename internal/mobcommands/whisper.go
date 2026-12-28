@@ -41,6 +41,7 @@ func Whisper(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 	if text == `` {
 		return true, nil
 	}
+	text = messaging.SelectTouchVariant(text, toUser.HasTouchDeck())
 
 	sight := messaging.ParticipantSight(toUser.Character, room)
 	if mob.Character.IsHidden() {
