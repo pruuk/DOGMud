@@ -1,5 +1,13 @@
 # DOGMud Patch Notes
 
+## 2026-12-28 (touch-aware starter dialogue, items, and Void hints)
+
+- Starter NPC dialogue in the Newcomer Antechamber and Pothole Coulee (Dewey,
+  Hadwen, innkeeper, banker, and shopkeeper), The Void idle hints, and starter
+  item descriptions (hooded lantern, mosaic map) now show touch button and tab
+  instructions when playing on a touch deck while keeping typed wording on
+  desktop and telnet.
+
 ## 2026-12-28 (touch-aware help, hints, and tips)
 
 - Players using the touch deck now see touch button and panel instructions

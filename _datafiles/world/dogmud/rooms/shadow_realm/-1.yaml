@@ -10,6 +10,6 @@ exits:
   start:
     roomid: -1
 idlemessages:
-- Type <ansi fg="command">look</ansi> to look around.
-- Type <ansi fg="command">help</ansi> to see help topics.
+- <touch>Tap Interact > Look</touch><typed>Type <ansi fg="command">look</ansi></typed> to look around.
+- <touch>Tap More > Help</touch><typed>Type <ansi fg="command">help</ansi></typed> to see help topics.
 plane: 8

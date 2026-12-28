@@ -160,7 +160,7 @@ topics:
 - key: help
   kind: info
   label: What if I forget a command?
-  text: Forget a command and the game remembers for you. Type <ansi fg="command">help</ansi>
+  text: Forget a command and the game remembers for you. <touch>Tap More > Help</touch><typed>Type <ansi fg="command">help</ansi></typed>
     for the whole list, or <ansi fg="command">help</ansi> and a topic for one thing,
     like help look. No shame in it. I still look things up.
   heardRequired:
@@ -205,16 +205,17 @@ topics:
 - key: look
   kind: info
   label: How do I look at things?
-  text: Looking is the first skill, and you will use it every day here. Type <ansi
-    fg="command">look</ansi> in any room. Type <ansi fg="command">look</ansi> and
-    a thing's name to look at that thing closely. This world hides a lot in its
-    rooms, so look at anything that catches your eye.
+  text: Looking is the first skill, and you will use it every day here. <touch>Tap
+    Interact > Look</touch><typed>Type <ansi fg="command">look</ansi></typed> in any
+    room. <touch>Long-press Look</touch><typed>Type <ansi fg="command">look</ansi>
+    and a thing's name</typed> to look at that thing closely. This world hides a lot
+    in its rooms, so look at anything that catches your eye.
 - key: condition
   kind: info
   label: What are conditions?
   text: Conditions are effects on you that last a while. A war cry steadying your
     hand, a poison in your blood, a leg swept out from under you. Some are good
-    and some are bad. Type <ansi fg="command">conditions</ansi> to see yours.
+    and some are bad. <touch>Open the Conditions tab</touch><typed>Type <ansi fg="command">conditions</ansi></typed> to see yours.
 - key: grow
   kind: info
   label: How will I grow stronger?
@@ -227,9 +228,9 @@ topics:
   kind: info
   label: What should I be doing right now?
   text: You are on a quest right now. A quest is a task, done one step at a time,
-    and yours is the waking itself. Type <ansi fg="command">hint</ansi> any time
-    and it'll name your next step. And when you reach the landing at the end, type
-    <ansi fg="command">talk dewey</ansi> and I'll send you through to the world.
+    and yours is the waking itself. <touch>Tap Hint</touch><typed>Type <ansi fg="command">hint</ansi></typed> any time
+    and it'll name your next step. And when you reach the landing at the end, <touch>tap
+    Interact > Talk</touch><typed>type <ansi fg="command">talk dewey</ansi></typed> and I'll send you through to the world.
   questRequired:
   - 28-start
 # Quest 28 ends here (#375 phase 7): the hand-in grants 28-end, and its tree

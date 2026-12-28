@@ -27,10 +27,11 @@ topics:
 - key: wares
   kind: info
   label: How do I buy from you?
-  text: 'Type <ansi fg="command">list</ansi> and the whole shop reads itself out to
+  text: '<touch>Tap Interact > Shop > List to see everything on my shelf, prices and
+    all, then tap any item to buy one or long-press it to buy several at once.</touch><typed>Type <ansi fg="command">list</ansi> and the whole shop reads itself out to
     you, prices and all. See something you want, type <ansi fg="command">buy</ansi>
     and its name. Need five of a thing, say so. Type <ansi fg="command">buy 5 trail rations</ansi>
-    and I count them out in one go. Prices move with my stock, mind: plenty on the
+    and I count them out in one go.</typed> Prices move with my stock, mind: plenty on the
     shelf and you get a kind price, last one in the coulee and the price says so.'
   hints: To see what Onna sells and what it costs, type list. For more, type help
     buy.
@@ -38,8 +39,9 @@ topics:
 - key: selling
   kind: info
   label: Will you buy what I carry?
-  text: I buy as well as sell. Type <ansi fg="command">sell</ansi> and the thing's
-    name, and I will name my price. It will be less than I charge for the same thing.
+  text: I buy as well as sell. <touch>Tap Interact > Shop > Sell and pick what you
+    want to part with</touch><typed>Type <ansi fg="command">sell</ansi> and the thing's
+    name</typed>, and I will name my price. It will be less than I charge for the same thing.
     That gap is called a roof over my head. Bring me what the coulee coughs up and
     we will both do fine.
   hints: Choose a line below if you would like to hear about her wares, or about
