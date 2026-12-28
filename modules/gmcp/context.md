@@ -804,8 +804,12 @@ Mudlet and the AI port get nothing new.
   `seq` and `parent` (`buttons.RefreshStay`, owner 2026-12-21), sent as an
   ordinary `Char.Button.Level`, or reset when that does not build either.
 - `buttonsPlayerSpawnHandler` drops the open level and the last-sent record
-  on a login or reclaimed session; `forgetSentButtons` and
-  `buttonsFailureForget` on despawn (`buttonsDespawnHandler`).
+  on a login or reclaimed session and queues an immediate `GMCPButtonsUpdate`
+  (`queueButtonsUpdate`) so the deck opens as soon as the player enters the
+  world (including The Void, #988); `buttonsDespawnHandler` sends an empty
+  reset `Char.Buttons` frame to deck connections so the client hides the deck
+  and clears stale buttons immediately on logout/quit, then calls
+  `forgetSentButtons` and `buttonsFailureForget`.
 - **Provider failures are contained per player and per site.** Every call
   into a provider runs inside `containButtons(userId, site, f)`, which
   recovers a panic (a provider's, or `buttons.ShortcutId`'s deliberate one

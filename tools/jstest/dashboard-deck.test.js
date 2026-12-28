@@ -928,4 +928,13 @@ D._now = realNow;
 check('panelIcon gives a tab\'s icon paths, null for no tab',
     [Array.isArray(D.panelIcon('quests')) && D.panelIcon('quests').length > 0, D.panelIcon('nope')], [true, null]);
 
+// --- #988: hide the deck before login and after logout/quit ------------------
+D.setButtons(null);
+check('#988: before login (no buttons), slot is hidden and empty', [slot.hidden, slot.dataset.shows, slot.classList.contains('deck-on')], [true, 'empty', false]);
+D.setMoves({ num: 0, exitsv2: {} });
+D.setButtons({ state: 'free', top: [{ id: 'r1', cell: 0, label: 'Interact', aria: 'Interact', kind: 'command', home: 'fixed' }] });
+check('#988: in The Void (buttons arrived), slot shows deck', [slot.hidden, slot.dataset.shows, slot.classList.contains('deck-on')], [false, 'deck', true]);
+D.setButtons({ state: '', top: null, reset: true });
+check('#988: server clear on quit hides deck and clears stale moves', [slot.hidden, slot.dataset.shows, slot.classList.contains('deck-on'), D._moves], [true, 'empty', false, null]);
+
 process.exit(failures ? 1 : 0);

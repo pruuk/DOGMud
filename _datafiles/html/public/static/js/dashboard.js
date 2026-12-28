@@ -756,6 +756,11 @@
       var store = null;
       try { store = window.localStorage; } catch (e) { /* blocked */ }
       var on = TD.deckOn(TD.readPref(store), coarse);
+      var top = this._deckState.top;
+      // #988: hide the button rack before login (and during char creation) and
+      // after logout/quit, while still reporting Client.Display so the server
+      // knows this client's grid when the player spawns (including The Void).
+      var hasButtons = !!top || !!this._moves;
       var keyboard = document.documentElement.classList.contains("keyboard-open");
       var active = document.activeElement;
       var field = TD.fieldOf(active ? active.id : "", !!(VF && VF.editableFocused(document)));
@@ -763,6 +768,7 @@
         phone: this.mode === "phone",
         tabOpen: !!this._drawerActive,
         deckOn: on,
+        hasButtons: hasButtons,
         keyboard: keyboard,
         field: field
       });
@@ -776,14 +782,13 @@
       if (shows === "tab" && was !== "tab") {
         this._scrollChatToNewest(document.getElementById("panel-" + this._drawerActive));
       }
-      slot.classList.toggle("deck-on", on);
+      slot.classList.toggle("deck-on", on && hasButtons);
       // In a fight the Health card takes the Map card's taller cap (owner
       // ruling O8, 2026-12-02; dashboard.css, #dash-drawer.deck-fight). The
       // client learns the fight from the server's Char.Buttons state, never
       // decides it: any other state, no Char.Buttons (a closed connection
       // sends null) or touch controls off drops it.
-      var top = this._deckState.top;
-      if (this._drawer) this._drawer.classList.toggle("deck-fight", on && !!top && top.state === "combat");
+      if (this._drawer) this._drawer.classList.toggle("deck-fight", on && hasButtons && !!top && top.state === "combat");
       if (!on) {
         this._reportDeck(TD.deckReport(this._lastShape || { rows: 2, cols: 6, menu: false }, false, 0));
         if (this._mapDeck) this._mapDeck.hidden = true;
@@ -795,10 +800,10 @@
 
       // The Map tab's buttons show where the deck would (no keyboard) and
       // only on a phone with the Map tab open (spec 2c, D9).
-      var showMap = !!this._mapDeck && !keyboard && this.mode === "phone" && this._drawerActive === "map";
+      var showMap = hasButtons && !!this._mapDeck && !keyboard && this.mode === "phone" && this._drawerActive === "map";
       // The Health tab's buttons likewise, with the Health tab open (plan
       // 3c, O3): the keyboard hides them as it hides the Map tab's.
-      var showHealth = !!this._vitalsDeck && !keyboard && this.mode === "phone" && this._drawerActive === "vitals";
+      var showHealth = hasButtons && !!this._vitalsDeck && !keyboard && this.mode === "phone" && this._drawerActive === "vitals";
       // The grids page differently (the Map's holds fewer exits, Health's
       // fewer items), so a page number means nothing to another grid: a
       // change of grid starts at page 0. The level stays shared (D2).
@@ -823,8 +828,9 @@
       this._sizeDeck(deck, s);
       // The deck's height with its 2px top rule: a short tab keeps it.
       slot.style.setProperty("--deck-h", (s.height + 2) + "px");
-      // The bars fold while the side column carries Menu (#938, plan 2c).
-      this._setBars(s.menu);
+      // The bars fold while the side column carries Menu (#938, plan 2c),
+      // only while the deck is actually showing (#988).
+      this._setBars(hasButtons && s.menu);
       // The buttons (plan 2b): touchdeck.js lays the last Room.Info out in
       // this shape and draws it, again only when a cell changes.
       var model = TD.moves(this._moves, this._deckMode);
@@ -1032,10 +1038,12 @@
       this._fingerCell = null;
     },
 
-    // Char.Buttons arrived, or null when the connection closed (plan 3a-2).
+    // Char.Buttons arrived, or null / empty state when the connection closed
+    // or the player logged out (#988, plan 3a-2).
     setButtons: function (msg) {
       var TD = window.TouchDeck;
       if (!TD) return;
+      if (!msg || !msg.state) this._moves = null;
       this._deckState = TD.buttonsIn(this._deckState, msg, this._now());
       this.applyDeck();
     },
