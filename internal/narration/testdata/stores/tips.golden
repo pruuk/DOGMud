@@ -62,7 +62,7 @@ tip|56 => Higher <ansi fg="skill">alchemy</ansi> skill means your brews age slow
 tip|57 => Dedicated crafters leave their mark. Hone your craft skill high enough and your name appears on everything you make.
 tip|58 => Use <ansi fg="command">salvage</ansi> to break down crafted items and recover materials. Higher skill means better returns.
 tip|59 => Salvaging always destroys the item, even if you recover nothing. Make sure you really want to break it down.
-tip|60 => Stuck on a quest? Type <ansi fg="command">hint</ansi> for a nudge in the right direction.
+tip|60 => Stuck on a quest? <touch>Tap Hint or open the Quests tab</touch><typed>Type <ansi fg="command">hint</ansi></typed> for a nudge in the right direction.
 tip|61 => The <ansi fg="skill">manifestation</ansi> skill lets you summon, conjure, raise undead, and charm creatures. Type <ansi fg="command">help manifestation</ansi> for details.
 tip|62 => Use <ansi fg="command">companion</ansi> to see your companions' vitals and stats. Toggle autoassist with <ansi fg="command">companion [name] assist off</ansi>.
 tip|63 => Give your companion a personal name with <ansi fg="command">companion [name] name [nickname]</ansi>. It becomes "Nickname the Spirit Wolf" and such.

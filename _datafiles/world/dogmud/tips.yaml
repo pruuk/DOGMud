@@ -205,7 +205,7 @@ tips:
     Salvaging always destroys the item, even if you recover
     nothing. Make sure you really want to break it down.
   - >-
-    Stuck on a quest? Type <ansi fg="command">hint</ansi> for a nudge
+    Stuck on a quest? <touch>Tap Hint or open the Quests tab</touch><typed>Type <ansi fg="command">hint</ansi></typed> for a nudge
     in the right direction.
   - >-
     The <ansi fg="skill">manifestation</ansi> skill lets you summon,

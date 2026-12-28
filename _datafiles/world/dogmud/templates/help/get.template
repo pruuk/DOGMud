@@ -25,8 +25,8 @@ you take them.
   <ansi fg="command">get all corpse</ansi>         Take everything off a corpse.
 ::
 
-To grab a corpse's items AND its gold in one action, use
-<ansi fg="command">loot</ansi> instead. Type <ansi fg="command">look corpse</ansi> to see what a corpse holds.
+To grab a corpse's items AND its gold in one action, <touch>tap Interact > Corpse</touch><typed>use
+<ansi fg="command">loot</ansi> instead. Type <ansi fg="command">look corpse</ansi> to see what a corpse holds</typed>.
 
 Something found in a household (shown as, for example,
 "a small doll <ansi fg="noun">(on the bookshelf)</ansi>") belongs to the people who live

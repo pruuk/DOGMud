@@ -617,6 +617,15 @@ func (u *UserRecord) lifeEpoch() uint64 {
 	return u.Character.LifeEpoch
 }
 
+// HasTouchDeck reports whether the user's connection currently has an active
+// touch deck in a supported grid layout (#1040).
+func (u *UserRecord) HasTouchDeck() bool {
+	if u == nil || u.ConnectionId() == 0 {
+		return false
+	}
+	return connections.GetClientSettings(u.ConnectionId()).Deck.HasTouchDeck()
+}
+
 // SendText delivers an audio-channel message to this user. See
 // rooms.SendText for channel semantics. CategoryDefault keeps prose
 // uncolored.
@@ -652,6 +661,7 @@ func (u *UserRecord) queueText(cat messaging.Category, txt string, units []int, 
 		Text:      txt,
 		Channel:   messaging.ChannelAudio,
 		LineWidth: u.WrapWidth(),
+		TouchDeck: u.HasTouchDeck(),
 	})
 	if rendered == "" {
 		return

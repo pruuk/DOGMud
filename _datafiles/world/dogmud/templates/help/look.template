@@ -36,7 +36,7 @@ The game tells you where the item is (backpack or equipment slot).
 
 <ansi fg="command">look</ansi> and <ansi fg="command">search</ansi> are the two ways you deal with the things in a room.
 If something looks disturbed, out of place, or worth digging into,
-type <ansi fg="command">search</ansi> and its name, such as <ansi fg="command">search floor</ansi>. Other words
+<touch>tap Interact > Search</touch><typed>type <ansi fg="command">search</ansi> and its name, such as <ansi fg="command">search floor</ansi></typed>. Other words
 such as push or pry are not needed. If you type one, the game will
 point you to <ansi fg="command">look</ansi> or <ansi fg="command">search</ansi>.
 

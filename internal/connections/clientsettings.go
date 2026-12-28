@@ -67,13 +67,46 @@ func (d DeckReport) Equal(o DeckReport) bool {
 	return true
 }
 
+// DeckGrid classifies a reported touch deck layout (#1040).
+type DeckGrid int
+
+const (
+	// DeckGridNone is no deck, a hidden deck, or an unsupported grid shape.
+	DeckGridNone DeckGrid = iota
+	// DeckGridUpright is a 2x6 upright phone deck.
+	DeckGridUpright
+	// DeckGridSideways is a 5x3 sideways phone deck.
+	DeckGridSideways
+	// DeckGridWide is a 2x(>6) tablet or desktop deck.
+	DeckGridWide
+)
+
+// Grid classifies d into a known deck layout, or DeckGridNone when unreported,
+// hidden (Touch == false), or of an unsupported shape.
+func (d DeckReport) Grid() DeckGrid {
+	switch {
+	case !d.Reported || !d.Touch:
+		return DeckGridNone
+	case d.Rows == 2 && d.Cols == 6:
+		return DeckGridUpright
+	case d.Rows == 2 && d.Cols > 6:
+		return DeckGridWide
+	case d.Rows == 5 && d.Cols == 3:
+		return DeckGridSideways
+	}
+	return DeckGridNone
+}
+
+// HasTouchDeck reports whether this deck is active and uses a supported layout.
+func (d DeckReport) HasTouchDeck() bool {
+	return d.Grid() != DeckGridNone
+}
+
 // IsPhoneGrid reports whether d describes an upright (2x6) or sideways (5x3)
 // phone touch deck (#777).
 func (d DeckReport) IsPhoneGrid() bool {
-	if !d.Reported || !d.Touch {
-		return false
-	}
-	return (d.Rows == 2 && d.Cols == 6) || (d.Rows == 5 && d.Cols == 3)
+	g := d.Grid()
+	return g == DeckGridUpright || g == DeckGridSideways
 }
 
 // IsSmallScreen reports whether this connection is a phone or narrow screen

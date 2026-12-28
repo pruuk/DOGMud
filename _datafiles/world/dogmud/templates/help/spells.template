@@ -10,7 +10,7 @@ about each one.
 ::
   To get help on a particular spell: <ansi fg="command">help spell [spellId]</ansi>
 ::rows
-  To cast a spell: <ansi fg="command">cast [spellId]</ansi>  (or just type the spell ID directly)
+  To cast a spell:  <touch>tap Cast (or long-press Cast to pick a spell)</touch><typed><ansi fg="command">cast [spellId]</ansi> (or just type the spell ID directly)</typed>
 ::
 
 <ansi fg="yellow">How spellcasting works — folds:</ansi>

@@ -154,19 +154,19 @@ const (
 	GridWide                 // 2 rows of more than 6 (a tablet)
 )
 
-// GridOf is the deck d describes (decision A5).
+// GridOf is the deck d describes (decision A5), delegating layout
+// classification to connections.DeckReport.Grid (#1040).
 func GridOf(d connections.DeckReport) Grid {
-	switch {
-	case !d.Reported || !d.Touch:
-		return GridNone
-	case d.Rows == 2 && d.Cols == 6:
+	switch d.Grid() {
+	case connections.DeckGridUpright:
 		return GridUpright
-	case d.Rows == 2 && d.Cols > 6:
-		return GridWide
-	case d.Rows == 5 && d.Cols == 3:
+	case connections.DeckGridSideways:
 		return GridSideways
+	case connections.DeckGridWide:
+		return GridWide
+	default:
+		return GridNone
 	}
-	return GridNone
 }
 
 // place is a named cell's row and column.

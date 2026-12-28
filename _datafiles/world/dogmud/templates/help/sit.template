@@ -26,7 +26,7 @@ Sitting down settles you, but casting from a seat can still break your focus.
   - While casting, crafting or salvaging.
 ::
 
-If you are asleep, type <ansi fg="command">wake</ansi> first.
+If you are asleep, <touch>tap Wake</touch><typed>type <ansi fg="command">wake</ansi></typed> first.
 
 <ansi fg="yellow">See Also:</ansi>
 

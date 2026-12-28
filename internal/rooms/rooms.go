@@ -300,6 +300,7 @@ func (r *Room) SendText(cat messaging.Category, txt string, excludeUserIds ...in
 			Text:      txt,
 			Channel:   messaging.ChannelAudio,
 			LineWidth: u.WrapWidth(),
+			TouchDeck: u.HasTouchDeck(),
 		})
 		if rendered == "" {
 			continue
@@ -375,6 +376,7 @@ func (r *Room) sendAudioHidingNames(cat messaging.Category, txt string, names []
 			Text:      hide(txt, names, messaging.ParticipantSight(u.Character, r)),
 			Channel:   messaging.ChannelAudio,
 			LineWidth: u.WrapWidth(),
+			TouchDeck: u.HasTouchDeck(),
 		})
 		if rendered == "" {
 			continue
@@ -551,6 +553,7 @@ func deliverVisual(u *users.UserRecord, decision messaging.SightDecision, cat me
 		Channel:       messaging.ChannelVisual,
 		SightDecision: decision,
 		LineWidth:     u.WrapWidth(),
+		TouchDeck:     u.HasTouchDeck(),
 	})
 	if rendered == "" {
 		return
@@ -614,6 +617,7 @@ func deliverVisualElseAudio(u *users.UserRecord, decision messaging.SightDecisio
 		Channel:       messaging.ChannelVisual,
 		SightDecision: decision,
 		LineWidth:     u.WrapWidth(),
+		TouchDeck:     u.HasTouchDeck(),
 	}
 	if decision == messaging.SightNone {
 		if audioTxt == "" {
@@ -627,6 +631,7 @@ func deliverVisualElseAudio(u *users.UserRecord, decision messaging.SightDecisio
 			Text:      audioTxt,
 			Channel:   messaging.ChannelAudio,
 			LineWidth: u.WrapWidth(),
+			TouchDeck: u.HasTouchDeck(),
 		}
 	}
 
@@ -663,6 +668,7 @@ func (r *Room) SendTextUnsighted(cat messaging.Category, txt string, excludeUser
 			Text:      txt,
 			Channel:   messaging.ChannelAudio,
 			LineWidth: u.WrapWidth(),
+			TouchDeck: u.HasTouchDeck(),
 		})
 		if rendered == "" {
 			continue
@@ -697,6 +703,7 @@ func (r *Room) SendTextVisualToUser(u *users.UserRecord, cat messaging.Category,
 		Channel:       messaging.ChannelVisual,
 		SightDecision: decision,
 		LineWidth:     u.WrapWidth(),
+		TouchDeck:     u.HasTouchDeck(),
 	})
 	if rendered == "" {
 		return

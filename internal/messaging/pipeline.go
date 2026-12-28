@@ -28,6 +28,7 @@ type RenderInput struct {
 	Channel       Channel
 	SightDecision SightDecision
 	LineWidth     int
+	TouchDeck     bool
 }
 
 // SightDecision is the precomputed visibility verdict for one recipient.
@@ -63,6 +64,17 @@ func RenderForRecipient(in RenderInput) string {
 	text := strings.TrimRight(in.Text, "\r\n")
 	if text == "" {
 		return ""
+	}
+
+	// Stage 0: resolve <touch>/<typed> variants before normalization and
+	// wrapping (#1040). Player-authored chat categories are skipped so typed
+	// chat can never spoof touch/typed markup.
+	if !isPlayerChatCategory(in.Category) {
+		text = SelectTouchVariant(text, in.TouchDeck)
+		text = strings.TrimRight(text, "\r\n")
+		if text == "" {
+			return ""
+		}
 	}
 
 	// Stage 2: normalize (stubbed; T8 lands the implementation).

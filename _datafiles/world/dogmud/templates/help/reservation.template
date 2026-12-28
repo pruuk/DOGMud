@@ -41,7 +41,7 @@ that pool is not coming back until you set something down.
 On a plain text client the three parts show as <ansi fg="white">#</ansi> for carried,
 <ansi fg="white">.</ansi> for spent, and <ansi fg="white">:</ansi> for held in reserve.
 
-Type <ansi fg="command">status</ansi> and look at the reserve line under your pools: HP reserve,
+<touch>Open the Health tab</touch><typed>Type <ansi fg="command">status</ansi></typed> and look at the reserve line under your pools: HP reserve,
 SP reserve and CP reserve. Each pool gets a word of its own, and each word
 measures how close you are to the limit rather than to your whole pool:
 

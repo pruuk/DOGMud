@@ -67,7 +67,7 @@ func Macros(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 		}
 	}
 	user.SendBlankLine(messaging.CategorySystem)
-	user.SendText(messaging.CategorySystem, `To use a macro, type <ansi fg="command">={num}</ansi>.`)
+	user.SendText(messaging.CategorySystem, `To use a macro, <touch>open the Automation tab</touch><typed>type <ansi fg="command">={num}</ansi></typed>.`)
 	user.SendText(messaging.CategorySystem, `Some terminals support pressing the associated F-Key (<ansi fg="228">F1</ansi>, <ansi fg="228">F2</ansi>, etc.)`)
 
 	return true, nil

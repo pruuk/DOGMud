@@ -9,7 +9,7 @@ Wake up and get up, or wake someone who is asleep in the same room as you.
   <ansi fg="command">wake marn</ansi>
 ::
 
-Type <ansi fg="command">wake</ansi> on its own to wake up and stand up, as <ansi fg="command">stand</ansi> does. If
+<touch>Tap Wake</touch><typed>Type <ansi fg="command">wake</ansi> on its own</typed> to wake up and stand up, as <ansi fg="command">stand</ansi> does. If
 you are sitting, you get up at no cost. If you are lying on the ground,
 getting up costs stamina.
 

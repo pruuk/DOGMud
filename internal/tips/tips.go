@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/GoMudEngine/GoMud/internal/configs"
+	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"gopkg.in/yaml.v2"
 )
@@ -64,6 +65,9 @@ func Validate(t []string) error {
 	for i, tip := range t {
 		if strings.TrimSpace(tip) == "" {
 			return fmt.Errorf("tip %d is blank", i)
+		}
+		if err := messaging.ValidateTouchVariantTags(tip); err != nil {
+			return fmt.Errorf("tip %d: %w", i, err)
 		}
 	}
 	return nil

@@ -326,7 +326,7 @@ func questsNoneShownLine(found, total int) string {
 		return ``
 	}
 	if total > 0 {
-		return `You have no quests in progress. To see the ones you have finished, type <ansi fg="command">quests all</ansi>.`
+		return `You have no quests in progress. <touch>Open the Quests tab to see the ones you have finished.</touch><typed>To see the ones you have finished, type <ansi fg="command">quests all</ansi>.</typed>`
 	}
 	return `You have no quests yet.`
 }

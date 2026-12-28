@@ -29,14 +29,14 @@ func Help(rest string, user *users.UserRecord, room *rooms.Room, flags events.Ev
 
 	if len(args) == 0 {
 
-		helpTxt, err = templates.ProcessHelp("help/help", helpIndexFor(user), user.WrapWidth())
+		helpTxt, err = templates.ProcessHelp("help/help", helpIndexFor(user), user.WrapWidth(), user.HasTouchDeck())
 		if err != nil {
 			refusal.Failed(user, "help", err, "userId", user.UserId)
 			return true, nil
 		}
 	} else {
 
-		helpTxt, err = GetHelpContents(rest, user.WrapWidth())
+		helpTxt, err = GetHelpContentsFor(rest, user.WrapWidth(), user.HasTouchDeck())
 		if err != nil {
 			adminTxt, ok := adminHelpFor(rest, user)
 			if !ok {
@@ -188,9 +188,14 @@ func getSpeciesOptions(speciesRequest string) []species.Species {
 }
 
 // GetHelpContents renders the help page for input, laid out for a screen
-// width columns wide (the reader's WrapWidth in game; templates.FullWidth on
-// the web help pages, owner ruling 2026-11-12).
+// width columns wide in typed mode (web help pages, owner ruling 2026-11-12).
 func GetHelpContents(input string, width int) (string, error) {
+	return GetHelpContentsFor(input, width, false)
+}
+
+// GetHelpContentsFor renders the help page for input at width columns,
+// resolving <touch>/<typed> copy variants for touch (#1040).
+func GetHelpContentsFor(input string, width int, touch bool) (string, error) {
 
 	args := util.SplitButRespectQuotes(input)
 
@@ -256,15 +261,15 @@ func GetHelpContents(input string, width int) (string, error) {
 		}
 	}
 
-	result, err := templates.ProcessHelp("help/"+helpName, helpVars, width)
+	result, err := templates.ProcessHelp("help/"+helpName, helpVars, width, touch)
 	if err != nil {
 		// If no dedicated help template exists, check if the name matches a spell
 		// and fall back to the generic spell template.
 		if sData := spells.GetSpell(helpName); sData != nil {
-			return templates.ProcessHelp("help/spell", sData, width)
+			return templates.ProcessHelp("help/spell", sData, width, touch)
 		}
 		if sData := spells.FindSpellByName(helpName); sData != nil {
-			return templates.ProcessHelp("help/spell", sData, width)
+			return templates.ProcessHelp("help/spell", sData, width, touch)
 		}
 	}
 	return result, err

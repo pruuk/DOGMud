@@ -263,8 +263,15 @@ Types and constants:
 
 Functions:
 
-- `RenderForRecipient(in RenderInput) string` — entry point; runs the
-  full pipeline for one recipient. Empty return = "don't deliver".
+- `RenderForRecipient(in RenderInput) string` — entry point; runs Stage 0
+  `SelectTouchVariant` (skipping player-authored chat categories via
+  `isPlayerChatCategory`, #1040) and then the full pipeline for one recipient.
+  Empty return = "don't deliver".
+- `SelectTouchVariant(text string, touch bool) string` &
+  `ValidateTouchVariantTags(text string) error` (`touch_copy.go`, #1040):
+  inline `<touch>...</touch>` / `<typed>...</typed>` variant resolver (zero
+  allocations when absent; safe non-panicking fallback on malformed tags) and
+  validator enforced by `tips.Validate` and `internal/guards/touch_copy_guard_test.go`.
 - `SightThroughWindow(light, strength, reach int, blindBelow, dimBelow int) SightDecision`
   (`window.go`): the pure function behind `ParticipantSight`'s optics
   decision; see the window-model description under `ParticipantSight`
