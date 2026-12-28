@@ -81,8 +81,8 @@ check('below 260px the buttons stay 44px (the column scrolls, D37)', sideTiny.bu
 check('an upright deck is not a side column', p360.side, false);
 
 // What the slot under the game text shows.
-function shows(phone, tabOpen, deckOn, keyboard, field) {
-    return TD.slotShows({ phone: phone, tabOpen: tabOpen, deckOn: deckOn, keyboard: keyboard, field: field });
+function shows(phone, tabOpen, deckOn, keyboard, field, hasButtons) {
+    return TD.slotShows({ phone: phone, tabOpen: tabOpen, deckOn: deckOn, hasButtons: hasButtons, keyboard: keyboard, field: field });
 }
 check('phone, a tab open: the tab', shows(true, true, true, false, null), 'tab');
 check('phone, a tab open, deck off: the tab', shows(true, true, false, false, null), 'tab');
@@ -92,6 +92,12 @@ check('phone, a tab open, deck off, typing in the command box: empty', shows(tru
 check('phone, a tab open, typing in another field: the tab stays', shows(true, true, true, true, 'other'), 'tab');
 check('phone, a tab open, command box focused but no keyboard (a hardware keyboard): the tab', shows(true, true, true, false, 'command'), 'tab');
 check('deck on, nothing open: the deck', shows(true, false, true, false, null), 'deck');
+check('deck on, no buttons yet (login / logout, #988): empty', shows(true, false, true, false, null, false), 'empty');
+check('not a phone, deck on, no buttons yet (login / logout, #988): empty', shows(false, false, true, false, null, false), 'empty');
+check('deck on, buttons arrived (in world / Void, #988): the deck', shows(true, false, true, false, null, true), 'deck');
+check('buttonsIn clears top on empty state payload (#988 quit on same socket)',
+    TD.buttonsIn({ level: 'top', page: 0, top: { state: 'free', top: [] }, before: { state: 'free', top: [] } }, { state: '', top: null, reset: true }, 1000).top,
+    null);
 check('deck on, keyboard up: empty (the keyboard covers the deck)', shows(true, false, true, true, 'command'), 'empty');
 check('deck on, keyboard up for another field: empty', shows(true, false, true, true, 'other'), 'empty');
 check('deck off, nothing open: empty', shows(true, false, false, false, null), 'empty');

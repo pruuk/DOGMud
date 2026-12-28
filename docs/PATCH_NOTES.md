@@ -1,5 +1,11 @@
 # DOGMud Patch Notes
 
+## 2026-12-28 (touch deck login and logout visibility)
+
+- The touch button deck now stays hidden on the login screen, during character
+  creation, and after logging out or quitting, and opens as soon as your
+  character enters the world (including The Void).
+
 ## 2026-12-28 (touch container labels and enchant aria)
 
 - Container buttons in the touch deck (Look, Open, Lock, Unlock, Picklock, Get,

@@ -239,6 +239,7 @@ func buttonsPlayerSpawnHandler(e events.Event) events.ListenerReturn {
 	}
 	buttons.ExpireLevel(evt.UserId)
 	forgetSentButtons(evt.UserId)
+	queueButtonsUpdate(evt.UserId)
 	return events.Continue
 }
 
@@ -437,10 +438,14 @@ func buttonsRoomChangeHandler(e events.Event) events.ListenerReturn {
 }
 
 // buttonsDespawnHandler forgets the last Char.Buttons sent to a player who
-// left, and their failure record at every site (the Room module's despawn
-// handler forgets their ids).
+// left, clears their failure record at every site, and sends an empty reset
+// Char.Buttons frame so the web client hides the deck immediately even if the
+// socket stays open across logout (#988).
 func buttonsDespawnHandler(e events.Event) events.ListenerReturn {
 	if evt, ok := e.(events.PlayerDespawn); ok && evt.UserId > 0 {
+		if u := users.GetByUserId(evt.UserId); u != nil && deckConnection(u.ConnectionId()) {
+			events.AddToQueue(GMCPOut{UserId: evt.UserId, Module: `Char.Buttons`, Payload: buttons.Top{Reset: true}})
+		}
 		forgetSentButtons(evt.UserId)
 		buttonsFailureForget(evt.UserId)
 	}

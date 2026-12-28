@@ -131,11 +131,14 @@
     // box sets the tab aside so the game text gets the room (plan 1b, ruled
     // 2026-11-19); typing in another field (the Automation dialog) moves
     // nothing. The keyboard covers the deck either way.
+    // o.hasButtons: whether the player has received in-world buttons yet
+    // (defaults to true when omitted; false at login/char-creation and after
+    // logout so empty frames stay hidden, #988).
     function slotShows(o) {
         if (o.phone && o.tabOpen) {
             return o.keyboard && o.field === 'command' ? 'empty' : 'tab';
         }
-        if (o.deckOn && !o.keyboard) return 'deck';
+        if (o.deckOn && o.hasButtons !== false && !o.keyboard) return 'deck';
         return 'empty';
     }
 
@@ -835,7 +838,7 @@
     // at page one. A message outside the choice states is also kept as the
     // deck before any question (C103).
     function buttonsIn(st, msg, now) {
-        if (!msg) return stateWith(toTop(st, now), { top: null, before: null });
+        if (!msg || !msg.state) return stateWith(toTop(st, now), { top: null, before: null });
         var before = choiceState(msg) ? (st.before || null) : msg;
         if (msg.reset || !st.top || st.top.state !== msg.state) return stateWith(toTop(st, now), { top: msg, before: before });
         if (choiceState(msg) && choiceKey(st.top) !== choiceKey(msg)) {

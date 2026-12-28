@@ -233,14 +233,33 @@ func TestButtonsDeckChange_ResetsForTheNewGrid(t *testing.T) {
 	require.Equal(t, 0, runQueuedButtonUpdates(), "the same deck again changes nothing")
 }
 
-// A player who leaves is forgotten: the next login is sent the top again.
+// A player who leaves is sent a clearing Char.Buttons frame (#988) and
+// forgotten so the next login is sent the top again.
 func TestButtonsDespawn_ForgetsWhatWasSent(t *testing.T) {
 	viewer, _ := deckViewer(t, 60)
 	watchRounds(1)
 	drainFrames(viewer.UserId)
 	buttonsDespawnHandler(events.PlayerDespawn{UserId: viewer.UserId, RoomId: 9720})
+	cleared := drainFrames(viewer.UserId)[`Char.Buttons`]
+	require.Len(t, cleared, 1, "despawn sends a clearing Char.Buttons frame")
+	top := cleared[0].(buttons.Top)
+	require.Empty(t, top.State)
+	require.True(t, top.Reset)
 	watchRounds(1)
 	require.Len(t, drainFrames(viewer.UserId)[`Char.Buttons`], 1)
+}
+
+// #988: spawning into the world (including The Void) queues an immediate
+// Char.Buttons update so the deck opens right away without waiting a round.
+func TestButtonsPlayerSpawn_QueuesImmediateUpdate(t *testing.T) {
+	viewer, _ := deckViewer(t, 60)
+	events.DrainQueuedByTypeForTest(`GMCPButtonsUpdate`)
+	drainFrames(viewer.UserId)
+	buttonsPlayerSpawnHandler(events.PlayerSpawn{UserId: viewer.UserId})
+	require.Equal(t, 1, runQueuedButtonUpdates())
+	tops := drainFrames(viewer.UserId)[`Char.Buttons`]
+	require.Len(t, tops, 1)
+	require.NotEmpty(t, tops[0].(buttons.Top).State)
 }
 
 // Review note: a shortcut provider that shows a face with no Key makes
