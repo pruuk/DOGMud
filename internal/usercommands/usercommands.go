@@ -3,6 +3,7 @@ package usercommands
 import (
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -424,6 +425,7 @@ func TryCommand(cmd string, rest string, userId int, flags events.EventFlag) (bo
 	// Cancel any conditions they have that get cancelled based on them doing
 	// anything at all, except for the commands keepsSleep exempts.
 	if !keepsSleep[cmd] {
+		wakeOnAction(user)
 		user.Character.CancelConditionsWithFlag(conditions.CancelOnAction)
 	}
 
@@ -770,4 +772,49 @@ func RegisterCommand(command string, handlerFunc UserCommand, disabledWhenDowned
 		allowedInCombat,
 		isAdminOnly,
 	}
+}
+
+// wakeOnAction wakes a sleeping player synchronously before their command runs
+// (#1046). CancelConditionsWithFlag only marks Sleeping expired for the next
+// NewTurn prune, so "You stir and wake." arrived after the command's own
+// output (e.g. "You eat the Energy Bread."). Discarding the Sleeping+CancelOnAction
+// record here, narrating its end line immediately, and emitting ConditionsTriggered
+// puts "You stir and wake." before the command's lines and prevents a duplicate
+// end notice on the next turn prune.
+func wakeOnAction(user *users.UserRecord) {
+	if !user.Character.HasConditionFlag(conditions.Sleeping) {
+		return
+	}
+	var woken []int
+	for _, b := range user.Character.Conditions.List {
+		if b.Expired() {
+			continue
+		}
+		spec := conditions.GetConditionSpec(b.ConditionId)
+		if spec == nil {
+			continue
+		}
+		if slices.Contains(spec.Flags, conditions.Sleeping) && slices.Contains(spec.Flags, conditions.CancelOnAction) {
+			woken = append(woken, b.ConditionId)
+		}
+	}
+	if len(woken) == 0 {
+		return
+	}
+	for _, id := range woken {
+		user.Character.Conditions.Discard(id)
+	}
+	_ = user.Character.Validate(true)
+	for _, id := range woken {
+		spec := conditions.GetConditionSpec(id)
+		if spec != nil && spec.Narration(conditions.PhaseEnd).Len() > 0 {
+			roles := spec.Narrate(conditions.PhaseEnd,
+				user.Character.GetCharacterName(true),
+				user.Character.GetCharacterName(false))
+			if roles.Actee != `` {
+				user.SendText(messaging.CategoryConditionExpire, roles.Actee)
+			}
+		}
+	}
+	events.AddToQueue(events.ConditionsTriggered{UserId: user.UserId, ConditionIds: woken})
 }

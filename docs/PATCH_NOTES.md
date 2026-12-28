@@ -1,5 +1,10 @@
 # DOGMud Patch Notes
 
+## 2026-12-28 (asleep: wake message prints before the action that woke you)
+
+- Acting while asleep (such as eating or drinking) now prints your wake-up
+  message before the action's own lines instead of after.
+
 ## 2026-12-28 (dismiss: reset confirmation if companion moves rooms)
 
 - If a charmed companion enters or leaves your room while a `dismiss`

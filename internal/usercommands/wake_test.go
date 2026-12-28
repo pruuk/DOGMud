@@ -1,11 +1,13 @@
 package usercommands
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/events"
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/position"
 	"github.com/GoMudEngine/GoMud/internal/users"
@@ -108,4 +110,47 @@ func TestBareWake_GetsYouUp(t *testing.T) {
 	require.True(t, c.IsStanding())
 	require.Equal(t, stamina, c.Stamina, "awake and standing, wake costs nothing")
 	require.Zero(t, n, "awake and standing, wake says nothing, as before")
+}
+
+// #1046: typing an action command (such as eat) while asleep must emit the
+// wake line ("You stir and wake.") BEFORE the command's own output, and leave
+// no expired Sleeping record for a later prune to duplicate.
+func TestWakeOnAction_PrintsWakeBeforeEatAndPrunesCleanly(t *testing.T) {
+	t.Cleanup(seedAllRegistries())
+	const sleepId = 9875
+	const breadId = 9876
+	t.Cleanup(conditions.SeedConditionsForTest(map[int]*conditions.ConditionSpec{
+		sleepId: {
+			ConditionId:   sleepId,
+			Name:          "Sleeping",
+			RoundInterval: 1,
+			TriggerCount:  100000,
+			EndUserText:   "You stir and wake.",
+			Flags:         []conditions.Flag{conditions.Sleeping, conditions.CancelOnAction, conditions.CancelOnDamage},
+		},
+	}))
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:     breadId,
+		Name:       "Energy Bread",
+		NameSimple: "bread",
+		Type:       items.Food,
+		Subtype:    items.Edible,
+		Uses:       1,
+	})
+	user, _ := getTestUserAndRoom(t)
+	c := user.Character
+	origItems := c.Items
+	t.Cleanup(func() { c.Items = origItems; c.Conditions.Discard(sleepId) })
+	c.Items = []items.Item{items.New(breadId)}
+	require.True(t, c.Conditions.AddCondition(sleepId, false), "premise: asleep")
+
+	lines := runLine(t, user, "eat bread")
+	joined := strings.Join(lines, "\n")
+	wakeIdx := strings.Index(joined, "You stir and wake.")
+	eatIdx := strings.Index(joined, "You eat the")
+	require.GreaterOrEqual(t, wakeIdx, 0, "wake line must appear: %q", joined)
+	require.GreaterOrEqual(t, eatIdx, 0, "eat line must appear: %q", joined)
+	require.Less(t, wakeIdx, eatIdx, "wake line must precede eat line: %q", joined)
+	require.False(t, c.HasConditionFlag(conditions.Sleeping), "no longer asleep")
+	require.Empty(t, c.Conditions.Prune(), "sleeping record discarded synchronously, not left for next-turn prune")
 }
