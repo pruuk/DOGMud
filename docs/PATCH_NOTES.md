@@ -1,5 +1,18 @@
 # DOGMud Patch Notes
 
+## 2026-12-28 (touch smoke follow-ups: Equip all, iPad scroll, cooldown border)
+
+- Added an Equip all button at the top of the touch deck's Items menu when your
+  backpack holds at least one equippable item out of combat, and made the
+  Inventory Backpack Equip all button responsive even while a command is set
+  aside (with a toast if the queue is full).
+- Fixed iPad game text sometimes stalling instead of auto-scrolling on passive
+  incoming events like combat rounds.
+- Touch deck buttons now refresh right away when a creature enters, leaves, or
+  dies in your room.
+- Added a subtle amber inner border on the game window while the shared special
+  move and spellcasting recovery cooldown is active.
+
 ## 2026-12-28 (touch-aware starter dialogue, items, and Void hints)
 
 - Starter NPC dialogue in the Newcomer Antechamber and Pothole Coulee (Dewey,

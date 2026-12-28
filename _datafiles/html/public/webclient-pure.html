@@ -569,7 +569,14 @@
         // which marks nothing.
         (function () {
             var write = term.write.bind(term), writeln = term.writeln.bind(term);
-            term.writeFromServer = write;
+            term.writeFromServer = function (data, cb) {
+                var vp = document.querySelector('#terminal .xterm-viewport');
+                var followBottom = !window.FeedScroll || window.FeedScroll.isNearBottom(vp, 24);
+                return write(data, function () {
+                    if (followBottom && term) term.scrollToBottom();
+                    if (typeof cb === 'function') cb();
+                });
+            };
             term.write = function (data, cb) { localLineSincePrompt = true; return write(data, cb); };
             term.writeln = function (data, cb) { localLineSincePrompt = true; return writeln(data, cb); };
         })();
@@ -1381,7 +1388,13 @@
             },
             "Commands.State": function() {
                 syncDeckMode();
-                actionQueueCtrl.onCommandsState(((GMCPStructs["Commands"] || {}).State) || {});
+                var st = ((GMCPStructs["Commands"] || {}).State) || {};
+                var feedPanel = typeof document !== "undefined" ? document.getElementById("panel-feed") : null;
+                if (feedPanel) {
+                    var cd = Number((st.cooldowns || {})["special-move"] || 0);
+                    feedPanel.classList.toggle("special-move-cooldown", cd > 0);
+                }
+                actionQueueCtrl.onCommandsState(st);
             },
             // Server replied to a Char.Action.Try: fire→advance/dequeue, deferred→staleness,
             // rejected→dequeue silently.
@@ -3304,7 +3317,7 @@
             if (!(opts && opts.ignoreQueueFull) && typeof inputQueueFull !== 'undefined' && inputQueueFull) return false;
             if (typeof inGame !== 'undefined' && !inGame) return false;
             if (typeof textInput !== 'undefined' && textInput && textInput.type === 'password') return false;
-            if (typeof setAsideHeld !== 'undefined' && setAsideHeld) return false;
+            if (!(opts && opts.ignoreSetAside) && typeof setAsideHeld !== 'undefined' && setAsideHeld) return false;
             if (typeof menuOpen !== 'undefined' && menuOpen) return false;
             return true;
         }
@@ -4131,6 +4144,8 @@
                 if (typeof resetInventoryPanelState === "function") resetInventoryPanelState(); // clear stale Inventory/Equip-all across reconnects (CAR A-001)
                 if (typeof resetQuestsPanelState === "function") resetQuestsPanelState(); // clear stale Quests/hints across reconnects (Stage 4c)
                 if (typeof resetAutomationPanelState === "function") resetAutomationPanelState(); // clear stale Automation/queue across reconnects (Stage 4e)
+                var _feedPanel = typeof document !== "undefined" ? document.getElementById("panel-feed") : null;
+                if (_feedPanel && _feedPanel.classList && _feedPanel.classList.remove) _feedPanel.classList.remove("special-move-cooldown");
                 lastCommsReplyPrefix = '';
                 if (window.CtxMenu && window.CtxMenu.cancelActive) window.CtxMenu.cancelActive({ restoreFocus: false });
                 // Logged out: hide the companion key button and its form.
@@ -5469,11 +5484,20 @@
                 }
             };
 
-            // Backpack Equip all button (#1088)
+            // Backpack Equip all button (#1088): allow sending even while a
+            // set-aside command is waiting (matching typed `equip all` and the
+            // touch deck), and show a toast instead of silently dropping when
+            // the input queue is full.
             var eqAllBtn = document.getElementById("inv-equip-all");
             if (eqAllBtn) {
                 eqAllBtn.addEventListener("click", function() {
-                    if (typeof canSendLivePanelCommand === "function" ? !canSendLivePanelCommand() : inputQueueFull) return;
+                    if (typeof canSendLivePanelCommand === "function" && !canSendLivePanelCommand({ ignoreSetAside: true, ignoreQueueFull: true })) return;
+                    if (typeof inputQueueFull !== "undefined" && inputQueueFull) {
+                        if (window.Dashboard && window.Dashboard._toast) {
+                            window.Dashboard._toast("Command queue is full — try again in a moment.", { ms: 2500, lifted: true });
+                        }
+                        return;
+                    }
                     window.CtxMenu.cancelActive({ restoreFocus: false });
                     playerSend("equip all");
                 });

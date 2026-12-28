@@ -1678,6 +1678,27 @@ func holdsHeldItem(c *characters.Character) bool {
 	return worn
 }
 
+// hasEquippableInBackpack reports whether c's backpack holds at least one valid
+// item that equip accepts (ItemSpec.IsEquippable), with zero allocations.
+func hasEquippableInBackpack(c *characters.Character) bool {
+	if c == nil {
+		return false
+	}
+	for i := range c.Items {
+		if c.Items[i].IsValid() && c.Items[i].GetSpec().IsEquippable() {
+			return true
+		}
+	}
+	return false
+}
+
+// holdsBackpackEquippable is the press-time check for Items > Equip all (B31):
+// true while out of combat and at least one backpack item is equippable.
+func holdsBackpackEquippable(ctx *buttons.Context) bool {
+	return ctx != nil && ctx.User != nil && ctx.User.Character != nil &&
+		!ctx.User.Character.IsInCombat() && hasEquippableInBackpack(ctx.User.Character)
+}
+
 // raisableHere counts, in place, the corpses sp would raise that the player
 // makes out (spellRule's raise list holds the same ones: VisibleHere lists
 // a corpse that is Listed, numbered, at any sight but none), and reports
