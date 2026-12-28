@@ -1,5 +1,12 @@
 # DOGMud Patch Notes
 
+## 2026-12-28 (touch-aware NPC dialogue: fix raw tag leak in game feed and Comms)
+
+- Fixed starter NPC dialogue (such as Dewey and Pothole Coulee guides) showing
+  raw touch/typed wording tags in the game feed and garbled tags in the Comms
+  Say tab; NPC speech now resolves cleanly per client while keeping player chat
+  unchanged.
+
 ## 2026-12-28 (asleep: wake message prints before the action that woke you)
 
 - Acting while asleep (such as eating or drinking) now prints your wake-up

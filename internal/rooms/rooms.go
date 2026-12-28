@@ -372,11 +372,12 @@ func (r *Room) sendAudioHidingNames(cat messaging.Category, txt string, names []
 			continue
 		}
 		rendered := messaging.RenderForRecipient(messaging.RenderInput{
-			Category:  cat,
-			Text:      hide(txt, names, messaging.ParticipantSight(u.Character, r)),
-			Channel:   messaging.ChannelAudio,
-			LineWidth: u.WrapWidth(),
-			TouchDeck: u.HasTouchDeck(),
+			Category:       cat,
+			Text:           hide(txt, names, messaging.ParticipantSight(u.Character, r)),
+			Channel:        messaging.ChannelAudio,
+			LineWidth:      u.WrapWidth(),
+			TouchDeck:      u.HasTouchDeck(),
+			TrustTouchTags: !communication,
 		})
 		if rendered == "" {
 			continue

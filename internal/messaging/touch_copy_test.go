@@ -101,4 +101,17 @@ func TestRenderForRecipient_PlayerChatTrustBoundary(t *testing.T) {
 	require.Contains(t, gotTipTyped, `desktop command`)
 	require.NotContains(t, gotTipTyped, `Tap Hint`)
 	require.Contains(t, gotTipTyped, "\n", "long typed variant wraps at 40")
+
+	// Server-authored NPC speech sets TrustTouchTags=true so <touch>/<typed>
+	// resolves on CategorySpeech without opening player chat to spoofing.
+	npcLine := `Dewey says, "<touch>Tap Interact > Look</touch><typed>Type <ansi fg="command">look</ansi></typed> in any room."`
+	gotNpcTouch := RenderForRecipient(RenderInput{Category: CategorySpeech, Text: npcLine, Channel: ChannelAudio, LineWidth: 80, TouchDeck: true, TrustTouchTags: true})
+	require.Contains(t, gotNpcTouch, `Tap Interact > Look in any room.`)
+	require.NotContains(t, gotNpcTouch, `<touch>`)
+	require.NotContains(t, gotNpcTouch, `<typed>`)
+
+	gotNpcTyped := RenderForRecipient(RenderInput{Category: CategorySpeech, Text: npcLine, Channel: ChannelAudio, LineWidth: 80, TouchDeck: false, TrustTouchTags: true})
+	require.Contains(t, gotNpcTyped, `Type <ansi fg="command">look</ansi> in any room.`)
+	require.NotContains(t, gotNpcTyped, `<touch>`)
+	require.NotContains(t, gotNpcTyped, `<typed>`)
 }
