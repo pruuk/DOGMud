@@ -73,8 +73,19 @@
         });
     }
 
+    // True when viewport is at or within tolerancePx (default 24) of its bottom
+    // edge. On iPadOS WebKit, fractional scaling / viewport resizes can leave
+    // .xterm-viewport 1-2px short of scrollHeight so xterm 4.19 stops
+    // auto-scrolling passive server writes until the player acts.
+    function isNearBottom(viewport, tolerancePx) {
+        if (!viewport) return true;
+        var tol = typeof tolerancePx === 'number' ? tolerancePx : 24;
+        return (viewport.scrollHeight - (viewport.scrollTop + viewport.clientHeight)) <= tol;
+    }
+
     return {
         isSidewaysWheel: isSidewaysWheel,
+        isNearBottom: isNearBottom,
         pin: pin,
         install: install
     };

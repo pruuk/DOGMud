@@ -96,12 +96,18 @@ func heldKeys(its []buttons.Item) []string {
 	return out
 }
 
-// onlyActions is the actions of the one item Items lists.
+// onlyActions is the actions of the one item Items lists (skipping the
+// non-submenu "Equip all" command button when present).
 func onlyActions(t *testing.T, ctx *buttons.Context) []buttons.Item {
 	t.Helper()
-	list := heldLevel(t, ctx)
-	require.Len(t, list, 1, "premise: one item held")
-	return heldLevel(t, ctx, list[0].Sub)
+	var subItems []buttons.Item
+	for _, it := range heldLevel(t, ctx) {
+		if it.Opens {
+			subItems = append(subItems, it)
+		}
+	}
+	require.Len(t, subItems, 1, "premise: one item held")
+	return heldLevel(t, ctx, subItems[0].Sub)
 }
 
 // arias is a level's spoken labels in cell order.
@@ -129,9 +135,10 @@ func TestItems_OneListInPlaceOrder(t *testing.T) {
 	rationKey, _ := pileOf(user, items.New(testRationId))
 	tonicKey, _ := pileOf(user, items.New(testTonicId))
 	swordKey, _ := pileOf(user, items.New(testSellItemId))
-	require.Equal(t, []string{b1.UUID.String(), b2.UUID.String(), tonicKey, rationKey, swordKey}, heldKeys(heldLevel(t, ctx)))
+	require.Equal(t, []string{`equip-all`, b1.UUID.String(), b2.UUID.String(), tonicKey, rationKey, swordKey}, heldKeys(heldLevel(t, ctx)))
 
-	require.Equal(t, []string{"Storm Bracer, worn #1", "Storm Bracer, worn #2",
+	require.Equal(t, []string{"Equip everything you can from your backpack",
+		"Storm Bracer, worn #1", "Storm Bracer, worn #2",
 		"Trail Tonic, 3 of them, the first in your bandolier", "Trail Ration, 3 of them, the first in your component bag",
 		"Iron Sword, in your pack"}, arias(openPathOn(t, ctx, buttons.RoleItems)))
 }
@@ -306,7 +313,12 @@ func TestItems_EachActionGoesStaleByItsOwnReach(t *testing.T) {
 	// wearing an identical twin makes Look at stale too, and unequipping a
 	// worn item makes its Look at stale even though it moved to the pack.
 	put([]items.Item{items.New(heldBracerId)}, nil, nil, []items.Item{items.New(heldBracerId)})
-	twins := heldLevel(t, ctx)
+	var twins []buttons.Item
+	for _, it := range heldLevel(t, ctx) {
+		if it.Opens {
+			twins = append(twins, it)
+		}
+	}
 	require.Len(t, twins, 2, "premise: worn bracer and pack bracer")
 	wornActs := byKey(heldLevel(t, ctx, twins[0].Sub))
 	packActs := byKey(heldLevel(t, ctx, twins[1].Sub))
@@ -455,12 +467,20 @@ func TestItems_AStalePressIsRefused(t *testing.T) {
 	for _, hc := range heldCases {
 		putCase(user, put, hc)
 		list := heldLevel(t, ctx)
-		actionsNow := heldLevel(t, ctx, list[0].Sub)
-		for _, a := range append(actionsNow, list[0]) {
+		var subItem buttons.Item
+		for _, it := range list {
+			if it.Opens {
+				subItem = it
+				break
+			}
+		}
+		require.True(t, subItem.Opens, "%s: premise: item submenu present", hc.name)
+		actionsNow := heldLevel(t, ctx, subItem.Sub)
+		for _, a := range append(actionsNow, list...) {
 			require.True(t, a.Holds(ctx), "%s: %s presses while held", hc.name, a.Key)
 		}
 		put(nil, nil, nil, nil)
-		for _, a := range append(actionsNow, list[0]) {
+		for _, a := range append(actionsNow, list...) {
 			require.False(t, a.Holds(ctx), "%s: %s is stale once the item has gone", hc.name, a.Key)
 		}
 	}
@@ -754,7 +774,7 @@ func TestItems_AnItemGoneLandsOnTheList(t *testing.T) {
 	require.Empty(t, user.Character.GetAllWornItems(), "premise: removed")
 	require.False(t, res.Reset)
 	require.Equal(t, lv.Seq, res.Level.Seq)
-	require.Equal(t, []string{"Storm Bracer, in your pack", "Iron Sword, in your pack"}, arias(res.Level), "the Items list")
+	require.Equal(t, []string{"Equip everything you can from your backpack", "Storm Bracer, in your pack", "Iron Sword, in your pack"}, arias(res.Level), "the Items list")
 	require.Nil(t, res.Level.Back, "the list is Items' first level")
 
 	// Wear the last carried copy of a bracer: heldAt's UUID fallback must not
@@ -765,7 +785,7 @@ func TestItems_AnItemGoneLandsOnTheList(t *testing.T) {
 	require.Len(t, user.Character.GetAllWornItems(), 1, "premise: worn")
 	require.False(t, res.Reset)
 	require.Equal(t, lv.Seq, res.Level.Seq)
-	require.Equal(t, []string{"Storm Bracer, worn", "Iron Sword, in your pack"}, arias(res.Level), "Wear lands on the Items list, not [Remove, Look at]")
+	require.Equal(t, []string{"Equip everything you can from your backpack", "Storm Bracer, worn", "Iron Sword, in your pack"}, arias(res.Level), "Wear lands on the Items list, not [Remove, Look at]")
 	require.Nil(t, res.Level.Back, "the list is Items' first level")
 
 	// Wield the last carried copy of a weapon: same rule.
@@ -780,7 +800,7 @@ func TestItems_AnItemGoneLandsOnTheList(t *testing.T) {
 	_, lv = openHeld(t, ctx, "Trail Ration, in your pack")
 	res = pressStay(t, ctx, lv, "Drop Trail Ration")
 	require.False(t, res.Reset)
-	require.Equal(t, []string{"Iron Sword, in your pack"}, arias(res.Level), "the Items list")
+	require.Equal(t, []string{"Equip everything you can from your backpack", "Iron Sword, in your pack"}, arias(res.Level), "the Items list")
 
 	put(nil, nil, nil, []items.Item{items.New(testRationId)})
 	_, lv = openHeld(t, ctx, "Trail Ration, in your pack")
@@ -819,4 +839,41 @@ func TestItems_DropFromTheDeck(t *testing.T) {
 	require.False(t, holding(user, ration), "dropped")
 	require.True(t, slices.ContainsFunc(room.Items, func(it items.Item) bool { return it.UUID == ration.UUID }), "on the floor")
 	require.False(t, buttons.Press(ctx.Fresh(), drop.Id, false).OK, "a second press of the dropped ration is stale")
+}
+
+// Smoke follow-up: Items lists "Equip all" first out of combat when the
+// backpack holds at least one equippable item, omits it when empty / only
+// non-equippables / in combat, and refuses a stale press if combat begins or
+// the equippable item leaves the backpack.
+func TestItems_EquipAllButton(t *testing.T) {
+	user, room, put := heldScene(t)
+	freeCtx := heldCtx(user, room, buttons.StateFree)
+
+	// Non-equippable item only -> omitted.
+	put(nil, nil, nil, []items.Item{items.New(testRationId)})
+	require.NotContains(t, heldKeys(heldLevel(t, freeCtx)), `equip-all`)
+
+	// Worn equippable only (pack empty) -> omitted.
+	put([]items.Item{items.New(heldBracerId)}, nil, nil, nil)
+	require.NotContains(t, heldKeys(heldLevel(t, freeCtx)), `equip-all`)
+
+	// Equippable in backpack out of combat -> first item, sends "equip all".
+	put(nil, nil, nil, []items.Item{items.New(testSellItemId)})
+	lv := heldLevel(t, freeCtx)
+	require.Equal(t, `equip-all`, lv[0].Key)
+	require.Equal(t, `Equip all`, lv[0].Label)
+	require.Equal(t, `equip all`, lv[0].Line)
+	require.True(t, lv[0].Holds(freeCtx))
+
+	// In combat -> omitted and previously built button goes stale.
+	addSkeleton(t, room, 100)
+	fight(t, user)
+	combatCtx := heldCtx(user, room, buttons.StateCombat)
+	require.NotContains(t, heldKeys(heldLevel(t, combatCtx)), `equip-all`)
+	require.False(t, lv[0].Holds(combatCtx))
+
+	// Leave combat, remove backpack item -> stale.
+	user.Character.CombatPhase = combatphase.NewMachine()
+	put(nil, nil, nil, nil)
+	require.False(t, lv[0].Holds(freeCtx))
 }

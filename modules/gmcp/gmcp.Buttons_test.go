@@ -187,7 +187,8 @@ func TestButtonsWatch_AStateChangeExpiresTheLevelAndResets(t *testing.T) {
 
 // P2: a room change (a move, follow, flee, summon, respawn) expires an open
 // level and sends reset; with no level open it sends nothing; a creature's
-// move is not the player's.
+// move refreshes deck viewers in the affected rooms without resetting an open
+// level, and does nothing for unrelated rooms.
 func TestButtonsRoomChange_ResetsAnOpenLevel(t *testing.T) {
 	viewer, room := deckViewer(t, 60)
 	t.Cleanup(buttons.RegisterForTest(interactOpens(false)))
@@ -199,8 +200,16 @@ func TestButtonsRoomChange_ResetsAnOpenLevel(t *testing.T) {
 	require.True(t, tops[0].(buttons.Top).Reset)
 	buttonsRoomChangeHandler(events.RoomChange{UserId: viewer.UserId, FromRoomId: 9721, ToRoomId: 9720})
 	require.Equal(t, 0, runQueuedButtonUpdates(), "no level open")
+
+	// A mob moving out of the viewer's room refreshes top buttons without
+	// resetting an open level; a mob moving between unrelated rooms queues nothing.
+	buttons.Open(buttons.NewContext(viewer, room), buttons.RoleId(viewer.UserId, buttons.RoleInteract), 2, false)
 	buttonsRoomChangeHandler(events.RoomChange{MobInstanceId: 721, FromRoomId: 9720, ToRoomId: 9721})
-	require.Equal(t, 0, runQueuedButtonUpdates())
+	require.Equal(t, 1, runQueuedButtonUpdates())
+	_, stillOpen := buttons.OpenLevelState(viewer.UserId)
+	require.True(t, stillOpen, "a creature's move must not reset the player's open level")
+	buttonsRoomChangeHandler(events.RoomChange{MobInstanceId: 721, FromRoomId: 9721, ToRoomId: 9722})
+	require.Equal(t, 0, runQueuedButtonUpdates(), "unrelated rooms queue nothing")
 }
 
 // P7 and D40: a new deck (a rotation, a reconnect) drops the open level and
@@ -260,6 +269,17 @@ func TestButtonsPlayerSpawn_QueuesImmediateUpdate(t *testing.T) {
 	tops := drainFrames(viewer.UserId)[`Char.Buttons`]
 	require.Len(t, tops, 1)
 	require.NotEmpty(t, tops[0].(buttons.Top).State)
+}
+
+func TestButtons_MobRoomChangeAndMobDeathQueueUpdates(t *testing.T) {
+	_, room := deckViewer(t, 60)
+	events.DrainQueuedByTypeForTest(`GMCPButtonsUpdate`)
+
+	buttonsRoomChangeHandler(events.RoomChange{MobInstanceId: 777, FromRoomId: 99999, ToRoomId: room.RoomId})
+	require.Equal(t, 1, runQueuedButtonUpdates(), "mob entering viewer's room queues a Char.Buttons check")
+
+	buttonsMobDeathHandler(events.MobDeath{InstanceId: 777, RoomId: room.RoomId})
+	require.Equal(t, 1, runQueuedButtonUpdates(), "mob dying in viewer's room queues a Char.Buttons check")
 }
 
 // Review note: a shortcut provider that shows a face with no Key makes

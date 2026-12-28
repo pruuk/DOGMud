@@ -63,9 +63,10 @@ var knownHoldsBuilders = map[string]string{
 	// Plan 3b-1c-2: More > People.
 	`stillOffers`: `what showed the button still holds: the same party, the same member and foe (Assist), or still some follow or switch to turn`,
 	// Plan 3b-2c: Items.
-	`heldIn`:       `a place the action reaches still holds a copy, found by that place's own finder (the worn handle or the pile ref)`,
-	`salvagesPile`: `salvage still finds a copy where it takes from (Character.FindItem, the pack or the bandolier)`,
-	`throwsPile`:   `throw still finds a throwable copy, pack then bandolier (findThrowItem)`,
+	`heldIn`:                  `a place the action reaches still holds a copy, found by that place's own finder (the worn handle or the pile ref)`,
+	`salvagesPile`:            `salvage still finds a copy where it takes from (Character.FindItem, the pack or the bandolier)`,
+	`throwsPile`:              `throw still finds a throwable copy, pack then bandolier (findThrowItem)`,
+	`holdsBackpackEquippable`: `out of combat and the backpack still holds an equippable item (Items > Equip all)`,
 }
 
 // unboundItems are the pressable level items that name no object a test
@@ -78,15 +79,16 @@ var unboundItems = map[string]string{
 	// The room itself, the player's own bank, storage and pack, the
 	// merchant's whole list, every floor item at once, the player's own
 	// action: none names an object.
-	`look`:    `looks at the room`,
-	`search`:  `searches the room`,
-	`forage`:  `forages the room`,
-	`get all`: `takes every floor item at once`,
-	`list`:    `the merchant's whole list (the merchant is the Buy rows' binding)`,
-	`bank`:    `the player's own bank`,
-	`storage`: `the player's own storage`,
-	`stow`:    `the player's own pack into storage`,
-	`cancel`:  `cancels the player's own action`,
+	`look`:      `looks at the room`,
+	`search`:    `searches the room`,
+	`forage`:    `forages the room`,
+	`get all`:   `takes every floor item at once`,
+	`equip all`: `equips every equippable item in the backpack at once: holdsBackpackEquippable checks one is still there out of combat`,
+	`list`:      `the merchant's whole list (the merchant is the Buy rows' binding)`,
+	`bank`:      `the player's own bank`,
+	`storage`:   `the player's own storage`,
+	`stow`:      `the player's own pack into storage`,
+	`cancel`:    `cancels the player's own action`,
 	// Plan 3b-1a, More: the player's own commands, none names an object.
 	`hint`:  `reads the player's own quest focus`,
 	`scan`:  `scans the room's ways out`,

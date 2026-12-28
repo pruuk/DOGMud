@@ -51,6 +51,7 @@ func init() {
 	events.RegisterListener(events.NewRound{}, buttonsWatchHandler)
 	events.RegisterListener(GMCPButtonsUpdate{}, buttonsUpdateHandler)
 	events.RegisterListener(events.RoomChange{}, buttonsRoomChangeHandler)
+	events.RegisterListener(events.MobDeath{}, buttonsMobDeathHandler)
 	events.RegisterListener(events.PlayerSpawn{}, buttonsPlayerSpawnHandler)
 	events.RegisterListener(events.PlayerDespawn{}, buttonsDespawnHandler)
 	events.RegisterListener(events.ButtonLineDone{}, buttonLineDoneHandler)
@@ -425,16 +426,54 @@ func buttonStaleHandler(e events.Event) events.ListenerReturn {
 
 // buttonsRoomChangeHandler expires a player's open level when they change
 // rooms by any road (a move, follow, flee, summon, respawn) and asks for the
-// top with reset (P2).
+// top with reset (P2). When a mob enters or leaves a room, deck players in
+// either room get a coalesced top refresh so Attack/Interact buttons update
+// without waiting for the next round tick.
 func buttonsRoomChangeHandler(e events.Event) events.ListenerReturn {
 	evt, ok := e.(events.RoomChange)
-	if !ok || evt.UserId < 1 || evt.MobInstanceId > 0 {
+	if !ok {
+		return events.Continue
+	}
+	if evt.MobInstanceId > 0 {
+		queueButtonsUpdateForRoom(evt.FromRoomId)
+		if evt.ToRoomId != evt.FromRoomId {
+			queueButtonsUpdateForRoom(evt.ToRoomId)
+		}
+		return events.Continue
+	}
+	if evt.UserId < 1 {
 		return events.Continue
 	}
 	if buttons.ExpireLevel(evt.UserId) {
 		events.AddToQueue(GMCPButtonsUpdate{UserId: evt.UserId, Reset: true})
 	}
 	return events.Continue
+}
+
+// buttonsMobDeathHandler refreshes the touch deck for deck players in the room
+// where a mob died so Corpse / Attack / Interact buttons update right away.
+func buttonsMobDeathHandler(e events.Event) events.ListenerReturn {
+	evt, ok := e.(events.MobDeath)
+	if !ok || evt.RoomId == 0 {
+		return events.Continue
+	}
+	queueButtonsUpdateForRoom(evt.RoomId)
+	return events.Continue
+}
+
+// queueButtonsUpdateForRoom queues a coalesced Char.Buttons check for every
+// deck-connected player currently in roomId.
+func queueButtonsUpdateForRoom(roomId int) {
+	if roomId == 0 {
+		return
+	}
+	room := rooms.LoadRoom(roomId)
+	if room == nil {
+		return
+	}
+	for _, uid := range room.GetPlayers() {
+		queueButtonsUpdate(uid)
+	}
 }
 
 // buttonsDespawnHandler forgets the last Char.Buttons sent to a player who

@@ -89,5 +89,20 @@ check('the page installs the guard after term.open', openAt >= 0 && installAt > 
 check('the stylesheet stops the viewport scrolling sideways',
       /#panel-feed #terminal \.xterm-viewport\s*\{\s*overflow-x:\s*hidden;/.test(css));
 
+// --- iPad passive-write scroll follow & special-move cooldown border --------
+check('isNearBottom: exact bottom is near', FeedScroll.isNearBottom({ scrollHeight: 1000, scrollTop: 600, clientHeight: 400 }));
+check('isNearBottom: 2px iPad drift is near', FeedScroll.isNearBottom({ scrollHeight: 1000, scrollTop: 598, clientHeight: 400 }));
+check('isNearBottom: 24px boundary is near', FeedScroll.isNearBottom({ scrollHeight: 1000, scrollTop: 576, clientHeight: 400 }));
+check('isNearBottom: 120px scrolled up is NOT near', !FeedScroll.isNearBottom({ scrollHeight: 1000, scrollTop: 480, clientHeight: 400 }));
+check('isNearBottom: null viewport defaults true', FeedScroll.isNearBottom(null));
+check('page pins scrollToBottom on writeFromServer when near bottom',
+      page.indexOf('FeedScroll.isNearBottom(vp, 24)') >= 0 && page.indexOf('if (followBottom && term) term.scrollToBottom();') >= 0);
+check('page toggles special-move-cooldown on #panel-feed from Commands.State',
+      page.indexOf('feedPanel.classList.toggle("special-move-cooldown", cd > 0)') >= 0);
+check('stylesheet styles #panel-feed.special-move-cooldown',
+      /#panel-feed\.special-move-cooldown\s*\{/.test(css));
+check('Equip all button ignores setAsideHeld and toasts on full queue',
+      page.indexOf('ignoreSetAside: true, ignoreQueueFull: true') >= 0);
+
 console.log((failures ? failures + ' of ' : 'all ') + checks + ' checks ' + (failures ? 'FAILED' : 'passed'));
 process.exit(failures ? 1 : 0);

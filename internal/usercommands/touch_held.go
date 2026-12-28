@@ -66,6 +66,17 @@ func (heldProvider) Level(ctx *buttons.Context, d buttons.Descriptor) (buttons.L
 	switch len(d.Path) {
 	case 0:
 		lf := buttons.LevelFace{}
+		// #1088 follow-up: offer Equip all at the top of Items out of combat
+		// whenever the backpack holds at least one equippable item.
+		if !ctx.User.Character.IsInCombat() && hasEquippableInBackpack(ctx.User.Character) {
+			lf.Items = append(lf.Items, buttons.Item{
+				Key:   `equip-all`,
+				Label: `Equip all`,
+				Aria:  `Equip everything you can from your backpack`,
+				Line:  `equip all`,
+				Holds: holdsBackpackEquippable,
+			})
+		}
 		// Every item offers at least Look at, in every state.
 		for _, h := range heldPiles(s) {
 			it := s.pileItem(h.carriedPile, func(label string) string { return label })

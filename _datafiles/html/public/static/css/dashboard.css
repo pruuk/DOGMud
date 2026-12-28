@@ -189,6 +189,15 @@
 #panel-feed.sight-shapes  { border-color: var(--sight-shapes); }
 #panel-feed.sight-faces   { border-color: var(--sight-faces); }
 #panel-feed.sight-dazzled { border-color: var(--sight-dazzled); box-shadow: 0 0 6px var(--sight-dazzled); }
+/* Subtle inner amber ring while the shared special-move / cast recovery
+   cooldown is active (Commands.State.cooldowns["special-move"]). Uses inset
+   box-shadow so it never clobbers the outer sight-* border-color. */
+#panel-feed.special-move-cooldown {
+  box-shadow: inset 0 0 0 2px rgba(212, 160, 62, 0.55);
+}
+#panel-feed.sight-dazzled.special-move-cooldown {
+  box-shadow: 0 0 6px var(--sight-dazzled), inset 0 0 0 2px rgba(212, 160, 62, 0.55);
+}
 /* The touch slot (plan 1a) may sit between the game window and the command
    box, so these reach them with ~, not +. A popped-out game window leaves
    the column, and then none of them match, as before. */
