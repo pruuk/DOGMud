@@ -1752,3 +1752,18 @@ sweep (`internal/baubles/sweep.go`) reads every live item through them.
 - **`SpecBaseline.PreEnchantValue` (`spec_baseline.go`):** snapshots pre-enchant
   gold value alongside pre-enchant combat stats so `internal/enchantments`
   preserves affixed and crafted value on apply and strip.
+- **Unified Cliff-Free Stat-Budget Pipeline (`affixgen.go`):**
+  - `CalcValueBudgetDelta(finalValue, baseValue int, scalar float64) int`
+    computes `CalcLootBudget(finalValue, scalar) - CalcLootBudget(baseValue, scalar)`
+    so budget deltas are continuous across `finalValue == baseValue` (0 at
+    parity, smooth +1 increments above, symmetric negative deltas below).
+  - `ValueStatOptions` passes `Scalar`, `StatBiases`, `MinDamageMultiplier`
+    (default `0.50`), `MinSpellDamageMultiplier` (default `0.50`), and
+    `MaxStatPenalty` (default `-5`) so leaf `affixgen.go` reads zero
+    crafting-policy globals.
+  - `ApplyValueStats(baseItem Item, finalValue int, opts ValueStatOptions) Item`
+    stamps `Spec.Value = max(finalValue, 1)` (unless `Worthless`), skips gear
+    affixes on non-gear types (`Potion`, `Food`, `Drink`, `Scroll`, etc.),
+    shares the weighted positive affix loop (`applyPositiveBonuses`) with
+    `GenerateAffixedItem`, and applies clamped negative subtraction when
+    `finalValue < baseSpec.Value`.
