@@ -81,6 +81,11 @@ func adminRoom_Noun(args []string, user *users.UserRecord, room *rooms.Room) (bo
 	if len(args) == 2 || (len(args) == 3 && len(args[2]) == 0) {
 		if _, ok := room.Nouns[args[1]]; ok {
 			delete(room.Nouns, args[1])
+			delete(room.NounLabels, args[1])
+			if err := rooms.SaveRoomTemplate(*room); err != nil {
+				user.SendText(messaging.CategoryAdmin, fmt.Sprintf(`Error saving room: %s`, err.Error()))
+				return true, nil
+			}
 			user.SendText(messaging.CategoryAdmin, `Noun deleted.`)
 		} else {
 			user.SendText(messaging.CategoryAdmin, `Noun not found.`)
