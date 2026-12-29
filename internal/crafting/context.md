@@ -31,8 +31,20 @@ drains those chests into cook-vendor stock.
 ### Core Files
 
 - **crafting.go** — `RecipeSpec` struct + `fileloader.Loadable`
-  implementation; `LoadRecipes`, `GetRecipe`, `GetRecipesForSkill`,
-  ingredient/output access helpers.
+  implementation (including `Stage` constants `StageLegacy` / `StageComponent`
+  / `StageSingle` / `StageAssembly` / `StageCapstone`, stage validation, and
+  load-time/craft-time Unique-tier material deduplication); `LoadRecipeFiles`,
+  `GetRecipe`, `GetAllForSkill`, ingredient/output access helpers.
+- **outcome.go** — CE-1 Stage 4 asymptotic multiplier curves & failure
+  auto-salvage: `CraftOutcome`, `SkillCeiling`, `MultiplierFromMargin`,
+  `ResolveCraftOutcome`, `ValidateConsumedUniqueMaterials`,
+  `SalvageFailedCraft`, `SalvageFailedCraftWith`.
+- **outcome_test.go** — unit tests for stage validation, dual Unique-material
+  guards, asymptotic `SkillCeiling`, `ResolveCraftOutcome`, and
+  `SalvageFailedCraftWith`.
+- **package_boundary_guard_test.go** — `go/parser` import guard ensuring
+  `internal/crafting` never imports `actions`, `characters`, `itemvalue`,
+  `mobs`, `rooms`, `shops`, `users`, or `hooks`.
 - **validation.go** — `ValidateRecipe` checks ingredient tags against
   the item registry; called at load time and by integration tests.
 - **difficulty.go** — the craft/salvage CONTEST (U10b-1b): `CraftScore`,
@@ -123,6 +135,45 @@ bag are counted as before: a foreign part carried there still counts toward
 the plan, and `CheckOwnComponents` refuses the craft over it. Callers pass
 the character's name, the same value they pass to `CheckOwnComponents`.
 Tested by `crafting_storage_own_components_test.go`.
+
+### Staged Outcome Curves & Failed-Craft Auto-Salvage (CE-1 Stage 4)
+
+- **Recipe stages (`crafting.go`):** `RecipeSpec.Stage` accepts `StageLegacy`
+  (`""`), `StageComponent` (`"component"`), `StageSingle` (`"single"`),
+  `StageAssembly` (`"assembly"`), and `StageCapstone` (`"capstone"`).
+  `RecipeSpec.Validate()` rejects any other value.
+- **Dual Unique-material guards:** at most one unit of any particular
+  Unique-tier (`items.MaterialTierUnique == 6`) item is allowed per craft:
+  1. `RecipeSpec.Validate()` rejects `Quantity > 1` on a Unique-tier tag or
+     two slots resolving to the same Unique `ItemId`.
+  2. `SelectIngredients` (`selectIngredientPicks`) and `HasIngredients` never
+     pick or count more than 1 unit of the same Unique `ItemId` even under a
+     broad category tag.
+  3. `ValidateConsumedUniqueMaterials(consumed []items.Item)` rejects any
+     consumed slice containing `> 1` unit of the same Unique `ItemId`.
+- **`SkillCeiling(skill int, at100, gain125 float64) float64`** — monotonic
+  ceiling curve: ramps smoothly from `1.0` to `at100` below skill 100, lands
+  at exact `at100` at skill 100, exact `at100*(1+gain125)` at skill 125, and
+  approaches `at100*(1+2*gain125)` asymptotically above 125.
+- **`MultiplierFromMargin(margin, ceiling, gainSlope, lossSlope float64) float64`**
+  — unclamped curve centered at `1.0` for break-even margin `0`; rises toward
+  `ceiling` for `margin >= 0` and decays toward `0` for `margin < 0` so poor
+  rolls genuinely fall below stage floors.
+- **`ResolveCraftOutcome(stage, skill, contestResult, totalInputValue, baseOutputValue, outputQty) CraftOutcome`**
+  — normalizes `contestResult.Margin` by `AttackRoll.StdDev * math.Sqrt2`
+  (falling back to raw `Margin` when `StdDev <= 0`), applies the stage curve
+  (`CraftComponent*` vs `CraftAssembly*`), clamps `outputQty < 1` to `1`,
+  computes `PerUnitValue = max(round(TotalValue / outputQty), 1)`, and marks
+  `Failed` when `Multiplier < Floor` or (`CraftRuinBelowBaseValue` and
+  `PerUnitValue < baseOutputValue`).
+- **`SalvageFailedCraft` / `SalvageFailedCraftWith`** — per-unit recovery on
+  failed staged crafts: each consumed input survives iff
+  `roll() < CraftFailSalvageRecoveryChance` and
+  (`salvageScore <= 0 || RunSalvageContest(salvageScore, salvageDiff).Success`).
+  Recovered crafted components (`CraftedData != nil`) get a cloned `Spec` with
+  `Value = max(round(prev * CraftFailComponentValueDecay), 1)` and
+  `CraftedData.WasSalvaged = true`; recovered raw materials retain `ItemId`
+  and `MaterialQuality`.
 
 ### Salvage Math
 
