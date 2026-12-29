@@ -1087,6 +1087,9 @@ type Balance struct {
 	// ── LOOT ──────────────────────────────────────────────────────────────────
 	LootBudgetScalar  ConfigFloat `yaml:"LootBudgetScalar"`  // Multiplier for sqrt(goldPaid) loot budget (default 7.0)
 	GoldPerAffixPoint ConfigFloat `yaml:"GoldPerAffixPoint"` // Gold value per affix cost-point on instance/affixed loot (default 3.0)
+	// InstanceLootValueRatio scales the resale Spec.Value of paid-instance loot
+	// drops relative to their stat target (default 0.55, valid range (0, 1.0]).
+	InstanceLootValueRatio ConfigFloat `yaml:"InstanceLootValueRatio"`
 
 	// ── INSTANCES ────────────────────────────────────────────────────────────
 	InstanceStatPoolCap ConfigInt `yaml:"InstanceStatPoolCap"` // Max stat pool per mob in instances (default 50000; values below 1 read as 50000, so it is always capped)

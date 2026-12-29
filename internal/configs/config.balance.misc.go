@@ -1,5 +1,7 @@
 package configs
 
+import "math"
+
 // validateMisc sets defaults for miscellaneous balance fields. A field left
 // unset (absent) in config.yaml falls back to the Go-code default applied
 // below.
@@ -315,6 +317,9 @@ func (b *Balance) validateMisc() {
 	}
 	if b.GoldPerAffixPoint <= 0 {
 		b.GoldPerAffixPoint = 3.0
+	}
+	if v := float64(b.InstanceLootValueRatio); !(v > 0 && v <= 1.0) || math.IsInf(v, 0) {
+		b.InstanceLootValueRatio = 0.55
 	}
 
 	// ── INSTANCES ────────────────────────────────────────────────────────────

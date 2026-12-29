@@ -2417,19 +2417,20 @@ Balance:
   # gold replaces its template gold and scales linearly with the entry: this
   # much gold per 100 gold paid, by tier. Tier is the spawn's authored stat-pool multiplier:
   # 1 or less regular, 2-3 tough, 4 or more boss. The entry is clamped to
-  # InstanceStatPoolCap / tier (InstanceStatPoolCap is absent here and runs at
-  # its Go default of 50000), so gold stops rising where the mob stops
+  # InstanceStatPoolCap / tier, so gold stops rising where the mob stops
   # growing. The result is rolled uniformly within +-InstanceGoldVariancePct
   # and rounded; a base of 1 or more never rolls below 1. The fast arena
   # respawn is an intended gold farm; tune the payout here, not with respawn
   # rates.
+  InstanceStatPoolCap: 50000       # Max stat pool per mob in instances (values below 1 default to 50000)
   InstanceGoldPer100Regular: 2
   InstanceGoldPer100Tough: 3
   InstanceGoldPer100Boss: 5
   InstanceGoldVariancePct: 25      # percent; 0 or absent falls back to 25, max 100
-  # ── LOOT & BOUNTY VALUATION (CE-1) ──────────────────────────────────────────
+  # ── LOOT & BOUNTY VALUATION (CE-1 / CE-2) ───────────────────────────────────
   LootBudgetScalar: 7.0            # Multiplier for sqrt(goldPaid) affix/craft stat budget
   GoldPerAffixPoint: 3.0           # Gold value per affix cost-point on instance/affixed loot
+  InstanceLootValueRatio: 0.55     # Resale value ratio for paid-instance loot drops, valid (0, 1.0]
   BountyHunterGearGoldDivisor: 5   # gearGold = statpool / this, fed to GenerateAffixedItem
   # ── BOSS INTERRUPTS ──────────────────────────────────────────────────────────
   # General-purpose disruptor allowlists (not crash-site-specific). A mob
