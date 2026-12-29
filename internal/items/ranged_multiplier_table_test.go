@@ -33,7 +33,7 @@ func TestRangedWeaponMultipliers_MatchTheU10dTable(t *testing.T) {
 	}{
 		10046: {"Ironhorn Warbow", 2.75},
 		10042: {"Arbalest", 2.55},
-		10049: {"Relic Sidearm", 2.20},
+		10049: {"Relic Sidearm", 1.45}, // CE-2 (#1128): re-baselined from 2.20/950g to 1.45/375g for Crash Site delta-budget parity
 		10041: {"Hunting Bow", 2.00},
 		10004: {"Training Bow", 1.45},
 		10040: {"Primitive Pistol", 1.30},

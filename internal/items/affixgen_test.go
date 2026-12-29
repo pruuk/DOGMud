@@ -2,9 +2,13 @@ package items
 
 import (
 	"math"
+	"os"
+	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/statmods"
+	"gopkg.in/yaml.v2"
 )
 
 func TestAffixValue(t *testing.T) {
@@ -456,5 +460,149 @@ func TestGenerateAffixedItemForTarget_ArenaAndOasisRegression(t *testing.T) {
 				t.Errorf("EffectiveValue() = %d, want %d (0.55x of %d)", it.EffectiveValue(), wantVal, tc.target)
 			}
 		})
+	}
+}
+
+func loadWorldItemSpecForTest(t *testing.T, relPath string) *ItemSpec {
+	t.Helper()
+	_, here, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller failed")
+	}
+	repoRoot := filepath.Clean(filepath.Join(filepath.Dir(here), "..", ".."))
+	fullPath := filepath.Join(repoRoot, "_datafiles", "world", "dogmud", "items", relPath)
+	raw, err := os.ReadFile(fullPath)
+	if err != nil {
+		t.Fatalf("reading %s: %v", fullPath, err)
+	}
+	var spec ItemSpec
+	if err := yaml.Unmarshal(raw, &spec); err != nil {
+		t.Fatalf("unmarshaling %s: %v", fullPath, err)
+	}
+	return &spec
+}
+
+// TestGenerateAffixedItem_CrossTemplate1500gParity verifies CE-2's headline
+// user outcome: across N=200 runs, a 1500g Crash Site drop on the real
+// re-baselined armor (20091 Hull-Plate Cuirass) and weapon (10047 Warden's
+// Lash) templates lands within +/-15% mean total effective stat points
+// (base stats above zero + rolled delta affixes) of a 1500g CE-1 craft on
+// humble 50g armor (mit 2/0/0) and weapon (DM 0.55) templates.
+func TestGenerateAffixedItem_CrossTemplate1500gParity(t *testing.T) {
+	crashArmor := loadWorldItemSpecForTest(t, filepath.Join("armor-20000", "body", "20091-hull_plate_cuirass.yaml"))
+	crashWeapon := loadWorldItemSpecForTest(t, filepath.Join("weapons-10000", "10047-wardens_lash.yaml"))
+
+	humbleArmor := &ItemSpec{
+		ItemId:             9201,
+		Name:               "Humble Jerkin",
+		Type:               Body,
+		Subtype:            Wearable,
+		Value:              50,
+		PhysicalMitigation: 2,
+	}
+	humbleWeapon := &ItemSpec{
+		ItemId:           9202,
+		Name:             "Humble Club",
+		Type:             Weapon,
+		Subtype:          Bludgeoning,
+		Value:            50,
+		DamageMultiplier: 0.55,
+	}
+
+	cleanup := SeedItemsForTest(map[int]*ItemSpec{
+		crashArmor.ItemId:   crashArmor,
+		crashWeapon.ItemId:  crashWeapon,
+		humbleArmor.ItemId:  humbleArmor,
+		humbleWeapon.ItemId: humbleWeapon,
+	})
+	defer cleanup()
+
+	const (
+		runs       = 200
+		targetGold = 1500
+		scalar     = 7.0
+		valueRatio = 0.55
+		tolerance  = 0.15
+	)
+	zeroSpec := ItemSpec{}
+
+	cases := []struct {
+		name     string
+		crashID  int
+		humbleID int
+	}{
+		{"Armor (20091 Hull-Plate Cuirass vs 50g craft)", crashArmor.ItemId, humbleArmor.ItemId},
+		{"Weapon (10047 Warden's Lash vs 50g craft)", crashWeapon.ItemId, humbleWeapon.ItemId},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var crashTotal, craftTotal float64
+			for range runs {
+				drop := GenerateAffixedItem(tc.crashID, targetGold, scalar, valueRatio)
+				crashTotal += float64(affixPoints(drop.GetSpec(), zeroSpec))
+
+				crafted := ApplyValueStats(New(tc.humbleID), targetGold, ValueStatOptions{Scalar: scalar})
+				craftTotal += float64(affixPoints(crafted.GetSpec(), zeroSpec))
+			}
+
+			crashMean := crashTotal / runs
+			craftMean := craftTotal / runs
+			diffRatio := math.Abs(crashMean-craftMean) / craftMean
+			if diffRatio > tolerance {
+				t.Errorf("1500g total-power parity failed: crash mean = %.1f pts, craft mean = %.1f pts (diff = %.1f%%, want <= %.0f%%)",
+					crashMean, craftMean, diffRatio*100, tolerance*100)
+			}
+		})
+	}
+}
+
+// TestGenerateAffixedItem_CrashSite400gAnd800gScaling verifies that the real
+// re-baselined 20091 Hull-Plate Cuirass (400g base) scales smoothly from Crash
+// Site's 400g minimum entry (clean baseline + monotonic resale, small positive
+// rolls above 400g) through 800g mid-tier runs (~57 delta pts).
+func TestGenerateAffixedItem_CrashSite400gAnd800gScaling(t *testing.T) {
+	crashArmor := loadWorldItemSpecForTest(t, filepath.Join("armor-20000", "body", "20091-hull_plate_cuirass.yaml"))
+	cleanup := SeedItemsForTest(map[int]*ItemSpec{
+		crashArmor.ItemId: crashArmor,
+	})
+	defer cleanup()
+
+	baseItem := New(crashArmor.ItemId)
+	baseSpec := baseItem.GetSpec()
+
+	// 400g exact target: clean baseline (zero delta, Affixed=false) with monotonic 0.55x resale (220g).
+	at400 := generateAffixedItemForTarget(crashArmor.ItemId, 400, 7.0, 0.55)
+	if at400.Affixed {
+		t.Errorf("400g exact on 20091: expected Affixed=false (clean baseline), got true")
+	}
+	if at400.EffectiveValue() != 220 {
+		t.Errorf("400g exact on 20091: EffectiveValue() = %d, want 220", at400.EffectiveValue())
+	}
+
+	// Small positive roll above 400g (450g): Affixed=true with small positive delta and monotonic resale.
+	at450 := generateAffixedItemForTarget(crashArmor.ItemId, 450, 7.0, 0.55)
+	if !at450.Affixed || at450.Spec == nil {
+		t.Fatalf("450g on 20091: expected Affixed=true with small positive delta")
+	}
+	if pts := affixPoints(*at450.Spec, baseSpec); pts <= 0 {
+		t.Errorf("450g on 20091: expected positive delta points, got %d", pts)
+	}
+	if at450.EffectiveValue() < at400.EffectiveValue() {
+		t.Errorf("non-monotonic resale: 450g value %d < 400g value %d", at450.EffectiveValue(), at400.EffectiveValue())
+	}
+
+	// 800g mid-tier target: CalcLootBudget(800, 7.0) - CalcLootBudget(400, 7.0) = 197 - 140 = 57 delta pts.
+	const want800Budget = 57
+	at800 := generateAffixedItemForTarget(crashArmor.ItemId, 800, 7.0, 0.55)
+	if !at800.Affixed || at800.Spec == nil {
+		t.Fatalf("800g on 20091: expected Affixed=true and non-nil Spec")
+	}
+	spent800 := affixPoints(*at800.Spec, baseSpec)
+	if spent800 < want800Budget-2 || spent800 > want800Budget {
+		t.Errorf("800g on 20091: delta affixPoints = %d, want in [%d, %d] (~57 pts)", spent800, want800Budget-2, want800Budget)
+	}
+	if at800.EffectiveValue() != 440 {
+		t.Errorf("800g on 20091: EffectiveValue() = %d, want 440", at800.EffectiveValue())
 	}
 }

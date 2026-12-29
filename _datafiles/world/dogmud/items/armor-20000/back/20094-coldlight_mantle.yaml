@@ -13,12 +13,12 @@ description: >-
   would suggest.
 type: back
 subtype: wearable
-physical_mitigation: 6
-magical_mitigation: 9
-conviction_mitigation: 6
+physical_mitigation: 4
+magical_mitigation: 6
+conviction_mitigation: 4
 statmods:
-  willpower: 8
-  charisma: 4
+  willpower: 4
+  charisma: 2
 weight: 2.0
 rarity_tier: 82
-value: 900
+value: 350

@@ -13,12 +13,12 @@ description: >-
   those who reached its door.
 type: legs
 subtype: wearable
-physical_mitigation: 12
-magical_mitigation: 6
-conviction_mitigation: 4
+physical_mitigation: 7
+magical_mitigation: 4
+conviction_mitigation: 2
 statmods:
-  dexterity: 6
-  vitality: 5
+  dexterity: 3
+  vitality: 3
 weight: 6.0
 rarity_tier: 82
-value: 850
+value: 325

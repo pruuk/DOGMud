@@ -13,12 +13,12 @@ description: >-
   place kept of those who came before.
 type: body
 subtype: wearable
-physical_mitigation: 16
-magical_mitigation: 8
-conviction_mitigation: 5
+physical_mitigation: 10
+magical_mitigation: 5
+conviction_mitigation: 3
 statmods:
-  vitality: 8
-  strength: 4
+  vitality: 4
+  strength: 2
 weight: 10.0
 rarity_tier: 82
-value: 1200
+value: 400

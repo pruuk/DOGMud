@@ -12,12 +12,12 @@ description: >-
   cloth that the hand can feel but the eye cannot find.
 type: gloves
 subtype: wearable
-physical_mitigation: 8
-magical_mitigation: 5
-conviction_mitigation: 3
+physical_mitigation: 5
+magical_mitigation: 3
+conviction_mitigation: 2
 statmods:
-  dexterity: 6
-  strength: 3
+  dexterity: 3
+  strength: 2
 weight: 1.0
 rarity_tier: 82
-value: 750
+value: 300

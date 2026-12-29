@@ -13,12 +13,12 @@ description: >-
   rest.
 type: head
 subtype: wearable
-physical_mitigation: 10
-magical_mitigation: 6
-conviction_mitigation: 4
+physical_mitigation: 6
+magical_mitigation: 4
+conviction_mitigation: 2
 statmods:
-  perception: 6
-  willpower: 4
+  perception: 3
+  willpower: 2
 weight: 3.0
 rarity_tier: 82
-value: 800
+value: 325
