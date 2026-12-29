@@ -43,10 +43,13 @@ the least trustworthy input) — was never a deploy blocker in its own right and
 carries over. It lives on `docs/PRE_DEPLOY_PLAYTEST_CRIBSHEET.md`, whose
 unticked boxes are now post-deploy feel-checks.
 
-## Current Program: none
+## Current Program: Crafting & Economy Unification (Epic #1126)
 
-The next arc has not started. Four are queued; see "Queued Arcs" immediately
-below.
+Source: [Crafting & Economy Unification Roadmap](CRAFTING_ECONOMY_UNIFICATION_ROADMAP.md) (opened 2026-12-29).
+12 slices tracked under Epic #1126: Foundation (`CE-1` #1127 through `CE-5` #1131),
+per-discipline reworks (`CE-6` #1132 Blacksmithing through `CE-11` #1137 Enchanting),
+and final cross-discipline parity & Monte Carlo economy simulation (`CE-12` #1138).
+Next up: **CE-1 (#1127) — Audit & Core Unification** (spec phase).
 
 ## Queued Arcs
 
