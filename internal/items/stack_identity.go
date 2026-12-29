@@ -37,28 +37,18 @@ func stacksByRound(it Item) bool {
 	return false
 }
 
-// stackFieldKind classifies how stackIdentity encodes a field of Item.
-type stackFieldKind uint8
-
-const (
-	sfDefault stackFieldKind = iota
-	sfSpec
-	sfBottleMultiplier
-	sfCraftedRound
-	sfMaterialQuality
-	sfCraftedData
-)
-
-// stackFieldSpec caches one exported, non-ignored Item field for stackIdentity.
+// stackFieldSpec caches one exported, non-ignored Item field for stackIdentity,
+// using a direct non-reflection encoder for known fields and falling back to
+// reflect automatically if a new exported field is added to Item.
 type stackFieldSpec struct {
-	index  int
-	prefix string
-	kind   stackFieldKind
+	prefix         string
+	isCraftedRound bool
+	write          func(b *bytes.Buffer, it *Item)
 }
 
 // stackFields is precomputed once from reflect.TypeFor[Item]() so stackIdentity
-// keeps automatic field-discovery semantics without repeating t.Field(i) or
-// stackIgnored map lookups on every item in hot paths (Char.Buttons / Stacks).
+// keeps automatic field-discovery semantics with zero per-call reflection on
+// known Item fields.
 var stackFields []stackFieldSpec
 
 // init precomputes the exported, non-ignored Item field descriptors for stackIdentity.
@@ -73,24 +63,92 @@ func init() {
 		if _, skip := stackIgnored[f.Name]; skip {
 			continue
 		}
-		kind := sfDefault
-		switch f.Name {
-		case "Spec":
-			kind = sfSpec
-		case "BottleMultiplier":
-			kind = sfBottleMultiplier
-		case "CraftedRound":
-			kind = sfCraftedRound
-		case "MaterialQuality":
-			kind = sfMaterialQuality
-		case "CraftedData":
-			kind = sfCraftedData
+		idx := i
+		sf := stackFieldSpec{
+			prefix:         f.Name + "=",
+			isCraftedRound: f.Name == "CraftedRound",
 		}
-		stackFields = append(stackFields, stackFieldSpec{
-			index:  i,
-			prefix: f.Name + "=",
-			kind:   kind,
-		})
+		switch f.Name {
+		case "ItemId":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, strconv.Itoa(it.ItemId)) }
+		case "Blob":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, it.Blob) }
+		case "Uses":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, strconv.Itoa(it.Uses)) }
+		case "LastUsedRound":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, strconv.FormatUint(it.LastUsedRound, 10)) }
+		case "CraftedRound":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, strconv.FormatUint(it.CraftedRound, 10)) }
+		case "CraftSkill":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, strconv.Itoa(it.CraftSkill)) }
+		case "BottleMultiplier":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, strconv.FormatInt(bottleStep(it.BottleMultiplier), 10)) }
+		case "MakerName":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, it.MakerName) }
+		case "MaterialQuality":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, strconv.FormatUint(uint64(it.MaterialQuality), 10)) }
+		case "CraftedData":
+			sf.write = func(b *bytes.Buffer, it *Item) {
+				if it.CraftedData == nil {
+					writeField(b, "nil")
+				} else {
+					encodeValue(b, reflect.ValueOf(it.CraftedData))
+				}
+			}
+		case "Preserved":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, strconv.FormatBool(it.Preserved)) }
+		case "Spec":
+			sf.write = func(b *bytes.Buffer, it *Item) {
+				if it.Spec == nil {
+					writeField(b, "nil")
+				} else if it.CraftedData != nil && it.Spec.IsStackable() {
+					// Stackable crafted items (components, potions, food, ammo) hash
+					// Spec by canonical value so batch outputs and YAML-reloaded twins
+					// stack cleanly while distinct rolls stay separate.
+					encodeValue(b, reflect.ValueOf(it.Spec))
+				} else {
+					writeField(b, strconv.FormatUint(specKey(it.Spec), 16))
+				}
+			}
+		case "Affixed":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, strconv.FormatBool(it.Affixed)) }
+		case "Uncursed":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, strconv.FormatBool(it.Uncursed)) }
+		case "Enchantments":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, strconv.FormatUint(uint64(it.Enchantments), 10)) }
+		case "Adjectives":
+			sf.write = func(b *bytes.Buffer, it *Item) {
+				writeField(b, strconv.Itoa(len(it.Adjectives)))
+				for _, a := range it.Adjectives {
+					writeField(b, a)
+				}
+			}
+		case "EnchantTier":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, strconv.Itoa(it.EnchantTier)) }
+		case "EnchantUses":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, strconv.Itoa(it.EnchantUses)) }
+		case "EnchantType":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, it.EnchantType) }
+		case "EnchantBaseline":
+			sf.write = func(b *bytes.Buffer, it *Item) {
+				if it.EnchantBaseline == nil {
+					writeField(b, "nil")
+				} else {
+					encodeValue(b, reflect.ValueOf(it.EnchantBaseline))
+				}
+			}
+		case "ReservePool":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, it.ReservePool) }
+		case "QuestGiven":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, strconv.FormatBool(it.QuestGiven)) }
+		case "Bauble":
+			sf.write = func(b *bytes.Buffer, it *Item) { writeField(b, it.Bauble) }
+		default:
+			sf.write = func(b *bytes.Buffer, it *Item) {
+				encodeValue(b, reflect.ValueOf(*it).Field(idx))
+			}
+		}
+		stackFields = append(stackFields, sf)
 	}
 }
 
@@ -100,37 +158,12 @@ func init() {
 func stackIdentity(it Item) []byte {
 	var b bytes.Buffer
 	b.Grow(512) // one allocation for a typical item, not a doubling series
-	v := reflect.ValueOf(it)
 	for _, sf := range stackFields {
-		if sf.kind == sfCraftedRound && !stacksByRound(it) {
+		if sf.isCraftedRound && !stacksByRound(it) {
 			continue
 		}
 		b.WriteString(sf.prefix)
-		switch sf.kind {
-		case sfSpec:
-			if it.Spec == nil {
-				writeField(&b, "nil")
-			} else if it.CraftedData != nil && it.Spec.IsStackable() {
-				// Stackable crafted items (components, potions, food, ammo) hash
-				// Spec by canonical value so batch outputs and YAML-reloaded twins
-				// stack cleanly while distinct rolls stay separate.
-				encodeValue(&b, reflect.ValueOf(it.Spec))
-			} else {
-				writeField(&b, strconv.FormatUint(specKey(it.Spec), 16))
-			}
-		case sfBottleMultiplier: // the one quantisation (bottleStep)
-			writeField(&b, strconv.FormatInt(bottleStep(it.BottleMultiplier), 10))
-		case sfMaterialQuality:
-			writeField(&b, strconv.FormatUint(uint64(it.MaterialQuality), 10))
-		case sfCraftedData:
-			if it.CraftedData == nil {
-				writeField(&b, "nil")
-			} else {
-				encodeValue(&b, reflect.ValueOf(it.CraftedData))
-			}
-		default:
-			encodeValue(&b, v.Field(sf.index))
-		}
+		sf.write(&b, &it)
 	}
 	return b.Bytes()
 }
