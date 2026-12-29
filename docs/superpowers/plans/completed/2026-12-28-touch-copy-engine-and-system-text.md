@@ -1,7 +1,7 @@
 # Touch-Aware Command Copy (`#1040`) — PR 1 Implementation Plan (Engine + System Text)
 
 **Date:** 2026-12-28
-**Spec:** [2026-12-28-touch-copy-wording-design.md](../specs/2026-12-28-touch-copy-wording-design.md)
+**Spec:** [2026-12-28-touch-copy-wording-design.md](../../specs/completed/2026-12-28-touch-copy-wording-design.md)
 **Issue:** `pruuk/DOGMud#1040` (parent epic `#783`, Touchscreen Arc)
 **Branch:** `feature/touch-copy-engine` (from `master`)
 **Status:** Revised after BAR review (`rev_7ffe5319672126a861a6a6c3d9fbb94f`), awaiting owner approval
