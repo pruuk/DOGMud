@@ -17,10 +17,10 @@ subtype: staff
 damage:
   basedamage: 7
   variance: 2
-damage_multiplier: 0.80
-spell_damage_multiplier: 1.60
+damage_multiplier: 0.70
+spell_damage_multiplier: 1.35
 speedmultiplier: 0.7
 parryrating: 12
 weight: 5.0
 rarity_tier: 82
-value: 950
+value: 375

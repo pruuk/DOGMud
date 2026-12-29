@@ -1,10 +1,12 @@
 package configs
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -174,8 +176,8 @@ func TestCE1BalanceKnobs_Defaults(t *testing.T) {
 		}
 	}
 
-	if int(b.BountyHunterGearGoldDivisor) != 5 {
-		t.Errorf("BountyHunterGearGoldDivisor default = %d, want 5", int(b.BountyHunterGearGoldDivisor))
+	if int(b.BountyHunterGearGoldDivisor) != 3 {
+		t.Errorf("BountyHunterGearGoldDivisor default = %d, want 3", int(b.BountyHunterGearGoldDivisor))
 	}
 	if bool(b.CraftRuinBelowBaseValue) != false {
 		t.Errorf("CraftRuinBelowBaseValue default = %v, want false", bool(b.CraftRuinBelowBaseValue))
@@ -220,6 +222,148 @@ func TestCE1BalanceKnobs_GuardCatchesMissingKey(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("expected guard failure naming LootBudgetScalar, got: %v", errs)
+	}
+}
+
+func rawYAMLFloat(v any) (float64, bool) {
+	switch n := v.(type) {
+	case int:
+		return float64(n), true
+	case int64:
+		return float64(n), true
+	case uint64:
+		return float64(n), true
+	case float64:
+		return n, true
+	case float32:
+		return float64(n), true
+	default:
+		return 0, false
+	}
+}
+
+// checkCE2InstanceLootKnobsInYAML validates CE-2 instance-loot knobs directly
+// against the raw YAML bytes BEFORE Balance.Validate() runs, so out-of-range
+// or omitted keys are caught instead of silently clamped to Go defaults.
+func checkCE2InstanceLootKnobsInYAML(data []byte) []string {
+	var raw map[string]any
+	if err := yaml.Unmarshal(data, &raw); err != nil {
+		return []string{"unmarshal raw config.yaml: " + err.Error()}
+	}
+	balRaw, ok := raw["Balance"]
+	if !ok {
+		return []string{"config.yaml missing top-level Balance section"}
+	}
+	balMap := make(map[string]any)
+	switch m := balRaw.(type) {
+	case map[any]any:
+		for k, v := range m {
+			if ks, ok := k.(string); ok {
+				balMap[ks] = v
+			}
+		}
+	case map[string]any:
+		balMap = m
+	default:
+		return []string{"unexpected Balance YAML node type"}
+	}
+
+	var errs []string
+
+	// InstanceLootValueRatio: explicitly present and 0 < x <= 1.0 (finite).
+	if rawVal, exists := balMap["InstanceLootValueRatio"]; !exists {
+		errs = append(errs, "_datafiles/config.yaml Balance section is missing required CE-2 knob InstanceLootValueRatio")
+	} else if f, ok := rawYAMLFloat(rawVal); !ok || !(f > 0 && f <= 1.0) || math.IsInf(f, 0) {
+		errs = append(errs, fmt.Sprintf("_datafiles/config.yaml Balance.InstanceLootValueRatio = %v, want 0 < x <= 1.0", rawVal))
+	}
+
+	// InstanceStatPoolCap: explicitly present and > 0.
+	if rawVal, exists := balMap["InstanceStatPoolCap"]; !exists {
+		errs = append(errs, "_datafiles/config.yaml Balance section is missing required CE-2 knob InstanceStatPoolCap")
+	} else if f, ok := rawYAMLFloat(rawVal); !ok || !(f > 0) || math.IsInf(f, 0) {
+		errs = append(errs, fmt.Sprintf("_datafiles/config.yaml Balance.InstanceStatPoolCap = %v, want > 0", rawVal))
+	}
+
+	// BountyHunterGearGoldDivisor: explicitly present and > 0.
+	if rawVal, exists := balMap["BountyHunterGearGoldDivisor"]; !exists {
+		errs = append(errs, "_datafiles/config.yaml Balance section is missing required CE-2 knob BountyHunterGearGoldDivisor")
+	} else if f, ok := rawYAMLFloat(rawVal); !ok || !(f > 0) || math.IsInf(f, 0) {
+		errs = append(errs, fmt.Sprintf("_datafiles/config.yaml Balance.BountyHunterGearGoldDivisor = %v, want > 0", rawVal))
+	}
+
+	return errs
+}
+
+func TestCE2InstanceLootKnobs_RawYAMLPresenceAndBounds(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "_datafiles", "config.yaml"))
+	if err != nil {
+		t.Fatalf("read shipped config.yaml: %v", err)
+	}
+	for _, msg := range checkCE2InstanceLootKnobsInYAML(data) {
+		t.Error(msg)
+	}
+
+	// Verify exact shipped raw values before Balance.Validate() runs.
+	balMap := shippedBalanceYAMLMap(t, data)
+	if v, ok := rawYAMLFloat(balMap["InstanceLootValueRatio"]); !ok || v != 0.55 {
+		t.Errorf("shipped raw InstanceLootValueRatio = %v, want 0.55", balMap["InstanceLootValueRatio"])
+	}
+	if v, ok := rawYAMLFloat(balMap["InstanceStatPoolCap"]); !ok || v != 50000 {
+		t.Errorf("shipped raw InstanceStatPoolCap = %v, want 50000", balMap["InstanceStatPoolCap"])
+	}
+	if v, ok := rawYAMLFloat(balMap["BountyHunterGearGoldDivisor"]); !ok || !(v > 0) {
+		t.Errorf("shipped raw BountyHunterGearGoldDivisor = %v, want > 0", balMap["BountyHunterGearGoldDivisor"])
+	}
+}
+
+func TestCE2InstanceLootKnobs_RawYAMLGuardCatchesOutOfBounds(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "_datafiles", "config.yaml"))
+	if err != nil {
+		t.Fatalf("read shipped config.yaml: %v", err)
+	}
+	mutated := strings.Replace(string(data), "InstanceLootValueRatio: 0.55", "InstanceLootValueRatio: 2.0", 1)
+	if mutated == string(data) {
+		t.Fatal("failed to mutate InstanceLootValueRatio in raw config.yaml fixture")
+	}
+	errs := checkCE2InstanceLootKnobsInYAML([]byte(mutated))
+	if len(errs) == 0 {
+		t.Fatal("expected raw-YAML bounds guard to reject InstanceLootValueRatio: 2.0, but it passed")
+	}
+	found := false
+	for _, e := range errs {
+		if strings.Contains(e, "InstanceLootValueRatio") {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Errorf("expected guard failure naming InstanceLootValueRatio, got: %v", errs)
+	}
+}
+
+func TestCE2InstanceLootValueRatio_ValidateBounds(t *testing.T) {
+	cases := []struct {
+		name string
+		in   float64
+		want float64
+	}{
+		{"zero", 0, 0.55},
+		{"negative", -0.2, 0.55},
+		{"above_one", 1.5, 0.55},
+		{"nan", math.NaN(), 0.55},
+		{"pos_inf", math.Inf(1), 0.55},
+		{"neg_inf", math.Inf(-1), 0.55},
+		{"valid_0_75", 0.75, 0.75},
+		{"valid_1_0", 1.0, 1.0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			b := Balance{InstanceLootValueRatio: ConfigFloat(tc.in)}
+			b.Validate()
+			if float64(b.InstanceLootValueRatio) != tc.want {
+				t.Errorf("Validate() with InstanceLootValueRatio=%v => %v, want %v", tc.in, float64(b.InstanceLootValueRatio), tc.want)
+			}
+		})
 	}
 }
 

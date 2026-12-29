@@ -68,7 +68,8 @@ player has multiple open faction bounties.
 
 5. **Affix gear** — mirrors the instance-loot path in `rooms.go`. For
    each item in `hunter.LootPool`, `items.GenerateAffixedItem(baseId,
-   gearGold, lootBudgetScalar)` is called and the result worn immediately.
+   gearGold, lootBudgetScalar, 1.0)` is called (valueRatio `1.0`, un-discounted)
+   and the result worn immediately.
    `gearGold = statpool / BountyHunterGearGoldDivisor`.
 
 6. **Target stamp** — `hunter.Character.SetMiscData("bh_target_user_id",
@@ -179,7 +180,7 @@ bounty. The dispatch sweep then calls off the hunt at the next round.
 | `BountyHunterMinStatpool` | 300 | Clamp floor for hunter statpool |
 | `BountyHunterMaxStatpool` | 500 | Clamp ceiling for hunter statpool |
 | `BountyHunterRedispatchCooldown` | 500 | Rounds before re-dispatch after a hunter dies |
-| `BountyHunterGearGoldDivisor` | 5 | `gearGold = statpool / divisor` fed to `GenerateAffixedItem` |
+| `BountyHunterGearGoldDivisor` | 3 | `gearGold = statpool / divisor` fed to `GenerateAffixedItem` |
 
 ---
 

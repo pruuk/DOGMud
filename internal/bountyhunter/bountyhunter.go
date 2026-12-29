@@ -81,12 +81,12 @@ func spawnHunter(targetUserId, bountyId, bountyGold int, issuerFaction string) i
 	// recognises the hunter as belonging to the faction that posted the bounty.
 	hunter.Groups = append(hunter.Groups, issuerFaction)
 
-	// Equip affix-scaled gear — mirrors the instance-loot path in rooms.go:786.
+	// Equip affix-scaled gear — mirrors the instance-loot path in rooms.go,
+	// with valueRatio=1.0 because bounty hunters are not paid portal instances.
 	gg := gearGold(statpool, int(bal.BountyHunterGearGoldDivisor))
 	scalar := float64(bal.LootBudgetScalar)
-	goldPerPoint := float64(bal.GoldPerAffixPoint)
 	for _, baseId := range hunter.LootPool {
-		affixed := items.GenerateAffixedItem(baseId, gg, scalar, goldPerPoint)
+		affixed := items.GenerateAffixedItem(baseId, gg, scalar, 1.0)
 		if affixed.ItemId > 0 {
 			if _, worn, reason := hunter.Character.Wear(affixed); !worn {
 				mudlog.Warn("bountyhunter.spawnHunter()",

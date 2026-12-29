@@ -1087,6 +1087,9 @@ type Balance struct {
 	// ── LOOT ──────────────────────────────────────────────────────────────────
 	LootBudgetScalar  ConfigFloat `yaml:"LootBudgetScalar"`  // Multiplier for sqrt(goldPaid) loot budget (default 7.0)
 	GoldPerAffixPoint ConfigFloat `yaml:"GoldPerAffixPoint"` // Gold value per affix cost-point on instance/affixed loot (default 3.0)
+	// InstanceLootValueRatio scales the resale Spec.Value of paid-instance loot
+	// drops relative to their stat target (default 0.55, valid range (0, 1.0]).
+	InstanceLootValueRatio ConfigFloat `yaml:"InstanceLootValueRatio"`
 
 	// ── INSTANCES ────────────────────────────────────────────────────────────
 	InstanceStatPoolCap ConfigInt `yaml:"InstanceStatPoolCap"` // Max stat pool per mob in instances (default 50000; values below 1 read as 50000, so it is always capped)
@@ -1244,7 +1247,7 @@ type Balance struct {
 	BountyHunterMinStatpool        ConfigInt   `yaml:"BountyHunterMinStatpool"`        // Clamp floor for hunter statpool (default 300)
 	BountyHunterMaxStatpool        ConfigInt   `yaml:"BountyHunterMaxStatpool"`        // Clamp ceiling for hunter statpool (default 500)
 	BountyHunterRedispatchCooldown ConfigInt   `yaml:"BountyHunterRedispatchCooldown"` // Rounds before re-dispatch after a hunter dies (default 500)
-	BountyHunterGearGoldDivisor    ConfigInt   `yaml:"BountyHunterGearGoldDivisor"`    // gearGold = statpool / this, fed to GenerateAffixedItem (default 5)
+	BountyHunterGearGoldDivisor    ConfigInt   `yaml:"BountyHunterGearGoldDivisor"`    // gearGold = statpool / this, fed to GenerateAffixedItem (default 3)
 
 	// ── EQUIPMENT-AWARE SHOPPING (5.3) ──────────────────────────────────
 	MobUpgradeGoldReserve ConfigInt   `yaml:"MobUpgradeGoldReserve"` // Gold a shopping mob keeps in reserve, won't spend below (default 50)

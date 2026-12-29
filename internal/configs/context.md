@@ -1089,7 +1089,7 @@ that test.
 Seventeen new `Balance` knobs (validated in `config.balance.shops.go` and
 `config.balance.spells.go`) plus three previously default-only valuation knobs
 (`LootBudgetScalar: 7.0`, `GoldPerAffixPoint: 3.0`,
-`BountyHunterGearGoldDivisor: 5`) are explicitly surfaced in
+`BountyHunterGearGoldDivisor: 3`) are explicitly surfaced in
 `_datafiles/config.yaml` and pinned by `ce1_balance_guard_test.go`:
 
 - Material quality multipliers: `MaterialQualityPoorMult` (0.85),
@@ -1112,6 +1112,21 @@ Seven retired dead percentage knobs (`CraftingBaseSuccessChance`,
 `SalvageSoftCap`) were removed; `TestCE1DeadKnobs_AbsentFromCodeAndConfig`
 enforces that none reappear in `Balance`, `_datafiles/config.yaml`, or any
 non-test Go file under `internal/` or `modules/`.
+
+### Instance loot valuation (CE-2)
+
+`InstanceLootValueRatio` (`ConfigFloat`, default `0.55`, declared in
+`config.balance.go`) scales the resale `Spec.Value` of paid-instance loot drops
+relative to their stat target. `validateMisc` (`config.balance.misc.go`)
+enforces `0 < v <= 1.0` with a NaN/Inf-safe check (`!(v > 0 && v <= 1.0) ||
+math.IsInf(v, 0)`), clamping invalid or absent values back to `0.55`. Both
+`InstanceLootValueRatio: 0.55` and `InstanceStatPoolCap: 50000` are explicitly
+declared in `_datafiles/config.yaml`, and `ce1_balance_guard_test.go`
+(`TestCE2InstanceLootKnobs_RawYAMLPresenceAndBounds`,
+`TestCE2InstanceLootKnobs_RawYAMLGuardCatchesOutOfBounds`,
+`TestCE2InstanceLootValueRatio_ValidateBounds`) validates raw YAML presence and
+bounds before `Balance.Validate()` runs so out-of-range edits cannot be masked
+by defaults.
 
 ## Files
 

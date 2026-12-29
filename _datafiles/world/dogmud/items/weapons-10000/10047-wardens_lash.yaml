@@ -17,11 +17,11 @@ subtype: bludgeoning
 damage:
   basedamage: 8
   variance: 3
-damage_multiplier: 1.20
+damage_multiplier: 1.05
 speedmultiplier: 1.1
 grapplemodifier: 0.3
 parryrating: 2
 staminacost: 6
 weight: 3.5
 rarity_tier: 82
-value: 900
+value: 350

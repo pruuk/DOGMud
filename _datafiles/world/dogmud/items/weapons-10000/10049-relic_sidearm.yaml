@@ -18,10 +18,10 @@ ammo_tag: shot
 damage:
   basedamage: 7
   variance: 3
-damage_multiplier: 2.20
+damage_multiplier: 1.45
 speedmultiplier: 0.7
 grapplemodifier: 0.2
 parryrating: 2
 weight: 2.5
 rarity_tier: 82
-value: 950
+value: 375

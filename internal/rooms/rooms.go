@@ -1258,10 +1258,11 @@ func (r *Room) Prepare(checkAdjacentRooms bool) {
 					}
 
 					if len(mob.LootPool) > 0 {
-						scalar := float64(configs.GetBalanceConfig().LootBudgetScalar)
-						goldPerPoint := float64(configs.GetBalanceConfig().GoldPerAffixPoint)
+						bal := configs.GetBalanceConfig()
+						scalar := float64(bal.LootBudgetScalar)
+						valueRatio := float64(bal.InstanceLootValueRatio)
 						for _, baseItemId := range mob.LootPool {
-							affixedItem := items.GenerateAffixedItem(baseItemId, goldPaid, scalar, goldPerPoint)
+							affixedItem := items.GenerateAffixedItem(baseItemId, goldPaid, scalar, valueRatio)
 							if affixedItem.ItemId > 0 {
 								if _, worn, reason := mob.Character.Wear(affixedItem); !worn {
 									mudlog.Warn("rooms.SpawnMob()",
