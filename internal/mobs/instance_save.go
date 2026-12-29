@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
@@ -15,6 +18,43 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/util"
 	"gopkg.in/yaml.v2"
 )
+
+// ephemeralRoomCheck lets internal/rooms register rooms.IsEphemeralRoomId
+// without introducing an import cycle (internal/rooms imports internal/mobs).
+// Until registered (e.g. in standalone internal/mobs unit tests), the default
+// threshold mirrors rooms.ephemeralRoomIdMinimum (1,000,000 on 32-bit,
+// 1,000,000,000 on 64-bit).
+var (
+	defaultEphemeralRoomIdMin = 1000000
+	ephemeralRoomCheck        atomic.Pointer[func(int) bool]
+)
+
+// init scales defaultEphemeralRoomIdMin to the 64-bit threshold when int is
+// wide enough, matching rooms.ephemeralRoomIdMinimum.
+func init() {
+	if math.MaxInt > defaultEphemeralRoomIdMin*1000 {
+		defaultEphemeralRoomIdMin *= 1000
+	}
+}
+
+// SetEphemeralRoomCheck registers the predicate used to detect ephemeral
+// (instanced) room IDs. Called by internal/rooms during package init.
+func SetEphemeralRoomCheck(fn func(int) bool) {
+	if fn == nil {
+		ephemeralRoomCheck.Store(nil)
+		return
+	}
+	ephemeralRoomCheck.Store(&fn)
+}
+
+// isEphemeralRoomId reports whether roomId belongs to an ephemeral (instanced)
+// room using the registered rooms predicate or the default threshold.
+func isEphemeralRoomId(roomId int) bool {
+	if fn := ephemeralRoomCheck.Load(); fn != nil {
+		return (*fn)(roomId)
+	}
+	return roomId >= defaultEphemeralRoomIdMin
+}
 
 // MobInstanceData holds only the progression fields that need to persist
 // across server restarts. Combat state (health, stamina, aggro, etc.) is
@@ -109,6 +149,13 @@ func SaveMobInstance(mob *Mob) error {
 	// (bountyhunter.spawnHunter) and never cleared, so it reliably identifies
 	// a hunter here at save time.
 	if mob.Character.GetMiscData("bh_target_user_id") != nil {
+		return nil
+	}
+
+	// Mobs spawned in ephemeral (instanced) rooms belong to a recycled room-ID
+	// chunk pool (#584). Saving them would leak gear, gold, skills, and planner
+	// state into a later, unrelated instance that reuses the same room ID.
+	if isEphemeralRoomId(mob.HomeRoomId) {
 		return nil
 	}
 
@@ -213,6 +260,9 @@ func LoadMobInstance(mobId MobId, zone string, mobName string, homeRoomId int) *
 	if instanceSavesOff.Load() {
 		return nil // DisableInstanceSavesForTest (#890): a fresh spawn
 	}
+	if isEphemeralRoomId(homeRoomId) {
+		return nil // Ephemeral instance rooms never restore saved mob state (#584)
+	}
 	savePath := instancePath(mobId, zone, mobName, homeRoomId)
 
 	raw, err := util.ReadLivingState(savePath)
@@ -270,6 +320,9 @@ func quarantineInstance(savePath string, cause error) {
 // DeleteMobInstance removes a mob's saved instance file from disk.
 // Called on mob death so respawns start fresh from template.
 func DeleteMobInstance(mobId MobId, zone string, mobName string, homeRoomId int) {
+	if isEphemeralRoomId(homeRoomId) {
+		return
+	}
 	savePath := instancePath(mobId, zone, mobName, homeRoomId)
 	os.Remove(savePath) // Ignore errors (file may not exist)
 }
@@ -316,7 +369,7 @@ func NukeSummonsInstances() int {
 	)
 
 	pruned := 0
-	filepath.Walk(baseDir, func(path string, info os.FileInfo, err error) error {
+	_ = filepath.Walk(baseDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return nil // Skip errors (e.g., directory doesn't exist)
 		}
@@ -331,6 +384,56 @@ func NukeSummonsInstances() int {
 
 	if pruned > 0 {
 		mudlog.Info("mobs.NukeSummonsInstances", "pruned", pruned)
+	}
+
+	return pruned
+}
+
+// parseInstanceFilenameRoomId extracts the home room ID from an instance save
+// filename of the form "<mobId>-<name>-room<roomId>.yaml".
+func parseInstanceFilenameRoomId(filename string) (int, bool) {
+	const suffix = ".yaml"
+	const marker = "-room"
+	if !strings.HasSuffix(filename, suffix) {
+		return 0, false
+	}
+	stem := strings.TrimSuffix(filename, suffix)
+	idx := strings.LastIndex(stem, marker)
+	if idx < 0 {
+		return 0, false
+	}
+	roomId, err := strconv.Atoi(stem[idx+len(marker):])
+	if err != nil {
+		return 0, false
+	}
+	return roomId, true
+}
+
+// NukeEphemeralInstances removes any stale files under mobs.instances/ keyed
+// to an ephemeral room ID (#584). Called at boot so files written before the
+// ephemeral guard landed cannot linger on disk.
+func NukeEphemeralInstances() int {
+	baseDir := util.FilePath(
+		configs.GetFilePathsConfig().DataFiles.String(), `/`, `mobs.instances`,
+	)
+
+	pruned := 0
+	_ = filepath.Walk(baseDir, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return nil
+		}
+		roomId, ok := parseInstanceFilenameRoomId(info.Name())
+		if !ok || !isEphemeralRoomId(roomId) {
+			return nil
+		}
+		if removeErr := os.Remove(path); removeErr == nil {
+			pruned++
+		}
+		return nil
+	})
+
+	if pruned > 0 {
+		mudlog.Info("mobs.NukeEphemeralInstances", "pruned", pruned)
 	}
 
 	return pruned

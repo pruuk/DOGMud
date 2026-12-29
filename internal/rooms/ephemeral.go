@@ -6,6 +6,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
@@ -304,4 +305,5 @@ func init() {
 	if math.MaxInt > ephemeralRoomIdMinimum*1000 {
 		ephemeralRoomIdMinimum = ephemeralRoomIdMinimum * 1000 // 1,000,000 => 1,000,000,000 on 64-bit systems
 	}
+	mobs.SetEphemeralRoomCheck(IsEphemeralRoomId)
 }
