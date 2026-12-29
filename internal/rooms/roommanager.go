@@ -1059,8 +1059,8 @@ func ConnectRoom(fromRoomId int, toRoomId int, exitName string, mapDirection ...
 		exitMapDirection = mapDirection[0]
 	}
 
-	fromRoom := LoadRoomTemplate(fromRoomId)
-	if fromRoom == nil {
+	fromTpl := LoadRoomTemplate(fromRoomId)
+	if fromTpl == nil {
 		return fmt.Errorf(`room %d not found`, fromRoomId)
 	}
 
@@ -1074,13 +1074,16 @@ func ConnectRoom(fromRoomId int, toRoomId int, exitName string, mapDirection ...
 	if exitMapDirection != exitName {
 		newExit.MapDirection = exitMapDirection
 	}
-	fromRoom.Exits[exitName] = newExit
+	if fromTpl.Exits == nil {
+		fromTpl.Exits = make(map[string]exit.RoomExit)
+	}
+	fromTpl.Exits[exitName] = newExit
 
-	SaveRoomTemplate(*fromRoom)
-	// Through addRoomToMemory, as BuildRoom does, so the room it replaces
-	// hands its lock state on (ClearRoomCache remembers, restoreLocks puts
-	// it back; lock_memory.go).
-	return addRoomToMemory(fromRoom, true)
+	// #952: SaveRoomTemplate writes the clean template to disk, preserves live
+	// runtime state (players, mobs, floor items, signs, lock rotation) from the
+	// room in memory, and installs the updated room. Calling addRoomToMemory
+	// again here with the empty fromTpl would wipe all of that live state.
+	return SaveRoomTemplate(*fromTpl)
 }
 
 func GetRoomCount(zoneName string) int {
