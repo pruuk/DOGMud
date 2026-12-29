@@ -464,3 +464,93 @@ func TestSaveMobInstance_EverCharmedMobSkipsWrite(t *testing.T) {
 	_ = os.Remove(path)
 	_ = os.Remove(filepath.Dir(path))
 }
+
+func TestSaveMobInstance_EphemeralRoomSkipsWrite(t *testing.T) {
+	cleanup := seedRegistry()
+	defer cleanup()
+
+	withMobProgressionEnabled(t)
+
+	ephRoomId := defaultEphemeralRoomIdMin + 42
+	mob := NewMobById(1, ephRoomId)
+	if mob == nil {
+		t.Fatal("NewMobById returned nil")
+	}
+
+	path := instancePath(mob.MobId, mob.Zone, mob.Character.Name, mob.HomeRoomId)
+	_ = os.Remove(path)
+	t.Cleanup(func() {
+		_ = os.Remove(path)
+		_ = os.Remove(filepath.Dir(path))
+	})
+
+	mob.Character.Stats.Strength.Training = 15
+	mob.Character.Gold = 500
+
+	assert.NoError(t, SaveMobInstance(mob))
+
+	_, statErr := os.Stat(path)
+	assert.True(t, os.IsNotExist(statErr),
+		"expected no instance file at %s for ephemeral room %d, got stat err %v",
+		path, ephRoomId, statErr)
+}
+
+func TestLoadMobInstance_EphemeralRoomSkipsRead(t *testing.T) {
+	cleanup := seedRegistry()
+	defer cleanup()
+
+	ephRoomId := defaultEphemeralRoomIdMin + 77
+	path := instancePath(1, "TestZone", "TestMob", ephRoomId)
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	raw, err := yaml.Marshal(&MobInstanceData{
+		SchemaVersion:    InstanceSchemaVersion,
+		StrengthTraining: 25,
+	})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if err := os.WriteFile(path, raw, 0644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = os.Remove(path)
+		_ = os.Remove(filepath.Dir(path))
+	})
+
+	loaded := LoadMobInstance(1, "TestZone", "TestMob", ephRoomId)
+	assert.Nil(t, loaded, "LoadMobInstance must ignore stale files keyed to ephemeral room IDs")
+}
+
+func TestNukeEphemeralInstances_RemovesOnlyEphemeralFiles(t *testing.T) {
+	ephRoomId := defaultEphemeralRoomIdMin + 123
+	normalRoomId := 456
+
+	ephPath := instancePath(1, "ArenaTest", "Gladiator", ephRoomId)
+	normalPath := instancePath(1, "ArenaTest", "Gladiator", normalRoomId)
+
+	if err := os.MkdirAll(filepath.Dir(ephPath), 0755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(ephPath, []byte("strength_training: 5\n"), 0644); err != nil {
+		t.Fatalf("write eph: %v", err)
+	}
+	if err := os.WriteFile(normalPath, []byte("strength_training: 5\n"), 0644); err != nil {
+		t.Fatalf("write normal: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = os.Remove(ephPath)
+		_ = os.Remove(normalPath)
+		_ = os.Remove(filepath.Dir(ephPath))
+	})
+
+	pruned := NukeEphemeralInstances()
+	assert.GreaterOrEqual(t, pruned, 1, "expected ephemeral instance file to be pruned")
+
+	_, ephErr := os.Stat(ephPath)
+	assert.True(t, os.IsNotExist(ephErr), "expected ephemeral file %s to be removed", ephPath)
+
+	_, normErr := os.Stat(normalPath)
+	assert.NoError(t, normErr, "expected normal room file %s to be preserved", normalPath)
+}

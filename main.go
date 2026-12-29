@@ -263,6 +263,7 @@ func main() {
 
 	// Prune stale mob instance saves
 	mobs.NukeSummonsInstances()
+	mobs.NukeEphemeralInstances()
 	mobs.PruneStaleInstances(int(configs.GetBalanceConfig().MobInstanceMaxAgeDays))
 
 	// Register the plugin filesystem with the template system
