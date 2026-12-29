@@ -124,15 +124,6 @@ func (b *Balance) validateMisc() {
 	}
 
 	// ── SALVAGE ──────────────────────────────────────────────────────────────
-	if b.SalvageMinChance <= 0 {
-		b.SalvageMinChance = 0.15
-	}
-	if b.SalvageMaxChance <= 0 {
-		b.SalvageMaxChance = 0.85
-	}
-	if b.SalvageSoftCap < 1 {
-		b.SalvageSoftCap = 50
-	}
 	if b.SalvageGoldPerRound < 1 {
 		b.SalvageGoldPerRound = 10
 	}

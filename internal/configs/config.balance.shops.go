@@ -93,18 +93,6 @@ func (b *Balance) validateShops() {
 	}
 
 	// ── CRAFTING ──────────────────────────────────────────────────────────────
-	if b.CraftingBaseSuccessChance <= 0 || b.CraftingBaseSuccessChance > 100 {
-		b.CraftingBaseSuccessChance = 50
-	}
-	if b.CraftingSkillBonusPerLevel <= 0 {
-		b.CraftingSkillBonusPerLevel = 5
-	}
-	if b.CraftingMinSuccessChance < 1 {
-		b.CraftingMinSuccessChance = 5
-	}
-	if b.CraftingMaxSuccessChance <= 0 || b.CraftingMaxSuccessChance > 100 {
-		b.CraftingMaxSuccessChance = 95
-	}
 	if b.CraftBaseDifficulty <= 0 {
 		b.CraftBaseDifficulty = 100
 	}
@@ -133,6 +121,51 @@ func (b *Balance) validateShops() {
 	// catch here than to explain from a playtest report.
 	if b.MaterialTierMultiplierMax < b.MaterialTierMultiplierMin {
 		b.MaterialTierMultiplierMin, b.MaterialTierMultiplierMax = 0.95, 1.05
+	}
+	if b.MaterialQualityPoorMult <= 0 {
+		b.MaterialQualityPoorMult = 0.85
+	}
+	if b.MaterialQualityFineMult <= 0 {
+		b.MaterialQualityFineMult = 1.15
+	}
+	if b.CraftComponentFloor <= 0 {
+		b.CraftComponentFloor = 0.50
+	}
+	if b.CraftComponentCeiling100 <= 0 {
+		b.CraftComponentCeiling100 = 1.50
+	}
+	if b.CraftComponentGain125 <= 0 {
+		b.CraftComponentGain125 = 0.05
+	}
+	if b.CraftAssemblyFloor <= 0 {
+		b.CraftAssemblyFloor = 0.75
+	}
+	if b.CraftAssemblyCeiling100 <= 0 {
+		b.CraftAssemblyCeiling100 = 1.25
+	}
+	if b.CraftAssemblyGain125 <= 0 {
+		b.CraftAssemblyGain125 = 0.05
+	}
+	if b.CraftMarginGainSlope <= 0 {
+		b.CraftMarginGainSlope = 0.35
+	}
+	if b.CraftMarginLossSlope <= 0 {
+		b.CraftMarginLossSlope = 0.25
+	}
+	if b.CraftFailSalvageRecoveryChance <= 0 {
+		b.CraftFailSalvageRecoveryChance = 0.35
+	}
+	if b.CraftFailComponentValueDecay <= 0 {
+		b.CraftFailComponentValueDecay = 0.75
+	}
+	if b.CraftMinDamageMultiplier <= 0 {
+		b.CraftMinDamageMultiplier = 0.50
+	}
+	if b.CraftMinSpellDamageMultiplier <= 0 {
+		b.CraftMinSpellDamageMultiplier = 0.50
+	}
+	if b.CraftMaxStatPenalty >= 0 {
+		b.CraftMaxStatPenalty = -5
 	}
 
 	// ── RECIPE DISCOVERY ─────────────────────────────────────────────────────

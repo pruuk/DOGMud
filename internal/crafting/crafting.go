@@ -15,6 +15,21 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
+// Recipe stage constants classify how a recipe resolves its multiplier curve
+// and output construction.
+const (
+	// StageLegacy indicates an unmigrated recipe using legacy craft completion.
+	StageLegacy = ""
+	// StageComponent produces a crafted component using the component multiplier curve without rolling gear affixes.
+	StageComponent = "component"
+	// StageSingle produces a finished single-stage item using the component multiplier curve and stat rolling.
+	StageSingle = "single"
+	// StageAssembly produces a finished multi-component item using the assembly multiplier curve and stat rolling.
+	StageAssembly = "assembly"
+	// StageCapstone produces a curated capstone item using the assembly multiplier curve while preserving curated template fields.
+	StageCapstone = "capstone"
+)
+
 // RecipeIngredient describes a single ingredient requirement for a recipe.
 type RecipeIngredient struct {
 	ItemTag  string `yaml:"item_tag"`
@@ -33,6 +48,7 @@ type RecipeSpec struct {
 	Name                 string             `yaml:"name"`
 	Aliases              []string           `yaml:"aliases,omitempty"` // short single-word invocation forms
 	Skill                string             `yaml:"skill"`
+	Stage                string             `yaml:"stage,omitempty"` // "", "component", "single", "assembly", "capstone"
 	SkillMinimum         int                `yaml:"skill_minimum"`
 	RequireOwnComponents bool               `yaml:"require_own_components,omitempty"` // crafted-component ingredients must carry the crafter's MakerName
 	LearnOnly            bool               `yaml:"learn_only,omitempty"`             // excluded from craft-discovery; taught only by a talk sale's teachesRecipes, a quest learn_recipe, or admin learn
@@ -86,6 +102,28 @@ func (r *RecipeSpec) Validate() error {
 	// timed path (NewRound_UserRoundTick) applies EnchantType.
 	if r.EnchantType != "" && r.TimeRounds <= 0 {
 		return fmt.Errorf("recipe %q: an enchant recipe needs time_rounds of 1 or more (instant crafts cannot apply an enchant)", r.RecipeId)
+	}
+	switch r.Stage {
+	case StageLegacy, StageComponent, StageSingle, StageAssembly, StageCapstone:
+	default:
+		return fmt.Errorf("recipe %q: invalid stage %q (must be %q, %q, %q, %q, or %q)",
+			r.RecipeId, r.Stage, StageLegacy, StageComponent, StageSingle, StageAssembly, StageCapstone)
+	}
+	seenUnique := make(map[int]string)
+	for _, ing := range r.Ingredients {
+		spec := items.FindSpecByComponentTag(ing.ItemTag)
+		if spec == nil || spec.MaterialTier != items.MaterialTierUnique {
+			continue
+		}
+		if ing.Quantity > 1 {
+			return fmt.Errorf("recipe %q: unique-tier ingredient %q (item %d) cannot require quantity %d (max 1)",
+				r.RecipeId, ing.ItemTag, spec.ItemId, ing.Quantity)
+		}
+		if prevTag, dup := seenUnique[spec.ItemId]; dup {
+			return fmt.Errorf("recipe %q: unique-tier item %d referenced multiple times (%q and %q)",
+				r.RecipeId, spec.ItemId, prevTag, ing.ItemTag)
+		}
+		seenUnique[spec.ItemId] = ing.ItemTag
 	}
 	return r.validateNarration()
 }
@@ -273,18 +311,26 @@ func componentTagOf(item items.Item) string {
 // Returns (true, "") on success; (false, firstMissingTag) on failure.
 func HasIngredients(inv []items.Item, componentInv []items.Item, recipe *RecipeSpec) (bool, string) {
 	counts := make(map[string]int)
+	seenUnique := make(map[int]bool)
+	countPool := func(pool []items.Item) {
+		for _, item := range pool {
+			tag := componentTagOf(item)
+			if tag == "" {
+				continue
+			}
+			if item.GetSpec().MaterialTier == items.MaterialTierUnique {
+				if seenUnique[item.ItemId] {
+					continue
+				}
+				seenUnique[item.ItemId] = true
+			}
+			counts[tag]++
+		}
+	}
 	// Count from component bag first
-	for _, item := range componentInv {
-		if tag := componentTagOf(item); tag != "" {
-			counts[tag]++
-		}
-	}
+	countPool(componentInv)
 	// Then from backpack
-	for _, item := range inv {
-		if tag := componentTagOf(item); tag != "" {
-			counts[tag]++
-		}
-	}
+	countPool(inv)
 	for _, ing := range recipe.Ingredients {
 		if counts[ing.ItemTag] < ing.Quantity {
 			return false, ing.ItemTag
@@ -326,8 +372,9 @@ type ingredientPick struct {
 // have been deciding by accident.
 func selectIngredientPicks(inv []items.Item, componentInv []items.Item, recipe *RecipeSpec) []ingredientPick {
 	type candidate struct {
-		pick ingredientPick
-		tier int
+		pick   ingredientPick
+		tier   int
+		itemId int
 	}
 
 	byTag := map[string][]candidate{}
@@ -338,8 +385,9 @@ func selectIngredientPicks(inv []items.Item, componentInv []items.Item, recipe *
 				continue
 			}
 			byTag[tag] = append(byTag[tag], candidate{
-				pick: ingredientPick{fromComponent: fromComponent, index: idx},
-				tier: item.GetSpec().MaterialTier,
+				pick:   ingredientPick{fromComponent: fromComponent, index: idx},
+				tier:   item.GetSpec().MaterialTier,
+				itemId: item.ItemId,
 			})
 		}
 	}
@@ -347,13 +395,30 @@ func selectIngredientPicks(inv []items.Item, componentInv []items.Item, recipe *
 	add(inv, false)
 
 	picks := make([]ingredientPick, 0, len(recipe.Ingredients))
+	usedPicks := map[ingredientPick]bool{}
+	usedUniqueItemIds := map[int]bool{}
 	for _, ing := range recipe.Ingredients {
 		cands := byTag[ing.ItemTag]
 		// Stable sort: preserves the component-bag-then-backpack, inventory-order
 		// sequence built above for everything the tier does not separate.
 		sort.SliceStable(cands, func(a, b int) bool { return cands[a].tier < cands[b].tier })
-		for n := 0; n < ing.Quantity && n < len(cands); n++ {
-			picks = append(picks, cands[n].pick)
+		picked := 0
+		for _, c := range cands {
+			if picked >= ing.Quantity {
+				break
+			}
+			if usedPicks[c.pick] {
+				continue
+			}
+			if c.tier == items.MaterialTierUnique && usedUniqueItemIds[c.itemId] {
+				continue
+			}
+			usedPicks[c.pick] = true
+			if c.tier == items.MaterialTierUnique {
+				usedUniqueItemIds[c.itemId] = true
+			}
+			picks = append(picks, c.pick)
+			picked++
 		}
 	}
 	return picks
@@ -426,19 +491,29 @@ func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.I
 	for _, ing := range recipe.Ingredients {
 		shortfall[ing.ItemTag] = ing.Quantity
 	}
-	for _, it := range componentInv {
-		if t := componentTagOf(it); shortfall[t] > 0 {
-			shortfall[t]--
+	usedUniqueIds := make(map[int]bool)
+	tryCount := func(it items.Item) bool {
+		t := componentTagOf(it)
+		if shortfall[t] <= 0 {
+			return false
 		}
+		if it.GetSpec().MaterialTier == items.MaterialTierUnique {
+			if usedUniqueIds[it.ItemId] {
+				return false
+			}
+			usedUniqueIds[it.ItemId] = true
+		}
+		shortfall[t]--
+		return true
+	}
+	for _, it := range componentInv {
+		tryCount(it)
 	}
 	for _, it := range inv {
-		if t := componentTagOf(it); shortfall[t] > 0 {
-			shortfall[t]--
-		}
+		tryCount(it)
 	}
 	pull := []items.Item{}
 	for _, it := range storage {
-		t := componentTagOf(it)
 		// Owner 2026-12-10: for a require_own_components recipe the pull
 		// skips other crafters' components, so it takes the crafter's own or
 		// reports what is missing. Only storage is filtered; a foreign part
@@ -447,9 +522,8 @@ func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.I
 		if recipe.RequireOwnComponents && isForeignCraftedComponent(it, crafterName) {
 			continue
 		}
-		if shortfall[t] > 0 {
+		if tryCount(it) {
 			pull = append(pull, it)
-			shortfall[t]--
 		}
 	}
 	return pull, shortfall

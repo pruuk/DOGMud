@@ -1,6 +1,8 @@
 package mobs
 
 import (
+	"time"
+
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/gametime"
@@ -452,8 +454,19 @@ func pickSelfGearRecipe(mob *Mob, recipeIds []string, shopInv *shops.ShopInvento
 		// actually equips). Stock caps silently in AddStockAtRound; the
 		// craft message still fires, ingredients are still consumed, but
 		// nothing visible appears. Mirrors EvaluateCraftOptions:160.
-		if entry := shopInv.GetStock(recipe.Output.ItemId); entry != nil && entry.Current >= entry.MaxStock {
+		affixedCount := 0
+		for _, a := range shopInv.AffixedStock {
+			if a.Item.ItemId == recipe.Output.ItemId {
+				affixedCount++
+			}
+		}
+		if entry := shopInv.GetStock(recipe.Output.ItemId); entry != nil && entry.Current+affixedCount >= entry.MaxStock {
 			continue
+		}
+		if recipe.Stage != crafting.StageLegacy {
+			if capLimit := int(configs.GetBalanceConfig().ShopAffixedStockCap); capLimit > 0 && affixedCount >= capLimit {
+				continue
+			}
 		}
 
 		// Check materials are available (backpack for legacy; shopInv for shop path)
@@ -486,16 +499,39 @@ func executeCraft(mob *Mob, recipe *crafting.RecipeSpec, shopInv *shops.ShopInve
 	// Both now ask the same question of the same slice, and only stocked items
 	// can be named. The consumed tiers are collected so difficulty can read the
 	// materials actually spent rather than assuming neutral.
-	consumed := make([]items.Item, 0, len(recipe.Ingredients))
+	type stockDeduction struct {
+		itemId int
+		qty    int
+	}
+	planned := make([]items.Item, 0, len(recipe.Ingredients))
+	deductions := make([]stockDeduction, 0, len(recipe.Ingredients))
 	for _, ing := range recipe.Ingredients {
 		spec := shops.FindStockedIngredient(shopInv, ing.ItemTag)
 		if spec == nil {
 			continue
 		}
-		removed := shopInv.RemoveStockAtRound(spec.ItemId, ing.Quantity, round)
+		deductions = append(deductions, stockDeduction{itemId: spec.ItemId, qty: ing.Quantity})
+		for range ing.Quantity {
+			planned = append(planned, items.New(spec.ItemId))
+		}
+	}
+	if err := crafting.ValidateConsumedUniqueMaterials(planned); err != nil {
+		mudlog.Warn("executeCraft Unique material guard", "mob", mob.Character.Name, "recipe", recipe.RecipeId, "error", err)
+		return &CraftResult{
+			RecipeName:   recipe.Name,
+			RecipeId:     recipe.RecipeId,
+			OutputItemId: recipe.Output.ItemId,
+			SkillMinimum: recipe.SkillMinimum,
+			MobName:      mob.Character.Name,
+			Zone:         mob.Character.Zone,
+		}
+	}
+	consumed := make([]items.Item, 0, len(planned))
+	for _, d := range deductions {
+		removed := shopInv.RemoveStockAtRound(d.itemId, d.qty, round)
 		shopInv.ConsumedByCrafterCount += removed
 		for range removed {
-			consumed = append(consumed, items.Item{ItemId: spec.ItemId, Spec: spec})
+			consumed = append(consumed, items.New(d.itemId))
 		}
 	}
 
@@ -539,22 +575,55 @@ func executeCraft(mob *Mob, recipe *crafting.RecipeSpec, shopInv *shops.ShopInve
 	// Recipe skill_minimum now does its work in DISCOVERY -- it gates which
 	// recipes a crafter can learn and shades which one a discovery roll draws --
 	// rather than making hard recipes train faster to make.
-	craftWon := crafting.RunCraftContest(craftScore, craftDiff).Success
-	mob.Character.AwardResolved(0, craftWon, mob.Character.CandidateFor(recipe.Skill))
+	contestRes := crafting.RunCraftContest(craftScore, craftDiff)
+	salvageScore := crafting.CraftScore(
+		float64(mob.Character.GetStatValue(skills.GetSkillPrimaryStat(string(skills.Salvage)))),
+		mob.Character.GetSkillLevel(skills.Salvage)) * messaging.SightMult(&mob.Character, room)
+	compRes, err := crafting.CompleteCraft(crafting.CraftCompletionRequest{
+		Recipe:        recipe,
+		CraftSkill:    mob.Character.CraftQualityLevel(skillLevel),
+		MakerName:     mob.Character.Name,
+		CraftedRound:  round,
+		ConsumedItems: consumed,
+		ContestResult: contestRes,
+		HasContest:    true,
+		SalvageScore:  salvageScore,
+		SalvageDiff:   craftDiff,
+	})
+	if err != nil {
+		mudlog.Warn("executeCraft CompleteCraft", "mob", mob.Character.Name, "recipe", recipe.RecipeId, "error", err)
+		return result
+	}
 
-	if craftWon {
+	mob.Character.AwardResolved(0, compRes.Succeeded, mob.Character.CandidateFor(recipe.Skill))
+
+	capLimit := int(configs.GetBalanceConfig().ShopAffixedStockCap)
+	if compRes.Succeeded {
 		result.Success = true
-		if recipe.Output.ItemId > 0 {
-			// All crafts land in shop stock — including gear-upgrade
-			// crafts. The Priority-1 selector (pickSelfGearRecipe)
-			// still fires preferentially for player-relevant gear even
-			// when narrowly unprofitable, ensuring shopkeepers stock
-			// daggers/bucklers/etc.; routing those to the shop instead
-			// of the mob's backpack makes them buyable. Round-aware so
-			// refill events fire when previously-depleted output slots
-			// are restocked by a craft (Kerra TtR scoring).
-			for i := 0; i < recipe.Output.Quantity; i++ {
-				shopInv.AddStockAtRound(recipe.Output.ItemId, 1, round)
+		if recipe.Stage == crafting.StageLegacy {
+			for _, out := range compRes.Outputs {
+				if out.ItemId > 0 {
+					shopInv.AddStockAtRound(out.ItemId, 1, round)
+				}
+			}
+		} else {
+			now := shops.ShelfNow()
+			for _, out := range compRes.Outputs {
+				if out.ItemId > 0 {
+					shopInv.AddAffixedStock(out, out.EffectiveValue(), capLimit, time.Time{}, now)
+				}
+			}
+		}
+	} else if len(compRes.Salvaged) > 0 {
+		now := shops.ShelfNow()
+		for _, salv := range compRes.Salvaged {
+			if salv.ItemId <= 0 {
+				continue
+			}
+			if salv.CraftedData != nil || salv.Affixed {
+				shopInv.AddAffixedStock(salv, salv.EffectiveValue(), capLimit, time.Time{}, now)
+			} else {
+				shopInv.AddStockAtRound(salv.ItemId, 1, round)
 			}
 		}
 	}
@@ -607,14 +676,41 @@ func executeCraftLegacy(mob *Mob, recipe *crafting.RecipeSpec, room messaging.Ro
 	// executeCraft above for where the recipe-difficulty bonus went (U10b-3
 	// moved it to discovery). Ingredients are consumed regardless of success
 	// (just above), so a failed craft already cost the crafter materials.
-	craftWon := crafting.RunCraftContest(craftScore, craftDiff).Success
-	mob.Character.AwardResolved(0, craftWon, mob.Character.CandidateFor(recipe.Skill))
+	contestRes := crafting.RunCraftContest(craftScore, craftDiff)
+	salvageScore := crafting.CraftScore(
+		float64(mob.Character.GetStatValue(skills.GetSkillPrimaryStat(string(skills.Salvage)))),
+		mob.Character.GetSkillLevel(skills.Salvage)) * messaging.SightMult(&mob.Character, room)
+	compRes, err := crafting.CompleteCraft(crafting.CraftCompletionRequest{
+		Recipe:        recipe,
+		CraftSkill:    mob.Character.CraftQualityLevel(skillLevel),
+		MakerName:     mob.Character.Name,
+		CraftedRound:  util.GetRoundCount(),
+		ConsumedItems: consumed,
+		ContestResult: contestRes,
+		HasContest:    true,
+		SalvageScore:  salvageScore,
+		SalvageDiff:   craftDiff,
+	})
+	if err != nil {
+		mudlog.Warn("executeCraftLegacy CompleteCraft", "mob", mob.Character.Name, "recipe", recipe.RecipeId, "error", err)
+		return result
+	}
 
-	if craftWon {
+	mob.Character.AwardResolved(0, compRes.Succeeded, mob.Character.CandidateFor(recipe.Skill))
+
+	if compRes.Succeeded {
 		result.Success = true
-		if recipe.Output.ItemId > 0 {
-			for i := 0; i < recipe.Output.Quantity; i++ {
-				mob.Character.Shop.StockItem(recipe.Output.ItemId)
+		for _, out := range compRes.Outputs {
+			if out.ItemId > 0 {
+				mob.Character.Shop.StockItem(out.ItemId)
+			}
+		}
+	} else {
+		for _, salv := range compRes.Salvaged {
+			if salv.ItemId > 0 {
+				if !mob.Character.StoreItem(salv) {
+					mudlog.Warn("executeCraftLegacy salvage store refused", "mob", mob.Character.Name, "itemId", salv.ItemId)
+				}
 			}
 		}
 	}

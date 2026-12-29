@@ -160,7 +160,7 @@ var floorAddSites = map[string]removeSite{
 	"internal/actions/steal.go|takeFromMob":                          {removeNotALeave, 2, "loot from a theft, too heavy for the thief: involuntary for the mob"},
 	"internal/behaviortree/actions_room.go|actSpawnItemInRoom":       {removeNotALeave, 1, "a tree spawns an item"},
 	"internal/hooks/Death_MobLoot.go|dropMobLootAndSetCorpse":        {removeNotALeave, 1, "a dead mob's loot: involuntary; a companion's quest copy keeps its mark"},
-	"internal/hooks/NewRound_MobRoundTick.go|tickMobCrafting":        {removeNotALeave, 1, "an NPC crafter's output"},
+	"internal/hooks/NewRound_MobRoundTick.go|tickMobCrafting":        {removeNotALeave, 2, "an NPC crafter's output or failed-craft salvaged items"},
 	"internal/hooks/combat_shared_helpers.go|tryWeaponBreak":         {removeNotALeave, 1, "the broken replacement item, new"},
 	"internal/hooks/mob_equip_best_floor_item.go|EquipBestFloorItem": {removeNotALeave, 1, "a mob's floor pickup put back"},
 	"internal/questengine/bridge.go|GameBridge.SpawnItem":            {removeNotALeave, 1, "a quest spawns an item"},

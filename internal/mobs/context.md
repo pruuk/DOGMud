@@ -596,9 +596,16 @@ nil for unity, never a typed-nil `*rooms.Room`.
 3. Restock materials: add items from `CrafterRestockMaterials` to mob's backpack
 4. Pick eligible recipe: filter `CrafterRecipeIds` by skill match, skill minimum,
    and available ingredients; pick one at random
-5. Roll success via `crafting.RunCraftContest(skillLevel, recipe.SkillMinimum)`
+5. Roll success via `crafting.RunCraftContest` and resolve via
+   `crafting.CompleteCraft` (CE-1 Stage 5)
 6. Consume ingredients regardless of outcome
-7. On success: `Shop.StockItem(output.ItemId)` + `OnSkillUse()` for progression
+7. On success: legacy recipes (`Stage == ""`) stock template `ItemId` via
+   `AddStockAtRound` (or `Shop.StockItem` on legacy backpack path); staged
+   recipes (`Stage != ""`) stock produced per-instance items in
+   `ShopInventory.AffixedStock` (priced at `EffectiveValue()`, capped by
+   `ShopAffixedStockCap`). On staged failure, `res.Salvaged` returns plain
+   materials to template stock (`AddStockAtRound`) and salvaged components
+   (`CraftedData != nil || Affixed`) to `AffixedStock`.
 8. Return `CraftResult` struct for the caller (hook) to emit room messages and
    world events
 

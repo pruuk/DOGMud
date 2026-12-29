@@ -4,10 +4,34 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/dice"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
+
+const (
+	// defaultMinDamageMultiplier is the fallback lower clamp for weapon
+	// DamageMultiplier during negative value-budget subtraction.
+	defaultMinDamageMultiplier = 0.50
+	// defaultMinSpellDamageMultiplier is the fallback lower clamp for caster
+	// SpellDamageMultiplier during negative value-budget subtraction.
+	defaultMinSpellDamageMultiplier = 0.50
+	// defaultMaxStatPenalty is the fallback lower clamp for any StatMods entry
+	// during negative value-budget subtraction.
+	defaultMaxStatPenalty = -5
+)
+
+// ValueStatOptions configures stat-budget rolling in ApplyValueStats.
+// Unset clamp fields fall back to safe defaults (0.50 for damage multipliers,
+// -5 for per-stat penalties).
+type ValueStatOptions struct {
+	Scalar                   float64
+	StatBiases               map[string]float64
+	MinDamageMultiplier      float64 // defaults to 0.50 if <= 0
+	MinSpellDamageMultiplier float64 // defaults to 0.50 if <= 0
+	MaxStatPenalty           int     // defaults to -5 if >= 0
+}
 
 // BonusCategory controls which item types a bonus applies to.
 type BonusCategory string
@@ -60,6 +84,40 @@ func CalcLootBudget(goldPaid int, scalar float64) int {
 	return int(math.Floor(scalar * math.Sqrt(float64(goldPaid))))
 }
 
+// CalcValueBudgetDelta computes the continuous, cliff-free affix point budget
+// delta between finalValue and baseValue using CalcLootBudget.
+// It returns 0 when finalValue == baseValue, positive points when
+// finalValue > baseValue, and symmetric negative points when
+// finalValue < baseValue.
+func CalcValueBudgetDelta(finalValue, baseValue int, scalar float64) int {
+	return CalcLootBudget(finalValue, scalar) - CalcLootBudget(baseValue, scalar)
+}
+
+// isGearType reports whether t is a combat gear slot (weapon, armor, shield,
+// or jewelry) eligible for affix stat rolling in ApplyValueStats.
+func isGearType(t ItemType) bool {
+	switch t {
+	case Weapon, Offhand, Head, Neck, Body, Belt, Gloves, Ring, Wrist, Back, Shoulders, Legs, Feet, Tail:
+		return true
+	default:
+		return false
+	}
+}
+
+// cloneItemSpec returns a shallow copy of baseSpec with a freshly allocated
+// StatMods map so mutations never alias template data.
+func cloneItemSpec(baseSpec ItemSpec) ItemSpec {
+	specCopy := baseSpec
+	if specCopy.StatMods != nil {
+		newMods := make(map[string]int, len(specCopy.StatMods))
+		maps.Copy(newMods, specCopy.StatMods)
+		specCopy.StatMods = newMods
+	} else {
+		specCopy.StatMods = make(map[string]int)
+	}
+	return specCopy
+}
+
 // GetEligibleBonuses returns the bonus types that are valid for the given
 // item classification. CategoryAny bonuses always appear.
 func GetEligibleBonuses(isWeapon bool, isCasterWeapon bool) []BonusType {
@@ -98,15 +156,7 @@ func GenerateAffixedItem(baseItemId int, goldPaid int, scalar float64, goldPerPo
 	// Fetch and copy the base spec so that our Spec field is a full snapshot —
 	// GetSpec() returns *i.Spec when non-nil, completely replacing the base.
 	baseSpec := item.GetSpec()
-	specCopy := baseSpec
-	// Ensure the StatMods map is freshly allocated so we don't mutate shared data.
-	if specCopy.StatMods != nil {
-		newMods := make(map[string]int, len(specCopy.StatMods))
-		maps.Copy(newMods, specCopy.StatMods)
-		specCopy.StatMods = newMods
-	} else {
-		specCopy.StatMods = make(map[string]int)
-	}
+	specCopy := cloneItemSpec(baseSpec)
 
 	// Calculate raw budget then roll gaussian variance around it.
 	rawBudget := CalcLootBudget(goldPaid, scalar)
@@ -128,34 +178,112 @@ func GenerateAffixedItem(baseItemId int, goldPaid int, scalar float64, goldPerPo
 		return item
 	}
 
-	// Build weighted selection table. Base weights favor the item's
-	// primary role: weapons prefer damage, armor prefers mitigation.
-	// The snowball mechanic increases a bonus's weight each time it's
-	// picked, creating focused items instead of thin spreads.
-	weights := make(map[string]int, len(eligible))
-	for _, b := range eligible {
-		switch b.Category {
-		case CategoryWeapon, CategoryWeaponCaster:
-			weights[b.Name] = 5 // damage mult heavily favored on weapons
-		case CategoryArmor:
-			weights[b.Name] = 5 // mitigations heavily favored on armor
-		case CategoryAny:
-			if len(b.Name) > 6 && b.Name[:6] == "skill_" {
-				weights[b.Name] = 1 // skills rare
-			} else {
-				weights[b.Name] = 2 // stats moderate
-			}
+	applyPositiveBonuses(&specCopy, eligible, rolledBudget, nil)
+
+	// Value scales with the affix power added (Stage 1: shops-trade-affixed-gear).
+	specCopy.Value = AffixValue(specCopy, baseSpec, goldPerPoint)
+
+	item.Spec = &specCopy
+	item.Affixed = true
+
+	// Set display prefix based on dominant bonus type.
+	prefix := getAffixPrefix(&specCopy, &baseSpec)
+	item.Adjectives = append(item.Adjectives, prefix)
+
+	return item
+}
+
+// ApplyValueStats applies value-driven stat scaling to baseItem using the
+// continuous budget delta between finalValue and baseItem's base value.
+// Non-gear items (consumables, scrolls, components, etc.) skip gear affix
+// rolling while still receiving a cloned per-instance Spec with Value stamped.
+func ApplyValueStats(baseItem Item, finalValue int, opts ValueStatOptions) Item {
+	baseSpec := baseItem.GetSpec()
+	specCopy := cloneItemSpec(baseSpec)
+
+	if !specCopy.Worthless {
+		specCopy.Value = max(finalValue, 1)
+	}
+
+	if !isGearType(baseSpec.Type) {
+		baseItem.Spec = &specCopy
+		return baseItem
+	}
+
+	budget := CalcValueBudgetDelta(finalValue, baseSpec.Value, opts.Scalar)
+	if budget != 0 {
+		isWeapon := baseSpec.Type == Weapon
+		isCasterWeapon := isWeapon && (baseSpec.Subtype == Wand ||
+			baseSpec.Subtype == Sceptre ||
+			baseSpec.Subtype == Staff)
+		eligible := GetEligibleBonuses(isWeapon, isCasterWeapon)
+
+		if budget > 0 {
+			applyPositiveBonuses(&specCopy, eligible, budget, opts.StatBiases)
+		} else {
+			applyNegativeBonuses(&specCopy, eligible, -budget, opts)
 		}
 	}
 
-	// Spend the budget one purchase at a time with weighted selection.
-	budget := rolledBudget
-	for budget > 0 {
-		// Collect affordable candidates and their weights.
-		type weightedCandidate struct {
-			bonus  BonusType
-			weight int
+	baseItem.Spec = &specCopy
+	return baseItem
+}
+
+// buildBonusWeights constructs the initial selection weight table for eligible
+// bonuses. Weapons favor damage, armor favors mitigation, and optional
+// statBiases multiply matching stat/skill/bonus weights.
+func buildBonusWeights(eligible []BonusType, statBiases map[string]float64) map[string]int {
+	weights := make(map[string]int, len(eligible))
+	for _, b := range eligible {
+		w := 1
+		switch b.Category {
+		case CategoryWeapon, CategoryWeaponCaster:
+			w = 5 // damage mult heavily favored on weapons
+		case CategoryArmor:
+			w = 5 // mitigations heavily favored on armor
+		case CategoryAny:
+			if strings.HasPrefix(b.Name, "skill_") {
+				w = 1 // skills rare
+			} else {
+				w = 2 // stats moderate
+			}
 		}
+
+		if len(statBiases) > 0 {
+			mult := 0.0
+			if m, ok := statBiases[b.Name]; ok && m > 0 {
+				mult = m
+			} else if key, ok := bonusStatKey(b.Name); ok {
+				if m, ok := statBiases[key]; ok && m > 0 {
+					mult = m
+				}
+			}
+			if mult > 0 {
+				w = max(int(math.Round(float64(w)*mult)), 1)
+			}
+		}
+
+		weights[b.Name] = w
+	}
+	return weights
+}
+
+// applyPositiveBonuses spends budget points on spec using weighted random
+// selection from eligible bonuses, snowballing chosen weights and applying
+// optional statBiases.
+func applyPositiveBonuses(spec *ItemSpec, eligible []BonusType, budget int, statBiases map[string]float64) {
+	if budget <= 0 || len(eligible) == 0 {
+		return
+	}
+
+	weights := buildBonusWeights(eligible, statBiases)
+
+	type weightedCandidate struct {
+		bonus  BonusType
+		weight int
+	}
+
+	for budget > 0 {
 		candidates := make([]weightedCandidate, 0, len(eligible))
 		totalWeight := 0
 		for _, b := range eligible {
@@ -169,7 +297,6 @@ func GenerateAffixedItem(baseItemId int, goldPaid int, scalar float64, goldPerPo
 			break
 		}
 
-		// Weighted random selection.
 		roll := util.Rand(totalWeight)
 		var chosen BonusType
 		for _, wc := range candidates {
@@ -181,23 +308,140 @@ func GenerateAffixedItem(baseItemId int, goldPaid int, scalar float64, goldPerPo
 		}
 
 		budget -= chosen.Cost
-		applyBonus(&specCopy, chosen.Name)
-
-		// Snowball: increase weight of chosen bonus for next iteration.
+		applyBonus(spec, chosen.Name)
 		weights[chosen.Name]++
 	}
+}
 
-	// Value scales with the affix power added (Stage 1: shops-trade-affixed-gear).
-	specCopy.Value = AffixValue(specCopy, baseSpec, goldPerPoint)
+// applyNegativeBonuses subtracts up to shortfall budget points from eligible
+// fields on spec while enforcing safety clamps from opts.
+func applyNegativeBonuses(spec *ItemSpec, eligible []BonusType, shortfall int, opts ValueStatOptions) {
+	if shortfall <= 0 || len(eligible) == 0 {
+		return
+	}
 
-	item.Spec = &specCopy
-	item.Affixed = true
+	minDM := opts.MinDamageMultiplier
+	if minDM <= 0 {
+		minDM = defaultMinDamageMultiplier
+	}
+	minSpellDM := opts.MinSpellDamageMultiplier
+	if minSpellDM <= 0 {
+		minSpellDM = defaultMinSpellDamageMultiplier
+	}
+	maxStatPen := opts.MaxStatPenalty
+	if maxStatPen >= 0 {
+		maxStatPen = defaultMaxStatPenalty
+	}
 
-	// Set display prefix based on dominant bonus type.
-	prefix := getAffixPrefix(&specCopy, &baseSpec)
-	item.Adjectives = append(item.Adjectives, prefix)
+	weights := buildBonusWeights(eligible, nil)
 
-	return item
+	type weightedCandidate struct {
+		bonus  BonusType
+		weight int
+	}
+
+	for shortfall > 0 {
+		candidates := make([]weightedCandidate, 0, len(eligible))
+		totalWeight := 0
+		for _, b := range eligible {
+			if b.Cost <= shortfall && canSubtractBonus(spec, b.Name, minDM, minSpellDM, maxStatPen) {
+				w := max(weights[b.Name], 1)
+				candidates = append(candidates, weightedCandidate{b, w})
+				totalWeight += w
+			}
+		}
+		if len(candidates) == 0 || totalWeight == 0 {
+			break
+		}
+
+		roll := util.Rand(totalWeight)
+		var chosen BonusType
+		for _, wc := range candidates {
+			roll -= wc.weight
+			if roll < 0 {
+				chosen = wc.bonus
+				break
+			}
+		}
+
+		shortfall -= chosen.Cost
+		subtractBonus(spec, chosen.Name, minDM, minSpellDM, maxStatPen)
+		weights[chosen.Name]++
+	}
+}
+
+// bonusStatKey strips the "stat_" or "skill_" prefix from a bonus name and
+// returns the underlying StatMods key.
+func bonusStatKey(bonusName string) (string, bool) {
+	if k, ok := strings.CutPrefix(bonusName, "stat_"); ok {
+		return k, true
+	}
+	if k, ok := strings.CutPrefix(bonusName, "skill_"); ok {
+		return k, true
+	}
+	return "", false
+}
+
+// roundTwoDecimals rounds v to two decimal places to avoid IEEE 754 drift
+// when stepping DamageMultiplier and SpellDamageMultiplier by 0.05.
+func roundTwoDecimals(v float64) float64 {
+	return math.Round(v*100) / 100
+}
+
+// canSubtractBonus reports whether one rank of bonusName can be subtracted
+// from spec without violating safety clamps.
+func canSubtractBonus(spec *ItemSpec, bonusName string, minDM, minSpellDM float64, maxStatPen int) bool {
+	switch bonusName {
+	case "damage_mult_phys":
+		return spec.DamageMultiplier > minDM+1e-9
+	case "damage_mult_both":
+		return spec.DamageMultiplier > minDM+1e-9 || spec.SpellDamageMultiplier > minSpellDM+1e-9
+	case "physical_mitigation":
+		return spec.PhysicalMitigation > 0
+	case "magical_mitigation":
+		return spec.MagicalMitigation > 0
+	case "conviction_mitigation":
+		return spec.ConvictionMitigation > 0
+	default:
+		if key, ok := bonusStatKey(bonusName); ok {
+			return spec.StatMods[key] > maxStatPen
+		}
+		return false
+	}
+}
+
+// subtractBonus removes one rank of bonusName from spec, clamping each field
+// to its configured safety floor.
+func subtractBonus(spec *ItemSpec, bonusName string, minDM, minSpellDM float64, maxStatPen int) {
+	switch bonusName {
+	case "damage_mult_phys":
+		spec.DamageMultiplier = max(roundTwoDecimals(spec.DamageMultiplier-0.05), minDM)
+	case "damage_mult_both":
+		if spec.DamageMultiplier > minDM+1e-9 {
+			spec.DamageMultiplier = max(roundTwoDecimals(spec.DamageMultiplier-0.05), minDM)
+		}
+		if spec.SpellDamageMultiplier > minSpellDM+1e-9 {
+			spec.SpellDamageMultiplier = max(roundTwoDecimals(spec.SpellDamageMultiplier-0.05), minSpellDM)
+		}
+	case "physical_mitigation":
+		if spec.PhysicalMitigation > 0 {
+			spec.PhysicalMitigation--
+		}
+	case "magical_mitigation":
+		if spec.MagicalMitigation > 0 {
+			spec.MagicalMitigation--
+		}
+	case "conviction_mitigation":
+		if spec.ConvictionMitigation > 0 {
+			spec.ConvictionMitigation--
+		}
+	default:
+		if key, ok := bonusStatKey(bonusName); ok {
+			if spec.StatMods[key] > maxStatPen {
+				spec.StatMods.Add(key, -1)
+			}
+		}
+	}
 }
 
 // AffixValue computes the gold value of an affixed item instance: the base

@@ -22,6 +22,9 @@ func perturb(t *testing.T, it *Item, name string) {
 	case "EnchantBaseline":
 		it.EnchantBaseline = &SpecBaseline{PhysicalMitigation: 3}
 		return
+	case "CraftedData":
+		it.CraftedData = &CraftedMeta{CraftStage: "component", RollMultiplier: 1.1, BatchSize: 1}
+		return
 	}
 	switch v.Kind() {
 	case reflect.String:
@@ -155,6 +158,7 @@ func TestSplitCopy_EveryReferenceFieldIsDecided(t *testing.T) {
 	decided := map[string]string{
 		"Adjectives":      "cloned",
 		"EnchantBaseline": "cloned, with its map and slices",
+		"CraftedData":     "cloned, with its inputs and stat biases",
 		"Spec":            "shared on purpose: a copy with its own Spec pointer would never stack",
 	}
 	typ := reflect.TypeFor[Item]()

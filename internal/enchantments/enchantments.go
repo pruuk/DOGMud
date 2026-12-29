@@ -171,6 +171,7 @@ func ApplyTier(item *items.Item, def *EnchantmentDef, tier int) {
 			src = *baseSpec
 		}
 		item.EnchantBaseline = items.CaptureSpecBaseline(src)
+		item.EnchantBaseline.PreEnchantValue = item.EffectiveValue()
 	}
 	item.EnchantBaseline.RestoreInto(&newSpec)
 
@@ -202,7 +203,9 @@ func ApplyTier(item *items.Item, def *EnchantmentDef, tier int) {
 	if newSpec.Damage.BaseDamage == 0 && newSpec.Damage.DiceRoll != "" {
 		newSpec.Damage.FormatDiceRoll()
 	}
-	newSpec.AutoCalculateValue()
+	preVal := resolvePreEnchantValue(item, baseSpec)
+	bonusPerTier := int(configs.GetBalanceConfig().EnchantValueBonusPerTier)
+	newSpec.Value = preVal + tier*bonusPerTier
 
 	item.Spec = &newSpec
 
@@ -229,6 +232,27 @@ func isEnchantAdjective(adj string, def *EnchantmentDef) bool {
 	return false
 }
 
+// resolvePreEnchantValue returns the item's pre-enchant gold value.
+// For post-CE-1 items, EnchantBaseline.PreEnchantValue is authoritative.
+// For grandfathered pre-CE-1 enchanted items (EnchantBaseline != nil with
+// PreEnchantValue == 0), it falls back to AffixValue when item.Affixed or
+// baseSpec.Value otherwise so stripping or re-tiering never zeroes Spec.Value.
+func resolvePreEnchantValue(item *items.Item, baseSpec *items.ItemSpec) int {
+	if item.EnchantBaseline != nil && item.EnchantBaseline.PreEnchantValue > 0 {
+		return item.EnchantBaseline.PreEnchantValue
+	}
+	if baseSpec == nil || baseSpec.Worthless {
+		return 0
+	}
+	if item.Affixed && item.EnchantBaseline != nil {
+		preSpec := *baseSpec
+		item.EnchantBaseline.RestoreInto(&preSpec)
+		goldPerPoint := float64(configs.GetBalanceConfig().GoldPerAffixPoint)
+		return items.AffixValue(preSpec, *baseSpec, goldPerPoint)
+	}
+	return baseSpec.Value
+}
+
 // StripEnchantment removes all enchantment data from an item, restoring it to base state.
 func StripEnchantment(item *items.Item) {
 	item.EnchantType = ""
@@ -244,7 +268,7 @@ func StripEnchantment(item *items.Item) {
 		if base := items.GetItemSpec(item.ItemId); base != nil {
 			restored := *base
 			item.EnchantBaseline.RestoreInto(&restored)
-			restored.AutoCalculateValue()
+			restored.Value = resolvePreEnchantValue(item, base)
 			item.Spec = &restored
 		} else {
 			item.Spec = nil

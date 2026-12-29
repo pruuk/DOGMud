@@ -865,6 +865,13 @@ other `CraftResult` field is unset on that path. The player's `usercommands.
 Craft` asks the same gate before its storage pull and enchanting branch, so
 neither can start work `InitiateCraft` would refuse.
 
+Immediate crafts (`TimeRounds <= 0`) in `InitiateCraft` route through
+`crafting.CompleteCraft` (CE-1 Stage 5): legacy recipes (`Stage == ""`)
+succeed unconditionally (`HasContest: false`), while staged instant recipes
+(`Stage != ""`) run `crafting.RunCraftContest`, set `CraftResult.ImmediateFailed`
+and `CraftResult.SalvagedItems` on failure (delivering salvaged returns via
+`acquire.AcquireOrDrop`), or `CraftResult.CraftError` if validation fails.
+
 ---
 
 ## Speech and emotes (sight gates 5b)

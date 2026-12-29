@@ -40,36 +40,38 @@ const (
 
 // Instance properties that may change
 type Item struct {
-	ItemId           int            `yaml:"itemid,omitempty"`
-	UUID             uuid.UUID      `yaml:"-"`                           // `yaml:"uuid,omitempty"`
-	Blob             string         `yaml:"blob,omitempty"`              // Does this item have a blob? Should be base64 encoded.
-	Uses             int            `yaml:"uses,omitempty"`              // How many uses it has left
-	Loaded           bool           `yaml:"loaded,omitempty"`            // Ranged weapons: projectile chambered/nocked
-	DropChance       int            `yaml:"dropchance,omitempty"`        // Per-instance drop chance 1-100 used by ShouldDrop. 0 = unset, use caller's defaultChance.
-	LastUsedRound    uint64         `yaml:"lastusedround,omitempty"`     // Last round this item was used
-	CraftedRound     uint64         `yaml:"crafted_round,omitempty"`     // Round when this item was crafted
-	CraftSkill       int            `yaml:"craft_skill,omitempty"`       // Crafter's skill level at craft time
-	BottleMultiplier float64        `yaml:"bottle_multiplier,omitempty"` // Aging speed from the bottle used during crafting
-	MakerName        string         `yaml:"maker_name,omitempty"`        // Cosmetic crafter attribution (skill 30+)
-	Preserved        bool           `yaml:"preserved,omitempty"`         // Held by a preserving bandolier; anywhere else it has rotted (Item.AgingAt)
-	Spec             *ItemSpec      `yaml:"overrides,omitempty"`
-	Affixed          bool           `yaml:"affixed,omitempty"`         // Instance-loot affix-scaled item (sellable + value-scaled; distinct from enchanted)
-	Uncursed         bool           `yaml:"uncursed,omitempty"`        // Is this item uncursed?
-	Enchantments     uint8          `yaml:"enchantments,omitempty"`    // Is this item enchanted?
-	Adjectives       []string       `yaml:"adjectives,omitempty"`      // Decorative text for the name of the item (e.g. "exploding")
-	EnchantTier      int            `yaml:"enchanttier,omitempty"`     // Current enchantment power tier (0+)
-	EnchantUses      int            `yaml:"enchantuses,omitempty"`     // Accumulated uses toward next tier
-	EnchantType      string         `yaml:"enchanttype,omitempty"`     // Enchantment type ID (links to enchantment def)
-	EnchantBaseline  *SpecBaseline  `yaml:"enchantbaseline,omitempty"` // Numeric spec BEFORE any enchantment; see SpecBaseline
-	ReservePool      string         `yaml:"reservepool,omitempty"`     // "health", "stamina", or "conviction"
-	StashedBy        int            `yaml:"stashedby,omitempty"`       // userid of whoever stashed this item
-	QuestGiven       bool           `yaml:"questgiven,omitempty"`      // A quest handed out this copy (acquire.AcquireItemForChar marks it); it fades when it leaves its holder. See IsQuestGiven
-	DetuneMigrated   bool           `yaml:"detunemigrated,omitempty"`  // U10d: this ranged weapon is already on the post-detune line; see detune_migration.go
-	Bauble           string         `yaml:"bauble,omitempty"`          // Bauble catalog record id (internal/baubles); the name, description, value and weight come from the catalog
-	BaubleSpot       string         `yaml:"baublespot,omitempty"`      // Where a found bauble lies in its room ("on the bookshelf"); cleared once anyone carries it
-	BaubleHousehold  int            `yaml:"baublehousehold,omitempty"` // Room id of the household a found bauble belongs to; taking it there is theft. Cleared once carried
-	BaubleLeftAt     int64          `yaml:"baubleleftat,omitempty"`    // Unix seconds a found bauble was left lying untaken; it vanishes BaubleUntakenHours later. Cleared once carried
-	tempDataStore    map[string]any // Temporary data store for this item. Not saved to disk.
+	ItemId           int             `yaml:"itemid,omitempty"`
+	UUID             uuid.UUID       `yaml:"-"`                           // `yaml:"uuid,omitempty"`
+	Blob             string          `yaml:"blob,omitempty"`              // Does this item have a blob? Should be base64 encoded.
+	Uses             int             `yaml:"uses,omitempty"`              // How many uses it has left
+	Loaded           bool            `yaml:"loaded,omitempty"`            // Ranged weapons: projectile chambered/nocked
+	DropChance       int             `yaml:"dropchance,omitempty"`        // Per-instance drop chance 1-100 used by ShouldDrop. 0 = unset, use caller's defaultChance.
+	LastUsedRound    uint64          `yaml:"lastusedround,omitempty"`     // Last round this item was used
+	CraftedRound     uint64          `yaml:"crafted_round,omitempty"`     // Round when this item was crafted
+	CraftSkill       int             `yaml:"craft_skill,omitempty"`       // Crafter's skill level at craft time
+	BottleMultiplier float64         `yaml:"bottle_multiplier,omitempty"` // Aging speed from the bottle used during crafting
+	MakerName        string          `yaml:"maker_name,omitempty"`        // Cosmetic crafter attribution (skill 30+)
+	MaterialQuality  MaterialQuality `yaml:"material_quality,omitempty"`  // Raw material grade (0=standard, 1=poor, 2=fine)
+	CraftedData      *CraftedMeta    `yaml:"crafted_data,omitempty"`      // Provenance and salvage-wear metadata for CE-1 staged crafts
+	Preserved        bool            `yaml:"preserved,omitempty"`         // Held by a preserving bandolier; anywhere else it has rotted (Item.AgingAt)
+	Spec             *ItemSpec       `yaml:"overrides,omitempty"`
+	Affixed          bool            `yaml:"affixed,omitempty"`         // Instance-loot affix-scaled item (sellable + value-scaled; distinct from enchanted)
+	Uncursed         bool            `yaml:"uncursed,omitempty"`        // Is this item uncursed?
+	Enchantments     uint8           `yaml:"enchantments,omitempty"`    // Is this item enchanted?
+	Adjectives       []string        `yaml:"adjectives,omitempty"`      // Decorative text for the name of the item (e.g. "exploding")
+	EnchantTier      int             `yaml:"enchanttier,omitempty"`     // Current enchantment power tier (0+)
+	EnchantUses      int             `yaml:"enchantuses,omitempty"`     // Accumulated uses toward next tier
+	EnchantType      string          `yaml:"enchanttype,omitempty"`     // Enchantment type ID (links to enchantment def)
+	EnchantBaseline  *SpecBaseline   `yaml:"enchantbaseline,omitempty"` // Numeric spec BEFORE any enchantment; see SpecBaseline
+	ReservePool      string          `yaml:"reservepool,omitempty"`     // "health", "stamina", or "conviction"
+	StashedBy        int             `yaml:"stashedby,omitempty"`       // userid of whoever stashed this item
+	QuestGiven       bool            `yaml:"questgiven,omitempty"`      // A quest handed out this copy (acquire.AcquireItemForChar marks it); it fades when it leaves its holder. See IsQuestGiven
+	DetuneMigrated   bool            `yaml:"detunemigrated,omitempty"`  // U10d: this ranged weapon is already on the post-detune line; see detune_migration.go
+	Bauble           string          `yaml:"bauble,omitempty"`          // Bauble catalog record id (internal/baubles); the name, description, value and weight come from the catalog
+	BaubleSpot       string          `yaml:"baublespot,omitempty"`      // Where a found bauble lies in its room ("on the bookshelf"); cleared once anyone carries it
+	BaubleHousehold  int             `yaml:"baublehousehold,omitempty"` // Room id of the household a found bauble belongs to; taking it there is theft. Cleared once carried
+	BaubleLeftAt     int64           `yaml:"baubleleftat,omitempty"`    // Unix seconds a found bauble was left lying untaken; it vanishes BaubleUntakenHours later. Cleared once carried
+	tempDataStore    map[string]any  // Temporary data store for this item. Not saved to disk.
 }
 
 // NewItemUUID mints a fresh per-instance item UUID. Used when handing an

@@ -48,6 +48,14 @@ func Craft(rest string, mob *mobs.Mob, room *rooms.Room) (bool, error) {
 		// Mob lacks materials; no-op
 		return true, nil
 
+	case result.ImmediateFailed:
+		actor := actions.NewMobActorInRoom(mob, room)
+		actions.NarrateCraftPhase(actor, result.Recipe, crafting.PhaseStart, room)
+		actions.NarrateCraftPhase(actor, result.Recipe, crafting.PhaseFailure, room)
+		mob.Character.AwardResolved(0, false,
+			mob.Character.CandidateFor(result.SkillName))
+		return true, nil
+
 	case result.ImmediateComplete:
 		actor := actions.NewMobActorInRoom(mob, room)
 		actions.NarrateCraftPhase(actor, result.Recipe, crafting.PhaseStart, room)

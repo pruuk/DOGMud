@@ -17,13 +17,13 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/goals"
-	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/justice"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
 	"github.com/GoMudEngine/GoMud/internal/mutations"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
+	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/species"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/activity"
@@ -608,43 +608,57 @@ func tickMobCrafting(mob *mobs.Mob) {
 	craftScore *= messaging.SightMult(&mob.Character, combat.SightRoom(rooms.LoadRoom(mob.Character.RoomId)))
 	craftDiff := crafting.CraftDifficulty(
 		recipe.SkillMinimum, crafting.DearestMaterialTier(consumed))
-	won := crafting.RunCraftContest(craftScore, craftDiff).Success
+	contestRes := crafting.RunCraftContest(craftScore, craftDiff)
+
+	salvageScore := crafting.CraftScore(
+		float64(mob.Character.GetStatValue(skills.GetSkillPrimaryStat(string(skills.Salvage)))),
+		mob.Character.GetSkillLevel(skills.Salvage))
+	compRes, err := crafting.CompleteCraft(crafting.CraftCompletionRequest{
+		Recipe:        recipe,
+		CraftSkill:    mob.Character.CraftQualityLevel(sl),
+		MakerName:     mob.Character.Name,
+		CraftedRound:  util.GetRoundCount(),
+		ConsumedItems: consumed,
+		ContestResult: contestRes,
+		HasContest:    true,
+		SalvageScore:  salvageScore,
+		SalvageDiff:   craftDiff,
+	})
+	if err != nil {
+		mudlog.Warn("tickMobCrafting", "mob", mob.Character.Name, "recipe", recipe.RecipeId, "error", err)
+		return
+	}
 
 	// U10b-1 Task 16: above the branch, so a failed mob craft trains at
 	// ProgressionFailureFraction rather than nothing.
-	//
-	// U10b-3: the recipe-difficulty multiplier is gone. skill_minimum decides
-	// what a crafter can DISCOVER (crafting.GetEligibleRecipes has gated on it
-	// all along) and biases which recipe a discovery roll draws; it no longer
-	// makes hard recipes train faster to make. With no bonus left, plain
-	// AwardResolved is correct here.
-	mob.Character.AwardResolved(0, won,
+	mob.Character.AwardResolved(0, compRes.Succeeded,
 		mob.Character.CandidateFor(recipe.Skill))
 
-	if won {
-		mob.Character.Items, mob.Character.ComponentItems =
-			crafting.ConsumeIngredients(
-				mob.Character.Items,
-				mob.Character.ComponentItems,
-				recipe)
-		newItem := items.New(recipe.Output.ItemId)
-		if !mob.Character.StoreItem(newItem) && newItem.ItemId > 0 {
-			// Too much to carry: the made item falls at the crafter's
-			// feet rather than vanishing (#696).
-			if room := rooms.LoadRoom(mob.Character.RoomId); room != nil {
-				room.AddItem(newItem, false)
+	mob.Character.Items, mob.Character.ComponentItems =
+		crafting.ConsumeIngredients(
+			mob.Character.Items,
+			mob.Character.ComponentItems,
+			recipe)
+
+	room := rooms.LoadRoom(mob.Character.RoomId)
+	if compRes.Succeeded {
+		for _, out := range compRes.Outputs {
+			if !mob.Character.StoreItem(out) && out.ItemId > 0 && room != nil {
+				// Too much to carry: the made item falls at the crafter's
+				// feet rather than vanishing (#696).
+				room.AddItem(out, false)
 			}
 		}
-		if room := rooms.LoadRoom(mob.Character.RoomId); room != nil {
+		if room != nil {
 			actions.NarrateCraftPhase(actions.NewMobActorInRoom(mob, room), recipe, crafting.PhaseSuccess, room)
 		}
 	} else {
-		mob.Character.Items, mob.Character.ComponentItems =
-			crafting.ConsumeIngredients(
-				mob.Character.Items,
-				mob.Character.ComponentItems,
-				recipe)
-		if room := rooms.LoadRoom(mob.Character.RoomId); room != nil {
+		for _, salv := range compRes.Salvaged {
+			if !mob.Character.StoreItem(salv) && salv.ItemId > 0 && room != nil {
+				room.AddItem(salv, false)
+			}
+		}
+		if room != nil {
 			actions.NarrateCraftPhase(actions.NewMobActorInRoom(mob, room), recipe, crafting.PhaseFailure, room)
 		}
 	}

@@ -1630,9 +1630,6 @@ Balance:
     enchanting: 1.56
 
   # ── SALVAGE ────────────────────────────────────────────────────────────────
-  SalvageMinChance: 0.15      # Per-ingredient recovery chance at skill 1
-  SalvageMaxChance: 0.85      # Hard cap on per-ingredient chance
-  SalvageSoftCap: 50          # Skill level where curve flattens
   SalvageGoldPerRound: 10     # Ingredient gold value per salvage round
   SalvageMaxRounds: 5         # Maximum salvage duration
 
@@ -1974,15 +1971,6 @@ Balance:
   StatRollMax: 115.0             # Hard ceiling (no stat above this)
   StartingHealth: 10             # HP assigned at creation (before stat-based HealthMax)
 
-  # ── CRAFTING ────────────────────────────────────────────────────────────────
-  # Formula: chance = clamp(Base + (skillLevel - recipeMinimum) × BonusPerLevel, Min, Max)
-  # Example: skill 5, recipe min 3, base 50, bonus 5:
-  #   chance = clamp(50 + (5-3)×5, 5, 95) = 60%
-  CraftingBaseSuccessChance: 50  # % chance before skill adjustment
-  CraftingSkillBonusPerLevel: 5  # +% per skill level above recipe minimum
-  CraftingMinSuccessChance: 5    # Floor — never below this %
-  CraftingMaxSuccessChance: 95   # Ceiling — never above this %
-
   # ── CRAFT DIFFICULTY (U10b-1b) ────────────────────────────────────────────
   # Craft is an ordinary contest. The crafter scores
   #   primaryStat + craftSkill × SkillWeight
@@ -1993,20 +1981,19 @@ Balance:
   # alchemy/cooking/enchanting perception, tailoring/jewelcrafting dexterity.
   #
   # CraftBaseDifficulty is 100 because 100 is the human stat baseline, so a
-  # baseline crafter holding exactly the recipe minimum is a coin flip. That
-  # reproduces CraftingBaseSuccessChance above with no special case.
+  # baseline crafter holding exactly the recipe minimum is a coin flip.
   CraftBaseDifficulty: 100
   CraftSkillMinWeight: 5
 
-  # The mercy band, replacing the Min/Max clamps above and the salvage pair.
+  # The mercy band, replacing the retired crafting and salvage percentage clamps.
   # Both clamps are symmetric about 50%, so each is exactly a contest floor.
   #
   # Do NOT set either to 0. A 0 floor deletes the band rather than disabling a
   # nicety, and uncapped salvage is the dangerous half: at salvage skill 50 the
   # craft-then-salvage loop would retain about 99.9% of materials against 80.75%
   # today, roughly a 250x cut to the crafting material sink.
-  # Material tier band. items.MaterialTierMultiplier spreads the five authored
-  # buckets evenly between these: 0.95 / 0.975 / 1.0 / 1.025 / 1.05.
+  # Material tier band. items.MaterialTierMultiplier spreads the authored
+  # buckets evenly between these: 0.95 to 1.05.
   #
   # Narrowed from 0.75-1.25 on 2026-08-28. The tier term is SCALE-INVARIANT, so
   # it shifts every recipe by the same amount regardless of skill or stat. At the
@@ -2019,6 +2006,24 @@ Balance:
 
   CraftFloor: 0.05
   SalvageFloor: 0.15
+
+  # ── CRAFTING VALUATION & OUTCOME CURVES (CE-1) ────────────────────────────
+  MaterialQualityPoorMult: 0.85        # Value multiplier for poor-quality raw materials
+  MaterialQualityFineMult: 1.15        # Value multiplier for fine-quality raw materials
+  CraftComponentFloor: 0.50            # Min multiplier before component/single craft fails
+  CraftComponentCeiling100: 1.50       # Asymptotic multiplier ceiling at skill 100 (component/single)
+  CraftComponentGain125: 0.05          # Fractional ceiling gain from skill 100 to 125 (component/single)
+  CraftAssemblyFloor: 0.75             # Min multiplier before assembly/capstone craft fails
+  CraftAssemblyCeiling100: 1.25        # Asymptotic multiplier ceiling at skill 100 (assembly/capstone)
+  CraftAssemblyGain125: 0.05           # Fractional ceiling gain from skill 100 to 125 (assembly/capstone)
+  CraftMarginGainSlope: 0.35           # Positive contest-margin approach rate toward ceiling
+  CraftMarginLossSlope: 0.25           # Negative contest-margin decay rate toward failure
+  CraftRuinBelowBaseValue: false       # When true, staged craft fails if per-unit value < base output value
+  CraftFailSalvageRecoveryChance: 0.35 # Per-unit recovery cap during failed-craft auto-salvage
+  CraftFailComponentValueDecay: 0.75   # Value retention multiplier for salvaged components from failed craft
+  CraftMinDamageMultiplier: 0.50       # Lower clamp for DamageMultiplier on negative value shortfall
+  CraftMinSpellDamageMultiplier: 0.50  # Lower clamp for SpellDamageMultiplier on negative value shortfall
+  CraftMaxStatPenalty: -5              # Most negative StatMods penalty allowed on negative value shortfall
 
   # ── RECIPE DISCOVERY ──────────────────────────────────────────────────────
   # Chance to learn a new recipe on a successful craft.
@@ -2116,6 +2121,7 @@ Balance:
   EnchantTierUsesScale: 2.5         # Multiplier per tier for uses threshold
   EnchantRemovalPenaltyRounds: 50   # Rounds of withdrawal harmful condition after disenchant
   EnchantMaxTier: 4                 # Maximum tier (tiers 0–4 = 5 levels total)
+  EnchantValueBonusPerTier: 25      # Gold value bonus added per enchantment tier on top of pre-enchant value
 
   # ── POOL RESERVATION ────────────────────────────────────────────────────────
   # Ceiling on TOTAL reservation per pool, as a fraction of that pool's max.
@@ -2421,6 +2427,10 @@ Balance:
   InstanceGoldPer100Tough: 3
   InstanceGoldPer100Boss: 5
   InstanceGoldVariancePct: 25      # percent; 0 or absent falls back to 25, max 100
+  # ── LOOT & BOUNTY VALUATION (CE-1) ──────────────────────────────────────────
+  LootBudgetScalar: 7.0            # Multiplier for sqrt(goldPaid) affix/craft stat budget
+  GoldPerAffixPoint: 3.0           # Gold value per affix cost-point on instance/affixed loot
+  BountyHunterGearGoldDivisor: 5   # gearGold = statpool / this, fed to GenerateAffixedItem
   # ── BOSS INTERRUPTS ──────────────────────────────────────────────────────────
   # General-purpose disruptor allowlists (not crash-site-specific). A mob
   # mid-fold-cast has its cast interrupted when hit by a thrown item whose id

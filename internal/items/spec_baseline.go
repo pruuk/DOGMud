@@ -32,6 +32,7 @@ type SpecBaseline struct {
 	MagicalMitigation    int            `yaml:"magical_mitigation,omitempty"`
 	ConvictionMitigation int            `yaml:"conviction_mitigation,omitempty"`
 	StatMods             map[string]int `yaml:"statmods,omitempty"`
+	PreEnchantValue      int            `yaml:"pre_enchant_value,omitempty"`
 }
 
 // CaptureSpecBaseline snapshots the fields an enchant tier overwrites.
@@ -42,6 +43,7 @@ func CaptureSpecBaseline(spec ItemSpec) *SpecBaseline {
 		PhysicalMitigation:   spec.PhysicalMitigation,
 		MagicalMitigation:    spec.MagicalMitigation,
 		ConvictionMitigation: spec.ConvictionMitigation,
+		PreEnchantValue:      spec.Value,
 	}
 	if len(spec.StatMods) > 0 {
 		b.StatMods = make(map[string]int, len(spec.StatMods))
@@ -61,6 +63,9 @@ func (b *SpecBaseline) RestoreInto(spec *ItemSpec) {
 	spec.PhysicalMitigation = b.PhysicalMitigation
 	spec.MagicalMitigation = b.MagicalMitigation
 	spec.ConvictionMitigation = b.ConvictionMitigation
+	if b.PreEnchantValue > 0 {
+		spec.Value = b.PreEnchantValue
+	}
 
 	mods := make(map[string]int, len(b.StatMods))
 	maps.Copy(mods, b.StatMods)

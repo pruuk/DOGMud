@@ -119,7 +119,7 @@ func merchantSay(room *rooms.Room, mob *mobs.Mob, line string) {
 // deliberately bypasses the scarcity curve and the legacy 25% cap — unique
 // affixed gear is priced on value, not commodity stock levels.
 func affixedSellPrice(item items.Item, cfg shops.PricingConfig) int {
-	price := max(int(math.Ceil(float64(item.GetSpec().Value)*cfg.BuyRatio)), 1)
+	price := max(int(math.Ceil(float64(item.EffectiveValue())*cfg.BuyRatio)), 1)
 	return price
 }
 
@@ -264,7 +264,7 @@ func sellSweep(seller Actor, room *rooms.Room) SellResult {
 	for _, itm := range snapshot {
 		spec := itm.GetSpec()
 		// Quest gear stays with its holder (#940): sell all skips it.
-		if spec.ItemId < 1 || spec.QuestToken != "" || itm.IsQuestGiven() || spec.Value <= 0 || spec.IsComponent {
+		if spec.ItemId < 1 || spec.QuestToken != "" || itm.IsQuestGiven() || itm.EffectiveValue() <= 0 || spec.IsComponent {
 			continue
 		}
 		mob, shopInv := resolveMerchant(room, itm, seller.IsPlayer())
@@ -359,13 +359,13 @@ func sellOneToMerchant(seller Actor, itemName string, room *rooms.Room,
 		events.AddToQueue(events.ItemOwnership{MobInstanceId: seller.GetMobInstanceId(), Item: item, Gained: false})
 	}
 
-	// Stock update (merchant side). Living-economy shops store the exact affixed
-	// item for resale; legacy shops (shopInv == nil) melt it.
-	if item.Affixed {
+	// Stock update (merchant side). Living-economy shops store the exact custom
+	// (affixed or staged crafted) item for resale; legacy shops melt it.
+	if item.IsCustomInstance() {
 		if shopInv != nil {
 			c := int(configs.GetBalanceConfig().ShopAffixedStockCap)
 			now := shops.ShelfNow()
-			shopInv.AddAffixedStock(item, item.GetSpec().Value, c, baubles.ShelfHoldUntil(item, now), now)
+			shopInv.AddAffixedStock(item, item.EffectiveValue(), c, baubles.ShelfHoldUntil(item, now), now)
 			shopInv.BuysCount++
 			if err := shops.SaveShop(shopInv.Zone, shopInv.MobId, shopInv.RoomId); err != nil {
 				mudlog.Error("SELL", "msg", "SaveShop failed", "error", err)

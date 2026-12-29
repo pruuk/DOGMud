@@ -117,4 +117,7 @@ func (b *Balance) validateSpells() {
 	if b.EnchantMaxTier < 1 {
 		b.EnchantMaxTier = 4
 	}
+	if b.EnchantValueBonusPerTier <= 0 {
+		b.EnchantValueBonusPerTier = 25
+	}
 }

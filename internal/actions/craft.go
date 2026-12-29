@@ -5,6 +5,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/acquire"
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/contest"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
@@ -12,6 +13,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/skills"
 	"github.com/GoMudEngine/GoMud/internal/state"
 	"github.com/GoMudEngine/GoMud/internal/state/activity"
+	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 // CraftResult describes the outcome of an InitiateCraft call.
@@ -20,9 +22,12 @@ type CraftResult struct {
 	// Initiated is true when multi-round crafting has been started
 	// (Activity machine transitioned to Crafting).
 	Initiated bool
-	// ImmediateComplete is true when the recipe had TimeRounds <= 0 and was
-	// completed in a single call.
+	// ImmediateComplete is true when the recipe had TimeRounds <= 0 and
+	// completed successfully in a single call.
 	ImmediateComplete bool
+	// ImmediateFailed is true when a staged instant recipe (Stage != "" &&
+	// TimeRounds <= 0) ran its craft contest and failed.
+	ImmediateFailed bool
 	// RecipeNotFound is true when no recipe matched the given name.
 	RecipeNotFound bool
 	// RecipeNotKnown is true when the actor's character doesn't have the recipe
@@ -61,6 +66,8 @@ type CraftResult struct {
 	MissingTag           string
 	ForeignComponentName string               // name of the offending component (ForeignComponent only)
 	OutputName           string               // display name of the produced item (immediate-complete only)
+	SalvagedItems        []items.Item         // recovered items on staged ImmediateFailed
+	CraftError           error                // validation error from CompleteCraft (e.g. duplicate unique material)
 	Recipe               *crafting.RecipeSpec // resolved recipe; render its text through Recipe.Narrate
 }
 
@@ -225,23 +232,60 @@ func InitiateCraft(actor Actor, recipeName string) CraftResult {
 
 	// ── Immediate completion (TimeRounds <= 0) ────────────────────────────────
 	if recipe.TimeRounds <= 0 {
-		// Provident Hands may preserve the materials entirely (efficient craft).
-		if !char.CraftMaterialsSaved() {
-			char.Items, char.ComponentItems = crafting.ConsumeIngredients(
-				char.Items, char.ComponentItems, recipe)
+		consumed := crafting.SelectIngredients(char.Items, char.ComponentItems, recipe)
+		hasContest := recipe.Stage != crafting.StageLegacy
+		var contestRes contest.Result
+		var salvageScore, salvageDiff float64
+		if hasContest {
+			craftScore := crafting.CraftScore(
+				float64(char.GetStatValue(crafting.CraftPrimaryStat(recipe))), skillLevel)
+			craftScore *= messaging.SightMult(char, room)
+			craftDiff := crafting.CraftDifficulty(
+				recipe.SkillMinimum, crafting.DearestMaterialTier(consumed))
+			contestRes = crafting.RunCraftContest(craftScore, craftDiff)
+			salvageScore = crafting.CraftScore(
+				float64(char.GetStatValue(skills.GetSkillPrimaryStat(string(skills.Salvage)))),
+				char.GetSkillLevel(skills.Salvage))
+			salvageDiff = craftDiff
 		}
-		newItem := items.New(recipe.Output.ItemId)
-		newItem.CraftSkill = char.CraftQualityLevel(skillLevel) // Faithwrought quality lift
-		// Maker's mark — same policy as the async completion path
-		// (crafting.ShouldStampMakerName): components stamp regardless of
-		// Type so require_own_components provenance works for
-		// TimeRounds<=0 sub-recipes too.
-		if crafting.ShouldStampMakerName(newItem.CraftSkill, newItem.GetSpec()) {
-			newItem.MakerName = char.Name
+		compRes, err := crafting.CompleteCraft(crafting.CraftCompletionRequest{
+			Recipe:        recipe,
+			CraftSkill:    char.CraftQualityLevel(skillLevel),
+			MakerName:     char.Name,
+			CraftedRound:  util.GetRoundCount(),
+			ConsumedItems: consumed,
+			ContestResult: contestRes,
+			HasContest:    hasContest,
+			SalvageScore:  salvageScore,
+			SalvageDiff:   salvageDiff,
+		})
+		if err != nil {
+			res.CraftError = err
+			return res
 		}
-		acquire.AcquireOrDrop(char, actor.GetUserId(), actor.GetMobInstanceId(), newItem, acquire.AcquireCraft)
-		res.OutputName = newItem.DisplayName()
-		res.ImmediateComplete = true
+		if compRes.Succeeded {
+			// Provident Hands may preserve the materials entirely (efficient craft).
+			if !char.CraftMaterialsSaved() {
+				char.Items, char.ComponentItems = crafting.ConsumeIngredients(
+					char.Items, char.ComponentItems, recipe)
+			}
+			for _, out := range compRes.Outputs {
+				acquire.AcquireOrDrop(char, actor.GetUserId(), actor.GetMobInstanceId(), out, acquire.AcquireCraft)
+			}
+			if len(compRes.Outputs) > 0 {
+				res.OutputName = compRes.Outputs[0].DisplayName()
+			}
+			res.ImmediateComplete = true
+			return res
+		}
+		// Failed staged instant craft: consume ingredients and deliver auto-salvaged returns.
+		char.Items, char.ComponentItems = crafting.ConsumeIngredients(
+			char.Items, char.ComponentItems, recipe)
+		for _, salv := range compRes.Salvaged {
+			acquire.AcquireOrDrop(char, actor.GetUserId(), actor.GetMobInstanceId(), salv, acquire.AcquireCraft)
+		}
+		res.SalvagedItems = compRes.Salvaged
+		res.ImmediateFailed = true
 		return res
 	}
 

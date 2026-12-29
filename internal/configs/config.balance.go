@@ -615,18 +615,13 @@ type Balance struct {
 	StartingHealth ConfigInt   `yaml:"StartingHealth"` // Initial health points at character creation (default 10)
 
 	// ── CRAFTING ──────────────────────────────────────────────────────────────
-	CraftingBaseSuccessChance  ConfigInt `yaml:"CraftingBaseSuccessChance"`  // % before skill adjustment (default 50)
-	CraftingSkillBonusPerLevel ConfigInt `yaml:"CraftingSkillBonusPerLevel"` // +% per skill level above recipe minimum (default 5)
-	CraftingMinSuccessChance   ConfigInt `yaml:"CraftingMinSuccessChance"`   // Floor (default 5)
-	CraftingMaxSuccessChance   ConfigInt `yaml:"CraftingMaxSuccessChance"`   // Ceiling (default 95)
-
 	// U10b-1b: craft is an ordinary contest. The crafter scores
 	// primaryStat + craftSkill*SkillWeight, and the recipe supplies
 	// (CraftBaseDifficulty + SkillMinimum*CraftSkillMinWeight) * materialTierMult.
 	//
 	// CraftBaseDifficulty is 100 because 100 is the HUMAN STAT BASELINE, so a
 	// baseline crafter at exactly the recipe minimum sits at 50% with no special
-	// case -- reproducing the shipped CraftingBaseSuccessChance of 50.
+	// case.
 	CraftBaseDifficulty ConfigInt `yaml:"CraftBaseDifficulty"` // Difficulty anchor; the human stat baseline (default 100)
 	CraftSkillMinWeight ConfigInt `yaml:"CraftSkillMinWeight"` // Difficulty added per point of recipe SkillMinimum (default 5)
 
@@ -659,16 +654,48 @@ type Balance struct {
 	MaterialTierMultiplierMin ConfigFloat `yaml:"MaterialTierMultiplierMin"` // Craft-difficulty multiplier for the commonest tier (default 0.95)
 	MaterialTierMultiplierMax ConfigFloat `yaml:"MaterialTierMultiplierMax"` // Craft-difficulty multiplier for the rarest tier (default 1.05)
 
+	// CE-1 crafting valuation, material quality, asymptotic multiplier curves,
+	// failed-craft auto-salvage, and negative-shortfall stat clamps.
+	// MaterialQualityPoorMult scales base value for poor-quality raw materials (default 0.85).
+	MaterialQualityPoorMult ConfigFloat `yaml:"MaterialQualityPoorMult"`
+	// MaterialQualityFineMult scales base value for fine-quality raw materials (default 1.15).
+	MaterialQualityFineMult ConfigFloat `yaml:"MaterialQualityFineMult"`
+	// CraftComponentFloor is the minimum multiplier below which component/single crafts fail (default 0.50).
+	CraftComponentFloor ConfigFloat `yaml:"CraftComponentFloor"`
+	// CraftComponentCeiling100 is the asymptotic multiplier ceiling at skill 100 for component/single crafts (default 1.50).
+	CraftComponentCeiling100 ConfigFloat `yaml:"CraftComponentCeiling100"`
+	// CraftComponentGain125 is the fractional ceiling gain from skill 100 to 125 for component/single crafts (default 0.05).
+	CraftComponentGain125 ConfigFloat `yaml:"CraftComponentGain125"`
+	// CraftAssemblyFloor is the minimum multiplier below which assembly/capstone crafts fail (default 0.75).
+	CraftAssemblyFloor ConfigFloat `yaml:"CraftAssemblyFloor"`
+	// CraftAssemblyCeiling100 is the asymptotic multiplier ceiling at skill 100 for assembly/capstone crafts (default 1.25).
+	CraftAssemblyCeiling100 ConfigFloat `yaml:"CraftAssemblyCeiling100"`
+	// CraftAssemblyGain125 is the fractional ceiling gain from skill 100 to 125 for assembly/capstone crafts (default 0.05).
+	CraftAssemblyGain125 ConfigFloat `yaml:"CraftAssemblyGain125"`
+	// CraftMarginGainSlope controls how quickly positive contest margins approach the skill ceiling (default 0.35).
+	CraftMarginGainSlope ConfigFloat `yaml:"CraftMarginGainSlope"`
+	// CraftMarginLossSlope controls how quickly negative contest margins decay toward failure (default 0.25).
+	CraftMarginLossSlope ConfigFloat `yaml:"CraftMarginLossSlope"`
+	// CraftRuinBelowBaseValue ruins staged crafts whose per-unit value drops below base output value when true (default false).
+	CraftRuinBelowBaseValue ConfigBool `yaml:"CraftRuinBelowBaseValue"`
+	// CraftFailSalvageRecoveryChance caps per-unit recovery odds during failed-craft auto-salvage (default 0.35).
+	CraftFailSalvageRecoveryChance ConfigFloat `yaml:"CraftFailSalvageRecoveryChance"`
+	// CraftFailComponentValueDecay scales the gold value of components recovered from a failed craft (default 0.75).
+	CraftFailComponentValueDecay ConfigFloat `yaml:"CraftFailComponentValueDecay"`
+	// CraftMinDamageMultiplier is the lower clamp for DamageMultiplier under negative value shortfall (default 0.50).
+	CraftMinDamageMultiplier ConfigFloat `yaml:"CraftMinDamageMultiplier"`
+	// CraftMinSpellDamageMultiplier is the lower clamp for SpellDamageMultiplier under negative value shortfall (default 0.50).
+	CraftMinSpellDamageMultiplier ConfigFloat `yaml:"CraftMinSpellDamageMultiplier"`
+	// CraftMaxStatPenalty is the most negative StatMods penalty allowed under negative value shortfall (default -5).
+	CraftMaxStatPenalty ConfigInt `yaml:"CraftMaxStatPenalty"`
+
 	// ── RECIPE DISCOVERY ─────────────────────────────────────────────────────
 	RecipeDiscoveryBaseChance ConfigFloat `yaml:"RecipeDiscoveryBaseChance"` // Base % to discover a new recipe per successful craft (default 8.0)
 	RecipeDiscoveryDecayRate  ConfigFloat `yaml:"RecipeDiscoveryDecayRate"`  // Decay per known recipe: chance = base / (1 + known*this) (default 0.1)
 
 	// ── SALVAGE ──────────────────────────────────────────────────────────────
-	SalvageMinChance    ConfigFloat `yaml:"SalvageMinChance"`    // Per-ingredient recovery chance at skill 1 (default 0.15)
-	SalvageMaxChance    ConfigFloat `yaml:"SalvageMaxChance"`    // Hard cap on per-ingredient chance (default 0.85)
-	SalvageSoftCap      ConfigInt   `yaml:"SalvageSoftCap"`      // Skill level for max curve (default 50)
-	SalvageGoldPerRound ConfigInt   `yaml:"SalvageGoldPerRound"` // Ingredient gold value per salvage round (default 10)
-	SalvageMaxRounds    ConfigInt   `yaml:"SalvageMaxRounds"`    // Maximum salvage rounds (default 5)
+	SalvageGoldPerRound ConfigInt `yaml:"SalvageGoldPerRound"` // Ingredient gold value per salvage round (default 10)
+	SalvageMaxRounds    ConfigInt `yaml:"SalvageMaxRounds"`    // Maximum salvage rounds (default 5)
 
 	// ── QUEST ENGINE ─────────────────────────────────────────────────────────
 	QuestLogLevel          string    `yaml:"QuestLogLevel"`          // verbose, medium, minimal (default verbose)
@@ -741,6 +768,8 @@ type Balance struct {
 	EnchantTierUsesScale        ConfigFloat `yaml:"EnchantTierUsesScale"`        // Multiplier per tier for uses threshold (default 2.5)
 	EnchantRemovalPenaltyRounds ConfigInt   `yaml:"EnchantRemovalPenaltyRounds"` // Rounds of withdrawal after disenchant (default 50)
 	EnchantMaxTier              ConfigInt   `yaml:"EnchantMaxTier"`              // Maximum tier enchantments can reach (default 4)
+	// EnchantValueBonusPerTier is the gold value added per enchantment tier on top of pre-enchant value (default 25).
+	EnchantValueBonusPerTier ConfigInt `yaml:"EnchantValueBonusPerTier"`
 
 	// ── ENCHANT SALVAGE BANDS ─────────────────────────────────────────────────
 	// Tiered potion → enchanting-mat mapping. Potions are bucketed by their

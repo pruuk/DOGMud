@@ -1,6 +1,7 @@
 package items
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -8,8 +9,8 @@ import (
 	"testing"
 )
 
-// TestMaterialTierMultiplierBand pins the five authored buckets onto the
-// 0.95 to 1.05 band, tier 3 neutral.
+// TestMaterialTierMultiplierBand pins the six authored buckets onto the
+// 0.95 to 1.05 band (1=Common through 6=Unique).
 //
 // 🔴 NARROWED FROM 0.75-1.25 (owner, 2026-08-28). The tier term is
 // SCALE-INVARIANT — it moves every recipe by a fixed z regardless of skill or
@@ -23,13 +24,15 @@ func TestMaterialTierMultiplierBand(t *testing.T) {
 		want float64
 	}{
 		{1, 0.95},
-		{2, 0.975},
-		{3, 1.0},
-		{4, 1.025},
-		{5, 1.05},
+		{2, 0.97},
+		{3, 0.99},
+		{4, 1.01},
+		{5, 1.03},
+		{6, 1.05},
 	}
 	for _, tt := range tests {
-		if got := MaterialTierMultiplier(tt.tier); got != tt.want {
+		got := MaterialTierMultiplier(tt.tier)
+		if math.Abs(got-tt.want) > 1e-9 {
 			t.Errorf("MaterialTierMultiplier(%d) = %v, want %v", tt.tier, got, tt.want)
 		}
 	}

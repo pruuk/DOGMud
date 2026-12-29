@@ -2,14 +2,20 @@ package items
 
 import "github.com/GoMudEngine/GoMud/internal/configs"
 
+// MaterialTierUnique is the top crafting material tier (tier 6: Unique).
+// Recipes may consume at most one unit of any particular Unique material item.
+const MaterialTierUnique = 6
+
 // MaterialTierMultiplier maps an authored material tier onto the craft
-// difficulty band. Five buckets, evenly spaced, tier 3 neutral:
+// difficulty band. Six buckets (1=Common through 6=Unique), evenly spaced
+// across [MaterialTierMultiplierMin, MaterialTierMultiplierMax]:
 //
 //	1 -> 0.95   common
-//	2 -> 0.975
-//	3 -> 1.0    neutral
-//	4 -> 1.025
-//	5 -> 1.05   rarest
+//	2 -> 0.97   uncommon
+//	3 -> 0.99   good
+//	4 -> 1.01   rare
+//	5 -> 1.03   very rare
+//	6 -> 1.05   unique (MaterialTierUnique)
 //
 // WHY THIS EXISTS. Crafting had no difficulty model at all: a flat percentage
 // of skill against recipe.SkillMinimum, with nothing to contest against.
@@ -40,11 +46,11 @@ func MaterialTierMultiplier(tier int) float64 {
 	lo := float64(b.MaterialTierMultiplierMin)
 	hi := float64(b.MaterialTierMultiplierMax)
 
-	const buckets = 5
+	const buckets = MaterialTierUnique
 	if tier > buckets {
 		tier = buckets
 	}
 
-	// Evenly spaced across the band: bucket 1 sits at lo, bucket 5 at hi.
+	// Evenly spaced across the band: bucket 1 sits at lo, bucket 6 sits at hi.
 	return lo + (hi-lo)*(float64(tier-1)/float64(buckets-1))
 }
