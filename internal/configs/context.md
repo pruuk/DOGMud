@@ -1084,6 +1084,35 @@ defaults, the legal range, that the shipped file names every key, and
 replaced at Strength 100; retuning `SpecialMoveCooldown` is expected to trip
 that test.
 
+### Crafting valuation & outcome curves (CE-1)
+
+Seventeen new `Balance` knobs (validated in `config.balance.shops.go` and
+`config.balance.spells.go`) plus three previously default-only valuation knobs
+(`LootBudgetScalar: 7.0`, `GoldPerAffixPoint: 3.0`,
+`BountyHunterGearGoldDivisor: 5`) are explicitly surfaced in
+`_datafiles/config.yaml` and pinned by `ce1_balance_guard_test.go`:
+
+- Material quality multipliers: `MaterialQualityPoorMult` (0.85),
+  `MaterialQualityFineMult` (1.15).
+- Asymptotic multiplier curves & floors: `CraftComponentFloor` (0.50),
+  `CraftComponentCeiling100` (1.50), `CraftComponentGain125` (0.05),
+  `CraftAssemblyFloor` (0.75), `CraftAssemblyCeiling100` (1.25),
+  `CraftAssemblyGain125` (0.05), `CraftMarginGainSlope` (0.35),
+  `CraftMarginLossSlope` (0.25), `CraftRuinBelowBaseValue` (false).
+- Failed-craft auto-salvage & shortfall clamps:
+  `CraftFailSalvageRecoveryChance` (0.35), `CraftFailComponentValueDecay` (0.75),
+  `CraftMinDamageMultiplier` (0.50), `CraftMinSpellDamageMultiplier` (0.50),
+  `CraftMaxStatPenalty` (-5; validated with `>= 0` -> `-5`).
+- Enchantment value scaling: `EnchantValueBonusPerTier` (25, in
+  `config.balance.spells.go`).
+
+Seven retired dead percentage knobs (`CraftingBaseSuccessChance`,
+`CraftingSkillBonusPerLevel`, `CraftingMinSuccessChance`,
+`CraftingMaxSuccessChance`, `SalvageMinChance`, `SalvageMaxChance`,
+`SalvageSoftCap`) were removed; `TestCE1DeadKnobs_AbsentFromCodeAndConfig`
+enforces that none reappear in `Balance`, `_datafiles/config.yaml`, or any
+non-test Go file under `internal/` or `modules/`.
+
 ## Files
 
 Config is split one file per section, all assembled in `configs.go`.
