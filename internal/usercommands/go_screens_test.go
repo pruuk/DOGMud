@@ -401,8 +401,8 @@ func TestMotdIsTheDrawing(t *testing.T) {
   moving, combat, casting, shops, quests,
   and items.
   ONE-TAP PANELS AND RENEWALS. Tap
-  conditions to auto-renew buffs, equip or
-  manage gear from Inventory, and jump
+  conditions to auto-renew spells, equip
+  or manage gear from Inventory, and jump
   straight to quest hints.
   CLEANER SMALL SCREENS. Compact prompts,
   brief revisited rooms, and tight word
@@ -426,7 +426,7 @@ func TestMotdIsTheDrawing(t *testing.T) {
  quests, and items.
  ONE-TAP PANELS AND RENEWALS.
  Tap conditions to auto-renew
- buffs, equip or manage gear
+ spells, equip or manage gear
  from Inventory, and jump
  straight to quest hints.
  CLEANER SMALL SCREENS.
