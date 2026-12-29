@@ -674,7 +674,9 @@ func executeCraftLegacy(mob *Mob, recipe *crafting.RecipeSpec, room messaging.Ro
 	} else {
 		for _, salv := range compRes.Salvaged {
 			if salv.ItemId > 0 {
-				mob.Character.StoreItem(salv)
+				if !mob.Character.StoreItem(salv) {
+					mudlog.Warn("executeCraftLegacy salvage store refused", "mob", mob.Character.Name, "itemId", salv.ItemId)
+				}
 			}
 		}
 	}

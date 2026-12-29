@@ -114,6 +114,7 @@ var sightExemptSites = map[string]string{
 	// callers (salvage.go above), so the RunSalvageContest inside them is pure.
 	"internal/crafting/salvage.go|RollSalvageReturns":         "pure roller: callers pass a score already multiplied (actions.Salvage)",
 	"internal/crafting/salvage.go|RollSalvageReturnsFromSpec": "pure roller: callers pass a score already multiplied (actions.Salvage)",
+	"internal/crafting/outcome.go|SalvageFailedCraftWith":     "pure roller: callers pass SalvageScore already multiplied by SightMult before CompleteCraft",
 	// Track: the trail-read bands stay pure for their band tests; Track
 	// multiplies the search score once before calling in.
 	"internal/actions/track.go|resolveTrailDetail": "pure band ladder: Track multiplies the search score once before calling",
