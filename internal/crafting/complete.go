@@ -207,10 +207,7 @@ func CompleteCraft(req CraftCompletionRequest) (CraftCompletionResult, error) {
 		return CraftCompletionResult{}, err
 	}
 
-	qty := req.Recipe.Output.Quantity
-	if qty < 1 {
-		qty = 1
-	}
+	qty := max(req.Recipe.Output.Quantity, 1)
 	bottleMult := minPositiveBottleMultiplier(req.ConsumedItems)
 
 	// ── Legacy passthrough (Stage == "") ──────────────────────────────────────

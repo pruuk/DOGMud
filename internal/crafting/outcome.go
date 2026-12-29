@@ -99,10 +99,7 @@ func ResolveCraftOutcome(stage string, skill int, contestResult contest.Result, 
 	}
 
 	totalRolled := int(math.Round(float64(totalInputValue) * mult))
-	perUnit := int(math.Round(float64(totalRolled) / float64(outputQty)))
-	if perUnit < 1 {
-		perUnit = 1
-	}
+	perUnit := max(int(math.Round(float64(totalRolled)/float64(outputQty))), 1)
 
 	failed := mult < floor
 	ruinedByBase := false
@@ -181,10 +178,7 @@ func SalvageFailedCraftWith(consumed []items.Item, salvageScore, salvageDiff flo
 		copyItem := it.SplitCopy()
 		if copyItem.CraftedData != nil {
 			prevVal := copyItem.EffectiveValue()
-			decayed := int(math.Round(float64(prevVal) * componentDecay))
-			if decayed < 1 {
-				decayed = 1
-			}
+			decayed := max(int(math.Round(float64(prevVal)*componentDecay)), 1)
 			specCopy := copyItem.GetSpec()
 			specCopy.Value = decayed
 			copyItem.Spec = &specCopy
