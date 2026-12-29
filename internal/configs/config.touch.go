@@ -6,7 +6,7 @@ import (
 )
 
 // Touch holds the web client's touch command bar settings (plan 3c; spec
-// docs/superpowers/specs/2026-11-27-touch-command-bar-design.md, D35).
+// docs/superpowers/specs/completed/2026-11-27-touch-command-bar-design.md, D35).
 // Telnet, Mudlet and the desktop never read them. This plan ships one key;
 // the other D35 keys arrive with the plans that read them.
 type Touch struct {

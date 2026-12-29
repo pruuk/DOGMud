@@ -772,7 +772,7 @@
     }
 
     // ---- The server's buttons (touch arc spec 3, plan 3a-2, #779) -------
-    // Spec docs/superpowers/specs/2026-11-27-touch-command-bar-design.md,
+    // Spec docs/superpowers/specs/completed/2026-11-27-touch-command-bar-design.md,
     // section 6; approved mockup final-review.html (R20). The server builds
     // every button for the grid this client reports (deckReport): the top
     // level in Char.Buttons, a level in Char.Button.Level when asked
