@@ -102,3 +102,11 @@ func loadOrLazyInit() *Registry {
 	registryMu.Unlock()
 	return r
 }
+
+// ClearCache drops the in-memory bounty registry cache so the next call
+// reloads from disk (used by tests that swap FilePaths.DataFiles).
+func ClearCache() {
+	registryMu.Lock()
+	registry = nil
+	registryMu.Unlock()
+}

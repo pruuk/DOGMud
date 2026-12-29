@@ -306,3 +306,54 @@ func TestReadAPI(t *testing.T) {
 
 	_ = idB
 }
+
+func TestWithdrawForPlayer_AndOrphanedPlayers(t *testing.T) {
+	bountiesPath := filepath.Join(string(configs.GetFilePathsConfig().DataFiles), "bounties.yaml")
+	os.Remove(bountiesPath)
+
+	resetCache(t)
+	defer func() { roundForTest = nil; statpoolForTest = nil }()
+	roundForTest = func() uint64 { return 100 }
+	statpoolForTest = func(_ knowledge.Subject) int { return 600 }
+
+	idP1, err := Declare(FactionIssuer("thornwall_guards"),
+		knowledge.PlayerSubject(42), ConditionKill, 1000, DeclareOpts{})
+	if err != nil {
+		t.Fatalf("Declare P1: %v", err)
+	}
+	idP2, err := Declare(FactionIssuer("thornwall_guards"),
+		knowledge.PlayerSubject(99), ConditionKill, 1000, DeclareOpts{})
+	if err != nil {
+		t.Fatalf("Declare P2: %v", err)
+	}
+	idMob, err := Declare(FactionIssuer("thornwall_guards"),
+		knowledge.MobSubject(101), ConditionKill, 0, DeclareOpts{})
+	if err != nil {
+		t.Fatalf("Declare Mob: %v", err)
+	}
+
+	// Deleting player 42 withdraws only player 42's bounty.
+	if n := WithdrawForPlayer(42); n != 1 {
+		t.Fatalf("WithdrawForPlayer(42) = %d, want 1", n)
+	}
+	if got := Get(idP1).Status; got != StatusWithdrawn {
+		t.Fatalf("P1 status = %q, want withdrawn", got)
+	}
+	if got := Get(idP2).Status; got != StatusOpen {
+		t.Fatalf("P2 status = %q, want open", got)
+	}
+	if got := Get(idMob).Status; got != StatusOpen {
+		t.Fatalf("Mob status = %q, want open", got)
+	}
+
+	// Startup orphan sweep withdraws player 99 when no account exists, leaving mob open.
+	if n := WithdrawOrphanedPlayers(func(uid int) bool { return uid != 99 }); n != 1 {
+		t.Fatalf("WithdrawOrphanedPlayers = %d, want 1", n)
+	}
+	if got := Get(idP2).Status; got != StatusWithdrawn {
+		t.Fatalf("P2 status after orphan sweep = %q, want withdrawn", got)
+	}
+	if got := Get(idMob).Status; got != StatusOpen {
+		t.Fatalf("Mob status after orphan sweep = %q, want open", got)
+	}
+}

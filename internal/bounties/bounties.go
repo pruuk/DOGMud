@@ -244,6 +244,48 @@ func PruneExpired() int {
 	return count
 }
 
+// WithdrawForPlayer transitions every open player-targeted bounty against
+// userId to status=withdrawn (#1082). Returns the count withdrawn.
+func WithdrawForPlayer(userId int) int {
+	if userId <= 0 {
+		return 0
+	}
+	return WithdrawOrphanedPlayers(func(uid int) bool { return uid != userId })
+}
+
+// WithdrawOrphanedPlayers walks open player-targeted bounties and withdraws
+// any whose target player no longer exists according to exists(userId) (#1082).
+// Returns the count withdrawn.
+func WithdrawOrphanedPlayers(exists func(userId int) bool) int {
+	if exists == nil {
+		return 0
+	}
+	r := loadOrLazyInit()
+
+	registryMu.Lock()
+	count := 0
+	for _, b := range r.Bounties {
+		if b.Status != StatusOpen {
+			continue
+		}
+		if b.Target.Type != knowledge.SubjectPlayer {
+			continue
+		}
+		if !exists(b.Target.Id) {
+			b.Status = StatusWithdrawn
+			count++
+		}
+	}
+	registryMu.Unlock()
+
+	if count > 0 {
+		if err := saveRegistry(r); err != nil {
+			mudlog.Warn("bounties.WithdrawOrphanedPlayers: save failed", "error", err)
+		}
+	}
+	return count
+}
+
 // TryClaim records a claim on the given bounty. Returns (bounty, true)
 // on success (status was open, now claimed). Returns (nil, false) if
 // the bounty was already non-open.

@@ -1896,6 +1896,17 @@ func loadAllDataFiles(isReload bool) (reloadErr error) {
 	// Must come after mobs.LoadDataFiles() (statpool lookup) and
 	// factions.LoadAllDefinitions() (FactionIssuer resolution). Idempotent.
 	bounties.SeedStanding(configs.GetFilePathsConfig().DataFiles.String())
+	if expired := bounties.PruneExpired(); expired > 0 {
+		mudlog.Info("bounties.PruneExpired", "expired", expired)
+	}
+	if idx := users.NewUserIndex(); idx.Exists() {
+		if withdrawn := bounties.WithdrawOrphanedPlayers(func(uid int) bool {
+			_, ok := idx.FindByUserId(int64(uid))
+			return ok
+		}); withdrawn > 0 {
+			mudlog.Info("bounties.WithdrawOrphanedPlayers", "withdrawn", withdrawn)
+		}
+	}
 
 	allMobTemplates := mobs.AllMobTemplates()
 	adapted := make([]shops.ShopBearingMob, 0, len(allMobTemplates))

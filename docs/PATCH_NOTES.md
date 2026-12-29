@@ -1,5 +1,13 @@
 # DOGMud Patch Notes
 
+## 2026-12-29 (bounties: automatic expiry and deleted-character cleanup)
+
+- Timed bounties on players now expire automatically once their duration runs
+  out, stopping bounty hunters and clearing them from the bounty board.
+- Permanently deleting a character now withdraws its open bounties and clears
+  its open crimes, and orphaned bounties for deleted accounts are cleaned up
+  on server start.
+
 ## 2026-12-28 (touch-aware NPC dialogue: fix raw tag leak in game feed and Comms)
 
 - Fixed starter NPC dialogue (such as Dewey and Pothole Coulee guides) showing
