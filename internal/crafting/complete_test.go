@@ -137,8 +137,8 @@ func TestCompleteCraft_LegacyInstantNoContestAndStamping(t *testing.T) {
 		if out.CraftedRound != 777 {
 			t.Errorf("output[%d].CraftedRound = %d, want 777", i, out.CraftedRound)
 		}
-		if out.BottleMultiplier != 2.5 {
-			t.Errorf("output[%d].BottleMultiplier = %v, want max bottle multiplier 2.5", i, out.BottleMultiplier)
+		if out.BottleMultiplier != 0.5 {
+			t.Errorf("output[%d].BottleMultiplier = %v, want min positive bottle multiplier 0.5", i, out.BottleMultiplier)
 		}
 		if out.MakerName != "Voss" {
 			t.Errorf("output[%d].MakerName = %q, want %q", i, out.MakerName, "Voss")
@@ -274,10 +274,10 @@ func TestAggregateStatBiases_ValueWeightedAndNested(t *testing.T) {
 	}
 
 	// Nested component CraftedData.Inputs + raw material:
-	// Component has 1 input (value 300, dexterity: 5.0), raw has value 100 (strength: 2.0).
-	// Total weight = 400.
-	// strength = (100*2.0 + 300*1.0)/400 = 1.25
-	// dexterity = (100*1.0 + 300*5.0)/400 = 4.0
+	// Component's own EffectiveValue is 200 (1 input with dexterity: 5.0 scaled to 200),
+	// raw has value 100 (strength: 2.0). Total weight = 300.
+	// strength = (100*2.0 + 200*1.0)/300 = 4/3
+	// dexterity = (100*1.0 + 200*5.0)/300 = 11/3
 	comp := items.New(92022)
 	comp.CraftedData = &items.CraftedMeta{
 		CraftStage: StageComponent,
@@ -292,11 +292,11 @@ func TestAggregateStatBiases_ValueWeightedAndNested(t *testing.T) {
 		},
 	}
 	nested := AggregateStatBiases([]items.Item{items.New(92020), comp})
-	if math.Abs(nested["strength"]-1.25) > 1e-6 {
-		t.Fatalf("AggregateStatBiases nested strength = %v, want 1.25", nested["strength"])
+	if math.Abs(nested["strength"]-(4.0/3.0)) > 1e-6 {
+		t.Fatalf("AggregateStatBiases nested strength = %v, want %v", nested["strength"], 4.0/3.0)
 	}
-	if math.Abs(nested["dexterity"]-4.0) > 1e-6 {
-		t.Fatalf("AggregateStatBiases nested dexterity = %v, want 4.0", nested["dexterity"])
+	if math.Abs(nested["dexterity"]-(11.0/3.0)) > 1e-6 {
+		t.Fatalf("AggregateStatBiases nested dexterity = %v, want %v", nested["dexterity"], 11.0/3.0)
 	}
 }
 

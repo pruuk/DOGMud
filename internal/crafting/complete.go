@@ -46,29 +46,45 @@ type statBiasContribution struct {
 func collectBiasContributions(consumed []items.Item) []statBiasContribution {
 	var out []statBiasContribution
 	for _, it := range consumed {
+		compVal := it.EffectiveValue()
+		if compVal < 1 {
+			compVal = 1
+		}
 		if it.CraftedData != nil && len(it.CraftedData.Inputs) > 0 {
+			rawSum := 0.0
 			for _, in := range it.CraftedData.Inputs {
-				val := in.Value
-				if val < 1 {
-					val = 1
+				v := in.Value
+				if v < 1 {
+					v = 1
 				}
-				qty := in.Quantity
-				if qty < 1 {
-					qty = 1
+				q := in.Quantity
+				if q < 1 {
+					q = 1
+				}
+				rawSum += float64(v) * float64(q)
+			}
+			scale := 1.0
+			if rawSum > 0 {
+				scale = float64(compVal) / rawSum
+			}
+			for _, in := range it.CraftedData.Inputs {
+				v := in.Value
+				if v < 1 {
+					v = 1
+				}
+				q := in.Quantity
+				if q < 1 {
+					q = 1
 				}
 				out = append(out, statBiasContribution{
-					weight: float64(val) * float64(qty),
+					weight: float64(v) * float64(q) * scale,
 					biases: in.StatBiases,
 				})
 			}
 			continue
 		}
-		val := it.EffectiveValue()
-		if val < 1 {
-			val = 1
-		}
 		out = append(out, statBiasContribution{
-			weight: float64(val),
+			weight: float64(compVal),
 			biases: it.GetSpec().StatBiases,
 		})
 	}
@@ -115,14 +131,17 @@ func AggregateStatBiases(consumed []items.Item) map[string]float64 {
 	return result
 }
 
-// maxBottleMultiplier scans consumed items for bottles carrying a positive
-// BottleAgingMultiplier and returns the highest multiplier found (0 if none).
-func maxBottleMultiplier(consumed []items.Item) float64 {
+// minPositiveBottleMultiplier scans consumed items for bottles carrying a
+// positive BottleAgingMultiplier and returns the lowest positive multiplier
+// found (0 if none), since lower multipliers slow potion spoilage.
+func minPositiveBottleMultiplier(consumed []items.Item) float64 {
 	var best float64
 	for _, it := range consumed {
 		spec := it.GetSpec()
-		if spec.ComponentTag == "bottle" && spec.BottleAgingMultiplier > best {
-			best = spec.BottleAgingMultiplier
+		if spec.ComponentTag == "bottle" && spec.BottleAgingMultiplier > 0 {
+			if best == 0 || spec.BottleAgingMultiplier < best {
+				best = spec.BottleAgingMultiplier
+			}
 		}
 	}
 	return best
@@ -207,7 +226,7 @@ func CompleteCraft(req CraftCompletionRequest) (CraftCompletionResult, error) {
 	if qty < 1 {
 		qty = 1
 	}
-	bottleMult := maxBottleMultiplier(req.ConsumedItems)
+	bottleMult := minPositiveBottleMultiplier(req.ConsumedItems)
 
 	// ── Legacy passthrough (Stage == "") ──────────────────────────────────────
 	if req.Recipe.Stage == StageLegacy {

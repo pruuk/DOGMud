@@ -359,9 +359,9 @@ func sellOneToMerchant(seller Actor, itemName string, room *rooms.Room,
 		events.AddToQueue(events.ItemOwnership{MobInstanceId: seller.GetMobInstanceId(), Item: item, Gained: false})
 	}
 
-	// Stock update (merchant side). Living-economy shops store the exact affixed
-	// item for resale; legacy shops (shopInv == nil) melt it.
-	if item.Affixed {
+	// Stock update (merchant side). Living-economy shops store the exact custom
+	// (affixed or staged crafted) item for resale; legacy shops melt it.
+	if item.IsCustomInstance() {
 		if shopInv != nil {
 			c := int(configs.GetBalanceConfig().ShopAffixedStockCap)
 			now := shops.ShelfNow()

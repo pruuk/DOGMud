@@ -81,6 +81,14 @@ func (m *CraftedMeta) Clone() *CraftedMeta {
 	return &cp
 }
 
+// IsCustomInstance reports whether the item carries custom instance state
+// (affixed loot or staged crafted provenance) that must be priced off
+// EffectiveValue() and shelved as a distinct instance in shops rather than
+// melted into template stock.
+func (i Item) IsCustomInstance() bool {
+	return i.Affixed || i.CraftedData != nil
+}
+
 // EffectiveValue is the single live gold-value authority for an item instance.
 // When the item carries a per-instance Spec override (affixed, crafted,
 // enchanted, or salvaged), Spec.Value is authoritative. Otherwise it scales

@@ -491,19 +491,29 @@ func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.I
 	for _, ing := range recipe.Ingredients {
 		shortfall[ing.ItemTag] = ing.Quantity
 	}
-	for _, it := range componentInv {
-		if t := componentTagOf(it); shortfall[t] > 0 {
-			shortfall[t]--
+	usedUniqueIds := make(map[int]bool)
+	tryCount := func(it items.Item) bool {
+		t := componentTagOf(it)
+		if shortfall[t] <= 0 {
+			return false
 		}
+		if it.GetSpec().MaterialTier == items.MaterialTierUnique {
+			if usedUniqueIds[it.ItemId] {
+				return false
+			}
+			usedUniqueIds[it.ItemId] = true
+		}
+		shortfall[t]--
+		return true
+	}
+	for _, it := range componentInv {
+		tryCount(it)
 	}
 	for _, it := range inv {
-		if t := componentTagOf(it); shortfall[t] > 0 {
-			shortfall[t]--
-		}
+		tryCount(it)
 	}
 	pull := []items.Item{}
 	for _, it := range storage {
-		t := componentTagOf(it)
 		// Owner 2026-12-10: for a require_own_components recipe the pull
 		// skips other crafters' components, so it takes the crafter's own or
 		// reports what is missing. Only storage is filtered; a foreign part
@@ -512,9 +522,8 @@ func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.I
 		if recipe.RequireOwnComponents && isForeignCraftedComponent(it, crafterName) {
 			continue
 		}
-		if shortfall[t] > 0 {
+		if tryCount(it) {
 			pull = append(pull, it)
-			shortfall[t]--
 		}
 	}
 	return pull, shortfall

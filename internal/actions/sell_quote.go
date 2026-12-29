@@ -102,15 +102,15 @@ func QuoteSale(char *characters.Character, room *rooms.Room, mob *mobs.Mob,
 
 	// Affixed instance loot is sellable despite carrying a per-instance Spec;
 	// every other custom-spec item (enchanted / blob / uses) stays blocked.
-	if item.IsSpecial() && !item.Affixed {
+	if item.IsSpecial() && !item.IsCustomInstance() {
 		return SaleQuote{Say: sellSaySpecial}
 	}
 
 	var q SaleQuote
 	switch {
-	case item.Affixed:
-		// Unique affix-scaled loot: fixed spread off its stamped value,
-		// bypassing scarcity pricing and the legacy 25% cap.
+	case item.IsCustomInstance():
+		// Unique affix-scaled or staged crafted gear: fixed spread off its
+		// EffectiveValue(), bypassing scarcity pricing and the legacy 25% cap.
 		q.Price = affixedSellPrice(item, shops.PricingConfigFromBalance())
 	case shopInv != nil:
 		cfg := shops.PricingConfigFromBalance()
