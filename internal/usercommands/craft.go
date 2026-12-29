@@ -23,6 +23,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/state/activity"
 	"github.com/GoMudEngine/GoMud/internal/textutil"
 	"github.com/GoMudEngine/GoMud/internal/users"
+	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
 // craftDeliver sends a self-only crafting response through SendTrio. Every
@@ -155,6 +156,25 @@ func Craft(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(
 			`<ansi fg="red">The %s must be your own work. It bears another maker's mark.</ansi>`,
 			result.ForeignComponentName))
+		return true, nil
+
+	case result.CraftError != nil:
+		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(`<ansi fg="red">%s</ansi>`, result.CraftError.Error()))
+		return true, nil
+
+	case result.ImmediateFailed:
+		buttons.SetLastCraft(user.UserId, room.Station, result.Recipe.RecipeId)
+		user.Character.AwardResolved(user.UserId, false,
+			user.Character.CandidateFor(result.SkillName))
+		roles := result.Recipe.Narrate(crafting.PhaseFailure, textutil.TokenContext{
+			ActorName:      user.Character.GetCharacterName(true),
+			ActorPlainName: user.Character.GetCharacterName(false),
+		})
+		failLine := crafting.FormatCraftFailureWithSalvage(roles.Actor, result.SalvagedItems)
+		craftDeliver(user, messaging.CategoryCraft, fmt.Sprintf(`<ansi fg="red">%s</ansi>`, failLine))
+		actor := actions.NewUserActorInRoom(user, room)
+		actions.NarrateCraftPhase(actor, result.Recipe, crafting.PhaseStart, room)
+		actions.NarrateCraftPhase(actor, result.Recipe, crafting.PhaseFailure, room)
 		return true, nil
 
 	case result.ImmediateComplete:
@@ -738,9 +758,24 @@ func storageCompletable(user *users.UserRecord, r *crafting.RecipeSpec) bool {
 
 // completeCraft resolves a craft instantly (used when time_rounds <= 0).
 func completeCraft(user *users.UserRecord, room *rooms.Room, recipe *crafting.RecipeSpec) {
+	consumed := crafting.SelectIngredients(user.Character.Items, user.Character.ComponentItems, recipe)
+	skillLevel := user.Character.GetSkillLevel(skills.SkillTag(recipe.Skill))
+	compRes, err := crafting.CompleteCraft(crafting.CraftCompletionRequest{
+		Recipe:        recipe,
+		CraftSkill:    user.Character.CraftQualityLevel(skillLevel),
+		MakerName:     user.Character.Name,
+		CraftedRound:  util.GetRoundCount(),
+		ConsumedItems: consumed,
+		HasContest:    false,
+	})
+	if err != nil {
+		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(`<ansi fg="red">%s</ansi>`, err.Error()))
+		return
+	}
 	user.Character.Items, user.Character.ComponentItems = crafting.ConsumeIngredients(user.Character.Items, user.Character.ComponentItems, recipe)
-	newItem := items.New(recipe.Output.ItemId)
-	acquire.AcquireItemOrDrop(user, newItem, acquire.AcquireCraft)
+	for _, out := range compRes.Outputs {
+		acquire.AcquireItemOrDrop(user, out, acquire.AcquireCraft)
+	}
 	roles := recipe.Narrate(crafting.PhaseSuccess, textutil.TokenContext{
 		ActorName:      user.Character.GetCharacterName(true),
 		ActorPlainName: user.Character.GetCharacterName(false),

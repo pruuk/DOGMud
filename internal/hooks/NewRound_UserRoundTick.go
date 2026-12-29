@@ -540,49 +540,16 @@ func tickUserCrafting(user *users.UserRecord, room *rooms.Room) {
 			craftScore *= messaging.SightMult(user.Character, room)
 			craftDiff := crafting.CraftDifficulty(
 				recipe.SkillMinimum, crafting.DearestMaterialTier(consumed))
-			won := crafting.RunCraftContest(craftScore, craftDiff).Success
+			contestRes := crafting.RunCraftContest(craftScore, craftDiff)
 
-			// U10b-1 Task 16: awarded HERE, above the branch,
-			// so a FAILED craft trains at
-			// ProgressionFailureFraction instead of nothing.
-			// This is the case the whole slice is justified
-			// by: burning materials on a botched attempt and
-			// learning literally nothing from it.
-			//
-			// U10b-3: the recipe-difficulty multiplier that
-			// used to ride here is gone. skill_minimum now
-			// decides what you can DISCOVER and shades which
-			// recipe a discovery roll draws, rather than
-			// making hard recipes train faster to make. With
-			// no bonus left, plain AwardResolved is correct.
-			user.Character.AwardResolved(user.UserId, won,
-				user.Character.CandidateFor(recipe.Skill))
-
-			if won {
-				// The bottle's aging multiplier comes from the bottle ACTUALLY
-				// BEING CONSUMED, read off the same selection that priced the
-				// craft.
-				//
-				// 🔴 This was a real bug before U10b-1b, not a tidy-up. The old
-				// code scanned Character.Items and THEN ComponentItems for the
-				// first bottle with a multiplier, while ConsumeIngredients drew
-				// from the component bag FIRST — so the potion could inherit the
-				// aging speed of a bottle that was never spent, while the bottle
-				// that WAS spent contributed nothing. Four bottles ship with
-				// multipliers from 3.0 down to 0.25, so the two could differ by 12x.
-				var bottleAgingMult float64
-				// The room hears a failure when an enchant does not apply.
-				roomPhase := crafting.PhaseSuccess
-				craftedItemId := 0 // what the quest event names: the enchanted item or the output
-				for _, itm := range consumed {
-					if spec := itm.GetSpec(); spec.ComponentTag == "bottle" && spec.BottleAgingMultiplier > 0 {
-						bottleAgingMult = spec.BottleAgingMultiplier
-						break
-					}
-				}
-
-				if crafting.IsEnchantingRecipe(recipe) {
-					// Enchanting: use the stored slot label to find the target
+			if crafting.IsEnchantingRecipe(recipe) {
+				won := contestRes.Success
+				user.Character.AwardResolved(user.UserId, won,
+					user.Character.CandidateFor(recipe.Skill))
+				if won {
+					// The room hears a failure when an enchant does not apply.
+					roomPhase := crafting.PhaseSuccess
+					craftedItemId := 0
 					targetItem := user.Character.Equipment.GetSlotPointer(enchantTargetSlot)
 					if targetItem == nil || targetItem.ItemId < 1 {
 						user.SendText(messaging.CategoryWarning, `<ansi fg="red">The item is no longer equipped. The enchanting fails, but your materials are returned.</ansi>`)
@@ -610,29 +577,64 @@ func tickUserCrafting(user *users.UserRecord, room *rooms.Room) {
 							enchantments.ApplyTier(targetItem, eDef, 0)
 						}
 					}
+					successRoles := recipe.Narrate(crafting.PhaseSuccess, textutil.TokenContext{
+						ActorName:      user.Character.GetCharacterName(true),
+						ActorPlainName: user.Character.GetCharacterName(false),
+					})
+					user.SendText(messaging.CategoryCraft, fmt.Sprintf(`<ansi fg="green">%s</ansi>`, successRoles.Actor))
+					actions.NarrateCraftPhase(actions.NewUserActorInRoom(user, room), recipe, roomPhase, room)
+					if roomPhase == crafting.PhaseSuccess {
+						questengine.NotifyCommand(user, room.RoomId, "craft", questengine.TargetItem(craftedItemId))
+					}
+					rollUserRecipeDiscovery(user, recipe)
 				} else {
-					// Provident Hands may preserve the materials (efficient craft).
-					if !user.Character.CraftMaterialsSaved() {
-						user.Character.Items, user.Character.ComponentItems = crafting.ConsumeIngredients(user.Character.Items, user.Character.ComponentItems, recipe)
-					}
-					// Normal crafting: produce output item
-					craftedItemId = recipe.Output.ItemId
-					newItem := items.New(recipe.Output.ItemId)
-					newItem.CraftedRound = util.GetRoundCount()
-					newItem.CraftSkill = user.Character.CraftQualityLevel(user.Character.GetSkillLevel(skills.SkillTag(recipe.Skill))) // Faithwrought quality lift
-					if bottleAgingMult > 0 {
-						newItem.BottleMultiplier = bottleAgingMult
-					}
-					// Maker's mark for skilled crafters — see
-					// crafting.ShouldStampMakerName for the policy (components
-					// stamp regardless of Type; plain Objects don't).
-					newSpec := newItem.GetSpec()
-					if crafting.ShouldStampMakerName(newItem.CraftSkill, newSpec) {
-						newItem.MakerName = user.Character.Name
-					}
+					user.Character.Items, user.Character.ComponentItems = crafting.ConsumeIngredients(user.Character.Items, user.Character.ComponentItems, recipe)
+					failureRoles := recipe.Narrate(crafting.PhaseFailure, textutil.TokenContext{
+						ActorName:      user.Character.GetCharacterName(true),
+						ActorPlainName: user.Character.GetCharacterName(false),
+					})
+					user.SendText(messaging.CategoryCraft, fmt.Sprintf(`<ansi fg="red">%s</ansi>`, failureRoles.Actor))
+					actions.NarrateCraftPhase(actions.NewUserActorInRoom(user, room), recipe, crafting.PhaseFailure, room)
+				}
+				return
+			}
+
+			// Normal (non-enchanting) craft: route through the shared pure
+			// CompleteCraft seam (CE-1 Stage 5).
+			craftSkill := user.Character.CraftQualityLevel(user.Character.GetSkillLevel(skills.SkillTag(recipe.Skill)))
+			salvageScore := crafting.CraftScore(
+				float64(user.Character.GetStatValue(skills.GetSkillPrimaryStat(string(skills.Salvage)))),
+				user.Character.GetSkillLevel(skills.Salvage))
+			compRes, err := crafting.CompleteCraft(crafting.CraftCompletionRequest{
+				Recipe:        recipe,
+				CraftSkill:    craftSkill,
+				MakerName:     user.Character.Name,
+				CraftedRound:  util.GetRoundCount(),
+				ConsumedItems: consumed,
+				ContestResult: contestRes,
+				HasContest:    true,
+				SalvageScore:  salvageScore,
+				SalvageDiff:   craftDiff,
+			})
+			if err != nil {
+				user.SendText(messaging.CategoryWarning, fmt.Sprintf(`<ansi fg="red">%s</ansi>`, err.Error()))
+				return
+			}
+
+			// U10b-1 Task 16: awarded HERE, above the branch, so a FAILED craft
+			// trains at ProgressionFailureFraction instead of nothing.
+			user.Character.AwardResolved(user.UserId, compRes.Succeeded,
+				user.Character.CandidateFor(recipe.Skill))
+
+			if compRes.Succeeded {
+				// Provident Hands may preserve the materials (efficient craft).
+				if !user.Character.CraftMaterialsSaved() {
+					user.Character.Items, user.Character.ComponentItems = crafting.ConsumeIngredients(user.Character.Items, user.Character.ComponentItems, recipe)
+				}
+				for _, out := range compRes.Outputs {
 					// A new item too heavy to carry falls at the crafter's
 					// feet rather than vanishing (#696).
-					acquire.AcquireItemOrDrop(user, newItem, acquire.AcquireCraft)
+					acquire.AcquireItemOrDrop(user, out, acquire.AcquireCraft)
 				}
 				successRoles := recipe.Narrate(crafting.PhaseSuccess, textutil.TokenContext{
 					ActorName:      user.Character.GetCharacterName(true),
@@ -640,52 +642,51 @@ func tickUserCrafting(user *users.UserRecord, room *rooms.Room) {
 				})
 				// CategoryCraft wraps: recipe lines run past 80 (#515).
 				user.SendText(messaging.CategoryCraft, fmt.Sprintf(`<ansi fg="green">%s</ansi>`, successRoles.Actor))
-				actions.NarrateCraftPhase(actions.NewUserActorInRoom(user, room), recipe, roomPhase, room)
-
-				// Quest engine: the craft command event goes out HERE, on a
-				// craft that succeeded, never when the work begins (owner,
-				// 2026-10-17: a failed brew used to grant quest 38's brew
-				// step). An enchant that could not land (roomPhase failure)
-				// does not count. The instant-craft twin is notifyCraftQuest
-				// in usercommands/craft.go.
-				if roomPhase == crafting.PhaseSuccess {
-					questengine.NotifyCommand(user, room.RoomId, "craft", questengine.TargetItem(craftedItemId))
-				}
-
-				// Stage 31.1: Recipe discovery roll
-				bal := configs.GetBalanceConfig()
-				knownCount := len(user.Character.KnownRecipes)
-				craftSkillLevel := user.Character.GetSkillLevel(skills.SkillTag(recipe.Skill))
-				discChance := configs.DiscoveryChance(configs.DiscoveryParams{
-					Base:       float64(bal.RecipeDiscoveryBaseChance),
-					Decay:      float64(bal.RecipeDiscoveryDecayRate),
-					Known:      knownCount,
-					Perception: user.Character.Stats.Perception.ValueAdj,
-					Skill:      craftSkillLevel,
-				})
-				if util.Rand(100) < int(discChance) {
-					eligible := crafting.GetEligibleRecipes(
-						user.Character.KnownRecipes,
-						user.Character.Skills,
-						recipe.Skill)
-					if len(eligible) > 0 {
-						pick := eligible[configs.WeightedDiscoveryPick(crafting.SkillMinimumsFor(eligible), util.Rand)]
-						if user.Character.LearnRecipe(pick) {
-							if newRecipe := crafting.GetRecipe(pick); newRecipe != nil {
-								user.SendText(messaging.CategorySkillProgress, fmt.Sprintf(
-									`<ansi fg="yellow-bold">A new idea takes shape in your mind: %s!</ansi>`, newRecipe.Name))
-							}
-						}
-					}
-				}
+				actions.NarrateCraftPhase(actions.NewUserActorInRoom(user, room), recipe, crafting.PhaseSuccess, room)
+				questengine.NotifyCommand(user, room.RoomId, "craft", questengine.TargetItem(recipe.Output.ItemId))
+				rollUserRecipeDiscovery(user, recipe)
 			} else {
 				user.Character.Items, user.Character.ComponentItems = crafting.ConsumeIngredients(user.Character.Items, user.Character.ComponentItems, recipe)
+				for _, salv := range compRes.Salvaged {
+					acquire.AcquireItemOrDrop(user, salv, acquire.AcquireCraft)
+				}
 				failureRoles := recipe.Narrate(crafting.PhaseFailure, textutil.TokenContext{
 					ActorName:      user.Character.GetCharacterName(true),
 					ActorPlainName: user.Character.GetCharacterName(false),
 				})
-				user.SendText(messaging.CategoryCraft, fmt.Sprintf(`<ansi fg="red">%s</ansi>`, failureRoles.Actor))
+				failLine := crafting.FormatCraftFailureWithSalvage(failureRoles.Actor, compRes.Salvaged)
+				user.SendText(messaging.CategoryCraft, fmt.Sprintf(`<ansi fg="red">%s</ansi>`, failLine))
 				actions.NarrateCraftPhase(actions.NewUserActorInRoom(user, room), recipe, crafting.PhaseFailure, room)
+			}
+		}
+	}
+}
+
+// rollUserRecipeDiscovery rolls the Stage 31.1 post-craft recipe discovery
+// check for user after a successful timed craft.
+func rollUserRecipeDiscovery(user *users.UserRecord, recipe *crafting.RecipeSpec) {
+	bal := configs.GetBalanceConfig()
+	knownCount := len(user.Character.KnownRecipes)
+	craftSkillLevel := user.Character.GetSkillLevel(skills.SkillTag(recipe.Skill))
+	discChance := configs.DiscoveryChance(configs.DiscoveryParams{
+		Base:       float64(bal.RecipeDiscoveryBaseChance),
+		Decay:      float64(bal.RecipeDiscoveryDecayRate),
+		Known:      knownCount,
+		Perception: user.Character.Stats.Perception.ValueAdj,
+		Skill:      craftSkillLevel,
+	})
+	if util.Rand(100) < int(discChance) {
+		eligible := crafting.GetEligibleRecipes(
+			user.Character.KnownRecipes,
+			user.Character.Skills,
+			recipe.Skill)
+		if len(eligible) > 0 {
+			pick := eligible[configs.WeightedDiscoveryPick(crafting.SkillMinimumsFor(eligible), util.Rand)]
+			if user.Character.LearnRecipe(pick) {
+				if newRecipe := crafting.GetRecipe(pick); newRecipe != nil {
+					user.SendText(messaging.CategorySkillProgress, fmt.Sprintf(
+						`<ansi fg="yellow-bold">A new idea takes shape in your mind: %s!</ansi>`, newRecipe.Name))
+				}
 			}
 		}
 	}

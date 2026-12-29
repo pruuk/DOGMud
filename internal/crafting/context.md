@@ -39,6 +39,13 @@ drains those chests into cook-vendor stock.
   auto-salvage: `CraftOutcome`, `SkillCeiling`, `MultiplierFromMargin`,
   `ResolveCraftOutcome`, `ValidateConsumedUniqueMaterials`,
   `SalvageFailedCraft`, `SalvageFailedCraftWith`.
+- **complete.go** — CE-1 Stage 5 pure shared completion seam:
+  `CraftCompletionRequest`, `CraftCompletionResult`, `AggregateStatBiases`,
+  `CompleteCraft`, and `FormatCraftFailureWithSalvage`.
+- **complete_test.go** — unit tests for `CompleteCraft` (legacy pass/fail,
+  staged `"component"` / `"single"` / `"assembly"` / `"capstone"`,
+  `AggregateStatBiases` value-weighted averaging + nested component inputs,
+  failed-craft auto-salvage, and duplicate Unique-material error).
 - **outcome_test.go** — unit tests for stage validation, dual Unique-material
   guards, asymptotic `SkillCeiling`, `ResolveCraftOutcome`, and
   `SalvageFailedCraftWith`.
@@ -174,6 +181,31 @@ Tested by `crafting_storage_own_components_test.go`.
   `Value = max(round(prev * CraftFailComponentValueDecay), 1)` and
   `CraftedData.WasSalvaged = true`; recovered raw materials retain `ItemId`
   and `MaterialQuality`.
+
+### Pure Completion Seam (CE-1 Stage 5)
+
+- **`CompleteCraft(req CraftCompletionRequest) (CraftCompletionResult, error)`**
+  — single pure completion entry point wired into all 4 crafting call sites
+  (`actions/craft.go` + `usercommands/craft.go`,
+  `hooks/NewRound_UserRoundTick.go`, `hooks/NewRound_MobRoundTick.go`, and
+  `mobs/crafter.go`). Enforces `ValidateConsumedUniqueMaterials`, clamps
+  `Output.Quantity < 1` to `1`, propagates max `BottleAgingMultiplier` from
+  consumed bottles, and stamps `CraftSkill`, `CraftedRound`,
+  `BottleMultiplier`, and conditional `MakerName`.
+  - Legacy (`Stage == ""`): `HasContest == false` succeeds unconditionally
+    (legacy instant); `HasContest && !ContestResult.Success` fails with no
+    salvage; no `CraftedData` mutation.
+  - Staged `"component"`: stamps `Spec.Value = PerUnitValue` and `CraftedData`
+    without rolling gear affixes.
+  - Staged `"single"` / `"assembly"` / `"capstone"`: aggregates material
+    `StatBiases` via `AggregateStatBiases` (value-weighted average across raw
+    materials and nested component `CraftedData.Inputs`), rolls final stats via
+    `items.ApplyValueStats` (passing config clamp knobs in `ValueStatOptions`),
+    and preserves curated template fields on capstones.
+  - Failed staged craft: returns `Succeeded: false, Salvaged: [...]` from
+    `SalvageFailedCraft` in one call.
+- **`FormatCraftFailureWithSalvage(failureLine, salvaged)`** — builds a single
+  combined failure + auto-salvage narration line when `len(salvaged) > 0`.
 
 ### Salvage Math
 

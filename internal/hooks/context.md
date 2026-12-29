@@ -2418,6 +2418,18 @@ still returns the materials. Subtracting what the target already reserves is
 what makes re-enchanting work, since the old enchantment is replaced rather
 than stacked.
 
+**Unified Craft Completion (CE-1 Stage 5):** Both timed craft completion hooks
+(`tickUserCrafting` in `NewRound_UserRoundTick.go` for non-enchanting recipes,
+and `tickMobCrafting` in `NewRound_MobRoundTick.go`) route through
+`crafting.CompleteCraft` (verified by `craft_complete_integration_test.go`).
+`tickUserCrafting` delivers `Outputs` / `Salvaged` via
+`acquire.AcquireItemOrDrop`, preserves `BottleMultiplier` on legacy & staged
+alchemy, and emits a single combined failure + salvage narration line via
+`crafting.FormatCraftFailureWithSalvage` on staged failure; `rollUserRecipeDiscovery`
+is shared by enchanting and normal completion paths. `tickMobCrafting` stamps
+`CraftSkill`/`MakerName`/`CraftedRound` consistently and stores `Outputs` /
+`Salvaged` on `mob.Character` (falling back to `room.AddItem` if full).
+
 ## Mob Area Harm Targets
 
 `resolveMobSpell` takes the targets of a mob's area harm spell from
