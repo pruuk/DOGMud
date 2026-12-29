@@ -81,7 +81,7 @@ Server:
   - checkclient
   # - Motd -
   #   Message of the day. This is displayed when the motd command is run.
-  Motd: '{{ t "COULEE TEACHERS OFFER THEIR TRADES. After your walk with Crier Toke, each trade''s teacher offers you its first quest.\nQUEST GEAR. What a quest hands you fades if it leaves your hands. Lose it and the giver hands you another.\nCOMMANDS WAIT THEIR TURN. Commands sent quickly wait in line, up to ten at a time.\nONE FLEE A ROUND. A second try in the same round waits for the next.\nThe novel: https://dogmud.org/novel\nFull patch notes: https://dogmud.org/patch-notes" }}'
+  Motd: '{{ t "PLAY BY TOUCH. Phones and tablets now open a full touch button deck for moving, combat, casting, shops, quests, and items.\nONE-TAP PANELS AND RENEWALS. Tap conditions to auto-renew spells, equip or manage gear from Inventory, and jump straight to quest hints.\nCLEANER SMALL SCREENS. Compact prompts, brief revisited rooms, and tight word wrapping keep the game feed easy to read on phones.\nCOOLDOWN AND PARTY POLISH. The game window rims amber during special-move recovery, and switching characters clears old party rows.\nThe novel: https://dogmud.org/novel\nFull patch notes: https://dogmud.org/patch-notes" }}'
   # - NextRoomID -
   # This number is auto-updated to the highest number of rooms in the game.
   #   If creating your own rooms but don't want to risk an update conflicting,
