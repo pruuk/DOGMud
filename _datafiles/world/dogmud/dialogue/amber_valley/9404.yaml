@@ -4,8 +4,8 @@ defaultMood: friendly
 # Text matched to her description (living blossoms along the collarbone,
 # a market stall): the old lines spoke of a third arm.
 greetings:
-- text: Morning! Mind the puddle. And yes, before you ask, the flowers are real,
-    and yes, they DO smell that sweet. Sun's out, so they're showing off.
+- text: Mind the puddle! And yes, before you ask, the flowers are real, and yes,
+    they DO smell that sweet. Fresh valley air makes them show off.
   moods:
   - friendly
 opener:
