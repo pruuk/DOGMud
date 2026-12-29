@@ -1,0 +1,183 @@
+# Crafting & Economy Unification Roadmap
+
+Epic #1126. Written 2026-12-29 from owner design rulings.
+This is a **roadmap, not a spec**: it locks down the economic model, design
+rulings, invariants, and slice breakdown (WBS). Each slice below authors its
+own spec and staged implementation plan before code changes land.
+
+## Problem & Player Outcome
+
+Today, crafting recipes are material-specific (`iron dagger`, `steel dagger`),
+raw materials lack a standardized tier/valuation ladder, enchanting has no
+tradeable/auctionable output, and crafted gear uses a separate progression path
+from instanced-zone loot (`internal/items/affixgen.go`).
+
+When this arc ships:
+- Every raw material sits in a **standardized 6-tier economy** with discrete
+  3-grade quality (`poor` / `standard` / `fine`) that stacks cleanly.
+- **Gathering and refining** reward high-skill gatherers with better grades and
+  a second shot at `fine` mats.
+- **All 6 crafting disciplines** (`blacksmithing`, `tailoring`,
+  `jewelcrafting`, `alchemy`, `cooking`, `enchanting`) share one multi-stage
+  component -> assembly -> final-value stat/naming pipeline.
+- **Crafted gear and instance loot share one stat-budget curve** (`sqrt(value)`),
+  bringing a great skill-100 top non-capstone craft into parity with a **1500g
+  Crashed Ship instance entry**, while preserving unique capstones (Blackrazor,
+  Aegis of Mockery, etc.) at the pinnacle.
+- **Enchanting** gains sellable/tradeable/auctionable products (scrolls, gems,
+  runes), **Alchemy** gains standalone infusions -> assembled potions, and
+  **Cooking** gains standalone dishes -> assembled meals/bento boxes.
+- **Salvaging** closes the loop: finished pieces -> reusable (value-decayed)
+  components -> raw materials, with meaningful ruin/loss risk.
+
+## Verified Codebase Baseline (2026-12-29)
+
+| Fact | Where |
+|---|---|
+| Instance loot uses `CalcLootBudget(goldPaid, scalar) = floor(scalar * sqrt(goldPaid))` and spends points on weighted weapon/armor/stat/skill affixes | `internal/items/affixgen.go` |
+| Existing crafting covers 6 disciplines: `alchemy` (37), `enchanting` (24), `tailoring` (20), `blacksmithing` (19), `jewelcrafting` (18), `cooking` (9) | `_datafiles/world/dogmud/recipes/*/` |
+| Existing crafting engine handles recipe lookup, own-component checks, maker's marks, difficulty, narration, salvage, and corpse salvage | `internal/crafting/` |
+| Gathering/foraging and item scoring live in sibling packages | `internal/forager/`, `internal/itemvalue/`, `internal/economy/` |
+| DOGMud has no player skill cap; stats/skills center on 100 | `dogmud-progression-model` |
+
+## Owner Design Rulings (Locked 2026-12-29)
+
+### 1. Standardized Material Tiers & Discrete Quality Grades
+Materials belong to 6 tiers with standardized median gold values and **3 discrete
+quality grades** (`poor` = -15%, `standard` = base, `fine` = +15%) so materials
+always stack cleanly (at most 3 stacks per material in packs, warehouses, shops,
+and touchscreen trays):
+
+| Tier | Median Value | Tier Range (guide) | Poor (-15%) | Standard | Fine (+15%) | Recipe Limit |
+|---|---:|---:|---:|---:|---:|---|
+| Common | 5g | 5g ± 2g | ~4g | 5g | ~6g | Unrestricted |
+| Uncommon | 10g | 10g ± 3g | ~8g | 10g | ~12g | Unrestricted |
+| Good | 25g | 25g ± 5g | ~21g | 25g | ~29g | Unrestricted |
+| Rare | 100g | 100g ± 25g | 85g | 100g | 115g | Unrestricted |
+| Very Rare | 500g | 500g ± 100g | 425g | 500g | 575g | Unrestricted |
+| Unique | 5000g | 5000g ± 1000g | 4250g | 5000g | 5750g | **Max 1 of any particular Unique material item per recipe** |
+
+- Exact rounding and per-material median nudges within each tier's guide range
+  are defined in **CE-3** and tuned via config knobs.
+- Every material carries:
+  - **Material categories/tags** (e.g., `raw_ore`, `refined_metal`, `whetstone`,
+    `wood`, `laminate`, `stone`, `gem`, `leather`, `cloth`, `herb`, `reagent`,
+    `produce`, `meat`, `parchment`, etc.) so generic recipes accept any valid
+    material of the right category (no silk dagger blades).
+  - **Stat-bias weights** (where applicable) that bias positive stat rolls on
+    the finished item.
+
+### 2. Gathering & Gathering-Skill Refining
+- Gathering produces raw materials in `poor` / `standard` / `fine` quality
+  driven by gatherer skill.
+- **Refining** (e.g., raw ore -> bars/blanks, raw hide -> leather, raw wood ->
+  timber/laminates) is a **gathering-skill** action:
+  - Binary **succeed / fail** (no value multiplier stage).
+  - On success, rolls the material's quality grade using the gatherer's skill,
+    giving high-skill gatherers a **second shot at upgrading mats to `fine`**.
+
+### 3. Multi-Stage Crafting & Asymptotic Skill Multipliers
+Recipe complexity scales cleanly across the full progression ladder:
+
+`simple components` -> `single-stage crafts` -> `higher-end components` ->
+`medium assembly crafts` -> `ultra-difficult components` ->
+`multi-component difficult assemblies` -> `unique capstones (Blackrazor, Aegis of Mockery, etc.)`
+
+- **Component craft roll:**
+  - Floor: **`0.5x`** (rolls below `0.5x` fail and produce salvageable junk).
+  - Skill 100 great roll: **`~1.5x`**.
+  - Above skill 100: **softly asymptotic** (~5% higher ceiling at skill 125 than
+    skill 100; diminishing returns thereafter).
+- **Assembly craft roll:**
+  - Floor: **`0.75x`** (rolls below `0.75x` fail and produce salvageable junk).
+  - Skill 100 great roll: **`~1.25x`**.
+  - Above skill 100: **softly asymptotic** (~5% higher ceiling at skill 125 than
+    skill 100).
+- **Single-stage crafts** skip assembly (the component stage IS the finished
+  item).
+- **Component naming & value:** Derived from the materials used + the component
+  crafting roll.
+- **Finished item naming, value, and stats:** Computed **only once the final
+  value of the assembled piece is known** (`sum(component values) * assembly
+  roll`). Stats are rolled through the unified `affixgen` `sqrt(value)` budget:
+  - **Template base value** is the zero-bonus baseline.
+  - Final value **above** template base adds positive stats (biased by the
+    materials' stat weights).
+  - Final value **below** template base subtracts stats ("really shit pieces").
+
+### 4. Instance Loot & Capstone Parity
+- **1500g Crashed Ship entry** is the parity anchor: a tremendously good roll on
+  component crafts and assembly by a skill-100 crafter on a top-end non-capstone
+  recipe lands in rough statistical parity with gear rolled from a 1500g
+  Crashed Ship instance entry.
+- **Capstones** (Blackrazor, Aegis of Mockery, etc.) remain meaningfully
+  stronger than Crashed Ship gear and require very low drop-rate Unique mats.
+- **Grandfathering:** All existing player-owned items (including existing
+  capstones like Blackrazor) remain grandfathered as-is.
+
+### 5. Salvaging
+- **Finished piece -> components:** High likelihood of ruining components;
+  recovered components lose value (value decay) but remain reusable in new
+  assemblies.
+- **Component / failed-craft junk -> materials:** High likelihood of losing most
+  materials or ruining them.
+
+### 6. Discipline Rollout Model
+Every discipline uses the same multi-stage pipeline and ships as its own slice:
+- **Gear (`blacksmithing`, `tailoring`, `jewelcrafting`):** Generic slot
+  recipes built from category-constrained components (e.g., dagger = blade +
+  hilt; blade = refined metal + whetstone; hilt = wood/laminate/stone + gem).
+- **Alchemy:** Infusions/mixes (usable standalone at lower potency) -> assembled
+  potions/elixirs/poisons scaled by final value.
+- **Cooking:** Standalone dishes (edible on their own) -> assembled meals /
+  bento boxes scaled by final value.
+- **Enchanting:** Self-use enchants + binding/inscribing onto scrolls/gems/runes
+  so enchants become sellable, tradeable, and auctionable.
+
+## Work Breakdown Structure (12 Slices)
+
+### Foundation Slices (CE-1 to CE-5)
+
+| Slice | Issue | Scope | Dependencies |
+|---|---|---|---|
+| **CE-1** | #1127 | **Audit & Core Unification:** Audit crafting, materials, salvage, and `affixgen`; unify valuation, asymptotic skill-multiplier curves, failure->junk threshold, template-base negative-stat floor, and material stat-bias weighting into one shared engine pipeline. | None |
+| **CE-2** | #1128 | **Instance Loot Parity:** Align `affixgen` and instanced-zone loot tables so 1500g Crashed Ship entry sets the parity benchmark for top non-capstone crafts; preserve capstone tier and grandfather existing items. | CE-1 |
+| **CE-3** | #1129 | **Gathering, Refining & Material Taxonomy:** Define all 6 tiers, `poor`/`standard`/`fine` grades, categories, shared vs. discipline-specific mats, stat-bias weights, and gathering-skill refining (succeed/fail + second shot at `fine`); migrate gathering/foraging/drop tables. | CE-1 |
+| **CE-4** | #1130 | **Salvaging Rework:** Unify finished -> reusable value-decayed components and component/junk -> materials salvage with ruin/loss curves; unify corpse/item salvage paths. | CE-1, CE-3 |
+| **CE-5** | #1131 | **Naming, Maker's Marks & Inspection Prose:** Dynamic component and finished-item naming from materials + roll quality, maker's marks, and `look`/inspect details (materials, quality, salvaged-component wear). | CE-1, CE-3 |
+
+### Per-Discipline Slices (CE-6 to CE-11)
+
+Each discipline is its own spec, plan, PR, and playtest slice (migrating
+affected quests, shops, and NPC crafter planners as it lands):
+
+| Slice | Issue | Discipline | Multi-Stage Shape | Dependencies |
+|---|---|---|---|---|
+| **CE-6** | #1132 | **Blacksmithing** | Refined metals + whetstones/woods/gems -> blades, hilts, plates, bosses -> generic weapons, metal armor, shields, tools -> capstones | CE-2..CE-5 |
+| **CE-7** | #1133 | **Tailoring** | Refined hides/fibers/cloths -> panels, linings, straps -> generic cloth/leather armor, cloaks, packs -> capstones | CE-2..CE-5 |
+| **CE-8** | #1134 | **Jewelcrafting** | Refined metals + cut gems -> bands, settings, inlays -> generic rings, amulets, foci -> capstones | CE-2..CE-5 |
+| **CE-9** | #1135 | **Alchemy** | Herbs/reagents -> standalone infusions/mixes (usable at lower potency) -> assembled potions/elixirs/poisons | CE-2..CE-5 |
+| **CE-10** | #1136 | **Cooking** | Produce/meats/spices -> standalone edible dishes -> assembled meals / bento boxes | CE-2..CE-5 |
+| **CE-11** | #1137 | **Enchanting** | Essences/reagents + parchments/gems -> self-use enchants + tradeable/auctionable scrolls, runes, and enchant gems | CE-2..CE-5 |
+
+### Final Parity & Balance Gate (CE-12)
+
+| Slice | Issue | Scope | Dependencies |
+|---|---|---|---|
+| **CE-12** | #1138 | **Cross-Discipline Parity & Economy Simulation:** Monte Carlo sim across all 6 disciplines, gathering/refining, salvaging loops, instance entrance tiers (including 1500g Crashed Ship parity), and shop/vendor arbitrage checks; retune config knobs so every discipline matters without any single discipline being overpowered. | CE-6..CE-11 |
+
+## Guardrails & Verification Standards
+
+- **Config-driven tuning:** Every multiplier ceiling, floor, asymptotic slope,
+  quality grade delta, salvage ruin rate, and value decay factor lives in
+  `internal/configs/config.balance.go` and `_datafiles/config.yaml` (never
+  hardcoded magic numbers).
+- **Vendor-arbitrage guard:** Shop buyback multipliers and material pricing must
+  be verified in CE-12 so buying vendor mats, crafting, and selling back never
+  creates a risk-free gold faucet.
+- **No stacking regression:** Material quality grades stay strictly discrete
+  (`poor` / `standard` / `fine`) so inventories, warehouses, shops, and
+  touchscreen trays remain clean.
+- **Content playtest gate:** Every discipline slice (CE-6..CE-11) ends with an
+  in-game playtest covering gathering -> refining -> component -> assembly ->
+  inspect -> salvage.
