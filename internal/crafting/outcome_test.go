@@ -481,7 +481,7 @@ func TestSalvageFailedCraft(t *testing.T) {
 		// Run 200 trials with roll=0.0 (< 0.35) comparing high vs low salvageScore.
 		const trials = 200
 		highWins, lowWins := 0, 0
-		for i := 0; i < trials; i++ {
+		for range trials {
 			raw := []items.Item{items.New(91402)}
 			highWins += len(SalvageFailedCraftWith(raw, 1000, 100, func() float64 { return 0.0 }, 0.35, 0.75))
 			lowWins += len(SalvageFailedCraftWith(raw, 10, 1000, func() float64 { return 0.0 }, 0.35, 0.75))

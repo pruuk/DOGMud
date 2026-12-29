@@ -46,21 +46,12 @@ type statBiasContribution struct {
 func collectBiasContributions(consumed []items.Item) []statBiasContribution {
 	var out []statBiasContribution
 	for _, it := range consumed {
-		compVal := it.EffectiveValue()
-		if compVal < 1 {
-			compVal = 1
-		}
+		compVal := max(it.EffectiveValue(), 1)
 		if it.CraftedData != nil && len(it.CraftedData.Inputs) > 0 {
 			rawSum := 0.0
 			for _, in := range it.CraftedData.Inputs {
-				v := in.Value
-				if v < 1 {
-					v = 1
-				}
-				q := in.Quantity
-				if q < 1 {
-					q = 1
-				}
+				v := max(in.Value, 1)
+				q := max(in.Quantity, 1)
 				rawSum += float64(v) * float64(q)
 			}
 			scale := 1.0
@@ -68,14 +59,8 @@ func collectBiasContributions(consumed []items.Item) []statBiasContribution {
 				scale = float64(compVal) / rawSum
 			}
 			for _, in := range it.CraftedData.Inputs {
-				v := in.Value
-				if v < 1 {
-					v = 1
-				}
-				q := in.Quantity
-				if q < 1 {
-					q = 1
-				}
+				v := max(in.Value, 1)
+				q := max(in.Quantity, 1)
 				out = append(out, statBiasContribution{
 					weight: float64(v) * float64(q) * scale,
 					biases: in.StatBiases,

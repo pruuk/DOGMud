@@ -242,7 +242,7 @@ func TestCE1DeadKnobs_AbsentFromCodeAndConfig(t *testing.T) {
 	}
 
 	// 2. Absent from Balance struct
-	balType := reflect.TypeOf(Balance{})
+	balType := reflect.TypeFor[Balance]()
 	for _, k := range ce1RetiredDeadKnobs {
 		if _, exists := balType.FieldByName(k); exists {
 			t.Errorf("retired dead knob %q still declared on configs.Balance", k)
