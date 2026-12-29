@@ -103,8 +103,8 @@ func TestBalance_BountyHunterDefaults(t *testing.T) {
 	if b.BountyHunterRedispatchCooldown != 500 {
 		t.Fatalf("BountyHunterRedispatchCooldown = %d, want 500", int(b.BountyHunterRedispatchCooldown))
 	}
-	if b.BountyHunterGearGoldDivisor != 5 {
-		t.Fatalf("BountyHunterGearGoldDivisor = %d, want 5", int(b.BountyHunterGearGoldDivisor))
+	if b.BountyHunterGearGoldDivisor != 3 {
+		t.Fatalf("BountyHunterGearGoldDivisor = %d, want 3", int(b.BountyHunterGearGoldDivisor))
 	}
 }
 

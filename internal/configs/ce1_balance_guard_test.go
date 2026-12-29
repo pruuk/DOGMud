@@ -176,8 +176,8 @@ func TestCE1BalanceKnobs_Defaults(t *testing.T) {
 		}
 	}
 
-	if int(b.BountyHunterGearGoldDivisor) != 5 {
-		t.Errorf("BountyHunterGearGoldDivisor default = %d, want 5", int(b.BountyHunterGearGoldDivisor))
+	if int(b.BountyHunterGearGoldDivisor) != 3 {
+		t.Errorf("BountyHunterGearGoldDivisor default = %d, want 3", int(b.BountyHunterGearGoldDivisor))
 	}
 	if bool(b.CraftRuinBelowBaseValue) != false {
 		t.Errorf("CraftRuinBelowBaseValue default = %v, want false", bool(b.CraftRuinBelowBaseValue))

@@ -144,52 +144,63 @@ func GetEligibleBonuses(isWeapon bool, isCasterWeapon bool) []BonusType {
 }
 
 // GenerateAffixedItem creates an item instance from baseItemId with random
-// stat bonuses scaled by goldPaid * scalar.
+// stat bonuses rolled via the unified CE-1/CE-2 ApplyValueStats pipeline.
 //
-// Budget is calculated via CalcLootBudget then given gaussian variance via
-// dice.RollStat so the actual amount spent may be slightly above or below.
-// Bonuses are drawn randomly from the eligible pool until the budget is
-// exhausted.  Each draw of the same bonus type stacks by +1 on the same field.
-func GenerateAffixedItem(baseItemId int, goldPaid int, scalar float64, goldPerPoint float64) Item {
+// A Gaussian target gold value is rolled around goldPaid via dice.RollStat,
+// floored at baseSpec.Value so instance drops never take negative penalties,
+// and converted into a delta affix budget via CalcValueBudgetDelta. Resale
+// Spec.Value is scaled by valueRatio (clamped/defaulted to 1.0 when NaN,
+// <= 0, or > 1.0). When goldPaid <= 0 or scalar is invalid, an unmodified
+// New(baseItemId) is returned.
+func GenerateAffixedItem(baseItemId int, goldPaid int, scalar float64, valueRatio float64) Item {
+	if goldPaid <= 0 || !(scalar > 0) || math.IsInf(scalar, 0) {
+		return New(baseItemId)
+	}
+	rolledTarget := max(int(math.Round(dice.RollStat(float64(goldPaid)).Value)), 1)
+	return generateAffixedItemForTarget(baseItemId, rolledTarget, scalar, valueRatio)
+}
+
+// generateAffixedItemForTarget is the deterministic core of GenerateAffixedItem
+// for a given rolledTarget gold value. It delegates affix rolling to
+// ApplyValueStats + CalcValueBudgetDelta, guards against phantom zero-affix
+// items, and applies valueRatio uniformly so resale stays strictly monotonic.
+func generateAffixedItemForTarget(baseItemId, rolledTarget int, scalar, valueRatio float64) Item {
 	item := New(baseItemId)
+	if rolledTarget <= 0 || !(scalar > 0) || math.IsInf(scalar, 0) {
+		return item
+	}
 
-	// Fetch and copy the base spec so that our Spec field is a full snapshot —
-	// GetSpec() returns *i.Spec when non-nil, completely replacing the base.
 	baseSpec := item.GetSpec()
-	specCopy := cloneItemSpec(baseSpec)
+	statTarget := max(rolledTarget, baseSpec.Value)
 
-	// Calculate raw budget then roll gaussian variance around it.
-	rawBudget := CalcLootBudget(goldPaid, scalar)
-	if rawBudget <= 0 {
-		// No budget, return unmodified item.
-		return item
+	ratio := valueRatio
+	if !(ratio > 0 && ratio <= 1.0) || math.IsInf(ratio, 0) {
+		ratio = 1.0
 	}
-	rolledBudget := max(int(math.Round(dice.RollStat(float64(rawBudget)).Value)), 1)
+	resaleVal := max(int(math.Round(float64(statTarget)*ratio)), 1)
 
-	// Determine item classification for bonus eligibility.
-	isWeapon := baseSpec.Type == Weapon
-	isCasterWeapon := isWeapon && (baseSpec.Subtype == Wand ||
-		baseSpec.Subtype == Sceptre ||
-		baseSpec.Subtype == Staff)
-
-	eligible := GetEligibleBonuses(isWeapon, isCasterWeapon)
-	if len(eligible) == 0 {
-		// No eligible bonuses (e.g. a potion) — return plain item.
-		return item
+	if CalcValueBudgetDelta(statTarget, baseSpec.Value, scalar) > 0 {
+		styled := ApplyValueStats(item, statTarget, ValueStatOptions{Scalar: scalar})
+		if styled.Spec != nil && affixPoints(*styled.Spec, baseSpec) > 0 {
+			if !baseSpec.Worthless {
+				styled.Spec.Value = resaleVal
+			}
+			styled.Affixed = true
+			if prefix := getAffixPrefix(styled.Spec, &baseSpec); prefix != "" {
+				styled.Adjectives = append(styled.Adjectives, prefix)
+			}
+			return styled
+		}
 	}
 
-	applyPositiveBonuses(&specCopy, eligible, rolledBudget, nil)
-
-	// Value scales with the affix power added (Stage 1: shops-trade-affixed-gear).
-	specCopy.Value = AffixValue(specCopy, baseSpec, goldPerPoint)
-
-	item.Spec = &specCopy
-	item.Affixed = true
-
-	// Set display prefix based on dominant bonus type.
-	prefix := getAffixPrefix(&specCopy, &baseSpec)
-	item.Adjectives = append(item.Adjectives, prefix)
-
+	// Zero affixes applied (rolledTarget <= base or delta < cheapest affix):
+	// keep Affixed=false and no prefix, but still apply ratio < 1.0 for
+	// strictly monotonic resale across 400g-726g Crash Site drops.
+	if ratio < 1.0 && !baseSpec.Worthless {
+		specCopy := cloneItemSpec(baseSpec)
+		specCopy.Value = resaleVal
+		item.Spec = &specCopy
+	}
 	return item
 }
 

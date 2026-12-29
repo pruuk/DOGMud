@@ -2431,7 +2431,7 @@ Balance:
   LootBudgetScalar: 7.0            # Multiplier for sqrt(goldPaid) affix/craft stat budget
   GoldPerAffixPoint: 3.0           # Gold value per affix cost-point on instance/affixed loot
   InstanceLootValueRatio: 0.55     # Resale value ratio for paid-instance loot drops, valid (0, 1.0]
-  BountyHunterGearGoldDivisor: 5   # gearGold = statpool / this, fed to GenerateAffixedItem
+  BountyHunterGearGoldDivisor: 3   # gearGold = statpool / this, fed to GenerateAffixedItem
   # ── BOSS INTERRUPTS ──────────────────────────────────────────────────────────
   # General-purpose disruptor allowlists (not crash-site-specific). A mob
   # mid-fold-cast has its cast interrupted when hit by a thrown item whose id

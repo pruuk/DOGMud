@@ -498,7 +498,7 @@ func (b *Balance) validateMisc() {
 		b.BountyHunterRedispatchCooldown = 500
 	}
 	if b.BountyHunterGearGoldDivisor <= 0 {
-		b.BountyHunterGearGoldDivisor = 5
+		b.BountyHunterGearGoldDivisor = 3
 	}
 
 	// ── EQUIPMENT-AWARE SHOPPING (5.3) ──────────────────────────────────

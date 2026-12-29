@@ -1089,7 +1089,7 @@ that test.
 Seventeen new `Balance` knobs (validated in `config.balance.shops.go` and
 `config.balance.spells.go`) plus three previously default-only valuation knobs
 (`LootBudgetScalar: 7.0`, `GoldPerAffixPoint: 3.0`,
-`BountyHunterGearGoldDivisor: 5`) are explicitly surfaced in
+`BountyHunterGearGoldDivisor: 3`) are explicitly surfaced in
 `_datafiles/config.yaml` and pinned by `ce1_balance_guard_test.go`:
 
 - Material quality multipliers: `MaterialQualityPoorMult` (0.85),

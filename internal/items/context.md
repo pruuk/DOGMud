@@ -1767,3 +1767,15 @@ sweep (`internal/baubles/sweep.go`) reads every live item through them.
     shares the weighted positive affix loop (`applyPositiveBonuses`) with
     `GenerateAffixedItem`, and applies clamped negative subtraction when
     `finalValue < baseSpec.Value`.
+  - **Unified `GenerateAffixedItem` (CE-2):**
+    `GenerateAffixedItem(baseItemId int, goldPaid int, scalar float64, valueRatio float64) Item`
+    rolls a Gaussian target value around `goldPaid` and delegates to
+    `generateAffixedItemForTarget`, which floors `statTarget = max(rolledTarget, baseSpec.Value)`,
+    routes positive deltas through `CalcValueBudgetDelta` + `ApplyValueStats`,
+    guards against phantom `Affixed=true` items when `affixPoints(*styled.Spec, baseSpec) <= 0`,
+    and scales `Spec.Value` uniformly by `valueRatio` (clamped/defaulted to `1.0`
+    when `NaN`, `<= 0`, or `> 1.0`) even on zero-affix paid drops for strictly
+    monotonic resale. Paid instances (`internal/rooms`) pass
+    `Balance.InstanceLootValueRatio` (`0.55`); bounty hunters
+    (`internal/bountyhunter`) pass `1.0`. `AffixValue` remains intact for
+    `internal/enchantments` pre-CE-1 fallback.
