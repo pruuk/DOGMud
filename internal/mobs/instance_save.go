@@ -45,6 +45,8 @@ func SetEphemeralRoomCheck(fn func(int) bool) {
 	ephemeralRoomCheck.Store(&fn)
 }
 
+// isEphemeralRoomId reports whether roomId belongs to an ephemeral (instanced)
+// room using the registered rooms predicate or the default threshold.
 func isEphemeralRoomId(roomId int) bool {
 	if fn := ephemeralRoomCheck.Load(); fn != nil {
 		return (*fn)(roomId)
@@ -365,7 +367,7 @@ func NukeSummonsInstances() int {
 	)
 
 	pruned := 0
-	filepath.Walk(baseDir, func(path string, info os.FileInfo, err error) error {
+	_ = filepath.Walk(baseDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return nil // Skip errors (e.g., directory doesn't exist)
 		}
@@ -414,7 +416,7 @@ func NukeEphemeralInstances() int {
 	)
 
 	pruned := 0
-	filepath.Walk(baseDir, func(path string, info os.FileInfo, err error) error {
+	_ = filepath.Walk(baseDir, func(path string, info os.FileInfo, err error) error {
 		if err != nil || info.IsDir() {
 			return nil
 		}
