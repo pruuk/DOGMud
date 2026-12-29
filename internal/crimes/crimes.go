@@ -193,6 +193,33 @@ func AllForPlayer(userId int, includeResolved bool) []*Crime {
 	return out
 }
 
+// ResolveForPlayer resolves every unresolved crime committed by userId across
+// all cached factions (#1082, used when a character is permanently deleted so
+// crimes cannot carry over if the userId is reused). Returns the count resolved.
+func ResolveForPlayer(userId int, resolvedBy string) int {
+	if userId <= 0 {
+		return 0
+	}
+	type target struct {
+		factionId string
+		crimeId   int
+	}
+	var targets []target
+	crimeCacheMu.RLock()
+	for factionId, fc := range crimeCache {
+		for _, c := range fc.Crimes {
+			if c.Perpetrator.Type == PerpPlayer && c.Perpetrator.Id == userId && c.ResolvedRound == 0 {
+				targets = append(targets, target{factionId: factionId, crimeId: c.Id})
+			}
+		}
+	}
+	crimeCacheMu.RUnlock()
+	for _, tgt := range targets {
+		Resolve(tgt.factionId, tgt.crimeId, resolvedBy)
+	}
+	return len(targets)
+}
+
 // Witnesses splits a room's witnesses to a crime by what they could
 // actually see, because a flat list forced one answer to two different
 // questions: "did anybody notice?" and "can anybody name the

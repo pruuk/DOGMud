@@ -62,7 +62,15 @@ func despawnHunter(instanceId int) {
 	mobs.DestroyInstance(m.InstanceId)
 }
 
+// bountyPruneInterval controls how often RunDispatchSweep prunes expired
+// bounties (#1082). Slow enough to stay cheap, fast enough that expired
+// bounties clear promptly and never trigger hunters.
+const bountyPruneInterval uint64 = 10
+
 // RunDispatchSweep is called once per round from NewRound_MobRoundTick.
+//
+// Phase 0 — Expire: periodically flip open bounties past their ExpiryRound
+// to StatusExpired so Phase 1 reaps their hunters and Phase 2 skips them.
 //
 // Phase 1 — Reap: inspect every active hunt.
 //   - Bounty closed/claimed/expired → silently despawn the hunter and forget the hunt.
@@ -73,6 +81,10 @@ func despawnHunter(instanceId int) {
 // Phase 2 — Dispatch: for every player who has at least one open faction bounty
 // above the gold threshold and no active hunter, spawn a new hunter.
 func RunDispatchSweep(nowRound uint64) {
+	if nowRound%bountyPruneInterval == 0 {
+		bounties.PruneExpired()
+	}
+
 	bal := configs.GetBalanceConfig()
 	threshold := int(bal.BountyHunterGoldThreshold)
 	cooldown := uint64(bal.BountyHunterRedispatchCooldown)

@@ -3,6 +3,8 @@ package usercommands
 import (
 	"fmt"
 
+	"github.com/GoMudEngine/GoMud/internal/bounties"
+	"github.com/GoMudEngine/GoMud/internal/crimes"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/menu"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
@@ -57,6 +59,12 @@ func DeleteCharacter(rest string, user *users.UserRecord, room *rooms.Room, flag
 	user.SendText(messaging.CategorySystem, fmt.Sprintf(
 		`Your form dissolves into shimmering dust. Farewell, <ansi fg="username">%s</ansi>.`,
 		oldName))
+
+	// Withdraw open bounties and resolve open crimes on the deleted account
+	// so they cannot linger on bounty boards or carry over if the userId is
+	// ever reused (#1082).
+	bounties.WithdrawForPlayer(user.UserId)
+	crimes.ResolveForPlayer(user.UserId, `deleted`)
 
 	if err := users.RemoveUserAndDisconnect(user.UserId); err != nil {
 		mudlog.Error(`deletecharacter`, `error`, err, `userId`, user.UserId)
