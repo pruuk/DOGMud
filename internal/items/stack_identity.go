@@ -37,15 +37,35 @@ func stacksByRound(it Item) bool {
 	return false
 }
 
-// stackIdentity is it's stacking identity: every field but the ignored ones,
-// in field order, each as name, then a length-prefixed value. SameStack,
-// Stacks and StackKey all read it, so they cannot disagree.
-func stackIdentity(it Item) []byte {
-	var b bytes.Buffer
-	b.Grow(512) // one allocation for a typical item, not a doubling series
-	v := reflect.ValueOf(it)
-	t := v.Type()
-	for i := 0; i < t.NumField(); i++ {
+// stackFieldKind classifies how stackIdentity encodes a field of Item.
+type stackFieldKind uint8
+
+const (
+	sfDefault stackFieldKind = iota
+	sfSpec
+	sfBottleMultiplier
+	sfCraftedRound
+	sfMaterialQuality
+	sfCraftedData
+)
+
+// stackFieldSpec caches one exported, non-ignored Item field for stackIdentity.
+type stackFieldSpec struct {
+	index  int
+	prefix string
+	kind   stackFieldKind
+}
+
+// stackFields is precomputed once from reflect.TypeFor[Item]() so stackIdentity
+// keeps automatic field-discovery semantics without repeating t.Field(i) or
+// stackIgnored map lookups on every item in hot paths (Char.Buttons / Stacks).
+var stackFields []stackFieldSpec
+
+// init precomputes the exported, non-ignored Item field descriptors for stackIdentity.
+func init() {
+	t := reflect.TypeFor[Item]()
+	stackFields = make([]stackFieldSpec, 0, t.NumField())
+	for i := range t.NumField() {
 		f := t.Field(i)
 		if !f.IsExported() {
 			continue // tempDataStore: unsaved scratch
@@ -53,13 +73,41 @@ func stackIdentity(it Item) []byte {
 		if _, skip := stackIgnored[f.Name]; skip {
 			continue
 		}
-		if f.Name == "CraftedRound" && !stacksByRound(it) {
-			continue
-		}
-		b.WriteString(f.Name)
-		b.WriteByte('=')
+		kind := sfDefault
 		switch f.Name {
 		case "Spec":
+			kind = sfSpec
+		case "BottleMultiplier":
+			kind = sfBottleMultiplier
+		case "CraftedRound":
+			kind = sfCraftedRound
+		case "MaterialQuality":
+			kind = sfMaterialQuality
+		case "CraftedData":
+			kind = sfCraftedData
+		}
+		stackFields = append(stackFields, stackFieldSpec{
+			index:  i,
+			prefix: f.Name + "=",
+			kind:   kind,
+		})
+	}
+}
+
+// stackIdentity is it's stacking identity: every field but the ignored ones,
+// in field order, each as name, then a length-prefixed value. SameStack,
+// Stacks and StackKey all read it, so they cannot disagree.
+func stackIdentity(it Item) []byte {
+	var b bytes.Buffer
+	b.Grow(512) // one allocation for a typical item, not a doubling series
+	v := reflect.ValueOf(it)
+	for _, sf := range stackFields {
+		if sf.kind == sfCraftedRound && !stacksByRound(it) {
+			continue
+		}
+		b.WriteString(sf.prefix)
+		switch sf.kind {
+		case sfSpec:
 			if it.Spec == nil {
 				writeField(&b, "nil")
 			} else if it.CraftedData != nil && it.Spec.IsStackable() {
@@ -70,10 +118,18 @@ func stackIdentity(it Item) []byte {
 			} else {
 				writeField(&b, strconv.FormatUint(specKey(it.Spec), 16))
 			}
-		case "BottleMultiplier": // the one quantisation (bottleStep)
+		case sfBottleMultiplier: // the one quantisation (bottleStep)
 			writeField(&b, strconv.FormatInt(bottleStep(it.BottleMultiplier), 10))
+		case sfMaterialQuality:
+			writeField(&b, strconv.FormatUint(uint64(it.MaterialQuality), 10))
+		case sfCraftedData:
+			if it.CraftedData == nil {
+				writeField(&b, "nil")
+			} else {
+				encodeValue(&b, reflect.ValueOf(it.CraftedData))
+			}
 		default:
-			encodeValue(&b, v.Field(i))
+			encodeValue(&b, v.Field(sf.index))
 		}
 	}
 	return b.Bytes()
