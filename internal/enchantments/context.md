@@ -55,10 +55,19 @@ a per-character reservation must go through `characters.EnchantReserveAt` or
 
 ## Apply / strip symmetry
 
-`ApplyTier` records enough on the item (enchant type and tier) for
-`StripEnchantment` to reverse it — removing the adjective and the merged stat
-mods. `copyStatMods` deep-copies rather than aliasing, so two items enchanted
-from the same definition do not share a mutable stat-mod map.
+`ApplyTier` records enough on the item (enchant type, tier, and `EnchantBaseline`)
+for `StripEnchantment` to reverse it — removing the adjective and the merged stat
+mods while restoring pre-enchant combat scaling and gold value.
+
+- **Single value authority (CE-1):** `ApplyTier` snapshots
+  `EnchantBaseline.PreEnchantValue = item.EffectiveValue()` on first enchant and
+  sets `Spec.Value = preVal + tier*EnchantValueBonusPerTier` (never calling
+  `AutoCalculateValue()`, enforced by `TestNoAutoCalculateValueCallsInEnchantments`).
+  `StripEnchantment` restores `Spec.Value` from `PreEnchantValue`.
+- **Grandfathered pre-CE-1 enchanted items:** When `EnchantBaseline != nil` has
+  `PreEnchantValue == 0`, `resolvePreEnchantValue` falls back to
+  `items.AffixValue` (when `item.Affixed`) or `baseSpec.Value` so stripping or
+  re-tiering never zeroes `Spec.Value`.
 
 ## Gotchas
 

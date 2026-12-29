@@ -1716,3 +1716,39 @@ sweep (`internal/baubles/sweep.go`) reads every live item through them.
   once each time a room enters the index, outside the lock, so its fixtures
   are lit before anyone reads the room. `ResetHolderIndexForTest` swaps in an
   empty index.
+
+## Crafting Provenance, Material Quality & Single Value Authority (CE-1)
+
+- **`internal/items` is a strict leaf package.** `leaf_package_guard_test.go`
+  uses `go/parser` to forbid non-test files in `internal/items/` from importing
+  `crafting`, `enchantments`, `shops`, `rooms`, or `actions`.
+- **`MaterialQuality`** (`crafted_meta.go`, `Item.MaterialQuality`): 3-grade
+  stackable raw-material quality (`QualityStandard = 0`, `QualityPoor = 1`,
+  `QualityFine = 2`). Zero-value is `QualityStandard` so existing items
+  grandfather unchanged. `ValueMultiplier()` reads `MaterialQualityPoorMult`
+  and `MaterialQualityFineMult` from balance config.
+- **`Item.EffectiveValue()`** (`crafted_meta.go`): the single live gold-value
+  authority for an item instance. Returns `Spec.Value` when `Spec != nil`;
+  otherwise scales `GetSpec().Value` by `MaterialQuality.ValueMultiplier()`
+  (minimum 1 unless `Worthless` or `Value <= 0`). Consumers (`shops/buyrules.go`,
+  `actions/sell.go`, `crafting/salvage.go`, `enchantments/enchantments.go`)
+  read `EffectiveValue()`.
+- **`CraftedMeta` & `CraftInputRecord`** (`crafted_meta.go`,
+  `Item.CraftedData`): provenance and salvage-wear metadata (`CraftStage`,
+  `RollMultiplier`, `BatchSize`, `WasSalvaged`, `UsedSalvagedParts`, `Inputs`)
+  with deep-copy `Clone()`. Live gold value always lives on `Spec.Value`, never
+  duplicated on `CraftedMeta`.
+- **Stacking & `SplitCopy()` (`stack_identity.go`):**
+  - `SplitCopy()` deep-copies `CraftedData` via `Clone()`.
+  - `stackIdentity()` encodes `CraftedData` by canonical value, and when
+    `CraftedData != nil && Spec.IsStackable()`, encodes `Spec` by canonical
+    value too so stackable crafted outputs (components, potions, food, ammo)
+    stack across batch outputs and YAML reloads while non-stackable gear stays
+    distinct per `Spec` pointer.
+- **`ItemSpec.StatBiases` & 6-bucket `MaterialTier` (`itemspec.go`, `material_tier.go`):**
+  `ItemSpec.StatBiases` carries per-material stat-roll bias weights.
+  `MaterialTierMultiplier` spreads 6 buckets (`1=Common` through
+  `MaterialTierUnique = 6`) across `[MaterialTierMultiplierMin, MaterialTierMultiplierMax]`.
+- **`SpecBaseline.PreEnchantValue` (`spec_baseline.go`):** snapshots pre-enchant
+  gold value alongside pre-enchant combat stats so `internal/enchantments`
+  preserves affixed and crafted value on apply and strip.

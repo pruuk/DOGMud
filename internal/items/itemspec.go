@@ -355,21 +355,23 @@ type ItemSpec struct {
 	SalvageReturns    []SalvageReturn `yaml:"salvage_returns,omitempty"`    // Custom salvage returns for non-crafted items
 	RarityTier        int             `yaml:"rarity_tier,omitempty"`        // Vendor stock cap tier (50/40/30/20/10). Used by shops.EffectiveMaxStock with mob.StockMultiplier. 0 = untiered (quest items, defer-to-3.0e items). NOT a difficulty signal — see MaterialTier.
 	// MaterialTier is how RARE/DEMANDING a crafting material is, 1 (common) to
-	// 5 (rarest). It scales craft difficulty via items.MaterialTierMultiplier.
-	// 0 means untiered and is NEUTRAL (multiplier 1.0), not "cheapest" — so
-	// partial coverage during the backfill cannot silently make a recipe easy.
+	// 6 (unique; MaterialTierUnique). It scales craft difficulty via
+	// items.MaterialTierMultiplier. 0 means untiered and is NEUTRAL (multiplier
+	// 1.0), not "cheapest" — so partial coverage during the backfill cannot
+	// silently make a recipe easy.
 	//
 	// ⚠️ DO NOT CONFUSE WITH RarityTier ABOVE. RarityTier is a vendor stock cap
 	// where a HIGHER value means MORE common, inverting its own name, and its
 	// doc comment claims five values while the data holds seventeen. The two
 	// fields are deliberately separate: renormalising RarityTier would move
 	// vendor stock levels world-wide at the same time as craft difficulty.
-	MaterialTier     int      `yaml:"material_tier,omitempty"`
-	VendorCategories []string `yaml:"vendor_categories,omitempty"` // Disciplines that buy/sell this item; mirrors shops.ValidCraftSupports minus "general"
-	NotSalable       bool     `yaml:"not_salable,omitempty"`       // True for lore / flavor / legacy items excluded from vendor economy validation
-	Worthless        bool     `yaml:"worthless,omitempty"`         // The item has no value: Validate holds Value at 0 instead of pricing it, so no merchant pays for it
-	NeverDrops       bool     `yaml:"never_drops,omitempty"`       // Mob-only gear: this item is skipped entirely by mob death-loot drops, worn or carried (a disarm puts a weapon in the pack), so it never reaches players. Other carried Character.Items still drop; use loot_pool / character.items for guaranteed loot on the same mob.
-	Restricted       bool     `yaml:"restricted,omitempty"`        // Contraband: bid on by the auction Official (The Crown Assessor, econ #2.5). Interest tag only — no other mechanics.
+	MaterialTier     int                `yaml:"material_tier,omitempty"`
+	StatBiases       map[string]float64 `yaml:"stat_biases,omitempty"`       // Per-material stat-roll bias weights (e.g. strength: 1.5)
+	VendorCategories []string           `yaml:"vendor_categories,omitempty"` // Disciplines that buy/sell this item; mirrors shops.ValidCraftSupports minus "general"
+	NotSalable       bool               `yaml:"not_salable,omitempty"`       // True for lore / flavor / legacy items excluded from vendor economy validation
+	Worthless        bool               `yaml:"worthless,omitempty"`         // The item has no value: Validate holds Value at 0 instead of pricing it, so no merchant pays for it
+	NeverDrops       bool               `yaml:"never_drops,omitempty"`       // Mob-only gear: this item is skipped entirely by mob death-loot drops, worn or carried (a disarm puts a weapon in the pack), so it never reaches players. Other carried Character.Items still drop; use loot_pool / character.items for guaranteed loot on the same mob.
+	Restricted       bool               `yaml:"restricted,omitempty"`        // Contraband: bid on by the auction Official (The Crown Assessor, econ #2.5). Interest tag only — no other mechanics.
 
 	// ProperName marks an item whose name opens with one person's possessive
 	// ("Edvar's Map-Fragment"), so a line puts no article before it: "You

@@ -90,11 +90,12 @@ func EvaluateBuyRules(
 	// Both round UP to the next gold, as every sell price does (owner
 	// ruling 2026-09-30).
 	var price int
+	itemValue := item.EffectiveValue()
 	entry := shopInv.GetStock(spec.ItemId)
 	if entry != nil {
-		price = CalcBuyPrice(spec.Value, entry.Current, PricingBaseline(entry, cfg), cfg)
+		price = CalcBuyPrice(itemValue, entry.Current, PricingBaseline(entry, cfg), cfg)
 	} else {
-		flat := max(int(math.Ceil(float64(spec.Value)*cfg.BuyRatio)), 1)
+		flat := max(int(math.Ceil(float64(itemValue)*cfg.BuyRatio)), 1)
 		price = flat
 	}
 

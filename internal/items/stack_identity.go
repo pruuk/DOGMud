@@ -59,9 +59,14 @@ func stackIdentity(it Item) []byte {
 		b.WriteString(f.Name)
 		b.WriteByte('=')
 		switch f.Name {
-		case "Spec": // by identity, as before: a copy with its own stats never stacks
+		case "Spec":
 			if it.Spec == nil {
 				writeField(&b, "nil")
+			} else if it.CraftedData != nil && it.Spec.IsStackable() {
+				// Stackable crafted items (components, potions, food, ammo) hash
+				// Spec by canonical value so batch outputs and YAML-reloaded twins
+				// stack cleanly while distinct rolls stay separate.
+				encodeValue(&b, reflect.ValueOf(it.Spec))
 			} else {
 				writeField(&b, strconv.FormatUint(specKey(it.Spec), 16))
 			}
@@ -172,6 +177,7 @@ func (i Item) SplitCopy() Item {
 		bl.Damage.CritConditionIds = slices.Clone(i.EnchantBaseline.Damage.CritConditionIds)
 		c.EnchantBaseline = &bl
 	}
+	c.CraftedData = i.CraftedData.Clone()
 	c.tempDataStore = nil
 	return c
 }

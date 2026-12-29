@@ -95,3 +95,12 @@ func CalcSalvageReturnGoldValue(returns []items.SalvageReturn) int {
 	}
 	return total
 }
+
+// CalcItemsGoldValue sums the live EffectiveValue of a slice of item instances.
+func CalcItemsGoldValue(list []items.Item) int {
+	total := 0
+	for _, it := range list {
+		total += it.EffectiveValue()
+	}
+	return total
+}
