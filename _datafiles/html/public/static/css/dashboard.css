@@ -1964,6 +1964,26 @@ html:has(#dashboard[data-bars="folded"]) #dash-tabbar { display: none !important
   .cond-action-btn { min-height: 48px; padding: 0 14px; border-radius: 8px; }
 }
 
+/* Inventory gold balance strip (#832): stays visible on every Inventory tab
+   and fits narrow laptop/phone widths at the client's body text size. */
+.inv-gold-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 4px 8px;
+  background: var(--panel-bg);
+  border-bottom: 1px solid var(--panel-border);
+  font-family: var(--font-body);
+  font-size: var(--text);
+  color: var(--vellum-dim, #b8ad94);
+  flex-shrink: 0;
+}
+.inv-gold-bar[hidden] { display: none; }
+.inv-gold-item { white-space: nowrap; }
+.inv-gold-val { color: var(--gold, #d4a03e); }
+
 /* Backpack Equip all bar (Stage 4b, #1088): thin brass action strip shown
    only on the Backpack tab when at least one equippable item is carried. */
 .inv-actionbar {

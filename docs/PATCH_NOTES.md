@@ -1,5 +1,10 @@
 # DOGMud Patch Notes
 
+## 2026-12-29 (webclient: carried and banked gold in Inventory panel)
+
+- The Inventory panel now shows your carried gold and bank balance right below
+  the tabs so they stay visible on every Inventory tab.
+
 ## 2026-12-29 (bounties: automatic expiry and deleted-character cleanup)
 
 - Timed bounties on players now expire automatically once their duration runs
