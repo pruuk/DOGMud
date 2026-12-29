@@ -1,12 +1,14 @@
 package guards
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/util"
 	"gopkg.in/yaml.v2"
 )
@@ -35,12 +37,6 @@ type guardMobSpec struct {
 		Name string `yaml:"name"`
 	} `yaml:"character"`
 	LootPool []int `yaml:"loot_pool"`
-}
-
-type guardItemSpec struct {
-	ItemId int    `yaml:"itemid"`
-	Name   string `yaml:"name"`
-	Value  int    `yaml:"value"`
 }
 
 func collectPortalMinGold(node *behaviorNode, out map[string]int) {
@@ -159,8 +155,8 @@ func TestInstanceLootPoolValuesAtOrBelowZoneMinEntry(t *testing.T) {
 		}
 	}
 
-	// 3. Load all item templates (id -> name, value).
-	itemsByID := make(map[int]guardItemSpec)
+	// 3. Load all item templates (id -> name, effective value).
+	itemsByID := make(map[int]items.ItemSpec)
 	itemsRoot := filepath.Join(worldRoot, "items")
 	err = util.WalkDirTolerant(itemsRoot, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -173,11 +169,14 @@ func TestInstanceLootPoolValuesAtOrBelowZoneMinEntry(t *testing.T) {
 		if readErr != nil {
 			return readErr
 		}
-		var it guardItemSpec
+		var it items.ItemSpec
 		if unmarshalErr := yaml.Unmarshal(raw, &it); unmarshalErr != nil {
-			return nil
+			return fmt.Errorf("unmarshal item %s: %w", path, unmarshalErr)
 		}
 		if it.ItemId != 0 {
+			if it.Value < 1 && !it.Worthless {
+				it.AutoCalculateValue()
+			}
 			itemsByID[it.ItemId] = it
 		}
 		return nil

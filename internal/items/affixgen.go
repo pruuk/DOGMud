@@ -166,11 +166,14 @@ func GenerateAffixedItem(baseItemId int, goldPaid int, scalar float64, valueRati
 // items, and applies valueRatio uniformly so resale stays strictly monotonic.
 func generateAffixedItemForTarget(baseItemId, rolledTarget int, scalar, valueRatio float64) Item {
 	item := New(baseItemId)
-	if rolledTarget <= 0 || !(scalar > 0) || math.IsInf(scalar, 0) {
+	if item.ItemId <= 0 || rolledTarget <= 0 || !(scalar > 0) || math.IsInf(scalar, 0) {
 		return item
 	}
 
 	baseSpec := item.GetSpec()
+	if !isGearType(baseSpec.Type) {
+		return item
+	}
 	statTarget := max(rolledTarget, baseSpec.Value)
 
 	ratio := valueRatio

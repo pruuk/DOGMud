@@ -19,6 +19,15 @@ var preDetuneBowMultipliers = map[int]float64{
 	10038: 2.00, // Sling
 }
 
+// postDetuneBowMultiplierOverrides pins the U10d target multiplier for any
+// ranged template whose base DamageMultiplier was later re-baselined (CE-2
+// moved Relic Sidearm 10049 from 2.20 to 1.45), so unstamped pre-U10d saves
+// still migrate to their grandfathered U10d line instead of taking an extra
+// reduction.
+var postDetuneBowMultiplierOverrides = map[int]float64{
+	10049: 2.20, // Relic Sidearm (CE-2 re-baselined template to 1.45)
+}
+
 // MigrateDetunedRangedWeapons applies the U10d rescale to a set of items and
 // returns how many were modified.
 //
@@ -136,7 +145,11 @@ func MigrateDetunedBow(item *Item) bool {
 		return false
 	}
 
-	ratio := tmpl.DamageMultiplier / old
+	targetMult := tmpl.DamageMultiplier
+	if pinned, ok := postDetuneBowMultiplierOverrides[item.ItemId]; ok {
+		targetMult = pinned
+	}
+	ratio := targetMult / old
 
 	changed := false
 	if item.Spec != nil && item.Spec.DamageMultiplier > 0 {
