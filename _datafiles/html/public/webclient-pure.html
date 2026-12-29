@@ -424,6 +424,10 @@
               <button type="button" class="inv-tab subtab" aria-pressed="false" data-tab="components">Components</button>
               <button type="button" class="inv-tab subtab" aria-pressed="false" data-tab="backpack">Backpack</button>
             </div>
+            <div id="inv-gold-bar" class="inv-gold-bar" aria-label="Gold balances" hidden>
+              <span class="inv-gold-item">Gold: <span id="inv-gold-carry" class="inv-gold-val">0</span></span>
+              <span class="inv-gold-item">Bank: <span id="inv-gold-bank" class="inv-gold-val">0</span></span>
+            </div>
             <div id="inv-actionbar" class="inv-actionbar" hidden>
               <button type="button" id="inv-equip-all" class="inv-equip-all">Equip all</button>
             </div>
@@ -1202,6 +1206,9 @@
                 if ( obj.Inventory ) {
                     renderInventory();
                 }
+                if ( obj.Worth ) {
+                    renderInventoryGold();
+                }
 
                 // Same for quests. handleGMCP dispatches to the FIRST matching
                 // handler and returns, so a full "Char" push lands here and the
@@ -1257,6 +1264,9 @@
             },
             "Char.Vitals": function() {
                 updateVitalsWindow();
+            },
+            "Char.Worth": function() {
+                renderInventoryGold();
             },
             // How well the player can see, as the Game window's border
             // (lighting plan 5d). The band is the player's own; the class
@@ -3323,12 +3333,33 @@
         }
         var canSendLivePanelCommand = canSendLiveConditionCommand;
 
+        function renderInventoryGold() {
+            var bar = typeof document !== 'undefined' ? document.getElementById('inv-gold-bar') : null;
+            if (!bar) return;
+            var worth = (GMCPStructs.Char && GMCPStructs.Char.Worth) ? GMCPStructs.Char.Worth : null;
+            if (!worth) {
+                bar.hidden = true;
+                return;
+            }
+            var carry = Number(worth.gold_carry);
+            var bank = Number(worth.gold_bank);
+            if (!isFinite(carry) || carry < 0) carry = 0;
+            if (!isFinite(bank) || bank < 0) bank = 0;
+            var carryEl = document.getElementById('inv-gold-carry');
+            var bankEl = document.getElementById('inv-gold-bank');
+            if (carryEl) carryEl.textContent = carry.toLocaleString();
+            if (bankEl) bankEl.textContent = bank.toLocaleString();
+            bar.hidden = false;
+        }
+
         function resetInventoryPanelState() {
             if (GMCPStructs.Char) {
                 delete GMCPStructs.Char.Inventory;
                 delete GMCPStructs.Char.InventoryActions;
+                delete GMCPStructs.Char.Worth;
             }
             if (typeof renderInventory === 'function') renderInventory();
+            if (typeof renderInventoryGold === 'function') renderInventoryGold();
         }
 
         function resetQuestsPanelState() {

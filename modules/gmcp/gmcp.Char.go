@@ -1328,8 +1328,8 @@ type GMCPCharModule_Payload_Vitals struct {
 // Char.Worth
 // /////////////////
 type GMCPCharModule_Payload_Worth struct {
-	Gold int `json:"gold_carry,omitempty"`
-	Bank int `json:"gold_bank,omitempty"`
+	Gold int `json:"gold_carry"`
+	Bank int `json:"gold_bank"`
 }
 
 // /////////////////
