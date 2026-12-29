@@ -29,6 +29,8 @@ var (
 	ephemeralRoomCheck        atomic.Pointer[func(int) bool]
 )
 
+// init scales defaultEphemeralRoomIdMin to the 64-bit threshold when int is
+// wide enough, matching rooms.ephemeralRoomIdMinimum.
 func init() {
 	if math.MaxInt > defaultEphemeralRoomIdMin*1000 {
 		defaultEphemeralRoomIdMin *= 1000
