@@ -8,6 +8,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
+	"github.com/GoMudEngine/GoMud/internal/refusal"
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/users"
 )
@@ -33,11 +34,11 @@ func Refine(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 	case res.CannotSee:
 		user.SendText(messaging.CategoryRefusal, "You can't see well enough to refine materials here.")
 	case res.WrongStation:
-		user.SendText(messaging.CategoryRefusal, res.Reason)
+		user.SendText(messaging.CategoryRefusal, actions.StationRefusalText("refine"))
 	case res.NotRefinable:
 		user.SendText(messaging.CategoryRefusal, fmt.Sprintf("You cannot refine %s.", res.RawItemName))
 	case res.NotFound:
-		user.SendText(messaging.CategoryRefusal, res.Reason)
+		refusal.NotCarrying(user, rest)
 	case res.Succeeded:
 		user.SendText(messaging.CategoryCraft, fmt.Sprintf(
 			`<ansi fg="green">You refine %s into %s<ansi fg="itemname">%s</ansi>.</ansi>`,
@@ -63,7 +64,7 @@ func Refine(rest string, user *users.UserRecord, room *rooms.Room, flags events.
 			user.UserId,
 		)
 	default:
-		user.SendText(messaging.CategoryRefusal, res.Reason)
+		refusal.Failed(user, "refine", fmt.Errorf("%s", res.Reason), "userId", user.UserId)
 	}
 
 	return true, nil

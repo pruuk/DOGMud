@@ -184,3 +184,27 @@ func TestInventory_TurnedQuestGearAndTheAlchemyGate(t *testing.T) {
 		}
 	}
 }
+
+func TestInventory_MaterialQualityPrefixesInCarryingAndComponents(t *testing.T) {
+	user, room := igScene(t, 6)
+	t.Cleanup(items.SeedItemsForTest(map[int]*items.ItemSpec{
+		igBand: {ItemId: igBand, Name: "Leather Bandolier", NameSimple: "bandolier", Type: items.Belt, Subtype: items.Wearable, IsBandolier: true, BandolierCapacity: 12, Weight: 1, Value: 8},
+		igBag:  {ItemId: igBag, Name: "Crafter's Satchel", NameSimple: "satchel", Type: items.ComponentBag, Subtype: items.Wearable, Weight: 1, Value: 8},
+		igHerb: {ItemId: igHerb, Name: "Iron Ingot", NameSimple: "ingot", Type: items.Object, Subtype: items.Mundane, IsComponent: true, MaterialTier: 1, Weight: 0.5, Value: 5},
+	}))
+
+	poor := func(it *items.Item) { it.MaterialQuality = items.QualityPoor }
+	fine := func(it *items.Item) { it.MaterialQuality = items.QualityFine }
+
+	c := user.Character
+	c.Items = append(append(igMany(igHerb, 6), igMany(igHerb, 2, fine)...), igMany(igHerb, 1, poor)...)
+	c.ComponentItems = append(igMany(igHerb, 3), igMany(igHerb, 2, fine)...)
+	c.PotionItems = nil
+
+	out := igInventory(t, user, room)
+
+	require.Contains(t, out, `<ansi fg="itemname">Iron Ingot</ansi> <ansi fg="uses-left">(x6)</ansi>`)
+	require.Contains(t, out, `<ansi fg="itemname">Fine Iron Ingot</ansi> <ansi fg="uses-left">(x2)</ansi>`)
+	require.Contains(t, out, `<ansi fg="itemname">Poor Iron Ingot</ansi>`)
+	require.Contains(t, out, `<ansi fg="itemname">Iron Ingot</ansi> <ansi fg="uses-left">(x3)</ansi>`)
+}

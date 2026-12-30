@@ -2,7 +2,6 @@ package actions
 
 import (
 	"cmp"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -184,14 +183,14 @@ func Refine(actor Actor, target string) RefineResult {
 	if TooDarkToCraft(actor) {
 		return RefineResult{
 			CannotSee: true,
-			Reason:    "It is too dark to refine materials here.",
+			Reason:    "too dark",
 		}
 	}
 
 	if !StationSatisfied(char, "station", room.Station) {
 		return RefineResult{
 			WrongStation: true,
-			Reason:       StationRefusalText("refine"),
+			Reason:       "wrong station",
 		}
 	}
 
@@ -258,12 +257,12 @@ func Refine(actor Actor, target string) RefineResult {
 				NotRefinable: true,
 				RawItemId:    nonRefinableId,
 				RawItemName:  nonRefinableName,
-				Reason:       fmt.Sprintf("You cannot refine %s.", nonRefinableName),
+				Reason:       "not refinable",
 			}
 		}
 		return RefineResult{
 			NotFound: true,
-			Reason:   fmt.Sprintf("You are not carrying any %s to refine.", strings.TrimSpace(target)),
+			Reason:   "not found",
 		}
 	}
 
@@ -288,7 +287,7 @@ func Refine(actor Actor, target string) RefineResult {
 	}
 
 	if !contestRes.Success {
-		res.Reason = fmt.Sprintf("Your attempt to refine %s fails, ruining the material.", rawItem.DisplayName())
+		res.Reason = "refine contest failed"
 		return res
 	}
 

@@ -523,6 +523,39 @@ func SpecDisplayName(itemId int) string {
 	return itm.displayNameFrom(*spec)
 }
 
+// WithMaterialQuality applies the Poor/Fine quality label to name. Standard
+// (and unknown) quality returns name unchanged. When name opens with a leading
+// article ("A ", "An ", "The ", "Some ", case-insensitive, after any leading
+// ANSI tags or quest star), the quality word is inserted after the article and
+// "An" is normalized to "A" because both "Poor" and "Fine" start with a
+// consonant ("A Cluster of Wild Plums" -> "A Fine Cluster of Wild Plums",
+// "An Ancient Shard" -> "A Poor Ancient Shard").
+func WithMaterialQuality(name string, q MaterialQuality) string {
+	var label string
+	switch q {
+	case QualityPoor:
+		label = `Poor `
+	case QualityFine:
+		label = `Fine `
+	default:
+		return name
+	}
+	lead, body := nameLead(name)
+	if first, rest, ok := leadingArticle(body); ok {
+		switch strings.ToLower(first) {
+		case `a`, `an`:
+			article := `A`
+			if len(first) > 0 && unicode.IsLower(rune(first[0])) {
+				article = `a`
+			}
+			return lead + article + ` ` + label + rest
+		default:
+			return lead + first + ` ` + label + rest
+		}
+	}
+	return label + name
+}
+
 // displayNameFrom is DisplayName over a spec already resolved (GetSpec, or
 // GetSpecFor for one viewer).
 func (i *Item) displayNameFrom(spec ItemSpec) string {
@@ -534,15 +567,9 @@ func (i *Item) displayNameFrom(spec ItemSpec) string {
 		}
 	}
 
-	prefix := ``
+	questPrefix := ``
 	if spec.QuestToken != `` {
-		prefix = `<ansi fg="questflag">★</ansi>`
-	}
-	switch i.MaterialQuality {
-	case QualityPoor:
-		prefix += `Poor `
-	case QualityFine:
-		prefix += `Fine `
+		questPrefix = `<ansi fg="questflag">★</ansi>`
 	}
 
 	var suffix strings.Builder
@@ -570,12 +597,12 @@ func (i *Item) displayNameFrom(spec ItemSpec) string {
 	// rendered verbatim.
 	if spec.DisplayName != `` {
 		if spec.DisplayName[0:1] == `:` {
-			return prefix + colorpatterns.ApplyColorPattern(casing.Title(spec.Name), spec.DisplayName[1:]) + suffix.String()
+			return questPrefix + WithMaterialQuality(colorpatterns.ApplyColorPattern(casing.Title(spec.Name), spec.DisplayName[1:]), i.MaterialQuality) + suffix.String()
 		} else {
-			return prefix + spec.DisplayName + suffix.String()
+			return questPrefix + WithMaterialQuality(spec.DisplayName, i.MaterialQuality) + suffix.String()
 		}
 	}
-	return prefix + casing.Title(spec.Name) + suffix.String()
+	return questPrefix + WithMaterialQuality(casing.Title(spec.Name), i.MaterialQuality) + suffix.String()
 }
 
 func (i *Item) Name() string {

@@ -232,4 +232,21 @@ func TestRefine_SuccessFailurePrefixStationChrysalisAndDarkness(t *testing.T) {
 		assert.Contains(t, out, "can't see well enough")
 		assert.Len(t, u.Character.Items, 1)
 	})
+
+	t.Run("not found sanitizes ANSI markup via refusal.NotCarrying", func(t *testing.T) {
+		u, r := getTestUserAndRoom(t)
+		r.Station = "forge"
+		r.Lamp = rooms.LampPtr(60)
+		u.Character.Items = nil
+		u.Character.ComponentItems = nil
+
+		events.DrainQueuedMessagesForTest(u.UserId)
+		_, err := Refine(`<ansi fg="alert-5">spoof</ansi>`, u, r, events.CmdNone)
+		require.NoError(t, err)
+
+		out := strings.Join(events.DrainQueuedMessagesForTest(u.UserId), "\n")
+		assert.NotContains(t, out, `fg="alert-5"`)
+		assert.Contains(t, out, "You aren't carrying 'spoof'.")
+		assert.Contains(t, out, "inventory")
+	})
 }

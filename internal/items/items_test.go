@@ -1291,4 +1291,28 @@ func TestDisplayName_MaterialQualityPrefix(t *testing.T) {
 		poorAuthored := Item{ItemId: 9304, MaterialQuality: QualityPoor}
 		assert.Equal(t, `Poor <ansi fg="cyan">Iron Ore</ansi>`, poorAuthored.DisplayName())
 	})
+
+	t.Run("article-prefixed materials insert quality after leading article without doubling", func(t *testing.T) {
+		restoreArticles := SeedItemsForTest(map[int]*ItemSpec{
+			9310: {ItemId: 9310, Name: "A Cluster of Wild Plums", Type: Object, IsComponent: true, Value: 5},
+			9311: {ItemId: 9311, Name: "A Sheaf of Gleaned Grain", Type: Object, IsComponent: true, Value: 4},
+			9312: {ItemId: 9312, Name: "An Ancient Shard", Type: Object, IsComponent: true, Value: 25},
+		})
+		defer restoreArticles()
+
+		finePlums := Item{ItemId: 9310, MaterialQuality: QualityFine}
+		assert.Equal(t, "A Fine Cluster of Wild Plums", finePlums.DisplayName())
+		assert.Equal(t, "", ArticleFor(9310, finePlums.DisplayName()))
+		assert.Equal(t, "a Fine Cluster of Wild Plums", MidSentenceName(finePlums.DisplayName()))
+
+		poorGrain := Item{ItemId: 9311, MaterialQuality: QualityPoor}
+		assert.Equal(t, "A Poor Sheaf of Gleaned Grain", poorGrain.DisplayName())
+		assert.Equal(t, "", ArticleFor(9311, poorGrain.DisplayName()))
+		assert.Equal(t, "a Poor Sheaf of Gleaned Grain", MidSentenceName(poorGrain.DisplayName()))
+
+		fineShard := Item{ItemId: 9312, MaterialQuality: QualityFine}
+		assert.Equal(t, "A Fine Ancient Shard", fineShard.DisplayName())
+		assert.Equal(t, "", ArticleFor(9312, fineShard.DisplayName()))
+		assert.Equal(t, "a Fine Ancient Shard", MidSentenceName(fineShard.DisplayName()))
+	})
 }

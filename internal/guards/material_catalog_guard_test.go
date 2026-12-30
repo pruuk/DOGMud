@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -14,7 +13,9 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/forager"
 	"github.com/GoMudEngine/GoMud/internal/items"
+	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
+	"github.com/GoMudEngine/GoMud/internal/shops"
 	"github.com/GoMudEngine/GoMud/internal/util"
 	"gopkg.in/yaml.v2"
 )
@@ -188,55 +189,34 @@ func TestMaterialCatalog_DistinctQualityRounding(t *testing.T) {
 	}
 }
 
-type guardShopFile struct {
-	Stock []struct {
-		ItemId int `yaml:"itemid"`
-	} `yaml:"stock"`
-}
-
-type guardMobExclusivity struct {
-	MobId             int    `yaml:"mobid"`
-	BehaviorArchetype string `yaml:"behavior_archetype"`
-	SubmissionPolicy  string `yaml:"submission_policy"`
-	SurrenderPolicy   string `yaml:"surrender_policy"`
-	LootPool          []int  `yaml:"loot_pool"`
-	Character         struct {
-		Name string `yaml:"name"`
-		Shop []struct {
-			ItemId int `yaml:"itemid"`
-		} `yaml:"shop"`
-		Items []struct {
-			ItemId int `yaml:"itemid"`
-		} `yaml:"items"`
-		Equipment map[string]struct {
-			ItemId int `yaml:"itemid"`
-		} `yaml:"equipment"`
-	} `yaml:"character"`
-}
-
-type guardRecipeFile struct {
-	Id          string `yaml:"id"`
-	Ingredients []struct {
-		ItemTag          string `yaml:"item_tag"`
-		MaterialCategory string `yaml:"material_category"`
-		Quantity         int    `yaml:"quantity"`
-	} `yaml:"ingredients"`
+// bossT6DropAllowlist is the explicitly audited set of boss mob IDs permitted
+// to carry or drop MaterialTier == 6 (Unique) capstones. Any new boss dropping
+// a T6 capstone must be reviewed and added here; ordinary NPCs with per-mob
+// behavior files are never silently exempted.
+var bossT6DropAllowlist = map[mobs.MobId]string{
+	229:  "Windscour Wyrm",
+	9552: "The Sentinel",
+	9561: "Warden Prime",
+	9562: "The Core Guardian",
+	9570: "The Old White",
+	9583: "The Foldweaver",
 }
 
 // Guard 5: No MaterialTier == 6 (Unique) item appears in any shop stock/catalog,
-// any forager pool, any non-boss mob's drops/loot_pool/carried items, or with
-// quantity > 1 in any recipe.
+// any forager pool, any non-boss mob's drops/loot_pool/carried items/restock
+// materials, or with total quantity > 1 for any T6 ItemTag across a recipe.
 func TestMaterialCatalog_UniqueTierExclusivity(t *testing.T) {
 	allSpecs, _ := loadWorldItemSpecsForGuard(t)
 	worldRoot := filepath.Join(repoRoot(t), "_datafiles", "world", "dogmud")
 
 	uniqueSpecs := make(map[int]*items.ItemSpec)
-	uniqueTags := make(map[string]*items.ItemSpec)
-	for id, spec := range allSpecs {
+	uniqueTags := make(map[string][]*items.ItemSpec)
+	for _, id := range sortedSpecIDs(allSpecs) {
+		spec := allSpecs[id]
 		if spec.MaterialTier == items.MaterialTierUnique {
 			uniqueSpecs[id] = spec
 			if spec.ComponentTag != "" {
-				uniqueTags[spec.ComponentTag] = spec
+				uniqueTags[spec.ComponentTag] = append(uniqueTags[spec.ComponentTag], spec)
 			}
 		}
 	}
@@ -246,6 +226,8 @@ func TestMaterialCatalog_UniqueTierExclusivity(t *testing.T) {
 
 	// 5a. Shop files under _datafiles/world/dogmud/shops/
 	shopsRoot := filepath.Join(worldRoot, "shops")
+	shopsScanned := 0
+	shopEntriesScanned := 0
 	if err := util.WalkDirTolerant(shopsRoot, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil || d.IsDir() || !strings.HasSuffix(d.Name(), ".yaml") {
 			return walkErr
@@ -254,18 +236,32 @@ func TestMaterialCatalog_UniqueTierExclusivity(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		var sf guardShopFile
+		var sf shops.ShopInventory
 		if err := yaml.Unmarshal(raw, &sf); err != nil {
-			return nil
+			return fmt.Errorf("unmarshal shop %s: %w", path, err)
 		}
+		shopsScanned++
 		for _, entry := range sf.Stock {
+			shopEntriesScanned++
 			if sp, isU := uniqueSpecs[entry.ItemId]; isU {
 				t.Errorf("T6 Unique item %d (%q) appears in shop stock file %s", entry.ItemId, sp.Name, path)
 			}
 		}
+		sf.WalkItems(func(it *items.Item) {
+			shopEntriesScanned++
+			if sp, isU := uniqueSpecs[it.ItemId]; isU {
+				t.Errorf("T6 Unique item %d (%q) appears in shop affixed stock file %s", it.ItemId, sp.Name, path)
+			}
+		})
 		return nil
 	}); err != nil {
 		t.Fatalf("walking shops: %v", err)
+	}
+	if shopsScanned == 0 {
+		t.Fatalf("scanned 0 shop YAML files under %s", shopsRoot)
+	}
+	if shopEntriesScanned == 0 {
+		t.Fatalf("scanned 0 shop stock entries across %d shop files under %s", shopsScanned, shopsRoot)
 	}
 
 	// 5b. Forager pools (ForageYields, NightForageYields, ZoneForageYields, StormForageYields)
@@ -283,36 +279,10 @@ func TestMaterialCatalog_UniqueTierExclusivity(t *testing.T) {
 	checkPoolMap("ZoneForageYields", forager.ZoneForageYields)
 	checkPoolMap("StormForageYields", forager.StormForageYields)
 
-	// Collect mob IDs that own a dedicated per-mob behavior tree (used for tuned boss fights).
-	dedicatedBehaviorMobIDs := make(map[int]bool)
-	behaviorsRoot := filepath.Join(worldRoot, "behaviors")
-	if err := util.WalkDirTolerant(behaviorsRoot, func(path string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil || d.IsDir() || !strings.HasSuffix(d.Name(), ".yaml") {
-			return walkErr
-		}
-		base := d.Name()
-		if idx := strings.IndexByte(base, '-'); idx > 0 {
-			if mid, err := strconv.Atoi(base[:idx]); err == nil && mid > 0 {
-				dedicatedBehaviorMobIDs[mid] = true
-			}
-		}
-		return nil
-	}); err != nil {
-		t.Fatalf("walking behaviors: %v", err)
-	}
-
-	isBossMob := func(m guardMobExclusivity) bool {
-		if m.SurrenderPolicy == "never" && m.SubmissionPolicy == "lethal" {
-			return true
-		}
-		if m.BehaviorArchetype == "" && dedicatedBehaviorMobIDs[m.MobId] {
-			return true
-		}
-		return false
-	}
-
-	// 5c. Mob vendor shops & non-boss drops/loot_pool/carried/equipped items
+	// 5c. Mob vendor shops, crafter restock materials, & non-boss drops/loot_pool/carried/equipped items
 	mobsRoot := filepath.Join(worldRoot, "mobs")
+	mobsScanned := 0
+	seenBossAllowlist := make(map[mobs.MobId]bool)
 	if err := util.WalkDirTolerant(mobsRoot, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil || d.IsDir() || !strings.HasSuffix(d.Name(), ".yaml") {
 			return walkErr
@@ -321,30 +291,32 @@ func TestMaterialCatalog_UniqueTierExclusivity(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		var m guardMobExclusivity
+		var m mobs.Mob
 		if err := yaml.Unmarshal(raw, &m); err != nil {
-			return nil
+			return fmt.Errorf("unmarshal mob %s: %w", path, err)
 		}
+		mobsScanned++
 		for _, si := range m.Character.Shop {
 			if sp, isU := uniqueSpecs[si.ItemId]; isU {
 				t.Errorf("T6 Unique item %d (%q) appears in mob %d (%q) vendor shop", si.ItemId, sp.Name, m.MobId, m.Character.Name)
 			}
 		}
-		if isBossMob(m) {
+		for _, restockId := range m.CrafterRestockMaterials {
+			if sp, isU := uniqueSpecs[restockId]; isU {
+				t.Errorf("T6 Unique item %d (%q) appears in mob %d (%q) crafterrestockmaterials (%s)",
+					restockId, sp.Name, m.MobId, m.Character.Name, filepath.Base(path))
+			}
+		}
+		if _, isBoss := bossT6DropAllowlist[m.MobId]; isBoss {
+			seenBossAllowlist[m.MobId] = true
 			return nil
 		}
-		for _, it := range m.Character.Items {
+		m.WalkItems(func(it *items.Item) {
 			if sp, isU := uniqueSpecs[it.ItemId]; isU {
-				t.Errorf("T6 Unique item %d (%q) appears in non-boss mob %d (%q) character.items (%s)",
+				t.Errorf("T6 Unique item %d (%q) appears in non-boss mob %d (%q) inventory/equipment (%s)",
 					it.ItemId, sp.Name, m.MobId, m.Character.Name, filepath.Base(path))
 			}
-		}
-		for slot, eq := range m.Character.Equipment {
-			if sp, isU := uniqueSpecs[eq.ItemId]; isU {
-				t.Errorf("T6 Unique item %d (%q) appears in non-boss mob %d (%q) equipment.%s (%s)",
-					eq.ItemId, sp.Name, m.MobId, m.Character.Name, slot, filepath.Base(path))
-			}
-		}
+		})
 		for _, lid := range m.LootPool {
 			if sp, isU := uniqueSpecs[lid]; isU {
 				t.Errorf("T6 Unique item %d (%q) appears in non-boss mob %d (%q) loot_pool (%s)",
@@ -355,9 +327,18 @@ func TestMaterialCatalog_UniqueTierExclusivity(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("walking mobs: %v", err)
 	}
+	if mobsScanned == 0 {
+		t.Fatalf("scanned 0 mob YAML files under %s", mobsRoot)
+	}
+	for bossID, bossName := range bossT6DropAllowlist {
+		if !seenBossAllowlist[bossID] {
+			t.Errorf("bossT6DropAllowlist contains mob %d (%q) which was not found under %s", bossID, bossName, mobsRoot)
+		}
+	}
 
-	// 5d. Recipes: no T6 item with quantity > 1
+	// 5d. Recipes: no T6 ItemTag with total quantity > 1 across all rows of a recipe
 	recipesRoot := filepath.Join(worldRoot, "recipes")
+	recipesScanned := 0
 	if err := util.WalkDirTolerant(recipesRoot, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil || d.IsDir() || !strings.HasSuffix(d.Name(), ".yaml") {
 			return walkErr
@@ -366,22 +347,37 @@ func TestMaterialCatalog_UniqueTierExclusivity(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		var rec guardRecipeFile
+		var rec crafting.RecipeSpec
 		if err := yaml.Unmarshal(raw, &rec); err != nil {
 			return fmt.Errorf("unmarshal recipe %s: %w", path, err)
 		}
+		recipesScanned++
+		qtyByT6Tag := make(map[string]int)
 		for _, ing := range rec.Ingredients {
 			if ing.ItemTag == "" {
 				continue
 			}
-			if sp, isU := uniqueTags[ing.ItemTag]; isU && ing.Quantity > 1 {
-				t.Errorf("recipe %q (%s) requires quantity %d of T6 Unique tag %q (item %d %q); max is 1",
-					rec.Id, filepath.Base(path), ing.Quantity, ing.ItemTag, sp.ItemId, sp.Name)
+			if len(uniqueTags[ing.ItemTag]) > 0 {
+				qtyByT6Tag[ing.ItemTag] += ing.Quantity
+			}
+		}
+		for tag, totalQty := range qtyByT6Tag {
+			if totalQty > 1 {
+				specs := uniqueTags[tag]
+				ids := make([]int, 0, len(specs))
+				for _, sp := range specs {
+					ids = append(ids, sp.ItemId)
+				}
+				t.Errorf("recipe %q (%s) requires total quantity %d of T6 Unique tag %q (items %v); max is 1",
+					rec.Id(), filepath.Base(path), totalQty, tag, ids)
 			}
 		}
 		return nil
 	}); err != nil {
 		t.Fatalf("walking recipes: %v", err)
+	}
+	if recipesScanned == 0 {
+		t.Fatalf("scanned 0 recipe YAML files under %s", recipesRoot)
 	}
 }
 
@@ -472,7 +468,7 @@ func TestMaterialCatalog_T1RawReachabilityAndLegacyRecipes(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		var rec guardRecipeFile
+		var rec crafting.RecipeSpec
 		if err := yaml.Unmarshal(raw, &rec); err != nil {
 			return fmt.Errorf("unmarshal recipe %s: %w", path, err)
 		}
@@ -483,7 +479,7 @@ func TestMaterialCatalog_T1RawReachabilityAndLegacyRecipes(t *testing.T) {
 			}
 			if len(byTag[ing.ItemTag]) == 0 {
 				t.Errorf("recipe %q (%s) references item_tag %q which has 0 matching items in catalog",
-					rec.Id, filepath.Base(path), ing.ItemTag)
+					rec.Id(), filepath.Base(path), ing.ItemTag)
 			}
 		}
 		return nil

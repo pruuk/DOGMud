@@ -7,10 +7,11 @@ material.
 <ansi fg="yellow">━━━ Usage ━━━</ansi>
 
 ::rows
-  <ansi fg="command">refine</ansi>               List refinable raw materials you carry.
-  <ansi fg="command">refine <material></ansi>    Refine one unit (uses cheapest grade first).
-  <ansi fg="command">refine poor <mat></ansi>    Target Poor quality material first.
-  <ansi fg="command">refine fine <mat></ansi>    Target Fine quality material first.
+  <ansi fg="command">refine</ansi>                 List refinable raw materials you carry.
+  <ansi fg="command">refine <material></ansi>      Refine one unit (uses cheapest grade first).
+  <ansi fg="command">refine poor <mat></ansi>      Refine only Poor quality material.
+  <ansi fg="command">refine fine <mat></ansi>      Refine only Fine quality material.
+  <ansi fg="command">refine standard <mat></ansi>  Refine only Standard quality material.
 ::
 
 <ansi fg="yellow">━━━ Where to Refine ━━━</ansi>
