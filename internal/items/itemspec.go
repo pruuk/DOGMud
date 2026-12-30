@@ -931,6 +931,7 @@ func ComponentTagName(tag string) string {
 	if n == 1 && only.Name != `` {
 		return only.Name
 	}
+	tag = strings.TrimPrefix(tag, `comp_`)
 	return strings.ReplaceAll(strings.ReplaceAll(tag, `-`, ` `), `_`, ` `)
 }
 

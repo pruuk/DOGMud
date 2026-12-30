@@ -12,7 +12,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/enchantments"
 	"github.com/GoMudEngine/GoMud/internal/events"
-	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/narration"
 	"github.com/GoMudEngine/GoMud/internal/questengine"
@@ -148,7 +147,7 @@ func Craft(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 
 	case result.MissingIngredients:
 		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(`<ansi fg="red">You are missing: %s.</ansi>`,
-			items.ComponentTagName(storageAwareMissingTag(user, result.Recipe, result.MissingTag))))
+			result.Recipe.IngredientDisplayName(storageAwareMissingTag(user, result.Recipe, result.MissingTag))))
 		return true, nil
 
 	case result.ForeignComponent:
@@ -386,7 +385,7 @@ func craftEnchanting(specifier string, recipe *crafting.RecipeSpec, user *users.
 	ok, missing := crafting.HasIngredients(user.Character.Items, user.Character.ComponentItems, recipe)
 	if !ok {
 		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(`<ansi fg="red">You are missing: %s.</ansi>`,
-			items.ComponentTagName(storageAwareMissingTag(user, recipe, missing))))
+			recipe.IngredientDisplayName(storageAwareMissingTag(user, recipe, missing))))
 		return true, nil
 	}
 
@@ -704,7 +703,7 @@ func recipeStatus(user *users.UserRecord, room *rooms.Room, r *crafting.RecipeSp
 	ok, missing := crafting.HasIngredientsWithStorage(
 		user.Character.Items, user.Character.ComponentItems, user.ItemStorage.GetItems(), r, user.Character.Name)
 	if !ok {
-		return "X", fmt.Sprintf("missing %s", items.ComponentTagName(missing))
+		return "X", fmt.Sprintf("missing %s", r.IngredientDisplayName(missing))
 	}
 	return "V", ""
 }

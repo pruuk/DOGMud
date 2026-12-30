@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 )
 
 // validMaterialCategories is the canonical set of 47 crafting material and
@@ -102,6 +103,15 @@ const maxStatBiasWeight = 3.0
 func ValidMaterialCategory(cat string) bool {
 	_, ok := validMaterialCategories[cat]
 	return ok
+}
+
+// MaterialCategoryDisplayName returns the player-facing display name for a
+// canonical MaterialCategory key (stripping any leading "comp_" schema prefix
+// and replacing "_"/"-" with spaces). Unlike ComponentTagName, it never
+// resolves a generic category to a single item's proper name.
+func MaterialCategoryDisplayName(cat string) string {
+	cat = strings.TrimPrefix(cat, "comp_")
+	return strings.ReplaceAll(strings.ReplaceAll(cat, "-", " "), "_", " ")
 }
 
 // ValidStatBiasKey reports whether key is one of the canonical stat-bias keys

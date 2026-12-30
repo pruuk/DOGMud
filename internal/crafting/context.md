@@ -128,8 +128,10 @@ with `Label()` returning whichever is set.
 3. **Cheapest-first ordering:** Candidates are sorted by
    `items.CompareCheapestMaterial` (consuming `Poor` before `Standard` before
    `Fine`, lowest tier first).
-4. **Runtime max-1 Unique cap:** At most **1** `MaterialTierUnique` (tier 6)
-   item total is permitted per recipe across and within all slots.
+4. **Runtime max-1 Unique cap:** At most **1** unit of any particular
+   `MaterialTierUnique` (tier 6) `ItemId` is permitted per recipe across and
+   within all slots (matching `RecipeSpec.Validate` and
+   `ValidateConsumedUniqueMaterials`).
 
 - **`HasIngredients(inv, componentInv, recipe) (bool, string)`** counts
   only what the actor CARRIES. This is what `actions.InitiateCraft` asks,

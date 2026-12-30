@@ -49,6 +49,35 @@ func (ing RecipeIngredient) Label() string {
 	return ing.MaterialCategory
 }
 
+// DisplayName returns the player-facing name for this ingredient slot.
+// Legacy ItemTag slots delegate to items.ComponentTagName; canonical
+// MaterialCategory slots delegate to items.MaterialCategoryDisplayName so
+// category slots never resolve to a single item's proper name or leak raw
+// comp_* prefixes.
+func (ing RecipeIngredient) DisplayName() string {
+	if ing.ItemTag != "" {
+		return items.ComponentTagName(ing.ItemTag)
+	}
+	return items.MaterialCategoryDisplayName(ing.MaterialCategory)
+}
+
+// IngredientDisplayName formats a missing-ingredient label returned by
+// HasIngredients / HasIngredientsWithStorage for player-facing display,
+// preserving the ItemTag vs MaterialCategory distinction from r.Ingredients.
+func (r *RecipeSpec) IngredientDisplayName(label string) string {
+	if r != nil {
+		for _, ing := range r.Ingredients {
+			if ing.Label() == label {
+				return ing.DisplayName()
+			}
+		}
+	}
+	if items.ValidMaterialCategory(label) {
+		return items.MaterialCategoryDisplayName(label)
+	}
+	return items.ComponentTagName(label)
+}
+
 // RecipeOutput describes the item produced by a successful craft.
 type RecipeOutput struct {
 	ItemId   int `yaml:"item_id"`
@@ -165,6 +194,8 @@ func LoadRecipeFiles() {
 	}
 
 	allRecipes = tmpAll
+	recipeByOutputId = nil
+	craftableComponentTags = nil
 
 	// Validate alias uniqueness within the recipe namespace and ensure no alias
 	// collides with any RecipeId (panic on violation, mirroring the spell validator).
@@ -419,9 +450,11 @@ func collectIngredientCandidates(inv, componentInv, storage []items.Item, recipe
 //     (fewest matching candidates first).
 //   - Candidate ordering via items.CompareCheapestMaterial (with carried pools
 //     preferred before storage when preferCarried is true).
-//   - Unconditional runtime per-recipe cap of at most 1 MaterialTierUnique
-//     (tier 6) item total across and within all slots.
-//   - Hard search cap of maxBacktrackSteps recursive visits.
+//   - Unconditional runtime per-recipe cap of at most 1 unit of any particular
+//     MaterialTierUnique (tier 6) ItemId across and within all slots.
+//   - Remaining-capacity pruning, suffix feasibility bounds, and per-frame
+//     equivalence-class deduplication, plus a hard search cap of
+//     maxBacktrackSteps recursive visits.
 func solveIngredientSlots(ingredients []RecipeIngredient, cands []ingredientCandidate, preferCarried bool) ([]ingredientPick, bool) {
 	totalUnits := 0
 	for _, ing := range ingredients {
@@ -491,13 +524,82 @@ func solveIngredientSlots(ingredients []RecipeIngredient, cands []ingredientCand
 		)
 	})
 
+	// Precompute remaining consecutive slots sharing the same ingIdx (inclusive)
+	// and ingredient group boundaries for fast remaining-capacity pruning.
+	remainingSameIng := make([]int, len(slots))
+	for i := range slices.Backward(slots) {
+		if i+1 < len(slots) && slots[i+1].ingIdx == slots[i].ingIdx {
+			remainingSameIng[i] = remainingSameIng[i+1] + 1
+		} else {
+			remainingSameIng[i] = 1
+		}
+	}
+
+	type ingGroup struct {
+		startSlot int
+		candIdxs  []int
+		need      int
+	}
+	groups := make([]ingGroup, 0, len(ingredients))
+	for i := 0; i < len(slots); i += remainingSameIng[i] {
+		groups = append(groups, ingGroup{
+			startSlot: i,
+			candIdxs:  slots[i].candIdxs,
+			need:      remainingSameIng[i],
+		})
+	}
+
+	type candEquivKey struct {
+		itemId        int
+		quality       items.MaterialQuality
+		bauble        string
+		makerName     string
+		isFromStorage bool
+	}
+
 	usedCand := make([]bool, len(cands))
+	usedUniqueItemIds := make(map[int]bool)
 	assigned := make([]int, len(slots))
 	steps := 0
 	aborted := false
 
-	var dfs func(slotIdx int, usedUnique bool, prevIngIdx int, prevCandPos int) bool
-	dfs = func(slotIdx int, usedUnique bool, prevIngIdx int, prevCandPos int) bool {
+	// hasRemainingCapacity checks that every future ingredient group still has
+	// enough unused, Unique-legal candidates left to fill its required units.
+	hasRemainingCapacity := func(nextSlotIdx int) bool {
+		for _, g := range groups {
+			if g.startSlot < nextSlotIdx {
+				continue
+			}
+			avail := 0
+			var seenUniqueInGroup map[int]bool
+			for _, ci := range g.candIdxs {
+				if usedCand[ci] {
+					continue
+				}
+				if cands[ci].tier == items.MaterialTierUnique {
+					id := cands[ci].item.ItemId
+					if usedUniqueItemIds[id] || seenUniqueInGroup[id] {
+						continue
+					}
+					if seenUniqueInGroup == nil {
+						seenUniqueInGroup = make(map[int]bool)
+					}
+					seenUniqueInGroup[id] = true
+				}
+				avail++
+				if avail >= g.need {
+					break
+				}
+			}
+			if avail < g.need {
+				return false
+			}
+		}
+		return true
+	}
+
+	var dfs func(slotIdx int, prevIngIdx int, prevCandPos int) bool
+	dfs = func(slotIdx int, prevIngIdx int, prevCandPos int) bool {
 		if slotIdx == len(slots) {
 			return true
 		}
@@ -511,29 +613,61 @@ func solveIngredientSlots(ingredients []RecipeIngredient, cands []ingredientCand
 		if slot.ingIdx == prevIngIdx {
 			startPos = prevCandPos + 1
 		}
+		needSame := remainingSameIng[slotIdx]
+		var failedEquiv map[candEquivKey]struct{}
 		for pos := startPos; pos < len(slot.candIdxs); pos++ {
+			if len(slot.candIdxs)-pos < needSame {
+				break
+			}
 			ci := slot.candIdxs[pos]
 			if usedCand[ci] {
 				continue
 			}
-			isUnique := cands[ci].tier == items.MaterialTierUnique
-			if isUnique && usedUnique {
+			c := cands[ci]
+			isUnique := c.tier == items.MaterialTierUnique
+			if isUnique && usedUniqueItemIds[c.item.ItemId] {
 				continue
 			}
+			var eqKey candEquivKey
+			canDedup := c.item.Spec == nil
+			if canDedup {
+				eqKey = candEquivKey{
+					itemId:        c.item.ItemId,
+					quality:       c.item.MaterialQuality,
+					bauble:        c.item.Bauble,
+					makerName:     c.item.MakerName,
+					isFromStorage: c.pick.containerRank == containerRankStorage,
+				}
+				if _, seen := failedEquiv[eqKey]; seen {
+					continue
+				}
+			}
 			usedCand[ci] = true
+			if isUnique {
+				usedUniqueItemIds[c.item.ItemId] = true
+			}
 			assigned[slotIdx] = ci
-			if dfs(slotIdx+1, usedUnique || isUnique, slot.ingIdx, pos) {
+			if hasRemainingCapacity(slotIdx+1) && dfs(slotIdx+1, slot.ingIdx, pos) {
 				return true
 			}
 			usedCand[ci] = false
+			if isUnique {
+				delete(usedUniqueItemIds, c.item.ItemId)
+			}
 			if aborted {
 				return false
+			}
+			if canDedup {
+				if failedEquiv == nil {
+					failedEquiv = make(map[candEquivKey]struct{})
+				}
+				failedEquiv[eqKey] = struct{}{}
 			}
 		}
 		return false
 	}
 
-	if !dfs(0, false, -1, -1) {
+	if !dfs(0, -1, -1) {
 		return nil, false
 	}
 
@@ -762,6 +896,7 @@ func isCraftableComponentTag(tag string) bool {
 // should never call this.
 func ResetCraftableComponentTagsForTest() {
 	craftableComponentTags = nil
+	recipeByOutputId = nil
 }
 
 // CheckOwnComponents enforces require_own_components: every ingredient that
@@ -809,7 +944,10 @@ func CheckOwnComponents(recipe *RecipeSpec, inv, componentInv []items.Item, craf
 // output) can never carry a maker's mark, so it is exempt, as is a bulk
 // material (not IsComponent). Only crafted sub-assemblies are gated.
 func isForeignCraftedComponent(item items.Item, crafterName string) bool {
-	if !isCraftableComponentTag(componentTagOf(item)) {
+	isCraftedComponent := isCraftableComponentTag(componentTagOf(item)) ||
+		(item.ItemId > 0 && GetRecipeByOutputItemId(item.ItemId) != nil) ||
+		item.CraftedData != nil
+	if !isCraftedComponent {
 		return false
 	}
 	if !item.GetSpec().IsComponent {
@@ -883,6 +1021,8 @@ func RegisterRecipeForTest(spec *RecipeSpec) {
 		allRecipes = map[string]*RecipeSpec{}
 	}
 	allRecipes[spec.RecipeId] = spec
+	recipeByOutputId = nil
+	craftableComponentTags = nil
 }
 
 // UnregisterRecipeForTest removes a test-injected recipe so fixtures don't
@@ -890,6 +1030,7 @@ func RegisterRecipeForTest(spec *RecipeSpec) {
 func UnregisterRecipeForTest(recipeId string) {
 	delete(allRecipes, recipeId)
 	recipeByOutputId = nil
+	craftableComponentTags = nil
 }
 
 // SkillMinimumsFor returns each recipe's skill_minimum, parallel to the input

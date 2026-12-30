@@ -42,7 +42,9 @@ func TestLoadUser_MigratesLegacyMaterials(t *testing.T) {
 	reloaded, err := LoadUser("matloader", true)
 	require.NoError(t, err)
 	require.Nil(t, reloaded.Character.Items[1].Spec, "later-acquired material should still migrate on next LoadUser")
-	require.Nil(t, reloaded.ItemStorage.Slots[1].Item.Spec, "later-deposited bank material should still migrate on next LoadUser")
+	require.Len(t, reloaded.ItemStorage.Slots, 1, "later-deposited bank material should migrate and coalesce into the existing standard stack")
+	require.Nil(t, reloaded.ItemStorage.Slots[0].Item.Spec, "coalesced bank material should have nil Spec")
+	require.Equal(t, 3, reloaded.ItemStorage.Slots[0].Count, "coalesced bank slot should combine Count (2 + 1)")
 }
 
 // TestSwapToAlt_MigratesLegacyMaterials verifies that SwapToAlt migrates stale

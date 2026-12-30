@@ -49,18 +49,58 @@ func (s *Storage) MigrateDetunedRangedWeapons() bool {
 
 // MigrateLegacyMaterials clears stale Spec overrides from plain legacy
 // crafting materials stored in the account's bank (both canonical Slots and
-// legacy Items).
+// legacy Items), then idempotently compacts any duplicate stackable StorageSlots
+// so migrated materials coalesce cleanly with freshly minted standard stacks.
 //
 // Unmarked and run on every load, matching MigrateDetunedRangedWeapons:
-// items.MigrateLegacyMaterial is idempotent by construction, and alts share
-// this account-scoped Storage so a per-character marker would be wrong.
+// items.MigrateLegacyMaterial and stackable slot compaction are idempotent by
+// construction, and alts share this account-scoped Storage so a per-character
+// marker would be wrong.
 //
-// Returns true if any banked material was modified.
+// Returns true if any banked material was modified or any duplicate stackable
+// slots were coalesced.
 func (s *Storage) MigrateLegacyMaterials() bool {
 	if s == nil {
 		return false
 	}
-	return items.MigrateLegacyMaterials(s.AllItemPtrs()) > 0
+	cleared := items.MigrateLegacyMaterials(s.AllItemPtrs()) > 0
+	compacted := s.compactStackableSlots()
+	return cleared || compacted
+}
+
+// compactStackableSlots folds later duplicate StorageSlots into the earliest
+// matching slot when the item satisfies Storage.AddItem's stackability
+// predicate (spec.IsStackable() and items.TwinOf). Non-stackable items always
+// keep their own Count == 1 slot.
+func (s *Storage) compactStackableSlots() bool {
+	if len(s.Slots) < 2 {
+		return false
+	}
+	compacted := make([]StorageSlot, 0, len(s.Slots))
+	merged := false
+	for _, slot := range s.Slots {
+		spec := slot.Item.GetSpec()
+		if spec.IsStackable() {
+			twin := items.TwinOf(slot.Item)
+			found := false
+			for j := range compacted {
+				if twin(compacted[j].Item) {
+					compacted[j].Count += slot.Count
+					found = true
+					merged = true
+					break
+				}
+			}
+			if found {
+				continue
+			}
+		}
+		compacted = append(compacted, slot)
+	}
+	if merged {
+		s.Slots = compacted
+	}
+	return merged
 }
 
 // migrateLoadedUserMaterials sweeps both a loaded character's carried item

@@ -169,18 +169,21 @@ func TestSelectIngredients_UniqueMaterialCraftTimeGuard(t *testing.T) {
 		}
 	})
 
-	t.Run("enforces max 1 unique-tier item total per recipe even across distinct Unique IDs", func(t *testing.T) {
+	t.Run("allows 1 unit each of two distinct unique items (max 1 per ItemId)", func(t *testing.T) {
 		inv := []items.Item{
 			items.New(91201),
 			items.New(91201),
 			items.New(91202),
 		}
 		picked := SelectIngredients(inv, nil, recipe)
-		if len(picked) != 0 {
-			t.Fatalf("SelectIngredients picked %d items, want 0 (at most 1 MaterialTierUnique item allowed per recipe)", len(picked))
+		if len(picked) != 2 {
+			t.Fatalf("SelectIngredients picked %d items, want 2 (1x each distinct Unique ItemId)", len(picked))
 		}
-		if ok, missing := HasIngredients(inv, nil, recipe); ok || missing != "ce1-broad-catalyst" {
-			t.Errorf("HasIngredients = (%v, %q), want (false, %q)", ok, missing, "ce1-broad-catalyst")
+		if err := ValidateConsumedUniqueMaterials(picked); err != nil {
+			t.Fatalf("SelectIngredients violated per-ItemId unique material guard: %v", err)
+		}
+		if ok, missing := HasIngredients(inv, nil, recipe); !ok || missing != "" {
+			t.Errorf("HasIngredients = (%v, %q), want (true, \"\")", ok, missing)
 		}
 	})
 

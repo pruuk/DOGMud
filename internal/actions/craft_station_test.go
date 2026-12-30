@@ -82,12 +82,14 @@ func TestNoRawStationComparisonsOutsideTheHelper(t *testing.T) {
 	files := []string{
 		filepath.Join(root, "internal", "usercommands", "craft.go"),
 		filepath.Join(root, "internal", "actions", "craft.go"),
+		filepath.Join(root, "internal", "actions", "refine.go"),
 	}
 
-	// A gate compares the ROOM's station against the RECIPE's. A display-only
-	// `r.Station != ""` (used to render a "[forge]" label) is fine and must not
-	// trip this.
-	gate := regexp.MustCompile(`room\.Station\s*(!=|==)\s*\w+\.Station`)
+	// Reject any raw station comparison against room.Station (bench equality,
+	// empty-string checks on either side, or len(room.Station)) outside
+	// StationSatisfied. Display-only `r.Station != ""` (rendering "[station]")
+	// is fine and does not trip this.
+	gate := regexp.MustCompile(`room\.Station\s*(!=|==)|(!=|==)\s*room\.Station|len\(\s*room\.Station\s*\)`)
 
 	for _, f := range files {
 		raw, err := os.ReadFile(f)

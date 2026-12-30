@@ -565,9 +565,14 @@ func TestMatchIngredientSlots_CategoryUniqueCap(t *testing.T) {
 		t.Fatalf("expected 1 T6 + 1 T1 to succeed, got ok=%v missing=%q", ok, missing)
 	}
 
-	// 2 T6 items (even distinct ItemIds) must be rejected.
-	if ok, missing := HasIngredients([]items.Item{{ItemId: 94030}, {ItemId: 94031}}, nil, recipe); ok || missing != "refined_metal" {
-		t.Fatalf("expected 2 T6 items to be rejected with missing=refined_metal, got ok=%v missing=%q", ok, missing)
+	// 2 copies of the SAME T6 ItemId must be rejected.
+	if ok, missing := HasIngredients([]items.Item{{ItemId: 94030}, {ItemId: 94030}}, nil, recipe); ok || missing != "refined_metal" {
+		t.Fatalf("expected 2 copies of the same T6 ItemId to be rejected with missing=refined_metal, got ok=%v missing=%q", ok, missing)
+	}
+
+	// 2 DISTINCT T6 ItemIds succeed (max 1 of any particular Unique ItemId per recipe).
+	if ok, missing := HasIngredients([]items.Item{{ItemId: 94030}, {ItemId: 94031}}, nil, recipe); !ok || missing != "" {
+		t.Fatalf("expected 2 distinct T6 ItemIds to succeed, got ok=%v missing=%q", ok, missing)
 	}
 }
 
@@ -643,7 +648,6 @@ func TestMatchIngredientSlots_SkillCheckAndOwnComponentsWithCategory(t *testing.
 			Name:               "Forged Blade Blank",
 			Type:               items.Object,
 			IsComponent:        true,
-			ComponentTag:       "blade-blank",
 			MaterialTier:       1,
 			Value:              10,
 			MaterialCategories: []string{"comp_blade"},
@@ -690,11 +694,18 @@ func TestMatchIngredientSlots_SkillCheckAndOwnComponentsWithCategory(t *testing.
 	}
 
 	foreignBlade := items.Item{ItemId: 94061, MakerName: "OtherSmith"}
+	ownBlade := items.Item{ItemId: 94061, MakerName: "Hero"}
 	if ok, name := CheckOwnComponents(allRecipes["assemble-sword"], []items.Item{foreignBlade}, nil, "Hero"); ok || name != "Forged Blade Blank" {
-		t.Errorf("expected foreign category-matched component to be rejected, got ok=%v name=%q", ok, name)
+		t.Errorf("expected foreign MaterialCategory-only component to be rejected, got ok=%v name=%q", ok, name)
+	}
+	if ok, name := CheckOwnComponents(allRecipes["assemble-sword"], []items.Item{ownBlade}, nil, "Hero"); !ok || name != "" {
+		t.Errorf("expected crafter's own MaterialCategory-only component to be accepted, got ok=%v name=%q", ok, name)
 	}
 	if ok, missing := HasIngredientsWithStorage(nil, nil, []items.Item{foreignBlade}, allRecipes["assemble-sword"], "Hero"); ok || missing != "comp_blade" {
-		t.Errorf("expected storage foreign category component to be skipped with missing=comp_blade, got ok=%v missing=%q", ok, missing)
+		t.Errorf("expected storage foreign MaterialCategory-only component to be skipped with missing=comp_blade, got ok=%v missing=%q", ok, missing)
+	}
+	if ok, missing := HasIngredientsWithStorage(nil, nil, []items.Item{foreignBlade, ownBlade}, allRecipes["assemble-sword"], "Hero"); !ok || missing != "" {
+		t.Errorf("expected storage own MaterialCategory-only component to be used when foreign is skipped, got ok=%v missing=%q", ok, missing)
 	}
 }
 
@@ -756,5 +767,111 @@ func TestMatchIngredientSlots_BoundedBacktrackStress(t *testing.T) {
 	}
 	if elapsed > 20*time.Millisecond {
 		t.Errorf("bounded slot matcher took too long: %v (expected sub-millisecond)", elapsed)
+	}
+}
+
+func TestMatchIngredientSlots_StackedItemsDFSPruningFindsValidAssignment(t *testing.T) {
+	restore := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		94080: {
+			ItemId:             94080,
+			Name:               "Iron Ingot",
+			Type:               items.Object,
+			IsComponent:        true,
+			MaterialTier:       1,
+			Value:              5,
+			MaterialCategories: []string{"refined_metal", "inlay"},
+		},
+		94081: {
+			ItemId:             94081,
+			Name:               "Steel Ingot",
+			Type:               items.Object,
+			IsComponent:        true,
+			MaterialTier:       2,
+			Value:              15,
+			MaterialCategories: []string{"refined_metal"},
+		},
+		94082: {
+			ItemId:             94082,
+			Name:               "Star Inlay",
+			Type:               items.Object,
+			IsComponent:        true,
+			MaterialTier:       items.MaterialTierUnique,
+			Value:              5000,
+			MaterialCategories: []string{"inlay"},
+		},
+	})
+	defer restore()
+
+	// 50 identical stacked T1 items [refined_metal, inlay] + 1 T2 [refined_metal]
+	// + 2 identical T6 [inlay]. Recipe needs 5 refined_metal + 47 inlay = 52 units.
+	// Valid assignment: 4x T1 + 1x T2 for refined_metal; 46x T1 + 1x T6 for inlay.
+	// Without suffix bounds + equivalence-class deduplication, trying 5x T1 first
+	// would exhaust maxBacktrackSteps across the 50 identical stacked items.
+	recipe := &RecipeSpec{
+		RecipeId: "stacked-overlap-recipe",
+		Name:     "Stacked Overlap Recipe",
+		Skill:    "blacksmithing",
+		Ingredients: []RecipeIngredient{
+			{MaterialCategory: "refined_metal", Quantity: 5},
+			{MaterialCategory: "inlay", Quantity: 47},
+		},
+	}
+
+	inv := make([]items.Item, 0, 53)
+	for range 50 {
+		inv = append(inv, items.Item{ItemId: 94080})
+	}
+	inv = append(inv, items.Item{ItemId: 94081})
+	inv = append(inv, items.Item{ItemId: 94082}, items.Item{ItemId: 94082})
+
+	start := time.Now()
+	picked := SelectIngredients(inv, nil, recipe)
+	elapsed := time.Since(start)
+	if len(picked) != 52 {
+		t.Fatalf("SelectIngredients picked %d items, want 52 (DFS pruning should find valid assignment without exhausting maxBacktrackSteps)", len(picked))
+	}
+	if err := ValidateConsumedUniqueMaterials(picked); err != nil {
+		t.Fatalf("picked items violated unique material cap: %v", err)
+	}
+	if elapsed > 20*time.Millisecond {
+		t.Errorf("DFS pruning took too long: %v", elapsed)
+	}
+}
+
+func TestRecipeIngredient_DisplayName(t *testing.T) {
+	restore := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		94090: {ItemId: 94090, Name: "Healer's Root", ComponentTag: "healers-root"},
+		94091: {ItemId: 94091, Name: "Tanned Hide", ComponentTag: "leather"},
+	})
+	defer restore()
+
+	recipe := &RecipeSpec{
+		RecipeId: "display-name-test",
+		Ingredients: []RecipeIngredient{
+			{ItemTag: "healers-root", Quantity: 1},
+			{MaterialCategory: "comp_blade", Quantity: 1},
+			{MaterialCategory: "comp_enchant_vessel", Quantity: 1},
+			{MaterialCategory: "leather", Quantity: 1},
+		},
+	}
+
+	if got := recipe.Ingredients[0].DisplayName(); got != "Healer's Root" {
+		t.Errorf("ItemTag DisplayName = %q, want %q", got, "Healer's Root")
+	}
+	if got := recipe.Ingredients[1].DisplayName(); got != "blade" {
+		t.Errorf("comp_blade DisplayName = %q, want %q", got, "blade")
+	}
+	if got := recipe.Ingredients[2].DisplayName(); got != "enchant vessel" {
+		t.Errorf("comp_enchant_vessel DisplayName = %q, want %q", got, "enchant vessel")
+	}
+	// Bare MaterialCategory "leather" must NOT resolve to single item "Tanned Hide".
+	if got := recipe.Ingredients[3].DisplayName(); got != "leather" {
+		t.Errorf("leather MaterialCategory DisplayName = %q, want %q", got, "leather")
+	}
+	if got := recipe.IngredientDisplayName("comp_blade"); got != "blade" {
+		t.Errorf("IngredientDisplayName(comp_blade) = %q, want %q", got, "blade")
+	}
+	if got := recipe.IngredientDisplayName("leather"); got != "leather" {
+		t.Errorf("IngredientDisplayName(leather) = %q, want %q", got, "leather")
 	}
 }

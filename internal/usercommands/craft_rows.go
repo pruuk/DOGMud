@@ -6,7 +6,6 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
-	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
@@ -37,11 +36,7 @@ func newCraftRow(r *crafting.RecipeSpec, indicator, reason string) craftRow {
 		row.name = fmt.Sprintf("%s (%s)", r.Name, r.TargetType)
 	}
 	for _, ing := range r.Ingredients {
-		tag := ing.ItemTag
-		if tag == "" {
-			tag = ing.MaterialCategory
-		}
-		row.ingredients = append(row.ingredients, fmt.Sprintf("%dx %s", ing.Quantity, items.ComponentTagName(tag)))
+		row.ingredients = append(row.ingredients, fmt.Sprintf("%dx %s", ing.Quantity, ing.DisplayName()))
 	}
 	return row
 }
