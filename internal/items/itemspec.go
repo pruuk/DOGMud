@@ -365,13 +365,15 @@ type ItemSpec struct {
 	// doc comment claims five values while the data holds seventeen. The two
 	// fields are deliberately separate: renormalising RarityTier would move
 	// vendor stock levels world-wide at the same time as craft difficulty.
-	MaterialTier     int                `yaml:"material_tier,omitempty"`
-	StatBiases       map[string]float64 `yaml:"stat_biases,omitempty"`       // Per-material stat-roll bias weights (e.g. strength: 1.5)
-	VendorCategories []string           `yaml:"vendor_categories,omitempty"` // Disciplines that buy/sell this item; mirrors shops.ValidCraftSupports minus "general"
-	NotSalable       bool               `yaml:"not_salable,omitempty"`       // True for lore / flavor / legacy items excluded from vendor economy validation
-	Worthless        bool               `yaml:"worthless,omitempty"`         // The item has no value: Validate holds Value at 0 instead of pricing it, so no merchant pays for it
-	NeverDrops       bool               `yaml:"never_drops,omitempty"`       // Mob-only gear: this item is skipped entirely by mob death-loot drops, worn or carried (a disarm puts a weapon in the pack), so it never reaches players. Other carried Character.Items still drop; use loot_pool / character.items for guaranteed loot on the same mob.
-	Restricted       bool               `yaml:"restricted,omitempty"`        // Contraband: bid on by the auction Official (The Crown Assessor, econ #2.5). Interest tag only — no other mechanics.
+	MaterialTier       int                `yaml:"material_tier,omitempty"`
+	MaterialCategories []string           `yaml:"material_categories,omitempty"` // Canonical crafting material/component categories (ValidMaterialCategory)
+	RefinesTo          int                `yaml:"refines_to,omitempty"`          // Target refined ItemId for raw materials (0 = not refinable)
+	StatBiases         map[string]float64 `yaml:"stat_biases,omitempty"`         // Per-material stat-roll bias weights (e.g. strength: 1.5)
+	VendorCategories   []string           `yaml:"vendor_categories,omitempty"`   // Disciplines that buy/sell this item; mirrors shops.ValidCraftSupports minus "general"
+	NotSalable         bool               `yaml:"not_salable,omitempty"`         // True for lore / flavor / legacy items excluded from vendor economy validation
+	Worthless          bool               `yaml:"worthless,omitempty"`           // The item has no value: Validate holds Value at 0 instead of pricing it, so no merchant pays for it
+	NeverDrops         bool               `yaml:"never_drops,omitempty"`         // Mob-only gear: this item is skipped entirely by mob death-loot drops, worn or carried (a disarm puts a weapon in the pack), so it never reaches players. Other carried Character.Items still drop; use loot_pool / character.items for guaranteed loot on the same mob.
+	Restricted         bool               `yaml:"restricted,omitempty"`          // Contraband: bid on by the auction Official (The Crown Assessor, econ #2.5). Interest tag only — no other mechanics.
 
 	// ProperName marks an item whose name opens with one person's possessive
 	// ("Edvar's Map-Fragment"), so a line puts no article before it: "You
@@ -929,7 +931,7 @@ func ComponentTagName(tag string) string {
 	if n == 1 && only.Name != `` {
 		return only.Name
 	}
-	return strings.ReplaceAll(tag, `-`, ` `)
+	return strings.ReplaceAll(strings.ReplaceAll(tag, `-`, ` `), `_`, ` `)
 }
 
 // LoadDataFiles loads every item spec and the combat and defense message
@@ -973,6 +975,10 @@ func LoadDataFilesE() (err error) {
 		if spec.DisplayName != "" {
 			casing.AssertCanonical(spec.DisplayName, "item displayname", fmt.Sprintf("%d", id))
 		}
+	}
+
+	if err := ValidateMaterialCatalog(tmpItems); err != nil {
+		return fmt.Errorf("material catalog validation failed: %w", err)
 	}
 
 	tmpAttackMessages, err := fileloader.LoadAllFlatFiles[ItemSubType, *WeaponAttackMessageGroup](dataPath + `/combat-messages`)

@@ -64,8 +64,17 @@ and touchscreen trays):
     `wood`, `laminate`, `stone`, `gem`, `leather`, `cloth`, `herb`, `reagent`,
     `produce`, `meat`, `parchment`, etc.) so generic recipes accept any valid
     material of the right category (no silk dagger blades).
-  - **Stat-bias weights** (where applicable) that bias positive stat rolls on
-    the finished item.
+  - **Stat-bias weights** (where applicable) that give a slight preference to
+    matching stats, skills, weapon damage (`damage_mult_phys`,
+    `damage_mult_both`), or armor mitigations (`physical_mitigation`,
+    `magical_mitigation`, `conviction_mitigation`) in the value-added stat
+    roller.
+  - **Regional/Zone Affinity & Future Extensibility:** Material drop and
+    foraging tables (`ZoneForageYields`, biome pools, regional mob drops) are
+    kept open-ended so specific materials can be weighted toward specific zones
+    (e.g., richer iron veins in caves west of Frankenville), grounding the
+    world, giving caravans and ferries real trade utility, and leaving clean
+    room for future materials and zones.
 
 ### 2. Gathering & Gathering-Skill Refining
 - Gathering produces raw materials in `poor` / `standard` / `fine` quality

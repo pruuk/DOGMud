@@ -450,6 +450,7 @@ func (s *Storage) TakeOne(i items.Item) (unit items.Item, undo func(), ok bool) 
 func (s *Storage) RemoveSlot(idx int) StorageSlot // removes and returns the whole slot at idx; panics if out of range
 func (s *Storage) MigrateStorageSlots() bool  // storage_migrate.go: folds legacy Items into Slots
 func (s *Storage) MigrateDetunedRangedWeapons() bool // storage_migrate.go: U10d ranged rescale over banked items; unmarked and idempotent, runs every load
+func (s *Storage) MigrateLegacyMaterials() bool      // storage_migrate.go: CE-3 stale Spec cleanup over banked materials; unmarked and idempotent, runs via migrateLoadedUserMaterials on LoadUser, SwapToAlt, and copyover reload
 ```
 
 ### Inbox Messaging System
@@ -1140,6 +1141,11 @@ being a no-op the second time:
 - `Character.MigrateDetunedRangedWeapons`
   (`internal/characters/migrate_detuned_bows.go:64`) for inventory, component
   bag, bandolier, pet inventory and equipment
+- `Storage.MigrateLegacyMaterials` (`storage_migrate.go`) and
+  `Character.MigrateLegacyMaterials`
+  (`internal/characters/migrate_legacy_materials.go`), invoked together through
+  `migrateLoadedUserMaterials` unconditionally from `LoadUser`,
+  `UserRecord.SwapToAlt`, and copyover `loadUserById`
 
 Idempotence comes from `items.MigrateDetunedBow` itself (the per-item
 `DetuneMigrated` flag plus a value guard), not from a caller-side flag.

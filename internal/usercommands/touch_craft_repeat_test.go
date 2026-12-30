@@ -84,8 +84,8 @@ func TestInteract_CraftRepeatsOnlyWhatThisStationMakes(t *testing.T) {
 	require.True(t, interactItems(t, user, room)["craft"].Opens, "another station: the tap opens")
 
 	buttons.SetLastCraft(user.UserId, "loom", "t-bar")
-	require.NotContains(t, interactItems(t, user, room, "craft"), "t-bar", "premise: the loom locks a forge recipe")
-	require.True(t, interactItems(t, user, room)["craft"].Opens, "locked here: the tap opens")
+	require.Contains(t, interactItems(t, user, room, "craft"), "t-bar", "generic stations: any station crafts forge recipes")
+	require.Equal(t, "craft Test Bar", interactItems(t, user, room)["craft"].Line, "generic stations: forge recipe repeats at loom")
 
 	buttons.SetLastCraft(user.UserId, "loom", "t-cloth")
 	require.Equal(t, "craft Test Cloth", interactItems(t, user, room)["craft"].Line, "the loom's own craft repeats")

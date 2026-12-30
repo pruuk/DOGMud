@@ -234,3 +234,45 @@ func TestStackableCraftedItemsStackAcrossDistinctSpecsAndYAMLReload(t *testing.T
 	assert.False(t, SameStack(gearA, gearB), "non-stackable crafted gear with distinct *ItemSpec pointers must not stack")
 	assert.NotEqual(t, StackKey(gearA, false), StackKey(gearB, false))
 }
+
+// TestMaterialQualitySortRank verifies the semantic ordering
+// QualityPoor (0) < QualityStandard (1) < QualityFine (2).
+func TestMaterialQualitySortRank(t *testing.T) {
+	assert.Equal(t, 0, QualityPoor.SortRank())
+	assert.Equal(t, 1, QualityStandard.SortRank())
+	assert.Equal(t, 2, QualityFine.SortRank())
+	assert.Less(t, QualityPoor.SortRank(), QualityStandard.SortRank())
+	assert.Less(t, QualityStandard.SortRank(), QualityFine.SortRank())
+}
+
+// TestCompareCheapestMaterial verifies the full 5-key tie-break chain:
+// (MaterialTier ASC, SortRank() ASC, EffectiveValue() ASC, ItemId ASC, ContainerRank ASC).
+func TestCompareCheapestMaterial(t *testing.T) {
+	restore := SeedItemsForTest(map[int]*ItemSpec{
+		9201: {ItemId: 9201, Name: "Iron Ingot", Type: Object, IsComponent: true, MaterialTier: 1, Value: 10},
+		9202: {ItemId: 9202, Name: "Copper Ingot", Type: Object, IsComponent: true, MaterialTier: 1, Value: 20},
+		9203: {ItemId: 9203, Name: "Tin Ingot", Type: Object, IsComponent: true, MaterialTier: 1, Value: 10},
+		9204: {ItemId: 9204, Name: "Steel Ingot", Type: Object, IsComponent: true, MaterialTier: 2, Value: 5},
+	})
+	defer restore()
+
+	t1Fine := Item{ItemId: 9201, MaterialQuality: QualityFine}
+	t2Poor := Item{ItemId: 9204, MaterialQuality: QualityPoor}
+	assert.Negative(t, CompareCheapestMaterial(t1Fine, t2Poor, 1, 0), "lower MaterialTier must win over lower quality/value/container")
+
+	t1Poor := Item{ItemId: 9202, MaterialQuality: QualityPoor}
+	t1Std := Item{ItemId: 9201, MaterialQuality: QualityStandard}
+	assert.Negative(t, CompareCheapestMaterial(t1Poor, t1Std, 1, 0), "Poor must sort before Standard regardless of value")
+	assert.Negative(t, CompareCheapestMaterial(t1Std, t1Fine, 1, 0), "Standard must sort before Fine")
+
+	cheapStd := Item{ItemId: 9201, MaterialQuality: QualityStandard}
+	dearStd := Item{ItemId: 9202, MaterialQuality: QualityStandard}
+	assert.Negative(t, CompareCheapestMaterial(cheapStd, dearStd, 1, 0), "lower EffectiveValue must win on equal tier and quality")
+
+	lowId := Item{ItemId: 9201, MaterialQuality: QualityStandard}
+	highId := Item{ItemId: 9203, MaterialQuality: QualityStandard}
+	assert.Negative(t, CompareCheapestMaterial(lowId, highId, 1, 0), "lower ItemId must win on equal tier, quality, and value")
+
+	assert.Negative(t, CompareCheapestMaterial(lowId, lowId, 0, 1), "lower ContainerRank must win when all item fields tie")
+	assert.Zero(t, CompareCheapestMaterial(lowId, lowId, 0, 0), "identical items and container ranks must compare equal")
+}

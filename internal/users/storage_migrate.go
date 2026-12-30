@@ -1,6 +1,9 @@
 package users
 
-import "github.com/GoMudEngine/GoMud/internal/items"
+import (
+	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/items"
+)
 
 // MigrateStorageSlots converts the legacy Storage.Items flat list into the
 // new Storage.Slots shape. It is idempotent: if Items is already empty (the
@@ -42,4 +45,33 @@ func (s *Storage) MigrateDetunedRangedWeapons() bool {
 		return false
 	}
 	return items.MigrateDetunedRangedWeapons(s.AllItemPtrs()) > 0
+}
+
+// MigrateLegacyMaterials clears stale Spec overrides from plain legacy
+// crafting materials stored in the account's bank (both canonical Slots and
+// legacy Items).
+//
+// Unmarked and run on every load, matching MigrateDetunedRangedWeapons:
+// items.MigrateLegacyMaterial is idempotent by construction, and alts share
+// this account-scoped Storage so a per-character marker would be wrong.
+//
+// Returns true if any banked material was modified.
+func (s *Storage) MigrateLegacyMaterials() bool {
+	if s == nil {
+		return false
+	}
+	return items.MigrateLegacyMaterials(s.AllItemPtrs()) > 0
+}
+
+// migrateLoadedUserMaterials sweeps both a loaded character's carried item
+// collections and the account's shared bank for plain legacy materials
+// carrying stale Spec overrides. Invoked unconditionally on every user load
+// path (LoadUser, UserRecord.SwapToAlt, and copyover loadUserById).
+func migrateLoadedUserMaterials(char *characters.Character, storage *Storage) {
+	if char != nil {
+		char.MigrateLegacyMaterials()
+	}
+	if storage != nil {
+		storage.MigrateLegacyMaterials()
+	}
 }

@@ -47,6 +47,32 @@ func RollSalvageReturns(ingredients []RecipeIngredient, score, difficulty float6
 	return recovered
 }
 
+// SalvageRecoveredUnit holds one recovered salvage return unit along with the
+// normalized contest margin of the salvage roll that recovered it.
+type SalvageRecoveredUnit struct {
+	ItemTag    string
+	NormMargin float64
+}
+
+// RollSalvageReturnsWithMargins contests each unit of returns independently via
+// RunSalvageContest and returns one SalvageRecoveredUnit per winning unit with
+// its normalized contest margin.
+func RollSalvageReturnsWithMargins(returns []items.SalvageReturn, score, difficulty float64) []SalvageRecoveredUnit {
+	var recovered []SalvageRecoveredUnit
+	for _, ret := range returns {
+		for range ret.Quantity {
+			res := RunSalvageContest(score, difficulty)
+			if res.Success {
+				recovered = append(recovered, SalvageRecoveredUnit{
+					ItemTag:    ret.ItemTag,
+					NormMargin: NormalizeContestMargin(res),
+				})
+			}
+		}
+	}
+	return recovered
+}
+
 // RollSalvageReturnsFromSpec contests salvage returns for tagged items (items
 // with SalvageReturns on their ItemSpec).
 //
@@ -54,20 +80,20 @@ func RollSalvageReturns(ingredients []RecipeIngredient, score, difficulty float6
 // salvage_returns, so only crafted items are salvageable. Converted for
 // consistency, deliberately not tuned.
 func RollSalvageReturnsFromSpec(returns []items.SalvageReturn, score, difficulty float64) []RecipeIngredient {
+	units := RollSalvageReturnsWithMargins(returns, score, difficulty)
+	if len(units) == 0 {
+		return nil
+	}
 	var recovered []RecipeIngredient
-	for _, ret := range returns {
-		qty := 0
-		for i := 0; i < ret.Quantity; i++ {
-			if RunSalvageContest(score, difficulty).Success {
-				qty++
-			}
+	for _, u := range units {
+		if n := len(recovered); n > 0 && recovered[n-1].ItemTag == u.ItemTag {
+			recovered[n-1].Quantity++
+			continue
 		}
-		if qty > 0 {
-			recovered = append(recovered, RecipeIngredient{
-				ItemTag:  ret.ItemTag,
-				Quantity: qty,
-			})
-		}
+		recovered = append(recovered, RecipeIngredient{
+			ItemTag:  u.ItemTag,
+			Quantity: 1,
+		})
 	}
 	return recovered
 }

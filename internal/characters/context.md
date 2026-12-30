@@ -2559,7 +2559,9 @@ bandolier, every equipment slot, the pet's pack, and each companion's saved
 pack and gear. The bauble catalog sweep reads characters through them, and
 `MigrateDetunedRangedWeapons` walks with them (it used to miss companions'
 gear; owner 2026-09-29: no pre-detune bows are carried by companions on
-prod, so that closed a coverage gap with no live behaviour change). A new item field on Character, Worn, Pet or CompanionInfo must be
+prod, so that closed a coverage gap with no live behaviour change), as does
+`MigrateLegacyMaterials` (`migrate_legacy_materials.go`, CE-3: unmarked,
+idempotent sweep clearing stale `Item.Spec` on plain tiered components). A new item field on Character, Worn, Pet or CompanionInfo must be
 walked here: `TestItemWalkersVisitEveryItemField` (repo root) fails naming
 it otherwise.
 

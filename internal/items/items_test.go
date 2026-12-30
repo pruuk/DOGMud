@@ -1249,3 +1249,46 @@ func TestItemSpec_VendorCategories_DefaultsEmpty(t *testing.T) {
 		t.Errorf("VendorCategories = %v, want empty", spec.VendorCategories)
 	}
 }
+
+func TestDisplayName_MaterialQualityPrefix(t *testing.T) {
+	restore := SeedItemsForTest(map[int]*ItemSpec{
+		9301: {ItemId: 9301, Name: "Iron Ore", Type: Object, IsComponent: true, Value: 5},
+		9302: {ItemId: 9302, Name: "Iron Ore", Type: Object, IsComponent: true, Value: 5, QuestToken: "ore-quest"},
+		9303: {ItemId: 9303, Name: "Iron Ore", Type: Object, IsComponent: true, Value: 5, DisplayName: ":gold"},
+		9304: {ItemId: 9304, Name: "Iron Ore", Type: Object, IsComponent: true, Value: 5, DisplayName: `<ansi fg="cyan">Iron Ore</ansi>`},
+	})
+	defer restore()
+
+	t.Run("plain item prefixes Poor and Fine and leaves Standard unchanged", func(t *testing.T) {
+		poor := Item{ItemId: 9301, MaterialQuality: QualityPoor}
+		std := Item{ItemId: 9301, MaterialQuality: QualityStandard}
+		fine := Item{ItemId: 9301, MaterialQuality: QualityFine}
+		assert.Equal(t, "Poor Iron Ore", poor.DisplayName())
+		assert.Equal(t, "Iron Ore", std.DisplayName())
+		assert.Equal(t, "Fine Iron Ore", fine.DisplayName())
+	})
+
+	t.Run("quest star precedes quality prefix", func(t *testing.T) {
+		poor := Item{ItemId: 9302, MaterialQuality: QualityPoor}
+		fine := Item{ItemId: 9302, MaterialQuality: QualityFine}
+		assert.Equal(t, `<ansi fg="questflag">★</ansi>Poor Iron Ore`, poor.DisplayName())
+		assert.Equal(t, `<ansi fg="questflag">★</ansi>Fine Iron Ore`, fine.DisplayName())
+	})
+
+	t.Run("adjectives stay after name with quality prefix", func(t *testing.T) {
+		fine := Item{ItemId: 9301, MaterialQuality: QualityFine, Adjectives: []string{"glowing"}}
+		assert.Equal(t, `Fine Iron Ore <ansi fg="black-bold">(glowing)</ansi>`, fine.DisplayName())
+	})
+
+	t.Run("color pattern and authored DisplayName place quality prefix before name", func(t *testing.T) {
+		stdItem := Item{ItemId: 9303, MaterialQuality: QualityStandard}
+		poorItem := Item{ItemId: 9303, MaterialQuality: QualityPoor}
+		fineItem := Item{ItemId: 9303, MaterialQuality: QualityFine}
+		stdPattern := stdItem.DisplayName()
+		assert.Equal(t, "Poor "+stdPattern, poorItem.DisplayName())
+		assert.Equal(t, "Fine "+stdPattern, fineItem.DisplayName())
+
+		poorAuthored := Item{ItemId: 9304, MaterialQuality: QualityPoor}
+		assert.Equal(t, `Poor <ansi fg="cyan">Iron Ore</ansi>`, poorAuthored.DisplayName())
+	})
+}

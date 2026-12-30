@@ -519,6 +519,9 @@ func newUnloadedConfig() Config {
 	c.Balance.ConversationCooldownRounds = -1
 	c.Balance.GossipIntervalRounds = -1
 	c.Balance.GossipHintIntervalRounds = -1
+	// CE-3: 0 is a legal off-switch ("input quality does not nudge refining")
+	// while the default is 0.35.
+	c.Balance.RefineInputQualityNudge = -1
 	return c
 }
 

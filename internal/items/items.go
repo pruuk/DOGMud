@@ -538,6 +538,12 @@ func (i *Item) displayNameFrom(spec ItemSpec) string {
 	if spec.QuestToken != `` {
 		prefix = `<ansi fg="questflag">★</ansi>`
 	}
+	switch i.MaterialQuality {
+	case QualityPoor:
+		prefix += `Poor `
+	case QualityFine:
+		prefix += `Fine `
+	}
 
 	var suffix strings.Builder
 	if adjLen := len(i.Adjectives); adjLen > 0 {

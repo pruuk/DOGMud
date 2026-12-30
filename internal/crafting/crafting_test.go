@@ -3,6 +3,7 @@ package crafting
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/GoMudEngine/GoMud/internal/items"
 )
@@ -329,5 +330,431 @@ func TestRecipeValidateRejectsUnknownToken(t *testing.T) {
 	problems := r.ValidateNarrationTokens()
 	if len(problems) == 0 {
 		t.Fatal("expected {sorce} to be reported as an unknown token")
+	}
+}
+
+// ─── CE-3 Stage 2: MaterialCategory Validation & Unified Bounded Slot Matcher ─
+
+func TestRecipeValidate_MaterialCategoryRules(t *testing.T) {
+	base := func(ings []RecipeIngredient) RecipeSpec {
+		return RecipeSpec{
+			RecipeId:       "ce3-test-recipe",
+			Name:           "CE3 Test Recipe",
+			Skill:          "blacksmithing",
+			Output:         RecipeOutput{ItemId: 10001, Quantity: 1},
+			Ingredients:    ings,
+			SuccessMessage: "You forge the item.",
+			FailureMessage: "You ruin the item.",
+		}
+	}
+
+	t.Run("accepts valid MaterialCategory slot", func(t *testing.T) {
+		r := base([]RecipeIngredient{{MaterialCategory: "refined_metal", Quantity: 2}})
+		if err := r.Validate(); err != nil {
+			t.Fatalf("expected valid MaterialCategory recipe, got %v", err)
+		}
+	})
+
+	t.Run("rejects ingredient with both ItemTag and MaterialCategory", func(t *testing.T) {
+		r := base([]RecipeIngredient{{ItemTag: "iron-ingot", MaterialCategory: "refined_metal", Quantity: 1}})
+		if err := r.Validate(); err == nil {
+			t.Fatal("expected error when both ItemTag and MaterialCategory are set")
+		}
+	})
+
+	t.Run("rejects ingredient with neither ItemTag nor MaterialCategory", func(t *testing.T) {
+		r := base([]RecipeIngredient{{Quantity: 1}})
+		if err := r.Validate(); err == nil {
+			t.Fatal("expected error when neither ItemTag nor MaterialCategory is set")
+		}
+	})
+
+	t.Run("rejects unknown MaterialCategory", func(t *testing.T) {
+		r := base([]RecipeIngredient{{MaterialCategory: "bogus_metal", Quantity: 1}})
+		if err := r.Validate(); err == nil {
+			t.Fatal("expected error for unknown MaterialCategory")
+		}
+	})
+}
+
+func TestMatchIngredientSlots_CheapestQualityFirst(t *testing.T) {
+	restore := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		94001: {
+			ItemId:             94001,
+			Name:               "Iron Ingot",
+			Type:               items.Object,
+			IsComponent:        true,
+			MaterialTier:       1,
+			Value:              5,
+			MaterialCategories: []string{"refined_metal"},
+		},
+	})
+	defer restore()
+
+	recipe := &RecipeSpec{
+		RecipeId:    "test-cheapest-quality",
+		Name:        "Test Cheapest Quality",
+		Skill:       "blacksmithing",
+		Ingredients: []RecipeIngredient{{MaterialCategory: "refined_metal", Quantity: 1}},
+	}
+
+	// Put Fine first, Standard second, Poor third in inventory.
+	inv := []items.Item{
+		{ItemId: 94001, MaterialQuality: items.QualityFine},
+		{ItemId: 94001, MaterialQuality: items.QualityStandard},
+		{ItemId: 94001, MaterialQuality: items.QualityPoor},
+	}
+
+	picked := SelectIngredients(inv, nil, recipe)
+	if len(picked) != 1 || picked[0].MaterialQuality != items.QualityPoor {
+		t.Fatalf("expected QualityPoor to be selected first, got %+v", picked)
+	}
+
+	// Consume Poor, then Standard must be selected before Fine.
+	remInv, remComp := ConsumeIngredients(inv, nil, recipe)
+	if len(remInv) != 2 || len(remComp) != 0 {
+		t.Fatalf("expected 2 remaining items in inv, got %d", len(remInv))
+	}
+	picked2 := SelectIngredients(remInv, nil, recipe)
+	if len(picked2) != 1 || picked2[0].MaterialQuality != items.QualityStandard {
+		t.Fatalf("expected QualityStandard to be selected second, got %+v", picked2)
+	}
+}
+
+func TestMatchIngredientSlots_ExactItemTagBeforeMaterialCategory(t *testing.T) {
+	restore := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		94010: {
+			ItemId:             94010,
+			Name:               "Iron Ingot",
+			Type:               items.Object,
+			IsComponent:        true,
+			ComponentTag:       "iron-ingot",
+			MaterialTier:       1,
+			Value:              5,
+			MaterialCategories: []string{"refined_metal"},
+		},
+		94011: {
+			ItemId:             94011,
+			Name:               "Steel Ingot",
+			Type:               items.Object,
+			IsComponent:        true,
+			ComponentTag:       "steel-ingot",
+			MaterialTier:       2,
+			Value:              10,
+			MaterialCategories: []string{"refined_metal"},
+		},
+	})
+	defer restore()
+
+	// MaterialCategory listed BEFORE ItemTag; Iron Ingot is cheaper (T1) than
+	// Steel Ingot (T2), but ItemTag must claim Iron Ingot first so the recipe
+	// succeeds instead of starving the exact-tag slot.
+	recipe := &RecipeSpec{
+		RecipeId: "test-tag-priority",
+		Name:     "Tag Priority",
+		Skill:    "blacksmithing",
+		Ingredients: []RecipeIngredient{
+			{MaterialCategory: "refined_metal", Quantity: 1},
+			{ItemTag: "iron-ingot", Quantity: 1},
+		},
+	}
+
+	inv := []items.Item{{ItemId: 94010}, {ItemId: 94011}}
+	ok, missing := HasIngredients(inv, nil, recipe)
+	if !ok || missing != "" {
+		t.Fatalf("expected recipe to succeed with exact-tag priority, got ok=%v missing=%q", ok, missing)
+	}
+	picked := SelectIngredients(inv, nil, recipe)
+	if len(picked) != 2 {
+		t.Fatalf("expected 2 picked items, got %d", len(picked))
+	}
+	if picked[0].ItemId != 94011 || picked[1].ItemId != 94010 {
+		t.Errorf("expected category slot=94011 and tag slot=94010, got [%d, %d]", picked[0].ItemId, picked[1].ItemId)
+	}
+}
+
+func TestMatchIngredientSlots_MultiCategoryNoStarvationRegardlessOfOrder(t *testing.T) {
+	restore := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		94020: {
+			ItemId:             94020,
+			Name:               "Gilded Bar",
+			Type:               items.Object,
+			IsComponent:        true,
+			MaterialTier:       1,
+			Value:              5,
+			MaterialCategories: []string{"refined_metal", "inlay"},
+		},
+		94021: {
+			ItemId:             94021,
+			Name:               "Plain Bar",
+			Type:               items.Object,
+			IsComponent:        true,
+			MaterialTier:       2,
+			Value:              10,
+			MaterialCategories: []string{"refined_metal"},
+		},
+	})
+	defer restore()
+
+	recipe := &RecipeSpec{
+		RecipeId: "test-multi-cat",
+		Name:     "Multi Cat",
+		Skill:    "jewelcrafting",
+		Ingredients: []RecipeIngredient{
+			{MaterialCategory: "refined_metal", Quantity: 1},
+			{MaterialCategory: "inlay", Quantity: 1},
+		},
+	}
+
+	for _, order := range [][]items.Item{
+		{{ItemId: 94020}, {ItemId: 94021}},
+		{{ItemId: 94021}, {ItemId: 94020}},
+	} {
+		ok, missing := HasIngredients(order, nil, recipe)
+		if !ok || missing != "" {
+			t.Fatalf("multi-category inventory failed for order %+v: missing=%q", order, missing)
+		}
+		picked := SelectIngredients(order, nil, recipe)
+		if len(picked) != 2 {
+			t.Fatalf("expected 2 picked items, got %d", len(picked))
+		}
+	}
+}
+
+func TestMatchIngredientSlots_CategoryUniqueCap(t *testing.T) {
+	restore := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		94030: {
+			ItemId:             94030,
+			Name:               "Star Metal A",
+			Type:               items.Object,
+			IsComponent:        true,
+			MaterialTier:       items.MaterialTierUnique,
+			Value:              5000,
+			MaterialCategories: []string{"refined_metal"},
+		},
+		94031: {
+			ItemId:             94031,
+			Name:               "Star Metal B",
+			Type:               items.Object,
+			IsComponent:        true,
+			MaterialTier:       items.MaterialTierUnique,
+			Value:              5000,
+			MaterialCategories: []string{"refined_metal"},
+		},
+		94032: {
+			ItemId:             94032,
+			Name:               "Iron Ingot",
+			Type:               items.Object,
+			IsComponent:        true,
+			MaterialTier:       1,
+			Value:              5,
+			MaterialCategories: []string{"refined_metal"},
+		},
+	})
+	defer restore()
+
+	recipe := &RecipeSpec{
+		RecipeId:    "test-unique-cat",
+		Name:        "Unique Cat",
+		Skill:       "blacksmithing",
+		Ingredients: []RecipeIngredient{{MaterialCategory: "refined_metal", Quantity: 2}},
+	}
+
+	// 1 T6 + 1 lower-tier succeeds.
+	if ok, missing := HasIngredients([]items.Item{{ItemId: 94030}, {ItemId: 94032}}, nil, recipe); !ok || missing != "" {
+		t.Fatalf("expected 1 T6 + 1 T1 to succeed, got ok=%v missing=%q", ok, missing)
+	}
+
+	// 2 T6 items (even distinct ItemIds) must be rejected.
+	if ok, missing := HasIngredients([]items.Item{{ItemId: 94030}, {ItemId: 94031}}, nil, recipe); ok || missing != "refined_metal" {
+		t.Fatalf("expected 2 T6 items to be rejected with missing=refined_metal, got ok=%v missing=%q", ok, missing)
+	}
+}
+
+func TestMatchIngredientSlots_CarriedOnlyFastPathDoesNotPullStorage(t *testing.T) {
+	restore := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		94040: {
+			ItemId:             94040,
+			Name:               "Iron Ingot",
+			Type:               items.Object,
+			IsComponent:        true,
+			MaterialTier:       1,
+			Value:              5,
+			MaterialCategories: []string{"refined_metal"},
+		},
+	})
+	defer restore()
+
+	recipe := &RecipeSpec{
+		RecipeId:    "test-carried-fast-path",
+		Name:        "Carried Fast Path",
+		Skill:       "blacksmithing",
+		Ingredients: []RecipeIngredient{{MaterialCategory: "refined_metal", Quantity: 1}},
+	}
+
+	carried := []items.Item{{ItemId: 94040, MaterialQuality: items.QualityFine}}
+	storage := []items.Item{{ItemId: 94040, MaterialQuality: items.QualityPoor}}
+
+	pull, complete := PlanStoragePull(recipe, carried, nil, storage, "Hero")
+	if !complete {
+		t.Fatal("expected recipe to be complete from carried items")
+	}
+	if len(pull) != 0 {
+		t.Fatalf("carried-only fast path must NOT pull from storage even when storage has cheaper items, pulled %+v", pull)
+	}
+}
+
+func TestMatchIngredientSlots_LegacyStoneAndClothUnchanged(t *testing.T) {
+	restore := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		94050: {ItemId: 94050, Name: "Weighted Stone", Type: items.Object, ComponentTag: "stone", Value: 2},
+		94051: {ItemId: 94051, Name: "Cloth Scrap", Type: items.Object, ComponentTag: "cloth", Value: 2},
+	})
+	defer restore()
+
+	recipe := &RecipeSpec{
+		RecipeId: "test-legacy-tags",
+		Name:     "Legacy Tags",
+		Skill:    "tailoring",
+		Ingredients: []RecipeIngredient{
+			{ItemTag: "stone", Quantity: 1},
+			{ItemTag: "cloth", Quantity: 1},
+		},
+	}
+
+	inv := []items.Item{{ItemId: 94050}, {ItemId: 94051}}
+	if ok, missing := HasIngredients(inv, nil, recipe); !ok || missing != "" {
+		t.Fatalf("legacy stone/cloth tags must keep working, got ok=%v missing=%q", ok, missing)
+	}
+}
+
+func TestMatchIngredientSlots_SkillCheckAndOwnComponentsWithCategory(t *testing.T) {
+	restore := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		94060: {
+			ItemId:             94060,
+			Name:               "Wild Venison",
+			Type:               items.Object,
+			IsComponent:        true,
+			MaterialTier:       1,
+			Value:              5,
+			MaterialCategories: []string{"raw_meat"},
+		},
+		94061: {
+			ItemId:             94061,
+			Name:               "Forged Blade Blank",
+			Type:               items.Object,
+			IsComponent:        true,
+			ComponentTag:       "blade-blank",
+			MaterialTier:       1,
+			Value:              10,
+			MaterialCategories: []string{"comp_blade"},
+		},
+	})
+	defer restore()
+
+	origRecipes := allRecipes
+	defer func() {
+		allRecipes = origRecipes
+		ResetCraftableComponentTagsForTest()
+	}()
+	allRecipes = map[string]*RecipeSpec{
+		"cat-roast": {
+			RecipeId:    "cat-roast",
+			Name:        "Cat Roast",
+			Skill:       "cooking",
+			Ingredients: []RecipeIngredient{{MaterialCategory: "raw_meat", Quantity: 1}},
+			Output:      RecipeOutput{ItemId: 94062, Quantity: 1},
+		},
+		"make-blade-blank": {
+			RecipeId:    "make-blade-blank",
+			Name:        "Make Blade Blank",
+			Skill:       "blacksmithing",
+			Ingredients: []RecipeIngredient{{MaterialCategory: "refined_metal", Quantity: 1}},
+			Output:      RecipeOutput{ItemId: 94061, Quantity: 1},
+		},
+		"assemble-sword": {
+			RecipeId:             "assemble-sword",
+			Name:                 "Assemble Sword",
+			Skill:                "blacksmithing",
+			RequireOwnComponents: true,
+			Ingredients:          []RecipeIngredient{{MaterialCategory: "comp_blade", Quantity: 1}},
+			Output:               RecipeOutput{ItemId: 94063, Quantity: 1},
+		},
+	}
+	ResetCraftableComponentTagsForTest()
+
+	if !IsIngredientForSkill(items.Item{ItemId: 94060}, "cooking") {
+		t.Error("expected raw_meat item to satisfy IsIngredientForSkill for cooking")
+	}
+	if IsIngredientForSkill(items.Item{ItemId: 94060}, "blacksmithing") {
+		t.Error("raw_meat item must not match blacksmithing")
+	}
+
+	foreignBlade := items.Item{ItemId: 94061, MakerName: "OtherSmith"}
+	if ok, name := CheckOwnComponents(allRecipes["assemble-sword"], []items.Item{foreignBlade}, nil, "Hero"); ok || name != "Forged Blade Blank" {
+		t.Errorf("expected foreign category-matched component to be rejected, got ok=%v name=%q", ok, name)
+	}
+	if ok, missing := HasIngredientsWithStorage(nil, nil, []items.Item{foreignBlade}, allRecipes["assemble-sword"], "Hero"); ok || missing != "comp_blade" {
+		t.Errorf("expected storage foreign category component to be skipped with missing=comp_blade, got ok=%v missing=%q", ok, missing)
+	}
+}
+
+func TestMatchIngredientSlots_BoundedBacktrackStress(t *testing.T) {
+	restore := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		94070: {
+			ItemId:             94070,
+			Name:               "Universal Alloy",
+			Type:               items.Object,
+			IsComponent:        true,
+			MaterialTier:       1,
+			Value:              5,
+			MaterialCategories: []string{"refined_metal", "inlay", "whetstone", "laminate"},
+		},
+		94071: {
+			ItemId:             94071,
+			Name:               "Unique Relic",
+			Type:               items.Object,
+			IsComponent:        true,
+			MaterialTier:       items.MaterialTierUnique,
+			Value:              5000,
+			MaterialCategories: []string{"cut_gem", "inlay", "refined_metal", "whetstone"},
+		},
+	})
+	defer restore()
+
+	// 12 overlapping multi-category slots, but the last 2 require cut_gem and
+	// only T6 items carry cut_gem -> unsatisfiable under max-1 Unique cap,
+	// forcing deep backtracking across 50 items.
+	recipe := &RecipeSpec{
+		RecipeId: "stress-recipe",
+		Name:     "Stress Recipe",
+		Skill:    "jewelcrafting",
+		Ingredients: []RecipeIngredient{
+			{MaterialCategory: "refined_metal", Quantity: 3},
+			{MaterialCategory: "inlay", Quantity: 3},
+			{MaterialCategory: "whetstone", Quantity: 2},
+			{MaterialCategory: "laminate", Quantity: 2},
+			{MaterialCategory: "cut_gem", Quantity: 2},
+		},
+	}
+
+	inv := make([]items.Item, 0, 50)
+	for range 40 {
+		inv = append(inv, items.Item{ItemId: 94070})
+	}
+	for range 10 {
+		inv = append(inv, items.Item{ItemId: 94071})
+	}
+
+	start := time.Now()
+	ok, missing := HasIngredients(inv, nil, recipe)
+	elapsed := time.Since(start)
+	if ok {
+		t.Fatal("expected stress recipe to be unsatisfiable (needs 2 cut_gem, all cut_gem are T6)")
+	}
+	if missing != "cut_gem" {
+		t.Errorf("expected missing=cut_gem, got %q", missing)
+	}
+	if elapsed > 20*time.Millisecond {
+		t.Errorf("bounded slot matcher took too long: %v (expected sub-millisecond)", elapsed)
 	}
 }

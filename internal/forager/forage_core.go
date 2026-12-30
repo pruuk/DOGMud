@@ -100,8 +100,9 @@ type ForageAttempt struct {
 // ForageResult is the outcome of a single attempt. Caller is responsible
 // for actually creating and storing the item; ForageCore is pure.
 type ForageResult struct {
-	Found  bool
-	ItemId int
+	Found         bool
+	ItemId        int
+	ContestResult contest.Result
 }
 
 // ForageCore runs the dice roll for one forage attempt. Pure: no
@@ -138,8 +139,13 @@ func ForageCore(a ForageAttempt) ForageResult {
 	// Deliberately UNFLOORED. combat.RunContest's doc comment reserves itself
 	// for opposed contests and says static-difficulty rolls stay unfloored, so
 	// routing this there to "unify" it would be against the arc's design.
-	if !contest.AgainstDifficulty(a.SearchScore, difficulty).Success {
+	res := contest.AgainstDifficulty(a.SearchScore, difficulty)
+	if !res.Success {
 		return ForageResult{}
 	}
-	return ForageResult{Found: true, ItemId: pool[util.Rand(len(pool))]}
+	return ForageResult{
+		Found:         true,
+		ItemId:        pool[util.Rand(len(pool))],
+		ContestResult: res,
+	}
 }

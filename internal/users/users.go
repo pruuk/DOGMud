@@ -606,6 +606,7 @@ func LoadUser(username string, skipValidation ...bool) (*UserRecord, error) {
 	// instance state itself is out of scope -- see MigrateDetunedRangedWeapons.
 	loadedUser.Character.MigrateDetunedRangedWeapons()
 	loadedUser.ItemStorage.MigrateDetunedRangedWeapons()
+	migrateLoadedUserMaterials(loadedUser.Character, &loadedUser.ItemStorage)
 	loadedUser.Character.MigrateEnchantments()
 	loadedUser.Character.MigrateChrysalisAidRemoved()
 	loadedUser.Character.MigrateRecipeDisciplineShuffle()

@@ -143,8 +143,7 @@ func Craft(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 
 	case result.WrongStation:
 		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(
-			`<ansi fg="red">You need to be at a %s to craft that.</ansi>`,
-			result.StationNeeded))
+			`<ansi fg="red">%s</ansi>`, actions.StationRefusalText("craft")))
 		return true, nil
 
 	case result.MissingIngredients:
@@ -379,8 +378,7 @@ func craftEnchanting(specifier string, recipe *crafting.RecipeSpec, user *users.
 	// Station check
 	if !actions.StationSatisfied(user.Character, recipe.Station, room.Station) {
 		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(
-			`<ansi fg="red">You need to be at a %s to craft that.</ansi>`,
-			strings.ReplaceAll(recipe.Station, "_", " ")))
+			`<ansi fg="red">%s</ansi>`, actions.StationRefusalText("craft")))
 		return true, nil
 	}
 
@@ -696,7 +694,7 @@ func recipeStatus(user *users.UserRecord, room *rooms.Room, r *crafting.RecipeSp
 		return "X", fmt.Sprintf("%s skill required", skills.GetSkillRankDescription(r.SkillMinimum))
 	}
 	if !actions.StationSatisfied(user.Character, r.Station, room.Station) {
-		return "X", fmt.Sprintf("need %s", strings.ReplaceAll(r.Station, "_", " "))
+		return "X", "need " + actions.GenericStationName
 	}
 	// Storage counts toward BOTH halves of this answer. Components are
 	// auto-pulled at craft time, so a recipe the bank can complete shows as

@@ -79,7 +79,7 @@ var itemSpecDataFields = []string{
 	"KeyLockId", "ComponentTag", "IsComponent", "WeightReduction",
 	"BagCapacity", "Aging", "BottleAgingMultiplier", "Toxicity", "Magnitude",
 	"IsBandolier", "BandolierCapacity", "SalvageReturns", "RarityTier",
-	"MaterialTier", "StatBiases", "VendorCategories", "NotSalable", "Worthless", "NeverDrops",
+	"MaterialTier", "MaterialCategories", "RefinesTo", "StatBiases", "VendorCategories", "NotSalable", "Worthless", "NeverDrops",
 	"Restricted", "ProperName",
 }
 

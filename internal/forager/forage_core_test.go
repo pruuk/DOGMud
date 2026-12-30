@@ -109,3 +109,19 @@ func TestForageCore_NightYieldsAppendedForForestAtNight(t *testing.T) {
 		t.Error("expected at least one moonpetal (40046) in 200 forest-night attempts")
 	}
 }
+
+func TestForageCore_PopulatesContestResultOnSuccess(t *testing.T) {
+	r := ForageCore(ForageAttempt{Biome: "forest", SearchScore: 1000})
+	if !r.Found {
+		t.Fatal("expected Found=true at SearchScore=1000 vs forest difficulty 120")
+	}
+	if !r.ContestResult.Success {
+		t.Errorf("expected ContestResult.Success=true when Found=true, got false")
+	}
+	if r.ContestResult.Margin < 0 {
+		t.Errorf("expected ContestResult.Margin >= 0 when Found=true, got %v", r.ContestResult.Margin)
+	}
+	if r.ContestResult.AttackRoll.StdDev <= 0 {
+		t.Errorf("expected ContestResult.AttackRoll.StdDev > 0 when Found=true, got %v", r.ContestResult.AttackRoll.StdDev)
+	}
+}

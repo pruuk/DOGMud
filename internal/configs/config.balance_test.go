@@ -269,3 +269,177 @@ func TestProgressionChanceFloor_ExplicitValueSurvives(t *testing.T) {
 			float64(cfg.ProgressionChanceFloor))
 	}
 }
+
+func TestCE3GatheringAndRefiningKnobs_PresentInShippedConfig(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "_datafiles", "config.yaml"))
+	if err != nil {
+		t.Fatalf("read shipped config.yaml: %v", err)
+	}
+	balMap := shippedBalanceYAMLMap(t, data)
+
+	rawExpected := []struct {
+		key  string
+		want float64
+	}{
+		{"GatherPoorMarginThreshold", 0.25},
+		{"GatherFineMarginThreshold", 0.85},
+		{"RefineInputQualityNudge", 0.35},
+		{"RefineBaseDifficulty", 100},
+		{"RefineTierDifficultyStep", 20},
+	}
+	for _, tc := range rawExpected {
+		rawVal, exists := balMap[tc.key]
+		if !exists {
+			t.Errorf("_datafiles/config.yaml Balance section is missing required CE-3 knob %s", tc.key)
+			continue
+		}
+		got, ok := rawYAMLFloat(rawVal)
+		if !ok || got != tc.want {
+			t.Errorf("_datafiles/config.yaml Balance.%s = %v, want %v", tc.key, rawVal, tc.want)
+		}
+	}
+
+	var shipped Config
+	if err := yaml.Unmarshal(data, &shipped); err != nil {
+		t.Fatalf("decode shipped config.yaml: %v", err)
+	}
+	if float64(shipped.Balance.GatherPoorMarginThreshold) != 0.25 {
+		t.Errorf("shipped GatherPoorMarginThreshold = %v, want 0.25", shipped.Balance.GatherPoorMarginThreshold)
+	}
+	if float64(shipped.Balance.GatherFineMarginThreshold) != 0.85 {
+		t.Errorf("shipped GatherFineMarginThreshold = %v, want 0.85", shipped.Balance.GatherFineMarginThreshold)
+	}
+	if float64(shipped.Balance.RefineInputQualityNudge) != 0.35 {
+		t.Errorf("shipped RefineInputQualityNudge = %v, want 0.35", shipped.Balance.RefineInputQualityNudge)
+	}
+	if int(shipped.Balance.RefineBaseDifficulty) != 100 {
+		t.Errorf("shipped RefineBaseDifficulty = %d, want 100", shipped.Balance.RefineBaseDifficulty)
+	}
+	if int(shipped.Balance.RefineTierDifficultyStep) != 20 {
+		t.Errorf("shipped RefineTierDifficultyStep = %d, want 20", shipped.Balance.RefineTierDifficultyStep)
+	}
+}
+
+func TestCE3GatheringAndRefiningKnobs_DefaultsAndValidation(t *testing.T) {
+	t.Run("absent keys load defaults", func(t *testing.T) {
+		cfg, err := loadConfig([]byte("Balance: {}\n"))
+		if err != nil {
+			t.Fatalf("loadConfig empty balance: %v", err)
+		}
+		cfg.Validate()
+		if float64(cfg.Balance.GatherPoorMarginThreshold) != 0.25 {
+			t.Errorf("GatherPoorMarginThreshold default = %v, want 0.25", cfg.Balance.GatherPoorMarginThreshold)
+		}
+		if float64(cfg.Balance.GatherFineMarginThreshold) != 0.85 {
+			t.Errorf("GatherFineMarginThreshold default = %v, want 0.85", cfg.Balance.GatherFineMarginThreshold)
+		}
+		if float64(cfg.Balance.RefineInputQualityNudge) != 0.35 {
+			t.Errorf("RefineInputQualityNudge default = %v, want 0.35", cfg.Balance.RefineInputQualityNudge)
+		}
+		if int(cfg.Balance.RefineBaseDifficulty) != 100 {
+			t.Errorf("RefineBaseDifficulty default = %d, want 100", cfg.Balance.RefineBaseDifficulty)
+		}
+		if int(cfg.Balance.RefineTierDifficultyStep) != 20 {
+			t.Errorf("RefineTierDifficultyStep default = %d, want 20", cfg.Balance.RefineTierDifficultyStep)
+		}
+	})
+
+	t.Run("GatherPoorMarginThreshold rejects non-positive and non-finite", func(t *testing.T) {
+		for _, bad := range []float64{0, -0.25, math.NaN(), math.Inf(1), math.Inf(-1)} {
+			b := &Balance{
+				GatherPoorMarginThreshold: ConfigFloat(bad),
+				GatherFineMarginThreshold: 0.85,
+			}
+			b.Validate()
+			if float64(b.GatherPoorMarginThreshold) != 0.25 || float64(b.GatherFineMarginThreshold) != 0.85 {
+				t.Errorf("poor=%v => (%v, %v), want (0.25, 0.85)", bad, b.GatherPoorMarginThreshold, b.GatherFineMarginThreshold)
+			}
+		}
+	})
+
+	t.Run("GatherFineMarginThreshold rejects <= GatherPoorMarginThreshold", func(t *testing.T) {
+		cases := []struct {
+			name string
+			poor float64
+			fine float64
+		}{
+			{"poor_above_fine_0_90_vs_0_85", 0.90, 0.85},
+			{"equal_thresholds", 0.50, 0.50},
+			{"fine_zero", 0.25, 0},
+			{"fine_negative", 0.25, -0.5},
+			{"fine_nan", 0.25, math.NaN()},
+			{"fine_inf", 0.25, math.Inf(1)},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				b := &Balance{
+					GatherPoorMarginThreshold: ConfigFloat(tc.poor),
+					GatherFineMarginThreshold: ConfigFloat(tc.fine),
+				}
+				b.Validate()
+				if float64(b.GatherPoorMarginThreshold) != 0.25 || float64(b.GatherFineMarginThreshold) != 0.85 {
+					t.Errorf("(%v, %v) => (%v, %v), want (0.25, 0.85)",
+						tc.poor, tc.fine, b.GatherPoorMarginThreshold, b.GatherFineMarginThreshold)
+				}
+			})
+		}
+	})
+
+	t.Run("valid custom gather thresholds survive", func(t *testing.T) {
+		b := &Balance{
+			GatherPoorMarginThreshold: 0.30,
+			GatherFineMarginThreshold: 0.95,
+		}
+		b.Validate()
+		if float64(b.GatherPoorMarginThreshold) != 0.30 || float64(b.GatherFineMarginThreshold) != 0.95 {
+			t.Errorf("valid thresholds overwritten: (%v, %v)", b.GatherPoorMarginThreshold, b.GatherFineMarginThreshold)
+		}
+	})
+
+	t.Run("RefineInputQualityNudge rejects < 0 or > 2.0 and preserves [0, 2.0]", func(t *testing.T) {
+		for _, bad := range []float64{-0.01, -1.0, 2.01, 5.0, math.NaN(), math.Inf(1), math.Inf(-1)} {
+			b := &Balance{RefineInputQualityNudge: ConfigFloat(bad)}
+			b.Validate()
+			if float64(b.RefineInputQualityNudge) != 0.35 {
+				t.Errorf("nudge=%v => %v, want 0.35", bad, b.RefineInputQualityNudge)
+			}
+		}
+		for _, good := range []float64{0, 0.5, 2.0} {
+			b := &Balance{RefineInputQualityNudge: ConfigFloat(good)}
+			b.Validate()
+			if float64(b.RefineInputQualityNudge) != good {
+				t.Errorf("valid nudge=%v overwritten to %v", good, b.RefineInputQualityNudge)
+			}
+		}
+	})
+
+	t.Run("RefineBaseDifficulty rejects <= 0 and preserves positive", func(t *testing.T) {
+		for _, bad := range []ConfigInt{0, -1, -100} {
+			b := &Balance{RefineBaseDifficulty: bad}
+			b.Validate()
+			if int(b.RefineBaseDifficulty) != 100 {
+				t.Errorf("RefineBaseDifficulty=%d => %d, want 100", bad, b.RefineBaseDifficulty)
+			}
+		}
+		b := &Balance{RefineBaseDifficulty: 120}
+		b.Validate()
+		if int(b.RefineBaseDifficulty) != 120 {
+			t.Errorf("valid RefineBaseDifficulty=120 overwritten to %d", b.RefineBaseDifficulty)
+		}
+	})
+
+	t.Run("RefineTierDifficultyStep rejects <= 0 and preserves positive", func(t *testing.T) {
+		for _, bad := range []ConfigInt{0, -1, -20} {
+			b := &Balance{RefineTierDifficultyStep: bad}
+			b.Validate()
+			if int(b.RefineTierDifficultyStep) != 20 {
+				t.Errorf("RefineTierDifficultyStep=%d => %d, want 20", bad, b.RefineTierDifficultyStep)
+			}
+		}
+		b := &Balance{RefineTierDifficultyStep: 25}
+		b.Validate()
+		if int(b.RefineTierDifficultyStep) != 25 {
+			t.Errorf("valid RefineTierDifficultyStep=25 overwritten to %d", b.RefineTierDifficultyStep)
+		}
+	})
+}

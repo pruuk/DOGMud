@@ -1,6 +1,7 @@
 package items
 
 import (
+	"cmp"
 	"maps"
 	"math"
 
@@ -20,6 +21,33 @@ const (
 	// QualityFine is the above-average material grade (scaled by MaterialQualityFineMult).
 	QualityFine MaterialQuality = 2
 )
+
+// SortRank returns the semantic ordering rank for cheapest-first material
+// selection: QualityPoor (0) < QualityStandard (1) < QualityFine (2). Never
+// compare raw MaterialQuality integers because QualityStandard is zero-valued.
+func (q MaterialQuality) SortRank() int {
+	switch q {
+	case QualityPoor:
+		return 0
+	case QualityFine:
+		return 2
+	default:
+		return 1
+	}
+}
+
+// CompareCheapestMaterial orders two material items for cheapest-first
+// selection by (MaterialTier ASC, SortRank() ASC, EffectiveValue() ASC,
+// ItemId ASC, ContainerRank ASC). Returns -1, 0, or +1.
+func CompareCheapestMaterial(a, b Item, containerRankA, containerRankB int) int {
+	return cmp.Or(
+		cmp.Compare(a.GetSpec().MaterialTier, b.GetSpec().MaterialTier),
+		cmp.Compare(a.MaterialQuality.SortRank(), b.MaterialQuality.SortRank()),
+		cmp.Compare(a.EffectiveValue(), b.EffectiveValue()),
+		cmp.Compare(a.ItemId, b.ItemId),
+		cmp.Compare(containerRankA, containerRankB),
+	)
+}
 
 // ValueMultiplier returns the configured gold-value multiplier for this
 // material quality grade.

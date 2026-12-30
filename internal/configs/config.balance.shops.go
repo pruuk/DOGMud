@@ -1,5 +1,7 @@
 package configs
 
+import "math"
+
 // validateShops sets defaults for shop economy, bartering, storage,
 // crafting, and recipe discovery fields.
 func (b *Balance) validateShops() {
@@ -166,6 +168,27 @@ func (b *Balance) validateShops() {
 	}
 	if b.CraftMaxStatPenalty >= 0 {
 		b.CraftMaxStatPenalty = -5
+	}
+
+	// ── GATHERING QUALITY & REFINING (CE-3) ──────────────────────────────────
+	if !(b.GatherPoorMarginThreshold > 0) || math.IsInf(float64(b.GatherPoorMarginThreshold), 0) {
+		b.GatherPoorMarginThreshold = 0.25
+	}
+	if !(b.GatherFineMarginThreshold > 0) || math.IsInf(float64(b.GatherFineMarginThreshold), 0) {
+		b.GatherFineMarginThreshold = 0.85
+	}
+	if b.GatherFineMarginThreshold <= b.GatherPoorMarginThreshold {
+		b.GatherPoorMarginThreshold = 0.25
+		b.GatherFineMarginThreshold = 0.85
+	}
+	if !(b.RefineInputQualityNudge >= 0 && b.RefineInputQualityNudge <= 2.0) || math.IsInf(float64(b.RefineInputQualityNudge), 0) {
+		b.RefineInputQualityNudge = 0.35
+	}
+	if b.RefineBaseDifficulty <= 0 {
+		b.RefineBaseDifficulty = 100
+	}
+	if b.RefineTierDifficultyStep <= 0 {
+		b.RefineTierDifficultyStep = 20
 	}
 
 	// ── RECIPE DISCOVERY ─────────────────────────────────────────────────────

@@ -38,15 +38,18 @@ func TestStationSatisfied(t *testing.T) {
 		assert.True(t, StationSatisfied(c, "", "forge"))
 	})
 
-	t.Run("standing at the right station", func(t *testing.T) {
+	t.Run("any non-empty room station satisfies any recipe station", func(t *testing.T) {
 		c := withPortableWorkshop(t, false)
 		assert.True(t, StationSatisfied(c, "forge", "forge"))
+		assert.True(t, StationSatisfied(c, "forge", "loom"))
+		assert.True(t, StationSatisfied(c, "alchemy_bench", "forge"))
+		assert.True(t, StationSatisfied(c, "enchanting_circle", "cooking_fire"))
 	})
 
-	t.Run("wrong station without the mutation is refused", func(t *testing.T) {
+	t.Run("no room station without the mutation is refused", func(t *testing.T) {
 		c := withPortableWorkshop(t, false)
 		assert.False(t, StationSatisfied(c, "forge", ""))
-		assert.False(t, StationSatisfied(c, "forge", "loom"))
+		assert.False(t, StationSatisfied(c, "alchemy_bench", ""))
 	})
 
 	// The reported bug: Walking Chrysalis promises "no forge, no loom, no bench
