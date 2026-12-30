@@ -224,7 +224,8 @@ func TestMaterialCatalog_UniqueTierExclusivity(t *testing.T) {
 		t.Fatal("found 0 MaterialTier == 6 (Unique) items; expected boss-only capstones at T6")
 	}
 
-	// 5a. Shop files under _datafiles/world/dogmud/shops/
+	// 5a. Runtime shop files under _datafiles/world/dogmud/shops/ (gitignored living
+	// state: 0 files on fresh CI checkouts, populated locally; validate any present).
 	shopsRoot := filepath.Join(worldRoot, "shops")
 	shopsScanned := 0
 	shopEntriesScanned := 0
@@ -257,10 +258,7 @@ func TestMaterialCatalog_UniqueTierExclusivity(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("walking shops: %v", err)
 	}
-	if shopsScanned == 0 {
-		t.Fatalf("scanned 0 shop YAML files under %s", shopsRoot)
-	}
-	if shopEntriesScanned == 0 {
+	if shopsScanned > 0 && shopEntriesScanned == 0 {
 		t.Fatalf("scanned 0 shop stock entries across %d shop files under %s", shopsScanned, shopsRoot)
 	}
 
@@ -282,6 +280,7 @@ func TestMaterialCatalog_UniqueTierExclusivity(t *testing.T) {
 	// 5c. Mob vendor shops, crafter restock materials, & non-boss drops/loot_pool/carried/equipped items
 	mobsRoot := filepath.Join(worldRoot, "mobs")
 	mobsScanned := 0
+	vendorShopEntriesScanned := 0
 	seenBossAllowlist := make(map[mobs.MobId]bool)
 	if err := util.WalkDirTolerant(mobsRoot, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil || d.IsDir() || !strings.HasSuffix(d.Name(), ".yaml") {
@@ -297,6 +296,7 @@ func TestMaterialCatalog_UniqueTierExclusivity(t *testing.T) {
 		}
 		mobsScanned++
 		for _, si := range m.Character.Shop {
+			vendorShopEntriesScanned++
 			if sp, isU := uniqueSpecs[si.ItemId]; isU {
 				t.Errorf("T6 Unique item %d (%q) appears in mob %d (%q) vendor shop", si.ItemId, sp.Name, m.MobId, m.Character.Name)
 			}
@@ -329,6 +329,9 @@ func TestMaterialCatalog_UniqueTierExclusivity(t *testing.T) {
 	}
 	if mobsScanned == 0 {
 		t.Fatalf("scanned 0 mob YAML files under %s", mobsRoot)
+	}
+	if vendorShopEntriesScanned == 0 {
+		t.Fatalf("scanned 0 authored vendor shop entries across %d mobs under %s", mobsScanned, mobsRoot)
 	}
 	for bossID, bossName := range bossT6DropAllowlist {
 		if !seenBossAllowlist[bossID] {
