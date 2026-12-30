@@ -102,6 +102,7 @@ func TestRefine_SuccessFailurePrefixStationChrysalisAndDarkness(t *testing.T) {
 		cfg := configs.GetConfig()
 		cfg.Balance.RefineBaseDifficulty = 10
 		cfg.Balance.RefineTierDifficultyStep = 1
+		cfg.Balance.CraftFloor = 1e-12
 		configs.SetConfigForTest(t, cfg)
 
 		u, r := getTestUserAndRoom(t)
@@ -148,6 +149,7 @@ func TestRefine_SuccessFailurePrefixStationChrysalisAndDarkness(t *testing.T) {
 	t.Run("poor and fine prefix targeting", func(t *testing.T) {
 		cfg := configs.GetConfig()
 		cfg.Balance.RefineBaseDifficulty = 10
+		cfg.Balance.CraftFloor = 1e-12
 		configs.SetConfigForTest(t, cfg)
 
 		u, r := getTestUserAndRoom(t)
@@ -199,6 +201,7 @@ func TestRefine_SuccessFailurePrefixStationChrysalisAndDarkness(t *testing.T) {
 		}))
 		cfg := configs.GetConfig()
 		cfg.Balance.RefineBaseDifficulty = 10
+		cfg.Balance.CraftFloor = 1e-12
 		configs.SetConfigForTest(t, cfg)
 
 		u, r := getTestUserAndRoom(t)
