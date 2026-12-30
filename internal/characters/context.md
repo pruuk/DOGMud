@@ -584,7 +584,9 @@ means: twins that share an id make `RemoveItem`'s search pick the wrong one
 A copy a quest handed out (`items.Item.IsQuestGiven`) fades when it leaves
 its holder, so every command that lets an item go finds it with
 `FindInBackpackToLetGo`, `FindInBackpackToLetGoWhere` (with a filter of its
-own, as storage's), `FindInPotionsToLetGo` or `FindInComponentsToLetGo`:
+own, as storage's), `FindInPotionsToLetGo`, `FindInComponentsToLetGo`, or
+`FindInComponentsToLetGoWhere` (with a filter of its own, as salvage's
+crafted-item gate):
 when the word fits a quest copy and an ordinary copy of the same item, the
 ordinary one is taken. A handle (`@uuid`, or a pile ref below) or an explicit
 N. count is the player's own pick and is kept as typed, and only a copy of

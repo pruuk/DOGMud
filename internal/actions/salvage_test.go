@@ -530,6 +530,7 @@ func TestSalvageItem_StagedAssemblyRecoversComponent(t *testing.T) {
 	cfg := configs.GetConfig()
 	cfg.Balance.CraftBaseDifficulty = 10
 	cfg.Balance.CraftSkillMinWeight = 0
+	cfg.Balance.SalvageFloor = 1e-12
 	cfg.Balance.CraftFailSalvageRecoveryChance = 1.0
 	cfg.Balance.CraftFailComponentValueDecay = 0.75
 	configs.SetConfigForTest(t, cfg)

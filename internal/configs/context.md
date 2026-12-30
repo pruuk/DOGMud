@@ -1170,10 +1170,11 @@ Three `Balance` knobs (declared in `config.balance.go`, validated in
 
 `ValidateSalvageMaterialChances(retain, downgrade, brick float64) error`
 requires all three values to be finite, in `[0, 1]`, and sum to `1.0` within
-`1e-9`. Because `0.0` is a legal explicit value in any slot (e.g.
+`1e-6`. Because `0.0` is a legal explicit value in any slot (e.g.
 `1.0 / 0.0 / 0.0`), `newUnloadedConfig` seeds all three to `-1` so absent or
 partially unset keys fail validation and reset the triple as a unit to
-`0.50 / 0.25 / 0.25`.
+`0.50 / 0.25 / 0.25` (with a `mudlog.Warn` emitted at the YAML load / override
+boundary in `configs.go` when at least one key was set to an invalid value).
 
 ## Files
 

@@ -77,6 +77,7 @@ type CraftInputRecord struct {
 	Name         string             `yaml:"name,omitempty"`
 	ComponentTag string             `yaml:"component_tag,omitempty"`
 	CraftStage   string             `yaml:"craft_stage,omitempty"`
+	BatchSize    int                `yaml:"batch_size,omitempty"`
 	MakerName    string             `yaml:"maker_name,omitempty"`
 	Quality      MaterialQuality    `yaml:"quality,omitempty"`
 	Value        int                `yaml:"value,omitempty"`

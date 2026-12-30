@@ -623,6 +623,15 @@ func TestCE4SalvageMaterialChances_DefaultsAndValidation(t *testing.T) {
 		}
 	})
 
+	t.Run("7-decimal thirds within 1e-6 tolerance are accepted", func(t *testing.T) {
+		if err := ValidateSalvageMaterialChances(0.3333333, 0.3333333, 0.3333333); err != nil {
+			t.Fatalf("expected 0.3333333*3 (delta 1e-7) to pass within 1e-6 tolerance, got %v", err)
+		}
+		if err := ValidateSalvageMaterialChances(0.33333, 0.33333, 0.33333); err == nil {
+			t.Fatalf("expected 0.33333*3 (delta 1e-5) to fail 1e-6 tolerance")
+		}
+	})
+
 	t.Run("partial YAML unset resets to defaults", func(t *testing.T) {
 		cfg, err := loadConfig([]byte("Balance:\n  SalvageMaterialRetainChance: 0.50\n"))
 		if err != nil {

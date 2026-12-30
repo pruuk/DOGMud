@@ -451,6 +451,7 @@ func setVal(propertyPath string, newVal string, operator bool) error {
 		return err
 	}
 
+	warnInvalidSalvageMaterialChances(configData.Balance)
 	configData.Validate()
 	return saveErr
 }
@@ -545,6 +546,25 @@ func loadConfig(document []byte) (Config, error) {
 	return c, nil
 }
 
+// warnInvalidSalvageMaterialChances logs a warning at the YAML load / override
+// boundary when an operator configures invalid or partially unset salvage
+// material outcome chances, before Validate() resets the triple to defaults.
+// Unset (-1/-1/-1) sentinels are silent so omitted keys default cleanly.
+func warnInvalidSalvageMaterialChances(b Balance) {
+	r := float64(b.SalvageMaterialRetainChance)
+	d := float64(b.SalvageMaterialDowngradeChance)
+	br := float64(b.SalvageMaterialBrickChance)
+	if r == -1 && d == -1 && br == -1 {
+		return
+	}
+	if err := ValidateSalvageMaterialChances(r, d, br); err != nil {
+		mudlog.Warn("Balance.SalvageMaterialChances",
+			"retain", r, "downgrade", d, "brick", br,
+			"error", err,
+			"msg", "invalid salvage material chances; resetting to defaults (0.50/0.25/0.25)")
+	}
+}
+
 func ReloadConfig() error {
 
 	configPath := util.FilePath(`_datafiles/config.yaml`)
@@ -602,6 +622,7 @@ func ReloadConfig() error {
 
 	tmpConfigData.setEnvAssignments(false)
 
+	warnInvalidSalvageMaterialChances(tmpConfigData.Balance)
 	tmpConfigData.Validate()
 
 	configDataLock.Lock()

@@ -145,12 +145,16 @@ func buildCraftInputRecords(consumed []items.Item) []items.CraftInputRecord {
 		spec := it.GetSpec()
 		var (
 			craftStage  string
+			batchSize   int
 			wasSalvaged bool
 			subInputs   []items.CraftInputRecord
 			biases      map[string]float64
 		)
 		if it.CraftedData != nil {
 			craftStage = it.CraftedData.CraftStage
+			if it.CraftedData.BatchSize > 1 {
+				batchSize = it.CraftedData.BatchSize
+			}
 			wasSalvaged = it.CraftedData.WasSalvaged
 			if len(it.CraftedData.Inputs) > 0 {
 				subInputs = items.CloneCraftInputRecords(it.CraftedData.Inputs, items.MaxCraftInputDepth-1)
@@ -166,6 +170,7 @@ func buildCraftInputRecords(consumed []items.Item) []items.CraftInputRecord {
 			Name:         spec.Name,
 			ComponentTag: spec.ComponentTag,
 			CraftStage:   craftStage,
+			BatchSize:    batchSize,
 			MakerName:    it.MakerName,
 			Quality:      it.MaterialQuality,
 			Value:        it.EffectiveValue(),

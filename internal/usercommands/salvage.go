@@ -66,8 +66,15 @@ func Salvage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 	}
 
 	// Quest gear (#940): a bought copy of the same item goes first, as every
-	// way out prefers (characters.FindInBackpackToLetGo).
-	itm = boughtCopyFirst(rest, itm, user.Character.FindInBackpackToLetGo, user.Character.FindInPotionsToLetGo, user.Character.FindInComponentsToLetGo)
+	// way out prefers (characters.FindInBackpackToLetGo). ComponentItems is
+	// filtered through crafting.IsSalvageableCraftedItem so a quest copy can
+	// never swap to a plain raw material in the component bag.
+	itm = boughtCopyFirst(rest, itm,
+		user.Character.FindInBackpackToLetGo,
+		user.Character.FindInPotionsToLetGo,
+		func(name string) (items.Item, bool) {
+			return user.Character.FindInComponentsToLetGoWhere(name, crafting.IsSalvageableCraftedItem)
+		})
 
 	isSpoiledPotion := salvageSpoiledPotion(itm)
 

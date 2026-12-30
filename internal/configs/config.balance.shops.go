@@ -17,7 +17,7 @@ const (
 	defaultSalvageMaterialBrickChance = 0.25
 	// salvageMaterialChanceSumTolerance is the floating-point tolerance when
 	// validating that the three salvage material chances sum to 1.0.
-	salvageMaterialChanceSumTolerance = 1e-9
+	salvageMaterialChanceSumTolerance = 1e-6
 )
 
 // ValidateSalvageMaterialChances validates the three per-material salvage

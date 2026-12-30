@@ -834,3 +834,126 @@ func TestSalvageCraftedItem_MultiHopEndToEnd(t *testing.T) {
 			recoveredMats[0].ItemId, recoveredMats[0].MaterialQuality)
 	}
 }
+
+func TestSalvageInputsWith_BatchDivisorConservation(t *testing.T) {
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:       91621,
+		Name:         "Iron Ingot",
+		Type:         items.Object,
+		ComponentTag: "ce4-batch-ingot",
+		Value:        50,
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:       91622,
+		Name:         "Chain Link",
+		Type:         items.Object,
+		ComponentTag: "ce4-batch-link",
+		IsComponent:  true,
+		Value:        30,
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:           91623,
+		Name:             "Chain Coif",
+		Type:             items.Weapon,
+		Value:            120,
+		DamageMultiplier: 1.0,
+	})
+
+	t.Run("deterministic BatchDivisor=3 gates before recovery roll", func(t *testing.T) {
+		consumed := []items.Item{items.New(91621), items.New(91621), items.New(91621)}
+		// For each unit: first roll is batch gate (< 1/3 passes); if it passes,
+		// second roll is material retain roll (< 1.0 retains).
+		rolls := []float64{
+			0.10, 0.0, // unit 0: passes batch gate (< 0.333...), retains
+			0.34,      // unit 1: fails batch gate (>= 0.333...), skipped without consuming quality roll
+			0.33, 0.0, // unit 2: passes batch gate (< 0.333...), retains
+		}
+		idx := 0
+		got := SalvageInputsWith(consumed, SalvageInputsParams{
+			UseContest:              false,
+			BatchDivisor:            3,
+			MaterialRetainChance:    1.0,
+			MaterialDowngradeChance: 0.0,
+		}, func() float64 {
+			v := rolls[idx]
+			idx++
+			return v
+		})
+		if len(got) != 2 {
+			t.Fatalf("got %d recovered items, want 2", len(got))
+		}
+		if idx != len(rolls) {
+			t.Fatalf("consumed %d rolls, want %d (failed batch gate must skip quality roll)", idx, len(rolls))
+		}
+	})
+
+	t.Run("SalvageCraftedItem on BatchSize=3 cannot duplicate inputs", func(t *testing.T) {
+		cfg := configs.GetConfig()
+		cfg.Balance.SalvageFloor = 1e-12
+		cfg.Balance.SalvageMaterialRetainChance = 1.0
+		cfg.Balance.SalvageMaterialDowngradeChance = 0.0
+		cfg.Balance.SalvageMaterialBrickChance = 0.0
+		cfg.Balance.CraftComponentFloor = 0.50
+		cfg.Balance.CraftComponentCeiling100 = 1.50
+		cfg.Balance.CraftComponentGain125 = 0.05
+		cfg.Balance.CraftMarginGainSlope = 0.35
+		cfg.Balance.CraftMarginLossSlope = 0.25
+		cfg.Balance.CraftRuinBelowBaseValue = false
+		configs.SetConfigForTest(t, cfg)
+
+		rBatch := validBaseRecipe("ce4-batch-links")
+		rBatch.Stage = StageComponent
+		rBatch.Output = RecipeOutput{ItemId: 91622, Quantity: 3}
+		res, err := CompleteCraft(CraftCompletionRequest{
+			Recipe:        rBatch,
+			CraftSkill:    100,
+			MakerName:     "Aelric",
+			CraftedRound:  10,
+			ConsumedItems: []items.Item{items.New(91621), items.New(91621)},
+			ContestResult: contest.Result{Success: true, Margin: 0},
+			HasContest:    true,
+		})
+		if err != nil || !res.Succeeded || len(res.Outputs) != 3 {
+			t.Fatalf("batch craft failed: err=%v succeeded=%v outputs=%d", err, res.Succeeded, len(res.Outputs))
+		}
+
+		// Salvage all 3 outputs across 400 trials (1200 individual salvages).
+		// Without BatchDivisor, 100% retain + high score would return 6.0 ingots
+		// per 3-link batch (3x dupe!). With BatchDivisor=3, expected return per
+		// batch is 3 * (2 * 1/3) = 2.0 ingots (never exceeding input conservation).
+		const trials = 400
+		totalRecovered := 0
+		for range trials {
+			for _, out := range res.Outputs {
+				totalRecovered += len(SalvageCraftedItem(out, 1000, 100))
+			}
+		}
+		avgPerBatch := float64(totalRecovered) / float64(trials)
+		if avgPerBatch > 2.3 || avgPerBatch < 1.7 {
+			t.Fatalf("average recovered per 3-unit batch = %.3f, want ~2.0 (input count=2)", avgPerBatch)
+		}
+
+		// Multi-hop check: assemble a Chain Coif using one batch-crafted link,
+		// reconstruct inputs, and confirm BatchSize=3 is preserved on the
+		// reconstructed component so a second-hop salvage also respects it.
+		rCoif := validBaseRecipe("ce4-batch-coif")
+		rCoif.Stage = StageAssembly
+		rCoif.Output = RecipeOutput{ItemId: 91623, Quantity: 1}
+		coifRes, err := CompleteCraft(CraftCompletionRequest{
+			Recipe:        rCoif,
+			CraftSkill:    100,
+			MakerName:     "Aelric",
+			CraftedRound:  20,
+			ConsumedItems: []items.Item{res.Outputs[0]},
+			ContestResult: contest.Result{Success: true, Margin: 0},
+			HasContest:    true,
+		})
+		if err != nil || !coifRes.Succeeded {
+			t.Fatalf("coif craft failed: err=%v", err)
+		}
+		recon := ReconstructCraftInputs(coifRes.Outputs[0].CraftedData)
+		if len(recon) != 1 || recon[0].CraftedData == nil || recon[0].CraftedData.BatchSize != 3 {
+			t.Fatalf("reconstructed batch component lost BatchSize=3: %+v", recon)
+		}
+	})
+}

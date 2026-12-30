@@ -142,10 +142,14 @@ func ValidateConsumedUniqueMaterials(consumed []items.Item) error {
 // SalvageInputsParams configures the unified salvage core SalvageInputsWith.
 // The material brick probability is the implicit complement
 // (1 - MaterialRetainChance - MaterialDowngradeChance), validated at config load.
+// BatchDivisor scales per-unit recovery probability by 1/BatchDivisor when
+// salvaging one item from a multi-output staged batch (values <= 1 are treated
+// as 1 so single-unit crafts and failed-craft auto-salvage are unaffected).
 type SalvageInputsParams struct {
 	SalvageScore            float64
 	SalvageDiff             float64
 	UseContest              bool
+	BatchDivisor            int
 	ComponentRecoveryChance float64
 	ComponentValueDecay     float64
 	MaterialRetainChance    float64
@@ -156,6 +160,10 @@ type SalvageInputsParams struct {
 // failed-craft auto-salvage and manual salvaging of staged crafted items.
 //
 // For each consumed input unit:
+//  0. When params.BatchDivisor > 1, the unit must pass
+//     roll() < 1.0/float64(params.BatchDivisor) so salvaging one output from a
+//     batch of N cannot duplicate inputs in expectation or exceed single-unit
+//     conservation.
 //  1. When params.UseContest is true, the unit must win
 //     RunSalvageContest(params.SalvageScore, params.SalvageDiff) regardless of
 //     whether SalvageScore is 0.
@@ -171,8 +179,12 @@ func SalvageInputsWith(consumed []items.Item, params SalvageInputsParams, roll f
 		return nil
 	}
 
+	batchDiv := max(params.BatchDivisor, 1)
 	var recovered []items.Item
 	for _, it := range consumed {
+		if batchDiv > 1 && roll() >= 1.0/float64(batchDiv) {
+			continue
+		}
 		if params.UseContest && !RunSalvageContest(params.SalvageScore, params.SalvageDiff).Success {
 			continue
 		}
@@ -279,6 +291,7 @@ func ReconstructCraftInputs(meta *items.CraftedMeta) []items.Item {
 				it.MakerName = rec.MakerName
 				it.CraftedData = &items.CraftedMeta{
 					CraftStage:  stage,
+					BatchSize:   rec.BatchSize,
 					WasSalvaged: rec.WasSalvaged,
 					Inputs:      items.CloneCraftInputRecords(rec.SubInputs, items.MaxCraftInputDepth),
 				}
@@ -292,11 +305,22 @@ func ReconstructCraftInputs(meta *items.CraftedMeta) []items.Item {
 }
 
 // SalvageCraftedItem decomposes a staged crafted item into its recorded inputs
-// via ReconstructCraftInputs and runs them through the unified SalvageInputs
-// core.
+// via ReconstructCraftInputs and runs them through the unified SalvageInputsWith
+// core, dividing per-unit recovery odds by max(target.CraftedData.BatchSize, 1)
+// so multi-output staged crafts preserve input conservation.
 func SalvageCraftedItem(target items.Item, salvageScore, salvageDiff float64) []items.Item {
 	if target.CraftedData == nil || len(target.CraftedData.Inputs) == 0 {
 		return nil
 	}
-	return SalvageInputs(ReconstructCraftInputs(target.CraftedData), salvageScore, salvageDiff)
+	b := configs.GetBalanceConfig()
+	return SalvageInputsWith(ReconstructCraftInputs(target.CraftedData), SalvageInputsParams{
+		SalvageScore:            salvageScore,
+		SalvageDiff:             salvageDiff,
+		UseContest:              true,
+		BatchDivisor:            max(target.CraftedData.BatchSize, 1),
+		ComponentRecoveryChance: float64(b.CraftFailSalvageRecoveryChance),
+		ComponentValueDecay:     float64(b.CraftFailComponentValueDecay),
+		MaterialRetainChance:    float64(b.SalvageMaterialRetainChance),
+		MaterialDowngradeChance: float64(b.SalvageMaterialDowngradeChance),
+	}, dice.Float64)
 }

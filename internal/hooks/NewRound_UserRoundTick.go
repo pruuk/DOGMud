@@ -604,7 +604,7 @@ func tickUserCrafting(user *users.UserRecord, room *rooms.Room) {
 			craftSkill := user.Character.CraftQualityLevel(user.Character.GetSkillLevel(skills.SkillTag(recipe.Skill)))
 			salvageScore := crafting.CraftScore(
 				float64(user.Character.GetStatValue(skills.GetSkillPrimaryStat(string(skills.Salvage)))),
-				user.Character.GetSkillLevel(skills.Salvage))
+				user.Character.GetSkillLevel(skills.Salvage)) * messaging.SightMult(user.Character, room)
 			compRes, err := crafting.CompleteCraft(crafting.CraftCompletionRequest{
 				Recipe:        recipe,
 				CraftSkill:    craftSkill,

@@ -67,10 +67,20 @@ import (
 // SkillMoveParams.Attack.Mult, so a caller that sets Room but builds Mult
 // without SituationalAttackMult (or SightMult) must be caught here.
 var guardedSightFuncs = map[string]map[string]bool{
-	"combat":   {"RunContest": true, "ResolveChannelAttack": true, "RunConcentrationContest": true, "ExecuteSkillMove": true},
-	"contest":  {"AgainstDifficulty": true},
-	"crafting": {"RunCraftContest": true, "RunSalvageContest": true, "RollSalvageReturns": true, "RollSalvageReturnsFromSpec": true, "RollSalvageReturnsWithMargins": true},
-	"forager":  {"ForageCore": true},
+	"combat":  {"RunContest": true, "ResolveChannelAttack": true, "RunConcentrationContest": true, "ExecuteSkillMove": true},
+	"contest": {"AgainstDifficulty": true},
+	"crafting": {
+		"RunCraftContest":               true,
+		"RunSalvageContest":             true,
+		"RollSalvageReturns":            true,
+		"RollSalvageReturnsForOutput":   true,
+		"RollSalvageReturnsFromSpec":    true,
+		"RollSalvageReturnsWithMargins": true,
+		"SalvageInputs":                 true,
+		"SalvageFailedCraft":            true,
+		"SalvageCraftedItem":            true,
+	},
+	"forager": {"ForageCore": true},
 	// The bauble search roll pays the sight ramp through SightMult (owner
 	// ruling 2026-09-28). RollFind is the roll; searchBaubleRoll is the
 	// actions seam both bauble searches call it through, so both are
@@ -113,9 +123,12 @@ var sightExemptSites = map[string]string{
 	// The rollers themselves take an already-multiplied score from their
 	// callers (salvage.go above), so the RunSalvageContest inside them is pure.
 	"internal/crafting/salvage.go|RollSalvageReturns":            "pure roller: callers pass a score already multiplied (actions.Salvage)",
+	"internal/crafting/salvage.go|RollSalvageReturnsForOutput":   "pure roller: callers pass a score already multiplied (actions.Salvage)",
 	"internal/crafting/salvage.go|RollSalvageReturnsFromSpec":    "pure roller: callers pass a score already multiplied (actions.Salvage)",
 	"internal/crafting/salvage.go|RollSalvageReturnsWithMargins": "pure roller: callers pass a score already multiplied (actions.Salvage)",
 	"internal/crafting/outcome.go|SalvageInputsWith":             "pure roller: callers pass SalvageScore already multiplied by SightMult before CompleteCraft or actions.Salvage",
+	"internal/crafting/outcome.go|SalvageFailedCraft":            "pure wrapper forwarding SalvageScore already multiplied by SightMult before CompleteCraft",
+	"internal/crafting/complete.go|CompleteCraft":                "pure completion seam: callers multiply SalvageScore by SightMult before calling CompleteCraft",
 	// Track: the trail-read bands stay pure for their band tests; Track
 	// multiplies the search score once before calling in.
 	"internal/actions/track.go|resolveTrailDetail": "pure band ladder: Track multiplies the search score once before calling",

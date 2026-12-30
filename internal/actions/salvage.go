@@ -405,22 +405,13 @@ func salvageItem(actor Actor, uuid string, spoiledPotion bool, score float64) Sa
 		salvageDiff := crafting.SalvageDifficultyForItem(targetItem)
 		recoveredItems = salvageCraftedItemFn(targetItem, score, salvageDiff)
 	} else {
-		// AS HARD TO UNMAKE AS IT WAS TO MAKE: difficulty is the item's own
-		// craft difficulty, read from the recipe that produced it.
-		//
-		// 🔴 At the NEUTRAL material tier, deliberately. The tier would have to
-		// come from the recipe's ingredients, which do not exist yet — the
-		// salvage is what CREATES them — and the only tag-to-tier resolver is
-		// items.FindSpecByComponentTag, forbidden by spec 5.1.1.3 because it
-		// iterates a Go map. Reading the recipe's SkillMinimum needs no such
-		// lookup, which is exactly why the spec chose it.
-		salvageDiff, ok := crafting.SalvageDifficulty(itemId, 1.0)
-		if !ok {
-			salvageDiff = crafting.FallbackSalvageDifficulty()
-		}
+		// AS HARD TO UNMAKE AS IT WAS TO MAKE: difficulty is resolved through
+		// the single shared crafting.SalvageDifficultyForItem seam (neutral
+		// 1.0 tier multiplier for legacy items, fallback when no recipe exists).
+		salvageDiff := crafting.SalvageDifficultyForItem(targetItem)
 		recipe := crafting.GetRecipeByOutputItemId(itemId)
 		if recipe != nil {
-			recovered = crafting.RollSalvageReturns(recipe.Ingredients, score, salvageDiff)
+			recovered = crafting.RollSalvageReturnsForOutput(recipe.Ingredients, score, salvageDiff, max(recipe.Output.Quantity, 1))
 		} else if len(spec.SalvageReturns) > 0 {
 			recovered = crafting.RollSalvageReturnsFromSpec(spec.SalvageReturns, score, salvageDiff)
 		}

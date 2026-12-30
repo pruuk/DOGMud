@@ -267,3 +267,96 @@ func TestTouchHeld_SalvageParityForComponentBag(t *testing.T) {
 		assert.NotContains(t, heldKeys(acts), "salvage", "non-crafted drop loot must not offer Salvage")
 	})
 }
+
+// TestSalvage_BoughtCopyFirstNeverSwapsToPlainComponentBagMaterial is the A-004
+// regression test: when a player carries a quest-given item alongside a plain
+// non-crafted copy of the same ItemId in ComponentItems (even with
+// SalvageReturns), boughtCopyFirst must NEVER swap to the plain component-bag
+// material; it may swap only to a non-quest staged crafted copy, and explicit
+// diku-count (`1.<name>`) still preserves #940 opt-out.
+func TestSalvage_BoughtCopyFirstNeverSwapsToPlainComponentBagMaterial(t *testing.T) {
+	const (
+		partId   = 94841
+		rawMatId = 94842
+	)
+	seedParts := func(t *testing.T) {
+		t.Helper()
+		t.Cleanup(items.SeedItemsForTest(map[int]*items.ItemSpec{
+			partId: {
+				ItemId:         partId,
+				Name:           "Forged Rivet",
+				NameSimple:     "rivet",
+				IsComponent:    true,
+				Value:          20,
+				SalvageReturns: []items.SalvageReturn{{ItemTag: "scrap", Quantity: 1}},
+			},
+			rawMatId: {
+				ItemId:      rawMatId,
+				Name:        "Iron Ingot",
+				IsComponent: true,
+				Value:       10,
+			},
+		}))
+	}
+
+	newCrafted := func(questGiven bool) items.Item {
+		it := items.New(partId)
+		it.QuestGiven = questGiven
+		it.CraftedData = &items.CraftedMeta{
+			CraftStage: crafting.StageComponent,
+			Inputs:     []items.CraftInputRecord{{ItemId: rawMatId, Name: "Iron Ingot", Quantity: 1}},
+		}
+		return it
+	}
+
+	t.Run("quest copy does not swap to plain component-bag copy", func(t *testing.T) {
+		user, room := questGearHolder(t, items.Item{})
+		seedParts(t)
+		questCopy := newCrafted(true)
+		plainBagCopy := items.New(partId) // CraftedData == nil
+		user.Character.Items = []items.Item{questCopy}
+		user.Character.ComponentItems = []items.Item{plainBagCopy}
+		user.Character.Activity = activity.NewMachine()
+		sentTo(user)
+
+		_, err := Salvage("rivet", user, room, 0)
+		require.NoError(t, err)
+		assert.True(t, user.Character.IsFree(), "quest copy should be destroyed immediately, not start salvaging plain bag copy")
+		assert.Empty(t, user.Character.Items, "quest copy should have been removed")
+		require.Len(t, user.Character.ComponentItems, 1, "plain component-bag copy must remain untouched")
+		assert.Equal(t, plainBagCopy.UUID, user.Character.ComponentItems[0].UUID)
+	})
+
+	t.Run("quest copy swaps to non-quest crafted component past plain copy", func(t *testing.T) {
+		user, room := questGearHolder(t, items.Item{})
+		seedParts(t)
+		questCopy := newCrafted(true)
+		plainBagCopy := items.New(partId)
+		craftedBagCopy := newCrafted(false)
+		user.Character.ComponentItems = []items.Item{questCopy, plainBagCopy, craftedBagCopy}
+		user.Character.Activity = activity.NewMachine()
+		sentTo(user)
+
+		_, err := Salvage("rivet", user, room, 0)
+		require.NoError(t, err)
+		data, ok := user.Character.Activity.SalvagingData()
+		require.True(t, ok, "salvage should start on the non-quest crafted component")
+		assert.Equal(t, craftedBagCopy.UUID.String(), data.ItemUuid, "must select craftedBagCopy, not plainBagCopy")
+	})
+
+	t.Run("explicit diku count keeps quest copy (#940)", func(t *testing.T) {
+		user, room := questGearHolder(t, items.Item{})
+		seedParts(t)
+		questCopy := newCrafted(true)
+		craftedBagCopy := newCrafted(false)
+		user.Character.ComponentItems = []items.Item{questCopy, craftedBagCopy}
+		user.Character.Activity = activity.NewMachine()
+		sentTo(user)
+
+		_, err := Salvage("1.rivet", user, room, 0)
+		require.NoError(t, err)
+		assert.True(t, user.Character.IsFree(), "explicit 1.rivet must destroy quest copy rather than swapping")
+		require.Len(t, user.Character.ComponentItems, 1)
+		assert.Equal(t, craftedBagCopy.UUID, user.Character.ComponentItems[0].UUID)
+	})
+}

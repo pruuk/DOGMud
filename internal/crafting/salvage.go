@@ -1,6 +1,7 @@
 package crafting
 
 import (
+	"github.com/GoMudEngine/GoMud/internal/dice"
 	"github.com/GoMudEngine/GoMud/internal/items"
 )
 
@@ -29,10 +30,22 @@ func CalcSalvageRounds(totalGoldValue int, goldPerRound int, maxRounds int) int 
 // shapes cannot be reconciled, so deriving difficulty from the recipe stops
 // trying.
 func RollSalvageReturns(ingredients []RecipeIngredient, score, difficulty float64) []RecipeIngredient {
+	return RollSalvageReturnsForOutput(ingredients, score, difficulty, 1)
+}
+
+// RollSalvageReturnsForOutput contests each unit of each ingredient
+// independently and returns the items recovered. When outputQty > 1 (a
+// multi-output legacy recipe such as 2x Iron Ingot -> 3x Chain Link), each
+// ingredient unit is gated by 1/outputQty before the salvage contest so
+// salvaging one unit from a multi-output recipe cannot duplicate inputs.
+func RollSalvageReturnsForOutput(ingredients []RecipeIngredient, score, difficulty float64, outputQty int) []RecipeIngredient {
 	var recovered []RecipeIngredient
 	for _, ing := range ingredients {
 		qty := 0
 		for i := 0; i < ing.Quantity; i++ {
+			if outputQty > 1 && dice.Float64() >= 1.0/float64(outputQty) {
+				continue
+			}
 			if RunSalvageContest(score, difficulty).Success {
 				qty++
 			}
