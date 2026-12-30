@@ -10,6 +10,7 @@ func TestLookupCorpseSalvage_Animal(t *testing.T) {
 	got := LookupCorpseSalvage([]string{"animal", "canine", "predator"})
 	want := []items.SalvageReturn{
 		{ItemTag: "raw-meat", Quantity: 1},
+		{ItemTag: "raw-hide", Quantity: 1},
 		{ItemTag: "leather-strip", Quantity: 2},
 		{ItemTag: "sinew", Quantity: 1},
 	}
@@ -53,6 +54,7 @@ func TestLookupCorpseSalvage_FirstTableEntryWins(t *testing.T) {
 	got := LookupCorpseSalvage([]string{"humanoid", "animal"})
 	want := []items.SalvageReturn{
 		{ItemTag: "raw-meat", Quantity: 1},
+		{ItemTag: "raw-hide", Quantity: 1},
 		{ItemTag: "leather-strip", Quantity: 2},
 		{ItemTag: "sinew", Quantity: 1},
 	}
@@ -80,6 +82,20 @@ func TestLookupCorpseSalvage_SmallGameYieldsHareMeat(t *testing.T) {
 	}
 	if tags["wild-hare-meat"] < 1 {
 		t.Errorf("small-game corpse should yield wild-hare-meat, got %v", got)
+	}
+	if tags["raw-hide"] < 1 {
+		t.Errorf("small-game corpse should yield raw-hide, got %v", got)
+	}
+}
+
+func TestLookupCorpseSalvage_AnimalYieldsRawHide(t *testing.T) {
+	got := LookupCorpseSalvage([]string{"animal", "predator"})
+	tags := map[string]int{}
+	for _, r := range got {
+		tags[r.ItemTag] = r.Quantity
+	}
+	if tags["raw-hide"] < 1 {
+		t.Errorf("animal corpse should yield raw-hide, got %v", got)
 	}
 }
 

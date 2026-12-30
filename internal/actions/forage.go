@@ -5,6 +5,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/acquire"
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/forager"
 	"github.com/GoMudEngine/GoMud/internal/gametime"
 	"github.com/GoMudEngine/GoMud/internal/items"
@@ -14,6 +15,10 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/skills"
 )
+
+// forageCoreFn is the pure forage roller used by Forage, defaulting to
+// forager.ForageCore so unit tests may substitute a deterministic seam.
+var forageCoreFn = forager.ForageCore
 
 // foragedSearchScore applies the Chrysifier forage-yield multiplier (Provident
 // Hands) to the base search score — a keener eye turns up more from the land.
@@ -111,7 +116,7 @@ func Forage(actor Actor, opts ForageOptions) ForageResult {
 		attempt.Weather = currentWeatherType(room.Zone)
 	}
 
-	coreResult := forager.ForageCore(attempt)
+	coreResult := forageCoreFn(attempt)
 
 	result.RollHappened = true
 
@@ -149,6 +154,14 @@ func Forage(actor Actor, opts ForageOptions) ForageResult {
 		}
 		result.Reason = "item invalid"
 		return result
+	}
+
+	if newItem.GetSpec().MaterialTier > 0 {
+		newItem.MaterialQuality = crafting.RollMaterialQuality(
+			crafting.NormalizeContestMargin(coreResult.ContestResult),
+			items.QualityStandard,
+			false,
+		)
 	}
 
 	if actor.IsPlayer() {

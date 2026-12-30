@@ -112,6 +112,7 @@ help:
       - craft
       - disenchant
       - forage
+      - refine
     information:
       - biome
       - exits

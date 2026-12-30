@@ -7,10 +7,15 @@ type: object
 subtype: mundane
 component_tag: chain-link
 weight: 0.1
-value: 2
+value: 10
 rarity_tier: 50
 is_component: true
 vendor_categories:
 - blacksmithing
 - jewelcrafting
 material_tier: 2
+material_categories:
+- refined_metal
+stat_biases:
+  physical_mitigation: 1.4
+  vitality: 1.2

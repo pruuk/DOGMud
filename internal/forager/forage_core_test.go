@@ -95,9 +95,9 @@ func TestForageCore_NightYieldsAppendedForForestAtNight(t *testing.T) {
 			continue
 		}
 		// Acceptable IDs: forest day (40004, 40005, 40049, 40067 pine pitch,
-		// 40063 shadowcap, 40066 blood-moss) + night (40046)
+		// 40063 shadowcap, 40066 blood-moss, 40082 rough timber) + night (40046)
 		switch r.ItemId {
-		case 40004, 40005, 40049, 40067, 40063, 40066:
+		case 40004, 40005, 40049, 40067, 40063, 40066, 40082:
 			// ok
 		case 40046:
 			moonpetalSeen = true
@@ -123,5 +123,17 @@ func TestForageCore_PopulatesContestResultOnSuccess(t *testing.T) {
 	}
 	if r.ContestResult.AttackRoll.StdDev <= 0 {
 		t.Errorf("expected ContestResult.AttackRoll.StdDev > 0 when Found=true, got %v", r.ContestResult.AttackRoll.StdDev)
+	}
+}
+
+func TestForageYields_T1RawMaterialsReachable(t *testing.T) {
+	if !slices.Contains(ForageYields["mountains"], 40079) || !slices.Contains(ForageYields["cave"], 40079) {
+		t.Error("mountains and cave forage pools should include iron ore (40079)")
+	}
+	if !slices.Contains(ForageYields["farmland"], 40081) || !slices.Contains(ForageYields["land"], 40081) {
+		t.Error("farmland and land forage pools should include raw flax (40081)")
+	}
+	if !slices.Contains(ForageYields["forest"], 40082) || !slices.Contains(ForageYields["land"], 40082) {
+		t.Error("forest and land forage pools should include rough timber (40082)")
 	}
 }

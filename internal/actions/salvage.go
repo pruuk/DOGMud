@@ -17,6 +17,11 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
 
+// rollCorpseSalvageFn is the corpse-salvage roller used by salvageCorpse,
+// defaulting to crafting.RollSalvageReturnsWithMargins so unit tests may
+// substitute deterministic per-unit contest margins.
+var rollCorpseSalvageFn = crafting.RollSalvageReturnsWithMargins
+
 // salvageChanceWithMutations applies the Chrysifier salvage-yield bonus
 // (Provident Hands — a more thorough breakdown recovers more), capping at 1.0.
 // salvageScoreWithMutations applies the salvage-yield mutation to the SCORE.
@@ -206,7 +211,7 @@ func salvageCorpse(actor Actor, room *rooms.Room, opts SalvageOptions, score flo
 	returns := crafting.LookupCorpseSalvage(mobSpec.Groups)
 	// A corpse was never crafted, so there is no recipe to derive a difficulty
 	// from. Uses the documented fallback, which is deliberately untuned.
-	recovered := crafting.RollSalvageReturnsFromSpec(returns, score, crafting.FallbackSalvageDifficulty())
+	recovered := rollCorpseSalvageFn(returns, score, crafting.FallbackSalvageDifficulty())
 
 	room.RemoveCorpse(target)
 
@@ -219,14 +224,14 @@ func salvageCorpse(actor Actor, room *rooms.Room, opts SalvageOptions, score flo
 	// corpse is always destroyed; that is the COST of the attempt, not its
 	// outcome.
 	//
-	// Once per COMMAND, not per unit. RollSalvageReturnsFromSpec rolls each
+	// Once per COMMAND, not per unit. RollSalvageReturnsWithMargins rolls each
 	// ingredient independently, so a rich corpse rolls many times and still
 	// pays one event -- the same one-resolved-action rule Search follows across
 	// its six tiers.
 	actor.AwardResolved(len(recovered) > 0,
 		actor.GetCharacter().CandidateFor(string(skills.Salvage)))
 
-	storeRecovered(actor, recovered, &result)
+	recoveredNames := storeCorpseRecovered(actor, recovered, &result)
 
 	// The corpse is named by sight (#428 review): the salvager's own line
 	// reads Corpse.NameAt at the salvager's sight, and the room line reads
@@ -243,7 +248,7 @@ func salvageCorpse(actor Actor, room *rooms.Room, opts SalvageOptions, score flo
 			salvagerLine = messaging.Say(messaging.CategoryCraft, fmt.Sprintf(
 				`<ansi fg="green">You salvage the %s and recover: %s.</ansi>`,
 				corpseName,
-				formatRecovered(recovered)))
+				formatRecoveredNames(recoveredNames)))
 		} else {
 			salvagerLine = messaging.Say(messaging.CategoryCraft, fmt.Sprintf(
 				`<ansi fg="red">You attempt to salvage the %s but recover nothing useful.</ansi>`,
@@ -437,6 +442,54 @@ func salvageItem(actor Actor, uuid string, spoiledPotion bool, score float64) Sa
 
 	result.Succeeded = true
 	return result
+}
+
+// storeCorpseRecovered mints and stores each corpse-salvage unit directly,
+// stamping MaterialQuality from that unit's resolved contest margin when
+// MaterialTier > 0 (leaving MaterialTier == 0 at QualityStandard). Kept
+// separate from storeRecovered so item salvage stays quality-agnostic.
+func storeCorpseRecovered(actor Actor, units []crafting.SalvageRecoveredUnit, result *SalvageResult) []string {
+	char := actor.GetCharacter()
+	names := make([]string, 0, len(units))
+	for _, unit := range units {
+		matSpec := items.FindSpecByComponentTag(unit.ItemTag)
+		if matSpec == nil {
+			names = append(names, unit.ItemTag)
+			continue
+		}
+		newItem := items.New(matSpec.ItemId)
+		if matSpec.MaterialTier > 0 {
+			newItem.MaterialQuality = crafting.RollMaterialQuality(unit.NormMargin, items.QualityStandard, false)
+		}
+		acquire.AcquireOrDrop(char, actor.GetUserId(), actor.GetMobInstanceId(), newItem, acquire.AcquireSalvage)
+		result.MaterialIds = append(result.MaterialIds, matSpec.ItemId)
+		names = append(names, newItem.DisplayName())
+	}
+	return names
+}
+
+// formatRecoveredNames groups identical display names in first-seen order as
+// "Nx Name" joined by ", ".
+func formatRecoveredNames(names []string) string {
+	type entry struct {
+		name  string
+		count int
+	}
+	var grouped []entry
+	idx := make(map[string]int, len(names))
+	for _, name := range names {
+		if i, ok := idx[name]; ok {
+			grouped[i].count++
+			continue
+		}
+		idx[name] = len(grouped)
+		grouped = append(grouped, entry{name: name, count: 1})
+	}
+	parts := make([]string, 0, len(grouped))
+	for _, e := range grouped {
+		parts = append(parts, fmt.Sprintf("%dx %s", e.count, e.name))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // storeRecovered creates the material items and stores them in the

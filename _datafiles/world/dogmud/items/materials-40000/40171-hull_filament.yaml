@@ -14,8 +14,14 @@ type: object
 subtype: mundane
 component_tag: hull-filament
 weight: 0.1
-value: 475
+value: 450
 rarity_tier: 80
 is_component: true
 restricted: true
-material_tier: 4
+material_tier: 5
+material_categories:
+- refined_metal
+stat_biases:
+  damage_mult_phys: 1.4
+  physical_mitigation: 1.5
+  vitality: 1.3

@@ -1,0 +1,20 @@
+itemid: 40082
+name: Rough Timber
+namesimple: timber
+description: A gnarled length of unplaned hardwood with bark still clinging to it, ready to be dressed into planks at a crafting station.
+type: object
+subtype: mundane
+component_tag: rough-timber
+weight: 0.2
+value: 4
+rarity_tier: 50
+is_component: true
+vendor_categories:
+- blacksmithing
+material_tier: 1
+material_categories:
+- raw_wood
+refines_to: 40003
+stat_biases:
+  strength: 1.2
+  vitality: 1.2

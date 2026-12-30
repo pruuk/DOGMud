@@ -11,10 +11,16 @@ type: object
 subtype: mundane
 component_tag: shadowcap
 weight: 0.1
-value: 40
+value: 25
 rarity_tier: 30
 is_component: true
 vendor_categories:
 - alchemy
 - cooking
 material_tier: 3
+material_categories:
+- raw_herb
+stat_biases:
+  dexterity: 1.2
+  perception: 1.3
+  skullduggery: 1.4

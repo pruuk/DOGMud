@@ -14,8 +14,14 @@ type: object
 subtype: mundane
 component_tag: void-quenched-obsidian
 weight: 0.6
-value: 700
+value: 5400
 rarity_tier: 82
 is_component: true
 restricted: true
-material_tier: 5
+material_tier: 6
+material_categories:
+- carving_stone
+stat_biases:
+  damage_mult_phys: 1.6
+  strength: 1.5
+  weapon-combat: 1.5

@@ -15,7 +15,12 @@ type: object
 subtype: mundane
 component_tag: windlace-bindings
 weight: 0.2
-value: 650
+value: 520
 rarity_tier: 78
 is_component: true
-material_tier: 4
+material_tier: 5
+material_categories:
+- comp_binding
+stat_biases:
+  dexterity: 1.5
+  perception: 1.4

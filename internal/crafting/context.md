@@ -15,8 +15,9 @@ Three distinct systems live here:
 1. **Recipe crafting** — players and NPC crafters combine tagged
    ingredients at optional stations to produce output items.
 2. **Corpse salvage** — salvaging a mob corpse yields materials
-   determined by the mob's group membership (rodent → wild-hare-meat;
-   animal → raw-meat; humanoid → cloth/leather).
+   determined by the mob's group membership (rodent → wild-hare-meat,
+   raw-hide, leather-strip; animal → raw-meat, raw-hide, leather-strip,
+   sinew; humanoid → cloth-strip, leather-strip).
 3. **Enchant salvage mapping** — salvaging a spoiled/decayed potion
    yields enchanting materials; the tier of materials is keyed by the
    source potion's alchemy-recipe `skill_minimum`.

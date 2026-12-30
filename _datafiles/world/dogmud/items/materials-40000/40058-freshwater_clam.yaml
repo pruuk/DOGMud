@@ -11,9 +11,14 @@ type: object
 subtype: mundane
 component_tag: freshwater-clam
 weight: 0.2
-value: 25
+value: 10
 rarity_tier: 30
 is_component: true
 vendor_categories:
 - cooking
 material_tier: 2
+material_categories:
+- raw_meat
+stat_biases:
+  physical_mitigation: 1.2
+  vitality: 1.3

@@ -17,7 +17,13 @@ type: object
 subtype: mundane
 component_tag: folded-space-silk
 weight: 0.3
-value: 1300
+value: 5200
 rarity_tier: 82
 is_component: true
-material_tier: 5
+material_tier: 6
+material_categories:
+- raw_fiber
+stat_biases:
+  dexterity: 1.6
+  magical_mitigation: 1.5
+  skullduggery: 1.5

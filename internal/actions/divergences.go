@@ -135,6 +135,7 @@ var userOnlyCommands = map[string]string{
 	"assess":     "player-mechanic",
 	"assist":     "player-mechanic",
 	"disenchant": "player-mechanic",
+	"refine":     "player-mechanic: player raw-material refining at a crafting station",
 	"fine":       "player-mechanic: jailed-player justice interaction (5.1)",
 	"gc":         "player-mechanic: guild chat",
 	"guild":      "player-mechanic",

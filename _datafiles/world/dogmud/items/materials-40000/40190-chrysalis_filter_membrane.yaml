@@ -15,7 +15,13 @@ type: object
 subtype: mundane
 component_tag: chrysalis-filter-membrane
 weight: 0.1
-value: 625
+value: 4800
 rarity_tier: 82
 is_component: true
-material_tier: 5
+material_tier: 6
+material_categories:
+- refined_essence
+stat_biases:
+  manifestation: 1.5
+  physical_mitigation: 1.4
+  vitality: 1.6

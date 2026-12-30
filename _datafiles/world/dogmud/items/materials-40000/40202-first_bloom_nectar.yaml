@@ -15,7 +15,13 @@ type: object
 subtype: mundane
 component_tag: first-bloom-nectar
 weight: 0.15
-value: 1250
+value: 500
 rarity_tier: 82
 is_component: true
-material_tier: 4
+material_tier: 5
+material_categories:
+- raw_reagent
+stat_biases:
+  magical_mitigation: 1.4
+  vitality: 1.5
+  willpower: 1.5

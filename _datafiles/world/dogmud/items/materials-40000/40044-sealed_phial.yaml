@@ -8,7 +8,7 @@ type: object
 subtype: mundane
 component_tag: bottle
 weight: 0.1
-value: 10
+value: 22
 rarity_tier: 50
 is_component: true
 vendor_categories:
@@ -16,3 +16,5 @@ vendor_categories:
 - jewelcrafting
 bottle_aging_multiplier: 0.5
 material_tier: 3
+material_categories:
+- vessel

@@ -8,9 +8,15 @@ type: object
 subtype: mundane
 component_tag: pack-hide
 weight: 0.4
-value: 5
+value: 24
 rarity_tier: 45
 is_component: true
 vendor_categories:
 - tailoring
 material_tier: 3
+material_categories:
+- raw_hide
+stat_biases:
+  dexterity: 1.2
+  physical_mitigation: 1.4
+  vitality: 1.3

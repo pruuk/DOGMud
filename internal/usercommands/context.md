@@ -1871,3 +1871,12 @@ of one level read alike).
   on screen-reader connections.
 - `hood.go`: reuses `Character.AdjustableLightRecords()` and emits
   `events.EquipmentChange{UserId, StateOnly: true}` on both `Hood` and `Unhood`.
+
+## Refining (`refine.go`, CE-3)
+
+- `Refine` (`usercommands.go`: `refine`, disallowed in combat and when downed)
+  wraps `actions.ListRefinableMaterials` for bare `refine` (listing carried raw
+  materials grouped by item and quality grade with counts and target refined
+  names) and `actions.Refine` for `refine [poor|fine] <material>` (delivering
+  player-facing success, failure, and refusal copy plus sight-gated room
+  emotes via `SendTextVisualHidingNames`).

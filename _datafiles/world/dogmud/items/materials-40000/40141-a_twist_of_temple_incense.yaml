@@ -9,9 +9,14 @@ type: object
 subtype: mundane
 component_tag: temple-incense
 weight: 0.1
-value: 6
+value: 10
 rarity_tier: 40
 is_component: true
 vendor_categories:
 - alchemy
 material_tier: 2
+material_categories:
+- refined_reagent
+stat_biases:
+  conviction_mitigation: 1.3
+  willpower: 1.3

@@ -15,8 +15,14 @@ type: object
 subtype: mundane
 component_tag: grey-relic
 weight: 2.5
-value: 800
+value: 4500
 rarity_tier: 86
 is_component: true
 restricted: true
-material_tier: 5
+material_tier: 6
+material_categories:
+- refined_metal
+stat_biases:
+  damage_mult_phys: 1.5
+  physical_mitigation: 1.6
+  vitality: 1.5

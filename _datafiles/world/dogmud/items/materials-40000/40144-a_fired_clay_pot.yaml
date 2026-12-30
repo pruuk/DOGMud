@@ -15,3 +15,5 @@ is_component: true
 vendor_categories:
 - alchemy
 material_tier: 1
+material_categories:
+- vessel

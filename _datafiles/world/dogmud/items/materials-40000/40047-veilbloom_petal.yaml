@@ -9,9 +9,15 @@ type: object
 subtype: mundane
 component_tag: veilbloom
 weight: 0.05
-value: 25
+value: 100
 rarity_tier: 40
 is_component: true
 vendor_categories:
 - alchemy
 material_tier: 4
+material_categories:
+- raw_herb
+stat_biases:
+  magical_mitigation: 1.3
+  perception: 1.4
+  skullduggery: 1.4

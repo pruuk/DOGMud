@@ -15,7 +15,12 @@ type: object
 subtype: mundane
 component_tag: hungering-guard
 weight: 0.3
-value: 650
+value: 520
 rarity_tier: 78
 is_component: true
-material_tier: 4
+material_tier: 5
+material_categories:
+- comp_hilt
+stat_biases:
+  damage_mult_phys: 1.5
+  weapon-combat: 1.4

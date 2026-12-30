@@ -19,9 +19,11 @@ only pure state logic and I/O.
 - **territory.go**: `ForagerProfile` struct; `profiles` map keyed by mob ID;
   `ForagerKind` enum (Marsh/Steppe/Fernway).
 - **forage_core.go**: `ForageDifficulty` + `ForageYields` + `NightForageYields`
-  tables; `ForageAttempt`; `ForageResult` (including `ContestResult` on
-  `Found == true` for CE-3 quality rolling); pure roll logic shared by player
-  and NPC forage commands.
+  + `ZoneForageYields` + `StormForageYields` tables (including CE-3 T1 raw
+  materials `40079` Iron Ore in mountains/cave/cliffs, `40081` Raw Flax in
+  farmland/land/shore, and `40082` Rough Timber in forest/land); `ForageAttempt`;
+  `ForageResult` (including `ContestResult` on `Found == true` for CE-3 quality
+  rolling); pure roll logic shared by player and NPC forage commands.
 - **vendor_sell.go**: `SellToVendor` — live delivery path.
 - **chest_backfill.go**: `BackfillVendorFromChests` + `selectBackfillTransfers`
   (pure) + `chestPoolFromRooms` / `chestPoolAll` / `chestPoolForZone` —

@@ -6,7 +6,7 @@ type: object
 subtype: mundane
 component_tag: leather-strip
 weight: 0.1
-value: 8
+value: 5
 rarity_tier: 40
 is_component: true
 vendor_categories:
@@ -14,3 +14,8 @@ vendor_categories:
 - jewelcrafting
 - tailoring
 material_tier: 1
+material_categories:
+- leather
+stat_biases:
+  dexterity: 1.3
+  physical_mitigation: 1.2

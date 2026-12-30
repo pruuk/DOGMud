@@ -15,7 +15,13 @@ type: object
 subtype: mundane
 component_tag: oracle-shard
 weight: 0.3
-value: 575
+value: 500
 rarity_tier: 82
 is_component: true
 material_tier: 5
+material_categories:
+- cut_gem
+stat_biases:
+  conviction_mitigation: 1.4
+  perception: 1.5
+  spellcasting: 1.5

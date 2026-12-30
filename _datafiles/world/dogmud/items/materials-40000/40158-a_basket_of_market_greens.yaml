@@ -14,3 +14,8 @@ is_component: true
 vendor_categories:
 - cooking
 material_tier: 1
+material_categories:
+- raw_produce
+stat_biases:
+  perception: 1.2
+  vitality: 1.2

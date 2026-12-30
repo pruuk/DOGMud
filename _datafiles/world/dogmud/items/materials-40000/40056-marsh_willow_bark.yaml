@@ -11,9 +11,14 @@ type: object
 subtype: mundane
 component_tag: marsh-willow-bark
 weight: 0.1
-value: 25
+value: 10
 rarity_tier: 30
 is_component: true
 vendor_categories:
 - alchemy
 material_tier: 2
+material_categories:
+- raw_wood
+stat_biases:
+  vitality: 1.3
+  willpower: 1.2

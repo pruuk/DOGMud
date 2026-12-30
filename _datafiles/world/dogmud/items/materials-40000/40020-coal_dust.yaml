@@ -14,3 +14,5 @@ vendor_categories:
 - alchemy
 - blacksmithing
 material_tier: 1
+material_categories:
+- fuel

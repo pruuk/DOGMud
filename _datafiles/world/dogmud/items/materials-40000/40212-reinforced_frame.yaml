@@ -15,7 +15,12 @@ type: object
 subtype: mundane
 component_tag: reinforced-frame
 weight: 0.8
-value: 600
+value: 500
 rarity_tier: 78
 is_component: true
-material_tier: 2
+material_tier: 5
+material_categories:
+- comp_frame
+stat_biases:
+  physical_mitigation: 1.4
+  strength: 1.4

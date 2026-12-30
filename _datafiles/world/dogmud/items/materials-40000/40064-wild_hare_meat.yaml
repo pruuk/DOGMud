@@ -11,10 +11,15 @@ type: object
 subtype: mundane
 component_tag: wild-hare-meat
 weight: 0.4
-value: 50
+value: 6
 rarity_tier: 30
 is_component: true
 vendor_categories:
 - alchemy
 - cooking
 material_tier: 1
+material_categories:
+- raw_meat
+stat_biases:
+  dexterity: 1.3
+  vitality: 1.2

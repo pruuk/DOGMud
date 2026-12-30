@@ -15,7 +15,12 @@ type: object
 subtype: mundane
 component_tag: spatial-stitching
 weight: 0.1
-value: 750
+value: 550
 rarity_tier: 78
 is_component: true
-material_tier: 4
+material_tier: 5
+material_categories:
+- comp_binding
+stat_biases:
+  dexterity: 1.5
+  magical_mitigation: 1.4

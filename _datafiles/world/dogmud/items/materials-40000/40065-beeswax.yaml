@@ -11,9 +11,11 @@ type: object
 subtype: mundane
 component_tag: beeswax
 weight: 0.1
-value: 30
+value: 10
 rarity_tier: 30
 is_component: true
 vendor_categories:
 - alchemy
 material_tier: 2
+material_categories:
+- binding_agent

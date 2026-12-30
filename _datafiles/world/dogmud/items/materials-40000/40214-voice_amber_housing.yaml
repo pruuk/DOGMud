@@ -15,7 +15,12 @@ type: object
 subtype: mundane
 component_tag: voice-amber-housing
 weight: 0.3
-value: 620
+value: 500
 rarity_tier: 78
 is_component: true
-material_tier: 4
+material_tier: 5
+material_categories:
+- comp_setting
+stat_biases:
+  charisma: 1.4
+  conviction_mitigation: 1.4

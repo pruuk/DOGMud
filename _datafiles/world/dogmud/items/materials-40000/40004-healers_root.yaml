@@ -13,4 +13,9 @@ vendor_categories:
 - alchemy
 - cooking
 - enchanting
-material_tier: 2
+material_tier: 1
+material_categories:
+- raw_herb
+stat_biases:
+  physical_mitigation: 1.2
+  vitality: 1.4

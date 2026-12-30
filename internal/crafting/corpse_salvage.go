@@ -19,16 +19,18 @@ type corpseSalvageEntry struct {
 // Future expansion (bird, insect, chrysalis, etc.) just appends here.
 var corpseSalvageTable = []corpseSalvageEntry{
 	{
-		Group: "rodent", // small game (wild hare, etc.) → hare meat
+		Group: "rodent", // small game (wild hare, etc.) → hare meat + raw hide
 		Returns: []items.SalvageReturn{
 			{ItemTag: "wild-hare-meat", Quantity: 1},
+			{ItemTag: "raw-hide", Quantity: 1},
 			{ItemTag: "leather-strip", Quantity: 1},
 		},
 	},
 	{
-		Group: "animal", // generic game → raw meat
+		Group: "animal", // generic game → raw meat + raw hide
 		Returns: []items.SalvageReturn{
 			{ItemTag: "raw-meat", Quantity: 1},
+			{ItemTag: "raw-hide", Quantity: 1},
 			{ItemTag: "leather-strip", Quantity: 2},
 			{ItemTag: "sinew", Quantity: 1},
 		},
