@@ -855,7 +855,16 @@ curse, reservation) instead of the old hand-rolled arm placement.
 `Character.ArmDisplayName(arm)`, and names the hand that took the item
 ("weapon hand", "offhand", "arm 3") for the wrapper's line.
 
-**`craft.go`**: `TooDarkToCraft(actor Actor) bool` (`:129`) is
+**`craft.go`**: `StationSatisfied(char, recipeStation, roomStation) bool` is
+the single guarded station check (pinned by `craft_station_test.go`): any
+non-empty `roomStation` satisfies any non-empty `recipeStation` (generic
+crafting stations, CE-3 Stage 2), `recipeStation == ""` always passes, and
+Walking Chrysalis (`mutations.HasPortableWorkshop`) satisfies any station
+anywhere. `GenericStationName` (`"crafting station"`) and
+`StationRefusalText(verb)` centralize player-facing station refusal copy
+across crafting, enchanting, and recipe UI.
+
+`TooDarkToCraft(actor Actor) bool` is
 `!messaging.CanSeeClearly(...)`: crafting is fine work, so shapes by infrared
 are not enough — it needs full, awake sight, unlike the `get`/`look` gates
 above which pass at shapes. `InitiateCraft` checks it FIRST (`:148`), before
@@ -871,6 +880,27 @@ succeed unconditionally (`HasContest: false`), while staged instant recipes
 (`Stage != ""`) run `crafting.RunCraftContest`, set `CraftResult.ImmediateFailed`
 and `CraftResult.SalvagedItems` on failure (delivering salvaged returns via
 `acquire.AcquireOrDrop`), or `CraftResult.CraftError` if validation fails.
+
+**`refine.go`** (CE-3 Stage 3a):
+- `CarriedMaterialPools(char)` returns pointers to carried item slices in
+  deterministic precedence order: component bag (`ComponentItems`) →
+  backpack (`Items`) → bandolier (`PotionItems`).
+- `ListRefinableMaterials(char) []RefinableMaterialSummary` summarizes all
+  carried raw materials (`RefinesTo > 0`) grouped by `(ItemId, MaterialQuality)`
+  in cheapest-first order, using scalar fields only.
+- `RefineDifficulty(tier)` computes
+  `RefineBaseDifficulty + max(tier-1, 0)*RefineTierDifficultyStep`.
+- `Refine(actor, target) RefineResult` gates on `TooDarkToCraft(actor)` and
+  `StationSatisfied(char, "station", room.Station)`, parses optional
+  `"poor "` / `"fine "` / `"standard "` prefixes, picks the cheapest matching
+  raw material via `items.CompareCheapestMaterial`, runs
+  `crafting.RunCraftContest` with `CraftScore(Perception, Search) * SightMult`,
+  calls `actor.AwardResolved(res.Success, char.CandidateFor("search"))`,
+  consumes exactly 1 unit from the matched pool, destroys it on failure, and
+  on success mints `items.New(spec.RefinesTo)` with
+  `crafting.RollMaterialQuality(crafting.NormalizeContestMargin(res), raw.MaterialQuality, true)`
+  delivered via `acquire.AcquireOrDrop(..., acquire.AcquireCraft)`.
+  `RefineResult` holds scalar fields only (never an `items.Item`).
 
 ---
 

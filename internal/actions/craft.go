@@ -1,8 +1,6 @@
 package actions
 
 import (
-	"strings"
-
 	"github.com/GoMudEngine/GoMud/internal/acquire"
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/contest"
@@ -104,8 +102,19 @@ func resolveCraftRecipe(char *characters.Character, name string) (*crafting.Reci
 	}
 }
 
+// GenericStationName is the player-facing label for any crafting station.
+const GenericStationName = "crafting station"
+
+// StationRefusalText returns the player-facing refusal sentence when an actor
+// lacks a crafting station for verb (for example "craft" or "refine").
+func StationRefusalText(verb string) string {
+	return "You need to be at a " + GenericStationName + " to " + verb + " that."
+}
+
 // StationSatisfied reports whether char may craft a recipe requiring
 // recipeStation while standing in a room whose station is roomStation.
+// Any non-empty roomStation satisfies any non-empty recipeStation; Walking
+// Chrysalis (portable-workshop) satisfies any station anywhere.
 //
 // ⚠️ THIS IS THE ONLY PLACE THE RULE LIVES, and it exists because it was
 // previously copied into FIVE separate checks of which exactly ONE honoured
@@ -120,7 +129,7 @@ func resolveCraftRecipe(char *characters.Character, name string) (*crafting.Reci
 //
 // Take a station rule to this function. Do not re-inline it.
 func StationSatisfied(char *characters.Character, recipeStation, roomStation string) bool {
-	if recipeStation == "" || roomStation == recipeStation {
+	if recipeStation == "" || roomStation != "" {
 		return true
 	}
 	if char == nil {
@@ -202,7 +211,7 @@ func InitiateCraft(actor Actor, recipeName string) CraftResult {
 
 	// ── Station check ─────────────────────────────────────────────────────────
 	if !StationSatisfied(char, recipe.Station, room.Station) {
-		res.StationNeeded = strings.ReplaceAll(recipe.Station, "_", " ")
+		res.StationNeeded = GenericStationName
 		res.WrongStation = true
 		return res
 	}

@@ -1128,6 +1128,28 @@ declared in `_datafiles/config.yaml`, and `ce1_balance_guard_test.go`
 bounds before `Balance.Validate()` runs so out-of-range edits cannot be masked
 by defaults.
 
+### Gathering quality & refining (CE-3)
+
+Five `Balance` knobs (declared in `config.balance.go`, validated in
+`config.balance.shops.go`, explicitly surfaced in `_datafiles/config.yaml`, and
+pinned by `TestCE3GatheringAndRefiningKnobs_PresentInShippedConfig` and
+`TestCE3GatheringAndRefiningKnobs_DefaultsAndValidation` in
+`config.balance_test.go`):
+
+- `GatherPoorMarginThreshold` (`ConfigFloat`, default `0.25`) and
+  `GatherFineMarginThreshold` (`ConfigFloat`, default `0.85`): normalized
+  contest-margin cutoffs for Poor / Standard / Fine material quality grades.
+  Validated as an ordered positive finite pair (`0 < poor < fine`); invalid or
+  inverted pairs reset both to `0.25` / `0.85`.
+- `RefineInputQualityNudge` (`ConfigFloat`, default `0.35`): normalized margin
+  shift from Poor (`-nudge`) or Fine (`+nudge`) raw material inputs during
+  refining. Valid range `[0, 2.0]` (`0` disables); `newUnloadedConfig`
+  (`configs.go`) pre-seeds `-1` so absent keys default to `0.35` while explicit
+  `0` survives.
+- `RefineBaseDifficulty` (`ConfigInt`, default `100`) and
+  `RefineTierDifficultyStep` (`ConfigInt`, default `20`): tier-1 refining
+  contest difficulty and per-tier step above tier 1 (`<= 0` resets to default).
+
 ## Files
 
 Config is split one file per section, all assembled in `configs.go`.

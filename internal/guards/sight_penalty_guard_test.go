@@ -69,7 +69,7 @@ import (
 var guardedSightFuncs = map[string]map[string]bool{
 	"combat":   {"RunContest": true, "ResolveChannelAttack": true, "RunConcentrationContest": true, "ExecuteSkillMove": true},
 	"contest":  {"AgainstDifficulty": true},
-	"crafting": {"RunCraftContest": true, "RunSalvageContest": true, "RollSalvageReturns": true, "RollSalvageReturnsFromSpec": true},
+	"crafting": {"RunCraftContest": true, "RunSalvageContest": true, "RollSalvageReturns": true, "RollSalvageReturnsFromSpec": true, "RollSalvageReturnsWithMargins": true},
 	"forager":  {"ForageCore": true},
 	// The bauble search roll pays the sight ramp through SightMult (owner
 	// ruling 2026-09-28). RollFind is the roll; searchBaubleRoll is the
@@ -112,9 +112,10 @@ var sightExemptSites = map[string]string{
 	"internal/actions/salvage.go|salvageItem":   "score multiplied once in Salvage before dispatch",
 	// The rollers themselves take an already-multiplied score from their
 	// callers (salvage.go above), so the RunSalvageContest inside them is pure.
-	"internal/crafting/salvage.go|RollSalvageReturns":         "pure roller: callers pass a score already multiplied (actions.Salvage)",
-	"internal/crafting/salvage.go|RollSalvageReturnsFromSpec": "pure roller: callers pass a score already multiplied (actions.Salvage)",
-	"internal/crafting/outcome.go|SalvageFailedCraftWith":     "pure roller: callers pass SalvageScore already multiplied by SightMult before CompleteCraft",
+	"internal/crafting/salvage.go|RollSalvageReturns":            "pure roller: callers pass a score already multiplied (actions.Salvage)",
+	"internal/crafting/salvage.go|RollSalvageReturnsFromSpec":    "pure roller: callers pass a score already multiplied (actions.Salvage)",
+	"internal/crafting/salvage.go|RollSalvageReturnsWithMargins": "pure roller: callers pass a score already multiplied (actions.Salvage)",
+	"internal/crafting/outcome.go|SalvageFailedCraftWith":        "pure roller: callers pass SalvageScore already multiplied by SightMult before CompleteCraft",
 	// Track: the trail-read bands stay pure for their band tests; Track
 	// multiplies the search score once before calling in.
 	"internal/actions/track.go|resolveTrailDetail": "pure band ladder: Track multiplies the search score once before calling",

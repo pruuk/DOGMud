@@ -84,13 +84,29 @@ func TestComponentTagNameNeverShowsADashedId(t *testing.T) {
 	})()
 
 	cases := map[string]string{
-		"healers-root":   "Healer's Root",
-		"bottle":         "bottle",
-		"bitter-thistle": "bitter thistle",
+		"healers-root":        "Healer's Root",
+		"bottle":              "bottle",
+		"bitter-thistle":      "bitter thistle",
+		"comp_blade":          "blade",
+		"comp_enchant_vessel": "enchant vessel",
 	}
 	for tag, want := range cases {
 		if got := ComponentTagName(tag); got != want {
 			t.Errorf("ComponentTagName(%q) = %q, want %q", tag, got, want)
+		}
+	}
+}
+
+func TestMaterialCategoryDisplayName(t *testing.T) {
+	cases := map[string]string{
+		"comp_blade":          "blade",
+		"comp_enchant_vessel": "enchant vessel",
+		"refined_metal":       "refined metal",
+		"leather":             "leather",
+	}
+	for cat, want := range cases {
+		if got := MaterialCategoryDisplayName(cat); got != want {
+			t.Errorf("MaterialCategoryDisplayName(%q) = %q, want %q", cat, got, want)
 		}
 	}
 }

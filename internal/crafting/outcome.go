@@ -62,12 +62,12 @@ func MultiplierFromMargin(margin float64, ceiling, gainSlope, lossSlope float64)
 }
 
 // normalizedCraftMargin converts contest.Result.Margin into a scale-free
-// z-score by dividing by AttackRoll.StdDev*sqrt(2) (matching internal/combat's
-// contest normalization). When AttackRoll.StdDev <= 0 (e.g. a synthetic test
-// result with a pre-normalized margin), Margin is returned directly.
+// z-score via NormalizeContestMargin. When AttackRoll.StdDev <= 0 (e.g. a
+// synthetic test result with a pre-normalized margin), Margin is returned
+// directly.
 func normalizedCraftMargin(res contest.Result) float64 {
 	if res.AttackRoll.StdDev > 0 {
-		return res.Margin / (res.AttackRoll.StdDev * math.Sqrt2)
+		return NormalizeContestMargin(res)
 	}
 	return res.Margin
 }

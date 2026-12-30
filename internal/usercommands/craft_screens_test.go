@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/items"
@@ -376,10 +377,16 @@ func shippedRecipes(t *testing.T) []*crafting.RecipeSpec {
 // longestReason is the longest reason recipeStatus can give for r: its skill
 // rank required, its station needed, or one of its ingredients missing.
 func longestReason(r *crafting.RecipeSpec) string {
-	reasons := []string{fmt.Sprintf("%s skill required", skills.GetSkillRankDescription(r.SkillMinimum)),
-		"need " + strings.ReplaceAll(r.Station, "_", " ")}
+	reasons := []string{fmt.Sprintf("%s skill required", skills.GetSkillRankDescription(r.SkillMinimum))}
+	if r.Station != "" {
+		reasons = append(reasons, "need "+actions.GenericStationName)
+	}
 	for _, ing := range r.Ingredients {
-		reasons = append(reasons, "missing "+items.ComponentTagName(ing.ItemTag))
+		tag := ing.ItemTag
+		if tag == "" {
+			tag = ing.MaterialCategory
+		}
+		reasons = append(reasons, "missing "+items.ComponentTagName(tag))
 	}
 	longest := ""
 	for _, reason := range reasons {

@@ -1285,6 +1285,7 @@ func (u *UserRecord) SwapToAlt(targetAltName string) bool {
 	// renamed step or quest 11's split step until the next login. No marker:
 	// each part is idempotent, and each alt carries its own progress.
 	logQuestMigration("SwapToAlt", u.Username, &selectedChar)
+	migrateLoadedUserMaterials(&selectedChar, &u.ItemStorage)
 
 	// Run validation on the new character
 	selectedChar.Validate()

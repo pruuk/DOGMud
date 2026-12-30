@@ -1601,6 +1601,7 @@ and `TestPreDetuneBowTable_MatchesTheRealTemplates` both fail otherwise.
 | `bauble_placement.go` | Where a found bauble lies: `LeaveBaubleAt`, `ClearBaublePlacement`, `BaubleBelongsTo`, `BaubleUntakenFor`, `BaubleSpotSuffix` |
 | `spec_baseline.go` | `SpecBaseline`: pre-enchant numeric snapshot, so a tier re-apply cannot wipe affix scaling |
 | `detune_migration.go` | U10d ranged-weapon rescale (`MigrateDetunedBow`); idempotent by value threshold, no run-once marker |
+| `material_migration.go` | CE-3 legacy material cleanup (`MigrateLegacyMaterial`, `MigrateLegacyMaterials`): clears stale `Item.Spec` on plain tiered components while preserving customized items; unmarked and idempotent |
 | `reach.go` | Weapon reach data |
 | `attack_messages.go` / `defensive_messages.go` | Combat message pools. Both render a coordinated triad through `narration.Render`; see below |
 | `memory.go` | Memory reporting |
@@ -1726,7 +1727,23 @@ sweep (`internal/baubles/sweep.go`) reads every live item through them.
   stackable raw-material quality (`QualityStandard = 0`, `QualityPoor = 1`,
   `QualityFine = 2`). Zero-value is `QualityStandard` so existing items
   grandfather unchanged. `ValueMultiplier()` reads `MaterialQualityPoorMult`
-  and `MaterialQualityFineMult` from balance config.
+  and `MaterialQualityFineMult` from balance config. `SortRank()` returns the
+  semantic cheapest-first rank (`QualityPoor = 0 < QualityStandard = 1 <
+  QualityFine = 2`). `CompareCheapestMaterial(a, b, containerRankA,
+  containerRankB)` orders two materials by `(MaterialTier ASC, SortRank() ASC,
+  EffectiveValue() ASC, ItemId ASC, ContainerRank ASC)`. `Item.displayNameFrom`
+  prefixes `"Poor "` or `"Fine "` after any quest star and before the item name
+  or color pattern (leaving `QualityStandard` unchanged).
+- **Material Catalog Schema & Fail-Fast Validator (`itemspec.go`, `material_catalog.go`):**
+  `ItemSpec.MaterialCategories` (`material_categories`) and `ItemSpec.RefinesTo`
+  (`refines_to`) are registered in `itemSpecDataFields`. `ValidMaterialCategory`
+  validates the 47 canonical raw, refined, and `comp_*` categories;
+  `ValidStatBiasKey` validates the 17 canonical stat/skill/damage/mitigation
+  keys (pinned in key-set parity with `affixgen.go:allBonusTypes`).
+  `ValidateMaterialCatalog(specs)` runs fail-fast inside `LoadDataFilesE()`
+  (and therefore `LoadDataFiles()`), validating populated `RefinesTo`
+  (single-hop, same-tier, `MaterialTier > 0`), `MaterialCategories`, and
+  `StatBiases` (`0 < w <= 3.0`, finite).
 - **`Item.EffectiveValue()`** (`crafted_meta.go`): the single live gold-value
   authority for an item instance. Returns `Spec.Value` when `Spec != nil`;
   otherwise scales `GetSpec().Value` by `MaterialQuality.ValueMultiplier()`

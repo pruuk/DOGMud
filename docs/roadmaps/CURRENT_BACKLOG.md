@@ -50,7 +50,7 @@ Source: [Crafting & Economy Unification Roadmap](CRAFTING_ECONOMY_UNIFICATION_RO
 per-discipline reworks (`CE-6` #1132 Blacksmithing through `CE-11` #1137 Enchanting),
 and final cross-discipline parity & Monte Carlo economy simulation (`CE-12` #1138).
 - Shipped: **CE-1 (#1127, PR #1140)**, **CE-2 (#1128, PR #1141)**.
-- Next up: **CE-3 (#1129) — Material tiers, categories, gathering quality grades, and gathering-skill refining** (spec phase).
+- In Progress: **CE-3 (#1129) — Material tiers, categories, gathering quality grades, and gathering-skill refining** (PR 1 engine & migration in flight; PR 2 catalog & wiring next).
 
 ## Queued Arcs
 

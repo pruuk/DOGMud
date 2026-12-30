@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
-	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
@@ -24,15 +24,19 @@ type craftRow struct {
 
 // newCraftRow is r as a row with the given status.
 func newCraftRow(r *crafting.RecipeSpec, indicator, reason string) craftRow {
+	station := ""
+	if r.Station != "" {
+		station = actions.GenericStationName
+	}
 	row := craftRow{indicator: indicator, name: r.Name, reason: reason,
-		station: strings.ReplaceAll(r.Station, "_", " "), speed: craftTimeDesc(r.TimeRounds)}
+		station: station, speed: craftTimeDesc(r.TimeRounds)}
 	// Enchanting recipes target an equipped item; the name carries the
 	// slot for at-a-glance lookup.
 	if crafting.IsEnchantingRecipe(r) && r.TargetType != "" {
 		row.name = fmt.Sprintf("%s (%s)", r.Name, r.TargetType)
 	}
 	for _, ing := range r.Ingredients {
-		row.ingredients = append(row.ingredients, fmt.Sprintf("%dx %s", ing.Quantity, items.ComponentTagName(ing.ItemTag)))
+		row.ingredients = append(row.ingredients, fmt.Sprintf("%dx %s", ing.Quantity, ing.DisplayName()))
 	}
 	return row
 }

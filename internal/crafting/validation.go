@@ -48,6 +48,9 @@ func ValidateRecipeIngredientTags(
 			continue
 		}
 		for _, ing := range r.Ingredients {
+			if ing.ItemTag == "" {
+				continue
+			}
 			candidates, ok := byTag[ing.ItemTag]
 			if !ok {
 				mudlog.Warn("crafting.ValidateRecipeIngredientTags",

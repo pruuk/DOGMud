@@ -1,5 +1,11 @@
 # DOGMud Patch Notes
 
+## 2026-12-30 (crafting: generic crafting stations)
+
+- All crafting stations now work generically for any recipe that requires a
+  station, so any crafting station satisfies station-required recipes. Walking
+  Chrysalis continues to work anywhere without a station.
+
 ## 2026-12-29 (webclient: carried and banked gold in Inventory panel)
 
 - The Inventory panel now shows your carried gold and bank balance right below

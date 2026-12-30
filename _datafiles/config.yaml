@@ -2025,6 +2025,13 @@ Balance:
   CraftMinSpellDamageMultiplier: 0.50  # Lower clamp for SpellDamageMultiplier on negative value shortfall
   CraftMaxStatPenalty: -5              # Most negative StatMods penalty allowed on negative value shortfall
 
+  # ── GATHERING QUALITY & REFINING (CE-3) ───────────────────────────────────
+  GatherPoorMarginThreshold: 0.25      # Normalized contest margin below which gathered/refined materials roll Poor
+  GatherFineMarginThreshold: 0.85      # Normalized contest margin at or above which gathered/refined materials roll Fine
+  RefineInputQualityNudge: 0.35        # Normalized margin shift from Poor (-nudge) or Fine (+nudge) raw inputs (0 disables)
+  RefineBaseDifficulty: 100            # Base contest difficulty for refining a tier-1 raw material
+  RefineTierDifficultyStep: 20         # Additional contest difficulty per material tier above tier 1
+
   # ── RECIPE DISCOVERY ──────────────────────────────────────────────────────
   # Chance to learn a new recipe on a successful craft.
   # Formula: chance = BaseChance / (1 + knownRecipes × DecayRate)

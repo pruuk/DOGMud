@@ -58,9 +58,19 @@ drains those chests into cook-vendor stock.
   `CraftDifficulty`, `CraftPrimaryStat`, `DearestMaterialTier`,
   `SalvageDifficulty`, `FallbackSalvageDifficulty`, and the two floor
   seams `RunCraftContest` / `RunSalvageContest`.
+- **quality.go** — CE-3 Stage 3a gathering/refining quality roller:
+  `NormalizeContestMargin` (shared with `outcome.go`) and
+  `RollMaterialQuality` (maps normalized contest margin + optional
+  `RefineInputQualityNudge` onto `QualityPoor` / `QualityStandard` /
+  `QualityFine` via `GatherPoorMarginThreshold` and
+  `GatherFineMarginThreshold`).
+- **quality_test.go** — unit tests for `NormalizeContestMargin` and
+  `RollMaterialQuality` (with and without input nudge).
 - **salvage.go** — `CalcSalvageRounds` (duration from ingredient gold
-  value), `RollSalvageReturns` / `RollSalvageReturnsFromSpec` (per-unit
-  CONTEST over an ingredient list).
+  value), `RollSalvageReturns` / `RollSalvageReturnsFromSpec` /
+  `RollSalvageReturnsWithMargins` + `SalvageRecoveredUnit` (per-unit
+  CONTEST over an ingredient list, with normalized margins for corpse
+  quality stamping).
 - **corpse_salvage.go** — static `corpseSalvageTable` + public
   `LookupCorpseSalvage(groups []string) []items.SalvageReturn`.
 - **enchant_salvage_map.go** — `EnchantSalvageYield` /
@@ -101,9 +111,27 @@ drains those chests into cook-vendor stock.
 
 #### The three ingredient questions, and which one to ask
 
-All three share one tag matcher (`componentTagOf`) and answer in recipe
-order, so they never disagree about WHICH tag is short. They differ only in
-what they are allowed to count.
+All three share one unified bounded slot matcher (`matchIngredientSlots`,
+backed by `solveIngredientSlots` and `itemMatchesIngredient`) and answer in
+recipe order, so they never disagree about WHICH slot is short. Each
+`RecipeIngredient` sets exclusively one of `ItemTag` or `MaterialCategory`
+(validated against `items.ValidMaterialCategory` in `RecipeSpec.Validate()`),
+with `Label()` returning whichever is set.
+
+`matchIngredientSlots` enforces four invariants:
+1. **Carried-only fast path:** Always tries carried pools (`component bag ->
+   backpack`) alone first; only appends `storage` (respecting
+   `RequireOwnComponents`) when carried pools cannot satisfy the full recipe.
+2. **Exact-tag priority & MRV ordering:** Evaluates `ItemTag` slots before
+   `MaterialCategory` slots, ordered by fewest matching candidates first, with
+   a hard `maxBacktrackSteps = 4096` search bound.
+3. **Cheapest-first ordering:** Candidates are sorted by
+   `items.CompareCheapestMaterial` (consuming `Poor` before `Standard` before
+   `Fine`, lowest tier first).
+4. **Runtime max-1 Unique cap:** At most **1** unit of any particular
+   `MaterialTierUnique` (tier 6) `ItemId` is permitted per recipe across and
+   within all slots (matching `RecipeSpec.Validate` and
+   `ValidateConsumedUniqueMaterials`).
 
 - **`HasIngredients(inv, componentInv, recipe) (bool, string)`** counts
   only what the actor CARRIES. This is what `actions.InitiateCraft` asks,
@@ -114,13 +142,11 @@ what they are allowed to count.
   gives the exact storage items to pull, and whether pulling them makes the
   recipe craftable. **All-or-nothing by owner ruling**: if storage cannot
   cover the whole shortfall it returns `(nil, false)` and nothing moves,
-  including the part it could have covered. Do not change that. Its
-  completeness loop ranges a MAP, which is fine for a boolean and cannot
-  pick a name.
+  including the part it could have covered. Do not change that.
 - **`HasIngredientsWithStorage(inv, componentInv, storage, recipe, crafterName) (bool, string)`**
-  is `HasIngredients` with storage counted too, returning the first tag in
-  RECIPE order that neither the actor nor storage can supply. 🐛 **Every
-  player-facing "you are missing X" must come from this one.** `craft
+  is `HasIngredients` with storage counted too, returning the first ingredient
+  label in RECIPE order that neither the actor nor storage can supply. 🐛
+  **Every player-facing "you are missing X" must come from this one.** `craft
   setting` shipped to prod saying "You are missing: copper-wire." to a
   player with 39 in the bank, because the all-or-nothing pull moved nothing
   and the refusal fell back to the carried-only answer, whose first short
@@ -128,8 +154,9 @@ what they are allowed to count.
   `internal/usercommands/craft.go` (`storageAwareMissingTag`,
   `recipeStatus`), which is where `user.ItemStorage` is known.
 
-`planAgainstStorage` is the single private traversal behind the latter two,
-so the shortfall is computed in exactly one place.
+`planAgainstStorage` delegates directly to `matchIngredientSlots` for both
+`PlanStoragePull` and `HasIngredientsWithStorage`, so shortfall and selection
+never drift.
 
 **Own components and storage (owner 2026-12-10).** For a recipe with
 `RequireOwnComponents`, `planAgainstStorage` skips a STORAGE item that
@@ -253,11 +280,14 @@ an outcome.
 - **`CalcSalvageRounds(totalGoldValue, goldPerRound, maxRounds)`** —
   duration = `max(1, min(maxRounds, goldValue / goldPerRound))`.
 - **`RollSalvageReturns(ingredients, score, difficulty)`** /
-  **`RollSalvageReturnsFromSpec(returns, score, difficulty)`** — one
+  **`RollSalvageReturnsFromSpec(returns, score, difficulty)`** /
+  **`RollSalvageReturnsWithMargins(returns, score, difficulty)`** — one
   `RunSalvageContest` per unit of every ingredient (or every tagged
-  `SalvageReturn`); returns only recovered items. The two exist because a
-  recipe's ingredients and an item's `SalvageReturns` are different
-  slice types; both feed the same contest.
+  `SalvageReturn`); returns only recovered items. `RollSalvageReturnsWithMargins`
+  returns per-unit `SalvageRecoveredUnit{ItemTag, NormMargin}` using
+  `NormalizeContestMargin`, and `RollSalvageReturnsFromSpec` delegates to it
+  so `salvageCorpse` can stamp material quality per recovered unit without
+  polluting shared `storeRecovered`.
 
 **How a salvage actually resolves (`internal/actions/salvage.go`).**
 `usercommands.Salvage` (player `salvage <item>` command) starts a

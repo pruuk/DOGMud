@@ -161,15 +161,15 @@ func TestSelectIngredients_UniqueMaterialCraftTimeGuard(t *testing.T) {
 			items.New(91201),
 		}
 		picked := SelectIngredients(inv, nil, recipe)
-		if len(picked) != 1 {
-			t.Fatalf("SelectIngredients picked %d items, want 1 (must refuse 2nd copy of same Unique ItemId)", len(picked))
+		if len(picked) != 0 {
+			t.Fatalf("SelectIngredients picked %d items, want 0 (recipe unsatisfiable under max-1 Unique cap)", len(picked))
 		}
 		if ok, missing := HasIngredients(inv, nil, recipe); ok || missing != "ce1-broad-catalyst" {
 			t.Errorf("HasIngredients = (%v, %q), want (false, %q)", ok, missing, "ce1-broad-catalyst")
 		}
 	})
 
-	t.Run("falls back to another eligible unique item instead of duplicating", func(t *testing.T) {
+	t.Run("allows 1 unit each of two distinct unique items (max 1 per ItemId)", func(t *testing.T) {
 		inv := []items.Item{
 			items.New(91201),
 			items.New(91201),
@@ -177,13 +177,13 @@ func TestSelectIngredients_UniqueMaterialCraftTimeGuard(t *testing.T) {
 		}
 		picked := SelectIngredients(inv, nil, recipe)
 		if len(picked) != 2 {
-			t.Fatalf("SelectIngredients picked %d items, want 2", len(picked))
+			t.Fatalf("SelectIngredients picked %d items, want 2 (1x each distinct Unique ItemId)", len(picked))
 		}
 		if err := ValidateConsumedUniqueMaterials(picked); err != nil {
-			t.Fatalf("SelectIngredients produced duplicate unique items: %v", err)
+			t.Fatalf("SelectIngredients violated per-ItemId unique material guard: %v", err)
 		}
-		if picked[0].ItemId == picked[1].ItemId {
-			t.Errorf("SelectIngredients picked duplicate ItemId %d", picked[0].ItemId)
+		if ok, missing := HasIngredients(inv, nil, recipe); !ok || missing != "" {
+			t.Errorf("HasIngredients = (%v, %q), want (true, \"\")", ok, missing)
 		}
 	})
 

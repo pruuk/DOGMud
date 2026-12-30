@@ -3,7 +3,9 @@
 package crafting
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -31,9 +33,49 @@ const (
 )
 
 // RecipeIngredient describes a single ingredient requirement for a recipe.
+// Exactly one of ItemTag or MaterialCategory must be set.
 type RecipeIngredient struct {
-	ItemTag  string `yaml:"item_tag"`
-	Quantity int    `yaml:"quantity"`
+	ItemTag          string `yaml:"item_tag,omitempty"`
+	MaterialCategory string `yaml:"material_category,omitempty"`
+	Quantity         int    `yaml:"quantity"`
+}
+
+// Label returns the human-meaningful identifier for this ingredient slot:
+// ItemTag when set, otherwise MaterialCategory.
+func (ing RecipeIngredient) Label() string {
+	if ing.ItemTag != "" {
+		return ing.ItemTag
+	}
+	return ing.MaterialCategory
+}
+
+// DisplayName returns the player-facing name for this ingredient slot.
+// Legacy ItemTag slots delegate to items.ComponentTagName; canonical
+// MaterialCategory slots delegate to items.MaterialCategoryDisplayName so
+// category slots never resolve to a single item's proper name or leak raw
+// comp_* prefixes.
+func (ing RecipeIngredient) DisplayName() string {
+	if ing.ItemTag != "" {
+		return items.ComponentTagName(ing.ItemTag)
+	}
+	return items.MaterialCategoryDisplayName(ing.MaterialCategory)
+}
+
+// IngredientDisplayName formats a missing-ingredient label returned by
+// HasIngredients / HasIngredientsWithStorage for player-facing display,
+// preserving the ItemTag vs MaterialCategory distinction from r.Ingredients.
+func (r *RecipeSpec) IngredientDisplayName(label string) string {
+	if r != nil {
+		for _, ing := range r.Ingredients {
+			if ing.Label() == label {
+				return ing.DisplayName()
+			}
+		}
+	}
+	if items.ValidMaterialCategory(label) {
+		return items.MaterialCategoryDisplayName(label)
+	}
+	return items.ComponentTagName(label)
 }
 
 // RecipeOutput describes the item produced by a successful craft.
@@ -111,6 +153,15 @@ func (r *RecipeSpec) Validate() error {
 	}
 	seenUnique := make(map[int]string)
 	for _, ing := range r.Ingredients {
+		if (ing.ItemTag == "") == (ing.MaterialCategory == "") {
+			return fmt.Errorf("recipe %q: each ingredient must set exclusively one of item_tag or material_category", r.RecipeId)
+		}
+		if ing.MaterialCategory != "" {
+			if !items.ValidMaterialCategory(ing.MaterialCategory) {
+				return fmt.Errorf("recipe %q: invalid material_category %q", r.RecipeId, ing.MaterialCategory)
+			}
+			continue
+		}
 		spec := items.FindSpecByComponentTag(ing.ItemTag)
 		if spec == nil || spec.MaterialTier != items.MaterialTierUnique {
 			continue
@@ -143,6 +194,8 @@ func LoadRecipeFiles() {
 	}
 
 	allRecipes = tmpAll
+	recipeByOutputId = nil
+	craftableComponentTags = nil
 
 	// Validate alias uniqueness within the recipe namespace and ensure no alias
 	// collides with any RecipeId (panic on violation, mirroring the spell validator).
@@ -278,19 +331,16 @@ func GetAllForSkill(skill string) []*RecipeSpec {
 }
 
 // IsIngredientForSkill reports whether item is an ingredient of at least one
-// recipe of skill, matched by component tag as HasIngredients matches. The
-// eat command uses it to tell a player that raw meat is for cooking.
+// recipe of skill, matched by component tag or material category as
+// HasIngredients matches. The eat command uses it to tell a player that raw
+// meat is for cooking.
 func IsIngredientForSkill(item items.Item, skill string) bool {
-	tag := componentTagOf(item)
-	if tag == "" {
-		return false
-	}
 	for _, r := range allRecipes {
 		if r.Skill != skill {
 			continue
 		}
 		for _, ing := range r.Ingredients {
-			if ing.ItemTag == tag {
+			if itemMatchesIngredient(item, ing) {
 				return true
 			}
 		}
@@ -306,43 +356,382 @@ func componentTagOf(item items.Item) string {
 	return item.GetSpec().ComponentTag
 }
 
-// HasIngredients checks whether inv and componentInv together contain all
-// required ingredients for recipe.
-// Returns (true, "") on success; (false, firstMissingTag) on failure.
-func HasIngredients(inv []items.Item, componentInv []items.Item, recipe *RecipeSpec) (bool, string) {
-	counts := make(map[string]int)
-	seenUnique := make(map[int]bool)
-	countPool := func(pool []items.Item) {
-		for _, item := range pool {
-			tag := componentTagOf(item)
-			if tag == "" {
-				continue
-			}
-			if item.GetSpec().MaterialTier == items.MaterialTierUnique {
-				if seenUnique[item.ItemId] {
-					continue
-				}
-				seenUnique[item.ItemId] = true
-			}
-			counts[tag]++
-		}
+// itemMatchesIngredient reports whether item satisfies ing by exact
+// ComponentTag or by canonical MaterialCategory membership.
+func itemMatchesIngredient(item items.Item, ing RecipeIngredient) bool {
+	if ing.ItemTag != "" {
+		return componentTagOf(item) == ing.ItemTag
 	}
-	// Count from component bag first
-	countPool(componentInv)
-	// Then from backpack
-	countPool(inv)
-	for _, ing := range recipe.Ingredients {
-		if counts[ing.ItemTag] < ing.Quantity {
-			return false, ing.ItemTag
-		}
+	if ing.MaterialCategory != "" {
+		return slices.Contains(item.GetSpec().MaterialCategories, ing.MaterialCategory)
 	}
-	return true, ""
+	return false
 }
+
+// maxBacktrackSteps bounds recursive slot assignment in matchIngredientSlots
+// so adversarial multi-category inventories cannot cause exponential search.
+const maxBacktrackSteps = 4096
+
+// containerRankComponentBag, containerRankBackpack, and containerRankStorage
+// order ingredient pools from component bag to backpack to bank storage.
+const (
+	containerRankComponentBag = 0
+	containerRankBackpack     = 1
+	containerRankStorage      = 2
+)
 
 // ingredientPick is one concrete position chosen to satisfy a recipe.
 type ingredientPick struct {
-	fromComponent bool
+	containerRank int
 	index         int
+}
+
+// ingredientCandidate pairs a concrete pool item with its container rank and
+// resolved material tier for sorting and bounded slot assignment.
+type ingredientCandidate struct {
+	pick ingredientPick
+	item items.Item
+	tier int
+}
+
+// unitSlot is one expanded single-unit ingredient requirement for the bounded
+// slot matcher.
+type unitSlot struct {
+	ingIdx   int
+	unitIdx  int
+	origPos  int
+	isTag    bool
+	candIdxs []int
+}
+
+// collectIngredientCandidates gathers eligible items from the component bag,
+// backpack, and (when includeStorage is true) storage. Foreign crafted
+// components in storage are skipped for RequireOwnComponents recipes.
+func collectIngredientCandidates(inv, componentInv, storage []items.Item, recipe *RecipeSpec, crafterName string, includeStorage bool) []ingredientCandidate {
+	capHint := len(componentInv) + len(inv)
+	if includeStorage {
+		capHint += len(storage)
+	}
+	cands := make([]ingredientCandidate, 0, capHint)
+	addPool := func(pool []items.Item, rank int) {
+		for idx, it := range pool {
+			cands = append(cands, ingredientCandidate{
+				pick: ingredientPick{containerRank: rank, index: idx},
+				item: it,
+				tier: it.GetSpec().MaterialTier,
+			})
+		}
+	}
+	addPool(componentInv, containerRankComponentBag)
+	addPool(inv, containerRankBackpack)
+	if includeStorage {
+		for idx, it := range storage {
+			// Owner 2026-12-10: for a require_own_components recipe the pull
+			// skips other crafters' components, so it takes the crafter's own or
+			// reports what is missing. Only storage is filtered; a foreign part
+			// carried in the pack or bag still counts above and CheckOwnComponents
+			// refuses it, as before.
+			if recipe.RequireOwnComponents && isForeignCraftedComponent(it, crafterName) {
+				continue
+			}
+			cands = append(cands, ingredientCandidate{
+				pick: ingredientPick{containerRank: containerRankStorage, index: idx},
+				item: it,
+				tier: it.GetSpec().MaterialTier,
+			})
+		}
+	}
+	return cands
+}
+
+// solveIngredientSlots assigns distinct candidates to every unit slot of
+// ingredients, enforcing:
+//   - ItemTag slots evaluated before MaterialCategory slots, then MRV
+//     (fewest matching candidates first).
+//   - Candidate ordering via items.CompareCheapestMaterial (with carried pools
+//     preferred before storage when preferCarried is true).
+//   - Unconditional runtime per-recipe cap of at most 1 unit of any particular
+//     MaterialTierUnique (tier 6) ItemId across and within all slots.
+//   - Remaining-capacity pruning, suffix feasibility bounds, and per-frame
+//     equivalence-class deduplication, plus a hard search cap of
+//     maxBacktrackSteps recursive visits.
+func solveIngredientSlots(ingredients []RecipeIngredient, cands []ingredientCandidate, preferCarried bool) ([]ingredientPick, bool) {
+	totalUnits := 0
+	for _, ing := range ingredients {
+		if ing.Quantity > 0 {
+			totalUnits += ing.Quantity
+		}
+	}
+	if totalUnits == 0 {
+		return nil, true
+	}
+
+	slots := make([]unitSlot, 0, totalUnits)
+	origPos := 0
+	for ingIdx, ing := range ingredients {
+		if ing.Quantity <= 0 {
+			continue
+		}
+		var matching []int
+		for ci, c := range cands {
+			if itemMatchesIngredient(c.item, ing) {
+				matching = append(matching, ci)
+			}
+		}
+		if len(matching) < ing.Quantity {
+			return nil, false
+		}
+		slices.SortStableFunc(matching, func(a, b int) int {
+			ca, cb := cands[a], cands[b]
+			if preferCarried {
+				aStored := ca.pick.containerRank == containerRankStorage
+				bStored := cb.pick.containerRank == containerRankStorage
+				if aStored != bStored {
+					if aStored {
+						return 1
+					}
+					return -1
+				}
+			}
+			return items.CompareCheapestMaterial(ca.item, cb.item, ca.pick.containerRank, cb.pick.containerRank)
+		})
+		isTag := ing.ItemTag != ""
+		for u := range ing.Quantity {
+			slots = append(slots, unitSlot{
+				ingIdx:   ingIdx,
+				unitIdx:  u,
+				origPos:  origPos,
+				isTag:    isTag,
+				candIdxs: matching,
+			})
+			origPos++
+		}
+	}
+
+	// Order exact ItemTag slots before broader MaterialCategory slots, then
+	// fewest matching candidates first (MRV), with deterministic tie-breaking.
+	slices.SortStableFunc(slots, func(a, b unitSlot) int {
+		if a.isTag != b.isTag {
+			if a.isTag {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Or(
+			cmp.Compare(len(a.candIdxs), len(b.candIdxs)),
+			cmp.Compare(a.ingIdx, b.ingIdx),
+			cmp.Compare(a.unitIdx, b.unitIdx),
+		)
+	})
+
+	// Precompute remaining consecutive slots sharing the same ingIdx (inclusive)
+	// and ingredient group boundaries for fast remaining-capacity pruning.
+	remainingSameIng := make([]int, len(slots))
+	for i := range slices.Backward(slots) {
+		if i+1 < len(slots) && slots[i+1].ingIdx == slots[i].ingIdx {
+			remainingSameIng[i] = remainingSameIng[i+1] + 1
+		} else {
+			remainingSameIng[i] = 1
+		}
+	}
+
+	type ingGroup struct {
+		startSlot int
+		candIdxs  []int
+		need      int
+	}
+	groups := make([]ingGroup, 0, len(ingredients))
+	for i := 0; i < len(slots); i += remainingSameIng[i] {
+		groups = append(groups, ingGroup{
+			startSlot: i,
+			candIdxs:  slots[i].candIdxs,
+			need:      remainingSameIng[i],
+		})
+	}
+
+	type candEquivKey struct {
+		itemId        int
+		quality       items.MaterialQuality
+		bauble        string
+		makerName     string
+		isFromStorage bool
+	}
+
+	usedCand := make([]bool, len(cands))
+	usedUniqueItemIds := make(map[int]bool)
+	assigned := make([]int, len(slots))
+	steps := 0
+	aborted := false
+
+	// hasRemainingCapacity checks that every future ingredient group still has
+	// enough unused, Unique-legal candidates left to fill its required units.
+	hasRemainingCapacity := func(nextSlotIdx int) bool {
+		for _, g := range groups {
+			if g.startSlot < nextSlotIdx {
+				continue
+			}
+			avail := 0
+			var seenUniqueInGroup map[int]bool
+			for _, ci := range g.candIdxs {
+				if usedCand[ci] {
+					continue
+				}
+				if cands[ci].tier == items.MaterialTierUnique {
+					id := cands[ci].item.ItemId
+					if usedUniqueItemIds[id] || seenUniqueInGroup[id] {
+						continue
+					}
+					if seenUniqueInGroup == nil {
+						seenUniqueInGroup = make(map[int]bool)
+					}
+					seenUniqueInGroup[id] = true
+				}
+				avail++
+				if avail >= g.need {
+					break
+				}
+			}
+			if avail < g.need {
+				return false
+			}
+		}
+		return true
+	}
+
+	var dfs func(slotIdx int, prevIngIdx int, prevCandPos int) bool
+	dfs = func(slotIdx int, prevIngIdx int, prevCandPos int) bool {
+		if slotIdx == len(slots) {
+			return true
+		}
+		steps++
+		if steps > maxBacktrackSteps {
+			aborted = true
+			return false
+		}
+		slot := slots[slotIdx]
+		startPos := 0
+		if slot.ingIdx == prevIngIdx {
+			startPos = prevCandPos + 1
+		}
+		needSame := remainingSameIng[slotIdx]
+		var failedEquiv map[candEquivKey]struct{}
+		for pos := startPos; pos < len(slot.candIdxs); pos++ {
+			if len(slot.candIdxs)-pos < needSame {
+				break
+			}
+			ci := slot.candIdxs[pos]
+			if usedCand[ci] {
+				continue
+			}
+			c := cands[ci]
+			isUnique := c.tier == items.MaterialTierUnique
+			if isUnique && usedUniqueItemIds[c.item.ItemId] {
+				continue
+			}
+			var eqKey candEquivKey
+			canDedup := c.item.Spec == nil
+			if canDedup {
+				eqKey = candEquivKey{
+					itemId:        c.item.ItemId,
+					quality:       c.item.MaterialQuality,
+					bauble:        c.item.Bauble,
+					makerName:     c.item.MakerName,
+					isFromStorage: c.pick.containerRank == containerRankStorage,
+				}
+				if _, seen := failedEquiv[eqKey]; seen {
+					continue
+				}
+			}
+			usedCand[ci] = true
+			if isUnique {
+				usedUniqueItemIds[c.item.ItemId] = true
+			}
+			assigned[slotIdx] = ci
+			if hasRemainingCapacity(slotIdx+1) && dfs(slotIdx+1, slot.ingIdx, pos) {
+				return true
+			}
+			usedCand[ci] = false
+			if isUnique {
+				delete(usedUniqueItemIds, c.item.ItemId)
+			}
+			if aborted {
+				return false
+			}
+			if canDedup {
+				if failedEquiv == nil {
+					failedEquiv = make(map[candEquivKey]struct{})
+				}
+				failedEquiv[eqKey] = struct{}{}
+			}
+		}
+		return false
+	}
+
+	if !dfs(0, -1, -1) {
+		return nil, false
+	}
+
+	// Reorder picks back into original recipe ingredient order.
+	picks := make([]ingredientPick, len(slots))
+	for i, s := range slots {
+		picks[s.origPos] = cands[assigned[i]].pick
+	}
+	return picks, true
+}
+
+// firstMissingIngredient returns the first ingredient label in recipe order
+// that cands cannot satisfy (checking individual slots first, then prefixes
+// when contention or the max-1 Unique cap prevents satisfying all slots).
+func firstMissingIngredient(recipe *RecipeSpec, cands []ingredientCandidate) string {
+	for _, ing := range recipe.Ingredients {
+		if ing.Quantity <= 0 {
+			continue
+		}
+		if _, ok := solveIngredientSlots([]RecipeIngredient{ing}, cands, false); !ok {
+			return ing.Label()
+		}
+	}
+	for k := 1; k <= len(recipe.Ingredients); k++ {
+		if _, ok := solveIngredientSlots(recipe.Ingredients[:k], cands, false); !ok {
+			return recipe.Ingredients[k-1].Label()
+		}
+	}
+	if len(recipe.Ingredients) > 0 {
+		return recipe.Ingredients[0].Label()
+	}
+	return ""
+}
+
+// matchIngredientSlots is THE single unified slot matcher behind
+// HasIngredients, selectIngredientPicks, and planAgainstStorage.
+//
+// It always attempts a carried-only match (component bag -> backpack) first
+// and only appends storage (when includeStorage is true) if carried pools
+// cannot satisfy the full recipe.
+func matchIngredientSlots(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string, includeStorage bool) ([]ingredientPick, bool, string) {
+	if recipe == nil {
+		return nil, true, ""
+	}
+	carried := collectIngredientCandidates(inv, componentInv, nil, recipe, crafterName, false)
+	if picks, ok := solveIngredientSlots(recipe.Ingredients, carried, false); ok {
+		return picks, true, ""
+	}
+	if !includeStorage || len(storage) == 0 {
+		return nil, false, firstMissingIngredient(recipe, carried)
+	}
+	combined := collectIngredientCandidates(inv, componentInv, storage, recipe, crafterName, true)
+	if picks, ok := solveIngredientSlots(recipe.Ingredients, combined, true); ok {
+		return picks, true, ""
+	}
+	return nil, false, firstMissingIngredient(recipe, combined)
+}
+
+// HasIngredients checks whether inv and componentInv together contain all
+// required ingredients for recipe.
+// Returns (true, "") on success; (false, firstMissingLabel) on failure.
+func HasIngredients(inv []items.Item, componentInv []items.Item, recipe *RecipeSpec) (bool, string) {
+	_, ok, missing := matchIngredientSlots(recipe, inv, componentInv, nil, "", false)
+	return ok, missing
 }
 
 // selectIngredientPicks is THE single traversal behind both SelectIngredients
@@ -350,76 +739,15 @@ type ingredientPick struct {
 // what selection names and materials are destroyed by what consumption removes,
 // so any divergence prices a craft against items the player did not spend.
 //
-// 🔴 CHEAPEST MATERIAL FIRST, and this is the rule that matters (owner,
-// 2026-08-28). Within a tag, candidates are ordered by MaterialTier ASCENDING,
-// then component bag before backpack, then inventory order.
-//
-// It replaces plain inventory order, which made craft difficulty depend on
-// which physical item happened to sit first in the bag. Four items share
-// component_tag "bottle" at tiers 1/1/3/4, so the same alchemy recipe swung
-// between a 0.75 and a 1.125 difficulty multiplier for reasons the player could
-// neither see nor control — and picking up materials in a different order, or
-// running `sort`, silently changed their odds.
-//
-// Cheapest-first is also the safe default in the other direction: it spends the
-// clay flask before the crystalline decanter, so a careless craft cannot burn
-// the expensive bottle.
-//
-// ⚠️ Craft difficulty is therefore STABLE for the 94 recipes whose every tag
-// resolves to one tier, and legitimately VARIABLE for alchemy, where the bottle
-// is a real choice. Letting a player deliberately spend a better bottle needs an
-// explicit selection verb; that is a follow-up, not something bag order should
-// have been deciding by accident.
+// 🔴 CHEAPEST MATERIAL FIRST (owner, 2026-08-28; extended by CE-3): candidates
+// are ordered by items.CompareCheapestMaterial (MaterialTier ASC,
+// MaterialQuality.SortRank() ASC, EffectiveValue() ASC, ItemId ASC,
+// ContainerRank ASC), with component bag before backpack and inventory order
+// preserved on ties.
 func selectIngredientPicks(inv []items.Item, componentInv []items.Item, recipe *RecipeSpec) []ingredientPick {
-	type candidate struct {
-		pick   ingredientPick
-		tier   int
-		itemId int
-	}
-
-	byTag := map[string][]candidate{}
-	add := func(pool []items.Item, fromComponent bool) {
-		for idx, item := range pool {
-			tag := componentTagOf(item)
-			if tag == "" {
-				continue
-			}
-			byTag[tag] = append(byTag[tag], candidate{
-				pick:   ingredientPick{fromComponent: fromComponent, index: idx},
-				tier:   item.GetSpec().MaterialTier,
-				itemId: item.ItemId,
-			})
-		}
-	}
-	add(componentInv, true)
-	add(inv, false)
-
-	picks := make([]ingredientPick, 0, len(recipe.Ingredients))
-	usedPicks := map[ingredientPick]bool{}
-	usedUniqueItemIds := map[int]bool{}
-	for _, ing := range recipe.Ingredients {
-		cands := byTag[ing.ItemTag]
-		// Stable sort: preserves the component-bag-then-backpack, inventory-order
-		// sequence built above for everything the tier does not separate.
-		sort.SliceStable(cands, func(a, b int) bool { return cands[a].tier < cands[b].tier })
-		picked := 0
-		for _, c := range cands {
-			if picked >= ing.Quantity {
-				break
-			}
-			if usedPicks[c.pick] {
-				continue
-			}
-			if c.tier == items.MaterialTierUnique && usedUniqueItemIds[c.itemId] {
-				continue
-			}
-			usedPicks[c.pick] = true
-			if c.tier == items.MaterialTierUnique {
-				usedUniqueItemIds[c.itemId] = true
-			}
-			picks = append(picks, c.pick)
-			picked++
-		}
+	picks, ok, _ := matchIngredientSlots(recipe, inv, componentInv, nil, "", false)
+	if !ok {
+		return nil
 	}
 	return picks
 }
@@ -434,7 +762,7 @@ func SelectIngredients(inv []items.Item, componentInv []items.Item, recipe *Reci
 	picks := selectIngredientPicks(inv, componentInv, recipe)
 	out := make([]items.Item, 0, len(picks))
 	for _, p := range picks {
-		if p.fromComponent {
+		if p.containerRank == containerRankComponentBag {
 			out = append(out, componentInv[p.index])
 		} else {
 			out = append(out, inv[p.index])
@@ -444,15 +772,15 @@ func SelectIngredients(inv []items.Item, componentInv []items.Item, recipe *Reci
 }
 
 // ConsumeIngredients removes the selected items and returns the remainders of
-// both pools. Items are matched by ComponentTag; exactly the needed quantity is
-// consumed, cheapest material first.
+// both pools. Items are matched by ComponentTag or MaterialCategory; exactly
+// the needed quantity is consumed, cheapest material first.
 func ConsumeIngredients(inv []items.Item, componentInv []items.Item, recipe *RecipeSpec) ([]items.Item, []items.Item) {
 	picks := selectIngredientPicks(inv, componentInv, recipe)
 
 	dropComponent := map[int]bool{}
 	dropInv := map[int]bool{}
 	for _, p := range picks {
-		if p.fromComponent {
+		if p.containerRank == containerRankComponentBag {
 			dropComponent[p.index] = true
 		} else {
 			dropInv[p.index] = true
@@ -475,58 +803,21 @@ func ConsumeIngredients(inv []items.Item, componentInv []items.Item, recipe *Rec
 }
 
 // planAgainstStorage is THE single shortfall traversal behind both
-// PlanStoragePull and HasIngredientsWithStorage. It counts recipe's
-// requirement down against the component bag, then the backpack, then
-// storage, and hands back both the concrete storage items it counted and
-// whatever quantity each tag is STILL short by.
-//
-// It exists because PlanStoragePull computed the shortfall and then threw it
-// away at `return nil, false`, which left the only honest answer to "what is
-// actually missing?" unreachable. See the defect recorded on
-// HasIngredientsWithStorage below.
-//
-// Tag-matching mirrors HasIngredients / ConsumeIngredients via componentTagOf.
-func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string) ([]items.Item, map[string]int) {
-	shortfall := make(map[string]int)
-	for _, ing := range recipe.Ingredients {
-		shortfall[ing.ItemTag] = ing.Quantity
+// PlanStoragePull and HasIngredientsWithStorage, delegating directly to
+// matchIngredientSlots so carried-only precedence, cheapest-first ordering,
+// multi-category backtracking, and the max-1 Unique cap cannot drift.
+func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string) ([]items.Item, bool, string) {
+	picks, ok, missing := matchIngredientSlots(recipe, inv, componentInv, storage, crafterName, true)
+	if !ok {
+		return nil, false, missing
 	}
-	usedUniqueIds := make(map[int]bool)
-	tryCount := func(it items.Item) bool {
-		t := componentTagOf(it)
-		if shortfall[t] <= 0 {
-			return false
-		}
-		if it.GetSpec().MaterialTier == items.MaterialTierUnique {
-			if usedUniqueIds[it.ItemId] {
-				return false
-			}
-			usedUniqueIds[it.ItemId] = true
-		}
-		shortfall[t]--
-		return true
-	}
-	for _, it := range componentInv {
-		tryCount(it)
-	}
-	for _, it := range inv {
-		tryCount(it)
-	}
-	pull := []items.Item{}
-	for _, it := range storage {
-		// Owner 2026-12-10: for a require_own_components recipe the pull
-		// skips other crafters' components, so it takes the crafter's own or
-		// reports what is missing. Only storage is filtered; a foreign part
-		// carried in the pack or bag still counts above and CheckOwnComponents
-		// refuses it, as before.
-		if recipe.RequireOwnComponents && isForeignCraftedComponent(it, crafterName) {
-			continue
-		}
-		if tryCount(it) {
-			pull = append(pull, it)
+	pull := make([]items.Item, 0)
+	for _, p := range picks {
+		if p.containerRank == containerRankStorage {
+			pull = append(pull, storage[p.index])
 		}
 	}
-	return pull, shortfall
+	return pull, true, ""
 }
 
 // PlanStoragePull computes which storage items would complete recipe's
@@ -539,21 +830,17 @@ func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.I
 // is decide the player-facing wording; ask HasIngredientsWithStorage for the
 // tag to name.
 func PlanStoragePull(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string) ([]items.Item, bool) {
-	pull, shortfall := planAgainstStorage(recipe, inv, componentInv, storage, crafterName)
-	// A map range is fine for a boolean and is NOT acceptable for picking a
-	// name, which is why HasIngredientsWithStorage walks the ingredient list.
-	for _, remaining := range shortfall {
-		if remaining > 0 {
-			return nil, false
-		}
+	pull, ok, _ := planAgainstStorage(recipe, inv, componentInv, storage, crafterName)
+	if !ok {
+		return nil, false
 	}
 	return pull, true
 }
 
 // HasIngredientsWithStorage is HasIngredients with the actor's storage counted
 // alongside what they carry. Returns (true, "") when carried holdings plus
-// storage cover the recipe, and (false, firstMissingTag) otherwise, where the
-// tag is the FIRST ingredient in the recipe's own declared order that neither
+// storage cover the recipe, and (false, firstMissingLabel) otherwise, where the
+// label is the FIRST ingredient in the recipe's own declared order that neither
 // the actor nor storage can supply.
 //
 // 🐛 Prod defect, owner 2026-09-21. `craft setting` reported "You are missing:
@@ -572,13 +859,8 @@ func PlanStoragePull(recipe *RecipeSpec, inv, componentInv, storage []items.Item
 // this is deliberately NOT what actions.InitiateCraft calls. The player
 // command layer recomputes with it; see internal/usercommands/craft.go.
 func HasIngredientsWithStorage(inv, componentInv, storage []items.Item, recipe *RecipeSpec, crafterName string) (bool, string) {
-	_, shortfall := planAgainstStorage(recipe, inv, componentInv, storage, crafterName)
-	for _, ing := range recipe.Ingredients {
-		if shortfall[ing.ItemTag] > 0 {
-			return false, ing.ItemTag
-		}
-	}
-	return true, ""
+	_, ok, missing := planAgainstStorage(recipe, inv, componentInv, storage, crafterName)
+	return ok, missing
 }
 
 // craftableComponentTags is the set of component_tags that some recipe
@@ -614,6 +896,7 @@ func isCraftableComponentTag(tag string) bool {
 // should never call this.
 func ResetCraftableComponentTagsForTest() {
 	craftableComponentTags = nil
+	recipeByOutputId = nil
 }
 
 // CheckOwnComponents enforces require_own_components: every ingredient that
@@ -640,7 +923,7 @@ func CheckOwnComponents(recipe *RecipeSpec, inv, componentInv []items.Item, craf
 	for _, ing := range recipe.Ingredients {
 		for _, pool := range pools {
 			for _, item := range pool {
-				if componentTagOf(item) != ing.ItemTag {
+				if !itemMatchesIngredient(item, ing) {
 					continue
 				}
 				if isForeignCraftedComponent(item, crafterName) {
@@ -661,7 +944,10 @@ func CheckOwnComponents(recipe *RecipeSpec, inv, componentInv []items.Item, craf
 // output) can never carry a maker's mark, so it is exempt, as is a bulk
 // material (not IsComponent). Only crafted sub-assemblies are gated.
 func isForeignCraftedComponent(item items.Item, crafterName string) bool {
-	if !isCraftableComponentTag(componentTagOf(item)) {
+	isCraftedComponent := isCraftableComponentTag(componentTagOf(item)) ||
+		(item.ItemId > 0 && GetRecipeByOutputItemId(item.ItemId) != nil) ||
+		item.CraftedData != nil
+	if !isCraftedComponent {
 		return false
 	}
 	if !item.GetSpec().IsComponent {
@@ -735,6 +1021,8 @@ func RegisterRecipeForTest(spec *RecipeSpec) {
 		allRecipes = map[string]*RecipeSpec{}
 	}
 	allRecipes[spec.RecipeId] = spec
+	recipeByOutputId = nil
+	craftableComponentTags = nil
 }
 
 // UnregisterRecipeForTest removes a test-injected recipe so fixtures don't
@@ -742,6 +1030,7 @@ func RegisterRecipeForTest(spec *RecipeSpec) {
 func UnregisterRecipeForTest(recipeId string) {
 	delete(allRecipes, recipeId)
 	recipeByOutputId = nil
+	craftableComponentTags = nil
 }
 
 // SkillMinimumsFor returns each recipe's skill_minimum, parallel to the input

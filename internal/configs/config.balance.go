@@ -689,6 +689,18 @@ type Balance struct {
 	// CraftMaxStatPenalty is the most negative StatMods penalty allowed under negative value shortfall (default -5).
 	CraftMaxStatPenalty ConfigInt `yaml:"CraftMaxStatPenalty"`
 
+	// CE-3 gathering quality grades and raw-material refining knobs.
+	// GatherPoorMarginThreshold is the normalized contest margin below which gathered or refined materials roll Poor quality (default 0.25).
+	GatherPoorMarginThreshold ConfigFloat `yaml:"GatherPoorMarginThreshold"`
+	// GatherFineMarginThreshold is the normalized contest margin at or above which gathered or refined materials roll Fine quality (default 0.85).
+	GatherFineMarginThreshold ConfigFloat `yaml:"GatherFineMarginThreshold"`
+	// RefineInputQualityNudge is the normalized margin shift applied when refining Poor (-nudge) or Fine (+nudge) raw materials (default 0.35; 0 disables, absent key defaults via -1 sentinel in newUnloadedConfig).
+	RefineInputQualityNudge ConfigFloat `yaml:"RefineInputQualityNudge"`
+	// RefineBaseDifficulty is the base contest difficulty for refining a tier-1 raw material (default 100).
+	RefineBaseDifficulty ConfigInt `yaml:"RefineBaseDifficulty"`
+	// RefineTierDifficultyStep is the additional contest difficulty per material tier above tier 1 when refining (default 20).
+	RefineTierDifficultyStep ConfigInt `yaml:"RefineTierDifficultyStep"`
+
 	// ── RECIPE DISCOVERY ─────────────────────────────────────────────────────
 	RecipeDiscoveryBaseChance ConfigFloat `yaml:"RecipeDiscoveryBaseChance"` // Base % to discover a new recipe per successful craft (default 8.0)
 	RecipeDiscoveryDecayRate  ConfigFloat `yaml:"RecipeDiscoveryDecayRate"`  // Decay per known recipe: chance = base / (1 + known*this) (default 0.1)

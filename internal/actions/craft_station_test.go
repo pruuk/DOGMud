@@ -38,15 +38,18 @@ func TestStationSatisfied(t *testing.T) {
 		assert.True(t, StationSatisfied(c, "", "forge"))
 	})
 
-	t.Run("standing at the right station", func(t *testing.T) {
+	t.Run("any non-empty room station satisfies any recipe station", func(t *testing.T) {
 		c := withPortableWorkshop(t, false)
 		assert.True(t, StationSatisfied(c, "forge", "forge"))
+		assert.True(t, StationSatisfied(c, "forge", "loom"))
+		assert.True(t, StationSatisfied(c, "alchemy_bench", "forge"))
+		assert.True(t, StationSatisfied(c, "enchanting_circle", "cooking_fire"))
 	})
 
-	t.Run("wrong station without the mutation is refused", func(t *testing.T) {
+	t.Run("no room station without the mutation is refused", func(t *testing.T) {
 		c := withPortableWorkshop(t, false)
 		assert.False(t, StationSatisfied(c, "forge", ""))
-		assert.False(t, StationSatisfied(c, "forge", "loom"))
+		assert.False(t, StationSatisfied(c, "alchemy_bench", ""))
 	})
 
 	// The reported bug: Walking Chrysalis promises "no forge, no loom, no bench
@@ -79,12 +82,14 @@ func TestNoRawStationComparisonsOutsideTheHelper(t *testing.T) {
 	files := []string{
 		filepath.Join(root, "internal", "usercommands", "craft.go"),
 		filepath.Join(root, "internal", "actions", "craft.go"),
+		filepath.Join(root, "internal", "actions", "refine.go"),
 	}
 
-	// A gate compares the ROOM's station against the RECIPE's. A display-only
-	// `r.Station != ""` (used to render a "[forge]" label) is fine and must not
-	// trip this.
-	gate := regexp.MustCompile(`room\.Station\s*(!=|==)\s*\w+\.Station`)
+	// Reject any raw station comparison against room.Station (bench equality,
+	// empty-string checks on either side, or len(room.Station)) outside
+	// StationSatisfied. Display-only `r.Station != ""` (rendering "[station]")
+	// is fine and does not trip this.
+	gate := regexp.MustCompile(`room\.Station\s*(!=|==)|(!=|==)\s*room\.Station|len\(\s*room\.Station\s*\)`)
 
 	for _, f := range files {
 		raw, err := os.ReadFile(f)
