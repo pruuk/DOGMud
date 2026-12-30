@@ -146,6 +146,7 @@ rsync --archive --chown=mudadmin:mudadmin ~/.ssh /home/mudadmin
 ufw allow 22/tcp    # SSH
 ufw allow 80/tcp    # HTTP (Caddy needs this for HTTPS challenges)
 ufw allow 443/tcp   # HTTPS (web portal)
+ufw allow 443/udp   # HTTP/3 (QUIC) if enabled in Caddy; prevents iPad/Safari stalls if Alt-Svc h3 is cached
 ufw allow 33333/tcp # Telnet (MUD clients)
 ufw enable
 ```
@@ -483,13 +484,19 @@ EOF
 
 ```bash
 cat > ~/DOGMud/Caddyfile << 'EOF'
-yourdomain.com {
+{
+    servers {
+        protocols h1 h2
+    }
+}
+
+yourdomain.com, www.yourdomain.com {
     reverse_proxy server:80
 }
 EOF
 ```
 
-**Important:** Replace `yourdomain.com` with your actual domain.
+**Important:** Replace `yourdomain.com` with your actual domain (and only include `www.yourdomain.com` once its DNS record is added in Section 8.2). Pinning `protocols h1 h2` disables HTTP/3 (`Alt-Svc: h3`), which avoids iPadOS/iOS Safari QUIC stalls and flaky HTTP/3 WebSocket upgrades.
 
 That's the entire Caddyfile. Caddy automatically:
 - Obtains a Let's Encrypt TLS certificate for your domain
@@ -530,14 +537,13 @@ Click the orange cloud icon to toggle it off. If Cloudflare's
 proxy is enabled, it will intercept HTTPS traffic and prevent
 Caddy from obtaining its Let's Encrypt certificate.
 
-If you also want `www.yourdomain.com` to work, add a second
-record the same way but with Name set to `www` (also DNS only).
-Then update your Caddyfile to handle both:
-
-```
-yourdomain.com, www.yourdomain.com {
-    reverse_proxy server:80
-}
+If you also want `www.yourdomain.com` and native IPv6 (recommended so iPad/iPhone users on IPv6-only networks connect out of the box):
+1. Enable **Public IPv6** on your DigitalOcean droplet (**Droplets** → your droplet → **Networking** → **Public IPv6** → **Enable**; requires a clean `sudo shutdown -h now` first if enabling after creation).
+2. Add these additional records in Cloudflare (all **DNS only**, grey cloud):
+   - `A` | `www` | `YOUR_SERVER_IPV4`
+   - `AAAA` | `@` | `YOUR_SERVER_IPV6`
+   - `AAAA` | `www` | `YOUR_SERVER_IPV6`
+3. List both `yourdomain.com, www.yourdomain.com` in your `Caddyfile` and restart Caddy.
 ```
 
 ### 8.3 Wait for DNS Propagation
