@@ -44,6 +44,15 @@ func pinStage5Config(t *testing.T, forceSuccess bool, recoveryChance float64) {
 	cfg.Balance.CraftRuinBelowBaseValue = false
 	cfg.Balance.CraftFailSalvageRecoveryChance = configs.ConfigFloat(recoveryChance)
 	cfg.Balance.CraftFailComponentValueDecay = 0.75
+	if recoveryChance >= 1.0 {
+		cfg.Balance.SalvageMaterialRetainChance = 1.0
+		cfg.Balance.SalvageMaterialDowngradeChance = 0.0
+		cfg.Balance.SalvageMaterialBrickChance = 0.0
+	} else if recoveryChance <= 0 {
+		cfg.Balance.SalvageMaterialRetainChance = 0.0
+		cfg.Balance.SalvageMaterialDowngradeChance = 0.0
+		cfg.Balance.SalvageMaterialBrickChance = 1.0
+	}
 	cfg.Balance.CraftMinDamageMultiplier = 0.50
 	cfg.Balance.CraftMinSpellDamageMultiplier = 0.50
 	cfg.Balance.CraftMaxStatPenalty = -5
@@ -100,6 +109,8 @@ func TestCraftComplete_PlayerInstant_LegacyAndStaged(t *testing.T) {
 
 		crafter.Character.LearnRecipe(recId)
 		crafter.Character.Skills[craftEndedSkill] = 50
+		crafter.Character.Stats.Perception.Base = 50000000
+		crafter.Character.Stats.Perception.Recalculate()
 		crafter.Character.StoreItem(items.New(93001))
 		events.DrainQueuedMessagesForTest(craftEndedCrafterId)
 
@@ -147,6 +158,8 @@ func TestCraftComplete_PlayerInstant_LegacyAndStaged(t *testing.T) {
 
 		crafter.Character.LearnRecipe(recId)
 		crafter.Character.Skills[craftEndedSkill] = 50
+		crafter.Character.Stats.Perception.Base = 50000000
+		crafter.Character.Stats.Perception.Recalculate()
 		crafter.Character.StoreItem(items.New(93001))
 		events.DrainQueuedMessagesForTest(craftEndedCrafterId)
 
@@ -425,7 +438,7 @@ func TestCraftComplete_MobTimed_StampingAndStagedFailureSalvage(t *testing.T) {
 
 		mob := craftProgressionMob(t, recId, "blacksmithing")
 		mob.Character.Stats.Strength.Base = 100
-		mob.Character.Stats.Perception.Base = 0 // salvageScore == 0 -> deterministic auto-salvage gate
+		mob.Character.Stats.Perception.Base = 50000000 // salvageScore >> 1e6 diff -> deterministic salvage win while craft (Strength) fails
 		mob.Character.Stats.Strength.Recalculate()
 		mob.Character.Stats.Perception.Recalculate()
 		mob.Character.Skills["blacksmithing"] = 50
@@ -594,7 +607,7 @@ func TestCraftComplete_ShopkeeperAutonomous_LegacyStagedAndFailureSalvage(t *tes
 			{ItemId: 93032, Current: 0, MaxStock: 5},
 		})
 		mob.Character.Stats.Strength.Base = 100
-		mob.Character.Stats.Perception.Base = 0 // salvageScore == 0 -> deterministic auto-salvage gate
+		mob.Character.Stats.Perception.Base = 50000000 // salvageScore >> 1e6 diff -> deterministic salvage win while craft (Strength) fails
 		mob.Character.Stats.Strength.Recalculate()
 		mob.Character.Stats.Perception.Recalculate()
 

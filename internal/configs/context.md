@@ -1150,6 +1150,32 @@ pinned by `TestCE3GatheringAndRefiningKnobs_PresentInShippedConfig` and
   `RefineTierDifficultyStep` (`ConfigInt`, default `20`): tier-1 refining
   contest difficulty and per-tier step above tier 1 (`<= 0` resets to default).
 
+### Salvage material outcome split (CE-4)
+
+Three `Balance` knobs (declared in `config.balance.go`, validated in
+`config.balance.shops.go` via `ValidateSalvageMaterialChances`, pre-seeded to
+`-1` sentinels in `newUnloadedConfig` in `configs.go`, explicitly surfaced in
+`_datafiles/config.yaml`, and pinned by
+`TestCE4SalvageMaterialChances_PresentInShippedConfig` and
+`TestCE4SalvageMaterialChances_DefaultsAndValidation` in
+`config.balance_test.go`):
+
+- `SalvageMaterialRetainChance` (`ConfigFloat`, default `0.50`): probability
+  that a salvaged raw or refined material retains its quality grade.
+- `SalvageMaterialDowngradeChance` (`ConfigFloat`, default `0.25`): probability
+  that a salvaged raw or refined material downgrades one quality grade (Poor
+  bricks).
+- `SalvageMaterialBrickChance` (`ConfigFloat`, default `0.25`): probability
+  that a salvaged raw or refined material bricks outright.
+
+`ValidateSalvageMaterialChances(retain, downgrade, brick float64) error`
+requires all three values to be finite, in `[0, 1]`, and sum to `1.0` within
+`1e-6`. Because `0.0` is a legal explicit value in any slot (e.g.
+`1.0 / 0.0 / 0.0`), `newUnloadedConfig` seeds all three to `-1` so absent or
+partially unset keys fail validation and reset the triple as a unit to
+`0.50 / 0.25 / 0.25` (with a `mudlog.Warn` emitted at the YAML load / override
+boundary in `configs.go` when at least one key was set to an invalid value).
+
 ## Files
 
 Config is split one file per section, all assembled in `configs.go`.

@@ -109,7 +109,7 @@ func heldListed(h heldPile) []itemPlace {
 // itemReach rows naming where its command looks; it shows when one of h's
 // copies sits there and takes, when set, says the command takes the item.
 // An action whose command states its places itself (Throw's
-// actions.CarriedThrowables, Salvage's salvageableSource) has no reach and
+// actions.CarriedThrowables, Salvage's salvageableSourceFor) has no reach and
 // says it in takes. verb is the command its line runs, read by fightAllows
 // and the one-home guard; label is its button text; line its typed line
 // when it is more than "<verb> <ref>".
@@ -197,7 +197,7 @@ var heldActions = []heldAction{
 		byRef: throwsPile},
 	{key: `salvage`, verb: fixed(`salvage`), label: fixed(`Salvage`), letGo: true,
 		takes: func(_ *interactScan, h heldPile) bool {
-			return slices.ContainsFunc(h.in, func(p itemPlace) bool { return salvageableSource(p.source) }) && salvageYields(h.st.Item)
+			return slices.ContainsFunc(h.in, func(p itemPlace) bool { return salvageableSourceFor(p.source, h.st.Item) }) && salvageYields(h.st.Item)
 		},
 		byRef: salvagesPile},
 	// Every listed item has Look at (owner 2026-12-21, "Add it"): bound to

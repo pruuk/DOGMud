@@ -701,6 +701,14 @@ type Balance struct {
 	// RefineTierDifficultyStep is the additional contest difficulty per material tier above tier 1 when refining (default 20).
 	RefineTierDifficultyStep ConfigInt `yaml:"RefineTierDifficultyStep"`
 
+	// CE-4 per-material salvage outcome split (must sum to 1.0; absent keys default via -1 sentinels in newUnloadedConfig).
+	// SalvageMaterialRetainChance is the probability that a salvaged raw or refined material retains its quality grade (default 0.50).
+	SalvageMaterialRetainChance ConfigFloat `yaml:"SalvageMaterialRetainChance"`
+	// SalvageMaterialDowngradeChance is the probability that a salvaged raw or refined material downgrades one quality grade, bricking Poor materials (default 0.25).
+	SalvageMaterialDowngradeChance ConfigFloat `yaml:"SalvageMaterialDowngradeChance"`
+	// SalvageMaterialBrickChance is the probability that a salvaged raw or refined material bricks outright (default 0.25).
+	SalvageMaterialBrickChance ConfigFloat `yaml:"SalvageMaterialBrickChance"`
+
 	// ── RECIPE DISCOVERY ─────────────────────────────────────────────────────
 	RecipeDiscoveryBaseChance ConfigFloat `yaml:"RecipeDiscoveryBaseChance"` // Base % to discover a new recipe per successful craft (default 8.0)
 	RecipeDiscoveryDecayRate  ConfigFloat `yaml:"RecipeDiscoveryDecayRate"`  // Decay per known recipe: chance = base / (1 + known*this) (default 0.1)

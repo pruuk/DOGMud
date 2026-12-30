@@ -29,6 +29,9 @@ func pinCompleteBalanceForTest(t *testing.T, ruinBelowBase bool, recoveryChance 
 	cfg.Balance.CraftRuinBelowBaseValue = configs.ConfigBool(ruinBelowBase)
 	cfg.Balance.CraftFailSalvageRecoveryChance = configs.ConfigFloat(recoveryChance)
 	cfg.Balance.CraftFailComponentValueDecay = 0.75
+	cfg.Balance.SalvageMaterialRetainChance = 0.50
+	cfg.Balance.SalvageMaterialDowngradeChance = 0.25
+	cfg.Balance.SalvageMaterialBrickChance = 0.25
 	cfg.Balance.CraftMinDamageMultiplier = 0.50
 	cfg.Balance.CraftMinSpellDamageMultiplier = 0.50
 	cfg.Balance.CraftMaxStatPenalty = -5
@@ -457,8 +460,15 @@ func TestCompleteCraft_StagedCapstone_PreservesCuratedFields(t *testing.T) {
 }
 
 func TestCompleteCraft_FailedStagedCraft_AutoSalvages(t *testing.T) {
-	// Pin recovery chance to 1.0 and salvageScore <= 0 so recovery is 100% deterministic.
+	// Pin recovery chance to 1.0, material retain to 1.0, and SalvageFloor near 0
+	// with a high SalvageScore so the real UseContest:true path is deterministic.
 	pinCompleteBalanceForTest(t, false, 1.0)
+	cfg := configs.GetConfig()
+	cfg.Balance.SalvageFloor = 1e-12
+	cfg.Balance.SalvageMaterialRetainChance = 1.0
+	cfg.Balance.SalvageMaterialDowngradeChance = 0.0
+	cfg.Balance.SalvageMaterialBrickChance = 0.0
+	configs.SetConfigForTest(t, cfg)
 
 	items.RegisterTestItemSpec(&items.ItemSpec{
 		ItemId:       92050,
@@ -504,7 +514,7 @@ func TestCompleteCraft_FailedStagedCraft_AutoSalvages(t *testing.T) {
 		ConsumedItems: []items.Item{rawMat, comp},
 		ContestResult: contest.Result{Success: false, Margin: -10.0},
 		HasContest:    true,
-		SalvageScore:  0, // deterministic gate-only path
+		SalvageScore:  1000,
 		SalvageDiff:   100,
 	})
 	if err != nil {
@@ -527,6 +537,151 @@ func TestCompleteCraft_FailedStagedCraft_AutoSalvages(t *testing.T) {
 	}
 	if res.Salvaged[1].CraftedData == nil || !res.Salvaged[1].CraftedData.WasSalvaged {
 		t.Errorf("salvaged component must carry WasSalvaged=true")
+	}
+}
+
+func TestCompleteCraft_ThreeStageProvenanceAndDepthTruncation(t *testing.T) {
+	pinCompleteBalanceForTest(t, false, 0.35)
+
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:       92070,
+		Name:         "Skyiron Ore",
+		Type:         items.Object,
+		ComponentTag: "skyiron-ore",
+		Value:        50,
+		StatBiases:   map[string]float64{"strength": 2.0},
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:       92071,
+		Name:         "Skyiron Blank",
+		Type:         items.Object,
+		ComponentTag: "skyiron-blank",
+		IsComponent:  true,
+		Value:        60,
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:       92072,
+		Name:         "Skyiron Sub-Assembly",
+		Type:         items.Object,
+		ComponentTag: "skyiron-sub",
+		IsComponent:  true,
+		Value:        80,
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId: 92073,
+		Name:   "Skyiron Capstone",
+		Type:   items.Weapon,
+		Value:  100,
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId: 92074,
+		Name:   "Skyiron Fourth-Stage",
+		Type:   items.Weapon,
+		Value:  120,
+	})
+
+	// Stage 1: Component (Skyiron Blank) from raw Skyiron Ore.
+	r1 := validBaseRecipe("ce4-stage1-blank")
+	r1.Stage = StageComponent
+	r1.Output = RecipeOutput{ItemId: 92071, Quantity: 1}
+	ore := items.New(92070)
+	ore.MaterialQuality = items.QualityFine
+	res1, err := CompleteCraft(CraftCompletionRequest{
+		Recipe:        r1,
+		CraftSkill:    100,
+		MakerName:     "SmithOne",
+		CraftedRound:  1,
+		ConsumedItems: []items.Item{ore},
+		ContestResult: contest.Result{Success: true, Margin: 0},
+		HasContest:    true,
+	})
+	if err != nil || !res1.Succeeded {
+		t.Fatalf("stage 1 failed: err=%v res=%+v", err, res1)
+	}
+	blank := res1.Outputs[0]
+
+	// Stage 2: Sub-Assembly (Skyiron Sub-Assembly) from Skyiron Blank.
+	r2 := validBaseRecipe("ce4-stage2-sub")
+	r2.Stage = StageComponent
+	r2.Output = RecipeOutput{ItemId: 92072, Quantity: 1}
+	res2, err := CompleteCraft(CraftCompletionRequest{
+		Recipe:        r2,
+		CraftSkill:    100,
+		MakerName:     "SmithTwo",
+		CraftedRound:  2,
+		ConsumedItems: []items.Item{blank},
+		ContestResult: contest.Result{Success: true, Margin: 0},
+		HasContest:    true,
+	})
+	if err != nil || !res2.Succeeded {
+		t.Fatalf("stage 2 failed: err=%v res=%+v", err, res2)
+	}
+	subAssy := res2.Outputs[0]
+
+	// Stage 3: Capstone from Skyiron Sub-Assembly -> 2 levels of SubInputs preserved!
+	r3 := validBaseRecipe("ce4-stage3-capstone")
+	r3.Stage = StageCapstone
+	r3.Output = RecipeOutput{ItemId: 92073, Quantity: 1}
+	res3, err := CompleteCraft(CraftCompletionRequest{
+		Recipe:        r3,
+		CraftSkill:    100,
+		MakerName:     "SmithThree",
+		CraftedRound:  3,
+		ConsumedItems: []items.Item{subAssy},
+		ContestResult: contest.Result{Success: true, Margin: 0},
+		HasContest:    true,
+	})
+	if err != nil || !res3.Succeeded {
+		t.Fatalf("stage 3 failed: err=%v res=%+v", err, res3)
+	}
+	capstone := res3.Outputs[0]
+	if capstone.CraftedData == nil || len(capstone.CraftedData.Inputs) != 1 {
+		t.Fatalf("capstone missing CraftedData.Inputs")
+	}
+	in0 := capstone.CraftedData.Inputs[0]
+	if in0.CraftStage != StageComponent || in0.MakerName != "SmithTwo" || in0.Name != "Skyiron Sub-Assembly" {
+		t.Errorf("depth 0 input mismatch: %+v", in0)
+	}
+	if len(in0.SubInputs) != 1 {
+		t.Fatalf("depth 1 SubInputs missing: %+v", in0)
+	}
+	in1 := in0.SubInputs[0]
+	if in1.CraftStage != StageComponent || in1.MakerName != "SmithOne" || in1.Name != "Skyiron Blank" {
+		t.Errorf("depth 1 input mismatch: %+v", in1)
+	}
+	if len(in1.SubInputs) != 1 {
+		t.Fatalf("depth 2 SubInputs (raw ore) must be preserved: %+v", in1)
+	}
+	in2 := in1.SubInputs[0]
+	if in2.ItemId != 92070 || in2.Quality != items.QualityFine || in2.SubInputs != nil {
+		t.Errorf("depth 2 input mismatch: %+v", in2)
+	}
+
+	// Stage 4: Hypothetical 4th stage consuming capstone -> depth 3 (raw ore) truncated to nil.
+	r4 := validBaseRecipe("ce4-stage4-truncate")
+	r4.Stage = StageCapstone
+	r4.Output = RecipeOutput{ItemId: 92074, Quantity: 1}
+	res4, err := CompleteCraft(CraftCompletionRequest{
+		Recipe:        r4,
+		CraftSkill:    100,
+		MakerName:     "SmithFour",
+		CraftedRound:  4,
+		ConsumedItems: []items.Item{capstone},
+		ContestResult: contest.Result{Success: true, Margin: 0},
+		HasContest:    true,
+	})
+	if err != nil || !res4.Succeeded {
+		t.Fatalf("stage 4 failed: err=%v res=%+v", err, res4)
+	}
+	fourth := res4.Outputs[0]
+	f0 := fourth.CraftedData.Inputs[0]
+	f1 := f0.SubInputs[0]
+	f2 := f1.SubInputs[0]
+	if f2.ItemId != 92071 {
+		t.Fatalf("expected depth-2 record to be Skyiron Blank (92071), got %d", f2.ItemId)
+	}
+	if f2.SubInputs != nil {
+		t.Errorf("depth-3 SubInputs must be truncated to nil, got %+v", f2.SubInputs)
 	}
 }
 

@@ -2008,29 +2008,40 @@ type ForageResult struct {
 
 **Function:** `Salvage(actor, opts) SalvageResult`
 
-Single-tick salvage attempt. Modes: default targets first eligible corpse
-(mob death items in room), optional `ItemUuid` targets a specific item.
+Single-tick salvage attempt (`salvage.go`). Modes: `opts.TargetCorpse` targets
+a corpse in the room; `opts.TargetItemUuid` targets a carried item across
+`Items`, `PotionItems`, and `ComponentItems`.
 
 **Mechanics:**
-- **Corpse mode** (`opts.ItemUuid` empty): Scans room for corpse items
-  (items with `on_corpse: true`). Salvages the first match. Returns Failure
-  if no corpse items found.
-- **Item mode** (`opts.ItemUuid` set): Salvages the specified item UUID
-  directly (player per-tick invocation path).
-- **Multi-round activity:** Salvage takes 1-5 rounds depending on ingredient
-  gold value. Each ingredient is rolled independently per the skill-based
-  recovery table.
-- **Progression:** Triggers `actor.OnStatUse("perception")` and
-  `actor.OnSkillUse("salvage")`.
-- **Result:** Returns `SalvageResult` with success flag and recovered
-  materials list (empty if roll failures on all ingredients).
+- **Corpse mode** (`opts.TargetCorpse`): Scans room for an eligible mob corpse
+  (`TargetCorpseSerial` or `TargetCorpseMobId` + `TargetCorpseRoundCreated`, or
+  first eligible for mobs). Rolls returns via `rollCorpseSalvageFn`
+  (`crafting.RollSalvageReturnsWithMargins`), removes the corpse, awards
+  `skills.Salvage` once via `actor.AwardResolved`, and stores recovered
+  materials with margin-derived `MaterialQuality` via `storeCorpseRecovered`.
+- **Item mode** (`opts.TargetItemUuid`):
+  1. `IsQuestGiven()` guard runs first: destroys quest gear with 0 recovery,
+     no roll, and no skill award.
+  2. `opts.SpoiledPotion` runs next: yields enchanting reagents via
+     `crafting.EnchantSalvageYield` (including for spoiled staged potions).
+  3. Staged crafted items (`crafting.IsSalvageableCraftedItem(targetItem)`)
+     run `salvageCraftedItemFn` (`crafting.SalvageCraftedItem`) at
+     `crafting.SalvageDifficultyForItem(targetItem)`, removing `targetItem`
+     from `Items`/`PotionItems`/`ComponentItems`, calling
+     `actor.AwardResolved(len(recoveredItems) > 0, ...)`, delivering each
+     recovered item via `acquire.AcquireOrDrop(..., acquire.AcquireSalvage)`,
+     recording `result.MaterialIds`, and narrating via `formatRecoveredNames`.
+  4. Legacy `CraftedData == nil` items fall through to recipe reverse lookup
+     (`crafting.RollSalvageReturns`) or `spec.SalvageReturns`
+     (`crafting.RollSalvageReturnsFromSpec`).
 
 **Result struct:**
 ```go
 type SalvageResult struct {
-	Success     bool
-	Message     string
-	RecoveredCount int  // number of materials recovered
+	Succeeded    bool
+	MaterialIds  []int
+	Reason       string
+	RollHappened bool
 }
 ```
 

@@ -98,7 +98,7 @@ const (
 
 // itemPlace is one place a character holds items: its name, as an aria says
 // it, and what is there. Items (plan 3b-2c) reads the rest: source is what
-// Character.FindItem says of an item there (salvageableSource reads it), ""
+// Character.FindItem says of an item there (salvageableSourceFor reads it), ""
 // for the worn slots, which it names slot by slot; from is the word get
 // takes the item out of it by (get.go), "" where get takes nothing out;
 // find is the character's own finder for the place, which reads an item
@@ -1510,12 +1510,12 @@ func heldIn(places []itemPlace, ref string) func(*buttons.Context) bool {
 }
 
 // salvagesPile is Items' Salvage press check: salvage's own finder
-// (Character.FindItem) still finds ref in a place salvage takes from
-// (salvageableSource).
+// (findSalvageItem) still finds ref in a place salvage takes from
+// (salvageableSourceFor).
 func salvagesPile(ref string) func(*buttons.Context) bool {
 	return func(ctx *buttons.Context) bool {
-		_, source, ok := ctx.User.Character.FindItem(ref)
-		return ok && salvageableSource(source)
+		itm, source, ok := findSalvageItem(ctx.User.Character, ref)
+		return ok && salvageableSourceFor(source, itm)
 	}
 }
 

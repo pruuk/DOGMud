@@ -246,15 +246,16 @@ func InitiateCraft(actor Actor, recipeName string) CraftResult {
 		var contestRes contest.Result
 		var salvageScore, salvageDiff float64
 		if hasContest {
+			sightMult := messaging.SightMult(char, room)
 			craftScore := crafting.CraftScore(
 				float64(char.GetStatValue(crafting.CraftPrimaryStat(recipe))), skillLevel)
-			craftScore *= messaging.SightMult(char, room)
+			craftScore *= sightMult
 			craftDiff := crafting.CraftDifficulty(
 				recipe.SkillMinimum, crafting.DearestMaterialTier(consumed))
 			contestRes = crafting.RunCraftContest(craftScore, craftDiff)
 			salvageScore = crafting.CraftScore(
 				float64(char.GetStatValue(skills.GetSkillPrimaryStat(string(skills.Salvage)))),
-				char.GetSkillLevel(skills.Salvage))
+				char.GetSkillLevel(skills.Salvage)) * sightMult
 			salvageDiff = craftDiff
 		}
 		compRes, err := crafting.CompleteCraft(crafting.CraftCompletionRequest{

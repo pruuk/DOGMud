@@ -93,6 +93,14 @@ func DearestMaterialTier(consumed []items.Item) float64 {
 		if tier := it.GetSpec().MaterialTier; tier > best {
 			best = tier
 		}
+		// Walk nested crafted component provenance recursively via the same
+		// helper SalvageDifficultyForItem uses so crafting, failed-craft
+		// auto-salvage, and manual salvage share exact material-tier parity.
+		if it.CraftedData != nil && len(it.CraftedData.Inputs) > 0 {
+			if sub := maxCraftInputMaterialTier(it.CraftedData.Inputs); sub > best {
+				best = sub
+			}
+		}
 	}
 	return items.MaterialTierMultiplier(best)
 }

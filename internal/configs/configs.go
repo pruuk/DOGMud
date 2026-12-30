@@ -451,6 +451,7 @@ func setVal(propertyPath string, newVal string, operator bool) error {
 		return err
 	}
 
+	warnInvalidSalvageMaterialChances(configData.Balance)
 	configData.Validate()
 	return saveErr
 }
@@ -522,6 +523,12 @@ func newUnloadedConfig() Config {
 	// CE-3: 0 is a legal off-switch ("input quality does not nudge refining")
 	// while the default is 0.35.
 	c.Balance.RefineInputQualityNudge = -1
+	// CE-4: 0 is a legal explicit probability in any of the three material
+	// salvage outcome slots (e.g. 1.0 / 0.0 / 0.0), while the defaults are
+	// 0.50 / 0.25 / 0.25.
+	c.Balance.SalvageMaterialRetainChance = -1
+	c.Balance.SalvageMaterialDowngradeChance = -1
+	c.Balance.SalvageMaterialBrickChance = -1
 	return c
 }
 
@@ -537,6 +544,25 @@ func loadConfig(document []byte) (Config, error) {
 		return Config{}, err
 	}
 	return c, nil
+}
+
+// warnInvalidSalvageMaterialChances logs a warning at the YAML load / override
+// boundary when an operator configures invalid or partially unset salvage
+// material outcome chances, before Validate() resets the triple to defaults.
+// Unset (-1/-1/-1) sentinels are silent so omitted keys default cleanly.
+func warnInvalidSalvageMaterialChances(b Balance) {
+	r := float64(b.SalvageMaterialRetainChance)
+	d := float64(b.SalvageMaterialDowngradeChance)
+	br := float64(b.SalvageMaterialBrickChance)
+	if r == -1 && d == -1 && br == -1 {
+		return
+	}
+	if err := ValidateSalvageMaterialChances(r, d, br); err != nil {
+		mudlog.Warn("Balance.SalvageMaterialChances",
+			"retain", r, "downgrade", d, "brick", br,
+			"error", err,
+			"msg", "invalid salvage material chances; resetting to defaults (0.50/0.25/0.25)")
+	}
 }
 
 func ReloadConfig() error {
@@ -596,6 +622,7 @@ func ReloadConfig() error {
 
 	tmpConfigData.setEnvAssignments(false)
 
+	warnInvalidSalvageMaterialChances(tmpConfigData.Balance)
 	tmpConfigData.Validate()
 
 	configDataLock.Lock()

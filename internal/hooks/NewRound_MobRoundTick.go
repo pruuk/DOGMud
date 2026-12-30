@@ -605,14 +605,15 @@ func tickMobCrafting(mob *mobs.Mob) {
 	craftScore := crafting.CraftScore(
 		float64(mob.Character.GetStatValue(crafting.CraftPrimaryStat(recipe))), sl)
 	// sight ramp (plan 5b): the crafter needs to see.
-	craftScore *= messaging.SightMult(&mob.Character, combat.SightRoom(rooms.LoadRoom(mob.Character.RoomId)))
+	sightMult := messaging.SightMult(&mob.Character, combat.SightRoom(rooms.LoadRoom(mob.Character.RoomId)))
+	craftScore *= sightMult
 	craftDiff := crafting.CraftDifficulty(
 		recipe.SkillMinimum, crafting.DearestMaterialTier(consumed))
 	contestRes := crafting.RunCraftContest(craftScore, craftDiff)
 
 	salvageScore := crafting.CraftScore(
 		float64(mob.Character.GetStatValue(skills.GetSkillPrimaryStat(string(skills.Salvage)))),
-		mob.Character.GetSkillLevel(skills.Salvage))
+		mob.Character.GetSkillLevel(skills.Salvage)) * sightMult
 	compRes, err := crafting.CompleteCraft(crafting.CraftCompletionRequest{
 		Recipe:        recipe,
 		CraftSkill:    mob.Character.CraftQualityLevel(sl),

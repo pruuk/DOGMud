@@ -63,18 +63,51 @@ func (q MaterialQuality) ValueMultiplier() float64 {
 	}
 }
 
+// MaxCraftInputDepth is the maximum nesting depth of SubInputs inside a
+// CraftInputRecord tree. Depth 2 supports 3-stage provenance
+// (component -> sub-assembly -> capstone) while strictly bounding YAML size.
+const MaxCraftInputDepth = 2
+
 // CraftInputRecord snapshots one consumed input used to produce a crafted item.
-// It carries provenance and material stat-bias information for nested assembly
-// and inspection prose; it never duplicates live gold value on the output.
+// It carries provenance and material stat-bias information for nested assembly,
+// multi-hop salvaging, and inspection prose; it never duplicates live gold
+// value on the output.
 type CraftInputRecord struct {
 	ItemId       int                `yaml:"item_id"`
 	Name         string             `yaml:"name,omitempty"`
 	ComponentTag string             `yaml:"component_tag,omitempty"`
+	CraftStage   string             `yaml:"craft_stage,omitempty"`
+	BatchSize    int                `yaml:"batch_size,omitempty"`
+	MakerName    string             `yaml:"maker_name,omitempty"`
 	Quality      MaterialQuality    `yaml:"quality,omitempty"`
 	Value        int                `yaml:"value,omitempty"`
 	Quantity     int                `yaml:"quantity,omitempty"`
 	StatBiases   map[string]float64 `yaml:"stat_biases,omitempty"`
 	WasSalvaged  bool               `yaml:"was_salvaged,omitempty"`
+	SubInputs    []CraftInputRecord `yaml:"sub_inputs,omitempty"`
+}
+
+// CloneCraftInputRecords returns a deep copy of in, cloning each record's
+// StatBiases map and recursively cloning SubInputs up to maxDepth levels.
+// When maxDepth reaches 0, any deeper SubInputs are truncated to nil.
+func CloneCraftInputRecords(in []CraftInputRecord, maxDepth int) []CraftInputRecord {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]CraftInputRecord, len(in))
+	for idx, rec := range in {
+		cp := rec
+		if rec.StatBiases != nil {
+			cp.StatBiases = maps.Clone(rec.StatBiases)
+		}
+		if maxDepth > 0 && len(rec.SubInputs) > 0 {
+			cp.SubInputs = CloneCraftInputRecords(rec.SubInputs, maxDepth-1)
+		} else {
+			cp.SubInputs = nil
+		}
+		out[idx] = cp
+	}
+	return out
 }
 
 // CraftedMeta records crafting provenance and salvage-wear flags on a crafted
@@ -89,23 +122,15 @@ type CraftedMeta struct {
 	Inputs            []CraftInputRecord `yaml:"inputs,omitempty"`
 }
 
-// Clone returns a deep copy of CraftedMeta, including its Inputs slice and each
-// input record's StatBiases map. Returns nil when the receiver is nil.
+// Clone returns a deep copy of CraftedMeta, including its Inputs slice, nested
+// SubInputs (bounded by MaxCraftInputDepth), and each record's StatBiases map.
+// Returns nil when the receiver is nil.
 func (m *CraftedMeta) Clone() *CraftedMeta {
 	if m == nil {
 		return nil
 	}
 	cp := *m
-	if m.Inputs != nil {
-		cp.Inputs = make([]CraftInputRecord, len(m.Inputs))
-		for idx, in := range m.Inputs {
-			inCopy := in
-			if in.StatBiases != nil {
-				inCopy.StatBiases = maps.Clone(in.StatBiases)
-			}
-			cp.Inputs[idx] = inCopy
-		}
-	}
+	cp.Inputs = CloneCraftInputRecords(m.Inputs, MaxCraftInputDepth)
 	return &cp
 }
 

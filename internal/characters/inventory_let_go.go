@@ -46,6 +46,21 @@ func (c *Character) FindInComponentsToLetGo(itemName string) (items.Item, bool) 
 	return preferLettable(itemName, c.FindInComponents, c.FindInComponentsWhere)
 }
 
+// FindInComponentsToLetGoWhere is FindInComponentsToLetGo over only the
+// component bag items keep accepts (nil keep = no filter), for a way out with
+// a filter of its own (salvage accepts only staged crafted items in the
+// component bag).
+func (c *Character) FindInComponentsToLetGoWhere(itemName string, keep func(items.Item) bool) (items.Item, bool) {
+	if keep == nil {
+		return c.FindInComponentsToLetGo(itemName)
+	}
+	return preferLettable(itemName,
+		func(name string) (items.Item, bool) { return c.FindInComponentsWhere(name, keep) },
+		func(name string, also func(items.Item) bool) (items.Item, bool) {
+			return c.FindInComponentsWhere(name, func(i items.Item) bool { return keep(i) && also(i) })
+		})
+}
+
 // FindInComponentsWhere is FindInComponents over only the component bag
 // items keep accepts (nil keep = no filter). A pile ref ("@pile:<key>",
 // items.PileRef) is read first: a copy of that pile (the touch deck's Put in

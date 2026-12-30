@@ -512,3 +512,469 @@ func TestSalvageItem_LeavesMaterialQualityStandard(t *testing.T) {
 		t.Fatal("expected recovered Iron Ingot in inventory")
 	}
 }
+
+// withStubCraftedSalvage replaces salvageCraftedItemFn for the duration of a test.
+func withStubCraftedSalvage(t *testing.T, fn func(items.Item, float64, float64) []items.Item) {
+	t.Helper()
+	prev := salvageCraftedItemFn
+	salvageCraftedItemFn = fn
+	t.Cleanup(func() { salvageCraftedItemFn = prev })
+}
+
+// TestSalvageItem_StagedAssemblyRecoversComponent verifies that salvaging a
+// staged assembly item removes the target, awards salvage skill with won=true,
+// populates MaterialIds, delivers the decayed WasSalvaged component preserving
+// Name, MakerName, SubInputs, and StatBiases, and narrates via formatRecoveredNames.
+func TestSalvageItem_StagedAssemblyRecoversComponent(t *testing.T) {
+	pinRefineBalanceForTest(t)
+	cfg := configs.GetConfig()
+	cfg.Balance.CraftBaseDifficulty = 10
+	cfg.Balance.CraftSkillMinWeight = 0
+	cfg.Balance.SalvageFloor = 1e-12
+	cfg.Balance.CraftFailSalvageRecoveryChance = 1.0
+	cfg.Balance.CraftFailComponentValueDecay = 0.75
+	configs.SetConfigForTest(t, cfg)
+
+	const (
+		swordId = 77601
+		bladeId = 77602
+		ingotId = 77603
+	)
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		swordId: {
+			ItemId: swordId,
+			Name:   "Staged Longsword",
+			Type:   items.Weapon,
+			Value:  120,
+		},
+		bladeId: {
+			ItemId:      bladeId,
+			Name:        "Tempered Blade",
+			IsComponent: true,
+			Value:       80,
+		},
+		ingotId: {
+			ItemId:       ingotId,
+			Name:         "Iron Ingot",
+			ComponentTag: "iron-ingot",
+			IsComponent:  true,
+			MaterialTier: 1,
+			Value:        20,
+		},
+	})
+	defer cleanupItems()
+
+	room := newSalvageTestRoom(t, 9470)
+	room.Lamp = rooms.LampPtr(60)
+	actor := newSalvageFakeActor(t, "AssemblySalvager", room, true, 0)
+	actor.char.Stats.Perception.Value = 5000
+	actor.char.Stats.Perception.ValueAdj = 5000
+
+	subInputs := []items.CraftInputRecord{
+		{
+			ItemId:   ingotId,
+			Name:     "Iron Ingot",
+			Quality:  items.QualityFine,
+			Value:    20,
+			Quantity: 1,
+		},
+	}
+	target := items.New(swordId)
+	target.CraftedData = &items.CraftedMeta{
+		CraftStage: crafting.StageAssembly,
+		Inputs: []items.CraftInputRecord{
+			{
+				ItemId:     bladeId,
+				Name:       "Masterwork Steel Blade",
+				CraftStage: crafting.StageComponent,
+				MakerName:  "Toren",
+				Value:      80,
+				Quantity:   1,
+				StatBiases: map[string]float64{"damage": 1.15},
+				SubInputs:  subInputs,
+			},
+		},
+	}
+	actor.char.StoreItem(target)
+
+	res := Salvage(actor, SalvageOptions{TargetItemUuid: target.UUID.String()})
+	if !res.Succeeded {
+		t.Fatalf("expected Succeeded=true, got Reason=%q", res.Reason)
+	}
+	if !res.RollHappened {
+		t.Error("expected RollHappened=true")
+	}
+	if len(res.MaterialIds) != 1 || res.MaterialIds[0] != bladeId {
+		t.Fatalf("MaterialIds = %v, want [%d]", res.MaterialIds, bladeId)
+	}
+	if len(actor.awards) != 1 || !actor.awards[0].won {
+		t.Fatalf("awards = %+v, want 1 award with won=true", actor.awards)
+	}
+
+	// Target sword must be removed.
+	for _, it := range actor.char.Items {
+		if it.UUID == target.UUID {
+			t.Fatal("target assembly item was not removed after salvage")
+		}
+	}
+
+	// Find recovered component across carried pools.
+	var rec *items.Item
+	for _, pool := range CarriedMaterialPools(actor.char) {
+		for i := range *pool {
+			if (*pool)[i].ItemId == bladeId {
+				cp := (*pool)[i]
+				rec = &cp
+				break
+			}
+		}
+	}
+	if rec == nil {
+		t.Fatal("expected recovered component in character inventory")
+	}
+	if rec.CraftedData == nil || !rec.CraftedData.WasSalvaged {
+		t.Fatalf("recovered component WasSalvaged = false, want true (CraftedData=%+v)", rec.CraftedData)
+	}
+	if rec.Spec == nil || rec.Spec.Name != "Masterwork Steel Blade" {
+		t.Errorf("recovered component Name = %q, want %q", rec.DisplayName(), "Masterwork Steel Blade")
+	}
+	if rec.Spec.Value != 60 {
+		t.Errorf("recovered component Value = %d, want 60 (80 * 0.75)", rec.Spec.Value)
+	}
+	if rec.MakerName != "Toren" {
+		t.Errorf("recovered component MakerName = %q, want %q", rec.MakerName, "Toren")
+	}
+	if len(rec.CraftedData.Inputs) != 1 || rec.CraftedData.Inputs[0].ItemId != ingotId {
+		t.Errorf("recovered component SubInputs = %+v, want 1 input with ItemId=%d", rec.CraftedData.Inputs, ingotId)
+	}
+	if rec.Spec.StatBiases["damage"] != 1.15 {
+		t.Errorf("recovered component StatBiases = %+v, want damage=1.15", rec.Spec.StatBiases)
+	}
+
+	joined := strings.Join(actor.sent, "\n")
+	if !strings.Contains(joined, "1x Masterwork Steel Blade") {
+		t.Errorf("player output %q should contain formatted component name", joined)
+	}
+}
+
+// TestSalvageItem_StagedComponentInComponentBagRecoversMaterials verifies that
+// salvaging a staged component stored in char.ComponentItems removes it from
+// ComponentItems and delivers recovered materials with Poor/Fine labels
+// narrated cleanly via formatRecoveredNames.
+func TestSalvageItem_StagedComponentInComponentBagRecoversMaterials(t *testing.T) {
+	pinRefineBalanceForTest(t)
+
+	const (
+		bladeId  = 77611
+		ingotId  = 77612
+		handleId = 77613
+	)
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		bladeId: {
+			ItemId:      bladeId,
+			Name:        "Iron Blade",
+			IsComponent: true,
+			Value:       40,
+		},
+		ingotId: {
+			ItemId:       ingotId,
+			Name:         "Iron Ingot",
+			IsComponent:  true,
+			MaterialTier: 1,
+			Value:        10,
+		},
+		handleId: {
+			ItemId:       handleId,
+			Name:         "Oak Handle",
+			IsComponent:  true,
+			MaterialTier: 1,
+			Value:        10,
+		},
+	})
+	defer cleanupItems()
+
+	poorIngot := items.New(ingotId)
+	poorIngot.MaterialQuality = items.QualityPoor
+	fineHandle := items.New(handleId)
+	fineHandle.MaterialQuality = items.QualityFine
+
+	withStubCraftedSalvage(t, func(_ items.Item, _, _ float64) []items.Item {
+		return []items.Item{poorIngot, fineHandle}
+	})
+
+	room := newSalvageTestRoom(t, 9471)
+	room.Lamp = rooms.LampPtr(60)
+	actor := newSalvageFakeActor(t, "ComponentSalvager", room, true, 0)
+
+	target := items.New(bladeId)
+	target.CraftedData = &items.CraftedMeta{
+		CraftStage: crafting.StageComponent,
+		Inputs: []items.CraftInputRecord{
+			{ItemId: ingotId, Name: "Iron Ingot", Quality: items.QualityStandard, Quantity: 1},
+			{ItemId: handleId, Name: "Oak Handle", Quality: items.QualityFine, Quantity: 1},
+		},
+	}
+	// Place directly in ComponentItems (simulating component bag auto-routing).
+	actor.char.ComponentItems = append(actor.char.ComponentItems, target)
+
+	res := Salvage(actor, SalvageOptions{TargetItemUuid: target.UUID.String()})
+	if !res.Succeeded {
+		t.Fatalf("expected Succeeded=true, got Reason=%q", res.Reason)
+	}
+	if !res.RollHappened {
+		t.Error("expected RollHappened=true")
+	}
+	if len(actor.char.ComponentItems) != 0 {
+		t.Errorf("ComponentItems len = %d, want 0 after removing salvaged component", len(actor.char.ComponentItems))
+	}
+	if len(res.MaterialIds) != 2 || res.MaterialIds[0] != ingotId || res.MaterialIds[1] != handleId {
+		t.Fatalf("MaterialIds = %v, want [%d %d]", res.MaterialIds, ingotId, handleId)
+	}
+	if len(actor.awards) != 1 || !actor.awards[0].won {
+		t.Fatalf("awards = %+v, want 1 award with won=true", actor.awards)
+	}
+
+	joined := strings.Join(actor.sent, "\n")
+	if !strings.Contains(joined, "1x Poor Iron Ingot") || !strings.Contains(joined, "1x Fine Oak Handle") {
+		t.Errorf("player output %q should contain Poor Iron Ingot and Fine Oak Handle", joined)
+	}
+}
+
+// TestSalvageItem_StagedZeroRecovery verifies that when salvaging a staged
+// crafted item recovers nothing, the item is still removed, AwardResolved(false)
+// fires, MaterialIds is empty, and the player receives "recover nothing useful".
+func TestSalvageItem_StagedZeroRecovery(t *testing.T) {
+	pinRefineBalanceForTest(t)
+
+	const (
+		bladeId = 77621
+		ingotId = 77622
+	)
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		bladeId: {ItemId: bladeId, Name: "Brittle Blade", IsComponent: true, Value: 30},
+		ingotId: {ItemId: ingotId, Name: "Iron Ingot", IsComponent: true, Value: 10},
+	})
+	defer cleanupItems()
+
+	withStubCraftedSalvage(t, func(_ items.Item, _, _ float64) []items.Item {
+		return nil
+	})
+
+	room := newSalvageTestRoom(t, 9472)
+	room.Lamp = rooms.LampPtr(60)
+	actor := newSalvageFakeActor(t, "ZeroRecoverySalvager", room, true, 0)
+
+	target := items.New(bladeId)
+	target.CraftedData = &items.CraftedMeta{
+		CraftStage: crafting.StageComponent,
+		Inputs:     []items.CraftInputRecord{{ItemId: ingotId, Name: "Iron Ingot", Quantity: 1}},
+	}
+	actor.char.StoreItem(target)
+
+	res := Salvage(actor, SalvageOptions{TargetItemUuid: target.UUID.String()})
+	if !res.Succeeded {
+		t.Fatalf("expected Succeeded=true, got Reason=%q", res.Reason)
+	}
+	if !res.RollHappened {
+		t.Error("expected RollHappened=true")
+	}
+	if len(res.MaterialIds) != 0 {
+		t.Errorf("MaterialIds = %v, want empty", res.MaterialIds)
+	}
+	if len(actor.char.Items) != 0 {
+		t.Errorf("Items len = %d, want 0 after removing salvaged target", len(actor.char.Items))
+	}
+	if len(actor.awards) != 1 || actor.awards[0].won {
+		t.Fatalf("awards = %+v, want 1 award with won=false", actor.awards)
+	}
+	joined := strings.Join(actor.sent, "\n")
+	if !strings.Contains(joined, "recover nothing useful") {
+		t.Errorf("player output %q should say recover nothing useful", joined)
+	}
+}
+
+// TestSalvageItem_SpoiledStagedPotionHitsEnchantYield verifies that a spoiled
+// staged potion still hits the EnchantSalvageYield branch BEFORE CraftedData.
+func TestSalvageItem_SpoiledStagedPotionHitsEnchantYield(t *testing.T) {
+	pinRefineBalanceForTest(t)
+
+	const (
+		potionId = 77631
+		herbId   = 77632
+		pasteId  = 77633
+	)
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		potionId: {
+			ItemId: potionId,
+			Name:   "Staged Healing Potion",
+			Type:   items.Potion,
+			Value:  25,
+		},
+		herbId: {
+			ItemId:       herbId,
+			Name:         "Silverleaf",
+			ComponentTag: "silverleaf",
+			IsComponent:  true,
+			Value:        10,
+		},
+		pasteId: {
+			ItemId:       pasteId,
+			Name:         "Binding Paste",
+			ComponentTag: "binding-paste",
+			IsComponent:  true,
+			Value:        5,
+		},
+	})
+	defer cleanupItems()
+
+	craftedCalled := false
+	withStubCraftedSalvage(t, func(_ items.Item, _, _ float64) []items.Item {
+		craftedCalled = true
+		return []items.Item{items.New(herbId)}
+	})
+
+	room := newSalvageTestRoom(t, 9473)
+	room.Lamp = rooms.LampPtr(60)
+	actor := newSalvageFakeActor(t, "PotionSalvager", room, true, 0)
+
+	target := items.New(potionId)
+	target.CraftedData = &items.CraftedMeta{
+		CraftStage: crafting.StageSingle,
+		Inputs:     []items.CraftInputRecord{{ItemId: herbId, Name: "Silverleaf", Quantity: 1}},
+	}
+	actor.char.StoreItem(target)
+
+	res := Salvage(actor, SalvageOptions{
+		TargetItemUuid: target.UUID.String(),
+		SpoiledPotion:  true,
+	})
+	if !res.Succeeded {
+		t.Fatalf("expected Succeeded=true, got Reason=%q", res.Reason)
+	}
+	if craftedCalled {
+		t.Fatal("spoiled staged potion hit CraftedData branch instead of EnchantSalvageYield")
+	}
+	for _, id := range res.MaterialIds {
+		if id == herbId {
+			t.Fatalf("spoiled staged potion returned crafted input herbId=%d instead of enchanting yield", herbId)
+		}
+	}
+}
+
+// TestSalvageItem_QuestGivenStagedItemDestroysWithZeroRecovery verifies that a
+// quest-given staged crafted item is destroyed with 0 recovery, no roll, and
+// no skill award.
+func TestSalvageItem_QuestGivenStagedItemDestroysWithZeroRecovery(t *testing.T) {
+	pinRefineBalanceForTest(t)
+
+	const (
+		swordId = 77641
+		bladeId = 77642
+	)
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		swordId: {ItemId: swordId, Name: "Quest Longsword", Type: items.Weapon, Value: 100},
+		bladeId: {ItemId: bladeId, Name: "Iron Blade", IsComponent: true, Value: 40},
+	})
+	defer cleanupItems()
+
+	craftedCalled := false
+	withStubCraftedSalvage(t, func(_ items.Item, _, _ float64) []items.Item {
+		craftedCalled = true
+		return []items.Item{items.New(bladeId)}
+	})
+
+	room := newSalvageTestRoom(t, 9474)
+	actor := newSalvageFakeActor(t, "QuestSalvager", room, true, 0)
+
+	target := items.New(swordId)
+	target.QuestGiven = true
+	target.CraftedData = &items.CraftedMeta{
+		CraftStage: crafting.StageAssembly,
+		Inputs:     []items.CraftInputRecord{{ItemId: bladeId, Name: "Iron Blade", Quantity: 1}},
+	}
+	actor.char.StoreItem(target)
+
+	res := Salvage(actor, SalvageOptions{TargetItemUuid: target.UUID.String()})
+	if res.Succeeded {
+		t.Error("expected Succeeded=false for quest-given staged item")
+	}
+	if res.RollHappened {
+		t.Error("expected RollHappened=false for quest-given staged item")
+	}
+	if res.Reason != "quest gear" {
+		t.Errorf("Reason = %q, want %q", res.Reason, "quest gear")
+	}
+	if craftedCalled {
+		t.Error("quest-given staged item must not call SalvageCraftedItem")
+	}
+	if len(res.MaterialIds) != 0 {
+		t.Errorf("MaterialIds = %v, want empty", res.MaterialIds)
+	}
+	if len(actor.awards) != 0 {
+		t.Errorf("awards = %+v, want none", actor.awards)
+	}
+	if len(actor.char.Items) != 0 {
+		t.Errorf("Items len = %d, want 0 after destroying quest-given item", len(actor.char.Items))
+	}
+}
+
+// TestSalvageItem_LegacyRecipeItemPreservesBehavior verifies that a legacy
+// crafted item (CraftedData == nil) produced by a recipe still recovers its
+// recipe ingredients through the legacy path.
+func TestSalvageItem_LegacyRecipeItemPreservesBehavior(t *testing.T) {
+	pinRefineBalanceForTest(t)
+	cfg := configs.GetConfig()
+	cfg.Balance.CraftBaseDifficulty = 10
+	cfg.Balance.CraftSkillMinWeight = 0
+	configs.SetConfigForTest(t, cfg)
+
+	const (
+		legacyId = 77651
+		ingotId  = 77652
+		recipeId = "test_legacy_salvage_dagger"
+	)
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		legacyId: {ItemId: legacyId, Name: "Legacy Dagger", Type: items.Weapon, Value: 30},
+		ingotId:  {ItemId: ingotId, Name: "Iron Ingot", ComponentTag: "legacy-salvage-ingot", IsComponent: true, Value: 10},
+	})
+	defer cleanupItems()
+
+	crafting.RegisterRecipeForTest(&crafting.RecipeSpec{
+		RecipeId:    recipeId,
+		Name:        "Legacy Dagger",
+		Output:      crafting.RecipeOutput{ItemId: legacyId},
+		Ingredients: []crafting.RecipeIngredient{{ItemTag: "legacy-salvage-ingot", Quantity: 2}},
+	})
+	t.Cleanup(func() { crafting.UnregisterRecipeForTest(recipeId) })
+
+	craftedCalled := false
+	withStubCraftedSalvage(t, func(_ items.Item, _, _ float64) []items.Item {
+		craftedCalled = true
+		return nil
+	})
+
+	room := newSalvageTestRoom(t, 9475)
+	room.Lamp = rooms.LampPtr(60)
+	actor := newSalvageFakeActor(t, "LegacySalvager", room, true, 0)
+	actor.char.Stats.Perception.Value = 5000
+	actor.char.Stats.Perception.ValueAdj = 5000
+
+	target := items.New(legacyId) // CraftedData == nil
+	actor.char.StoreItem(target)
+
+	res := Salvage(actor, SalvageOptions{TargetItemUuid: target.UUID.String()})
+	if !res.Succeeded {
+		t.Fatalf("expected Succeeded=true, got Reason=%q", res.Reason)
+	}
+	if craftedCalled {
+		t.Fatal("legacy CraftedData==nil item must not enter staged crafted salvage path")
+	}
+	if len(res.MaterialIds) == 0 {
+		t.Fatal("expected recovered legacy recipe ingredients on huge margin win")
+	}
+	for _, id := range res.MaterialIds {
+		if id != ingotId {
+			t.Errorf("unexpected MaterialId %d, want %d", id, ingotId)
+		}
+	}
+}

@@ -36,9 +36,9 @@ func Salvage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 		return true, nil
 	}
 
-	// Try inventory item first; fall through to room corpses if no
-	// inventory match.
-	itm, source, found := user.Character.FindItem(rest)
+	// Try inventory item first (including crafted components in the component
+	// bag); fall through to room corpses if no inventory match.
+	itm, source, found := findSalvageItem(user.Character, rest)
 	if !found {
 		corpse, corpseFound := room.FindCorpse(rest, user.Character)
 		if !corpseFound {
@@ -53,28 +53,30 @@ func Salvage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 	//
 	// Carried means any container the character is holding it in, not the
 	// backpack specifically. StoreItem auto-routes potions and throwables into
-	// an equipped bandolier, so gating on "in your backpack" refused carried
-	// items and told the player to "remove" something they were not wearing.
-	//
-	// ⚠️ The live case is a DECLINING potion or a THROWABLE, not a spoiled
-	// potion: NewRound_AutoHeal ejects PhaseSpoiled potions to the backpack,
-	// but this command accepts PhaseDeclining too, and throwables are never
-	// age-ejected.
+	// an equipped bandolier and crafted components into a component bag, so
+	// gating on "in your backpack" refused carried items and told the player to
+	// "remove" something they were not wearing.
 	//
 	// Equipped items are still refused: taking a sword apart while holding it
-	// is the case this guard is actually for.
-	if !salvageableSource(source) {
+	// is the case this guard is actually for. Plain raw materials in the
+	// component bag are also refused by salvageableSourceFor.
+	if !salvageableSourceFor(source, itm) {
 		user.SendText(messaging.CategoryRefusal, `<ansi fg="red">You need to remove that before you can salvage it.</ansi>`)
 		return true, nil
 	}
 
 	// Quest gear (#940): a bought copy of the same item goes first, as every
-	// way out prefers (characters.FindInBackpackToLetGo).
-	itm = boughtCopyFirst(rest, itm, user.Character.FindInBackpackToLetGo, user.Character.FindInPotionsToLetGo)
+	// way out prefers (characters.FindInBackpackToLetGo). ComponentItems is
+	// filtered through crafting.IsSalvageableCraftedItem so a quest copy can
+	// never swap to a plain raw material in the component bag.
+	itm = boughtCopyFirst(rest, itm,
+		user.Character.FindInBackpackToLetGo,
+		user.Character.FindInPotionsToLetGo,
+		func(name string) (items.Item, bool) {
+			return user.Character.FindInComponentsToLetGoWhere(name, crafting.IsSalvageableCraftedItem)
+		})
 
-	spec := itm.GetSpec()
 	isSpoiledPotion := salvageSpoiledPotion(itm)
-	recipe := crafting.GetRecipeByOutputItemId(spec.ItemId)
 
 	if !salvageYields(itm) {
 		user.SendText(messaging.CategoryRefusal, `<ansi fg="red">You can't find anything useful to salvage from that.</ansi>`)
@@ -90,16 +92,9 @@ func Salvage(rest string, user *users.UserRecord, room *rooms.Room, flags events
 		return true, nil
 	}
 
-	// Calculate rounds based on ingredient gold value
+	// Calculate rounds based on gold value via crafting.SalvageTotalGoldValue.
 	bal := configs.GetBalanceConfig()
-	var totalGold int
-	if isSpoiledPotion {
-		totalGold = 1 // Quick salvage — just scraping residue
-	} else if recipe != nil {
-		totalGold = crafting.CalcIngredientGoldValue(recipe.Ingredients)
-	} else {
-		totalGold = crafting.CalcSalvageReturnGoldValue(spec.SalvageReturns)
-	}
+	totalGold := crafting.SalvageTotalGoldValue(itm, isSpoiledPotion)
 	rounds := crafting.CalcSalvageRounds(totalGold,
 		int(bal.SalvageGoldPerRound), int(bal.SalvageMaxRounds))
 
@@ -238,19 +233,45 @@ func salvageSpoiledPotion(itm items.Item) bool {
 	return aging.Ages && (aging.Phase == items.PhaseSpoiled || aging.Phase == items.PhaseDeclining)
 }
 
-// salvageYields reports whether salvage finds anything useful in itm: a
-// recipe makes it (reverse lookup), it carries salvage returns, or it is a
-// potion gone bad (salvageSpoiledPotion). Salvage refuses anything else; the
-// touch deck's Items offers Salvage only where it would not (plan 3b-2c).
+// findSalvageItem resolves rest across carried and worn inventory via
+// Character.FindItem, falling back to staged crafted components in the
+// component bag when FindItem misses. Plain raw materials in the component bag
+// are never matched.
+func findSalvageItem(c *characters.Character, rest string) (items.Item, string, bool) {
+	if itm, source, ok := c.FindItem(rest); ok {
+		return itm, source, true
+	}
+	if itm, ok := c.FindInComponentsWhere(rest, crafting.IsSalvageableCraftedItem); ok {
+		return itm, characters.InComponentBag, true
+	}
+	return items.Item{}, "", false
+}
+
+// salvageYields reports whether salvage finds anything useful in itm: staged
+// crafted provenance with recorded inputs, a legacy recipe output (reverse
+// lookup), explicit salvage returns, or a potion gone bad
+// (salvageSpoiledPotion). Salvage refuses anything else; the touch deck's
+// Items offers Salvage only where it would not (plan 3b-2c).
 func salvageYields(itm items.Item) bool {
+	if crafting.IsSalvageableCraftedItem(itm) {
+		return true
+	}
 	spec := itm.GetSpec()
 	return crafting.GetRecipeByOutputItemId(spec.ItemId) != nil || len(spec.SalvageReturns) > 0 || salvageSpoiledPotion(itm)
 }
 
-// salvageableSource reports whether where, the place Character.FindItem says
-// an item is in, is one salvage takes from: the backpack or the bandolier. A
-// worn or wielded item must be removed first. The component bag is left out:
-// a name never reaches it (FindItem), so a handle does not either.
-func salvageableSource(where string) bool {
-	return where == characters.InBackpack || where == characters.InBandolier
+// salvageableSourceFor reports whether where, the place findSalvageItem says
+// itm is in, is one salvage takes from: the backpack, the bandolier, or the
+// component bag ONLY when itm is a salvageable staged crafted item
+// (crafting.IsSalvageableCraftedItem). Plain raw materials in the component
+// bag and worn or wielded items are rejected.
+func salvageableSourceFor(where string, itm items.Item) bool {
+	switch where {
+	case characters.InBackpack, characters.InBandolier:
+		return true
+	case characters.InComponentBag:
+		return crafting.IsSalvageableCraftedItem(itm)
+	default:
+		return false
+	}
 }

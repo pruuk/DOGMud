@@ -26,6 +26,9 @@ func pinOutcomeBalanceForTest(t *testing.T, ruinBelowBase bool) {
 	cfg.Balance.CraftRuinBelowBaseValue = configs.ConfigBool(ruinBelowBase)
 	cfg.Balance.CraftFailSalvageRecoveryChance = 0.35
 	cfg.Balance.CraftFailComponentValueDecay = 0.75
+	cfg.Balance.SalvageMaterialRetainChance = 0.50
+	cfg.Balance.SalvageMaterialDowngradeChance = 0.25
+	cfg.Balance.SalvageMaterialBrickChance = 0.25
 	cfg.Balance.SalvageFloor = 0.15
 	configs.SetConfigForTest(t, cfg)
 }
@@ -383,7 +386,7 @@ func TestResolveCraftOutcome(t *testing.T) {
 	})
 }
 
-func TestSalvageFailedCraft(t *testing.T) {
+func TestSalvageInputsWith(t *testing.T) {
 	items.RegisterTestItemSpec(&items.ItemSpec{
 		ItemId:       91401,
 		Name:         "Bronze Hilt",
@@ -396,107 +399,561 @@ func TestSalvageFailedCraft(t *testing.T) {
 		Name:         "Bronze Ore",
 		ComponentTag: "ce1-bronze-ore",
 		Value:        40,
+		StatBiases:   map[string]float64{"strength": 1.8},
 	})
 
-	makeConsumed := func() []items.Item {
+	makeComponent := func(val int) items.Item {
 		comp := items.New(91401)
 		specCopy := comp.GetSpec()
-		specCopy.Value = 200
+		specCopy.Name = "Masterwork Bronze Hilt"
+		specCopy.Value = val
+		specCopy.StatBiases = map[string]float64{"strength": 1.8}
 		comp.Spec = &specCopy
+		comp.MakerName = "Haldor"
 		comp.CraftedData = &items.CraftedMeta{
 			CraftStage:     StageComponent,
 			RollMultiplier: 1.25,
 			BatchSize:      1,
+			Inputs: []items.CraftInputRecord{
+				{ItemId: 91402, Name: "Bronze Ore", Quality: items.QualityFine, Value: 46, Quantity: 1, StatBiases: map[string]float64{"strength": 1.8}},
+			},
 		}
-
-		raw := items.New(91402)
-		raw.MaterialQuality = items.QualityFine
-		return []items.Item{comp, raw}
+		return comp
 	}
 
-	t.Run("recovers components with value decay and WasSalvaged=true, and raw mats with MaterialQuality intact", func(t *testing.T) {
+	t.Run("Branch A recovers component with decay, WasSalvaged, and preserved provenance", func(t *testing.T) {
 		pinOutcomeBalanceForTest(t, false)
-		consumed := makeConsumed()
+		comp := makeComponent(200)
 
-		// roll always 0.0 < 0.35 and salvageScore <= 0 bypasses salvage contest.
-		recovered := SalvageFailedCraftWith(consumed, 0, 100, func() float64 { return 0.0 }, 0.35, 0.75)
-		if len(recovered) != 2 {
-			t.Fatalf("recovered %d items, want 2", len(recovered))
+		params := SalvageInputsParams{
+			UseContest:              false,
+			ComponentRecoveryChance: 0.35,
+			ComponentValueDecay:     0.75,
+			MaterialRetainChance:    0.50,
+			MaterialDowngradeChance: 0.25,
 		}
-
-		recComp := recovered[0]
-		if recComp.Spec == nil || recComp.Spec.Value != 150 {
-			t.Errorf("recovered component Spec.Value = %v, want 150 (round(200 * 0.75))", recComp.Spec)
-		}
-		if recComp.CraftedData == nil || !recComp.CraftedData.WasSalvaged {
-			t.Errorf("recovered component CraftedData.WasSalvaged = false, want true")
-		}
-		// Original consumed item must not be mutated.
-		if consumed[0].Spec.Value != 200 || consumed[0].CraftedData.WasSalvaged {
-			t.Errorf("SalvageFailedCraftWith mutated original consumed component")
-		}
-
-		recRaw := recovered[1]
-		if recRaw.ItemId != 91402 || recRaw.MaterialQuality != items.QualityFine {
-			t.Errorf("recovered raw mat = (ItemId=%d, Quality=%v), want (91402, QualityFine)",
-				recRaw.ItemId, recRaw.MaterialQuality)
-		}
-	})
-
-	t.Run("component value decay clamps to minimum 1", func(t *testing.T) {
-		pinOutcomeBalanceForTest(t, false)
-		comp := items.New(91401)
-		specCopy := comp.GetSpec()
-		specCopy.Value = 1
-		comp.Spec = &specCopy
-		comp.CraftedData = &items.CraftedMeta{CraftStage: StageComponent, BatchSize: 1}
-
-		recovered := SalvageFailedCraftWith([]items.Item{comp}, 0, 100, func() float64 { return 0.0 }, 0.35, 0.10)
+		recovered := SalvageInputsWith([]items.Item{comp}, params, func() float64 { return 0.10 })
 		if len(recovered) != 1 {
 			t.Fatalf("recovered %d items, want 1", len(recovered))
 		}
-		if recovered[0].Spec.Value != 1 {
-			t.Errorf("recovered component Spec.Value = %d, want clamped min 1", recovered[0].Spec.Value)
+		rec := recovered[0]
+		if rec.Spec == nil || rec.Spec.Value != 150 {
+			t.Errorf("recovered component Spec.Value = %v, want 150 (round(200 * 0.75))", rec.Spec)
+		}
+		if rec.Spec.Name != "Masterwork Bronze Hilt" {
+			t.Errorf("recovered component Spec.Name = %q, want preserved name", rec.Spec.Name)
+		}
+		if rec.MakerName != "Haldor" {
+			t.Errorf("recovered component MakerName = %q, want Haldor", rec.MakerName)
+		}
+		if rec.Spec.StatBiases["strength"] != 1.8 {
+			t.Errorf("recovered component StatBiases = %v, want strength:1.8", rec.Spec.StatBiases)
+		}
+		if rec.CraftedData == nil || !rec.CraftedData.WasSalvaged || rec.CraftedData.CraftStage != StageComponent || len(rec.CraftedData.Inputs) != 1 {
+			t.Errorf("recovered component CraftedData = %+v, want WasSalvaged=true with Inputs preserved", rec.CraftedData)
+		}
+		// Original must not be mutated.
+		if comp.Spec.Value != 200 || comp.CraftedData.WasSalvaged {
+			t.Errorf("SalvageInputsWith mutated original consumed component")
+		}
+
+		// Compounding decay: salvaging the surviving component a second time decays again (150 * 0.75 = 113).
+		second := SalvageInputsWith(recovered, params, func() float64 { return 0.10 })
+		if len(second) != 1 || second[0].Spec.Value != 113 {
+			t.Fatalf("second salvage component = %+v, want Spec.Value=113", second)
 		}
 	})
 
-	t.Run("zero recovery chance yields zero items", func(t *testing.T) {
+	t.Run("Branch A component value decay clamps to minimum 1", func(t *testing.T) {
 		pinOutcomeBalanceForTest(t, false)
-		recovered := SalvageFailedCraftWith(makeConsumed(), 0, 100, func() float64 { return 0.0 }, 0.0, 0.75)
-		if len(recovered) != 0 {
-			t.Errorf("recovered %d items with 0 recovery chance, want 0", len(recovered))
+		comp := makeComponent(1)
+		recovered := SalvageInputsWith([]items.Item{comp}, SalvageInputsParams{
+			UseContest:              false,
+			ComponentRecoveryChance: 0.35,
+			ComponentValueDecay:     0.10,
+			MaterialRetainChance:    0.50,
+			MaterialDowngradeChance: 0.25,
+		}, func() float64 { return 0.0 })
+		if len(recovered) != 1 || recovered[0].Spec.Value != 1 {
+			t.Fatalf("recovered component = %+v, want clamped min 1", recovered)
 		}
 	})
 
-	t.Run("roll >= recovery chance yields zero items", func(t *testing.T) {
+	t.Run("Branch A fails when roll >= ComponentRecoveryChance or recovery chance <= 0", func(t *testing.T) {
 		pinOutcomeBalanceForTest(t, false)
-		recovered := SalvageFailedCraftWith(makeConsumed(), 0, 100, func() float64 { return 0.35 }, 0.35, 0.75)
-		if len(recovered) != 0 {
-			t.Errorf("recovered %d items when roll == recoveryChance, want 0", len(recovered))
+		comp := makeComponent(100)
+		if got := SalvageInputsWith([]items.Item{comp}, SalvageInputsParams{
+			ComponentRecoveryChance: 0.35,
+			ComponentValueDecay:     0.75,
+		}, func() float64 { return 0.35 }); len(got) != 0 {
+			t.Errorf("want 0 items when roll == ComponentRecoveryChance, got %d", len(got))
+		}
+		if got := SalvageInputsWith([]items.Item{comp}, SalvageInputsParams{
+			ComponentRecoveryChance: 0.0,
+			ComponentValueDecay:     0.75,
+		}, func() float64 { return 0.0 }); len(got) != 0 {
+			t.Errorf("want 0 items when ComponentRecoveryChance == 0, got %d", len(got))
 		}
 	})
 
-	t.Run("salvage contest gates survival when salvageScore > 0", func(t *testing.T) {
+	t.Run("Branch B raw materials follow 50/25/25 with NO ComponentRecoveryChance cap", func(t *testing.T) {
 		pinOutcomeBalanceForTest(t, false)
-		// Run 200 trials with roll=0.0 (< 0.35) comparing high vs low salvageScore.
+		// Deliberately set ComponentRecoveryChance = 0.0 to prove Branch B is NOT gated by it.
+		params := SalvageInputsParams{
+			UseContest:              false,
+			ComponentRecoveryChance: 0.0,
+			ComponentValueDecay:     0.75,
+			MaterialRetainChance:    0.50,
+			MaterialDowngradeChance: 0.25,
+		}
+
+		fine := items.New(91402)
+		fine.MaterialQuality = items.QualityFine
+		std := items.New(91402) // zero-value == QualityStandard
+		poor := items.New(91402)
+		poor.MaterialQuality = items.QualityPoor
+
+		// qRoll < 0.50 -> retains quality for all three grades.
+		ret := SalvageInputsWith([]items.Item{fine, std, poor}, params, func() float64 { return 0.49 })
+		if len(ret) != 3 {
+			t.Fatalf("retain roll recovered %d items, want 3", len(ret))
+		}
+		if ret[0].MaterialQuality != items.QualityFine || ret[1].MaterialQuality != items.QualityStandard || ret[2].MaterialQuality != items.QualityPoor {
+			t.Errorf("retain qualities = (%v, %v, %v), want (Fine, Standard, Poor)",
+				ret[0].MaterialQuality, ret[1].MaterialQuality, ret[2].MaterialQuality)
+		}
+
+		// 0.50 <= qRoll < 0.75 -> Fine->Standard, Standard->Poor, Poor->bricks!
+		down := SalvageInputsWith([]items.Item{fine, std, poor}, params, func() float64 { return 0.50 })
+		if len(down) != 2 {
+			t.Fatalf("downgrade roll recovered %d items, want 2 (Poor must brick)", len(down))
+		}
+		if down[0].MaterialQuality != items.QualityStandard || down[1].MaterialQuality != items.QualityPoor {
+			t.Errorf("downgrade qualities = (%v, %v), want (Standard, Poor)",
+				down[0].MaterialQuality, down[1].MaterialQuality)
+		}
+
+		// qRoll >= 0.75 -> bricks all three.
+		bricked := SalvageInputsWith([]items.Item{fine, std, poor}, params, func() float64 { return 0.75 })
+		if len(bricked) != 0 {
+			t.Errorf("brick roll recovered %d items, want 0", len(bricked))
+		}
+
+		// 1.0 / 0.0 retains 100% of won contests even when roll is 0.99 and ComponentRecoveryChance is 0.0.
+		fullRetain := SalvageInputsParams{
+			UseContest:              false,
+			ComponentRecoveryChance: 0.0,
+			MaterialRetainChance:    1.0,
+			MaterialDowngradeChance: 0.0,
+		}
+		got := SalvageInputsWith([]items.Item{fine, std, poor}, fullRetain, func() float64 { return 0.99 })
+		if len(got) != 3 {
+			t.Fatalf("1.0/0.0 retain recovered %d items, want 3", len(got))
+		}
+	})
+
+	t.Run("UseContest=true with SalvageScore==0 never bypasses RunSalvageContest", func(t *testing.T) {
+		cfg := configs.GetConfig()
+		cfg.Balance.SalvageFloor = 1e-12
+		configs.SetConfigForTest(t, cfg)
+
+		params := SalvageInputsParams{
+			SalvageScore:            0,
+			SalvageDiff:             100,
+			UseContest:              true,
+			ComponentRecoveryChance: 1.0,
+			ComponentValueDecay:     0.75,
+			MaterialRetainChance:    1.0,
+			MaterialDowngradeChance: 0.0,
+		}
+		wins := 0
+		for range 50 {
+			wins += len(SalvageInputsWith([]items.Item{items.New(91402)}, params, func() float64 { return 0.0 }))
+		}
+		if wins > 5 {
+			t.Errorf("UseContest=true with SalvageScore=0 won %d/50 times (must run contest, not bypass)", wins)
+		}
+	})
+
+	t.Run("UseContest=true gates survival by salvageScore vs salvageDiff", func(t *testing.T) {
+		pinOutcomeBalanceForTest(t, false)
 		const trials = 200
 		highWins, lowWins := 0, 0
+		highParams := SalvageInputsParams{
+			SalvageScore:            1000,
+			SalvageDiff:             100,
+			UseContest:              true,
+			ComponentRecoveryChance: 0.35,
+			ComponentValueDecay:     0.75,
+			MaterialRetainChance:    1.0,
+			MaterialDowngradeChance: 0.0,
+		}
+		lowParams := highParams
+		lowParams.SalvageScore = 10
+		lowParams.SalvageDiff = 1000
 		for range trials {
 			raw := []items.Item{items.New(91402)}
-			highWins += len(SalvageFailedCraftWith(raw, 1000, 100, func() float64 { return 0.0 }, 0.35, 0.75))
-			lowWins += len(SalvageFailedCraftWith(raw, 10, 1000, func() float64 { return 0.0 }, 0.35, 0.75))
+			highWins += len(SalvageInputsWith(raw, highParams, func() float64 { return 0.0 }))
+			lowWins += len(SalvageInputsWith(raw, lowParams, func() float64 { return 0.0 }))
 		}
-		if highWins <= lowWins {
-			t.Errorf("expected high salvageScore wins (%d) > low salvageScore wins (%d)", highWins, lowWins)
-		}
-		// With SalvageFloor=0.15, highWins should be around 85% (~170) and lowWins around 15% (~30).
-		if highWins < 130 || lowWins > 70 {
+		if highWins <= lowWins || highWins < 130 || lowWins > 70 {
 			t.Errorf("unexpected contest distribution: highWins=%d, lowWins=%d out of %d", highWins, lowWins, trials)
 		}
 	})
 
 	t.Run("live SalvageFailedCraft wrapper executes cleanly", func(t *testing.T) {
 		pinOutcomeBalanceForTest(t, false)
-		_ = SalvageFailedCraft(makeConsumed(), 0, 100)
+		_ = SalvageFailedCraft([]items.Item{makeComponent(100), items.New(91402)}, 100, 100)
+	})
+}
+
+func TestReconstructCraftInputs(t *testing.T) {
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:       91501,
+		Name:         "Steel Ingot",
+		ComponentTag: "ce4-steel-ingot",
+		Value:        50,
+		StatBiases:   map[string]float64{"strength": 1.5},
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:       91502,
+		Name:         "Steel Blade",
+		ComponentTag: "ce4-steel-blade",
+		IsComponent:  true,
+		Value:        100,
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:       91503,
+		Name:         "Pre-CE4 Pommel",
+		ComponentTag: "ce4-old-pommel",
+		IsComponent:  true,
+		Value:        80,
+	})
+
+	// Register a StageComponent recipe for 91503 to test pre-CE-4 fallback detection.
+	rComp := validBaseRecipe("ce4-pre-ce4-pommel")
+	rComp.Stage = StageComponent
+	rComp.Output = RecipeOutput{ItemId: 91503, Quantity: 1}
+	RegisterRecipeForTest(rComp)
+	defer UnregisterRecipeForTest(rComp.RecipeId)
+
+	meta := &items.CraftedMeta{
+		CraftStage: StageAssembly,
+		Inputs: []items.CraftInputRecord{
+			{
+				ItemId:   91501,
+				Name:     "Steel Ingot",
+				Quality:  items.QualityFine,
+				Value:    58,
+				Quantity: 2,
+			},
+			{
+				ItemId:      91502,
+				Name:        "Tempered Steel Blade",
+				CraftStage:  StageComponent,
+				MakerName:   "Voss",
+				Value:       140,
+				Quantity:    1,
+				StatBiases:  map[string]float64{"strength": 1.5},
+				WasSalvaged: true,
+				SubInputs: []items.CraftInputRecord{
+					{ItemId: 91501, Name: "Steel Ingot", Quality: items.QualityFine, Value: 58, Quantity: 1, StatBiases: map[string]float64{"strength": 1.5}},
+				},
+			},
+			{
+				// Pre-CE-4 record: empty CraftStage, detected via StageComponent output recipe.
+				ItemId:     91503,
+				Name:       "Pre-CE4 Pommel",
+				Value:      90,
+				Quantity:   1,
+				StatBiases: map[string]float64{"dexterity": 1.4},
+			},
+		},
+	}
+
+	got := ReconstructCraftInputs(meta)
+	if len(got) != 4 {
+		t.Fatalf("ReconstructCraftInputs returned %d items, want 4 (2 raw + 1 comp + 1 pre-CE4 comp)", len(got))
+	}
+
+	// Units 0 and 1: expanded raw materials with QualityFine.
+	for i := range 2 {
+		if got[i].ItemId != 91501 || got[i].CraftedData != nil || got[i].MaterialQuality != items.QualityFine {
+			t.Errorf("raw unit[%d] = (id=%d, crafted=%v, qual=%v), want (91501, nil, QualityFine)",
+				i, got[i].ItemId, got[i].CraftedData != nil, got[i].MaterialQuality)
+		}
+	}
+
+	// Unit 2: crafted component preserving Name, Value, StatBiases, MakerName, CraftStage, WasSalvaged, SubInputs.
+	comp := got[2]
+	if comp.Spec == nil || comp.Spec.Name != "Tempered Steel Blade" || comp.Spec.Value != 140 {
+		t.Errorf("reconstructed component Spec = %+v, want Name=Tempered Steel Blade Value=140", comp.Spec)
+	}
+	if comp.Spec.StatBiases["strength"] != 1.5 || comp.MakerName != "Voss" {
+		t.Errorf("reconstructed component biases=%v maker=%q", comp.Spec.StatBiases, comp.MakerName)
+	}
+	if comp.CraftedData == nil || comp.CraftedData.CraftStage != StageComponent || !comp.CraftedData.WasSalvaged || len(comp.CraftedData.Inputs) != 1 {
+		t.Errorf("reconstructed component CraftedData = %+v", comp.CraftedData)
+	}
+
+	// Unit 3: pre-CE-4 component reconstructed with StageComponent and StatBiases.
+	oldComp := got[3]
+	if oldComp.CraftedData == nil || oldComp.CraftedData.CraftStage != StageComponent {
+		t.Errorf("pre-CE-4 record did not reconstruct as component: %+v", oldComp.CraftedData)
+	}
+	if oldComp.Spec == nil || oldComp.Spec.Value != 90 || oldComp.Spec.StatBiases["dexterity"] != 1.4 {
+		t.Errorf("pre-CE-4 component Spec = %+v, want Value=90 dexterity=1.4", oldComp.Spec)
+	}
+
+	// Nil / empty meta returns nil.
+	if ReconstructCraftInputs(nil) != nil || ReconstructCraftInputs(&items.CraftedMeta{}) != nil {
+		t.Errorf("ReconstructCraftInputs(nil/empty) must return nil")
+	}
+}
+
+func TestSalvageCraftedItem_MultiHopEndToEnd(t *testing.T) {
+	// Pin deterministic winning salvage contests and 100% component recovery + 100% material retain
+	// to verify the full component -> assembly -> salvage -> (reuse AND further salvage) pipeline.
+	pinOutcomeBalanceForTest(t, false)
+	cfg := configs.GetConfig()
+	cfg.Balance.SalvageFloor = 1e-12
+	cfg.Balance.CraftFailSalvageRecoveryChance = 1.0
+	cfg.Balance.CraftFailComponentValueDecay = 0.75
+	cfg.Balance.SalvageMaterialRetainChance = 1.0
+	cfg.Balance.SalvageMaterialDowngradeChance = 0.0
+	cfg.Balance.SalvageMaterialBrickChance = 0.0
+	configs.SetConfigForTest(t, cfg)
+
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:       91601,
+		Name:         "Mithril Bar",
+		Type:         items.Object,
+		ComponentTag: "ce4-mithril-bar",
+		Value:        100,
+		StatBiases:   map[string]float64{"dexterity": 2.0},
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:       91602,
+		Name:         "Mithril Blade",
+		Type:         items.Object,
+		ComponentTag: "ce4-mithril-blade",
+		IsComponent:  true,
+		Value:        120,
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:           91603,
+		Name:             "Mithril Sabre",
+		Type:             items.Weapon,
+		Value:            150,
+		DamageMultiplier: 1.0,
+	})
+
+	// Step 1: Craft Blade from Fine Mithril Bar.
+	rBlade := validBaseRecipe("ce4-multihop-blade")
+	rBlade.Stage = StageComponent
+	rBlade.Output = RecipeOutput{ItemId: 91602, Quantity: 1}
+	bar := items.New(91601)
+	bar.MaterialQuality = items.QualityFine
+	bladeRes, err := CompleteCraft(CraftCompletionRequest{
+		Recipe:        rBlade,
+		CraftSkill:    100,
+		MakerName:     "Aelric",
+		CraftedRound:  10,
+		ConsumedItems: []items.Item{bar},
+		ContestResult: contest.Result{Success: true, Margin: 0},
+		HasContest:    true,
+	})
+	if err != nil || !bladeRes.Succeeded {
+		t.Fatalf("craft blade failed: err=%v", err)
+	}
+	blade := bladeRes.Outputs[0]
+
+	// Step 2: Assemble Sabre from Blade.
+	rSabre := validBaseRecipe("ce4-multihop-sabre")
+	rSabre.Stage = StageAssembly
+	rSabre.Output = RecipeOutput{ItemId: 91603, Quantity: 1}
+	sabreRes, err := CompleteCraft(CraftCompletionRequest{
+		Recipe:        rSabre,
+		CraftSkill:    100,
+		MakerName:     "Sera",
+		CraftedRound:  20,
+		ConsumedItems: []items.Item{blade},
+		ContestResult: contest.Result{Success: true, Margin: 0},
+		HasContest:    true,
+	})
+	if err != nil || !sabreRes.Succeeded {
+		t.Fatalf("craft sabre failed: err=%v", err)
+	}
+	sabre := sabreRes.Outputs[0]
+
+	// Step 3: Salvage Sabre -> recover WasSalvaged Blade with decayed value & preserved provenance.
+	recoveredBlades := SalvageCraftedItem(sabre, 1000, 100)
+	if len(recoveredBlades) != 1 {
+		t.Fatalf("expected 1 recovered blade, got %d", len(recoveredBlades))
+	}
+	recBlade := recoveredBlades[0]
+	if recBlade.CraftedData == nil || !recBlade.CraftedData.WasSalvaged {
+		t.Fatalf("recovered blade must have WasSalvaged=true")
+	}
+	if recBlade.MakerName != "Aelric" {
+		t.Errorf("recovered blade MakerName = %q, want Aelric", recBlade.MakerName)
+	}
+	wantDecayed := max(int(math.Round(float64(blade.EffectiveValue())*0.75)), 1)
+	if recBlade.EffectiveValue() != wantDecayed {
+		t.Errorf("recovered blade value = %d, want %d", recBlade.EffectiveValue(), wantDecayed)
+	}
+
+	// Step 4a: Reuse recovered blade in a second assembly -> UsedSalvagedParts=true & biases intact.
+	sabre2Res, err := CompleteCraft(CraftCompletionRequest{
+		Recipe:        rSabre,
+		CraftSkill:    100,
+		MakerName:     "Voss",
+		CraftedRound:  30,
+		ConsumedItems: []items.Item{recBlade.SplitCopy()},
+		ContestResult: contest.Result{Success: true, Margin: 0},
+		HasContest:    true,
+	})
+	if err != nil || !sabre2Res.Succeeded {
+		t.Fatalf("second assembly failed: err=%v", err)
+	}
+	if !sabre2Res.Outputs[0].CraftedData.UsedSalvagedParts {
+		t.Errorf("second assembly must set UsedSalvagedParts=true")
+	}
+	biases := AggregateStatBiases([]items.Item{recBlade})
+	if math.Abs(biases["dexterity"]-2.0) > 1e-6 {
+		t.Errorf("reused salvaged blade biases = %v, want dexterity:2.0", biases)
+	}
+
+	// Step 4b: Salvage recovered blade all the way down into raw Mithril Bar.
+	recoveredMats := SalvageCraftedItem(recBlade, 1000, 100)
+	if len(recoveredMats) != 1 {
+		t.Fatalf("expected 1 recovered raw material from blade, got %d", len(recoveredMats))
+	}
+	if recoveredMats[0].ItemId != 91601 || recoveredMats[0].MaterialQuality != items.QualityFine {
+		t.Errorf("recovered mat = (id=%d, qual=%v), want (91601, QualityFine)",
+			recoveredMats[0].ItemId, recoveredMats[0].MaterialQuality)
+	}
+}
+
+func TestSalvageInputsWith_BatchDivisorConservation(t *testing.T) {
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:       91621,
+		Name:         "Iron Ingot",
+		Type:         items.Object,
+		ComponentTag: "ce4-batch-ingot",
+		Value:        50,
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:       91622,
+		Name:         "Chain Link",
+		Type:         items.Object,
+		ComponentTag: "ce4-batch-link",
+		IsComponent:  true,
+		Value:        30,
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:           91623,
+		Name:             "Chain Coif",
+		Type:             items.Weapon,
+		Value:            120,
+		DamageMultiplier: 1.0,
+	})
+
+	t.Run("deterministic BatchDivisor=3 gates before recovery roll", func(t *testing.T) {
+		consumed := []items.Item{items.New(91621), items.New(91621), items.New(91621)}
+		// For each unit: first roll is batch gate (< 1/3 passes); if it passes,
+		// second roll is material retain roll (< 1.0 retains).
+		rolls := []float64{
+			0.10, 0.0, // unit 0: passes batch gate (< 0.333...), retains
+			0.34,      // unit 1: fails batch gate (>= 0.333...), skipped without consuming quality roll
+			0.33, 0.0, // unit 2: passes batch gate (< 0.333...), retains
+		}
+		idx := 0
+		got := SalvageInputsWith(consumed, SalvageInputsParams{
+			UseContest:              false,
+			BatchDivisor:            3,
+			MaterialRetainChance:    1.0,
+			MaterialDowngradeChance: 0.0,
+		}, func() float64 {
+			v := rolls[idx]
+			idx++
+			return v
+		})
+		if len(got) != 2 {
+			t.Fatalf("got %d recovered items, want 2", len(got))
+		}
+		if idx != len(rolls) {
+			t.Fatalf("consumed %d rolls, want %d (failed batch gate must skip quality roll)", idx, len(rolls))
+		}
+	})
+
+	t.Run("SalvageCraftedItem on BatchSize=3 cannot duplicate inputs", func(t *testing.T) {
+		cfg := configs.GetConfig()
+		cfg.Balance.SalvageFloor = 1e-12
+		cfg.Balance.SalvageMaterialRetainChance = 1.0
+		cfg.Balance.SalvageMaterialDowngradeChance = 0.0
+		cfg.Balance.SalvageMaterialBrickChance = 0.0
+		cfg.Balance.CraftComponentFloor = 0.50
+		cfg.Balance.CraftComponentCeiling100 = 1.50
+		cfg.Balance.CraftComponentGain125 = 0.05
+		cfg.Balance.CraftMarginGainSlope = 0.35
+		cfg.Balance.CraftMarginLossSlope = 0.25
+		cfg.Balance.CraftRuinBelowBaseValue = false
+		configs.SetConfigForTest(t, cfg)
+
+		rBatch := validBaseRecipe("ce4-batch-links")
+		rBatch.Stage = StageComponent
+		rBatch.Output = RecipeOutput{ItemId: 91622, Quantity: 3}
+		res, err := CompleteCraft(CraftCompletionRequest{
+			Recipe:        rBatch,
+			CraftSkill:    100,
+			MakerName:     "Aelric",
+			CraftedRound:  10,
+			ConsumedItems: []items.Item{items.New(91621), items.New(91621)},
+			ContestResult: contest.Result{Success: true, Margin: 0},
+			HasContest:    true,
+		})
+		if err != nil || !res.Succeeded || len(res.Outputs) != 3 {
+			t.Fatalf("batch craft failed: err=%v succeeded=%v outputs=%d", err, res.Succeeded, len(res.Outputs))
+		}
+
+		// Salvage all 3 outputs across 400 trials (1200 individual salvages).
+		// Without BatchDivisor, 100% retain + high score would return 6.0 ingots
+		// per 3-link batch (3x dupe!). With BatchDivisor=3, expected return per
+		// batch is 3 * (2 * 1/3) = 2.0 ingots (never exceeding input conservation).
+		const trials = 400
+		totalRecovered := 0
+		for range trials {
+			for _, out := range res.Outputs {
+				totalRecovered += len(SalvageCraftedItem(out, 1000, 100))
+			}
+		}
+		avgPerBatch := float64(totalRecovered) / float64(trials)
+		if avgPerBatch > 2.3 || avgPerBatch < 1.7 {
+			t.Fatalf("average recovered per 3-unit batch = %.3f, want ~2.0 (input count=2)", avgPerBatch)
+		}
+
+		// Multi-hop check: assemble a Chain Coif using one batch-crafted link,
+		// reconstruct inputs, and confirm BatchSize=3 is preserved on the
+		// reconstructed component so a second-hop salvage also respects it.
+		rCoif := validBaseRecipe("ce4-batch-coif")
+		rCoif.Stage = StageAssembly
+		rCoif.Output = RecipeOutput{ItemId: 91623, Quantity: 1}
+		coifRes, err := CompleteCraft(CraftCompletionRequest{
+			Recipe:        rCoif,
+			CraftSkill:    100,
+			MakerName:     "Aelric",
+			CraftedRound:  20,
+			ConsumedItems: []items.Item{res.Outputs[0]},
+			ContestResult: contest.Result{Success: true, Margin: 0},
+			HasContest:    true,
+		})
+		if err != nil || !coifRes.Succeeded {
+			t.Fatalf("coif craft failed: err=%v", err)
+		}
+		recon := ReconstructCraftInputs(coifRes.Outputs[0].CraftedData)
+		if len(recon) != 1 || recon[0].CraftedData == nil || recon[0].CraftedData.BatchSize != 3 {
+			t.Fatalf("reconstructed batch component lost BatchSize=3: %+v", recon)
+		}
 	})
 }

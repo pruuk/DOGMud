@@ -36,20 +36,22 @@ drains those chests into cook-vendor stock.
   / `StageSingle` / `StageAssembly` / `StageCapstone`, stage validation, and
   load-time/craft-time Unique-tier material deduplication); `LoadRecipeFiles`,
   `GetRecipe`, `GetAllForSkill`, ingredient/output access helpers.
-- **outcome.go** — CE-1 Stage 4 asymptotic multiplier curves & failure
-  auto-salvage: `CraftOutcome`, `SkillCeiling`, `MultiplierFromMargin`,
+- **outcome.go** — CE-1 Stage 4 / CE-4 asymptotic multiplier curves & unified
+  salvage core: `CraftOutcome`, `SkillCeiling`, `MultiplierFromMargin`,
   `ResolveCraftOutcome`, `ValidateConsumedUniqueMaterials`,
-  `SalvageFailedCraft`, `SalvageFailedCraftWith`.
+  `SalvageInputsParams`, `SalvageInputsWith`, `SalvageInputs`,
+  `SalvageFailedCraft`, `ReconstructCraftInputs`, `SalvageCraftedItem`.
 - **complete.go** — CE-1 Stage 5 pure shared completion seam:
   `CraftCompletionRequest`, `CraftCompletionResult`, `AggregateStatBiases`,
   `CompleteCraft`, and `FormatCraftFailureWithSalvage`.
 - **complete_test.go** — unit tests for `CompleteCraft` (legacy pass/fail,
   staged `"component"` / `"single"` / `"assembly"` / `"capstone"`,
   `AggregateStatBiases` value-weighted averaging + nested component inputs,
+  3-stage provenance with depth-2 preservation and depth-3 truncation,
   failed-craft auto-salvage, and duplicate Unique-material error).
 - **outcome_test.go** — unit tests for stage validation, dual Unique-material
-  guards, asymptotic `SkillCeiling`, `ResolveCraftOutcome`, and
-  `SalvageFailedCraftWith`.
+  guards, asymptotic `SkillCeiling`, `ResolveCraftOutcome`, `SalvageInputsWith`,
+  `ReconstructCraftInputs`, and multi-hop `SalvageCraftedItem`.
 - **package_boundary_guard_test.go** — `go/parser` import guard ensuring
   `internal/crafting` never imports `actions`, `characters`, `itemvalue`,
   `mobs`, `rooms`, `shops`, `users`, or `hooks`.
@@ -71,7 +73,8 @@ drains those chests into cook-vendor stock.
   value), `RollSalvageReturns` / `RollSalvageReturnsFromSpec` /
   `RollSalvageReturnsWithMargins` + `SalvageRecoveredUnit` (per-unit
   CONTEST over an ingredient list, with normalized margins for corpse
-  quality stamping).
+  quality stamping), and CE-4 crafted-item helpers `IsSalvageableCraftedItem`,
+  `SalvageDifficultyForItem`, `SalvageTotalGoldValue`.
 - **corpse_salvage.go** — static `corpseSalvageTable` + public
   `LookupCorpseSalvage(groups []string) []items.SalvageReturn`.
 - **enchant_salvage_map.go** — `EnchantSalvageYield` /
@@ -201,14 +204,25 @@ Tested by `crafting_storage_own_components_test.go`.
   computes `PerUnitValue = max(round(TotalValue / outputQty), 1)`, and marks
   `Failed` when `Multiplier < Floor` or (`CraftRuinBelowBaseValue` and
   `PerUnitValue < baseOutputValue`).
-- **`SalvageFailedCraft` / `SalvageFailedCraftWith`** — per-unit recovery on
-  failed staged crafts: each consumed input survives iff
-  `roll() < CraftFailSalvageRecoveryChance` and
-  (`salvageScore <= 0 || RunSalvageContest(salvageScore, salvageDiff).Success`).
-  Recovered crafted components (`CraftedData != nil`) get a cloned `Spec` with
-  `Value = max(round(prev * CraftFailComponentValueDecay), 1)` and
-  `CraftedData.WasSalvaged = true`; recovered raw materials retain `ItemId`
-  and `MaterialQuality`.
+- **`SalvageInputsWith` / `SalvageInputs` / `SalvageFailedCraft` / `ReconstructCraftInputs` / `SalvageCraftedItem`** (CE-4 unified salvage core) —
+  single salvage engine shared by failed-craft auto-salvage and manual
+  salvaging of staged crafted items:
+  - When `SalvageInputsParams.UseContest` is true, every unit must win
+    `RunSalvageContest(SalvageScore, SalvageDiff)` (never bypassed when
+    `SalvageScore == 0`).
+  - Crafted components (`CraftedData != nil`) must also pass
+    `roll() < ComponentRecoveryChance` (`CraftFailSalvageRecoveryChance`);
+    survivors get a cloned `Spec` with
+    `Value = max(round(EffectiveValue * ComponentValueDecay), 1)` and
+    `CraftedData.WasSalvaged = true`.
+  - Raw/refined materials (`CraftedData == nil`) roll directly against
+    `MaterialRetainChance` / `MaterialDowngradeChance` / complement brick
+    (no `ComponentRecoveryChance` cap); downgrading `QualityPoor` bricks it.
+  - `ReconstructCraftInputs` expands `CraftedMeta.Inputs` (`max(Quantity, 1)`
+    units) back into concrete `items.Item` values (preserving `Name`,
+    `StatBiases`, `MakerName`, `CraftStage`, `SubInputs`, and pre-CE-4
+    component fallback), and `SalvageCraftedItem` feeds them into
+    `SalvageInputs`.
 
 ### Pure Completion Seam (CE-1 Stage 5)
 
@@ -278,6 +292,17 @@ an outcome.
   `CraftBaseDifficulty` untouched. Deliberately untuned; the corpse path
   is the only one that is reachable today (see `SalvageReturns` gotcha
   below).
+- **`IsSalvageableCraftedItem(it)`** — single predicate reporting whether
+  `it.CraftedData != nil && len(it.CraftedData.Inputs) > 0`.
+- **`SalvageDifficultyForItem(it)`** — resolves craft-matched salvage
+  difficulty for `it`: traverses `CraftedData.Inputs` and `SubInputs`
+  recursively for max `MaterialTier` (`items.MaterialTierMultiplier`) when
+  `CraftedData` has inputs, uses neutral `1.0` for legacy items, and falls back
+  to `FallbackSalvageDifficulty()` when no recipe produces `it.ItemId`.
+- **`SalvageTotalGoldValue(it, isSpoiledPotion)`** — gold value for
+  `CalcSalvageRounds`: `1` for spoiled potions, `max(it.EffectiveValue(), 1)`
+  for `IsSalvageableCraftedItem`, else legacy recipe ingredient sum or
+  `SalvageReturns` sum.
 - **`CalcSalvageRounds(totalGoldValue, goldPerRound, maxRounds)`** —
   duration = `max(1, min(maxRounds, goldValue / goldPerRound))`.
 - **`RollSalvageReturns(ingredients, score, difficulty)`** /
