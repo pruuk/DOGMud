@@ -7,9 +7,14 @@ type: object
 subtype: mundane
 component_tag: freshwater-mussels
 weight: 0.3
-value: 4
+value: 8
 rarity_tier: 40
 is_component: true
 vendor_categories:
 - cooking
 material_tier: 2
+material_categories:
+- raw_meat
+stat_biases:
+  strength: 1.2
+  vitality: 1.3

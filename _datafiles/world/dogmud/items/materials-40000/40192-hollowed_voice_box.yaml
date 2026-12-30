@@ -14,7 +14,13 @@ type: object
 subtype: mundane
 component_tag: hollowed-voice-box
 weight: 0.3
-value: 650
+value: 5000
 rarity_tier: 82
 is_component: true
-material_tier: 5
+material_tier: 6
+material_categories:
+- refined_essence
+stat_biases:
+  damage_mult_both: 1.5
+  rhetoric: 1.5
+  spellcasting: 1.6

@@ -16,7 +16,13 @@ type: object
 subtype: mundane
 component_tag: mockingbird-amber
 weight: 0.1
-value: 1300
+value: 520
 rarity_tier: 82
 is_component: true
-material_tier: 4
+material_tier: 5
+material_categories:
+- raw_gem
+stat_biases:
+  charisma: 1.5
+  conviction_mitigation: 1.4
+  rhetoric: 1.5

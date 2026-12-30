@@ -9,6 +9,11 @@ is_component: true
 vendor_categories:
 - jewelcrafting
 weight: 0.05
-value: 25
+value: 10
 rarity_tier: 30
 material_tier: 2
+material_categories:
+- raw_hide
+stat_biases:
+  dexterity: 1.2
+  physical_mitigation: 1.3

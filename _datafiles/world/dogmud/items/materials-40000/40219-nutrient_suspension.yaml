@@ -18,4 +18,9 @@ weight: 0.3
 value: 450
 rarity_tier: 78
 is_component: true
-material_tier: 4
+material_tier: 5
+material_categories:
+- comp_mix
+stat_biases:
+  vitality: 1.5
+  willpower: 1.3

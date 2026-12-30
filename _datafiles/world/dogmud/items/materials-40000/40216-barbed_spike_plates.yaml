@@ -14,7 +14,12 @@ type: object
 subtype: mundane
 component_tag: barbed-spike-plates
 weight: 0.7
-value: 580
+value: 500
 rarity_tier: 78
 is_component: true
-material_tier: 2
+material_tier: 5
+material_categories:
+- comp_armor_plate
+stat_biases:
+  damage_mult_phys: 1.4
+  physical_mitigation: 1.5

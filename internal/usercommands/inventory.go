@@ -178,7 +178,7 @@ func Inventory(rest string, user *users.UserRecord, room *rooms.Room, flags even
 			//
 			// Did not find match, search item name for a possible match.
 			//
-			for _, part := range util.BreakIntoParts(item.NameFor(user.UserId)) {
+			for _, part := range util.BreakIntoParts(items.WithMaterialQuality(item.NameFor(user.UserId), item.MaterialQuality)) {
 				if strings.HasPrefix(part, rest) {
 					itemList = append(itemList, item)
 					break
@@ -200,8 +200,9 @@ func Inventory(rest string, user *users.UserRecord, room *rooms.Room, flags even
 		iSpec := item.GetSpec()
 
 		// Use base name for stacked display — enchant adjectives are
-		// revealed via look/identify, not the inventory list.
-		baseName := item.NameFor(user.UserId) // their own view of a finder-only bauble
+		// revealed via look/identify, not the inventory list — while
+		// preserving Poor/Fine material quality prefixes.
+		baseName := items.WithMaterialQuality(item.NameFor(user.UserId), item.MaterialQuality) // their own view of a finder-only bauble
 		iName := baseName
 		iNameFormatted := fmt.Sprintf(`<ansi fg="itemname">%s</ansi>`, baseName)
 
@@ -232,8 +233,10 @@ func Inventory(rest string, user *users.UserRecord, room *rooms.Room, flags even
 		item := stack.Item
 		iSpec := item.GetSpec()
 
-		iName := item.Name()
-		iNameFormatted := fmt.Sprintf(`<ansi fg="itemname">%s</ansi>`, item.DisplayName())
+		plainName := items.WithMaterialQuality(item.Name(), item.MaterialQuality)
+		shownName := item.DisplayName()
+		iName := plainName
+		iNameFormatted := fmt.Sprintf(`<ansi fg="itemname">%s</ansi>`, shownName)
 
 		if iSpec.Subtype == items.Drinkable || iSpec.Subtype == items.Edible || iSpec.Subtype == items.Usable || iSpec.Type == items.Lockpicks {
 			if iSpec.Uses > 0 {
@@ -241,7 +244,7 @@ func Inventory(rest string, user *users.UserRecord, room *rooms.Room, flags even
 				iNameFormatted = fmt.Sprintf(`%s <ansi fg="uses-left">(%d)</ansi>`, iNameFormatted, item.Uses)
 			}
 		}
-		iName, iNameFormatted = markedListName(stack.Marks(), item.Name(), item.DisplayName(), iName, iNameFormatted)
+		iName, iNameFormatted = markedListName(stack.Marks(), plainName, shownName, iName, iNameFormatted)
 
 		if stack.Count > 1 {
 			componentNames = append(componentNames, fmt.Sprintf(`%s (x%d)`, iName, stack.Count))

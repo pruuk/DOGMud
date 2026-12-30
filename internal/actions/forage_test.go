@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
@@ -330,5 +331,106 @@ func TestForage_ANonForagableBiomeAwardsNothing(t *testing.T) {
 	}
 	if got := len(actor.awards); got != 0 {
 		t.Errorf("a forage that never rolled produced %d awards, want 0", got)
+	}
+}
+
+// withStubForageCore replaces forageCoreFn for the duration of a test.
+func withStubForageCore(t *testing.T, fn func(forager.ForageAttempt) forager.ForageResult) {
+	t.Helper()
+	prev := forageCoreFn
+	forageCoreFn = fn
+	t.Cleanup(func() { forageCoreFn = prev })
+}
+
+// TestForage_StampsMaterialQualityByTierAndMargin verifies that actions.Forage
+// stamps Poor/Standard/Fine quality onto found items with MaterialTier > 0
+// before rendering DisplayName and acquiring, while leaving MaterialTier == 0
+// items at QualityStandard.
+func TestForage_StampsMaterialQualityByTierAndMargin(t *testing.T) {
+	pinRefineBalanceForTest(t)
+	cleanupBiomes := seedForageBiomes(t)
+	defer cleanupBiomes()
+
+	const (
+		tieredItemId    = 99801
+		nonTieredItemId = 99802
+	)
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		tieredItemId: {
+			ItemId:       tieredItemId,
+			Name:         "Iron Ore",
+			Type:         items.Object,
+			Subtype:      items.Mundane,
+			IsComponent:  true,
+			MaterialTier: 1,
+			Value:        5,
+		},
+		nonTieredItemId: {
+			ItemId:       nonTieredItemId,
+			Name:         "Wild Apple",
+			Type:         items.Food,
+			Subtype:      items.Edible,
+			MaterialTier: 0,
+			Value:        5,
+		},
+	})
+	defer cleanupItems()
+
+	cases := []struct {
+		name        string
+		itemId      int
+		normMargin  float64
+		wantQuality items.MaterialQuality
+		wantName    string
+	}{
+		{"tiered poor margin", tieredItemId, 0.10, items.QualityPoor, "Poor Iron Ore"},
+		{"tiered standard margin", tieredItemId, 0.50, items.QualityStandard, "Iron Ore"},
+		{"tiered fine margin", tieredItemId, 0.95, items.QualityFine, "Fine Iron Ore"},
+		{"non-tiered low margin stays standard", nonTieredItemId, 0.10, items.QualityStandard, "Wild Apple"},
+		{"non-tiered high margin stays standard", nonTieredItemId, 0.95, items.QualityStandard, "Wild Apple"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			withStubForageCore(t, func(forager.ForageAttempt) forager.ForageResult {
+				return forager.ForageResult{
+					Found:         true,
+					ItemId:        tc.itemId,
+					ContestResult: syntheticContestResult(true, tc.normMargin),
+				}
+			})
+
+			room := newForageTestRoom(t, 9450, "forest")
+			actor := newForageFakeActor(t, "QualityForager", room, true, 0)
+			res := Forage(actor, ForageOptions{})
+
+			if !res.Found {
+				t.Fatalf("expected Found=true, got Reason=%q", res.Reason)
+			}
+			if res.ItemName != tc.wantName {
+				t.Errorf("ItemName = %q, want %q", res.ItemName, tc.wantName)
+			}
+
+			joined := strings.Join(actor.sent, "\n")
+			if !strings.Contains(joined, items.MidSentenceName(tc.wantName)) {
+				t.Errorf("player find message %q should contain %q", joined, items.MidSentenceName(tc.wantName))
+			}
+
+			var foundItem *items.Item
+			for _, pool := range CarriedMaterialPools(actor.char) {
+				for i := range *pool {
+					if (*pool)[i].ItemId == tc.itemId {
+						foundItem = &(*pool)[i]
+						break
+					}
+				}
+			}
+			if foundItem == nil {
+				t.Fatalf("expected item %d in actor inventory", tc.itemId)
+			}
+			if foundItem.MaterialQuality != tc.wantQuality {
+				t.Errorf("carried item MaterialQuality = %v, want %v", foundItem.MaterialQuality, tc.wantQuality)
+			}
+		})
 	}
 }

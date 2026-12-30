@@ -255,6 +255,8 @@ commands:
     home: "Cast > Rhetoric"
   - verb: read
     home: "Items > a pack item > Read (Readable items; other text is Look at)"
+  - verb: refine
+    typed: "CE-3 raw material refining at a crafting station; touch button home not yet wired"
   - verb: reload
     typed: "an admin data reload; a player who types it is pointed at fire"
   - verb: remove

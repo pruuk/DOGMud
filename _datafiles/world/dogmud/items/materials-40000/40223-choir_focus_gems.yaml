@@ -15,7 +15,12 @@ type: object
 subtype: mundane
 component_tag: choir-focus-gems
 weight: 0.2
-value: 800
+value: 560
 rarity_tier: 78
 is_component: true
-material_tier: 4
+material_tier: 5
+material_categories:
+- comp_focus
+stat_biases:
+  rhetoric: 1.5
+  spellcasting: 1.5

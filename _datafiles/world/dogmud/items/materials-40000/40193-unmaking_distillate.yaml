@@ -15,7 +15,13 @@ type: object
 subtype: mundane
 component_tag: unmaking-distillate
 weight: 0.2
-value: 675
+value: 5200
 rarity_tier: 82
 is_component: true
-material_tier: 5
+material_tier: 6
+material_categories:
+- refined_reagent
+stat_biases:
+  magical_mitigation: 1.5
+  manifestation: 1.6
+  vitality: 1.5

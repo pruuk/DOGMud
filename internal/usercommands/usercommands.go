@@ -199,6 +199,7 @@ var (
 		`pounce`:          {Pounce, false, true, false},
 		`rake`:            {Rake, false, true, false},
 		`read`:            {Read, false, true, false},
+		`refine`:          {Refine, false, false, false},    // Can't refine in combat
 		`reload`:          {Reload, false, true, false},     // Admin: data-file reload. Dispatchable by anyone on purpose, so a player typing it from muscle memory is redirected to `fire` rather than refused.
 		`relationship`:    {Relationship, true, true, true}, // Admin only
 		`rep`:             {Report, true, true, false},

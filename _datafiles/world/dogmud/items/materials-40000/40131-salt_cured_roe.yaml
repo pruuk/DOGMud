@@ -7,9 +7,14 @@ type: object
 subtype: mundane
 component_tag: cured-roe
 weight: 0.2
-value: 10
+value: 22
 rarity_tier: 40
 is_component: true
 vendor_categories:
 - cooking
 material_tier: 3
+material_categories:
+- prepared_food
+stat_biases:
+  charisma: 1.4
+  vitality: 1.3

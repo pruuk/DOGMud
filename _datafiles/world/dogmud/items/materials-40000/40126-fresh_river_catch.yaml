@@ -13,3 +13,8 @@ is_component: true
 vendor_categories:
 - cooking
 material_tier: 1
+material_categories:
+- raw_meat
+stat_biases:
+  dexterity: 1.2
+  vitality: 1.2

@@ -12,9 +12,15 @@ type: object
 subtype: mundane
 component_tag: cascade-hide
 weight: 0.6
-value: 24
+value: 25
 rarity_tier: 60
 is_component: true
 vendor_categories:
 - tailoring
-material_tier: 5
+material_tier: 3
+material_categories:
+- raw_hide
+stat_biases:
+  physical_mitigation: 1.4
+  strength: 1.2
+  vitality: 1.3

@@ -7,9 +7,16 @@ type: object
 subtype: mundane
 component_tag: gold-wire
 weight: 0.1
-value: 80
+value: 100
 rarity_tier: 20
 is_component: true
 vendor_categories:
 - jewelcrafting
 material_tier: 4
+material_categories:
+- inlay
+- refined_metal
+stat_biases:
+  charisma: 1.5
+  conviction_mitigation: 1.4
+  rhetoric: 1.3

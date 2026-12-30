@@ -7,9 +7,14 @@ type: object
 subtype: mundane
 component_tag: wild-vegetables
 weight: 0.3
-value: 1
+value: 5
 rarity_tier: 50
 is_component: true
 vendor_categories:
 - cooking
 material_tier: 1
+material_categories:
+- raw_produce
+stat_biases:
+  perception: 1.2
+  vitality: 1.3

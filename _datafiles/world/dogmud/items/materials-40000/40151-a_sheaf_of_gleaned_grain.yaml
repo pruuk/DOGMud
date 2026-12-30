@@ -7,9 +7,14 @@ type: object
 subtype: mundane
 component_tag: gleaned-grain
 weight: 0.4
-value: 3
+value: 4
 rarity_tier: 40
 is_component: true
 vendor_categories:
 - cooking
 material_tier: 1
+material_categories:
+- raw_produce
+stat_biases:
+  strength: 1.2
+  vitality: 1.2

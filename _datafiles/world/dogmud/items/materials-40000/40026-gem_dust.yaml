@@ -8,10 +8,15 @@ type: object
 subtype: mundane
 component_tag: gem-dust
 weight: 0.1
-value: 8
+value: 10
 rarity_tier: 40
 is_component: true
 vendor_categories:
 - blacksmithing
 - jewelcrafting
 material_tier: 2
+material_categories:
+- refined_reagent
+stat_biases:
+  magical_mitigation: 1.3
+  spellcasting: 1.3

@@ -14,7 +14,13 @@ type: object
 subtype: mundane
 component_tag: gale-sinew-steppe
 weight: 0.3
-value: 1200
+value: 4800
 rarity_tier: 82
 is_component: true
-material_tier: 4
+material_tier: 6
+material_categories:
+- raw_reagent
+stat_biases:
+  dexterity: 1.6
+  perception: 1.5
+  unarmed-combat: 1.5

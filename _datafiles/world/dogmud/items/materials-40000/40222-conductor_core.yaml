@@ -15,7 +15,12 @@ type: object
 subtype: mundane
 component_tag: conductor-core
 weight: 0.5
-value: 720
+value: 540
 rarity_tier: 78
 is_component: true
-material_tier: 3
+material_tier: 5
+material_categories:
+- comp_focus
+stat_biases:
+  damage_mult_both: 1.4
+  spellcasting: 1.5

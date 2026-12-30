@@ -10,9 +10,14 @@ type: object
 subtype: mundane
 component_tag: cooked-meal
 weight: 0.4
-value: 5
+value: 6
 rarity_tier: 40
 is_component: true
 vendor_categories:
 - cooking
 material_tier: 1
+material_categories:
+- prepared_food
+stat_biases:
+  strength: 1.2
+  vitality: 1.3

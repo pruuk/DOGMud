@@ -1,0 +1,20 @@
+itemid: 40081
+name: Raw Flax
+namesimple: flax
+description: A bundled sheaf of tough pale flax stalks, ready to be retted and spun into cloth at a crafting station.
+type: object
+subtype: mundane
+component_tag: raw-flax
+weight: 0.1
+value: 4
+rarity_tier: 50
+is_component: true
+vendor_categories:
+- tailoring
+material_tier: 1
+material_categories:
+- raw_fiber
+refines_to: 40007
+stat_biases:
+  magical_mitigation: 1.2
+  willpower: 1.3

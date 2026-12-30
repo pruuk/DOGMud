@@ -16,3 +16,8 @@ is_component: true
 vendor_categories:
 - alchemy
 material_tier: 1
+material_categories:
+- raw_fiber
+stat_biases:
+  conviction_mitigation: 1.2
+  willpower: 1.2

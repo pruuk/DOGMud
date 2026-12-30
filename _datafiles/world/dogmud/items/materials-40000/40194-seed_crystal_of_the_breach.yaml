@@ -15,7 +15,13 @@ type: object
 subtype: mundane
 component_tag: seed-crystal-breach
 weight: 0.2
-value: 675
+value: 5200
 rarity_tier: 82
 is_component: true
-material_tier: 5
+material_tier: 6
+material_categories:
+- cut_gem
+stat_biases:
+  damage_mult_both: 1.6
+  spellcasting: 1.6
+  willpower: 1.5

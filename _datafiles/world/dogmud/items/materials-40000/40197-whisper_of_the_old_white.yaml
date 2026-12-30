@@ -14,7 +14,13 @@ type: object
 subtype: mundane
 component_tag: whisper-old-white
 weight: 0.1
-value: 1250
+value: 5500
 rarity_tier: 82
 is_component: true
-material_tier: 5
+material_tier: 6
+material_categories:
+- refined_essence
+stat_biases:
+  damage_mult_both: 1.6
+  dexterity: 1.5
+  skullduggery: 1.6

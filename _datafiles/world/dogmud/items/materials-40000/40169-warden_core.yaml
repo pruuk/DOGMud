@@ -15,8 +15,14 @@ type: object
 subtype: mundane
 component_tag: warden-core
 weight: 0.6
-value: 700
+value: 550
 rarity_tier: 84
 is_component: true
 restricted: true
 material_tier: 5
+material_categories:
+- refined_essence
+stat_biases:
+  magical_mitigation: 1.5
+  physical_mitigation: 1.4
+  willpower: 1.4

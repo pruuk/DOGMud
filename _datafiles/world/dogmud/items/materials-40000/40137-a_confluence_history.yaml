@@ -11,9 +11,14 @@ type: object
 subtype: mundane
 component_tag: history-book
 weight: 0.5
-value: 6
+value: 10
 rarity_tier: 40
 is_component: true
 vendor_categories:
 - tailoring
 material_tier: 2
+material_categories:
+- parchment
+stat_biases:
+  rhetoric: 1.3
+  willpower: 1.3

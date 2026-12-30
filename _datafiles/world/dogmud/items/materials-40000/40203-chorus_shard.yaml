@@ -15,7 +15,13 @@ type: object
 subtype: mundane
 component_tag: chorus-shard
 weight: 0.15
-value: 1350
+value: 540
 rarity_tier: 82
 is_component: true
-material_tier: 4
+material_tier: 5
+material_categories:
+- raw_essence
+stat_biases:
+  conviction_mitigation: 1.4
+  rhetoric: 1.5
+  spellcasting: 1.5

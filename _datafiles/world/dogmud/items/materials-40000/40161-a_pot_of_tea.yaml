@@ -14,3 +14,8 @@ is_component: true
 vendor_categories:
 - cooking
 material_tier: 1
+material_categories:
+- prepared_food
+stat_biases:
+  perception: 1.2
+  willpower: 1.3

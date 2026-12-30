@@ -19,9 +19,6 @@ idlecommands:
 activitylevel: 10
 character:
   name: Fold Broodling
-  items:
-    - itemid: 40207   # Folded-Space Silk (rare trickle off broodlings)
-      dropchance: 1    # match mob's itemdropchance
   description: |
     A half-grown weaver, big as two fists and already carrying the trick
     of the place in its legs. It spins as it moves, laying a fine trail

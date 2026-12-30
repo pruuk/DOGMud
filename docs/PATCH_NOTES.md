@@ -1,10 +1,21 @@
 # DOGMud Patch Notes
 
-## 2026-12-30 (crafting: generic crafting stations)
+## 2026-12-30 (crafting: generic stations, material tiers, quality grades, and refining)
 
 - All crafting stations now work generically for any recipe that requires a
   station, so any crafting station satisfies station-required recipes. Walking
   Chrysalis continues to work anywhere without a station.
+- Crafting materials are now organized across standardized material tiers with
+  consistent categories and stat affinities, and new raw materials (Iron Ore,
+  Raw Hide, Raw Flax, and Rough Timber) can now be gathered in the world.
+- Foraging and corpse salvaging now stamp gathered crafting materials with
+  Poor, Standard, or Fine quality grades based on how cleanly the gathering
+  roll went.
+- Added the `refine` command (`help refine`) to turn raw gathered materials
+  into refined crafting stock at any crafting station (or anywhere with
+  Walking Chrysalis). Bare `refine` lists refinable materials in your pack,
+  and `refine poor <material>` or `refine fine <material>` targets a specific
+  grade.
 
 ## 2026-12-29 (webclient: carried and banked gold in Inventory panel)
 

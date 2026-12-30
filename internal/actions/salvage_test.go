@@ -7,6 +7,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
 	"github.com/GoMudEngine/GoMud/internal/configs"
+	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
@@ -327,5 +328,187 @@ func TestSalvage_FindsATargetInTheBandolier(t *testing.T) {
 	}
 	if got := len(actor.awards); got != 1 {
 		t.Errorf("a resolved bandolier salvage produced %d awards, want 1", got)
+	}
+}
+
+// withStubCorpseSalvage replaces rollCorpseSalvageFn for the duration of a test.
+func withStubCorpseSalvage(t *testing.T, fn func([]items.SalvageReturn, float64, float64) []crafting.SalvageRecoveredUnit) {
+	t.Helper()
+	prev := rollCorpseSalvageFn
+	rollCorpseSalvageFn = fn
+	t.Cleanup(func() { rollCorpseSalvageFn = prev })
+}
+
+// TestSalvageCorpse_StampsMaterialQualityByMarginAndTier verifies that
+// salvageCorpse stamps Poor/Standard/Fine from each unit's resolved contest
+// margin on MaterialTier > 0 materials and leaves MaterialTier == 0 items at
+// QualityStandard.
+func TestSalvageCorpse_StampsMaterialQualityByMarginAndTier(t *testing.T) {
+	pinRefineBalanceForTest(t)
+
+	const (
+		mobId       = 88901
+		hideItemId  = 77501
+		meatItemId  = 77502
+		sinewItemId = 77503
+		scrapItemId = 77504
+	)
+	wolf := &mobs.Mob{}
+	wolf.Character.Name = "Timber Wolf"
+	wolf.Groups = []string{"animal"}
+	cleanupMobs := mobs.SeedMobsForTest(map[int]*mobs.Mob{mobId: wolf}, map[int]*mobs.Mob{})
+	defer cleanupMobs()
+
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		hideItemId: {
+			ItemId:       hideItemId,
+			Name:         "Raw Hide",
+			ComponentTag: "raw-hide",
+			IsComponent:  true,
+			MaterialTier: 1,
+			Value:        5,
+		},
+		sinewItemId: {
+			ItemId:       sinewItemId,
+			Name:         "Sinew",
+			ComponentTag: "sinew",
+			IsComponent:  true,
+			MaterialTier: 1,
+			Value:        5,
+		},
+		meatItemId: {
+			ItemId:       meatItemId,
+			Name:         "Raw Meat",
+			ComponentTag: "raw-meat",
+			IsComponent:  true,
+			MaterialTier: 1,
+			Value:        5,
+		},
+		scrapItemId: {
+			ItemId:       scrapItemId,
+			Name:         "Torn Trophy",
+			ComponentTag: "torn-trophy",
+			IsComponent:  false,
+			MaterialTier: 0,
+			Value:        5,
+		},
+	})
+	defer cleanupItems()
+
+	withStubCorpseSalvage(t, func(_ []items.SalvageReturn, _, _ float64) []crafting.SalvageRecoveredUnit {
+		return []crafting.SalvageRecoveredUnit{
+			{ItemTag: "raw-hide", NormMargin: 0.10},    // Poor
+			{ItemTag: "sinew", NormMargin: 0.50},       // Standard
+			{ItemTag: "raw-meat", NormMargin: 0.95},    // Fine
+			{ItemTag: "torn-trophy", NormMargin: 0.95}, // MaterialTier == 0 -> stays Standard
+		}
+	})
+
+	room := newSalvageTestRoom(t, 9460)
+	room.Lamp = rooms.LampPtr(60)
+	corpse := rooms.Corpse{MobId: mobId, RoundCreated: 10, Serial: 42}
+	corpse.Character.Name = "Timber Wolf"
+	room.Corpses = append(room.Corpses, corpse)
+
+	actor := newSalvageFakeActor(t, "CorpseSalvager", room, true, 0)
+	res := Salvage(actor, SalvageOptions{
+		TargetCorpse:       true,
+		TargetCorpseSerial: 42,
+	})
+
+	if !res.Succeeded {
+		t.Fatalf("expected Succeeded=true, got Reason=%q", res.Reason)
+	}
+
+	gotQuality := make(map[int]items.MaterialQuality)
+	for _, pool := range CarriedMaterialPools(actor.char) {
+		for _, it := range *pool {
+			gotQuality[it.ItemId] = it.MaterialQuality
+		}
+	}
+
+	if gotQuality[hideItemId] != items.QualityPoor {
+		t.Errorf("raw-hide quality = %v, want QualityPoor", gotQuality[hideItemId])
+	}
+	if gotQuality[sinewItemId] != items.QualityStandard {
+		t.Errorf("sinew quality = %v, want QualityStandard", gotQuality[sinewItemId])
+	}
+	if gotQuality[meatItemId] != items.QualityFine {
+		t.Errorf("raw-meat quality = %v, want QualityFine", gotQuality[meatItemId])
+	}
+	if gotQuality[scrapItemId] != items.QualityStandard {
+		t.Errorf("MaterialTier==0 item quality = %v, want QualityStandard", gotQuality[scrapItemId])
+	}
+
+	joined := strings.Join(actor.sent, "\n")
+	if !strings.Contains(joined, "Poor Raw Hide") {
+		t.Errorf("player recovery line %q should contain Poor Raw Hide", joined)
+	}
+	if !strings.Contains(joined, "Fine Raw Meat") {
+		t.Errorf("player recovery line %q should contain Fine Raw Meat", joined)
+	}
+}
+
+// TestSalvageItem_LeavesMaterialQualityStandard verifies that item salvage
+// (through shared storeRecovered) never stamps non-Standard MaterialQuality
+// onto recovered materials even on a massive contest win.
+func TestSalvageItem_LeavesMaterialQualityStandard(t *testing.T) {
+	pinRefineBalanceForTest(t)
+	cfg := configs.GetConfig()
+	cfg.Balance.CraftBaseDifficulty = 10
+	cfg.Balance.CraftSkillMinWeight = 0
+	configs.SetConfigForTest(t, cfg)
+
+	const (
+		craftedItemId = 77510
+		ingotItemId   = 77511
+	)
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		craftedItemId: {
+			ItemId:         craftedItemId,
+			Name:           "Test Dagger",
+			SalvageReturns: []items.SalvageReturn{{ItemTag: "test-ingot", Quantity: 2}},
+		},
+		ingotItemId: {
+			ItemId:       ingotItemId,
+			Name:         "Iron Ingot",
+			ComponentTag: "test-ingot",
+			IsComponent:  true,
+			MaterialTier: 1,
+			Value:        5,
+		},
+	})
+	defer cleanupItems()
+
+	room := newSalvageTestRoom(t, 9461)
+	room.Lamp = rooms.LampPtr(60)
+	actor := newSalvageFakeActor(t, "ItemSalvager", room, true, 0)
+	actor.char.Stats.Perception.Value = 5000    // GetStatValue reads Value
+	actor.char.Stats.Perception.ValueAdj = 5000 // guarantee huge positive contest margin
+
+	target := items.New(craftedItemId)
+	actor.char.StoreItem(target)
+
+	res := Salvage(actor, SalvageOptions{TargetItemUuid: target.UUID.String()})
+	if !res.Succeeded {
+		t.Fatalf("expected Succeeded=true, got Reason=%q", res.Reason)
+	}
+	if len(res.MaterialIds) == 0 {
+		t.Fatal("expected at least 1 recovered material on huge margin win")
+	}
+
+	recoveredCount := 0
+	for _, pool := range CarriedMaterialPools(actor.char) {
+		for _, it := range *pool {
+			if it.ItemId == ingotItemId {
+				recoveredCount++
+				if it.MaterialQuality != items.QualityStandard {
+					t.Errorf("item salvage stamped MaterialQuality=%v, want QualityStandard", it.MaterialQuality)
+				}
+			}
+		}
+	}
+	if recoveredCount == 0 {
+		t.Fatal("expected recovered Iron Ingot in inventory")
 	}
 }

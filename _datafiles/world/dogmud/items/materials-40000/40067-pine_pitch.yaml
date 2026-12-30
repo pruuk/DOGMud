@@ -11,10 +11,12 @@ type: object
 subtype: mundane
 component_tag: pine-pitch
 weight: 0.2
-value: 35
+value: 10
 rarity_tier: 30
 is_component: true
 vendor_categories:
 - alchemy
 - blacksmithing
 material_tier: 2
+material_categories:
+- binding_agent

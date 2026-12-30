@@ -80,7 +80,7 @@ Per `AGENTS.md` ("Split big work into separate plans and PRs up front when it sp
        1. **Carried-vs-storage precedence:** Always attempts a whole-recipe match using carried pools alone (`component bag -> backpack`) first; only falls back to appending `storage` (respecting `RequireOwnComponents`) when carried pools cannot satisfy the full recipe. Never pulls from storage when carried items can satisfy the recipe.
        2. **Exact-tag priority & constrained-first ordering:** Expands ingredient slots into unit slots ordered by `ItemTag` slots first, then `MaterialCategory` slots ordered by fewest matching candidates (MRV heuristic).
        3. **Bounded backtracking:** Uses recursive slot assignment with a hard search step cap (e.g., `maxBacktrackSteps = 4096`) and candidate ordering via `items.CompareCheapestMaterial` so multi-category items never starve valid recipes and adversarial inventories cannot cause exponential blowup.
-       4. **Runtime per-recipe Unique cap:** At most **1** `MaterialTier == 6` item total per recipe across and within all slots (`ItemTag` and `MaterialCategory`).
+       4. **Runtime per-recipe Unique cap:** At most **1** unit of each distinct `MaterialTier == 6` `ItemId` per recipe across and within all slots (`ItemTag` and `MaterialCategory`), matching `outcome.go:ValidateConsumedUniqueMaterials` and multi-capstone masterwork recipes (`assemble-wayfarers-pack`, `assemble-the-blackrazor`).
      - Red tests:
        - `Poor` consumed before `Standard` before `Fine` (cheapest-first via `CompareCheapestMaterial`).
        - Exact `ItemTag` slot takes priority over broader `MaterialCategory` slot when an item matches both.
@@ -205,7 +205,7 @@ Per `AGENTS.md` ("Split big work into separate plans and PRs up front when it sp
 3. **Green (Minimal Implementation)**
    - Run `python tools/id_inventory.py` to allocate 4 unused IDs in `materials-40000/` for `iron-ore` (→ `40001`), `raw-hide` (→ `40002`), `raw-flax` (→ `40007`), and `rough-timber` (→ `40003`).
    - Standardize all `is_component: true` files in `materials-40000/`:
-     - Re-tier and reprice onto the 6 tiers; keep `40198–40204` and Crash Site non-boss relics `40169–40173` at T5 (`400–600g`); place boss-only capstones (`40190–40197`, `40205–40207`, and `40166`/`40174`/`40175` only after verifying `quantity == 1` in all recipes and `0` shops/non-boss mobs) at T6 (`4000–6000g`).
+     - Re-tier and reprice onto the 6 tiers; keep `40198–40204`, Crash Site non-boss relics `40169–40173`, and `40205 Scab-Chitin Plate` (intentionally kept at T5 `500g` because it drops from non-boss `9568 A Pale Creeper`, preserving the T6 boss-only invariant) at T5 (`400–600g`); place boss-only capstones (`40190–40197`, `40206–40207`, and `40166`/`40174`/`40175` only after verifying `quantity == 1` in all recipes and `0` shops/non-boss mobs) at T6 (`4000–6000g`).
      - Author `material_categories:` and `stat_biases:` on all crafting materials (quote any description containing `: `; filename matches `name:`).
      - Audit and wire safe `refines_to:` links on the 7 existing raw materials (`40069`, `40059`, `40052`, `40070`, `40055`, `40049`, `40025`) only where single-hop, same-tier, and non-stranding to legacy `ComponentTag` recipes.
      - Remediate any T6 shop/non-boss mob drop violations surfaced by Guard #5.

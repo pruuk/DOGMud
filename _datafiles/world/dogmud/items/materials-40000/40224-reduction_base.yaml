@@ -15,7 +15,12 @@ type: object
 subtype: mundane
 component_tag: reduction-base
 weight: 0.3
-value: 420
+value: 440
 rarity_tier: 78
 is_component: true
-material_tier: 1
+material_tier: 5
+material_categories:
+- comp_stock
+stat_biases:
+  manifestation: 1.4
+  vitality: 1.4

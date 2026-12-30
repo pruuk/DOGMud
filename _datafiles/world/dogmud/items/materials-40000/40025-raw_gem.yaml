@@ -14,3 +14,9 @@ is_component: true
 vendor_categories:
 - jewelcrafting
 material_tier: 3
+material_categories:
+- raw_gem
+stat_biases:
+  damage_mult_both: 1.2
+  spellcasting: 1.3
+  willpower: 1.4

@@ -268,10 +268,12 @@ cleanly onto the new catalog.
     - **T3 Good:** `20–30g` (`25g ± 5g`)
     - **T4 Rare:** `75–125g` (`100g ± 25g`)
     - **T5 Very Rare:** `400–600g` (`500g ± 100g`) — includes ultra-rare
-      zone/storm forageables `40198–40204` (`500g`) and Crash Site non-boss
-      relics (`40169–40173`)
+      zone/storm forageables `40198–40204` (`500g`), Crash Site non-boss
+      relics (`40169–40173`), and `40205 Scab-Chitin Plate` (`500g`, kept at T5
+      intentionally because it drops from non-boss `9568 A Pale Creeper`,
+      preserving the T6 boss-only invariant)
     - **T6 Unique:** `4000–6000g` (`5000g ± 1000g`) — strictly boss-only
-      capstone drops (`40190–40197`, `40205–40207`, and `40166/40174/40175`
+      capstone drops (`40190–40197`, `40206–40207`, and `40166/40174/40175`
       only where verified `quantity == 1` in all recipes and `0` shops/non-boss
       mobs).
   - Assign validated `material_categories:` and `stat_biases:` to every

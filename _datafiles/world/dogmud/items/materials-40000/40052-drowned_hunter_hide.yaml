@@ -9,5 +9,11 @@ is_component: true
 vendor_categories:
 - tailoring
 weight: 0.5
-value: 40
+value: 28
 material_tier: 3
+material_categories:
+- raw_hide
+stat_biases:
+  dexterity: 1.4
+  physical_mitigation: 1.3
+  skullduggery: 1.2

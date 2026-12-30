@@ -7,10 +7,16 @@ type: object
 subtype: mundane
 component_tag: steel-ingot
 weight: 0.1
-value: 8
+value: 10
 rarity_tier: 40
 is_component: true
 vendor_categories:
 - blacksmithing
 - jewelcrafting
 material_tier: 2
+material_categories:
+- refined_metal
+stat_biases:
+  damage_mult_phys: 1.4
+  physical_mitigation: 1.4
+  weapon-combat: 1.2

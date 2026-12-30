@@ -2715,7 +2715,7 @@ the rest are ordinary verbs.
 | Room roster | `roster.go` (`RenderRoster`: the "Also here:" line from `descriptions/who`, wrapped to the reader's width because neither of its categories is pipeline-wrapped; `look` and a search's find both send it; `RenderGround` does the same for the "On the Ground:" list from `descriptions/ontheground`, and a guard test keeps every ground send on it) |
 | Stealth / perception | `sneak.go`, `shadow.go`, `search.go`, `search_bauble.go` (roll and delayed delivery), `search_feature.go` (`search <feature>`), `scan.go`, `track.go`, `steal.go`, `steal_pocket.go` (a player's pickpocket pause and bauble) |
 | Items & economy | `get.go` (`GetItemFromFloor` refuses a household's bauble (`BaubleBelongsTo`) with `ErrHouseholdBauble`, the item found and nothing moved, for every taker: a player's `get`, a mob's, a companion's, a scavenger's (owner ruling 2026-09-29); its gates sit in one early-return block), `drop.go`, `give.go`, `transfer.go`, `buy.go`, `sell.go`, `sell_quote.go` (`QuoteSale`, `SaleMerchant`: the one quote sell, offer and appraise share), `sell_bauble.go`, `stolen_bauble.go` (heat, recognition, returns), `remove_equip.go`, `shop_sight.go`, `drink.go`, `food.go` |
-| Trades | `craft.go`, `salvage.go`, `forage.go`, `plant.go`, `defuse.go` |
+| Trades | `craft.go`, `refine.go`, `salvage.go`, `forage.go`, `plant.go`, `defuse.go` |
 | Movement & state | `go.go`, `sleep.go`, `sit.go` (sit / rest and standing from a seat, #637), `consider.go`, `map_visit.go` (`MarkRoomMappedIfSeen`: puts a room on the fog-of-war map by its template id only when the character makes anything out there; a room walked in the dark stays off until seen, #252 ruling R5; returns true only when the room was newly mapped; `usercommands.Go` and gmcp's `SightBandChanged` handler call it) |
 | Social | `say.go`, `emote.go`, `emote_aliases.go` |
 | Divergences | `divergences.go`: deliberate departures from upstream behaviour, and the command parity allowlists: `AuditCommandParity` logs every command only players or only mobs have that is not allowlisted with its reason, and returns those gaps; `internal/guards/command_parity_guard_test.go` holds the real registries (modules included) to exactly one, `throw`, kept as the reminder that a mob throw is owed (owner 2026-11-07) |
@@ -2733,3 +2733,19 @@ household bauble, and the player command names a fixture as fixed in place
 before it gets there, but only to one who can see the floor
 (`TooDarkToGet`). `TargetAsleep` is also the predicate the item condition
 `holder_asleep` reads (owner ruling R2).
+
+## Gathering quality & refining (`forage.go`, `salvage.go`, `refine.go`, CE-3)
+
+- `Forage` (`forage.go`) stamps `MaterialQuality` via
+  `crafting.RollMaterialQuality(crafting.NormalizeContestMargin(coreResult.ContestResult), items.QualityStandard, false)`
+  on found items with `MaterialTier > 0` before rendering `DisplayName()` and
+  acquiring; `MaterialTier == 0` items stay `QualityStandard`.
+- `salvageCorpse` (`salvage.go`) calls `crafting.RollSalvageReturnsWithMargins`
+  and mints/stores corpse returns through `storeCorpseRecovered`, stamping
+  `MaterialQuality` from each unit's resolved contest margin when
+  `MaterialTier > 0`. Shared `storeRecovered` (used by `salvageItem`) stays
+  quality-agnostic so item salvage always yields `QualityStandard`.
+- `Refine`, `ListRefinableMaterials`, `RefineDifficulty`, and
+  `CarriedMaterialPools` (`refine.go`) refine one unit of carried raw material
+  (`RefinesTo > 0`) at any crafting station (`StationSatisfied`, including
+  Walking Chrysalis) under clear sight (`TooDarkToCraft`).

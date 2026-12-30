@@ -15,7 +15,12 @@ type: object
 subtype: mundane
 component_tag: resonance-lacquer
 weight: 0.3
-value: 550
+value: 480
 rarity_tier: 78
 is_component: true
-material_tier: 3
+material_tier: 5
+material_categories:
+- comp_infusion
+stat_biases:
+  conviction_mitigation: 1.4
+  rhetoric: 1.4

@@ -58,6 +58,14 @@ package main.
   `exit_name_length_guard_test.go` walks the shipped rooms and mutators and
   fails on a named exit longer than `exit.MaxNameLetters` (owner ruling 18,
   2026-11-26: every exit name fits a deck button; compass words exempt).
+  `material_catalog_guard_test.go` (CE-3 Stage 4) enforces the 6-tier crafting
+  material catalog contract across `_datafiles/world/dogmud/items/materials-40000/`:
+  `items.ValidateMaterialCatalog` metadata validity, tier value bands (`T1: 4-7g`
+  through `T6: 4000-6000g`), `MaterialCategories` and non-utilitarian `StatBiases`
+  completeness, strictly monotonic `Poor < Standard < Fine` `EffectiveValue()`,
+  T6 Unique boss-only / non-shop / non-forage / max-qty-1 exclusivity, T1 raw
+  material (`iron-ore`, `raw-hide`, `raw-flax`, `rough-timber`) pool reachability,
+  and 100% legacy `ComponentTag` recipe satisfiability.
 - **Goldens.** Record a rendered or computed output and compare it byte for
   byte: the lighting goldens (`lighting_*_golden_test.go`),
   `wrap_live_render_golden_test.go`, `m2_routing_guard_test.go`, and the

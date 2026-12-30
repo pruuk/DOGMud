@@ -1427,6 +1427,9 @@ var narrationViewpointRegistry = map[string]narrationEntry{
 	`usercommands/appraise.go|<ansi fg="mobname">%s</ansi> turns <ansi fg="itemname">%s</ansi> over in their h`: {verdictCorrect, true, false, true, "a merchant's free appraisal of a bauble: the merchant is a mob and the target an item, same as the audited paid appraisal; the room is told via room.SendTextVisual."},
 	`usercommands/sell.go|You sell %d items for <ansi fg="gold">%s gold</ansi>.`:                                {verdictCorrect, true, false, true, "selling several different things at once (every bauble has its own name): the mixed-sale sibling of the two audited sell rows; the merchant is a mob."},
 	"usercommands/whisper.go|messaging.CategoryWhisper, messaging.WrapAnsi(whisperMsg, toUser.WrapWidth())":     {verdictCorrect, true, true, false, "a whisper; the recipient is the actee, deliberately private with no room broadcast, same as reply.go."},
+	// CE-3 raw material refining (internal/usercommands/refine.go): solo crafting action on an inanimate material, room observers notified via room.SendTextVisualHidingNames; no actee.
+	`usercommands/refine.go|<ansi fg="green">You refine %s into %s<ansi fg="itemname">%s</ansi>.</ansi>`:  {verdictCorrect, true, false, true, "refining a raw material into finished stock: target is an inanimate item, room observers notified via room.SendTextVisualHidingNames; no actee."},
+	`usercommands/refine.go|<ansi fg="red">Your attempt to refine %s fails, ruining the material.</ansi>`: {verdictCorrect, true, false, true, "failed refine ruining a raw material: target is an inanimate item, room observers notified via room.SendTextVisualHidingNames; no actee."},
 }
 
 // TestNarrationSitesMatchViewpointAudit fails when this guard's own AST walk

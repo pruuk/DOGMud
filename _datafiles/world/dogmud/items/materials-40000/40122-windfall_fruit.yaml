@@ -8,9 +8,14 @@ type: object
 subtype: mundane
 component_tag: windfall-fruit
 weight: 0.3
-value: 4
+value: 5
 rarity_tier: 40
 is_component: true
 vendor_categories:
 - cooking
 material_tier: 1
+material_categories:
+- raw_produce
+stat_biases:
+  dexterity: 1.2
+  vitality: 1.2

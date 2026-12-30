@@ -8,9 +8,14 @@ type: object
 subtype: mundane
 component_tag: river-eel
 weight: 0.3
-value: 7
+value: 10
 rarity_tier: 40
 is_component: true
 vendor_categories:
 - cooking
 material_tier: 2
+material_categories:
+- prepared_food
+stat_biases:
+  dexterity: 1.3
+  vitality: 1.2

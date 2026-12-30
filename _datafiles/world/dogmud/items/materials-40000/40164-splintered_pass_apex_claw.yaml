@@ -13,10 +13,16 @@ description: >
 type: object
 subtype: mundane
 weight: 0.5
-value: 210
+value: 450
 rarity_tier: 80
 is_component: true
 component_tag: apex-claw
 vendor_categories:
 - jewelcrafting
 material_tier: 5
+material_categories:
+- raw_reagent
+stat_biases:
+  damage_mult_phys: 1.5
+  strength: 1.4
+  weapon-combat: 1.4

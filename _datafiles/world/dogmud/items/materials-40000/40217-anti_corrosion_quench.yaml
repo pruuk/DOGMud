@@ -15,7 +15,12 @@ type: object
 subtype: mundane
 component_tag: anti-corrosion-quench
 weight: 0.4
-value: 480
+value: 460
 rarity_tier: 78
 is_component: true
-material_tier: 2
+material_tier: 5
+material_categories:
+- comp_infusion
+stat_biases:
+  magical_mitigation: 1.4
+  physical_mitigation: 1.4

@@ -8,9 +8,14 @@ type: object
 subtype: mundane
 component_tag: hard-cheese
 weight: 0.4
-value: 6
+value: 9
 rarity_tier: 40
 is_component: true
 vendor_categories:
 - cooking
 material_tier: 2
+material_categories:
+- prepared_food
+stat_biases:
+  strength: 1.2
+  vitality: 1.3

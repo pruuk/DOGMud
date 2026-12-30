@@ -12,3 +12,8 @@ is_component: true
 vendor_categories:
 - tailoring
 material_tier: 1
+material_categories:
+- woven_cloth
+stat_biases:
+  magical_mitigation: 1.2
+  willpower: 1.3

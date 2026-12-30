@@ -27,15 +27,15 @@ var ForageDifficulty = map[string]float64{
 // ForageYields maps biome IDs to lists of item IDs that can be found.
 // Duplicate entries increase the probability of that item appearing.
 var ForageYields = map[string][]int{
-	"forest":    {40004, 40004, 40005, 40005, 40049, 40049, 40067, 40063, 40066},        // 40067 pine pitch (tapped from forest pines, e.g. Fernway South); +40063 shadowcap, +40066 blood-moss (cooking chunk)
-	"land":      {40004, 40005, 40049, 40047, 40121, 40122, 40151},                      // +40121 wild grapes, +40122 windfall fruit (warm-country produce, e.g. Amber Valley); +40151 gleaned grain (dry wheat plateau, e.g. East Road); NOTE: wild plums (40150) are deliberately farmland-only (moister hedgerow, not dry plateau)
-	"farmland":  {40004, 40004, 40005, 40007, 40121, 40121, 40122, 40122, 40150, 40151}, // cultivated land yields more orchard/vine produce; +40150 wild plums, +40151 gleaned grain (East Road wheat country)
+	"forest":    {40004, 40004, 40005, 40005, 40049, 40049, 40067, 40063, 40066, 40082, 40082},        // 40067 pine pitch; +40063 shadowcap, +40066 blood-moss; +40082 rough timber (T1 raw wood)
+	"land":      {40004, 40005, 40049, 40047, 40121, 40122, 40151, 40081, 40082},                      // +40121 wild grapes, +40122 windfall fruit; +40151 gleaned grain; +40081 raw flax, +40082 rough timber
+	"farmland":  {40004, 40004, 40005, 40007, 40121, 40121, 40122, 40122, 40150, 40151, 40081, 40081}, // cultivated land yields orchard/vine produce + 40081 raw flax (T1 raw fiber)
 	"swamp":     {40005, 40005, 40004, 40055, 40055, 40056, 40057, 40057},
-	"shore":     {40004, 40058},
-	"water":     {40058, 40058, 40058, 40058, 40058, 40059, 40123, 40124}, // +40123 watercress, +40124 freshwater mussels (river country, e.g. River Road)
-	"mountains": {40001, 40004, 40005, 40020, 40024, 40025, 40069, 40069}, // +40069 basalt-iron ore (foraged from the scablands basalt, e.g. the Pothole Coulee Forge-spoke talus slope)
-	"cliffs":    {40005, 40020, 40024},
-	"cave":      {40001, 40001, 40020, 40020, 40005, 40024, 40025, 40026, 40027, 40029, 40011}, // 40011 hive fragment (crystallized hive matter, e.g. Ironwind Steppe caves)
+	"shore":     {40004, 40058, 40081},
+	"water":     {40058, 40058, 40058, 40058, 40058, 40059, 40123, 40124},               // +40123 watercress, +40124 freshwater mussels (river country, e.g. River Road)
+	"mountains": {40001, 40004, 40005, 40020, 40024, 40025, 40069, 40069, 40079, 40079}, // +40069 basalt-iron ore; +40079 iron ore (T1 raw ore)
+	"cliffs":    {40005, 40020, 40024, 40079},
+	"cave":      {40001, 40001, 40020, 40020, 40005, 40024, 40025, 40026, 40027, 40029, 40011, 40079, 40079}, // 40011 hive fragment; +40079 iron ore (T1 raw ore)
 }
 
 // NightForageYields are appended to the yield table when it's night.

@@ -9,9 +9,15 @@ type: object
 subtype: mundane
 component_tag: venom-sac
 weight: 0.1
-value: 12
+value: 25
 rarity_tier: 40
 is_component: true
 vendor_categories:
 - alchemy
 material_tier: 3
+material_categories:
+- raw_reagent
+stat_biases:
+  damage_mult_phys: 1.3
+  dexterity: 1.3
+  skullduggery: 1.4

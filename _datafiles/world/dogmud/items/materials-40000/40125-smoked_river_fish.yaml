@@ -7,9 +7,14 @@ type: object
 subtype: mundane
 component_tag: river-fish
 weight: 0.3
-value: 6
+value: 10
 rarity_tier: 40
 is_component: true
 vendor_categories:
 - cooking
 material_tier: 2
+material_categories:
+- prepared_food
+stat_biases:
+  perception: 1.2
+  vitality: 1.3

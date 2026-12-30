@@ -16,7 +16,13 @@ type: object
 subtype: mundane
 component_tag: ironwood-thorn-heart
 weight: 0.4
-value: 1200
+value: 480
 rarity_tier: 82
 is_component: true
-material_tier: 4
+material_tier: 5
+material_categories:
+- raw_wood
+stat_biases:
+  physical_mitigation: 1.5
+  strength: 1.4
+  vitality: 1.4

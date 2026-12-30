@@ -15,8 +15,14 @@ type: object
 subtype: mundane
 component_tag: warden-chassis-loom
 weight: 0.5
-value: 650
+value: 5000
 rarity_tier: 82
 is_component: true
 restricted: true
-material_tier: 5
+material_tier: 6
+material_categories:
+- refined_metal
+stat_biases:
+  dexterity: 1.5
+  physical_mitigation: 1.5
+  vitality: 1.5

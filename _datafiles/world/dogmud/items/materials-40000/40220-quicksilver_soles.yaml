@@ -15,7 +15,12 @@ type: object
 subtype: mundane
 component_tag: quicksilver-soles
 weight: 0.3
-value: 600
+value: 500
 rarity_tier: 78
 is_component: true
-material_tier: 3
+material_tier: 5
+material_categories:
+- comp_panel
+stat_biases:
+  dexterity: 1.5
+  skullduggery: 1.4

@@ -8,9 +8,11 @@ type: object
 subtype: mundane
 component_tag: tarred-line
 weight: 0.5
-value: 6
+value: 9
 rarity_tier: 40
 is_component: true
 vendor_categories:
 - tailoring
 material_tier: 2
+material_categories:
+- binding_agent
