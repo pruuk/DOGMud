@@ -130,3 +130,64 @@ func CalcItemsGoldValue(list []items.Item) int {
 	}
 	return total
 }
+
+// IsSalvageableCraftedItem reports whether it carries staged crafted
+// provenance with recorded inputs that can be decomposed by the unified
+// salvage core.
+func IsSalvageableCraftedItem(it items.Item) bool {
+	return it.CraftedData != nil && len(it.CraftedData.Inputs) > 0
+}
+
+// maxCraftInputMaterialTier recursively finds the highest MaterialTier among
+// recorded inputs and their nested SubInputs.
+func maxCraftInputMaterialTier(records []items.CraftInputRecord) int {
+	best := 0
+	for _, rec := range records {
+		if spec := items.GetItemSpec(rec.ItemId); spec != nil && spec.MaterialTier > best {
+			best = spec.MaterialTier
+		}
+		if len(rec.SubInputs) > 0 {
+			if sub := maxCraftInputMaterialTier(rec.SubInputs); sub > best {
+				best = sub
+			}
+		}
+	}
+	return best
+}
+
+// SalvageDifficultyForItem resolves the salvage contest difficulty for it. For
+// staged crafted items with recorded inputs, it uses the highest MaterialTier
+// found recursively across CraftedData.Inputs and SubInputs so salvage
+// difficulty matches craft difficulty. For legacy items without CraftedData it
+// uses the neutral 1.0 tier multiplier. Falls back to FallbackSalvageDifficulty
+// when no recipe produces the item.
+func SalvageDifficultyForItem(it items.Item) float64 {
+	mult := 1.0
+	if it.CraftedData != nil && len(it.CraftedData.Inputs) > 0 {
+		mult = items.MaterialTierMultiplier(maxCraftInputMaterialTier(it.CraftedData.Inputs))
+	}
+	if diff, ok := SalvageDifficulty(it.ItemId, mult); ok {
+		return diff
+	}
+	return FallbackSalvageDifficulty()
+}
+
+// SalvageTotalGoldValue returns the gold value used to compute salvage round
+// duration: 1 for a spoiled potion, max(it.EffectiveValue(), 1) for a staged
+// crafted item, or the legacy recipe / SalvageReturns gold sum.
+func SalvageTotalGoldValue(it items.Item, isSpoiledPotion bool) int {
+	if isSpoiledPotion {
+		return 1
+	}
+	if IsSalvageableCraftedItem(it) {
+		return max(it.EffectiveValue(), 1)
+	}
+	spec := it.GetSpec()
+	if recipe := GetRecipeByOutputItemId(spec.ItemId); recipe != nil {
+		return CalcIngredientGoldValue(recipe.Ingredients)
+	}
+	if len(spec.SalvageReturns) > 0 {
+		return CalcSalvageReturnGoldValue(spec.SalvageReturns)
+	}
+	return 0
+}

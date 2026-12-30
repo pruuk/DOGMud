@@ -1,5 +1,21 @@
 # DOGMud Patch Notes
 
+## 2026-12-30 (crafting: salvaging rework for crafted pieces and components)
+
+- Salvaging a multi-stage crafted piece now recovers surviving crafted
+  components with wear from salvage while keeping their name, maker mark,
+  material biases, and ingredient history so they can be reused in a new
+  assembly or broken down further into materials.
+- Crafted components can now be salvaged directly from your component bag as
+  well as your backpack, and the touch deck's Items menu now offers Salvage
+  on crafted components in the component bag while keeping plain raw
+  materials and non-crafted loot protected.
+- Manual salvaging and failed-craft auto-salvage now share the same recovery
+  rules: surviving raw and refined materials may keep their quality grade,
+  step down a grade, or be ruined beyond use.
+- Spoiled or declining potions, corpse salvaging, quest gear, and legacy
+  crafted items continue to work as before.
+
 ## 2026-12-30 (crafting: generic stations, material tiers, quality grades, and refining)
 
 - All crafting stations now work generically for any recipe that requires a

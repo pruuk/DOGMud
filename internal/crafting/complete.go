@@ -133,7 +133,9 @@ func minPositiveBottleMultiplier(consumed []items.Item) float64 {
 }
 
 // buildCraftInputRecords snapshots consumed items into CraftInputRecord entries
-// for CraftedMeta.Inputs provenance and downstream nested bias aggregation.
+// for CraftedMeta.Inputs provenance, multi-hop salvaging, and downstream nested
+// bias aggregation. Nested SubInputs are bounded so total SubInputs nesting
+// never exceeds items.MaxCraftInputDepth.
 func buildCraftInputRecords(consumed []items.Item) []items.CraftInputRecord {
 	if len(consumed) == 0 {
 		return nil
@@ -141,10 +143,21 @@ func buildCraftInputRecords(consumed []items.Item) []items.CraftInputRecord {
 	records := make([]items.CraftInputRecord, 0, len(consumed))
 	for _, it := range consumed {
 		spec := it.GetSpec()
-		wasSalvaged := it.CraftedData != nil && it.CraftedData.WasSalvaged
-		var biases map[string]float64
-		if it.CraftedData != nil && len(it.CraftedData.Inputs) > 0 {
-			biases = AggregateStatBiases([]items.Item{it})
+		var (
+			craftStage  string
+			wasSalvaged bool
+			subInputs   []items.CraftInputRecord
+			biases      map[string]float64
+		)
+		if it.CraftedData != nil {
+			craftStage = it.CraftedData.CraftStage
+			wasSalvaged = it.CraftedData.WasSalvaged
+			if len(it.CraftedData.Inputs) > 0 {
+				subInputs = items.CloneCraftInputRecords(it.CraftedData.Inputs, items.MaxCraftInputDepth-1)
+				biases = AggregateStatBiases([]items.Item{it})
+			} else if len(spec.StatBiases) > 0 {
+				biases = maps.Clone(spec.StatBiases)
+			}
 		} else if len(spec.StatBiases) > 0 {
 			biases = maps.Clone(spec.StatBiases)
 		}
@@ -152,11 +165,14 @@ func buildCraftInputRecords(consumed []items.Item) []items.CraftInputRecord {
 			ItemId:       it.ItemId,
 			Name:         spec.Name,
 			ComponentTag: spec.ComponentTag,
+			CraftStage:   craftStage,
+			MakerName:    it.MakerName,
 			Quality:      it.MaterialQuality,
 			Value:        it.EffectiveValue(),
 			Quantity:     1,
 			StatBiases:   biases,
 			WasSalvaged:  wasSalvaged,
+			SubInputs:    subInputs,
 		})
 	}
 	return records

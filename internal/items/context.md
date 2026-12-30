@@ -1752,9 +1752,14 @@ sweep (`internal/baubles/sweep.go`) reads every live item through them.
   read `EffectiveValue()`.
 - **`CraftedMeta` & `CraftInputRecord`** (`crafted_meta.go`,
   `Item.CraftedData`): provenance and salvage-wear metadata (`CraftStage`,
-  `RollMultiplier`, `BatchSize`, `WasSalvaged`, `UsedSalvagedParts`, `Inputs`)
-  with deep-copy `Clone()`. Live gold value always lives on `Spec.Value`, never
-  duplicated on `CraftedMeta`.
+  `RollMultiplier`, `BatchSize`, `WasSalvaged`, `UsedSalvagedParts`, `Inputs`).
+  `CraftInputRecord` carries `ItemId`, `Name`, `ComponentTag`, `CraftStage`,
+  `MakerName`, `Quality`, `Value`, `Quantity`, `StatBiases`, `WasSalvaged`, and
+  nested `SubInputs`. `CloneCraftInputRecords(in, maxDepth)` is the single
+  owner of deep-copying `StatBiases` and recursively cloning `SubInputs` up to
+  `MaxCraftInputDepth` (`2`, supporting 3-stage provenance while bounding YAML
+  size); `CraftedMeta.Clone()` delegates to it. Live gold value always lives on
+  `Spec.Value`, never duplicated on `CraftedMeta`.
 - **Stacking & `SplitCopy()` (`stack_identity.go`):**
   - `SplitCopy()` deep-copies `CraftedData` via `Clone()`.
   - `stackIdentity()` encodes `CraftedData` by canonical value, and when

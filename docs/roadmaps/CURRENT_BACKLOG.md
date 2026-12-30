@@ -49,8 +49,8 @@ Source: [Crafting & Economy Unification Roadmap](CRAFTING_ECONOMY_UNIFICATION_RO
 12 slices tracked under Epic #1126: Foundation (`CE-1` #1127 through `CE-5` #1131),
 per-discipline reworks (`CE-6` #1132 Blacksmithing through `CE-11` #1137 Enchanting),
 and final cross-discipline parity & Monte Carlo economy simulation (`CE-12` #1138).
-- Shipped: **CE-1 (#1127, PR #1140)**, **CE-2 (#1128, PR #1141)**.
-- In Progress: **CE-3 (#1129) — Material tiers, categories, gathering quality grades, and gathering-skill refining** (PR 1 engine & migration in flight; PR 2 catalog & wiring next).
+- Shipped: **CE-1 (#1127, PR #1140)**, **CE-2 (#1128, PR #1141)**, **CE-3 (#1129, PRs #1143 & #1144)**, **CE-4 (#1130) — Salvaging rework (finished pieces to components to materials, unified failed-craft and manual salvage core, component-bag support)**.
+- Next: **CE-5 (#1131) — Dynamic crafted naming, salvaged-component wear, and maker's mark inspection**.
 
 ## Queued Arcs
 

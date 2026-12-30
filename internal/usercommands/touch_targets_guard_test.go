@@ -64,7 +64,7 @@ var knownHoldsBuilders = map[string]string{
 	`stillOffers`: `what showed the button still holds: the same party, the same member and foe (Assist), or still some follow or switch to turn`,
 	// Plan 3b-2c: Items.
 	`heldIn`:                  `a place the action reaches still holds a copy, found by that place's own finder (the worn handle or the pile ref)`,
-	`salvagesPile`:            `salvage still finds a copy where it takes from (Character.FindItem, the pack or the bandolier)`,
+	`salvagesPile`:            `salvage still finds a copy where it takes from (findSalvageItem and salvageableSourceFor: pack, bandolier, or crafted component in bag)`,
 	`throwsPile`:              `throw still finds a throwable copy, pack then bandolier (findThrowItem)`,
 	`holdsBackpackEquippable`: `out of combat and the backpack still holds an equippable item (Items > Equip all)`,
 }

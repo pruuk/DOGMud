@@ -443,3 +443,199 @@ func TestCE3GatheringAndRefiningKnobs_DefaultsAndValidation(t *testing.T) {
 		}
 	})
 }
+
+func TestCE4SalvageMaterialChances_PresentInShippedConfig(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "_datafiles", "config.yaml"))
+	if err != nil {
+		t.Fatalf("read shipped config.yaml: %v", err)
+	}
+	balMap := shippedBalanceYAMLMap(t, data)
+
+	rawExpected := []struct {
+		key  string
+		want float64
+	}{
+		{"SalvageMaterialRetainChance", 0.50},
+		{"SalvageMaterialDowngradeChance", 0.25},
+		{"SalvageMaterialBrickChance", 0.25},
+	}
+	for _, tc := range rawExpected {
+		rawVal, exists := balMap[tc.key]
+		if !exists {
+			t.Errorf("_datafiles/config.yaml Balance section is missing required CE-4 knob %s", tc.key)
+			continue
+		}
+		got, ok := rawYAMLFloat(rawVal)
+		if !ok || got != tc.want {
+			t.Errorf("_datafiles/config.yaml Balance.%s = %v, want %v", tc.key, rawVal, tc.want)
+		}
+	}
+
+	shipped, err := loadConfig(data)
+	if err != nil {
+		t.Fatalf("decode shipped config.yaml: %v", err)
+	}
+	if float64(shipped.Balance.SalvageMaterialRetainChance) != 0.50 {
+		t.Errorf("shipped SalvageMaterialRetainChance = %v, want 0.50", shipped.Balance.SalvageMaterialRetainChance)
+	}
+	if float64(shipped.Balance.SalvageMaterialDowngradeChance) != 0.25 {
+		t.Errorf("shipped SalvageMaterialDowngradeChance = %v, want 0.25", shipped.Balance.SalvageMaterialDowngradeChance)
+	}
+	if float64(shipped.Balance.SalvageMaterialBrickChance) != 0.25 {
+		t.Errorf("shipped SalvageMaterialBrickChance = %v, want 0.25", shipped.Balance.SalvageMaterialBrickChance)
+	}
+	if bool(shipped.Logging.LogToFile) {
+		t.Errorf("shipped Logging.LogToFile = true, want false")
+	}
+	if err := ValidateSalvageMaterialChances(
+		float64(shipped.Balance.SalvageMaterialRetainChance),
+		float64(shipped.Balance.SalvageMaterialDowngradeChance),
+		float64(shipped.Balance.SalvageMaterialBrickChance),
+	); err != nil {
+		t.Errorf("shipped salvage material chances failed validation: %v", err)
+	}
+}
+
+func TestCE4SalvageMaterialChances_DefaultsAndValidation(t *testing.T) {
+	t.Run("all 3 unset sentinels default to 0.50 / 0.25 / 0.25", func(t *testing.T) {
+		cfg, err := loadConfig([]byte("Balance: {}\n"))
+		if err != nil {
+			t.Fatalf("loadConfig empty balance: %v", err)
+		}
+		if float64(cfg.Balance.SalvageMaterialRetainChance) != -1 ||
+			float64(cfg.Balance.SalvageMaterialDowngradeChance) != -1 ||
+			float64(cfg.Balance.SalvageMaterialBrickChance) != -1 {
+			t.Fatalf("expected -1 sentinels before Validate(), got (%v, %v, %v)",
+				cfg.Balance.SalvageMaterialRetainChance,
+				cfg.Balance.SalvageMaterialDowngradeChance,
+				cfg.Balance.SalvageMaterialBrickChance)
+		}
+		cfg.Validate()
+		if float64(cfg.Balance.SalvageMaterialRetainChance) != 0.50 ||
+			float64(cfg.Balance.SalvageMaterialDowngradeChance) != 0.25 ||
+			float64(cfg.Balance.SalvageMaterialBrickChance) != 0.25 {
+			t.Errorf("defaults = (%v, %v, %v), want (0.50, 0.25, 0.25)",
+				cfg.Balance.SalvageMaterialRetainChance,
+				cfg.Balance.SalvageMaterialDowngradeChance,
+				cfg.Balance.SalvageMaterialBrickChance)
+		}
+	})
+
+	t.Run("legal explicit-zero triples survive loadConfig and Validate", func(t *testing.T) {
+		cases := []struct {
+			name      string
+			yamlDoc   string
+			retain    float64
+			downgrade float64
+			brick     float64
+		}{
+			{
+				name: "1.0 / 0.0 / 0.0",
+				yamlDoc: "Balance:\n" +
+					"  SalvageMaterialRetainChance: 1.0\n" +
+					"  SalvageMaterialDowngradeChance: 0.0\n" +
+					"  SalvageMaterialBrickChance: 0.0\n",
+				retain: 1.0, downgrade: 0.0, brick: 0.0,
+			},
+			{
+				name: "0.50 / 0.50 / 0.0",
+				yamlDoc: "Balance:\n" +
+					"  SalvageMaterialRetainChance: 0.50\n" +
+					"  SalvageMaterialDowngradeChance: 0.50\n" +
+					"  SalvageMaterialBrickChance: 0.0\n",
+				retain: 0.50, downgrade: 0.50, brick: 0.0,
+			},
+			{
+				name: "0.0 / 0.0 / 1.0",
+				yamlDoc: "Balance:\n" +
+					"  SalvageMaterialRetainChance: 0.0\n" +
+					"  SalvageMaterialDowngradeChance: 0.0\n" +
+					"  SalvageMaterialBrickChance: 1.0\n",
+				retain: 0.0, downgrade: 0.0, brick: 1.0,
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				if err := ValidateSalvageMaterialChances(tc.retain, tc.downgrade, tc.brick); err != nil {
+					t.Errorf("ValidateSalvageMaterialChances(%v, %v, %v) = %v, want nil",
+						tc.retain, tc.downgrade, tc.brick, err)
+				}
+				cfg, err := loadConfig([]byte(tc.yamlDoc))
+				if err != nil {
+					t.Fatalf("loadConfig: %v", err)
+				}
+				cfg.Validate()
+				if float64(cfg.Balance.SalvageMaterialRetainChance) != tc.retain ||
+					float64(cfg.Balance.SalvageMaterialDowngradeChance) != tc.downgrade ||
+					float64(cfg.Balance.SalvageMaterialBrickChance) != tc.brick {
+					t.Errorf("got (%v, %v, %v), want (%v, %v, %v)",
+						cfg.Balance.SalvageMaterialRetainChance,
+						cfg.Balance.SalvageMaterialDowngradeChance,
+						cfg.Balance.SalvageMaterialBrickChance,
+						tc.retain, tc.downgrade, tc.brick)
+				}
+			})
+		}
+	})
+
+	t.Run("invalid triples are rejected and reset to defaults", func(t *testing.T) {
+		cases := []struct {
+			name      string
+			retain    float64
+			downgrade float64
+			brick     float64
+		}{
+			{"negative_retain", -0.1, 0.6, 0.5},
+			{"negative_downgrade", 0.6, -0.1, 0.5},
+			{"negative_brick", 0.6, 0.5, -0.1},
+			{"nan_retain", math.NaN(), 0.5, 0.5},
+			{"nan_downgrade", 0.5, math.NaN(), 0.5},
+			{"nan_brick", 0.5, 0.5, math.NaN()},
+			{"pos_inf", math.Inf(1), 0.0, 0.0},
+			{"neg_inf", math.Inf(-1), 0.5, 0.5},
+			{"partial_unset_sentinels", 0.50, -1, -1},
+			{"sum_over_1_0", 0.50, 0.30, 0.30},
+			{"sum_under_1_0", 0.40, 0.25, 0.25},
+			{"all_zero", 0.0, 0.0, 0.0},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				if err := ValidateSalvageMaterialChances(tc.retain, tc.downgrade, tc.brick); err == nil {
+					t.Errorf("ValidateSalvageMaterialChances(%v, %v, %v) = nil, want error",
+						tc.retain, tc.downgrade, tc.brick)
+				}
+				b := &Balance{
+					SalvageMaterialRetainChance:    ConfigFloat(tc.retain),
+					SalvageMaterialDowngradeChance: ConfigFloat(tc.downgrade),
+					SalvageMaterialBrickChance:     ConfigFloat(tc.brick),
+				}
+				b.Validate()
+				if float64(b.SalvageMaterialRetainChance) != 0.50 ||
+					float64(b.SalvageMaterialDowngradeChance) != 0.25 ||
+					float64(b.SalvageMaterialBrickChance) != 0.25 {
+					t.Errorf("invalid (%v, %v, %v) => (%v, %v, %v), want (0.50, 0.25, 0.25)",
+						tc.retain, tc.downgrade, tc.brick,
+						b.SalvageMaterialRetainChance,
+						b.SalvageMaterialDowngradeChance,
+						b.SalvageMaterialBrickChance)
+				}
+			})
+		}
+	})
+
+	t.Run("partial YAML unset resets to defaults", func(t *testing.T) {
+		cfg, err := loadConfig([]byte("Balance:\n  SalvageMaterialRetainChance: 0.50\n"))
+		if err != nil {
+			t.Fatalf("loadConfig: %v", err)
+		}
+		cfg.Validate()
+		if float64(cfg.Balance.SalvageMaterialRetainChance) != 0.50 ||
+			float64(cfg.Balance.SalvageMaterialDowngradeChance) != 0.25 ||
+			float64(cfg.Balance.SalvageMaterialBrickChance) != 0.25 {
+			t.Errorf("partial unset => (%v, %v, %v), want (0.50, 0.25, 0.25)",
+				cfg.Balance.SalvageMaterialRetainChance,
+				cfg.Balance.SalvageMaterialDowngradeChance,
+				cfg.Balance.SalvageMaterialBrickChance)
+		}
+	})
+}

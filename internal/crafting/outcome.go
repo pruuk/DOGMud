@@ -2,6 +2,7 @@ package crafting
 
 import (
 	"fmt"
+	"maps"
 	"math"
 
 	"github.com/GoMudEngine/GoMud/internal/configs"
@@ -138,53 +139,164 @@ func ValidateConsumedUniqueMaterials(consumed []items.Item) error {
 	return nil
 }
 
-// SalvageFailedCraft recovers surviving inputs from a failed staged craft
-// using the configured recovery cap, component value decay, and live RNG.
-func SalvageFailedCraft(consumed []items.Item, salvageScore, salvageDiff float64) []items.Item {
-	b := configs.GetBalanceConfig()
-	return SalvageFailedCraftWith(
-		consumed,
-		salvageScore,
-		salvageDiff,
-		dice.Float64,
-		float64(b.CraftFailSalvageRecoveryChance),
-		float64(b.CraftFailComponentValueDecay),
-	)
+// SalvageInputsParams configures the unified salvage core SalvageInputsWith.
+// The material brick probability is the implicit complement
+// (1 - MaterialRetainChance - MaterialDowngradeChance), validated at config load.
+type SalvageInputsParams struct {
+	SalvageScore            float64
+	SalvageDiff             float64
+	UseContest              bool
+	ComponentRecoveryChance float64
+	ComponentValueDecay     float64
+	MaterialRetainChance    float64
+	MaterialDowngradeChance float64
 }
 
-// SalvageFailedCraftWith is the deterministic core of SalvageFailedCraft.
+// SalvageInputsWith is the single deterministic salvage core shared by both
+// failed-craft auto-salvage and manual salvaging of staged crafted items.
 //
-// Each consumed input unit survives iff:
-//
-//	roll() < recoveryChance && (salvageScore <= 0 || RunSalvageContest(salvageScore, salvageDiff).Success)
-//
-// Surviving crafted components (CraftedData != nil) have Spec.Value decayed to
-// max(round(prevValue * componentDecay), 1) and CraftedData.WasSalvaged set to
-// true. Surviving raw materials retain their ItemId and MaterialQuality.
-func SalvageFailedCraftWith(consumed []items.Item, salvageScore, salvageDiff float64, roll func() float64, recoveryChance, componentDecay float64) []items.Item {
-	if len(consumed) == 0 || recoveryChance <= 0 {
+// For each consumed input unit:
+//  1. When params.UseContest is true, the unit must win
+//     RunSalvageContest(params.SalvageScore, params.SalvageDiff) regardless of
+//     whether SalvageScore is 0.
+//  2. Branch A (CraftedData != nil, crafted component): must also pass
+//     roll() < params.ComponentRecoveryChance; surviving components receive a
+//     cloned Spec with Value = max(round(EffectiveValue * ComponentValueDecay), 1)
+//     and CraftedData.WasSalvaged = true.
+//  3. Branch B (CraftedData == nil, raw/refined material): rolls qRoll := roll()
+//     against (MaterialRetainChance, MaterialDowngradeChance, complement brick)
+//     with no ComponentRecoveryChance cap; downgrading QualityPoor bricks it.
+func SalvageInputsWith(consumed []items.Item, params SalvageInputsParams, roll func() float64) []items.Item {
+	if len(consumed) == 0 {
 		return nil
 	}
 
 	var recovered []items.Item
 	for _, it := range consumed {
-		if roll() >= recoveryChance {
-			continue
-		}
-		if salvageScore > 0 && !RunSalvageContest(salvageScore, salvageDiff).Success {
+		if params.UseContest && !RunSalvageContest(params.SalvageScore, params.SalvageDiff).Success {
 			continue
 		}
 
-		copyItem := it.SplitCopy()
-		if copyItem.CraftedData != nil {
+		if it.CraftedData != nil {
+			if params.ComponentRecoveryChance <= 0 || roll() >= params.ComponentRecoveryChance {
+				continue
+			}
+			copyItem := it.SplitCopy()
 			prevVal := copyItem.EffectiveValue()
-			decayed := max(int(math.Round(float64(prevVal)*componentDecay)), 1)
+			decayed := max(int(math.Round(float64(prevVal)*params.ComponentValueDecay)), 1)
 			specCopy := copyItem.GetSpec()
 			specCopy.Value = decayed
+			if specCopy.StatBiases != nil {
+				specCopy.StatBiases = maps.Clone(specCopy.StatBiases)
+			}
 			copyItem.Spec = &specCopy
 			copyItem.CraftedData.WasSalvaged = true
+			recovered = append(recovered, copyItem)
+			continue
 		}
-		recovered = append(recovered, copyItem)
+
+		qRoll := roll()
+		if qRoll < params.MaterialRetainChance {
+			recovered = append(recovered, it.SplitCopy())
+			continue
+		}
+		if qRoll < params.MaterialRetainChance+params.MaterialDowngradeChance {
+			switch it.MaterialQuality {
+			case items.QualityFine:
+				copyItem := it.SplitCopy()
+				copyItem.MaterialQuality = items.QualityStandard
+				recovered = append(recovered, copyItem)
+			case items.QualityStandard:
+				copyItem := it.SplitCopy()
+				copyItem.MaterialQuality = items.QualityPoor
+				recovered = append(recovered, copyItem)
+			default:
+				// QualityPoor cannot downgrade further and bricks.
+			}
+		}
 	}
 	return recovered
+}
+
+// SalvageInputs runs the unified salvage core against live balance config and
+// live RNG, enforcing RunSalvageContest on every consumed unit.
+func SalvageInputs(consumed []items.Item, salvageScore, salvageDiff float64) []items.Item {
+	b := configs.GetBalanceConfig()
+	return SalvageInputsWith(consumed, SalvageInputsParams{
+		SalvageScore:            salvageScore,
+		SalvageDiff:             salvageDiff,
+		UseContest:              true,
+		ComponentRecoveryChance: float64(b.CraftFailSalvageRecoveryChance),
+		ComponentValueDecay:     float64(b.CraftFailComponentValueDecay),
+		MaterialRetainChance:    float64(b.SalvageMaterialRetainChance),
+		MaterialDowngradeChance: float64(b.SalvageMaterialDowngradeChance),
+	}, dice.Float64)
+}
+
+// SalvageFailedCraft recovers surviving inputs from a failed staged craft by
+// delegating directly to the unified SalvageInputs core.
+func SalvageFailedCraft(consumed []items.Item, salvageScore, salvageDiff float64) []items.Item {
+	return SalvageInputs(consumed, salvageScore, salvageDiff)
+}
+
+// ReconstructCraftInputs converts recorded CraftedMeta.Inputs back into
+// concrete items.Item units (expanding max(Quantity, 1) per record) suitable
+// for feeding into SalvageInputs. Pre-CE-4 records with an empty CraftStage
+// are still recognized as crafted components when WasSalvaged is set,
+// SubInputs is non-empty, or the item's output recipe has StageComponent.
+func ReconstructCraftInputs(meta *items.CraftedMeta) []items.Item {
+	if meta == nil || len(meta.Inputs) == 0 {
+		return nil
+	}
+
+	var out []items.Item
+	for _, rec := range meta.Inputs {
+		qty := max(rec.Quantity, 1)
+		stage := rec.CraftStage
+		isComponent := stage != ""
+		if !isComponent {
+			if rec.WasSalvaged || len(rec.SubInputs) > 0 {
+				isComponent = true
+				stage = StageComponent
+			} else if r := GetRecipeByOutputItemId(rec.ItemId); r != nil && r.Stage == StageComponent {
+				isComponent = true
+				stage = StageComponent
+			}
+		}
+
+		for range qty {
+			it := items.New(rec.ItemId)
+			if isComponent {
+				specCopy := it.GetSpec()
+				specCopy.Value = max(rec.Value, 1)
+				if rec.Name != "" {
+					specCopy.Name = rec.Name
+				}
+				if len(rec.StatBiases) > 0 {
+					specCopy.StatBiases = maps.Clone(rec.StatBiases)
+				}
+				it.Spec = &specCopy
+				it.MakerName = rec.MakerName
+				it.CraftedData = &items.CraftedMeta{
+					CraftStage:  stage,
+					WasSalvaged: rec.WasSalvaged,
+					Inputs:      items.CloneCraftInputRecords(rec.SubInputs, items.MaxCraftInputDepth),
+				}
+			} else {
+				it.MaterialQuality = rec.Quality
+			}
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// SalvageCraftedItem decomposes a staged crafted item into its recorded inputs
+// via ReconstructCraftInputs and runs them through the unified SalvageInputs
+// core.
+func SalvageCraftedItem(target items.Item, salvageScore, salvageDiff float64) []items.Item {
+	if target.CraftedData == nil || len(target.CraftedData.Inputs) == 0 {
+		return nil
+	}
+	return SalvageInputs(ReconstructCraftInputs(target.CraftedData), salvageScore, salvageDiff)
 }

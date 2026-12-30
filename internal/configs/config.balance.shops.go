@@ -1,6 +1,44 @@
 package configs
 
-import "math"
+import (
+	"fmt"
+	"math"
+)
+
+const (
+	// defaultSalvageMaterialRetainChance is the default probability that a
+	// salvaged material keeps its current quality grade.
+	defaultSalvageMaterialRetainChance = 0.50
+	// defaultSalvageMaterialDowngradeChance is the default probability that a
+	// salvaged material drops one quality grade (Poor bricks).
+	defaultSalvageMaterialDowngradeChance = 0.25
+	// defaultSalvageMaterialBrickChance is the default probability that a
+	// salvaged material is ruined beyond use.
+	defaultSalvageMaterialBrickChance = 0.25
+	// salvageMaterialChanceSumTolerance is the floating-point tolerance when
+	// validating that the three salvage material chances sum to 1.0.
+	salvageMaterialChanceSumTolerance = 1e-9
+)
+
+// ValidateSalvageMaterialChances validates the three per-material salvage
+// outcome probabilities (retain, downgrade, brick). Each value must be finite
+// and in [0, 1], and the three values must sum to 1.0 within floating-point
+// tolerance.
+func ValidateSalvageMaterialChances(retain, downgrade, brick float64) error {
+	for _, v := range []float64{retain, downgrade, brick} {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return fmt.Errorf("salvage material chance must be finite: %v", v)
+		}
+		if v < 0 || v > 1.0 {
+			return fmt.Errorf("salvage material chance must be in [0, 1]: %v", v)
+		}
+	}
+	sum := retain + downgrade + brick
+	if math.Abs(sum-1.0) > salvageMaterialChanceSumTolerance {
+		return fmt.Errorf("salvage material chances must sum to 1.0, got %v", sum)
+	}
+	return nil
+}
 
 // validateShops sets defaults for shop economy, bartering, storage,
 // crafting, and recipe discovery fields.
@@ -189,6 +227,17 @@ func (b *Balance) validateShops() {
 	}
 	if b.RefineTierDifficultyStep <= 0 {
 		b.RefineTierDifficultyStep = 20
+	}
+
+	// ── SALVAGE MATERIAL OUTCOME (CE-4) ──────────────────────────────────────
+	if err := ValidateSalvageMaterialChances(
+		float64(b.SalvageMaterialRetainChance),
+		float64(b.SalvageMaterialDowngradeChance),
+		float64(b.SalvageMaterialBrickChance),
+	); err != nil {
+		b.SalvageMaterialRetainChance = defaultSalvageMaterialRetainChance
+		b.SalvageMaterialDowngradeChance = defaultSalvageMaterialDowngradeChance
+		b.SalvageMaterialBrickChance = defaultSalvageMaterialBrickChance
 	}
 
 	// ── RECIPE DISCOVERY ─────────────────────────────────────────────────────

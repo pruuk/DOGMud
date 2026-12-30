@@ -276,3 +276,103 @@ func TestCompareCheapestMaterial(t *testing.T) {
 	assert.Negative(t, CompareCheapestMaterial(lowId, lowId, 0, 1), "lower ContainerRank must win when all item fields tie")
 	assert.Zero(t, CompareCheapestMaterial(lowId, lowId, 0, 0), "identical items and container ranks must compare equal")
 }
+
+// TestCloneCraftInputRecords_DeepCopyAndDepthBound verifies that
+// CloneCraftInputRecords deep-copies CraftStage, MakerName, StatBiases, and
+// SubInputs without aliasing, preserves up to MaxCraftInputDepth (2) levels of
+// SubInputs, and truncates any deeper nesting to nil.
+func TestCloneCraftInputRecords_DeepCopyAndDepthBound(t *testing.T) {
+	assert.Equal(t, 2, MaxCraftInputDepth, "MaxCraftInputDepth must be 2")
+
+	// Build a 4-level tree:
+	// depth 0 (sub-assembly) -> depth 1 (component) -> depth 2 (refined mat) -> depth 3 (raw ore, must truncate)
+	depth3 := CraftInputRecord{
+		ItemId:     40103,
+		Name:       "Raw Ore",
+		Quality:    QualityFine,
+		Value:      10,
+		Quantity:   1,
+		StatBiases: map[string]float64{"vitality": 1.1},
+	}
+	depth2 := CraftInputRecord{
+		ItemId:     40102,
+		Name:       "Iron Ingot",
+		CraftStage: "component",
+		MakerName:  "Smelter",
+		Value:      25,
+		Quantity:   1,
+		StatBiases: map[string]float64{"strength": 1.3},
+		SubInputs:  []CraftInputRecord{depth3},
+	}
+	depth1 := CraftInputRecord{
+		ItemId:     40101,
+		Name:       "Forged Blade",
+		CraftStage: "component",
+		MakerName:  "Smith",
+		Value:      80,
+		Quantity:   1,
+		StatBiases: map[string]float64{"strength": 1.5},
+		SubInputs:  []CraftInputRecord{depth2},
+	}
+	depth0 := CraftInputRecord{
+		ItemId:      40100,
+		Name:        "Hilted Blade",
+		CraftStage:  "assembly",
+		MakerName:   "Master",
+		Value:       160,
+		Quantity:    1,
+		StatBiases:  map[string]float64{"strength": 1.6, "dexterity": 1.2},
+		WasSalvaged: true,
+		SubInputs:   []CraftInputRecord{depth1},
+	}
+
+	orig := &CraftedMeta{
+		CraftStage: "capstone",
+		Inputs:     []CraftInputRecord{depth0},
+	}
+
+	cloned := orig.Clone()
+	require.NotNil(t, cloned)
+	require.Len(t, cloned.Inputs, 1)
+
+	// Depth 0 preserved.
+	c0 := cloned.Inputs[0]
+	assert.Equal(t, "assembly", c0.CraftStage)
+	assert.Equal(t, "Master", c0.MakerName)
+	assert.True(t, c0.WasSalvaged)
+	require.Len(t, c0.SubInputs, 1)
+
+	// Depth 1 preserved.
+	c1 := c0.SubInputs[0]
+	assert.Equal(t, "component", c1.CraftStage)
+	assert.Equal(t, "Smith", c1.MakerName)
+	require.Len(t, c1.SubInputs, 1)
+
+	// Depth 2 preserved, but its own SubInputs (depth 3) MUST be truncated to nil.
+	c2 := c1.SubInputs[0]
+	assert.Equal(t, 40102, c2.ItemId)
+	assert.Equal(t, "Smelter", c2.MakerName)
+	assert.Nil(t, c2.SubInputs, "depth-3 SubInputs must be truncated to nil at MaxCraftInputDepth=2")
+
+	// Mutating cloned StatBiases and nested SubInputs must not alias original.
+	c0.StatBiases["strength"] = 9.9
+	c1.StatBiases["strength"] = 8.8
+	c2.Name = "Mutated Ingot"
+	c2.StatBiases["strength"] = 7.7
+
+	assert.Equal(t, 1.6, orig.Inputs[0].StatBiases["strength"])
+	assert.Equal(t, 1.5, orig.Inputs[0].SubInputs[0].StatBiases["strength"])
+	assert.Equal(t, "Iron Ingot", orig.Inputs[0].SubInputs[0].SubInputs[0].Name)
+	assert.Equal(t, 1.3, orig.Inputs[0].SubInputs[0].SubInputs[0].StatBiases["strength"])
+
+	// YAML round-trip preserves CraftStage, MakerName, and bounded SubInputs.
+	raw, err := yaml.Marshal(cloned)
+	require.NoError(t, err)
+	var decoded CraftedMeta
+	require.NoError(t, yaml.Unmarshal(raw, &decoded))
+	assert.Equal(t, cloned, &decoded)
+
+	// Empty / nil input returns nil.
+	assert.Nil(t, CloneCraftInputRecords(nil, MaxCraftInputDepth))
+	assert.Nil(t, CloneCraftInputRecords([]CraftInputRecord{}, MaxCraftInputDepth))
+}

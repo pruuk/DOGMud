@@ -22,6 +22,11 @@ import (
 // substitute deterministic per-unit contest margins.
 var rollCorpseSalvageFn = crafting.RollSalvageReturnsWithMargins
 
+// salvageCraftedItemFn is the staged crafted-item salvage resolver used by
+// salvageItem, defaulting to crafting.SalvageCraftedItem so unit tests may
+// substitute deterministic recovery outcomes.
+var salvageCraftedItemFn = crafting.SalvageCraftedItem
+
 // salvageChanceWithMutations applies the Chrysifier salvage-yield bonus
 // (Provident Hands — a more thorough breakdown recovers more), capping at 1.0.
 // salvageScoreWithMutations applies the salvage-yield mutation to the SCORE.
@@ -373,9 +378,11 @@ func salvageItem(actor Actor, uuid string, spoiledPotion bool, score float64) Sa
 		return result
 	}
 
-	// Roll returns from spoiled-potion branch, recipe lookup, or
-	// tagged salvage_returns.
+	// Roll returns from spoiled-potion branch, staged crafted-item branch,
+	// legacy recipe lookup, or tagged salvage_returns.
 	var recovered []crafting.RecipeIngredient
+	var recoveredItems []items.Item
+	useCraftedPath := false
 	if spoiledPotion {
 		qtyBonus := 0
 		// The old gate was "chance > 0.5" on the retired sqrt curve, which is
@@ -393,6 +400,10 @@ func salvageItem(actor Actor, uuid string, spoiledPotion bool, score float64) Sa
 		}
 		roll := func() float64 { return float64(util.Rand(10000)) / 10000.0 }
 		recovered = crafting.EnchantSalvageYield(itemId, roll, qtyBonus)
+	} else if crafting.IsSalvageableCraftedItem(targetItem) {
+		useCraftedPath = true
+		salvageDiff := crafting.SalvageDifficultyForItem(targetItem)
+		recoveredItems = salvageCraftedItemFn(targetItem, score, salvageDiff)
 	} else {
 		// AS HARD TO UNMAKE AS IT WAS TO MAKE: difficulty is the item's own
 		// craft difficulty, read from the recipe that produced it.
@@ -420,19 +431,38 @@ func salvageItem(actor Actor, uuid string, spoiledPotion bool, score float64) Sa
 	// Always destroy the item (matches existing behavior).
 	char.RemoveItem(targetItem)
 
-	// U10b-1 Task 16: see the corpse path above. One award per command, win or
-	// lose, won on whether anything was recovered. The item is destroyed either
-	// way -- that is the cost, not the outcome.
-	actor.AwardResolved(len(recovered) > 0, char.CandidateFor(string(skills.Salvage)))
-
-	storeRecovered(actor, recovered, &result)
+	var won bool
+	var recoveredSummary string
+	if useCraftedPath {
+		won = len(recoveredItems) > 0
+		actor.AwardResolved(won, char.CandidateFor(string(skills.Salvage)))
+		recoveredNames := make([]string, 0, len(recoveredItems))
+		for _, rec := range recoveredItems {
+			acquire.AcquireOrDrop(char, actor.GetUserId(), actor.GetMobInstanceId(), rec, acquire.AcquireSalvage)
+			result.MaterialIds = append(result.MaterialIds, rec.ItemId)
+			recoveredNames = append(recoveredNames, rec.DisplayName())
+		}
+		if won {
+			recoveredSummary = formatRecoveredNames(recoveredNames)
+		}
+	} else {
+		// U10b-1 Task 16: see the corpse path above. One award per command, win or
+		// lose, won on whether anything was recovered. The item is destroyed either
+		// way -- that is the cost, not the outcome.
+		won = len(recovered) > 0
+		actor.AwardResolved(won, char.CandidateFor(string(skills.Salvage)))
+		storeRecovered(actor, recovered, &result)
+		if won {
+			recoveredSummary = formatRecovered(recovered)
+		}
+	}
 
 	if actor.IsPlayer() {
-		if len(recovered) > 0 {
+		if won {
 			actor.SendText(messaging.CategoryCraft, fmt.Sprintf(
 				`<ansi fg="green">You salvage the <ansi fg="itemname">%s</ansi> and recover: %s.</ansi>`,
 				targetItem.DisplayName(),
-				formatRecovered(recovered)))
+				recoveredSummary))
 		} else {
 			actor.SendText(messaging.CategoryCraft, fmt.Sprintf(
 				`<ansi fg="red">You attempt to salvage the <ansi fg="itemname">%s</ansi> but recover nothing useful.</ansi>`,
