@@ -27,7 +27,7 @@ func TestCursedRefusal(t *testing.T) {
 	c := New()
 	assert.Equal(t, ``, c.CursedRefusal(items.Item{}), "an empty slot never refuses")
 	assert.Equal(t, ``, c.CursedRefusal(goldenItem(11, goldenRing, false)))
-	assert.Equal(t, `Your Ring`+cursedLine, c.CursedRefusal(goldenItem(12, goldenRing, true)))
+	assert.Equal(t, `Your <ansi fg="black-bold">Ring</ansi>`+cursedLine, c.CursedRefusal(goldenItem(12, goldenRing, true)))
 	lifted := goldenItem(13, goldenRing, true)
 	lifted.Uncursed = true
 	assert.Equal(t, ``, c.CursedRefusal(lifted), "an uncursed cursed item comes off")
@@ -52,7 +52,7 @@ func TestChooseWornSlot_RingsSkipACursedRing(t *testing.T) {
 
 	rings("RR")
 	_, why = c.ChooseWornSlot(goldenItem(9000, goldenRing, false), 0)
-	assert.Equal(t, `Your Ring`+cursedLine, why, "all cursed: the shared line naming the Ring item")
+	assert.Equal(t, `Your <ansi fg="black-bold">Ring</ansi>`+cursedLine, why, "all cursed: the shared line naming the Ring item")
 
 	rings("er")
 	choice, _ = c.ChooseWornSlot(goldenItem(9000, goldenRing, false), 0)
@@ -78,11 +78,11 @@ func TestChooseWornSlot_WristsSkipCursedWristsOnEveryArm(t *testing.T) {
 		why    string
 	}{
 		{0, "Ww", "wrist2", ""},
-		{0, "WW", "", "Your Bracer" + cursedLine},
+		{0, "WW", "", `Your <ansi fg="black-bold">Bracer</ansi>` + cursedLine},
 		{2, "WWww", "extrawrist1", ""},
 		{2, "Wwww", "wrist2", ""},
 		{4, "WWWWWw", "extrawrist4", ""},
-		{4, "WWWWWW", "", "Your Bracer" + cursedLine},
+		{4, "WWWWWW", "", `Your <ansi fg="black-bold">Bracer</ansi>` + cursedLine},
 	} {
 		c := goldenChar(tc.extra, goldenMedium, false)
 		id := 3100
@@ -120,23 +120,23 @@ func TestChooseWornSlot_HandsAcrossArmCounts(t *testing.T) {
 		{"cursed main hand, empty offhand, dual wielder", true, map[int]rune{1: 'S', 2: 'e'}, goldenSword,
 			map[int]handExpect{0: {"offhand", ""}, 1: {"offhand", ""}, 2: {"offhand", ""}, 4: {"offhand", ""}}},
 		{"cursed main hand, no dual wield", false, map[int]rune{1: 'S'}, goldenSword,
-			map[int]handExpect{0: {"", "Your Sword" + cursedLine}, 1: {"extraarm1", ""}, 2: {"extraarm1", ""}, 4: {"extraarm1", ""}}},
+			map[int]handExpect{0: {"", `Your <ansi fg="black-bold">Sword</ansi>` + cursedLine}, 1: {"extraarm1", ""}, 2: {"extraarm1", ""}, 4: {"extraarm1", ""}}},
 		{"every usable hand cursed", true, map[int]rune{1: 'S', 2: 'S', 3: 'S', 4: 'S', 5: 'S', 6: 'S'}, goldenSword,
-			map[int]handExpect{0: {"", "Your Sword" + cursedLine}, 1: {"", "Your Sword" + cursedLine}, 2: {"", "Your Sword" + cursedLine}, 4: {"", "Your Sword" + cursedLine}}},
+			map[int]handExpect{0: {"", `Your <ansi fg="black-bold">Sword</ansi>` + cursedLine}, 1: {"", `Your <ansi fg="black-bold">Sword</ansi>` + cursedLine}, 2: {"", `Your <ansi fg="black-bold">Sword</ansi>` + cursedLine}, 4: {"", `Your <ansi fg="black-bold">Sword</ansi>` + cursedLine}}},
 		{"cursed two-hander in the main hands", true, map[int]rune{1: 'G', 2: 'e'}, goldenSword,
-			map[int]handExpect{0: {"", "Your Greatsword" + cursedLine}, 1: {"extraarm1", ""}, 2: {"extraarm1", ""}, 4: {"extraarm1", ""}}},
+			map[int]handExpect{0: {"", `Your <ansi fg="black-bold">Greatsword</ansi>` + cursedLine}, 1: {"extraarm1", ""}, 2: {"extraarm1", ""}, 4: {"extraarm1", ""}}},
 		{"shield over a cursed offhand item", false, map[int]rune{2: 'B'}, goldenShield,
-			map[int]handExpect{0: {"", "Your Buckler" + cursedLine}, 1: {"extraarm1", ""}, 2: {"extraarm1", ""}, 4: {"extraarm1", ""}}},
+			map[int]handExpect{0: {"", `Your <ansi fg="black-bold">Buckler</ansi>` + cursedLine}, 1: {"extraarm1", ""}, 2: {"extraarm1", ""}, 4: {"extraarm1", ""}}},
 		{"shield over a cursed offhand item, every extra arm cursed", false, map[int]rune{2: 'B', 3: 'S', 4: 'S', 5: 'S', 6: 'S'}, goldenShield,
-			map[int]handExpect{0: {"", "Your Buckler" + cursedLine}, 1: {"", "Your Buckler" + cursedLine}, 2: {"", "Your Buckler" + cursedLine}, 4: {"", "Your Buckler" + cursedLine}}},
+			map[int]handExpect{0: {"", `Your <ansi fg="black-bold">Buckler</ansi>` + cursedLine}, 1: {"", `Your <ansi fg="black-bold">Buckler</ansi>` + cursedLine}, 2: {"", `Your <ansi fg="black-bold">Buckler</ansi>` + cursedLine}, 4: {"", `Your <ansi fg="black-bold">Buckler</ansi>` + cursedLine}}},
 		{"shield beside a two-hander, every hand full", false, map[int]rune{1: 'g', 2: 'e'}, goldenShield,
 			map[int]handExpect{0: {"", "no room for a shield"}, 1: {"extraarm1", ""}, 2: {"extraarm2", ""}, 4: {"extraarm4", ""}}},
 		{"shield beside a two-hander, the last hand cursed", false, map[int]rune{1: 'g', 2: 'e', 4: 'S', 6: 'S'}, goldenShield,
 			map[int]handExpect{0: {"", "no room for a shield"}, 1: {"extraarm1", ""}, 2: {"extraarm1", ""}, 4: {"extraarm3", ""}}},
 		{"shield beside a two-hander, every candidate cursed", false, map[int]rune{1: 'g', 2: 'e', 3: 'S', 4: 'S', 5: 'S', 6: 'S'}, goldenShield,
-			map[int]handExpect{0: {"", "no room for a shield"}, 1: {"", "Your Sword" + cursedLine}, 2: {"", "Your Sword" + cursedLine}, 4: {"", "Your Sword" + cursedLine}}},
+			map[int]handExpect{0: {"", "no room for a shield"}, 1: {"", `Your <ansi fg="black-bold">Sword</ansi>` + cursedLine}, 2: {"", `Your <ansi fg="black-bold">Sword</ansi>` + cursedLine}, 4: {"", `Your <ansi fg="black-bold">Sword</ansi>` + cursedLine}}},
 		{"two-hander, cursed item in the cheapest pair", false, map[int]rune{1: 'S'}, goldenGreat,
-			map[int]handExpect{0: {"", "Your Sword" + cursedLine}, 1: {"", "Your Sword" + cursedLine}, 2: {"extraarm1", ""}, 4: {"extraarm1", ""}}},
+			map[int]handExpect{0: {"", `Your <ansi fg="black-bold">Sword</ansi>` + cursedLine}, 1: {"", `Your <ansi fg="black-bold">Sword</ansi>` + cursedLine}, 2: {"extraarm1", ""}, 4: {"extraarm1", ""}}},
 	}
 	for _, row := range rows {
 		for _, extra := range []int{0, 1, 2, 4} {
@@ -172,7 +172,7 @@ func TestChooseWornSlot_StrayBehindATwoHanderIsCheckedToo(t *testing.T) {
 	id := 3200
 	applyLayout(handSlotsInArmOrder(c), "gB", &id)
 	_, why := c.ChooseWornSlot(goldenItem(9000, goldenSword, false), 0)
-	assert.Equal(t, `Your Buckler`+cursedLine, why)
+	assert.Equal(t, `Your <ansi fg="black-bold">Buckler</ansi>`+cursedLine, why)
 }
 
 // Too many hands is refused by the helper as well as by Wear, so the scorer
@@ -200,7 +200,7 @@ func TestWearInArm(t *testing.T) {
 	before := goldenSnapshot(c)
 	_, worn, why := c.WearInArm(goldenItem(9000, goldenSword, false), 5)
 	assert.False(t, worn)
-	assert.Equal(t, `Your Sword`+cursedLine, why)
+	assert.Equal(t, `Your <ansi fg="black-bold">Sword</ansi>`+cursedLine, why)
 	assert.Equal(t, before, goldenSnapshot(c))
 
 	c = goldenChar(2, goldenMedium, false)
@@ -227,7 +227,7 @@ func TestWearInArm(t *testing.T) {
 	heavy := goldenSword
 	heavy.MinStrength = 500
 	_, _, why = c.WearInArm(goldenItem(9000, heavy, false), 3)
-	assert.Equal(t, `You aren't strong enough to handle Sword.`, why)
+	assert.Equal(t, `You aren't strong enough to handle <ansi fg="black-bold">Sword</ansi>.`, why)
 
 	// Arm 2 beside a two-hander takes the two-hander off.
 	c = goldenChar(0, goldenMedium, false)
@@ -244,11 +244,11 @@ func TestWearInArm(t *testing.T) {
 	c = goldenChar(0, goldenMedium, false)
 	applyLayout(handSlotsInArmOrder(c), "Ge", &id)
 	_, _, why = c.WearInArm(goldenItem(9000, goldenShield, false), 2)
-	assert.Equal(t, `Your Greatsword`+cursedLine, why)
+	assert.Equal(t, `Your <ansi fg="black-bold">Greatsword</ansi>`+cursedLine, why)
 	c = goldenChar(0, goldenMedium, false)
 	applyLayout(handSlotsInArmOrder(c), "sB", &id)
 	_, _, why = c.WearInArm(goldenItem(9000, goldenGreat, false), 1)
-	assert.Equal(t, `Your Buckler`+cursedLine, why)
+	assert.Equal(t, `Your <ansi fg="black-bold">Buckler</ansi>`+cursedLine, why)
 }
 
 func TestArmLabel(t *testing.T) {
