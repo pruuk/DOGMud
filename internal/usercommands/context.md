@@ -1880,3 +1880,11 @@ of one level read alike).
   names) and `actions.Refine` for `refine [poor|fine] <material>` (delivering
   player-facing success, failure, and refusal copy plus sight-gated room
   emotes via `SendTextVisualHidingNames`).
+
+## Gear Power-Level Color Bands in Inventory (`inventory.go`, CE-5)
+
+- `Inventory` (`inventory.go`): on the `Carrying:` line, applies
+  `items.ApplyGearColor(&item, iSpec, baseName)` and omits the outer
+  `<ansi fg="itemname">` wrapper whenever `ApplyGearColor` applied a color tag,
+  avoiding nested `<ansi fg=` tags while leaving non-gear, common-tier gear,
+  and authored `DisplayName` items wrapped in `<ansi fg="itemname">`.

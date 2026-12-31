@@ -112,9 +112,9 @@ func TestInteract_StoragePutInListsStacks(t *testing.T) {
 	require.Equal(t, []string{rations, bought, oreKey}, []string{lf.Items[0].Key, lf.Items[1].Key, lf.Items[2].Key},
 		"the pack's stacks, then the bag's; no quest copy")
 	require.Len(t, lf.Items, 3)
-	require.Equal(t, []string{"Trail Ration", "Iron Sword", "Iron Ore"}, []string{lf.Items[0].Label, lf.Items[1].Label, lf.Items[2].Label})
+	require.Equal(t, []string{"Trail Ration", `<ansi fg="green">Iron Sword</ansi>`, "Iron Ore"}, []string{lf.Items[0].Label, lf.Items[1].Label, lf.Items[2].Label})
 	require.Equal(t, "Put in Trail Ration, 3 of them, in your pack", lf.Items[0].Aria)
-	require.Equal(t, "Put in Iron Sword, in your pack", lf.Items[1].Aria)
+	require.Equal(t, `Put in <ansi fg="green">Iron Sword</ansi>, in your pack`, lf.Items[1].Aria)
 	require.Equal(t, "Put in Iron Ore, in your component bag", lf.Items[2].Aria)
 	require.Equal(t, "storage add "+rationRef, lf.Items[0].Line)
 	require.Equal(t, "storage add "+oreRef, lf.Items[2].Line)
@@ -230,7 +230,7 @@ func TestInteract_StorageTakeOutListsSlots(t *testing.T) {
 	require.Len(t, lf.Items, 2)
 	require.Equal(t, []string{a.UUID.String(), c.UUID.String()}, []string{lf.Items[0].Key, lf.Items[1].Key})
 	require.Equal(t, "storage remove @"+a.UUID.String(), lf.Items[0].Line)
-	require.Equal(t, "Take out Iron Sword, in storage", lf.Items[0].Aria)
+	require.Equal(t, `Take out <ansi fg="green">Iron Sword</ansi>, in storage`, lf.Items[0].Aria)
 	require.Equal(t, "Take out Trail Ration, 3 of them, in storage", lf.Items[1].Aria)
 	require.Equal(t, &buttons.ItemFace{Name: "Trail Ration", Type: "food", Subtype: "edible", Count: 3}, lf.Items[1].Item)
 }

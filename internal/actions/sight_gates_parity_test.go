@@ -125,7 +125,7 @@ func TestGateParity_EquipOverCursedArmour(t *testing.T) {
 		res := EquipItem(a, "leather cap")
 		assert.True(t, res.Found, who)
 		assert.False(t, res.Equipped, who)
-		assert.Equal(t, `Your Iron Helm is cursed and prevents you from removing it.`, res.FailureReason, who)
+		assert.Equal(t, `Your <ansi fg="black-bold">Iron Helm</ansi> is cursed and prevents you from removing it.`, res.FailureReason, who)
 		assert.Equal(t, 39601, c.Equipment.Head.ItemId, who)
 		_, inPack := c.FindInBackpack("leather cap")
 		assert.True(t, inPack, "%s: the candidate stays in the pack", who)

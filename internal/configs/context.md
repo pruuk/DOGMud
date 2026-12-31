@@ -1176,6 +1176,30 @@ partially unset keys fail validation and reset the triple as a unit to
 `0.50 / 0.25 / 0.25` (with a `mudlog.Warn` emitted at the YAML load / override
 boundary in `configs.go` when at least one key was set to an invalid value).
 
+### Gear power-level color bands (CE-5)
+
+Five `Balance` knobs (declared in `config.balance.go`, validated as a strictly
+ascending positive quintuple in `validateShops` in `config.balance.shops.go`,
+explicitly surfaced in `_datafiles/config.yaml`, and pinned by
+`TestCE5GearColorThresholds_PresentInShippedConfig` and
+`TestCE5GearColorThresholds_DefaultsAndValidation` in `config.balance_test.go`):
+
+- `GearColorCommonMin` (`ConfigInt`, default `25`): minimum effective gold value
+  for combat gear to display in standard white (`< 25` displays in dim gray).
+- `GearColorGoodMin` (`ConfigInt`, default `100`): minimum effective gold value
+  for green.
+- `GearColorRareMin` (`ConfigInt`, default `300`): minimum effective gold value
+  for cyan.
+- `GearColorEpicMin` (`ConfigInt`, default `750`): minimum effective gold value
+  for bright magenta.
+- `GearColorLegendaryMin` (`ConfigInt`, default `2000`): minimum effective gold
+  value for bright gold.
+
+`validateShops()` enforces `0 < GearColorCommonMin < GearColorGoodMin <
+GearColorRareMin < GearColorEpicMin < GearColorLegendaryMin`; any unset, zero,
+negative, equal, or inverted sequence resets all five to `25 / 100 / 300 / 750
+/ 2000`.
+
 ## Files
 
 Config is split one file per section, all assembled in `configs.go`.

@@ -143,6 +143,26 @@ Every discipline uses the same multi-stage pipeline and ships as its own slice:
 - **Enchanting:** Self-use enchants + binding/inscribing onto scrolls/gems/runes
   so enchants become sellable, tradeable, and auctionable.
 
+### 7. Naming, Gear Power-Level Color Bands, Maker's Marks & Inspect Prose (CE-5 Rulings, 2026-12-30)
+- **Dynamic naming:** Regular staged outputs (`component`, `single`, `assembly`)
+  receive punchy `<PrimaryMaterial> <BaseName>` names (e.g., `Adamantium Dagger`,
+  `Steel Blade`) with **no quality prefix** (`Poor`/`Fine`/`Masterwork`) in the
+  item name. Capstones (`capstone`) keep curated template names and descriptions
+  untouched and omit material lists.
+- **Gear power-level color bands:** All combat gear (crafted and dropped) is
+  color-banded into 6 tiers (`grey` -> `white` -> `green` -> `cyan` -> `purple`
+  -> `gold`) driven by `EffectiveValue()` and configurable `GearColor*Min` gold
+  thresholds in `_datafiles/config.yaml`, preserving authored `:colorpattern`
+  and custom `DisplayName` overrides.
+- **Generated inspect prose:** On regular staged crafts, generated natural
+  component/material/quality/maker prose replaces generic template descriptions
+  across `look`, `appraise`, and `cast identify`.
+- **No salvaged-wear labels:** Salvaged-wear text is omitted from item names
+  and inspect prose.
+- **Maker's marks always shown:** `ShouldStampMakerName` stamps `MakerName` at
+  all skill levels on gear, consumables, and crafted components (removing the
+  old skill-30 gate).
+
 ## Work Breakdown Structure (12 Slices)
 
 ### Foundation Slices (CE-1 to CE-5)
@@ -153,7 +173,7 @@ Every discipline uses the same multi-stage pipeline and ships as its own slice:
 | **CE-2** | #1128 | **Instance Loot Parity:** Align `affixgen` and instanced-zone loot tables so 1500g Crashed Ship entry sets the parity benchmark for top non-capstone crafts; preserve capstone tier and grandfather existing items. | CE-1 |
 | **CE-3** | #1129 | **Gathering, Refining & Material Taxonomy:** Define all 6 tiers, `poor`/`standard`/`fine` grades, categories, shared vs. discipline-specific mats, stat-bias weights, and gathering-skill refining (succeed/fail + second shot at `fine`); migrate gathering/foraging/drop tables. | CE-1 |
 | **CE-4** | #1130 | **Salvaging Rework:** Unify finished -> reusable value-decayed components and component/junk -> materials salvage with ruin/loss curves; unify corpse/item salvage paths. | CE-1, CE-3 |
-| **CE-5** | #1131 | **Naming, Maker's Marks & Inspection Prose:** Dynamic component and finished-item naming from materials + roll quality, maker's marks, and `look`/inspect details (materials, quality, salvaged-component wear). | CE-1, CE-3 |
+| **CE-5** | #1131 | **Naming, Power-Level Color Bands, Maker's Marks & Inspect Prose:** 6-tier `EffectiveValue()` gear color bands, punchy `<PrimaryMaterial> <BaseName>` dynamic naming (no quality prefix), always-on maker's marks, and generated inspect prose replacing generic descriptions on regular staged crafts (preserving capstones; no salvaged-wear labels). | CE-1, CE-3 |
 
 ### Per-Discipline Slices (CE-6 to CE-11)
 

@@ -719,3 +719,147 @@ func TestCompleteCraft_DuplicateUniqueMaterialReturnsError(t *testing.T) {
 		t.Fatalf("expected explicit error when passing >1 unit of same MaterialTier==6 ItemId")
 	}
 }
+
+func TestCompleteCraft_DynamicNaming_DisplayName_NameSimple_AndSkillZeroMaker(t *testing.T) {
+	pinCompleteBalanceForTest(t, false, 0.35)
+
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:             92080,
+		Name:               "Adamantium Ingot",
+		Type:               items.Object,
+		MaterialTier:       4,
+		MaterialCategories: []string{"refined_metal"},
+		Value:              150,
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:             92081,
+		Name:               "Whetstone",
+		Type:               items.Object,
+		MaterialTier:       1,
+		MaterialCategories: []string{"whetstone"},
+		Value:              200,
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:      92082,
+		Name:        "Blade",
+		NameSimple:  "blade",
+		DisplayName: "Literal Old Blade",
+		Type:        items.Object,
+		IsComponent: true,
+		Value:       80,
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:           92083,
+		Name:             "Dagger",
+		NameSimple:       "", // empty NameSimple should fall back to baseSpec.Name
+		DisplayName:      ":gold",
+		Type:             items.Weapon,
+		Value:            100,
+		DamageMultiplier: 1.0,
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:           92084,
+		Name:             "Blackrazor",
+		NameSimple:       "sword",
+		Description:      "An ancient blade that drinks light.",
+		DisplayName:      ":void",
+		Type:             items.Weapon,
+		Value:            500,
+		DamageMultiplier: 1.2,
+	})
+
+	ingot := items.New(92080)
+	ingot.MaterialQuality = items.QualityFine
+	stone := items.New(92081)
+
+	// StageComponent at skill 0: stamps dynamic name, clears literal DisplayName,
+	// preserves NameSimple, and stamps MakerName even at skill 0.
+	compRecipe := validBaseRecipe("ce5-comp-naming")
+	compRecipe.Stage = StageComponent
+	compRecipe.Output = RecipeOutput{ItemId: 92082, Quantity: 1}
+
+	compRes, err := CompleteCraft(CraftCompletionRequest{
+		Recipe:        compRecipe,
+		CraftSkill:    0,
+		MakerName:     "Apprentice",
+		CraftedRound:  10,
+		ConsumedItems: []items.Item{ingot, stone},
+		ContestResult: contest.Result{Success: true, Margin: 0.0},
+		HasContest:    true,
+	})
+	if err != nil || !compRes.Succeeded || len(compRes.Outputs) != 1 {
+		t.Fatalf("StageComponent failed: err=%v res=%+v", err, compRes)
+	}
+	blade := compRes.Outputs[0]
+	if blade.Spec == nil || blade.Spec.Name != "Adamantium Blade" {
+		t.Fatalf("StageComponent Spec.Name = %q, want %q", blade.GetSpec().Name, "Adamantium Blade")
+	}
+	if blade.Spec.DisplayName != "" {
+		t.Errorf("StageComponent literal DisplayName = %q, want cleared", blade.Spec.DisplayName)
+	}
+	if blade.Spec.NameSimple != "blade" {
+		t.Errorf("StageComponent NameSimple = %q, want %q", blade.Spec.NameSimple, "blade")
+	}
+	if blade.MakerName != "Apprentice" {
+		t.Errorf("StageComponent MakerName at skill 0 = %q, want %q", blade.MakerName, "Apprentice")
+	}
+
+	// StageAssembly: preserves :colorpattern DisplayName and sets NameSimple to baseSpec.Name when empty.
+	assyRecipe := validBaseRecipe("ce5-assy-naming")
+	assyRecipe.Stage = StageAssembly
+	assyRecipe.Output = RecipeOutput{ItemId: 92083, Quantity: 1}
+
+	assyRes, err := CompleteCraft(CraftCompletionRequest{
+		Recipe:        assyRecipe,
+		CraftSkill:    0,
+		MakerName:     "Sera",
+		CraftedRound:  11,
+		ConsumedItems: []items.Item{blade},
+		ContestResult: contest.Result{Success: true, Margin: 0.0},
+		HasContest:    true,
+	})
+	if err != nil || !assyRes.Succeeded || len(assyRes.Outputs) != 1 {
+		t.Fatalf("StageAssembly failed: err=%v res=%+v", err, assyRes)
+	}
+	dagger := assyRes.Outputs[0]
+	if dagger.Spec == nil || dagger.Spec.Name != "Adamantium Dagger" {
+		t.Fatalf("StageAssembly Spec.Name = %q, want %q", dagger.GetSpec().Name, "Adamantium Dagger")
+	}
+	if dagger.Spec.DisplayName != ":gold" {
+		t.Errorf("StageAssembly :colorpattern DisplayName = %q, want %q preserved", dagger.Spec.DisplayName, ":gold")
+	}
+	if dagger.Spec.NameSimple != "Dagger" {
+		t.Errorf("StageAssembly NameSimple = %q, want %q", dagger.Spec.NameSimple, "Dagger")
+	}
+	if dagger.MakerName != "Sera" {
+		t.Errorf("StageAssembly MakerName at skill 0 = %q, want %q", dagger.MakerName, "Sera")
+	}
+
+	// StageCapstone: keeps curated name, DisplayName, and Description untouched.
+	capRecipe := validBaseRecipe("ce5-capstone-naming")
+	capRecipe.Stage = StageCapstone
+	capRecipe.Output = RecipeOutput{ItemId: 92084, Quantity: 1}
+
+	capRes, err := CompleteCraft(CraftCompletionRequest{
+		Recipe:        capRecipe,
+		CraftSkill:    100,
+		MakerName:     "Aelric",
+		CraftedRound:  12,
+		ConsumedItems: []items.Item{blade},
+		ContestResult: contest.Result{Success: true, Margin: 1.0},
+		HasContest:    true,
+	})
+	if err != nil || !capRes.Succeeded || len(capRes.Outputs) != 1 {
+		t.Fatalf("StageCapstone failed: err=%v res=%+v", err, capRes)
+	}
+	capOut := capRes.Outputs[0]
+	if capOut.GetSpec().Name != "Blackrazor" {
+		t.Errorf("StageCapstone Name = %q, want %q untouched", capOut.GetSpec().Name, "Blackrazor")
+	}
+	if capOut.GetSpec().DisplayName != ":void" {
+		t.Errorf("StageCapstone DisplayName = %q, want %q untouched", capOut.GetSpec().DisplayName, ":void")
+	}
+	if capOut.GetSpec().Description != "An ancient blade that drinks light." {
+		t.Errorf("StageCapstone Description = %q, want untouched", capOut.GetSpec().Description)
+	}
+}

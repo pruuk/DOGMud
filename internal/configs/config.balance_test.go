@@ -648,3 +648,131 @@ func TestCE4SalvageMaterialChances_DefaultsAndValidation(t *testing.T) {
 		}
 	})
 }
+
+func TestCE5GearColorThresholds_PresentInShippedConfig(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "_datafiles", "config.yaml"))
+	if err != nil {
+		t.Fatalf("read shipped config.yaml: %v", err)
+	}
+	balMap := shippedBalanceYAMLMap(t, data)
+
+	rawExpected := []struct {
+		key  string
+		want float64
+	}{
+		{"GearColorCommonMin", 25},
+		{"GearColorGoodMin", 100},
+		{"GearColorRareMin", 300},
+		{"GearColorEpicMin", 750},
+		{"GearColorLegendaryMin", 2000},
+	}
+	for _, tc := range rawExpected {
+		rawVal, exists := balMap[tc.key]
+		if !exists {
+			t.Errorf("_datafiles/config.yaml Balance section is missing required CE-5 knob %s", tc.key)
+			continue
+		}
+		got, ok := rawYAMLFloat(rawVal)
+		if !ok || got != tc.want {
+			t.Errorf("_datafiles/config.yaml Balance.%s = %v, want %v", tc.key, rawVal, tc.want)
+		}
+	}
+
+	shipped, err := loadConfig(data)
+	if err != nil {
+		t.Fatalf("decode shipped config.yaml: %v", err)
+	}
+	if int(shipped.Balance.GearColorCommonMin) != 25 ||
+		int(shipped.Balance.GearColorGoodMin) != 100 ||
+		int(shipped.Balance.GearColorRareMin) != 300 ||
+		int(shipped.Balance.GearColorEpicMin) != 750 ||
+		int(shipped.Balance.GearColorLegendaryMin) != 2000 {
+		t.Errorf("shipped GearColor*Min = (%d, %d, %d, %d, %d), want (25, 100, 300, 750, 2000)",
+			shipped.Balance.GearColorCommonMin,
+			shipped.Balance.GearColorGoodMin,
+			shipped.Balance.GearColorRareMin,
+			shipped.Balance.GearColorEpicMin,
+			shipped.Balance.GearColorLegendaryMin)
+	}
+	if bool(shipped.Logging.LogToFile) {
+		t.Errorf("shipped Logging.LogToFile = true, want false")
+	}
+}
+
+func TestCE5GearColorThresholds_DefaultsAndValidation(t *testing.T) {
+	t.Run("unset or zero defaults to 25 / 100 / 300 / 750 / 2000", func(t *testing.T) {
+		cfg, err := loadConfig([]byte("Balance: {}\n"))
+		if err != nil {
+			t.Fatalf("loadConfig empty balance: %v", err)
+		}
+		cfg.Validate()
+		if int(cfg.Balance.GearColorCommonMin) != 25 ||
+			int(cfg.Balance.GearColorGoodMin) != 100 ||
+			int(cfg.Balance.GearColorRareMin) != 300 ||
+			int(cfg.Balance.GearColorEpicMin) != 750 ||
+			int(cfg.Balance.GearColorLegendaryMin) != 2000 {
+			t.Errorf("defaults = (%d, %d, %d, %d, %d), want (25, 100, 300, 750, 2000)",
+				cfg.Balance.GearColorCommonMin,
+				cfg.Balance.GearColorGoodMin,
+				cfg.Balance.GearColorRareMin,
+				cfg.Balance.GearColorEpicMin,
+				cfg.Balance.GearColorLegendaryMin)
+		}
+	})
+
+	t.Run("invalid non-ascending, zero, or negative sequences reset to defaults", func(t *testing.T) {
+		cases := []struct {
+			name                               string
+			common, good, rare, epic, legendry ConfigInt
+		}{
+			{"zero_common", 0, 100, 300, 750, 2000},
+			{"negative_common", -10, 100, 300, 750, 2000},
+			{"negative_all", -5, -4, -3, -2, -1},
+			{"equal_common_good", 100, 100, 300, 750, 2000},
+			{"inverted_good_rare", 25, 300, 100, 750, 2000},
+			{"equal_rare_epic", 25, 100, 300, 300, 2000},
+			{"inverted_epic_legendary", 25, 100, 300, 2500, 2000},
+			{"partial_unset", 25, 100, 0, 750, 2000},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				b := &Balance{
+					GearColorCommonMin:    tc.common,
+					GearColorGoodMin:      tc.good,
+					GearColorRareMin:      tc.rare,
+					GearColorEpicMin:      tc.epic,
+					GearColorLegendaryMin: tc.legendry,
+				}
+				b.Validate()
+				if int(b.GearColorCommonMin) != 25 ||
+					int(b.GearColorGoodMin) != 100 ||
+					int(b.GearColorRareMin) != 300 ||
+					int(b.GearColorEpicMin) != 750 ||
+					int(b.GearColorLegendaryMin) != 2000 {
+					t.Errorf("invalid (%d, %d, %d, %d, %d) => (%d, %d, %d, %d, %d), want (25, 100, 300, 750, 2000)",
+						tc.common, tc.good, tc.rare, tc.epic, tc.legendry,
+						b.GearColorCommonMin, b.GearColorGoodMin, b.GearColorRareMin, b.GearColorEpicMin, b.GearColorLegendaryMin)
+				}
+			})
+		}
+	})
+
+	t.Run("valid custom ascending thresholds survive Validate", func(t *testing.T) {
+		b := &Balance{
+			GearColorCommonMin:    10,
+			GearColorGoodMin:      50,
+			GearColorRareMin:      200,
+			GearColorEpicMin:      500,
+			GearColorLegendaryMin: 1500,
+		}
+		b.Validate()
+		if int(b.GearColorCommonMin) != 10 ||
+			int(b.GearColorGoodMin) != 50 ||
+			int(b.GearColorRareMin) != 200 ||
+			int(b.GearColorEpicMin) != 500 ||
+			int(b.GearColorLegendaryMin) != 1500 {
+			t.Errorf("valid custom thresholds overwritten: (%d, %d, %d, %d, %d), want (10, 50, 200, 500, 1500)",
+				b.GearColorCommonMin, b.GearColorGoodMin, b.GearColorRareMin, b.GearColorEpicMin, b.GearColorLegendaryMin)
+		}
+	})
+}

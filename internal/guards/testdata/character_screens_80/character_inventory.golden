@@ -1,11 +1,11 @@
  ┌─ <ansi fg="black-bold">.:</ansi><ansi fg="20">Equipment</ansi> ──────────────────────────────────────────────────────────────┐
-   <ansi fg="yellow">Weapon:     </ansi><ansi fg="itemname"><ansi fg="item-flags">[<ansi fg="item-enchanted">e</ansi>]</ansi> Pit Fighter's Serrated Basalt-Iron Blade <ansi fg="item-bonus-damage">+3</ansi></ansi>
+   <ansi fg="yellow">Weapon:     </ansi><ansi fg="itemname"><ansi fg="item-flags">[<ansi fg="item-enchanted">e</ansi>]</ansi> <ansi fg="black-bold">Pit Fighter's Serrated Basalt-Iron Blade</ansi> <ansi fg="item-bonus-damage">+3</ansi></ansi>
    <ansi fg="yellow">Offhand:    </ansi><ansi fg="itemname"><ansi fg="item-nothing">-nothing-</ansi></ansi>
    <ansi fg="yellow">Head:       </ansi><ansi fg="itemname"><ansi fg="item-nothing">-nothing-</ansi></ansi>
-   <ansi fg="yellow">Neck:       </ansi><ansi fg="itemname"><ansi fg="item-flags">[<ansi fg="item-enchanted">e</ansi>]</ansi> A Salt-Stiff Page of a Sailor's Telling</ansi>
+   <ansi fg="yellow">Neck:       </ansi><ansi fg="itemname"><ansi fg="item-flags">[<ansi fg="item-enchanted">e</ansi>]</ansi> <ansi fg="black-bold">A Salt-Stiff Page of a Sailor's Telling</ansi></ansi>
    <ansi fg="yellow">Shoulders:  </ansi><ansi fg="itemname"><ansi fg="item-nothing">-nothing-</ansi></ansi>
    <ansi fg="yellow">Body:       </ansi><ansi fg="itemname"><ansi fg="item-nothing">-nothing-</ansi></ansi>
-   <ansi fg="yellow">Back:       </ansi><ansi fg="itemname">Wayfarer's Bottomless Pack</ansi>
+   <ansi fg="yellow">Back:       </ansi><ansi fg="itemname"><ansi fg="black-bold">Wayfarer's Bottomless Pack</ansi></ansi>
    <ansi fg="yellow">Belt:       </ansi><ansi fg="itemname"><ansi fg="item-nothing">-nothing-</ansi></ansi>
    <ansi fg="yellow">Wrist 1:    </ansi><ansi fg="itemname"><ansi fg="item-nothing">-nothing-</ansi></ansi>
    <ansi fg="yellow">Wrist 2:    </ansi><ansi fg="itemname"><ansi fg="item-nothing">-nothing-</ansi></ansi>

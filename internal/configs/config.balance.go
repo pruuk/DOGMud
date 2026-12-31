@@ -709,6 +709,18 @@ type Balance struct {
 	// SalvageMaterialBrickChance is the probability that a salvaged raw or refined material bricks outright (default 0.25).
 	SalvageMaterialBrickChance ConfigFloat `yaml:"SalvageMaterialBrickChance"`
 
+	// CE-5 gear power-level display color band gold thresholds (strictly ascending: 0 < Common < Good < Rare < Epic < Legendary).
+	// GearColorCommonMin is the minimum effective gold value for combat gear to display in standard white instead of dim gray (default 25).
+	GearColorCommonMin ConfigInt `yaml:"GearColorCommonMin"`
+	// GearColorGoodMin is the minimum effective gold value for combat gear to display in green (default 100).
+	GearColorGoodMin ConfigInt `yaml:"GearColorGoodMin"`
+	// GearColorRareMin is the minimum effective gold value for combat gear to display in cyan (default 300).
+	GearColorRareMin ConfigInt `yaml:"GearColorRareMin"`
+	// GearColorEpicMin is the minimum effective gold value for combat gear to display in bright magenta (default 750).
+	GearColorEpicMin ConfigInt `yaml:"GearColorEpicMin"`
+	// GearColorLegendaryMin is the minimum effective gold value for combat gear to display in bright gold (default 2000).
+	GearColorLegendaryMin ConfigInt `yaml:"GearColorLegendaryMin"`
+
 	// ── RECIPE DISCOVERY ─────────────────────────────────────────────────────
 	RecipeDiscoveryBaseChance ConfigFloat `yaml:"RecipeDiscoveryBaseChance"` // Base % to discover a new recipe per successful craft (default 8.0)
 	RecipeDiscoveryDecayRate  ConfigFloat `yaml:"RecipeDiscoveryDecayRate"`  // Decay per known recipe: chance = base / (1 + known*this) (default 0.1)

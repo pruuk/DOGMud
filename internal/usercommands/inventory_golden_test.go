@@ -208,3 +208,60 @@ func TestInventory_MaterialQualityPrefixesInCarryingAndComponents(t *testing.T) 
 	require.Contains(t, out, `<ansi fg="itemname">Poor Iron Ingot</ansi>`)
 	require.Contains(t, out, `<ansi fg="itemname">Iron Ingot</ansi> <ansi fg="uses-left">(x3)</ansi>`)
 }
+
+func TestInventory_GearColorBandsInCarrying(t *testing.T) {
+	user, room := igScene(t, 6)
+	const (
+		igStarter = 98821
+		igCommon  = 98822
+		igGood    = 98823
+		igRare    = 98824
+		igEpic    = 98825
+		igLegend  = 98826
+		igCustom  = 98827
+	)
+	t.Cleanup(items.SeedItemsForTest(map[int]*items.ItemSpec{
+		igBand:    {ItemId: igBand, Name: "Leather Bandolier", NameSimple: "bandolier", Type: items.Belt, Subtype: items.Wearable, IsBandolier: true, BandolierCapacity: 12, Weight: 1, Value: 8},
+		igBag:     {ItemId: igBag, Name: "Crafter's Satchel", NameSimple: "satchel", Type: items.ComponentBag, Subtype: items.Wearable, Weight: 1, Value: 8},
+		igHerb:    {ItemId: igHerb, Name: "Iron Ingot", NameSimple: "ingot", Type: items.Object, Subtype: items.Mundane, IsComponent: true, Weight: 0.5, Value: 500},
+		igStarter: {ItemId: igStarter, Name: "Rusty Dirk", NameSimple: "dirk", Type: items.Weapon, Subtype: items.Stabbing, Weight: 1, Value: 10},
+		igCommon:  {ItemId: igCommon, Name: "Iron Mace", NameSimple: "mace", Type: items.Weapon, Subtype: items.Bludgeoning, Weight: 2, Value: 50},
+		igGood:    {ItemId: igGood, Name: "Steel Sword", NameSimple: "sword", Type: items.Weapon, Subtype: items.Slashing, Weight: 2, Value: 150},
+		igRare:    {ItemId: igRare, Name: "Mithril Helm", NameSimple: "helm", Type: items.Head, Subtype: items.Wearable, Weight: 1, Value: 400},
+		igEpic:    {ItemId: igEpic, Name: "Void Plate", NameSimple: "plate", Type: items.Body, Subtype: items.Wearable, Weight: 5, Value: 1000},
+		igLegend:  {ItemId: igLegend, Name: "Sunblade", NameSimple: "blade", Type: items.Weapon, Subtype: items.Slashing, Weight: 2, Value: 2500},
+		igCustom:  {ItemId: igCustom, Name: "Blackrazor", NameSimple: "blackrazor", Type: items.Weapon, Subtype: items.Slashing, Weight: 2, Value: 3000, DisplayName: ":gold"},
+	}))
+
+	c := user.Character
+	c.Items = []items.Item{
+		items.New(igStarter),
+		items.New(igCommon),
+		items.New(igGood),
+		items.New(igRare),
+		items.New(igEpic),
+		items.New(igLegend),
+		items.New(igCustom),
+		items.New(igHerb),
+	}
+	c.ComponentItems = nil
+	c.PotionItems = nil
+
+	out := igInventory(t, user, room)
+
+	require.Contains(t, out, `<ansi fg="black-bold">Rusty Dirk</ansi>`)
+	require.Contains(t, out, `<ansi fg="itemname">Iron Mace</ansi>`)
+	require.Contains(t, out, `<ansi fg="green">Steel Sword</ansi>`)
+	require.Contains(t, out, `<ansi fg="cyan">Mithril Helm</ansi>`)
+	require.Contains(t, out, `<ansi fg="magenta-bold">Void Plate</ansi>`)
+	require.Contains(t, out, `<ansi fg="yellow-bold">Sunblade</ansi>`)
+	require.Contains(t, out, `<ansi fg="itemname">Blackrazor</ansi>`)
+	require.Contains(t, out, `<ansi fg="itemname">Iron Ingot</ansi>`)
+
+	// Zero nested <ansi fg="itemname"><ansi fg=...> double-wrapping on Carrying:.
+	require.NotContains(t, out, `<ansi fg="itemname"><ansi fg="black-bold">Rusty Dirk`)
+	require.NotContains(t, out, `<ansi fg="itemname"><ansi fg="green">Steel Sword`)
+	require.NotContains(t, out, `<ansi fg="itemname"><ansi fg="cyan">Mithril Helm`)
+	require.NotContains(t, out, `<ansi fg="itemname"><ansi fg="magenta-bold">Void Plate`)
+	require.NotContains(t, out, `<ansi fg="itemname"><ansi fg="yellow-bold">Sunblade`)
+}

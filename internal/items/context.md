@@ -1801,3 +1801,50 @@ sweep (`internal/baubles/sweep.go`) reads every live item through them.
     `Balance.InstanceLootValueRatio` (`0.55`); bounty hunters
     (`internal/bountyhunter`) pass `1.0`. `AffixValue` remains intact for
     `internal/enchantments` pre-CE-1 fallback.
+
+## Gear Power-Level Color Bands (CE-5)
+
+- **`GearColorTag(item *Item, spec ItemSpec) string`** (`gear_color.go`): maps
+  combat gear (`isGearType(spec.Type)`) to a 6-tier ANSI foreground color tag
+  based on effective gold value (`effectiveValueForSpec`, matching
+  `Item.EffectiveValue()` without re-querying the registry when `item.Spec == nil`)
+  and the 5 `Balance.GearColor*Min` thresholds (`< CommonMin` -> `"black-bold"`,
+  `< GoodMin` -> `""`, `< RareMin` -> `"green"`, `< EpicMin` -> `"cyan"`,
+  `< LegendaryMin` -> `"magenta-bold"`, `>= LegendaryMin` -> `"yellow-bold"`).
+  Returns `""` for nil/invalid items, non-gear types, `Worthless` items, and
+  items with an explicit authored `spec.DisplayName != ""` (preserving
+  `:colorpattern` and custom overrides).
+- **`ApplyGearColor(item *Item, spec ItemSpec, text string) string`**
+  (`gear_color.go`): idempotent helper that returns `text` unchanged when
+  empty, already containing `<ansi fg=`, or uncolored by `GearColorTag`;
+  otherwise wraps in `<ansi fg="<tag>"><text></ansi>`.
+- **`Item.displayNameFrom`** (`items.go`): applies `ApplyGearColor` to the
+  Title-cased, quality-prefixed name when `spec.DisplayName == ""`,
+  keeping quest star (`★`) and `(adjectives)` outside the inner color tag.
+
+## Crafted Description Prose & Shared Material Roots (CE-5)
+
+- **`MaterialRootName(rawName string) string`** (`crafted_prose.go`): shared
+  material-root normalizer that strips leading articles (`"a "`, `"an "`),
+  leading quality prefixes (`"poor "`, `"fine "`, `"standard "`), and trailing
+  material-form suffixes (`" ingot"`, `" bar"`, `" ore"`, `" plank"`,
+  `" timber"`, `" strip"`, `" hide"`, `" pelt"`, `" cloth"`, `" thread"`,
+  `" spool"`, `" dust"`, `" shaving"`, `" nodule"`, `" vial"`, `" flask"`)
+  case-insensitively and returns the Title-cased root (`casing.Title`).
+- **`(*Item).CraftedDescription(spec ItemSpec) string`** (`crafted_prose.go`):
+  builds natural material/component/maker prose for regular staged crafts
+  (`"component"`, `"single"`, `"assembly"`) with non-empty `CraftedData.Inputs`,
+  resolving assembly component role nouns from template `GetItemSpec(rec.ItemId)`
+  (`NameSimple` / `Name`, falling back to `rec.Name` only when no template
+  exists) so dynamically named components never double their material. Returns
+  `""` for nil/legacy/empty-input items and `"capstone"` crafts so capstones
+  preserve curated lore. Never emits salvaged-wear flags, raw numbers, or em
+  dashes.
+- **`(*Item).EffectiveDescription(spec ItemSpec) string`** &
+  **`(*Item).HasEmbeddedMaker(spec ItemSpec) bool`** (`crafted_prose.go`):
+  single shared description and maker-gating pair consumed by `look`
+  (`Item.longDescriptionFrom` in `items.go`), `appraise`, and `cast identify`
+  (`_datafiles/world/dogmud/templates/descriptions/identify.template`) so
+  staged crafts replace generic template boilerplate without duplicating the
+  maker line while capstones and legacy items keep template lore plus a
+  separate maker line.

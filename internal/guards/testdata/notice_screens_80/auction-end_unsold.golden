@@ -7,7 +7,7 @@
     Winner:      none (It will be returned to the owner)
     Bid:         none
 
-    Item:        <ansi fg="item">Core Guardian Heart</ansi>
+    Item:        <ansi fg="item"><ansi fg="black-bold">Core Guardian Heart</ansi></ansi>
     Description: <ansi fg="item">Drawn from the deepest of the guardians, the one that stood
                  over the place where all the buried quiet gathers. It is a
                  fist of grey material folded around a single mote of trapped

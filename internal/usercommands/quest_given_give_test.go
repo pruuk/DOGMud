@@ -125,7 +125,7 @@ func TestQuestGear_GiveToNPC(t *testing.T) {
 		assert.Empty(t, events.DrainQueuedItemOwnershipForTest(user.UserId), "no ownership or item_gain noise")
 		theirs := sentTo(users.GetByUserId(2))
 		assert.Contains(t, theirs, "considers the")
-		assert.Contains(t, theirs, "Iron Sword</ansi> back.", "the room sees it come back")
+		assert.Contains(t, theirs, `Iron Sword</ansi></ansi> back.`, "the room sees it come back")
 	})
 	t.Run("bought copy stays with the NPC", func(t *testing.T) {
 		user, room := questGearHolder(t, boughtCopy())
@@ -226,7 +226,7 @@ func TestQuestGear_GiveToPet(t *testing.T) {
 		assert.Contains(t, out, "hands back the")
 		assert.Equal(t, 1, carriesSword(user.Character.Items))
 		assert.Equal(t, 0, carriesSword(bob.Character.Pet.Items))
-		assert.Contains(t, sentTo(bob), "Iron Sword</ansi> back.", "the room sees it come back")
+		assert.Contains(t, sentTo(bob), `Iron Sword</ansi></ansi> back.`, "the room sees it come back")
 	})
 	t.Run("another player's pet: a bought copy moves", func(t *testing.T) {
 		user, room := questGearHolder(t, boughtCopy())

@@ -249,7 +249,7 @@ func (i *Item) longDescriptionFrom(iSpec ItemSpec) string {
 
 	longDesc := strings.Builder{}
 
-	longDesc.WriteString(iSpec.Description)
+	longDesc.WriteString(i.EffectiveDescription(iSpec))
 
 	if iSpec.Type == Readable {
 
@@ -316,7 +316,7 @@ func (i *Item) longDescriptionFrom(iSpec ItemSpec) string {
 
 	}
 
-	if i.MakerName != "" {
+	if i.MakerName != "" && !i.HasEmbeddedMaker(iSpec) {
 		longDesc.WriteString("\n")
 		longDesc.WriteString(fmt.Sprintf(
 			` - <ansi fg="yellow-bold">Made by %s</ansi>`, i.MakerName))
@@ -602,7 +602,7 @@ func (i *Item) displayNameFrom(spec ItemSpec) string {
 			return questPrefix + WithMaterialQuality(spec.DisplayName, i.MaterialQuality) + suffix.String()
 		}
 	}
-	return questPrefix + WithMaterialQuality(casing.Title(spec.Name), i.MaterialQuality) + suffix.String()
+	return questPrefix + ApplyGearColor(i, spec, WithMaterialQuality(casing.Title(spec.Name), i.MaterialQuality)) + suffix.String()
 }
 
 func (i *Item) Name() string {

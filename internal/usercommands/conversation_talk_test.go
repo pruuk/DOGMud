@@ -556,7 +556,7 @@ func TestOffer_AcceptWithAnItemPrintsTheHandover(t *testing.T) {
 	drained(2)
 
 	require.True(t, user.RouteMenuInput("1", true), "1 is Accept")
-	require.Contains(t, drained(1), `You give the <ansi fg="item">Iron Sword</ansi>`)
+	require.Contains(t, drained(1), `You give the <ansi fg="item"><ansi fg="green">Iron Sword</ansi></ansi>`)
 	require.Contains(t, drained(2), "gave their")
 	require.False(t, backpackHas(user, 10001))
 	require.Equal(t, []string{"5-start"}, questTokensFor(1))

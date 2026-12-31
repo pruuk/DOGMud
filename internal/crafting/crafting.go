@@ -957,16 +957,11 @@ func isForeignCraftedComponent(item items.Item, crafterName string) bool {
 }
 
 // ShouldStampMakerName decides whether a freshly crafted output item gets the
-// crafter's MakerName. Skilled crafters (skill 30+) stamp everything except
-// ordinary Object-type outputs — but component outputs (IsComponent) stamp
-// REGARDLESS of Type, since components are conventionally authored
-// `type: object` and require_own_components pinnacle-assembly gating needs
-// their provenance (see CheckOwnComponents). Shared by every craft-completion
-// path (async round tick and immediate-complete).
-func ShouldStampMakerName(craftSkill int, spec items.ItemSpec) bool {
-	if craftSkill < 30 {
-		return false
-	}
+// crafter's MakerName. Every crafter stamps gear, consumables, and crafted
+// components regardless of skill level; only ordinary non-component Object
+// outputs remain unstamped. Shared by every craft-completion path via
+// CompleteCraft.
+func ShouldStampMakerName(_ int, spec items.ItemSpec) bool {
 	return spec.Type != items.Object || spec.IsComponent
 }
 

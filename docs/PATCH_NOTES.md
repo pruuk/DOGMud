@@ -1,5 +1,23 @@
 # DOGMud Patch Notes
 
+## 2026-12-30 (gear & crafting: power-level color bands, dynamic names, maker's marks, and inspect prose)
+
+- Combat gear across the game (both crafted pieces and dropped loot) now
+  displays in a six-tier power-level color band from grey through white,
+  green, cyan, purple, and gold so you can read an item's standing at a glance
+  in inventory, look, shops, and combat. Unique items with custom colors keep
+  their authored look.
+- Staged crafted components and finished items now take concise material-first
+  names (such as Adamantium Dagger or Steel Blade) while still answering to
+  their base item noun when targeted. Curated capstone items keep their
+  signature names and lore intact.
+- Crafters now stamp their maker's mark on crafted gear, consumables, and
+  components from the very first skill rank instead of waiting for higher
+  mastery.
+- Looking at, appraising, or identifying a staged crafted item now shows
+  natural prose describing its components, materials, and makers across
+  `look`, `appraise`, and `cast identify`.
+
 ## 2026-12-30 (crafting: salvaging rework for crafted pieces and components)
 
 - Salvaging a multi-stage crafted piece now recovers surviving crafted
