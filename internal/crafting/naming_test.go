@@ -213,6 +213,36 @@ func TestDynamicCraftName(t *testing.T) {
 		}
 	})
 
+	t.Run("StageAssembly equal-Value tie-break uses recursive SubInputs MaterialTier", func(t *testing.T) {
+		// Both generic component templates (95110 Blade, 95111 Hilt) have MaterialTier == 0
+		// and equal Value (100). The second component is made from T4 Adamantium Ingot (95101),
+		// which must beat the first component made from T1 Iron Ore (95104).
+		inputs := []items.CraftInputRecord{
+			{
+				ItemId:     95110,
+				Name:       "Iron Blade",
+				CraftStage: StageComponent,
+				Value:      100,
+				SubInputs: []items.CraftInputRecord{
+					{ItemId: 95104, Name: "Iron Ore", Value: 50},
+				},
+			},
+			{
+				ItemId:     95111,
+				Name:       "Adamantium Hilt",
+				CraftStage: StageComponent,
+				Value:      100,
+				SubInputs: []items.CraftInputRecord{
+					{ItemId: 95101, Name: "Adamantium Ingot", Value: 100},
+				},
+			},
+		}
+		got := DynamicCraftName(daggerSpec, StageAssembly, inputs)
+		if got != "Adamantium Dagger" {
+			t.Fatalf("StageAssembly equal-Value tie-break = %q, want %q", got, "Adamantium Dagger")
+		}
+	})
+
 	t.Run("utilitarian-only inputs fall back to highest-Value input", func(t *testing.T) {
 		inputs := []items.CraftInputRecord{
 			{ItemId: 95107, Name: "Glass Vial", Value: 10},

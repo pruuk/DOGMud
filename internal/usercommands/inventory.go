@@ -197,18 +197,19 @@ func Inventory(rest string, user *users.UserRecord, room *rooms.Room, flags even
 	// is passed: the pack and the bandolier, not the component bag).
 	for _, stack := range items.Stacks(itemList, user.Character.SpoiledNow()) {
 		item := stack.Item
-		iSpec := item.GetSpec()
+		iSpec := item.GetSpecFor(user.UserId) // their own view of a finder-only bauble
 
 		// Use base name for stacked display — enchant adjectives are
 		// revealed via look/identify, not the inventory list — while
-		// preserving Poor/Fine material quality prefixes and gear
-		// power-level color bands (without nested itemname tags).
-		baseName := items.WithMaterialQuality(item.NameFor(user.UserId), item.MaterialQuality) // their own view of a finder-only bauble
+		// preserving Poor/Fine material quality prefixes, authored
+		// DisplayName/:colorpattern styling, and gear power-level color
+		// bands (without nested itemname tags).
+		baseName := items.WithMaterialQuality(iSpec.Name, item.MaterialQuality)
 		iName := baseName
-		coloredName := items.ApplyGearColor(&item, iSpec, baseName)
-		iNameFormatted := coloredName
-		if coloredName == baseName {
-			iNameFormatted = fmt.Sprintf(`<ansi fg="itemname">%s</ansi>`, baseName)
+		styledName := item.BaseDisplayNameFrom(iSpec)
+		iNameFormatted := styledName
+		if !strings.Contains(styledName, `<ansi fg=`) {
+			iNameFormatted = fmt.Sprintf(`<ansi fg="itemname">%s</ansi>`, styledName)
 		}
 
 		if iSpec.Subtype == items.Drinkable || iSpec.Subtype == items.Edible || iSpec.Subtype == items.Usable || iSpec.Type == items.Lockpicks {

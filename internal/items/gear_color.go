@@ -2,24 +2,10 @@ package items
 
 import (
 	"fmt"
-	"math"
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/configs"
 )
-
-// effectiveValueForSpec computes the live gold value for item using an already
-// resolved spec, matching Item.EffectiveValue without re-querying the item
-// registry when item.Spec is nil.
-func effectiveValueForSpec(item *Item, spec ItemSpec) int {
-	if item.Spec != nil {
-		return item.Spec.Value
-	}
-	if spec.Worthless || spec.Value <= 0 {
-		return 0
-	}
-	return max(int(math.Round(float64(spec.Value)*item.MaterialQuality.ValueMultiplier())), 1)
-}
 
 // GearColorTag returns the ANSI foreground color tag name for combat gear based
 // on its effective gold value and the configured GearColor*Min balance
@@ -32,7 +18,7 @@ func GearColorTag(item *Item, spec ItemSpec) string {
 		return ""
 	}
 	b := configs.GetBalanceConfig()
-	val := effectiveValueForSpec(item, spec)
+	val := item.effectiveValueFrom(spec)
 	switch {
 	case val < int(b.GearColorCommonMin):
 		return "black-bold"

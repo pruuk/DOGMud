@@ -595,14 +595,29 @@ func (i *Item) displayNameFrom(spec ItemSpec) string {
 	// "Drowned Claws" to match its (now Title-cased) template. An authored
 	// DisplayName override is deliberate (and may carry ansi tags), so it is
 	// rendered verbatim.
+	return questPrefix + i.BaseDisplayNameFrom(spec) + suffix.String()
+}
+
+// BaseDisplayNameFrom renders the item's styled base name for an already
+// resolved spec without quest-star prefixes or enchant/status adjectives.
+// It honors authored spec.DisplayName (:colorpattern and literal overrides),
+// normalizes spec.Name via casing.Title, applies Poor/Fine MaterialQuality
+// prefixes, and applies gear power-level color bands when spec.DisplayName is
+// empty.
+func (i *Item) BaseDisplayNameFrom(spec ItemSpec) string {
+	if i.ItemId < 1 {
+		if i.ItemId == 0 {
+			return `<ansi fg="item-nothing">-nothing-</ansi>`
+		}
+		return `<ansi fg="item-nothing">***disabled***</ansi>`
+	}
 	if spec.DisplayName != `` {
 		if spec.DisplayName[0:1] == `:` {
-			return questPrefix + WithMaterialQuality(colorpatterns.ApplyColorPattern(casing.Title(spec.Name), spec.DisplayName[1:]), i.MaterialQuality) + suffix.String()
-		} else {
-			return questPrefix + WithMaterialQuality(spec.DisplayName, i.MaterialQuality) + suffix.String()
+			return WithMaterialQuality(colorpatterns.ApplyColorPattern(casing.Title(spec.Name), spec.DisplayName[1:]), i.MaterialQuality)
 		}
+		return WithMaterialQuality(spec.DisplayName, i.MaterialQuality)
 	}
-	return questPrefix + ApplyGearColor(i, spec, WithMaterialQuality(casing.Title(spec.Name), i.MaterialQuality)) + suffix.String()
+	return ApplyGearColor(i, spec, WithMaterialQuality(casing.Title(spec.Name), i.MaterialQuality))
 }
 
 func (i *Item) Name() string {

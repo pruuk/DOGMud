@@ -151,6 +151,18 @@ func (i Item) IsCustomInstance() bool {
 	return false
 }
 
+// effectiveValueFrom computes the live gold value for i using an already
+// resolved spec without re-querying the item registry when i.Spec is nil.
+func (i *Item) effectiveValueFrom(spec ItemSpec) int {
+	if i.Spec != nil {
+		return i.Spec.Value
+	}
+	if spec.Worthless || spec.Value <= 0 {
+		return 0
+	}
+	return max(int(math.Round(float64(spec.Value)*i.MaterialQuality.ValueMultiplier())), 1)
+}
+
 // EffectiveValue is the single live gold-value authority for an item instance.
 // When the item carries a per-instance Spec override (affixed, crafted,
 // enchanted, or salvaged), Spec.Value is authoritative. Otherwise it scales
@@ -160,13 +172,5 @@ func (i Item) EffectiveValue() int {
 	if i.Spec != nil {
 		return i.Spec.Value
 	}
-	baseSpec := i.GetSpec()
-	if baseSpec.Worthless || baseSpec.Value <= 0 {
-		return 0
-	}
-	v := int(math.Round(float64(baseSpec.Value) * i.MaterialQuality.ValueMultiplier()))
-	if v < 1 {
-		return 1
-	}
-	return v
+	return i.effectiveValueFrom(i.GetSpec())
 }

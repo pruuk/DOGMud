@@ -1806,21 +1806,24 @@ sweep (`internal/baubles/sweep.go`) reads every live item through them.
 
 - **`GearColorTag(item *Item, spec ItemSpec) string`** (`gear_color.go`): maps
   combat gear (`isGearType(spec.Type)`) to a 6-tier ANSI foreground color tag
-  based on effective gold value (`effectiveValueForSpec`, matching
-  `Item.EffectiveValue()` without re-querying the registry when `item.Spec == nil`)
-  and the 5 `Balance.GearColor*Min` thresholds (`< CommonMin` -> `"black-bold"`,
-  `< GoodMin` -> `""`, `< RareMin` -> `"green"`, `< EpicMin` -> `"cyan"`,
-  `< LegendaryMin` -> `"magenta-bold"`, `>= LegendaryMin` -> `"yellow-bold"`).
-  Returns `""` for nil/invalid items, non-gear types, `Worthless` items, and
-  items with an explicit authored `spec.DisplayName != ""` (preserving
-  `:colorpattern` and custom overrides).
+  based on effective gold value (`effectiveValueFrom` in `crafted_meta.go`,
+  shared with `Item.EffectiveValue()` without re-querying the registry when
+  `item.Spec == nil`) and the 5 `Balance.GearColor*Min` thresholds
+  (`< CommonMin` -> `"black-bold"`, `< GoodMin` -> `""`, `< RareMin` ->
+  `"green"`, `< EpicMin` -> `"cyan"`, `< LegendaryMin` -> `"magenta-bold"`,
+  `>= LegendaryMin` -> `"yellow-bold"`). Returns `""` for nil/invalid items,
+  non-gear types, `Worthless` items, and items with an explicit authored
+  `spec.DisplayName != ""` (preserving `:colorpattern` and custom overrides).
 - **`ApplyGearColor(item *Item, spec ItemSpec, text string) string`**
   (`gear_color.go`): idempotent helper that returns `text` unchanged when
   empty, already containing `<ansi fg=`, or uncolored by `GearColorTag`;
   otherwise wraps in `<ansi fg="<tag>"><text></ansi>`.
-- **`Item.displayNameFrom`** (`items.go`): applies `ApplyGearColor` to the
-  Title-cased, quality-prefixed name when `spec.DisplayName == ""`,
-  keeping quest star (`★`) and `(adjectives)` outside the inner color tag.
+- **`Item.BaseDisplayNameFrom`** & **`Item.displayNameFrom`** (`items.go`):
+  `BaseDisplayNameFrom(spec)` renders the adjective-free, quest-star-free
+  styled base name (honoring `:colorpattern` and literal `spec.DisplayName`,
+  normalizing `spec.Name` with `casing.Title`, applying `WithMaterialQuality`,
+  and calling `ApplyGearColor` when `spec.DisplayName == ""`); `displayNameFrom`
+  wraps it with quest star (`★`) and `(adjectives)` outside the inner color tag.
 
 ## Crafted Description Prose & Shared Material Roots (CE-5)
 

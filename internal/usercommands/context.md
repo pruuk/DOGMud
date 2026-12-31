@@ -1883,8 +1883,9 @@ of one level read alike).
 
 ## Gear Power-Level Color Bands in Inventory (`inventory.go`, CE-5)
 
-- `Inventory` (`inventory.go`): on the `Carrying:` line, applies
-  `items.ApplyGearColor(&item, iSpec, baseName)` and omits the outer
-  `<ansi fg="itemname">` wrapper whenever `ApplyGearColor` applied a color tag,
-  avoiding nested `<ansi fg=` tags while leaving non-gear, common-tier gear,
-  and authored `DisplayName` items wrapped in `<ansi fg="itemname">`.
+- `Inventory` (`inventory.go`): on the `Carrying:` line, resolves the viewer's
+  spec via `item.GetSpecFor(user.UserId)` and renders the styled base name via
+  `item.BaseDisplayNameFrom(iSpec)` (honoring authored `DisplayName` /
+  `:colorpattern`, `casing.Title`, `WithMaterialQuality`, and gear power-level
+  color bands without revealing hidden enchant adjectives), wrapping in
+  `<ansi fg="itemname">` only when `styledName` emits no `<ansi fg=` tag.

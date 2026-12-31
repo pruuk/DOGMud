@@ -208,6 +208,122 @@ func TestCraftedDescription_Assembly(t *testing.T) {
 		got := itm.CraftedDescription(daggerSpec)
 		assert.Equal(t, "This dagger has a blade of Iron, with Fine Leather. Made by Sera.", got)
 	})
+
+	t.Run("multi-copy identical components deduplicate phrases and maker clauses", func(t *testing.T) {
+		plateCleanup := SeedItemsForTest(map[int]*ItemSpec{
+			40101: {ItemId: 40101, Name: "Weapon Blade", NameSimple: "blade"},
+			40102: {ItemId: 40102, Name: "Weapon Handle", NameSimple: "handle"},
+			40103: {ItemId: 40103, Name: "Crossguard", NameSimple: ""},
+			40104: {ItemId: 40104, Name: "Armor Plate", NameSimple: "plate"},
+			40105: {ItemId: 40105, Name: "Leather Strap", NameSimple: "strap"},
+		})
+		defer plateCleanup()
+
+		plateSpec := ItemSpec{
+			ItemId:     10020,
+			Name:       "Steel Breastplate",
+			NameSimple: "breastplate",
+			Type:       Body,
+		}
+
+		// Two identical Steel plates both made by Ana + one Leather strap by Duard, assembled by Sera.
+		itmSameMaker := &Item{
+			ItemId:    10020,
+			MakerName: "Sera",
+			Spec:      &plateSpec,
+			CraftedData: &CraftedMeta{
+				CraftStage: "assembly",
+				Inputs: []CraftInputRecord{
+					{
+						ItemId:     40104,
+						Name:       "Steel Plate",
+						CraftStage: "component",
+						MakerName:  "Ana",
+						SubInputs:  []CraftInputRecord{{ItemId: 40001, Name: "Steel Ingot", Quality: QualityStandard}},
+					},
+					{
+						ItemId:     40104,
+						Name:       "Steel Plate",
+						CraftStage: "component",
+						MakerName:  "Ana",
+						SubInputs:  []CraftInputRecord{{ItemId: 40001, Name: "Steel Ingot", Quality: QualityStandard}},
+					},
+					{
+						ItemId:     40105,
+						Name:       "Leather Strap",
+						CraftStage: "component",
+						MakerName:  "Duard",
+						SubInputs:  []CraftInputRecord{{ItemId: 40004, Name: "Leather Strip", Quality: QualityStandard}},
+					},
+				},
+			},
+		}
+		gotSame := itmSameMaker.CraftedDescription(plateSpec)
+		assert.Equal(t, "This breastplate has a plate of Steel and a strap of Leather. The plate was made by Ana and the strap by Duard. Assembled by Sera.", gotSame)
+
+		// Two identical Steel plates made by different crafters (Ana and Bram): phrase deduplicated, both makers preserved.
+		itmDiffMaker := &Item{
+			ItemId:    10020,
+			MakerName: "Sera",
+			Spec:      &plateSpec,
+			CraftedData: &CraftedMeta{
+				CraftStage: "assembly",
+				Inputs: []CraftInputRecord{
+					{
+						ItemId:     40104,
+						Name:       "Steel Plate",
+						CraftStage: "component",
+						MakerName:  "Ana",
+						SubInputs:  []CraftInputRecord{{ItemId: 40001, Name: "Steel Ingot", Quality: QualityStandard}},
+					},
+					{
+						ItemId:     40104,
+						Name:       "Steel Plate",
+						CraftStage: "component",
+						MakerName:  "Bram",
+						SubInputs:  []CraftInputRecord{{ItemId: 40001, Name: "Steel Ingot", Quality: QualityStandard}},
+					},
+				},
+			},
+		}
+		gotDiff := itmDiffMaker.CraftedDescription(plateSpec)
+		assert.Equal(t, "This breastplate has a plate of Steel. The plate was made by Ana and the plate by Bram. Assembled by Sera.", gotDiff)
+	})
+
+	t.Run("mixed marked and unmarked components never falsely collapse to Crafted and assembled by", func(t *testing.T) {
+		itm := &Item{
+			ItemId:    10010,
+			MakerName: "Sera",
+			Spec:      &daggerSpec,
+			CraftedData: &CraftedMeta{
+				CraftStage: "assembly",
+				Inputs: []CraftInputRecord{
+					{
+						ItemId:     40101,
+						Name:       "Adamantium Blade",
+						CraftStage: "component",
+						MakerName:  "Sera",
+						SubInputs: []CraftInputRecord{
+							{ItemId: 40001, Name: "Fine Adamantium Ingot", Quality: QualityFine},
+						},
+					},
+					{
+						ItemId:     40102,
+						Name:       "Oak Handle",
+						CraftStage: "component",
+						MakerName:  "", // unmarked component
+						SubInputs: []CraftInputRecord{
+							{ItemId: 40002, Name: "Oak Plank", Quality: QualityStandard},
+						},
+					},
+				},
+			},
+		}
+
+		got := itm.CraftedDescription(daggerSpec)
+		assert.Equal(t, "This dagger has a blade of Fine Adamantium and a handle of Oak. The blade was made by Sera. Assembled by Sera.", got)
+		assert.NotContains(t, got, "Crafted and assembled by")
+	})
 }
 
 func TestCraftedDescription_ComponentAndSingle(t *testing.T) {

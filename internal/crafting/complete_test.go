@@ -767,6 +767,23 @@ func TestCompleteCraft_DynamicNaming_DisplayName_NameSimple_AndSkillZeroMaker(t 
 		Value:            500,
 		DamageMultiplier: 1.2,
 	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:           92085,
+		Name:             "Dagger",
+		NameSimple:       "dagger",
+		Type:             items.Weapon,
+		Value:            100,
+		DamageMultiplier: 1.0,
+	})
+	items.RegisterTestItemSpec(&items.ItemSpec{
+		ItemId:           92086,
+		Name:             "Rustic Knife",
+		NameSimple:       "knife",
+		Description:      "A simple utility knife.",
+		Type:             items.Weapon,
+		Value:            20,
+		DamageMultiplier: 1.0,
+	})
 
 	ingot := items.New(92080)
 	ingot.MaterialQuality = items.QualityFine
@@ -862,4 +879,69 @@ func TestCompleteCraft_DynamicNaming_DisplayName_NameSimple_AndSkillZeroMaker(t 
 	if capOut.GetSpec().Description != "An ancient blade that drinks light." {
 		t.Errorf("StageCapstone Description = %q, want untouched", capOut.GetSpec().Description)
 	}
+
+	// StageSingle at skill 0: dynamically names output, preserves NameSimple,
+	// skips utilitarian whetstone, and stamps MakerName at skill 0.
+	t.Run("StageSingle dynamically names output and preserves NameSimple", func(t *testing.T) {
+		singleRecipe := validBaseRecipe("ce5-single-naming")
+		singleRecipe.Stage = StageSingle
+		singleRecipe.Output = RecipeOutput{ItemId: 92085, Quantity: 1}
+
+		singleRes, err := CompleteCraft(CraftCompletionRequest{
+			Recipe:        singleRecipe,
+			CraftSkill:    0,
+			MakerName:     "Novice",
+			CraftedRound:  13,
+			ConsumedItems: []items.Item{ingot, stone},
+			ContestResult: contest.Result{Success: true, Margin: 0.0},
+			HasContest:    true,
+		})
+		if err != nil || !singleRes.Succeeded || len(singleRes.Outputs) != 1 {
+			t.Fatalf("StageSingle failed: err=%v res=%+v", err, singleRes)
+		}
+		singleOut := singleRes.Outputs[0]
+		if singleOut.Spec == nil || singleOut.Spec.Name != "Adamantium Dagger" {
+			t.Fatalf("StageSingle Spec.Name = %q, want %q", singleOut.GetSpec().Name, "Adamantium Dagger")
+		}
+		if singleOut.Spec.NameSimple != "dagger" {
+			t.Errorf("StageSingle NameSimple = %q, want %q", singleOut.Spec.NameSimple, "dagger")
+		}
+		if singleOut.MakerName != "Novice" {
+			t.Errorf("StageSingle MakerName at skill 0 = %q, want %q", singleOut.MakerName, "Novice")
+		}
+	})
+
+	// StageLegacy at skill 0: leaves Spec.Name and Description untouched and
+	// still stamps MakerName at skill 0.
+	t.Run("StageLegacy preserves Name and Description and stamps skill-0 MakerName", func(t *testing.T) {
+		legacyRecipe := validBaseRecipe("ce5-legacy-naming")
+		legacyRecipe.Stage = StageLegacy
+		legacyRecipe.Output = RecipeOutput{ItemId: 92086, Quantity: 1}
+
+		legacyRes, err := CompleteCraft(CraftCompletionRequest{
+			Recipe:        legacyRecipe,
+			CraftSkill:    0,
+			MakerName:     "Apprentice",
+			CraftedRound:  14,
+			ConsumedItems: []items.Item{ingot},
+			ContestResult: contest.Result{Success: true, Margin: 0.0},
+			HasContest:    true,
+		})
+		if err != nil || !legacyRes.Succeeded || len(legacyRes.Outputs) != 1 {
+			t.Fatalf("StageLegacy failed: err=%v res=%+v", err, legacyRes)
+		}
+		legacyOut := legacyRes.Outputs[0]
+		if legacyOut.GetSpec().Name != "Rustic Knife" {
+			t.Errorf("StageLegacy Name = %q, want %q untouched", legacyOut.GetSpec().Name, "Rustic Knife")
+		}
+		if legacyOut.GetSpec().Description != "A simple utility knife." {
+			t.Errorf("StageLegacy Description = %q, want untouched", legacyOut.GetSpec().Description)
+		}
+		if legacyOut.MakerName != "Apprentice" {
+			t.Errorf("StageLegacy MakerName at skill 0 = %q, want %q", legacyOut.MakerName, "Apprentice")
+		}
+		if legacyOut.CraftedData != nil {
+			t.Errorf("StageLegacy CraftedData = %+v, want nil", legacyOut.CraftedData)
+		}
+	})
 }

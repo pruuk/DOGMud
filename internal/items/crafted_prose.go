@@ -218,6 +218,10 @@ func (i *Item) craftedAssemblyDescription(spec ItemSpec) string {
 	var compPhrases []string
 	var directMats []string
 	var compMakers []componentMaker
+	seenMakers := make(map[componentMaker]struct{})
+	assembler := strings.TrimSpace(i.MakerName)
+	componentCount := 0
+	allComponentsMatchAssembler := assembler != ""
 
 	for _, rec := range i.CraftedData.Inputs {
 		if rec.CraftStage != "" || len(rec.SubInputs) > 0 {
@@ -225,6 +229,7 @@ func (i *Item) craftedAssemblyDescription(spec ItemSpec) string {
 			if role == "" {
 				continue
 			}
+			componentCount++
 			phrase := ArticlePrefix(role) + role
 			mats := collectLeafMaterials(rec.SubInputs, 0)
 			if len(mats) == 1 {
@@ -233,8 +238,16 @@ func (i *Item) craftedAssemblyDescription(spec ItemSpec) string {
 				phrase += " of " + mats[0] + " with " + joinProseList(mats[1:])
 			}
 			compPhrases = append(compPhrases, phrase)
-			if maker := strings.TrimSpace(rec.MakerName); maker != "" {
-				compMakers = append(compMakers, componentMaker{role: role, maker: maker})
+			maker := strings.TrimSpace(rec.MakerName)
+			if maker == "" || maker != assembler {
+				allComponentsMatchAssembler = false
+			}
+			if maker != "" {
+				cm := componentMaker{role: role, maker: maker}
+				if _, exists := seenMakers[cm]; !exists {
+					seenMakers[cm] = struct{}{}
+					compMakers = append(compMakers, cm)
+				}
 			}
 			continue
 		}
@@ -242,6 +255,7 @@ func (i *Item) craftedAssemblyDescription(spec ItemSpec) string {
 			directMats = append(directMats, mat)
 		}
 	}
+	compPhrases = dedupeStrings(compPhrases)
 	directMats = dedupeStrings(directMats)
 
 	var body string
@@ -257,17 +271,7 @@ func (i *Item) craftedAssemblyDescription(spec ItemSpec) string {
 	}
 
 	sentences := []string{body}
-	assembler := strings.TrimSpace(i.MakerName)
-
-	allSameMaker := assembler != "" && len(compMakers) > 0
-	if allSameMaker {
-		for _, cm := range compMakers {
-			if cm.maker != assembler {
-				allSameMaker = false
-				break
-			}
-		}
-	}
+	allSameMaker := assembler != "" && componentCount > 0 && allComponentsMatchAssembler
 
 	if allSameMaker {
 		sentences = append(sentences, "Crafted and assembled by "+assembler+".")

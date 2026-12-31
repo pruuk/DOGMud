@@ -32,31 +32,13 @@ func isUtilitarianInput(rec items.CraftInputRecord) bool {
 	return true
 }
 
-// inputMaterialTier returns the template MaterialTier for rec, or 0 if no
+// templateMaterialTier returns the template MaterialTier for rec, or 0 if no
 // template spec is registered for rec.ItemId.
-func inputMaterialTier(rec items.CraftInputRecord) int {
+func templateMaterialTier(rec items.CraftInputRecord) int {
 	if spec := items.GetItemSpec(rec.ItemId); spec != nil {
 		return spec.MaterialTier
 	}
 	return 0
-}
-
-// pickPrimaryInput chooses the winning CraftInputRecord by highest Value,
-// tie-breaking by highest template MaterialTier, then first declared.
-func pickPrimaryInput(candidates []items.CraftInputRecord) (items.CraftInputRecord, bool) {
-	if len(candidates) == 0 {
-		return items.CraftInputRecord{}, false
-	}
-	best := candidates[0]
-	bestTier := inputMaterialTier(best)
-	for _, rec := range candidates[1:] {
-		tier := inputMaterialTier(rec)
-		if rec.Value > best.Value || (rec.Value == best.Value && tier > bestTier) {
-			best = rec
-			bestTier = tier
-		}
-	}
-	return best, true
 }
 
 // recordMaterialRoot resolves the clean root material name from rec, falling
@@ -71,11 +53,15 @@ func recordMaterialRoot(rec items.CraftInputRecord) string {
 	return items.MaterialRootName(raw)
 }
 
-// resolvePrimaryMaterial recursively resolves the primary material root name
-// from inputs, bounded by items.MaxCraftInputDepth.
-func resolvePrimaryMaterial(inputs []items.CraftInputRecord, depth int) string {
+// resolvePrimaryMaterialRecord recursively resolves the winning primary
+// material record and its template MaterialTier from inputs, bounded by
+// items.MaxCraftInputDepth. Components are preferred over direct materials,
+// and structural materials over utilitarian ones; candidates are ranked by
+// highest Value, tie-breaking by the candidate's resolved primary material's
+// MaterialTier, then first declared.
+func resolvePrimaryMaterialRecord(inputs []items.CraftInputRecord, depth int) (items.CraftInputRecord, int, bool) {
 	if len(inputs) == 0 {
-		return ""
+		return items.CraftInputRecord{}, 0, false
 	}
 
 	var components []items.CraftInputRecord
@@ -85,16 +71,26 @@ func resolvePrimaryMaterial(inputs []items.CraftInputRecord, depth int) string {
 		}
 	}
 	if len(components) > 0 {
-		best, ok := pickPrimaryInput(components)
-		if !ok {
-			return ""
+		resolveComp := func(rec items.CraftInputRecord) (items.CraftInputRecord, int) {
+			if depth < items.MaxCraftInputDepth && len(rec.SubInputs) > 0 {
+				if leaf, tier, ok := resolvePrimaryMaterialRecord(rec.SubInputs, depth+1); ok {
+					return leaf, tier
+				}
+			}
+			return rec, templateMaterialTier(rec)
 		}
-		if depth < items.MaxCraftInputDepth && len(best.SubInputs) > 0 {
-			if mat := resolvePrimaryMaterial(best.SubInputs, depth+1); mat != "" {
-				return mat
+
+		bestVal := components[0].Value
+		bestLeaf, bestTier := resolveComp(components[0])
+		for _, rec := range components[1:] {
+			leaf, tier := resolveComp(rec)
+			if rec.Value > bestVal || (rec.Value == bestVal && tier > bestTier) {
+				bestVal = rec.Value
+				bestLeaf = leaf
+				bestTier = tier
 			}
 		}
-		return recordMaterialRoot(best)
+		return bestLeaf, bestTier, true
 	}
 
 	var structural []items.CraftInputRecord
@@ -107,11 +103,27 @@ func resolvePrimaryMaterial(inputs []items.CraftInputRecord, depth int) string {
 	if len(pool) == 0 {
 		pool = inputs
 	}
-	best, ok := pickPrimaryInput(pool)
+
+	best := pool[0]
+	bestTier := templateMaterialTier(best)
+	for _, rec := range pool[1:] {
+		tier := templateMaterialTier(rec)
+		if rec.Value > best.Value || (rec.Value == best.Value && tier > bestTier) {
+			best = rec
+			bestTier = tier
+		}
+	}
+	return best, bestTier, true
+}
+
+// resolvePrimaryMaterial recursively resolves the primary material root name
+// from inputs, bounded by items.MaxCraftInputDepth.
+func resolvePrimaryMaterial(inputs []items.CraftInputRecord, depth int) string {
+	rec, _, ok := resolvePrimaryMaterialRecord(inputs, depth)
 	if !ok {
 		return ""
 	}
-	return recordMaterialRoot(best)
+	return recordMaterialRoot(rec)
 }
 
 // DynamicCraftName builds a concise "<PrimaryMaterial> <BaseName>" name for
