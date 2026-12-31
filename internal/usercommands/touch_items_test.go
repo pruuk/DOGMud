@@ -162,10 +162,10 @@ func TestInteract_SellListsOneButtonPerStack(t *testing.T) {
 	bought, boughtRef := pileOf(user, pack[1])
 	quest, _ := pileOf(user, pack[3])
 	require.Equal(t, []string{rations, bought, quest}, []string{lf.Items[0].Key, lf.Items[1].Key, lf.Items[2].Key})
-	require.Equal(t, []string{"Trail Ration", "Iron Sword", "Iron Sword (quest gear)"},
+	require.Equal(t, []string{"Trail Ration", `<ansi fg="green">Iron Sword</ansi>`, `<ansi fg="green">Iron Sword</ansi> (quest gear)`},
 		[]string{lf.Items[0].Label, lf.Items[1].Label, lf.Items[2].Label})
 	require.Equal(t, "Sell Trail Ration, 3 of them, in your pack", lf.Items[0].Aria)
-	require.Equal(t, "Sell Iron Sword, in your pack", lf.Items[1].Aria)
+	require.Equal(t, `Sell <ansi fg="green">Iron Sword</ansi>, in your pack`, lf.Items[1].Aria)
 	require.Equal(t, "sell "+boughtRef, lf.Items[1].Line)
 	require.Equal(t, &buttons.ItemFace{Name: "Trail Ration", Type: "food", Subtype: "edible", Count: 3}, lf.Items[0].Item)
 	require.Equal(t, &buttons.ItemFace{Name: "Iron Sword", Type: "weapon", Subtype: "slashing", Count: 1, Mark: "quest gear"}, lf.Items[2].Item,

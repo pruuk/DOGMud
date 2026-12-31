@@ -6,7 +6,7 @@
     <ansi fg="yellow">The auction will end in <ansi fg="white-bold">171 seconds</ansi>!</ansi>
 
     Owner:       <ansi fg="username">Bartholomewsworthingtonianus</ansi>
-    Item:        <ansi fg="item"><ansi fg="item-flags">[<ansi fg="item-cursed">c</ansi><ansi fg="item-enchanted">e</ansi>]</ansi> A Salt-Stiff Page of a Sailor's Telling <ansi fg="item-bonus-damage">+12</ansi></ansi>
+    Item:        <ansi fg="item"><ansi fg="item-flags">[<ansi fg="item-cursed">c</ansi><ansi fg="item-enchanted">e</ansi>]</ansi> <ansi fg="black-bold">A Salt-Stiff Page of a Sailor's Telling</ansi> <ansi fg="item-bonus-damage">+12</ansi></ansi>
     Description: <ansi fg="itemdesc">Drawn from the deepest of the guardians, the one that stood
                  over the place where all the buried quiet gathers. It is a
                  fist of grey material folded around a single mote of trapped

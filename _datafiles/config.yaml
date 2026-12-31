@@ -2037,6 +2037,13 @@ Balance:
   SalvageMaterialDowngradeChance: 0.25 # Chance a salvaged raw/refined material downgrades one grade (Poor bricks)
   SalvageMaterialBrickChance: 0.25     # Chance a salvaged raw/refined material bricks outright (3-way sum must equal 1.0)
 
+  # ── GEAR POWER-LEVEL COLOR BANDS (CE-5) ───────────────────────────────────
+  GearColorCommonMin: 25               # Min effective gold value for combat gear to display in standard white (< 25 is dim gray)
+  GearColorGoodMin: 100                # Min effective gold value for combat gear to display in green
+  GearColorRareMin: 300                # Min effective gold value for combat gear to display in cyan
+  GearColorEpicMin: 750                # Min effective gold value for combat gear to display in bright magenta
+  GearColorLegendaryMin: 2000          # Min effective gold value for combat gear to display in bright gold (strictly ascending)
+
   # ── RECIPE DISCOVERY ──────────────────────────────────────────────────────
   # Chance to learn a new recipe on a successful craft.
   # Formula: chance = BaseChance / (1 + knownRecipes × DecayRate)

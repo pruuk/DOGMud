@@ -192,7 +192,7 @@ func TestInteract_SellTakesFromThePlaceItNames(t *testing.T) {
 		require.Len(t, sell, 1, "one pile")
 		for _, it := range sell {
 			want := map[string]string{placePack: ", 3 of them, the first in your pack",
-				placeBandolier: ", 2 of them, the first in your bandolier", placeBag: "Sword, in your component bag"}[place.name]
+				placeBandolier: ", 2 of them, the first in your bandolier", placeBag: `Sword</ansi>, in your component bag`}[place.name]
 			require.True(t, strings.HasSuffix(it.Aria, want), "%q ends %q", it.Aria, want)
 			require.True(t, it.Holds(interactCtx(user, room)), "lit while a copy is left")
 			runLine(t, user, it.Line)

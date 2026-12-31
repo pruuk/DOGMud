@@ -69,7 +69,7 @@ func TestValidate_TailRecordsDisplacedLegArmourForAPlayer(t *testing.T) {
 	c.validateMutationSlots()
 
 	got := c.TakeDisplacedGear()
-	if len(got) != 1 || !strings.EqualFold(got[0].ItemName, "iron greaves") || got[0].Reason != DisplacedByDisabledLegs {
+	if len(got) != 1 || !strings.EqualFold(got[0].ItemName, `<ansi fg="black-bold">Iron Greaves</ansi>`) || got[0].Reason != DisplacedByDisabledLegs {
 		t.Fatalf("want one greaves record with reason %q, got %+v", DisplacedByDisabledLegs, got)
 	}
 	if again := c.TakeDisplacedGear(); len(again) != 0 {

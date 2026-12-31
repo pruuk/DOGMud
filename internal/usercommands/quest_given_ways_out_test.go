@@ -38,7 +38,7 @@ func boughtCopy() items.Item {
 }
 
 // fadeLine is the holder's line for the seeded sword.
-var fadeLine = fmt.Sprintf(actions.QuestGearFadesLine, "Iron Sword")
+var fadeLine = fmt.Sprintf(actions.QuestGearFadesLine, `<ansi fg="green">Iron Sword</ansi>`)
 
 // questGearHolder is user 1 in the seeded square carrying exactly itm.
 func questGearHolder(t *testing.T, itm items.Item) (*users.UserRecord, *rooms.Room) {
@@ -65,7 +65,7 @@ func TestQuestGear_Drop(t *testing.T) {
 		assert.NotContains(t, out, "You drop")
 		assert.Equal(t, 0, carriesSword(user.Character.Items))
 		assert.Equal(t, 0, carriesSword(room.Items), "nothing reaches the floor")
-		assert.Contains(t, sentTo(users.GetByUserId(2)), "Iron Sword</ansi> fades away.", "the room sees it fade")
+		assert.Contains(t, sentTo(users.GetByUserId(2)), `Iron Sword</ansi></ansi> fades away.`, "the room sees it fade")
 	})
 	t.Run("bought copy drops", func(t *testing.T) {
 		user, room := questGearHolder(t, boughtCopy())

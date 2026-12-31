@@ -74,7 +74,7 @@ func TestWear_ACursedRefusalWinsOverAReservationRefusal(t *testing.T) {
 	c.Validate()
 	_, worn, why := c.Wear(items.New(4203))
 	assert.False(t, worn)
-	assert.Equal(t, `Your Cursed Belt`+cursedLine, why)
+	assert.Equal(t, `Your <ansi fg="black-bold">Cursed Belt</ansi>`+cursedLine, why)
 	assert.False(t, strings.Contains(strings.ToLower(why), "reserve"))
 }
 
@@ -87,10 +87,10 @@ func TestWear_HandFamiliesAtTwoArms(t *testing.T) {
 		item   items.ItemSpec
 		why    string
 	}{
-		{"2H over a cursed main hand", "Ss", goldenGreat, "Your Sword" + cursedLine},
-		{"shield over a cursed offhand item", "sB", goldenShield, "Your Buckler" + cursedLine},
-		{"1H over a cursed main hand, no dual wield", "Ss", goldenSword, "Your Sword" + cursedLine},
-		{"1H over a two-hander with a cursed stray behind it", "gB", goldenSword, "Your Buckler" + cursedLine},
+		{"2H over a cursed main hand", "Ss", goldenGreat, `Your <ansi fg="black-bold">Sword</ansi>` + cursedLine},
+		{"shield over a cursed offhand item", "sB", goldenShield, `Your <ansi fg="black-bold">Buckler</ansi>` + cursedLine},
+		{"1H over a cursed main hand, no dual wield", "Ss", goldenSword, `Your <ansi fg="black-bold">Sword</ansi>` + cursedLine},
+		{"1H over a two-hander with a cursed stray behind it", "gB", goldenSword, `Your <ansi fg="black-bold">Buckler</ansi>` + cursedLine},
 	} {
 		c := goldenChar(0, goldenMedium, false)
 		id := 4300

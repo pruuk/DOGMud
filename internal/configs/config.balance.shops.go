@@ -18,6 +18,22 @@ const (
 	// salvageMaterialChanceSumTolerance is the floating-point tolerance when
 	// validating that the three salvage material chances sum to 1.0.
 	salvageMaterialChanceSumTolerance = 1e-6
+
+	// defaultGearColorCommonMin is the default minimum effective gold value
+	// for combat gear to display in standard white instead of dim gray.
+	defaultGearColorCommonMin = 25
+	// defaultGearColorGoodMin is the default minimum effective gold value
+	// for combat gear to display in green.
+	defaultGearColorGoodMin = 100
+	// defaultGearColorRareMin is the default minimum effective gold value
+	// for combat gear to display in cyan.
+	defaultGearColorRareMin = 300
+	// defaultGearColorEpicMin is the default minimum effective gold value
+	// for combat gear to display in bright magenta.
+	defaultGearColorEpicMin = 750
+	// defaultGearColorLegendaryMin is the default minimum effective gold value
+	// for combat gear to display in bright gold.
+	defaultGearColorLegendaryMin = 2000
 )
 
 // ValidateSalvageMaterialChances validates the three per-material salvage
@@ -238,6 +254,19 @@ func (b *Balance) validateShops() {
 		b.SalvageMaterialRetainChance = defaultSalvageMaterialRetainChance
 		b.SalvageMaterialDowngradeChance = defaultSalvageMaterialDowngradeChance
 		b.SalvageMaterialBrickChance = defaultSalvageMaterialBrickChance
+	}
+
+	// ── GEAR POWER-LEVEL COLOR BANDS (CE-5) ──────────────────────────────────
+	if b.GearColorCommonMin <= 0 ||
+		b.GearColorGoodMin <= b.GearColorCommonMin ||
+		b.GearColorRareMin <= b.GearColorGoodMin ||
+		b.GearColorEpicMin <= b.GearColorRareMin ||
+		b.GearColorLegendaryMin <= b.GearColorEpicMin {
+		b.GearColorCommonMin = defaultGearColorCommonMin
+		b.GearColorGoodMin = defaultGearColorGoodMin
+		b.GearColorRareMin = defaultGearColorRareMin
+		b.GearColorEpicMin = defaultGearColorEpicMin
+		b.GearColorLegendaryMin = defaultGearColorLegendaryMin
 	}
 
 	// ── RECIPE DISCOVERY ─────────────────────────────────────────────────────

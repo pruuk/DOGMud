@@ -165,7 +165,7 @@ func TestGiveResolve_OfferWantingTheItemShowsTheCard(t *testing.T) {
 	require.Empty(t, questTokensFor(1), "nothing is granted before Accept")
 
 	require.True(t, user.RouteMenuInput("1", true), "1 is Accept")
-	require.Contains(t, drained(1), `You give the <ansi fg="item">Iron Sword</ansi>`)
+	require.Contains(t, drained(1), `You give the <ansi fg="item"><ansi fg="green">Iron Sword</ansi></ansi>`)
 	require.Equal(t, 0, countBackpack(user, 10001))
 	require.Equal(t, []string{"5-start"}, questTokensFor(1))
 }
@@ -270,7 +270,7 @@ func TestGiveCommand_HandInTakesTheNamedInstance(t *testing.T) {
 	_, err := Give("2.sword skeleton", user, mustRoom(t, user), 0)
 	require.NoError(t, err)
 	mine := drained(1)
-	require.Contains(t, mine, `You give the <ansi fg="item">Notched Sword</ansi>`)
+	require.Contains(t, mine, `You give the <ansi fg="item"><ansi fg="green">Notched Sword</ansi></ansi>`)
 	require.Contains(t, mine, "My thanks.")
 	left := user.Character.GetAllBackpackItems()
 	require.Len(t, left, 1)
@@ -297,7 +297,7 @@ func TestGiveResolve_OfferCardTakesTheNamedInstance(t *testing.T) {
 	require.True(t, conversation.Give(user, mustRoom(t, user), mob, named))
 	drained(1)
 	require.True(t, user.RouteMenuInput("1", true), "1 is Accept")
-	require.Contains(t, drained(1), `You give the <ansi fg="item">Notched Sword</ansi>`)
+	require.Contains(t, drained(1), `You give the <ansi fg="item"><ansi fg="green">Notched Sword</ansi></ansi>`)
 	left := user.Character.GetAllBackpackItems()
 	require.Len(t, left, 1)
 	require.NotEqual(t, second.UUID, left[0].UUID)

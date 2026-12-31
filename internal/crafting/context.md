@@ -41,9 +41,19 @@ drains those chests into cook-vendor stock.
   `ResolveCraftOutcome`, `ValidateConsumedUniqueMaterials`,
   `SalvageInputsParams`, `SalvageInputsWith`, `SalvageInputs`,
   `SalvageFailedCraft`, `ReconstructCraftInputs`, `SalvageCraftedItem`.
-- **complete.go** — CE-1 Stage 5 pure shared completion seam:
+- **complete.go** — CE-1 Stage 5 / CE-5 Stage 3 pure shared completion seam:
   `CraftCompletionRequest`, `CraftCompletionResult`, `AggregateStatBiases`,
-  `CompleteCraft`, and `FormatCraftFailureWithSalvage`.
+  `CompleteCraft` (wiring `DynamicCraftName` for regular staged crafts and
+  always-on `ShouldStampMakerName`), and `FormatCraftFailureWithSalvage`.
+- **naming.go** — CE-5 Stage 3 pure dynamic naming helper:
+  `DynamicCraftName(baseSpec, stage, inputs)` reusing `items.MaterialRootName`
+  to build `<PrimaryMaterial> <BaseName>` names without quality prefixes or
+  doubled leading material words while leaving `StageCapstone` and
+  `StageLegacy` untouched.
+- **naming_test.go** — unit tests for `DynamicCraftName` (component, single,
+  assembly, 3-stage nested chain, Value/MaterialTier/first-declared
+  tie-breaking, utilitarian skipping + utilitarian-only fallback, nil-template
+  fallback, no doubled prefix, capstone/legacy empty return).
 - **complete_test.go** — unit tests for `CompleteCraft` (legacy pass/fail,
   staged `"component"` / `"single"` / `"assembly"` / `"capstone"`,
   `AggregateStatBiases` value-weighted averaging + nested component inputs,
@@ -237,13 +247,19 @@ Tested by `crafting_storage_own_components_test.go`.
   - Legacy (`Stage == ""`): `HasContest == false` succeeds unconditionally
     (legacy instant); `HasContest && !ContestResult.Success` fails with no
     salvage; no `CraftedData` mutation.
-  - Staged `"component"`: stamps `Spec.Value = PerUnitValue` and `CraftedData`
-    without rolling gear affixes.
+  - Staged `"component"`: stamps `Spec.Value = PerUnitValue`, dynamic name via
+    `DynamicCraftName`, and `CraftedData` without rolling gear affixes.
   - Staged `"single"` / `"assembly"` / `"capstone"`: aggregates material
     `StatBiases` via `AggregateStatBiases` (value-weighted average across raw
     materials and nested component `CraftedData.Inputs`), rolls final stats via
     `items.ApplyValueStats` (passing config clamp knobs in `ValueStatOptions`),
-    and preserves curated template fields on capstones.
+    applies `DynamicCraftName` on `"single"` and `"assembly"` (clearing literal
+    non-`:` `DisplayName` while preserving `:colorpattern` and keeping
+    `NameSimple` as the base template noun), and preserves curated template
+    fields/names on capstones.
+  - **Maker's marks (`ShouldStampMakerName`):** stamps `MakerName` at all
+    skill levels for gear, consumables, and `IsComponent` objects (leaving
+    only ordinary non-component `Object` items unstamped).
   - Failed staged craft: returns `Succeeded: false, Salvaged: [...]` from
     `SalvageFailedCraft` in one call.
 - **`FormatCraftFailureWithSalvage(failureLine, salvaged)`** — builds a single

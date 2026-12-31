@@ -5,7 +5,7 @@
     <ansi fg="yellow">The auction will end in <ansi fg="white-bold">171 seconds</ansi>!</ansi>
 
     Owner:       <ansi fg="username">Screenly</ansi>
-    Item:        <ansi fg="item">Core Guardian Heart</ansi>
+    Item:        <ansi fg="item"><ansi fg="black-bold">Core Guardian Heart</ansi></ansi>
     Description: <ansi fg="itemdesc">Drawn from the deepest of the guardians, the one that stood
                  over the place where all the buried quiet gathers. It is a
                  fist of grey material folded around a single mote of trapped

@@ -208,6 +208,28 @@ func stampCraftedOutput(out *items.Item, req CraftCompletionRequest, bottleMult 
 	}
 }
 
+// applyDynamicCraftName stamps dynamicName onto out.Spec for regular staged
+// crafts, clearing literal (non-":colorpattern") DisplayName overrides while
+// preserving NameSimple as the base template noun for player targeting.
+func applyDynamicCraftName(out *items.Item, baseSpec items.ItemSpec, dynamicName string) {
+	if dynamicName == "" {
+		return
+	}
+	if out.Spec == nil {
+		specCopy := out.GetSpec()
+		out.Spec = &specCopy
+	}
+	out.Spec.Name = dynamicName
+	if out.Spec.DisplayName != "" && !strings.HasPrefix(out.Spec.DisplayName, ":") {
+		out.Spec.DisplayName = ""
+	}
+	if baseSpec.NameSimple != "" {
+		out.Spec.NameSimple = baseSpec.NameSimple
+	} else {
+		out.Spec.NameSimple = baseSpec.Name
+	}
+}
+
 // CompleteCraft is the single pure completion seam shared by all crafting call
 // sites (player instant, player timed, mob timed, and shopkeeper autonomous).
 //
@@ -295,6 +317,8 @@ func CompleteCraft(req CraftCompletionRequest) (CraftCompletionResult, error) {
 		Inputs:            buildCraftInputRecords(req.ConsumedItems),
 	}
 
+	dynamicName := DynamicCraftName(baseSpec, req.Recipe.Stage, meta.Inputs)
+
 	outputs := make([]items.Item, 0, qty)
 	if req.Recipe.Stage == StageComponent {
 		for range qty {
@@ -304,6 +328,7 @@ func CompleteCraft(req CraftCompletionRequest) (CraftCompletionResult, error) {
 				specCopy.Value = outcome.PerUnitValue
 			}
 			out.Spec = &specCopy
+			applyDynamicCraftName(&out, baseSpec, dynamicName)
 			out.CraftedData = meta.Clone()
 			stampCraftedOutput(&out, req, bottleMult)
 			outputs = append(outputs, out)
@@ -319,6 +344,7 @@ func CompleteCraft(req CraftCompletionRequest) (CraftCompletionResult, error) {
 		}
 		for range qty {
 			out := items.ApplyValueStats(items.New(req.Recipe.Output.ItemId), outcome.PerUnitValue, opts)
+			applyDynamicCraftName(&out, baseSpec, dynamicName)
 			out.CraftedData = meta.Clone()
 			stampCraftedOutput(&out, req, bottleMult)
 			outputs = append(outputs, out)

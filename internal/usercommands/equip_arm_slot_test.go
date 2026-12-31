@@ -48,7 +48,7 @@ func TestEquipArm_TooWeakIsRefusedFirst(t *testing.T) {
 	heavy.Spec.MinStrength = 500
 	require.True(t, user.Character.StoreItem(heavy))
 	out := armOut(t, user, room, "arbalest arm3")
-	assert.Contains(t, out, "You aren't strong enough to handle Arbalest.")
+	assert.Contains(t, out, `You aren't strong enough to handle <ansi fg="black-bold">Arbalest</ansi>.`)
 	_, inPack := user.Character.FindInBackpack("arbalest")
 	assert.True(t, inPack)
 }
@@ -58,7 +58,7 @@ func TestEquipArm_CursedItemInTheNamedArmRefuses(t *testing.T) {
 	user.Character.Equipment.Offhand = armItem(96010, "hexed dagger", items.Weapon, 1, true)
 	require.True(t, user.Character.StoreItem(armItem(96011, "knife", items.Weapon, 1, false)))
 	out := armOut(t, user, room, "knife arm2")
-	assert.Contains(t, out, "Your Hexed Dagger is cursed and prevents you from removing it.")
+	assert.Contains(t, out, `Your <ansi fg="black-bold">Hexed Dagger</ansi> is cursed and prevents you from removing it.`)
 	assert.Equal(t, 96010, user.Character.Equipment.Offhand.ItemId)
 	_, inPack := user.Character.FindInBackpack("knife")
 	assert.True(t, inPack)
@@ -69,7 +69,7 @@ func TestEquipArm_CursedTwoHandedPartnerRefuses(t *testing.T) {
 	user.Character.Equipment.Weapon = armItem(96020, "hexed maul", items.Weapon, 2, true)
 	require.True(t, user.Character.StoreItem(armItem(96021, "knife", items.Weapon, 1, false)))
 	out := armOut(t, user, room, "knife arm2")
-	assert.Contains(t, out, "Your Hexed Maul is cursed and prevents you from removing it.")
+	assert.Contains(t, out, `Your <ansi fg="black-bold">Hexed Maul</ansi> is cursed and prevents you from removing it.`)
 	assert.Equal(t, 96020, user.Character.Equipment.Weapon.ItemId)
 }
 
@@ -78,7 +78,7 @@ func TestEquipArm_CursedSecondSlotUnderATwoHanderRefuses(t *testing.T) {
 	user.Character.Equipment.Offhand = armItem(96030, "hexed buckler", items.Offhand, 1, true)
 	require.True(t, user.Character.StoreItem(armItem(96031, "maul", items.Weapon, 2, false)))
 	out := armOut(t, user, room, "maul arm1")
-	assert.Contains(t, out, "Your Hexed Buckler is cursed and prevents you from removing it.")
+	assert.Contains(t, out, `Your <ansi fg="black-bold">Hexed Buckler</ansi> is cursed and prevents you from removing it.`)
 }
 
 func TestEquipArm_ShapeRefusalsKeepTheirWording(t *testing.T) {

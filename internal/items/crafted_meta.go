@@ -52,12 +52,11 @@ func CompareCheapestMaterial(a, b Item, containerRankA, containerRankB int) int 
 // ValueMultiplier returns the configured gold-value multiplier for this
 // material quality grade.
 func (q MaterialQuality) ValueMultiplier() float64 {
-	b := configs.GetBalanceConfig()
 	switch q {
 	case QualityPoor:
-		return float64(b.MaterialQualityPoorMult)
+		return float64(configs.GetBalanceConfig().MaterialQualityPoorMult)
 	case QualityFine:
-		return float64(b.MaterialQualityFineMult)
+		return float64(configs.GetBalanceConfig().MaterialQualityFineMult)
 	default:
 		return 1.0
 	}
@@ -151,6 +150,21 @@ func (i Item) IsCustomInstance() bool {
 	return false
 }
 
+// effectiveValueFrom computes the live gold value for i using an already
+// resolved spec without re-querying the item registry when i.Spec is nil.
+func (i *Item) effectiveValueFrom(spec ItemSpec) int {
+	if i.Spec != nil {
+		return i.Spec.Value
+	}
+	if spec.Worthless || spec.Value <= 0 {
+		return 0
+	}
+	if i.MaterialQuality == QualityStandard {
+		return spec.Value
+	}
+	return max(int(math.Round(float64(spec.Value)*i.MaterialQuality.ValueMultiplier())), 1)
+}
+
 // EffectiveValue is the single live gold-value authority for an item instance.
 // When the item carries a per-instance Spec override (affixed, crafted,
 // enchanted, or salvaged), Spec.Value is authoritative. Otherwise it scales
@@ -160,13 +174,5 @@ func (i Item) EffectiveValue() int {
 	if i.Spec != nil {
 		return i.Spec.Value
 	}
-	baseSpec := i.GetSpec()
-	if baseSpec.Worthless || baseSpec.Value <= 0 {
-		return 0
-	}
-	v := int(math.Round(float64(baseSpec.Value) * i.MaterialQuality.ValueMultiplier()))
-	if v < 1 {
-		return 1
-	}
-	return v
+	return i.effectiveValueFrom(i.GetSpec())
 }

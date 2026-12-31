@@ -57,7 +57,7 @@ func TestQuestGear_SalvageCommand(t *testing.T) {
 		out := sentTo(user)
 		// The line wraps at the client's width, so read it unwrapped.
 		assert.Contains(t, strings.Join(strings.Fields(out), " "),
-			strings.Join(strings.Fields(fmt.Sprintf(actions.QuestGearSalvageLine, "Drillyard Cudgel")), " ")[:60])
+			strings.Join(strings.Fields(fmt.Sprintf(actions.QuestGearSalvageLine, `<ansi fg="black-bold">Drillyard Cudgel</ansi>`)), " ")[:60])
 		assert.Contains(t, out, "crumbles to nothing")
 		assert.NotContains(t, out, "disassembling")
 		assert.True(t, user.Character.IsFree(), "no salvage rounds")

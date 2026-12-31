@@ -135,6 +135,69 @@ func TestStackIdentity_CraftedTwins(t *testing.T) {
 	}
 }
 
+func TestStackIdentity_DynamicCraftedNames(t *testing.T) {
+	adamantiumSpec := &ItemSpec{
+		ItemId:     503,
+		Name:       "Adamantium Dagger",
+		NameSimple: "dagger",
+		Type:       Weapon,
+		Value:      250,
+	}
+	ironSpec := &ItemSpec{
+		ItemId:     503,
+		Name:       "Iron Dagger",
+		NameSimple: "dagger",
+		Type:       Weapon,
+		Value:      250,
+	}
+	adamantiumMeta := &CraftedMeta{
+		CraftStage:     "assembly",
+		RollMultiplier: 1.1,
+		BatchSize:      1,
+		Inputs:         []CraftInputRecord{{ItemId: 501, Name: "Adamantium Blade", Value: 200}},
+	}
+	ironMeta := &CraftedMeta{
+		CraftStage:     "assembly",
+		RollMultiplier: 1.1,
+		BatchSize:      1,
+		Inputs:         []CraftInputRecord{{ItemId: 501, Name: "Iron Blade", Value: 200}},
+	}
+
+	daggerA := Item{ItemId: 503, Spec: adamantiumSpec, MakerName: "Sera", CraftSkill: 50, CraftedData: adamantiumMeta}
+	daggerTwin := daggerA.SplitCopy()
+	ironDagger := Item{ItemId: 503, Spec: ironSpec, MakerName: "Sera", CraftSkill: 50, CraftedData: ironMeta}
+
+	assert.True(t, SameStack(daggerA, daggerTwin), "identical Adamantium Daggers by same crafter share stackIdentity")
+	assert.Equal(t, StackKey(daggerA, false), StackKey(daggerTwin, false))
+	assert.False(t, SameStack(daggerA, ironDagger), "Iron Dagger and Adamantium Dagger stay distinct")
+	assert.NotEqual(t, StackKey(daggerA, false), StackKey(ironDagger, false))
+
+	// Stackable crafted components with distinct Spec pointers hash Spec by value.
+	compA := Item{
+		ItemId:      501,
+		Spec:        &ItemSpec{ItemId: 501, Name: "Adamantium Blade", NameSimple: "blade", Type: Object, IsComponent: true, Value: 150},
+		MakerName:   "Sera",
+		CraftSkill:  50,
+		CraftedData: &CraftedMeta{CraftStage: "component", RollMultiplier: 1.0, BatchSize: 1},
+	}
+	compB := Item{
+		ItemId:      501,
+		Spec:        &ItemSpec{ItemId: 501, Name: "Adamantium Blade", NameSimple: "blade", Type: Object, IsComponent: true, Value: 150},
+		MakerName:   "Sera",
+		CraftSkill:  50,
+		CraftedData: &CraftedMeta{CraftStage: "component", RollMultiplier: 1.0, BatchSize: 1},
+	}
+	compIron := Item{
+		ItemId:      501,
+		Spec:        &ItemSpec{ItemId: 501, Name: "Iron Blade", NameSimple: "blade", Type: Object, IsComponent: true, Value: 150},
+		MakerName:   "Sera",
+		CraftSkill:  50,
+		CraftedData: &CraftedMeta{CraftStage: "component", RollMultiplier: 1.0, BatchSize: 1},
+	}
+	assert.True(t, SameStack(compA, compB), "identical Adamantium Blades stack across distinct Spec pointers")
+	assert.False(t, SameStack(compA, compIron), "Iron Blade and Adamantium Blade stay distinct")
+}
+
 // SplitCopy is a twin with its own id that shares no mutable memory but
 // Spec, which it shares on purpose (review A-006).
 func TestSplitCopy(t *testing.T) {

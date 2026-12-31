@@ -1,6 +1,9 @@
 {{ $item := .Item }}{{ $spec := .ItemSpec }} ┌─ <ansi fg="black-bold">.:</ansi><ansi fg="20">Basic Info</ansi> ──────────────────────────────────────────────────────────────┐
    <ansi fg="yellow">Name:</ansi>        {{ padRight 53 (uc $item.Name) }}
-   <ansi fg="yellow">Description:</ansi> {{ wraptext $spec.Description 61 "                " }}
+   <ansi fg="yellow">Description:</ansi> {{ wraptext ($item.EffectiveDescription $spec) 61 "                " }}
+{{- if and (ne $item.MakerName "") (not ($item.HasEmbeddedMaker $spec)) }}
+   <ansi fg="yellow">Maker:</ansi>       {{ padRight 53 $item.MakerName }}
+{{- end }}
    <ansi fg="yellow">Type:</ansi>        {{ uc $spec.Type.String }} ({{ uc $spec.Subtype.String }})
    <ansi fg="yellow">Value:</ansi>       {{ padRight 53 ( printf "%d gold" $spec.Value ) }}
  └─────────────────────────────────────────────────────────────────────────────┘

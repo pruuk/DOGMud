@@ -244,6 +244,35 @@ func IsValidPattern(pName string) bool {
 	return false
 }
 
+// SeedColorPatternForTest registers a single color pattern for tests and
+// returns a cleanup function that restores the prior state.
+func SeedColorPatternForTest(name string, values []int) func() {
+	prevVal, hadPrev := numericPatterns[name]
+	prevShort, hadShort := ShortTagPatterns[name]
+	prevCompiled := colorsCompiled
+
+	numericPatterns[name] = slices.Clone(values)
+	cPatterns := make([]string, len(values))
+	for i, num := range values {
+		cPatterns[i] = fmt.Sprintf(`{%d}`, num)
+	}
+	ShortTagPatterns[name] = cPatterns
+
+	return func() {
+		if hadPrev {
+			numericPatterns[name] = prevVal
+		} else {
+			delete(numericPatterns, name)
+		}
+		if hadShort {
+			ShortTagPatterns[name] = prevShort
+		} else {
+			delete(ShortTagPatterns, name)
+		}
+		colorsCompiled = prevCompiled
+	}
+}
+
 func LoadColorPatterns() {
 
 	start := time.Now()

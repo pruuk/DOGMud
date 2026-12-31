@@ -1880,3 +1880,12 @@ of one level read alike).
   names) and `actions.Refine` for `refine [poor|fine] <material>` (delivering
   player-facing success, failure, and refusal copy plus sight-gated room
   emotes via `SendTextVisualHidingNames`).
+
+## Gear Power-Level Color Bands in Inventory (`inventory.go`, CE-5)
+
+- `Inventory` (`inventory.go`): on the `Carrying:` line, resolves the viewer's
+  spec via `item.GetSpecFor(user.UserId)` and renders the styled base name via
+  `item.BaseDisplayNameFrom(iSpec)` (honoring authored `DisplayName` /
+  `:colorpattern`, `casing.Title`, `WithMaterialQuality`, and gear power-level
+  color bands without revealing hidden enchant adjectives), wrapping in
+  `<ansi fg="itemname">` only when `styledName` emits no `<ansi fg=` tag.
