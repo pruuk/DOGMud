@@ -52,12 +52,11 @@ func CompareCheapestMaterial(a, b Item, containerRankA, containerRankB int) int 
 // ValueMultiplier returns the configured gold-value multiplier for this
 // material quality grade.
 func (q MaterialQuality) ValueMultiplier() float64 {
-	b := configs.GetBalanceConfig()
 	switch q {
 	case QualityPoor:
-		return float64(b.MaterialQualityPoorMult)
+		return float64(configs.GetBalanceConfig().MaterialQualityPoorMult)
 	case QualityFine:
-		return float64(b.MaterialQualityFineMult)
+		return float64(configs.GetBalanceConfig().MaterialQualityFineMult)
 	default:
 		return 1.0
 	}
@@ -159,6 +158,9 @@ func (i *Item) effectiveValueFrom(spec ItemSpec) int {
 	}
 	if spec.Worthless || spec.Value <= 0 {
 		return 0
+	}
+	if i.MaterialQuality == QualityStandard {
+		return spec.Value
 	}
 	return max(int(math.Round(float64(spec.Value)*i.MaterialQuality.ValueMultiplier())), 1)
 }

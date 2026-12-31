@@ -1,7 +1,6 @@
 package items
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/GoMudEngine/GoMud/internal/configs"
@@ -17,18 +16,18 @@ func GearColorTag(item *Item, spec ItemSpec) string {
 	if item == nil || item.ItemId < 1 || !isGearType(spec.Type) || spec.Worthless || spec.DisplayName != "" {
 		return ""
 	}
-	b := configs.GetBalanceConfig()
+	common, good, rare, epic, legendary := configs.GetGearColorThresholds()
 	val := item.effectiveValueFrom(spec)
 	switch {
-	case val < int(b.GearColorCommonMin):
+	case val < common:
 		return "black-bold"
-	case val < int(b.GearColorGoodMin):
+	case val < good:
 		return ""
-	case val < int(b.GearColorRareMin):
+	case val < rare:
 		return "green"
-	case val < int(b.GearColorEpicMin):
+	case val < epic:
 		return "cyan"
-	case val < int(b.GearColorLegendaryMin):
+	case val < legendary:
 		return "magenta-bold"
 	default:
 		return "yellow-bold"
@@ -47,5 +46,5 @@ func ApplyGearColor(item *Item, spec ItemSpec, text string) string {
 	if tag == "" {
 		return text
 	}
-	return fmt.Sprintf(`<ansi fg="%s">%s</ansi>`, tag, text)
+	return `<ansi fg="` + tag + `">` + text + `</ansi>`
 }

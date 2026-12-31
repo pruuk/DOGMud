@@ -1567,6 +1567,22 @@ func GetBalanceConfig() Balance {
 	return configData.Balance
 }
 
+// GetGearColorThresholds returns the five GearColor*Min thresholds without
+// copying the full Balance struct on item display hot paths.
+func GetGearColorThresholds() (common, good, rare, epic, legendary int) {
+	ensureConfigValidated()
+
+	configDataLock.RLock()
+	b := &configData.Balance
+	common = int(b.GearColorCommonMin)
+	good = int(b.GearColorGoodMin)
+	rare = int(b.GearColorRareMin)
+	epic = int(b.GearColorEpicMin)
+	legendary = int(b.GearColorLegendaryMin)
+	configDataLock.RUnlock()
+	return common, good, rare, epic, legendary
+}
+
 // GetStatProgressionMultiplier returns the per-stat progression multiplier
 // from config, or 1.0 if the stat has no override.
 func (b *Balance) GetStatProgressionMultiplier(statName string) float64 {
