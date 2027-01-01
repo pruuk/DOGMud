@@ -1,0 +1,19 @@
+itemid: 40349
+name: Runed Parchment
+namesimple: parchment
+description: Heavy parchment pre-scribed with faint silver anchor lines along the
+  margins. The prepared grid holds intricate spell patterns without fraying.
+type: object
+subtype: mundane
+component_tag: runed-parchment
+weight: 0.05
+value: 100
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- enchanting
+material_tier: 4
+material_categories:
+- parchment
+stat_biases:
+  spellcasting: 1.5

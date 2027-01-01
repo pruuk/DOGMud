@@ -1,0 +1,21 @@
+itemid: 40311
+name: Wolf Pelt
+namesimple: pelt
+description: A dense grey wolf pelt with a supple backing that flexes easily along the
+  grain. Properly tanned, it yields light leather prized by scouts.
+type: object
+subtype: mundane
+component_tag: wolf-pelt
+weight: 0.35
+value: 9
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 2
+material_categories:
+- raw_hide
+refines_to: 40312
+stat_biases:
+  dexterity: 1.3

@@ -1,0 +1,20 @@
+itemid: 40328
+name: Raw Hemp
+namesimple: hemp
+description: A tied bundle of long, fibrous hemp stalks stripped from the stem. Its
+  coarse strands twist into rugged twine and heavy canvas.
+type: object
+subtype: mundane
+component_tag: raw-hemp
+weight: 0.2
+value: 9
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- tailoring
+material_tier: 2
+material_categories:
+- raw_fiber
+refines_to: 40329
+stat_biases:
+  physical_mitigation: 1.3

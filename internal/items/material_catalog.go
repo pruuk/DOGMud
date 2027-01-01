@@ -136,6 +136,18 @@ func ValidMaterialCategory(cat string) bool {
 	return ok
 }
 
+// GatherableCategories returns the sorted canonical slice of categories
+// eligible for zone gathering pools (all 12 raw categories plus whetstone and
+// fuel).
+func GatherableCategories() []string {
+	cats := make([]string, 0, len(gatherableMaterialCategories))
+	for cat := range gatherableMaterialCategories {
+		cats = append(cats, cat)
+	}
+	slices.Sort(cats)
+	return cats
+}
+
 // IsGatherableCategory reports whether cat is a raw/natural material category
 // permitted in zone gathering pools (the 12 raw categories plus whetstone and
 // fuel). Refined and comp_* categories return false.

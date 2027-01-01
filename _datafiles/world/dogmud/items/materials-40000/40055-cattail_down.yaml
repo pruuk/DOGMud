@@ -15,6 +15,7 @@ is_component: true
 vendor_categories:
 - tailoring
 material_tier: 2
+refines_to: 40132
 material_categories:
 - raw_fiber
 stat_biases:

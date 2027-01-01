@@ -1,0 +1,19 @@
+itemid: 40333
+name: Velvet Bolt
+namesimple: velvet
+description: A heavy bolt of sheared velvet with a deep, light-catching pile. Scholars
+  and spellcasters favor its rich drape for vestments and ritual robes.
+type: object
+subtype: mundane
+component_tag: velvet-bolt
+weight: 0.2
+value: 26
+rarity_tier: 30
+is_component: true
+vendor_categories:
+- tailoring
+material_tier: 3
+material_categories:
+- woven_cloth
+stat_biases:
+  willpower: 1.4

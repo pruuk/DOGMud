@@ -1,0 +1,21 @@
+itemid: 40263
+name: Raw Obsidian
+namesimple: obsidian
+description: A jagged chunk of glossy black volcanic glass whose fractured
+  ridges are already sharp enough to draw blood.
+type: object
+subtype: mundane
+component_tag: raw-obsidian
+weight: 0.2
+value: 24
+rarity_tier: 30
+is_component: true
+vendor_categories:
+- jewelcrafting
+- blacksmithing
+material_tier: 3
+material_categories:
+- raw_stone
+refines_to: 40264
+stat_biases:
+  damage_mult_phys: 1.4

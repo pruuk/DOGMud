@@ -1,0 +1,22 @@
+itemid: 40261
+name: Raw Soapstone
+namesimple: soapstone
+description: A pale, soapy-smooth chunk of soft steatite that yields easily to
+  a knife and polishes to a warm luster.
+type: object
+subtype: mundane
+component_tag: raw-soapstone
+weight: 0.2
+value: 9
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- jewelcrafting
+- blacksmithing
+material_tier: 2
+material_categories:
+- raw_stone
+refines_to: 40024
+stat_biases:
+  physical_mitigation: 1.3
+  vitality: 1.2

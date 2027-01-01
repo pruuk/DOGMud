@@ -1,0 +1,20 @@
+itemid: 40331
+name: Silk Bolt
+namesimple: silk
+description: A lustrous bolt of woven silk that glides smoothly over the skin. Light as
+  air yet surprisingly strong, it suits both duelists and courtiers.
+type: object
+subtype: mundane
+component_tag: silk-bolt
+weight: 0.1
+value: 25
+rarity_tier: 30
+is_component: true
+vendor_categories:
+- tailoring
+material_tier: 3
+material_categories:
+- woven_cloth
+stat_biases:
+  charisma: 1.4
+  dexterity: 1.4

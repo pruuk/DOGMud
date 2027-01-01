@@ -1,0 +1,19 @@
+itemid: 40260
+name: Sandstone Whetstone
+namesimple: whetstone
+description: A palm-sized block of coarse golden sandstone, worn slightly
+  hollow from dressing everyday iron edges.
+type: object
+subtype: mundane
+component_tag: sandstone-whetstone
+weight: 0.2
+value: 5
+rarity_tier: 50
+is_component: true
+vendor_categories:
+- blacksmithing
+material_tier: 1
+material_categories:
+- whetstone
+stat_biases:
+  weapon-combat: 1.3

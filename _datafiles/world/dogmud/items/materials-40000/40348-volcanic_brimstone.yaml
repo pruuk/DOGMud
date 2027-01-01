@@ -1,0 +1,19 @@
+itemid: 40348
+name: Volcanic Brimstone
+namesimple: brimstone
+description: A dense chunk of orange-veined brimstone cooled from deep fissures. Crushed
+  into powder, it fuels fierce alchemical charges and biting oils.
+type: object
+subtype: mundane
+component_tag: volcanic-brimstone
+weight: 0.1
+value: 100
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- alchemy
+material_tier: 4
+material_categories:
+- raw_reagent
+stat_biases:
+  damage_mult_phys: 1.5

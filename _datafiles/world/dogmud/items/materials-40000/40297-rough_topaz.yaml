@@ -1,0 +1,22 @@
+itemid: 40297
+name: Rough Topaz
+namesimple: topaz
+description: A heavy amber-gold crystal prism with glassy cleavage planes,
+  waiting for a jeweler's wheel.
+type: object
+subtype: mundane
+component_tag: rough-topaz
+weight: 0.1
+value: 24
+rarity_tier: 30
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 3
+material_categories:
+- raw_gem
+refines_to: 40298
+stat_biases:
+  perception: 1.4

@@ -1,0 +1,21 @@
+itemid: 40253
+name: Titanium Ingot
+namesimple: ingot
+description: A satin-grey bar of refined old-tech titanium. Astonishingly
+  light yet unyielding under crushing force.
+type: object
+subtype: mundane
+component_tag: titanium-ingot
+weight: 0.1
+value: 500
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- blacksmithing
+- jewelcrafting
+material_tier: 5
+material_categories:
+- refined_metal
+stat_biases:
+  dexterity: 1.5
+  physical_mitigation: 1.6

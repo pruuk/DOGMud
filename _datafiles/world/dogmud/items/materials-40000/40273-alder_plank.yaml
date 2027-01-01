@@ -1,0 +1,20 @@
+itemid: 40273
+name: Alder Plank
+namesimple: plank
+description: A neatly milled board of pale alder wood, springy and light in
+  the hand for quick-handling hafts and staves.
+type: object
+subtype: mundane
+component_tag: alder-plank
+weight: 0.1
+value: 5
+rarity_tier: 50
+is_component: true
+vendor_categories:
+- blacksmithing
+- enchanting
+material_tier: 1
+material_categories:
+- refined_wood
+stat_biases:
+  dexterity: 1.3

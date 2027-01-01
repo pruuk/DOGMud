@@ -1,0 +1,21 @@
+itemid: 40293
+name: Cut Garnet
+namesimple: garnet
+description: A deep blood-red faceted garnet whose clean table flashes with
+  fierce internal fire.
+type: object
+subtype: mundane
+component_tag: cut-garnet
+weight: 0.1
+value: 10
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 2
+material_categories:
+- cut_gem
+stat_biases:
+  strength: 1.3

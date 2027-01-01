@@ -1,0 +1,21 @@
+itemid: 40240
+name: Silver Ore
+namesimple: ore
+description: Dark quartz-laced stone shot through with tarnish-edged seams of
+  native silver, cool to the touch.
+type: object
+subtype: mundane
+component_tag: silver-ore
+weight: 0.2
+value: 10
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- blacksmithing
+- jewelcrafting
+material_tier: 2
+material_categories:
+- raw_ore
+refines_to: 40241
+stat_biases:
+  magical_mitigation: 1.3

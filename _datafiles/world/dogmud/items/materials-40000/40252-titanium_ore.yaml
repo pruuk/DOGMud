@@ -1,0 +1,21 @@
+itemid: 40252
+name: Titanium Ore
+namesimple: ore
+description: Black-grey metallic rubble salvaged from old-world slag seams.
+  Light for its bulk and stubbornly resistant to corrosion.
+type: object
+subtype: mundane
+component_tag: titanium-ore
+weight: 0.2
+value: 480
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- blacksmithing
+material_tier: 5
+material_categories:
+- raw_ore
+refines_to: 40253
+stat_biases:
+  dexterity: 1.5
+  physical_mitigation: 1.6

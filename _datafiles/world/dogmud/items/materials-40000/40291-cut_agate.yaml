@@ -1,0 +1,21 @@
+itemid: 40291
+name: Cut Agate
+namesimple: agate
+description: A smooth domed cabochon of banded agate, warm in hue and
+  steadying to the bearer.
+type: object
+subtype: mundane
+component_tag: cut-agate
+weight: 0.1
+value: 5
+rarity_tier: 50
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 1
+material_categories:
+- cut_gem
+stat_biases:
+  vitality: 1.3

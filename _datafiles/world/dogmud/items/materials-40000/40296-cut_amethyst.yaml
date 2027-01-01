@@ -1,0 +1,21 @@
+itemid: 40296
+name: Cut Amethyst
+namesimple: amethyst
+description: A rich violet gemstone ground to crisp step-cut facets, prized by
+  jewelers and enchanters for calming the mind.
+type: object
+subtype: mundane
+component_tag: cut-amethyst
+weight: 0.1
+value: 25
+rarity_tier: 30
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 3
+material_categories:
+- cut_gem
+stat_biases:
+  willpower: 1.4

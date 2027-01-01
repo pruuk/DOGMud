@@ -1,0 +1,20 @@
+itemid: 40354
+name: Dire-Beast Prime Cut
+namesimple: meat
+description: A thick, richly marbled slab cut from a massive dire beast. Seared hot over
+  an open flame, it packs enough nourishment to sustain a march all day.
+type: object
+subtype: mundane
+component_tag: dire-beast-prime-cut
+weight: 0.7
+value: 100
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- cooking
+material_tier: 4
+material_categories:
+- raw_meat
+stat_biases:
+  strength: 1.4
+  vitality: 1.4

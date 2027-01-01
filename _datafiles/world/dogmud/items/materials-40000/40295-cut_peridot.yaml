@@ -1,0 +1,21 @@
+itemid: 40295
+name: Cut Peridot
+namesimple: peridot
+description: A lively yellow-green faceted peridot that sparkles cleanly and
+  lends a nimble edge to fine settings.
+type: object
+subtype: mundane
+component_tag: cut-peridot
+weight: 0.1
+value: 10
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 2
+material_categories:
+- cut_gem
+stat_biases:
+  dexterity: 1.3

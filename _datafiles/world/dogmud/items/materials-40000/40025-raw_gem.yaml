@@ -16,6 +16,7 @@ vendor_categories:
 material_tier: 3
 material_categories:
 - raw_gem
+refines_to: 40296
 stat_biases:
   damage_mult_both: 1.2
   spellcasting: 1.3

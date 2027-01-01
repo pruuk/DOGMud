@@ -1,0 +1,22 @@
+itemid: 40244
+name: Gold Ore
+namesimple: ore
+description: Heavy river-worn stone laced with bright yellow ribbons of pure
+  gold that never dull in damp air.
+type: object
+subtype: mundane
+component_tag: gold-ore
+weight: 0.2
+value: 25
+rarity_tier: 30
+is_component: true
+vendor_categories:
+- blacksmithing
+- jewelcrafting
+material_tier: 3
+material_categories:
+- raw_ore
+refines_to: 40245
+stat_biases:
+  charisma: 1.3
+  conviction_mitigation: 1.3

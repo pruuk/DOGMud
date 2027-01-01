@@ -1,0 +1,22 @@
+itemid: 40285
+name: Starwood Laminate
+namesimple: laminate
+description: Silvery starwood plies bonded cleanly along luminous veins,
+  humming softly whenever spells pass nearby.
+type: object
+subtype: mundane
+component_tag: starwood-laminate
+weight: 0.1
+value: 520
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- blacksmithing
+- enchanting
+material_tier: 5
+material_categories:
+- refined_wood
+- laminate
+stat_biases:
+  magical_mitigation: 1.6
+  willpower: 1.6

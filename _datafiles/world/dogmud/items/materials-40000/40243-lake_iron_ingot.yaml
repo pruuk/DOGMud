@@ -1,0 +1,21 @@
+itemid: 40243
+name: Lake-Iron Ingot
+namesimple: ingot
+description: A sleek, fine-grained bar smelted from marsh-water iron nodules.
+  Balanced and lively, prized by skilled bladesmiths.
+type: object
+subtype: mundane
+component_tag: lake-iron-ingot
+weight: 0.1
+value: 28
+rarity_tier: 30
+is_component: true
+vendor_categories:
+- blacksmithing
+- jewelcrafting
+material_tier: 3
+material_categories:
+- refined_metal
+stat_biases:
+  dexterity: 1.3
+  weapon-combat: 1.4

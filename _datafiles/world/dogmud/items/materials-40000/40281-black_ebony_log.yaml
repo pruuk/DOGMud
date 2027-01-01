@@ -1,0 +1,22 @@
+itemid: 40281
+name: Black Ebony Log
+namesimple: log
+description: A heavy billet of jet-black ebony so dense it sinks in water,
+  cool and silky beneath its rough bark.
+type: object
+subtype: mundane
+component_tag: black-ebony-log
+weight: 0.2
+value: 105
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- blacksmithing
+- enchanting
+material_tier: 4
+material_categories:
+- raw_wood
+refines_to: 40282
+stat_biases:
+  magical_mitigation: 1.4
+  willpower: 1.5

@@ -1,0 +1,21 @@
+itemid: 40341
+name: Chrysalis-Silk Cloth
+namesimple: cloth
+description: Radiant, weightless cloth loomed from Chrysalis-Silk strands. Its shifting
+  sheen channels spellcraft effortlessly while dulling psychic and spiritual
+  strain.
+type: object
+subtype: mundane
+component_tag: chrysalis-silk-cloth
+weight: 0.1
+value: 520
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- tailoring
+material_tier: 5
+material_categories:
+- woven_cloth
+stat_biases:
+  conviction_mitigation: 1.5
+  spellcasting: 1.6

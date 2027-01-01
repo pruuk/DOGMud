@@ -1,0 +1,20 @@
+itemid: 40363
+name: Wild Berries
+namesimple: berries
+description: >-
+  A handful of tart dark berries picked from roadside brambles and
+  woodland clearings. Cooks press them into glazes and trail cakes.
+type: object
+subtype: mundane
+component_tag: wild-berries
+weight: 0.2
+value: 10
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- cooking
+material_tier: 2
+material_categories:
+- raw_produce
+stat_biases:
+  dexterity: 1.3

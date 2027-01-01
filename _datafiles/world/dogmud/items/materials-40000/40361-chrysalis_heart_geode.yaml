@@ -1,0 +1,23 @@
+itemid: 40361
+name: Chrysalis-Heart Geode
+namesimple: geode
+description: A fist-sized hollow nodule cracked to reveal violet-gold
+  Chrysalis crystals pulsing softly in the cavity.
+type: object
+subtype: mundane
+component_tag: chrysalis-heart-geode
+weight: 0.2
+value: 520
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 5
+material_categories:
+- raw_gem
+refines_to: 40362
+stat_biases:
+  damage_mult_both: 1.7
+  willpower: 1.6

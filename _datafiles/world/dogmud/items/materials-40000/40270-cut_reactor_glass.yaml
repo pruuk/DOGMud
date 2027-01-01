@@ -1,0 +1,21 @@
+itemid: 40270
+name: Cut Reactor-Glass
+namesimple: glass
+description: A precision-ground prism of old-tech reactor-glass that bends
+  stray light and dampens wild arcane surges.
+type: object
+subtype: mundane
+component_tag: cut-reactor-glass
+weight: 0.1
+value: 500
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+material_tier: 5
+material_categories:
+- carving_stone
+stat_biases:
+  magical_mitigation: 1.6
+  perception: 1.5

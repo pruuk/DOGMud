@@ -1,0 +1,22 @@
+itemid: 40279
+name: Old-Growth Yew
+namesimple: yew
+description: A dense, amber-hearted stave of ancient yew showing cream sapwood
+  bonded seamlessly to dark, springy core.
+type: object
+subtype: mundane
+component_tag: old-growth-yew
+weight: 0.2
+value: 95
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- blacksmithing
+- enchanting
+material_tier: 4
+material_categories:
+- raw_wood
+refines_to: 40280
+stat_biases:
+  dexterity: 1.5
+  weapon-combat: 1.4

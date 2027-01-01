@@ -1,0 +1,21 @@
+itemid: 40248
+name: Cobalt-Steel Ore
+namesimple: ore
+description: Dense slate-blue ore streaked with hard metallic cobalt. It
+  demands a fierce furnace heat to run clean.
+type: object
+subtype: mundane
+component_tag: cobalt-steel-ore
+weight: 0.2
+value: 100
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- blacksmithing
+material_tier: 4
+material_categories:
+- raw_ore
+refines_to: 40249
+stat_biases:
+  physical_mitigation: 1.5
+  strength: 1.4

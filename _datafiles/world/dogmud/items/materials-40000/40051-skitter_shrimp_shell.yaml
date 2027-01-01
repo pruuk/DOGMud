@@ -14,6 +14,7 @@ rarity_tier: 30
 material_tier: 2
 material_categories:
 - raw_hide
+refines_to: 40310
 stat_biases:
   dexterity: 1.2
   physical_mitigation: 1.3

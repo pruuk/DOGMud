@@ -1,0 +1,21 @@
+itemid: 40338
+name: Aramid Filament
+namesimple: filament
+description: A spool of pale yellow old-tech synthetic thread salvaged from sealed
+  vaults. Ordinary shears skid off the fibers until worked with proper tools.
+type: object
+subtype: mundane
+component_tag: aramid-filament
+weight: 0.1
+value: 480
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- tailoring
+material_tier: 5
+material_categories:
+- raw_fiber
+refines_to: 40339
+stat_biases:
+  dexterity: 1.4
+  physical_mitigation: 1.5

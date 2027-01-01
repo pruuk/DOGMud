@@ -18,6 +18,7 @@ value: 5000
 rarity_tier: 82
 is_component: true
 material_tier: 6
+drop_only: true
 material_categories:
 - refined_essence
 stat_biases:

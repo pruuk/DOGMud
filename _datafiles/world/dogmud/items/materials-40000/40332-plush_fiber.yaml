@@ -1,0 +1,20 @@
+itemid: 40332
+name: Plush Fiber
+namesimple: fiber
+description: Soft, downy tufts harvested from high-meadow seed pods and fine undercoat.
+  Spun tight on a loom, the short fibers form a rich, dense pile.
+type: object
+subtype: mundane
+component_tag: plush-fiber
+weight: 0.1
+value: 25
+rarity_tier: 30
+is_component: true
+vendor_categories:
+- tailoring
+material_tier: 3
+material_categories:
+- raw_fiber
+refines_to: 40333
+stat_biases:
+  willpower: 1.3

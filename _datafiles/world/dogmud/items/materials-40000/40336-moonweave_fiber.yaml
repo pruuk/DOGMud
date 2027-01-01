@@ -1,0 +1,23 @@
+itemid: 40336
+name: Moonweave Fiber
+namesimple: fiber
+description: Silvery gossamer stalks that only unfurl beneath open night skies and
+  crumble if harvested in full sun. The fibers hum faintly with cool lunar
+  light.
+type: object
+subtype: mundane
+component_tag: moonweave-fiber
+weight: 0.05
+value: 100
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- tailoring
+material_tier: 4
+gather_condition: night
+material_categories:
+- raw_fiber
+refines_to: 40337
+stat_biases:
+  magical_mitigation: 1.3
+  spellcasting: 1.4

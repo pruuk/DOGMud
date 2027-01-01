@@ -16,6 +16,7 @@ vendor_categories:
 material_tier: 3
 material_categories:
 - raw_hide
+refines_to: 40314
 stat_biases:
   dexterity: 1.2
   physical_mitigation: 1.4

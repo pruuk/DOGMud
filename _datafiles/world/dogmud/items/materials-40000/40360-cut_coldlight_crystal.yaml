@@ -1,0 +1,22 @@
+itemid: 40360
+name: Cut Coldlight Crystal
+namesimple: crystal
+description: A precision-faceted coldlight focus crystal that refracts arcane
+  currents cleanly without losing a drop of clarity.
+type: object
+subtype: mundane
+component_tag: cut-coldlight-crystal
+weight: 0.1
+value: 500
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 5
+material_categories:
+- cut_gem
+stat_biases:
+  perception: 1.6
+  spellcasting: 1.6

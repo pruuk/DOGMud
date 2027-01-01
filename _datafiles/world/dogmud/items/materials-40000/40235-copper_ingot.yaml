@@ -1,0 +1,20 @@
+itemid: 40235
+name: Copper Ingot
+namesimple: ingot
+description: A bright reddish-orange bar of smelted copper, soft enough to
+  shape quickly into nimble fittings and light blades.
+type: object
+subtype: mundane
+component_tag: copper-ingot
+weight: 0.1
+value: 5
+rarity_tier: 50
+is_component: true
+vendor_categories:
+- blacksmithing
+- jewelcrafting
+material_tier: 1
+material_categories:
+- refined_metal
+stat_biases:
+  dexterity: 1.3

@@ -1,0 +1,22 @@
+itemid: 40241
+name: Silver Ingot
+namesimple: ingot
+description: A gleaming bar of refined silver with a crisp mirror sheen.
+  Valued both for warding inlays and clean metalwork.
+type: object
+subtype: mundane
+component_tag: silver-ingot
+weight: 0.1
+value: 11
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- blacksmithing
+- jewelcrafting
+- enchanting
+material_tier: 2
+material_categories:
+- refined_metal
+- inlay
+stat_biases:
+  magical_mitigation: 1.3

@@ -1,0 +1,22 @@
+itemid: 40306
+name: Cut Diamond
+namesimple: diamond
+description: A blindingly clear brilliant-cut diamond whose razor facets
+  scatter pure white fire and endure any shock.
+type: object
+subtype: mundane
+component_tag: cut-diamond
+weight: 0.1
+value: 520
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 5
+material_categories:
+- cut_gem
+stat_biases:
+  physical_mitigation: 1.6
+  strength: 1.6

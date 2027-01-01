@@ -1,0 +1,22 @@
+itemid: 40340
+name: Chrysalis-Silk Strand
+namesimple: strand
+description: Iridescent filaments drawn from dormant Chrysalis cocoons. Each thread
+  trembles with a steady resonance that steadies the mind of anyone who holds
+  it.
+type: object
+subtype: mundane
+component_tag: chrysalis-silk-strand
+weight: 0.05
+value: 500
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- tailoring
+material_tier: 5
+material_categories:
+- raw_fiber
+refines_to: 40341
+stat_biases:
+  conviction_mitigation: 1.4
+  spellcasting: 1.5

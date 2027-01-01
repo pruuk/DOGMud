@@ -20,6 +20,7 @@ value: 520
 rarity_tier: 82
 is_component: true
 material_tier: 5
+gather_condition: storm
 material_categories:
 - raw_essence
 stat_biases:

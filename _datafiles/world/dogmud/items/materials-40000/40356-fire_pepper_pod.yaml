@@ -1,0 +1,19 @@
+itemid: 40356
+name: Fire-Pepper Pod
+namesimple: pepper
+description: A glossy crimson pod that radiates dry heat even before it is sliced. Cooks
+  mince it sparingly into blazing sauces that fire the blood for battle.
+type: object
+subtype: mundane
+component_tag: fire-pepper-pod
+weight: 0.05
+value: 100
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- cooking
+material_tier: 4
+material_categories:
+- spice
+stat_biases:
+  damage_mult_phys: 1.5

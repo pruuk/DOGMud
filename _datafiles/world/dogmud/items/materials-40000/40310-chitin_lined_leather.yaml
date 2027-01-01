@@ -1,0 +1,20 @@
+itemid: 40310
+name: Chitin-Lined Leather
+namesimple: leather
+description: Supple cured hide reinforced with overlapping plates of iridescent shell.
+  The layered backing turns glancing blows without adding the weight of metal.
+type: object
+subtype: mundane
+component_tag: chitin-lined-leather
+weight: 0.3
+value: 10
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 2
+material_categories:
+- leather
+stat_biases:
+  physical_mitigation: 1.4

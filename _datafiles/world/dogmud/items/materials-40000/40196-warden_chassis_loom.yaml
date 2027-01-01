@@ -20,6 +20,7 @@ rarity_tier: 82
 is_component: true
 restricted: true
 material_tier: 6
+drop_only: true
 material_categories:
 - refined_metal
 stat_biases:

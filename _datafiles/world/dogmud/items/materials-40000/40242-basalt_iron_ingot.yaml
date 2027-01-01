@@ -1,0 +1,20 @@
+itemid: 40242
+name: Basalt-Iron Ingot
+namesimple: ingot
+description: A charcoal-dark ingot drawn from coulee basalt-iron. Its tight
+  grain takes a ruthless edge under the hammer.
+type: object
+subtype: mundane
+component_tag: basalt-iron-ingot
+weight: 0.1
+value: 24
+rarity_tier: 30
+is_component: true
+vendor_categories:
+- blacksmithing
+- jewelcrafting
+material_tier: 3
+material_categories:
+- refined_metal
+stat_biases:
+  damage_mult_phys: 1.4

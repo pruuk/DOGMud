@@ -1,0 +1,21 @@
+itemid: 40298
+name: Cut Topaz
+namesimple: topaz
+description: A brilliant honey-gold faceted topaz that gathers dim light into
+  a keen, watchful gleam.
+type: object
+subtype: mundane
+component_tag: cut-topaz
+weight: 0.1
+value: 25
+rarity_tier: 30
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 3
+material_categories:
+- cut_gem
+stat_biases:
+  perception: 1.4

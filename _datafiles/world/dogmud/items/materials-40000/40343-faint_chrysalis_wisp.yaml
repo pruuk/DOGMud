@@ -1,0 +1,20 @@
+itemid: 40343
+name: Faint Chrysalis Wisp
+namesimple: wisp
+description: A dim wisp of pale light captured in a stoppered glass bead. It drifts
+  lazily inside the glass and lends a steady spark to novice enchantments.
+type: object
+subtype: mundane
+component_tag: faint-chrysalis-wisp
+weight: 0.05
+value: 5
+rarity_tier: 50
+is_component: true
+vendor_categories:
+- enchanting
+- alchemy
+material_tier: 1
+material_categories:
+- raw_essence
+stat_biases:
+  willpower: 1.3

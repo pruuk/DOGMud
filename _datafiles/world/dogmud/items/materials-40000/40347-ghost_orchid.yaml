@@ -1,0 +1,20 @@
+itemid: 40347
+name: Ghost-Orchid
+namesimple: orchid
+description: A translucent white blossom that only appears after dusk in damp, quiet
+  hollows. Alchemists steep its cool petals into potent wards against magic.
+type: object
+subtype: mundane
+component_tag: ghost-orchid
+weight: 0.05
+value: 95
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- alchemy
+material_tier: 4
+gather_condition: night
+material_categories:
+- raw_herb
+stat_biases:
+  magical_mitigation: 1.5

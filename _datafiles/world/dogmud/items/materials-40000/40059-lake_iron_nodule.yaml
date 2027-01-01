@@ -20,6 +20,7 @@ vendor_categories:
 material_tier: 3
 material_categories:
 - raw_ore
+refines_to: 40243
 stat_biases:
   damage_mult_phys: 1.4
   physical_mitigation: 1.3

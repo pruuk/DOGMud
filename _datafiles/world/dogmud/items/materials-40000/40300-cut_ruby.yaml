@@ -1,0 +1,22 @@
+itemid: 40300
+name: Cut Ruby
+namesimple: ruby
+description: A flawless crimson ruby faceted to throw sparks of fierce scarlet
+  light, favored for martial focus settings.
+type: object
+subtype: mundane
+component_tag: cut-ruby
+weight: 0.1
+value: 105
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 4
+material_categories:
+- cut_gem
+stat_biases:
+  damage_mult_phys: 1.5
+  strength: 1.4

@@ -1,0 +1,20 @@
+itemid: 40274
+name: Seasoned Oak Plank
+namesimple: plank
+description: A kiln-dried plank of tight-grained oak, dark with tannins and
+  sturdy enough to anchor shields and heavy hafts.
+type: object
+subtype: mundane
+component_tag: seasoned-oak-plank
+weight: 0.1
+value: 11
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- blacksmithing
+- enchanting
+material_tier: 2
+material_categories:
+- refined_wood
+stat_biases:
+  vitality: 1.3

@@ -1,0 +1,22 @@
+itemid: 40266
+name: Raw Jade
+namesimple: jade
+description: A weathered river-cobble whose chipped corner reveals translucent
+  deep-green jade beneath the pale rind.
+type: object
+subtype: mundane
+component_tag: raw-jade
+weight: 0.2
+value: 95
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+material_tier: 4
+material_categories:
+- raw_stone
+refines_to: 40267
+stat_biases:
+  magical_mitigation: 1.5
+  willpower: 1.4

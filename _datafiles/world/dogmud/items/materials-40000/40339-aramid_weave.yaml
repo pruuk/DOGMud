@@ -1,0 +1,20 @@
+itemid: 40339
+name: Aramid Weave
+namesimple: weave
+description: A tightly cross-loomed sheet of old-tech synthetic fabric. Flexible as linen
+  yet stubborn against slashing blades, it anchors high-grade protective gear.
+type: object
+subtype: mundane
+component_tag: aramid-weave
+weight: 0.15
+value: 500
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- tailoring
+material_tier: 5
+material_categories:
+- woven_cloth
+stat_biases:
+  dexterity: 1.5
+  physical_mitigation: 1.6

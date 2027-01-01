@@ -1,0 +1,23 @@
+itemid: 40324
+name: Apex-Beast Hide
+namesimple: hide
+description: The thick, scar-etched hide of an apex predator, corded with iron-tough
+  sinew beneath the pelt. Only master tanners can soften it without ruining
+  its snap.
+type: object
+subtype: mundane
+component_tag: apex-beast-hide
+weight: 0.6
+value: 500
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 5
+material_categories:
+- raw_hide
+refines_to: 40325
+stat_biases:
+  damage_mult_phys: 1.5
+  strength: 1.4

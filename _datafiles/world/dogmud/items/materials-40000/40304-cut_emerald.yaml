@@ -1,0 +1,22 @@
+itemid: 40304
+name: Cut Emerald
+namesimple: emerald
+description: A vivid verdant emerald cut in clean rectangular steps, pulsing
+  with crisp vitality and grace.
+type: object
+subtype: mundane
+component_tag: cut-emerald
+weight: 0.1
+value: 100
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 4
+material_categories:
+- cut_gem
+stat_biases:
+  dexterity: 1.5
+  vitality: 1.4

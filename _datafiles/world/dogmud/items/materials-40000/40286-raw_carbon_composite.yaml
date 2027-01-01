@@ -1,0 +1,22 @@
+itemid: 40286
+name: Raw Carbon-Composite
+namesimple: composite
+description: A frayed strip of matte-black woven carbon fibers salvaged from
+  old-world wreckage, impossibly light and stiff.
+type: object
+subtype: mundane
+component_tag: raw-carbon-composite
+weight: 0.2
+value: 480
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- blacksmithing
+- enchanting
+material_tier: 5
+material_categories:
+- raw_wood
+refines_to: 40287
+stat_biases:
+  damage_mult_phys: 1.6
+  dexterity: 1.6

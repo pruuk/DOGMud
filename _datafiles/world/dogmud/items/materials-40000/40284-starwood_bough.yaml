@@ -1,0 +1,22 @@
+itemid: 40284
+name: Starwood Bough
+namesimple: bough
+description: A pale silver-barked branch dusted with faint luminescent flecks
+  inside its grain, harvested from high canopies.
+type: object
+subtype: mundane
+component_tag: starwood-bough
+weight: 0.2
+value: 500
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- blacksmithing
+- enchanting
+material_tier: 5
+material_categories:
+- raw_wood
+refines_to: 40285
+stat_biases:
+  magical_mitigation: 1.6
+  willpower: 1.6

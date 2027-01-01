@@ -1,0 +1,21 @@
+itemid: 40309
+name: Boar Leather
+namesimple: leather
+description: Thick, oil-cured boar leather with a coarse grain that resists tearing and
+  abrasion. Frontier smiths and tailors favor it for rugged linings and tough
+  jerkins.
+type: object
+subtype: mundane
+component_tag: boar-leather
+weight: 0.35
+value: 6
+rarity_tier: 50
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 1
+material_categories:
+- leather
+stat_biases:
+  vitality: 1.4

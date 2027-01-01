@@ -1,0 +1,22 @@
+itemid: 40294
+name: Rough Peridot
+namesimple: peridot
+description: A pebble of bright olive-green volcanic olivine, frosted on the
+  outside yet vivid within.
+type: object
+subtype: mundane
+component_tag: rough-peridot
+weight: 0.1
+value: 9
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 2
+material_categories:
+- raw_gem
+refines_to: 40295
+stat_biases:
+  dexterity: 1.3

@@ -1,0 +1,19 @@
+itemid: 40262
+name: Gritstone Whetstone
+namesimple: whetstone
+description: A dense grey block of sharp-grained gritstone that bites cleanly
+  into steel to raise a keen working edge.
+type: object
+subtype: mundane
+component_tag: gritstone-whetstone
+weight: 0.2
+value: 10
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- blacksmithing
+material_tier: 2
+material_categories:
+- whetstone
+stat_biases:
+  damage_mult_phys: 1.3

@@ -1,0 +1,22 @@
+itemid: 40322
+name: Ballistic-Polymer Hide
+namesimple: hide
+description: A salvage sheet of old-tech synthetic hide bonded with dense impact fibers.
+  Scavengers pry it from ancient protective casings for reworking at a bench.
+type: object
+subtype: mundane
+component_tag: ballistic-polymer-hide
+weight: 0.4
+value: 480
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 5
+material_categories:
+- raw_hide
+refines_to: 40323
+stat_biases:
+  dexterity: 1.4
+  physical_mitigation: 1.5

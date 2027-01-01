@@ -1,0 +1,23 @@
+itemid: 40321
+name: Chrysalis-Carapace Leather
+namesimple: leather
+description: Laminated leather fused with mineral-crusted Chrysalis chitin. It stays
+  faintly warm against the skin and turns both steel and spellcraft with eerie
+  resilience.
+type: object
+subtype: mundane
+component_tag: chrysalis-carapace-leather
+weight: 0.45
+value: 520
+rarity_tier: 82
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 5
+material_categories:
+- leather
+stat_biases:
+  magical_mitigation: 1.5
+  physical_mitigation: 1.6
+  vitality: 1.5

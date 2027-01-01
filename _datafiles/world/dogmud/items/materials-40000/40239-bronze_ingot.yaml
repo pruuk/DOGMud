@@ -1,0 +1,20 @@
+itemid: 40239
+name: Bronze Ingot
+namesimple: ingot
+description: A warm golden-brown ingot of cast bronze. Dense and dependable,
+  it lends real heft to forged weapons and plates.
+type: object
+subtype: mundane
+component_tag: bronze-ingot
+weight: 0.1
+value: 10
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- blacksmithing
+- jewelcrafting
+material_tier: 2
+material_categories:
+- refined_metal
+stat_biases:
+  strength: 1.3
