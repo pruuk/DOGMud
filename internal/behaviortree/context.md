@@ -456,7 +456,7 @@ are subject to perception-scaled reaction delays (see below).
 
 | Action | Params | Description |
 |--------|--------|-------------|
-| `try_store_excess` | `chest_room` (int, required) | Forager chest-deposit workflow. Multi-tick: each tick advances one step — pathto chest room → unlock lockbox → put items in lockbox → lock lockbox. Returns Failure if `chest_room` param is missing, satchel is empty, or the chest room has no lockbox container. Engine handles chest-full gracefully: failed puts are no-ops and items remain in satchel for the next cycle. |
+| `try_store_excess` | `chest_room` (int, required) | Forager chest-deposit workflow. Multi-tick: each tick advances one step — pathto chest room → unlock lockbox → put storable (bucketed, non-T6) items in lockbox → lock lockbox. Returns Failure if `chest_room` param is missing, satchel has no storable items (`hasStorableForagerItem`), or the chest room has no lockbox container. Engine handles chest-full gracefully: failed puts are no-ops and items remain in satchel for the next cycle. |
 
 The forager's recall (`tickForagerRecalling` in `actions_forager.go`) moves
 the mob straight to its anchor room instead of casting fold-recall. It is the
@@ -464,7 +464,12 @@ forager's own move, so it calls `actions.InterruptWorkOnMove` before leaving
 and stops a craft or salvage as walking does (#512). It keeps a cast (owner
 ruling B, 2026-10-13: movement never interrupts casting); the cast rules end
 it (IdleMobs fizzles a harmful fold out of combat, a help fold steps on, and
-a fold-recall landing on the anchor it stands on collapses in place).
+a fold-recall landing on the anchor it stands on collapses in place). On
+arrival at sanctuary, `dumpSatchelToLockbox` transfers bucketed T1-T5 surplus
+into the lockbox and evicts unbucketed (`economy.BucketFor == ""`) or T6
+Unique (`MaterialTier == items.MaterialTierUnique`) items from the satchel
+without placing them into the lockbox (`isUnsellableForagerItem`), preventing
+undrainable items from wedging autonomous foragers in `StateResting`.
 
 ### Archer / Ranged — varied delays (ranged-weapons feature)
 

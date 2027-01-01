@@ -6,9 +6,8 @@ package behaviortree
 // daily cycle (forage → deliver → recall → rest → repeat). Mirrors
 // the now-removed caravan state machine pattern.
 //
-// Forage roll logic and yield tables live in internal/forager/forage_core.go
-// (the leaf forager package), shared by both this file and
-// usercommands/skill.forage.go.
+// Forage execution routes through internal/actions/forage.go (shared by both
+// player foraging and autonomous NPC foragers) backed by internal/forager.
 
 import (
 	"fmt"
@@ -19,6 +18,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/economy"
 	"github.com/GoMudEngine/GoMud/internal/forager"
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
@@ -356,9 +356,10 @@ func tickForagerDeliveringFernway(
 			p.Name))
 	}
 	// Route through Storing when the forager has a personal lockbox
-	// and still carries items (e.g. non-bucket items not dumped into crate).
-	// Otherwise head straight home.
-	if mob.StorageChestRoom > 0 && len(mob.Character.Items) > 0 {
+	// and still carries storable (bucketed, non-T6) items.
+	// Otherwise head straight home (dumpSatchelToLockbox evicts any
+	// remaining unsellable/T6 items at sanctuary).
+	if mob.StorageChestRoom > 0 && hasStorableForagerItem(mob) {
 		ctx.MobState.Set(keyStoringTurns, "0")
 		transitionForager(ctx.MobState, forager.StateStoring)
 	} else {
@@ -401,8 +402,9 @@ func tickForagerStoring(
 	// 5.4: make this forager's lockbox discoverable to the vendor backfill.
 	forager.RegisterChestRoom(mob.Zone, mob.StorageChestRoom)
 
-	// Satchel already empty — deposit complete (or nothing was leftover).
-	if len(mob.Character.Items) == 0 {
+	// No storable items left — deposit complete (unsellable/T6 items are
+	// evicted on sanctuary recall by dumpSatchelToLockbox).
+	if !hasStorableForagerItem(mob) {
 		// 3.8 hotfix: clear any stale delivery patrol before recalling.
 		if mob.PatrolId != "" {
 			mobs.ClearOneshotPatrol(mob)
@@ -535,22 +537,49 @@ func tickForagerRecalling(
 	return Success
 }
 
-// dumpSatchelToLockbox transfers every item in the forager's satchel
-// into the room's "lockbox" container, then bumps the lockbox lock's
-// RotationSeed so existing player keyring entries become invalid.
-// If the room has no lockbox container or the lockbox is full
-// (>= ForagerLockboxCapacity), items remain in the satchel and the
-// caller falls back to the legacy rest-extension behavior.
+// isUnsellableForagerItem reports whether item cannot be sold to a vendor or
+// drained by BackfillVendorFromChests (unbucketed items or T6 Unique items,
+// which Guard 5c permanently bans from all vendor shops). Evicting these at
+// recall prevents permanent lockbox/satchel accumulation from wedging
+// autonomous foragers in StateResting.
+func isUnsellableForagerItem(item items.Item) bool {
+	if economy.BucketFor(item.ItemId) == "" {
+		return true
+	}
+	return item.GetSpec().MaterialTier == items.MaterialTierUnique
+}
+
+// hasStorableForagerItem reports whether mob carries at least one bucketed,
+// non-T6 item worth depositing into its personal lockbox.
+func hasStorableForagerItem(mob *mobs.Mob) bool {
+	for _, item := range mob.Character.Items {
+		if !isUnsellableForagerItem(item) {
+			return true
+		}
+	}
+	return false
+}
+
+// dumpSatchelToLockbox transfers every bucketed T1-T5 item in the forager's
+// satchel into the room's "lockbox" container, then bumps the lockbox lock's
+// RotationSeed so existing player keyring entries become invalid. Unbucketed
+// or T6 Unique items (unsellable to vendors and undrainable by backfill) are
+// evicted from the satchel without being placed into the lockbox. If the room
+// has no lockbox container or the lockbox is full (>= ForagerLockboxCapacity),
+// remaining bucketed items stay in the satchel and the caller falls back to
+// the legacy rest-extension behavior.
 //
-// Returns true if any items were dumped.
+// Returns true if any items were dumped into the lockbox.
 func dumpSatchelToLockbox(mob *mobs.Mob, ctx *EvalContext) bool {
 	room := rooms.LoadRoom(ctx.RoomId)
-	if room == nil {
-		return false
-	}
-	box, ok := room.Containers["lockbox"]
-	if !ok {
-		return false
+	var boxKey string
+	var box rooms.Container
+	hasBox := false
+	if room != nil {
+		if boxKey = room.FindContainerByName("lockbox"); boxKey != "" {
+			box = room.Containers[boxKey]
+			hasBox = true
+		}
 	}
 	cap := configs.GetBalanceConfig().ForagerLockboxCapacity
 	if cap <= 0 {
@@ -559,13 +588,24 @@ func dumpSatchelToLockbox(mob *mobs.Mob, ctx *EvalContext) bool {
 	dumped := false
 	stalledFull := false
 	// Walk satchel in reverse so index shifts from RemoveItem stay valid.
+	// Unsellable/T6 items are always evicted even when no lockbox exists or
+	// the lockbox is full so they can never wedge carryRatio in StateResting.
 	for _, v := range slices.Backward(mob.Character.Items) {
-		if len(box.Items) >= int(cap) {
-			stalledFull = true
-			break
-		}
 		item := v
+		unsellable := isUnsellableForagerItem(item)
+		if !unsellable {
+			if !hasBox {
+				continue
+			}
+			if len(box.Items) >= int(cap) {
+				stalledFull = true
+				continue
+			}
+		}
 		mob.Character.RemoveItem(item)
+		if unsellable {
+			continue
+		}
 		box.AddItem(item)
 		dumped = true
 	}
@@ -578,7 +618,7 @@ func dumpSatchelToLockbox(mob *mobs.Mob, ctx *EvalContext) bool {
 	}
 	if dumped {
 		box.Lock.SetLocked() // bumps RotationSeed
-		room.Containers["lockbox"] = box
+		room.Containers[boxKey] = box
 		room.SendText(messaging.CategoryMobEmote, fmt.Sprintf(
 			`<ansi fg="mobname">%s</ansi> empties her satchel into the lockbox and latches it shut.`,
 			mob.Character.Name))

@@ -233,6 +233,11 @@ func seedAllRegistries() func() {
 				Name:    "TestZone",
 				RoomId:  1,
 				RoomIds: map[int]struct{}{1: {}, 2: {}},
+				Gathering: &rooms.ZoneGatheringConfig{
+					Enabled:    true,
+					MaxTier:    1,
+					Categories: []string{"raw_wood", "raw_ore"},
+				},
 			},
 		},
 	)

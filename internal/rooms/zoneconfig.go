@@ -14,7 +14,8 @@ import (
 )
 
 // ZoneGatheringConfig declares data-driven foraging/gathering rules for a zone
-// (CE-M1). When nil on ZoneConfig, the zone falls back to legacy forage tables.
+// (CE-M1/CE-M3). When nil on ZoneConfig, foraging is disabled in the zone (and
+// shipped zones are required to declare a non-nil block by Guard 7).
 type ZoneGatheringConfig struct {
 	Enabled       bool               `yaml:"enabled"`
 	AllowInterior bool               `yaml:"allow_interior,omitempty"`

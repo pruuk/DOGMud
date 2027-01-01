@@ -59,7 +59,7 @@ func Forage(actor Actor, opts ForageOptions) ForageResult {
 	}
 
 	zc := rooms.GetZoneConfig(room.Zone)
-	if zc != nil && zc.Gathering != nil && !zc.Gathering.Enabled {
+	if zc == nil || zc.Gathering == nil || !zc.Gathering.Enabled || zc.Gathering.MaxTier <= 0 {
 		if actor.IsPlayer() {
 			actor.SendText(messaging.CategoryRefusal,
 				`There is nothing here worth foraging.`)
@@ -114,30 +114,22 @@ func Forage(actor Actor, opts ForageOptions) ForageResult {
 		// ForageCore stays pure; the NPC forager path comes through here too.
 		SearchScore: searchScore * messaging.SightMult(char, room),
 		AtNight:     gametime.IsNight(),
-	}
-	if zc != nil && zc.Gathering != nil {
-		// Zone-configured gathering (CE-M1): applies uniformly to both players
-		// and NPC foragers; safety is governed by the zone's max_tier and
-		// t6_allowlist rather than a separate NPC cap.
-		attempt.ZoneGather = buildZoneGatherInput(zc.Gathering)
-		attempt.Zone = room.Zone
-		attempt.Weather = currentWeatherType(room.Zone)
-	} else {
-		// Legacy zone fallback (until CE-M3 populates all 48 zones):
-		// Zone + weather overlay is PLAYER-forage ONLY so zone/storm-gated
-		// ultra-rare reagents do not leak into vendor stock via NPC foragers.
-		// DropOnlyFilter still enforces drop_only: true on legacy rolls.
-		if actor.IsPlayer() {
-			attempt.Zone = room.Zone
-			attempt.Weather = currentWeatherType(room.Zone)
-		}
-		attempt.DropOnlyFilter = func(id int) bool {
-			sp := items.GetItemSpec(id)
-			return sp != nil && sp.DropOnly
-		}
+		// Zone-configured gathering (CE-M1/CE-M3): applies uniformly to both
+		// players and NPC foragers; safety is governed by the zone's max_tier
+		// and t6_allowlist rather than a separate NPC cap.
+		Weather:    currentWeatherType(room.Zone),
+		ZoneGather: buildZoneGatherInput(zc.Gathering),
 	}
 
 	coreResult := forageCoreFn(attempt)
+	if coreResult.Unconfigured {
+		if actor.IsPlayer() {
+			actor.SendText(messaging.CategoryRefusal,
+				`There is nothing here worth foraging.`)
+		}
+		result.Reason = "zone gathering disabled"
+		return result
+	}
 
 	result.RollHappened = true
 
@@ -242,17 +234,10 @@ func ForageableBiome(room *rooms.Room) bool {
 	if room == nil {
 		return false
 	}
-	biomeId := room.GetBiome().BiomeId
 	zc := rooms.GetZoneConfig(room.Zone)
-	if zc == nil || zc.Gathering == nil {
-		// Legacy zone fallback: only biomes in ForageYields are forageable
-		// until PR 2 configures all 48 zones in zone-config.yaml; deleted in PR 3.
-		_, ok := forager.ForageYields[biomeId]
-		return ok
-	}
-	if !zc.Gathering.Enabled {
+	if zc == nil || zc.Gathering == nil || !zc.Gathering.Enabled || zc.Gathering.MaxTier <= 0 {
 		return false
 	}
-	_, ok := forager.ForageBiomeDifficulty(biomeId, zc.Gathering.AllowInterior)
+	_, ok := forager.ForageBiomeDifficulty(room.GetBiome().BiomeId, zc.Gathering.AllowInterior)
 	return ok
 }

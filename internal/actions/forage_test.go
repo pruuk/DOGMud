@@ -123,18 +123,36 @@ func seedForageBiomes(t *testing.T) func() {
 	})
 }
 
+// seedForageTestZone registers a minimal enabled gathering zone config so
+// forage tests exercise the biome/cooldown/roll path cleanly.
+func seedForageTestZone(t *testing.T, zoneName string) func() {
+	t.Helper()
+	return rooms.SeedRoomsForTest(nil, map[string]*rooms.ZoneConfig{
+		zoneName: {
+			Name: zoneName,
+			Gathering: &rooms.ZoneGatheringConfig{
+				Enabled:    true,
+				MaxTier:    2,
+				Categories: []string{"raw_herb", "raw_wood", "raw_ore"},
+			},
+		},
+	})
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
 
 // TestForage_NonForagableBiomeReturnsEmpty confirms the action
-// returns Found=false with a reason when the actor's biome has
-// no entry in forager.ForageYields. An empty/unset biome resolves
-// to the "default" biomeId which is not in ForageYields.
+// returns Found=false with a reason when the actor's biome is not
+// forageable, even inside an enabled gathering zone. An empty/unset biome
+// resolves to the "default" biomeId which is not in ForageDifficulty.
 func TestForage_NonForagableBiomeReturnsEmpty(t *testing.T) {
+	cleanupZone := seedForageTestZone(t, "TestBiomeZone")
+	defer cleanupZone()
+
 	// Room.Biome="" → GetBiome() falls back to "default" (BiomeId="default").
-	// "default" is not in ForageYields → biome gate fires.
-	room := newForageTestRoom(t, 9301, "")
+	room := &rooms.Room{RoomId: 9301, Zone: "TestBiomeZone", Biome: ""}
 	user := newForageFakeActor(t, "ForageTester", room, true, 1)
 
 	result := Forage(user, ForageOptions{})
@@ -142,8 +160,8 @@ func TestForage_NonForagableBiomeReturnsEmpty(t *testing.T) {
 	if result.Found {
 		t.Error("expected Found=false for non-foragable biome")
 	}
-	if result.Reason == "" {
-		t.Error("expected Reason to be set on biome failure")
+	if result.Reason != "wrong biome" {
+		t.Errorf("Reason = %q, want %q", result.Reason, "wrong biome")
 	}
 	if result.RollHappened {
 		t.Error("expected RollHappened=false (no roll on biome failure)")
@@ -155,8 +173,10 @@ func TestForage_NonForagableBiomeReturnsEmpty(t *testing.T) {
 func TestForage_CooldownGate(t *testing.T) {
 	cleanup := seedForageBiomes(t)
 	defer cleanup()
+	cleanupZone := seedForageTestZone(t, "TestCooldownZone")
+	defer cleanupZone()
 
-	room := newForageTestRoom(t, 9302, "forest")
+	room := &rooms.Room{RoomId: 9302, Zone: "TestCooldownZone", Biome: "forest"}
 	user := newForageFakeActor(t, "ForageTester2", room, true, 2)
 
 	_ = Forage(user, ForageOptions{})
@@ -170,87 +190,14 @@ func TestForage_CooldownGate(t *testing.T) {
 	}
 }
 
-// TestForage_ZoneOverlayPlayerOnly proves the zone-forage overlay is gated
-// on IsPlayer(). Forage() is a SHARED entry point — both the player command
-// and the NPC forager path (behaviortree/mobcommands → actions.Forage) call
-// it — so the zone/weather overlay must only apply for player actors. Here a
-// UserActor foraging in a zone with a seeded overlay CAN receive the overlay
-// item, while a MobActor foraging in the SAME zone NEVER does. That gate is
-// the guard against zone/weather-gated ultra-rare reagents leaking into
-// vendor stock via forager NPCs.
-func TestForage_ZoneOverlayPlayerOnly(t *testing.T) {
-	cleanupBiomes := seedForageBiomes(t)
-	defer cleanupBiomes()
-
-	// Seed ONLY the overlay item as a valid spec. Every base forest
-	// forageable is therefore invalid, so the ONLY way Forage() reports
-	// Found=true is by picking the overlay item — a clean observable signal
-	// (items aren't loaded in unit-test context, so an unseeded pick yields
-	// IsValid()=false → Found stays false).
-	const overlayItemId = 999123
-	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
-		overlayItemId: {
-			ItemId:  overlayItemId,
-			Name:    "Overlay Reagent",
-			Type:    items.Object,
-			Subtype: items.Mundane,
-		},
-	})
-	defer cleanupItems()
-
-	const zone = "Overlay Test Zone"
-	forager.ZoneForageYields[zone] = []int{overlayItemId}
-	defer delete(forager.ZoneForageYields, zone)
-
-	const trials = 200
-
-	// forageOnce runs one fresh forage attempt (fresh actor each call so the
-	// 6-round cooldown never collides) and reports whether the overlay item
-	// was received. A very high Perception guarantees the search roll clears
-	// the forest difficulty essentially every time, so a pool pick happens.
-	forageOnce := func(isPlayer bool) bool {
-		room := &rooms.Room{RoomId: 9400, Biome: "forest", Zone: zone}
-		var actor *forageFakeActor
-		if isPlayer {
-			// userId 0 keeps the test hermetic (skips the ItemOwnership
-			// event); IsPlayer() reads the bool field, not the userId.
-			actor = newForageFakeActor(t, "OverlayPlayer", room, true, 0)
-		} else {
-			mob := newForageTestMob(t, 9400, "OverlayMob", room.RoomId)
-			actor = newForageMobActor(t, mob, room)
-		}
-		actor.char.Stats.Perception.ValueAdj = 500
-		res := Forage(actor, ForageOptions{})
-		return res.Found && res.ItemId == overlayItemId
-	}
-
-	mobHits := 0
-	for range trials {
-		if forageOnce(false) {
-			mobHits++
-		}
-	}
-	if mobHits != 0 {
-		t.Fatalf("MobActor received the zone-overlay item %d time(s) over %d forages; the overlay MUST be gated on IsPlayer and never reach NPC foragers", mobHits, trials)
-	}
-
-	playerHits := 0
-	for range trials {
-		if forageOnce(true) {
-			playerHits++
-		}
-	}
-	if playerHits == 0 {
-		t.Fatalf("UserActor never received the zone-overlay item over %d forages; the player overlay path is not wiring Zone into ForageCore", trials)
-	}
-}
-
 // TestForage_MobActorSilent confirms MobActor.SendText is not called.
 func TestForage_MobActorSilent(t *testing.T) {
 	cleanup := seedForageBiomes(t)
 	defer cleanup()
+	cleanupZone := seedForageTestZone(t, "TestSilentZone")
+	defer cleanupZone()
 
-	room := newForageTestRoom(t, 9303, "forest")
+	room := &rooms.Room{RoomId: 9303, Zone: "TestSilentZone", Biome: "forest"}
 	mob := newForageTestMob(t, 9999, "ForageMob", room.RoomId)
 	actor := newForageMobActor(t, mob, room)
 
@@ -281,8 +228,10 @@ func TestForage_AwardsOncePerResolvedForageAndFollowsTheFind(t *testing.T) {
 	pinConfigForTest(t)
 	cleanup := seedForageBiomes(t)
 	defer cleanup()
+	cleanupZone := seedForageTestZone(t, "TestAwardZone")
+	defer cleanupZone()
 
-	room := newForageTestRoom(t, 9401, "forest")
+	room := &rooms.Room{RoomId: 9401, Zone: "TestAwardZone", Biome: "forest"}
 	actor := newForageFakeActor(t, "ForageAward", room, true, 41)
 
 	result := Forage(actor, ForageOptions{})
@@ -323,8 +272,10 @@ func TestForage_AwardsOncePerResolvedForageAndFollowsTheFind(t *testing.T) {
 // same hazard Search's rolledAgainstSomething gate guards.
 func TestForage_ANonForagableBiomeAwardsNothing(t *testing.T) {
 	pinConfigForTest(t)
+	cleanupZone := seedForageTestZone(t, "TestNoBiomeZone")
+	defer cleanupZone()
 
-	room := newForageTestRoom(t, 9402, "") // falls back to "default", not foragable
+	room := &rooms.Room{RoomId: 9402, Zone: "TestNoBiomeZone", Biome: ""} // falls back to "default", not foragable
 	actor := newForageFakeActor(t, "ForageNoBiome", room, true, 42)
 
 	result := Forage(actor, ForageOptions{})
@@ -353,6 +304,8 @@ func TestForage_StampsMaterialQualityByTierAndMargin(t *testing.T) {
 	pinRefineBalanceForTest(t)
 	cleanupBiomes := seedForageBiomes(t)
 	defer cleanupBiomes()
+	cleanupZone := seedForageTestZone(t, "TestQualityZone")
+	defer cleanupZone()
 
 	const (
 		tieredItemId    = 99801
@@ -403,7 +356,7 @@ func TestForage_StampsMaterialQualityByTierAndMargin(t *testing.T) {
 				}
 			})
 
-			room := newForageTestRoom(t, 9450, "forest")
+			room := &rooms.Room{RoomId: 9450, Zone: "TestQualityZone", Biome: "forest"}
 			actor := newForageFakeActor(t, "QualityForager", room, true, 0)
 			res := Forage(actor, ForageOptions{})
 
@@ -577,9 +530,6 @@ func TestForage_ZoneGatheringUnifiedPlayerAndMob(t *testing.T) {
 
 			_ = Forage(actor, ForageOptions{})
 
-			if captured.Zone != zone {
-				t.Errorf("Zone = %q, want %q", captured.Zone, zone)
-			}
 			if captured.Weather != "storm" {
 				t.Errorf("Weather = %q, want %q", captured.Weather, "storm")
 			}
@@ -701,93 +651,57 @@ func TestForage_ZoneGatheringEndToEndStampsQuality(t *testing.T) {
 	}
 }
 
-// TestForage_LegacyZonePreservesMobIsolationAndDropOnlyFilter confirms that an
-// unconfigured zone (Gathering == nil) keeps Zone/Weather empty for MobActor,
-// populates DropOnlyFilter, and excludes DropOnly items from live legacy rolls.
-func TestForage_LegacyZonePreservesMobIsolationAndDropOnlyFilter(t *testing.T) {
+// TestForage_UnconfiguredZoneRefusesWithoutCooldown confirms that BOTH Forage
+// (no cooldown burned, RollHappened == false) and ForageableBiome refuse when
+// zc == nil (unknown zone) or zc.Gathering == nil (unconfigured zone).
+func TestForage_UnconfiguredZoneRefusesWithoutCooldown(t *testing.T) {
 	cleanupBiomes := seedForageBiomes(t)
 	defer cleanupBiomes()
 
-	withStubWeather(t, "storm")
-
-	const (
-		dropOnlyId = 99830
-		normalId   = 99831
-	)
-	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
-		dropOnlyId: {
-			ItemId:   dropOnlyId,
-			Name:     "Boss Core",
-			Type:     items.Object,
-			Subtype:  items.Mundane,
-			DropOnly: true,
-		},
-		normalId: {
-			ItemId:   normalId,
-			Name:     "Common Herb",
-			Type:     items.Object,
-			Subtype:  items.Mundane,
-			DropOnly: false,
-		},
-	})
-	defer cleanupItems()
-
-	const legacyZone = "Legacy Unconfigured Wilds"
+	const nilGatheringZone = "Unconfigured Wilds"
 	cleanupRooms := rooms.SeedRoomsForTest(nil, map[string]*rooms.ZoneConfig{
-		legacyZone: {
-			Name:      legacyZone,
+		nilGatheringZone: {
+			Name:      nilGatheringZone,
 			Gathering: nil,
 		},
 	})
 	defer cleanupRooms()
 
-	t.Run("mob actor keeps Zone and Weather empty and gets DropOnlyFilter", func(t *testing.T) {
-		var captured forager.ForageAttempt
-		withStubForageCore(t, func(a forager.ForageAttempt) forager.ForageResult {
-			captured = a
-			return forager.ForageResult{}
+	cases := []struct {
+		name string
+		zone string
+	}{
+		{"unknown zone (zc == nil)", "Nonexistent Zone"},
+		{"unconfigured zone (zc.Gathering == nil)", nilGatheringZone},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			room := &rooms.Room{RoomId: 9463, Biome: "forest", Zone: tc.zone}
+			if ForageableBiome(room) {
+				t.Errorf("ForageableBiome(room) = true, want false for %s", tc.name)
+			}
+
+			user := newForageFakeActor(t, "UnconfiguredPlayer", room, true, 0)
+			res := Forage(user, ForageOptions{})
+
+			if res.Found {
+				t.Error("expected Found=false for unconfigured zone")
+			}
+			if res.RollHappened {
+				t.Error("expected RollHappened=false for unconfigured zone")
+			}
+			if res.OnCooldown {
+				t.Error("expected OnCooldown=false for unconfigured zone")
+			}
+			if res.Reason != "zone gathering disabled" {
+				t.Errorf("Reason = %q, want %q", res.Reason, "zone gathering disabled")
+			}
+			if cd := user.char.GetCooldown("forage"); cd != 0 {
+				t.Errorf("forage cooldown = %d, want 0 (must not burn cooldown)", cd)
+			}
 		})
-
-		room := &rooms.Room{RoomId: 9463, Biome: "forest", Zone: legacyZone}
-		mob := newForageTestMob(t, 9463, "LegacyMob", room.RoomId)
-		actor := newForageMobActor(t, mob, room)
-
-		_ = Forage(actor, ForageOptions{})
-
-		if captured.ZoneGather != nil {
-			t.Error("ZoneGather should be nil for legacy zone")
-		}
-		if captured.Zone != "" {
-			t.Errorf("MobActor Zone = %q, want empty in legacy zone", captured.Zone)
-		}
-		if captured.Weather != "" {
-			t.Errorf("MobActor Weather = %q, want empty in legacy zone", captured.Weather)
-		}
-		if captured.DropOnlyFilter == nil {
-			t.Fatal("DropOnlyFilter is nil, want non-nil filter on legacy path")
-		}
-		if !captured.DropOnlyFilter(dropOnlyId) {
-			t.Errorf("DropOnlyFilter(%d) = false, want true", dropOnlyId)
-		}
-		if captured.DropOnlyFilter(normalId) {
-			t.Errorf("DropOnlyFilter(%d) = true, want false", normalId)
-		}
-	})
-
-	t.Run("live legacy roll excludes DropOnly item", func(t *testing.T) {
-		prevYields := forager.ForageYields["forest"]
-		forager.ForageYields["forest"] = []int{dropOnlyId}
-		defer func() { forager.ForageYields["forest"] = prevYields }()
-
-		room := &rooms.Room{RoomId: 9464, Biome: "forest", Zone: legacyZone}
-		actor := newForageFakeActor(t, "LegacyPlayer", room, true, 0)
-		actor.char.Stats.Perception.ValueAdj = 500
-
-		res := Forage(actor, ForageOptions{})
-		if res.Found {
-			t.Fatalf("legacy roll returned DropOnly item %d; DropOnlyFilter must exclude it", res.ItemId)
-		}
-	})
+	}
 }
 
 // TestZoneGatherConfigFieldParity guards against silent drift between
@@ -807,7 +721,7 @@ func TestZoneGatherConfigFieldParity(t *testing.T) {
 	}
 }
 
-func TestForageableBiome_AllowInteriorAndLegacyFallback(t *testing.T) {
+func TestForageableBiome_AllowInteriorAndUnconfiguredRefusal(t *testing.T) {
 	cleanupBiomes := rooms.SeedBiomesForTest(map[string]*rooms.BiomeInfo{
 		"forest":   {BiomeId: "forest", Name: "Forest"},
 		"interior": {BiomeId: "interior", Name: "Interior"},
@@ -817,8 +731,8 @@ func TestForageableBiome_AllowInteriorAndLegacyFallback(t *testing.T) {
 	defer cleanupBiomes()
 
 	cleanupRooms := rooms.SeedRoomsForTest(nil, map[string]*rooms.ZoneConfig{
-		"LegacyZone": {
-			Name:      "LegacyZone",
+		"UnconfiguredZone": {
+			Name:      "UnconfiguredZone",
 			Gathering: nil,
 		},
 		"StandardZone": {
@@ -854,9 +768,10 @@ func TestForageableBiome_AllowInteriorAndLegacyFallback(t *testing.T) {
 		room *rooms.Room
 		want bool
 	}{
-		{"legacy forest allowed via ForageYields", &rooms.Room{RoomId: 1, Zone: "LegacyZone", Biome: "forest"}, true},
-		{"legacy plains refused (not in ForageYields)", &rooms.Room{RoomId: 2, Zone: "LegacyZone", Biome: "plains"}, false},
-		{"legacy interior refused", &rooms.Room{RoomId: 3, Zone: "LegacyZone", Biome: "interior"}, false},
+		{"unknown zone (zc == nil) refused", &rooms.Room{RoomId: 0, Zone: "UnknownZone", Biome: "forest"}, false},
+		{"unconfigured forest refused (Gathering == nil)", &rooms.Room{RoomId: 1, Zone: "UnconfiguredZone", Biome: "forest"}, false},
+		{"unconfigured plains refused (Gathering == nil)", &rooms.Room{RoomId: 2, Zone: "UnconfiguredZone", Biome: "plains"}, false},
+		{"unconfigured interior refused (Gathering == nil)", &rooms.Room{RoomId: 3, Zone: "UnconfiguredZone", Biome: "interior"}, false},
 		{"configured plains allowed", &rooms.Room{RoomId: 4, Zone: "StandardZone", Biome: "plains"}, true},
 		{"configured interior refused when AllowInterior=false", &rooms.Room{RoomId: 5, Zone: "StandardZone", Biome: "interior"}, false},
 		{"configured interior allowed when Enabled && AllowInterior", &rooms.Room{RoomId: 6, Zone: "CrashInterior", Biome: "interior"}, true},

@@ -3,7 +3,6 @@ package forager
 import (
 	"math"
 	"math/rand/v2"
-	"slices"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/items"
@@ -351,7 +350,7 @@ func TestRollZoneGather(t *testing.T) {
 	})
 }
 
-func TestForageCore_ZoneGatherAndLegacyFallback(t *testing.T) {
+func TestForageCore_ZoneGatherAndUnconfigured(t *testing.T) {
 	t.Run("ZoneGather != nil uses zone path", func(t *testing.T) {
 		zg := &ZoneGatherInput{
 			Config: ZoneGatherConfig{
@@ -414,45 +413,24 @@ func TestForageCore_ZoneGatherAndLegacyFallback(t *testing.T) {
 		}
 	})
 
-	t.Run("ZoneGather == nil preserves legacy ForageYields and honors DropOnlyFilter", func(t *testing.T) {
-		// Forest yields include 40004, 40005, 40049, 40067, 40063, 40066, 40082.
-		// Mark every forest item EXCEPT 40082 as drop_only; only 40082 may be returned.
-		filter := func(id int) bool { return id != 40082 }
-		found := false
-		for range 40 {
-			res := ForageCore(ForageAttempt{
-				Biome:          "forest",
-				SearchScore:    1000,
-				DropOnlyFilter: filter,
-			})
-			if res.Found {
-				found = true
-				if res.ItemId != 40082 {
-					t.Fatalf("DropOnlyFilter leaked item %d, want only 40082", res.ItemId)
-				}
-			}
-		}
-		if !found {
-			t.Fatal("expected legacy path to find 40082 when other items filtered")
+	t.Run("ZoneGather == nil or disabled returns Unconfigured: true", func(t *testing.T) {
+		resNil := ForageCore(ForageAttempt{
+			Biome:       "forest",
+			SearchScore: 1000,
+		})
+		if !resNil.Unconfigured || resNil.Found || resNil.ItemId != 0 {
+			t.Fatalf("nil ZoneGather should return Unconfigured=true Found=false, got %+v", resNil)
 		}
 
-		// If DropOnlyFilter excludes every item, Found must be false.
-		allFiltered := func(int) bool { return true }
-		for range 10 {
-			res := ForageCore(ForageAttempt{
-				Biome:          "forest",
-				SearchScore:    1000,
-				DropOnlyFilter: allFiltered,
-			})
-			if res.Found {
-				t.Fatalf("expected Found=false when all legacy items filtered, got %+v", res)
-			}
-		}
-
-		// Without DropOnlyFilter, legacy items from ForageYields["forest"] are returned.
-		res := ForageCore(ForageAttempt{Biome: "forest", SearchScore: 1000})
-		if res.Found && !slices.Contains(ForageYields["forest"], res.ItemId) {
-			t.Errorf("legacy roll returned %d which is not in ForageYields[forest]", res.ItemId)
+		resDisabled := ForageCore(ForageAttempt{
+			Biome:       "forest",
+			SearchScore: 1000,
+			ZoneGather: &ZoneGatherInput{
+				Config: ZoneGatherConfig{Enabled: false, MaxTier: 1, Categories: []string{"raw_wood"}},
+			},
+		})
+		if !resDisabled.Unconfigured || resDisabled.Found || resDisabled.ItemId != 0 {
+			t.Fatalf("disabled ZoneGather should return Unconfigured=true Found=false, got %+v", resDisabled)
 		}
 	})
 }

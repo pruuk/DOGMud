@@ -271,20 +271,8 @@ func TestMaterialCatalog_UniqueTierExclusivity(t *testing.T) {
 		t.Fatalf("scanned 0 shop stock entries across %d shop files under %s", shopsScanned, shopsRoot)
 	}
 
-	// 5b. Forager pools (ForageYields, NightForageYields, ZoneForageYields, StormForageYields)
-	checkPoolMap := func(poolName string, pools map[string][]int) {
-		for key, ids := range pools {
-			for _, id := range ids {
-				if sp, isU := uniqueSpecs[id]; isU {
-					t.Errorf("T6 Unique item %d (%q) appears in forager.%s[%q]", id, sp.Name, poolName, key)
-				}
-			}
-		}
-	}
-	checkPoolMap("ForageYields", forager.ForageYields)
-	checkPoolMap("NightForageYields", forager.NightForageYields)
-	checkPoolMap("ZoneForageYields", forager.ZoneForageYields)
-	checkPoolMap("StormForageYields", forager.StormForageYields)
+	// 5b. Forager pools: T6 exclusivity across all 48 zones in all 4
+	// weather/night states is enforced by TestZoneGatheringWorldGuard (Guard 7d).
 
 	// 5c. Mob vendor shops, crafter restock materials, & non-boss drops/loot_pool/carried/equipped items
 	mobsRoot := filepath.Join(worldRoot, "mobs")
@@ -397,23 +385,69 @@ func TestMaterialCatalog_UniqueTierExclusivity(t *testing.T) {
 // timber) exist, refine into T1 materials, and are reachable in forager or
 // corpse_salvage pools; and every existing ComponentTag recipe remains 100%
 // satisfiable by the world item catalog.
+type loadedZoneConfig struct {
+	dir string
+	zc  *rooms.ZoneConfig
+}
+
+// loadWorldZoneConfigsForGuard walks every zone directory under rooms/,
+// asserting each contains a parseable zone-config.yaml and enforcing the
+// minimum 48-zone floor so Guard 6 and Guard 7 share one strict loader.
+func loadWorldZoneConfigsForGuard(t *testing.T, worldRoot string) []loadedZoneConfig {
+	t.Helper()
+	roomsRoot := filepath.Join(worldRoot, "rooms")
+	roomEntries, err := os.ReadDir(roomsRoot)
+	if err != nil {
+		t.Fatalf("reading rooms directory %s: %v", roomsRoot, err)
+	}
+	var zoneConfigPaths []string
+	for _, entry := range roomEntries {
+		if !entry.IsDir() {
+			continue
+		}
+		cfgPath := filepath.Join(roomsRoot, entry.Name(), "zone-config.yaml")
+		if _, statErr := os.Stat(cfgPath); statErr != nil {
+			t.Errorf("zone directory %s is missing zone-config.yaml: %v", entry.Name(), statErr)
+			continue
+		}
+		zoneConfigPaths = append(zoneConfigPaths, cfgPath)
+	}
+	slices.Sort(zoneConfigPaths)
+
+	loaded := make([]loadedZoneConfig, 0, len(zoneConfigPaths))
+	for _, path := range zoneConfigPaths {
+		raw, readErr := os.ReadFile(path)
+		if readErr != nil {
+			t.Fatalf("reading %s: %v", path, readErr)
+		}
+		var zc rooms.ZoneConfig
+		if unmarshalErr := yaml.Unmarshal(raw, &zc); unmarshalErr != nil {
+			t.Fatalf("unmarshaling %s: %v", path, unmarshalErr)
+		}
+		loaded = append(loaded, loadedZoneConfig{dir: filepath.Dir(path), zc: &zc})
+	}
+	if len(loaded) < 48 {
+		t.Fatalf("scanned only %d zone-config.yaml files, want >= 48", len(loaded))
+	}
+	return loaded
+}
+
 func TestMaterialCatalog_T1RawReachabilityAndLegacyRecipes(t *testing.T) {
 	allSpecs, matSpecs := loadWorldItemSpecsForGuard(t)
 	worldRoot := filepath.Join(repoRoot(t), "_datafiles", "world", "dogmud")
 
-	// Build reachable sets from forager pools and corpse_salvage groups.
+	// Build reachable sets from the 48 zone-config.yaml gathering pools and
+	// corpse_salvage groups.
 	forageReachableIDs := make(map[int]bool)
-	addPool := func(pools map[string][]int) {
-		for _, ids := range pools {
-			for _, id := range ids {
-				forageReachableIDs[id] = true
-			}
+	catalog := forager.ProjectCatalogSpecs(allSpecs)
+	for _, lz := range loadWorldZoneConfigsForGuard(t, worldRoot) {
+		if lz.zc.Gathering == nil || !lz.zc.Gathering.Enabled {
+			continue
+		}
+		for id := range forager.ReachableItemsForZone(forager.ProjectZoneGatherConfig(*lz.zc.Gathering), catalog) {
+			forageReachableIDs[id] = true
 		}
 	}
-	addPool(forager.ForageYields)
-	addPool(forager.NightForageYields)
-	addPool(forager.ZoneForageYields)
-	addPool(forager.StormForageYields)
 
 	corpseReachableTags := make(map[string]bool)
 	for _, group := range []string{"rodent", "animal", "humanoid"} {
@@ -513,8 +547,8 @@ func TestMaterialCatalog_T1RawReachabilityAndLegacyRecipes(t *testing.T) {
 //     MaterialTier >= 1 and at least one items.IsGatherableCategory (plus the 3
 //     non-DropOnly T6 items 40166, 40206, 40207) is reachable in at least one
 //     enabled zone via forager.ReachableItemsForZone.
-//  4. Exclusivity: no drop_only item appears in legacy forager pools or any
-//     zone's ReachableItemsForZone, and no T6 item appears outside a max_tier == 6
+//  4. Exclusivity: no drop_only item appears in any zone's
+//     ReachableItemsForZone, and no T6 item appears outside a max_tier == 6
 //     zone's t6_allowlist across all 4 weather/night states.
 //  5. Old-tech T5 isolation: none of the 7 old-tech T5 tags is reachable in any
 //     zone other than Crash Site Interior (all 7) and Eastern Highlands
@@ -529,69 +563,21 @@ func TestZoneGatheringWorldGuard(t *testing.T) {
 	allSpecs, _ := loadWorldItemSpecsForGuard(t)
 	worldRoot := filepath.Join(repoRoot(t), "_datafiles", "world", "dogmud")
 
-	// 7a. No drop_only: true item in legacy forager pools.
-	checkDropOnlyPool := func(poolName string, pools map[string][]int) {
-		for key, ids := range pools {
-			for _, id := range ids {
-				if sp := allSpecs[id]; sp != nil && sp.DropOnly {
-					t.Errorf("drop_only item %d (%q) appears in forager.%s[%q]", id, sp.Name, poolName, key)
-				}
-			}
-		}
-	}
-	checkDropOnlyPool("ForageYields", forager.ForageYields)
-	checkDropOnlyPool("NightForageYields", forager.NightForageYields)
-	checkDropOnlyPool("ZoneForageYields", forager.ZoneForageYields)
-	checkDropOnlyPool("StormForageYields", forager.StormForageYields)
-
 	// 7b. Every zone directory under rooms/ has a zone-config.yaml that parses,
 	// declares non-nil Gathering, passes ZoneConfig.Validate(), and passes
 	// rooms.ValidateZoneConfigsGathering.
-	roomsRoot := filepath.Join(worldRoot, "rooms")
-	roomEntries, err := os.ReadDir(roomsRoot)
-	if err != nil {
-		t.Fatalf("reading rooms directory %s: %v", roomsRoot, err)
-	}
-	var zoneConfigPaths []string
-	for _, entry := range roomEntries {
-		if !entry.IsDir() {
-			continue
-		}
-		cfgPath := filepath.Join(roomsRoot, entry.Name(), "zone-config.yaml")
-		if _, statErr := os.Stat(cfgPath); statErr != nil {
-			t.Errorf("zone directory %s is missing zone-config.yaml: %v", entry.Name(), statErr)
-			continue
-		}
-		zoneConfigPaths = append(zoneConfigPaths, cfgPath)
-	}
-	slices.Sort(zoneConfigPaths)
-
-	type loadedZone struct {
-		dir string
-		zc  *rooms.ZoneConfig
-	}
-	loadedZones := make([]loadedZone, 0, len(zoneConfigPaths))
-	zones := make([]*rooms.ZoneConfig, 0, len(zoneConfigPaths))
-	for _, path := range zoneConfigPaths {
-		raw, readErr := os.ReadFile(path)
-		if readErr != nil {
-			t.Fatalf("reading %s: %v", path, readErr)
-		}
-		var zc rooms.ZoneConfig
-		if unmarshalErr := yaml.Unmarshal(raw, &zc); unmarshalErr != nil {
-			t.Fatalf("unmarshaling %s: %v", path, unmarshalErr)
-		}
+	loadedZones := loadWorldZoneConfigsForGuard(t, worldRoot)
+	zones := make([]*rooms.ZoneConfig, 0, len(loadedZones))
+	for _, lz := range loadedZones {
+		zc := lz.zc
+		cfgPath := filepath.Join(lz.dir, "zone-config.yaml")
 		if zc.Gathering == nil {
-			t.Errorf("zone-config %s (%q) is missing required gathering: block", path, zc.Name)
+			t.Errorf("zone-config %s (%q) is missing required gathering: block", cfgPath, zc.Name)
 		}
 		if valErr := zc.Validate(); valErr != nil {
-			t.Errorf("zone-config %s failed Validate(): %v", path, valErr)
+			t.Errorf("zone-config %s failed Validate(): %v", cfgPath, valErr)
 		}
-		loadedZones = append(loadedZones, loadedZone{dir: filepath.Dir(path), zc: &zc})
-		zones = append(zones, &zc)
-	}
-	if len(zones) < 48 {
-		t.Fatalf("scanned only %d zone-config.yaml files, want >= 48", len(zones))
+		zones = append(zones, zc)
 	}
 
 	allSpecsSlice := make([]items.ItemSpec, 0, len(allSpecs))

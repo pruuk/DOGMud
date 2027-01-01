@@ -20,13 +20,6 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/spells"
 )
 
-var (
-	// allRoomIdsFn is the room-ID enumerator used by Sources, replaceable in unit tests.
-	allRoomIdsFn = rooms.GetAllRoomIds
-	// loadRoomTemplateFn is the room-template loader used by Sources, replaceable in unit tests.
-	loadRoomTemplateFn = rooms.LoadRoomTemplate
-)
-
 // itemSource is one place an item comes from. owners are the quests whose
 // own grant it is (a quest's give_item, spawn_item or reward, a topic of or
 // gated on that quest, a mob only that quest spawns); none for the world at
@@ -77,22 +70,10 @@ func Sources() questloop.Sources {
 		spawnedBy[mobId][by] = true
 	}
 
-	zoneGathering := rooms.ZoneGatheringConfigs()
-	unconfiguredZones := map[string]bool{}
-	unconfiguredBiomes := map[string]bool{}
-
-	for _, roomId := range allRoomIdsFn() {
-		r := loadRoomTemplateFn(roomId)
+	for _, roomId := range rooms.GetAllRoomIds() {
+		r := rooms.LoadRoomTemplate(roomId)
 		if r == nil {
 			continue
-		}
-		if _, configured := zoneGathering[r.Zone]; !configured {
-			unconfiguredZones[r.Zone] = true
-			if b := r.GetBiome(); b != nil && b.BiomeId != "" {
-				unconfiguredBiomes[b.BiomeId] = true
-			} else if r.Biome != "" {
-				unconfiguredBiomes[r.Biome] = true
-			}
 		}
 		for _, si := range r.SpawnInfo {
 			spawn(si.MobId, 0)
@@ -166,36 +147,12 @@ func Sources() questloop.Sources {
 		}
 	}
 
-	if len(zoneGathering) > 0 {
+	if zoneGathering := rooms.ZoneGatheringConfigs(); len(zoneGathering) > 0 {
 		catalog := forager.ProjectCatalogSpecs(items.GetAllItemSpecsMap())
 		for zoneName, zcfg := range zoneGathering {
 			fcfg := forager.ProjectZoneGatherConfig(zcfg)
 			for id := range forager.ReachableItemsForZone(fcfg, catalog) {
 				add(id, "forage "+zoneName)
-			}
-		}
-	}
-	// Legacy forage tables apply only to zones/biomes still unconfigured
-	// (Gathering == nil) until PR 2 populates all 48 zones; deleted in PR 3.
-	if len(unconfiguredBiomes) > 0 {
-		for _, table := range []map[string][]int{forager.ForageYields, forager.NightForageYields, forager.StormForageYields} {
-			for biome, ids := range table {
-				if !unconfiguredBiomes[biome] {
-					continue
-				}
-				for _, id := range ids {
-					add(id, "forage "+biome)
-				}
-			}
-		}
-	}
-	if len(unconfiguredZones) > 0 {
-		for zone, ids := range forager.ZoneForageYields {
-			if !unconfiguredZones[zone] {
-				continue
-			}
-			for _, id := range ids {
-				add(id, "forage "+zone)
 			}
 		}
 	}

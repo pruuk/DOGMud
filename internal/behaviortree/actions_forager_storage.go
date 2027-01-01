@@ -54,8 +54,8 @@ func actTryStoreExcess(params map[string]any, ctx *EvalContext) Result {
 		return Failure
 	}
 
-	// 1. Nothing to deposit.
-	if len(mob.Character.Items) == 0 {
+	// 1. Nothing storable to deposit (unsellable/T6 items are evicted on recall).
+	if !hasStorableForagerItem(mob) {
 		return Failure
 	}
 
@@ -90,8 +90,11 @@ func actTryStoreExcess(params map[string]any, ctx *EvalContext) Result {
 		return Success
 	}
 
-	// 5. Deposit all satchel items then lock.
+	// 5. Deposit all storable (bucketed, non-T6) satchel items then lock.
 	for _, item := range mob.Character.Items {
+		if isUnsellableForagerItem(item) {
+			continue
+		}
 		mob.Command(fmt.Sprintf("put %s in lockbox", item.Name()))
 	}
 	mob.Command("lock lockbox")

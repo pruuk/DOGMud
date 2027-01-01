@@ -204,6 +204,16 @@ func TestBuy_MultiBuyPinsBaseStockAndStopsBeforeAffixedShelf(t *testing.T) {
 func TestForageableBiome(t *testing.T) {
 	require.False(t, ForageableBiome(nil))
 	t.Cleanup(rooms.SeedBiomesForTest(map[string]*rooms.BiomeInfo{"forest": {BiomeId: "forest"}, "city": {BiomeId: "city"}}))
-	require.True(t, ForageableBiome(&rooms.Room{Biome: "forest"}))
-	require.False(t, ForageableBiome(&rooms.Room{Biome: "city"}))
+	t.Cleanup(rooms.SeedRoomsForTest(nil, map[string]*rooms.ZoneConfig{
+		"TestForest": {
+			Name: "TestForest",
+			Gathering: &rooms.ZoneGatheringConfig{
+				Enabled:    true,
+				MaxTier:    1,
+				Categories: []string{"raw_wood"},
+			},
+		},
+	}))
+	require.True(t, ForageableBiome(&rooms.Room{Zone: "TestForest", Biome: "forest"}))
+	require.False(t, ForageableBiome(&rooms.Room{Zone: "TestForest", Biome: "city"}))
 }

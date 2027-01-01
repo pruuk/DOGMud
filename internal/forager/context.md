@@ -3,7 +3,8 @@
 ## Overview
 
 The `internal/forager` package implements the forager NPC state machine,
-its territory/profile registry, yield-table data, throughput tracking, and
+its territory/profile registry, zone-configured gathering engine, throughput
+tracking, and
 the two supply-chain entry points: `SellToVendor` (live delivery) and
 `BackfillVendorFromChests` (overnight drain of lockbox overflow into vendor
 gaps). The behavior-tree action `forager_step`
@@ -21,13 +22,11 @@ only pure state logic and I/O.
 - **forage_core.go**: `ForageDifficulty` (15 outdoor/dungeon/endgame biomes) +
   `ForageBiomeDifficulty(biome, allowInterior)` (single biome/interior
   difficulty authority, permitting `"interior"` at difficulty `140` iff
-  `allowInterior == true`) + legacy `ForageYields` / `NightForageYields` /
-  `ZoneForageYields` / `StormForageYields` tables; `ForageAttempt` (with
-  optional `ZoneGather *ZoneGatherInput` and legacy `DropOnlyFilter`);
+  `allowInterior == true`); `ForageAttempt` (requiring `ZoneGather *ZoneGatherInput`);
   `ForageResult` (including `ContestResult` on `Found == true` for CE-3 quality
-  rolling); `ForageCore` pure roll logic shared by player and NPC forage
-  commands (uses the zone-configured engine when `ZoneGather != nil`, otherwise
-  falls back to legacy `ForageYields` filtered by `DropOnlyFilter`).
+  rolling, and `Unconfigured` when `ZoneGather` is `nil` or disabled);
+  `ForageCore` pure roll logic shared by player and NPC forage commands (rolls
+  exclusively through `BuildZoneGatherPool` + `RollZoneGatherLive`).
 - **zone_gathering.go**: Pure, data-driven zone gathering engine (CE-M1/CE-M3)
   with zero `internal/rooms`/`internal/configs` imports and zero global registry
   reads. Plain value structs `ZoneGatherConfig` (including `AllowInterior`),
@@ -217,7 +216,7 @@ time; once fill drops to ≤ `ChestBackpressureResumePct`, the forager resumes.
 - **`internal/hooks/`**: Shop restock hook calls `BackfillVendorFromChests`
   during each restock tick.
 - **`internal/actions/forage.go`**: `Forage` action uses `forage_core.go`
-  yield/difficulty tables.
+  biome difficulty and `zone_gathering.go` pool/roll logic.
 
 ### Dependencies
 - **`internal/shops`**: `GetShopInventory`, `SaveShop`, `StockEntry`.
@@ -237,7 +236,8 @@ time; once fill drops to ≤ `ChestBackpressureResumePct`, the forager resumes.
 - **forage_core_test.go**, **zone_gathering_test.go**, **state_test.go**,
   **territory_test.go**, **throughput_test.go**: Unit coverage for the other
   sub-systems (including geometric tier math, pool building, leans, `DropOnly`,
-  boundary rolls, Monte Carlo ratios, and `ForageCore` zone/legacy fallback).
+  boundary rolls, Monte Carlo ratios, and `ForageCore` zone-configured /
+  unconfigured behavior).
 - `loadRoomFn` is a package-level seam (`var loadRoomFn = rooms.LoadRoom`)
   that tests override to inject fake rooms without touching the real room
   loader.
