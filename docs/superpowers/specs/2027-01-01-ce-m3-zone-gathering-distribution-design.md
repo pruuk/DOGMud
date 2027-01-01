@@ -13,9 +13,10 @@ Activate data-driven, zone-configured gathering (`CE-M1`, `#1149`) across **all 
 
 Every zone's `max_tier` matches its danger and progression band (17 city/safe/meta zones disabled; 7 T1 starter zones; 9 T2 early-mid zones; 7 T3 regional mid-tier zones; 3 T4 dangerous rare zones; 2 T5 endgame zones including old-tech Crash Site; 3 T6 apex zones with explicit `t6_allowlist`s). Regional leans ground the world (Basalt-Iron in Pothole Coulee, Lake-Iron in Stillwater, Titanium/Reactor-Glass/Aramid concentrated in Crash Site Interior with sparse surface crash-ridge debris on Eastern Highlands, Mutated Chrysalis mats in The Foldweave, Stormfront Residue during Eastern Highlands storms).
 
-To honor `AGENTS.md` (don't mix multi-package engine changes with 48-zone content edits in one PR), CE-M3 ships as **2 sequenced PRs**:
-- **PR 1 (Engine Prep):** `AllowInterior`, 6 missing biomes in `ForageDifficulty`, single shared `ForageBiomeDifficulty` & `ReachableItemsForZone` helpers, value-copied `rooms.ZoneGatheringConfigs()`, and `questworld` migration (preserving legacy fallback until PR 2).
-- **PR 2 (48-Zone Content, Legacy Removal & Worldbuilding Guide):** Populate `gathering:` on all 48 `zone-config.yaml` files, author `docs/worldbuilding/GATHERING_AND_TRADE_GUIDE.md` (grounded in *What the Moons Keep* v1.1) and link it from `internal/rooms/context.md`, `internal/forager/context.md`, and `docs/worldbuilding/ZONE_EXPANSION.md`, retire `ForageYields`/`NightForageYields`/`ZoneForageYields`/`StormForageYields`, upgrade world guards, and run SOP #6 live playtest.
+To honor `AGENTS.md` (don't mix multi-package engine changes with 48-zone content edits in one PR), CE-M3 ships as **3 sequenced PRs**:
+- **PR 1 (Engine Prep):** `AllowInterior`, 6 missing biomes in `ForageDifficulty`, single shared `ForageBiomeDifficulty`, `ProjectZoneGatherConfig`, `ProjectCatalogSpecs`, & `ReachableItemsForZone` helpers, value-copied `rooms.ZoneGatheringConfigs()`, and `questworld` migration (scoping legacy fallback strictly to unconfigured `Gathering == nil` zones until PR 2 configures all 48 zones).
+- **PR 2 (48-Zone Content, Worldbuilding Guide & Guards):** Populate `gathering:` on all 48 `zone-config.yaml` files (achieving the PR 2 transitional invariant: zero unconfigured zones while legacy Go maps remain compiled until PR 3), author `docs/worldbuilding/GATHERING_AND_TRADE_GUIDE.md` (grounded in *What the Moons Keep* v1.1) and link it from `internal/rooms/context.md`, `internal/forager/context.md`, and `docs/worldbuilding/ZONE_EXPANSION.md`, upgrade all 7 world guards, and run SOP #6 live playtest.
+- **PR 3 (Legacy `ForageYields` Deletion):** Delete `ForageYields`, `NightForageYields`, `ZoneForageYields`, `StormForageYields`, `buildForagePool`, and `ForageAttempt.DropOnlyFilter`; add `ForageResult.Unconfigured`; remove legacy fallbacks from `actions.Forage`, `actions.ForageableBiome`, and `questworld/sources.go`; migrate legacy unit tests; close `#1151`.
 
 ---
 
@@ -35,9 +36,10 @@ To honor `AGENTS.md` (don't mix multi-package engine changes with 48-zone conten
 ## 3. Prior Art & Unification Plan
 
 - **Single biome/interior authority:** Add `forager.ForageBiomeDifficulty(biome string, allowInterior bool) (float64, bool)` in `internal/forager/forage_core.go` (covering all 15 outdoor/dungeon/endgame biomes plus `"interior"` -> `140` iff `allowInterior == true`). Used by `ForageCore`, `actions.ForageableBiome`, and `internal/guards` — zero duplication.
-- **Single 3-state reachability walker:** Add `forager.ReachableItemsForZone(cfg ZoneGatherConfig, catalog []GatherCandidateSpec) map[int]bool` in `internal/forager/zone_gathering.go` (unioning `BuildZoneGatherPool` across day/calm, night/calm, and day/storm). Reused by both `internal/questworld/sources.go` and `internal/guards/material_catalog_guard_test.go`.
-- **Safe read-only zone accessor:** Add `rooms.ZoneGatheringConfigs() map[string]rooms.ZoneGatheringConfig` returning value copies (never exposing mutable internal `*ZoneConfig` pointers).
-- **Single source of truth (`zone-config.yaml`):** Delete `ForageYields`, `NightForageYields`, `ZoneForageYields`, and `StormForageYields` in PR 2 once all 48 `zone-config.yaml` files declare `gathering:`.
+- **Single 4-state reachability walker:** Add `forager.ReachableItemsForZone(cfg ZoneGatherConfig, catalog []GatherCandidateSpec) map[int]bool` in `internal/forager/zone_gathering.go` (unioning `BuildZoneGatherPool` across all four `(weather, atNight)` states: day/calm, night/calm, day/storm, and night/storm). Reused by both `internal/questworld/sources.go` and `internal/guards/material_catalog_guard_test.go`.
+- **Single config & catalog projection:** Add `forager.ProjectZoneGatherConfig(rooms.ZoneGatheringConfig) ZoneGatherConfig` and `forager.ProjectCatalogSpecs(map[int]*items.ItemSpec) []GatherCandidateSpec` (preserving `DropOnly` so `BuildZoneGatherPool` remains the single authoritative `DropOnly` gate).
+- **Safe read-only zone accessor:** Add `rooms.ZoneGatheringConfigs() map[string]rooms.ZoneGatheringConfig` returning deep-copied values (never exposing mutable internal `*ZoneConfig` pointers).
+- **Single source of truth (`zone-config.yaml`):** Populate all 48 `zone-config.yaml` files in PR 2 (zero unconfigured zones) and delete `ForageYields`, `NightForageYields`, `ZoneForageYields`, and `StormForageYields` in PR 3.
 
 ---
 
@@ -60,18 +62,19 @@ To honor `AGENTS.md` (don't mix multi-package engine changes with 48-zone conten
 
 ## 6. Design Outline
 
-### 6.1 Engine Prep (PR 1) & Legacy Removal (PR 2)
+### 6.1 Engine Prep (PR 1), Transitional Invariant (PR 2), & Legacy Removal (PR 3)
 1. **PR 1 (`internal/rooms`, `internal/forager`, `internal/actions`, `internal/questworld`):**
-   - Add `AllowInterior bool` (`yaml:"allow_interior,omitempty"`) to `rooms.ZoneGatheringConfig` and `forager.ZoneGatherConfig` (kept in lockstep by `TestZoneGatherConfigFieldParity` + `buildZoneGatherInput`).
+   - Add `AllowInterior bool` (`yaml:"allow_interior,omitempty"`) to `rooms.ZoneGatheringConfig` and `forager.ZoneGatherConfig` (kept in lockstep by `TestZoneGatherConfigFieldParity` and `forager.ProjectZoneGatherConfig`).
    - Add 6 biomes to `forager.ForageDifficulty`: `plains: 125`, `dense_forest: 125`, `river: 135`, `sewer: 135`, `spiderweb: 145`, `ether: 140`.
    - Export `forager.ForageBiomeDifficulty(biome string, allowInterior bool) (float64, bool)` returning `140, true` for `"interior"` when `allowInterior == true`, else looking up `ForageDifficulty[biome]`. Wire into `ForageCore` and `actions.ForageableBiome(room)`.
-   - Export `forager.ReachableItemsForZone(cfg ZoneGatherConfig, catalog []GatherCandidateSpec) map[int]bool` (unions day/calm, night/calm, and day/storm pools).
-   - Export `rooms.ZoneGatheringConfigs() map[string]rooms.ZoneGatheringConfig` (value-copied snapshot).
-   - Update `internal/questworld/sources.go` to collect gatherable sources from `rooms.ZoneGatheringConfigs()` + `forager.ReachableItemsForZone` (falling back to legacy maps only for unconfigured zones in PR 1).
-2. **PR 2 (after all 48 `zone-config.yaml` files are populated):**
+   - Export `forager.ProjectCatalogSpecs` (preserving `DropOnly` so `BuildZoneGatherPool` is the single `DropOnly` gate), `forager.ProjectZoneGatherConfig` (single deep-copy config converter), and `forager.ReachableItemsForZone(cfg ZoneGatherConfig, catalog []GatherCandidateSpec) map[int]bool` (unions all four `(weather, atNight)` states: day/calm, night/calm, day/storm, night/storm).
+   - Export `rooms.ZoneGatheringConfigs() map[string]rooms.ZoneGatheringConfig` (deep-copied snapshot excluding `Gathering == nil`).
+   - Update `internal/questworld/sources.go` to collect gatherable sources from `rooms.ZoneGatheringConfigs()` + `forager.ReachableItemsForZone`, scoping legacy maps strictly to unconfigured (`Gathering == nil`) zones and their effective biomes.
+2. **PR 2 transitional invariant:** Once all 48 `zone-config.yaml` files declare `gathering:`, zero shipped zones have `Gathering == nil`, so live foraging, `ForageableBiome`, and `questworld.Sources()` read exclusively from `zone-config.yaml` while the legacy Go maps remain compiled until PR 3 removes them cleanly.
+3. **PR 3 (after PR 2 merges):**
    - Delete `ForageYields`, `NightForageYields`, `ZoneForageYields`, `StormForageYields`, `buildForagePool`, and `ForageAttempt.DropOnlyFilter` from `internal/forager/forage_core.go`.
    - In `ForageCore`: add `Unconfigured bool` to `ForageResult`; if `a.ZoneGather == nil || !a.ZoneGather.Config.Enabled`, return `ForageResult{Unconfigured: true}` (distinguishing miswired callers from RNG misses).
-   - In `actions.Forage`: remove legacy fallback branch; if `zc == nil || zc.Gathering == nil || !zc.Gathering.Enabled`, refuse foraging before burning cooldown.
+   - In `actions.Forage` and `actions.ForageableBiome`: remove legacy fallback branch; if `zc == nil || zc.Gathering == nil || !zc.Gathering.Enabled`, refuse foraging before burning cooldown.
    - Remove legacy fallback from `internal/questworld/sources.go` and migrate legacy unit tests in `internal/forager/*_test.go` and `internal/actions/forage_test.go` to `ZoneGatherInput` / `ZoneGatheringConfig` fixtures.
 
 ### 6.2 All 48 `zone-config.yaml` Gathering Assignments (Complete Matrix)
@@ -129,7 +132,7 @@ Upgrade `TestZoneGatheringWorldGuard` & preserve existing invariants:
 
 ## 7. Agent Post-Brainstorm Decisions
 
-- Split CE-M3 into **2 sequenced PRs** (PR 1 Engine Prep -> PR 2 48-Zone Content + Legacy Removal) to honor `AGENTS.md`'s engine-vs-content PR separation rule cleanly.
+- Split CE-M3 into **3 sequenced PRs** (PR 1 Engine Prep -> PR 2 48-Zone Content, Worldbuilding Guide & Guards -> PR 3 Legacy `ForageYields` Deletion) to honor `AGENTS.md`'s engine-vs-content PR separation rule cleanly.
 - Deferred **mob drop-table & vendor-stock alignment** to the per-discipline slices (`CE-6c..CE-11`) where new recipes actually consume those materials (keeping CE-M3 sharply focused on the 48-zone gathering system; flagged explicitly to the owner for confirmation).
 - Added `AllowInterior bool`, 6 missing biomes to `ForageDifficulty`, `forager.ForageBiomeDifficulty`, `forager.ReachableItemsForZone`, and `rooms.ZoneGatheringConfigs()` so `crash_site_interior`, `the_foldweave`, `questworld`, and `guards` share one pure, leak-free path.
 
@@ -138,8 +141,9 @@ Upgrade `TestZoneGatheringWorldGuard` & preserve existing invariants:
 ## 8. Scope / Out of Scope
 
 **In scope (`CE-M3`):**
-- **PR 1:** `AllowInterior`, 6 biomes in `ForageDifficulty`, `forager.ForageBiomeDifficulty`, `forager.ReachableItemsForZone`, `rooms.ZoneGatheringConfigs()`, `internal/questworld/sources.go` migration, `context.md` updates.
-- **PR 2:** `gathering:` blocks across all 48 `zone-config.yaml` files, deletion of `ForageYields`/`NightForageYields`/`ZoneForageYields`/`StormForageYields`, upgraded world guards, `docs/PATCH_NOTES.md`, `docs/README.md`, `docs/roadmaps/CURRENT_BACKLOG.md`, detached-worktree boot check, and SOP #6 live playtest.
+- **PR 1:** `AllowInterior`, 6 biomes in `ForageDifficulty`, `forager.ForageBiomeDifficulty`, `forager.ProjectZoneGatherConfig`, `forager.ProjectCatalogSpecs`, `forager.ReachableItemsForZone`, `rooms.ZoneGatheringConfigs()`, `internal/questworld/sources.go` migration, `docs/roadmaps/CURRENT_BACKLOG.md`, `context.md` updates.
+- **PR 2:** `gathering:` blocks across all 48 `zone-config.yaml` files, `docs/worldbuilding/GATHERING_AND_TRADE_GUIDE.md` + cross-links, upgraded world guards, `docs/PATCH_NOTES.md`, `docs/README.md`, detached-worktree boot check, and SOP #6 live playtest.
+- **PR 3:** Deletion of `ForageYields`/`NightForageYields`/`ZoneForageYields`/`StormForageYields`, `ForageResult.Unconfigured`, removal of legacy fallbacks from `actions`/`questworld`, unit test migration, and closing `#1151`.
 
 **Out of scope (explicitly deferred):**
 - Mob loot-table & vendor-stock alignment for new CE-M2 materials (handled in `CE-6c..CE-11` as each discipline's recipes start consuming them).
@@ -165,4 +169,4 @@ Upgrade `TestZoneGatheringWorldGuard` & preserve existing invariants:
 
 - All 48 `zone-config.yaml` files explicitly configure `gathering:`; legacy `ForageYields` / `NightForageYields` / `ZoneForageYields` / `StormForageYields` Go maps are deleted.
 - Every non-`drop_only` gatherable T1–T6 material is reachable in at least one enabled zone; T1 starter mats remain reachable in `max_tier <= 2` zones; old-tech T5 mats are isolated to Crash Site Interior (all 7) and sparse surface debris on the Eastern Highlands crash ridge (`titanium-ore`, `raw-reactor-glass`, `raw-coldlight-crystal`); every enabled zone has forageable rooms; autonomous NPC foragers route cleanly through `actions.Forage`.
-- Boot check (`0` panics), SOP #6 live playtest (`0` defects), CAR, and all GitHub CI checks pass across both PRs.
+- Boot check (`0` panics), SOP #6 live playtest (`0` defects), CAR, and all GitHub CI checks pass across all three PRs.

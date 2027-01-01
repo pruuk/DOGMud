@@ -103,10 +103,15 @@ func TestSources_ZoneGatheringConfigsAndLegacyFallback(t *testing.T) {
 	defer cleanupItems()
 
 	const (
-		enabledZone  = "Test Gather Zone"
-		disabledZone = "Test Disabled Zone"
+		enabledZone      = "Test Gather Zone"
+		disabledZone     = "Stillwater Marsh"
+		unconfiguredZone = "Test Unconfigured Forest"
 	)
-	cleanupRooms := rooms.SeedRoomsForTest(nil, map[string]*rooms.ZoneConfig{
+	testRooms := map[int]*rooms.Room{
+		99001: {RoomId: 99001, Zone: disabledZone, Biome: "swamp"},
+		99002: {RoomId: 99002, Zone: unconfiguredZone, Biome: "forest"},
+	}
+	cleanupRooms := rooms.SeedRoomsForTest(testRooms, map[string]*rooms.ZoneConfig{
 		enabledZone: {
 			Name: enabledZone,
 			Gathering: &rooms.ZoneGatheringConfig{
@@ -125,6 +130,14 @@ func TestSources_ZoneGatheringConfigsAndLegacyFallback(t *testing.T) {
 	})
 	defer cleanupRooms()
 
+	origAllRoomIds, origLoadTemplate := allRoomIdsFn, loadRoomTemplateFn
+	allRoomIdsFn = func() []int { return []int{99001, 99002} }
+	loadRoomTemplateFn = func(id int) *rooms.Room { return testRooms[id] }
+	defer func() {
+		allRoomIdsFn = origAllRoomIds
+		loadRoomTemplateFn = origLoadTemplate
+	}()
+
 	src := Sources()
 	require.Contains(t, src.ItemSources(oreId), "forage "+enabledZone)
 	require.Contains(t, src.ItemSources(nightId), "forage "+enabledZone)
@@ -132,6 +145,10 @@ func TestSources_ZoneGatheringConfigsAndLegacyFallback(t *testing.T) {
 	require.NotContains(t, src.ItemSources(dropOnlyId), "forage "+enabledZone)
 	require.NotContains(t, src.ItemSources(excludedId), "forage "+enabledZone)
 	require.NotContains(t, src.ItemSources(oreId), "forage "+disabledZone)
-	// Legacy ForageYields fallback remains active during PR 1 for unconfigured zones.
+	// Configured ZoneForageYields zone (Stillwater Marsh) must NOT emit legacy entries.
+	require.NotContains(t, src.ItemSources(40059), "forage "+disabledZone)
+	// Unconfigured forest room still receives legacy ForageYields["forest"] until PR 3.
 	require.Contains(t, src.ItemSources(40082), "forage forest")
+	// Biomes with no unconfigured rooms (e.g. swamp only in configured disabledZone) must NOT emit legacy entries.
+	require.NotContains(t, src.ItemSources(40059), "forage swamp")
 }

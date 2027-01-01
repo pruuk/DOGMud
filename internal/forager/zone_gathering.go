@@ -393,15 +393,16 @@ func RollZoneGatherLive(pool map[int][]WeightedGatherCandidate, maxTier int, rar
 }
 
 // ProjectCatalogSpecs projects an item spec map into pure GatherCandidateSpecs,
-// filtering out nil entries, items with MaterialTier < 1, and DropOnly items.
-// Returned slice is deterministically sorted by ItemId ascending.
+// filtering out nil entries and items with MaterialTier < 1 while preserving
+// DropOnly so BuildZoneGatherPool remains the single authoritative DropOnly
+// gate. Returned slice is deterministically sorted by ItemId ascending.
 func ProjectCatalogSpecs(specs map[int]*items.ItemSpec) []GatherCandidateSpec {
 	if len(specs) == 0 {
 		return nil
 	}
 	out := make([]GatherCandidateSpec, 0, len(specs)/4)
 	for _, sp := range specs {
-		if sp == nil || sp.MaterialTier < 1 || sp.DropOnly {
+		if sp == nil || sp.MaterialTier < 1 {
 			continue
 		}
 		out = append(out, GatherCandidateSpec{
@@ -420,8 +421,9 @@ func ProjectCatalogSpecs(specs map[int]*items.ItemSpec) []GatherCandidateSpec {
 }
 
 // ReachableItemsForZone returns the set of item IDs reachable in a zone's
-// gathering pool across day/calm, night/calm, and day/storm states. Excludes
-// DropOnly items and items with zero effective weight in all three states.
+// gathering pool across all four (weather, atNight) states: day/calm,
+// night/calm, day/storm, and night/storm. Excludes DropOnly items and items
+// with zero effective weight in all four states.
 func ReachableItemsForZone(cfg ZoneGatherConfig, catalog []GatherCandidateSpec) map[int]bool {
 	if !cfg.Enabled || cfg.MaxTier <= 0 || len(catalog) == 0 {
 		return nil
@@ -434,13 +436,14 @@ func ReachableItemsForZone(cfg ZoneGatherConfig, catalog []GatherCandidateSpec) 
 		SpecificWeight: defaultGatherSpecificWeight,
 	}
 	reachable := make(map[int]bool)
-	states := [3]struct {
+	states := [4]struct {
 		weather string
 		atNight bool
 	}{
 		{weather: "", atNight: false},
 		{weather: "", atNight: true},
 		{weather: "storm", atNight: false},
+		{weather: "storm", atNight: true},
 	}
 	for _, st := range states {
 		pool := BuildZoneGatherPool(input, st.weather, st.atNight)

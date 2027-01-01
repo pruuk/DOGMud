@@ -205,16 +205,7 @@ func buildZoneGatherInput(zc *rooms.ZoneGatheringConfig) *forager.ZoneGatherInpu
 	catalog := forager.ProjectCatalogSpecs(items.GetAllItemSpecsMap())
 	bal := configs.GetBalanceConfig()
 	return &forager.ZoneGatherInput{
-		Config: forager.ZoneGatherConfig{
-			Enabled:       zc.Enabled,
-			AllowInterior: zc.AllowInterior,
-			MaxTier:       zc.MaxTier,
-			Categories:    zc.Categories,
-			Leans:         zc.Leans,
-			NightLeans:    zc.NightLeans,
-			StormLeans:    zc.StormLeans,
-			T6Allowlist:   zc.T6Allowlist,
-		},
+		Config:         forager.ProjectZoneGatherConfig(*zc),
 		Catalog:        catalog,
 		RarityBase:     float64(bal.GatherTierRarityBase),
 		SharedWeight:   float64(bal.GatherSharedMaterialWeight),
@@ -254,8 +245,8 @@ func ForageableBiome(room *rooms.Room) bool {
 	biomeId := room.GetBiome().BiomeId
 	zc := rooms.GetZoneConfig(room.Zone)
 	if zc == nil || zc.Gathering == nil {
-		// Legacy zone fallback during PR 1: only biomes in ForageYields are
-		// forageable until PR 2 configures all 48 zones in zone-config.yaml.
+		// Legacy zone fallback: only biomes in ForageYields are forageable
+		// until PR 2 configures all 48 zones in zone-config.yaml; deleted in PR 3.
 		_, ok := forager.ForageYields[biomeId]
 		return ok
 	}

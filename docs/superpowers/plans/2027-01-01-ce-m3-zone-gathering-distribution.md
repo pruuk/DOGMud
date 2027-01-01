@@ -29,8 +29,9 @@ Per `AGENTS.md`, CE-M3 ships as **three cleanly sequenced, single-concern PRs** 
 ### Red (Tests First)
 1. `internal/forager/zone_gathering_test.go`:
    - `TestForageBiomeDifficulty`: all 15 biomes return `(diff > 0, true)`; `"interior"` returns `(0, false)` when `allowInterior == false` and `(140, true)` when `allowInterior == true`; unknown biome returns `(0, false)`.
-   - `TestProjectCatalogSpecs`: filters out `nil`, `MaterialTier < 1`, and `DropOnly == true` specs cleanly.
-   - `TestReachableItemsForZone`: 3-state union (day/calm, night/calm, day/storm) returns unconditional, night-only, storm-only, and allowlisted T6 items while excluding `DropOnly` and `leans: 0` items.
+   - `TestProjectCatalogSpecs`: filters out `nil` and `MaterialTier < 1` specs while preserving `DropOnly` so `BuildZoneGatherPool` remains the single authoritative `DropOnly` gate.
+   - `TestProjectZoneGatherConfig_AllFieldsCopiedAndCloned`: reflection-verifies every field of `rooms.ZoneGatheringConfig` is faithfully projected and deep-copied into `forager.ZoneGatherConfig`.
+   - `TestReachableItemsForZone`: 4-state union (day/calm, night/calm, day/storm, night/storm) returns unconditional, night-only, storm-only, night+storm cross-lean, and allowlisted T6 items while excluding `DropOnly` and `leans: 0` items.
    - `TestForageCore_AllowInterior`: `ForageCore` succeeds on `"interior"` biome iff `ZoneGather.Config.AllowInterior == true`.
 2. `internal/rooms/zone_gathering_test.go`:
    - `TestZoneGatheringConfigs_DeepCopiesAndExcludesNil`: excludes zones with `Gathering == nil`, and mutating returned slices/maps (`Categories`, `T6Allowlist`, `Leans`, `NightLeans`, `StormLeans`) does not mutate `roomManager.zones`.

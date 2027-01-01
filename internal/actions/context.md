@@ -1987,7 +1987,8 @@ optional zone gathering enablement, and shared cooldown.
 - **Biome check:** `ForageableBiome(room)` checks `forager.ForageBiomeDifficulty`
   (passing `zc.Gathering.AllowInterior`) when `zc.Gathering != nil` (returning
   `false` when disabled), and falls back to `forager.ForageYields` for
-  unconfigured zones during CE-M3 PR 1; the touch deck's Forage button reads
+  unconfigured (`Gathering == nil`) zones until CE-M3 PR 2 configures all 48
+  zones (deleted in CE-M3 PR 3); the touch deck's Forage button reads
   the same function (plan 3a-2 B19). Returns `Reason: "wrong biome"` otherwise.
 - **Zone gathering gate (CE-M1):** Reads `rooms.GetZoneConfig(room.Zone)`. If
   `Gathering != nil && !Gathering.Enabled`, sends the player refusal and returns

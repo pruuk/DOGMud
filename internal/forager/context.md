@@ -35,6 +35,10 @@ only pure state logic and I/O.
   functions `ComputeTierWeights`, `ComputeTierProbabilities`,
   `BuildZoneGatherPool`, `RollZoneGather`, `RollZoneGatherLive`,
   `ProjectCatalogSpecs`, and `ReachableItemsForZone`.
+- **zone_gathering_project.go**: Thin adapter `ProjectZoneGatherConfig` converting
+  `rooms.ZoneGatheringConfig` into a deep-copied `ZoneGatherConfig` (shared by
+  `internal/actions`, `internal/questworld`, and `internal/guards` while keeping
+  `zone_gathering.go` free of `internal/rooms` imports).
 - **vendor_sell.go**: `SellToVendor` — live delivery path.
 - **chest_backfill.go**: `BackfillVendorFromChests` + `selectBackfillTransfers`
   (pure) + `chestPoolFromRooms` / `chestPoolAll` / `chestPoolForZone` —
@@ -75,11 +79,16 @@ only pure state logic and I/O.
   `actions.ForageableBiome`, and world guards (`"interior"` returns `(140, true)`
   iff `allowInterior == true`; all other biomes look up `ForageDifficulty`).
 - **`ProjectCatalogSpecs(specs) []GatherCandidateSpec`**: Pure projection from
-  `map[int]*items.ItemSpec`, filtering out `nil`, `MaterialTier < 1`, and
-  `DropOnly` entries, deterministically sorted by `ItemId` ascending.
+  `map[int]*items.ItemSpec`, filtering out `nil` and `MaterialTier < 1` entries
+  while preserving `DropOnly` so `BuildZoneGatherPool` remains the single
+  authoritative `DropOnly` gate; deterministically sorted by `ItemId` ascending.
+- **`ProjectZoneGatherConfig(cfg) ZoneGatherConfig`**: Converts a
+  `rooms.ZoneGatheringConfig` into a deep-copied `ZoneGatherConfig`, cloning
+  all slices and maps so every caller shares one projection path.
 - **`ReachableItemsForZone(cfg, catalog) map[int]bool`**: Unions
-  `BuildZoneGatherPool` across day/calm, night/calm, and day/storm states; used
-  by `internal/questworld` and world guards.
+  `BuildZoneGatherPool` across all four `(weather, atNight)` states (day/calm,
+  night/calm, day/storm, night/storm); used by `internal/questworld` and world
+  guards.
 
 ### State Machine
 - **`AdvanceState(cur ForagerState) ForagerState`**: Returns the next linear

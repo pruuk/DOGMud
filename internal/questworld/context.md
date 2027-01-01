@@ -59,9 +59,11 @@ condition, mob and room registries to fill them.
   each item can come from and which mobs are placed (spec 7.2). Item sources:
   room spawninfo, floor items, containers and their recipes; quest `give_item`,
   `spawn_item` and rewards; topics' `givesItem`; zone-configured gathering
-  pools (`rooms.ZoneGatheringConfigs()` via `forager.ProjectCatalogSpecs` +
-  `forager.ReachableItemsForZone`) and legacy forage tables (for unconfigured
-  zones during CE-M3 PR 1); crafting
+  pools (`rooms.ZoneGatheringConfigs()` via `forager.ProjectZoneGatherConfig` +
+  `forager.ProjectCatalogSpecs` + `forager.ReachableItemsForZone`) and legacy
+  forage tables scoped strictly to unconfigured (`Gathering == nil`) zones and
+  their effective biomes (until CE-M3 PR 2 configures all 48 zones; deleted in
+  CE-M3 PR 3); crafting
   outputs; and, for a SPAWNED mob only, its carried and worn items, loot pool
   and shop stock. A mob is spawned when a room's spawninfo or a quest's
   `spawn_mob` action places it. Each source records the quests that own it

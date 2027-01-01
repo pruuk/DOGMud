@@ -500,14 +500,17 @@ func TestProjectCatalogSpecs(t *testing.T) {
 	}
 
 	got := ProjectCatalogSpecs(specs)
-	if len(got) != 2 {
-		t.Fatalf("ProjectCatalogSpecs returned %d entries, want 2: %+v", len(got), got)
+	if len(got) != 3 {
+		t.Fatalf("ProjectCatalogSpecs returned %d entries, want 3: %+v", len(got), got)
 	}
-	if got[0].ItemId != 4 || got[0].ComponentTag != "iron-ore" || got[0].MaterialTier != 1 {
-		t.Errorf("got[0] = %+v, want ItemId=4 iron-ore T1", got[0])
+	if got[0].ItemId != 3 || !got[0].DropOnly || got[0].ComponentTag != "boss-drop" {
+		t.Errorf("got[0] = %+v, want ItemId=3 boss-drop DropOnly=true", got[0])
 	}
-	if got[1].ItemId != 5 || got[1].ComponentTag != "moonpetal" || got[1].GatherCondition != "night" {
-		t.Errorf("got[1] = %+v, want ItemId=5 moonpetal night", got[1])
+	if got[1].ItemId != 4 || got[1].ComponentTag != "iron-ore" || got[1].MaterialTier != 1 || got[1].DropOnly {
+		t.Errorf("got[1] = %+v, want ItemId=4 iron-ore T1 DropOnly=false", got[1])
+	}
+	if got[2].ItemId != 5 || got[2].ComponentTag != "moonpetal" || got[2].GatherCondition != "night" {
+		t.Errorf("got[2] = %+v, want ItemId=5 moonpetal night", got[2])
 	}
 }
 
@@ -518,6 +521,7 @@ func TestReachableItemsForZone(t *testing.T) {
 		{ItemId: 103, ComponentTag: "drop-only-ore", MaterialTier: 1, MaterialCategories: []string{"raw_ore"}, DropOnly: true},
 		{ItemId: 201, ComponentTag: "moonpetal", MaterialTier: 2, MaterialCategories: []string{"raw_herb"}, GatherCondition: "night"},
 		{ItemId: 202, ComponentTag: "storm-residue", MaterialTier: 2, MaterialCategories: []string{"raw_reagent"}, GatherCondition: "storm"},
+		{ItemId: 203, ComponentTag: "night-storm-herb", MaterialTier: 2, MaterialCategories: []string{"raw_herb"}, GatherCondition: "night"},
 		{ItemId: 601, ComponentTag: "grey-relic", MaterialTier: 6, MaterialCategories: []string{"raw_essence"}},
 		{ItemId: 602, ComponentTag: "unlisted-t6", MaterialTier: 6, MaterialCategories: []string{"raw_essence"}},
 	}
@@ -526,12 +530,13 @@ func TestReachableItemsForZone(t *testing.T) {
 		Enabled:     true,
 		MaxTier:     6,
 		Categories:  []string{"raw_ore", "raw_herb", "raw_reagent"},
-		Leans:       map[string]float64{"excluded-ore": 0},
+		Leans:       map[string]float64{"excluded-ore": 0, "night-storm-herb": 0},
+		StormLeans:  map[string]float64{"night-storm-herb": 2.0},
 		T6Allowlist: []string{"grey-relic"},
 	}
 
 	reachable := ReachableItemsForZone(cfg, catalog)
-	for _, want := range []int{101, 201, 202, 601} {
+	for _, want := range []int{101, 201, 202, 203, 601} {
 		if !reachable[want] {
 			t.Errorf("expected item %d to be reachable, got %v", want, reachable)
 		}
