@@ -541,13 +541,14 @@ func TestForage_ZoneGatheringUnifiedPlayerAndMob(t *testing.T) {
 		zone: {
 			Name: zone,
 			Gathering: &rooms.ZoneGatheringConfig{
-				Enabled:     true,
-				MaxTier:     6,
-				Categories:  []string{"raw_ore", "raw_herb"},
-				Leans:       map[string]float64{"iron-ore": 1.5},
-				NightLeans:  map[string]float64{"moonpetal": 2.0},
-				StormLeans:  map[string]float64{"stormfront-residue": 3.0},
-				T6Allowlist: []string{"starheart-crystal"},
+				Enabled:       true,
+				AllowInterior: true,
+				MaxTier:       6,
+				Categories:    []string{"raw_ore", "raw_herb"},
+				Leans:         map[string]float64{"iron-ore": 1.5},
+				NightLeans:    map[string]float64{"moonpetal": 2.0},
+				StormLeans:    map[string]float64{"stormfront-residue": 3.0},
+				T6Allowlist:   []string{"starheart-crystal"},
 			},
 		},
 	})
@@ -586,8 +587,9 @@ func TestForage_ZoneGatheringUnifiedPlayerAndMob(t *testing.T) {
 				t.Fatal("ZoneGather is nil, want populated ZoneGatherInput")
 			}
 			zg := captured.ZoneGather
-			if !zg.Config.Enabled || zg.Config.MaxTier != 6 {
-				t.Errorf("Config Enabled=%v MaxTier=%d, want true / 6", zg.Config.Enabled, zg.Config.MaxTier)
+			if !zg.Config.Enabled || !zg.Config.AllowInterior || zg.Config.MaxTier != 6 {
+				t.Errorf("Config Enabled=%v AllowInterior=%v MaxTier=%d, want true / true / 6",
+					zg.Config.Enabled, zg.Config.AllowInterior, zg.Config.MaxTier)
 			}
 			if !slices.Equal(zg.Config.Categories, []string{"raw_ore", "raw_herb"}) {
 				t.Errorf("Categories = %v, want [raw_ore raw_herb]", zg.Config.Categories)
@@ -802,5 +804,70 @@ func TestZoneGatherConfigFieldParity(t *testing.T) {
 		if rt.Field(i).Name != ft.Field(i).Name {
 			t.Errorf("field %d mismatch: rooms=%q vs forager=%q", i, rt.Field(i).Name, ft.Field(i).Name)
 		}
+	}
+}
+
+func TestForageableBiome_AllowInteriorAndLegacyFallback(t *testing.T) {
+	cleanupBiomes := rooms.SeedBiomesForTest(map[string]*rooms.BiomeInfo{
+		"forest":   {BiomeId: "forest", Name: "Forest"},
+		"interior": {BiomeId: "interior", Name: "Interior"},
+		"plains":   {BiomeId: "plains", Name: "Plains"},
+		"default":  {BiomeId: "default", Name: "Default"},
+	})
+	defer cleanupBiomes()
+
+	cleanupRooms := rooms.SeedRoomsForTest(nil, map[string]*rooms.ZoneConfig{
+		"LegacyZone": {
+			Name:      "LegacyZone",
+			Gathering: nil,
+		},
+		"StandardZone": {
+			Name: "StandardZone",
+			Gathering: &rooms.ZoneGatheringConfig{
+				Enabled:       true,
+				AllowInterior: false,
+				MaxTier:       2,
+				Categories:    []string{"raw_ore"},
+			},
+		},
+		"CrashInterior": {
+			Name: "CrashInterior",
+			Gathering: &rooms.ZoneGatheringConfig{
+				Enabled:       true,
+				AllowInterior: true,
+				MaxTier:       5,
+				Categories:    []string{"raw_ore"},
+			},
+		},
+		"DisabledInterior": {
+			Name: "DisabledInterior",
+			Gathering: &rooms.ZoneGatheringConfig{
+				Enabled:       false,
+				AllowInterior: true,
+			},
+		},
+	})
+	defer cleanupRooms()
+
+	cases := []struct {
+		name string
+		room *rooms.Room
+		want bool
+	}{
+		{"legacy forest allowed via ForageYields", &rooms.Room{RoomId: 1, Zone: "LegacyZone", Biome: "forest"}, true},
+		{"legacy plains refused (not in ForageYields)", &rooms.Room{RoomId: 2, Zone: "LegacyZone", Biome: "plains"}, false},
+		{"legacy interior refused", &rooms.Room{RoomId: 3, Zone: "LegacyZone", Biome: "interior"}, false},
+		{"configured plains allowed", &rooms.Room{RoomId: 4, Zone: "StandardZone", Biome: "plains"}, true},
+		{"configured interior refused when AllowInterior=false", &rooms.Room{RoomId: 5, Zone: "StandardZone", Biome: "interior"}, false},
+		{"configured interior allowed when Enabled && AllowInterior", &rooms.Room{RoomId: 6, Zone: "CrashInterior", Biome: "interior"}, true},
+		{"disabled zone interior refused even if AllowInterior=true", &rooms.Room{RoomId: 7, Zone: "DisabledInterior", Biome: "interior"}, false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ForageableBiome(tc.room); got != tc.want {
+				t.Errorf("ForageableBiome(%+v) = %v, want %v", tc.room, got, tc.want)
+			}
+		})
 	}
 }

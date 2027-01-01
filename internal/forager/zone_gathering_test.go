@@ -5,6 +5,8 @@ import (
 	"math/rand/v2"
 	"slices"
 	"testing"
+
+	"github.com/GoMudEngine/GoMud/internal/items"
 )
 
 func TestComputeTierWeightsAndProbabilities(t *testing.T) {
@@ -451,6 +453,167 @@ func TestForageCore_ZoneGatherAndLegacyFallback(t *testing.T) {
 		res := ForageCore(ForageAttempt{Biome: "forest", SearchScore: 1000})
 		if res.Found && !slices.Contains(ForageYields["forest"], res.ItemId) {
 			t.Errorf("legacy roll returned %d which is not in ForageYields[forest]", res.ItemId)
+		}
+	})
+}
+
+func TestForageBiomeDifficulty(t *testing.T) {
+	all15 := []string{
+		"farmland", "forest", "land", "swamp", "shore", "water", "cave", "mountains", "cliffs",
+		"plains", "dense_forest", "river", "sewer", "spiderweb", "ether",
+	}
+	for _, biome := range all15 {
+		diff, ok := ForageBiomeDifficulty(biome, false)
+		if !ok || diff <= 0 {
+			t.Errorf("ForageBiomeDifficulty(%q, false) = (%v, %v), want (>0, true)", biome, diff, ok)
+		}
+		diffAllow, okAllow := ForageBiomeDifficulty(biome, true)
+		if !okAllow || diffAllow != diff {
+			t.Errorf("ForageBiomeDifficulty(%q, true) = (%v, %v), want (%v, true)", biome, diffAllow, okAllow, diff)
+		}
+	}
+
+	if diff, ok := ForageBiomeDifficulty("interior", false); ok || diff != 0 {
+		t.Errorf("ForageBiomeDifficulty(interior, false) = (%v, %v), want (0, false)", diff, ok)
+	}
+	if diff, ok := ForageBiomeDifficulty("interior", true); !ok || diff != 140 {
+		t.Errorf("ForageBiomeDifficulty(interior, true) = (%v, %v), want (140, true)", diff, ok)
+	}
+
+	for _, unknown := range []string{"", "city_thoroughfare", "bogus_biome"} {
+		if diff, ok := ForageBiomeDifficulty(unknown, false); ok || diff != 0 {
+			t.Errorf("ForageBiomeDifficulty(%q, false) = (%v, %v), want (0, false)", unknown, diff, ok)
+		}
+		if diff, ok := ForageBiomeDifficulty(unknown, true); ok || diff != 0 {
+			t.Errorf("ForageBiomeDifficulty(%q, true) = (%v, %v), want (0, false)", unknown, diff, ok)
+		}
+	}
+}
+
+func TestProjectCatalogSpecs(t *testing.T) {
+	specs := map[int]*items.ItemSpec{
+		1: nil,
+		2: {ItemId: 2, Name: "Tier Zero", MaterialTier: 0, MaterialCategories: []string{"raw_ore"}},
+		3: {ItemId: 3, Name: "Drop Only", ComponentTag: "boss-drop", MaterialTier: 3, MaterialCategories: []string{"raw_ore"}, DropOnly: true},
+		4: {ItemId: 4, Name: "Iron Ore", ComponentTag: "iron-ore", MaterialTier: 1, MaterialCategories: []string{"raw_ore"}},
+		5: {ItemId: 5, Name: "Moonpetal", ComponentTag: "moonpetal", MaterialTier: 2, MaterialCategories: []string{"raw_herb"}, GatherCondition: "night"},
+	}
+
+	got := ProjectCatalogSpecs(specs)
+	if len(got) != 3 {
+		t.Fatalf("ProjectCatalogSpecs returned %d entries, want 3: %+v", len(got), got)
+	}
+	if got[0].ItemId != 3 || !got[0].DropOnly || got[0].ComponentTag != "boss-drop" {
+		t.Errorf("got[0] = %+v, want ItemId=3 boss-drop DropOnly=true", got[0])
+	}
+	if got[1].ItemId != 4 || got[1].ComponentTag != "iron-ore" || got[1].MaterialTier != 1 || got[1].DropOnly {
+		t.Errorf("got[1] = %+v, want ItemId=4 iron-ore T1 DropOnly=false", got[1])
+	}
+	if got[2].ItemId != 5 || got[2].ComponentTag != "moonpetal" || got[2].GatherCondition != "night" {
+		t.Errorf("got[2] = %+v, want ItemId=5 moonpetal night", got[2])
+	}
+}
+
+func TestReachableItemsForZone(t *testing.T) {
+	catalog := []GatherCandidateSpec{
+		{ItemId: 101, ComponentTag: "iron-ore", MaterialTier: 1, MaterialCategories: []string{"raw_ore"}},
+		{ItemId: 102, ComponentTag: "excluded-ore", MaterialTier: 1, MaterialCategories: []string{"raw_ore"}},
+		{ItemId: 103, ComponentTag: "drop-only-ore", MaterialTier: 1, MaterialCategories: []string{"raw_ore"}, DropOnly: true},
+		{ItemId: 201, ComponentTag: "moonpetal", MaterialTier: 2, MaterialCategories: []string{"raw_herb"}, GatherCondition: "night"},
+		{ItemId: 202, ComponentTag: "storm-residue", MaterialTier: 2, MaterialCategories: []string{"raw_reagent"}, GatherCondition: "storm"},
+		{ItemId: 203, ComponentTag: "night-storm-herb", MaterialTier: 2, MaterialCategories: []string{"raw_herb"}, GatherCondition: "night"},
+		{ItemId: 601, ComponentTag: "grey-relic", MaterialTier: 6, MaterialCategories: []string{"raw_essence"}},
+		{ItemId: 602, ComponentTag: "unlisted-t6", MaterialTier: 6, MaterialCategories: []string{"raw_essence"}},
+	}
+
+	cfg := ZoneGatherConfig{
+		Enabled:     true,
+		MaxTier:     6,
+		Categories:  []string{"raw_ore", "raw_herb", "raw_reagent"},
+		Leans:       map[string]float64{"excluded-ore": 0, "night-storm-herb": 0},
+		StormLeans:  map[string]float64{"night-storm-herb": 2.0},
+		T6Allowlist: []string{"grey-relic"},
+	}
+
+	reachable := ReachableItemsForZone(cfg, catalog)
+	for _, want := range []int{101, 201, 202, 203, 601} {
+		if !reachable[want] {
+			t.Errorf("expected item %d to be reachable, got %v", want, reachable)
+		}
+	}
+	for _, unwanted := range []int{102, 103, 602} {
+		if reachable[unwanted] {
+			t.Errorf("expected item %d to be excluded, got %v", unwanted, reachable)
+		}
+	}
+
+	disabled := cfg
+	disabled.Enabled = false
+	if got := ReachableItemsForZone(disabled, catalog); len(got) != 0 {
+		t.Errorf("disabled zone returned reachable items %v, want empty", got)
+	}
+}
+
+func TestForageCore_AllowInterior(t *testing.T) {
+	catalog := []GatherCandidateSpec{
+		{ItemId: 90101, ComponentTag: "titanium-ore", MaterialTier: 5, MaterialCategories: []string{"raw_ore"}},
+	}
+
+	t.Run("interior refused when AllowInterior is false", func(t *testing.T) {
+		zg := &ZoneGatherInput{
+			Config: ZoneGatherConfig{
+				Enabled:       true,
+				AllowInterior: false,
+				MaxTier:       5,
+				Categories:    []string{"raw_ore"},
+			},
+			Catalog:        catalog,
+			RarityBase:     3.0,
+			SharedWeight:   2.0,
+			SpecificWeight: 1.0,
+		}
+		for range 20 {
+			res := ForageCore(ForageAttempt{
+				Biome:       "interior",
+				SearchScore: 1000,
+				ZoneGather:  zg,
+			})
+			if res.Found {
+				t.Fatalf("interior forage succeeded with AllowInterior=false: %+v", res)
+			}
+		}
+	})
+
+	t.Run("interior succeeds when AllowInterior is true", func(t *testing.T) {
+		zg := &ZoneGatherInput{
+			Config: ZoneGatherConfig{
+				Enabled:       true,
+				AllowInterior: true,
+				MaxTier:       5,
+				Categories:    []string{"raw_ore"},
+			},
+			Catalog:        catalog,
+			RarityBase:     3.0,
+			SharedWeight:   2.0,
+			SpecificWeight: 1.0,
+		}
+		found := false
+		for range 30 {
+			res := ForageCore(ForageAttempt{
+				Biome:       "interior",
+				SearchScore: 1000,
+				ZoneGather:  zg,
+			})
+			if res.Found {
+				found = true
+				if res.ItemId != 90101 {
+					t.Fatalf("got ItemId=%d, want 90101", res.ItemId)
+				}
+				break
+			}
+		}
+		if !found {
+			t.Fatal("expected interior forage to succeed when AllowInterior=true")
 		}
 	})
 }

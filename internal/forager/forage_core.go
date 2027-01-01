@@ -13,15 +13,39 @@ import (
 // ForageDifficulty maps biome IDs to gaussian roll difficulty targets.
 // Lower values are easier to forage in.
 var ForageDifficulty = map[string]float64{
-	"farmland":  110,
-	"forest":    120,
-	"land":      125,
-	"swamp":     130,
-	"shore":     135,
-	"water":     135,
-	"cave":      135,
-	"mountains": 140,
-	"cliffs":    145,
+	"farmland":     110,
+	"forest":       120,
+	"land":         125,
+	"plains":       125,
+	"dense_forest": 125,
+	"swamp":        130,
+	"shore":        135,
+	"water":        135,
+	"river":        135,
+	"sewer":        135,
+	"cave":         135,
+	"mountains":    140,
+	"ether":        140,
+	"cliffs":       145,
+	"spiderweb":    145,
+}
+
+// ForageBiomeDifficulty returns the forage difficulty for biome and whether
+// foraging is permitted in it. When allowInterior is true, "interior" is
+// permitted at difficulty 140; otherwise only biomes in ForageDifficulty are
+// accepted.
+func ForageBiomeDifficulty(biome string, allowInterior bool) (float64, bool) {
+	if biome == "interior" {
+		if allowInterior {
+			return 140, true
+		}
+		return 0, false
+	}
+	diff, ok := ForageDifficulty[biome]
+	if !ok {
+		return 0, false
+	}
+	return diff, true
 }
 
 // ForageYields maps biome IDs to lists of item IDs that can be found.
@@ -118,7 +142,8 @@ type ForageResult struct {
 // Returns Found=false (and ItemId=0) if the biome is unknown, the zone
 // gathering pool is empty/disabled, or the roll missed difficulty.
 func ForageCore(a ForageAttempt) ForageResult {
-	difficulty, ok := ForageDifficulty[a.Biome]
+	allowInterior := a.ZoneGather != nil && a.ZoneGather.Config.AllowInterior
+	difficulty, ok := ForageBiomeDifficulty(a.Biome, allowInterior)
 	if !ok {
 		return ForageResult{}
 	}

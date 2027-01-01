@@ -5,7 +5,9 @@ import (
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/dialogue"
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/quests"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/stretchr/testify/require"
 )
 
@@ -81,4 +83,72 @@ func TestTopicOwners_OwnQuestGateOpensFromThatStep(t *testing.T) {
 	require.True(t, available(gated, 20, holds("20-start", "20-journal")))
 	require.False(t, available(own, 20, holds("20-start", "20-journal")))
 	require.True(t, available(own, 21, holds()))
+}
+
+func TestSources_ZoneGatheringConfigsAndLegacyFallback(t *testing.T) {
+	const (
+		oreId      = 98101
+		nightId    = 98102
+		stormId    = 98103
+		dropOnlyId = 98104
+		excludedId = 98105
+	)
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		oreId:      {ItemId: oreId, Name: "Test Ore", ComponentTag: "test-ore", MaterialTier: 1, MaterialCategories: []string{"raw_ore"}},
+		nightId:    {ItemId: nightId, Name: "Night Herb", ComponentTag: "night-herb", MaterialTier: 2, MaterialCategories: []string{"raw_herb"}, GatherCondition: "night"},
+		stormId:    {ItemId: stormId, Name: "Storm Reagent", ComponentTag: "storm-reagent", MaterialTier: 2, MaterialCategories: []string{"raw_reagent"}, GatherCondition: "storm"},
+		dropOnlyId: {ItemId: dropOnlyId, Name: "Boss Drop", ComponentTag: "boss-drop", MaterialTier: 1, MaterialCategories: []string{"raw_ore"}, DropOnly: true},
+		excludedId: {ItemId: excludedId, Name: "Excluded Ore", ComponentTag: "excluded-ore", MaterialTier: 1, MaterialCategories: []string{"raw_ore"}},
+	})
+	defer cleanupItems()
+
+	const (
+		enabledZone      = "Test Gather Zone"
+		disabledZone     = "Stillwater Marsh"
+		unconfiguredZone = "Test Unconfigured Forest"
+	)
+	testRooms := map[int]*rooms.Room{
+		99001: {RoomId: 99001, Zone: disabledZone, Biome: "swamp"},
+		99002: {RoomId: 99002, Zone: unconfiguredZone, Biome: "forest"},
+	}
+	cleanupRooms := rooms.SeedRoomsForTest(testRooms, map[string]*rooms.ZoneConfig{
+		enabledZone: {
+			Name: enabledZone,
+			Gathering: &rooms.ZoneGatheringConfig{
+				Enabled:    true,
+				MaxTier:    3,
+				Categories: []string{"raw_ore", "raw_herb", "raw_reagent"},
+				Leans:      map[string]float64{"excluded-ore": 0},
+			},
+		},
+		disabledZone: {
+			Name: disabledZone,
+			Gathering: &rooms.ZoneGatheringConfig{
+				Enabled: false,
+			},
+		},
+	})
+	defer cleanupRooms()
+
+	origAllRoomIds, origLoadTemplate := allRoomIdsFn, loadRoomTemplateFn
+	allRoomIdsFn = func() []int { return []int{99001, 99002} }
+	loadRoomTemplateFn = func(id int) *rooms.Room { return testRooms[id] }
+	defer func() {
+		allRoomIdsFn = origAllRoomIds
+		loadRoomTemplateFn = origLoadTemplate
+	}()
+
+	src := Sources()
+	require.Contains(t, src.ItemSources(oreId), "forage "+enabledZone)
+	require.Contains(t, src.ItemSources(nightId), "forage "+enabledZone)
+	require.Contains(t, src.ItemSources(stormId), "forage "+enabledZone)
+	require.NotContains(t, src.ItemSources(dropOnlyId), "forage "+enabledZone)
+	require.NotContains(t, src.ItemSources(excludedId), "forage "+enabledZone)
+	require.NotContains(t, src.ItemSources(oreId), "forage "+disabledZone)
+	// Configured ZoneForageYields zone (Stillwater Marsh) must NOT emit legacy entries.
+	require.NotContains(t, src.ItemSources(40059), "forage "+disabledZone)
+	// Unconfigured forest room still receives legacy ForageYields["forest"] until PR 3.
+	require.Contains(t, src.ItemSources(40082), "forage forest")
+	// Biomes with no unconfigured rooms (e.g. swamp only in configured disabledZone) must NOT emit legacy entries.
+	require.NotContains(t, src.ItemSources(40059), "forage swamp")
 }
