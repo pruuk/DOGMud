@@ -1436,7 +1436,7 @@ entries:
         rough and dotted with small round scars.
   wild-average:
     - name: Polished Agate Pebble
-      name_simple: agate
+      name_simple: pebble
       material: agate
       weight_lbs: 0.2
       value: 12
