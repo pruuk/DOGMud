@@ -2,3 +2,16 @@ name: Dustwalk Road
 roomid: 400
 defaultbiome: plains
 region: Thornwall Region
+gathering:
+  enabled: true
+  max_tier: 2
+  categories:
+    - raw_herb
+    - raw_reagent
+    - raw_stone
+    - whetstone
+    - raw_hide
+    - spice
+  leans:
+    dustwalk-herb: 3.0
+    gritstone-whetstone: 2.0

@@ -2,3 +2,17 @@ name: Thornwall Outskirts
 roomid: 440
 defaultbiome: farmland
 region: Thornwall Region
+gathering:
+  enabled: true
+  max_tier: 1
+  categories:
+    - raw_fiber
+    - raw_produce
+    - raw_herb
+    - raw_wood
+    - raw_ore
+    - raw_gem
+  leans:
+    iron-ore: 2.0
+    copper-ore: 2.0
+    rough-quartz: 2.0

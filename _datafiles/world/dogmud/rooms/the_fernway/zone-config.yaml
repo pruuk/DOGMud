@@ -2,3 +2,18 @@ name: The Fernway
 roomid: 4147
 defaultbiome: forest
 region: Windward Marches
+gathering:
+  enabled: true
+  max_tier: 3
+  categories:
+    - raw_wood
+    - raw_herb
+    - raw_fiber
+    - raw_produce
+    - raw_hide
+    - raw_meat
+  leans:
+    ironbark: 3.0
+    silk-cocoon: 2.5
+    wild-truffle: 2.5
+    venison-haunch: 2.5

@@ -2,3 +2,17 @@ name: Thornwall City
 roomid: 460
 defaultbiome: city_backstreet
 region: Thornwall Region
+gathering:
+  enabled: true
+  max_tier: 3
+  categories:
+    - raw_ore
+    - raw_stone
+    - whetstone
+    - fuel
+    - raw_gem
+    - raw_reagent
+  leans:
+    raw-obsidian: 2.5
+    raw-gem: 2.5
+    basalt-whetstone: 2.0

@@ -2,3 +2,15 @@ name: East Road to Greenford
 roomid: 6263
 defaultbiome: farmland
 region: The Tri-Rivers
+gathering:
+  enabled: true
+  max_tier: 1
+  categories:
+    - raw_fiber
+    - raw_produce
+    - raw_herb
+    - raw_wood
+    - raw_hide
+  leans:
+    raw-hide: 2.0
+    wild-grapes: 2.0

@@ -2,3 +2,25 @@ name: The Fernway South
 roomid: 4157
 defaultbiome: forest
 region: Windward Marches
+gathering:
+  enabled: true
+  max_tier: 4
+  categories:
+    - raw_wood
+    - raw_herb
+    - raw_hide
+    - raw_fiber
+    - raw_produce
+    - spice
+    - raw_meat
+    - raw_gem
+  leans:
+    old-growth-yew: 3.0
+    black-ebony-log: 2.5
+    veilbloom: 2.5
+    dire-beast-prime-cut: 2.5
+    fire-pepper-pod: 2.5
+    rough-emerald: 2.5
+  night_leans:
+    moonweave-fiber: 3.0
+    moonpetal: 2.5

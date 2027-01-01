@@ -1180,3 +1180,8 @@ everything).
   Highlands and Crash Site. New Plymouth city zones should have minimal
   combat (guards, pickpockets) with the sewers and underdocks as the
   exception.
+- **Zone gathering & regional trade:** Every zone's `zone-config.yaml` must
+  declare a `gathering:` block (`enabled: false` for safe hubs/cities, or
+  `enabled: true` with `max_tier`, `categories`, and regional `leans`). See
+  `docs/worldbuilding/GATHERING_AND_TRADE_GUIDE.md` for the T1–T6 tiering
+  rubric, old-tech/Chrysalis isolation rules, and new-zone authoring checklist.

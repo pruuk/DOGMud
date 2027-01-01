@@ -2,3 +2,5 @@ name: New Plymouth Merchant
 roomid: 5801
 defaultbiome: city_backstreet
 region: Windward Marches
+gathering:
+  enabled: false

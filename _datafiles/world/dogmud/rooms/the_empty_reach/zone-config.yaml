@@ -2,3 +2,15 @@ name: The Empty Reach
 roomid: 5390
 defaultbiome: land
 region: Windward Marches
+gathering:
+  enabled: true
+  max_tier: 2
+  categories:
+    - raw_stone
+    - raw_ore
+    - raw_reagent
+    - raw_essence
+    - raw_gem
+  leans:
+    shimmering-essence: 3.0
+    hive-fragment: 2.5

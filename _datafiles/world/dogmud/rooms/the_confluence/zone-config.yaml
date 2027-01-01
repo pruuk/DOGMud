@@ -2,3 +2,17 @@ name: The Confluence
 roomid: 6106
 defaultbiome: water
 region: The Tri-Rivers
+gathering:
+  enabled: true
+  max_tier: 3
+  categories:
+    - raw_ore
+    - raw_meat
+    - raw_produce
+    - spice
+    - raw_gem
+    - raw_essence
+  leans:
+    gold-ore: 2.5
+    river-spice: 2.5
+    rough-topaz: 2.0

@@ -2,3 +2,22 @@ name: Cascade Pass Road
 roomid: 6323
 defaultbiome: forest
 region: The Eastern Reach
+gathering:
+  enabled: true
+  max_tier: 4
+  categories:
+    - raw_ore
+    - raw_stone
+    - whetstone
+    - raw_wood
+    - raw_gem
+    - raw_hide
+    - raw_meat
+    - raw_produce
+  leans:
+    mithril-ore: 3.0
+    cobalt-steel-ore: 2.5
+    garnet-honing-stone: 2.5
+    drakehide: 2.5
+    frost-berry-cluster: 3.0
+    rough-sapphire: 2.5

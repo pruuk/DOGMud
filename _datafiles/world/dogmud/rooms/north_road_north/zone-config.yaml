@@ -2,3 +2,17 @@ name: North Road North
 roomid: 5372
 defaultbiome: farmland
 region: Windward Marches
+gathering:
+  enabled: true
+  max_tier: 2
+  categories:
+    - raw_wood
+    - raw_hide
+    - raw_ore
+    - raw_herb
+    - raw_meat
+    - raw_gem
+  leans:
+    silver-ore: 2.5
+    rough-peridot: 2.0
+    wolf-pelt: 2.0

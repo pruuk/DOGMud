@@ -34,7 +34,9 @@ only pure state logic and I/O.
   `GatherCandidateSpec`, `ZoneGatherInput`, `WeightedGatherCandidate`; pure
   functions `ComputeTierWeights`, `ComputeTierProbabilities`,
   `BuildZoneGatherPool`, `RollZoneGather`, `RollZoneGatherLive`,
-  `ProjectCatalogSpecs`, and `ReachableItemsForZone`.
+  `ProjectCatalogSpecs`, and `ReachableItemsForZone`. World tiering, lean
+  authoring rules, and the `CE-M4` (`#1156`) autonomous gatherer/caravan
+  blueprint live in `docs/worldbuilding/GATHERING_AND_TRADE_GUIDE.md`.
 - **zone_gathering_project.go**: Thin adapter `ProjectZoneGatherConfig` converting
   `rooms.ZoneGatheringConfig` into a deep-copied `ZoneGatherConfig` (shared by
   `internal/actions`, `internal/questworld`, and `internal/guards` while keeping

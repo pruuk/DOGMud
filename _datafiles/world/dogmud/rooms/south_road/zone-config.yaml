@@ -2,3 +2,15 @@ name: South Road
 roomid: 6040
 defaultbiome: land
 region: Windward Marches
+gathering:
+  enabled: true
+  max_tier: 1
+  categories:
+    - raw_wood
+    - raw_fiber
+    - raw_herb
+    - raw_hide
+    - raw_meat
+  leans:
+    boarhide: 2.0
+    alder-sapwood: 2.0

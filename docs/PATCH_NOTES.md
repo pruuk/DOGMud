@@ -1,5 +1,25 @@
 # DOGMud Patch Notes
 
+## 2027-01-01 (gathering: regional materials across Thera)
+
+- Foraging across Thera now reflects each region's ecology, danger, and
+  history rather than drawing from a single global list. Safe town districts,
+  ferries, and arena hubs no longer offer foraging, while wilderness roads,
+  marshes, passes, caverns, and frontier regions yield materials suited to
+  their surroundings.
+- Regional specialties now stand out where they belong: Basalt-Iron and
+  volcanic whetstones in Pothole Coulee, Lake-Iron and river catch around
+  Stillwater, Ironbark, silk cocoons, and truffles in The Fernway, Mithril
+  and frost-berries along Cascade Pass, Stormfront Residue during Eastern
+  Highlands storms, nocturnal herbs in the deep Fernway and New Plymouth
+  sewers, mutated Chrysalis stock in The Foldweave, and salvaged old-tech
+  materials concentrated inside the Crash Site with sparse fragments along
+  the outer highland ridge.
+- Players can now forage inside ruined wreckage interiors such as the Crash
+  Site as well as across plains, dense forests, riverbanks, sewers, web-bound
+  wilds, and planar grounds. Autonomous NPC foragers now follow the same
+  regional gathering rules as players.
+
 ## 2027-01-01 (crafting & gathering: expanded material lineup and refining chains)
 
 - Expanded the crafting material catalog across all six disciplines with full

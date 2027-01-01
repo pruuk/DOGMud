@@ -2,3 +2,17 @@ name: Pothole Coulee
 roomid: 5200
 defaultbiome: shore
 region: Channeled Scablands
+gathering:
+  enabled: true
+  max_tier: 3
+  categories:
+    - raw_ore
+    - raw_stone
+    - whetstone
+    - fuel
+    - raw_gem
+    - raw_herb
+  leans:
+    basalt-iron: 3.5
+    basalt-whetstone: 2.5
+    raw-obsidian: 2.0

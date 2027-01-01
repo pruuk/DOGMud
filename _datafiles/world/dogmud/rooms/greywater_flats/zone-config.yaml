@@ -2,3 +2,16 @@ name: Greywater Flats
 roomid: 5422
 defaultbiome: swamp
 region: Windward Marches
+gathering:
+  enabled: true
+  max_tier: 2
+  categories:
+    - raw_ore
+    - raw_hide
+    - raw_fiber
+    - raw_herb
+    - raw_meat
+  leans:
+    bog-iron-lump: 3.0
+    cattail-down: 2.5
+    shrimp-chitin: 2.5

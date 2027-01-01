@@ -9,3 +9,32 @@ instance_gold: true
 # Idle wandering here runs at this share of the authored rate (#317,
 # chosen from the 2026-10-30 baseline playtest's telemetry).
 wandermultiplier: 0.25
+gathering:
+  enabled: true
+  max_tier: 5
+  categories:
+    - raw_ore
+    - raw_essence
+    - raw_gem
+    - raw_herb
+    - raw_reagent
+    - raw_wood
+    - raw_produce
+    - raw_stone
+    - whetstone
+    - spice
+  leans:
+    orichalcum-ore: 3.0
+    starwood-bough: 3.0
+    chrysalis-nectar-fruit: 3.0
+    first-bloom-nectar: 2.5
+    still-glass-rosette: 2.5
+    raw-jade: 2.5
+    rough-ruby: 2.5
+    titanium-ore: 0
+    raw-reactor-glass: 0
+    raw-carbon-composite: 0
+    ballistic-polymer-hide: 0
+    aramid-filament: 0
+    raw-coldlight-crystal: 0
+    cryo-ration-concentrate: 0

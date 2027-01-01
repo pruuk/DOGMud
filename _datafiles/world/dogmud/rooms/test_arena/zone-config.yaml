@@ -1,2 +1,4 @@
 name: Test Arena
 roomid: 200
+gathering:
+  enabled: false

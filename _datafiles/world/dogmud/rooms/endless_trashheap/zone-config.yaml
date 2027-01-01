@@ -2,3 +2,17 @@ name: Endless Trashheap
 roomid: 139
 region: Other Realm
 non_cartesian: true
+gathering:
+  enabled: true
+  max_tier: 1
+  categories:
+    - raw_ore
+    - raw_stone
+    - whetstone
+    - fuel
+    - raw_reagent
+    - raw_gem
+  leans:
+    iron-ore: 2.5
+    coal-dust: 2.5
+    sulfur-pinch: 2.0

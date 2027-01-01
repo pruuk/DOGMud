@@ -2,3 +2,5 @@ name: New Plymouth Temple
 roomid: 5901
 defaultbiome: city_backstreet
 region: Windward Marches
+gathering:
+  enabled: false

@@ -2,3 +2,5 @@ name: World Road
 roomid: 2001
 defaultbiome: desert
 region: Thornwall Region
+gathering:
+  enabled: false

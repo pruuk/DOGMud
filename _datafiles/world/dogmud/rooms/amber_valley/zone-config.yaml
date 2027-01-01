@@ -2,3 +2,15 @@ name: Amber Valley
 roomid: 6055
 defaultbiome: land
 region: Windward Marches
+gathering:
+  enabled: true
+  max_tier: 1
+  categories:
+    - raw_wood
+    - raw_fiber
+    - raw_herb
+    - raw_produce
+    - raw_meat
+  leans:
+    healers-root: 2.0
+    rough-timber: 2.0

@@ -2,3 +2,17 @@ name: Stillwater
 roomid: 4100
 defaultbiome: plains
 region: Windward Marches
+gathering:
+  enabled: true
+  max_tier: 3
+  categories:
+    - raw_ore
+    - raw_meat
+    - raw_produce
+    - raw_herb
+    - raw_fiber
+    - spice
+  leans:
+    lake-iron-nodule: 3.5
+    freshwater-clam: 2.5
+    saffron-threads: 2.0

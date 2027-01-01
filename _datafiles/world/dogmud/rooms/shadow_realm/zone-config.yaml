@@ -1,3 +1,5 @@
 name: Shadow Realm
 roomid: -1
 region: Other Realm
+gathering:
+  enabled: false

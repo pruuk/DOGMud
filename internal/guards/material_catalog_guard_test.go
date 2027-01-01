@@ -35,6 +35,14 @@ var materialTierValueBands = map[int]materialTierBand{
 	items.MaterialTierUnique: {min: 4000, max: 6000},
 }
 
+// t1StarterMaterialIDs are the four baseline T1 raw materials (iron ore, raw
+// hide, raw flax, rough timber) that must remain reachable in max_tier <= 2 zones.
+var t1StarterMaterialIDs = []int{40079, 40080, 40081, 40082}
+
+// regionalGatherableT6IDs are the three non-drop_only regional T6 materials
+// reachable via explicit t6_allowlist in max_tier == 6 zones.
+var regionalGatherableT6IDs = []int{40166, 40206, 40207}
+
 // utilitarianCategories are canonical material categories whose items are
 // purely structural/utilitarian and therefore exempt from requiring stat_biases.
 var utilitarianCategories = map[string]bool{
@@ -495,14 +503,28 @@ func TestMaterialCatalog_T1RawReachabilityAndLegacyRecipes(t *testing.T) {
 	}
 }
 
-// Guard 7 (CE-M1): World-level zone gathering invariants:
-//  1. No drop_only: true item appears in legacy ForageYields, NightForageYields,
-//     ZoneForageYields, or StormForageYields.
-//  2. Every _datafiles/world/dogmud/rooms/*/zone-config.yaml parses cleanly,
-//     passes ZoneConfig.Validate(), and passes rooms.ValidateZoneConfigsGathering.
-//  3. Every non-DropOnly item with MaterialTier >= 1 and at least one
-//     items.IsGatherableCategory has a non-empty ComponentTag so zone leans
-//     and t6_allowlist can always address it.
+// Guard 7 (CE-M1 / CE-M3): World-level zone gathering invariants:
+//  1. 100% zone coverage: every _datafiles/world/dogmud/rooms/*/zone-config.yaml
+//     declares a non-nil Gathering block, passes ZoneConfig.Validate(), and passes
+//     rooms.ValidateZoneConfigsGathering against the full item catalog.
+//  2. T1 starter reachability: 40079 (Iron Ore), 40080 (Raw Hide), 40081
+//     (Raw Flax), and 40082 (Rough Timber) are reachable in max_tier <= 2 zones.
+//  3. 100% gatherable T1-T6 reachability: every non-DropOnly item with
+//     MaterialTier >= 1 and at least one items.IsGatherableCategory (plus the 3
+//     non-DropOnly T6 items 40166, 40206, 40207) is reachable in at least one
+//     enabled zone via forager.ReachableItemsForZone.
+//  4. Exclusivity: no drop_only item appears in legacy forager pools or any
+//     zone's ReachableItemsForZone, and no T6 item appears outside a max_tier == 6
+//     zone's t6_allowlist across all 4 weather/night states.
+//  5. Old-tech T5 isolation: none of the 7 old-tech T5 tags is reachable in any
+//     zone other than Crash Site Interior (all 7) and Eastern Highlands
+//     (titanium-ore, raw-reactor-glass, raw-coldlight-crystal only).
+//  6. Enabled-zone biome sanity: every enabled zone has >= 1 room whose effective
+//     biome passes forager.ForageBiomeDifficulty(biome, zc.Gathering.AllowInterior).
+//  7. Legacy quest-forage parity: 40069 (Basalt-Iron Ore) is reachable in Pothole
+//     Coulee and 40059 (Lake-iron Nodule) is reachable in Stillwater.
+//  8. Every non-DropOnly item with MaterialTier >= 1 and at least one
+//     items.IsGatherableCategory has a non-empty ComponentTag.
 func TestZoneGatheringWorldGuard(t *testing.T) {
 	allSpecs, _ := loadWorldItemSpecsForGuard(t)
 	worldRoot := filepath.Join(repoRoot(t), "_datafiles", "world", "dogmud")
@@ -522,14 +544,33 @@ func TestZoneGatheringWorldGuard(t *testing.T) {
 	checkDropOnlyPool("ZoneForageYields", forager.ZoneForageYields)
 	checkDropOnlyPool("StormForageYields", forager.StormForageYields)
 
-	// 7b. Every zone-config.yaml parses, passes ZoneConfig.Validate(), and
-	// passes rooms.ValidateZoneConfigsGathering against the full item catalog.
-	zoneConfigPaths, err := filepath.Glob(filepath.Join(worldRoot, "rooms", "*", "zone-config.yaml"))
+	// 7b. Every zone directory under rooms/ has a zone-config.yaml that parses,
+	// declares non-nil Gathering, passes ZoneConfig.Validate(), and passes
+	// rooms.ValidateZoneConfigsGathering.
+	roomsRoot := filepath.Join(worldRoot, "rooms")
+	roomEntries, err := os.ReadDir(roomsRoot)
 	if err != nil {
-		t.Fatalf("globbing zone-config.yaml: %v", err)
+		t.Fatalf("reading rooms directory %s: %v", roomsRoot, err)
+	}
+	var zoneConfigPaths []string
+	for _, entry := range roomEntries {
+		if !entry.IsDir() {
+			continue
+		}
+		cfgPath := filepath.Join(roomsRoot, entry.Name(), "zone-config.yaml")
+		if _, statErr := os.Stat(cfgPath); statErr != nil {
+			t.Errorf("zone directory %s is missing zone-config.yaml: %v", entry.Name(), statErr)
+			continue
+		}
+		zoneConfigPaths = append(zoneConfigPaths, cfgPath)
 	}
 	slices.Sort(zoneConfigPaths)
 
+	type loadedZone struct {
+		dir string
+		zc  *rooms.ZoneConfig
+	}
+	loadedZones := make([]loadedZone, 0, len(zoneConfigPaths))
 	zones := make([]*rooms.ZoneConfig, 0, len(zoneConfigPaths))
 	for _, path := range zoneConfigPaths {
 		raw, readErr := os.ReadFile(path)
@@ -540,13 +581,17 @@ func TestZoneGatheringWorldGuard(t *testing.T) {
 		if unmarshalErr := yaml.Unmarshal(raw, &zc); unmarshalErr != nil {
 			t.Fatalf("unmarshaling %s: %v", path, unmarshalErr)
 		}
+		if zc.Gathering == nil {
+			t.Errorf("zone-config %s (%q) is missing required gathering: block", path, zc.Name)
+		}
 		if valErr := zc.Validate(); valErr != nil {
 			t.Errorf("zone-config %s failed Validate(): %v", path, valErr)
 		}
+		loadedZones = append(loadedZones, loadedZone{dir: filepath.Dir(path), zc: &zc})
 		zones = append(zones, &zc)
 	}
-	if len(zones) < 40 {
-		t.Fatalf("scanned only %d zone-config.yaml files, want >= 40", len(zones))
+	if len(zones) < 48 {
+		t.Fatalf("scanned only %d zone-config.yaml files, want >= 48", len(zones))
 	}
 
 	allSpecsSlice := make([]items.ItemSpec, 0, len(allSpecs))
@@ -557,8 +602,72 @@ func TestZoneGatheringWorldGuard(t *testing.T) {
 		t.Errorf("ValidateZoneConfigsGathering failed: %v", err)
 	}
 
-	// 7c. Every non-DropOnly item with MaterialTier >= 1 and at least one
-	// gatherable category has a non-empty ComponentTag.
+	// Project catalog once and compute 4-state reachability for every zone.
+	catalog := forager.ProjectCatalogSpecs(allSpecs)
+	reachableByZone := make(map[string]map[int]bool, len(loadedZones))
+	globalReachable := make(map[int]bool)
+	starterReachable := make(map[int]bool)
+
+	for _, lz := range loadedZones {
+		zc := lz.zc
+		if zc.Gathering == nil {
+			continue
+		}
+		cfg := forager.ProjectZoneGatherConfig(*zc.Gathering)
+		reach := forager.ReachableItemsForZone(cfg, catalog)
+		reachableByZone[zc.Name] = reach
+
+		if !zc.Gathering.Enabled {
+			if len(reach) > 0 {
+				t.Errorf("disabled zone %q unexpectedly reaches %d items", zc.Name, len(reach))
+			}
+			continue
+		}
+
+		t6Allow := make(map[string]bool, len(zc.Gathering.T6Allowlist))
+		for _, tag := range zc.Gathering.T6Allowlist {
+			t6Allow[tag] = true
+		}
+		for id := range reach {
+			globalReachable[id] = true
+			if zc.Gathering.MaxTier <= 2 {
+				starterReachable[id] = true
+			}
+			sp := allSpecs[id]
+			if sp == nil {
+				t.Errorf("zone %q reaches unknown item %d", zc.Name, id)
+				continue
+			}
+			// 7d. drop_only and T6 exclusivity across all 48 zones.
+			if sp.DropOnly {
+				t.Errorf("drop_only item %d (%q) is reachable in zone %q", id, sp.Name, zc.Name)
+			}
+			if sp.MaterialTier == items.MaterialTierUnique {
+				if zc.Gathering.MaxTier != items.MaterialTierUnique || !t6Allow[sp.ComponentTag] {
+					t.Errorf("T6 item %d (%q, tag=%q) is reachable in zone %q outside max_tier==6 t6_allowlist",
+						id, sp.Name, sp.ComponentTag, zc.Name)
+				}
+			}
+		}
+	}
+
+	// 7c. T1 starter reachability (40079, 40080, 40081, 40082 in max_tier <= 2 zones).
+	for _, starterID := range t1StarterMaterialIDs {
+		if !starterReachable[starterID] {
+			name := ""
+			if sp := allSpecs[starterID]; sp != nil {
+				name = sp.Name
+			}
+			t.Errorf("T1 starter material %d (%q) is not reachable in any max_tier <= 2 enabled zone", starterID, name)
+		}
+	}
+
+	// 7e. 100% gatherable T1-T6 reachability (all non-DropOnly items with
+	// MaterialTier >= 1 and >= 1 IsGatherableCategory, plus the 3 non-DropOnly T6 items).
+	requiredT6IDs := make(map[int]bool, len(regionalGatherableT6IDs))
+	for _, id := range regionalGatherableT6IDs {
+		requiredT6IDs[id] = true
+	}
 	for _, id := range sortedSpecIDs(allSpecs) {
 		sp := allSpecs[id]
 		if sp.DropOnly || sp.MaterialTier < 1 {
@@ -569,6 +678,120 @@ func TestZoneGatheringWorldGuard(t *testing.T) {
 			t.Errorf("gatherable material %d (%q, tier=%d, categories=%v) has empty component_tag",
 				sp.ItemId, sp.Name, sp.MaterialTier, sp.MaterialCategories)
 		}
+		if gatherable || requiredT6IDs[id] {
+			if !globalReachable[id] {
+				t.Errorf("gatherable material %d (%q, tier=%d, tag=%q, categories=%v) is not reachable in any enabled zone",
+					sp.ItemId, sp.Name, sp.MaterialTier, sp.ComponentTag, sp.MaterialCategories)
+			}
+		}
+	}
+
+	// 7f. Old-tech T5 isolation: all 7 tags only in Crash Site Interior,
+	// plus sparse surface crash-ridge debris (3 tags) on Eastern Highlands.
+	oldTechTags := []string{
+		"titanium-ore",
+		"raw-reactor-glass",
+		"raw-carbon-composite",
+		"ballistic-polymer-hide",
+		"aramid-filament",
+		"raw-coldlight-crystal",
+		"cryo-ration-concentrate",
+	}
+	oldTechSet := make(map[string]bool, len(oldTechTags))
+	for _, tag := range oldTechTags {
+		oldTechSet[tag] = true
+	}
+	easternHighlandsAllowedOldTech := map[string]bool{
+		"titanium-ore":          true,
+		"raw-reactor-glass":     true,
+		"raw-coldlight-crystal": true,
+	}
+
+	crashReachedTags := make(map[string]bool)
+	highlandsReachedTags := make(map[string]bool)
+	for _, lz := range loadedZones {
+		zc := lz.zc
+		for id := range reachableByZone[zc.Name] {
+			sp := allSpecs[id]
+			if sp == nil || !oldTechSet[sp.ComponentTag] {
+				continue
+			}
+			switch zc.Name {
+			case "Crash Site Interior":
+				crashReachedTags[sp.ComponentTag] = true
+			case "Eastern Highlands":
+				if !easternHighlandsAllowedOldTech[sp.ComponentTag] {
+					t.Errorf("interior-only old-tech tag %q (item %d %q) leaked into Eastern Highlands",
+						sp.ComponentTag, id, sp.Name)
+				}
+				highlandsReachedTags[sp.ComponentTag] = true
+			default:
+				t.Errorf("old-tech T5 tag %q (item %d %q) leaked into disallowed zone %q",
+					sp.ComponentTag, id, sp.Name, zc.Name)
+			}
+		}
+	}
+	for _, tag := range oldTechTags {
+		if !crashReachedTags[tag] {
+			t.Errorf("old-tech T5 tag %q is not reachable in Crash Site Interior", tag)
+		}
+	}
+	for tag := range easternHighlandsAllowedOldTech {
+		if !highlandsReachedTags[tag] {
+			t.Errorf("surface crash-ridge old-tech tag %q is not reachable in Eastern Highlands", tag)
+		}
+	}
+
+	// 7g. Enabled-zone biome sanity: every enabled zone has >= 1 room whose
+	// effective biome passes forager.ForageBiomeDifficulty(biome, AllowInterior).
+	type roomBiomeStub struct {
+		RoomId int    `yaml:"roomid"`
+		Biome  string `yaml:"biome"`
+	}
+	for _, lz := range loadedZones {
+		zc := lz.zc
+		if zc.Gathering == nil || !zc.Gathering.Enabled {
+			continue
+		}
+		roomFiles, globErr := filepath.Glob(filepath.Join(lz.dir, rooms.RoomFilePattern))
+		if globErr != nil {
+			t.Fatalf("globbing rooms in %s: %v", lz.dir, globErr)
+		}
+		hasForageableRoom := false
+		for _, rf := range roomFiles {
+			raw, readErr := os.ReadFile(rf)
+			if readErr != nil {
+				t.Fatalf("reading room %s: %v", rf, readErr)
+			}
+			var stub roomBiomeStub
+			if unmarshalErr := yaml.Unmarshal(raw, &stub); unmarshalErr != nil {
+				t.Fatalf("unmarshaling room %s: %v", rf, unmarshalErr)
+			}
+			if stub.RoomId == 0 {
+				continue
+			}
+			biome := stub.Biome
+			if biome == "" {
+				biome = zc.DefaultBiome
+			}
+			if _, ok := forager.ForageBiomeDifficulty(biome, zc.Gathering.AllowInterior); ok {
+				hasForageableRoom = true
+				break
+			}
+		}
+		if !hasForageableRoom {
+			t.Errorf("enabled zone %q (%s) has 0 rooms with a forageable biome (allow_interior=%v, defaultbiome=%q)",
+				zc.Name, lz.dir, zc.Gathering.AllowInterior, zc.DefaultBiome)
+		}
+	}
+
+	// 7h. Legacy quest-forage parity: Basalt-Iron Ore (40069) in Pothole Coulee
+	// and Lake-iron Nodule (40059) in Stillwater.
+	if !reachableByZone["Pothole Coulee"][40069] {
+		t.Errorf("quest-forage item 40069 (Basalt-Iron Ore) is not reachable in Pothole Coulee")
+	}
+	if !reachableByZone["Stillwater"][40059] {
+		t.Errorf("quest-forage item 40059 (Lake-iron Nodule) is not reachable in Stillwater")
 	}
 }
 
@@ -779,8 +1002,7 @@ func TestMaterialCatalog_CEM2LineupCompleteness(t *testing.T) {
 			}
 		}
 
-		regionalT6IDs := []int{40166, 40206, 40207}
-		for _, id := range regionalT6IDs {
+		for _, id := range regionalGatherableT6IDs {
 			sp := allSpecs[id]
 			if sp == nil {
 				t.Errorf("pinned regional T6 item %d not found in catalog", id)
