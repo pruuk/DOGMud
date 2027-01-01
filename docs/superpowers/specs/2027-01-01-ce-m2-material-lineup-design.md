@@ -116,7 +116,8 @@ Every new item uses `type: object`, `subtype: mundane`, `is_component: true`, `m
    - Utilitarian `fuel` stays T1 (`40020 Coal Dust`, `40139 Beeswax Votive Candle`) — fuel is a crafting catalyst rather than a stat-tiered progression track.
 
 8. **Cooking (`raw_meat` / `raw_produce` / `spice`, Specific — Cooking):**
-   - Fill T3–T5 gaps:
+   - Fill T2–T5 gaps:
+     - **T2:** NEW `Wild Berries` (`raw_produce`, `+dexterity`).
      - **T3:** NEW `Venison Haunch` (`raw_meat`, `+strength`), `Wild Truffle` (`raw_produce`, `+perception`), `Saffron Threads` (`spice`, `+charisma`).
      - **T4:** NEW `Dire-Beast Prime Cut` (`raw_meat`, `+vitality`, `+strength`), `Frost-Berry Cluster` (`raw_produce`, `+magical_mitigation`), `Fire-Pepper Pod` (`spice`, `+damage_mult_phys`).
      - **T5:** NEW `Apex-Beast Heart-Cut` (`raw_meat`, `+strength`, `+vitality`), `Chrysalis-Nectar Fruit` (`raw_produce`, Chrysalis, `+willpower`), `Cryo-Ration Concentrate` (`spice`, old-tech, `+dexterity`, `+vitality`).

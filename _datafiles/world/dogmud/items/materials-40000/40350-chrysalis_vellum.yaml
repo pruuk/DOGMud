@@ -9,7 +9,7 @@ subtype: mundane
 component_tag: chrysalis-vellum
 weight: 0.05
 value: 500
-rarity_tier: 10
+rarity_tier: 82
 is_component: true
 vendor_categories:
 - enchanting

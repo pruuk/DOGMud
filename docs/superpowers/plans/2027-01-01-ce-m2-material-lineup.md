@@ -40,7 +40,7 @@ All new items use strict `{itemid}-{ConvertForFilename(name)}.yaml` filenames (v
 | `40342–40350` | 3 | Herbs, Reagents, Essences & Parchments | 9 | `40046` (`night`), `40204` (`storm`) (Stage 1) |
 | `40351–40359` | 3 | Cooking (`raw_meat`, `raw_produce`, `spice`) | 9 | — |
 
-Total: **126 new items** (`40234–40359`) + **25 modified existing items** = **377 total** `materials-40000/` items, leaving `40360–40499` (140 IDs) free for future discipline components (`CE-6c..CE-11`).
+Total: **130 new items** (`40234–40363`, including `40360–40362` gem overflow and `40363 Wild Berries` for T2 `raw_produce`) + **25 modified existing items** = **381 total** `materials-40000/` items, leaving `40364–40499` (136 IDs) free for future discipline components (`CE-6c..CE-11`).
 
 ---
 

@@ -7,8 +7,8 @@ type: object
 subtype: mundane
 component_tag: seasoned-oak-plank
 weight: 0.1
-value: 10
-rarity_tier: 45
+value: 11
+rarity_tier: 40
 is_component: true
 vendor_categories:
 - blacksmithing

@@ -9,7 +9,7 @@ subtype: mundane
 component_tag: chrysalis-silk-cloth
 weight: 0.1
 value: 520
-rarity_tier: 10
+rarity_tier: 82
 is_component: true
 vendor_categories:
 - tailoring

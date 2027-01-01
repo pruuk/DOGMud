@@ -8,7 +8,7 @@ subtype: mundane
 component_tag: diamond-dust-hone
 weight: 0.2
 value: 500
-rarity_tier: 80
+rarity_tier: 82
 is_component: true
 vendor_categories:
 - blacksmithing

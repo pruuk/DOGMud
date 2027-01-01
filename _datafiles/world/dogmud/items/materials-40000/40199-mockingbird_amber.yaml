@@ -20,7 +20,6 @@ value: 520
 rarity_tier: 82
 is_component: true
 material_tier: 5
-refines_to: 40170
 material_categories:
 - raw_gem
 stat_biases:

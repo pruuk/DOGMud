@@ -8,7 +8,7 @@ subtype: mundane
 component_tag: chrysalis-heart-geode
 weight: 0.2
 value: 520
-rarity_tier: 80
+rarity_tier: 82
 is_component: true
 vendor_categories:
 - jewelcrafting

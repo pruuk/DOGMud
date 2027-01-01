@@ -580,25 +580,13 @@ func TestMaterialCatalog_CEM2LineupCompleteness(t *testing.T) {
 	allIDs := sortedSpecIDs(allSpecs)
 	matIDs := sortedSpecIDs(matSpecs)
 
-	// 8a. Every tiered gatherable category (all IsGatherableCategory except
-	// utilitarian fuel) has >= 1 unconditional, non-DropOnly item at T1..T5.
+	// 8a. Every tiered gatherable category (all items.GatherableCategories()
+	// except utilitarian fuel) has >= 1 unconditional, non-DropOnly item at T1..T5.
 	t.Run("GatherableT1ToT5", func(t *testing.T) {
-		tieredGatherableCategories := []string{
-			"raw_ore",
-			"raw_stone",
-			"whetstone",
-			"raw_wood",
-			"raw_hide",
-			"raw_fiber",
-			"raw_gem",
-			"raw_herb",
-			"raw_reagent",
-			"raw_essence",
-			"raw_meat",
-			"raw_produce",
-			"spice",
-		}
-		for _, cat := range tieredGatherableCategories {
+		for _, cat := range items.GatherableCategories() {
+			if cat == "fuel" {
+				continue
+			}
 			for tier := 1; tier <= 5; tier++ {
 				found := false
 				for _, id := range allIDs {
@@ -656,8 +644,10 @@ func TestMaterialCatalog_CEM2LineupCompleteness(t *testing.T) {
 		}
 	})
 
-	// 8c. Every T1-T5 raw item in the 6 refinable raw categories declares a
-	// valid refines_to target in the matching refined category and tier.
+	// 8c. Every T1-T5 raw item in the 6 refinable raw categories (excluding
+	// pre-existing temple/capstone specialty items used raw as-is) declares a
+	// valid refines_to target in the matching refined category and tier with
+	// non-decreasing gold value.
 	t.Run("RefinesToChains", func(t *testing.T) {
 		rawToRefined := map[string]string{
 			"raw_ore":   "refined_metal",
@@ -667,9 +657,16 @@ func TestMaterialCatalog_CEM2LineupCompleteness(t *testing.T) {
 			"raw_fiber": "woven_cloth",
 			"raw_gem":   "cut_gem",
 		}
+		// Pre-existing specialty raw items used directly as temple offerings or
+		// named capstone assembly ingredients (not generic refinable raw stock).
+		nonRefinableSpecialty := map[int]bool{
+			40140: true, // A River-Reed Wreath (Confluence temple offering)
+			40199: true, // Mockingbird Amber (Aegis of Mockery capstone ingredient)
+			40201: true, // Bloom-Saturated Geode (Seething Prism capstone ingredient)
+		}
 		for _, id := range allIDs {
 			sp := allSpecs[id]
-			if sp.MaterialTier < 1 || sp.MaterialTier > 5 {
+			if sp.MaterialTier < 1 || sp.MaterialTier > 5 || nonRefinableSpecialty[sp.ItemId] {
 				continue
 			}
 			for _, cat := range sp.MaterialCategories {
@@ -695,6 +692,10 @@ func TestMaterialCatalog_CEM2LineupCompleteness(t *testing.T) {
 				if target.MaterialTier != sp.MaterialTier {
 					t.Errorf("T%d %s item %d (%q) refines_to %d (%q) has tier %d, want %d",
 						sp.MaterialTier, cat, sp.ItemId, sp.Name, target.ItemId, target.Name, target.MaterialTier, sp.MaterialTier)
+				}
+				if target.Value < sp.Value {
+					t.Errorf("T%d %s item %d (%q, %dg) refines_to %d (%q, %dg) loses gold value on refine",
+						sp.MaterialTier, cat, sp.ItemId, sp.Name, sp.Value, target.ItemId, target.Name, target.Value)
 				}
 			}
 		}
