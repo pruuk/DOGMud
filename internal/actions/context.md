@@ -1984,24 +1984,22 @@ Single forage attempt in the current room's biome. Gated by biome availability,
 optional zone gathering enablement, and shared cooldown.
 
 **Mechanics:**
-- **Biome check:** `ForageableBiome(room)` checks `forager.ForageBiomeDifficulty`
-  (passing `zc.Gathering.AllowInterior`) when `zc.Gathering != nil` (returning
-  `false` when disabled), and falls back to `forager.ForageYields` for
-  unconfigured (`Gathering == nil`) zones until CE-M3 PR 2 configures all 48
-  zones (deleted in CE-M3 PR 3); the touch deck's Forage button reads
-  the same function (plan 3a-2 B19). Returns `Reason: "wrong biome"` otherwise.
-- **Zone gathering gate (CE-M1):** Reads `rooms.GetZoneConfig(room.Zone)`. If
-  `Gathering != nil && !Gathering.Enabled`, sends the player refusal and returns
-  `Reason: "zone gathering disabled"` BEFORE consuming the `"forage"` cooldown.
+- **Zone gathering gate (CE-M1 / CE-M3):** Reads `rooms.GetZoneConfig(room.Zone)`.
+  Requires `zc != nil && zc.Gathering != nil && zc.Gathering.Enabled`; otherwise
+  sends the player refusal and returns `Reason: "zone gathering disabled"`
+  BEFORE consuming the `"forage"` cooldown.
+- **Biome check:** `ForageableBiome(room)` returns `false` when
+  `zc == nil || zc.Gathering == nil || !zc.Gathering.Enabled`, and otherwise
+  checks `forager.ForageBiomeDifficulty(biome, zc.Gathering.AllowInterior)`;
+  the touch deck's Forage button reads the same function (plan 3a-2 B19).
+  Returns `Reason: "wrong biome"` otherwise.
 - **Cooldown:** Shares the `forage` key (6 rounds).
-- **Zone-configured vs. legacy pool:** When `Gathering != nil`, projects
-  `buildZoneGatherInput` (`forager.ZoneGatherInput` from `ZoneGatheringConfig`
-  including `AllowInterior`, `forager.ProjectCatalogSpecs(items.GetAllItemSpecsMap())`,
-  and balance weights `GatherTierRarityBase`, `GatherSharedMaterialWeight`,
+- **Zone-configured pool:** Projects `buildZoneGatherInput`
+  (`forager.ZoneGatherInput` from `ZoneGatheringConfig` including `AllowInterior`,
+  `forager.ProjectCatalogSpecs(items.GetAllItemSpecsMap())`, and balance weights
+  `GatherTierRarityBase`, `GatherSharedMaterialWeight`,
   `GatherSpecificMaterialWeight`) plus `Zone` and `Weather` uniformly for both
-  players and NPCs. When `Gathering == nil`, preserves legacy `ForageYields`
-  fallback with `Zone`/`Weather` gated on `actor.IsPlayer()` and sets
-  `DropOnlyFilter` to exclude `DropOnly: true` items.
+  players and NPCs.
 - **Item discovery:** On success, creates the rolled item, stamps CE-3
   `MaterialQuality` when `MaterialTier > 0`, and acquires it via
   `acquire.AcquireOrDrop`.

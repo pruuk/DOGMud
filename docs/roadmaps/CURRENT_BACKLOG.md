@@ -50,8 +50,7 @@ Source: [Crafting & Economy Unification Roadmap](CRAFTING_ECONOMY_UNIFICATION_RO
 All-Disciplines Material Lineup & Zone Gathering (`CE-M1` #1149, `CE-M2` #1150, `CE-M3` #1151),
 Crafting Engine (`CE-6b` #1152), per-discipline reworks (`CE-6c` #1132 Blacksmithing through `CE-11` #1137 Enchanting),
 final cross-discipline parity & Monte Carlo economy simulation (`CE-12` #1138), and Admin Dashboard Zone Gathering table (`CE-13` #1153).
-- Shipped: **CE-1 (#1127, PR #1140)**, **CE-2 (#1128, PR #1141)**, **CE-3 (#1129, PRs #1143 & #1144)**, **CE-4 (#1130, PR #1145)**, **CE-5 (#1131, PR #1146)**, **CE-M1 (#1149, PR #1154)**, **CE-M2 (#1150, PR #1155)**, **CE-M3 PR 1 (#1151, PR #1157)**.
-- In progress: **CE-M3 (#1151) — World zone distribution, worldbuilding guide & legacy ForageYields removal** (PR 2 48-zone distribution, worldbuilding guide & guards in progress; PR 3 legacy `ForageYields` removal pending).
+- Shipped: **CE-1 (#1127, PR #1140)**, **CE-2 (#1128, PR #1141)**, **CE-3 (#1129, PRs #1143 & #1144)**, **CE-4 (#1130, PR #1145)**, **CE-5 (#1131, PR #1146)**, **CE-M1 (#1149, PR #1154)**, **CE-M2 (#1150, PR #1155)**, **CE-M3 (#1151 — PR 1 #1157, PR 2 #1158, PR 3 legacy `ForageYields` retirement)**.
 - Next: **CE-6b (#1152) — Material targeting & NPC shop MaterialCategory support** -> **CE-6c (#1132) — Blacksmithing rework & Pothole Coulee questline**.
 
 ## Queued Arcs

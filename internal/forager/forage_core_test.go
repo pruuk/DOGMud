@@ -1,24 +1,82 @@
 package forager
 
-import "slices"
-
 import "testing"
 
+func testForestZoneGather() *ZoneGatherInput {
+	return &ZoneGatherInput{
+		Config: ZoneGatherConfig{
+			Enabled:    true,
+			MaxTier:    2,
+			Categories: []string{"raw_herb", "raw_wood"},
+		},
+		Catalog: []GatherCandidateSpec{
+			{ItemId: 40004, ComponentTag: "healers-root", MaterialTier: 1, MaterialCategories: []string{"raw_herb"}},
+			{ItemId: 40082, ComponentTag: "rough-timber", MaterialTier: 1, MaterialCategories: []string{"raw_wood"}},
+			{ItemId: 40046, ComponentTag: "moonpetal", MaterialTier: 2, MaterialCategories: []string{"raw_herb"}, GatherCondition: "night"},
+		},
+		RarityBase:     3.0,
+		SharedWeight:   2.0,
+		SpecificWeight: 1.0,
+	}
+}
+
+func TestForageCore_UnconfiguredWhenZoneGatherNilOrDisabled(t *testing.T) {
+	t.Run("nil ZoneGather returns Unconfigured: true", func(t *testing.T) {
+		r := ForageCore(ForageAttempt{Biome: "forest", SearchScore: 1000})
+		if !r.Unconfigured {
+			t.Errorf("expected Unconfigured=true when ZoneGather is nil, got %+v", r)
+		}
+		if r.Found || r.ItemId != 0 {
+			t.Errorf("expected Found=false ItemId=0 when Unconfigured, got %+v", r)
+		}
+	})
+
+	t.Run("disabled ZoneGather returns Unconfigured: true", func(t *testing.T) {
+		zg := testForestZoneGather()
+		zg.Config.Enabled = false
+		r := ForageCore(ForageAttempt{Biome: "forest", SearchScore: 1000, ZoneGather: zg})
+		if !r.Unconfigured {
+			t.Errorf("expected Unconfigured=true when ZoneGather.Config.Enabled is false, got %+v", r)
+		}
+		if r.Found || r.ItemId != 0 {
+			t.Errorf("expected Found=false ItemId=0 when disabled, got %+v", r)
+		}
+	})
+
+	t.Run("normal RNG miss returns Unconfigured: false and Found: false", func(t *testing.T) {
+		zg := testForestZoneGather()
+		for range 50 {
+			r := ForageCore(ForageAttempt{Biome: "forest", SearchScore: 1, ZoneGather: zg})
+			if r.Unconfigured {
+				t.Fatalf("expected Unconfigured=false on normal RNG miss, got %+v", r)
+			}
+			if r.Found {
+				t.Fatalf("expected miss at SearchScore=1, got Found=true ItemId=%d", r.ItemId)
+			}
+		}
+	})
+}
+
 func TestForageCore_UnknownBiomeReturnsEmpty(t *testing.T) {
-	r := ForageCore(ForageAttempt{Biome: "nonexistent", SearchScore: 1000})
-	if r.Found {
-		t.Error("expected unknown biome to return Found=false")
+	r := ForageCore(ForageAttempt{
+		Biome:       "nonexistent",
+		SearchScore: 1000,
+		ZoneGather:  testForestZoneGather(),
+	})
+	if r.Found || r.Unconfigured {
+		t.Errorf("expected unknown biome to return Found=false Unconfigured=false, got %+v", r)
 	}
 	if r.ItemId != 0 {
-		t.Errorf("expected ItemId=0 for empty biome, got %d", r.ItemId)
+		t.Errorf("expected ItemId=0 for unknown biome, got %d", r.ItemId)
 	}
 }
 
 func TestForageCore_HighScoreFinds(t *testing.T) {
 	// Score 1000 vs forest difficulty 120 — should always find.
+	zg := testForestZoneGather()
 	found := false
 	for i := 0; i < 50 && !found; i++ {
-		r := ForageCore(ForageAttempt{Biome: "forest", SearchScore: 1000})
+		r := ForageCore(ForageAttempt{Biome: "forest", SearchScore: 1000, ZoneGather: zg})
 		if r.Found {
 			found = true
 			if r.ItemId == 0 {
@@ -33,71 +91,26 @@ func TestForageCore_HighScoreFinds(t *testing.T) {
 
 func TestForageCore_LowScoreMisses(t *testing.T) {
 	// Score 1 vs any biome difficulty (110+) — should always miss.
+	zg := testForestZoneGather()
 	for range 50 {
-		r := ForageCore(ForageAttempt{Biome: "forest", SearchScore: 1})
-		if r.Found {
-			t.Errorf("expected miss at SearchScore=1, got Found=true ItemId=%d", r.ItemId)
+		r := ForageCore(ForageAttempt{Biome: "forest", SearchScore: 1, ZoneGather: zg})
+		if r.Found || r.Unconfigured {
+			t.Errorf("expected clean miss at SearchScore=1, got %+v", r)
 		}
-	}
-}
-
-func TestForageYields_ForestHasCookingFlora(t *testing.T) {
-	forest := ForageYields["forest"]
-	has := func(id int) bool {
-		return slices.Contains(forest, id)
-	}
-	if !has(40063) {
-		t.Error("forest forage should include shadowcap (40063)")
-	}
-	if !has(40066) {
-		t.Error("forest forage should include blood-moss (40066)")
-	}
-}
-
-func TestForageYields_WaterHasRiverForageables(t *testing.T) {
-	water := ForageYields["water"]
-	has := func(id int) bool {
-		return slices.Contains(water, id)
-	}
-	if !has(40123) {
-		t.Error("water forage should include watercress (40123)")
-	}
-	if !has(40124) {
-		t.Error("water forage should include freshwater mussels (40124)")
-	}
-}
-
-func TestForageYields_FarmlandHasWheatCountryForageables(t *testing.T) {
-	has := func(list []int, id int) bool {
-		return slices.Contains(list, id)
-	}
-	farmland := ForageYields["farmland"]
-	if !has(farmland, 40150) {
-		t.Error("farmland forage should include wild plums (40150)")
-	}
-	if !has(farmland, 40151) {
-		t.Error("farmland forage should include gleaned grain (40151)")
-	}
-	land := ForageYields["land"]
-	if !has(land, 40151) {
-		t.Error("dry land forage should include gleaned grain (40151)")
 	}
 }
 
 func TestForageCore_NightYieldsAppendedForForestAtNight(t *testing.T) {
-	// At night, moonpetal (40046) is added to forest yields.
-	// We can't deterministically force a moonpetal, but we can confirm
-	// no out-of-table items appear and many runs eventually hit moonpetal.
+	// At night, night-gated moonpetal (40046) enters the zone pool.
+	zg := testForestZoneGather()
 	moonpetalSeen := false
 	for range 200 {
-		r := ForageCore(ForageAttempt{Biome: "forest", SearchScore: 1000, AtNight: true})
+		r := ForageCore(ForageAttempt{Biome: "forest", SearchScore: 1000, AtNight: true, ZoneGather: zg})
 		if !r.Found {
 			continue
 		}
-		// Acceptable IDs: forest day (40004, 40005, 40049, 40067 pine pitch,
-		// 40063 shadowcap, 40066 blood-moss, 40082 rough timber) + night (40046)
 		switch r.ItemId {
-		case 40004, 40005, 40049, 40067, 40063, 40066, 40082:
+		case 40004, 40082:
 			// ok
 		case 40046:
 			moonpetalSeen = true
@@ -111,7 +124,7 @@ func TestForageCore_NightYieldsAppendedForForestAtNight(t *testing.T) {
 }
 
 func TestForageCore_PopulatesContestResultOnSuccess(t *testing.T) {
-	r := ForageCore(ForageAttempt{Biome: "forest", SearchScore: 1000})
+	r := ForageCore(ForageAttempt{Biome: "forest", SearchScore: 1000, ZoneGather: testForestZoneGather()})
 	if !r.Found {
 		t.Fatal("expected Found=true at SearchScore=1000 vs forest difficulty 120")
 	}
@@ -123,17 +136,5 @@ func TestForageCore_PopulatesContestResultOnSuccess(t *testing.T) {
 	}
 	if r.ContestResult.AttackRoll.StdDev <= 0 {
 		t.Errorf("expected ContestResult.AttackRoll.StdDev > 0 when Found=true, got %v", r.ContestResult.AttackRoll.StdDev)
-	}
-}
-
-func TestForageYields_T1RawMaterialsReachable(t *testing.T) {
-	if !slices.Contains(ForageYields["mountains"], 40079) || !slices.Contains(ForageYields["cave"], 40079) {
-		t.Error("mountains and cave forage pools should include iron ore (40079)")
-	}
-	if !slices.Contains(ForageYields["farmland"], 40081) || !slices.Contains(ForageYields["land"], 40081) {
-		t.Error("farmland and land forage pools should include raw flax (40081)")
-	}
-	if !slices.Contains(ForageYields["forest"], 40082) || !slices.Contains(ForageYields["land"], 40082) {
-		t.Error("forest and land forage pools should include rough timber (40082)")
 	}
 }

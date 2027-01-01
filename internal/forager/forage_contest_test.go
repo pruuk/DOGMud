@@ -5,9 +5,10 @@ import "testing"
 // forageFindRate reports the fraction of `trials` attempts that found anything.
 // ForageCore is pure, so this needs no fixture beyond the attempt itself.
 func forageFindRate(score float64, trials int) float64 {
+	zg := testForestZoneGather()
 	found := 0
 	for range trials {
-		if ForageCore(ForageAttempt{Biome: "land", SearchScore: score}).Found {
+		if ForageCore(ForageAttempt{Biome: "land", SearchScore: score, ZoneGather: zg}).Found {
 			found++
 		}
 	}
@@ -54,7 +55,7 @@ func TestForageCompressesAtTheTop(t *testing.T) {
 // conversion must not disturb: an unknown biome and an empty pool both return
 // before any roll happens, so they cannot be affected by the contest at all.
 func TestForageUnknownBiomeStillFindsNothing(t *testing.T) {
-	if ForageCore(ForageAttempt{Biome: "not-a-biome", SearchScore: 10000}).Found {
+	if ForageCore(ForageAttempt{Biome: "not-a-biome", SearchScore: 10000, ZoneGather: testForestZoneGather()}).Found {
 		t.Fatal("an unknown biome must find nothing regardless of score")
 	}
 }

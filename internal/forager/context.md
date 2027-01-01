@@ -21,13 +21,11 @@ only pure state logic and I/O.
 - **forage_core.go**: `ForageDifficulty` (15 outdoor/dungeon/endgame biomes) +
   `ForageBiomeDifficulty(biome, allowInterior)` (single biome/interior
   difficulty authority, permitting `"interior"` at difficulty `140` iff
-  `allowInterior == true`) + legacy `ForageYields` / `NightForageYields` /
-  `ZoneForageYields` / `StormForageYields` tables; `ForageAttempt` (with
-  optional `ZoneGather *ZoneGatherInput` and legacy `DropOnlyFilter`);
+  `allowInterior == true`); `ForageAttempt` (requiring `ZoneGather *ZoneGatherInput`);
   `ForageResult` (including `ContestResult` on `Found == true` for CE-3 quality
-  rolling); `ForageCore` pure roll logic shared by player and NPC forage
-  commands (uses the zone-configured engine when `ZoneGather != nil`, otherwise
-  falls back to legacy `ForageYields` filtered by `DropOnlyFilter`).
+  rolling, and `Unconfigured` when `ZoneGather` is `nil` or disabled);
+  `ForageCore` pure roll logic shared by player and NPC forage commands (rolls
+  exclusively through `BuildZoneGatherPool` + `RollZoneGatherLive`).
 - **zone_gathering.go**: Pure, data-driven zone gathering engine (CE-M1/CE-M3)
   with zero `internal/rooms`/`internal/configs` imports and zero global registry
   reads. Plain value structs `ZoneGatherConfig` (including `AllowInterior`),

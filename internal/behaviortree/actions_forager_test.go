@@ -303,11 +303,12 @@ func TestTickForagerRecalling_DumpsSurplusIntoLockbox(t *testing.T) {
 	// Mob 371 = Tova (Marsh forager). Sanctuary room = 4198.
 	mob := buildForagerMob(t, 8210, 371, sanctuaryRoom, 100, 100)
 
-	// Stash two items directly into the satchel (Items slice, bypassing
-	// carry-capacity routing so the test is weight-agnostic).
+	// Stash two bucketed items directly into the satchel. Use item literals
+	// because standalone tests don't load spec data files (items.New returns
+	// ItemId=0 without loaded specs).
 	mob.Character.Items = append(mob.Character.Items,
-		items.New(40021),
-		items.New(40021),
+		items.Item{ItemId: 40021},
+		items.Item{ItemId: 40021},
 	)
 
 	p := forager.ProfileFor(371)
@@ -668,7 +669,7 @@ func TestTryStoreExcess_NoItems(t *testing.T) {
 func TestTryStoreExcess_NotInChestRoom_IssuesPathto(t *testing.T) {
 	const chestRoom = 9999
 	mob := buildForagerMob(t, 8252, 371, 4177 /* not chestRoom */, 100, 100)
-	mob.Character.Items = append(mob.Character.Items, items.New(40021))
+	mob.Character.Items = append(mob.Character.Items, items.Item{ItemId: 40021})
 
 	ctx := &EvalContext{InstanceId: mob.InstanceId}
 	res := actTryStoreExcess(map[string]any{"chest_room": chestRoom}, ctx)
@@ -738,7 +739,7 @@ func TestTryStoreExcess_InChestRoom_Locked_IssuesUnlock(t *testing.T) {
 	defer cleanRooms()
 
 	mob := buildForagerMob(t, 8254, 371, chestRoom, 100, 100)
-	mob.Character.Items = append(mob.Character.Items, items.New(40021))
+	mob.Character.Items = append(mob.Character.Items, items.Item{ItemId: 40021})
 
 	ctx := &EvalContext{InstanceId: mob.InstanceId}
 	res := actTryStoreExcess(map[string]any{"chest_room": chestRoom}, ctx)
@@ -771,8 +772,8 @@ func TestTryStoreExcess_InChestRoom_Unlocked_IssuesPutAndLock(t *testing.T) {
 
 	mob := buildForagerMob(t, 8255, 371, chestRoom, 100, 100)
 	mob.Character.Items = append(mob.Character.Items,
-		items.New(40021),
-		items.New(40021),
+		items.Item{ItemId: 40021},
+		items.Item{ItemId: 40021},
 	)
 
 	ctx := &EvalContext{InstanceId: mob.InstanceId}
@@ -1074,5 +1075,143 @@ func TestActForagerCheckThresholds_NilMobStateReturnsFailure(t *testing.T) {
 
 	if res != Failure {
 		t.Errorf("expected Failure for nil MobState, got %v", res)
+	}
+}
+
+// TestTickForagerRecalling_EvictsUnsellableAndT6WithoutFillingLockbox verifies
+// that unbucketed items (economy.BucketFor == "") and T6 Unique items
+// (MaterialTier == items.MaterialTierUnique) are evicted from the forager's
+// satchel at sanctuary recall without being placed into the lockbox, while
+// bucketed T1-T5 surplus still deposits into the lockbox as before.
+func TestTickForagerRecalling_EvictsUnsellableAndT6WithoutFillingLockbox(t *testing.T) {
+	const (
+		sanctuaryRoom = 4198
+		bucketedT1ID  = 40021 // in "thornwall" bucket
+		bucketedT6ID  = 40022 // in "thornwall" bucket, seeded as MaterialTierUnique
+		unbucketedID  = 999501
+	)
+
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		bucketedT1ID: {
+			ItemId:       bucketedT1ID,
+			Name:         "Copper Wire",
+			Type:         items.Object,
+			Subtype:      items.Mundane,
+			MaterialTier: 1,
+		},
+		bucketedT6ID: {
+			ItemId:       bucketedT6ID,
+			Name:         "Synthetic T6 Relic",
+			Type:         items.Object,
+			Subtype:      items.Mundane,
+			MaterialTier: items.MaterialTierUnique,
+		},
+		unbucketedID: {
+			ItemId:       unbucketedID,
+			Name:         "Unbucketed Material",
+			Type:         items.Object,
+			Subtype:      items.Mundane,
+			MaterialTier: 3,
+		},
+	})
+	defer cleanupItems()
+
+	testRoom := &rooms.Room{
+		RoomId: sanctuaryRoom,
+		Zone:   "stillwater",
+		Title:  "Stillwater Temple Sanctuary",
+		Exits:  map[string]exit.RoomExit{},
+		Containers: map[string]rooms.Container{
+			"lockbox": {
+				Lock: gamelock.Lock{
+					Difficulty:   3,
+					RotationSeed: 1,
+				},
+			},
+		},
+	}
+	cleanRooms := rooms.SeedRoomsForTest(
+		map[int]*rooms.Room{sanctuaryRoom: testRoom},
+		map[string]*rooms.ZoneConfig{},
+	)
+	defer cleanRooms()
+
+	mob := buildForagerMob(t, 8270, 371, sanctuaryRoom, 100, 100)
+	mob.Character.Items = append(mob.Character.Items,
+		items.New(bucketedT1ID),
+		items.New(bucketedT6ID),
+		items.New(unbucketedID),
+	)
+
+	p := forager.ProfileFor(371)
+	if p == nil {
+		t.Fatal("no forager profile for mob 371")
+	}
+
+	bstate := NewBehaviorState()
+	bstate.Set(keyForagerState, forager.StateRecalling.Name())
+	ctx := &EvalContext{
+		InstanceId: 8270,
+		RoomId:     sanctuaryRoom,
+		MobState:   bstate,
+	}
+
+	if res := tickForagerRecalling(p, mob, ctx); res != Success {
+		t.Fatalf("tickForagerRecalling = %v, want Success", res)
+	}
+
+	if len(mob.Character.Items) != 0 {
+		t.Errorf("satchel after recall = %d items, want 0 (all items either dumped or evicted)", len(mob.Character.Items))
+	}
+
+	box := rooms.LoadRoom(sanctuaryRoom).Containers["lockbox"]
+	if len(box.Items) != 1 {
+		t.Fatalf("lockbox after recall = %d items, want 1 (only bucketed T1-T5 item): %+v", len(box.Items), box.Items)
+	}
+	if box.Items[0].ItemId != bucketedT1ID {
+		t.Errorf("lockbox item = %d, want %d", box.Items[0].ItemId, bucketedT1ID)
+	}
+	if box.Lock.RotationSeed <= 1 {
+		t.Errorf("lockbox RotationSeed = %d, want > 1 (bumped on dump)", box.Lock.RotationSeed)
+	}
+}
+
+// TestTickForagerStoring_SkipsWhenOnlyUnsellableItems verifies that
+// tickForagerStoring transitions directly to StateRecalling (without waiting
+// for the storing watchdog) when only unbucketed/T6 items remain in the satchel.
+func TestTickForagerStoring_SkipsWhenOnlyUnsellableItems(t *testing.T) {
+	const (
+		chestRoom    = 4198
+		unbucketedID = 999502
+	)
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		unbucketedID: {
+			ItemId:       unbucketedID,
+			Name:         "Unbucketed Material",
+			Type:         items.Object,
+			Subtype:      items.Mundane,
+			MaterialTier: 2,
+		},
+	})
+	defer cleanupItems()
+
+	mob := buildForagerMob(t, 8271, 371, 4177, 100, 100)
+	mob.StorageChestRoom = chestRoom
+	mob.Character.Items = append(mob.Character.Items, items.New(unbucketedID))
+
+	p := forager.ProfileFor(371)
+	bstate := NewBehaviorState()
+	bstate.Set(keyForagerState, forager.StateStoring.Name())
+
+	res := tickForagerStoring(p, mob, &EvalContext{
+		InstanceId: 8271,
+		RoomId:     4177,
+		MobState:   bstate,
+	})
+	if res != Success {
+		t.Fatalf("tickForagerStoring = %v, want Success", res)
+	}
+	if got := bstate.GetString(keyForagerState); got != forager.StateRecalling.Name() {
+		t.Errorf("forager_state = %q, want %q", got, forager.StateRecalling.Name())
 	}
 }
