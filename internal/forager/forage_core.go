@@ -57,7 +57,6 @@ type ForageAttempt struct {
 	Biome       string
 	SearchScore float64 // perception + skill multiplier, times the forager's sight ramp, applied in actions.Forage
 	AtNight     bool
-	Zone        string
 	Weather     string
 	ZoneGather  *ZoneGatherInput
 }
@@ -78,11 +77,11 @@ type ForageResult struct {
 // handles cooldowns, item creation, inventory storage, and any
 // quest-engine notifications.
 //
-// Returns Unconfigured=true if ZoneGather is nil or disabled. Returns
-// Found=false (and ItemId=0, Unconfigured=false) if the biome is unknown,
-// the zone gathering pool is empty, or the roll missed difficulty.
+// Returns Unconfigured=true if ZoneGather is nil, disabled, or has MaxTier<=0.
+// Returns Found=false (and ItemId=0, Unconfigured=false) if the biome is
+// unknown, the zone gathering pool is empty, or the roll missed difficulty.
 func ForageCore(a ForageAttempt) ForageResult {
-	if a.ZoneGather == nil || !a.ZoneGather.Config.Enabled {
+	if a.ZoneGather == nil || !a.ZoneGather.Config.Enabled || a.ZoneGather.Config.MaxTier <= 0 {
 		return ForageResult{Unconfigured: true}
 	}
 	difficulty, ok := ForageBiomeDifficulty(a.Biome, a.ZoneGather.Config.AllowInterior)
@@ -91,9 +90,6 @@ func ForageCore(a ForageAttempt) ForageResult {
 	}
 	if difficulty == 0 {
 		difficulty = 130
-	}
-	if a.ZoneGather.Config.MaxTier <= 0 {
-		return ForageResult{}
 	}
 
 	// U10b-1b Phase A: a static-difficulty check, resolved on the contest core.

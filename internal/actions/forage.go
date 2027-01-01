@@ -59,7 +59,7 @@ func Forage(actor Actor, opts ForageOptions) ForageResult {
 	}
 
 	zc := rooms.GetZoneConfig(room.Zone)
-	if zc == nil || zc.Gathering == nil || !zc.Gathering.Enabled {
+	if zc == nil || zc.Gathering == nil || !zc.Gathering.Enabled || zc.Gathering.MaxTier <= 0 {
 		if actor.IsPlayer() {
 			actor.SendText(messaging.CategoryRefusal,
 				`There is nothing here worth foraging.`)
@@ -117,12 +117,19 @@ func Forage(actor Actor, opts ForageOptions) ForageResult {
 		// Zone-configured gathering (CE-M1/CE-M3): applies uniformly to both
 		// players and NPC foragers; safety is governed by the zone's max_tier
 		// and t6_allowlist rather than a separate NPC cap.
-		Zone:       room.Zone,
 		Weather:    currentWeatherType(room.Zone),
 		ZoneGather: buildZoneGatherInput(zc.Gathering),
 	}
 
 	coreResult := forageCoreFn(attempt)
+	if coreResult.Unconfigured {
+		if actor.IsPlayer() {
+			actor.SendText(messaging.CategoryRefusal,
+				`There is nothing here worth foraging.`)
+		}
+		result.Reason = "zone gathering disabled"
+		return result
+	}
 
 	result.RollHappened = true
 
@@ -228,7 +235,7 @@ func ForageableBiome(room *rooms.Room) bool {
 		return false
 	}
 	zc := rooms.GetZoneConfig(room.Zone)
-	if zc == nil || zc.Gathering == nil || !zc.Gathering.Enabled {
+	if zc == nil || zc.Gathering == nil || !zc.Gathering.Enabled || zc.Gathering.MaxTier <= 0 {
 		return false
 	}
 	_, ok := forager.ForageBiomeDifficulty(room.GetBiome().BiomeId, zc.Gathering.AllowInterior)

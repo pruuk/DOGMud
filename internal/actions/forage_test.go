@@ -530,9 +530,6 @@ func TestForage_ZoneGatheringUnifiedPlayerAndMob(t *testing.T) {
 
 			_ = Forage(actor, ForageOptions{})
 
-			if captured.Zone != zone {
-				t.Errorf("Zone = %q, want %q", captured.Zone, zone)
-			}
 			if captured.Weather != "storm" {
 				t.Errorf("Weather = %q, want %q", captured.Weather, "storm")
 			}

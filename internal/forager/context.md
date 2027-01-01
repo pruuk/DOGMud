@@ -3,7 +3,8 @@
 ## Overview
 
 The `internal/forager` package implements the forager NPC state machine,
-its territory/profile registry, yield-table data, throughput tracking, and
+its territory/profile registry, zone-configured gathering engine, throughput
+tracking, and
 the two supply-chain entry points: `SellToVendor` (live delivery) and
 `BackfillVendorFromChests` (overnight drain of lockbox overflow into vendor
 gaps). The behavior-tree action `forager_step`
@@ -215,7 +216,7 @@ time; once fill drops to ≤ `ChestBackpressureResumePct`, the forager resumes.
 - **`internal/hooks/`**: Shop restock hook calls `BackfillVendorFromChests`
   during each restock tick.
 - **`internal/actions/forage.go`**: `Forage` action uses `forage_core.go`
-  yield/difficulty tables.
+  biome difficulty and `zone_gathering.go` pool/roll logic.
 
 ### Dependencies
 - **`internal/shops`**: `GetShopInventory`, `SaveShop`, `StockEntry`.
@@ -235,7 +236,8 @@ time; once fill drops to ≤ `ChestBackpressureResumePct`, the forager resumes.
 - **forage_core_test.go**, **zone_gathering_test.go**, **state_test.go**,
   **territory_test.go**, **throughput_test.go**: Unit coverage for the other
   sub-systems (including geometric tier math, pool building, leans, `DropOnly`,
-  boundary rolls, Monte Carlo ratios, and `ForageCore` zone/legacy fallback).
+  boundary rolls, Monte Carlo ratios, and `ForageCore` zone-configured /
+  unconfigured behavior).
 - `loadRoomFn` is a package-level seam (`var loadRoomFn = rooms.LoadRoom`)
   that tests override to inject fake rooms without touching the real room
   loader.

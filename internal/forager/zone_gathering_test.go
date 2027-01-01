@@ -350,7 +350,7 @@ func TestRollZoneGather(t *testing.T) {
 	})
 }
 
-func TestForageCore_ZoneGatherAndLegacyFallback(t *testing.T) {
+func TestForageCore_ZoneGatherAndUnconfigured(t *testing.T) {
 	t.Run("ZoneGather != nil uses zone path", func(t *testing.T) {
 		zg := &ZoneGatherInput{
 			Config: ZoneGatherConfig{

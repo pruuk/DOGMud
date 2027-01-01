@@ -641,7 +641,7 @@ func TestTryStoreExcess_RegisteredInActionRegistry(t *testing.T) {
 // chest_room param returns Failure.
 func TestTryStoreExcess_NoChestRoomParam(t *testing.T) {
 	mob := buildForagerMob(t, 8250, 371, 4198, 100, 100)
-	mob.Character.Items = append(mob.Character.Items, items.New(40021))
+	mob.Character.Items = append(mob.Character.Items, items.Item{ItemId: 40021})
 
 	ctx := &EvalContext{InstanceId: mob.InstanceId}
 	res := actTryStoreExcess(map[string]any{}, ctx)
@@ -706,7 +706,7 @@ func TestTryStoreExcess_InChestRoom_NoLockbox_ReturnsFailure(t *testing.T) {
 	defer cleanRooms()
 
 	mob := buildForagerMob(t, 8253, 371, chestRoom, 100, 100)
-	mob.Character.Items = append(mob.Character.Items, items.New(40021))
+	mob.Character.Items = append(mob.Character.Items, items.Item{ItemId: 40021})
 
 	ctx := &EvalContext{InstanceId: mob.InstanceId}
 	res := actTryStoreExcess(map[string]any{"chest_room": chestRoom}, ctx)
@@ -879,8 +879,8 @@ func TestTickForagerRecalling_AtSanctuaryTransitionsToResting(t *testing.T) {
 	// Mob 371 = Tova (Marsh forager). Already at sanctuary.
 	mob := buildForagerMob(t, 8241, 371, sanctuaryRoom, 100, 100)
 
-	// Give her one item in her satchel.
-	mob.Character.Items = append(mob.Character.Items, items.New(40021))
+	// Give her one bucketed item in her satchel.
+	mob.Character.Items = append(mob.Character.Items, items.Item{ItemId: 40021})
 
 	p := forager.ProfileFor(371)
 	if p == nil {
@@ -906,9 +906,49 @@ func TestTickForagerRecalling_AtSanctuaryTransitionsToResting(t *testing.T) {
 		t.Errorf("forager_state = %q, want %q", got, forager.StateResting.Name())
 	}
 
-	// Satchel should be empty (dumped to lockbox).
+	// Satchel should be empty and item deposited into the lockbox.
 	if len(mob.Character.Items) != 0 {
 		t.Errorf("satchel after dump = %d items, want 0", len(mob.Character.Items))
+	}
+	if got := len(rooms.LoadRoom(sanctuaryRoom).Containers["lockbox"].Items); got != 1 {
+		t.Errorf("lockbox after dump = %d items, want 1", got)
+	}
+}
+
+func TestTickForagerRecalling_NoLockboxStillEvictsUnsellableAndT6(t *testing.T) {
+	const sanctuaryRoom = 4198
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		40021: {ItemId: 40021, Name: "Bucketed Hide", MaterialTier: 1},
+		40206: {ItemId: 40206, Name: "Gale-Sinew", MaterialTier: items.MaterialTierUnique},
+		99401: {ItemId: 99401, Name: "Unbucketed Mat", MaterialTier: 2},
+	})
+	defer cleanupItems()
+
+	cleanRooms := rooms.SeedRoomsForTest(
+		map[int]*rooms.Room{
+			sanctuaryRoom: {RoomId: sanctuaryRoom, Zone: "test_sanctuary", Containers: map[string]rooms.Container{}},
+		},
+		map[string]*rooms.ZoneConfig{},
+	)
+	defer cleanRooms()
+
+	mob := buildForagerMob(t, 8242, 371, sanctuaryRoom, 100, 100)
+	mob.Character.Items = append(mob.Character.Items,
+		items.Item{ItemId: 40021},
+		items.Item{ItemId: 40206},
+		items.Item{ItemId: 99401},
+	)
+
+	p := forager.ProfileFor(371)
+	state := NewBehaviorState()
+	state.Set(keyForagerState, forager.StateRecalling.Name())
+	ctx := &EvalContext{InstanceId: 8242, RoomId: sanctuaryRoom, MobState: state}
+
+	if res := tickForagerRecalling(p, mob, ctx); res != Success {
+		t.Fatalf("tickForagerRecalling = %v, want Success", res)
+	}
+	if len(mob.Character.Items) != 1 || mob.Character.Items[0].ItemId != 40021 {
+		t.Fatalf("satchel after lockbox-less recall = %+v, want only bucketed item 40021", mob.Character.Items)
 	}
 }
 

@@ -6,9 +6,8 @@ package behaviortree
 // daily cycle (forage → deliver → recall → rest → repeat). Mirrors
 // the now-removed caravan state machine pattern.
 //
-// Forage roll logic and yield tables live in internal/forager/forage_core.go
-// (the leaf forager package), shared by both this file and
-// usercommands/skill.forage.go.
+// Forage execution routes through internal/actions/forage.go (shared by both
+// player foraging and autonomous NPC foragers) backed by internal/forager.
 
 import (
 	"fmt"
@@ -573,12 +572,14 @@ func hasStorableForagerItem(mob *mobs.Mob) bool {
 // Returns true if any items were dumped into the lockbox.
 func dumpSatchelToLockbox(mob *mobs.Mob, ctx *EvalContext) bool {
 	room := rooms.LoadRoom(ctx.RoomId)
-	if room == nil {
-		return false
-	}
-	box, ok := room.Containers["lockbox"]
-	if !ok {
-		return false
+	var boxKey string
+	var box rooms.Container
+	hasBox := false
+	if room != nil {
+		if boxKey = room.FindContainerByName("lockbox"); boxKey != "" {
+			box = room.Containers[boxKey]
+			hasBox = true
+		}
 	}
 	cap := configs.GetBalanceConfig().ForagerLockboxCapacity
 	if cap <= 0 {
@@ -587,12 +588,19 @@ func dumpSatchelToLockbox(mob *mobs.Mob, ctx *EvalContext) bool {
 	dumped := false
 	stalledFull := false
 	// Walk satchel in reverse so index shifts from RemoveItem stay valid.
+	// Unsellable/T6 items are always evicted even when no lockbox exists or
+	// the lockbox is full so they can never wedge carryRatio in StateResting.
 	for _, v := range slices.Backward(mob.Character.Items) {
 		item := v
 		unsellable := isUnsellableForagerItem(item)
-		if !unsellable && len(box.Items) >= int(cap) {
-			stalledFull = true
-			continue
+		if !unsellable {
+			if !hasBox {
+				continue
+			}
+			if len(box.Items) >= int(cap) {
+				stalledFull = true
+				continue
+			}
 		}
 		mob.Character.RemoveItem(item)
 		if unsellable {
@@ -610,7 +618,7 @@ func dumpSatchelToLockbox(mob *mobs.Mob, ctx *EvalContext) bool {
 	}
 	if dumped {
 		box.Lock.SetLocked() // bumps RotationSeed
-		room.Containers["lockbox"] = box
+		room.Containers[boxKey] = box
 		room.SendText(messaging.CategoryMobEmote, fmt.Sprintf(
 			`<ansi fg="mobname">%s</ansi> empties her satchel into the lockbox and latches it shut.`,
 			mob.Character.Name))
