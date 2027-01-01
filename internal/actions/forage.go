@@ -58,16 +58,6 @@ func Forage(actor Actor, opts ForageOptions) ForageResult {
 		return result
 	}
 
-	biome := room.GetBiome()
-	if !ForageableBiome(room) {
-		if actor.IsPlayer() {
-			actor.SendText(messaging.CategoryRefusal,
-				`There is nothing here worth foraging. Try an outdoor area.`)
-		}
-		result.Reason = "wrong biome"
-		return result
-	}
-
 	zc := rooms.GetZoneConfig(room.Zone)
 	if zc != nil && zc.Gathering != nil && !zc.Gathering.Enabled {
 		if actor.IsPlayer() {
@@ -75,6 +65,16 @@ func Forage(actor Actor, opts ForageOptions) ForageResult {
 				`There is nothing here worth foraging.`)
 		}
 		result.Reason = "zone gathering disabled"
+		return result
+	}
+
+	biome := room.GetBiome()
+	if !ForageableBiome(room) {
+		if actor.IsPlayer() {
+			actor.SendText(messaging.CategoryRefusal,
+				`There is nothing here worth foraging. Try an outdoor area.`)
+		}
+		result.Reason = "wrong biome"
 		return result
 	}
 
@@ -202,9 +202,12 @@ func Forage(actor Actor, opts ForageOptions) ForageResult {
 // snapshot, and live balance weights into a pure forager.ZoneGatherInput so
 // internal/forager remains free of global singleton reads and rooms imports.
 func buildZoneGatherInput(zc *rooms.ZoneGatheringConfig) *forager.ZoneGatherInput {
-	allSpecs := items.GetAllItemSpecs()
-	catalog := make([]forager.GatherCandidateSpec, 0, len(allSpecs))
+	allSpecs := items.GetAllItemSpecsMap()
+	catalog := make([]forager.GatherCandidateSpec, 0, len(allSpecs)/4)
 	for _, sp := range allSpecs {
+		if sp == nil || sp.MaterialTier < 1 || sp.DropOnly {
+			continue
+		}
 		catalog = append(catalog, forager.GatherCandidateSpec{
 			ItemId:             sp.ItemId,
 			ComponentTag:       sp.ComponentTag,
@@ -254,13 +257,16 @@ func currentWeatherType(zone string) string {
 	return wtype
 }
 
-// ForageableBiome reports whether room's biome yields anything to forage
-// (forager.ForageYields): the one statement of forage's biome rule, read by
+// ForageableBiome reports whether room's biome and zone gathering config
+// permit foraging: the one statement of forage's eligibility rule, read by
 // Forage and by the touch deck's Forage button (plan 3a-2 decision B19).
 func ForageableBiome(room *rooms.Room) bool {
 	if room == nil {
 		return false
 	}
-	_, ok := forager.ForageYields[room.GetBiome().BiomeId]
+	if zc := rooms.GetZoneConfig(room.Zone); zc != nil && zc.Gathering != nil && !zc.Gathering.Enabled {
+		return false
+	}
+	_, ok := forager.ForageDifficulty[room.GetBiome().BiomeId]
 	return ok
 }

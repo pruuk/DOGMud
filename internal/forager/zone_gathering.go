@@ -30,7 +30,7 @@ const (
 	// maxGatherMaterialWeight caps per-material gather weights to finite bounds.
 	maxGatherMaterialWeight = 1000.0
 	// maxGatherTier is the highest valid crafting material tier (Unique).
-	maxGatherTier = 6
+	maxGatherTier = items.MaterialTierUnique
 )
 
 // ZoneGatherConfig is a pure value mirror of rooms.ZoneGatheringConfig.

@@ -33,8 +33,8 @@ func (g *ZoneGatheringConfig) Validate(zoneName string) error {
 		return nil
 	}
 
-	if g.MaxTier < 0 || g.MaxTier > 6 {
-		return fmt.Errorf("zone %q: gathering.max_tier must be between 0 and 6, got %d", zoneName, g.MaxTier)
+	if g.MaxTier < 0 || g.MaxTier > items.MaterialTierUnique {
+		return fmt.Errorf("zone %q: gathering.max_tier must be between 0 and %d, got %d", zoneName, items.MaterialTierUnique, g.MaxTier)
 	}
 
 	if g.Enabled {
@@ -70,11 +70,11 @@ func (g *ZoneGatheringConfig) Validate(zoneName string) error {
 		return err
 	}
 
-	if g.MaxTier < 6 && len(g.T6Allowlist) > 0 {
-		return fmt.Errorf("zone %q: gathering.t6_allowlist must be empty when gathering.max_tier is %d (< 6)", zoneName, g.MaxTier)
+	if g.MaxTier < items.MaterialTierUnique && len(g.T6Allowlist) > 0 {
+		return fmt.Errorf("zone %q: gathering.t6_allowlist must be empty when gathering.max_tier is %d (< %d)", zoneName, g.MaxTier, items.MaterialTierUnique)
 	}
-	if g.Enabled && g.MaxTier == 6 && len(g.T6Allowlist) == 0 {
-		return fmt.Errorf("zone %q: gathering.t6_allowlist must be non-empty when gathering.enabled is true and gathering.max_tier is 6", zoneName)
+	if g.Enabled && g.MaxTier == items.MaterialTierUnique && len(g.T6Allowlist) == 0 {
+		return fmt.Errorf("zone %q: gathering.t6_allowlist must be non-empty when gathering.enabled is true and gathering.max_tier is %d", zoneName, items.MaterialTierUnique)
 	}
 
 	seenT6 := make(map[string]struct{}, len(g.T6Allowlist))
@@ -129,7 +129,7 @@ func ValidateZoneConfigsGathering(zones []*ZoneConfig, specs []items.ItemSpec) e
 			continue
 		}
 		knownTags[spec.ComponentTag] = struct{}{}
-		if spec.MaterialTier == 6 && !spec.DropOnly {
+		if spec.MaterialTier == items.MaterialTierUnique && !spec.DropOnly {
 			validT6Tags[spec.ComponentTag] = struct{}{}
 		}
 	}

@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -477,6 +478,9 @@ func TestForage_ZoneGatheringDisabledRefusesWithoutCooldown(t *testing.T) {
 	defer cleanupRooms()
 
 	room := &rooms.Room{RoomId: 9460, Biome: "forest", Zone: disabledZone}
+	if ForageableBiome(room) {
+		t.Error("ForageableBiome(room) = true, want false when zone gathering is disabled")
+	}
 	user := newForageFakeActor(t, "DisabledZonePlayer", room, true, 0)
 
 	res := Forage(user, ForageOptions{})
@@ -782,4 +786,21 @@ func TestForage_LegacyZonePreservesMobIsolationAndDropOnlyFilter(t *testing.T) {
 			t.Fatalf("legacy roll returned DropOnly item %d; DropOnlyFilter must exclude it", res.ItemId)
 		}
 	})
+}
+
+// TestZoneGatherConfigFieldParity guards against silent drift between
+// rooms.ZoneGatheringConfig and its pure mirror forager.ZoneGatherConfig
+// projected by buildZoneGatherInput.
+func TestZoneGatherConfigFieldParity(t *testing.T) {
+	rt := reflect.TypeFor[rooms.ZoneGatheringConfig]()
+	ft := reflect.TypeFor[forager.ZoneGatherConfig]()
+	if rt.NumField() != ft.NumField() {
+		t.Fatalf("rooms.ZoneGatheringConfig has %d fields, forager.ZoneGatherConfig has %d; update buildZoneGatherInput projection",
+			rt.NumField(), ft.NumField())
+	}
+	for i := range rt.NumField() {
+		if rt.Field(i).Name != ft.Field(i).Name {
+			t.Errorf("field %d mismatch: rooms=%q vs forager=%q", i, rt.Field(i).Name, ft.Field(i).Name)
+		}
+	}
 }
