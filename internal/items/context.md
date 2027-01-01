@@ -1735,15 +1735,22 @@ sweep (`internal/baubles/sweep.go`) reads every live item through them.
   prefixes `"Poor "` or `"Fine "` after any quest star and before the item name
   or color pattern (leaving `QualityStandard` unchanged).
 - **Material Catalog Schema & Fail-Fast Validator (`itemspec.go`, `material_catalog.go`):**
-  `ItemSpec.MaterialCategories` (`material_categories`) and `ItemSpec.RefinesTo`
-  (`refines_to`) are registered in `itemSpecDataFields`. `ValidMaterialCategory`
-  validates the 47 canonical raw, refined, and `comp_*` categories;
+  `ItemSpec.MaterialCategories` (`material_categories`), `ItemSpec.RefinesTo`
+  (`refines_to`), `ItemSpec.DropOnly` (`drop_only`), and
+  `ItemSpec.GatherCondition` (`gather_condition`) are registered in
+  `itemSpecDataFields`. `ValidMaterialCategory` validates the 47 canonical raw,
+  refined, and `comp_*` categories; `IsGatherableCategory` matches the 14
+  raw/natural gatherable categories (12 raw categories plus `whetstone` and
+  `fuel`); `IsSharedGatherCategory` matches the 5 multi-discipline shared
+  gatherable categories (`raw_ore`, `raw_wood`, `raw_hide`, `raw_gem`,
+  `raw_essence`); `ValidGatherCondition` accepts `""`, `"night"`, or `"storm"`
+  (enforced in both `ItemSpec.Validate()` and `ValidateMaterialCatalog`);
   `ValidStatBiasKey` validates the 17 canonical stat/skill/damage/mitigation
   keys (pinned in key-set parity with `affixgen.go:allBonusTypes`).
   `ValidateMaterialCatalog(specs)` runs fail-fast inside `LoadDataFilesE()`
   (and therefore `LoadDataFiles()`), validating populated `RefinesTo`
-  (single-hop, same-tier, `MaterialTier > 0`), `MaterialCategories`, and
-  `StatBiases` (`0 < w <= 3.0`, finite).
+  (single-hop, same-tier, `MaterialTier > 0`), `MaterialCategories`,
+  `GatherCondition`, and `StatBiases` (`0 < w <= 3.0`, finite).
 - **`Item.EffectiveValue()`** (`crafted_meta.go`): the single live gold-value
   authority for an item instance. Returns `Spec.Value` when `Spec != nil`;
   otherwise scales `GetSpec().Value` by `MaterialQuality.ValueMultiplier()`

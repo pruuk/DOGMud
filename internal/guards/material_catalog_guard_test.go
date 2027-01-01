@@ -15,6 +15,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/mobs"
 	"github.com/GoMudEngine/GoMud/internal/mudlog"
+	"github.com/GoMudEngine/GoMud/internal/rooms"
 	"github.com/GoMudEngine/GoMud/internal/shops"
 	"github.com/GoMudEngine/GoMud/internal/util"
 	"gopkg.in/yaml.v2"
@@ -491,5 +492,82 @@ func TestMaterialCatalog_T1RawReachabilityAndLegacyRecipes(t *testing.T) {
 	}
 	if checkedRecipes == 0 {
 		t.Fatal("checked 0 recipes; guard is not seeing world recipe files")
+	}
+}
+
+// Guard 7 (CE-M1): World-level zone gathering invariants:
+//  1. No drop_only: true item appears in legacy ForageYields, NightForageYields,
+//     ZoneForageYields, or StormForageYields.
+//  2. Every _datafiles/world/dogmud/rooms/*/zone-config.yaml parses cleanly,
+//     passes ZoneConfig.Validate(), and passes rooms.ValidateZoneConfigsGathering.
+//  3. Every non-DropOnly item with MaterialTier >= 1 and at least one
+//     items.IsGatherableCategory has a non-empty ComponentTag so zone leans
+//     and t6_allowlist can always address it.
+func TestZoneGatheringWorldGuard(t *testing.T) {
+	allSpecs, _ := loadWorldItemSpecsForGuard(t)
+	worldRoot := filepath.Join(repoRoot(t), "_datafiles", "world", "dogmud")
+
+	// 7a. No drop_only: true item in legacy forager pools.
+	checkDropOnlyPool := func(poolName string, pools map[string][]int) {
+		for key, ids := range pools {
+			for _, id := range ids {
+				if sp := allSpecs[id]; sp != nil && sp.DropOnly {
+					t.Errorf("drop_only item %d (%q) appears in forager.%s[%q]", id, sp.Name, poolName, key)
+				}
+			}
+		}
+	}
+	checkDropOnlyPool("ForageYields", forager.ForageYields)
+	checkDropOnlyPool("NightForageYields", forager.NightForageYields)
+	checkDropOnlyPool("ZoneForageYields", forager.ZoneForageYields)
+	checkDropOnlyPool("StormForageYields", forager.StormForageYields)
+
+	// 7b. Every zone-config.yaml parses, passes ZoneConfig.Validate(), and
+	// passes rooms.ValidateZoneConfigsGathering against the full item catalog.
+	zoneConfigPaths, err := filepath.Glob(filepath.Join(worldRoot, "rooms", "*", "zone-config.yaml"))
+	if err != nil {
+		t.Fatalf("globbing zone-config.yaml: %v", err)
+	}
+	slices.Sort(zoneConfigPaths)
+
+	zones := make([]*rooms.ZoneConfig, 0, len(zoneConfigPaths))
+	for _, path := range zoneConfigPaths {
+		raw, readErr := os.ReadFile(path)
+		if readErr != nil {
+			t.Fatalf("reading %s: %v", path, readErr)
+		}
+		var zc rooms.ZoneConfig
+		if unmarshalErr := yaml.Unmarshal(raw, &zc); unmarshalErr != nil {
+			t.Fatalf("unmarshaling %s: %v", path, unmarshalErr)
+		}
+		if valErr := zc.Validate(); valErr != nil {
+			t.Errorf("zone-config %s failed Validate(): %v", path, valErr)
+		}
+		zones = append(zones, &zc)
+	}
+	if len(zones) < 40 {
+		t.Fatalf("scanned only %d zone-config.yaml files, want >= 40", len(zones))
+	}
+
+	allSpecsSlice := make([]items.ItemSpec, 0, len(allSpecs))
+	for _, id := range sortedSpecIDs(allSpecs) {
+		allSpecsSlice = append(allSpecsSlice, *allSpecs[id])
+	}
+	if err := rooms.ValidateZoneConfigsGathering(zones, allSpecsSlice); err != nil {
+		t.Errorf("ValidateZoneConfigsGathering failed: %v", err)
+	}
+
+	// 7c. Every non-DropOnly item with MaterialTier >= 1 and at least one
+	// gatherable category has a non-empty ComponentTag.
+	for _, id := range sortedSpecIDs(allSpecs) {
+		sp := allSpecs[id]
+		if sp.DropOnly || sp.MaterialTier < 1 {
+			continue
+		}
+		gatherable := slices.ContainsFunc(sp.MaterialCategories, items.IsGatherableCategory)
+		if gatherable && strings.TrimSpace(sp.ComponentTag) == "" {
+			t.Errorf("gatherable material %d (%q, tier=%d, categories=%v) has empty component_tag",
+				sp.ItemId, sp.Name, sp.MaterialTier, sp.MaterialCategories)
+		}
 	}
 }

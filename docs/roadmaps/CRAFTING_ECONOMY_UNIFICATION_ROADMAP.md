@@ -76,9 +76,27 @@ and touchscreen trays):
     world, giving caravans and ferries real trade utility, and leaving clean
     room for future materials and zones.
 
-### 2. Gathering & Gathering-Skill Refining
+### 2. Gathering, Zone-Configured Regional Distribution & Refining
 - Gathering produces raw materials in `poor` / `standard` / `fine` quality
   driven by gatherer skill.
+- **Zone-configured gathering (2027-01-01 rulings):**
+  - Each zone's `zone-config.yaml` declares its own `gathering:` block
+    (`enabled`, `max_tier` `1..6`, allowed `categories`, per-material `leans`,
+    optional `night_leans` / `storm_leans`, and an explicit `t6_allowlist` for
+    `max_tier: 6` zones).
+  - **3x geometric tier rarity ladder:** Configurable `GatherTierRarityBase`
+    (default `3.0` -> `1 : 3 : 9 : 27 : 81 : 243` across active tiers
+    `1..max_tier`). A T2 zone drops only T1–T2; a T4 zone drops T1–T4; a T6
+    zone drops T1–T6 with T6 restricted strictly to `t6_allowlist`.
+  - **Shared vs. discipline-specific weights:** Multi-discipline materials
+    (metals, woods, hides, gems, essences) carry a higher base gather weight
+    than single-discipline materials (whetstones, fibers, herbs, reagents,
+    food, parchments), configurable via balance knobs.
+  - **`drop_only` item flag:** Creators/gods can mark boss/mob-exclusive items
+    (e.g., Blackrazor cores) `drop_only: true` so they never appear in any
+    gathering pool regardless of tier or category.
+  - **Unified zone-side gating:** Both players and autonomous NPC foragers use
+    the same zone `gathering:` config (no duplicate NPC-only tier cap).
 - **Refining** (e.g., raw ore -> bars/blanks, raw hide -> leather, raw wood ->
   timber/laminates) is a **gathering-skill** action:
   - Binary **succeed / fail** (no value multiplier stage).
@@ -175,25 +193,39 @@ Every discipline uses the same multi-stage pipeline and ships as its own slice:
 | **CE-4** | #1130 | **Salvaging Rework:** Unify finished -> reusable value-decayed components and component/junk -> materials salvage with ruin/loss curves; unify corpse/item salvage paths. | CE-1, CE-3 |
 | **CE-5** | #1131 | **Naming, Power-Level Color Bands, Maker's Marks & Inspect Prose:** 6-tier `EffectiveValue()` gear color bands, punchy `<PrimaryMaterial> <BaseName>` dynamic naming (no quality prefix), always-on maker's marks, and generated inspect prose replacing generic descriptions on regular staged crafts (preserving capstones; no salvaged-wear labels). | CE-1, CE-3 |
 
-### Per-Discipline Slices (CE-6 to CE-11)
+### Material Lineup & Regional Gathering Sub-Program (CE-M1 to CE-M3)
+
+Inserted before the per-discipline slices (owner ruling 2027-01-01) so all 6
+disciplines land onto one cohesive T1–T6 material economy and zone-configured
+gathering system:
+
+| Slice | Issue | Scope | Dependencies |
+|---|---|---|---|
+| **CE-M1** | #1149 | **Zone-Configured Gathering Engine:** `zone-config.yaml` `gathering:` block (`enabled`, `max_tier`, `categories`, `leans`, `night_leans`, `storm_leans`, `t6_allowlist`), `ItemSpec.DropOnly`, `GatherTierRarityBase` (`3x` geometric ladder `1/3/9/27/81/243`), shared vs. specific gather weights, unified player/NPC zone gating, legacy fallback until CE-M3. | CE-1..CE-5 |
+| **CE-M2** | #1150 | **All-Disciplines T1–T5 Material Lineup:** Cohesive world-wide material catalog blending real-world, classic fantasy, and Gaius Chrysalis/old-tech flavor across all 6 disciplines, `refines_to` chains, `stat_biases`, shared vs. specific mix, and `drop_only` tags on boss-exclusive capstone cores. | CE-M1 |
+| **CE-M3** | #1151 | **World Zone Distribution & Legacy Removal:** Populate `gathering:` on all 48 `zone-config.yaml` files (tier caps by zone danger, categories, regional leans, T6 allowlists), align mob drops/vendor stock, retire hardcoded `ForageYields`/`ZoneForageYields` Go maps, and update world guards. | CE-M1, CE-M2 |
+
+### Per-Discipline Slices (CE-6b/6c to CE-11)
 
 Each discipline is its own spec, plan, PR, and playtest slice (migrating
 affected quests, shops, and NPC crafter planners as it lands):
 
 | Slice | Issue | Discipline | Multi-Stage Shape | Dependencies |
 |---|---|---|---|---|
-| **CE-6** | #1132 | **Blacksmithing** | Refined metals + whetstones/woods/gems -> blades, hilts, plates, bosses -> generic weapons, metal armor, shields, tools -> capstones | CE-2..CE-5 |
-| **CE-7** | #1133 | **Tailoring** | Refined hides/fibers/cloths -> panels, linings, straps -> generic cloth/leather armor, cloaks, packs -> capstones | CE-2..CE-5 |
-| **CE-8** | #1134 | **Jewelcrafting** | Refined metals + cut gems -> bands, settings, inlays -> generic rings, amulets, foci -> capstones | CE-2..CE-5 |
-| **CE-9** | #1135 | **Alchemy** | Herbs/reagents -> standalone infusions/mixes (usable at lower potency) -> assembled potions/elixirs/poisons | CE-2..CE-5 |
-| **CE-10** | #1136 | **Cooking** | Produce/meats/spices -> standalone edible dishes -> assembled meals / bento boxes | CE-2..CE-5 |
-| **CE-11** | #1137 | **Enchanting** | Essences/reagents + parchments/gems -> self-use enchants + tradeable/auctionable scrolls, runes, and enchant gems | CE-2..CE-5 |
+| **CE-6b** | #1152 | **Crafting Engine (Targeting & NPC Shops)** | Optional `craft <recipe> with <mat1>[, <mat2>...]` targeting + `shops.FindStockedIngredient` / `mobs/crafter.go` `MaterialCategory` support for all disciplines | CE-M1..CE-M3 |
+| **CE-6c** | #1132 | **Blacksmithing & Pothole Coulee Quests** | Refined metals + whetstones/woods/gems -> blades, hilts, plates, bosses -> generic weapons, metal armor, shields, tools -> capstones; rework Pothole Coulee Quests 35–37 to teach gathering -> refining -> components -> assembly | CE-6b |
+| **CE-7** | #1133 | **Tailoring** | Refined hides/fibers/cloths -> panels, linings, straps -> generic cloth/leather armor, cloaks, packs -> capstones | CE-6b |
+| **CE-8** | #1134 | **Jewelcrafting** | Refined metals + cut gems -> bands, settings, inlays -> generic rings, amulets, foci -> capstones | CE-6b |
+| **CE-9** | #1135 | **Alchemy** | Herbs/reagents -> standalone infusions/mixes (usable at lower potency) -> assembled potions/elixirs/poisons | CE-6b |
+| **CE-10** | #1136 | **Cooking** | Produce/meats/spices -> standalone edible dishes -> assembled meals / bento boxes | CE-6b |
+| **CE-11** | #1137 | **Enchanting** | Essences/reagents + parchments/gems -> self-use enchants + tradeable/auctionable scrolls, runes, and enchant gems | CE-6b |
 
-### Final Parity & Balance Gate (CE-12)
+### Final Parity, Balance & Ops Dashboard (CE-12 to CE-13)
 
 | Slice | Issue | Scope | Dependencies |
 |---|---|---|---|
-| **CE-12** | #1138 | **Cross-Discipline Parity & Economy Simulation:** Monte Carlo sim across all 6 disciplines, gathering/refining, salvaging loops, instance entrance tiers (including 1500g Crashed Ship parity), and shop/vendor arbitrage checks; retune config knobs so every discipline matters without any single discipline being overpowered. | CE-6..CE-11 |
+| **CE-12** | #1138 | **Cross-Discipline Parity & Economy Simulation:** Monte Carlo sim across all 6 disciplines, gathering/refining, salvaging loops, instance entrance tiers (including 1500g Crashed Ship parity), and shop/vendor arbitrage checks; retune config knobs so every discipline matters without any single discipline being overpowered. | CE-6c..CE-11 |
+| **CE-13** | #1153 | **Admin Dashboard Zone Gathering Table:** Extend the existing admin dashboard Zone section to display live gathering config read from `zone-config.yaml` (enabled, max tier, computed tier drop rates via `forager.ComputeTierProbabilities`, categories, material leans, T6 allowlists). | CE-M3 |
 
 ## Guardrails & Verification Standards
 

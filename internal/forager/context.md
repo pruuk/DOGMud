@@ -21,9 +21,18 @@ only pure state logic and I/O.
 - **forage_core.go**: `ForageDifficulty` + `ForageYields` + `NightForageYields`
   + `ZoneForageYields` + `StormForageYields` tables (including CE-3 T1 raw
   materials `40079` Iron Ore in mountains/cave/cliffs, `40081` Raw Flax in
-  farmland/land/shore, and `40082` Rough Timber in forest/land); `ForageAttempt`;
+  farmland/land/shore, and `40082` Rough Timber in forest/land); `ForageAttempt`
+  (with optional `ZoneGather *ZoneGatherInput` and legacy `DropOnlyFilter`);
   `ForageResult` (including `ContestResult` on `Found == true` for CE-3 quality
-  rolling); pure roll logic shared by player and NPC forage commands.
+  rolling); `ForageCore` pure roll logic shared by player and NPC forage
+  commands (uses the zone-configured engine when `ZoneGather != nil`, otherwise
+  falls back to legacy `ForageYields` filtered by `DropOnlyFilter`).
+- **zone_gathering.go**: Pure, data-driven zone gathering engine (CE-M1) with
+  zero `internal/rooms`/`internal/configs` imports and zero global registry
+  reads. Plain value structs `ZoneGatherConfig`, `GatherCandidateSpec`,
+  `ZoneGatherInput`, `WeightedGatherCandidate`; pure functions
+  `ComputeTierWeights`, `ComputeTierProbabilities`, `BuildZoneGatherPool`,
+  `RollZoneGather`, and `RollZoneGatherLive`.
 - **vendor_sell.go**: `SellToVendor` — live delivery path.
 - **chest_backfill.go**: `BackfillVendorFromChests` + `selectBackfillTransfers`
   (pure) + `chestPoolFromRooms` / `chestPoolAll` / `chestPoolForZone` —
@@ -36,6 +45,29 @@ only pure state logic and I/O.
   advance state on arrival / patrol completion.
 
 ## Key Functions
+
+### Zone-Configured Gathering Engine (CE-M1)
+- **`ComputeTierWeights(activeTiers, maxTier, rarityBase) map[int]float64`**:
+  Computes geometric tier rarity weights `rarityBase^(maxTier - t)` for each
+  active tier `t` in `1..maxTier`. Sanitizes invalid `rarityBase` (`<= 1.0`,
+  `NaN`, `Inf`) to `3.0` and clamps `> 20.0` to `20.0`.
+- **`ComputeTierProbabilities(activeTiers, maxTier, rarityBase) map[int]float64`**:
+  Normalizes `ComputeTierWeights` to sum to `1.0`. Shared by live gathering and
+  admin tooling (`CE-13`).
+- **`BuildZoneGatherPool(input, weather, atNight) map[int][]WeightedGatherCandidate`**:
+  Filters `input.Catalog` by `Enabled`, `MaxTier`, `DropOnly`,
+  `GatherCondition` (`""`, `"night"`, `"storm"`), `Categories` (T1–T5, with
+  `items.IsSharedGatherCategory` shared-wins base weighting and no duplicate
+  entries), strict `T6Allowlist` (T6 only when `MaxTier == 6`), and
+  `Leans` / `NightLeans` / `StormLeans` override semantics (night+storm
+  multiplies `nightMult * stormMult`). Returns tier buckets deterministically
+  sorted by `ItemId` ascending.
+- **`RollZoneGather(pool, maxTier, rarityBase, rollTier, rollItem) (int, bool)`**:
+  Deterministic two-stage weighted roll (tier first, then item within tier),
+  safely clamping out-of-range `[0, 1]` values (including `1.0`) to the last
+  candidate.
+- **`RollZoneGatherLive(pool, maxTier, rarityBase) (int, bool)`**: Live wrapper
+  using `math/rand/v2.Float64` for full 53-bit `[0, 1)` precision.
 
 ### State Machine
 - **`AdvanceState(cur ForagerState) ForagerState`**: Returns the next linear
@@ -179,8 +211,10 @@ time; once fill drops to ≤ `ChestBackpressureResumePct`, the forager resumes.
   protect the chest index invariant.
 - **chest_backfill_test.go**: Covers `selectBackfillTransfers` gap-sort and
   pool-depletion logic; `chestPoolForZone` via injected `loadRoomFn`.
-- **forage_core_test.go**, **state_test.go**, **territory_test.go**,
-  **throughput_test.go**: Unit coverage for the other sub-systems.
+- **forage_core_test.go**, **zone_gathering_test.go**, **state_test.go**,
+  **territory_test.go**, **throughput_test.go**: Unit coverage for the other
+  sub-systems (including geometric tier math, pool building, leans, `DropOnly`,
+  boundary rolls, Monte Carlo ratios, and `ForageCore` zone/legacy fallback).
 - `loadRoomFn` is a package-level seam (`var loadRoomFn = rooms.LoadRoom`)
   that tests override to inject fake rooms without touching the real room
   loader.

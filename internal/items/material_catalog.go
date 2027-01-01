@@ -94,6 +94,37 @@ var validStatBiasKeys = map[string]struct{}{
 	"conviction_mitigation": {},
 }
 
+// gatherableMaterialCategories is the canonical subset of validMaterialCategories
+// that may be configured in zone gathering pools (the 12 raw categories plus
+// naturally found mineral/fuel categories: whetstone and fuel).
+var gatherableMaterialCategories = map[string]struct{}{
+	"raw_ore":     {},
+	"raw_wood":    {},
+	"raw_hide":    {},
+	"raw_fiber":   {},
+	"raw_stone":   {},
+	"raw_gem":     {},
+	"raw_herb":    {},
+	"raw_reagent": {},
+	"raw_produce": {},
+	"raw_meat":    {},
+	"raw_essence": {},
+	"spice":       {},
+	"whetstone":   {},
+	"fuel":        {},
+}
+
+// sharedGatherCategories is the canonical set of multi-discipline shared
+// gatherable categories that receive GatherSharedMaterialWeight instead of
+// GatherSpecificMaterialWeight when rolling within a tier.
+var sharedGatherCategories = map[string]struct{}{
+	"raw_ore":     {},
+	"raw_wood":    {},
+	"raw_hide":    {},
+	"raw_gem":     {},
+	"raw_essence": {},
+}
+
 // maxStatBiasWeight is the inclusive upper bound on any ItemSpec.StatBiases
 // weight value.
 const maxStatBiasWeight = 3.0
@@ -103,6 +134,33 @@ const maxStatBiasWeight = 3.0
 func ValidMaterialCategory(cat string) bool {
 	_, ok := validMaterialCategories[cat]
 	return ok
+}
+
+// IsGatherableCategory reports whether cat is a raw/natural material category
+// permitted in zone gathering pools (the 12 raw categories plus whetstone and
+// fuel). Refined and comp_* categories return false.
+func IsGatherableCategory(cat string) bool {
+	_, ok := gatherableMaterialCategories[cat]
+	return ok
+}
+
+// IsSharedGatherCategory reports whether cat is one of the 5 multi-discipline
+// shared gatherable categories (raw_ore, raw_wood, raw_hide, raw_gem,
+// raw_essence).
+func IsSharedGatherCategory(cat string) bool {
+	_, ok := sharedGatherCategories[cat]
+	return ok
+}
+
+// ValidGatherCondition reports whether cond is a valid ItemSpec.GatherCondition
+// value ("" for always, "night", or "storm").
+func ValidGatherCondition(cond string) bool {
+	switch cond {
+	case "", "night", "storm":
+		return true
+	default:
+		return false
+	}
 }
 
 // MaterialCategoryDisplayName returns the player-facing display name for a
@@ -169,6 +227,9 @@ func ValidateMaterialCatalog(specs map[int]*ItemSpec) error {
 			if !ValidMaterialCategory(cat) {
 				return fmt.Errorf("item %d (%q): invalid material_category %q", id, spec.Name, cat)
 			}
+		}
+		if !ValidGatherCondition(spec.GatherCondition) {
+			return fmt.Errorf("item %d (%q): invalid gather_condition %q", id, spec.Name, spec.GatherCondition)
 		}
 		if len(spec.StatBiases) > 0 {
 			keys := make([]string, 0, len(spec.StatBiases))
