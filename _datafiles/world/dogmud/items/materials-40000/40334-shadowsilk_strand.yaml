@@ -1,0 +1,21 @@
+itemid: 40334
+name: Shadowsilk Strand
+namesimple: strand
+description: A skein of soot-dark silk drawn from cavern spinners. The filaments feel
+  weightless on the palm and seem to blur at the edges in dim light.
+type: object
+subtype: mundane
+component_tag: shadowsilk-strand
+weight: 0.05
+value: 95
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- tailoring
+material_tier: 4
+material_categories:
+- raw_fiber
+refines_to: 40335
+stat_biases:
+  dexterity: 1.3
+  skullduggery: 1.4

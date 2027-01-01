@@ -1,0 +1,21 @@
+itemid: 40359
+name: Cryo-Ration Concentrate
+namesimple: concentrate
+description: A sealed foil packet of old-tech savory nutrient powder, still crisp after
+  centuries. Stirred into any hot meal, it sharpens reflexes and staves off
+  fatigue.
+type: object
+subtype: mundane
+component_tag: cryo-ration-concentrate
+weight: 0.05
+value: 480
+rarity_tier: 10
+is_component: true
+vendor_categories:
+- cooking
+material_tier: 5
+material_categories:
+- spice
+stat_biases:
+  dexterity: 1.5
+  vitality: 1.5

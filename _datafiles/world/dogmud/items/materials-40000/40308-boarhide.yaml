@@ -1,0 +1,22 @@
+itemid: 40308
+name: Boarhide
+namesimple: boarhide
+description: A bristled slab of wild boar hide, thick across the shoulder and tough
+  enough to blunt a careless knife. Scraping and tanning turns it into sturdy
+  leather.
+type: object
+subtype: mundane
+component_tag: boarhide
+weight: 0.4
+value: 5
+rarity_tier: 50
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 1
+material_categories:
+- raw_hide
+refines_to: 40309
+stat_biases:
+  vitality: 1.3

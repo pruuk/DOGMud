@@ -1,0 +1,22 @@
+itemid: 40288
+name: Rough Quartz
+namesimple: quartz
+description: A cloudy six-sided crystal point broken from a rocky seam, bright
+  along its clear inner core.
+type: object
+subtype: mundane
+component_tag: rough-quartz
+weight: 0.1
+value: 4
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 1
+material_categories:
+- raw_gem
+refines_to: 40289
+stat_biases:
+  perception: 1.3

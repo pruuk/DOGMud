@@ -1,0 +1,21 @@
+itemid: 40337
+name: Moonweave Cloth
+namesimple: cloth
+description: Pale, shimmering fabric loomed from night-gathered fibers. Arcane currents
+  glide smoothly across its surface, shielding the wearer while sharpening
+  focus.
+type: object
+subtype: mundane
+component_tag: moonweave-cloth
+weight: 0.1
+value: 105
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- tailoring
+material_tier: 4
+material_categories:
+- woven_cloth
+stat_biases:
+  magical_mitigation: 1.4
+  spellcasting: 1.5

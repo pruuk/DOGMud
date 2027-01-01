@@ -1,0 +1,20 @@
+itemid: 40344
+name: Shimmering Essence
+namesimple: essence
+description: A bright, swirling ribbon of raw arcane energy sealed within a small
+  ampoule. Enchanters draw on its clean resonance to sharpen spellwork.
+type: object
+subtype: mundane
+component_tag: shimmering-essence
+weight: 0.05
+value: 10
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- enchanting
+- alchemy
+material_tier: 2
+material_categories:
+- raw_essence
+stat_biases:
+  spellcasting: 1.4

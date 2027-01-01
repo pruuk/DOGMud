@@ -1,0 +1,21 @@
+itemid: 40277
+name: Red-Cedar Heartwood
+namesimple: heartwood
+description: A fragrant billet of deep russet cedar heartwood, tight-ringed
+  and naturally proof against rot and damp.
+type: object
+subtype: mundane
+component_tag: red-cedar-heartwood
+weight: 0.2
+value: 24
+rarity_tier: 50
+is_component: true
+vendor_categories:
+- blacksmithing
+- enchanting
+material_tier: 3
+material_categories:
+- raw_wood
+refines_to: 40278
+stat_biases:
+  perception: 1.4

@@ -1,0 +1,22 @@
+itemid: 40302
+name: Cut Sapphire
+namesimple: sapphire
+description: A deep cornflower-blue faceted sapphire that channels disciplined
+  spellcraft and steadies protective wards.
+type: object
+subtype: mundane
+component_tag: cut-sapphire
+weight: 0.1
+value: 105
+rarity_tier: 60
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 4
+material_categories:
+- cut_gem
+stat_biases:
+  magical_mitigation: 1.4
+  spellcasting: 1.5

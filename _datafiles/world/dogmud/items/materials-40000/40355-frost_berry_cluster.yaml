@@ -1,0 +1,19 @@
+itemid: 40355
+name: Frost-Berry Cluster
+namesimple: berries
+description: A stem of pale blue berries coated in natural rime that never melts indoors.
+  Their crisp, tart juice cools the blood and steels the body against magic.
+type: object
+subtype: mundane
+component_tag: frost-berry-cluster
+weight: 0.15
+value: 95
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- cooking
+material_tier: 4
+material_categories:
+- raw_produce
+stat_biases:
+  magical_mitigation: 1.5

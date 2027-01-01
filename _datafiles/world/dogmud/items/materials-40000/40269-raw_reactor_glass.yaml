@@ -1,0 +1,22 @@
+itemid: 40269
+name: Raw Reactor-Glass
+namesimple: glass
+description: A thick shard of pale green vitrified glass fused in an old-world
+  reactor core, faintly luminous along its cracks.
+type: object
+subtype: mundane
+component_tag: raw-reactor-glass
+weight: 0.2
+value: 480
+rarity_tier: 80
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+material_tier: 5
+material_categories:
+- raw_stone
+refines_to: 40270
+stat_biases:
+  magical_mitigation: 1.6
+  perception: 1.5

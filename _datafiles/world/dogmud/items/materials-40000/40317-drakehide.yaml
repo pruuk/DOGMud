@@ -1,0 +1,22 @@
+itemid: 40317
+name: Drakehide
+namesimple: drakehide
+description: A tough, heat-scarred slab of drake hide lined with dull metallic scales.
+  Even raw, the skin shrugs off embers and stray sparks from a forge.
+type: object
+subtype: mundane
+component_tag: drakehide
+weight: 0.6
+value: 100
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 4
+material_categories:
+- raw_hide
+refines_to: 40318
+stat_biases:
+  magical_mitigation: 1.4
+  strength: 1.3

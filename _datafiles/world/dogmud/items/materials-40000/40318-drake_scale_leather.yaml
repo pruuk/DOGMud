@@ -1,0 +1,21 @@
+itemid: 40318
+name: Drake-Scale Leather
+namesimple: leather
+description: Master-tanned drake leather whose burnished scales disperse arcane heat and
+  heavy blows. It stitches slowly, needing waxed sinew and a patient hand.
+type: object
+subtype: mundane
+component_tag: drake-scale-leather
+weight: 0.55
+value: 105
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 4
+material_categories:
+- leather
+stat_biases:
+  magical_mitigation: 1.5
+  strength: 1.4

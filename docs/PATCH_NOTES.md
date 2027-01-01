@@ -1,5 +1,20 @@
 # DOGMud Patch Notes
 
+## 2027-01-01 (crafting & gathering: expanded material lineup and refining chains)
+
+- Expanded the crafting material catalog across all six disciplines with full
+  tier progression spanning metals, stones and whetstones, woods and laminates,
+  hides and natural armor, fibers and cloths, gems and focus crystals, herbs,
+  reagents, essences, parchments, and cooking ingredients.
+- Existing regional raw materials such as Basalt-Iron Ore, Lake-iron Nodule,
+  Oak Bark, Marsh Willow Bark, Ironbark Shaving, Skitter-shrimp Shell,
+  Drowned-hunter Hide, Thick Predator-Pelt, Pack-Hide Pelt, Cattail Down,
+  Raw Gem, Ironwood Thorn-Heart, and Scab-Chitin Plate can now be refined at
+  crafting stations into their matching refined materials.
+- Boss-exclusive capstone cores are now marked drop-only so they remain tied
+  to their encounters, and night-only and storm-only materials carry their
+  environmental gathering conditions directly.
+
 ## 2026-12-30 (gear & crafting: power-level color bands, dynamic names, maker's marks, and inspect prose)
 
 - Combat gear across the game (both crafted pieces and dropped loot) now

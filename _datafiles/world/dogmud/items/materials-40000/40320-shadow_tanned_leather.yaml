@@ -1,0 +1,21 @@
+itemid: 40320
+name: Shadow-Tanned Leather
+namesimple: leather
+description: Velvety charcoal leather that never creaks when flexed. Cutpurses and night-
+  scouts pay dearly for cloaks and boots sewn from its silent grain.
+type: object
+subtype: mundane
+component_tag: shadow-tanned-leather
+weight: 0.25
+value: 100
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 4
+material_categories:
+- leather
+stat_biases:
+  dexterity: 1.4
+  skullduggery: 1.5

@@ -1,0 +1,21 @@
+itemid: 40255
+name: Adamantium Ingot
+namesimple: ingot
+description: An ink-dark ingot of pure adamantium with a cold, glassy sheen.
+  Once shaped, its edge almost never yields.
+type: object
+subtype: mundane
+component_tag: adamantium-ingot
+weight: 0.1
+value: 520
+rarity_tier: 80
+is_component: true
+vendor_categories:
+- blacksmithing
+- jewelcrafting
+material_tier: 5
+material_categories:
+- refined_metal
+stat_biases:
+  damage_mult_phys: 1.7
+  strength: 1.6

@@ -1,0 +1,19 @@
+itemid: 40342
+name: Sulfur Pinch
+namesimple: sulfur
+description: A dry pinch of pale yellow sulfur scraped from mineral vents. Its sharp
+  smell and quick flare make it a staple reagent for volatile mixtures.
+type: object
+subtype: mundane
+component_tag: sulfur-pinch
+weight: 0.05
+value: 5
+rarity_tier: 50
+is_component: true
+vendor_categories:
+- alchemy
+material_tier: 1
+material_categories:
+- raw_reagent
+stat_biases:
+  damage_mult_phys: 1.3

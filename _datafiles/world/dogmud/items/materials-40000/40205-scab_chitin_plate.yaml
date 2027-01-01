@@ -21,6 +21,7 @@ is_component: true
 material_tier: 5
 material_categories:
 - raw_hide
+refines_to: 40321
 stat_biases:
   manifestation: 1.3
   physical_mitigation: 1.5

@@ -1,0 +1,20 @@
+itemid: 40357
+name: Apex-Beast Heart-Cut
+namesimple: meat
+description: A dense, deep-crimson cut from an apex predator, rich with fierce vitality.
+  Properly seared and rested, it fuels extraordinary endurance and power.
+type: object
+subtype: mundane
+component_tag: apex-beast-heart-cut
+weight: 0.7
+value: 500
+rarity_tier: 10
+is_component: true
+vendor_categories:
+- cooking
+material_tier: 5
+material_categories:
+- raw_meat
+stat_biases:
+  strength: 1.6
+  vitality: 1.5

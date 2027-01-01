@@ -1,0 +1,22 @@
+itemid: 40256
+name: Chrysalis-Alloy Ore
+namesimple: ore
+description: Iridescent slag fused where Chrysalis energy soaked into bedrock.
+  Faint violet threads pulse beneath its crust.
+type: object
+subtype: mundane
+component_tag: chrysalis-alloy-ore
+weight: 0.2
+value: 520
+rarity_tier: 80
+is_component: true
+vendor_categories:
+- blacksmithing
+- enchanting
+material_tier: 5
+material_categories:
+- raw_ore
+refines_to: 40257
+stat_biases:
+  damage_mult_both: 1.7
+  willpower: 1.6

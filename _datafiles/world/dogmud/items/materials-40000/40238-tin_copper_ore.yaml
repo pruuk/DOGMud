@@ -1,0 +1,20 @@
+itemid: 40238
+name: Tin-Copper Ore
+namesimple: ore
+description: Mottled ore bearing bands of pale tin alongside raw copper,
+  naturally suited to smelting into sturdy bronze.
+type: object
+subtype: mundane
+component_tag: tin-copper-ore
+weight: 0.2
+value: 9
+rarity_tier: 45
+is_component: true
+vendor_categories:
+- blacksmithing
+material_tier: 2
+material_categories:
+- raw_ore
+refines_to: 40239
+stat_biases:
+  strength: 1.3

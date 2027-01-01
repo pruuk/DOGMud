@@ -1,0 +1,20 @@
+itemid: 40234
+name: Copper Ore
+namesimple: ore
+description: Dull green-streaked rock threaded with warm reddish copper veins.
+  Ready to be smelted down at a forge.
+type: object
+subtype: mundane
+component_tag: copper-ore
+weight: 0.2
+value: 4
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- blacksmithing
+material_tier: 1
+material_categories:
+- raw_ore
+refines_to: 40235
+stat_biases:
+  dexterity: 1.3

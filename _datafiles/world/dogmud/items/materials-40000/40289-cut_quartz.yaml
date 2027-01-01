@@ -1,0 +1,21 @@
+itemid: 40289
+name: Cut Quartz
+namesimple: quartz
+description: A crisp, clear-faceted quartz crystal that catches and sharpens
+  even the faintest gleam of light.
+type: object
+subtype: mundane
+component_tag: cut-quartz
+weight: 0.1
+value: 5
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 1
+material_categories:
+- cut_gem
+stat_biases:
+  perception: 1.3

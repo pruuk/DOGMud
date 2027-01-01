@@ -16,6 +16,7 @@ is_component: true
 vendor_categories:
 - alchemy
 material_tier: 1
+refines_to: 40007
 material_categories:
 - raw_fiber
 stat_biases:

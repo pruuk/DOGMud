@@ -1,0 +1,22 @@
+itemid: 40282
+name: Ebony Laminate
+namesimple: laminate
+description: Lustrous black ebony plies fused into a rigid, ward-holding
+  laminate prized for high-tier staves and grips.
+type: object
+subtype: mundane
+component_tag: ebony-laminate
+weight: 0.1
+value: 105
+rarity_tier: 60
+is_component: true
+vendor_categories:
+- blacksmithing
+- enchanting
+material_tier: 4
+material_categories:
+- refined_wood
+- laminate
+stat_biases:
+  magical_mitigation: 1.4
+  willpower: 1.5

@@ -1,0 +1,23 @@
+itemid: 40303
+name: Rough Emerald
+namesimple: emerald
+description: A hexagonal beryl crystal glowing with lush forest-green depth,
+  still flecked with pale host stone.
+type: object
+subtype: mundane
+component_tag: rough-emerald
+weight: 0.1
+value: 95
+rarity_tier: 60
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 4
+material_categories:
+- raw_gem
+refines_to: 40304
+stat_biases:
+  dexterity: 1.5
+  vitality: 1.4

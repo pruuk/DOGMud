@@ -1,0 +1,23 @@
+itemid: 40305
+name: Rough Diamond
+namesimple: diamond
+description: An octahedral crystal of raw diamond with a greasy adamantine
+  sheen, harder than any stone in the world.
+type: object
+subtype: mundane
+component_tag: rough-diamond
+weight: 0.1
+value: 500
+rarity_tier: 80
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 5
+material_categories:
+- raw_gem
+refines_to: 40306
+stat_biases:
+  physical_mitigation: 1.6
+  strength: 1.6

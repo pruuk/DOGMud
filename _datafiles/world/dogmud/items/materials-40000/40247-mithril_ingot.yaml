@@ -1,0 +1,22 @@
+itemid: 40247
+name: Mithril Ingot
+namesimple: ingot
+description: A feather-light bar of lustrous silver-blue mithril. It rings
+  like a clear bell and turns aside stray sorcery.
+type: object
+subtype: mundane
+component_tag: mithril-ingot
+weight: 0.1
+value: 100
+rarity_tier: 60
+is_component: true
+vendor_categories:
+- blacksmithing
+- jewelcrafting
+- enchanting
+material_tier: 4
+material_categories:
+- refined_metal
+stat_biases:
+  dexterity: 1.5
+  magical_mitigation: 1.4

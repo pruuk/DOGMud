@@ -1,0 +1,19 @@
+itemid: 40327
+name: Woven Wool
+namesimple: wool
+description: A tight bolt of plain woven wool that holds warmth even when damp. Travelers
+  rely on its thick weave for cloaks, tunics, and padded gambesons.
+type: object
+subtype: mundane
+component_tag: woven-wool
+weight: 0.2
+value: 5
+rarity_tier: 50
+is_component: true
+vendor_categories:
+- tailoring
+material_tier: 1
+material_categories:
+- woven_cloth
+stat_biases:
+  vitality: 1.4

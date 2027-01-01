@@ -1,0 +1,22 @@
+itemid: 40290
+name: Rough Agate
+namesimple: agate
+description: A dull grey river-nodule cracked open to show tight concentric
+  bands of warm rust and cream agate.
+type: object
+subtype: mundane
+component_tag: rough-agate
+weight: 0.1
+value: 5
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 1
+material_categories:
+- raw_gem
+refines_to: 40291
+stat_biases:
+  vitality: 1.3

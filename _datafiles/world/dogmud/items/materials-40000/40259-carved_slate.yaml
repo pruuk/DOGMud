@@ -1,0 +1,20 @@
+itemid: 40259
+name: Carved Slate
+namesimple: slate
+description: A cleanly squared tablet of fine-grained slate, smoothed along
+  every bevel for setting or rune-work.
+type: object
+subtype: mundane
+component_tag: carved-slate
+weight: 0.1
+value: 5
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- jewelcrafting
+- blacksmithing
+material_tier: 1
+material_categories:
+- carving_stone
+stat_biases:
+  vitality: 1.3

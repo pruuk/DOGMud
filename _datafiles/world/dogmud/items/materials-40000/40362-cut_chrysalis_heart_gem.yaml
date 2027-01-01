@@ -1,0 +1,22 @@
+itemid: 40362
+name: Cut Chrysalis-Heart Gem
+namesimple: gem
+description: A luminous violet-gold gemstone cut from a Chrysalis geode,
+  amplifying both martial fury and channeled power.
+type: object
+subtype: mundane
+component_tag: cut-chrysalis-heart-gem
+weight: 0.1
+value: 540
+rarity_tier: 80
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 5
+material_categories:
+- cut_gem
+stat_biases:
+  damage_mult_both: 1.7
+  willpower: 1.6

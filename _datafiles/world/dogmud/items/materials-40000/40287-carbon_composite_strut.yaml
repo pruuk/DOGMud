@@ -1,0 +1,22 @@
+itemid: 40287
+name: Carbon-Composite Strut
+namesimple: strut
+description: A cured matte-black laminate strut of old-tech carbon fiber,
+  combining feather weight with whip-fast rigidity.
+type: object
+subtype: mundane
+component_tag: carbon-composite-strut
+weight: 0.1
+value: 500
+rarity_tier: 80
+is_component: true
+vendor_categories:
+- blacksmithing
+- enchanting
+material_tier: 5
+material_categories:
+- refined_wood
+- laminate
+stat_biases:
+  damage_mult_phys: 1.6
+  dexterity: 1.6

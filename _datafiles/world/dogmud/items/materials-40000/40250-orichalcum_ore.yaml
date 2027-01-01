@@ -1,0 +1,22 @@
+itemid: 40250
+name: Orichalcum Ore
+namesimple: ore
+description: Amber-red mineral ore veined with metallic fire. Holding it long
+  leaves a faint, steady hum in the bones.
+type: object
+subtype: mundane
+component_tag: orichalcum-ore
+weight: 0.2
+value: 105
+rarity_tier: 60
+is_component: true
+vendor_categories:
+- blacksmithing
+- jewelcrafting
+material_tier: 4
+material_categories:
+- raw_ore
+refines_to: 40251
+stat_biases:
+  conviction_mitigation: 1.5
+  willpower: 1.5

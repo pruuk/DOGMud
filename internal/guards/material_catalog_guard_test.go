@@ -571,3 +571,264 @@ func TestZoneGatheringWorldGuard(t *testing.T) {
 		}
 	}
 }
+
+// Guard 8 (CE-M2): All-disciplines T1-T5 material lineup completeness,
+// refines_to chains, unique component tags, no quality-grade name prefixes,
+// T6 boss-core drop_only pins, and environmental gather_condition pins.
+func TestMaterialCatalog_CEM2LineupCompleteness(t *testing.T) {
+	allSpecs, matSpecs := loadWorldItemSpecsForGuard(t)
+	allIDs := sortedSpecIDs(allSpecs)
+	matIDs := sortedSpecIDs(matSpecs)
+
+	// 8a. Every tiered gatherable category (all IsGatherableCategory except
+	// utilitarian fuel) has >= 1 unconditional, non-DropOnly item at T1..T5.
+	t.Run("GatherableT1ToT5", func(t *testing.T) {
+		tieredGatherableCategories := []string{
+			"raw_ore",
+			"raw_stone",
+			"whetstone",
+			"raw_wood",
+			"raw_hide",
+			"raw_fiber",
+			"raw_gem",
+			"raw_herb",
+			"raw_reagent",
+			"raw_essence",
+			"raw_meat",
+			"raw_produce",
+			"spice",
+		}
+		for _, cat := range tieredGatherableCategories {
+			for tier := 1; tier <= 5; tier++ {
+				found := false
+				for _, id := range allIDs {
+					sp := allSpecs[id]
+					if sp.MaterialTier != tier || sp.DropOnly || sp.GatherCondition != "" {
+						continue
+					}
+					if slices.Contains(sp.MaterialCategories, cat) {
+						found = true
+						break
+					}
+				}
+				if !found {
+					t.Errorf("gatherable category %q at T%d has 0 unconditional (!drop_only, gather_condition==\"\") items", cat, tier)
+				}
+			}
+		}
+	})
+
+	// 8b. Refined gear/enchanting families cover T1..T5 (laminate T2..T5, inlay T2..T4).
+	t.Run("RefinedT1ToT5", func(t *testing.T) {
+		type tierRange struct {
+			cat     string
+			minTier int
+			maxTier int
+		}
+		requiredRefined := []tierRange{
+			{cat: "refined_metal", minTier: 1, maxTier: 5},
+			{cat: "carving_stone", minTier: 1, maxTier: 5},
+			{cat: "refined_wood", minTier: 1, maxTier: 5},
+			{cat: "leather", minTier: 1, maxTier: 5},
+			{cat: "woven_cloth", minTier: 1, maxTier: 5},
+			{cat: "cut_gem", minTier: 1, maxTier: 5},
+			{cat: "parchment", minTier: 1, maxTier: 5},
+			{cat: "laminate", minTier: 2, maxTier: 5},
+			{cat: "inlay", minTier: 2, maxTier: 4},
+		}
+		for _, req := range requiredRefined {
+			for tier := req.minTier; tier <= req.maxTier; tier++ {
+				found := false
+				for _, id := range allIDs {
+					sp := allSpecs[id]
+					if sp.MaterialTier != tier {
+						continue
+					}
+					if slices.Contains(sp.MaterialCategories, req.cat) {
+						found = true
+						break
+					}
+				}
+				if !found {
+					t.Errorf("refined category %q at T%d has 0 items", req.cat, tier)
+				}
+			}
+		}
+	})
+
+	// 8c. Every T1-T5 raw item in the 6 refinable raw categories declares a
+	// valid refines_to target in the matching refined category and tier.
+	t.Run("RefinesToChains", func(t *testing.T) {
+		rawToRefined := map[string]string{
+			"raw_ore":   "refined_metal",
+			"raw_stone": "carving_stone",
+			"raw_wood":  "refined_wood",
+			"raw_hide":  "leather",
+			"raw_fiber": "woven_cloth",
+			"raw_gem":   "cut_gem",
+		}
+		for _, id := range allIDs {
+			sp := allSpecs[id]
+			if sp.MaterialTier < 1 || sp.MaterialTier > 5 {
+				continue
+			}
+			for _, cat := range sp.MaterialCategories {
+				wantRefinedCat, ok := rawToRefined[cat]
+				if !ok {
+					continue
+				}
+				if sp.RefinesTo <= 0 {
+					t.Errorf("T%d %s item %d (%q) missing refines_to (expected target in %q)",
+						sp.MaterialTier, cat, sp.ItemId, sp.Name, wantRefinedCat)
+					continue
+				}
+				target := allSpecs[sp.RefinesTo]
+				if target == nil {
+					t.Errorf("T%d %s item %d (%q) refines_to %d does not exist",
+						sp.MaterialTier, cat, sp.ItemId, sp.Name, sp.RefinesTo)
+					continue
+				}
+				if !slices.Contains(target.MaterialCategories, wantRefinedCat) {
+					t.Errorf("T%d %s item %d (%q) refines_to %d (%q) has categories %v, want %q",
+						sp.MaterialTier, cat, sp.ItemId, sp.Name, target.ItemId, target.Name, target.MaterialCategories, wantRefinedCat)
+				}
+				if target.MaterialTier != sp.MaterialTier {
+					t.Errorf("T%d %s item %d (%q) refines_to %d (%q) has tier %d, want %d",
+						sp.MaterialTier, cat, sp.ItemId, sp.Name, target.ItemId, target.Name, target.MaterialTier, sp.MaterialTier)
+				}
+			}
+		}
+	})
+
+	// 8d. Every CE-M2 item (40234..40363) has a non-empty ComponentTag unique
+	// across the entire item catalog, and no two non-DropOnly gatherable items
+	// (MaterialTier >= 1, IsGatherableCategory) share the same ComponentTag.
+	t.Run("UniqueComponentTags", func(t *testing.T) {
+		tagToIDs := make(map[string][]int)
+		gatherableTagToIDs := make(map[string][]int)
+
+		for _, id := range allIDs {
+			sp := allSpecs[id]
+			tag := strings.TrimSpace(sp.ComponentTag)
+			if tag != "" {
+				tagToIDs[tag] = append(tagToIDs[tag], id)
+			}
+			if !sp.DropOnly && sp.MaterialTier >= 1 && slices.ContainsFunc(sp.MaterialCategories, items.IsGatherableCategory) {
+				if tag != "" {
+					gatherableTagToIDs[tag] = append(gatherableTagToIDs[tag], id)
+				}
+			}
+		}
+
+		for _, id := range allIDs {
+			if id < 40234 || id > 40363 {
+				continue
+			}
+			sp := allSpecs[id]
+			tag := strings.TrimSpace(sp.ComponentTag)
+			if tag == "" {
+				t.Errorf("CE-M2 item %d (%q) has empty component_tag", id, sp.Name)
+				continue
+			}
+			if ids := tagToIDs[tag]; len(ids) > 1 {
+				t.Errorf("CE-M2 item %d (%q) component_tag %q collides with items %v", id, sp.Name, tag, ids)
+			}
+		}
+
+		gatherTags := make([]string, 0, len(gatherableTagToIDs))
+		for tag := range gatherableTagToIDs {
+			gatherTags = append(gatherTags, tag)
+		}
+		slices.Sort(gatherTags)
+		for _, tag := range gatherTags {
+			if ids := gatherableTagToIDs[tag]; len(ids) > 1 {
+				t.Errorf("non-drop_only gatherable items %v share component_tag %q", ids, tag)
+			}
+		}
+	})
+
+	// 8e. No materials-40000/ item Name starts with "Poor ", "Standard ", or "Fine ".
+	t.Run("NoQualityPrefixes", func(t *testing.T) {
+		forbiddenPrefixes := []string{"poor ", "standard ", "fine "}
+		for _, id := range matIDs {
+			sp := matSpecs[id]
+			lower := strings.ToLower(strings.TrimSpace(sp.Name))
+			for _, prefix := range forbiddenPrefixes {
+				if strings.HasPrefix(lower, prefix) {
+					t.Errorf("material %d (%q) embeds quality prefix %q in name", id, sp.Name, strings.TrimSpace(prefix))
+				}
+			}
+		}
+	})
+
+	// 8f. Pinned T6 boss cores carry drop_only: true; pinned regional T6 items carry drop_only: false.
+	t.Run("T6DropOnlyPins", func(t *testing.T) {
+		bossCoreIDs := []int{40174, 40175, 40190, 40191, 40192, 40193, 40194, 40195, 40196, 40197}
+		for _, id := range bossCoreIDs {
+			sp := allSpecs[id]
+			if sp == nil {
+				t.Errorf("pinned T6 boss-core item %d not found in catalog", id)
+				continue
+			}
+			if sp.MaterialTier != items.MaterialTierUnique {
+				t.Errorf("pinned T6 boss-core item %d (%q) has material_tier %d, want %d", id, sp.Name, sp.MaterialTier, items.MaterialTierUnique)
+			}
+			if !sp.DropOnly {
+				t.Errorf("pinned T6 boss-core item %d (%q) has drop_only=false, want true", id, sp.Name)
+			}
+		}
+
+		regionalT6IDs := []int{40166, 40206, 40207}
+		for _, id := range regionalT6IDs {
+			sp := allSpecs[id]
+			if sp == nil {
+				t.Errorf("pinned regional T6 item %d not found in catalog", id)
+				continue
+			}
+			if sp.MaterialTier != items.MaterialTierUnique {
+				t.Errorf("pinned regional T6 item %d (%q) has material_tier %d, want %d", id, sp.Name, sp.MaterialTier, items.MaterialTierUnique)
+			}
+			if sp.DropOnly {
+				t.Errorf("pinned regional T6 item %d (%q) has drop_only=true, want false", id, sp.Name)
+			}
+		}
+	})
+
+	// 8g. Environmental gather_condition pins: night on 40046, moonweave-fiber,
+	// ghost-orchid; storm on 40204.
+	t.Run("GatherConditions", func(t *testing.T) {
+		checkByID := func(id int, wantCond string) {
+			sp := allSpecs[id]
+			if sp == nil {
+				t.Errorf("gather_condition pinned item %d not found in catalog", id)
+				return
+			}
+			if sp.GatherCondition != wantCond {
+				t.Errorf("item %d (%q) has gather_condition %q, want %q", id, sp.Name, sp.GatherCondition, wantCond)
+			}
+		}
+		checkByID(40046, "night")
+		checkByID(40204, "storm")
+
+		byTag := make(map[string][]*items.ItemSpec)
+		for _, id := range allIDs {
+			sp := allSpecs[id]
+			if sp.ComponentTag != "" {
+				byTag[sp.ComponentTag] = append(byTag[sp.ComponentTag], sp)
+			}
+		}
+		for _, tag := range []string{"moonweave-fiber", "ghost-orchid"} {
+			matches := byTag[tag]
+			if len(matches) == 0 {
+				t.Errorf("gather_condition pinned tag %q not found in catalog", tag)
+				continue
+			}
+			for _, sp := range matches {
+				if sp.GatherCondition != "night" {
+					t.Errorf("item %d (%q, tag=%q) has gather_condition %q, want \"night\"",
+						sp.ItemId, sp.Name, tag, sp.GatherCondition)
+				}
+			}
+		}
+	})
+}

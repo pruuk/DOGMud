@@ -1,0 +1,21 @@
+itemid: 40267
+name: Carved Jade
+namesimple: jade
+description: A cool, satin-polished piece of emerald-green jade, dense and
+  resonant under an enchanter's chisel.
+type: object
+subtype: mundane
+component_tag: carved-jade
+weight: 0.1
+value: 100
+rarity_tier: 60
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+material_tier: 4
+material_categories:
+- carving_stone
+stat_biases:
+  magical_mitigation: 1.5
+  willpower: 1.4

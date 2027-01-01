@@ -1,0 +1,20 @@
+itemid: 40335
+name: Shadowsilk Cloth
+namesimple: cloth
+description: Whisper-quiet dark silk woven so tightly it swallows stray reflections.
+  Hoods and wraps tailored from it let their wearer melt into deep shadow.
+type: object
+subtype: mundane
+component_tag: shadowsilk-cloth
+weight: 0.1
+value: 100
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- tailoring
+material_tier: 4
+material_categories:
+- woven_cloth
+stat_biases:
+  dexterity: 1.4
+  skullduggery: 1.5

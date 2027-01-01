@@ -1,0 +1,21 @@
+itemid: 40325
+name: Apex-Sinew Leather
+namesimple: leather
+description: Springy, sinew-laced leather cured from an apex beast. Straps and grips cut
+  from it coil with fierce tension, driving every swing and draw harder.
+type: object
+subtype: mundane
+component_tag: apex-sinew-leather
+weight: 0.5
+value: 520
+rarity_tier: 10
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 5
+material_categories:
+- leather
+stat_biases:
+  damage_mult_phys: 1.6
+  strength: 1.5

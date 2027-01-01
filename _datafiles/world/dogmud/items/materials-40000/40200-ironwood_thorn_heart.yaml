@@ -22,6 +22,7 @@ is_component: true
 material_tier: 5
 material_categories:
 - raw_wood
+refines_to: 40283
 stat_biases:
   physical_mitigation: 1.5
   strength: 1.4

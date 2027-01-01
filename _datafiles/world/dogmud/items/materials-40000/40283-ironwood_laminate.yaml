@@ -1,0 +1,22 @@
+itemid: 40283
+name: Ironwood Laminate
+namesimple: laminate
+description: Layered heartwood forged from Fernway ironwood thorns, stubbornly
+  dense and nearly impervious to cleaving blows.
+type: object
+subtype: mundane
+component_tag: ironwood-laminate
+weight: 0.1
+value: 500
+rarity_tier: 80
+is_component: true
+vendor_categories:
+- blacksmithing
+- enchanting
+material_tier: 5
+material_categories:
+- refined_wood
+- laminate
+stat_biases:
+  physical_mitigation: 1.6
+  strength: 1.5

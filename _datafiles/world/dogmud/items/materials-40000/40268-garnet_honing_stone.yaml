@@ -1,0 +1,20 @@
+itemid: 40268
+name: Garnet Honing Stone
+namesimple: stone
+description: A deep wine-red honing block packed with fine natural garnet grit
+  for putting a master's finish on steel.
+type: object
+subtype: mundane
+component_tag: garnet-honing-stone
+weight: 0.2
+value: 100
+rarity_tier: 60
+is_component: true
+vendor_categories:
+- blacksmithing
+material_tier: 4
+material_categories:
+- whetstone
+stat_biases:
+  damage_mult_phys: 1.4
+  weapon-combat: 1.5

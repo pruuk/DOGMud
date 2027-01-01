@@ -1,0 +1,20 @@
+itemid: 40271
+name: Diamond-Dust Hone
+namesimple: hone
+description: A dark sintered bar bonded with crushed diamond grit, capable of
+  dressing even adamantium and Chrysalis edges.
+type: object
+subtype: mundane
+component_tag: diamond-dust-hone
+weight: 0.2
+value: 500
+rarity_tier: 80
+is_component: true
+vendor_categories:
+- blacksmithing
+material_tier: 5
+material_categories:
+- whetstone
+stat_biases:
+  damage_mult_both: 1.6
+  weapon-combat: 1.6

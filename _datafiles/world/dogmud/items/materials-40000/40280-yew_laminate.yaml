@@ -1,0 +1,22 @@
+itemid: 40280
+name: Yew Laminate
+namesimple: laminate
+description: Masterfully backed strips of old-growth yew that store tremendous
+  snap and return cleanly with every draw.
+type: object
+subtype: mundane
+component_tag: yew-laminate
+weight: 0.1
+value: 100
+rarity_tier: 60
+is_component: true
+vendor_categories:
+- blacksmithing
+- enchanting
+material_tier: 4
+material_categories:
+- refined_wood
+- laminate
+stat_biases:
+  dexterity: 1.5
+  weapon-combat: 1.4

@@ -1,0 +1,22 @@
+itemid: 40251
+name: Orichalcum Ingot
+namesimple: ingot
+description: A burnished copper-gold bar of refined orichalcum, warm to the
+  touch and prized for anchoring fierce resolve.
+type: object
+subtype: mundane
+component_tag: orichalcum-ingot
+weight: 0.1
+value: 110
+rarity_tier: 60
+is_component: true
+vendor_categories:
+- blacksmithing
+- jewelcrafting
+- enchanting
+material_tier: 4
+material_categories:
+- refined_metal
+stat_biases:
+  conviction_mitigation: 1.5
+  willpower: 1.5

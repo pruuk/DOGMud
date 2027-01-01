@@ -1,0 +1,20 @@
+itemid: 40316
+name: Dire-Scale Leather
+namesimple: leather
+description: Cured hide set with tight rows of natural scales that deflect blades and
+  claws alike. Armorers prize it for brigandine panels and heavy bracers.
+type: object
+subtype: mundane
+component_tag: dire-scale-leather
+weight: 0.5
+value: 26
+rarity_tier: 30
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 3
+material_categories:
+- leather
+stat_biases:
+  physical_mitigation: 1.5

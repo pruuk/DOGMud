@@ -1,0 +1,21 @@
+itemid: 40254
+name: Adamantium Ore
+namesimple: ore
+description: Deep-earth stone shot through with pitch-black metallic veins
+  that notch ordinary picks on contact.
+type: object
+subtype: mundane
+component_tag: adamantium-ore
+weight: 0.2
+value: 500
+rarity_tier: 80
+is_component: true
+vendor_categories:
+- blacksmithing
+material_tier: 5
+material_categories:
+- raw_ore
+refines_to: 40255
+stat_biases:
+  damage_mult_phys: 1.7
+  strength: 1.6

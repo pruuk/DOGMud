@@ -1,0 +1,19 @@
+itemid: 40358
+name: Chrysalis-Nectar Fruit
+namesimple: fruit
+description: A translucent, golden-fleshed fruit grown near dormant Chrysalis veins. Its
+  sweet nectar clears mental fog and steadies the will for long vigils.
+type: object
+subtype: mundane
+component_tag: chrysalis-nectar-fruit
+weight: 0.2
+value: 500
+rarity_tier: 10
+is_component: true
+vendor_categories:
+- cooking
+material_tier: 5
+material_categories:
+- raw_produce
+stat_biases:
+  willpower: 1.6

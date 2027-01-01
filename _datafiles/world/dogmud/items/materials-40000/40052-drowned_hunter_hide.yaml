@@ -13,6 +13,7 @@ value: 28
 material_tier: 3
 material_categories:
 - raw_hide
+refines_to: 40313
 stat_biases:
   dexterity: 1.4
   physical_mitigation: 1.3

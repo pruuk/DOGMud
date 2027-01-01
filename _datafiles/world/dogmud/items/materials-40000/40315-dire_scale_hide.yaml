@@ -1,0 +1,21 @@
+itemid: 40315
+name: Dire-Scale Hide
+namesimple: hide
+description: A heavy raw hide studded with overlapping horn-like scales. Working it
+  requires sharp scrapers and long tanning, but the natural armor holds firm.
+type: object
+subtype: mundane
+component_tag: dire-scale-hide
+weight: 0.55
+value: 26
+rarity_tier: 30
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 3
+material_categories:
+- raw_hide
+refines_to: 40316
+stat_biases:
+  physical_mitigation: 1.4

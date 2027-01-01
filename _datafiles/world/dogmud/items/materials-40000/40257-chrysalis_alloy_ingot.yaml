@@ -1,0 +1,22 @@
+itemid: 40257
+name: Chrysalis-Alloy Ingot
+namesimple: ingot
+description: A pale metallic bar shot with shifting pearl-violet grain. It
+  conducts both steel momentum and channeled force.
+type: object
+subtype: mundane
+component_tag: chrysalis-alloy-ingot
+weight: 0.1
+value: 540
+rarity_tier: 80
+is_component: true
+vendor_categories:
+- blacksmithing
+- jewelcrafting
+- enchanting
+material_tier: 5
+material_categories:
+- refined_metal
+stat_biases:
+  damage_mult_both: 1.7
+  willpower: 1.6

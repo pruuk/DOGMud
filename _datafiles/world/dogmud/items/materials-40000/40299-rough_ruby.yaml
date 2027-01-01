@@ -1,0 +1,23 @@
+itemid: 40299
+name: Rough Ruby
+namesimple: ruby
+description: An uncut pigeon-blood corundum crystal, dense and unforgivingly
+  hard with a deep crimson heart.
+type: object
+subtype: mundane
+component_tag: rough-ruby
+weight: 0.1
+value: 100
+rarity_tier: 60
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 4
+material_categories:
+- raw_gem
+refines_to: 40300
+stat_biases:
+  damage_mult_phys: 1.5
+  strength: 1.4

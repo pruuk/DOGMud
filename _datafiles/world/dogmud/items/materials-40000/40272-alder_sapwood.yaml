@@ -1,0 +1,21 @@
+itemid: 40272
+name: Alder Sapwood
+namesimple: sapwood
+description: A straight length of pale, supple alder sapwood cut fresh from a
+  creek bank, light and easy to plane.
+type: object
+subtype: mundane
+component_tag: alder-sapwood
+weight: 0.2
+value: 5
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- blacksmithing
+- enchanting
+material_tier: 1
+material_categories:
+- raw_wood
+refines_to: 40273
+stat_biases:
+  dexterity: 1.3

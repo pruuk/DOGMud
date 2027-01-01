@@ -1,0 +1,19 @@
+itemid: 40352
+name: Wild Truffle
+namesimple: truffle
+description: A gnarled, earthy fungus dug from beneath old forest roots. Its rich aroma
+  sharpens the appetite and elevates simple stews into memorable fare.
+type: object
+subtype: mundane
+component_tag: wild-truffle
+weight: 0.1
+value: 25
+rarity_tier: 30
+is_component: true
+vendor_categories:
+- cooking
+material_tier: 3
+material_categories:
+- raw_produce
+stat_biases:
+  perception: 1.4

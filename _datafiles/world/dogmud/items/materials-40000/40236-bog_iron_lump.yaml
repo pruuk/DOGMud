@@ -1,0 +1,21 @@
+itemid: 40236
+name: Bog-Iron Lump
+namesimple: lump
+description: A rust-brown clump of iron-rich peat ore dug from stagnant marsh
+  beds. Heavy and stubborn until refined.
+type: object
+subtype: mundane
+component_tag: bog-iron-lump
+weight: 0.2
+value: 5
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- blacksmithing
+material_tier: 1
+material_categories:
+- raw_ore
+refines_to: 40237
+stat_biases:
+  physical_mitigation: 1.2
+  vitality: 1.3

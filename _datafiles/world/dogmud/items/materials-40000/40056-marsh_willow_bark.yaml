@@ -19,6 +19,7 @@ vendor_categories:
 material_tier: 2
 material_categories:
 - raw_wood
+refines_to: 40275
 stat_biases:
   vitality: 1.3
   willpower: 1.2

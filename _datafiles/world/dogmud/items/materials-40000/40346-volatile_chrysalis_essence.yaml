@@ -1,0 +1,21 @@
+itemid: 40346
+name: Volatile Chrysalis Essence
+namesimple: essence
+description: A crackling swirl of unstable Chrysalis energy that pulses against its glass
+  seal. Handled with care, it supercharges both blades and spells alike.
+type: object
+subtype: mundane
+component_tag: volatile-chrysalis-essence
+weight: 0.05
+value: 100
+rarity_tier: 20
+is_component: true
+vendor_categories:
+- enchanting
+- alchemy
+material_tier: 4
+material_categories:
+- raw_essence
+stat_biases:
+  damage_mult_both: 1.4
+  spellcasting: 1.5

@@ -1,0 +1,23 @@
+itemid: 40301
+name: Rough Sapphire
+namesimple: sapphire
+description: A velvety midnight-blue corundum crystal, cold against the palm
+  and heavy with quiet arcane resonance.
+type: object
+subtype: mundane
+component_tag: rough-sapphire
+weight: 0.1
+value: 100
+rarity_tier: 60
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 4
+material_categories:
+- raw_gem
+refines_to: 40302
+stat_biases:
+  magical_mitigation: 1.4
+  spellcasting: 1.5

@@ -1,0 +1,22 @@
+itemid: 40246
+name: Mithril Ore
+namesimple: ore
+description: Pale silver-blue ore that feels impossibly light in the palm,
+  shimmering faintly even in dim lantern light.
+type: object
+subtype: mundane
+component_tag: mithril-ore
+weight: 0.2
+value: 95
+rarity_tier: 60
+is_component: true
+vendor_categories:
+- blacksmithing
+- jewelcrafting
+material_tier: 4
+material_categories:
+- raw_ore
+refines_to: 40247
+stat_biases:
+  dexterity: 1.5
+  magical_mitigation: 1.4

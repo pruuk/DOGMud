@@ -1,0 +1,20 @@
+itemid: 40313
+name: Hunter Leather
+namesimple: leather
+description: Dark, water-shedding leather cured from deep-pool eel hide. Its muted finish
+  and quiet drape help trackers move unnoticed through damp brush and stone.
+type: object
+subtype: mundane
+component_tag: hunter-leather
+weight: 0.35
+value: 28
+rarity_tier: 30
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 3
+material_categories:
+- leather
+stat_biases:
+  perception: 1.4

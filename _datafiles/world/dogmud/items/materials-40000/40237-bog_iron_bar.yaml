@@ -1,0 +1,21 @@
+itemid: 40237
+name: Bog-Iron Bar
+namesimple: bar
+description: A dark, pitted bar of smelted bog-iron. Coarse in grain, yet
+  tough enough to shrug off heavy blows.
+type: object
+subtype: mundane
+component_tag: bog-iron-bar
+weight: 0.1
+value: 6
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- blacksmithing
+- jewelcrafting
+material_tier: 1
+material_categories:
+- refined_metal
+stat_biases:
+  physical_mitigation: 1.2
+  vitality: 1.3

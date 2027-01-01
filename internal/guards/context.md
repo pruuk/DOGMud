@@ -65,10 +65,13 @@ package main.
   completeness, strictly monotonic `Poor < Standard < Fine` `EffectiveValue()`,
   T6 Unique boss-only / non-shop / non-forage / max-qty-1 exclusivity, T1 raw
   material (`iron-ore`, `raw-hide`, `raw-flax`, `rough-timber`) pool reachability,
-  100% legacy `ComponentTag` recipe satisfiability, and (CE-M1 Guard 7,
+  100% legacy `ComponentTag` recipe satisfiability, (CE-M1 Guard 7,
   `TestZoneGatheringWorldGuard`) zone-gathering world validation across all
   `zone-config.yaml` files plus `drop_only` legacy-pool exclusion and gatherable
-  `ComponentTag` completeness.
+  `ComponentTag` completeness, and (CE-M2 Guard 8,
+  `TestMaterialCatalog_CEM2LineupCompleteness`) T1-T5 gatherable/refined
+  coverage, `refines_to` chains, unique component tags, no quality-prefix names,
+  T6 `drop_only` pins, and `gather_condition` pins.
 - **Goldens.** Record a rendered or computed output and compare it byte for
   byte: the lighting goldens (`lighting_*_golden_test.go`),
   `wrap_live_render_golden_test.go`, `m2_routing_guard_test.go`, and the

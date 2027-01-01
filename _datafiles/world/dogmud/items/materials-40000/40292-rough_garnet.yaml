@@ -1,0 +1,22 @@
+itemid: 40292
+name: Rough Garnet
+namesimple: garnet
+description: A dark crimson twelve-sided crystal pried from mica schist,
+  glowing like a banked ember against the light.
+type: object
+subtype: mundane
+component_tag: rough-garnet
+weight: 0.1
+value: 10
+rarity_tier: 45
+is_component: true
+vendor_categories:
+- jewelcrafting
+- enchanting
+- blacksmithing
+material_tier: 2
+material_categories:
+- raw_gem
+refines_to: 40293
+stat_biases:
+  strength: 1.3

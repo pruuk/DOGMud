@@ -1,0 +1,21 @@
+itemid: 40323
+name: Ballistic-Weave Leather
+namesimple: leather
+description: Refined synthetic armor leather laced with tight old-tech polymer weave. It
+  flexes like oiled calfskin yet absorbs punishing impacts without splitting.
+type: object
+subtype: mundane
+component_tag: ballistic-weave-leather
+weight: 0.35
+value: 500
+rarity_tier: 10
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 5
+material_categories:
+- leather
+stat_biases:
+  dexterity: 1.5
+  physical_mitigation: 1.6

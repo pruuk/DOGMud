@@ -1,0 +1,20 @@
+itemid: 40312
+name: Supple Wolf Leather
+namesimple: leather
+description: Soft, smoke-tanned wolf leather that bends silently with every joint.
+  Tailors cut it into nimble boots, gloves, and fitted scout armor.
+type: object
+subtype: mundane
+component_tag: supple-wolf-leather
+weight: 0.3
+value: 10
+rarity_tier: 40
+is_component: true
+vendor_categories:
+- tailoring
+- blacksmithing
+material_tier: 2
+material_categories:
+- leather
+stat_biases:
+  dexterity: 1.4

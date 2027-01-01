@@ -1,0 +1,19 @@
+itemid: 40353
+name: Saffron Threads
+namesimple: saffron
+description: A tiny pinch of crimson crocus stigmas dried in shade. Just a few threads
+  turn broth golden and perfume a feast fit for noble tables.
+type: object
+subtype: mundane
+component_tag: saffron-threads
+weight: 0.05
+value: 26
+rarity_tier: 30
+is_component: true
+vendor_categories:
+- cooking
+material_tier: 3
+material_categories:
+- spice
+stat_biases:
+  charisma: 1.4
