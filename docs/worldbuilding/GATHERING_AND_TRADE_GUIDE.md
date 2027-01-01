@@ -103,8 +103,9 @@ boot and shared identically by players and autonomous NPC foragers.
 
 ### 2.1 How `max_tier` and the Geometric Rarity Ladder Work
 - **Skill does not cap tier; geography does.** DOGMud has no player skill cap.
-  A gatherer's `Foraging` skill drives roll success against biome difficulty
-  (`ForageBiomeDifficulty`) and quality grade (`poor` / `standard` / `fine`).
+  A gatherer's `Search` skill (paired with Perception via `CalcSearchScore`)
+  drives roll success against biome difficulty (`ForageBiomeDifficulty`) and
+  quality grade (`poor` / `standard` / `fine`).
   The zone's `max_tier` determines which material tiers physically exist in
   that territory (`1..max_tier`).
 - **3x Geometric Tier Ladder (`GatherTierRarityBase`, default `3.0`):**
@@ -152,8 +153,8 @@ travelers and caravans come here to gather?"**
   - **`2.0x`–`2.5x`**: Secondary local specialties (e.g., `wild-grapes: 2.0` on
     `east_road_to_greenford`, `saffron-threads: 2.0` in `stillwater`).
   - **`3.0x`–`3.5x`**: Headline regional exports that define the zone's identity
-    (e.g., `basalt-iron: 3.5` in `pothole_coulee`, `lake-iron: 3.5` in
-    `stillwater`, `ironbark-shaving: 3.0` in `the_fernway`, `mithril-ore: 3.0`
+    (e.g., `basalt-iron: 3.5` in `pothole_coulee`, `lake-iron-nodule: 3.5` in
+    `stillwater`, `ironbark: 3.0` in `the_fernway`, `mithril-ore: 3.0`
     on `cascade_pass_road`).
   - **`4.0x`–`5.0x`**: Iconic endgame concentrations where the setting itself
     is built around the material (e.g., `5.0x` old-tech leans in
@@ -230,12 +231,13 @@ a flat list of crafting menus.
 
 ### 4.2 Autonomous NPC Gatherers (Current Live Wiring)
 Existing autonomous foragers — **Tova** (`stillwater_marsh`), **Halix**
-(`ironwind_steppe`), and **Kessa** (`the_fernway`) — run through the same
+(`ironwind_steppe`), and **Kessa** (`the_fernway_south`) — run through the same
 `actions.Forage` -> `forager.ForageCore` pipeline as players. They inherit each
-zone's `zone-config.yaml` `gathering:` rules automatically, deliver gathered
-stock to local vendors via `forager.SellToVendor`, overflow surplus into zone
-lockboxes, and feed cross-zone vendor gaps via
-`forager.BackfillVendorFromChests`.
+zone's `zone-config.yaml` `gathering:` rules automatically. Tova and Halix
+deliver gathered stock to local town vendors via `forager.SellToVendor`, while
+Kessa hands her hauls off to the North Road caravan at her meeting point
+(`MeetingRoom: 4038`). All three overflow surplus into sanctuary lockboxes that
+feed cross-zone vendor gaps via `forager.BackfillVendorFromChests`.
 
 ### 4.3 `CE-M4` (`#1156`) Expansion Blueprint
 Future living-world expansion tracked in issue `#1156` builds directly on the

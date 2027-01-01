@@ -35,6 +35,14 @@ var materialTierValueBands = map[int]materialTierBand{
 	items.MaterialTierUnique: {min: 4000, max: 6000},
 }
 
+// t1StarterMaterialIDs are the four baseline T1 raw materials (iron ore, raw
+// hide, raw flax, rough timber) that must remain reachable in max_tier <= 2 zones.
+var t1StarterMaterialIDs = []int{40079, 40080, 40081, 40082}
+
+// regionalGatherableT6IDs are the three non-drop_only regional T6 materials
+// reachable via explicit t6_allowlist in max_tier == 6 zones.
+var regionalGatherableT6IDs = []int{40166, 40206, 40207}
+
 // utilitarianCategories are canonical material categories whose items are
 // purely structural/utilitarian and therefore exempt from requiring stat_biases.
 var utilitarianCategories = map[string]bool{
@@ -536,11 +544,25 @@ func TestZoneGatheringWorldGuard(t *testing.T) {
 	checkDropOnlyPool("ZoneForageYields", forager.ZoneForageYields)
 	checkDropOnlyPool("StormForageYields", forager.StormForageYields)
 
-	// 7b. Every zone-config.yaml parses, declares non-nil Gathering, passes
-	// ZoneConfig.Validate(), and passes rooms.ValidateZoneConfigsGathering.
-	zoneConfigPaths, err := filepath.Glob(filepath.Join(worldRoot, "rooms", "*", "zone-config.yaml"))
+	// 7b. Every zone directory under rooms/ has a zone-config.yaml that parses,
+	// declares non-nil Gathering, passes ZoneConfig.Validate(), and passes
+	// rooms.ValidateZoneConfigsGathering.
+	roomsRoot := filepath.Join(worldRoot, "rooms")
+	roomEntries, err := os.ReadDir(roomsRoot)
 	if err != nil {
-		t.Fatalf("globbing zone-config.yaml: %v", err)
+		t.Fatalf("reading rooms directory %s: %v", roomsRoot, err)
+	}
+	var zoneConfigPaths []string
+	for _, entry := range roomEntries {
+		if !entry.IsDir() {
+			continue
+		}
+		cfgPath := filepath.Join(roomsRoot, entry.Name(), "zone-config.yaml")
+		if _, statErr := os.Stat(cfgPath); statErr != nil {
+			t.Errorf("zone directory %s is missing zone-config.yaml: %v", entry.Name(), statErr)
+			continue
+		}
+		zoneConfigPaths = append(zoneConfigPaths, cfgPath)
 	}
 	slices.Sort(zoneConfigPaths)
 
@@ -630,7 +652,7 @@ func TestZoneGatheringWorldGuard(t *testing.T) {
 	}
 
 	// 7c. T1 starter reachability (40079, 40080, 40081, 40082 in max_tier <= 2 zones).
-	for _, starterID := range []int{40079, 40080, 40081, 40082} {
+	for _, starterID := range t1StarterMaterialIDs {
 		if !starterReachable[starterID] {
 			name := ""
 			if sp := allSpecs[starterID]; sp != nil {
@@ -642,7 +664,10 @@ func TestZoneGatheringWorldGuard(t *testing.T) {
 
 	// 7e. 100% gatherable T1-T6 reachability (all non-DropOnly items with
 	// MaterialTier >= 1 and >= 1 IsGatherableCategory, plus the 3 non-DropOnly T6 items).
-	requiredT6IDs := map[int]bool{40166: true, 40206: true, 40207: true}
+	requiredT6IDs := make(map[int]bool, len(regionalGatherableT6IDs))
+	for _, id := range regionalGatherableT6IDs {
+		requiredT6IDs[id] = true
+	}
 	for _, id := range sortedSpecIDs(allSpecs) {
 		sp := allSpecs[id]
 		if sp.DropOnly || sp.MaterialTier < 1 {
@@ -728,15 +753,12 @@ func TestZoneGatheringWorldGuard(t *testing.T) {
 		if zc.Gathering == nil || !zc.Gathering.Enabled {
 			continue
 		}
-		roomFiles, globErr := filepath.Glob(filepath.Join(lz.dir, "*.yaml"))
+		roomFiles, globErr := filepath.Glob(filepath.Join(lz.dir, rooms.RoomFilePattern))
 		if globErr != nil {
 			t.Fatalf("globbing rooms in %s: %v", lz.dir, globErr)
 		}
 		hasForageableRoom := false
 		for _, rf := range roomFiles {
-			if filepath.Base(rf) == "zone-config.yaml" {
-				continue
-			}
 			raw, readErr := os.ReadFile(rf)
 			if readErr != nil {
 				t.Fatalf("reading room %s: %v", rf, readErr)
@@ -980,8 +1002,7 @@ func TestMaterialCatalog_CEM2LineupCompleteness(t *testing.T) {
 			}
 		}
 
-		regionalT6IDs := []int{40166, 40206, 40207}
-		for _, id := range regionalT6IDs {
+		for _, id := range regionalGatherableT6IDs {
 			sp := allSpecs[id]
 			if sp == nil {
 				t.Errorf("pinned regional T6 item %d not found in catalog", id)
