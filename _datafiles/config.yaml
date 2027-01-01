@@ -2032,6 +2032,11 @@ Balance:
   RefineBaseDifficulty: 100            # Base contest difficulty for refining a tier-1 raw material
   RefineTierDifficultyStep: 20         # Additional contest difficulty per material tier above tier 1
 
+  # ── ZONE-CONFIGURED GATHERING (CE-M1) ─────────────────────────────────────
+  GatherTierRarityBase: 3.0            # Geometric rarity step per tier (3.0 -> 1/3/9/27/81/243 across T1..T6)
+  GatherSharedMaterialWeight: 2.0      # Base within-tier weight for multi-discipline shared gather categories
+  GatherSpecificMaterialWeight: 1.0    # Base within-tier weight for single-discipline gather categories
+
   # ── SALVAGE MATERIAL OUTCOME (CE-4) ───────────────────────────────────────
   SalvageMaterialRetainChance: 0.50    # Chance a salvaged raw/refined material retains its quality grade
   SalvageMaterialDowngradeChance: 0.25 # Chance a salvaged raw/refined material downgrades one grade (Poor bricks)

@@ -369,6 +369,8 @@ type ItemSpec struct {
 	MaterialCategories []string           `yaml:"material_categories,omitempty"` // Canonical crafting material/component categories (ValidMaterialCategory)
 	RefinesTo          int                `yaml:"refines_to,omitempty"`          // Target refined ItemId for raw materials (0 = not refinable)
 	StatBiases         map[string]float64 `yaml:"stat_biases,omitempty"`         // Per-material stat-roll bias weights (e.g. strength: 1.5)
+	DropOnly           bool               `yaml:"drop_only,omitempty"`           // Excludes this item from all gathering pools (zone-configured and legacy)
+	GatherCondition    string             `yaml:"gather_condition,omitempty"`    // Optional environmental gate for gathering ("", "night", "storm")
 	VendorCategories   []string           `yaml:"vendor_categories,omitempty"`   // Disciplines that buy/sell this item; mirrors shops.ValidCraftSupports minus "general"
 	NotSalable         bool               `yaml:"not_salable,omitempty"`         // True for lore / flavor / legacy items excluded from vendor economy validation
 	Worthless          bool               `yaml:"worthless,omitempty"`           // The item has no value: Validate holds Value at 0 instead of pricing it, so no merchant pays for it
@@ -836,6 +838,9 @@ func (i *ItemSpec) Validate() error {
 	case ``, FixtureLight, FixtureDarkness:
 	default:
 		return fmt.Errorf("item %d: fixture must be %q or %q, got %q", i.ItemId, FixtureLight, FixtureDarkness, i.Fixture)
+	}
+	if !ValidGatherCondition(i.GatherCondition) {
+		return fmt.Errorf("item %d: gather_condition must be \"\", \"night\", or \"storm\", got %q", i.ItemId, i.GatherCondition)
 	}
 
 	return nil

@@ -5,6 +5,7 @@ import (
 
 	"github.com/GoMudEngine/GoMud/internal/acquire"
 	"github.com/GoMudEngine/GoMud/internal/characters"
+	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/forager"
 	"github.com/GoMudEngine/GoMud/internal/gametime"
@@ -57,6 +58,16 @@ func Forage(actor Actor, opts ForageOptions) ForageResult {
 		return result
 	}
 
+	zc := rooms.GetZoneConfig(room.Zone)
+	if zc != nil && zc.Gathering != nil && !zc.Gathering.Enabled {
+		if actor.IsPlayer() {
+			actor.SendText(messaging.CategoryRefusal,
+				`There is nothing here worth foraging.`)
+		}
+		result.Reason = "zone gathering disabled"
+		return result
+	}
+
 	biome := room.GetBiome()
 	if !ForageableBiome(room) {
 		if actor.IsPlayer() {
@@ -97,13 +108,6 @@ func Forage(actor Actor, opts ForageOptions) ForageResult {
 		actor.GetUserId(),
 	)
 
-	// Zone + weather overlay: PLAYER-forage ONLY. Forage() is a shared entry
-	// point called by both the player command and the NPC forager path
-	// (behaviortree/mobcommands → actions.Forage), so the zone/weather
-	// overlay MUST be gated on actor.IsPlayer(). Leaving Zone/Weather
-	// zero-valued for mob actors is the intentional guard against
-	// zone/storm-gated ultra-rare reagents leaking into vendor stock via
-	// forager NPCs.
 	attempt := forager.ForageAttempt{
 		Biome: biome.BiomeId,
 		// sight ramp (plan 5b): the forager needs to see. Applied here so
@@ -111,9 +115,26 @@ func Forage(actor Actor, opts ForageOptions) ForageResult {
 		SearchScore: searchScore * messaging.SightMult(char, room),
 		AtNight:     gametime.IsNight(),
 	}
-	if actor.IsPlayer() {
+	if zc != nil && zc.Gathering != nil {
+		// Zone-configured gathering (CE-M1): applies uniformly to both players
+		// and NPC foragers; safety is governed by the zone's max_tier and
+		// t6_allowlist rather than a separate NPC cap.
+		attempt.ZoneGather = buildZoneGatherInput(zc.Gathering)
 		attempt.Zone = room.Zone
 		attempt.Weather = currentWeatherType(room.Zone)
+	} else {
+		// Legacy zone fallback (until CE-M3 populates all 48 zones):
+		// Zone + weather overlay is PLAYER-forage ONLY so zone/storm-gated
+		// ultra-rare reagents do not leak into vendor stock via NPC foragers.
+		// DropOnlyFilter still enforces drop_only: true on legacy rolls.
+		if actor.IsPlayer() {
+			attempt.Zone = room.Zone
+			attempt.Weather = currentWeatherType(room.Zone)
+		}
+		attempt.DropOnlyFilter = func(id int) bool {
+			sp := items.GetItemSpec(id)
+			return sp != nil && sp.DropOnly
+		}
 	}
 
 	coreResult := forageCoreFn(attempt)
@@ -177,6 +198,43 @@ func Forage(actor Actor, opts ForageOptions) ForageResult {
 	return result
 }
 
+// buildZoneGatherInput projects a zone's ZoneGatheringConfig, the item catalog
+// snapshot, and live balance weights into a pure forager.ZoneGatherInput so
+// internal/forager remains free of global singleton reads and rooms imports.
+func buildZoneGatherInput(zc *rooms.ZoneGatheringConfig) *forager.ZoneGatherInput {
+	allSpecs := items.GetAllItemSpecsMap()
+	catalog := make([]forager.GatherCandidateSpec, 0, len(allSpecs)/4)
+	for _, sp := range allSpecs {
+		if sp == nil || sp.MaterialTier < 1 || sp.DropOnly {
+			continue
+		}
+		catalog = append(catalog, forager.GatherCandidateSpec{
+			ItemId:             sp.ItemId,
+			ComponentTag:       sp.ComponentTag,
+			MaterialTier:       sp.MaterialTier,
+			MaterialCategories: sp.MaterialCategories,
+			DropOnly:           sp.DropOnly,
+			GatherCondition:    sp.GatherCondition,
+		})
+	}
+	bal := configs.GetBalanceConfig()
+	return &forager.ZoneGatherInput{
+		Config: forager.ZoneGatherConfig{
+			Enabled:     zc.Enabled,
+			MaxTier:     zc.MaxTier,
+			Categories:  zc.Categories,
+			Leans:       zc.Leans,
+			NightLeans:  zc.NightLeans,
+			StormLeans:  zc.StormLeans,
+			T6Allowlist: zc.T6Allowlist,
+		},
+		Catalog:        catalog,
+		RarityBase:     float64(bal.GatherTierRarityBase),
+		SharedWeight:   float64(bal.GatherSharedMaterialWeight),
+		SpecificWeight: float64(bal.GatherSpecificMaterialWeight),
+	}
+}
+
 // currentWeatherType returns the weather module's reported weather type for
 // a zone ("storm", "clear", etc.), or "" when the weather module isn't
 // installed, the export has an unexpected signature, or the zone is
@@ -199,13 +257,16 @@ func currentWeatherType(zone string) string {
 	return wtype
 }
 
-// ForageableBiome reports whether room's biome yields anything to forage
-// (forager.ForageYields): the one statement of forage's biome rule, read by
+// ForageableBiome reports whether room's biome and zone gathering config
+// permit foraging: the one statement of forage's eligibility rule, read by
 // Forage and by the touch deck's Forage button (plan 3a-2 decision B19).
 func ForageableBiome(room *rooms.Room) bool {
 	if room == nil {
 		return false
 	}
-	_, ok := forager.ForageYields[room.GetBiome().BiomeId]
+	if zc := rooms.GetZoneConfig(room.Zone); zc != nil && zc.Gathering != nil && !zc.Gathering.Enabled {
+		return false
+	}
+	_, ok := forager.ForageDifficulty[room.GetBiome().BiomeId]
 	return ok
 }

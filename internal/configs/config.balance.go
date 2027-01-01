@@ -701,6 +701,14 @@ type Balance struct {
 	// RefineTierDifficultyStep is the additional contest difficulty per material tier above tier 1 when refining (default 20).
 	RefineTierDifficultyStep ConfigInt `yaml:"RefineTierDifficultyStep"`
 
+	// CE-M1 zone-configured gathering knobs.
+	// GatherTierRarityBase is the geometric rarity step per material tier (default 3.0 -> 1/3/9/27/81/243).
+	GatherTierRarityBase ConfigFloat `yaml:"GatherTierRarityBase"`
+	// GatherSharedMaterialWeight is the base within-tier weight for multi-discipline shared gather categories (default 2.0).
+	GatherSharedMaterialWeight ConfigFloat `yaml:"GatherSharedMaterialWeight"`
+	// GatherSpecificMaterialWeight is the base within-tier weight for single-discipline gather categories (default 1.0).
+	GatherSpecificMaterialWeight ConfigFloat `yaml:"GatherSpecificMaterialWeight"`
+
 	// CE-4 per-material salvage outcome split (must sum to 1.0; absent keys default via -1 sentinels in newUnloadedConfig).
 	// SalvageMaterialRetainChance is the probability that a salvaged raw or refined material retains its quality grade (default 0.50).
 	SalvageMaterialRetainChance ConfigFloat `yaml:"SalvageMaterialRetainChance"`

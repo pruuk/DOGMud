@@ -245,6 +245,23 @@ func (b *Balance) validateShops() {
 		b.RefineTierDifficultyStep = 20
 	}
 
+	// ── ZONE-CONFIGURED GATHERING (CE-M1) ────────────────────────────────────
+	if math.IsNaN(float64(b.GatherTierRarityBase)) || math.IsInf(float64(b.GatherTierRarityBase), 0) || b.GatherTierRarityBase <= 1.0 {
+		b.GatherTierRarityBase = 3.0
+	} else if b.GatherTierRarityBase > 20.0 {
+		b.GatherTierRarityBase = 20.0
+	}
+	if math.IsNaN(float64(b.GatherSharedMaterialWeight)) || math.IsInf(float64(b.GatherSharedMaterialWeight), 0) || b.GatherSharedMaterialWeight <= 0 {
+		b.GatherSharedMaterialWeight = 2.0
+	} else if b.GatherSharedMaterialWeight > 1000.0 {
+		b.GatherSharedMaterialWeight = 1000.0
+	}
+	if math.IsNaN(float64(b.GatherSpecificMaterialWeight)) || math.IsInf(float64(b.GatherSpecificMaterialWeight), 0) || b.GatherSpecificMaterialWeight <= 0 {
+		b.GatherSpecificMaterialWeight = 1.0
+	} else if b.GatherSpecificMaterialWeight > 1000.0 {
+		b.GatherSpecificMaterialWeight = 1000.0
+	}
+
 	// ── SALVAGE MATERIAL OUTCOME (CE-4) ──────────────────────────────────────
 	if err := ValidateSalvageMaterialChances(
 		float64(b.SalvageMaterialRetainChance),

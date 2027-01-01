@@ -84,17 +84,22 @@ func buildForagePool(biome, zone, weather string, atNight bool) []int {
 }
 
 // ForageAttempt holds the inputs needed to run one forage roll. Used
-// by both the player Forage command and NPC forager routines. Zone and
-// Weather are player-forage-only fields — the NPC forager path
-// (behaviortree/actions_forager.go) deliberately leaves them empty so
-// zone/weather-gated ultra-rare reagents can never be foraged by NPCs
-// and leaked into vendor stock.
+// by both the player Forage command and NPC forager routines.
+//
+// When ZoneGather is non-nil, ForageCore uses the zone-configured gathering
+// engine (BuildZoneGatherPool + RollZoneGatherLive) uniformly for both players
+// and NPCs. When ZoneGather is nil, ForageCore falls back to legacy
+// ForageYields (where Zone and Weather are player-forage-only fields so
+// zone/weather-gated ultra-rare reagents are not leaked by NPC foragers) and
+// excludes any item where DropOnlyFilter returns true.
 type ForageAttempt struct {
-	Biome       string
-	SearchScore float64 // perception + skill multiplier, times the forager's sight ramp, applied in actions.Forage
-	AtNight     bool
-	Zone        string // player-forage only; see ZoneForageYields
-	Weather     string // player-forage only; see StormForageYields
+	Biome          string
+	SearchScore    float64 // perception + skill multiplier, times the forager's sight ramp, applied in actions.Forage
+	AtNight        bool
+	Zone           string // player-forage only in legacy mode; populated for all actors when ZoneGather != nil
+	Weather        string // player-forage only in legacy mode; populated for all actors when ZoneGather != nil
+	ZoneGather     *ZoneGatherInput
+	DropOnlyFilter func(itemId int) bool // optional filter (legacy path): returns true for drop_only items to exclude
 }
 
 // ForageResult is the outcome of a single attempt. Caller is responsible
@@ -110,19 +115,52 @@ type ForageResult struct {
 // handles cooldowns, item creation, inventory storage, and any
 // quest-engine notifications.
 //
-// Returns Found=false (and ItemId=0) if the biome is unknown or the
-// roll missed difficulty.
+// Returns Found=false (and ItemId=0) if the biome is unknown, the zone
+// gathering pool is empty/disabled, or the roll missed difficulty.
 func ForageCore(a ForageAttempt) ForageResult {
+	difficulty, ok := ForageDifficulty[a.Biome]
+	if !ok {
+		return ForageResult{}
+	}
+	if difficulty == 0 {
+		difficulty = 130
+	}
+
+	if a.ZoneGather != nil {
+		if !a.ZoneGather.Config.Enabled || a.ZoneGather.Config.MaxTier <= 0 {
+			return ForageResult{}
+		}
+		res := contest.AgainstDifficulty(a.SearchScore, difficulty)
+		if !res.Success {
+			return ForageResult{}
+		}
+		pool := BuildZoneGatherPool(*a.ZoneGather, a.Weather, a.AtNight)
+		itemId, ok := RollZoneGatherLive(pool, a.ZoneGather.Config.MaxTier, a.ZoneGather.RarityBase)
+		if !ok {
+			return ForageResult{}
+		}
+		return ForageResult{
+			Found:         true,
+			ItemId:        itemId,
+			ContestResult: res,
+		}
+	}
+
 	if _, ok := ForageYields[a.Biome]; !ok {
 		return ForageResult{}
 	}
 	pool := buildForagePool(a.Biome, a.Zone, a.Weather, a.AtNight)
+	if a.DropOnlyFilter != nil && len(pool) > 0 {
+		filtered := pool[:0]
+		for _, id := range pool {
+			if !a.DropOnlyFilter(id) {
+				filtered = append(filtered, id)
+			}
+		}
+		pool = filtered
+	}
 	if len(pool) == 0 {
 		return ForageResult{}
-	}
-	difficulty := ForageDifficulty[a.Biome]
-	if difficulty == 0 {
-		difficulty = 130
 	}
 	// U10b-1b Phase A: a static-difficulty check, resolved on the contest core.
 	// contest.AgainstDifficulty rolls the DIFFICULTY as well as the forager,

@@ -776,3 +776,133 @@ func TestCE5GearColorThresholds_DefaultsAndValidation(t *testing.T) {
 		}
 	})
 }
+
+func TestBalance_ZoneGatheringDefaultsAndValidation(t *testing.T) {
+	t.Run("zero-value defaults", func(t *testing.T) {
+		b := &Balance{}
+		b.Validate()
+		if b.GatherTierRarityBase != 3.0 {
+			t.Errorf("GatherTierRarityBase default = %v, want 3.0", b.GatherTierRarityBase)
+		}
+		if b.GatherSharedMaterialWeight != 2.0 {
+			t.Errorf("GatherSharedMaterialWeight default = %v, want 2.0", b.GatherSharedMaterialWeight)
+		}
+		if b.GatherSpecificMaterialWeight != 1.0 {
+			t.Errorf("GatherSpecificMaterialWeight default = %v, want 1.0", b.GatherSpecificMaterialWeight)
+		}
+	})
+
+	t.Run("invalid values reset to defaults", func(t *testing.T) {
+		badValues := []struct {
+			name string
+			val  ConfigFloat
+		}{
+			{"zero", 0},
+			{"negative", -5},
+			{"nan", ConfigFloat(math.NaN())},
+			{"pos_inf", ConfigFloat(math.Inf(1))},
+			{"neg_inf", ConfigFloat(math.Inf(-1))},
+		}
+		for _, tc := range badValues {
+			t.Run(tc.name, func(t *testing.T) {
+				b := &Balance{
+					GatherTierRarityBase:         tc.val,
+					GatherSharedMaterialWeight:   tc.val,
+					GatherSpecificMaterialWeight: tc.val,
+				}
+				b.Validate()
+				if b.GatherTierRarityBase != 3.0 {
+					t.Errorf("GatherTierRarityBase(%s) = %v, want 3.0", tc.name, b.GatherTierRarityBase)
+				}
+				if b.GatherSharedMaterialWeight != 2.0 {
+					t.Errorf("GatherSharedMaterialWeight(%s) = %v, want 2.0", tc.name, b.GatherSharedMaterialWeight)
+				}
+				if b.GatherSpecificMaterialWeight != 1.0 {
+					t.Errorf("GatherSpecificMaterialWeight(%s) = %v, want 1.0", tc.name, b.GatherSpecificMaterialWeight)
+				}
+			})
+		}
+
+		// GatherTierRarityBase == 1.0 is also invalid (must be strictly > 1.0).
+		b := &Balance{GatherTierRarityBase: 1.0}
+		b.Validate()
+		if b.GatherTierRarityBase != 3.0 {
+			t.Errorf("GatherTierRarityBase(1.0) = %v, want 3.0", b.GatherTierRarityBase)
+		}
+	})
+
+	t.Run("upper clamps", func(t *testing.T) {
+		b := &Balance{
+			GatherTierRarityBase:         50.0,
+			GatherSharedMaterialWeight:   5000.0,
+			GatherSpecificMaterialWeight: 1000.5,
+		}
+		b.Validate()
+		if b.GatherTierRarityBase != 20.0 {
+			t.Errorf("GatherTierRarityBase(50.0) = %v, want 20.0", b.GatherTierRarityBase)
+		}
+		if b.GatherSharedMaterialWeight != 1000.0 {
+			t.Errorf("GatherSharedMaterialWeight(5000.0) = %v, want 1000.0", b.GatherSharedMaterialWeight)
+		}
+		if b.GatherSpecificMaterialWeight != 1000.0 {
+			t.Errorf("GatherSpecificMaterialWeight(1000.5) = %v, want 1000.0", b.GatherSpecificMaterialWeight)
+		}
+	})
+
+	t.Run("valid custom values survive Validate", func(t *testing.T) {
+		b := &Balance{
+			GatherTierRarityBase:         4.5,
+			GatherSharedMaterialWeight:   3.5,
+			GatherSpecificMaterialWeight: 0.5,
+		}
+		b.Validate()
+		if b.GatherTierRarityBase != 4.5 || b.GatherSharedMaterialWeight != 3.5 || b.GatherSpecificMaterialWeight != 0.5 {
+			t.Errorf("valid custom values overwritten: (%v, %v, %v)",
+				b.GatherTierRarityBase, b.GatherSharedMaterialWeight, b.GatherSpecificMaterialWeight)
+		}
+	})
+
+	t.Run("shipped config.yaml declares all three knobs", func(t *testing.T) {
+		data, err := os.ReadFile(filepath.Join("..", "..", "_datafiles", "config.yaml"))
+		if err != nil {
+			t.Fatalf("read shipped config.yaml: %v", err)
+		}
+		balMap := shippedBalanceYAMLMap(t, data)
+
+		rawExpected := []struct {
+			key  string
+			want float64
+		}{
+			{"GatherTierRarityBase", 3.0},
+			{"GatherSharedMaterialWeight", 2.0},
+			{"GatherSpecificMaterialWeight", 1.0},
+		}
+		for _, tc := range rawExpected {
+			rawVal, exists := balMap[tc.key]
+			if !exists {
+				t.Errorf("_datafiles/config.yaml Balance section is missing required CE-M1 knob %s", tc.key)
+				continue
+			}
+			got, ok := rawYAMLFloat(rawVal)
+			if !ok || got != tc.want {
+				t.Errorf("_datafiles/config.yaml Balance.%s = %v, want %v", tc.key, rawVal, tc.want)
+			}
+		}
+
+		shipped, err := loadConfig(data)
+		if err != nil {
+			t.Fatalf("decode shipped config.yaml: %v", err)
+		}
+		if shipped.Balance.GatherTierRarityBase != 3.0 ||
+			shipped.Balance.GatherSharedMaterialWeight != 2.0 ||
+			shipped.Balance.GatherSpecificMaterialWeight != 1.0 {
+			t.Errorf("shipped Gather* = (%v, %v, %v), want (3.0, 2.0, 1.0)",
+				shipped.Balance.GatherTierRarityBase,
+				shipped.Balance.GatherSharedMaterialWeight,
+				shipped.Balance.GatherSpecificMaterialWeight)
+		}
+		if bool(shipped.Logging.LogToFile) {
+			t.Errorf("shipped Logging.LogToFile = true, want false")
+		}
+	})
+}

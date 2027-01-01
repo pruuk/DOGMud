@@ -1,11 +1,206 @@
 package rooms
 
 import (
+	"cmp"
 	"fmt"
+	"math"
+	"slices"
+	"strings"
 
+	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/mutators"
 	"github.com/GoMudEngine/GoMud/internal/util"
 )
+
+// ZoneGatheringConfig declares data-driven foraging/gathering rules for a zone
+// (CE-M1). When nil on ZoneConfig, the zone falls back to legacy forage tables.
+type ZoneGatheringConfig struct {
+	Enabled     bool               `yaml:"enabled"`
+	MaxTier     int                `yaml:"max_tier,omitempty"`
+	Categories  []string           `yaml:"categories,omitempty"`
+	Leans       map[string]float64 `yaml:"leans,omitempty"`
+	NightLeans  map[string]float64 `yaml:"night_leans,omitempty"`
+	StormLeans  map[string]float64 `yaml:"storm_leans,omitempty"`
+	T6Allowlist []string           `yaml:"t6_allowlist,omitempty"`
+}
+
+// Validate checks structural invariants of a zone's gathering configuration.
+// Cross-catalog checks (verifying component_tags exist and T6 allowlist targets
+// are tier-6 non-drop_only items) run in ValidateZoneConfigsGathering once
+// items have loaded.
+func (g *ZoneGatheringConfig) Validate(zoneName string) error {
+	if g == nil {
+		return nil
+	}
+
+	if g.MaxTier < 0 || g.MaxTier > items.MaterialTierUnique {
+		return fmt.Errorf("zone %q: gathering.max_tier must be between 0 and %d, got %d", zoneName, items.MaterialTierUnique, g.MaxTier)
+	}
+
+	if g.Enabled {
+		if g.MaxTier < 1 {
+			return fmt.Errorf("zone %q: gathering.max_tier must be at least 1 when gathering.enabled is true, got %d", zoneName, g.MaxTier)
+		}
+		if len(g.Categories) == 0 {
+			return fmt.Errorf("zone %q: gathering.categories must be non-empty when gathering.enabled is true", zoneName)
+		}
+	}
+
+	seenCategories := make(map[string]struct{}, len(g.Categories))
+	for _, cat := range g.Categories {
+		if strings.TrimSpace(cat) == "" {
+			return fmt.Errorf("zone %q: gathering.categories contains a blank entry", zoneName)
+		}
+		if !items.IsGatherableCategory(cat) {
+			return fmt.Errorf("zone %q: gathering.categories contains non-gatherable or unknown category %q", zoneName, cat)
+		}
+		if _, dup := seenCategories[cat]; dup {
+			return fmt.Errorf("zone %q: gathering.categories contains duplicate category %q", zoneName, cat)
+		}
+		seenCategories[cat] = struct{}{}
+	}
+
+	if err := validateZoneGatherLeans(zoneName, "leans", g.Leans); err != nil {
+		return err
+	}
+	if err := validateZoneGatherLeans(zoneName, "night_leans", g.NightLeans); err != nil {
+		return err
+	}
+	if err := validateZoneGatherLeans(zoneName, "storm_leans", g.StormLeans); err != nil {
+		return err
+	}
+
+	if g.MaxTier < items.MaterialTierUnique && len(g.T6Allowlist) > 0 {
+		return fmt.Errorf("zone %q: gathering.t6_allowlist must be empty when gathering.max_tier is %d (< %d)", zoneName, g.MaxTier, items.MaterialTierUnique)
+	}
+	if g.Enabled && g.MaxTier == items.MaterialTierUnique && len(g.T6Allowlist) == 0 {
+		return fmt.Errorf("zone %q: gathering.t6_allowlist must be non-empty when gathering.enabled is true and gathering.max_tier is %d", zoneName, items.MaterialTierUnique)
+	}
+
+	seenT6 := make(map[string]struct{}, len(g.T6Allowlist))
+	for _, tag := range g.T6Allowlist {
+		if strings.TrimSpace(tag) == "" {
+			return fmt.Errorf("zone %q: gathering.t6_allowlist contains a blank entry", zoneName)
+		}
+		if _, dup := seenT6[tag]; dup {
+			return fmt.Errorf("zone %q: gathering.t6_allowlist contains duplicate tag %q", zoneName, tag)
+		}
+		seenT6[tag] = struct{}{}
+	}
+
+	return nil
+}
+
+// validateZoneGatherLeans checks that every lean map key is non-blank and every
+// weight is finite and non-negative.
+func validateZoneGatherLeans(zoneName, field string, leans map[string]float64) error {
+	if len(leans) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(leans))
+	for k := range leans {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	for _, k := range keys {
+		if strings.TrimSpace(k) == "" {
+			return fmt.Errorf("zone %q: gathering.%s contains a blank tag key", zoneName, field)
+		}
+		w := leans[k]
+		if math.IsNaN(w) || math.IsInf(w, 0) || w < 0 {
+			return fmt.Errorf("zone %q: gathering.%s[%q] must be finite and >= 0, got %v", zoneName, field, k, w)
+		}
+	}
+	return nil
+}
+
+// ValidateZoneConfigsGathering validates every zone's Gathering config against
+// the item catalog specs. Fails closed if specs is empty so a misordered boot
+// cannot silently pass.
+func ValidateZoneConfigsGathering(zones []*ZoneConfig, specs []items.ItemSpec) error {
+	if len(specs) == 0 {
+		return fmt.Errorf("zone gathering validation: item catalog is empty")
+	}
+
+	knownTags := make(map[string]struct{}, len(specs))
+	validT6Tags := make(map[string]struct{})
+	for _, spec := range specs {
+		if spec.ComponentTag == "" {
+			continue
+		}
+		knownTags[spec.ComponentTag] = struct{}{}
+		if spec.MaterialTier == items.MaterialTierUnique && !spec.DropOnly {
+			validT6Tags[spec.ComponentTag] = struct{}{}
+		}
+	}
+
+	ordered := make([]*ZoneConfig, 0, len(zones))
+	for _, z := range zones {
+		if z != nil && z.Gathering != nil {
+			ordered = append(ordered, z)
+		}
+	}
+	slices.SortFunc(ordered, func(a, b *ZoneConfig) int {
+		return cmp.Compare(a.Name, b.Name)
+	})
+
+	for _, z := range ordered {
+		if err := z.Gathering.Validate(z.Name); err != nil {
+			return err
+		}
+
+		for _, tag := range z.Gathering.T6Allowlist {
+			if _, ok := validT6Tags[tag]; !ok {
+				if _, exists := knownTags[tag]; !exists {
+					return fmt.Errorf("zone %q: gathering.t6_allowlist references unknown component_tag %q", z.Name, tag)
+				}
+				return fmt.Errorf("zone %q: gathering.t6_allowlist tag %q does not match any non-drop_only tier 6 item", z.Name, tag)
+			}
+		}
+
+		if err := validateZoneGatherLeanTags(z.Name, "leans", z.Gathering.Leans, knownTags); err != nil {
+			return err
+		}
+		if err := validateZoneGatherLeanTags(z.Name, "night_leans", z.Gathering.NightLeans, knownTags); err != nil {
+			return err
+		}
+		if err := validateZoneGatherLeanTags(z.Name, "storm_leans", z.Gathering.StormLeans, knownTags); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// validateZoneGatherLeanTags verifies that every tag key in leans exists in
+// the item catalog's known ComponentTag set.
+func validateZoneGatherLeanTags(zoneName, field string, leans map[string]float64, knownTags map[string]struct{}) error {
+	if len(leans) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, len(leans))
+	for k := range leans {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	for _, tag := range keys {
+		if _, ok := knownTags[tag]; !ok {
+			return fmt.Errorf("zone %q: gathering.%s references unknown component_tag %q", zoneName, field, tag)
+		}
+	}
+	return nil
+}
+
+// ValidateZoneGatheringAgainstCatalog validates all loaded zoneConfigs against
+// the provided item catalog specs. Called at server boot after both rooms and
+// items finish loading.
+func ValidateZoneGatheringAgainstCatalog(specs []items.ItemSpec) error {
+	zones := make([]*ZoneConfig, 0, len(roomManager.zones))
+	for _, z := range roomManager.zones {
+		zones = append(zones, z)
+	}
+	return ValidateZoneConfigsGathering(zones, specs)
+}
 
 type ZoneConfig struct {
 	Name           string               `yaml:"name,omitempty"`
@@ -27,9 +222,10 @@ type ZoneConfig struct {
 	// idle chance and divides the ambient budget window (#317): 1.5 is
 	// livelier, 0.5 hushed. WanderMultiplier scales idle mob movement here.
 	// Pointers: unset (nil) is 1.0 and 0 is never.
-	AmbientMultiplier *float64         `yaml:"ambientmultiplier,omitempty"`
-	WanderMultiplier  *float64         `yaml:"wandermultiplier,omitempty"`
-	RoomIds           map[int]struct{} `yaml:"-"` // Does not get written. Built dyanmically when rooms are loaded.
+	AmbientMultiplier *float64             `yaml:"ambientmultiplier,omitempty"`
+	WanderMultiplier  *float64             `yaml:"wandermultiplier,omitempty"`
+	Gathering         *ZoneGatheringConfig `yaml:"gathering,omitempty"`
+	RoomIds           map[int]struct{}     `yaml:"-"` // Does not get written. Built dyanmically when rooms are loaded.
 }
 
 func (z *ZoneConfig) Id() string {
@@ -54,6 +250,12 @@ func (z *ZoneConfig) Validate() error {
 	}
 	if z.WanderMultiplier != nil && *z.WanderMultiplier < 0 {
 		return fmt.Errorf("zone %q: wandermultiplier must be 0 or more, got %v", z.Name, *z.WanderMultiplier)
+	}
+
+	if z.Gathering != nil {
+		if err := z.Gathering.Validate(z.Name); err != nil {
+			return err
+		}
 	}
 
 	return nil

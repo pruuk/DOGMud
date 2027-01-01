@@ -1200,6 +1200,23 @@ GearColorRareMin < GearColorEpicMin < GearColorLegendaryMin`; any unset, zero,
 negative, equal, or inverted sequence resets all five to `25 / 100 / 300 / 750
 / 2000`.
 
+### Zone-configured gathering (CE-M1)
+
+Three `Balance` knobs (declared in `config.balance.go`, validated in
+`validateShops` in `config.balance.shops.go`, explicitly surfaced in
+`_datafiles/config.yaml`, and pinned by
+`TestBalance_ZoneGatheringDefaultsAndValidation` in `config.balance_test.go`):
+
+- `GatherTierRarityBase` (`ConfigFloat`, default `3.0`): geometric rarity step
+  per material tier (`1 / 3 / 9 / 27 / 81 / 243` across T1..T6). `NaN`, `±Inf`,
+  or `<= 1.0` resets to `3.0`; `> 20.0` clamps to `20.0`.
+- `GatherSharedMaterialWeight` (`ConfigFloat`, default `2.0`): base within-tier
+  weight for multi-discipline shared gatherable categories. `NaN`, `±Inf`, or
+  `<= 0` resets to `2.0`; `> 1000.0` clamps to `1000.0`.
+- `GatherSpecificMaterialWeight` (`ConfigFloat`, default `1.0`): base
+  within-tier weight for single-discipline gatherable categories. `NaN`,
+  `±Inf`, or `<= 0` resets to `1.0`; `> 1000.0` clamps to `1000.0`.
+
 ## Files
 
 Config is split one file per section, all assembled in `configs.go`.

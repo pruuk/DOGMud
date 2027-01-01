@@ -1,11 +1,14 @@
 package actions
 
 import (
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/conditions"
+	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/forager"
 	"github.com/GoMudEngine/GoMud/internal/items"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
@@ -432,5 +435,372 @@ func TestForage_StampsMaterialQualityByTierAndMargin(t *testing.T) {
 				t.Errorf("carried item MaterialQuality = %v, want %v", foundItem.MaterialQuality, tc.wantQuality)
 			}
 		})
+	}
+}
+
+type stubWeatherExporter struct {
+	weatherType string
+}
+
+func (s stubWeatherExporter) GetExportedFunction(funcName string) (any, bool) {
+	if funcName != "GetWeather" {
+		return nil, false
+	}
+	return func(string) map[string]any {
+		return map[string]any{"type": s.weatherType}
+	}, true
+}
+
+func withStubWeather(t *testing.T, weatherType string) {
+	t.Helper()
+	prev := functionExporters
+	functionExporters = []FunctionExporter{stubWeatherExporter{weatherType: weatherType}}
+	t.Cleanup(func() { functionExporters = prev })
+}
+
+// TestForage_ZoneGatheringDisabledRefusesWithoutCooldown confirms that a zone
+// with gathering.enabled=false refuses foraging with Reason "zone gathering
+// disabled", emits the player refusal line, and does NOT consume the "forage"
+// cooldown.
+func TestForage_ZoneGatheringDisabledRefusesWithoutCooldown(t *testing.T) {
+	cleanupBiomes := seedForageBiomes(t)
+	defer cleanupBiomes()
+
+	const disabledZone = "Barren Sanctuary"
+	cleanupRooms := rooms.SeedRoomsForTest(nil, map[string]*rooms.ZoneConfig{
+		disabledZone: {
+			Name: disabledZone,
+			Gathering: &rooms.ZoneGatheringConfig{
+				Enabled: false,
+			},
+		},
+	})
+	defer cleanupRooms()
+
+	room := &rooms.Room{RoomId: 9460, Biome: "forest", Zone: disabledZone}
+	if ForageableBiome(room) {
+		t.Error("ForageableBiome(room) = true, want false when zone gathering is disabled")
+	}
+	user := newForageFakeActor(t, "DisabledZonePlayer", room, true, 0)
+
+	res := Forage(user, ForageOptions{})
+
+	if res.Found {
+		t.Error("expected Found=false when zone gathering is disabled")
+	}
+	if res.Reason != "zone gathering disabled" {
+		t.Errorf("Reason = %q, want %q", res.Reason, "zone gathering disabled")
+	}
+	if res.RollHappened {
+		t.Error("expected RollHappened=false when zone gathering is disabled")
+	}
+	if res.OnCooldown {
+		t.Error("expected OnCooldown=false when zone gathering is disabled")
+	}
+	if cd := user.char.GetCooldown("forage"); cd != 0 {
+		t.Errorf("forage cooldown = %d, want 0 (must not burn cooldown on disabled zone)", cd)
+	}
+	joined := strings.Join(user.sent, "\n")
+	if !strings.Contains(joined, "There is nothing here worth foraging.") {
+		t.Errorf("expected player refusal message, got %q", joined)
+	}
+}
+
+// TestForage_ZoneGatheringUnifiedPlayerAndMob confirms that when a zone has
+// Gathering configured, actions.Forage projects the full ZoneGatherInput plus
+// Zone and Weather identically for both UserActor and MobActor.
+func TestForage_ZoneGatheringUnifiedPlayerAndMob(t *testing.T) {
+	cleanupBiomes := seedForageBiomes(t)
+	defer cleanupBiomes()
+
+	cfg := configs.GetConfig()
+	cfg.Balance.GatherTierRarityBase = 3.0
+	cfg.Balance.GatherSharedMaterialWeight = 2.0
+	cfg.Balance.GatherSpecificMaterialWeight = 1.0
+	configs.SetConfigForTest(t, cfg)
+
+	withStubWeather(t, "storm")
+
+	const oreId = 99810
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		oreId: {
+			ItemId:             oreId,
+			Name:               "Iron Ore",
+			Type:               items.Object,
+			Subtype:            items.Mundane,
+			IsComponent:        true,
+			ComponentTag:       "iron-ore",
+			MaterialTier:       1,
+			MaterialCategories: []string{"raw_ore"},
+		},
+	})
+	defer cleanupItems()
+
+	const zone = "Configured Highland"
+	cleanupRooms := rooms.SeedRoomsForTest(nil, map[string]*rooms.ZoneConfig{
+		zone: {
+			Name: zone,
+			Gathering: &rooms.ZoneGatheringConfig{
+				Enabled:     true,
+				MaxTier:     6,
+				Categories:  []string{"raw_ore", "raw_herb"},
+				Leans:       map[string]float64{"iron-ore": 1.5},
+				NightLeans:  map[string]float64{"moonpetal": 2.0},
+				StormLeans:  map[string]float64{"stormfront-residue": 3.0},
+				T6Allowlist: []string{"starheart-crystal"},
+			},
+		},
+	})
+	defer cleanupRooms()
+
+	for _, isPlayer := range []bool{true, false} {
+		label := "MobActor"
+		if isPlayer {
+			label = "UserActor"
+		}
+		t.Run(label, func(t *testing.T) {
+			var captured forager.ForageAttempt
+			withStubForageCore(t, func(a forager.ForageAttempt) forager.ForageResult {
+				captured = a
+				return forager.ForageResult{}
+			})
+
+			room := &rooms.Room{RoomId: 9461, Biome: "forest", Zone: zone}
+			var actor *forageFakeActor
+			if isPlayer {
+				actor = newForageFakeActor(t, "UnifiedPlayer", room, true, 0)
+			} else {
+				mob := newForageTestMob(t, 9461, "UnifiedMob", room.RoomId)
+				actor = newForageMobActor(t, mob, room)
+			}
+
+			_ = Forage(actor, ForageOptions{})
+
+			if captured.Zone != zone {
+				t.Errorf("Zone = %q, want %q", captured.Zone, zone)
+			}
+			if captured.Weather != "storm" {
+				t.Errorf("Weather = %q, want %q", captured.Weather, "storm")
+			}
+			if captured.ZoneGather == nil {
+				t.Fatal("ZoneGather is nil, want populated ZoneGatherInput")
+			}
+			zg := captured.ZoneGather
+			if !zg.Config.Enabled || zg.Config.MaxTier != 6 {
+				t.Errorf("Config Enabled=%v MaxTier=%d, want true / 6", zg.Config.Enabled, zg.Config.MaxTier)
+			}
+			if !slices.Equal(zg.Config.Categories, []string{"raw_ore", "raw_herb"}) {
+				t.Errorf("Categories = %v, want [raw_ore raw_herb]", zg.Config.Categories)
+			}
+			if zg.Config.Leans["iron-ore"] != 1.5 {
+				t.Errorf("Leans[iron-ore] = %v, want 1.5", zg.Config.Leans["iron-ore"])
+			}
+			if zg.Config.NightLeans["moonpetal"] != 2.0 {
+				t.Errorf("NightLeans[moonpetal] = %v, want 2.0", zg.Config.NightLeans["moonpetal"])
+			}
+			if zg.Config.StormLeans["stormfront-residue"] != 3.0 {
+				t.Errorf("StormLeans[stormfront-residue] = %v, want 3.0", zg.Config.StormLeans["stormfront-residue"])
+			}
+			if !slices.Equal(zg.Config.T6Allowlist, []string{"starheart-crystal"}) {
+				t.Errorf("T6Allowlist = %v, want [starheart-crystal]", zg.Config.T6Allowlist)
+			}
+			if zg.RarityBase != 3.0 || zg.SharedWeight != 2.0 || zg.SpecificWeight != 1.0 {
+				t.Errorf("weights = (RarityBase=%v, Shared=%v, Specific=%v), want (3, 2, 1)",
+					zg.RarityBase, zg.SharedWeight, zg.SpecificWeight)
+			}
+			if len(zg.Catalog) == 0 {
+				t.Fatal("Catalog is empty, want projected item specs")
+			}
+			foundOre := false
+			for _, c := range zg.Catalog {
+				if c.ItemId == oreId && c.ComponentTag == "iron-ore" && c.MaterialTier == 1 {
+					foundOre = true
+					break
+				}
+			}
+			if !foundOre {
+				t.Errorf("Catalog missing projected ore spec (id=%d)", oreId)
+			}
+		})
+	}
+}
+
+// TestForage_ZoneGatheringEndToEndStampsQuality runs actions.Forage through
+// live forager.ForageCore on a configured zone and confirms the resulting
+// material lands in inventory with CE-3 MaterialQuality stamped.
+func TestForage_ZoneGatheringEndToEndStampsQuality(t *testing.T) {
+	pinRefineBalanceForTest(t)
+	cfg := configs.GetConfig()
+	cfg.Balance.GatherTierRarityBase = 3.0
+	cfg.Balance.GatherSharedMaterialWeight = 2.0
+	cfg.Balance.GatherSpecificMaterialWeight = 1.0
+	configs.SetConfigForTest(t, cfg)
+
+	cleanupBiomes := seedForageBiomes(t)
+	defer cleanupBiomes()
+
+	const oreId = 99820
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		oreId: {
+			ItemId:             oreId,
+			Name:               "Iron Ore",
+			Type:               items.Object,
+			Subtype:            items.Mundane,
+			IsComponent:        true,
+			ComponentTag:       "iron-ore",
+			MaterialTier:       1,
+			MaterialCategories: []string{"raw_ore"},
+			Value:              5,
+		},
+	})
+	defer cleanupItems()
+
+	const zone = "Live Configured Quarry"
+	cleanupRooms := rooms.SeedRoomsForTest(nil, map[string]*rooms.ZoneConfig{
+		zone: {
+			Name: zone,
+			Gathering: &rooms.ZoneGatheringConfig{
+				Enabled:    true,
+				MaxTier:    1,
+				Categories: []string{"raw_ore"},
+			},
+		},
+	})
+	defer cleanupRooms()
+
+	room := &rooms.Room{RoomId: 9462, Biome: "forest", Zone: zone}
+	actor := newForageFakeActor(t, "EndToEndForager", room, true, 0)
+	// Very high Perception guarantees the static-difficulty search roll clears
+	// forest difficulty (120) with a strong margin, stamping Fine quality.
+	actor.char.Stats.Perception.ValueAdj = 500
+
+	res := Forage(actor, ForageOptions{})
+	if !res.Found {
+		t.Fatalf("expected Found=true on live zone-configured forage, got Reason=%q", res.Reason)
+	}
+	if res.ItemId != oreId {
+		t.Fatalf("ItemId = %d, want %d", res.ItemId, oreId)
+	}
+
+	var foundItem *items.Item
+	for _, pool := range CarriedMaterialPools(actor.char) {
+		for i := range *pool {
+			if (*pool)[i].ItemId == oreId {
+				foundItem = &(*pool)[i]
+				break
+			}
+		}
+	}
+	if foundItem == nil {
+		t.Fatalf("expected item %d in actor inventory", oreId)
+	}
+	if foundItem.MaterialQuality != items.QualityFine {
+		t.Errorf("carried item MaterialQuality = %v, want %v (high-margin roll)", foundItem.MaterialQuality, items.QualityFine)
+	}
+}
+
+// TestForage_LegacyZonePreservesMobIsolationAndDropOnlyFilter confirms that an
+// unconfigured zone (Gathering == nil) keeps Zone/Weather empty for MobActor,
+// populates DropOnlyFilter, and excludes DropOnly items from live legacy rolls.
+func TestForage_LegacyZonePreservesMobIsolationAndDropOnlyFilter(t *testing.T) {
+	cleanupBiomes := seedForageBiomes(t)
+	defer cleanupBiomes()
+
+	withStubWeather(t, "storm")
+
+	const (
+		dropOnlyId = 99830
+		normalId   = 99831
+	)
+	cleanupItems := items.SeedItemsForTest(map[int]*items.ItemSpec{
+		dropOnlyId: {
+			ItemId:   dropOnlyId,
+			Name:     "Boss Core",
+			Type:     items.Object,
+			Subtype:  items.Mundane,
+			DropOnly: true,
+		},
+		normalId: {
+			ItemId:   normalId,
+			Name:     "Common Herb",
+			Type:     items.Object,
+			Subtype:  items.Mundane,
+			DropOnly: false,
+		},
+	})
+	defer cleanupItems()
+
+	const legacyZone = "Legacy Unconfigured Wilds"
+	cleanupRooms := rooms.SeedRoomsForTest(nil, map[string]*rooms.ZoneConfig{
+		legacyZone: {
+			Name:      legacyZone,
+			Gathering: nil,
+		},
+	})
+	defer cleanupRooms()
+
+	t.Run("mob actor keeps Zone and Weather empty and gets DropOnlyFilter", func(t *testing.T) {
+		var captured forager.ForageAttempt
+		withStubForageCore(t, func(a forager.ForageAttempt) forager.ForageResult {
+			captured = a
+			return forager.ForageResult{}
+		})
+
+		room := &rooms.Room{RoomId: 9463, Biome: "forest", Zone: legacyZone}
+		mob := newForageTestMob(t, 9463, "LegacyMob", room.RoomId)
+		actor := newForageMobActor(t, mob, room)
+
+		_ = Forage(actor, ForageOptions{})
+
+		if captured.ZoneGather != nil {
+			t.Error("ZoneGather should be nil for legacy zone")
+		}
+		if captured.Zone != "" {
+			t.Errorf("MobActor Zone = %q, want empty in legacy zone", captured.Zone)
+		}
+		if captured.Weather != "" {
+			t.Errorf("MobActor Weather = %q, want empty in legacy zone", captured.Weather)
+		}
+		if captured.DropOnlyFilter == nil {
+			t.Fatal("DropOnlyFilter is nil, want non-nil filter on legacy path")
+		}
+		if !captured.DropOnlyFilter(dropOnlyId) {
+			t.Errorf("DropOnlyFilter(%d) = false, want true", dropOnlyId)
+		}
+		if captured.DropOnlyFilter(normalId) {
+			t.Errorf("DropOnlyFilter(%d) = true, want false", normalId)
+		}
+	})
+
+	t.Run("live legacy roll excludes DropOnly item", func(t *testing.T) {
+		prevYields := forager.ForageYields["forest"]
+		forager.ForageYields["forest"] = []int{dropOnlyId}
+		defer func() { forager.ForageYields["forest"] = prevYields }()
+
+		room := &rooms.Room{RoomId: 9464, Biome: "forest", Zone: legacyZone}
+		actor := newForageFakeActor(t, "LegacyPlayer", room, true, 0)
+		actor.char.Stats.Perception.ValueAdj = 500
+
+		res := Forage(actor, ForageOptions{})
+		if res.Found {
+			t.Fatalf("legacy roll returned DropOnly item %d; DropOnlyFilter must exclude it", res.ItemId)
+		}
+	})
+}
+
+// TestZoneGatherConfigFieldParity guards against silent drift between
+// rooms.ZoneGatheringConfig and its pure mirror forager.ZoneGatherConfig
+// projected by buildZoneGatherInput.
+func TestZoneGatherConfigFieldParity(t *testing.T) {
+	rt := reflect.TypeFor[rooms.ZoneGatheringConfig]()
+	ft := reflect.TypeFor[forager.ZoneGatherConfig]()
+	if rt.NumField() != ft.NumField() {
+		t.Fatalf("rooms.ZoneGatheringConfig has %d fields, forager.ZoneGatherConfig has %d; update buildZoneGatherInput projection",
+			rt.NumField(), ft.NumField())
+	}
+	for i := range rt.NumField() {
+		if rt.Field(i).Name != ft.Field(i).Name {
+			t.Errorf("field %d mismatch: rooms=%q vs forager=%q", i, rt.Field(i).Name, ft.Field(i).Name)
+		}
 	}
 }

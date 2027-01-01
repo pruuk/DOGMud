@@ -162,6 +162,86 @@ func TestValidateMaterialCatalog(t *testing.T) {
 			assert.Error(t, ValidateMaterialCatalog(specs), "weight %v must be rejected", w)
 		}
 	})
+
+	t.Run("accepts valid gather_condition values", func(t *testing.T) {
+		for _, cond := range []string{"", "night", "storm"} {
+			specs := map[int]*ItemSpec{
+				1: {ItemId: 1, Name: "Good Cond", GatherCondition: cond},
+			}
+			assert.NoError(t, ValidateMaterialCatalog(specs), "gather_condition %q must be accepted", cond)
+		}
+	})
+
+	t.Run("rejects invalid gather_condition values", func(t *testing.T) {
+		for _, cond := range []string{"day", "rain", "Night", "STORM", " night"} {
+			specs := map[int]*ItemSpec{
+				1: {ItemId: 1, Name: "Bad Cond", GatherCondition: cond},
+			}
+			assert.Error(t, ValidateMaterialCatalog(specs), "gather_condition %q must be rejected", cond)
+		}
+	})
+}
+
+func TestIsGatherableCategory(t *testing.T) {
+	gatherable := []string{
+		"raw_ore", "raw_wood", "raw_hide", "raw_fiber",
+		"raw_stone", "raw_gem", "raw_herb", "raw_reagent",
+		"raw_produce", "raw_meat", "raw_essence", "spice",
+		"whetstone", "fuel",
+	}
+	require.Len(t, gatherable, 14)
+	for _, cat := range gatherable {
+		assert.True(t, IsGatherableCategory(cat), "expected %q to be gatherable", cat)
+	}
+
+	nonGatherable := []string{
+		// Refined (15 non-gatherable)
+		"refined_metal", "refined_wood", "laminate", "leather",
+		"woven_cloth", "carving_stone", "cut_gem", "inlay",
+		"prepared_herb", "refined_reagent", "prepared_food",
+		"parchment", "refined_essence", "binding_agent", "vessel",
+		// Components (18)
+		"comp_blade", "comp_hilt", "comp_armor_plate", "comp_shield_boss",
+		"comp_frame", "comp_panel", "comp_lining", "comp_strap",
+		"comp_binding", "comp_band", "comp_setting", "comp_focus",
+		"comp_infusion", "comp_mix", "comp_dish", "comp_stock",
+		"comp_enchant_vessel", "comp_rune_core",
+		// Invalid
+		"", "bogus", "RAW_ORE", "ore",
+	}
+	for _, cat := range nonGatherable {
+		assert.False(t, IsGatherableCategory(cat), "expected %q not to be gatherable", cat)
+	}
+}
+
+func TestIsSharedGatherCategory(t *testing.T) {
+	shared := []string{"raw_ore", "raw_wood", "raw_hide", "raw_gem", "raw_essence"}
+	require.Len(t, shared, 5)
+	for _, cat := range shared {
+		assert.True(t, IsSharedGatherCategory(cat), "expected %q to be shared gatherable", cat)
+	}
+
+	nonShared := []string{
+		// Single-discipline gatherable (9)
+		"raw_stone", "whetstone", "raw_fiber", "raw_herb", "raw_reagent",
+		"raw_produce", "raw_meat", "spice", "fuel",
+		// Refined / components / bogus
+		"refined_metal", "comp_blade", "", "bogus",
+	}
+	for _, cat := range nonShared {
+		assert.False(t, IsSharedGatherCategory(cat), "expected %q not to be shared gatherable", cat)
+	}
+}
+
+func TestItemSpec_ValidateGatherCondition(t *testing.T) {
+	for _, cond := range []string{"", "night", "storm"} {
+		spec := &ItemSpec{ItemId: 40999, Name: "Test Herb", GatherCondition: cond}
+		assert.NoError(t, spec.Validate(), "ItemSpec.Validate should accept gather_condition %q", cond)
+	}
+	for _, cond := range []string{"day", "rain", "Night", "STORM"} {
+		spec := &ItemSpec{ItemId: 40999, Name: "Test Herb", GatherCondition: cond}
+		assert.Error(t, spec.Validate(), "ItemSpec.Validate should reject gather_condition %q", cond)
+	}
 }
 
 // TestShippedWorldItemsPassValidateMaterialCatalog verifies that the existing

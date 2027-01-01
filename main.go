@@ -1795,6 +1795,11 @@ func loadAllDataFiles(isReload bool) (reloadErr error) {
 	if err := behaviortree.ValidateItemBehaviors(); err != nil {
 		panic(err)
 	}
+	// CE-M1: validate every zone's gathering config against the loaded item
+	// catalog (fails closed on unknown lean tags or invalid/drop_only T6 allowlist).
+	if err := rooms.ValidateZoneGatheringAgainstCatalog(items.GetAllItemSpecs()); err != nil {
+		panic(fmt.Sprintf("invalid zone gathering config: %v", err))
+	}
 	// Rooms loaded before item specs (faction holding cells, above) could
 	// not tell a treed floor item; index them now.
 	rooms.IndexTreedFloors()
