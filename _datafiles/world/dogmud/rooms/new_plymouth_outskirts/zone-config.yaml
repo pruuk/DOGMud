@@ -2,3 +2,5 @@ name: New Plymouth Outskirts
 roomid: 5466
 defaultbiome: city_backstreet
 region: Windward Marches
+gathering:
+  enabled: false

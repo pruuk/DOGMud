@@ -6,3 +6,26 @@ entry_room: 6373
 allow_recall: false
 region: The Eastern Reach
 defaultbiome: interior
+gathering:
+  enabled: true
+  allow_interior: true
+  max_tier: 5
+  categories:
+    - raw_ore
+    - raw_stone
+    - whetstone
+    - raw_wood
+    - raw_hide
+    - raw_fiber
+    - raw_gem
+    - raw_essence
+    - spice
+  leans:
+    titanium-ore: 5.0
+    raw-reactor-glass: 5.0
+    raw-carbon-composite: 5.0
+    ballistic-polymer-hide: 5.0
+    aramid-filament: 5.0
+    raw-coldlight-crystal: 5.0
+    cryo-ration-concentrate: 5.0
+    diamond-dust-hone: 3.0

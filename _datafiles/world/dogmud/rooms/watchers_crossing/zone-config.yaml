@@ -2,3 +2,16 @@ name: Watchers Crossing
 roomid: 420
 defaultbiome: river
 region: Thornwall Region
+gathering:
+  enabled: true
+  max_tier: 2
+  categories:
+    - raw_meat
+    - raw_produce
+    - raw_stone
+    - whetstone
+    - raw_wood
+    - spice
+  leans:
+    river-spice: 2.5
+    confluence-trout: 2.5

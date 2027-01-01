@@ -2,3 +2,17 @@ name: Stillwater Marsh
 roomid: 4177
 defaultbiome: water
 region: Windward Marches
+gathering:
+  enabled: true
+  max_tier: 3
+  categories:
+    - raw_herb
+    - raw_fiber
+    - raw_wood
+    - raw_hide
+    - raw_reagent
+    - raw_meat
+  leans:
+    hunter-eel-hide: 3.0
+    marsh-willow-bark: 2.5
+    lake-mint: 2.5

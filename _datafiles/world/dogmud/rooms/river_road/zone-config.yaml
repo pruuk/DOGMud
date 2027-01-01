@@ -2,3 +2,16 @@ name: River Road
 roomid: 6090
 defaultbiome: water
 region: Windward Marches
+gathering:
+  enabled: true
+  max_tier: 1
+  categories:
+    - raw_meat
+    - raw_produce
+    - raw_stone
+    - whetstone
+    - raw_herb
+    - raw_essence
+  leans:
+    watercress: 2.0
+    sandstone-whetstone: 2.0

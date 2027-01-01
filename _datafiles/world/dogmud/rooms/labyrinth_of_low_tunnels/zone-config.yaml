@@ -3,3 +3,17 @@ roomid: 300
 defaultbiome: cave
 region: Thornwall Region
 non_cartesian: true
+gathering:
+  enabled: true
+  max_tier: 3
+  categories:
+    - raw_ore
+    - raw_stone
+    - raw_gem
+    - raw_reagent
+    - raw_essence
+    - raw_herb
+  leans:
+    shadowcap: 2.5
+    chrysalis-shard: 3.0
+    raw-gem: 2.5

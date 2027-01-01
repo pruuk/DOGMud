@@ -2,3 +2,17 @@ name: Kilnreach Works
 roomid: 5450
 defaultbiome: city_backstreet
 region: Kilnreach
+gathering:
+  enabled: true
+  max_tier: 2
+  categories:
+    - raw_ore
+    - raw_stone
+    - fuel
+    - whetstone
+    - raw_reagent
+    - raw_gem
+  leans:
+    tin-copper-ore: 2.5
+    coal-dust: 3.0
+    raw-soapstone: 2.5

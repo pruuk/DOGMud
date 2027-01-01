@@ -2,3 +2,29 @@ name: Ironwind Steppe
 roomid: 3000
 defaultbiome: land
 region: Thornwall Region
+gathering:
+  enabled: true
+  max_tier: 6
+  categories:
+    - raw_ore
+    - raw_hide
+    - raw_meat
+    - raw_herb
+    - raw_reagent
+    - raw_gem
+    - raw_produce
+    - spice
+  leans:
+    mockingbird-amber: 3.0
+    apex-beast-hide: 3.5
+    apex-beast-heart-cut: 3.5
+    fire-pepper-pod: 3.0
+    titanium-ore: 0
+    raw-reactor-glass: 0
+    raw-carbon-composite: 0
+    ballistic-polymer-hide: 0
+    aramid-filament: 0
+    raw-coldlight-crystal: 0
+    cryo-ration-concentrate: 0
+  t6_allowlist:
+    - gale-sinew-steppe

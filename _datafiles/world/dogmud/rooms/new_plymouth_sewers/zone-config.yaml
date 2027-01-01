@@ -2,3 +2,20 @@ name: New Plymouth Sewers
 roomid: 6403
 defaultbiome: sewer
 region: Windward Marches
+gathering:
+  enabled: true
+  max_tier: 4
+  categories:
+    - raw_reagent
+    - raw_herb
+    - raw_hide
+    - raw_fiber
+    - raw_essence
+    - raw_gem
+  leans:
+    shadow-pelt: 3.0
+    shadowsilk-strand: 3.0
+    volcanic-brimstone: 2.0
+    volatile-chrysalis-essence: 2.5
+  night_leans:
+    ghost-orchid: 3.0

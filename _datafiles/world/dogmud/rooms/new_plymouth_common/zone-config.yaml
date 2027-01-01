@@ -2,3 +2,5 @@ name: New Plymouth Common
 roomid: 5600
 defaultbiome: city_backstreet
 region: Windward Marches
+gathering:
+  enabled: false

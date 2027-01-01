@@ -3,3 +3,5 @@ roomid: 6258
 defaultbiome: ether
 region: tutorial
 non_cartesian: true
+gathering:
+  enabled: false

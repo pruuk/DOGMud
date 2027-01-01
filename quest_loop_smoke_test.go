@@ -83,9 +83,9 @@ func TestSmoke_WalkSourcesIndexShippedWorld(t *testing.T) {
 	if !has(30027, "recipe antidote-broth") {
 		t.Errorf("item 30027 should come from recipe antidote-broth: %v", src.ItemSources(30027))
 	}
-	// forager.ForageYields["forest"] lists 40067 (pine pitch).
-	if !has(40067, "forage forest") {
-		t.Errorf("item 40067 should come from forage forest: %v", src.ItemSources(40067))
+	// rooms/pothole_coulee/zone-config.yaml gathers T1-T3 raw_ore, including 40069 (Basalt-Iron Ore).
+	if !has(40069, "forage Pothole Coulee") {
+		t.Errorf("item 40069 should come from forage Pothole Coulee: %v", src.ItemSources(40069))
 	}
 	if got := src.ItemSources(999999999); len(got) != 0 {
 		t.Errorf("item 999999999 should have no source: %v", got)

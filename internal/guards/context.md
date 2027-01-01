@@ -65,10 +65,15 @@ package main.
   completeness, strictly monotonic `Poor < Standard < Fine` `EffectiveValue()`,
   T6 Unique boss-only / non-shop / non-forage / max-qty-1 exclusivity, T1 raw
   material (`iron-ore`, `raw-hide`, `raw-flax`, `rough-timber`) pool reachability,
-  100% legacy `ComponentTag` recipe satisfiability, (CE-M1 Guard 7,
-  `TestZoneGatheringWorldGuard`) zone-gathering world validation across all
-  `zone-config.yaml` files plus `drop_only` legacy-pool exclusion and gatherable
-  `ComponentTag` completeness, and (CE-M2 Guard 8,
+  100% legacy `ComponentTag` recipe satisfiability, (CE-M1 / CE-M3 Guard 7,
+  `TestZoneGatheringWorldGuard`) 100% 48-zone `gathering:` coverage and catalog
+  validation across all `zone-config.yaml` files, T1 starter reachability in
+  `max_tier <= 2` zones, 100% gatherable T1-T6 reachability, `drop_only` and T6
+  allowlist exclusivity across all 4 weather/night states, old-tech T5
+  isolation to Crash Site Interior (all 7) and Eastern Highlands surface debris
+  (3 tags), enabled-zone biome sanity via `forager.ForageBiomeDifficulty`,
+  legacy quest-forage parity (`40069` in Pothole Coulee, `40059` in Stillwater),
+  and gatherable `ComponentTag` completeness, and (CE-M2 Guard 8,
   `TestMaterialCatalog_CEM2LineupCompleteness`) T1-T5 gatherable/refined
   coverage, `refines_to` chains, unique component tags, no quality-prefix names,
   T6 `drop_only` pins, and `gather_condition` pins.

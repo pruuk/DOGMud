@@ -2,3 +2,16 @@ name: Marches Spur Road
 roomid: 4000
 defaultbiome: plains
 region: Windward Marches
+gathering:
+  enabled: true
+  max_tier: 2
+  categories:
+    - raw_fiber
+    - raw_produce
+    - raw_hide
+    - raw_wood
+    - spice
+    - raw_meat
+  leans:
+    raw-hemp: 2.5
+    wolf-pelt: 2.5

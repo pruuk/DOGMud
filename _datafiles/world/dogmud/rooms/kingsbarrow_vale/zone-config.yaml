@@ -2,3 +2,17 @@ name: Kingsbarrow Vale
 roomid: 5434
 defaultbiome: farmland
 region: Windward Marches
+gathering:
+  enabled: true
+  max_tier: 2
+  categories:
+    - raw_wood
+    - raw_fiber
+    - raw_herb
+    - raw_produce
+    - raw_gem
+    - raw_essence
+  leans:
+    oak-bark: 2.5
+    rough-garnet: 2.5
+    wild-berries: 2.5

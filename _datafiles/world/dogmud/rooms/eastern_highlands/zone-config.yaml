@@ -2,3 +2,31 @@ name: Eastern Highlands
 roomid: 6343
 defaultbiome: mountains
 region: The Eastern Reach
+gathering:
+  enabled: true
+  max_tier: 6
+  categories:
+    - raw_ore
+    - raw_stone
+    - whetstone
+    - raw_gem
+    - raw_reagent
+    - raw_essence
+    - raw_meat
+    - spice
+  leans:
+    adamantium-ore: 4.0
+    rough-diamond: 3.5
+    diamond-dust-hone: 3.0
+    apex-beast-heart-cut: 3.0
+    titanium-ore: 0.5
+    raw-reactor-glass: 0.4
+    raw-coldlight-crystal: 0.4
+    raw-carbon-composite: 0
+    ballistic-polymer-hide: 0
+    aramid-filament: 0
+    cryo-ration-concentrate: 0
+  storm_leans:
+    stormfront-residue: 4.0
+  t6_allowlist:
+    - grey-relic

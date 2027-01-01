@@ -3,3 +3,5 @@ roomid: 6423
 defaultbiome: water
 region: Windward Marches
 non_cartesian: true
+gathering:
+  enabled: false

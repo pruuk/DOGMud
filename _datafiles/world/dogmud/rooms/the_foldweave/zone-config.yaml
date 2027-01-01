@@ -3,3 +3,32 @@ roomid: 6426
 defaultbiome: spiderweb
 region: Windward Marches
 non_cartesian: true
+gathering:
+  enabled: true
+  max_tier: 6
+  categories:
+    - raw_ore
+    - raw_wood
+    - raw_hide
+    - raw_fiber
+    - raw_gem
+    - raw_herb
+    - raw_essence
+    - raw_produce
+  leans:
+    chrysalis-alloy-ore: 4.0
+    scab-chitin-plate: 4.0
+    chrysalis-silk-strand: 4.0
+    chrysalis-heart-geode: 4.0
+    chrysalis-nectar-fruit: 3.5
+    ironwood-thorn-heart: 3.0
+    chorus-shard: 3.0
+    titanium-ore: 0
+    raw-reactor-glass: 0
+    raw-carbon-composite: 0
+    ballistic-polymer-hide: 0
+    aramid-filament: 0
+    raw-coldlight-crystal: 0
+    cryo-ration-concentrate: 0
+  t6_allowlist:
+    - folded-space-silk

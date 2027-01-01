@@ -2,3 +2,5 @@ name: New Plymouth Noble
 roomid: 6001
 defaultbiome: city_backstreet
 region: Windward Marches
+gathering:
+  enabled: false

@@ -2,3 +2,5 @@ name: Greenford
 roomid: 6278
 defaultbiome: city_backstreet
 region: The Tri-Rivers
+gathering:
+  enabled: false

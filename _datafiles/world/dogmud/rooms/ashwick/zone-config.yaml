@@ -2,3 +2,15 @@ name: Ashwick
 roomid: 4015
 defaultbiome: farmland
 region: Windward Marches
+gathering:
+  enabled: true
+  max_tier: 1
+  categories:
+    - raw_fiber
+    - raw_produce
+    - raw_wood
+    - raw_herb
+    - spice
+  leans:
+    raw-flax: 2.5
+    gleaned-grain: 2.0
