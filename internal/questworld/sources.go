@@ -147,6 +147,26 @@ func Sources() questloop.Sources {
 		}
 	}
 
+	zoneGathering := rooms.ZoneGatheringConfigs()
+	if len(zoneGathering) > 0 {
+		catalog := forager.ProjectCatalogSpecs(items.GetAllItemSpecsMap())
+		for zoneName, zcfg := range zoneGathering {
+			fcfg := forager.ZoneGatherConfig{
+				Enabled:       zcfg.Enabled,
+				AllowInterior: zcfg.AllowInterior,
+				MaxTier:       zcfg.MaxTier,
+				Categories:    zcfg.Categories,
+				Leans:         zcfg.Leans,
+				NightLeans:    zcfg.NightLeans,
+				StormLeans:    zcfg.StormLeans,
+				T6Allowlist:   zcfg.T6Allowlist,
+			}
+			for id := range forager.ReachableItemsForZone(fcfg, catalog) {
+				add(id, "forage "+zoneName)
+			}
+		}
+	}
+	// Legacy forage tables remain active for unconfigured zones during PR 1.
 	for _, table := range []map[string][]int{forager.ForageYields, forager.NightForageYields,
 		forager.ZoneForageYields, forager.StormForageYields} {
 		for place, ids := range table {

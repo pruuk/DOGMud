@@ -3,6 +3,7 @@ package rooms
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -15,13 +16,14 @@ import (
 // ZoneGatheringConfig declares data-driven foraging/gathering rules for a zone
 // (CE-M1). When nil on ZoneConfig, the zone falls back to legacy forage tables.
 type ZoneGatheringConfig struct {
-	Enabled     bool               `yaml:"enabled"`
-	MaxTier     int                `yaml:"max_tier,omitempty"`
-	Categories  []string           `yaml:"categories,omitempty"`
-	Leans       map[string]float64 `yaml:"leans,omitempty"`
-	NightLeans  map[string]float64 `yaml:"night_leans,omitempty"`
-	StormLeans  map[string]float64 `yaml:"storm_leans,omitempty"`
-	T6Allowlist []string           `yaml:"t6_allowlist,omitempty"`
+	Enabled       bool               `yaml:"enabled"`
+	AllowInterior bool               `yaml:"allow_interior,omitempty"`
+	MaxTier       int                `yaml:"max_tier,omitempty"`
+	Categories    []string           `yaml:"categories,omitempty"`
+	Leans         map[string]float64 `yaml:"leans,omitempty"`
+	NightLeans    map[string]float64 `yaml:"night_leans,omitempty"`
+	StormLeans    map[string]float64 `yaml:"storm_leans,omitempty"`
+	T6Allowlist   []string           `yaml:"t6_allowlist,omitempty"`
 }
 
 // Validate checks structural invariants of a zone's gathering configuration.
@@ -200,6 +202,31 @@ func ValidateZoneGatheringAgainstCatalog(specs []items.ItemSpec) error {
 		zones = append(zones, z)
 	}
 	return ValidateZoneConfigsGathering(zones, specs)
+}
+
+// ZoneGatheringConfigs returns a deep-copied snapshot of every loaded zone's
+// ZoneGatheringConfig, excluding zones where Gathering is nil. Callers may
+// freely inspect or mutate returned slices and maps without affecting
+// roomManager's internal state.
+func ZoneGatheringConfigs() map[string]ZoneGatheringConfig {
+	out := make(map[string]ZoneGatheringConfig)
+	for name, z := range roomManager.zones {
+		if z == nil || z.Gathering == nil {
+			continue
+		}
+		g := z.Gathering
+		out[name] = ZoneGatheringConfig{
+			Enabled:       g.Enabled,
+			AllowInterior: g.AllowInterior,
+			MaxTier:       g.MaxTier,
+			Categories:    slices.Clone(g.Categories),
+			Leans:         maps.Clone(g.Leans),
+			NightLeans:    maps.Clone(g.NightLeans),
+			StormLeans:    maps.Clone(g.StormLeans),
+			T6Allowlist:   slices.Clone(g.T6Allowlist),
+		}
+	}
+	return out
 }
 
 type ZoneConfig struct {

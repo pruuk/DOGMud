@@ -924,7 +924,7 @@ When writing hidden noun descriptions:
 | `roomdetails.go` | Assembled per-look detail payload |
 | `known_exits.go` | `KnownExits` and the known-exit filters: the one rule for the exits a character knows (#781) |
 | `npcmarker.go` | The `NpcMarker` hook: the viewer's talk marker before an NPC's name (#375) |
-| `zoneconfig.go` | Per-zone `zone-config.yaml` (including `non_cartesian`, `instance_gold`, and `ZoneGatheringConfig` on `ZoneConfig.Gathering` with structural `ZoneGatheringConfig.Validate` and fail-closed cross-catalog boot checks `ValidateZoneConfigsGathering` / `ValidateZoneGatheringAgainstCatalog`) |
+| `zoneconfig.go` | Per-zone `zone-config.yaml` (including `non_cartesian`, `instance_gold`, and `ZoneGatheringConfig` on `ZoneConfig.Gathering` with `AllowInterior`, structural `ZoneGatheringConfig.Validate`, fail-closed cross-catalog boot checks `ValidateZoneConfigsGathering` / `ValidateZoneGatheringAgainstCatalog`, and deep-copied snapshot accessor `ZoneGatheringConfigs()`) |
 | `zone_lifecycle.go` | Zone create/delete lifecycle |
 | `zone_rename.go` | Zone renaming and the reference rewrites it implies |
 | `zone_activity.go` | Per-zone activity/occupancy tracking |

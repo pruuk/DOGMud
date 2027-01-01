@@ -35,13 +35,14 @@ const (
 
 // ZoneGatherConfig is a pure value mirror of rooms.ZoneGatheringConfig.
 type ZoneGatherConfig struct {
-	Enabled     bool
-	MaxTier     int
-	Categories  []string
-	Leans       map[string]float64
-	NightLeans  map[string]float64
-	StormLeans  map[string]float64
-	T6Allowlist []string
+	Enabled       bool
+	AllowInterior bool
+	MaxTier       int
+	Categories    []string
+	Leans         map[string]float64
+	NightLeans    map[string]float64
+	StormLeans    map[string]float64
+	T6Allowlist   []string
 }
 
 // GatherCandidateSpec is a pure value projection of an items.ItemSpec.
@@ -389,4 +390,65 @@ func RollZoneGather(
 // GatherTierRarityBase (20.0).
 func RollZoneGatherLive(pool map[int][]WeightedGatherCandidate, maxTier int, rarityBase float64) (int, bool) {
 	return RollZoneGather(pool, maxTier, rarityBase, randv2.Float64, randv2.Float64)
+}
+
+// ProjectCatalogSpecs projects an item spec map into pure GatherCandidateSpecs,
+// filtering out nil entries, items with MaterialTier < 1, and DropOnly items.
+// Returned slice is deterministically sorted by ItemId ascending.
+func ProjectCatalogSpecs(specs map[int]*items.ItemSpec) []GatherCandidateSpec {
+	if len(specs) == 0 {
+		return nil
+	}
+	out := make([]GatherCandidateSpec, 0, len(specs)/4)
+	for _, sp := range specs {
+		if sp == nil || sp.MaterialTier < 1 || sp.DropOnly {
+			continue
+		}
+		out = append(out, GatherCandidateSpec{
+			ItemId:             sp.ItemId,
+			ComponentTag:       sp.ComponentTag,
+			MaterialTier:       sp.MaterialTier,
+			MaterialCategories: slices.Clone(sp.MaterialCategories),
+			DropOnly:           sp.DropOnly,
+			GatherCondition:    sp.GatherCondition,
+		})
+	}
+	slices.SortFunc(out, func(a, b GatherCandidateSpec) int {
+		return cmp.Compare(a.ItemId, b.ItemId)
+	})
+	return out
+}
+
+// ReachableItemsForZone returns the set of item IDs reachable in a zone's
+// gathering pool across day/calm, night/calm, and day/storm states. Excludes
+// DropOnly items and items with zero effective weight in all three states.
+func ReachableItemsForZone(cfg ZoneGatherConfig, catalog []GatherCandidateSpec) map[int]bool {
+	if !cfg.Enabled || cfg.MaxTier <= 0 || len(catalog) == 0 {
+		return nil
+	}
+	input := ZoneGatherInput{
+		Config:         cfg,
+		Catalog:        catalog,
+		RarityBase:     defaultGatherTierRarityBase,
+		SharedWeight:   defaultGatherSharedWeight,
+		SpecificWeight: defaultGatherSpecificWeight,
+	}
+	reachable := make(map[int]bool)
+	states := [3]struct {
+		weather string
+		atNight bool
+	}{
+		{weather: "", atNight: false},
+		{weather: "", atNight: true},
+		{weather: "storm", atNight: false},
+	}
+	for _, st := range states {
+		pool := BuildZoneGatherPool(input, st.weather, st.atNight)
+		for _, candidates := range pool {
+			for _, c := range candidates {
+				reachable[c.ItemId] = true
+			}
+		}
+	}
+	return reachable
 }

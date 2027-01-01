@@ -492,3 +492,67 @@ func TestValidateZoneGatheringAgainstCatalog(t *testing.T) {
 		}
 	})
 }
+
+func TestZoneGatheringConfigs_DeepCopiesAndExcludesNil(t *testing.T) {
+	const (
+		configuredZone = "__test_gathering_configured__"
+		legacyZone     = "__test_gathering_legacy__"
+	)
+	cleanup := SeedRoomsForTest(nil, map[string]*ZoneConfig{
+		configuredZone: {
+			Name: configuredZone,
+			Gathering: &ZoneGatheringConfig{
+				Enabled:       true,
+				AllowInterior: true,
+				MaxTier:       6,
+				Categories:    []string{"raw_ore", "raw_herb"},
+				Leans:         map[string]float64{"iron-ore": 2.0},
+				NightLeans:    map[string]float64{"moonpetal": 3.0},
+				StormLeans:    map[string]float64{"stormfront-residue": 4.0},
+				T6Allowlist:   []string{"grey-relic"},
+			},
+		},
+		legacyZone: {
+			Name:      legacyZone,
+			Gathering: nil,
+		},
+	})
+	defer cleanup()
+
+	got := ZoneGatheringConfigs()
+	if _, exists := got[legacyZone]; exists {
+		t.Fatalf("ZoneGatheringConfigs included %q with Gathering == nil", legacyZone)
+	}
+	cfg, ok := got[configuredZone]
+	if !ok {
+		t.Fatalf("ZoneGatheringConfigs missing %q", configuredZone)
+	}
+	if !cfg.Enabled || !cfg.AllowInterior || cfg.MaxTier != 6 {
+		t.Fatalf("unexpected scalar fields: %+v", cfg)
+	}
+
+	// Mutate every returned slice and map; roomManager.zones must stay intact.
+	cfg.Categories[0] = "mutated_cat"
+	cfg.T6Allowlist[0] = "mutated_t6"
+	cfg.Leans["iron-ore"] = 999.0
+	cfg.Leans["injected"] = 5.0
+	cfg.NightLeans["moonpetal"] = 999.0
+	cfg.StormLeans["stormfront-residue"] = 999.0
+
+	orig := roomManager.zones[configuredZone].Gathering
+	if orig.Categories[0] != "raw_ore" {
+		t.Errorf("Categories mutated in roomManager: got %v", orig.Categories)
+	}
+	if orig.T6Allowlist[0] != "grey-relic" {
+		t.Errorf("T6Allowlist mutated in roomManager: got %v", orig.T6Allowlist)
+	}
+	if orig.Leans["iron-ore"] != 2.0 || orig.Leans["injected"] != 0 {
+		t.Errorf("Leans mutated in roomManager: got %v", orig.Leans)
+	}
+	if orig.NightLeans["moonpetal"] != 3.0 {
+		t.Errorf("NightLeans mutated in roomManager: got %v", orig.NightLeans)
+	}
+	if orig.StormLeans["stormfront-residue"] != 4.0 {
+		t.Errorf("StormLeans mutated in roomManager: got %v", orig.StormLeans)
+	}
+}

@@ -18,21 +18,23 @@ only pure state logic and I/O.
   `Name`.
 - **territory.go**: `ForagerProfile` struct; `profiles` map keyed by mob ID;
   `ForagerKind` enum (Marsh/Steppe/Fernway).
-- **forage_core.go**: `ForageDifficulty` + `ForageYields` + `NightForageYields`
-  + `ZoneForageYields` + `StormForageYields` tables (including CE-3 T1 raw
-  materials `40079` Iron Ore in mountains/cave/cliffs, `40081` Raw Flax in
-  farmland/land/shore, and `40082` Rough Timber in forest/land); `ForageAttempt`
-  (with optional `ZoneGather *ZoneGatherInput` and legacy `DropOnlyFilter`);
+- **forage_core.go**: `ForageDifficulty` (15 outdoor/dungeon/endgame biomes) +
+  `ForageBiomeDifficulty(biome, allowInterior)` (single biome/interior
+  difficulty authority, permitting `"interior"` at difficulty `140` iff
+  `allowInterior == true`) + legacy `ForageYields` / `NightForageYields` /
+  `ZoneForageYields` / `StormForageYields` tables; `ForageAttempt` (with
+  optional `ZoneGather *ZoneGatherInput` and legacy `DropOnlyFilter`);
   `ForageResult` (including `ContestResult` on `Found == true` for CE-3 quality
   rolling); `ForageCore` pure roll logic shared by player and NPC forage
   commands (uses the zone-configured engine when `ZoneGather != nil`, otherwise
   falls back to legacy `ForageYields` filtered by `DropOnlyFilter`).
-- **zone_gathering.go**: Pure, data-driven zone gathering engine (CE-M1) with
-  zero `internal/rooms`/`internal/configs` imports and zero global registry
-  reads. Plain value structs `ZoneGatherConfig`, `GatherCandidateSpec`,
-  `ZoneGatherInput`, `WeightedGatherCandidate`; pure functions
-  `ComputeTierWeights`, `ComputeTierProbabilities`, `BuildZoneGatherPool`,
-  `RollZoneGather`, and `RollZoneGatherLive`.
+- **zone_gathering.go**: Pure, data-driven zone gathering engine (CE-M1/CE-M3)
+  with zero `internal/rooms`/`internal/configs` imports and zero global registry
+  reads. Plain value structs `ZoneGatherConfig` (including `AllowInterior`),
+  `GatherCandidateSpec`, `ZoneGatherInput`, `WeightedGatherCandidate`; pure
+  functions `ComputeTierWeights`, `ComputeTierProbabilities`,
+  `BuildZoneGatherPool`, `RollZoneGather`, `RollZoneGatherLive`,
+  `ProjectCatalogSpecs`, and `ReachableItemsForZone`.
 - **vendor_sell.go**: `SellToVendor` — live delivery path.
 - **chest_backfill.go**: `BackfillVendorFromChests` + `selectBackfillTransfers`
   (pure) + `chestPoolFromRooms` / `chestPoolAll` / `chestPoolForZone` —
@@ -68,6 +70,16 @@ only pure state logic and I/O.
   candidate.
 - **`RollZoneGatherLive(pool, maxTier, rarityBase) (int, bool)`**: Live wrapper
   using `math/rand/v2.Float64` for full 53-bit `[0, 1)` precision.
+- **`ForageBiomeDifficulty(biome, allowInterior) (float64, bool)`**: Single
+  biome/interior difficulty authority shared by `ForageCore`,
+  `actions.ForageableBiome`, and world guards (`"interior"` returns `(140, true)`
+  iff `allowInterior == true`; all other biomes look up `ForageDifficulty`).
+- **`ProjectCatalogSpecs(specs) []GatherCandidateSpec`**: Pure projection from
+  `map[int]*items.ItemSpec`, filtering out `nil`, `MaterialTier < 1`, and
+  `DropOnly` entries, deterministically sorted by `ItemId` ascending.
+- **`ReachableItemsForZone(cfg, catalog) map[int]bool`**: Unions
+  `BuildZoneGatherPool` across day/calm, night/calm, and day/storm states; used
+  by `internal/questworld` and world guards.
 
 ### State Machine
 - **`AdvanceState(cur ForagerState) ForagerState`**: Returns the next linear

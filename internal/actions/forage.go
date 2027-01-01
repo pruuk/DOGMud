@@ -202,31 +202,18 @@ func Forage(actor Actor, opts ForageOptions) ForageResult {
 // snapshot, and live balance weights into a pure forager.ZoneGatherInput so
 // internal/forager remains free of global singleton reads and rooms imports.
 func buildZoneGatherInput(zc *rooms.ZoneGatheringConfig) *forager.ZoneGatherInput {
-	allSpecs := items.GetAllItemSpecsMap()
-	catalog := make([]forager.GatherCandidateSpec, 0, len(allSpecs)/4)
-	for _, sp := range allSpecs {
-		if sp == nil || sp.MaterialTier < 1 || sp.DropOnly {
-			continue
-		}
-		catalog = append(catalog, forager.GatherCandidateSpec{
-			ItemId:             sp.ItemId,
-			ComponentTag:       sp.ComponentTag,
-			MaterialTier:       sp.MaterialTier,
-			MaterialCategories: sp.MaterialCategories,
-			DropOnly:           sp.DropOnly,
-			GatherCondition:    sp.GatherCondition,
-		})
-	}
+	catalog := forager.ProjectCatalogSpecs(items.GetAllItemSpecsMap())
 	bal := configs.GetBalanceConfig()
 	return &forager.ZoneGatherInput{
 		Config: forager.ZoneGatherConfig{
-			Enabled:     zc.Enabled,
-			MaxTier:     zc.MaxTier,
-			Categories:  zc.Categories,
-			Leans:       zc.Leans,
-			NightLeans:  zc.NightLeans,
-			StormLeans:  zc.StormLeans,
-			T6Allowlist: zc.T6Allowlist,
+			Enabled:       zc.Enabled,
+			AllowInterior: zc.AllowInterior,
+			MaxTier:       zc.MaxTier,
+			Categories:    zc.Categories,
+			Leans:         zc.Leans,
+			NightLeans:    zc.NightLeans,
+			StormLeans:    zc.StormLeans,
+			T6Allowlist:   zc.T6Allowlist,
 		},
 		Catalog:        catalog,
 		RarityBase:     float64(bal.GatherTierRarityBase),
@@ -264,9 +251,17 @@ func ForageableBiome(room *rooms.Room) bool {
 	if room == nil {
 		return false
 	}
-	if zc := rooms.GetZoneConfig(room.Zone); zc != nil && zc.Gathering != nil && !zc.Gathering.Enabled {
+	biomeId := room.GetBiome().BiomeId
+	zc := rooms.GetZoneConfig(room.Zone)
+	if zc == nil || zc.Gathering == nil {
+		// Legacy zone fallback during PR 1: only biomes in ForageYields are
+		// forageable until PR 2 configures all 48 zones in zone-config.yaml.
+		_, ok := forager.ForageYields[biomeId]
+		return ok
+	}
+	if !zc.Gathering.Enabled {
 		return false
 	}
-	_, ok := forager.ForageDifficulty[room.GetBiome().BiomeId]
+	_, ok := forager.ForageBiomeDifficulty(biomeId, zc.Gathering.AllowInterior)
 	return ok
 }

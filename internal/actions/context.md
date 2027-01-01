@@ -1984,20 +1984,23 @@ Single forage attempt in the current room's biome. Gated by biome availability,
 optional zone gathering enablement, and shared cooldown.
 
 **Mechanics:**
-- **Biome check:** `ForageableBiome(room)` (the room's biome has an entry in
-  `forager.ForageYields`); the touch deck's Forage button reads the same
-  function (plan 3a-2 B19). Returns `Reason: "wrong biome"` otherwise.
+- **Biome check:** `ForageableBiome(room)` checks `forager.ForageBiomeDifficulty`
+  (passing `zc.Gathering.AllowInterior`) when `zc.Gathering != nil` (returning
+  `false` when disabled), and falls back to `forager.ForageYields` for
+  unconfigured zones during CE-M3 PR 1; the touch deck's Forage button reads
+  the same function (plan 3a-2 B19). Returns `Reason: "wrong biome"` otherwise.
 - **Zone gathering gate (CE-M1):** Reads `rooms.GetZoneConfig(room.Zone)`. If
   `Gathering != nil && !Gathering.Enabled`, sends the player refusal and returns
   `Reason: "zone gathering disabled"` BEFORE consuming the `"forage"` cooldown.
 - **Cooldown:** Shares the `forage` key (6 rounds).
 - **Zone-configured vs. legacy pool:** When `Gathering != nil`, projects
-  `buildZoneGatherInput` (`forager.ZoneGatherInput` from `ZoneGatheringConfig`,
-  `items.GetAllItemSpecs()`, and balance weights `GatherTierRarityBase`,
-  `GatherSharedMaterialWeight`, `GatherSpecificMaterialWeight`) plus `Zone` and
-  `Weather` uniformly for both players and NPCs. When `Gathering == nil`,
-  preserves legacy `ForageYields` fallback with `Zone`/`Weather` gated on
-  `actor.IsPlayer()` and sets `DropOnlyFilter` to exclude `DropOnly: true` items.
+  `buildZoneGatherInput` (`forager.ZoneGatherInput` from `ZoneGatheringConfig`
+  including `AllowInterior`, `forager.ProjectCatalogSpecs(items.GetAllItemSpecsMap())`,
+  and balance weights `GatherTierRarityBase`, `GatherSharedMaterialWeight`,
+  `GatherSpecificMaterialWeight`) plus `Zone` and `Weather` uniformly for both
+  players and NPCs. When `Gathering == nil`, preserves legacy `ForageYields`
+  fallback with `Zone`/`Weather` gated on `actor.IsPlayer()` and sets
+  `DropOnlyFilter` to exclude `DropOnly: true` items.
 - **Item discovery:** On success, creates the rolled item, stamps CE-3
   `MaterialQuality` when `MaterialTier > 0`, and acquires it via
   `acquire.AcquireOrDrop`.
