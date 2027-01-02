@@ -1,7 +1,9 @@
 package shops
 
 import (
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/items"
@@ -336,4 +338,69 @@ func TestConsumeShopIngredients_AtomicPreCheckAndAffixedOrder(t *testing.T) {
 	assert.Equal(t, 1.15, consumed[1].CraftedData.RollMultiplier, "CraftedData preserved on consumed blade")
 	require.NotNil(t, consumed[2].CraftedData)
 	assert.Equal(t, 1.08, consumed[2].CraftedData.RollMultiplier, "CraftedData preserved on consumed hilt")
+}
+
+func TestResolveRecipeIngredients_ReadOnlyNoMutationUnderRace(t *testing.T) {
+	defer items.SeedItemsForTest(map[int]*items.ItemSpec{
+		50050: {ItemId: 50050, Name: "forged blade", ComponentTag: "comp_blade", IsComponent: true, MaterialTier: 1, Value: 30},
+	})()
+
+	recipe := &crafting.RecipeSpec{
+		RecipeId: "test-readonly-race",
+		Ingredients: []crafting.RecipeIngredient{
+			{ItemTag: "comp_blade", Quantity: 1},
+		},
+	}
+	cfg := DefaultPricingConfig()
+
+	// Construct an unhydrated nil-UUID AffixedStockEntry directly (struct literal).
+	inv := &ShopInventory{
+		AffixedStock: []AffixedStockEntry{
+			{Item: items.Item{ItemId: 50050, MakerName: "Kerra"}, Price: 30},
+		},
+	}
+	require.True(t, inv.AffixedStock[0].Item.UUID.IsNil(), "fixture starts with nil UUID")
+
+	// Concurrent reads + ResolveRecipeIngredients must not race or mutate UUID.
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for range 50 {
+				picks, ok := ResolveRecipeIngredients(recipe, inv, cfg, ReserveFixed, 0, "Kerra")
+				if !ok || len(picks) != 1 || !picks[0].FromAffixed {
+					t.Errorf("unexpected resolve result: ok=%v len=%d", ok, len(picks))
+					return
+				}
+			}
+		})
+	}
+	wg.Go(func() {
+		for range 50 {
+			_ = inv.AffixedStock[0].Item.UUID.IsNil()
+			_ = MaterialCostForCrafter(recipe, inv, cfg, "Kerra")
+		}
+	})
+	wg.Wait()
+
+	assert.True(t, inv.AffixedStock[0].Item.UUID.IsNil(), "ResolveRecipeIngredients must never mutate AffixedStock Item.UUID in-place")
+
+	// ConsumeShopIngredients still consumes the nil-UUID entry cleanly via AffixedIndex fallback.
+	picks, ok := ResolveRecipeIngredients(recipe, inv, cfg, ReserveFixed, 0, "Kerra")
+	require.True(t, ok)
+	consumed, ok := ConsumeShopIngredients(inv, picks, 100)
+	require.True(t, ok)
+	require.Len(t, consumed, 1)
+	assert.Equal(t, 50050, consumed[0].ItemId)
+	assert.Empty(t, inv.AffixedStock)
+}
+
+func TestAddAffixedStock_HydratesNilUUID(t *testing.T) {
+	defer items.SeedItemsForTest(map[int]*items.ItemSpec{
+		50051: {ItemId: 50051, Name: "forged blade", IsComponent: true, Value: 30},
+	})()
+
+	inv := &ShopInventory{}
+	inv.AddAffixedStock(items.Item{ItemId: 50051}, 30, 12, time.Time{}, ShelfNow())
+	require.Len(t, inv.AffixedStock, 1)
+	assert.False(t, inv.AffixedStock[0].Item.UUID.IsNil(), "AddAffixedStock must hydrate nil Item.UUID")
 }

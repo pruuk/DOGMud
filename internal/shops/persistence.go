@@ -120,6 +120,10 @@ func RegisterShop(zone string, mobId int, roomId int, template ShopInventory) *S
 		seeded := template // copy
 		seeded.Stock = make([]StockEntry, len(template.Stock))
 		copy(seeded.Stock, template.Stock)
+		if len(template.AffixedStock) > 0 {
+			seeded.AffixedStock = make([]AffixedStockEntry, len(template.AffixedStock))
+			copy(seeded.AffixedStock, template.AffixedStock)
+		}
 		for i := range seeded.Stock {
 			rq := seeded.Stock[i].RestockQty
 			if rq <= 0 {
@@ -132,6 +136,7 @@ func RegisterShop(zone string, mobId int, roomId int, template ShopInventory) *S
 			}
 			seeded.Stock[i].Current = abundant
 		}
+		seeded.hydrateAffixedUUIDs()
 		inv = &seeded
 	} else if inv.CraftSupport == "" && template.CraftSupport != "" {
 		// Flag for migration after cache insert so SaveShop can find the entry.
@@ -320,6 +325,7 @@ func PrewarmFromPersistedFilesIn(baseDir string, zoneLookup func(mobId int) (str
 			inv.Zone = zone
 			inv.MobId = mobId
 			inv.RoomId = roomId
+			inv.hydrateAffixedUUIDs()
 
 			shopCacheMu.Lock()
 			shopCache[key] = &inv
@@ -380,6 +386,7 @@ func loadFromDisk(zone string, mobId int, roomId int) *ShopInventory {
 		quarantineShopFile(savePath, err)
 		return nil
 	}
+	inv.hydrateAffixedUUIDs()
 
 	return &inv
 }

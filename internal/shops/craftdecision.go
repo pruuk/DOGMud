@@ -1,6 +1,9 @@
 package shops
 
 import (
+	"math"
+	"time"
+
 	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/items"
@@ -19,6 +22,10 @@ type CraftDecision struct {
 // for recipe. Each ingredient is resolved via ResolveRecipeIngredients
 // (ReserveFixed, 0) across Stock and AffixedStock and valued at its resolved
 // UnitPrice. Returns 0 if shopInv or recipe is nil or unresolvable.
+//
+// Delegates to MaterialCostForCrafter(..., "") (empty crafter name). Crafter
+// callers that support RequireOwnComponents recipes must call
+// MaterialCostForCrafter with the mob's name instead.
 func MaterialCost(recipe *crafting.RecipeSpec, shopInv *ShopInventory, cfg PricingConfig) float64 {
 	return MaterialCostForCrafter(recipe, shopInv, cfg, "")
 }
@@ -43,6 +50,25 @@ func sumPickCost(picks []ShopIngredientPick) float64 {
 	return total
 }
 
+// expectedStagedMultiplier returns the expected mid-curve value multiplier for
+// a staged craft stage, anchored halfway between 1.0 and the stage's configured
+// skill-100 ceiling (default 1.25 for component/single, 1.125 for
+// assembly/capstone; falls back to 1.15 if config ceiling <= 1.0).
+func expectedStagedMultiplier(stage string) float64 {
+	b := configs.GetBalanceConfig()
+	var ceiling float64
+	switch stage {
+	case crafting.StageAssembly, crafting.StageCapstone:
+		ceiling = float64(b.CraftAssemblyCeiling100)
+	default:
+		ceiling = float64(b.CraftComponentCeiling100)
+	}
+	if ceiling <= 1.0 {
+		return 1.15
+	}
+	return 1.0 + (ceiling-1.0)*0.5
+}
+
 // ProductValue computes what the output item of recipe is worth at current
 // stock levels, normalized via PricingBaseline — the same baseline the player
 // pays. Returns 0 if shopInv is nil or no output item is defined.
@@ -59,15 +85,108 @@ func ProductValue(recipe *crafting.RecipeSpec, shopInv *ShopInventory, cfg Prici
 	if entry != nil {
 		current = entry.Current
 	}
+	if recipe.Stage != crafting.StageLegacy {
+		current += shopInv.AffixedOutputCount(recipe.Output.ItemId, ShelfNow())
+	}
+	outQty := max(recipe.Output.Quantity, 1)
 	price := CalcSellPrice(spec.Value, current, PricingBaseline(entry, cfg), cfg)
-	return float64(price) * float64(recipe.Output.Quantity)
+	return float64(price) * float64(outQty)
+}
+
+// stagedProductValue computes expected output value for a recipe given its
+// resolved material cost at now. For legacy recipes it delegates to static
+// spec.Value / Stock.Current; for staged recipes it folds unheld
+// AffixedOutputCount into scarcity decay and anchors baseVal to at least
+// round(cost * expectedStagedMultiplier / outQty) so higher-tier materials
+// evaluate as profitable while stocked copies naturally decay.
+func stagedProductValue(recipe *crafting.RecipeSpec, cost float64, shopInv *ShopInventory, cfg PricingConfig, now time.Time) float64 {
+	if shopInv == nil || recipe == nil || recipe.Output.ItemId <= 0 {
+		return 0
+	}
+	spec := items.GetItemSpec(recipe.Output.ItemId)
+	if spec == nil {
+		return 0
+	}
+	entry := shopInv.GetStock(recipe.Output.ItemId)
+	current := 0
+	if entry != nil {
+		current = entry.Current
+	}
+	outQty := max(recipe.Output.Quantity, 1)
+	baseVal := spec.Value
+	if recipe.Stage != crafting.StageLegacy {
+		current += shopInv.AffixedOutputCount(recipe.Output.ItemId, now)
+		if cost > 0 {
+			expectedUnitVal := int(math.Round((cost * expectedStagedMultiplier(recipe.Stage)) / float64(outQty)))
+			if expectedUnitVal > baseVal {
+				baseVal = expectedUnitVal
+			}
+		}
+	}
+	price := CalcSellPrice(baseVal, current, PricingBaseline(entry, cfg), cfg)
+	return float64(price) * float64(outQty)
+}
+
+// AtCraftOutputCap reports whether crafting recipe (with resolved picks)
+// should be skipped because its output is already at stock or shelf capacity
+// at now.
+//
+// Enforces:
+//   - Stock.MaxStock (counting Stock.Current + unheld AffixedOutputCount)
+//   - For non-legacy staged recipes when capLimit > 0:
+//   - per-ItemId cap (bounded below capLimit for StageComponent so one
+//     intermediate cannot monopolize the shelf and deadlock assembly)
+//   - shop-wide unheld AffixedStock cap on positive net shelf delta
+//     (assemblies consuming >= as many AffixedStock entries as they
+//     produce are never blocked by a full shelf).
+//
+// Held entries (entry.Held(now)) are excluded from all counts.
+func (si *ShopInventory) AtCraftOutputCap(recipe *crafting.RecipeSpec, picks []ShopIngredientPick, capLimit int, now time.Time) bool {
+	if si == nil || recipe == nil || recipe.Output.ItemId <= 0 {
+		return true
+	}
+	affixedForItem := si.AffixedOutputCount(recipe.Output.ItemId, now)
+	if entry := si.GetStock(recipe.Output.ItemId); entry != nil && entry.Current+affixedForItem >= entry.MaxStock {
+		return true
+	}
+	if recipe.Stage != crafting.StageLegacy && capLimit > 0 {
+		itemCap := capLimit
+		if recipe.Stage == crafting.StageComponent {
+			itemCap = min(capLimit, max(2, capLimit/4))
+		}
+		if affixedForItem >= itemCap {
+			return true
+		}
+		affixedConsumed := 0
+		for _, p := range picks {
+			if p.FromAffixed {
+				affixedConsumed++
+			}
+		}
+		outQty := max(recipe.Output.Quantity, 1)
+		netDelta := outQty - affixedConsumed
+		if netDelta > 0 && si.UnheldAffixedCount(now)+netDelta > capLimit {
+			return true
+		}
+	}
+	return false
 }
 
 // HasMaterialsWithReserve returns true if shopInv contains all ingredients
 // for recipe while keeping at least reserve units of each Stock ingredient in
 // stock (explicitly honoring reserve == 0; AffixedStock uses reserve 0).
+//
+// Delegates to HasMaterialsWithReserveForCrafter(..., "") (empty crafter name).
+// Crafter callers that support RequireOwnComponents recipes must call
+// HasMaterialsWithReserveForCrafter with the mob's name instead.
 func HasMaterialsWithReserve(recipe *crafting.RecipeSpec, shopInv *ShopInventory, reserve int) bool {
-	_, ok := ResolveRecipeIngredients(recipe, shopInv, PricingConfigFromBalance(), ReserveFixed, float64(reserve), "")
+	return HasMaterialsWithReserveForCrafter(recipe, shopInv, reserve, "")
+}
+
+// HasMaterialsWithReserveForCrafter is HasMaterialsWithReserve scoped to
+// crafterName for RequireOwnComponents recipes.
+func HasMaterialsWithReserveForCrafter(recipe *crafting.RecipeSpec, shopInv *ShopInventory, reserve int, crafterName string) bool {
+	_, ok := ResolveRecipeIngredients(recipe, shopInv, PricingConfigFromBalance(), ReserveFixed, float64(reserve), crafterName)
 	return ok
 }
 
@@ -76,6 +195,10 @@ func HasMaterialsWithReserve(recipe *crafting.RecipeSpec, shopInv *ShopInventory
 // max(1, int(MaxStock * reservePct)) units (AffixedStock uses reserve 0).
 // This prevents the crafter from draining its own supply to a level where
 // players cannot buy.
+//
+// Delegates to HasMaterialsWithReservePctForCrafter(..., "") (empty crafter
+// name). Crafter callers that support RequireOwnComponents recipes must call
+// HasMaterialsWithReservePctForCrafter with the mob's name instead.
 func HasMaterialsWithReservePct(recipe *crafting.RecipeSpec, shopInv *ShopInventory, reservePct float64) bool {
 	return HasMaterialsWithReservePctForCrafter(recipe, shopInv, reservePct, "")
 }
@@ -91,13 +214,16 @@ func HasMaterialsWithReservePctForCrafter(recipe *crafting.RecipeSpec, shopInv *
 // most profitable one. Returns nil if no recipe is worth crafting.
 //
 // A recipe is skipped if:
-//   - Output item is at max_stock (counting AffixedStock for staged recipes)
-//     or at ShopAffixedStockCap for non-legacy staged recipes
+//   - Output item is at max_stock / ShopAffixedStockCap (via AtCraftOutputCap)
 //   - Materials are insufficient (respecting reservePct floor on Stock, 0 on AffixedStock)
 //   - Product value does not exceed material cost (not profitable)
 //
 // reservePct is the fraction of each ingredient's MaxStock to keep in
 // reserve. The per-ingredient reserve is max(1, int(MaxStock * reservePct)).
+//
+// Delegates to EvaluateCraftOptionsForCrafter(..., "") (empty crafter name).
+// Crafter callers that support RequireOwnComponents recipes must call
+// EvaluateCraftOptionsForCrafter with the mob's name instead.
 func EvaluateCraftOptions(recipes []string, shopInv *ShopInventory, cfg PricingConfig, reservePct float64) *CraftDecision {
 	return EvaluateCraftOptionsForCrafter(recipes, shopInv, cfg, reservePct, "")
 }
@@ -110,6 +236,7 @@ func EvaluateCraftOptionsForCrafter(recipes []string, shopInv *ShopInventory, cf
 	}
 
 	affixedCap := int(configs.GetBalanceConfig().ShopAffixedStockCap)
+	now := ShelfNow()
 	var best *CraftDecision
 	for _, recipeId := range recipes {
 		recipe := crafting.GetRecipe(recipeId)
@@ -122,32 +249,23 @@ func EvaluateCraftOptionsForCrafter(recipes []string, shopInv *ShopInventory, cf
 			continue
 		}
 
-		// Skip if output is already at max stock (counting AffixedStock,
-		// matching pickSelfGearRecipe) or at ShopAffixedStockCap for staged
-		// recipes.
-		affixedCount := 0
-		for _, a := range shopInv.AffixedStock {
-			if a.Item.ItemId == recipe.Output.ItemId {
-				affixedCount++
-			}
-		}
-		if entry := shopInv.GetStock(recipe.Output.ItemId); entry != nil && entry.Current+affixedCount >= entry.MaxStock {
-			continue
-		}
-		if recipe.Stage != crafting.StageLegacy && affixedCap > 0 && affixedCount >= affixedCap {
-			continue
-		}
-
-		// Resolve exact picks under ReservePercent so profitability is priced
-		// on the exact materials the crafter will consume.
+		// Resolve exact picks under ReservePercent first so both cap headroom
+		// (net AffixedStock delta) and profitability use the exact materials
+		// the crafter will consume.
 		picks, ok := ResolveRecipeIngredients(recipe, shopInv, cfg, ReservePercent, reservePct, crafterName)
 		if !ok {
 			continue
 		}
 
-		// Compute profit
+		// Unified stock & shelf output cap check (shared with pickSelfGearRecipe).
+		if shopInv.AtCraftOutputCap(recipe, picks, affixedCap, now) {
+			continue
+		}
+
+		// Compute profit (staged recipes scale with resolved material cost and
+		// decay with unheld AffixedOutputCount).
 		cost := sumPickCost(picks)
-		value := ProductValue(recipe, shopInv, cfg)
+		value := stagedProductValue(recipe, cost, shopInv, cfg, now)
 		profit := value - cost
 		if profit <= 0 {
 			continue

@@ -27,11 +27,12 @@ const (
 // recipe's total unit count and DearestMaterialTier / ConsumedByCrafterCount
 // are always exact).
 type ShopIngredientPick struct {
-	FromAffixed bool
-	ItemId      int
-	ItemUuid    string // stable identity for AffixedStock removal (never raw slice index)
-	UnitPrice   int
-	Item        items.Item // full concrete item (preserves CraftedData/MakerName/MaterialQuality)
+	FromAffixed  bool
+	ItemId       int
+	ItemUuid     string // stable identity for AffixedStock removal (primary when non-empty)
+	AffixedIndex int    // fallback slice index when ItemUuid is empty (unhydrated struct literals); -1 for Stock
+	UnitPrice    int
+	Item         items.Item // full concrete item (preserves CraftedData/MakerName/MaterialQuality)
 }
 
 // maxShopBacktrackSteps bounds recursive slot assignment in
@@ -164,11 +165,12 @@ func ResolveRecipeIngredients(
 				continue
 			}
 		}
-		// Item.UUID is yaml:"-", so entries loaded from disk or constructed in
-		// tests may have a nil UUID. Mint one on the live entry so every
-		// AffixedStock pick has a stable identity for ConsumeShopIngredients.
-		if entry.Item.UUID.IsNil() {
-			entry.Item.UUID = items.NewItemUUID()
+		// Never mutate entry.Item.UUID in-place here: ResolveRecipeIngredients
+		// is strictly read-only. Hydrated entries carry a stable UUID; nil-UUID
+		// struct literals fall back to AffixedIndex in ConsumeShopIngredients.
+		itemUuid := ""
+		if !entry.Item.UUID.IsNil() {
+			itemUuid = entry.Item.UUID.String()
 		}
 		unitPrice := entry.Price
 		if unitPrice <= 0 {
@@ -178,7 +180,7 @@ func ResolveRecipeIngredients(
 			fromAffixed: true,
 			sliceIdx:    i,
 			itemId:      entry.Item.ItemId,
-			itemUuid:    entry.Item.UUID.String(),
+			itemUuid:    itemUuid,
 			unitPrice:   unitPrice,
 			item:        entry.Item,
 			tier:        spec.MaterialTier,
@@ -376,17 +378,21 @@ func ResolveRecipeIngredients(
 	for slotIdx, s := range slots {
 		c := cands[assigned[slotIdx]]
 		it := c.item
-		if !c.fromAffixed {
+		affixedIdx := -1
+		if c.fromAffixed {
+			affixedIdx = c.sliceIdx
+		} else {
 			// Mint a fresh concrete item per Stock unit so each pick has a
 			// distinct UUID.
 			it = items.New(c.itemId)
 		}
 		picks[s.origPos] = ShopIngredientPick{
-			FromAffixed: c.fromAffixed,
-			ItemId:      c.itemId,
-			ItemUuid:    c.itemUuid,
-			UnitPrice:   c.unitPrice,
-			Item:        it,
+			FromAffixed:  c.fromAffixed,
+			ItemId:       c.itemId,
+			ItemUuid:     c.itemUuid,
+			AffixedIndex: affixedIdx,
+			UnitPrice:    c.unitPrice,
+			Item:         it,
 		}
 	}
 	return picks, true
@@ -394,13 +400,14 @@ func ResolveRecipeIngredients(
 
 // ConsumeShopIngredients atomically deducts picks from shopInv.
 // It pre-validates aggregated Stock counts per ItemId and every AffixedStock
-// ItemUuid before mutating anything; if any pick is no longer available, it
+// pick before mutating anything; if any pick is no longer available, it
 // returns (nil, false) with ZERO mutations.
 //
 // Stock picks are deducted via shopInv.RemoveStockAtRound(itemId, qty, round)
-// and increment shopInv.ConsumedByCrafterCount. AffixedStock picks are removed
-// by stable ItemUuid, returning the exact len(picks) slice of consumed
-// items.Item (preserving CraftedData, MakerName, and MaterialQuality).
+// and increment shopInv.ConsumedByCrafterCount. AffixedStock picks are matched
+// by stable ItemUuid when non-empty (falling back to AffixedIndex only for
+// unhydrated nil-UUID entries), returning the exact len(picks) slice of
+// consumed items.Item (preserving CraftedData, MakerName, and MaterialQuality).
 func ConsumeShopIngredients(shopInv *ShopInventory, picks []ShopIngredientPick, round uint64) ([]items.Item, bool) {
 	if len(picks) == 0 {
 		return nil, true
@@ -409,13 +416,17 @@ func ConsumeShopIngredients(shopInv *ShopInventory, picks []ShopIngredientPick, 
 		return nil, false
 	}
 
-	// Pre-validation pass: aggregate Stock requirements and verify every
-	// AffixedStock ItemUuid is present and distinct before mutating anything.
+	// Pre-validation pass: aggregate Stock requirements and resolve every
+	// AffixedStock pick to a distinct live slice index before mutating anything.
 	stockNeeded := make(map[int]int)
 	stockOrder := make([]int, 0)
 	seenAffixedUuids := make(map[string]bool)
+	seenAffixedIdxs := make(map[int]bool)
+	pickAffixedIdx := make([]int, len(picks))
+	removeIdxs := make([]int, 0)
 
-	for _, p := range picks {
+	for i, p := range picks {
+		pickAffixedIdx[i] = -1
 		if !p.FromAffixed {
 			if _, seen := stockNeeded[p.ItemId]; !seen {
 				stockOrder = append(stockOrder, p.ItemId)
@@ -423,21 +434,31 @@ func ConsumeShopIngredients(shopInv *ShopInventory, picks []ShopIngredientPick, 
 			stockNeeded[p.ItemId]++
 			continue
 		}
-		if p.ItemUuid == "" || seenAffixedUuids[p.ItemUuid] {
-			return nil, false
-		}
-		seenAffixedUuids[p.ItemUuid] = true
-		found := false
-		for i := range shopInv.AffixedStock {
-			it := shopInv.AffixedStock[i].Item
-			if !it.UUID.IsNil() && it.UUID.String() == p.ItemUuid && it.ItemId == p.ItemId {
-				found = true
-				break
+		matchedIdx := -1
+		if p.ItemUuid != "" {
+			if seenAffixedUuids[p.ItemUuid] {
+				return nil, false
+			}
+			seenAffixedUuids[p.ItemUuid] = true
+			for idx := range shopInv.AffixedStock {
+				it := shopInv.AffixedStock[idx].Item
+				if !it.UUID.IsNil() && it.UUID.String() == p.ItemUuid && it.ItemId == p.ItemId {
+					matchedIdx = idx
+					break
+				}
+			}
+		} else if p.AffixedIndex >= 0 && p.AffixedIndex < len(shopInv.AffixedStock) {
+			it := shopInv.AffixedStock[p.AffixedIndex].Item
+			if it.UUID.IsNil() && it.ItemId == p.ItemId {
+				matchedIdx = p.AffixedIndex
 			}
 		}
-		if !found {
+		if matchedIdx < 0 || seenAffixedIdxs[matchedIdx] {
 			return nil, false
 		}
+		seenAffixedIdxs[matchedIdx] = true
+		pickAffixedIdx[i] = matchedIdx
+		removeIdxs = append(removeIdxs, matchedIdx)
 	}
 
 	for _, itemId := range stockOrder {
@@ -459,14 +480,14 @@ func ConsumeShopIngredients(shopInv *ShopInventory, picks []ShopIngredientPick, 
 			consumed[i] = items.New(p.ItemId)
 			continue
 		}
-		for idx := range shopInv.AffixedStock {
-			it := shopInv.AffixedStock[idx].Item
-			if !it.UUID.IsNil() && it.UUID.String() == p.ItemUuid && it.ItemId == p.ItemId {
-				removedItem, _ := shopInv.RemoveAffixedStock(idx)
-				consumed[i] = removedItem
-				break
-			}
-		}
+		consumed[i] = shopInv.AffixedStock[pickAffixedIdx[i]].Item
+	}
+
+	// Delete matched AffixedStock entries in descending index order so lower
+	// indices never shift.
+	slices.SortFunc(removeIdxs, func(a, b int) int { return cmp.Compare(b, a) })
+	for _, idx := range removeIdxs {
+		shopInv.RemoveAffixedStock(idx)
 	}
 	return consumed, true
 }

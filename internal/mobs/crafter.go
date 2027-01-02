@@ -427,8 +427,11 @@ func mergeRecipeIds(a, b []string) []string {
 
 // pickSelfGearRecipe finds a recipe whose output is an equipment upgrade for
 // the mob. Returns nil if no upgrade recipe is craftable with current stock.
-// reservePct is the per-ingredient reserve fraction; see HasMaterialsWithReservePct.
+// reservePct is the per-ingredient reserve fraction; see HasMaterialsWithReservePctForCrafter.
 func pickSelfGearRecipe(mob *Mob, recipeIds []string, shopInv *shops.ShopInventory, reservePct float64) *crafting.RecipeSpec {
+	cfg := shops.PricingConfigFromBalance()
+	capLimit := int(configs.GetBalanceConfig().ShopAffixedStockCap)
+	now := shops.ShelfNow()
 	for _, recipeId := range recipeIds {
 		recipe := crafting.GetRecipe(recipeId)
 		if recipe == nil || recipe.Output.ItemId <= 0 {
@@ -447,30 +450,15 @@ func pickSelfGearRecipe(mob *Mob, recipeIds []string, shopInv *shops.ShopInvento
 			continue
 		}
 
-		// Skip if shop output is already at MaxStock. Without this, mobs
-		// with self-gear-able recipes spam-craft forever — the 2026-05-06
-		// routing fix sends crafted self-gear to the shop instead of the
-		// mob's body, so IsUpgrade keeps returning true (the mob never
-		// actually equips). Stock caps silently in AddStockAtRound; the
-		// craft message still fires, ingredients are still consumed, but
-		// nothing visible appears. Mirrors EvaluateCraftOptions:160.
-		affixedCount := 0
-		for _, a := range shopInv.AffixedStock {
-			if a.Item.ItemId == recipe.Output.ItemId {
-				affixedCount++
-			}
-		}
-		if entry := shopInv.GetStock(recipe.Output.ItemId); entry != nil && entry.Current+affixedCount >= entry.MaxStock {
+		// Resolve materials (respecting reservePct and RequireOwnComponents)
+		// first so the unified output-cap check knows net AffixedStock delta.
+		picks, ok := shops.ResolveRecipeIngredients(recipe, shopInv, cfg, shops.ReservePercent, reservePct, mob.Character.Name)
+		if !ok {
 			continue
 		}
-		if recipe.Stage != crafting.StageLegacy {
-			if capLimit := int(configs.GetBalanceConfig().ShopAffixedStockCap); capLimit > 0 && affixedCount >= capLimit {
-				continue
-			}
-		}
 
-		// Check materials are available (respecting reservePct and RequireOwnComponents)
-		if !shops.HasMaterialsWithReservePctForCrafter(recipe, shopInv, reservePct, mob.Character.Name) {
+		// Unified stock & shelf output cap check (shared with EvaluateCraftOptionsForCrafter).
+		if shopInv.AtCraftOutputCap(recipe, picks, capLimit, now) {
 			continue
 		}
 

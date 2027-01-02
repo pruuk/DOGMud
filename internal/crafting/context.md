@@ -35,8 +35,9 @@ drains those chests into cook-vendor stock.
   implementation (including `Stage` constants `StageLegacy` / `StageComponent`
   / `StageSingle` / `StageAssembly` / `StageCapstone`, stage validation, and
   load-time/craft-time Unique-tier material deduplication); `LoadRecipeFiles`,
-  `GetRecipe`, `GetAllForSkill`, ingredient/output access helpers, and the
-  unified constrained slot solver (`solveIngredientSlots`, `matchIngredientSlots`).
+  `GetRecipe`, `GetAllForSkill`, `IsCraftableComponent`, ingredient/output
+  access helpers, and the unified constrained slot solver
+  (`solveIngredientSlots`, `matchIngredientSlots`).
 - **selection.go** — CE-6b Stage 1 constrained slot selection and interactive
   option enumeration: `IngredientChoiceKey` (`ChoiceKeyForItem`, `IsZero`,
   `Matches`, `Encode`, `DecodeChoiceKey`), `SlotOption`, `TotalRecipeUnits`,
@@ -187,16 +188,22 @@ with `Label()` returning whichever is set.
 `PlanStoragePull` and `HasIngredientsWithStorage`, so shortfall and selection
 never drift.
 
-**Own components and storage (owner 2026-12-10).** For a recipe with
-`RequireOwnComponents`, `planAgainstStorage` skips a STORAGE item that
-`isForeignCraftedComponent(item, crafterName)` reports: a crafted component
-(its tag is some recipe's output, `isCraftableComponentTag`, and its spec is
-`IsComponent`) made by someone other than the crafter. So the pull takes the
-crafter's own, or reports the part as missing. `CheckOwnComponents` asks the
-same function, so the rule lives in one place. The pack and the component
-bag are counted as before: a foreign part carried there still counts toward
-the plan, and `CheckOwnComponents` refuses the craft over it. Callers pass
-the character's name, the same value they pass to `CheckOwnComponents`.
+**Own components and storage (owner 2026-12-10).** Exported
+`IsCraftableComponent(item items.Item) bool` is the single predicate deciding
+whether an item is a crafted sub-assembly subject to `RequireOwnComponents`:
+`item.GetSpec().IsComponent` AND any of `isCraftableComponentTag`,
+`GetRecipeByOutputItemId(item.ItemId) != nil`, or `item.CraftedData != nil`
+(bulk materials and drop/forage reagents are exempt). Both
+`isForeignCraftedComponent(item, crafterName)` and
+`internal/shops/ingredient_lookup.go` call `IsCraftableComponent`. For a
+recipe with `RequireOwnComponents`, `planAgainstStorage` skips a STORAGE item
+that `isForeignCraftedComponent(item, crafterName)` reports (made by someone
+other than the crafter). So the pull takes the crafter's own, or reports the
+part as missing. `CheckOwnComponents` asks the same function, so the rule
+lives in one place. The pack and the component bag are counted as before: a
+foreign part carried there still counts toward the plan, and
+`CheckOwnComponents` refuses the craft over it. Callers pass the character's
+name, the same value they pass to `CheckOwnComponents`.
 Tested by `crafting_storage_own_components_test.go`.
 
 **Constrained slot selection & option enumeration (CE-6b Stage 1, `selection.go`).**
@@ -598,6 +605,9 @@ type corpseSalvageEntry struct {
   `GetRecipe`, resolves ingredients from backpack + equipped items,
   drives the multi-round activity, calls `RollSalvageReturns` for
   salvage recipes.
+- `internal/shops/ingredient_lookup.go` — shop crafter ingredient resolution
+  (`ResolveRecipeIngredients`); calls `IsCraftableComponent` to enforce
+  `RequireOwnComponents` maker-mark checks across `Stock` and `AffixedStock`.
 - `internal/hooks/TickMobCraft*.go` — NPC crafter tick; calls
   `GetRecipesForSkill` to pick recipes, manufactures items into the
   NPC's shop stock.

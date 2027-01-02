@@ -20,6 +20,7 @@ change (forager deliveries, NPC sells, player purchases) lives in
 - **shelf.go** (baubles slice D): the secondhand shelf over `AffixedStock`.
   `ShelfNow` (the one clock list, buy and the sale read), `(AffixedStockEntry)
   Held(now)` and `ListedAt()`, `(*ShopInventory) HeldCount(now)`,
+  `UnheldAffixedCount(now)`, `AffixedOutputCount(itemId, now)`,
   `ListedIndexes(now)` (THE shelf order), `EnforceAffixedCap(limit, now)`
   (earliest `ListedAt` first, held never evicted, lazy: on add, `list`,
   `buy`), `RestoreAffixedStock(idx, e)` (buy's rollback) and
@@ -52,11 +53,14 @@ change (forager deliveries, NPC sells, player purchases) lives in
   1-unit picks), `ConsumeShopIngredients` (atomic pre-validated deduction), and
   `FindStockedIngredient` (thin compatibility helper).
 - **craftdecision.go**: `MaterialCost` / `MaterialCostForCrafter`,
-  `ProductValue`, `HasMaterialsWithReserve`, `HasMaterialsWithReservePct` /
+  `ProductValue`, `(*ShopInventory).AtCraftOutputCap` (shared stock/shelf
+  capacity gate used by both `EvaluateCraftOptionsForCrafter` and
+  `mobs.pickSelfGearRecipe`), `HasMaterialsWithReserve` /
+  `HasMaterialsWithReserveForCrafter`, `HasMaterialsWithReservePct` /
   `HasMaterialsWithReservePctForCrafter`, `EvaluateCraftOptions` /
-  `EvaluateCraftOptionsForCrafter` (unified on `ResolveRecipeIngredients` and
-  enforcing `ShopAffixedStockCap` for staged outputs), and
-  `EvaluateSalvageOptions`.
+  `EvaluateCraftOptionsForCrafter` (unified on `ResolveRecipeIngredients`,
+  cost-anchored staged valuation, and `AffixedOutputCount` scarcity decay),
+  and `EvaluateSalvageOptions`.
 - **validation.go**: `ValidateShopMobTags` — startup panic if any shop-bearing
   mob is missing a `craft_support` tag. A fence (`ShopBearingMob.IsFence`,
   a mob in `Balance.BaubleFenceGroups`) may omit it: its shop then buys no
