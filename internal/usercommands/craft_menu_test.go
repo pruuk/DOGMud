@@ -552,3 +552,160 @@ func TestCraftMenu_EnchantingValidatesTargetBeforeMenuAndPropagatesChoices(t *te
 		assert.Equal(t, actions.SelectedMaterialsFromChoices([]crafting.IngredientChoiceKey{{ItemId: craftMenuReagentBId}}), cd.SelectedMaterials)
 	})
 }
+
+func TestCraftMenu_CraftedComponentFromStorageRebindsUUIDAndShowsComponentSummary(t *testing.T) {
+	const (
+		craftedBladeId = 99610
+		assemblyRecId  = "ce6b-test-assemble-dagger"
+	)
+
+	for _, tc := range []struct {
+		name         string
+		storageCount int
+	}{
+		{"single crafted component in storage (Count == 1)", 1},
+		{"stacked crafted component in storage (Count == 2, mints fresh UUID)", 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			user, room := seedCraftMenuFixture(t)
+
+			// Seed a crafted StageComponent item spec and an assembly recipe consuming it.
+			t.Cleanup(items.SeedItemsForTest(map[int]*items.ItemSpec{
+				craftedBladeId: {
+					ItemId:             craftedBladeId,
+					Name:               "forged dagger blade",
+					NameSimple:         "dagger blade",
+					Type:               items.Object,
+					IsComponent:        true,
+					ComponentTag:       "forged-dagger-blade",
+					MaterialCategories: []string{"comp_blade"},
+					MaterialTier:       5,
+					Value:              400,
+					Weight:             2,
+				},
+				craftMenuOutputId: {
+					ItemId:     craftMenuOutputId,
+					Name:       "assembled dagger",
+					NameSimple: "dagger",
+					Type:       items.Weapon,
+					Subtype:    items.Slashing,
+					Value:      600,
+					Weight:     3,
+				},
+			}))
+			assemblyRecipe := &crafting.RecipeSpec{
+				RecipeId:     assemblyRecId,
+				Name:         "Assembled Dagger",
+				Skill:        "smithing",
+				SkillMinimum: 1,
+				Station:      "forge",
+				TimeRounds:   2,
+				Ingredients:  []crafting.RecipeIngredient{{MaterialCategory: "comp_blade", Quantity: 1}},
+				Output:       crafting.RecipeOutput{ItemId: craftMenuOutputId, Quantity: 1},
+			}
+			crafting.RegisterRecipeForTest(assemblyRecipe)
+			t.Cleanup(func() { crafting.UnregisterRecipeForTest(assemblyRecId) })
+			user.Character.KnownRecipes[assemblyRecId] = 1
+
+			blade := makeTestItem(craftedBladeId, items.QualityStandard)
+			blade.MakerName = "Smith"
+			blade.CraftedData = &items.CraftedMeta{
+				CraftStage: crafting.StageComponent,
+				Inputs: []items.CraftInputRecord{
+					{ItemId: craftMenuAdamantiumId, Name: "Adamantium Ingot", Quality: items.QualityFine},
+				},
+			}
+			bankedUUID := blade.UUID.String()
+			user.ItemStorage = users.Storage{Slots: []users.StorageSlot{{Item: blade, Count: tc.storageCount}}}
+
+			run := func() { _, _ = Craft("Assembled Dagger", user, room, 0) }
+
+			// Step 1: Single-option MaterialCategory craft lands on AskConfirm
+			// and MUST display ComponentSummary ("Fine Adamantium") + maker.
+			out := drive(t, user, run)
+			require.NotNil(t, user.GetPrompt(), "single-option MaterialCategory assembly must show AskConfirm")
+			assert.Contains(t, out, "Craft Assembled Dagger using")
+			assert.Contains(t, out, "Forged Dagger Blade")
+			assert.Contains(t, out, "Fine Adamantium")
+			assert.Contains(t, out, "by Smith")
+			assert.Contains(t, out, "[storage]")
+
+			// Step 2: Confirm -> pulls from storage, rebinds post-pull UUID,
+			// and starts crafting without failing with MissingIngredients.
+			out = drive(t, user, run, "1")
+			assert.Nil(t, user.GetPrompt())
+			assert.NotContains(t, out, "You are missing:", "post-pull UUID rebinding must prevent MissingIngredients")
+			assert.Contains(t, out, "You begin crafting Assembled Dagger")
+			require.True(t, user.Character.IsCrafting(), "craft must start cleanly after storage pull")
+
+			cd, ok := user.Character.Activity.CraftingData()
+			require.True(t, ok)
+			require.Len(t, cd.SelectedMaterials, 1)
+			assert.Equal(t, craftedBladeId, cd.SelectedMaterials[0].ItemId)
+			assert.NotEmpty(t, cd.SelectedMaterials[0].ItemUuid)
+			if tc.storageCount > 1 {
+				assert.NotEqual(t, bankedUUID, cd.SelectedMaterials[0].ItemUuid,
+					"stacked storage pull mints a fresh UUID that must be rebound into SelectedMaterials")
+			}
+			// Verify the rebound UUID actually matches the carried item now on the character.
+			reboundChoices := actions.ChoicesFromSelectedMaterials(cd.SelectedMaterials)
+			hasOk, missing := crafting.HasIngredientsWithChoices(user.Character.Items, user.Character.ComponentItems, assemblyRecipe, reboundChoices)
+			assert.True(t, hasOk, "rebound choices must match the pulled carried item (missing=%q)", missing)
+		})
+	}
+}
+
+func TestCraftMenu_NonEnchantingTrailingWordsAndAmbiguity(t *testing.T) {
+	t.Run("non-enchanting recipe with trailing words refuses with RecipeNotFound", func(t *testing.T) {
+		for _, input := range []string{
+			"Legacy Iron Bar with mithril",
+			"Legacy Iron Bar mold",
+		} {
+			t.Run(input, func(t *testing.T) {
+				user, room := seedCraftMenuFixture(t)
+				user.ItemStorage = users.Storage{Slots: []users.StorageSlot{
+					{Item: makeTestItem(craftMenuIronIngotId, items.QualityStandard), Count: 1},
+				}}
+
+				_, err := Craft(input, user, room, 0)
+				require.NoError(t, err)
+				out := drainSentText(user.UserId)
+				assert.Contains(t, out, "No recipe matches")
+				assert.Nil(t, user.GetPrompt())
+				assert.False(t, user.Character.IsCrafting(), "trailing words must NOT silently craft the prefix recipe")
+				assert.Equal(t, 1, user.ItemStorage.SlotCount(), "storage must NOT be pulled on RecipeNotFound")
+			})
+		}
+	})
+
+	t.Run("ambiguous known recipes return ambiguity refusal", func(t *testing.T) {
+		user, room := seedCraftMenuFixture(t)
+		user.Character.ComponentItems = []items.Item{
+			makeTestItem(craftMenuIronIngotId, items.QualityStandard),
+			makeTestItem(craftMenuIronIngotId, items.QualityStandard),
+		}
+
+		// User knows both "Forged Dagger Blade" and "Twin Metal Blade".
+		_, err := Craft("blade", user, room, 0)
+		require.NoError(t, err)
+		out := drainSentText(user.UserId)
+		assert.Contains(t, out, "more than one recipe")
+		assert.Nil(t, user.GetPrompt())
+		assert.False(t, user.Character.IsCrafting())
+	})
+
+	t.Run("ambiguous prefix with trailing words returns RecipeNotFound", func(t *testing.T) {
+		user, room := seedCraftMenuFixture(t)
+		user.Character.ComponentItems = []items.Item{
+			makeTestItem(craftMenuIronIngotId, items.QualityStandard),
+			makeTestItem(craftMenuIronIngotId, items.QualityStandard),
+		}
+
+		_, err := Craft("blade extra", user, room, 0)
+		require.NoError(t, err)
+		out := drainSentText(user.UserId)
+		assert.Contains(t, out, "No recipe matches")
+		assert.Nil(t, user.GetPrompt())
+		assert.False(t, user.Character.IsCrafting())
+	})
+}

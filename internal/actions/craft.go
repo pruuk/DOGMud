@@ -69,7 +69,7 @@ type CraftResult struct {
 	Recipe               *crafting.RecipeSpec // resolved recipe; render its text through Recipe.Narrate
 }
 
-// resolveCraftRecipe resolves a craft query with known-recipe preference:
+// ResolveCraftRecipe resolves a craft query with known-recipe preference:
 //
 //   - exactly one KNOWN match → that recipe
 //   - multiple KNOWN matches → nil + their names, tightest first (caller
@@ -77,7 +77,7 @@ type CraftResult struct {
 //   - no known match but candidates exist → the tightest candidate (the
 //     known-recipe gate downstream yields the discovery message)
 //   - nothing matched → nil, nil
-func resolveCraftRecipe(char *characters.Character, name string) (*crafting.RecipeSpec, []string) {
+func ResolveCraftRecipe(char *characters.Character, name string) (*crafting.RecipeSpec, []string) {
 	candidates := crafting.FindRecipesByName(name)
 	if len(candidates) == 0 {
 		return nil, nil
@@ -297,7 +297,7 @@ func InitiateCraftWithChoices(actor Actor, recipeName string, choices []crafting
 	// Known-recipe preference: `craft cloak` resolves against the recipes the
 	// actor KNOWS before falling back to the tightest overall match (whose
 	// known-gate below then produces the keep-crafting-to-discover message).
-	recipe, ambiguous := resolveCraftRecipe(char, recipeName)
+	recipe, ambiguous := ResolveCraftRecipe(char, recipeName)
 	if recipe == nil && len(ambiguous) == 0 {
 		return CraftResult{RecipeNotFound: true}
 	}

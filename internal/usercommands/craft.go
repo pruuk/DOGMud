@@ -138,14 +138,11 @@ func Craft(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 	}
 	result := actions.InitiateCraftWithChoices(actor, recipeQuery, choices)
 
-	switch {
-	case result.CannotSee:
-		// Unreachable today: the early refusal above already returns before
-		// InitiateCraft runs. The case exists because CannotSee is part of the
-		// result's contract for every caller, including mobs and the companion.
-		craftDeliver(user, messaging.CategoryRefusal, `You can't see well enough to work on anything here.`)
+	if deliverCraftPreconditionFailure(user, result, rest) {
 		return true, nil
+	}
 
+	switch {
 	case len(result.AmbiguousRecipes) > 0:
 		list := make([]string, 0, len(result.AmbiguousRecipes))
 		for _, n := range result.AmbiguousRecipes {
@@ -154,30 +151,6 @@ func Craft(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(
 			`You know more than one recipe like that: %s. Type more of the name to pick one.`,
 			strings.Join(list, `, `)))
-		return true, nil
-
-	case result.RecipeNotFound:
-		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(
-			`<ansi fg="red">No recipe matches '%s'.</ansi> Try <ansi fg="command">craft list</ansi>.`,
-			refusal.Echo(rest)))
-		return true, nil
-
-	case result.RecipeNotKnown:
-		craftDeliver(user, messaging.CategoryRefusal, `<ansi fg="red">You don't know that recipe yet. Keep crafting to discover new ones!</ansi>`)
-		return true, nil
-
-	case result.AlreadyCrafting:
-		refusal.WhileBusy(user, "craft")
-		return true, nil
-
-	case result.SkillTooLow:
-		craftDeliver(user, messaging.CategoryRefusal,
-			craftSkillTooLowText(result.SkillName, result.SkillMinimum, result.SkillLevel))
-		return true, nil
-
-	case result.WrongStation:
-		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(
-			`<ansi fg="red">%s</ansi>`, actions.StationRefusalText("craft")))
 		return true, nil
 
 	case result.MissingIngredients:
@@ -328,7 +301,7 @@ func ensureComponentsFromStorageWithChoices(
 	if ok, _ := crafting.HasIngredientsWithChoices(user.Character.Items, user.Character.ComponentItems, recipe, choices); ok {
 		return true
 	}
-	pull, complete := crafting.PlanStoragePullWithChoices(recipe, user.Character.Items, user.Character.ComponentItems, user.ItemStorage.GetItems(), user.Character.Name, choices)
+	pull, complete := crafting.PlanStoragePullSlotsWithChoices(recipe, user.Character.Items, user.Character.ComponentItems, user.ItemStorage.GetItems(), user.Character.Name, choices)
 	if !complete {
 		if len(choices) > 0 {
 			craftDeliver(user, messaging.CategoryRefusal, craftMaterialsChangedLine)
@@ -336,12 +309,18 @@ func ensureComponentsFromStorageWithChoices(
 		}
 		return true
 	}
-	for _, itm := range pull {
-		// storageRemoveQuiet takes one unit out of storage and puts storage
-		// back as it was when the character cannot carry it, so an
-		// over-encumbered player cannot destroy banked components.
-		if storageRemoveQuiet(user, itm) {
-			craftDeliver(user, messaging.CategoryLoot, fmt.Sprintf(`You draw <ansi fg="item">%s</ansi> from storage.`, itm.DisplayName()))
+	for _, p := range pull {
+		// storageRemoveQuietUnit takes one unit out of storage (returning the
+		// acquired unit with its post-TakeOne UUID) and puts storage back as it
+		// was when the character cannot carry it, so an over-encumbered player
+		// cannot destroy banked components.
+		if pulled, ok := storageRemoveQuietUnit(user, p.Item); ok {
+			// Rebind UUID-bound choice keys 1-to-1 to the pulled copy's actual
+			// post-pull UUID so HasIngredientsWithChoices matches it downstream.
+			if p.OrigPos >= 0 && p.OrigPos < len(choices) && !choices[p.OrigPos].IsZero() {
+				choices[p.OrigPos] = crafting.ChoiceKeyForItem(pulled)
+			}
+			craftDeliver(user, messaging.CategoryLoot, fmt.Sprintf(`You draw <ansi fg="item">%s</ansi> from storage.`, pulled.DisplayName()))
 		} else {
 			craftDeliver(user, messaging.CategoryRefusal, `You're too encumbered to draw any more from storage.`)
 			return false
@@ -378,28 +357,20 @@ func craftSkillTooLowText(skillName string, minimum, level int) string {
 // names one.
 func parseCraftInput(rest string) (*crafting.RecipeSpec, string) {
 	rest = strings.TrimSpace(rest)
-	recipe := crafting.FindRecipeByName(rest)
-	if recipe == nil {
-		words := strings.Fields(rest)
-		for i := len(words) - 1; i >= 1; i-- {
-			candidate := strings.Join(words[:i], " ")
-			if r := crafting.FindRecipeByName(candidate); r != nil {
-				recipe = r
-				break
+	if recipe := crafting.FindRecipeByName(rest); recipe != nil {
+		return recipe, ""
+	}
+	words := strings.Fields(rest)
+	for i := len(words) - 1; i >= 1; i-- {
+		candidate := strings.Join(words[:i], " ")
+		if r := crafting.FindRecipeByName(candidate); r != nil {
+			if !crafting.IsEnchantingRecipe(r) {
+				return nil, ""
 			}
+			return r, strings.Join(words[i:], " ")
 		}
 	}
-	if recipe == nil {
-		return nil, ""
-	}
-	specifier := ""
-	restLower := strings.ToLower(rest)
-	if recipeName := strings.ToLower(recipe.Name); strings.HasPrefix(restLower, recipeName) {
-		specifier = strings.TrimSpace(rest[len(recipeName):])
-	} else if strings.HasPrefix(restLower, strings.ToLower(recipe.RecipeId)) {
-		specifier = strings.TrimSpace(rest[len(recipe.RecipeId):])
-	}
-	return recipe, specifier
+	return nil, ""
 }
 
 // craftEnchanting handles the enchanting sub-path of craft, which requires
@@ -407,30 +378,8 @@ func parseCraftInput(rest string) (*crafting.RecipeSpec, string) {
 // specifier is the slot the player named after the recipe (parseCraftInput),
 // "" for none.
 func craftEnchanting(specifier string, recipe *crafting.RecipeSpec, choices []crafting.IngredientChoiceKey, user *users.UserRecord, room *rooms.Room) (bool, error) {
-	// Known-recipe gate
-	if !user.Character.HasRecipe(recipe.RecipeId) {
-		craftDeliver(user, messaging.CategoryRefusal, `<ansi fg="red">You don't know that recipe yet. Keep crafting to discover new ones!</ansi>`)
-		return true, nil
-	}
-
-	// Already crafting?
-	if user.Character.IsCrafting() {
-		refusal.WhileBusy(user, "craft")
-		return true, nil
-	}
-
-	// Skill gate
-	skillLevel := user.Character.GetSkillLevel(skills.SkillTag(recipe.Skill))
-	if skillLevel < recipe.SkillMinimum {
-		craftDeliver(user, messaging.CategoryRefusal,
-			craftSkillTooLowText(recipe.Skill, recipe.SkillMinimum, skillLevel))
-		return true, nil
-	}
-
-	// Station check
-	if !actions.StationSatisfied(user.Character, recipe.Station, room.Station) {
-		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(
-			`<ansi fg="red">%s</ansi>`, actions.StationRefusalText("craft")))
+	preRes := actions.ValidateCraftPreconditions(&actions.UserActor{User: user, Room: room}, recipe)
+	if deliverCraftPreconditionFailure(user, preRes, recipe.Name) {
 		return true, nil
 	}
 

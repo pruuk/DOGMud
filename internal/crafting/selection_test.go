@@ -377,3 +377,71 @@ func TestCheckOwnComponentsWithStorage_AndPrefixStorageChoices(t *testing.T) {
 	)
 	require.False(t, ok, "prefix choice must fail when chosen item is gone")
 }
+
+func TestCheckOwnComponentsWithStorage_OverlappingSlotsJointContention(t *testing.T) {
+	t.Cleanup(items.SeedItemsForTest(map[int]*items.ItemSpec{
+		888161: {ItemId: 888161, Name: "iron ingot", Type: items.Object, ComponentTag: "iron-ingot", MaterialCategories: []string{"refined_metal"}, MaterialTier: 1, Value: 10},
+		888162: {ItemId: 888162, Name: "forged dagger blade", Type: items.Object, ComponentTag: "test-forged-dagger-blade", MaterialCategories: []string{"comp_blade"}, MaterialTier: 2, IsComponent: true, Value: 80},
+	}))
+
+	RegisterRecipeForTest(&RecipeSpec{
+		RecipeId: "test-craft-forged-dagger-blade",
+		Name:     "craft forged dagger blade",
+		Skill:    "blacksmithing",
+		Output:   RecipeOutput{ItemId: 888162, Quantity: 1},
+	})
+	t.Cleanup(func() { UnregisterRecipeForTest("test-craft-forged-dagger-blade") })
+
+	// Two overlapping slots that both match forged dagger blade: a single
+	// own-crafted blade satisfies each slot individually, but cannot satisfy
+	// both slots jointly without pulling in the foreign blade.
+	overlappingRecipe := &RecipeSpec{
+		RecipeId:             "test-overlapping-own-slots",
+		Name:                 "test overlapping own slots",
+		Skill:                "blacksmithing",
+		RequireOwnComponents: true,
+		Ingredients: []RecipeIngredient{
+			{MaterialCategory: "comp_blade", Quantity: 1},
+			{ItemTag: "test-forged-dagger-blade", Quantity: 1},
+		},
+	}
+
+	myBlade := items.New(888162)
+	myBlade.MakerName = "Smith"
+	myBlade.CraftedData = &items.CraftedMeta{CraftStage: StageComponent}
+	foreignBlade := items.New(888162)
+	foreignBlade.MakerName = "Stranger"
+	foreignBlade.CraftedData = &items.CraftedMeta{CraftStage: StageComponent}
+
+	ok, offending := CheckOwnComponentsWithStorage(
+		overlappingRecipe,
+		[]items.Item{myBlade, foreignBlade},
+		nil,
+		nil,
+		"Smith",
+	)
+	require.False(t, ok, "1 own + 1 foreign blade cannot satisfy two overlapping slots jointly")
+	require.Equal(t, "forged dagger blade", offending)
+
+	// Negative check: when an unrelated non-component ingredient is missing
+	// alongside 1 own + 1 foreign blade for a single blade slot, do not emit
+	// a false-positive maker's-mark refusal.
+	missingUnrelatedRecipe := &RecipeSpec{
+		RecipeId:             "test-missing-unrelated-own",
+		Name:                 "test missing unrelated own",
+		Skill:                "blacksmithing",
+		RequireOwnComponents: true,
+		Ingredients: []RecipeIngredient{
+			{ItemTag: "iron-ingot", Quantity: 1},
+			{MaterialCategory: "comp_blade", Quantity: 1},
+		},
+	}
+	ok, offending = CheckOwnComponentsWithStorage(
+		missingUnrelatedRecipe,
+		[]items.Item{myBlade, foreignBlade},
+		nil,
+		nil,
+		"Smith",
+	)
+	require.True(t, ok, "missing unrelated iron-ingot must not trigger a false-positive foreign component refusal: offending=%q", offending)
+}

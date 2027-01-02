@@ -160,9 +160,9 @@ func RecipeHasMaterialCategory(recipe *RecipeSpec) bool {
 	return false
 }
 
-// materialQualityLabel returns the player-facing label for non-standard
+// MaterialQualityLabel returns the player-facing label for non-standard
 // material quality grades, or "" for QualityStandard.
-func materialQualityLabel(q items.MaterialQuality) string {
+func MaterialQualityLabel(q items.MaterialQuality) string {
 	switch q {
 	case items.QualityPoor:
 		return "Poor"
@@ -173,9 +173,9 @@ func materialQualityLabel(q items.MaterialQuality) string {
 	}
 }
 
-// componentSummaryForItem builds a concise, player-facing summary of the
+// ComponentSummaryForItem builds a concise, player-facing summary of the
 // inputs recorded on a crafted item's CraftedData, or "" if none exist.
-func componentSummaryForItem(it items.Item) string {
+func ComponentSummaryForItem(it items.Item) string {
 	if it.CraftedData == nil || len(it.CraftedData.Inputs) == 0 {
 		return ""
 	}
@@ -193,7 +193,7 @@ func componentSummaryForItem(it items.Item) string {
 			continue
 		}
 		label := root
-		if qLabel := materialQualityLabel(rec.Quality); qLabel != "" {
+		if qLabel := MaterialQualityLabel(rec.Quality); qLabel != "" {
 			label = qLabel + " " + root
 		}
 		if _, dup := seen[label]; dup {
@@ -205,27 +205,24 @@ func componentSummaryForItem(it items.Item) string {
 	return strings.Join(parts, ", ")
 }
 
-// collectOwnEligibleCandidates gathers candidates across component bag,
-// backpack, and storage, excluding foreign crafted components from all three
-// pools when recipe.RequireOwnComponents is true.
-func collectOwnEligibleCandidates(inv, componentInv, storage []items.Item, recipe *RecipeSpec, crafterName string) []ingredientCandidate {
-	cands := make([]ingredientCandidate, 0, len(componentInv)+len(inv)+len(storage))
-	addPool := func(pool []items.Item, rank int) {
-		for idx, it := range pool {
-			if recipe != nil && recipe.RequireOwnComponents && isForeignCraftedComponent(it, crafterName) {
-				continue
-			}
-			cands = append(cands, ingredientCandidate{
-				pick: ingredientPick{containerRank: rank, index: idx},
-				item: it,
-				tier: it.GetSpec().MaterialTier,
-			})
-		}
+// FormatChoiceDescriptor formats the player-facing name, optional quality
+// prefix, and optional "(componentSummary, by makerName)" parenthetical
+// shared by AskMenu option labels and AskConfirm summaries.
+func FormatChoiceDescriptor(displayName, qualityLabel, componentSummary, makerName string) string {
+	name := displayName
+	if qualityLabel != "" {
+		name = qualityLabel + " " + name
 	}
-	addPool(componentInv, containerRankComponentBag)
-	addPool(inv, containerRankBackpack)
-	addPool(storage, containerRankStorage)
-	return cands
+	switch {
+	case componentSummary != "" && makerName != "":
+		return fmt.Sprintf("%s (%s, by %s)", name, componentSummary, makerName)
+	case componentSummary != "":
+		return fmt.Sprintf("%s (%s)", name, componentSummary)
+	case makerName != "":
+		return fmt.Sprintf("%s (by %s)", name, makerName)
+	default:
+		return name
+	}
 }
 
 // EnumerateSlotOptions returns all valid, non-dead-end SlotOptions for
@@ -250,7 +247,7 @@ func EnumerateSlotOptions(
 		return nil
 	}
 
-	ownCands := collectOwnEligibleCandidates(inv, componentInv, storage, recipe, crafterName)
+	ownCands := collectIngredientCandidates(inv, componentInv, storage, recipe, crafterName, true, true)
 	if len(ownCands) == 0 {
 		return nil
 	}
@@ -318,9 +315,9 @@ func EnumerateSlotOptions(
 			opt: SlotOption{
 				Key:              key,
 				DisplayName:      casing.Title(acc.rep.item.GetSpec().Name),
-				QualityLabel:     materialQualityLabel(key.MaterialQuality),
+				QualityLabel:     MaterialQualityLabel(key.MaterialQuality),
 				MakerName:        key.MakerName,
-				ComponentSummary: componentSummaryForItem(acc.rep.item),
+				ComponentSummary: ComponentSummaryForItem(acc.rep.item),
 				CarriedCount:     availCarried,
 				StorageCount:     availStorage,
 			},
@@ -414,6 +411,24 @@ func ConsumeIngredientsWithChoices(inv, componentInv []items.Item, recipe *Recip
 	return newInv, newComponent, true
 }
 
+// StoragePullItem pairs one storage item to withdraw with the original
+// recipe unit-slot position (origPos) it satisfies.
+type StoragePullItem struct {
+	OrigPos int
+	Item    items.Item
+}
+
+// PlanStoragePullSlotsWithChoices computes which storage items must be pulled
+// to satisfy recipe under choices, retaining each item's origPos so callers
+// can rebind UUID-bound choice keys 1-to-1 after storage withdrawal.
+func PlanStoragePullSlotsWithChoices(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string, choices []IngredientChoiceKey) ([]StoragePullItem, bool) {
+	pull, ok, _ := planAgainstStorageSlots(recipe, inv, componentInv, storage, crafterName, choices)
+	if !ok {
+		return nil, false
+	}
+	return pull, true
+}
+
 // PlanStoragePullWithChoices computes which storage items must be pulled to
 // satisfy recipe under choices. All-or-nothing: returns (nil, false) if
 // carried + storage cannot satisfy every constraint and slot.
@@ -459,17 +474,52 @@ func CheckOwnComponentsWithChoices(recipe *RecipeSpec, inv, componentInv []items
 	return true, ""
 }
 
-// CheckOwnComponentsWithStorage enforces recipe.RequireOwnComponents across
-// carried holdings and storage before opening an interactive craft menu.
-// If any ingredient slot lacks enough own components across carried + storage
-// while a foreign crafted component matching that slot is present, it returns
-// (false, offendingName).
+// CheckOwnComponentsWithStorage enforces recipe.RequireOwnComponents jointly
+// across carried holdings and storage before opening an interactive craft menu.
+// If joint own-only solving fails while solving with foreign crafted components
+// succeeds (on the full recipe or on an individual ingredient when an unrelated
+// ingredient is also missing), it returns (false, offendingName).
 func CheckOwnComponentsWithStorage(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string) (bool, string) {
 	if recipe == nil || !recipe.RequireOwnComponents {
 		return true, ""
 	}
-	ownCands := collectOwnEligibleCandidates(inv, componentInv, storage, recipe, crafterName)
-	pools := [][]items.Item{componentInv, inv, storage}
+	ownCands := collectIngredientCandidates(inv, componentInv, storage, recipe, crafterName, true, true)
+	if _, ok := solveIngredientSlots(recipe.Ingredients, ownCands, false, nil); ok {
+		return true, ""
+	}
+
+	// Collect all candidates including foreign crafted components from all three
+	// pools (passing nil recipe disables foreign-component filtering).
+	allCands := collectIngredientCandidates(inv, componentInv, storage, nil, crafterName, true, false)
+	itemForPick := func(p ingredientPick) items.Item {
+		switch p.containerRank {
+		case containerRankComponentBag:
+			return componentInv[p.index]
+		case containerRankBackpack:
+			return inv[p.index]
+		default:
+			return storage[p.index]
+		}
+	}
+	firstForeignIn := func(picks []ingredientPick) (string, bool) {
+		for _, p := range picks {
+			it := itemForPick(p)
+			if isForeignCraftedComponent(it, crafterName) {
+				return it.GetSpec().Name, true
+			}
+		}
+		return "", false
+	}
+
+	if picks, ok := solveIngredientSlots(recipe.Ingredients, allCands, false, nil); ok {
+		if name, found := firstForeignIn(picks); found {
+			return false, name
+		}
+	}
+
+	// When an unrelated non-component ingredient is also missing, only blame a
+	// foreign component on an ingredient slot that fails with ownCands alone
+	// yet succeeds when foreign candidates are included.
 	for _, ing := range recipe.Ingredients {
 		if ing.Quantity <= 0 {
 			continue
@@ -477,11 +527,9 @@ func CheckOwnComponentsWithStorage(recipe *RecipeSpec, inv, componentInv, storag
 		if _, ok := solveIngredientSlots([]RecipeIngredient{ing}, ownCands, false, nil); ok {
 			continue
 		}
-		for _, pool := range pools {
-			for _, item := range pool {
-				if itemMatchesIngredient(item, ing) && isForeignCraftedComponent(item, crafterName) {
-					return false, item.GetSpec().Name
-				}
+		if picks, ok := solveIngredientSlots([]RecipeIngredient{ing}, allCands, false, nil); ok {
+			if name, found := firstForeignIn(picks); found {
+				return false, name
 			}
 		}
 	}

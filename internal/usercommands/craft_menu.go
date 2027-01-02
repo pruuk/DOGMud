@@ -35,28 +35,37 @@ func craftSlotRecallKey(origPos int) string {
 	return fmt.Sprintf("slot_%d", origPos)
 }
 
-// resolveCraftInputForMenu resolves the player's craft input while preserving
-// known-recipe preference and ambiguity detection for normal crafts.
-// When rest matches multiple known recipes (e.g. `craft cloak` when two cloak
-// recipes are known), it returns recipe == nil so actions.InitiateCraftWithChoices
-// emits the standard ambiguity refusal rather than opening a menu for one of them.
+// resolveCraftInputForMenu resolves the player's craft input via the shared
+// actions.ResolveCraftRecipe (preserving known-recipe preference and ambiguity
+// detection). Trailing-word prefix splitting is ONLY permitted when the
+// prefix-matched recipe is an enchanting recipe (carrying an equipment slot
+// specifier such as "weapon" or "ring#2"); non-enchanting inputs with trailing
+// words or ambiguous prefixes return (nil, "") so InitiateCraftWithChoices
+// emits RecipeNotFound or AmbiguousRecipes instead of guessing.
 func resolveCraftInputForMenu(char *characters.Character, rest string) (*crafting.RecipeSpec, string) {
-	recipe, specifier := parseCraftInput(rest)
-	if candidates := crafting.FindRecipesByName(rest); len(candidates) > 0 {
-		var known []*crafting.RecipeSpec
-		for _, r := range candidates {
-			if char.HasRecipe(r.RecipeId) {
-				known = append(known, r)
-			}
-		}
-		switch {
-		case len(known) == 1:
-			return known[0], ""
-		case len(known) > 1:
+	rest = strings.TrimSpace(rest)
+	recipe, ambiguous := actions.ResolveCraftRecipe(char, rest)
+	if len(ambiguous) > 0 {
+		return nil, ""
+	}
+	if recipe != nil {
+		return recipe, ""
+	}
+	words := strings.Fields(rest)
+	for i := len(words) - 1; i >= 1; i-- {
+		candidate := strings.Join(words[:i], " ")
+		r, amb := actions.ResolveCraftRecipe(char, candidate)
+		if len(amb) > 0 {
 			return nil, ""
 		}
+		if r != nil {
+			if !crafting.IsEnchantingRecipe(r) {
+				return nil, ""
+			}
+			return r, strings.Join(words[i:], " ")
+		}
 	}
-	return recipe, specifier
+	return nil, ""
 }
 
 // deliverCraftPreconditionFailure emits the standard player-facing refusal for
@@ -163,23 +172,10 @@ func craftSlotHeading(recipe *crafting.RecipeSpec, origPos int) string {
 
 // formatSlotOptionLabel formats one SlotOption for desktop menus and touch Aria labels.
 func formatSlotOptionLabel(opt crafting.SlotOption) string {
-	name := opt.DisplayName
-	if opt.QualityLabel != "" {
-		name = opt.QualityLabel + " " + name
+	parts := []string{
+		crafting.FormatChoiceDescriptor(opt.DisplayName, opt.QualityLabel, opt.ComponentSummary, opt.MakerName),
+		fmt.Sprintf("x%d", opt.CarriedCount+opt.StorageCount),
 	}
-
-	parts := []string{name}
-	switch {
-	case opt.ComponentSummary != "" && opt.MakerName != "":
-		parts = append(parts, fmt.Sprintf("(%s, by %s)", opt.ComponentSummary, opt.MakerName))
-	case opt.ComponentSummary != "":
-		parts = append(parts, fmt.Sprintf("(%s)", opt.ComponentSummary))
-	case opt.MakerName != "":
-		parts = append(parts, fmt.Sprintf("(by %s)", opt.MakerName))
-	}
-
-	total := opt.CarriedCount + opt.StorageCount
-	parts = append(parts, fmt.Sprintf("x%d", total))
 
 	switch {
 	case opt.CarriedCount > 0 && opt.StorageCount > 0:
@@ -196,10 +192,8 @@ func formatSlotOptionLabel(opt crafting.SlotOption) string {
 // formatCraftChoicesSummary formats the concise confirmation summary of every
 // selected ingredient and whether each unit comes from carried pools or storage.
 func formatCraftChoicesSummary(
-	recipe *crafting.RecipeSpec,
 	choices []crafting.IngredientChoiceKey,
 	inv, compInv, storage []items.Item,
-	crafterName string,
 ) string {
 	carriedCounts := make(map[crafting.IngredientChoiceKey]int)
 	sampleItem := make(map[crafting.IngredientChoiceKey]items.Item)
@@ -229,25 +223,21 @@ func formatCraftChoicesSummary(
 		}
 
 		name := "material"
+		compSummary := ""
 		if it, ok := sampleItem[key]; ok {
 			name = casing.Title(it.GetSpec().Name)
+			compSummary = crafting.ComponentSummaryForItem(it)
 		} else if spec := items.GetItemSpec(key.ItemId); spec != nil {
 			name = casing.Title(spec.Name)
 		}
 
-		switch key.MaterialQuality {
-		case items.QualityPoor:
-			name = "Poor " + name
-		case items.QualityFine:
-			name = "Fine " + name
-		}
-
-		entry := name
-		if key.MakerName != "" {
-			entry += fmt.Sprintf(" (by %s)", key.MakerName)
-		}
-		entry += " " + source
-		parts = append(parts, entry)
+		entry := crafting.FormatChoiceDescriptor(
+			name,
+			crafting.MaterialQualityLabel(key.MaterialQuality),
+			compSummary,
+			key.MakerName,
+		)
+		parts = append(parts, entry+" "+source)
 	}
 	return strings.Join(parts, ", ")
 }
@@ -398,27 +388,15 @@ func resolveCraftMaterialChoices(
 			Leave:   "Cancel",
 		}
 		q := cmdPrompt.AskMenu(m, "cancel")
-		if !q.Done {
-			user.SendText(messaging.CategoryScreen, menu.Render(*q.Menu, user.WrapWidth()))
-			return nil, false
-		}
-		if q.Response == "cancel" {
-			user.ClearPrompt()
-			craftDeliver(user, messaging.CategorySystem, craftCancelledLine)
-			return nil, false
-		}
-		chosenKey, ok := crafting.DecodeChoiceKey(q.Response)
-		if !ok {
-			user.ClearPrompt()
-			craftDeliver(user, messaging.CategorySystem, craftCancelledLine)
-			return nil, false
-		}
-		cmdPrompt.Store(craftSlotRecallKey(origPos), chosenKey.Encode())
-		prior = append(prior, chosenKey)
+		// existingAnsweredQuestion above already handled any previously
+		// answered question with this heading, so AskMenu always creates a
+		// fresh pending question (q.Done == false) here.
+		user.SendText(messaging.CategoryScreen, menu.Render(*q.Menu, user.WrapWidth()))
+		return nil, false
 	}
 
 	// Final confirmation summary listing every chosen item and its source.
-	summary := formatCraftChoicesSummary(recipe, prior, inv, compInv, storage, charName)
+	summary := formatCraftChoicesSummary(prior, inv, compInv, storage)
 	confirmHeading := fmt.Sprintf("Craft %s using %s?", recipe.Name, summary)
 	if prev, ok := cmdPrompt.Recall(craftConfirmHeadingKey); ok {
 		if s, ok := prev.(string); ok && s != "" {

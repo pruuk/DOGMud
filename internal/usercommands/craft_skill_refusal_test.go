@@ -1,7 +1,10 @@
 package usercommands
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -36,14 +39,27 @@ func TestCraftSkillTooLowText_NoNumbersAndBandsByGap(t *testing.T) {
 	}
 }
 
-// Both refusal sites in craft.go (the shared InitiateCraft result and the
-// enchanting sub-path) must route through the helper, so the raw format cannot
-// come back at one of them.
+// All skill-too-low refusal sites in craft.go and craft_menu.go must route
+// through craftSkillTooLowText via deliverCraftPreconditionFailure, so the raw
+// format cannot come back at any of them.
 func TestCraft_SkillRefusalsUseTheHelper(t *testing.T) {
-	src := craftSource(t)
-	assert.False(t, strings.Contains(src, "you have %d"), "craft.go: a refusal prints the player's raw skill again")
-	assert.False(t, strings.Contains(src, "requires %d"), "craft.go: a refusal prints the recipe's raw minimum again")
-	calls := strings.Count(src, "craftSkillTooLowText(") - strings.Count(src, "func craftSkillTooLowText(")
-	require.Equal(t, 2, calls,
-		"expected the helper at both refusal sites (InitiateCraft result and craftEnchanting)")
+	craftSrc := craftSource(t)
+	_, thisFile, _, _ := runtime.Caller(0)
+	menuRaw, err := os.ReadFile(filepath.Join(filepath.Dir(thisFile), "craft_menu.go"))
+	require.NoError(t, err)
+	menuSrc := string(menuRaw)
+
+	for name, src := range map[string]string{"craft.go": craftSrc, "craft_menu.go": menuSrc} {
+		assert.False(t, strings.Contains(src, "you have %d"), "%s: a refusal prints the player's raw skill again", name)
+		assert.False(t, strings.Contains(src, "requires %d"), "%s: a refusal prints the recipe's raw minimum again", name)
+	}
+
+	combined := craftSrc + "\n" + menuSrc
+	calls := strings.Count(combined, "craftSkillTooLowText(") - strings.Count(combined, "func craftSkillTooLowText(")
+	require.Equal(t, 1, calls,
+		"expected craftSkillTooLowText to be called solely in deliverCraftPreconditionFailure")
+	assert.Contains(t, funcBody(t, craftSrc, "func Craft("), "deliverCraftPreconditionFailure(",
+		"Craft() must delegate precondition refusals to deliverCraftPreconditionFailure")
+	assert.Contains(t, funcBody(t, craftSrc, "func craftEnchanting("), "deliverCraftPreconditionFailure(",
+		"craftEnchanting() must delegate precondition refusals to deliverCraftPreconditionFailure")
 }

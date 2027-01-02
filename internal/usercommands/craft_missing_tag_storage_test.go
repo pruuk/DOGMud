@@ -285,7 +285,7 @@ func TestEnsureComponentsFromStorage_BusyGuardMatchesInitiateCraft(t *testing.T)
 	require.Contains(t, body, "user.Character.IsCrafting()",
 		"the busy guard must use the same predicate actions.InitiateCraft uses")
 
-	pull := strings.Index(body, "crafting.PlanStoragePullWithChoices(")
+	pull := strings.Index(body, "crafting.PlanStoragePullSlotsWithChoices(")
 	guard := strings.Index(body, "user.Character.IsCrafting()")
 	require.NotEqual(t, -1, pull, "the storage pull vanished from ensureComponentsFromStorageWithChoices")
 	require.Less(t, guard, pull, "the busy guard must come before anything is pulled")

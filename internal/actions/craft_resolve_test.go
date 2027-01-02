@@ -36,7 +36,7 @@ func TestResolveCraftRecipe_PrefersKnownOverTighterUnknown(t *testing.T) {
 	// cattail one — resolution must follow what they know.
 	char.KnownRecipes["cattail-down-cloak"] = 1
 
-	recipe, ambiguous := resolveCraftRecipe(char, "cloak")
+	recipe, ambiguous := ResolveCraftRecipe(char, "cloak")
 	if len(ambiguous) != 0 {
 		t.Fatalf("single known match must not be ambiguous: %v", ambiguous)
 	}
@@ -52,7 +52,7 @@ func TestResolveCraftRecipe_AmbiguousWhenMultipleKnown(t *testing.T) {
 	char.KnownRecipes["cattail-down-cloak"] = 1
 	char.KnownRecipes["wool-cloak"] = 1
 
-	recipe, ambiguous := resolveCraftRecipe(char, "cloak")
+	recipe, ambiguous := ResolveCraftRecipe(char, "cloak")
 	if recipe != nil {
 		t.Fatalf("two known matches must not silently pick one, got %s", recipe.RecipeId)
 	}
@@ -67,7 +67,7 @@ func TestResolveCraftRecipe_UnknownFallsBackToTightest(t *testing.T) {
 
 	// Knows neither: resolve deterministically to the tightest match so the
 	// downstream known-recipe gate can produce the discovery message.
-	recipe, ambiguous := resolveCraftRecipe(char, "cloak")
+	recipe, ambiguous := ResolveCraftRecipe(char, "cloak")
 	if len(ambiguous) != 0 {
 		t.Fatalf("unknown-only match must not prompt: %v", ambiguous)
 	}
@@ -80,7 +80,7 @@ func TestResolveCraftRecipe_NoMatch(t *testing.T) {
 	char, cleanup := seedCraftResolveFixture(t)
 	defer cleanup()
 
-	recipe, ambiguous := resolveCraftRecipe(char, "zzz")
+	recipe, ambiguous := ResolveCraftRecipe(char, "zzz")
 	if recipe != nil || len(ambiguous) != 0 {
 		t.Fatalf("want nothing, got %+v / %v", recipe, ambiguous)
 	}

@@ -406,15 +406,20 @@ type unitSlot struct {
 
 // collectIngredientCandidates gathers eligible items from the component bag,
 // backpack, and (when includeStorage is true) storage. Foreign crafted
-// components in storage are skipped for RequireOwnComponents recipes.
-func collectIngredientCandidates(inv, componentInv, storage []items.Item, recipe *RecipeSpec, crafterName string, includeStorage bool) []ingredientCandidate {
+// components in storage are skipped for RequireOwnComponents recipes; when
+// excludeForeignCarried is also true, foreign crafted components in carried
+// pools are skipped as well.
+func collectIngredientCandidates(inv, componentInv, storage []items.Item, recipe *RecipeSpec, crafterName string, includeStorage bool, excludeForeignCarried bool) []ingredientCandidate {
 	capHint := len(componentInv) + len(inv)
 	if includeStorage {
 		capHint += len(storage)
 	}
 	cands := make([]ingredientCandidate, 0, capHint)
-	addPool := func(pool []items.Item, rank int) {
+	addPool := func(pool []items.Item, rank int, excludeForeign bool) {
 		for idx, it := range pool {
+			if excludeForeign && recipe != nil && recipe.RequireOwnComponents && isForeignCraftedComponent(it, crafterName) {
+				continue
+			}
 			cands = append(cands, ingredientCandidate{
 				pick: ingredientPick{containerRank: rank, index: idx},
 				item: it,
@@ -422,24 +427,15 @@ func collectIngredientCandidates(inv, componentInv, storage []items.Item, recipe
 			})
 		}
 	}
-	addPool(componentInv, containerRankComponentBag)
-	addPool(inv, containerRankBackpack)
+	addPool(componentInv, containerRankComponentBag, excludeForeignCarried)
+	addPool(inv, containerRankBackpack, excludeForeignCarried)
 	if includeStorage {
-		for idx, it := range storage {
-			// Owner 2026-12-10: for a require_own_components recipe the pull
-			// skips other crafters' components, so it takes the crafter's own or
-			// reports what is missing. Only storage is filtered; a foreign part
-			// carried in the pack or bag still counts above and CheckOwnComponents
-			// refuses it, as before.
-			if recipe.RequireOwnComponents && isForeignCraftedComponent(it, crafterName) {
-				continue
-			}
-			cands = append(cands, ingredientCandidate{
-				pick: ingredientPick{containerRank: containerRankStorage, index: idx},
-				item: it,
-				tier: it.GetSpec().MaterialTier,
-			})
-		}
+		// Owner 2026-12-10: for a require_own_components recipe the pull
+		// skips other crafters' components, so it takes the crafter's own or
+		// reports what is missing. Only storage is filtered when
+		// excludeForeignCarried is false; a foreign part carried in the pack
+		// or bag still counts above and CheckOwnComponents refuses it.
+		addPool(storage, containerRankStorage, true)
 	}
 	return cands
 }
@@ -752,14 +748,14 @@ func matchIngredientSlots(recipe *RecipeSpec, inv, componentInv, storage []items
 	if recipe == nil {
 		return nil, true, ""
 	}
-	carried := collectIngredientCandidates(inv, componentInv, nil, recipe, crafterName, false)
+	carried := collectIngredientCandidates(inv, componentInv, nil, recipe, crafterName, false, false)
 	if picks, ok := solveIngredientSlots(recipe.Ingredients, carried, false, constraints); ok {
 		return picks, true, ""
 	}
 	if !includeStorage || len(storage) == 0 {
 		return nil, false, firstMissingIngredient(recipe, carried, constraints)
 	}
-	combined := collectIngredientCandidates(inv, componentInv, storage, recipe, crafterName, true)
+	combined := collectIngredientCandidates(inv, componentInv, storage, recipe, crafterName, true, false)
 	if picks, ok := solveIngredientSlots(recipe.Ingredients, combined, true, constraints); ok {
 		return picks, true, ""
 	}
@@ -795,20 +791,33 @@ func ConsumeIngredients(inv []items.Item, componentInv []items.Item, recipe *Rec
 	return newInv, newComponent
 }
 
-// planAgainstStorage is THE single shortfall traversal behind both
-// PlanStoragePull and HasIngredientsWithStorage, delegating directly to
-// matchIngredientSlots so carried-only precedence, cheapest-first ordering,
-// multi-category backtracking, and the max-1 Unique cap cannot drift.
-func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string, constraints []IngredientChoiceKey) ([]items.Item, bool, string) {
+// planAgainstStorageSlots is THE single shortfall traversal behind
+// PlanStoragePull, PlanStoragePullWithChoices, PlanStoragePullSlotsWithChoices,
+// and HasIngredientsWithStorage, returning each storage item paired with its
+// original recipe unit-slot position (origPos).
+func planAgainstStorageSlots(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string, constraints []IngredientChoiceKey) ([]StoragePullItem, bool, string) {
 	picks, ok, missing := matchIngredientSlots(recipe, inv, componentInv, storage, crafterName, true, constraints)
 	if !ok {
 		return nil, false, missing
 	}
-	pull := make([]items.Item, 0)
-	for _, p := range picks {
+	pull := make([]StoragePullItem, 0)
+	for origPos, p := range picks {
 		if p.containerRank == containerRankStorage {
-			pull = append(pull, storage[p.index])
+			pull = append(pull, StoragePullItem{OrigPos: origPos, Item: storage[p.index]})
 		}
+	}
+	return pull, true, ""
+}
+
+// planAgainstStorage returns only the storage items from planAgainstStorageSlots.
+func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string, constraints []IngredientChoiceKey) ([]items.Item, bool, string) {
+	slots, ok, missing := planAgainstStorageSlots(recipe, inv, componentInv, storage, crafterName, constraints)
+	if !ok {
+		return nil, false, missing
+	}
+	pull := make([]items.Item, len(slots))
+	for i, s := range slots {
+		pull[i] = s.Item
 	}
 	return pull, true, ""
 }
