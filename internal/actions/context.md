@@ -874,12 +874,30 @@ other `CraftResult` field is unset on that path. The player's `usercommands.
 Craft` asks the same gate before its storage pull and enchanting branch, so
 neither can start work `InitiateCraft` would refuse.
 
-Immediate crafts (`TimeRounds <= 0`) in `InitiateCraft` route through
+Immediate crafts (`TimeRounds <= 0`) in `InitiateCraftWithChoices` route through
 `crafting.CompleteCraft` (CE-1 Stage 5): legacy recipes (`Stage == ""`)
 succeed unconditionally (`HasContest: false`), while staged instant recipes
 (`Stage != ""`) run `crafting.RunCraftContest`, set `CraftResult.ImmediateFailed`
 and `CraftResult.SalvagedItems` on failure (delivering salvaged returns via
 `acquire.AcquireOrDrop`), or `CraftResult.CraftError` if validation fails.
+
+**Constrained material selection & shared preconditions (CE-6b):**
+- `SelectedMaterialsFromChoices` / `ChoicesFromSelectedMaterials` are the single
+  converter pair mapping between `[]crafting.IngredientChoiceKey` and leaf
+  `[]activity.SelectedMaterial` values (`""` / `"poor"` / `"fine"`), shared by
+  `actions`, `hooks`, and `usercommands`.
+- `ValidateCraftPreconditions(actor, recipe) CraftResult` is the single
+  authority for pre-ingredient craft gates (`TooDarkToCraft`, `AlreadyCrafting`,
+  `RecipeNotFound`, `RecipeNotKnown`, `SkillTooLow`, `WrongStation`).
+- `InitiateCraftWithChoices(actor, recipeName, choices) CraftResult` resolves
+  the recipe, calls `ValidateCraftPreconditions`, checks
+  `crafting.HasIngredientsWithChoices` and
+  `crafting.CheckOwnComponentsWithChoices`, uses
+  `crafting.SelectIngredientsWithChoices` and
+  `crafting.ConsumeIngredientsWithChoices` for instant crafts (both success and
+  failed auto-salvage), and stores `SelectedMaterials` on
+  `activity.CraftingData` for multi-round crafts. `InitiateCraft` is a one-line
+  delegate to `InitiateCraftWithChoices(actor, recipeName, nil)`.
 
 **`refine.go`** (CE-3 Stage 3a):
 - `CarriedMaterialPools(char)` returns pointers to carried item slices in

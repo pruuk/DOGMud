@@ -69,7 +69,7 @@ type CraftResult struct {
 	Recipe               *crafting.RecipeSpec // resolved recipe; render its text through Recipe.Narrate
 }
 
-// resolveCraftRecipe resolves a craft query with known-recipe preference:
+// ResolveCraftRecipe resolves a craft query with known-recipe preference:
 //
 //   - exactly one KNOWN match → that recipe
 //   - multiple KNOWN matches → nil + their names, tightest first (caller
@@ -77,7 +77,7 @@ type CraftResult struct {
 //   - no known match but candidates exist → the tightest candidate (the
 //     known-recipe gate downstream yields the discovery message)
 //   - nothing matched → nil, nil
-func resolveCraftRecipe(char *characters.Character, name string) (*crafting.RecipeSpec, []string) {
+func ResolveCraftRecipe(char *characters.Character, name string) (*crafting.RecipeSpec, []string) {
 	candidates := crafting.FindRecipesByName(name)
 	if len(candidates) == 0 {
 		return nil, nil
@@ -147,6 +147,122 @@ func TooDarkToCraft(actor Actor) bool {
 	return !messaging.CanSeeClearly(actor.GetCharacter(), actor.GetRoom())
 }
 
+// SelectedMaterialsFromChoices converts crafting.IngredientChoiceKey entries
+// into leaf activity.SelectedMaterial values for storage on
+// activity.CraftingData without adding imports to internal/state/activity.
+func SelectedMaterialsFromChoices(choices []crafting.IngredientChoiceKey) []activity.SelectedMaterial {
+	if len(choices) == 0 {
+		return nil
+	}
+	out := make([]activity.SelectedMaterial, len(choices))
+	for i, c := range choices {
+		out[i] = activity.SelectedMaterial{
+			ItemId:          c.ItemId,
+			MaterialQuality: materialQualityToActivityString(c.MaterialQuality),
+			MakerName:       c.MakerName,
+			ItemUuid:        c.ItemUuid,
+		}
+	}
+	return out
+}
+
+// ChoicesFromSelectedMaterials converts activity.SelectedMaterial entries stored
+// on activity.CraftingData back into crafting.IngredientChoiceKey constraints.
+func ChoicesFromSelectedMaterials(mats []activity.SelectedMaterial) []crafting.IngredientChoiceKey {
+	if len(mats) == 0 {
+		return nil
+	}
+	out := make([]crafting.IngredientChoiceKey, len(mats))
+	for i, m := range mats {
+		out[i] = crafting.IngredientChoiceKey{
+			ItemId:          m.ItemId,
+			MaterialQuality: materialQualityFromActivityString(m.MaterialQuality),
+			MakerName:       m.MakerName,
+			ItemUuid:        m.ItemUuid,
+		}
+	}
+	return out
+}
+
+// materialQualityToActivityString encodes a MaterialQuality as a leaf string
+// for activity.SelectedMaterial ("" for QualityStandard).
+func materialQualityToActivityString(q items.MaterialQuality) string {
+	switch q {
+	case items.QualityPoor:
+		return "poor"
+	case items.QualityFine:
+		return "fine"
+	default:
+		return ""
+	}
+}
+
+// materialQualityFromActivityString decodes an activity.SelectedMaterial
+// quality string back into items.MaterialQuality.
+func materialQualityFromActivityString(s string) items.MaterialQuality {
+	switch s {
+	case "poor":
+		return items.QualityPoor
+	case "fine":
+		return items.QualityFine
+	default:
+		return items.QualityStandard
+	}
+}
+
+// ValidateCraftPreconditions is the single authority for pre-ingredient craft
+// gates shared by actions.InitiateCraftWithChoices and usercommands.Craft:
+// sight (TooDarkToCraft), busy (AlreadyCrafting), recipe existence, known
+// recipe, skill minimum, and crafting station.
+//
+// When all preconditions pass, the returned CraftResult has all failure booleans
+// false and RecipeName, SkillName, SkillLevel, SkillMinimum, TimeRounds, and
+// Recipe populated.
+func ValidateCraftPreconditions(actor Actor, recipe *crafting.RecipeSpec) CraftResult {
+	char := actor.GetCharacter()
+	room := actor.GetRoom()
+
+	if TooDarkToCraft(actor) {
+		return CraftResult{CannotSee: true}
+	}
+
+	if char.IsCrafting() {
+		return CraftResult{AlreadyCrafting: true}
+	}
+
+	if recipe == nil {
+		return CraftResult{RecipeNotFound: true}
+	}
+
+	res := CraftResult{
+		RecipeName:   recipe.Name,
+		SkillName:    recipe.Skill,
+		SkillMinimum: recipe.SkillMinimum,
+		TimeRounds:   recipe.TimeRounds,
+		Recipe:       recipe,
+	}
+
+	if !char.HasRecipe(recipe.RecipeId) {
+		res.RecipeNotKnown = true
+		return res
+	}
+
+	skillLevel := char.GetSkillLevel(skills.SkillTag(recipe.Skill))
+	res.SkillLevel = skillLevel
+	if skillLevel < recipe.SkillMinimum {
+		res.SkillTooLow = true
+		return res
+	}
+
+	if !StationSatisfied(char, recipe.Station, room.Station) {
+		res.StationNeeded = GenericStationName
+		res.WrongStation = true
+		return res
+	}
+
+	return res
+}
+
 // InitiateCraft attempts to begin (or immediately complete) a crafting
 // operation for actor using the recipe identified by recipeName.
 //
@@ -158,15 +274,21 @@ func TooDarkToCraft(actor Actor) bool {
 //   - Quest engine notifications
 //   - All player-facing text
 func InitiateCraft(actor Actor, recipeName string) CraftResult {
+	return InitiateCraftWithChoices(actor, recipeName, nil)
+}
+
+// InitiateCraftWithChoices attempts to begin (or immediately complete) a
+// crafting operation for actor using recipeName and optional per-unit-slot
+// ingredient choices (indexed by original recipe unit position).
+func InitiateCraftWithChoices(actor Actor, recipeName string, choices []crafting.IngredientChoiceKey) CraftResult {
 	char := actor.GetCharacter()
 	room := actor.GetRoom()
 
-	// ── Can the actor see to work? ────────────────────────────────────────────
+	// ── Sight and busy gates run before recipe lookup so darkness/busy never
+	// leak recipe lookup details.
 	if TooDarkToCraft(actor) {
 		return CraftResult{CannotSee: true}
 	}
-
-	// ── Already crafting? ─────────────────────────────────────────────────────
 	if char.IsCrafting() {
 		return CraftResult{AlreadyCrafting: true}
 	}
@@ -175,7 +297,7 @@ func InitiateCraft(actor Actor, recipeName string) CraftResult {
 	// Known-recipe preference: `craft cloak` resolves against the recipes the
 	// actor KNOWS before falling back to the tightest overall match (whose
 	// known-gate below then produces the keep-crafting-to-discover message).
-	recipe, ambiguous := resolveCraftRecipe(char, recipeName)
+	recipe, ambiguous := ResolveCraftRecipe(char, recipeName)
 	if recipe == nil && len(ambiguous) == 0 {
 		return CraftResult{RecipeNotFound: true}
 	}
@@ -187,37 +309,14 @@ func InitiateCraft(actor Actor, recipeName string) CraftResult {
 		recipe = crafting.FindRecipeByName(ambiguous[0])
 	}
 
-	res := CraftResult{
-		RecipeName:   recipe.Name,
-		SkillName:    recipe.Skill,
-		SkillMinimum: recipe.SkillMinimum,
-		TimeRounds:   recipe.TimeRounds,
-		Recipe:       recipe,
-	}
-
-	// ── Known-recipe gate ─────────────────────────────────────────────────────
-	if !char.HasRecipe(recipe.RecipeId) {
-		res.RecipeNotKnown = true
+	res := ValidateCraftPreconditions(actor, recipe)
+	if res.CannotSee || res.AlreadyCrafting || res.RecipeNotFound || res.RecipeNotKnown || res.SkillTooLow || res.WrongStation {
 		return res
 	}
-
-	// ── Skill level gate ──────────────────────────────────────────────────────
-	skillLevel := char.GetSkillLevel(skills.SkillTag(recipe.Skill))
-	res.SkillLevel = skillLevel
-	if skillLevel < recipe.SkillMinimum {
-		res.SkillTooLow = true
-		return res
-	}
-
-	// ── Station check ─────────────────────────────────────────────────────────
-	if !StationSatisfied(char, recipe.Station, room.Station) {
-		res.StationNeeded = GenericStationName
-		res.WrongStation = true
-		return res
-	}
+	skillLevel := res.SkillLevel
 
 	// ── Ingredient check ──────────────────────────────────────────────────────
-	ok, missingTag := crafting.HasIngredients(char.Items, char.ComponentItems, recipe)
+	ok, missingTag := crafting.HasIngredientsWithChoices(char.Items, char.ComponentItems, recipe, choices)
 	if !ok {
 		res.MissingTag = missingTag
 		res.MissingIngredients = true
@@ -225,7 +324,7 @@ func InitiateCraft(actor Actor, recipeName string) CraftResult {
 	}
 
 	// ── Self-crafted-component gate (require_own_components) ─────────────────
-	if ownOk, offendingName := crafting.CheckOwnComponents(recipe, char.Items, char.ComponentItems, char.Name); !ownOk {
+	if ownOk, offendingName := crafting.CheckOwnComponentsWithChoices(recipe, char.Items, char.ComponentItems, char.Name, choices); !ownOk {
 		res.ForeignComponentName = offendingName
 		res.ForeignComponent = true
 		return res
@@ -241,7 +340,11 @@ func InitiateCraft(actor Actor, recipeName string) CraftResult {
 
 	// ── Immediate completion (TimeRounds <= 0) ────────────────────────────────
 	if recipe.TimeRounds <= 0 {
-		consumed := crafting.SelectIngredients(char.Items, char.ComponentItems, recipe)
+		consumed, selOk := crafting.SelectIngredientsWithChoices(char.Items, char.ComponentItems, recipe, choices)
+		if !selOk {
+			res.MissingIngredients = true
+			return res
+		}
 		hasContest := recipe.Stage != crafting.StageLegacy
 		var contestRes contest.Result
 		var salvageScore, salvageDiff float64
@@ -276,8 +379,8 @@ func InitiateCraft(actor Actor, recipeName string) CraftResult {
 		if compRes.Succeeded {
 			// Provident Hands may preserve the materials entirely (efficient craft).
 			if !char.CraftMaterialsSaved() {
-				char.Items, char.ComponentItems = crafting.ConsumeIngredients(
-					char.Items, char.ComponentItems, recipe)
+				char.Items, char.ComponentItems, _ = crafting.ConsumeIngredientsWithChoices(
+					char.Items, char.ComponentItems, recipe, choices)
 			}
 			for _, out := range compRes.Outputs {
 				acquire.AcquireOrDrop(char, actor.GetUserId(), actor.GetMobInstanceId(), out, acquire.AcquireCraft)
@@ -289,8 +392,8 @@ func InitiateCraft(actor Actor, recipeName string) CraftResult {
 			return res
 		}
 		// Failed staged instant craft: consume ingredients and deliver auto-salvaged returns.
-		char.Items, char.ComponentItems = crafting.ConsumeIngredients(
-			char.Items, char.ComponentItems, recipe)
+		char.Items, char.ComponentItems, _ = crafting.ConsumeIngredientsWithChoices(
+			char.Items, char.ComponentItems, recipe, choices)
 		for _, salv := range compRes.Salvaged {
 			acquire.AcquireOrDrop(char, actor.GetUserId(), actor.GetMobInstanceId(), salv, acquire.AcquireCraft)
 		}
@@ -301,8 +404,9 @@ func InitiateCraft(actor Actor, recipeName string) CraftResult {
 
 	// ── Start multi-round crafting ────────────────────────────────────────────
 	craftData := activity.CraftingData{
-		RecipeId:    recipe.RecipeId,
-		RoundsTotal: recipe.TimeRounds,
+		RecipeId:          recipe.RecipeId,
+		RoundsTotal:       recipe.TimeRounds,
+		SelectedMaterials: SelectedMaterialsFromChoices(choices),
 	}
 	actorRef := state.ActorRef{
 		UserId:        actor.GetUserId(),

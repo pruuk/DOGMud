@@ -111,17 +111,28 @@ every call, including a held step that adds no folds. A mob spell's
 `min_cast_rounds` (`internal/spells`) reads it in `hooks.processFoldRound`
 to hold the cast open; this package does not know about that rule.
 
-### CraftingData
+### SelectedMaterial & CraftingData
 
-Replaces `internal/characters/CraftingState`.
+`SelectedMaterial` is a plain value struct carrying one player-chosen
+ingredient slot bound to a multi-round craft (CE-6b), keeping
+`internal/state/activity` a pure leaf package with no dependency on
+`internal/crafting` or `internal/items`.
 
 ```go
+type SelectedMaterial struct {
+    ItemId          int
+    MaterialQuality string
+    MakerName       string
+    ItemUuid        string
+}
+
 type CraftingData struct {
-    Reason         state.TransitionReason
-    RecipeId       string
-    RoundsTotal    int
-    RoundsComplete int
-    TargetSlot     string
+    Reason            state.TransitionReason
+    RecipeId          string
+    RoundsTotal       int
+    RoundsComplete    int
+    TargetSlot        string
+    SelectedMaterials []SelectedMaterial
 }
 ```
 

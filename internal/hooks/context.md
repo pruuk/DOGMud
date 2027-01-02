@@ -2418,11 +2418,17 @@ still returns the materials. Subtracting what the target already reserves is
 what makes re-enchanting work, since the old enchantment is replaced rather
 than stacked.
 
-**Unified Craft Completion (CE-1 Stage 5):** Both timed craft completion hooks
+**Unified Craft Completion (CE-1 Stage 5 & CE-6b):** Both timed craft completion hooks
 (`tickUserCrafting` in `NewRound_UserRoundTick.go` for non-enchanting recipes,
 and `tickMobCrafting` in `NewRound_MobRoundTick.go`) route through
 `crafting.CompleteCraft` (verified by `craft_complete_integration_test.go`).
-`tickUserCrafting` delivers `Outputs` / `Salvaged` via
+`tickUserCrafting` converts `CraftingData.SelectedMaterials` via
+`actions.ChoicesFromSelectedMaterials`, calls
+`crafting.SelectIngredientsWithChoices` (aborting cleanly with no silent
+substitution if any chosen material vanished mid-craft) and
+`crafting.ConsumeIngredientsWithChoices` on every consumption branch (enchanting
+success/failure, normal success when `!CraftMaterialsSaved()`, and normal
+failure). It delivers `Outputs` / `Salvaged` via
 `acquire.AcquireItemOrDrop`, preserves `BottleMultiplier` on legacy & staged
 alchemy, and emits a single combined failure + salvage narration line via
 `crafting.FormatCraftFailureWithSalvage` on staged failure; `rollUserRecipeDiscovery`

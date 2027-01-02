@@ -455,15 +455,24 @@ func storageAddQuiet(user *users.UserRecord, itm items.Item) (stored bool, faded
 // out, a copy with its own id, never the slot's item itself while the slot
 // holds more.
 func storageRemoveQuiet(user *users.UserRecord, itm items.Item) bool {
+	_, ok := storageRemoveQuietUnit(user, itm)
+	return ok
+}
+
+// storageRemoveQuietUnit is storageRemoveQuiet returning the exact acquired
+// unit (with its post-TakeOne / post-Validate UUID) so callers that track
+// UUID-bound IngredientChoiceKeys can rebind them 1-to-1 after storage pull.
+func storageRemoveQuietUnit(user *users.UserRecord, itm items.Item) (items.Item, bool) {
 	unit, undo, ok := user.ItemStorage.TakeOne(itm)
 	if !ok {
-		return false
+		return items.Item{}, false
 	}
+	unit.Validate()
 	if !acquire.AcquireItem(user, unit, acquire.AcquireStorage) {
 		undo()
-		return false
+		return items.Item{}, false
 	}
-	return true
+	return unit, true
 }
 
 // storageRemoveOne transfers one unit of itm from storage to the player and

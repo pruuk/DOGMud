@@ -1,5 +1,22 @@
 # DOGMud Patch Notes
 
+## 2027-01-02 (crafting: interactive material selection menu)
+
+- Crafting recipes that accept generic material categories or have multiple
+  valid material variants now open a numbered selection menu showing each
+  option's name, quality grade, crafted component details, available count,
+  and whether it is carried or in storage.
+- Before materials are drawn from storage or consumed, crafting shows a short
+  confirmation summary of your chosen items so you never silently spend rare
+  materials. Unambiguous legacy recipes with a single material option continue
+  to start immediately with no extra prompt.
+- Material selection menus work on both desktop and touchscreen decks (with
+  numbered tap buttons and a pinned Cancel button) and step aside cleanly if
+  you enter another command or enter combat.
+- Enchanting recipes now check that you have a valid target item before
+  opening the material menu or drawing reagents from storage, and chosen
+  materials carry through instant, multi-round, and enchanting crafts.
+
 ## 2027-01-01 (gathering: regional materials across Thera)
 
 - Foraging across Thera now reflects each region's ecology, danger, and

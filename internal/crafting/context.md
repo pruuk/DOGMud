@@ -35,7 +35,22 @@ drains those chests into cook-vendor stock.
   implementation (including `Stage` constants `StageLegacy` / `StageComponent`
   / `StageSingle` / `StageAssembly` / `StageCapstone`, stage validation, and
   load-time/craft-time Unique-tier material deduplication); `LoadRecipeFiles`,
-  `GetRecipe`, `GetAllForSkill`, ingredient/output access helpers.
+  `GetRecipe`, `GetAllForSkill`, ingredient/output access helpers, and the
+  unified constrained slot solver (`solveIngredientSlots`, `matchIngredientSlots`).
+- **selection.go** — CE-6b Stage 1 constrained slot selection and interactive
+  option enumeration: `IngredientChoiceKey` (`ChoiceKeyForItem`, `IsZero`,
+  `Matches`, `Encode`, `DecodeChoiceKey`), `SlotOption`, `TotalRecipeUnits`,
+  `SlotMetaForOrigPos`, `RecipeHasMaterialCategory`, `EnumerateSlotOptions`,
+  `HasIngredientsWithChoices`, `HasIngredientsWithStorageAndChoices`,
+  `SelectIngredientsWithChoices`, `ConsumeIngredientsWithChoices`,
+  `PlanStoragePullWithChoices`, `CheckOwnComponentsWithChoices`, and
+  `CheckOwnComponentsWithStorage`.
+- **selection_test.go** — unit tests for `IngredientChoiceKey` round-trip and
+  `ItemUuid` disambiguation, `slot.origPos` indexing under MRV reordering,
+  dead-end pruning / max-1 Unique cap / `RequireOwnComponents` in
+  `EnumerateSlotOptions`, chosen-item storage pull, non-mutating failure in
+  `ConsumeIngredientsWithChoices`, `CheckOwnComponentsWithStorage`, and prefix
+  `HasIngredientsWithStorageAndChoices`.
 - **outcome.go** — CE-1 Stage 4 / CE-4 asymptotic multiplier curves & unified
   salvage core: `CraftOutcome`, `SkillCeiling`, `MultiplierFromMargin`,
   `ResolveCraftOutcome`, `ValidateConsumedUniqueMaterials`,
@@ -184,6 +199,20 @@ the plan, and `CheckOwnComponents` refuses the craft over it. Callers pass
 the character's name, the same value they pass to `CheckOwnComponents`.
 Tested by `crafting_storage_own_components_test.go`.
 
+**Constrained slot selection & option enumeration (CE-6b Stage 1, `selection.go`).**
+`solveIngredientSlots` accepts optional `constraints []IngredientChoiceKey`
+indexed strictly by `slot.origPos` (original recipe unit-slot order, never
+post-MRV `slotIdx`), supporting both prefix and full choice slices.
+`IngredientChoiceKey` collapses homogeneous materials (`CraftedData == nil &&
+Spec == nil`, `ItemUuid == ""`) and disambiguates crafted/affixed items by
+`ItemUuid`. `EnumerateSlotOptions` enumerates only non-dead-end options for a
+slot (verifying suffix satisfiability, max-1 Unique cap, and
+`RequireOwnComponents` across carried + storage) and subtracts already-committed
+`priorChoices` from `CarriedCount`/`StorageCount`. All zero-choice helpers
+(`HasIngredients`, `SelectIngredients`, `ConsumeIngredients`,
+`PlanStoragePull`, `HasIngredientsWithStorage`) delegate through the `*WithChoices`
+APIs with `nil` constraints.
+
 ### Staged Outcome Curves & Failed-Craft Auto-Salvage (CE-1 Stage 4)
 
 - **Recipe stages (`crafting.go`):** `RecipeSpec.Stage` accepts `StageLegacy`
@@ -194,9 +223,9 @@ Tested by `crafting_storage_own_components_test.go`.
   Unique-tier (`items.MaterialTierUnique == 6`) item is allowed per craft:
   1. `RecipeSpec.Validate()` rejects `Quantity > 1` on a Unique-tier tag or
      two slots resolving to the same Unique `ItemId`.
-  2. `SelectIngredients` (`selectIngredientPicks`) and `HasIngredients` never
-     pick or count more than 1 unit of the same Unique `ItemId` even under a
-     broad category tag.
+  2. `SelectIngredients` / `SelectIngredientsWithChoices` and `HasIngredients`
+     never pick or count more than 1 unit of the same Unique `ItemId` even under
+     a broad category tag.
   3. `ValidateConsumedUniqueMaterials(consumed []items.Item)` rejects any
      consumed slice containing `> 1` unit of the same Unique `ItemId`.
 - **`SkillCeiling(skill int, at100, gain125 float64) float64`** — monotonic

@@ -59,6 +59,7 @@ var transientItemHolders = map[string]string{
 	`internal/combat.weaponSetup`:                `one attack's weapon, alive for one call`,
 	`internal/crafting.CraftCompletionRequest`:   `a single craft completion's input snapshot, alive for one CompleteCraft call`,
 	`internal/crafting.CraftCompletionResult`:    `a single craft completion's outputs and salvaged items, alive for one call before immediate delivery`,
+	`internal/crafting.StoragePullItem`:          `a single storage-pull plan entry, alive for one ensureComponentsFromStorageWithChoices call`,
 	`internal/crafting.ingredientCandidate`:      `a single slot-matching candidate alive for one matchIngredientSlots call`,
 	`internal/events.EquipmentChange`:            `an event carrying a copy of an item that lives in a store, handled within the tick`,
 	`internal/events.ItemOwnership`:              `an event carrying a copy of an item that lives in a store, handled within the tick`,
