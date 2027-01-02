@@ -1344,19 +1344,38 @@ refusal leaves storage as it was; the player gets a copy with its own id. A
 single remove (`storageRemoveOne`) names the item, as it always
 did.
 
-### Crafting: storage is part of the answer (`craft.go`)
+### Crafting: storage is part of the answer (`craft.go`, `craft_menu.go`)
 
 `user.ItemStorage` is known here and nowhere below. `actions.InitiateCraft`
-is shared with mobs, which have no storage, so anything storage-aware is the
-command layer's job. Three helpers hold that split:
+and `actions.InitiateCraftWithChoices` are shared with mobs, which have no
+storage, so anything storage-aware is the command layer's job.
 
-- **`ensureComponentsFromStorage(user, room, recipe)`** pulls missing
-  components out of the bank. ⚠️ **Must run before every dispatch in
-  `Craft()`**, and every gate that would refuse the craft anyway belongs
-  INSIDE its guard clause (recipe known, station satisfied, and
-  `IsCrafting()`, which mirrors `InitiateCraft`'s `AlreadyCrafting`). An
-  early return in `Craft()` instead would skip the pull for every path
-  beneath it; `craft_storage_order_test.go` guards that.
+- **Interactive material selection (`craft_menu.go`, CE-6b #1152):**
+  - `resolveCraftInputForMenu` resolves the recipe while preserving known-recipe
+    preference and multi-match ambiguity detection.
+  - `preValidateCraftBeforeMenu` runs `actions.ValidateCraftPreconditions`,
+    `crafting.HasIngredientsWithStorage`, `crafting.CheckOwnComponentsWithStorage`,
+    and (for enchanting) `validateEnchantTarget` (target slot + reservation cap)
+    before opening any menu or pulling reagents from storage.
+  - `resolveCraftMaterialChoices` takes a zero-prompt fast path for pure
+    `ItemTag`-only recipes with a single valid option per unit slot. For
+    `MaterialCategory` or multi-option recipes, it opens a non-modal prompt
+    (`NonModal = true`, `SetAsideLine`) using `AskMenu` (with `Leave: "Cancel"`
+    so the touch deck pins `Cancel` in `StatePrompt`) and a final `AskConfirm`
+    summary listing every chosen item and its `[carried]` / `[storage]` source.
+    Previously chosen slots are stored in `cmdPrompt.Recall` and prefix-validated
+    on every re-entry via `crafting.HasIngredientsWithStorageAndChoices`.
+- **`ensureComponentsFromStorageWithChoices(user, room, recipe, choices)`**
+  (and the nil-choices wrapper **`ensureComponentsFromStorage`**) pulls missing
+  chosen components out of the bank and returns `bool` (`false` aborts `Craft()`
+  before dispatch on encumbrance or mid-prompt material loss). ⚠️ **Must run
+  before every dispatch in `Craft()`** (`craftEnchanting`,
+  `actions.InitiateCraftWithChoices`); `craft_storage_order_test.go` guards
+  both ordering and failure-abort.
+- **`completeCraftWithChoices`** (and the nil-choices wrapper **`completeCraft`**)
+  resolves instant enchanting crafts using `crafting.SelectIngredientsWithChoices`
+  and `crafting.ConsumeIngredientsWithChoices`; multi-round enchanting stores
+  `actions.SelectedMaterialsFromChoices(choices)` on `activity.CraftingData`.
 - **`storageCompletable(user, r)`** asks whether the bank could complete
   this recipe right now. Used by `classifyRecipe` to bucket a row as ready.
 - **`storageAwareMissingTag(user, r, fallback)`** gives the tag a refusal is
@@ -1366,9 +1385,10 @@ command layer's job. Three helpers hold that split:
   from the carried-only `HasIngredients` answer. `craft setting` told a
   player "You are missing: copper-wire." with 39 in the bank, because
   copper-wire is the recipe's first ingredient; the real blocker was
-  chrysalis-shard. Both refusal sites (the `InitiateCraft` result switch and
-  `craftEnchanting`) now print through this helper, and `recipeStatus` asks
-  `crafting.HasIngredientsWithStorage` directly for the `craft list` row.
+  chrysalis-shard. Both refusal sites (the `InitiateCraftWithChoices` result
+  switch and `craftEnchanting`) now print through this helper, and
+  `recipeStatus` asks `crafting.HasIngredientsWithStorage` directly for the
+  `craft list` row.
 
 Read that with the ordering rule above: running before the dispatch is
 necessary and not sufficient. A path below the pull still has to ask a

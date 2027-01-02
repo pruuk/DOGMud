@@ -527,13 +527,20 @@ func tickUserCrafting(user *users.UserRecord, room *rooms.Room) {
 			// SkillMinimum and the DEAREST MATERIAL ACTUALLY
 			// BEING SPENT.
 			//
-			// SelectIngredients (not the recipe's declared
-			// tags) is what makes that honest: it names the
-			// concrete items ConsumeIngredients will take,
-			// in the same order, so the roll and the
+			// SelectIngredientsWithChoices (not the recipe's
+			// declared tags) is what makes that honest: it names
+			// the concrete items ConsumeIngredientsWithChoices
+			// will take, in the same order, so the roll and the
 			// consumption cannot disagree.
-			consumed := crafting.SelectIngredients(
-				user.Character.Items, user.Character.ComponentItems, recipe)
+			choices := actions.ChoicesFromSelectedMaterials(cd.SelectedMaterials)
+			consumed, selOk := crafting.SelectIngredientsWithChoices(
+				user.Character.Items, user.Character.ComponentItems, recipe, choices)
+			if !selOk && len(choices) > 0 {
+				user.SendText(messaging.CategoryWarning, fmt.Sprintf(
+					`<ansi fg="red">You no longer have the materials you selected for %s.</ansi>`,
+					recipe.Name))
+				return
+			}
 			craftScore := crafting.CraftScore(
 				float64(user.Character.GetStatValue(crafting.CraftPrimaryStat(recipe))), sl)
 			// sight ramp (plan 5b): the crafter needs to see.
@@ -566,7 +573,7 @@ func tickUserCrafting(user *users.UserRecord, room *rooms.Room) {
 							user.Character.ReservationRefusal(pool, added)))
 						roomPhase = crafting.PhaseFailure
 					} else {
-						user.Character.Items, user.Character.ComponentItems = crafting.ConsumeIngredients(user.Character.Items, user.Character.ComponentItems, recipe)
+						user.Character.Items, user.Character.ComponentItems, _ = crafting.ConsumeIngredientsWithChoices(user.Character.Items, user.Character.ComponentItems, recipe, choices)
 						eDef := enchantments.GetEnchantment(recipe.EnchantType)
 						if eDef != nil {
 							craftedItemId = targetItem.ItemId
@@ -588,7 +595,7 @@ func tickUserCrafting(user *users.UserRecord, room *rooms.Room) {
 					}
 					rollUserRecipeDiscovery(user, recipe)
 				} else {
-					user.Character.Items, user.Character.ComponentItems = crafting.ConsumeIngredients(user.Character.Items, user.Character.ComponentItems, recipe)
+					user.Character.Items, user.Character.ComponentItems, _ = crafting.ConsumeIngredientsWithChoices(user.Character.Items, user.Character.ComponentItems, recipe, choices)
 					failureRoles := recipe.Narrate(crafting.PhaseFailure, textutil.TokenContext{
 						ActorName:      user.Character.GetCharacterName(true),
 						ActorPlainName: user.Character.GetCharacterName(false),
@@ -629,7 +636,7 @@ func tickUserCrafting(user *users.UserRecord, room *rooms.Room) {
 			if compRes.Succeeded {
 				// Provident Hands may preserve the materials (efficient craft).
 				if !user.Character.CraftMaterialsSaved() {
-					user.Character.Items, user.Character.ComponentItems = crafting.ConsumeIngredients(user.Character.Items, user.Character.ComponentItems, recipe)
+					user.Character.Items, user.Character.ComponentItems, _ = crafting.ConsumeIngredientsWithChoices(user.Character.Items, user.Character.ComponentItems, recipe, choices)
 				}
 				for _, out := range compRes.Outputs {
 					// A new item too heavy to carry falls at the crafter's
@@ -646,7 +653,7 @@ func tickUserCrafting(user *users.UserRecord, room *rooms.Room) {
 				questengine.NotifyCommand(user, room.RoomId, "craft", questengine.TargetItem(recipe.Output.ItemId))
 				rollUserRecipeDiscovery(user, recipe)
 			} else {
-				user.Character.Items, user.Character.ComponentItems = crafting.ConsumeIngredients(user.Character.Items, user.Character.ComponentItems, recipe)
+				user.Character.Items, user.Character.ComponentItems, _ = crafting.ConsumeIngredientsWithChoices(user.Character.Items, user.Character.ComponentItems, recipe, choices)
 				for _, salv := range compRes.Salvaged {
 					acquire.AcquireItemOrDrop(user, salv, acquire.AcquireCraft)
 				}

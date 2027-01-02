@@ -35,47 +35,41 @@ func funcBody(t *testing.T, src, decl string) string {
 
 // ⚠️ THE GENERAL INVARIANT, not just the enchanting case.
 //
-// Craft() resolves a recipe and then dispatches down one of several paths, and
-// several of them run their OWN HasIngredients check and report "You are
-// missing: X". The storage pull must therefore happen BEFORE any of them can
-// return, or that path silently never pulls.
-//
-// That is exactly what shipped: the enchanting route sat above the pull and
-// returned first, so `craft honed-edge weapon` reported "You are missing:
-// binding-paste" with 152 of them in the player's storage. Fixing only the
-// enchanting branch would leave the NEXT dispatch free to reintroduce it.
-//
-// So this asserts the general property: between resolving the recipe and
-// pulling from storage, Craft() may not return at all.
-func TestCraft_NothingReturnsBeforeTheStoragePull(t *testing.T) {
+// Craft() resolves a recipe, runs pre-prompt validation / interactive material
+// selection, pulls chosen materials from storage, and then dispatches down
+// either craftEnchanting or actions.InitiateCraftWithChoices. Neither dispatch
+// may sit above the storage pull, and a failed storage pull (e.g. encumbrance
+// or mid-prompt material loss) must abort before any dispatch runs.
+func TestCraft_NothingDispatchesBeforeTheStoragePull(t *testing.T) {
 	body := funcBody(t, craftSource(t), "func Craft(")
 
-	resolve := strings.Index(body, "parseCraftInput(rest)")
-	pull := strings.Index(body, "ensureComponentsFromStorage(")
+	resolve := strings.Index(body, "resolveCraftInputForMenu(")
+	pull := strings.Index(body, "ensureComponentsFromStorageWithChoices(")
 	require.NotEqual(t, -1, resolve, "recipe resolution vanished from Craft()")
 	require.NotEqual(t, -1, pull, "the storage pull vanished from Craft()")
 	require.Less(t, resolve, pull, "the pull must come after recipe resolution")
 
-	// The resolution (parseCraftInput, its fallback loop included) lives in
-	// its own function, so any `return` in this window is a NEW early exit
-	// that skips the pull.
-	window := body[resolve:pull]
-	assert.NotContains(t, window, "return",
-		"Craft() returns between resolving the recipe and pulling from storage, so "+
-			"that path never draws components and will report \"You are missing: X\" "+
-			"while the items sit in storage. Move the dispatch below "+
-			"ensureComponentsFromStorage.")
+	beforePull := body[:pull]
+	for _, dispatch := range []string{
+		"craftEnchanting(",
+		"actions.InitiateCraft(",
+		"actions.InitiateCraftWithChoices(",
+	} {
+		assert.NotContains(t, beforePull, dispatch,
+			"%s must never appear before ensureComponentsFromStorageWithChoices", dispatch)
+	}
 }
 
-// The pull must stay ahead of every known ingredient-checking dispatch.
+// The pull must stay ahead of every known ingredient-checking dispatch, and
+// a false return from the storage pull must abort before dispatching.
 func TestCraft_StoragePullPrecedesEveryDispatch(t *testing.T) {
 	body := funcBody(t, craftSource(t), "func Craft(")
-	pull := strings.Index(body, "ensureComponentsFromStorage(")
-	require.NotEqual(t, -1, pull)
+	pull := strings.Index(body, "if !ensureComponentsFromStorageWithChoices(")
+	require.NotEqual(t, -1, pull, "Craft() must check the bool return of ensureComponentsFromStorageWithChoices and abort on failure")
 
 	for _, dispatch := range []string{
-		"craftEnchanting(",       // runs its own HasIngredients
-		"actions.InitiateCraft(", // runs its own HasIngredients
+		"craftEnchanting(",                  // runs its own HasIngredientsWithChoices
+		"actions.InitiateCraftWithChoices(", // runs its own HasIngredientsWithChoices
 	} {
 		at := strings.Index(body, dispatch)
 		require.NotEqual(t, -1, at, "dispatch %s not found; guard is stale", dispatch)

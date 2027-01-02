@@ -64,13 +64,24 @@ type CastingData struct {
 	StartedRound uint64
 }
 
+// SelectedMaterial records one player-chosen ingredient slot bound to a
+// multi-round craft. Kept as plain value fields so internal/state/activity
+// remains a leaf package with no dependency on internal/crafting or internal/items.
+type SelectedMaterial struct {
+	ItemId          int
+	MaterialQuality string
+	MakerName       string
+	ItemUuid        string
+}
+
 // CraftingData replaces internal/characters/CraftingState.
 type CraftingData struct {
-	Reason         state.TransitionReason
-	RecipeId       string
-	RoundsTotal    int
-	RoundsComplete int
-	TargetSlot     string
+	Reason            state.TransitionReason
+	RecipeId          string
+	RoundsTotal       int
+	RoundsComplete    int
+	TargetSlot        string
+	SelectedMaterials []SelectedMaterial
 }
 
 // SalvagingData is new — gives salvage its own state with its

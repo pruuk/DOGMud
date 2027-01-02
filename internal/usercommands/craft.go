@@ -8,9 +8,7 @@ import (
 	"github.com/GoMudEngine/GoMud/internal/acquire"
 	"github.com/GoMudEngine/GoMud/internal/actions"
 	"github.com/GoMudEngine/GoMud/internal/buttons"
-	"github.com/GoMudEngine/GoMud/internal/characters"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
-	"github.com/GoMudEngine/GoMud/internal/enchantments"
 	"github.com/GoMudEngine/GoMud/internal/events"
 	"github.com/GoMudEngine/GoMud/internal/messaging"
 	"github.com/GoMudEngine/GoMud/internal/narration"
@@ -82,26 +80,63 @@ func Craft(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 	// unlit room and NightVision into one verdict, and crafting is fine work,
 	// so making out warm shapes by infrared is not enough to do it. Sibling
 	// refusals live in get.go, loot.go and shoot.go.
+	hasActiveCraftPrompt := user.GetPrompt() != nil && user.GetPrompt().Command == "craft"
 	if actions.TooDarkToCraft(&actions.UserActor{User: user, Room: room}) {
+		if hasActiveCraftPrompt {
+			user.ClearPrompt()
+		}
 		user.SendText(messaging.CategoryRefusal, `You can't see well enough to work on anything here.`)
 		return true, nil
 	}
 
-	// ── Enchanting: needs player-specific disambiguation before delegating ─────
-	// Peek at the recipe first to route enchanting separately (parseCraftInput).
-	recipe, specifier := parseCraftInput(rest)
+	// ── Resolve recipe & interactive material selection ───────────────────────
+	recipe, specifier := resolveCraftInputForMenu(user.Character, rest)
+
+	var choices []crafting.IngredientChoiceKey
+	if hasActiveCraftPrompt {
+		// Prompt-lifecycle safety: resume an active craft prompt FIRST so any
+		// cancellation or mid-prompt failure clears the prompt cleanly.
+		if recipe == nil || len(recipe.Ingredients) == 0 {
+			user.ClearPrompt()
+		} else {
+			var ready bool
+			choices, ready = resolveCraftMaterialChoices(user, room, recipe, specifier, rest)
+			if !ready {
+				return true, nil
+			}
+		}
+	} else if recipe != nil && len(recipe.Ingredients) > 0 {
+		// Pre-validate preconditions, storage-aware ingredients, maker-mark
+		// ownership, and enchanting target BEFORE opening any menu or pulling
+		// from storage.
+		if !preValidateCraftBeforeMenu(user, room, recipe, specifier, rest) {
+			return true, nil
+		}
+		var ready bool
+		choices, ready = resolveCraftMaterialChoices(user, room, recipe, specifier, rest)
+		if !ready {
+			return true, nil
+		}
+	}
+
 	// ⚠️ MUST RUN BEFORE EVERY DISPATCH BELOW. See the function's own comment.
-	ensureComponentsFromStorage(user, room, recipe)
+	if !ensureComponentsFromStorageWithChoices(user, room, recipe, choices) {
+		return true, nil
+	}
 
 	// Enchanting dispatches here, AFTER the pull above. It used to sit before it
 	// and return, which is why enchanting never drew from storage.
 	if recipe != nil && crafting.IsEnchantingRecipe(recipe) {
-		return craftEnchanting(specifier, recipe, user, room)
+		return craftEnchanting(specifier, recipe, choices, user, room)
 	}
 
 	// ── Normal craft path: delegate to shared action ──────────────────────────
 	actor := &actions.UserActor{User: user, Room: room}
-	result := actions.InitiateCraft(actor, rest)
+	recipeQuery := rest
+	if recipe != nil {
+		recipeQuery = recipe.Name
+	}
+	result := actions.InitiateCraftWithChoices(actor, recipeQuery, choices)
 
 	switch {
 	case result.CannotSee:
@@ -266,6 +301,19 @@ func Craft(rest string, user *users.UserRecord, room *rooms.Room, flags events.E
 // craft anywhere but never receive components off-station, which read as the
 // mutation doing nothing at all.
 func ensureComponentsFromStorage(user *users.UserRecord, room *rooms.Room, recipe *crafting.RecipeSpec) {
+	_ = ensureComponentsFromStorageWithChoices(user, room, recipe, nil)
+}
+
+// ensureComponentsFromStorageWithChoices draws any missing components needed
+// to satisfy recipe under optional per-unit-slot choices out of storage.
+// Returns true when crafting may proceed, or false when an encumbrance refusal
+// or mid-prompt material loss must abort dispatch.
+func ensureComponentsFromStorageWithChoices(
+	user *users.UserRecord,
+	room *rooms.Room,
+	recipe *crafting.RecipeSpec,
+	choices []crafting.IngredientChoiceKey,
+) bool {
 	// char.IsCrafting() is the SAME predicate actions.InitiateCraft uses for
 	// its AlreadyCrafting result, and the two must not drift: this function
 	// runs above the dispatch, so a busy player used to have components
@@ -275,14 +323,18 @@ func ensureComponentsFromStorage(user *users.UserRecord, room *rooms.Room, recip
 		user.Character.IsCrafting() ||
 		!actions.StationSatisfied(user.Character, recipe.Station, room.Station) ||
 		!user.Character.HasRecipe(recipe.RecipeId) {
-		return
+		return true
 	}
-	if ok, _ := crafting.HasIngredients(user.Character.Items, user.Character.ComponentItems, recipe); ok {
-		return
+	if ok, _ := crafting.HasIngredientsWithChoices(user.Character.Items, user.Character.ComponentItems, recipe, choices); ok {
+		return true
 	}
-	pull, complete := crafting.PlanStoragePull(recipe, user.Character.Items, user.Character.ComponentItems, user.ItemStorage.GetItems(), user.Character.Name)
+	pull, complete := crafting.PlanStoragePullWithChoices(recipe, user.Character.Items, user.Character.ComponentItems, user.ItemStorage.GetItems(), user.Character.Name, choices)
 	if !complete {
-		return
+		if len(choices) > 0 {
+			craftDeliver(user, messaging.CategoryRefusal, craftMaterialsChangedLine)
+			return false
+		}
+		return true
 	}
 	for _, itm := range pull {
 		// storageRemoveQuiet takes one unit out of storage and puts storage
@@ -292,9 +344,10 @@ func ensureComponentsFromStorage(user *users.UserRecord, room *rooms.Room, recip
 			craftDeliver(user, messaging.CategoryLoot, fmt.Sprintf(`You draw <ansi fg="item">%s</ansi> from storage.`, itm.DisplayName()))
 		} else {
 			craftDeliver(user, messaging.CategoryRefusal, `You're too encumbered to draw any more from storage.`)
-			return
+			return false
 		}
 	}
+	return true
 }
 
 // craftSkillCloseFraction is the share of a recipe's skill minimum at which
@@ -353,7 +406,7 @@ func parseCraftInput(rest string) (*crafting.RecipeSpec, string) {
 // player-specific target disambiguation not available to mob actors.
 // specifier is the slot the player named after the recipe (parseCraftInput),
 // "" for none.
-func craftEnchanting(specifier string, recipe *crafting.RecipeSpec, user *users.UserRecord, room *rooms.Room) (bool, error) {
+func craftEnchanting(specifier string, recipe *crafting.RecipeSpec, choices []crafting.IngredientChoiceKey, user *users.UserRecord, room *rooms.Room) (bool, error) {
 	// Known-recipe gate
 	if !user.Character.HasRecipe(recipe.RecipeId) {
 		craftDeliver(user, messaging.CategoryRefusal, `<ansi fg="red">You don't know that recipe yet. Keep crafting to discover new ones!</ansi>`)
@@ -382,7 +435,7 @@ func craftEnchanting(specifier string, recipe *crafting.RecipeSpec, user *users.
 	}
 
 	// Ingredient check
-	ok, missing := crafting.HasIngredients(user.Character.Items, user.Character.ComponentItems, recipe)
+	ok, missing := crafting.HasIngredientsWithChoices(user.Character.Items, user.Character.ComponentItems, recipe, choices)
 	if !ok {
 		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(`<ansi fg="red">You are missing: %s.</ansi>`,
 			recipe.IngredientDisplayName(storageAwareMissingTag(user, recipe, missing))))
@@ -390,55 +443,32 @@ func craftEnchanting(specifier string, recipe *crafting.RecipeSpec, user *users.
 	}
 
 	// Self-crafted-component check (require_own_components)
-	if ownOk, offendingName := crafting.CheckOwnComponents(recipe, user.Character.Items, user.Character.ComponentItems, user.Character.Name); !ownOk {
+	if ownOk, offendingName := crafting.CheckOwnComponentsWithChoices(recipe, user.Character.Items, user.Character.ComponentItems, user.Character.Name, choices); !ownOk {
 		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(
 			`<ansi fg="red">The %s must be your own work. It bears another maker's mark.</ansi>`,
 			offendingName))
 		return true, nil
 	}
 
-	// Slot-based target resolution, by the slot specifier parseCraftInput cut
-	// from the input.
-	slotLabel, targetItem, errMsg := resolveEnchantSlot(&user.Character.Equipment, recipe.TargetType, specifier)
+	// Slot-based target resolution + reservation cap check.
+	slotLabel, targetItem, errMsg := validateEnchantTarget(user, recipe, specifier)
 	if errMsg != "" {
 		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(`<ansi fg="red">%s</ansi>`, errMsg))
 		return true, nil
 	}
 
-	if targetItem == nil {
-		craftDeliver(user, messaging.CategoryRefusal, `<ansi fg="red">Could not find a valid item in that slot.</ansi>`)
-		return true, nil
-	}
-
-	// U7b: refuse a breaching enchant BEFORE the multi-round activity starts.
-	// Refusing here costs the player nothing, where refusing at completion can
-	// only refund materials after the rounds are already spent.
-	//
-	// Subtracting what the target item already reserves is what makes
-	// re-enchanting work: the old enchantment is replaced rather than stacked,
-	// so only the difference is new.
-	if def := enchantments.GetEnchantment(recipe.EnchantType); def != nil && def.ReservePool != "" {
-		pool := characters.Pool(def.ReservePool)
-		added := user.Character.EnchantReserveAt(recipe.EnchantType, 0, targetItem.GetSpec().Hands, pool) -
-			user.Character.ItemReserveOnPool(*targetItem, pool)
-		if user.Character.WouldBreachReservationCap(pool, added) {
-			craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(`<ansi fg="red">%s</ansi>`,
-				user.Character.ReservationRefusal(pool, added)))
-			return true, nil
-		}
-	}
-
 	// Safety: complete immediately if time_rounds <= 0
 	if recipe.TimeRounds <= 0 {
-		completeCraft(user, room, recipe)
+		completeCraftWithChoices(user, room, recipe, choices)
 		return true, nil
 	}
 
-	// Start multi-round enchanting with the resolved slot.
+	// Start multi-round enchanting with the resolved slot and chosen reagents.
 	craftData := activity.CraftingData{
-		RecipeId:    recipe.RecipeId,
-		RoundsTotal: recipe.TimeRounds,
-		TargetSlot:  slotLabel,
+		RecipeId:          recipe.RecipeId,
+		RoundsTotal:       recipe.TimeRounds,
+		TargetSlot:        slotLabel,
+		SelectedMaterials: actions.SelectedMaterialsFromChoices(choices),
 	}
 	if err := user.Character.Activity.TransitionToCrafting(
 		craftData,
@@ -755,7 +785,17 @@ func storageCompletable(user *users.UserRecord, r *crafting.RecipeSpec) bool {
 
 // completeCraft resolves a craft instantly (used when time_rounds <= 0).
 func completeCraft(user *users.UserRecord, room *rooms.Room, recipe *crafting.RecipeSpec) {
-	consumed := crafting.SelectIngredients(user.Character.Items, user.Character.ComponentItems, recipe)
+	completeCraftWithChoices(user, room, recipe, nil)
+}
+
+// completeCraftWithChoices resolves an instant craft (time_rounds <= 0) using
+// the selected ingredient choices.
+func completeCraftWithChoices(user *users.UserRecord, room *rooms.Room, recipe *crafting.RecipeSpec, choices []crafting.IngredientChoiceKey) {
+	consumed, ok := crafting.SelectIngredientsWithChoices(user.Character.Items, user.Character.ComponentItems, recipe, choices)
+	if !ok {
+		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(`<ansi fg="red">You no longer have the materials you selected for %s.</ansi>`, recipe.Name))
+		return
+	}
 	skillLevel := user.Character.GetSkillLevel(skills.SkillTag(recipe.Skill))
 	compRes, err := crafting.CompleteCraft(crafting.CraftCompletionRequest{
 		Recipe:        recipe,
@@ -769,7 +809,7 @@ func completeCraft(user *users.UserRecord, room *rooms.Room, recipe *crafting.Re
 		craftDeliver(user, messaging.CategoryRefusal, fmt.Sprintf(`<ansi fg="red">%s</ansi>`, err.Error()))
 		return
 	}
-	user.Character.Items, user.Character.ComponentItems = crafting.ConsumeIngredients(user.Character.Items, user.Character.ComponentItems, recipe)
+	user.Character.Items, user.Character.ComponentItems, _ = crafting.ConsumeIngredientsWithChoices(user.Character.Items, user.Character.ComponentItems, recipe, choices)
 	for _, out := range compRes.Outputs {
 		acquire.AcquireItemOrDrop(user, out, acquire.AcquireCraft)
 	}

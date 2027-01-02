@@ -281,12 +281,12 @@ func TestEnsureComponentsFromStorage_PullsEachUnitAsItsOwnCopy(t *testing.T) {
 // IsCrafting for AlreadyCrafting, the guard here has to move with it or a
 // busy player's bank gets raided again.
 func TestEnsureComponentsFromStorage_BusyGuardMatchesInitiateCraft(t *testing.T) {
-	body := funcBody(t, craftSource(t), "func ensureComponentsFromStorage(")
+	body := funcBody(t, craftSource(t), "func ensureComponentsFromStorageWithChoices(")
 	require.Contains(t, body, "user.Character.IsCrafting()",
 		"the busy guard must use the same predicate actions.InitiateCraft uses")
 
-	pull := strings.Index(body, "crafting.PlanStoragePull(")
+	pull := strings.Index(body, "crafting.PlanStoragePullWithChoices(")
 	guard := strings.Index(body, "user.Character.IsCrafting()")
-	require.NotEqual(t, -1, pull, "the storage pull vanished from ensureComponentsFromStorage")
+	require.NotEqual(t, -1, pull, "the storage pull vanished from ensureComponentsFromStorageWithChoices")
 	require.Less(t, guard, pull, "the busy guard must come before anything is pulled")
 }

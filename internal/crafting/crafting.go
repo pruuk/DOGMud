@@ -448,6 +448,8 @@ func collectIngredientCandidates(inv, componentInv, storage []items.Item, recipe
 // ingredients, enforcing:
 //   - ItemTag slots evaluated before MaterialCategory slots, then MRV
 //     (fewest matching candidates first).
+//   - Optional per-slot IngredientChoiceKey constraints indexed strictly by
+//     slot.origPos (original recipe unit-slot position), never post-MRV slotIdx.
 //   - Candidate ordering via items.CompareCheapestMaterial (with carried pools
 //     preferred before storage when preferCarried is true).
 //   - Unconditional runtime per-recipe cap of at most 1 unit of any particular
@@ -455,7 +457,7 @@ func collectIngredientCandidates(inv, componentInv, storage []items.Item, recipe
 //   - Remaining-capacity pruning, suffix feasibility bounds, and per-frame
 //     equivalence-class deduplication, plus a hard search cap of
 //     maxBacktrackSteps recursive visits.
-func solveIngredientSlots(ingredients []RecipeIngredient, cands []ingredientCandidate, preferCarried bool) ([]ingredientPick, bool) {
+func solveIngredientSlots(ingredients []RecipeIngredient, cands []ingredientCandidate, preferCarried bool, constraints []IngredientChoiceKey) ([]ingredientPick, bool) {
 	totalUnits := 0
 	for _, ing := range ingredients {
 		if ing.Quantity > 0 {
@@ -524,29 +526,59 @@ func solveIngredientSlots(ingredients []RecipeIngredient, cands []ingredientCand
 		)
 	})
 
-	// Precompute remaining consecutive slots sharing the same ingIdx (inclusive)
-	// and ingredient group boundaries for fast remaining-capacity pruning.
-	remainingSameIng := make([]int, len(slots))
-	for i := range slices.Backward(slots) {
-		if i+1 < len(slots) && slots[i+1].ingIdx == slots[i].ingIdx {
-			remainingSameIng[i] = remainingSameIng[i+1] + 1
-		} else {
-			remainingSameIng[i] = 1
+	// Apply optional per-slot choice constraints indexed strictly by
+	// slot.origPos (never by post-MRV slotIdx).
+	slotConstraints := make([]IngredientChoiceKey, len(slots))
+	if len(constraints) > 0 {
+		for slotIdx := range slots {
+			pos := slots[slotIdx].origPos
+			if pos >= len(constraints) || constraints[pos].IsZero() {
+				continue
+			}
+			key := constraints[pos]
+			slotConstraints[slotIdx] = key
+			filtered := make([]int, 0, len(slots[slotIdx].candIdxs))
+			for _, ci := range slots[slotIdx].candIdxs {
+				if key.Matches(cands[ci].item) {
+					filtered = append(filtered, ci)
+				}
+			}
+			if len(filtered) == 0 {
+				return nil, false
+			}
+			slots[slotIdx].candIdxs = filtered
 		}
 	}
 
+	// Precompute remaining consecutive slots sharing the same (ingIdx, constraint)
+	// group (inclusive) and group boundaries for fast remaining-capacity pruning.
+	remainingSameGroup := make([]int, len(slots))
+	for i := range slices.Backward(slots) {
+		if i+1 < len(slots) && slots[i+1].ingIdx == slots[i].ingIdx && slotConstraints[i+1] == slotConstraints[i] {
+			remainingSameGroup[i] = remainingSameGroup[i+1] + 1
+		} else {
+			remainingSameGroup[i] = 1
+		}
+	}
+
+	slotGroup := make([]int, len(slots))
 	type ingGroup struct {
 		startSlot int
 		candIdxs  []int
 		need      int
 	}
-	groups := make([]ingGroup, 0, len(ingredients))
-	for i := 0; i < len(slots); i += remainingSameIng[i] {
+	groups := make([]ingGroup, 0, len(slots))
+	for i, gid := 0, 0; i < len(slots); gid++ {
+		n := remainingSameGroup[i]
 		groups = append(groups, ingGroup{
 			startSlot: i,
 			candIdxs:  slots[i].candIdxs,
-			need:      remainingSameIng[i],
+			need:      n,
 		})
+		for j := i; j < i+n; j++ {
+			slotGroup[j] = gid
+		}
+		i += n
 	}
 
 	type candEquivKey struct {
@@ -598,8 +630,8 @@ func solveIngredientSlots(ingredients []RecipeIngredient, cands []ingredientCand
 		return true
 	}
 
-	var dfs func(slotIdx int, prevIngIdx int, prevCandPos int) bool
-	dfs = func(slotIdx int, prevIngIdx int, prevCandPos int) bool {
+	var dfs func(slotIdx int, prevGroup int, prevCandPos int) bool
+	dfs = func(slotIdx int, prevGroup int, prevCandPos int) bool {
 		if slotIdx == len(slots) {
 			return true
 		}
@@ -609,11 +641,12 @@ func solveIngredientSlots(ingredients []RecipeIngredient, cands []ingredientCand
 			return false
 		}
 		slot := slots[slotIdx]
+		curGroup := slotGroup[slotIdx]
 		startPos := 0
-		if slot.ingIdx == prevIngIdx {
+		if curGroup == prevGroup {
 			startPos = prevCandPos + 1
 		}
-		needSame := remainingSameIng[slotIdx]
+		needSame := remainingSameGroup[slotIdx]
 		var failedEquiv map[candEquivKey]struct{}
 		for pos := startPos; pos < len(slot.candIdxs); pos++ {
 			if len(slot.candIdxs)-pos < needSame {
@@ -629,7 +662,7 @@ func solveIngredientSlots(ingredients []RecipeIngredient, cands []ingredientCand
 				continue
 			}
 			var eqKey candEquivKey
-			canDedup := c.item.Spec == nil
+			canDedup := c.item.Spec == nil && c.item.CraftedData == nil
 			if canDedup {
 				eqKey = candEquivKey{
 					itemId:        c.item.ItemId,
@@ -647,7 +680,7 @@ func solveIngredientSlots(ingredients []RecipeIngredient, cands []ingredientCand
 				usedUniqueItemIds[c.item.ItemId] = true
 			}
 			assigned[slotIdx] = ci
-			if hasRemainingCapacity(slotIdx+1) && dfs(slotIdx+1, slot.ingIdx, pos) {
+			if hasRemainingCapacity(slotIdx+1) && dfs(slotIdx+1, curGroup, pos) {
 				return true
 			}
 			usedCand[ci] = false
@@ -682,17 +715,24 @@ func solveIngredientSlots(ingredients []RecipeIngredient, cands []ingredientCand
 // firstMissingIngredient returns the first ingredient label in recipe order
 // that cands cannot satisfy (checking individual slots first, then prefixes
 // when contention or the max-1 Unique cap prevents satisfying all slots).
-func firstMissingIngredient(recipe *RecipeSpec, cands []ingredientCandidate) string {
+func firstMissingIngredient(recipe *RecipeSpec, cands []ingredientCandidate, constraints []IngredientChoiceKey) string {
+	unitOffset := 0
 	for _, ing := range recipe.Ingredients {
 		if ing.Quantity <= 0 {
 			continue
 		}
-		if _, ok := solveIngredientSlots([]RecipeIngredient{ing}, cands, false); !ok {
+		var subConstraints []IngredientChoiceKey
+		if unitOffset < len(constraints) {
+			end := min(unitOffset+ing.Quantity, len(constraints))
+			subConstraints = constraints[unitOffset:end]
+		}
+		if _, ok := solveIngredientSlots([]RecipeIngredient{ing}, cands, false, subConstraints); !ok {
 			return ing.Label()
 		}
+		unitOffset += ing.Quantity
 	}
 	for k := 1; k <= len(recipe.Ingredients); k++ {
-		if _, ok := solveIngredientSlots(recipe.Ingredients[:k], cands, false); !ok {
+		if _, ok := solveIngredientSlots(recipe.Ingredients[:k], cands, false, constraints); !ok {
 			return recipe.Ingredients[k-1].Label()
 		}
 	}
@@ -708,48 +748,29 @@ func firstMissingIngredient(recipe *RecipeSpec, cands []ingredientCandidate) str
 // It always attempts a carried-only match (component bag -> backpack) first
 // and only appends storage (when includeStorage is true) if carried pools
 // cannot satisfy the full recipe.
-func matchIngredientSlots(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string, includeStorage bool) ([]ingredientPick, bool, string) {
+func matchIngredientSlots(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string, includeStorage bool, constraints []IngredientChoiceKey) ([]ingredientPick, bool, string) {
 	if recipe == nil {
 		return nil, true, ""
 	}
 	carried := collectIngredientCandidates(inv, componentInv, nil, recipe, crafterName, false)
-	if picks, ok := solveIngredientSlots(recipe.Ingredients, carried, false); ok {
+	if picks, ok := solveIngredientSlots(recipe.Ingredients, carried, false, constraints); ok {
 		return picks, true, ""
 	}
 	if !includeStorage || len(storage) == 0 {
-		return nil, false, firstMissingIngredient(recipe, carried)
+		return nil, false, firstMissingIngredient(recipe, carried, constraints)
 	}
 	combined := collectIngredientCandidates(inv, componentInv, storage, recipe, crafterName, true)
-	if picks, ok := solveIngredientSlots(recipe.Ingredients, combined, true); ok {
+	if picks, ok := solveIngredientSlots(recipe.Ingredients, combined, true, constraints); ok {
 		return picks, true, ""
 	}
-	return nil, false, firstMissingIngredient(recipe, combined)
+	return nil, false, firstMissingIngredient(recipe, combined, constraints)
 }
 
 // HasIngredients checks whether inv and componentInv together contain all
 // required ingredients for recipe.
 // Returns (true, "") on success; (false, firstMissingLabel) on failure.
 func HasIngredients(inv []items.Item, componentInv []items.Item, recipe *RecipeSpec) (bool, string) {
-	_, ok, missing := matchIngredientSlots(recipe, inv, componentInv, nil, "", false)
-	return ok, missing
-}
-
-// selectIngredientPicks is THE single traversal behind both SelectIngredients
-// and ConsumeIngredients. They must agree exactly — difficulty is computed from
-// what selection names and materials are destroyed by what consumption removes,
-// so any divergence prices a craft against items the player did not spend.
-//
-// 🔴 CHEAPEST MATERIAL FIRST (owner, 2026-08-28; extended by CE-3): candidates
-// are ordered by items.CompareCheapestMaterial (MaterialTier ASC,
-// MaterialQuality.SortRank() ASC, EffectiveValue() ASC, ItemId ASC,
-// ContainerRank ASC), with component bag before backpack and inventory order
-// preserved on ties.
-func selectIngredientPicks(inv []items.Item, componentInv []items.Item, recipe *RecipeSpec) []ingredientPick {
-	picks, ok, _ := matchIngredientSlots(recipe, inv, componentInv, nil, "", false)
-	if !ok {
-		return nil
-	}
-	return picks
+	return HasIngredientsWithChoices(inv, componentInv, recipe, nil)
 }
 
 // SelectIngredients reports the CONCRETE items ConsumeIngredients will take,
@@ -757,16 +778,11 @@ func selectIngredientPicks(inv []items.Item, componentInv []items.Item, recipe *
 //
 // Craft difficulty depends on the DEAREST MATERIAL ACTUALLY SPENT (spec
 // 5.1.1.3), which has to be known before the roll while the same items are then
-// the ones consumed. Both call selectIngredientPicks, so they cannot drift.
+// the ones consumed. Both call matchIngredientSlots, so they cannot drift.
 func SelectIngredients(inv []items.Item, componentInv []items.Item, recipe *RecipeSpec) []items.Item {
-	picks := selectIngredientPicks(inv, componentInv, recipe)
-	out := make([]items.Item, 0, len(picks))
-	for _, p := range picks {
-		if p.containerRank == containerRankComponentBag {
-			out = append(out, componentInv[p.index])
-		} else {
-			out = append(out, inv[p.index])
-		}
+	out, ok := SelectIngredientsWithChoices(inv, componentInv, recipe, nil)
+	if !ok {
+		return nil
 	}
 	return out
 }
@@ -775,30 +791,7 @@ func SelectIngredients(inv []items.Item, componentInv []items.Item, recipe *Reci
 // both pools. Items are matched by ComponentTag or MaterialCategory; exactly
 // the needed quantity is consumed, cheapest material first.
 func ConsumeIngredients(inv []items.Item, componentInv []items.Item, recipe *RecipeSpec) ([]items.Item, []items.Item) {
-	picks := selectIngredientPicks(inv, componentInv, recipe)
-
-	dropComponent := map[int]bool{}
-	dropInv := map[int]bool{}
-	for _, p := range picks {
-		if p.containerRank == containerRankComponentBag {
-			dropComponent[p.index] = true
-		} else {
-			dropInv[p.index] = true
-		}
-	}
-
-	newComponent := make([]items.Item, 0, len(componentInv))
-	for idx, item := range componentInv {
-		if !dropComponent[idx] {
-			newComponent = append(newComponent, item)
-		}
-	}
-	newInv := make([]items.Item, 0, len(inv))
-	for idx, item := range inv {
-		if !dropInv[idx] {
-			newInv = append(newInv, item)
-		}
-	}
+	newInv, newComponent, _ := ConsumeIngredientsWithChoices(inv, componentInv, recipe, nil)
 	return newInv, newComponent
 }
 
@@ -806,8 +799,8 @@ func ConsumeIngredients(inv []items.Item, componentInv []items.Item, recipe *Rec
 // PlanStoragePull and HasIngredientsWithStorage, delegating directly to
 // matchIngredientSlots so carried-only precedence, cheapest-first ordering,
 // multi-category backtracking, and the max-1 Unique cap cannot drift.
-func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string) ([]items.Item, bool, string) {
-	picks, ok, missing := matchIngredientSlots(recipe, inv, componentInv, storage, crafterName, true)
+func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string, constraints []IngredientChoiceKey) ([]items.Item, bool, string) {
+	picks, ok, missing := matchIngredientSlots(recipe, inv, componentInv, storage, crafterName, true, constraints)
 	if !ok {
 		return nil, false, missing
 	}
@@ -830,11 +823,7 @@ func planAgainstStorage(recipe *RecipeSpec, inv, componentInv, storage []items.I
 // is decide the player-facing wording; ask HasIngredientsWithStorage for the
 // tag to name.
 func PlanStoragePull(recipe *RecipeSpec, inv, componentInv, storage []items.Item, crafterName string) ([]items.Item, bool) {
-	pull, ok, _ := planAgainstStorage(recipe, inv, componentInv, storage, crafterName)
-	if !ok {
-		return nil, false
-	}
-	return pull, true
+	return PlanStoragePullWithChoices(recipe, inv, componentInv, storage, crafterName, nil)
 }
 
 // HasIngredientsWithStorage is HasIngredients with the actor's storage counted
@@ -859,8 +848,7 @@ func PlanStoragePull(recipe *RecipeSpec, inv, componentInv, storage []items.Item
 // this is deliberately NOT what actions.InitiateCraft calls. The player
 // command layer recomputes with it; see internal/usercommands/craft.go.
 func HasIngredientsWithStorage(inv, componentInv, storage []items.Item, recipe *RecipeSpec, crafterName string) (bool, string) {
-	_, ok, missing := planAgainstStorage(recipe, inv, componentInv, storage, crafterName)
-	return ok, missing
+	return HasIngredientsWithStorageAndChoices(inv, componentInv, storage, recipe, crafterName, nil)
 }
 
 // craftableComponentTags is the set of component_tags that some recipe
