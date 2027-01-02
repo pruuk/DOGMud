@@ -1,7 +1,7 @@
 # CE-M2: All-Disciplines T1–T5 Material Lineup & Boss `drop_only` Tagging — Implementation Plan
 
 **Issue:** `#1150` (Parent Epic `#1126`)
-**Approved Spec:** `docs/superpowers/specs/2027-01-01-ce-m2-material-lineup-design.md`
+**Approved Spec:** `docs/superpowers/specs/completed/2027-01-01-ce-m2-material-lineup-design.md`
 **Branch:** `feature/1150-ce-m2-material-lineup`
 **Date:** 2027-01-01
 

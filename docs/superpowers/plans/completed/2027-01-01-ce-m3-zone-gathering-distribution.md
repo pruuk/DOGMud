@@ -1,7 +1,7 @@
 # CE-M3: World Zone Gathering Distribution, Regional Leans & Legacy `ForageYields` Removal — Implementation Plan
 
 **Issue:** `#1151` (Parent Epic `#1126`)
-**Approved Spec:** `docs/superpowers/specs/2027-01-01-ce-m3-zone-gathering-distribution-design.md`
+**Approved Spec:** `docs/superpowers/specs/completed/2027-01-01-ce-m3-zone-gathering-distribution-design.md`
 **Date:** 2027-01-01
 
 ---
