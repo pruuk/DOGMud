@@ -45,8 +45,18 @@ change (forager deliveries, NPC sells, player purchases) lives in
 - **effective_max_stock.go**: `EffectiveMaxStock` — caps MaxStock when the
   shop is below the gold reserve threshold. The Bloom Wafer's shelf cap at
   Sefton is pinned by `guards/tier5_bloom_shop_test.go`.
-- **craftdecision.go**: `ShouldCraftNow` — evaluates whether the shopkeeper's
-  crafter NPC should fire this tick.
+- **ingredient_lookup.go**: `ResolveRecipeIngredients` (unified bounded-backtracking
+  resolver for `ItemTag` + `MaterialCategory` across `Stock` and `AffixedStock`,
+  with `ReserveMode` (`ReservePercent` / `ReserveFixed`), `RequireOwnComponents`
+  maker-mark enforcement, max-1 `MaterialTierUnique` cap, and `ShopIngredientPick`
+  1-unit picks), `ConsumeShopIngredients` (atomic pre-validated deduction), and
+  `FindStockedIngredient` (thin compatibility helper).
+- **craftdecision.go**: `MaterialCost` / `MaterialCostForCrafter`,
+  `ProductValue`, `HasMaterialsWithReserve`, `HasMaterialsWithReservePct` /
+  `HasMaterialsWithReservePctForCrafter`, `EvaluateCraftOptions` /
+  `EvaluateCraftOptionsForCrafter` (unified on `ResolveRecipeIngredients` and
+  enforcing `ShopAffixedStockCap` for staged outputs), and
+  `EvaluateSalvageOptions`.
 - **validation.go**: `ValidateShopMobTags` — startup panic if any shop-bearing
   mob is missing a `craft_support` tag. A fence (`ShopBearingMob.IsFence`,
   a mob in `Balance.BaubleFenceGroups`) may omit it: its shop then buys no

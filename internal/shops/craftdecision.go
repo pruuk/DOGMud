@@ -1,6 +1,7 @@
 package shops
 
 import (
+	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
 	"github.com/GoMudEngine/GoMud/internal/items"
 )
@@ -15,32 +16,29 @@ type CraftDecision struct {
 }
 
 // MaterialCost computes the opportunity cost of consuming all ingredients
-// for recipe. Each ingredient is valued at its current sell price in shopInv,
-// normalized via PricingBaseline — the same baseline the player pays.
-// Returns 0 if shopInv is nil.
+// for recipe. Each ingredient is resolved via ResolveRecipeIngredients
+// (ReserveFixed, 0) across Stock and AffixedStock and valued at its resolved
+// UnitPrice. Returns 0 if shopInv or recipe is nil or unresolvable.
 func MaterialCost(recipe *crafting.RecipeSpec, shopInv *ShopInventory, cfg PricingConfig) float64 {
-	if shopInv == nil || recipe == nil {
+	return MaterialCostForCrafter(recipe, shopInv, cfg, "")
+}
+
+// MaterialCostForCrafter is MaterialCost scoped to crafterName for
+// RequireOwnComponents recipes.
+func MaterialCostForCrafter(recipe *crafting.RecipeSpec, shopInv *ShopInventory, cfg PricingConfig, crafterName string) float64 {
+	picks, ok := ResolveRecipeIngredients(recipe, shopInv, cfg, ReserveFixed, 0, crafterName)
+	if !ok {
 		return 0
 	}
+	return sumPickCost(picks)
+}
+
+// sumPickCost returns the total gold opportunity cost across a resolved set of
+// shop ingredient picks.
+func sumPickCost(picks []ShopIngredientPick) float64 {
 	total := 0.0
-	// 🔴 All three shop-stock lookups in this file resolve through
-	// FindStockedIngredient, never items.FindSpecByComponentTag. The latter
-	// ranges a Go map, so these gates and mobs.executeCraft's deduction drew
-	// INDEPENDENTLY and could name different items for the same tag — verifying
-	// one bottle's stock while the craft deducted another, and deducting nothing
-	// at all when the drawn item was unstocked.
-	for _, ing := range recipe.Ingredients {
-		spec := FindStockedIngredient(shopInv, ing.ItemTag)
-		if spec == nil {
-			continue
-		}
-		entry := shopInv.GetStock(spec.ItemId)
-		current := 0
-		if entry != nil {
-			current = entry.Current
-		}
-		price := CalcSellPrice(spec.Value, current, PricingBaseline(entry, cfg), cfg)
-		total += float64(price) * float64(ing.Quantity)
+	for _, p := range picks {
+		total += float64(p.UnitPrice)
 	}
 	return total
 }
@@ -66,70 +64,52 @@ func ProductValue(recipe *crafting.RecipeSpec, shopInv *ShopInventory, cfg Prici
 }
 
 // HasMaterialsWithReserve returns true if shopInv contains all ingredients
-// for recipe while keeping at least reserve units of each ingredient in stock.
+// for recipe while keeping at least reserve units of each Stock ingredient in
+// stock (explicitly honoring reserve == 0; AffixedStock uses reserve 0).
 func HasMaterialsWithReserve(recipe *crafting.RecipeSpec, shopInv *ShopInventory, reserve int) bool {
-	if shopInv == nil || recipe == nil {
-		return false
-	}
-	for _, ing := range recipe.Ingredients {
-		spec := FindStockedIngredient(shopInv, ing.ItemTag)
-		if spec == nil {
-			return false
-		}
-		entry := shopInv.GetStock(spec.ItemId)
-		available := 0
-		if entry != nil {
-			available = entry.Current - reserve
-		}
-		if available < ing.Quantity {
-			return false
-		}
-	}
-	return true
+	_, ok := ResolveRecipeIngredients(recipe, shopInv, PricingConfigFromBalance(), ReserveFixed, float64(reserve), "")
+	return ok
 }
 
 // HasMaterialsWithReservePct returns true if shopInv contains all ingredients
-// for recipe while keeping a per-ingredient reserve floor of
-// max(1, int(MaxStock * reservePct)) units of each ingredient in stock.
+// for recipe while keeping a per-ingredient Stock reserve floor of
+// max(1, int(MaxStock * reservePct)) units (AffixedStock uses reserve 0).
 // This prevents the crafter from draining its own supply to a level where
 // players cannot buy.
 func HasMaterialsWithReservePct(recipe *crafting.RecipeSpec, shopInv *ShopInventory, reservePct float64) bool {
-	if shopInv == nil || recipe == nil {
-		return false
-	}
-	for _, ing := range recipe.Ingredients {
-		spec := FindStockedIngredient(shopInv, ing.ItemTag)
-		if spec == nil {
-			return false
-		}
-		entry := shopInv.GetStock(spec.ItemId)
-		if entry == nil {
-			return false
-		}
-		reserve := max(int(float64(entry.MaxStock)*reservePct), 1)
-		available := entry.Current - reserve
-		if available < ing.Quantity {
-			return false
-		}
-	}
-	return true
+	return HasMaterialsWithReservePctForCrafter(recipe, shopInv, reservePct, "")
+}
+
+// HasMaterialsWithReservePctForCrafter is HasMaterialsWithReservePct scoped to
+// crafterName for RequireOwnComponents recipes.
+func HasMaterialsWithReservePctForCrafter(recipe *crafting.RecipeSpec, shopInv *ShopInventory, reservePct float64, crafterName string) bool {
+	_, ok := ResolveRecipeIngredients(recipe, shopInv, PricingConfigFromBalance(), ReservePercent, reservePct, crafterName)
+	return ok
 }
 
 // EvaluateCraftOptions scores all profitable craft recipes and returns the
 // most profitable one. Returns nil if no recipe is worth crafting.
 //
 // A recipe is skipped if:
-//   - Output item is at max_stock
-//   - Materials are insufficient (respecting reservePct floor)
+//   - Output item is at max_stock (counting AffixedStock for staged recipes)
+//     or at ShopAffixedStockCap for non-legacy staged recipes
+//   - Materials are insufficient (respecting reservePct floor on Stock, 0 on AffixedStock)
 //   - Product value does not exceed material cost (not profitable)
 //
 // reservePct is the fraction of each ingredient's MaxStock to keep in
 // reserve. The per-ingredient reserve is max(1, int(MaxStock * reservePct)).
 func EvaluateCraftOptions(recipes []string, shopInv *ShopInventory, cfg PricingConfig, reservePct float64) *CraftDecision {
+	return EvaluateCraftOptionsForCrafter(recipes, shopInv, cfg, reservePct, "")
+}
+
+// EvaluateCraftOptionsForCrafter is EvaluateCraftOptions scoped to crafterName
+// for RequireOwnComponents recipes.
+func EvaluateCraftOptionsForCrafter(recipes []string, shopInv *ShopInventory, cfg PricingConfig, reservePct float64, crafterName string) *CraftDecision {
 	if shopInv == nil {
 		return nil
 	}
 
+	affixedCap := int(configs.GetBalanceConfig().ShopAffixedStockCap)
 	var best *CraftDecision
 	for _, recipeId := range recipes {
 		recipe := crafting.GetRecipe(recipeId)
@@ -142,19 +122,31 @@ func EvaluateCraftOptions(recipes []string, shopInv *ShopInventory, cfg PricingC
 			continue
 		}
 
-		// Skip if output is already at max stock
-		entry := shopInv.GetStock(recipe.Output.ItemId)
-		if entry != nil && entry.Current >= entry.MaxStock {
+		// Skip if output is already at max stock (counting AffixedStock,
+		// matching pickSelfGearRecipe) or at ShopAffixedStockCap for staged
+		// recipes.
+		affixedCount := 0
+		for _, a := range shopInv.AffixedStock {
+			if a.Item.ItemId == recipe.Output.ItemId {
+				affixedCount++
+			}
+		}
+		if entry := shopInv.GetStock(recipe.Output.ItemId); entry != nil && entry.Current+affixedCount >= entry.MaxStock {
+			continue
+		}
+		if recipe.Stage != crafting.StageLegacy && affixedCap > 0 && affixedCount >= affixedCap {
 			continue
 		}
 
-		// Skip if materials are insufficient (with per-ingredient reserve)
-		if !HasMaterialsWithReservePct(recipe, shopInv, reservePct) {
+		// Resolve exact picks under ReservePercent so profitability is priced
+		// on the exact materials the crafter will consume.
+		picks, ok := ResolveRecipeIngredients(recipe, shopInv, cfg, ReservePercent, reservePct, crafterName)
+		if !ok {
 			continue
 		}
 
 		// Compute profit
-		cost := MaterialCost(recipe, shopInv, cfg)
+		cost := sumPickCost(picks)
 		value := ProductValue(recipe, shopInv, cfg)
 		profit := value - cost
 		if profit <= 0 {

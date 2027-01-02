@@ -3,7 +3,11 @@ package shops
 import (
 	"testing"
 
+	"github.com/GoMudEngine/GoMud/internal/configs"
 	"github.com/GoMudEngine/GoMud/internal/crafting"
+	"github.com/GoMudEngine/GoMud/internal/items"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -146,4 +150,89 @@ func TestProductValue_ZeroOutputItemId(t *testing.T) {
 	if got := ProductValue(recipe, inv, cfg); got != 0 {
 		t.Errorf("expected 0 for zero output item id, got %f", got)
 	}
+}
+
+func TestMaterialCost_MaterialCategoryAndAffixedStock(t *testing.T) {
+	defer items.SeedItemsForTest(map[int]*items.ItemSpec{
+		51001: {ItemId: 51001, Name: "iron ingot", ComponentTag: "iron-ingot", MaterialCategories: []string{"refined_metal"}, MaterialTier: 1, Value: 10},
+		51002: {ItemId: 51002, Name: "forged blade", ComponentTag: "comp_blade", IsComponent: true, MaterialTier: 1, Value: 30},
+	})()
+
+	recipe := &crafting.RecipeSpec{
+		RecipeId: "test-matcost-cat",
+		Ingredients: []crafting.RecipeIngredient{
+			{MaterialCategory: "refined_metal", Quantity: 1},
+			{ItemTag: "comp_blade", Quantity: 1},
+		},
+	}
+	cfg := DefaultPricingConfig()
+
+	blade := items.New(51002)
+	blade.MakerName = "Kerra"
+	inv := &ShopInventory{
+		Stock: []StockEntry{
+			{ItemId: 51001, RestockQty: 5, MaxStock: 20, Current: 5},
+		},
+		AffixedStock: []AffixedStockEntry{
+			{Item: blade, Price: 45},
+		},
+	}
+
+	entry := inv.GetStock(51001)
+	expectedStockPrice := CalcSellPrice(10, entry.Current, PricingBaseline(entry, cfg), cfg)
+	got := MaterialCost(recipe, inv, cfg)
+	assert.Equal(t, float64(expectedStockPrice+45), got, "MaterialCost must sum Stock CalcSellPrice + AffixedStock entry.Price")
+
+	// When AffixedStock entry.Price == 0, fall back to item.EffectiveValue().
+	inv.AffixedStock[0].Price = 0
+	got = MaterialCost(recipe, inv, cfg)
+	assert.Equal(t, float64(expectedStockPrice+blade.EffectiveValue()), got, "MaterialCost must fall back to EffectiveValue when entry.Price <= 0")
+}
+
+func TestEvaluateCraftOptions_MaterialCategoryAndStagedAffixedCap(t *testing.T) {
+	defer items.SeedItemsForTest(map[int]*items.ItemSpec{
+		51010: {ItemId: 51010, Name: "iron ingot", ComponentTag: "iron-ingot", MaterialCategories: []string{"refined_metal"}, MaterialTier: 1, Value: 10},
+		51011: {ItemId: 51011, Name: "forged blade", ComponentTag: "comp_blade", IsComponent: true, MaterialTier: 1, Value: 120},
+	})()
+
+	recipe := &crafting.RecipeSpec{
+		RecipeId: "test-eval-staged-cap",
+		Name:     "Forged Blade",
+		Skill:    "blacksmithing",
+		Stage:    crafting.StageComponent,
+		Ingredients: []crafting.RecipeIngredient{
+			{MaterialCategory: "refined_metal", Quantity: 1},
+		},
+		Output: crafting.RecipeOutput{ItemId: 51011, Quantity: 1},
+	}
+	crafting.RegisterRecipeForTest(recipe)
+	crafting.ResetCraftableComponentTagsForTest()
+	t.Cleanup(func() { crafting.ResetCraftableComponentTagsForTest() })
+
+	cfg := DefaultPricingConfig()
+	inv := &ShopInventory{
+		Stock: []StockEntry{
+			{ItemId: 51010, RestockQty: 5, MaxStock: 20, Current: 10},
+		},
+	}
+
+	// Profitable MaterialCategory recipe is admitted.
+	dec := EvaluateCraftOptionsForCrafter([]string{recipe.RecipeId}, inv, cfg, 0.25, "Kerra")
+	require.NotNil(t, dec, "profitable MaterialCategory staged recipe must be admitted")
+	assert.Equal(t, recipe.RecipeId, dec.RecipeId)
+	assert.Greater(t, dec.Profit, 0.0)
+
+	// Fill AffixedStock to ShopAffixedStockCap -> staged recipe must be skipped.
+	capLimit := int(configs.GetBalanceConfig().ShopAffixedStockCap)
+	if capLimit <= 0 {
+		capLimit = 12
+	}
+	for range capLimit {
+		inv.AffixedStock = append(inv.AffixedStock, AffixedStockEntry{
+			Item:  items.New(51011),
+			Price: 120,
+		})
+	}
+	dec = EvaluateCraftOptionsForCrafter([]string{recipe.RecipeId}, inv, cfg, 0.25, "Kerra")
+	assert.Nil(t, dec, "staged recipe already at ShopAffixedStockCap in AffixedStock must be skipped")
 }

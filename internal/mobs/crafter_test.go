@@ -490,6 +490,9 @@ func TestExecuteCraft_SuccessAddsOutputViaRoundAwareAdd(t *testing.T) {
 			{ItemId: crafterTestOutputID, RestockQty: 0, MaxStock: 10, Current: 0},
 		},
 	})
+	// RegisterShop resets Current from RestockQty (0 -> 0); restore the intended
+	// 2 units of ingredient stock just like newShopWithIngredients does.
+	shopInv.GetStock(crafterTestIngredientID).Current = 2
 	// Mark the output as currently depleted (round 500) — simulates it having
 	// sold out before the crafter had a chance to make more.
 	if shopInv.CurrentDepletion == nil {
@@ -584,6 +587,9 @@ func TestExecuteCraft_OutputItemFreshlyCreated(t *testing.T) {
 			{ItemId: crafterTestIngredientID, RestockQty: 0, MaxStock: 20, Current: 2},
 		},
 	})
+	// RegisterShop resets Current from RestockQty (0 -> 0); restore the intended
+	// 2 units of ingredient stock just like newShopWithIngredients does.
+	shopInv.GetStock(crafterTestIngredientID).Current = 2
 
 	// Verify pre-condition: output entry doesn't exist yet.
 	require.Nil(t, shopInv.GetStock(crafterTestOutputID),
@@ -956,4 +962,148 @@ func TestExecuteCraftLegacy_TheAwardIgnoresRecipeDifficulty(t *testing.T) {
 		t.Errorf("a SkillMinimum-100 recipe advanced %d/%d and a SkillMinimum-0 recipe %d/%d (ratio %.3f); difficulty must no longer scale the craft award. Before U10b-3 this ratio was about 3.0",
 			demanding, trials, trivial, trials, ratio)
 	}
+}
+
+// TestExecuteCraft_MultiStageAssemblyFromAffixedStock verifies CE-6b Stage 4:
+// an NPC smith forges a StageComponent into AffixedStock (consuming a
+// MaterialCategory ingot from Stock), then on the next tick assembles a
+// StageAssembly weapon consuming that exact AffixedStock component with its
+// CraftedData preserved into CompleteCraft, while incrementing
+// ConsumedByCrafterCount for Stock deductions.
+func TestExecuteCraft_MultiStageAssemblyFromAffixedStock(t *testing.T) {
+	const (
+		ironIngotId   = 88101
+		leatherGripId = 88102
+		compBladeId   = 88103
+		finishedSwdId = 88104
+	)
+
+	defer items.SeedItemsForTest(map[int]*items.ItemSpec{
+		ironIngotId: {
+			ItemId:             ironIngotId,
+			Name:               "iron ingot",
+			ComponentTag:       "iron-ingot",
+			MaterialCategories: []string{"refined_metal"},
+			MaterialTier:       1,
+			Value:              10,
+		},
+		leatherGripId: {
+			ItemId:             leatherGripId,
+			Name:               "leather grip",
+			ComponentTag:       "leather-grip",
+			MaterialCategories: []string{"grip_material"},
+			MaterialTier:       1,
+			Value:              8,
+		},
+		compBladeId: {
+			ItemId:       compBladeId,
+			Name:         "forged blade",
+			ComponentTag: "comp_blade",
+			IsComponent:  true,
+			MaterialTier: 1,
+			Value:        30,
+		},
+		finishedSwdId: {
+			ItemId:       finishedSwdId,
+			Name:         "forged longsword",
+			Type:         items.Weapon,
+			MaterialTier: 1,
+			Value:        120,
+		},
+	})()
+
+	bladeRecipe := &crafting.RecipeSpec{
+		RecipeId:     "ce6b-test-forged-blade",
+		Name:         "Forged Blade",
+		Skill:        "blacksmithing",
+		SkillMinimum: 0,
+		Stage:        crafting.StageComponent,
+		Ingredients: []crafting.RecipeIngredient{
+			{MaterialCategory: "refined_metal", Quantity: 1},
+		},
+		Output: crafting.RecipeOutput{ItemId: compBladeId, Quantity: 1},
+	}
+	swordRecipe := &crafting.RecipeSpec{
+		RecipeId:             "ce6b-test-forged-longsword",
+		Name:                 "Forged Longsword",
+		Skill:                "blacksmithing",
+		SkillMinimum:         0,
+		Stage:                crafting.StageAssembly,
+		RequireOwnComponents: true,
+		Ingredients: []crafting.RecipeIngredient{
+			{ItemTag: "comp_blade", Quantity: 1},
+			{MaterialCategory: "grip_material", Quantity: 1},
+		},
+		Output: crafting.RecipeOutput{ItemId: finishedSwdId, Quantity: 1},
+	}
+	crafting.RegisterRecipeForTest(bladeRecipe)
+	crafting.RegisterRecipeForTest(swordRecipe)
+	crafting.ResetCraftableComponentTagsForTest()
+	t.Cleanup(func() { crafting.ResetCraftableComponentTagsForTest() })
+
+	shops.IsolateForTest(t)
+	pinPositiveRound(t)
+	_ = stubSaveShop(t)
+	forceCraftSuccess(t)
+
+	shopInv := shops.RegisterShop("test_zone", 9950, 1, shops.ShopInventory{
+		Gold:         500,
+		StartingGold: 500,
+		Stock: []shops.StockEntry{
+			{ItemId: ironIngotId, RestockQty: 0, MaxStock: 10, Current: 5},
+			{ItemId: leatherGripId, RestockQty: 0, MaxStock: 10, Current: 5},
+		},
+	})
+	shopInv.GetStock(ironIngotId).Current = 5
+	shopInv.GetStock(leatherGripId).Current = 5
+
+	mob := &Mob{
+		MobId:      MobId(9950),
+		Zone:       "test_zone",
+		HomeRoomId: 1,
+		Crafter:    true,
+		Character: characters.Character{
+			Name:   "Smith Kerra",
+			Skills: map[string]int{"blacksmithing": 25},
+		},
+	}
+	giveCraftScore(mob)
+
+	// Tick 1: Forge the StageComponent blade into AffixedStock.
+	res1 := executeCraftWithReserve(mob, bladeRecipe, shopInv, nil, shops.ReservePercent, 0.25)
+	require.True(t, res1.Success, "component forge must succeed")
+	assert.Equal(t, 4, shopInv.GetStock(ironIngotId).Current, "iron ingot consumed from Stock")
+	assert.Equal(t, 1, shopInv.ConsumedByCrafterCount, "Stock deduction increments ConsumedByCrafterCount")
+	require.Len(t, shopInv.AffixedStock, 1, "forged blade must land in AffixedStock")
+	forgedBlade := shopInv.AffixedStock[0].Item
+	assert.Equal(t, compBladeId, forgedBlade.ItemId)
+	assert.Equal(t, "Smith Kerra", forgedBlade.MakerName)
+	require.NotNil(t, forgedBlade.CraftedData, "forged blade must carry CraftedData")
+
+	// Verify HasMaterialsWithReservePctForCrafter admits the assembly recipe
+	// using Kerra's AffixedStock blade (at reserve 0!) + Stock grip, while
+	// rejecting a different crafter name under RequireOwnComponents.
+	assert.True(t, shops.HasMaterialsWithReservePctForCrafter(swordRecipe, shopInv, 0.25, "Smith Kerra"))
+	assert.False(t, shops.HasMaterialsWithReservePctForCrafter(swordRecipe, shopInv, 0.25, "Other Smith"))
+
+	// Tick 2: Assemble the StageAssembly longsword consuming that exact AffixedStock blade.
+	res2 := executeCraftWithReserve(mob, swordRecipe, shopInv, nil, shops.ReservePercent, 0.25)
+	require.True(t, res2.Success, "assembly craft must succeed")
+	assert.Equal(t, 4, shopInv.GetStock(leatherGripId).Current, "leather grip consumed from Stock")
+	assert.Equal(t, 2, shopInv.ConsumedByCrafterCount, "only Stock deductions increment ConsumedByCrafterCount")
+	require.Len(t, shopInv.AffixedStock, 1, "forged blade removed and replaced by finished longsword in AffixedStock")
+	finished := shopInv.AffixedStock[0].Item
+	assert.Equal(t, finishedSwdId, finished.ItemId)
+	assert.Equal(t, "Smith Kerra", finished.MakerName)
+	require.NotNil(t, finished.CraftedData, "finished longsword must preserve CraftedData from assembly")
+	require.NotEmpty(t, finished.CraftedData.Inputs, "finished longsword must record consumed inputs")
+	var foundBladeInput bool
+	for _, inp := range finished.CraftedData.Inputs {
+		if inp.ItemId == compBladeId {
+			foundBladeInput = true
+			assert.Equal(t, "Smith Kerra", inp.MakerName, "blade input must preserve maker name")
+			assert.NotEmpty(t, inp.SubInputs, "blade input must preserve nested SubInputs from CraftedData")
+		}
+	}
+	assert.True(t, foundBladeInput, "finished longsword must inherit component provenance from the consumed AffixedStock blade")
 }

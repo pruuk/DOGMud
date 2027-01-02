@@ -336,15 +336,15 @@ func TickMobCraft(mob *Mob, room messaging.RoomVisibility) *CraftResult {
 
 		// ── Priority 1: Self-gear upgrade ──────────────────────────────────
 		if selfRecipe := pickSelfGearRecipe(mob, recipeIds, shopInv, reservePct); selfRecipe != nil {
-			return tagRestock(executeCraft(mob, selfRecipe, shopInv, room))
+			return tagRestock(executeCraftWithReserve(mob, selfRecipe, shopInv, room, shops.ReservePercent, reservePct))
 		}
 
 		// ── Priority 2: Profitable craft ──────────────────────────────────
-		craftDecision := shops.EvaluateCraftOptions(recipeIds, shopInv, cfg, reservePct)
+		craftDecision := shops.EvaluateCraftOptionsForCrafter(recipeIds, shopInv, cfg, reservePct, mob.Character.Name)
 		if craftDecision != nil {
 			recipe := crafting.GetRecipe(craftDecision.RecipeId)
 			if recipe != nil {
-				return tagRestock(executeCraft(mob, recipe, shopInv, room))
+				return tagRestock(executeCraftWithReserve(mob, recipe, shopInv, room, shops.ReservePercent, reservePct))
 			}
 		}
 
@@ -469,8 +469,8 @@ func pickSelfGearRecipe(mob *Mob, recipeIds []string, shopInv *shops.ShopInvento
 			}
 		}
 
-		// Check materials are available (backpack for legacy; shopInv for shop path)
-		if !shops.HasMaterialsWithReservePct(recipe, shopInv, reservePct) {
+		// Check materials are available (respecting reservePct and RequireOwnComponents)
+		if !shops.HasMaterialsWithReservePctForCrafter(recipe, shopInv, reservePct, mob.Character.Name) {
 			continue
 		}
 
@@ -479,60 +479,53 @@ func pickSelfGearRecipe(mob *Mob, recipeIds []string, shopInv *shops.ShopInvento
 	return nil
 }
 
-// executeCraft performs a craft attempt using ShopInventory for material
-// tracking. On success, the output is added directly to shopInv stock. room is
-// the crafter's room for the sight ramp; nil is unity.
+// executeCraft performs a craft attempt using ShopInventory with zero stock
+// reserve (used by direct unit tests that drain a 2-unit stock to 0). Production
+// ticks call executeCraftWithReserve with shops.ReservePercent so deduction
+// matches the HasMaterialsWithReservePctForCrafter / EvaluateCraftOptionsForCrafter
+// gate in lockstep.
 func executeCraft(mob *Mob, recipe *crafting.RecipeSpec, shopInv *shops.ShopInventory, room messaging.RoomVisibility) *CraftResult {
-	round := util.GetRoundCount()
+	return executeCraftWithReserve(mob, recipe, shopInv, room, shops.ReserveFixed, 0)
+}
 
-	// Consume ingredients from shop stock (round-aware so depletion events
-	// fire and the dashboard's throughput scoring can see crafter demand).
-	//
-	// 🔴 Resolved through shops.FindStockedIngredient, NOT
-	// items.FindSpecByComponentTag. The latter ranges a Go map, so this loop and
-	// the HasMaterialsWithReservePct gate that admits the craft drew
-	// INDEPENDENTLY and could name different items — the gate verifying glass
-	// vial stock while this deducted a crystalline decanter. Worse,
-	// RemoveStockAtRound returns 0 for an item the shop does not stock, so the
-	// mismatch could deduct NOTHING and the shop crafted for free.
-	//
-	// Both now ask the same question of the same slice, and only stocked items
-	// can be named. The consumed tiers are collected so difficulty can read the
-	// materials actually spent rather than assuming neutral.
-	type stockDeduction struct {
-		itemId int
-		qty    int
+// executeCraftWithReserve performs a craft attempt using ShopInventory for
+// material tracking via the unified shops.ResolveRecipeIngredients +
+// shops.ConsumeShopIngredients path. On success, the output is added directly
+// to shopInv stock (Stock for legacy recipes, AffixedStock for staged recipes).
+// room is the crafter's room for the sight ramp; nil is unity.
+func executeCraftWithReserve(mob *Mob, recipe *crafting.RecipeSpec, shopInv *shops.ShopInventory, room messaging.RoomVisibility, mode shops.ReserveMode, reserveVal float64) *CraftResult {
+	round := util.GetRoundCount()
+	cfg := shops.PricingConfigFromBalance()
+
+	emptyResult := &CraftResult{
+		RecipeName:   recipe.Name,
+		RecipeId:     recipe.RecipeId,
+		OutputItemId: recipe.Output.ItemId,
+		SkillMinimum: recipe.SkillMinimum,
+		MobName:      mob.Character.Name,
+		Zone:         mob.Character.Zone,
 	}
-	planned := make([]items.Item, 0, len(recipe.Ingredients))
-	deductions := make([]stockDeduction, 0, len(recipe.Ingredients))
-	for _, ing := range recipe.Ingredients {
-		spec := shops.FindStockedIngredient(shopInv, ing.ItemTag)
-		if spec == nil {
-			continue
-		}
-		deductions = append(deductions, stockDeduction{itemId: spec.ItemId, qty: ing.Quantity})
-		for range ing.Quantity {
-			planned = append(planned, items.New(spec.ItemId))
-		}
+
+	// Resolve and atomically consume ingredients through the single unified
+	// shop resolver (supports ItemTag, MaterialCategory, Stock reserves,
+	// AffixedStock components with live CraftedData, and RequireOwnComponents).
+	picks, ok := shops.ResolveRecipeIngredients(recipe, shopInv, cfg, mode, reserveVal, mob.Character.Name)
+	if !ok {
+		mudlog.Warn("executeCraft ResolveRecipeIngredients failed", "mob", mob.Character.Name, "recipe", recipe.RecipeId)
+		return emptyResult
+	}
+	planned := make([]items.Item, len(picks))
+	for i, p := range picks {
+		planned[i] = p.Item
 	}
 	if err := crafting.ValidateConsumedUniqueMaterials(planned); err != nil {
 		mudlog.Warn("executeCraft Unique material guard", "mob", mob.Character.Name, "recipe", recipe.RecipeId, "error", err)
-		return &CraftResult{
-			RecipeName:   recipe.Name,
-			RecipeId:     recipe.RecipeId,
-			OutputItemId: recipe.Output.ItemId,
-			SkillMinimum: recipe.SkillMinimum,
-			MobName:      mob.Character.Name,
-			Zone:         mob.Character.Zone,
-		}
+		return emptyResult
 	}
-	consumed := make([]items.Item, 0, len(planned))
-	for _, d := range deductions {
-		removed := shopInv.RemoveStockAtRound(d.itemId, d.qty, round)
-		shopInv.ConsumedByCrafterCount += removed
-		for range removed {
-			consumed = append(consumed, items.New(d.itemId))
-		}
+	consumed, ok := shops.ConsumeShopIngredients(shopInv, picks, round)
+	if !ok {
+		mudlog.Warn("executeCraft ConsumeShopIngredients failed", "mob", mob.Character.Name, "recipe", recipe.RecipeId)
+		return emptyResult
 	}
 
 	skillLevel := mob.Character.GetSkillLevel(skills.SkillTag(recipe.Skill))
