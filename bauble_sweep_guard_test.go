@@ -70,6 +70,8 @@ var transientItemHolders = map[string]string{
 	`internal/itemvalue.SwapDelta`:               `an item comparison, alive for one call`,
 	`internal/parser.Match`:                      `a parsed command's target, alive for one command`,
 	`internal/sealedcrate.cratePayload`:          `the crate file's on-disk shape; the sweep reads crates/ from disk`,
+	`internal/shops.ShopIngredientPick`:          `one resolved shop-ingredient unit pick, alive for one ResolveRecipeIngredients/ConsumeShopIngredients call`,
+	`internal/shops.shopIngredientCandidate`:     `one candidate entry alive for one ResolveRecipeIngredients call`,
 	`internal/usercommands.candidate`:            `a touch target for one deck build or press: kept only in that build's interactScan (cands, sels), memoised on a buttons.Context that gmcp makes per call (NewContext) and drops; the buttons kept between rounds (held, openLevel.items) carry no candidate, their Holds closures only its ref, slot index and UUID by value`,
 	`internal/usercommands.enchantSlotCandidate`: `one command's choice, alive for one call`,
 	`modules/aicompanion.thing`:                  `one prompt's description of the room, alive for one call`,

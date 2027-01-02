@@ -48,6 +48,36 @@ func (si *ShopInventory) HeldCount(now time.Time) int {
 	return n
 }
 
+// UnheldAffixedCount is how many AffixedStock entries are currently listed
+// (not held) at now.
+func (si *ShopInventory) UnheldAffixedCount(now time.Time) int {
+	if si == nil {
+		return 0
+	}
+	n := 0
+	for _, e := range si.AffixedStock {
+		if !e.Held(now) {
+			n++
+		}
+	}
+	return n
+}
+
+// AffixedOutputCount is how many listed (not held) AffixedStock entries match
+// itemId at now.
+func (si *ShopInventory) AffixedOutputCount(itemId int, now time.Time) int {
+	if si == nil || itemId <= 0 {
+		return 0
+	}
+	n := 0
+	for _, e := range si.AffixedStock {
+		if !e.Held(now) && e.Item.ItemId == itemId {
+			n++
+		}
+	}
+	return n
+}
+
 // BackroomFull reports whether the shop must refuse to shelve an item whose
 // hold would run until holdUntil (baubles.ShelfHoldUntil): it would be held
 // at now, and the shop already holds limit entries (owner ruling 6). An item
@@ -104,6 +134,7 @@ func (si *ShopInventory) EnforceAffixedCap(limit int, now time.Time) int {
 // its price, round and times unchanged: buy's rollback when the buyer cannot
 // take the item after all.
 func (si *ShopInventory) RestoreAffixedStock(idx int, e AffixedStockEntry) {
+	e.Item.Validate()
 	idx = max(0, min(idx, len(si.AffixedStock)))
 	si.AffixedStock = slices.Insert(si.AffixedStock, idx, e)
 }

@@ -596,9 +596,15 @@ nil for unity, never a typed-nil `*rooms.Room`.
 3. Restock materials: add items from `CrafterRestockMaterials` to mob's backpack
 4. Pick eligible recipe: filter `CrafterRecipeIds` by skill match, skill minimum,
    and available ingredients; pick one at random
-5. Roll success via `crafting.RunCraftContest` and resolve via
-   `crafting.CompleteCraft` (CE-1 Stage 5)
-6. Consume ingredients regardless of outcome
+5. Resolve and atomically deduct ingredients via `shops.ResolveRecipeIngredients`
+   and `shops.ConsumeShopIngredients` (`executeCraftWithReserve` with
+   `shops.ReservePercent` on production ticks, passing `mob.Character.Name` for
+   `RequireOwnComponents` and consuming `MaterialCategory` `Stock` and live
+   `AffixedStock` components with `CraftedData` intact); roll success via
+   `crafting.RunCraftContest` and resolve via `crafting.CompleteCraft` (CE-1
+   Stage 5, CE-6b Stage 4).
+6. Ingredients are consumed regardless of outcome (`Stock` deductions increment
+   `ConsumedByCrafterCount`; `AffixedStock` components are removed by `ItemUuid`).
 7. On success: legacy recipes (`Stage == ""`) stock template `ItemId` via
    `AddStockAtRound` (or `Shop.StockItem` on legacy backpack path); staged
    recipes (`Stage != ""`) stock produced per-instance items in

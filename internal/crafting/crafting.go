@@ -932,6 +932,19 @@ func CheckOwnComponents(recipe *RecipeSpec, inv, componentInv []items.Item, craf
 	return true, ""
 }
 
+// IsCraftableComponent reports whether item is a crafted sub-assembly subject
+// to require_own_components maker-mark checks (spec.IsComponent and either its
+// ComponentTag or ItemId is produced by a known recipe, or it carries
+// CraftedData). Bulk materials and drop/forage reagents are exempt.
+func IsCraftableComponent(item items.Item) bool {
+	if !item.GetSpec().IsComponent {
+		return false
+	}
+	return isCraftableComponentTag(componentTagOf(item)) ||
+		(item.ItemId > 0 && GetRecipeByOutputItemId(item.ItemId) != nil) ||
+		item.CraftedData != nil
+}
+
 // isForeignCraftedComponent is the one per-item rule of require_own_components:
 // item is a crafted component made by someone other than crafterName. Both
 // CheckOwnComponents (which refuses a craft over it) and planAgainstStorage
@@ -941,13 +954,7 @@ func CheckOwnComponents(recipe *RecipeSpec, inv, componentInv []items.Item, craf
 // output) can never carry a maker's mark, so it is exempt, as is a bulk
 // material (not IsComponent). Only crafted sub-assemblies are gated.
 func isForeignCraftedComponent(item items.Item, crafterName string) bool {
-	isCraftedComponent := isCraftableComponentTag(componentTagOf(item)) ||
-		(item.ItemId > 0 && GetRecipeByOutputItemId(item.ItemId) != nil) ||
-		item.CraftedData != nil
-	if !isCraftedComponent {
-		return false
-	}
-	if !item.GetSpec().IsComponent {
+	if !IsCraftableComponent(item) {
 		return false
 	}
 	return item.MakerName != crafterName

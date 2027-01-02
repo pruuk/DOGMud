@@ -139,6 +139,18 @@ type ShopInventory struct {
 	RoomId int    `yaml:"-"`
 }
 
+// hydrateAffixedUUIDs ensures every AffixedStock entry has a non-nil Item.UUID
+// at lifecycle boundaries (disk load, registration) so read-only query helpers
+// never mutate live inventory state.
+func (si *ShopInventory) hydrateAffixedUUIDs() {
+	if si == nil {
+		return
+	}
+	for i := range si.AffixedStock {
+		si.AffixedStock[i].Item.Validate()
+	}
+}
+
 // AddAffixedStock shelves an item at its relist price: appended with the
 // round, the wall clock (AddedAt: now) and the end of any hold (holdUntil,
 // zero to list it at once), then EnforceAffixedCap(limit, now) trims the
@@ -146,6 +158,7 @@ type ShopInventory struct {
 // every caller asks BackroomFull before it gets here (the bauble sale's
 // offer in internal/actions, the auction shopkeeper's Receive).
 func (si *ShopInventory) AddAffixedStock(item items.Item, price, limit int, holdUntil, now time.Time) {
+	item.Validate()
 	si.AffixedStock = append(si.AffixedStock, AffixedStockEntry{
 		Item:       item,
 		Price:      price,
