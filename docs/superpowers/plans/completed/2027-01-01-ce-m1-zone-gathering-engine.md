@@ -1,7 +1,7 @@
 # CE-M1: Zone-Configured Gathering Engine, `drop_only`, and 3x Geometric Tier Ladder — Implementation Plan
 
 **Issue:** `#1149` (Parent Epic `#1126`)
-**Approved Spec:** `docs/superpowers/specs/2027-01-01-ce-m1-zone-gathering-engine-design.md`
+**Approved Spec:** `docs/superpowers/specs/completed/2027-01-01-ce-m1-zone-gathering-engine-design.md`
 **Branch:** `feature/1149-ce-m1-zone-gathering-engine`
 **Date:** 2027-01-01
 
